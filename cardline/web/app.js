@@ -4323,7 +4323,6 @@ function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que
 const PET_WEATHER_FX = {  // o tempo do lugar, por cima da cena (igual para todo mundo; muda a cada três horas)
   chuva(c, W, t, H) { c.globalAlpha = .55; for (let i = 0; i < 46; i++) petPx(c, '#9fc8f0', (i * 37 + t * 3) % (W + 20) - 10, (i * 53 + t * 7) % (H + 10) - 5, 1, 3); c.globalAlpha = 1; },
   tempestade(c, W, t, H) {
-    c.globalAlpha = .16; petPx(c, '#101030', 0, 0, W, H);
     c.globalAlpha = .6; for (let i = 0; i < 80; i++) petPx(c, '#9fc8f0', (i * 37 + t * 4) % (W + 20) - 10, (i * 41 + t * 9) % (H + 10) - 5, 1, 4);
     c.globalAlpha = 1;
     if (t % 70 < 2) { c.globalAlpha = .3; petPx(c, '#ffffff', 0, 0, W, H); c.globalAlpha = 1; petBolt(c, (t * 13) % W, 0, (t * 13) % W + 6, 44, t, 0); }
@@ -4339,6 +4338,79 @@ const PET_WEATHER_FX = {  // o tempo do lugar, por cima da cena (igual para todo
   nublado(c, W, t, H) { c.globalAlpha = .07; petPx(c, '#30364a', 0, 0, W, H); for (let i = 0; i < 3; i++) petDisc(c, '#20263a', ((t >> 1) + i * W / 2.5) % (W + 60) - 30, 30 + i * 25, 26, 7); c.globalAlpha = 1; },
   sol(c, W, t, H) { c.globalAlpha = .1; for (let i = 0; i < 5; i++) petRay(c, W - 6, -4, W - 70 - i * 18, 50 + i * 6, '#fff6c0'); c.globalAlpha = 1; },
 };
+// -- a leitura do bichinho na cena (18/11/2026): ele é o herói, e no escuro e atrás das coisas ele sumia. Medido em
+//    todos os lugares, de dia e de noite, por scripts/bichinho_leitura.py (a bíblia de arte, seção 4)
+// a luz que ele leva no escuro: [rx, ry, força] de cada degrau, de fora para dentro (o pixel em degraus, sem degradê fino)
+const PET_LAMP = [[26, 18, .06], [19, 13, .07], [12, 9, .08]];
+const PET_LAMP_HOLE = [[22, 18, .35], [15, 13, .35], [9, 9, .3]];  // o quanto o escuro da cena deixa de cobri-lo, em degraus (alto o bastante para as orelhas)
+const PET_LAMP_Y = 15;  // o centro da luz, do alto do quadro dele (medido com os corpos e as fases: o meio do corpo pela altura de cada um saiu pior)
+const PET_WEATHER_DARK = { tempestade: .16 };  // o tempo que escurece a cena entra no escuro dela (e a luz dele vale também)
+const PET_LAMP_DAY = 6;  // de dia, a luz cresce com o escuro do lugar (a Gruta, .12, fica com .72; o Abismo, .16, cheia)
+const PET_SEE_THROUGH = .12, PET_SEE_ALPHA = .45;  // a coisa que cobre mais que isto dele fica com esta opacidade
+function petLampFloor(s) {  // no chão claro (a neve, a areia) ele já se destaca, e a luz somada vira mancha: ela cai até um terço
+  if (s.lampK == null) {
+    const n = parseInt(s.ground[0].slice(1), 16), lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+    const Y = .2126 * lin(n >> 16) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255), L = Y > .008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y;
+    s.lampK = Math.max(.3, Math.min(1, (85 - L) / 45));
+  }
+  return s.lampK;
+}
+function petLamp(c, x, y, lamp, me) {  // o chão em volta dele clareia, atrás dele (pintado antes do desenho dele), na cor quente
+  const k = lamp * (me ? 1 : .7);
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (const [rx, ry, a] of PET_LAMP) { c.globalAlpha = a * k; petDisc(c, '#ffd9a0', x, y, me ? rx : rx - 4, me ? ry : ry - 3); }
+  c.restore();
+}
+function petScratch(W) {  // uma tela à parte, do tamanho da cena, limpa (para pintar uma camada e pôr por cima)
+  const cv = PET.scratch || (PET.scratch = document.createElement('canvas'));
+  if (cv.width !== W || cv.height !== PET_H) { cv.width = W; cv.height = PET_H; }
+  const k = cv.getContext('2d');
+  k.globalAlpha = 1; k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, W, PET_H);
+  return k;
+}
+function petDark(c, W, dark, lamps, lamp) {  // o escuro da cena (a noite e o lugar), com um furo em volta de cada bichinho: a luz dele
+  const k = petScratch(W);
+  k.fillStyle = '#10143a'; k.fillRect(0, 0, W, PET_H);
+  k.globalCompositeOperation = 'destination-out';
+  for (const [x, y, me] of lamps) for (const [rx, ry, a] of PET_LAMP_HOLE) { k.globalAlpha = a * lamp * (me ? 1 : .6); petDisc(k, '#000', x, y, rx, ry); }
+  k.globalAlpha = 1; k.globalCompositeOperation = 'source-over';
+  c.globalAlpha = dark; c.drawImage(k.canvas, 0, 0); c.globalAlpha = 1;
+}
+const PET_ALPHAS = new Map(), PET_MASKS = new WeakMap();  // as máscaras: onde cada desenho pinta forte (a sombra fica de fora)
+function petMask(cv) {  // a máscara de uma tela (1 onde ela pinta forte), guardada junto dela
+  if (!PET_MASKS.has(cv)) {
+    const D = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, m = new Uint8Array(cv.width * cv.height);
+    for (let i = 0; i < m.length; i++) m[i] = D[i * 4 + 3] > 160 ? 1 : 0;
+    PET_MASKS.set(cv, m);
+  }
+  return PET_MASKS.get(cv);
+}
+function petMaskCovers(cv, ox, oy, hero) {  // a parte do seu que a tela `cv`, posta em (ox, oy), cobre (de 0 a 1)
+  const m = petMask(cv), w = cv.width, h = cv.height;
+  let all = 0, hid = 0;
+  hero.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
+    if (row[hero.flip ? row.length - 1 - i : i] === '.') continue;
+    all++;
+    const px = hero.x + i - ox, py = hero.y + j - oy;
+    if (px >= 0 && py >= 0 && px < w && py < h && m[py * w + px]) hid++;
+  } });
+  return all ? hid / all : 0;
+}
+function petCovers(o, key, s, hero) {  // a parte do seu que esta coisa do cenário cobre (de 0 a 1)
+  let cv = !o.decor && !PET_LIVE.has(o.kind) ? petPropCanvas(o.kind, key, s, o.r) : null;
+  if (!cv) {  // a que mexe (ou o item do rancho) é pintada parada uma vez, só para a máscara
+    const id = `${o.decor ? 'd' : 'p'}:${key}:${o.kind}:${o.r}`;
+    cv = PET_ALPHAS.get(id);
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const k = cv.getContext('2d');
+      if (o.decor) PET_DECOR_ART[o.kind](k, 32, 60, null); else PET_PROPS[o.kind](k, 32, 60, s, o.r, 0);
+      PET_ALPHAS.set(id, cv);
+    }
+  }
+  return petMaskCovers(cv, o.x - 32, o.y - 60, hero);
+}
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
@@ -4357,8 +4429,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       petPx(c, '#eaf7fd', x, y, 1, 1); if ((x + (t >> 2)) % 9 < 3) petPx(c, '#ffffff', x, y - 1, 1, 1); if ((x * 7 + (t >> 3)) % 23 === 0) petPx(c, '#bfe6f6', x, y + 1, 2, 1);
     }
   }
-  const things = PET.layout.props.map(o => ({ y: o.y, draw: o.decor ? () => PET_DECOR_ART[o.kind](c, o.x, o.y, calmMotion() ? null : t)
-    : PET_LIVE.has(o.kind) ? () => PET_PROPS[o.kind](c, o.x, o.y, s, o.r, t) : () => c.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60) }));
+  // as coisas do lugar pintam na tela que receberem (`k`): a que passa na frente do seu é pintada à parte, translúcida
+  const things = PET.layout.props.map(o => ({ y: o.y, prop: o, draw: o.decor ? k => PET_DECOR_ART[o.kind](k, o.x, o.y, calmMotion() ? null : t)
+    : PET_LIVE.has(o.kind) ? k => PET_PROPS[o.kind](k, o.x, o.y, s, o.r, t) : k => k.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60) }));
+  const wk = p?.scene?.weather?.key, wdark = PET_WEATHER_DARK[wk] || 0;
+  const dark = (petNight() ? .34 : 0) + (s.dark || 0) + wdark, lamps = [];  // o escuro da cena (a noite, o lugar e o tempo) e a luz de cada bichinho
+  const lamp = Math.min(1, (petNight() ? 1 : 0) + ((s.dark || 0) + wdark) * PET_LAMP_DAY) * petLampFloor(s);  // a força da luz dele: de noite e no lugar escuro, menos no chão claro
+  let hero = null;  // o seu, como foi pintado: para a coisa que passa na frente dele ficar translúcida
   const clock = $('#pet-clock'), now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (clock && clock.textContent !== now) clock.textContent = now;
   if (!p) {  // o ovo, balançando no rancho
@@ -4406,12 +4483,17 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
       const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
       const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : t >> 1;
+      const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
+      const ly = y + PET_LAMP_Y;
+      if (!mod.hide && !fallen) lamps.push([x + 12, ly, a.me]);
+      if (a.me && !mod.hide) hero = { x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip };
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
+        if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
-        if (!mod.hide) petBlit(c, frames[Math.min(frames.length - 1, mod.frame ?? beat % frames.length)], petGlowPal(a.sprite, ph),
+        if (!mod.hide) petBlit(c, frames[fi], petGlowPal(a.sprite, ph),
                                x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0), y, flip, mod.clip || 0);
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
@@ -4444,13 +4526,19 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       if (glyph) things.push({ y: 999, draw: () => petBalloon(c, glyph, x + 12, top - (t >> 2) % 2, W, glyph === 'heart' ? '#e0344d' : glyph === 'plus' ? '#2e9b4f' : '#1d2027') });
     }
   }
-  things.sort((a, b) => a.y - b.y).forEach(o => o.draw());
+  if (hero) for (const o of things) if (o.prop && o.y > hero.foot && petCovers(o.prop, key, s, hero) > PET_SEE_THROUGH) o.fade = true;
+  things.sort((a, b) => a.y - b.y).forEach(o => {
+    if (!o.fade) { o.draw(c); return; }
+    const k = petScratch(W);  // a coisa na frente do seu: pintada à parte e posta translúcida, para ele continuar à vista
+    o.draw(k);
+    c.globalAlpha = PET_SEE_ALPHA; c.drawImage(k.canvas, 0, 0); c.globalAlpha = 1;
+  });
   if (s.life && !calmMotion()) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
-  c.drawImage(petFront(key, W), 0, 0);  // a moldura da frente (v2)
-  const wk = p?.scene?.weather?.key;
+  const front = petFront(key, W);  // a moldura da frente (v2): translúcida quando cobre o seu (o pé na lava, na água rasa)
+  if (hero && petMaskCovers(front, 0, 0, hero) > PET_SEE_THROUGH) { c.globalAlpha = PET_SEE_ALPHA; c.drawImage(front, 0, 0); c.globalAlpha = 1; }
+  else c.drawImage(front, 0, 0);
   if (wk && PET_WEATHER_FX[wk] && (!calmMotion() || ['nublado', 'calor', 'tempestade'].includes(wk))) PET_WEATHER_FX[wk](c, W, calmMotion() ? 0 : t, PET_H);
-  const dark = (petNight() ? .34 : 0) + (s.dark || 0);
-  if (dark) { c.globalAlpha = dark; petPx(c, '#10143a', 0, 0, W, PET_H); c.globalAlpha = 1; }
+  if (dark) petDark(c, W, dark, lamps, lamp);
   petGlow(c, W, t, key, 1 + dark * 2.5);  // a luz das tochas, da lava e dos cristais, por cima do escuro
   if (s.storm && !wk && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
   if (shake) c.restore();

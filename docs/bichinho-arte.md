@@ -24,7 +24,8 @@ marcada como **proposta**.
   pixel, rotação livre nem escala quebrada num desenho de pixel, porque daí saem pixels de tamanhos diferentes na mesma
   tela (os *mixels*).
 - **A cena é mídia:** as cores dela não usam os tokens da página, e ela é igual nos dois temas. De noite (das 19h às 6h)
-  ela escurece sozinha, e o que brilha ganha o halo (`petGlow`).
+  ela escurece sozinha, o que brilha ganha o halo (`petGlow`) e cada bichinho leva a luz dele (seção 4, "O herói se
+  lê em todo lugar").
 - **O original:** os bichos, os lugares e os nomes são do cardline. Nada imita personagem, monstro ou marca de outro
   jogo, nem com outro nome. O pestinha (GPL-3.0) só foi lido na documentação, e nenhum desenho ou código veio dele.
 - **Nada do bichinho vai para a pipeline** (o vídeo, o overlay): ele vive no Início.
@@ -107,8 +108,10 @@ marcada como **proposta**.
 ## 4. Os lugares (o ambiente)
 
 - **A ordem de pintar a cena** (`petDraw`): o chão parado (`petGround`, com o fundo, as manchas, o caminho e a
-  plataforma) → as coisas e os bichinhos, do fundo para a frente, pelo pé (y) → a moldura da frente (`petFront`) → o
-  escuro da noite → a luz do que brilha (`petGlow`) → o tempo (`PET_WEATHER_FX`).
+  plataforma) → as coisas e os bichinhos, do fundo para a frente, pelo pé (y), cada bichinho com a luz dele no chão
+  antes do desenho → a moldura da frente (`petFront`) → o tempo (`PET_WEATHER_FX`) → o escuro (a noite, o lugar e o
+  tempo que escurece, `PET_WEATHER_DARK`), com o furo da luz de cada bichinho (`petDark`) → a luz do que brilha
+  (`petGlow`).
 - **Cada lugar tem o seu:** o chão (`PET_SCENES[].ground`, `PET_FLOORS`), o fundo (`PET_BACKDROPS`), a pedra
   (`PET_ROCKS`), a plataforma (`PET_PLATFORMS`), a frente (`PET_V2`), as coisas de cada fileira e a vida do lugar
   (`PET_LIFE`: as borboletas, as folhas, a neve, as brasas).
@@ -132,6 +135,26 @@ marcada como **proposta**.
     cada dois ou três basta. O desenho de cada degrau é pintado uma vez (`petPropCanvas`, com o nível na chave).
   - **Ele substitui um enfeite, não soma:** o objeto entra no lugar de uma coisa do cenário, e o caminho e a
     plataforma ficam livres.
+- **O herói se lê em todo lugar** (18/11/2026; a conferência achou que o bichinho sumia no escuro e atrás das coisas).
+  O seu é o ponto da cena que o olho acha primeiro, em todo lugar, de dia e de noite, sem mudar a cara do lugar:
+  - **A luz dele no escuro:** cada bichinho leva uma luz quente (`petLamp`): o chão em volta dele clareia, atrás dele,
+    em três degraus de elipse (`PET_LAMP`), e o escuro da cena tem um furo nos mesmos degraus em volta dele
+    (`PET_LAMP_HOLE`, `petDark`), para o escuro não cobrir o desenho dele. A luz é cheia de noite; de dia, ela cresce
+    com o escuro do lugar (`PET_LAMP_DAY`: a Gruta e o Abismo têm luz, o Rancho não) e com o tempo que escurece (a
+    tempestade). No chão claro (a neve, a areia) ele já se destaca, e a luz somada vira mancha: ela cai até um terço
+    (`petLampFloor`, pela claridade do chão). O dos outros leva a luz menor.
+  - **O que passa na frente fica translúcido:** a coisa do cenário (ou a moldura da frente) que cobre mais de 12% do
+    seu fica com 45% de opacidade, inteira, enquanto cobre (`petCovers`, `PET_SEE_THROUGH`, `PET_SEE_ALPHA`). Inteira e
+    de uma vez, nunca um recorte nem um degradê em volta dele. Só o seu ganha isso.
+  - **O que não se fez, e por quê:** a luz de recorte (o contorno claro no escuro) foi testada e saiu: ela clareia o
+    contorno justo onde a luz dele clareou o chão, e os dois se confundem. Escurecer ou tirar a saturação do chão
+    mudaria a cara dos lugares, e a medida mostrou que de dia, nos lugares claros, ele já se lê bem.
+  - **O padrão** (medido por `scripts/bichinho_leitura.py`, seção 9, sem a borda do pé, que assenta na sombra de
+    contato): em todo lugar e com todo elemento, a borda que se funde com o fundo fica em até 10% de dia e 12% de noite
+    (a média dos 16 pontos do chão, com o tempo de cada lugar), e nenhum ponto deixa mais de um quarto dele coberto. O
+    que sobra no pior caso (o de Rocha no Abismo, de noite) é a ponta da orelha de 1 pixel, sem corpo atrás. Lugar novo,
+    chão novo, tempo novo ou mudança no escuro passa por essa medida. A luz fica a 15 px do alto do quadro dele
+    (`PET_LAMP_Y`): pôr no meio do corpo pela altura de cada um saiu pior com o golem e o filhote.
 
 ## 5. Pixel art (a técnica)
 
@@ -195,7 +218,8 @@ marcada como **proposta**.
 - **Os combos:** os feixes de quem soltou junto, os dois poderes e o anel nas duas cores (`petComboFx`), e o nome
   embaixo da cena (`petBanner`).
 - **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino. A transparência vale para a sombra de
-  contato, o halo de luz e a névoa.
+  contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
+  (inteira, de uma vez).
 
 ## 9. A conferência (QA de asset)
 
@@ -206,7 +230,8 @@ marcada como **proposta**.
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
 | Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` |
 | A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
-| Os testes do desenho e da folha | `uv run -q pytest -q tests/test_pet.py tests/test_bichinho_folha.py` |
+| A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
+| Os testes do desenho, da folha e da leitura | `uv run -q pytest -q tests/test_pet.py tests/test_bichinho_folha.py tests/test_bichinho_leitura.py` |
 
 As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PNG.
 
@@ -217,7 +242,8 @@ As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PN
 3. As rampas puxam o tom (a sombra para o frio, a luz para o quente).
 4. Nenhum pixel solto, serrilhado, dobrado ou em faixa sem querer; a sombra não é de travesseiro.
 5. O tamanho do pixel é um só (nada de escala quebrada nem de meio pixel).
-6. Lê no 1:1 do celular (2 vezes) e em cima dos chãos claro e escuro (`--fundo` na folha).
+6. Lê no 1:1 do celular (2 vezes) e em cima dos chãos claro e escuro (`--fundo` na folha); na cena, a leitura passa
+   no padrão da seção 4 (`bichinho_leitura.py`).
 7. Cabe na tela dele, com o pé no lugar certo e sem encostar na borda.
 8. As cores são as da paleta dele (nada de cor solta no meio do desenho).
 9. A animação tem antecipação e impacto onde precisa, e para com "reduzir movimento".
@@ -233,13 +259,13 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
 
 **Prioridade 1: o que quem joga sente agora**
 
-1. **O bichinho some na própria cena.** Na cena real ele é a coisa mais apagada da tela: 24 px contra o boneco de
-   neve e o pinheiro de 64, o chão de neve todo pontilhado, a neve do tempo por cima e as cores dele (amarelo e escuro)
-   misturadas às do chão; o pinheiro ainda passa por cima da cabeça dele. Regra 4 ("o fundo não rouba a leitura") e
-   o checklist 6. Correção: a sombra de contato mais forte e um contorno de leitura escuro só na cena; baixar o
-   contraste e a saturação do chão e do fundo (`petGround`, `PET_BACKDROPS`), sobretudo no Pico, na Gruta e no Abismo;
-   coisa alta perto dele fica atrás ou some (`petDraw`); por fim, uma tabela de tamanhos (o bichinho veterano não
-   pode ser menor que um boneco de neve).
+1. ~~**O bichinho some na própria cena.**~~ **Resolvido em 18/11/2026** (seção 4, "O herói se lê em todo lugar").
+   A medida corrigiu o diagnóstico: no Pico de dia ele já se lia (o contorno escuro na neve); o que sumia era o
+   bichinho nos lugares escuros e de noite (o escuro pintado por cima dele: o pior lugar e elemento com 27% da borda
+   fundida de dia e 34% de noite) e atrás das coisas e da moldura da frente (até 39% coberto). Depois: 8% de dia e 11%
+   de noite (10% e 12% com o tempo), a mediana da borda de noite foi de 46 para 55 (ΔE), e o pior ponto coberto, de
+   39% para 17%. O que fica
+   do caso do Katu (o golem amarelo e preto que parece um baú) é o desenho do corpo: o item 3.
 2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`,
    `app.js:3728`) lembra o cogumelo de um jogo famoso de plataforma, e a gosma de coroa (o `chefe`, `app.js:3773`, e a
    `reigosma`, `app.js:3796`) lembra o rei das gosmas de um RPG famoso. Correção barata: trocar o padrão do chapéu
@@ -261,8 +287,8 @@ associada ainda, ou temos muita oportunidade de ter animações em determinadas 
 Hud que poderiam virar elementos visuais incorporado a área do jogo")
 
 A prioridade 1 conserta o que existe; esta preenche o que falta. Os itens 5 e 6 dão o maior retorno pelo custo, e o
-item 8 é o que mais muda a cara do jogo. Os itens 8 e 9 andam junto com o item 1: o que entra na cena precisa
-de espaço e de leitura, então cada objeto novo substitui um enfeite do lugar, em vez de se somar a ele.
+item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9 passa pela medida da leitura (seção
+4, "O herói se lê em todo lugar") e substitui um enfeite do lugar, em vez de se somar a ele.
 
 5. **Os momentos grandes passam sem cena.** Crescer de fase (filhote, jovem, adulto, veterano), ganhar a forma nova e
    trocar o segundo elemento são as maiores mudanças no desenho dele, e a cena não mostra nada: só a subida de nível
@@ -401,6 +427,16 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   (a antecipação, o pico e a dissipação; o golpe que começa no pico; o ritmo lento para o que cura e o rápido para o
   que ataca) e o suco das palestras *Juice it or lose it* (Jonasson e Purho, 2012) e *The art of screenshake*
   (Nijman, 2013), [resumidas aqui](https://gamejuice.pages.dev/articles/juice-it-or-lose-it-lessons).
+- **A leitura do herói na cena** (lidas em 18/11/2026, para o item 1): o escuro como uma camada com um furo em volta de
+  cada luz, e o furo de borda macia em degraus, não seco ([Flock of Dogs, tochas sem shader](https://gamedeveloper.com/design/carryable-torches-in-unity-without-shaders);
+  [Innkeep, a luz básica em 2D](https://www.indiedb.com/games/innkeep/features/innkeep-making-basic-lighting-in-a-2d-game));
+  as quatro saídas para o herói atrás de uma coisa (sumir, pontilhar, recortar e a silhueta), escolhida a de sumir
+  inteira, que é a mais limpa no pixel ([Automaton, a árvore some ou a silhueta aparece](https://automaton-media.com/en/news/do-you-make-the-tree-fade-or-show-the-characters-silhouette-game-developers-discuss-best-way-to-depict-foreground-objects/);
+  [80.lv, jeitos de manter o personagem à vista](https://80.lv/articles/check-out-different-ways-to-keep-the-in-game-player-character-visible-at-all-times/));
+  a ação principal no contraste mais forte da tela, e o fundo com menos saturação ([Ice Wyrm, reduzir a confusão
+  visual](https://icewyrmgames.github.io/research/reducing-visual-confusion-in-your-game)); e medir o contraste contra o
+  trecho do fundo que menos contrasta, não contra a média da tela ([Xbox, guia de acessibilidade 102](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/102)),
+  que é o que a `bichinho_leitura.py` faz pixel a pixel na borda.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).
