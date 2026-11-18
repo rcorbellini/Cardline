@@ -145,8 +145,8 @@ Nada aqui se propõe desfazer sem o dono pedir.
   pode.
 - **A energia é escassa** (17/11): "a energia é muito poderosa: deixa você treinar infinito". Fonte nova de energia, ou
   algo que a deixe mais fácil, passa pelo dono, com a auditoria de todas as fontes antes.
-- **O refazer é caro de verdade:** moeda sozinha não conta (sobra). O pó e a pedra são o gargalo, e o pó não fica mais
-  barato.
+- **O refazer é caro de verdade:** moeda sozinha não conta (sobra), e o pó é o gargalo. Em 18/11 o dono achou caro
+  demais ("tá caro") e tirou a pedra: ficaram moedas e pó, pelo nível, dobrando a cada vez (`pet.RESPEC`).
 - **A arena não tem liga nivelada:** o esforço do farm (os itens, a build) tem de aparecer em algum lugar.
 - **Antes de mexer na experiência ou no peso dos talentos,** vem a validação forte: a bateria da arena
   (`scripts/arena_balance.py`) e o muro do Katu, com as tabelas de antes e depois. Os pontos de estagnação preocupam o
@@ -171,7 +171,7 @@ Para não repetir:
   - o elevar aceitava combustível de qualquer tipo, e um lugar só dava o nível das seis peças: desde 18/11, só do
     mesmo tipo, e o lugar puxa o tipo dele em 79% (era 58%);
   - hibernar virou morrer (10/11);
-  - o refazer grátis por temporada virou caro (17/11);
+  - o refazer grátis por temporada virou caro (17/11), e o caro perdeu a pedra, com menos pó e mais moedas (18/11);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);

@@ -2508,3 +2508,16 @@ caindo mais num lugar e os outros tipos menos ali, "assim faria as pessoas ter q
   defesa zera.
 - **Fica como estava:** a Praça e o Forte, sem elemento, continuam dando de tudo (são os lugares gerais).
 
+## O refazer sem a pedra (18/11/2026, pedido do dono)
+
+O dono: "o reset de talentos tá caro, pode tirar a pedra e diminuir um pouco do pó mas aumenta um pouco do gold".
+
+- **A regra nova** (`pet.RESPEC`): 650 moedas e 2,5 de pó por nível (eram 500 e 3), sem a pedra de proteção (era uma, e
+  dobrava). O dobro a cada refazer do mesmo bichinho fica.
+- **No nível 80, o primeiro refazer:** 52 mil moedas e 200 de pó (era 40 mil, 240 de pó e uma pedra). O segundo, 104 mil
+  e 400.
+- **Por quê assim:** a pedra só cai em 5% dos chefões e as contas guardam de 3 a 17. Ela segurava o refazer mais que o
+  pó. A moeda sobra (de 18 mil a 145 mil por conta, em 18/11), então subir a moeda pesa pouco e dá um ralo para ela.
+- **O que muda para quem guarda pouco:** a conta de nível 40, com 18 mil moedas, precisava de 20 mil e agora precisa de
+  26 mil. Para ela, o custo subiu, porque quem falta é a moeda.
+

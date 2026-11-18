@@ -4999,10 +4999,10 @@ function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e a
     ${builds}${unique}${offer}
     ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
     ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
-    ${mine && (T.learned.length || T.paths.length) ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-respec>Refazer os talentos · ${nint(T.respec.coins)} moedas, ${nint(T.respec.po)} de pó e ${plural(T.respec.pedra, 'pedra', 'pedras')}</button></div>` : ''}
+    ${mine && (T.learned.length || T.paths.length) ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-respec>Refazer os talentos · ${nint(T.respec.coins)} moedas e ${nint(T.respec.po)} de pó</button></div>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
       A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.
-      Refazer os talentos devolve cada nível como escolha, os talentos com um sorteio novo e as escolhas únicas com as mesmas três. Custa caro de propósito: moedas, pó de forja e pedras de proteção pelo nível dele, e o dobro a cada vez.</p></details></section>`;
+      Refazer os talentos devolve cada nível como escolha, os talentos com um sorteio novo e as escolhas únicas com as mesmas três. Custa caro de propósito: moedas e pó de forja pelo nível dele, e o dobro a cada vez.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -6111,7 +6111,7 @@ async function petPath(btn) {  // a escolha única: confirma (as outras não vol
 }
 async function petRespec(btn) {  // refazer os talentos: confirma (com o preço) e refaz
   const T = S.pet.pet.talents, c = T.respec;
-  if (!await ask(`Refazer os talentos de ${S.pet.pet.name}?`, { text: `Ele esquece os ${plural(T.learned.length, 'talento', 'talentos')} e as ${plural(T.paths.length, 'escolha única', 'escolhas únicas')}, e cada nível alcançado volta como escolha (os talentos com um sorteio novo). Custa ${plural(c.coins, 'moeda', 'moedas')}, ${nint(c.po)} de pó de forja e ${plural(c.pedra, 'pedra', 'pedras')} de proteção, e o próximo custa o dobro.`, ok: 'Refazer', danger: true })) return;
+  if (!await ask(`Refazer os talentos de ${S.pet.pet.name}?`, { text: `Ele esquece os ${plural(T.learned.length, 'talento', 'talentos')} e as ${plural(T.paths.length, 'escolha única', 'escolhas únicas')}, e cada nível alcançado volta como escolha (os talentos com um sorteio novo). Custa ${plural(c.coins, 'moeda', 'moedas')} e ${nint(c.po)} de pó de forja, e o próximo custa o dobro.`, ok: 'Refazer', danger: true })) return;
   petAct('refazer', null, btn);
 }
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele

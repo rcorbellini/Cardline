@@ -1183,16 +1183,16 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
 
 
 # refazer os talentos e as escolhas únicas (17/11/2026, o dono: "não pode ser simples de fazer, precisa consumir muito
-# recurso, muito mesmo"): moedas, pó de forja e pedras de proteção, tudo pelo nível, e o dobro a cada vez no mesmo
-# bichinho. No nível 80, o primeiro custa 40 mil moedas, 240 de pó e uma pedra
-RESPEC = {"coins": 500, "po": 3}  # por nível
-RESPEC_STONES = 1  # as pedras do primeiro (dobram como o resto)
+# recurso, muito mesmo"): moedas e pó de forja pelo nível, e o dobro a cada vez no mesmo bichinho. 18/11/2026, o dono
+# ("tá caro"): sem a pedra de proteção (era 1, dobrando), o pó de 3 para 2,5 por nível e as moedas de 500 para 650. No
+# nível 80, o primeiro custa 52 mil moedas e 200 de pó (era 40 mil, 240 de pó e uma pedra)
+RESPEC = {"coins": 650, "po": 2.5}  # por nível
 
 
 def respec_cost(state: dict) -> dict:
-    """O preço de refazer agora: as moedas e o pó pelo nível e as pedras, o dobro a cada refazer deste bichinho."""
+    """O preço de refazer agora: as moedas e o pó pelo nível, o dobro a cada refazer deste bichinho."""
     k, lvl = 2 ** (state.get("respec") or {}).get("count", 0), level_of(state["xp"])
-    return {"coins": RESPEC["coins"] * lvl * k, "po": RESPEC["po"] * lvl * k, "pedra": RESPEC_STONES * k}
+    return {"coins": round(RESPEC["coins"] * lvl * k), "po": math.ceil(RESPEC["po"] * lvl * k)}
 
 
 def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, out: dict) -> None:
@@ -1205,11 +1205,9 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
     have = petgear.mats(con, row["user_id"])
     short = [f"{cost['coins'] - state['coins']} moedas"] if state["coins"] < cost["coins"] else []
     short += [f"{cost['po'] - have['po']} de pó de forja"] if have["po"] < cost["po"] else []
-    short += [f"{cost['pedra'] - have['pedra']} pedra{'s' if cost['pedra'] - have['pedra'] > 1 else ''} de proteção"] if have["pedra"] < cost["pedra"] else []
     if short:
-        raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens, e a pedra, dos chefões.")
+        raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens.")
     petgear.take(con, row["user_id"], "po", cost["po"])
-    petgear.take(con, row["user_id"], "pedra", cost["pedra"])
     state["coins"] -= cost["coins"]
     state["respec"] = {"count": (state.get("respec") or {}).get("count", 0) + 1}
     state["talents"], state["paths"], state["path_due"] = [], {}, []
@@ -1220,7 +1218,7 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
     _paths_due(con, row, state, now)
     out.update(pose="happy", fx={"kind": "talento"},
                text=f"{name} esqueceu {len(talents)} talento{'s' if len(talents) != 1 else ''} e {len(paths)} escolha{'s' if len(paths) != 1 else ''} "
-                    f"única{'s' if len(paths) != 1 else ''}, por {cost['coins']} moedas, {cost['po']} de pó e {cost['pedra']} pedra{'s' if cost['pedra'] > 1 else ''}. "
+                    f"única{'s' if len(paths) != 1 else ''}, por {cost['coins']} moedas e {cost['po']} de pó. "
                     "Cada nível alcançado volta como escolha.")
 
 

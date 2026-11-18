@@ -2969,29 +2969,32 @@ def test_each_place_is_the_source_of_one_kind_of_gear():
 
 def test_respec_redoes_talents_and_unique_choices_and_costs_a_lot_doubling(settings, people):
     """Refazer (17/11/2026, o dono: "precisa consumir muito recurso, muito mesmo"): os talentos e as escolhas únicas voltam
-    como escolha, por moedas, pó e pedras pelo nível, e o dobro a cada vez no mesmo bichinho."""
+    como escolha, por moedas e pó pelo nível, e o dobro a cada vez no mesmo bichinho. Desde 18/11/2026 ("tá caro"),
+    sem a pedra de proteção."""
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=100_000, talents=[], paths={}, offers=[])
     with pytest.raises(ValueError, match="não aprendeu"):  # sem talento, não há o que refazer
         pet.act(con, boss.id, "refazer", now=T0)
     patch_state(con, pid, talents=["firme", "sangria", "letal", "firme"], paths={"10": "furia", "20": "estouro"})
-    assert pet.respec_cost(state_of(con, pid)) == {"coins": 10_000, "po": 60, "pedra": 1}
-    with pytest.raises(ValueError, match="faltam 60 de pó de forja e 1 pedra de proteção"):  # sem o pó e a pedra, nada muda
+    first = pet.respec_cost(state_of(con, pid))
+    assert first["coins"] > 0 and first["po"] > 0 and "pedra" not in first  # a pedra saiu do preço
+    with pytest.raises(ValueError, match=f"faltam {first['po']} de pó de forja"):  # sem o pó, nada muda
         pet.act(con, boss.id, "refazer", now=T0)
     assert state_of(con, pid)["coins"] == 100_000 and state_of(con, pid)["talents"]
     with con:
         petgear.give(con, boss.id, "po", 500)
-        petgear.give(con, boss.id, "pedra", 5)
+        petgear.give(con, boss.id, "pedra", 5)  # as pedras ficam: o refazer não as gasta
     out = pet.act(con, boss.id, "refazer", now=T0 + 1)
     st = state_of(con, pid)
     assert st["talents"] == [] and st["paths"] == {} and [o["level"] for o in st["offers"]] == [5, 10, 15, 20]
     assert st["path_due"] == [10, 20] and "esqueceu 4 talentos e 2 escolhas únicas" in out["text"]
-    assert st["coins"] == 90_000 and petgear.mats(con, boss.id)["po"] == 440 and petgear.mats(con, boss.id)["pedra"] == 4
+    assert st["coins"] == 100_000 - first["coins"] and petgear.mats(con, boss.id)["po"] == 500 - first["po"]
+    assert petgear.mats(con, boss.id)["pedra"] == 5
     # a escolha única que ficou para trás volta; o próximo refazer custa o dobro
     pet.act(con, boss.id, "caminho", "guarda", now=T0 + 2)
     assert state_of(con, pid)["paths"]["10"] == "guarda"
-    assert pet.respec_cost(state_of(con, pid)) == {"coins": 20_000, "po": 120, "pedra": 2}
+    assert pet.respec_cost(state_of(con, pid)) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
 
 
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
