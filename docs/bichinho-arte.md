@@ -21,13 +21,19 @@ marcada como **proposta**.
   três quartos, o focinho, o pescoço, a cauda e as asas saem para os lados, cada corpo ganha uma anatomia que se lê de
   longe, e ele anda de verdade. Isométrico não: é a câmera do cenário, e os bichos dos jogos isométricos também são
   desenhados em três quartos. Da referência saem só os princípios (a vista de lado, a anatomia própria de cada um, o
-  raro maior e mais elaborado), nunca as formas. **Em migração:** o protótipo dos nove corpos está em
-  `scripts/bichinho_tresquartos.py` (a folha de frente × três quartos e os sprites para a cena), com a mesma paleta, a
-  luz por volume e o contorno do `petart.py`, e o membro do lado de lá mais escuro (a rampa `Q`), que dá a
-  profundidade. Os passos: (1) os corpos e o rosto (o olho de cá inteiro, o de lá estreito); (2) as poses e o andar;
-  (3) as orelhas, a cauda, as marcas e o jeito; (4) o equipamento, os chapéus, as formas raras e a raridade, reancorados;
-  (5) a página (o espelho pela direção, a sombra, o quadro maior do lendário); (6) as réguas e os testes. Só vai ao jogo
-  inteiro: metade de lado e metade de frente seria pior que os dois.
+  raro maior e mais elaborado), nunca as formas. **Aplicado em 19/11/2026** (o dono: "pode aplicar"), em
+  `petart.py`, com as regras da vista:
+  - o tronco fica no meio do quadro, e cada par de membros é simétrico em volta dele (o de lá à esquerda, o de cá à
+    direita): as luvas, as botas e os braços acham os dois lados pelo espelho do quadro; a cabeça e o focinho vão para a
+    frente (`_legs34`);
+  - o membro de lá sai mais escuro (a rampa `Q`): é o que dá a profundidade;
+  - o rosto tem o centro à frente do centro da cabeça (`cx`), e o olho de lá sai um pixel mais estreito (`turn`); a
+    boca vai para o lado do focinho (`mouth_dx`), e os óculos seguem o rosto, não a cabeça;
+  - as orelhas espelham em volta do centro da cabeça (`_Axis`); a cauda, a cauda do lendário, a de peixe e a estola saem
+    para trás (`tail_dir`, `_Flip`); o pingente e a medalha se penduram no meio do peito (`_chest_col`), que em três
+    quartos não fica embaixo da cabeça.
+  As réguas em três quartos (`bichinho_folha.py --modo regua`): a forma de 97% a 99% em cada fase, de relance de 98% a
+  100%, e nenhum quadro na beira. O que fica para depois: as poses próprias de cada corpo de lado (o item 4).
 - **O lendário é maior e tem a sua identidade** (proposta, do mesmo pedido: "pode criar novos bichinhos pra raridades
   diferentes mas sempre respeitando a identidade visual mais elaborada para bichos mais raros"): nos jogos de criaturas,
   o lendário ocupa mais espaço que os outros, e 24×24 é pouco para um desenho elaborado. A proposta é o lendário num
