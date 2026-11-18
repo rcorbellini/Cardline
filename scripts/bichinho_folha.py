@@ -156,11 +156,11 @@ def raridade(seeds: int = 24, stage: str = "adulto") -> dict:
     return out
 
 
-def equipamento(seeds: int = 24, stage: str = "veterano") -> dict:
-    """A régua do equipamento: com as seis peças (o desenho de cada uma sorteado), a parte do miolo que vira metal, por
-    corpo, e a parte dos corpos que ainda cai no molde do próprio corpo pela massa."""
+def equipamento(seeds: int = 24, stage: str = "veterano", rarity: str = "epico") -> dict:
+    """A régua do equipamento: com as seis peças da raridade dada (o desenho de cada uma sorteado), a parte do miolo que
+    vira equipamento, por corpo, e a parte dos corpos que ainda cai no molde do próprio corpo pela massa."""
     import random
-    kit = lambda n: {"kinds": [(k, random.Random(n).randrange(3)) for k in petart.GEAR_KINDS]}  # noqa: E731
+    kit = lambda n: {"kinds": [(k, random.Random(n).randrange(3), rarity) for k in petart.GEAR_KINDS], "rarity": rarity}  # noqa: E731
     frame = lambda n, b, g=None: petart.frame(n * 7 + 3, ELEMENTS[n % 6], stage, None, "idle", 0, body=b, gear=g)  # noqa: E731
     mask = lambda rows: np.array([[ch != "." for ch in r] for r in rows])  # noqa: E731
     names = list(petart.BODIES)
@@ -290,9 +290,10 @@ def main() -> None:
         for rar in RARITIES[1:]:
             print(f"a raridade, {rar}: muda {rr[rar]['pixels']:.0%} dos pixels do comum; o corpo se lê pela massa em {rr[rar]['corpo']:.0%}")
         print(f"dois do mesmo corpo e elemento: comuns diferem em {rr['entre dois comuns']:.0%}, lendários em {rr['entre dois lendarios']:.0%}")
-        eq = equipamento()
-        print(f"o equipamento completo pinta de metal {min(eq['metal'].values()):.0%} a {max(eq['metal'].values()):.0%} do miolo"
-              f" ({', '.join(f'{b} {v:.0%}' for b, v in eq['metal'].items())}); o corpo se lê debaixo dele em {eq['corpo']:.0%}")
+        for rar in ("raro", "epico", "lendario"):
+            eq = equipamento(rarity=rar)
+            print(f"as seis peças {rar}s pintam {min(eq['metal'].values()):.0%} a {max(eq['metal'].values()):.0%} do miolo;"
+                  f" o corpo se lê debaixo delas em {eq['corpo']:.0%}")
 
 
 if __name__ == "__main__":

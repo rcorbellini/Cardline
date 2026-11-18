@@ -1737,12 +1737,16 @@ def test_every_item_changes_the_outline_of_every_body():
             bare = petart.sprite(5, "brasa", stage, poses=("idle",), body=body)["frames"]["idle"][0]
             for kind in petart.GEAR_KINDS:
                 for shape in range(3):
-                    item = {"kind": kind, "shape": shape, "rarity": "raro", "level": 1, "element": "mare", "seed": 0}
-                    dressed = petart.sprite(5, "brasa", stage, poses=("idle",), body=body,
-                                            gear=pet._art(item))["frames"]["idle"][0]
-                    gear_px = sum(ch in "ghij" for row in dressed for ch in row)  # as quatro cores do equipamento
-                    assert gear_px >= 6, (body, stage, kind, shape, gear_px)  # dá para ver de longe
-                    assert dressed != bare
+                    looks = {}
+                    for rarity in ("incomum", "raro", "epico", "lendario"):
+                        item = {"kind": kind, "shape": shape, "rarity": rarity, "level": 1, "element": "mare", "seed": 0}
+                        looks[rarity] = petart.sprite(5, "brasa", stage, poses=("idle",), body=body,
+                                                      gear=pet._art(item))["frames"]["idle"][0]
+                    gear_px = {r: sum(ch in "ghij" for row in f for ch in row) for r, f in looks.items()}  # as cores do equipamento
+                    assert looks["incomum"] == bare  # o comum e o incomum não aparecem no corpo (ficam na Ficha e no baú)
+                    assert gear_px["raro"] >= 2 and looks["raro"] != bare, (body, stage, kind, shape, gear_px)  # a marquinha
+                    assert gear_px["epico"] >= 6 and gear_px["lendario"] >= 3, (body, stage, kind, shape, gear_px)  # dá para ver de longe
+                    assert len({tuple(looks[r]) for r in ("raro", "epico", "lendario")}) == 3  # cada raridade tem o seu desenho
     # o épico e o lendário brilham na cena
     epic = {"kind": "elmo", "shape": 0, "rarity": "epico", "level": 1, "element": "raio", "seed": 0}
     assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic))["aura"] == petgear.GEMS["raio"]
@@ -1949,7 +1953,11 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     own = next(s for s in view["stats"] if s["key"] == gift["stat"])
     assert gift["bonus"][0]["value"] == 10 and own["bonus"] == round(own["value"] * .10) > 0
     seed, body = row_of(con, pet_id)["seed"], state_of(con, pet_id)["body"]
-    assert view["sprite"]["frames"] != petart.sprite(seed, "neutro", "filhote", body=body)["frames"]  # ele aparece no corpo
+    plain = petart.sprite(seed, "neutro", "filhote", body=body)["frames"]
+    item = lambda rarity: {"kind": gift["kind"], "shape": gift["shape"], "rarity": rarity, "level": 1, "element": None, "seed": 0}  # noqa: E731
+    assert petart.sprite(seed, "neutro", "filhote", body=body, gear=pet._art(item("comum")))["frames"] == plain  # o comum não aparece no corpo
+    # do raro em diante, aparece (19/11/2026: o equipamento pela raridade)
+    assert petart.sprite(seed, "neutro", "filhote", body=body, gear=pet._art(item("epico")))["frames"] != plain
     # a pipeline pode trazer equipamento (aqui, sempre), do nível do tamanho dela
     monkeypatch.setattr(pet, "GEAR_FIND", 1.0)
     with con:

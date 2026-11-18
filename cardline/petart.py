@@ -1146,9 +1146,184 @@ def _mouth(sh: _Sheet, g: dict, at: dict, pose: str, frame: int, cx: float) -> N
 
 # --- o equipamento ---------------------------------------------------------------------------------
 
-def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, frame: int) -> None:
-    """O equipamento por cima do corpo e do rosto, grande o bastante para mudar o contorno dele: o tipo e o desenho (0 a
-    2); as cores vêm da paleta (`palette(gear=...)`)."""
+def _gear(sh: _Sheet, gear: tuple[str, int, int], at: dict, body: str, s: float, frame: int) -> None:
+    """O equipamento no corpo, pela raridade do item (19/11/2026, o dono: "o que precisa ser perceptível são itens de
+    raridade maior e eles precisam ter um visual mais único, mas vai haver momento onde vão tá com todos slot com essa
+    raridade"): o comum e o incomum não aparecem (ficam na Ficha e no baú); o raro é a marquinha, na cor do item, sem
+    mudar a forma; o épico é o detalhe que muda o contorno num ponto; o lendário é o visual único, em cor de joia e com
+    o brilho, feito para as seis peças conviverem sem esconder o corpo. As cores vêm da paleta (`palette(gear=...)`)."""
+    kind, shape, tier = gear
+    if tier <= 1:
+        return
+    if tier == 2:
+        _gear_raro(sh, kind, shape, at)
+    elif tier >= 4:
+        _gear_lendario(sh, kind, shape, at, body, s, frame)
+    else:
+        _gear_epico(sh, (kind, shape), at, body, s, frame)
+
+
+def _gear_raro(sh: _Sheet, kind: str, shape: int, at: dict) -> None:
+    """O item raro: a marquinha na cor dele, pintada sobre o corpo (só onde já há desenho), sem mudar a forma."""
+    top, half, hx = at["head"]
+    cx = round(hx)
+    eye, gap = at["eye"]
+    gap = at.get("gap", gap)
+    ew, eh = at.get("eye_w", 2), at.get("eye_h", 2)
+    paint = lambda r, c, col=GEAR: sh.filled(r, c) and sh.mark(r, c, col, over=True)  # noqa: E731
+    if kind == "elmo":  # a faixa no alto da cabeça, com a pedra no meio (ou as três pontinhas da coroa)
+        w = max(2, sh.half(top + 1, hx))
+        for c in range(cx - w, cx + w):
+            paint(top + 1, c, GEAR_L if c % 2 else GEAR)
+        paint(top + 1, cx - 1, GEM)
+        if shape == 2:
+            for c in (cx - w + 1, cx - 1, cx + w - 2):
+                paint(top, c, GEAR_L)
+    elif kind == "oculos":  # o aro fino sobre os olhos
+        left, right = cx - gap - ew, cx + gap
+        lenses = (left,) if at.get("cyclops") else ((right,) if shape == 2 else (left, right))
+        for col in lenses:
+            for c in range(col, col + ew):
+                paint(eye - eh, c, GEAR_L)
+            for r in range(eye - eh + 1, eye + 1):  # e os lados do aro, dentro do rosto
+                paint(r, col - 1, GEAR)
+                paint(r, col + ew, GEAR)
+            for r in range(eye - eh + 1, eye + 2):  # e a lente: o branco do olho na cor clara do item (todo olho tem)
+                for c in range(col, col + ew):
+                    if sh.ink[r][c] == WHITE:
+                        sh.mark(r, c, GEAR_L, over=True)
+    elif kind == "lenco":  # a faixa no pescoço, abaixo da boca (na primeira linha do corpo livre do rosto)
+        r0 = min(FLOOR - 3, max(at["neck"], (at.get("mouth") or 0) + 1))
+        for r in range(r0, FLOOR - 1):
+            free = [c for c in range(SIZE) if sh.part[r][c] in ("B", "C") and not sh.ink[r][c]]
+            if len(free) >= 2:
+                for c in free:
+                    paint(r, c, GEAR if c % 3 else GEAR_L)
+                break
+    elif kind == "amuleto":  # o pingente no peito: a pedra e o elo, nas duas primeiras casas do corpo em volta do peito
+        r = min(FLOOR - 3, max(at["neck"] + 3, at["chest"]))
+        done = 0
+        for rr, cc in ((r, cx - 1), (r - 1, cx - 1), (r, cx), (r + 1, cx - 1), (r - 1, cx), (r + 1, cx)):
+            if done < 2 and sh.filled(rr, cc) and sh.ink[rr][cc] not in (PUPIL, WHITE, SPARK):
+                sh.mark(rr, cc, GEM if done == 0 else GEAR_L, over=True)
+                done += 1
+    elif kind == "luvas":  # a mão na cor do item
+        for r, c in at.get("hands") or [at["side"]]:
+            for dr, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                for cc in (c + dc, SIZE - 1 - c - dc):
+                    paint(r + dr, cc)
+    elif kind == "botas":  # o pé na cor do item: a linha mais baixa do corpo (o fantasma flutua, e o pé dele é a ponta)
+        low = max((r for r in range(SIZE) if any(sh.part[r][c] is not None for c in range(SIZE))), default=FLOOR)
+        for c in range(SIZE):
+            if sh.part[low][c] is not None:
+                paint(low, c)
+
+
+def _gear_lendario(sh: _Sheet, kind: str, shape: int, at: dict, body: str, s: float, frame: int) -> None:
+    """O item lendário: o visual único, em cor de joia (`GEM`), com um elemento forte numa zona só de cada peça (a coroa
+    na cabeça, a lente nos olhos, a fita atrás, a joia na frente do peito, as mãos e os pés) e no máximo um brilho
+    (`SPARK`) por peça: as seis juntas compõem, não viram chuvisco, e o bicho continua à vista."""
+    top, half, hx = at["head"]
+    cx = round(hx)
+    eye, gap = at["eye"]
+    gap = at.get("gap", gap)
+    ew, eh = at.get("eye_w", 2), at.get("eye_h", 2)
+    w = max(2, half)
+    def light(r, c, col=GEM, over=False):  # um pixel da peça, só no vazio (ou por cima, com over) e longe da beira
+        if 2 <= r < SIZE - 1 and 2 <= c < SIZE - 2 and (over or not sh.filled(r, c)):
+            sh.set(r, c, "S", "G")
+            sh.mark(r, c, col, over=True)
+    if kind == "elmo":
+        band = [c for c in range(cx - w, cx + w) if sh.filled(top + 1, c)]
+        if shape == 0:  # o diadema: a faixa de ouro na testa e a pedra grande no meio
+            for c in band:
+                sh.mark(top + 1, c, GEAR_L, over=True)
+            light(top + 1, cx - 1, GEM, over=True)
+            light(top + 1, cx, GEM, over=True)
+            light(top, cx - 1, SPARK, over=True)
+        elif shape == 1:  # os chifres de joia, subindo dos lados da cabeça e curvando para fora
+            for side in (-1, 1):
+                c0 = cx - w if side < 0 else cx + w - 1
+                for dr, dc in ((-1, 0), (-2, 0), (-3, side)):
+                    light(top + dr, c0 + dc, GEM)
+                light(top - 4, c0 + side, GEAR_L)
+        else:  # a coroa: a faixa de ouro e as duas pontas de joia dos lados do enfeite
+            for c in band:
+                sh.mark(top + 1, c, GEAR_L, over=True)
+            for dc in (-w, w - 1):
+                light(top, cx + dc, GEM)
+                light(top - 1, cx + dc, GEM)
+            light(top - 2, cx - w, SPARK)
+    elif kind == "oculos":  # a lente de joia sobre o branco do olho, o aro de ouro em cima e um brilho
+        left, right = cx - gap - ew, cx + gap
+        lenses = (left,) if at.get("cyclops") else ((right,) if shape == 2 else (left, right))
+        for col in lenses:
+            for r in range(eye - eh + 1, eye + 2):
+                for c in range(col, col + ew):
+                    if sh.ink[r][c] == WHITE:
+                        sh.mark(r, c, GEM, over=True)
+            for c in range(col, col + ew):  # o aro de ouro em cima do olho, sempre (no calombo do sapo, ele sai um pixel)
+                light(eye - eh, c, GEAR_L, over=True)
+        sh.mark(eye - eh + 1, lenses[0], SPARK, over=True)
+        if shape == 1 and len(lenses) == 2:  # a viseira: a ponte de ouro ligando as duas lentes
+            for c in range(left + ew, right):
+                if sh.filled(eye - eh, c):
+                    sh.mark(eye - eh, c, GEAR_L, over=True)
+        elif shape == 2:  # o monóculo: a correntinha de ouro, por cima do corpo
+            light(eye + 2, right + ew, GEAR_L, over=True)
+            light(eye + 3, right + ew, GEAR_L, over=True)
+    elif kind == "lenco":
+        r = min(FLOOR - 3, max(at["neck"], (at.get("mouth") or 0) + 1))
+        for c in range(SIZE):  # a faixa de ouro no pescoço, com a pedra no meio
+            if sh.part[r][c] in ("B", "C") and not sh.ink[r][c]:
+                sh.mark(r, c, GEAR_L, over=True)
+        light(r, cx - 1, GEM, over=True)
+        cols = [c for c in range(SIZE) if sh.part[r][c] is not None]
+        if cols:
+            end = max(cols) + 1
+            if shape == 2:  # o manto de joia: a barra curta dos dois lados
+                for k in range(3):
+                    light(r + 1 + k, min(cols) - 1, GEM)
+                    light(r + 1 + k, end, GEM)
+            else:  # a estola: uma fita de joia que esvoaça para trás (o lado da cauda), a cada quadro
+                wave = frame % 2
+                path = ((0, 0), (1, 1), (2, 1 + wave), (3, 2)) if shape == 0 else ((1, 0), (2, 1), (3, 1 + wave), (4, 1 + wave))
+                for k, (dr, dc) in enumerate(path):
+                    light(r + dr, end + dc, GEAR_L if k == len(path) - 1 else GEM)
+    elif kind == "amuleto":  # a joia que flutua na frente do peito, subindo e descendo
+        r = min(FLOOR - 4, max(at["neck"] + 2, at["chest"])) - frame % 2
+        size = 3 if shape == 1 else 2
+        for dr in range(size):
+            for dc in range(size):
+                if size == 3 and (dr, dc) in ((0, 0), (0, 2), (2, 0), (2, 2)):
+                    continue  # o losango
+                light(r + dr, cx - size // 2 - (size == 2) + dc, GEM, over=True)
+        light(r, cx - 1, SPARK, over=True)
+        if shape == 2:  # a medalha: a moldura de ouro dos lados
+            light(r, cx - 2, GEAR_L, over=True)
+            light(r, cx + 1, GEAR_L, over=True)
+    elif kind == "luvas":  # as mãos de joia: o punho de 2×2 na cor da pedra (a manopla ganha a ponta de ouro)
+        for r, c in at.get("hands") or [at["side"]]:
+            for dr, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                for cc in (c + dc, SIZE - 1 - c - dc):
+                    light(r + dr, cc, GEM, over=True)
+            if shape == 2:
+                light(r - 1, c, GEAR_L)
+                light(r - 1, SIZE - 1 - c, GEAR_L)
+    elif kind == "botas":  # os pés na cor da joia e a asinha de ouro no tornozelo
+        for c in range(SIZE):
+            if sh.part[FLOOR][c] is not None:
+                sh.mark(FLOOR, c, GEM, over=True)
+        for r, c in at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]:
+            for side, col in ((-1, c - 1), (1, SIZE - c)):
+                light(FLOOR - 1, col, GEAR_L)
+                if shape != 1:
+                    light(FLOOR - 2, col + side, GEAR_L)
+
+
+def _gear_epico(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, frame: int) -> None:
+    """O item épico: o detalhe que muda o contorno num ponto (a calota do elmo, a meia-armação, a faixa, o pingente, o
+    punho, a bota), no material do item."""
     kind, shape = gear
     top, half, hx = at["head"]
     cx = round(hx)
@@ -1979,11 +2154,13 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         at = BUILDERS[body](sh, g, s, squash, step, forms)
     if age >= 1 and ("fat" in life or "thin" in life):
         _weight(sh, "fat" in life, at)
-    kinds = {k: sh_ for k, sh_ in gear}
-    helmet = kinds.get("elmo") in (0, 1) or hat in ("bone", "gorro", "festa", "cartola", "bruxa", "explorador")  # o elmo e o chapéu cobrem o alto da cabeça
+    kinds = {k: sh_ for k, sh_, tier_ in gear if tier_ >= 2}  # o que aparece no corpo: do raro em diante (19/11/2026)
+    tiers = {k: tier_ for k, sh_, tier_ in gear}
+    covers = kinds.get("elmo") in (0, 1) and tiers.get("elmo") == 3  # o elmo épico cobre o alto; o raro e o lendário, não
+    helmet = covers or hat in ("bone", "gorro", "festa", "cartola", "bruxa", "explorador")  # o elmo e o chapéu cobrem o alto da cabeça
     ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
     if not helmet:
-        _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s, grand=tier >= 3)
+        _ornament(sh, element, "topete" if covers else ears, at, body, s, grand=tier >= 3)
     tail = "longa" if "destreza" in forms else (g["tail"] if age >= 2 else "nenhuma")
     if body in ("bolota", "anfibio", "fantasma", "serpente", "inseto") and "luvas" in kinds and not at.get("hands"):
         at["hands"] = []  # sem braços: as luvas trazem os braços junto
@@ -2028,7 +2205,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     if hat and kinds.get("elmo") is None:  # o elmo, quando ele usa, fica no lugar do chapéu
         _hat(sh, hat, at)
     for item in gear:
-        _gear(sh, item, at, body, s, index)
+        if item[2] >= 2:
+            _gear(sh, item, at, body, s, index)
     for r in range(SIZE):  # a beira vazia: o que passou (a capa e o lenço, um pixel além do corpo mais largo) sai dali
         for c in range(SIZE):
             if (r < 2 or c < 2 or c >= SIZE - 2) and sh.part[r][c] is not None:
@@ -2051,15 +2229,25 @@ def _key(d: dict | None) -> tuple[str, ...]:
     return tuple(sorted(k if v is True else f"{k}:{v}" for k, v in (d or {}).items() if v is not None and v is not False))
 
 
-def _gear_key(gear) -> tuple[tuple[str, int], ...]:
-    """O equipamento como chave do desenho: (tipo, desenho). Aceita um item de gear.py ou a tupla pronta."""
+def _gear_tier(rarity) -> int:
+    """As estrelas de um item (0 comum a 4 lendário); sem a raridade, o desenho do épico (o de sempre)."""
+    if isinstance(rarity, int):
+        return max(0, min(4, rarity))
+    return RARITY_TIER.get(rarity, 3) if rarity else 3
+
+
+def _gear_key(gear) -> tuple[tuple[str, int, int], ...]:
+    """O equipamento como chave do desenho: (tipo, desenho, estrelas). Aceita um item de gear.py ou as tuplas prontas
+    ((tipo, desenho) ou (tipo, desenho, raridade))."""
     if not gear:
         return ()
     if isinstance(gear, dict):
-        if gear.get("kinds"):  # os itens vestidos (um de cada tipo), na ordem do corpo
-            return tuple((k, int(sh) % 3) for k, sh in gear["kinds"] if k in GEAR_KINDS)
-        return ((gear["kind"], int(gear.get("shape", 0)) % 3),) if gear.get("kind") in GEAR_KINDS else ()
-    return tuple((k, int(sh) % 3) for k, sh in gear if k in GEAR_KINDS)
+        if gear.get("kinds"):  # os itens vestidos (um de cada tipo), na ordem do corpo, cada um com a raridade dele
+            return tuple((k, int(sh) % 3, _gear_tier(rest[0] if rest else gear.get("rarity"))) for k, sh, *rest in gear["kinds"]
+                         if k in GEAR_KINDS)
+        return (((gear["kind"], int(gear.get("shape", 0)) % 3, _gear_tier(gear.get("rarity"))),)
+                if gear.get("kind") in GEAR_KINDS else ())
+    return tuple((k, int(sh) % 3, _gear_tier(rest[0] if rest else None)) for k, sh, *rest in gear if k in GEAR_KINDS)
 
 
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,

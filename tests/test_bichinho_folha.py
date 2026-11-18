@@ -68,7 +68,12 @@ def test_each_star_changes_the_look_and_the_body_still_reads(folha):
 
 def test_the_full_gear_does_not_swallow_the_body(folha):
     """O equipamento completo não engole o bichinho (19/11/2026): antes, as seis peças pintavam de 56% a 76% do miolo de
-    metal, e o corpo se lia debaixo delas em 66%. O padrão é a metade no máximo, e o corpo na régua da massa."""
-    eq = folha.equipamento(seeds=10)
-    assert max(eq["metal"].values()) <= .55 and sum(eq["metal"].values()) / len(eq["metal"]) <= .5, eq
-    assert eq["corpo"] >= .8, eq
+    metal, e o corpo se lia debaixo delas em 66%. Pela raridade: o raro é a marquinha, o épico o detalhe, e o lendário o
+    visual único, quase todo em volta do corpo; com as seis de qualquer raridade, o corpo segue na régua da massa."""
+    tops = {"raro": .3, "epico": .55, "lendario": .4}
+    for rarity, top in tops.items():
+        eq = folha.equipamento(seeds=10, rarity=rarity)
+        assert max(eq["metal"].values()) <= top, (rarity, eq)
+        assert eq["corpo"] >= .8, (rarity, eq)
+    plain = folha.equipamento(seeds=4, rarity="incomum")
+    assert max(plain["metal"].values()) == 0  # o comum e o incomum não aparecem no corpo

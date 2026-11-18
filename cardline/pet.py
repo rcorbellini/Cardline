@@ -2110,8 +2110,8 @@ def _art(item) -> dict | None:
     if not items:
         return None
     top = petgear.best(items)
-    return {"kind": top["kind"], "shape": top["shape"], "kinds": [[i["kind"], i["shape"]] for i in items],
-            "colors": petgear.colors(top), "rarity": top["rarity"]}
+    return {"kind": top["kind"], "shape": top["shape"], "kinds": [[i["kind"], i["shape"], i["rarity"]] for i in items],
+            "colors": petgear.colors(top), "rarity": top["rarity"]}  # a raridade de cada um decide como ele aparece no corpo
 
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:

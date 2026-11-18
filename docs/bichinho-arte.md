@@ -124,15 +124,21 @@ marcada como **proposta**.
   silhueta sem os traços finos, contra os moldes do comum: de 84% a 94%), e dois lendários do mesmo corpo e elemento se
   distinguem mais que dois comuns (72% contra 61%).
 - **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha.
-- **O equipamento é um detalhe forte, não uma cobertura** (19/11/2026; antes, as seis peças pintavam de 56% a 76% do
-  miolo de metal, e o bichinho de quem joga há mais tempo parecia um robô ou um baú). Cada peça muda o contorno num ponto
-  e deixa o corpo à vista: o elmo e o gorro são a calota do alto da cabeça (duas linhas), a coroa é a faixa e as pontas,
-  os óculos são a meia-armação (o aro de cima e a lente na cor da pedra sobre o branco do olho), a viseira vai de um olho
-  ao outro, o lenço é uma faixa abaixo da boca, a capa é a capinha até a cintura (a que abria até o chão fazia um sino e
-  escondia as pernas), as luvas são o punho de 2×2 na mão e as botas pintam o pé (sem a ponta para fora, que alargava a
-  base). Um teste exige pelo menos seis pixels de cada peça em todo corpo; outro, que o conjunto completo pinte no
-  máximo metade do miolo e que o corpo continue na régua da massa debaixo dele (`bichinho_folha.py --modo regua`: de
-  37% a 50% do miolo, e o corpo se lê em 92%).
+- **O equipamento aparece pela raridade do item** (o dono, 19/11/2026: "o que precisa ser perceptível são itens de
+  raridade maior e eles precisam ter um visual mais único, mas vai haver momento onde vão tá com todos slot com essa
+  raridade"; antes, as seis peças pintavam de 56% a 76% do miolo de metal, e o bichinho de quem joga há mais tempo
+  parecia um robô ou um baú). Cada item leva a raridade dele até o desenho (`pet._art`, `petart._gear`):
+  | Raridade do item | No corpo |
+  |---|---|
+  | comum e incomum | nada: ficam na Ficha e no baú (o chapéu comprado aparece no lugar do elmo) |
+  | raro | a marquinha na cor do item, sobre o corpo, sem mudar a forma (`_gear_raro`): a faixa no alto da cabeça, o aro e a lente nos olhos, a faixa no pescoço, o pingente, a mão e o pé |
+  | épico | o detalhe que muda o contorno num ponto (`_gear_epico`): a calota do elmo, a meia-armação, a faixa e a capinha, o pingente, o punho, a bota |
+  | lendário | o visual único, em cor de joia (`_gear_lendario`): o diadema, os chifres ou a coroa de joia, o olhar de joia, a estola que esvoaça, a joia que flutua na frente do peito, as mãos de joia e as asinhas nos pés |
+  O lendário tem um elemento forte numa zona só de cada peça e no máximo um brilho por peça: seis brilhos espalhados
+  viraram chuvisco (testado e corrigido). Com as seis peças de uma raridade (`bichinho_folha.py --modo regua`): as
+  raras pintam de 15% a 25% do miolo, as épicas de 37% a 50% e as lendárias de 19% a 28%, quase todas em volta do corpo,
+  e o corpo se lê debaixo delas em 86% a 95%. O elmo raro e o lendário não cobrem a cabeça: as orelhas e o enfeite do
+  elemento ficam à vista.
 - **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
 - **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
