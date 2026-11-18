@@ -214,7 +214,8 @@ As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PN
 ### Os problemas conhecidos, por prioridade (a conferência de 18/11/2026)
 
 Saiu das folhas de todos os modos, da vitrine inteira e da aba com um bichinho de verdade (Pico, veterano de raio e
-sombra, em 390 e 1200 px). A ordem é o quanto atrapalha quem joga, e dentro de cada item a correção vai da mais
+sombra, em 390 e 1200 px, com o Cuidar, a Ficha, os Lugares e o Treino abertos), mais a leitura dos efeitos que o
+servidor manda (`fx` no `pet.py`) contra os que a página desenha (`PET_FX`). A ordem é o quanto atrapalha quem joga, e dentro de cada item a correção vai da mais
 barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele com o antes e o depois.
 
 **Prioridade 1: o que quem joga sente agora**
@@ -242,37 +243,83 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
    o olho com o claro em volta e o brilho (`petart.POSES`, `_face`, `_mouth`); a pele pontilhada mais calma perto do
    rosto, para não brigar com a expressão.
 
-**Prioridade 2: a coerência do estilo**
+**Prioridade 2: o que ainda não tem arte nem animação** (pedido do dono, 18/11/2026: "muita coisa não tem arte
+associada ainda, ou temos muita oportunidade de ter animações em determinadas ações que não tem e temos muita coisa na
+Hud que poderiam virar elementos visuais incorporado a área do jogo")
 
-5. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
+A prioridade 1 conserta o que existe; esta preenche o que falta. Os itens 5 e 6 dão o maior retorno pelo custo. O
+item 8 vem depois do item 1, porque cada coisa nova na cena piora a leitura do bichinho enquanto ela estiver cheia.
+
+5. **Os momentos grandes passam sem cena.** Crescer de fase (filhote, jovem, adulto, veterano), ganhar a forma nova e
+   trocar o segundo elemento são as maiores mudanças no desenho dele, e a cena não mostra nada: só a subida de nível
+   tem as estrelas (`app.js:4432`) e o nome embaixo (`petBanner`). Proposta: a mesma moldura do ovo (`petReveal`), com
+   o brilho na cor do elemento, a silhueta piscando entre a velha e a nova, o clarão e a pose feliz. Sem tremor (o
+   tremor é só do poder e do combo).
+6. **Ações que respondem só com texto.** O servidor manda o efeito, e a cena não tem o desenho dele: dormir
+   (`fx: dormir`), viajar e a expedição (`fx: ir`: ele some e depois reaparece entrando pela borda) e comprar na feira
+   (`fx: comprar`). O `PET_FX` tem dez cenas (`app.js:3356`). Outras nove ações usam a mesma cena genérica do vestir:
+   forjar (o acerto e a falha saem iguais), a estrela, o cubo, elevar, trocar o efeito, o ferreiro, girar a máquina,
+   arrumar o rancho e o estilo. Proposta, da mais barata à mais cara: dormir com o "z" e a luz baixando; a partida com
+   a trouxinha e a poeira; a compra com a moeda saindo e o pacote chegando; a forja com a bigorna e as faíscas (a
+   falha com a fumaça); o cubo com as três peças virando uma.
+7. **Telas sem desenho.**
+   - A Ficha não tem o retrato dele: é a ficha de um personagem sem o personagem. Proposta: o retrato grande no alto
+     (o sprite ampliado um número inteiro de vezes), com o equipamento no corpo.
+   - Os Recursos (a mochila, `petResourcesHtml`, `app.js:1286`) são só texto: cada recurso pede o ícone de 12×12 no
+     estilo das comidas.
+   - A comida aparece pequena na lista (12 px vezes 2 numa caixa de quase 100 px): 3 ou 4 vezes enche a caixa sem
+     quebrar o pixel.
+   - Os sinais de fonte no meio do pixel: ✦ e ◆ no item único e no conjunto, ★ na raridade e ▲▼ no que a cabeça
+     aprendeu. Viram os ícones de pixel de uma cor (`petIcon`).
+   - O diário e "O que aconteceu" são uma lista de frases ("passou do nível 1.190…"). O ícone de cada tipo de
+     acontecimento ajuda a passar o olho.
+8. **A HUD que pode virar cena** (depois do item 1). Faz sentido onde o desenho substitui um texto, e não onde se soma
+   a ele:
+   - **A fome, a alegria, a energia e a saúde:** o corpo e o lugar contam. Ele fica magrinho, com olheira, pálido ou
+     sujo, e o comedouro do rancho fica vazio. O balão já faz um pouco disso (`app.js:4443`). As barras ficam, mais
+     discretas, porque a cor e o desenho não podem ser a única pista e o leitor de tela não lê o canvas.
+   - **As moedas:** o monstrinho que cai solta a moeda, que voa até a pílula do topo. Hoje só o número muda.
+   - **"Enquanto você estava fora…":** o que a defesa rendeu fica no chão da cena (moedas, cápsula, comida), para tocar
+     e recolher, com a frase mantida para o leitor de tela.
+   - **O talento novo e a escolha única:** um "!" no balão em cima dele, que abre a Ficha. Hoje é um link embaixo das
+     barras.
+   - **As vidas da defesa:** já estão em pixel em cima da casa (`app.js:4269`). Quando a casa mostrar o dano
+     (rachaduras, a porta torta), a pílula "14 vidas" fica só com o nível.
+   - **Os troféus:** a estante do rancho, com uma peça por troféu.
+   - **Fica como está:** o relógio, o nome do lugar e os números das forças e da experiência. São leitura rápida, e a
+     cena de 108 px de altura não comporta mais nada.
+
+**Prioridade 3: a coerência do estilo**
+
+9. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
    esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
    cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
    múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o
    `petVol` nos corpos de `PET_MON`; a cor do lugar no corpo da espécie, e não só na peça.
-6. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
+10. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
    cinco talentos são o mesmo círculo concêntrico (`PET_SKILL_ICONS`, `app.js:4829`). Fere a regra de silhuetas
    diferentes no mesmo conjunto. Barato.
-7. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
+11. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
    épico são poucos pixels. A cor ainda mora em três lugares com tons diferentes (`petart.GLOWS`, `petart.py:69`, mais
    escuro; `PET_RARITY_GLOW`, `app.js:5777`, e `PET_CAPSULE_GLOW`, `app.js:5594`, iguais entre si). Correção: uma
    fonte só e a marca de cada estrela maior.
-8. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
+12. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
    botas não se leem, e o lenço parece uma tigela. As comidas (`PET_FOODS`) são o modelo: contorno, luz e cor do
    material.
-9. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
+13. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
-10. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
+14. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
     (`6421`), o devorador-rei é um disco com um retângulo (`6444`), o golem tem a sombra de travesseiro em cada bola e
     os tentáculos do kraken saem soltos do corpo.
 
-**Prioridade 3: o acabamento e a dívida**
+**Prioridade 4: o acabamento e a dívida**
 
-11. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
+15. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
     chiado na cena que anda. O Vale está bom.
-12. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
+16. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
     quadrúpede e da bolota na direita (a folha aponta).
-13. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
-14. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
+17. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
+18. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
 
 ## 10. Como esta bíblia se mantém
 
