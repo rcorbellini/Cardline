@@ -339,8 +339,14 @@ JOBS = {  # o ofício pelo elemento: o nome, o que rende por dia (a chave e quan
 MEAL_FOODS = ("biscoito", "pimenta", "alga", "fruta", "mel", "amora", "castanha")  # o que o morador come (nunca o raro, o remédio ou o pique)
 
 
-def resident_slots(found: int) -> int:
-    return min(RESIDENTS_MAX, RESIDENTS + slots(found) - SLOTS)
+def resident_slots(found: int, bonus: int = 0) -> int:
+    """As vagas de morador: 3, mais uma por lugar a mais do rancho, até 5; o Monstrodex em 75% dá mais uma (`bonus`)."""
+    return min(RESIDENTS_MAX + bonus, RESIDENTS + slots(found) - SLOTS + bonus)
+
+
+def _dex_bonus(con: sqlite3.Connection, user_id: int) -> int:
+    from . import petdex
+    return int(petdex.has(con, user_id, "vaga"))
 
 
 def residents(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
@@ -364,7 +370,7 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
         raise LookupError("Esse monstrinho não está na reserva.")
     state = json.loads(row["state"])
     if on:
-        room = resident_slots(len(owned(con, user_id)))
+        room = resident_slots(len(owned(con, user_id)), _dex_bonus(con, user_id))
         if len(residents(con, user_id)) >= room:
             raise ValueError(f"O rancho tem {room} vagas de morador agora: o rancho com mais lugares abre mais.")
         state["job"] = {"at": now, "acc": 0.0, "xp": 0.0}
@@ -454,5 +460,5 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
     free = [{"id": r["id"], "name": r["name"], "job": job_text(r["element"])} for r in con.execute(
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]
-    return {"list": rows, "room": resident_slots(len(owned(con, user_id))), "max": RESIDENTS_MAX, "free": free,
+    return {"list": rows, "room": resident_slots(len(owned(con, user_id)), _dex_bonus(con, user_id)), "max": RESIDENTS_MAX + _dex_bonus(con, user_id), "free": free,
             "cap": max(1, pet.level_of(state["xp"]) - RES_GAP), "xp_day": RES_XP}

@@ -2446,6 +2446,24 @@ sinergia, por exemplo dar experiência, mesmo que devagar, para eles".
   - As ervas, a horta e o pomar: trabalham mais depressa.
   - O item de cada elemento: o morador daquele elemento rende 50% a 100% mais.
 
+## O Monstrodex (17/11/2026)
+
+O dono: "e o álbum dos monstrinhos, como funciona? Poderíamos ter algo como um Pokédex". O código está em `petdex.py`.
+
+- **As espécies:** o corpo (9) e o elemento (os 6 e o sem elemento) dão 63. A espécie é **vista** quando um bichinho
+  dela está numa conta que a pessoa vê, e **criada** quando ela teve um dela, em qualquer tempo.
+- **A pesquisa** (1 a 5, como o Pokémon Legends: Arceus): criar, jovem, adulto, veterano, e a forma rara ou o
+  brilhante.
+- **Os marcos**, pelas criadas, pagos uma vez (`pet_mats`, `dex:<marco>`):
+  - 25%: 10 cristais;
+  - 50%: 5 cápsulas;
+  - 75%: uma vaga a mais de morador;
+  - 100%: o amuleto brilhante, uma segunda chance de brilhante no gacha das pipelines.
+- **A página:** a aba Mais → Álbum mostra a grade (uma linha por corpo, uma coluna por elemento), com o desenho só das
+  criadas, e embaixo as formas raras de sempre.
+- **Ficou para depois:** os monstrinhos selvagens da defesa no registro, o progresso no perfil e no feed, e as espécies
+  novas com o calendário das cartas.
+
 ## Em aberto (do dono)
 
 

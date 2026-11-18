@@ -98,8 +98,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
   defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
-  o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) e `petshop.py` (a feira que cresce: o nível das barracas, a
-  encomenda, a pedra e a aposta do ferreiro). Os mini jogos, os
+  o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a
+  encomenda, a pedra e a aposta do ferreiro) e `petdex.py` (o Monstrodex: as 63 espécies, a pesquisa e os marcos). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;

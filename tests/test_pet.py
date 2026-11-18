@@ -3336,3 +3336,32 @@ def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(setti
     # tirar do rancho: volta a só esperar
     pet.act(con, boss.id, "morador", f"tirar:{forja}", now=T0 + 10 * DAY)
     assert [r["id"] for r in petranch.residents(con, boss.id)] == [pesca]
+
+
+def test_the_monstrodex_counts_species_research_and_pays_milestones_once(settings, people, monkeypatch):
+    """O Monstrodex (17/11/2026): 63 espécies (o corpo e o elemento), criadas e vistas, com a pesquisa de 1 a 5; os marcos
+    pagam uma vez (25%: cristais; 50%: cápsulas; 75%: uma vaga de morador; 100%: o amuleto brilhante)."""
+    from cardline import petdex, petranch
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    view = pet.view(con, boss.id, boss, now=T0 + 1)["dex"]
+    assert view["total"] == 63 == len(view["species"]) and view["made"] == 1
+    made = next(x for x in view["species"] if x["rank"])
+    assert made["rank"] == 1 and made["sprite"]["frames"]
+    # a pesquisa sobe com a fase e chega a 5 com o brilhante
+    patch_state(con, pid, xp=pet.xp_for(35), shiny=True)
+    assert max(petdex.research(con, boss.id).values()) == 5
+    # os marcos: com 16 espécies (25%), os cristais, uma vez só
+    monkeypatch.setattr(petdex, "research", lambda con, uid: {f"x{i}": 1 for i in range(16)})
+    before = petgear.mats(con, boss.id)["cristal"]
+    pet.view(con, boss.id, boss, now=T0 + 2)
+    pet.view(con, boss.id, boss, now=T0 + 3)
+    assert petgear.mats(con, boss.id)["cristal"] == before + 10
+    # com 48 (75%), as cápsulas e a vaga a mais de morador
+    monkeypatch.setattr(petdex, "research", lambda con, uid: {f"x{i}": 1 for i in range(48)})
+    caps = state_of(con, pid).get("capsules", 0)
+    pet.view(con, boss.id, boss, now=T0 + 4)
+    assert state_of(con, pid)["capsules"] == caps + 5 and petdex.has(con, boss.id, "vaga")
+    assert petranch.residents_view(con, boss.id, state_of(con, pid))["room"] == petranch.RESIDENTS + 1
+    assert not petdex.has(con, boss.id, "amuleto")

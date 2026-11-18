@@ -3332,3 +3332,12 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .petshoplevel .btn { justify-self: start; }
 .petshopform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
 .petshopform select { min-width: 0; flex: 1 1 140px; }
+
+/* o Monstrodex (17/11/2026): as 63 espécies numa grade de 7 (os elementos), uma linha por corpo */
+.petdex { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.petdexcell { display: grid; justify-items: center; gap: 1px; padding: 3px 0; border-radius: 10px; background: var(--panel); min-width: 0; }
+.petdexcell .petmini { width: 36px; height: 36px; }
+.petdexcell small { font-size: 9px; color: var(--uniq); line-height: 1; }
+.petdexghost { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; font-weight: 700; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); opacity: .5; }
+.petdexcell.seen .petdexghost { opacity: 1; }

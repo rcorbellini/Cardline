@@ -5660,6 +5660,22 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p></details></section>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
+function petDexHtml(d) {  // o Monstrodex: as 63 espécies (o corpo e o elemento), vistas e criadas, a pesquisa de cada uma e os marcos
+  const X = d.dex;
+  if (!X) return '';
+  const cell = x => {
+    const color = (PET_EL[x.element] || ['#3a3a3a', '#7a7a7a'])[1];
+    const label = x.rank ? `${x.body} ${x.of}: pesquisa ${x.rank} de ${X.max_rank}` : x.seen ? `${x.body} ${x.of}: visto` : 'Ainda não visto';
+    return `<li class="petdexcell${x.rank ? ' made' : x.seen ? ' seen' : ''}" title="${esc(label)}" aria-label="${esc(label)}">
+      ${x.rank ? petImg(x.sprite) : `<span class="petdexghost" style="--c:${color}">${x.seen ? '?' : ''}</span>`}
+      ${x.rank ? `<small>${'★'.repeat(x.rank)}</small>` : ''}</li>`;
+  };
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Monstrodex</h3><span class="kindchip">${nint(X.made)} de ${nint(X.total)}</span></div>
+    <p class="kvnote">${nint(X.made)} espécies criadas (${nint(X.pct)}%) e ${nint(X.seen)} vistas. Cada espécie é um corpo com um elemento; as estrelas são a pesquisa: criar, jovem, adulto, veterano e a forma rara ou o brilhante.</p>
+    <ul class="petdex">${X.species.map(cell).join('')}</ul>
+    ${kvHead('Marcos')}<ul class="petfoodtext">${X.milestones.map(m => `<li${m.done ? '' : ' class="muted"'}><b>${nint(m.need)}%:</b> ${esc(m.text)}${m.done ? ' ✓' : ''}</li>`).join('')}</ul>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma espécie é vista quando um bichinho dela está numa conta que você vê, e criada quando você teve um dela, em qualquer tempo. Os marcos contam as criadas e pagam uma vez. O gacha das pipelines é o jeito de encontrar espécies novas: as cartas decidem o corpo e o elemento.</p></details></section>`;
+}
 function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
   const a = d.album;
   if (!a) return '';
@@ -5934,7 +5950,7 @@ function renderPet() {
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? ''
     : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
-    : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) : sub === 'album' ? petAlbumHtml(d) || petEmptyHtml('Álbum', 'Nenhuma forma rara ainda.')
+    : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) : sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.'))
       : sub === 'salao' ? petHallHtml(d) || petEmptyHtml('Salão', 'Ninguém no salão ainda: aqui ficam os que morreram e os aposentados.') : petDiaryHtml(d))
     : petDiaryHtml(d, 6));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));

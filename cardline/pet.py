@@ -46,7 +46,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petdex, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1689,6 +1689,8 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
         sp = species(con, cards)
         pool = len(rows) - len(cards)
     rarity, shine = _roll(pool, sp["rare"]) if run_id is not None else ("comum", False)  # o ovo do rancho não tem sorte
+    if run_id is not None and not shine and petdex.has(con, user_id, "amuleto"):  # o amuleto brilhante (Monstrodex completo): outra chance
+        shine = secrets.SystemRandom().random() < shiny_odds(pool, sp["rare"])
     info = MON_RARITIES[rarity]
     stats = {k: round(v * info["boost"]) for k, v in sp["stats"].items()}
     state = _fresh(stats, now, sp["seed"], sp["aff"], petart.body_of(sp["seed"], sp["element"]))
@@ -2373,7 +2375,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         row = None
     hall = _hall(con, owner_id, now)
     gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX,
-             "legacy": petlegacy.view(con, owner_id)} if mine else {}
+             "legacy": petlegacy.view(con, owner_id), "dex": petdex.view(con, viewer)} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)
         return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [], "album": album(con, owner_id) if mine else None,
@@ -2386,6 +2388,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
             moved |= petranch.work(con, row, state, now)  # os moradores do rancho trabalham
+            moved |= petdex.settle(con, row, state, now)  # os marcos do Monstrodex
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
