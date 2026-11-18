@@ -9,12 +9,21 @@ com o nome embaixo, e a saída de texto aponta os problemas que dá para medir. 
     uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo silhuetas          # o teste da silhueta
     uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo sementes --corpo golem  # a variedade de uma espécie
     uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo raridades --fundo vulcao
+    uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua              # as réguas das silhuetas e da beira
 
 A conferência (em cada quadro):
 - **solto:** pixel sem vizinho nenhum (nos quatro lados): vira sujeira quando a cena anda;
 - **borda:** desenho na linha ou coluna da beira do quadro: o contorno corta, ou o próximo item não cabe;
 - **cores:** quantas cores da paleta o quadro usa (o teto do 16 bits daqui é a paleta de petart.COLORS);
 - **silhuetas parecidas:** dois corpos diferentes com mais de 80% da silhueta em comum (o corpo deixa de se ler de longe).
+
+As réguas (`--modo regua`, 19/11/2026; o padrão está na bíblia de arte, seção 2): cada corpo pintado de preto em muitas
+sementes e elementos, e cada silhueta vai para o molde (a média) do corpo mais parecido. Acertar o próprio corpo é a
+silhueta se ler:
+- **a forma:** a silhueta recortada no contorno e reduzida a 8×8 (a forma, sem o tamanho), em cada fase;
+- **de relance:** a silhueta inteira reduzida a 6×6 (o que o olho pega de longe; no filhote, o corpo cabe em 2×2 blocos
+  e a régua não vale);
+- **a beira:** nenhum quadro (corpo, fase, semente, elemento, pose) encosta na linha ou na coluna da beira.
 """
 
 from __future__ import annotations
@@ -24,6 +33,7 @@ import itertools
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -70,6 +80,47 @@ def check(name: str, rows: list[str]) -> list[str]:
     return out
 
 
+def _shape8(m: np.ndarray) -> np.ndarray:
+    """A forma, sem o tamanho: a silhueta recortada no contorno, num quadrado do lado maior (o pé no chão, no meio),
+    reduzida a 8×8."""
+    rows, cols = np.where(m)
+    r0, r1, c0, c1 = rows.min(), rows.max() + 1, cols.min(), cols.max() + 1
+    side = max(r1 - r0, c1 - c0)
+    sq = np.zeros((side, side), dtype=np.uint8)
+    oy, ox = side - (r1 - r0), (side - (c1 - c0)) // 2
+    sq[oy:, ox:ox + c1 - c0] = m[r0:r1, c0:c1] * 255
+    return np.asarray(Image.fromarray(sq).resize((8, 8), Image.BOX), dtype=np.float32) / 255
+
+
+def regua(stage: str, seeds: int = 40, glance: bool = False) -> dict[str, float]:
+    """A parte das silhuetas de cada corpo que cai no molde do próprio corpo (a forma, ou de relance em 6×6)."""
+    def shape(body: str, n: int) -> np.ndarray:
+        rows = petart.frame(n * 7 + 3, ELEMENTS[n % len(ELEMENTS)], stage, None, "idle", 0, body=body)
+        m = np.array([[ch != "." for ch in row] for row in rows])
+        return m.reshape(6, 4, 6, 4).mean((1, 3)) if glance else _shape8(m)
+    shapes = {b: np.array([shape(b, n) for n in range(seeds)]) for b in petart.BODIES}
+    molds = {b: v.mean(0) for b, v in shapes.items()}
+    names = list(petart.BODIES)
+    out = {}
+    for b, v in shapes.items():
+        dist = np.stack([((v - molds[o]) ** 2).sum((1, 2)) for o in names], 1)
+        out[b] = float((dist.argmin(1) == names.index(b)).mean())
+    return out
+
+
+def beira(seeds: int = 60, poses: tuple[str, ...] = ("idle", "walk", "happy", "attack")) -> tuple[int, dict]:
+    """Quantos quadros encostam na beira (o alto, a esquerda ou a direita), de cada corpo; e quantos quadros olhou."""
+    hits: dict[str, int] = {}
+    total = 0
+    for body, stage, n, el, pose in itertools.product(petart.BODIES, petart.STAGE_SCALE, range(seeds), ELEMENTS, poses):
+        for i in range(2 if pose in petart.TWO else 1):
+            rows = petart.frame(n * 7 + 3, el, stage, None, pose, i, body=body)
+            total += 1
+            if rows[0].strip(".") or any(r[0] != "." or r[-1] != "." for r in rows):
+                hits[body] = hits.get(body, 0) + 1
+    return total, hits
+
+
 def sheet(cells: list[tuple[str, Image.Image]], cols: int, scale: int) -> Image.Image:
     side, label = petart.SIZE * scale, 14
     rows = (len(cells) + cols - 1) // cols
@@ -96,6 +147,10 @@ def build(a) -> tuple[list[tuple[str, list[str], list[str]]], int]:
         for body, el in itertools.product(petart.BODIES, ELEMENTS):
             add(f"{body} {el}", a.semente, el, a.fase, body)
         return items, len(ELEMENTS)
+    if a.modo == "regua":  # as silhuetas de cada corpo nas quatro fases (a folha); as réguas vão no texto
+        for body, st in itertools.product(petart.BODIES, petart.STAGE_SCALE):
+            add(f"{body} {st}", a.semente, a.elemento, st, body)
+        return items, len(petart.STAGE_SCALE)
     if a.modo == "fases":
         for body, st in itertools.product(petart.BODIES, petart.STAGE_SCALE):
             add(f"{body} {st}", a.semente, a.elemento, st, body)
@@ -122,7 +177,7 @@ def build(a) -> tuple[list[tuple[str, list[str], list[str]]], int]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("saida", type=Path, help="a pasta do PNG (no scratchpad da sessão)")
-    p.add_argument("--modo", default="corpos", choices=("corpos", "fases", "poses", "silhuetas", "sementes", "raridades"))
+    p.add_argument("--modo", default="corpos", choices=("corpos", "fases", "poses", "silhuetas", "sementes", "raridades", "regua"))
     p.add_argument("--semente", type=int, default=42)
     p.add_argument("--elemento", default="brasa", choices=ELEMENTS)
     p.add_argument("--elemento2", choices=ELEMENTS)
@@ -137,7 +192,7 @@ def main() -> None:
     a = p.parse_args()
 
     items, cols = build(a)
-    silhouette = a.modo == "silhuetas"
+    silhouette = a.modo in ("silhuetas", "regua")
     cells = [(name, _cell(rows, pal, a.escala, "#f4f4f4" if silhouette else GROUNDS[a.fundo], silhouette)) for name, rows, pal in items]
     a.saida.mkdir(parents=True, exist_ok=True)
     path = a.saida / f"folha-{a.modo}-{a.elemento}-{a.fase}.png"
@@ -154,6 +209,13 @@ def main() -> None:
             if iou > .8:
                 problems.append(f"silhuetas parecidas: {b1} e {b2} ({iou:.0%} em comum)")
     print("\n".join(problems) if problems else "nenhum problema medido")
+    if a.modo == "regua":
+        for kind, stages in (("a forma (8×8)", tuple(petart.STAGE_SCALE)), ("de relance (6×6)", ("adulto", "veterano"))):
+            for st in stages:
+                acc = regua(st, glance=kind.startswith("de relance"))
+                print(f"{kind}, {st}: {np.mean(list(acc.values())):.0%}  " + "  ".join(f"{b} {v:.0%}" for b, v in acc.items()))
+        total, hits = beira()
+        print(f"a beira: {sum(hits.values())} de {total} quadros encostam" + (f" ({hits})" if hits else ""))
 
 
 if __name__ == "__main__":

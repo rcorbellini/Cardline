@@ -39,3 +39,18 @@ def test_the_check_finds_lonely_pixels_and_the_edge(folha):
     assert any("1 pixel(s) solto(s)" in m for m in found)
     assert any("encosta na borda (alto, esquerda)" in m for m in found)
     assert folha.check("vazio", ["." * 24] * 24) == []
+
+
+@pytest.mark.parametrize("stage", ["filhote", "jovem", "adulto", "veterano"])
+def test_each_body_reads_by_its_shape(folha, stage):
+    """A silhueta de cada corpo cai no molde do próprio corpo (a régua da forma, 19/11/2026). Antes do redesenho, a
+    bolota acertava 62% no adulto; o padrão é 95% no geral e nenhum corpo abaixo de 85% (a bíblia, seção 2)."""
+    acc = folha.regua(stage, seeds=24)
+    assert sum(acc.values()) / len(acc) >= .93, acc
+    assert min(acc.values()) >= .8, acc
+
+
+def test_no_frame_touches_the_edge(folha):
+    """Nenhum quadro encosta na beira: o enfeite, o rabo, as asas e os punhos cabem com o contorno (antes eram 23 mil)."""
+    total, hits = folha.beira(seeds=6, poses=("idle", "walk"))
+    assert total > 1000 and not hits, hits

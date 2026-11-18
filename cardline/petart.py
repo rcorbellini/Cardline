@@ -395,6 +395,10 @@ def _profile(g: dict, height: int, width: float) -> list[int]:
     return rows
 
 
+ROOM = 7  # as linhas livres em cima do corpo mais alto: a chama de 5 do enfeite, o contorno e a linha vazia da beira
+WIDE = CX - 3  # a meia largura máxima de um corpo: o contorno e a linha vazia da beira cabem dos lados
+
+
 def _feet(sh: _Sheet, at: list[tuple[int, int]], width: int, step: int, lift_rows: int = 1) -> None:
     """Os pés no chão: `at` é a coluna de fora de cada pé da esquerda; no passo, um deles sobe."""
     for i, (r, c) in enumerate(at):
@@ -407,95 +411,117 @@ def _feet(sh: _Sheet, at: list[tuple[int, int]], width: int, step: int, lift_row
 
 
 def _bolota(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    height = max(7, round((9 + 7 * g["tall"] + ("vida" in forms)) * s)) - squash
-    width = max(4.0, (5 + 3.6 * g["wide"] + ("forca" in forms) - .8 * ("destreza" in forms)) * s)
-    top = FLOOR - height
-    prof = _profile(g, height, width)
-    for i, h in enumerate(prof):
-        for c in range(CX - h, CX + h):
-            sh.set(top + i, c, "B")
-    foot = max(1, round(prof[-1] * .45))
+    """A bola (19/11/2026): redonda, tão alta quanto larga, em cima de dois pezinhos. A silhueta é um círculo."""
+    ry = min((FLOOR + 1 - ROOM) / 2, max(3.4, (5.6 + 1.6 * g["tall"] + .6 * ("vida" in forms)) * s)) - squash * .7
+    rx = min(WIDE - .5, max(3.6, ry * (1.0 + .12 * g["wide"]) + (.9 * ("forca" in forms) - .6 * ("destreza" in forms)) * s) + squash * .5)
+    cy = FLOOR - ry + .1
+    sh.oval(cy, CX, ry, rx, "B", fat=1.0)
+    foot = max(1, round(rx * .28))  # os pezinhos embaixo da bola, não dos lados: a silhueta segue um círculo
     _feet(sh, [(FLOOR, CX - foot - 2)], 2, step)
-    eye = top + max(1, round(height * (.27 + .14 * g["eye_y"])))
-    mid = top + height // 2
-    return {"head": (top, prof[0], CX), "eye": (eye, 1 + round(g["apart"] * max(0, prof[eye - top] - 4) * .6)),
-            "mouth": eye + 3, "neck": min(FLOOR - 2, eye + 5), "chest": min(FLOOR - 2, eye + 6),
-            "hands": [(mid, CX - prof[mid - top] - 1)], "feet": [(FLOOR, CX - foot - 2)], "tail": (FLOOR - 2, CX + prof[-2]),
-            "side": (mid, CX - prof[mid - top] - 1), "top": top, "bottom": FLOOR}
+    top = round(cy - ry)
+    eye = round(cy - ry * (.34 - .22 * g["eye_y"]))
+    mid = round(cy)
+    hw = lambda r: sh.half(r)  # noqa: E731
+    return {"head": (top, max(2, hw(top + 1)), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, rx - 4.4) * .6)),
+            "mouth": eye + 3, "neck": min(FLOOR - 3, eye + 5), "chest": min(FLOOR - 3, eye + 6),
+            "hands": [(mid, CX - hw(mid) - 1)], "feet": [(FLOOR, CX - foot - 2)], "tail": (round(cy + ry * .45), CX + hw(round(cy + ry * .45)) - 1),
+            "side": (mid, CX - hw(mid) - 1), "top": top, "bottom": FLOOR}
 
 
 def _bipede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    height = round((13 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
-    legs = max(2, round(height * (.15 + .1 * g["leg"])))
-    hry = max(2.6, height * (.21 + .07 * g["head"]))
-    hrx = max(3.4, (4.4 + 1.6 * g["head"] + .6 * g["wide"]) * s)
+    """De pé (19/11/2026): a cabeça grande em cima de um corpo estreito, o pescoço marcado, as pernas compridas com o vão
+    entre elas e os braços soltos do corpo. A silhueta é um boneco: alta, com o vão das pernas e dos braços."""
+    baby = s < .7  # o filhote é chibi: o cabeção, o tronco fininho e as perninhas com o vão
+    height = min(FLOOR + 1 - ROOM, round((15 + 4 * g["tall"] + ("vida" in forms)) * s + baby)) - squash
+    legs = max(3 if baby else 2, round((3.6 + 2.2 * g["leg"]) * s))
+    hry = max(2.6, (3.5 + .9 * g["head"]) * s)
+    hrx = max(3.6 if baby else 3.3, (4.3 + 1.1 * g["head"] + .3 * g["wide"]) * s)
     top = FLOOR + 1 - height
     hcy = top + hry
-    t_top, t_bot = hcy + hry * .5, FLOOR + 1 - legs + .6
-    trx = max(2.8, hrx * (.72 + .26 * g["wide"]) + .9 * ("forca" in forms) - .5 * ("destreza" in forms))
-    sh.oval((t_top + t_bot) / 2, CX, (t_bot - t_top) / 2, trx, "C")
+    t_top, t_bot = hcy + hry - .6, FLOOR + 1 - legs + .5
+    trx = max(1.6 if baby else 2.2, hrx * ((.46 if baby else .56) + .14 * g["wide"]) + .8 * ("forca" in forms) - .4 * ("destreza" in forms))
+    sh.oval((t_top + t_bot) / 2, CX, max(1.6, (t_bot - t_top) / 2), trx, "C")
     sh.oval(hcy, CX, hry, hrx, "B")
-    gap = 1 + round(g["wide"] * 1.4)
-    width = 3 if s >= .85 else 2
+    width = 2
+    gap = 1 if s < .7 else 1 + (g["wide"] > .5)  # o vão entre as pernas (o meio vazio)
     leg_top = FLOOR + 1 - legs
     _feet(sh, [(leg_top, CX - gap - width)], width, step)
+    for side in (0, 1):  # o pé um pouco mais largo para fora
+        up = 1 if step and (step > 0) == (side == 0) else 0
+        c = CX - gap - width - 1
+        sh.set(FLOOR - up, c if side == 0 else SIZE - 1 - c, "S")
     shoulder = round(t_top) + 1
-    arm = CX - round(trx) - 1
-    if g["arms"] == "erguido" or "forca" in forms:
-        sh.line(shoulder, arm, shoulder - 2, arm - 1, mirror=True)
-        sh.set(shoulder - 3, arm - 1, "S", mirror=True)
+    arm = CX - round(trx) - 2  # um pixel de vão entre o braço e o corpo
+    raised = g["arms"] == "erguido" or "forca" in forms
+    sh.set(shoulder, arm + 1, "S", mirror=True)  # o ombro liga o braço ao corpo
+    if raised:
+        sh.line(shoulder, arm, shoulder - 3, arm - 1, mirror=True)
     else:
-        sh.line(shoulder, arm, shoulder + 2, arm - 1, mirror=True)
+        sh.line(shoulder, arm, shoulder + 3, arm - 1, mirror=True)
     eye = round(hcy - hry * .05 + g["eye_y"] * .8)
     return {"head": (top, round(hrx * .55), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 3.4))), "mouth": eye + 3,
-            "neck": round(t_top) + 1, "chest": round(t_top) + 3, "hands": [(shoulder + (-3 if g["arms"] == "erguido" or "forca" in forms else 2), arm - 1)],
+            "neck": round(t_top), "chest": round(t_top) + 2, "hands": [(shoulder + (-3 if raised else 3), arm - 1)],
             "feet": [(FLOOR - 1, CX - gap - width)], "tail": (FLOOR - legs - 1, CX + round(trx) - 1),
             "side": (shoulder + 1, arm), "top": top, "bottom": FLOOR}
 
 
 def _quadrupede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    height = round((12 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
-    legs = max(2, round(height * (.14 + .07 * g["leg"])))
-    brx = max(4.4, (7 + 2.2 * g["wide"] + ("forca" in forms) - .6 * ("destreza" in forms)) * s)
-    bry = max(2.4, (3.4 + 1.2 * g["tall"]) * s)
-    bcy = FLOOR + 1 - legs - bry + .8
-    back = CX - round(brx) + 1
-    for side in (0, 1):  # as patas de trás, nos lados do corpo
-        up = 1 if step and (step > 0) != (side == 0) else 0
-        for dc in range(2):
-            col = back + dc if side == 0 else SIZE - 1 - (back + dc)
-            for r in range(round(bcy), FLOOR + 1 - up):
-                sh.set(r, col, "C")
+    """De quatro (19/11/2026): o corpo largo no alto das patas, as quatro patas com os vãos entre elas (as de trás nos
+    lados, as da frente embaixo do peito) e a cabeça na frente, em cima. A silhueta é uma mesa com uma bola em cima."""
+    legs = max(3, round((3.9 + 1.8 * g["leg"]) * s))  # as patas sempre à vista, desde filhote: são o que diz "de quatro"
+    brx = min(WIDE, max(5.4, (7.6 + 1.8 * g["wide"] + ("forca" in forms) - .6 * ("destreza" in forms)) * s))
+    bry = max(2.0, (2.8 + 1.0 * g["tall"] + .5 * ("vida" in forms)) * s) - squash * .5
+    hrx = max(3.0, (3.9 + 1.2 * g["head"]) * s)
+    hry = max(2.5, (3.3 + 1.0 * g["head"]) * s)
+    head_top = lambda legs: round(FLOOR + 1 - legs - bry + .4 - bry * .55 - hry * 1.45)  # noqa: E731
+    while legs > 3 and head_top(legs) < ROOM:  # o mais alto encurta as patas: o enfeite cabe em cima
+        legs -= 1
+    bcy = FLOOR + 1 - legs - bry + .4
     sh.oval(bcy, CX, bry, brx, "C")
-    hrx = max(3.2, (4.2 + 1.3 * g["head"]) * s)
-    hry = max(2.6, (3.6 + 1.0 * g["head"]) * s)
-    top = FLOOR + 1 - height
-    hcy = top + hry
-    front = round(bcy + bry * .2)
-    width = 3 if s >= .85 else 2
-    _feet(sh, [(front, CX - 1 - width)], width, step)  # as patas da frente, embaixo do peito
+    big = s >= .8
+    back = CX - round(brx) + 1  # as de trás, na beira do corpo
+    front = CX - (3 if big else 2)  # as da frente, embaixo do peito, com o vão do meio
+    for side in (0, 1):
+        for col0, w, phase in ((back, 2 if big else 1, 1), (front, 2 if big else 1, 0)):
+            up = 1 if step and ((step > 0) == (side == 0)) == bool(phase) else 0
+            for dc in range(w):
+                col = col0 + dc if side == 0 else SIZE - 1 - (col0 + dc)
+                for r in range(round(bcy), FLOOR + 1 - up):
+                    sh.set(r, col, "S" if col0 == front else "C")
+    hcy = bcy - bry * .55 - hry * .45
+    top = round(hcy - hry)
     sh.oval(hcy, CX, hry, hrx, "B")
-    muzzle = hcy + hry * .45
+    muzzle = hcy + hry * .5
     sh.oval(muzzle, CX, max(1.1, hry * .36), max(1.6, hrx * .42), "B", "P")
     eye = round(hcy - hry * .25 + g["eye_y"] * .6)
+    fw = 2 if big else 1
     return {"head": (top, round(hrx * .6), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 3.2))),
             "mouth": round(muzzle), "neck": round(hcy + hry) - 1, "chest": round(hcy + hry) + 1,
-            "hands": [(FLOOR - 1, CX - 1 - width)], "feet": [(FLOOR - 1, CX - 1 - width)], "tail": (round(bcy) - 1, CX + round(brx) - 1),
-            "side": (round(bcy), back - 1), "top": top, "bottom": FLOOR}
+            "hands": [(FLOOR - 1, front)], "feet": [(FLOOR - 1, front)], "tail": (round(bcy - bry * .3), CX + round(brx) - 1),
+            "side": (round(bcy), back - 1), "top": top, "bottom": FLOOR, "fw": fw}
 
 
 def _ave(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple, flap: bool) -> dict:
-    legs = max(2, round(2 + 1.4 * g["leg"] * s))
-    bry = max(3.6, (6 + 2 * g["tall"] + ("vida" in forms)) * s) - squash * .5
-    brx = max(3.4, (4.8 + 1.6 * g["wide"] + .8 * ("forca" in forms)) * s)
+    """A ave (19/11/2026): o corpo de ovo, estreito, e as asas grandes abertas para os lados, com as pontas das penas
+    em ziguezague embaixo; a crista em cima e as perninhas finas. A silhueta é um T com as asas caídas."""
+    legs = max(2, round(2.4 + 1.6 * g["leg"] * s))
+    bry = min((FLOOR + 1 - legs - ROOM - 3) / 2, max(3.6, (5.4 + 1.6 * g["tall"] + ("vida" in forms)) * s)) - squash * .5  # a crista cabe
+    brx = max(3.0, (3.9 + 1.1 * g["wide"] + .8 * ("forca" in forms)) * s)
     bcy = FLOOR + 1 - legs - bry
     top = round(bcy - bry)
-    wing_r, span = round(bcy - bry * .15), max(2, round(3.4 * s + (1.4 if "velocidade" in forms else 0)))
+    wing_r = round(bcy - bry * .4)
+    span = max(3, round((4.6 + 1.2 * g["wide"]) * s + (1.6 if "velocidade" in forms else 0)))
     edge = CX - round(brx) + 1
-    for i in range(span + 1):  # as asas: da lateral para fora e para baixo (batendo, para cima)
-        drop = -i if flap else i
-        for k in range(max(1, round((span - i) * .8)) + 1):
-            sh.set(wing_r + drop // 2 + k, edge - 1 - i, "S", "W", mirror=True)
+    span = min(span, edge - 3)  # a ponta da asa e o contorno dela cabem no quadro
+    for i in range(span + 1):  # as asas: abertas para os lados, afinando para a ponta (batendo, sobem)
+        drop = (-(i + 1) // 2) if flap else (i // 3)
+        length = max(1, round((span - i) * .5 + 1.2 + .8 * s))
+        for k in range(length):
+            sh.set(wing_r + drop + k, edge - 1 - i, "S", "W", mirror=True)
+        if i >= span - 2 and i % 2 == span % 2:  # as penas da ponta, uma abaixo da outra
+            sh.set(wing_r + drop + length, edge - 1 - i, "S", "W", mirror=True)
+            if not flap:
+                sh.set(wing_r + drop + length + 1, edge - 1 - i, "S", "W", mirror=True)
     sh.oval(bcy, CX, bry, brx, "B")
     sh.oval(bcy + bry * .38, CX, bry * .52, brx * .62, "B", "P")
     heights = ((2, 3, 2), (3, 4, 2), (2, 4, 3))[g["crest"]]
@@ -516,95 +542,88 @@ def _ave(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple, fl
         for c in cols:
             sh.set(r, c, "S", "A")
     return {"head": (top, round(brx * .5), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, brx - 3.6) * .7)), "mouth": None,
-            "neck": beak + 3, "chest": beak + 4, "hands": [(wing_r + 1, edge - 1)], "feet": [(FLOOR, CX - 4)],
+            "neck": beak + 3, "chest": beak + 4, "hands": [(wing_r + 2, edge - 2)], "feet": [(FLOOR, CX - 4)],
             "tail": (round(bcy + bry * .5), CX + round(brx) - 1), "side": (wing_r, edge - 1), "top": top, "bottom": FLOOR}
 
 
 def _serpente(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    crx = max(4.2, (6.8 + 2 * g["wide"] + ("forca" in forms)) * s)
-    cry = max(1.7, (2.3 + .7 * g["tall"]) * s)
+    """A serpente (19/11/2026): a rodilha larga e baixa no chão, o pescoço fino que sobe em S e a cabeça de lado, mais
+    larga que o pescoço (com o capuz, mais ainda). A silhueta é um S em cima de um prato."""
+    crx = min(WIDE, max(4.4, (7.2 + 1.6 * g["wide"] + ("forca" in forms)) * s))
+    cry = max(1.6, (2.0 + .5 * g["tall"]) * s)
     c1y = FLOOR + .6 - cry
-    c2y, c2rx, c2ry = c1y - cry * 1.3, crx * .7, cry * .95
-    height = round((14 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
-    hrx = max(2.8, (3.6 + 1.3 * g["head"]) * s)
-    hry = max(2.3, (3.0 + .8 * g["head"]) * s)
+    c2y, c2rx, c2ry = c1y - cry * 1.25, crx * .62, cry * .9
+    height = min(FLOOR + 1 - ROOM, round((16 + 4 * g["tall"] + ("vida" in forms)) * max(s, .8))) - squash  # o pescoço comprido desde filhote: é o S
+    hrx = max(3.0, (3.9 + 1.2 * g["head"]) * s)  # a cabeça bem mais larga que o pescoço
+    hry = max(2.3, (2.8 + .8 * g["head"]) * s)
     top = FLOOR + 1 - height
     hcy = top + hry
-    sway = lambda r: round(1.5 * math.sin((r - top) * .5 + g["phase"] + step * .9))  # noqa: E731
-    neck = max(2, round((2.2 + 1.3 * g["wide"]) * s))
-    sh.oval(c1y, CX, cry, crx, "C")  # o enrolado de baixo e o de cima
-    sh.oval(c2y, CX + 1, c2ry, c2rx, "B")
-    for r in range(round(hcy), round(c2y) + 1):  # o pescoço, que balança
+    lean = -1 if g["phase"] < 3.14 else 1  # para que lado o S sai (a semente decide; o espelho da cena faz o resto)
+    amp = max(1.6, 2.6 * s)
+    base = round(c2y - c2ry * .5)
+    def sway(r: int) -> int:
+        u = (base - r) / max(1, base - hcy)
+        return round(lean * amp * math.sin(math.pi * 1.15 * u + .25 * step))
+    neck = 2
+    sh.oval(c1y, CX, cry, crx, "C")  # a rodilha: a volta de baixo e a de cima
+    sh.oval(c2y, CX + lean, c2ry, c2rx, "B")
+    for r in range(round(hcy), base + 1):  # o pescoço, em S
         for c in range(CX - neck // 2 - neck % 2, CX + neck // 2):
             sh.set(r, c + sway(r), "B")
         sh.tint(r, CX - 1 + sway(r), "P")
     hx = CX + sway(round(hcy))
-    if g["hood"]:
-        sh.oval(hcy + 1.2, hx, hry + .6, hrx + 1.5, "C")
+    if g["hood"]:  # o capuz: abre dos lados, embaixo da cabeça
+        sh.oval(hcy + hry * .6, hx, hry * .9, hrx + 1.4, "C")
     sh.oval(hcy, hx, hry, hrx, "B")
-    end = CX + round(crx) - 1  # a ponta da cauda sobe na ponta do enrolado
+    end = CX + round(crx) - 1  # a ponta da cauda sobe na ponta da rodilha, do outro lado do S
+    if lean > 0:
+        end = SIZE - 1 - end
     for k in range(2 + (s >= .85)):
-        sh.set(round(c1y) - 1 - k, end + (k > 0), "S")
+        sh.set(round(c1y) - 1 - k, end + (k > 0) * (1 if lean < 0 else -1), "S")
     eye = round(hcy - hry * .1 + g["eye_y"] * .5)
     return {"head": (top, round(hrx * .55), hx), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 2.8) * .6)), "mouth": eye + 2,
-            "neck": min(round(hcy + hry) + 1, round(c2y) - 1), "chest": round(c2y), "hands": [],
+            "neck": min(round(hcy + hry) + 1, base - 1), "chest": round(c2y), "hands": [],
             "feet": [(FLOOR, CX - round(crx * .5))], "tail": None, "side": (round(c2y), CX - round(c2rx)), "top": top,
             "bottom": FLOOR, "cx": hx}
 
 
 def _fantasma(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    lift = 2 + (1 if step else 0)
-    height = max(8, round((12 + 6 * g["tall"] + ("vida" in forms)) * s)) - squash
-    width = max(4.0, (4.6 + 2.6 * g["wide"] + ("forca" in forms)) * s)
+    """O fantasma (19/11/2026): a gota de cabeça para baixo, flutuando: o alto redondo e largo, o corpo que afina
+    para baixo e a ponta que enrola para um lado (e balança a cada passo), com os bracinhos de pano. A silhueta é uma
+    vírgula solta do chão. (O arco de barra em pontas, o fantasma de lençol, lembra um jogo famoso: ficou de fora.)"""
+    lift = 1 + (1 if step else 0)
     bottom = FLOOR - lift
+    height = min(bottom + 1 - ROOM, max(8, round((15 + 4 * g["tall"] + ("vida" in forms)) * s))) - squash
+    width = max(3.4, (4.4 + 1.8 * g["wide"] + ("forca" in forms)) * s)
     top = bottom - height + 1
+    head = height * .52  # até onde vai a cabeça redonda
+    curl = -1 if g["phase"] < 3.14 else 1  # para que lado a ponta enrola
+    sway = (1 if step > 0 else -1 if step < 0 else 0)
     for i in range(height):
-        t = (i + .5) / height
-        cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, t / .45)) ** 2))
-        h = max(2, round(width * cap * (1 + .2 * t) + .3))
+        y = i + .5
+        if y < head:  # o alto: meio círculo largo
+            h = width * math.sqrt(max(0.0, 1 - ((head - y) / head) ** 2) if y < head * .5 else 1.0)
+            if y >= head * .5:
+                h = width
+            else:
+                h = width * math.sqrt(max(0.0, 1 - ((head * .5 - y) / (head * .5)) ** 2))
+            shift = 0
+        else:  # embaixo: afina até a ponta, que vai para o lado
+            u = (y - head) / max(1.0, height - head)
+            h = width * (1 - u) ** 1.15 + .4
+            shift = round(curl * (u ** 1.6) * (2.2 * s + 1) + sway * u)
+        h = max(1, round(h))
         for c in range(CX - h, CX + h):
-            sh.set(top + i, c, "B")
-    h = sh.half(bottom)
-    shift = 2 if step else 0
-    for c in range(CX - h, CX + h):  # a barra em ondas: as pontas descem, e mudam de lugar a cada passo
-        phase = (c - (CX - h) + shift) % 4
-        if phase in (2, 3):
-            sh.part[bottom][c] = sh.ramp[bottom][c] = None
-        if phase == 0:
-            sh.set(bottom + 1, c, "B")
-    mid = top + height // 2
+            sh.set(top + i, c + shift, "B")
+    tip_c = CX + round(curl * (2.2 * s + 1) + sway) + (0 if curl < 0 else -1)
+    sh.set(bottom - 1, tip_c + curl, "B")  # a ponta enrolando
+    sh.set(bottom - 2, tip_c + 2 * curl, "B")
+    mid = top + round(height * .4)
     side = CX - sh.half(mid) - 1
-    sh.line(mid, side, mid + 2, side - 1, mirror=True)
-    eye = top + max(2, round(height * (.32 + .1 * g["eye_y"])))
-    return {"head": (top, sh.half(top), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, width - 4) * .6)), "mouth": eye + 3,
-            "neck": min(bottom - 2, eye + 5), "chest": min(bottom - 2, eye + 6), "hands": [(mid + 2, side - 1)], "feet": [],
-            "tail": None, "side": (mid, side), "top": top, "bottom": bottom + 1}
-
-
-def _fantasma(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    lift = 2 + (1 if step else 0)
-    height = max(7, round((11 + 6 * g["tall"] + ("vida" in forms)) * s)) - squash
-    width = max(4.0, (5 + 3 * g["wide"] + ("forca" in forms)) * s)
-    bottom = FLOOR - lift
-    top = bottom - height + 1
-    for i in range(height):
-        t = (i + .5) / height
-        cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, t / .5)) ** 2))
-        h = max(2, round(width * cap * (1 + .12 * t) + .3))
-        for c in range(CX - h, CX + h):
-            sh.set(top + i, c, "B")
-    h = sh.half(bottom)
-    for c in range(CX - h, CX + h):  # a barra em ondas: as pontas mudam a cada passo
-        if (c + (1 if step else 0)) % 3 == 0:
-            sh.part[bottom][c] = sh.ramp[bottom][c] = None
-        elif (c + (1 if step else 0)) % 3 == 1:
-            sh.set(bottom + 1, c, "B")
-    mid = top + height // 2
-    side = CX - sh.half(mid) - 1
-    sh.line(mid, side, mid + 2, side - 1, mirror=True)
-    eye = top + max(1, round(height * (.3 + .1 * g["eye_y"])))
-    return {"head": (top, sh.half(top), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, width - 4) * .6)), "mouth": eye + 3,
-            "neck": min(bottom - 2, eye + 5), "chest": min(bottom - 2, eye + 6), "hands": [(mid + 2, side - 1)], "feet": [],
+    sh.line(mid, side, mid + 2, side - 1, mirror=True)  # os bracinhos de pano
+    eye = top + max(2, round(height * (.26 + .08 * g["eye_y"])))
+    return {"head": (top, sh.half(top + 1), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, width - 4) * .6)), "mouth": eye + 3,
+            "neck": min(bottom - 3, eye + 5), "chest": min(bottom - 3, eye + 6), "hands": [(mid + 2, side - 1)], "feet": [],
             "tail": None, "side": (mid, side), "top": top, "bottom": bottom + 1}
 
 
@@ -618,6 +637,13 @@ def _inseto(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple)
     hry = max(2.4, (3.2 + .8 * g["head"]) * s)
     hcy = tcy - tr_y - hry * .55
     top = round(hcy - hry)
+    if top < ROOM:  # as antenas, o raio do lado (5 linhas) e o contorno cabem em cima: o abdômen encolhe o que faltar
+        cut = (ROOM - top) / 2
+        ary -= cut
+        acy = FLOOR + .5 - ary - 1
+        tcy = acy - ary + tr_y * .6
+        hcy = tcy - tr_y - hry * .55
+        top = round(hcy - hry)
     if g["wings"] or "velocidade" in forms:  # as asas, atrás
         for r in range(round(tcy - hry), round(tcy + 1)):
             for k in range(max(1, round(2.6 * s))):
@@ -651,8 +677,8 @@ def _inseto(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple)
 
 def _golem(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
     legs = max(2, round((2 + 1.5 * g["leg"]) * s))
-    tw = max(4, round((6 + 2 * g["wide"] + ("forca" in forms)) * s))
-    th = max(4, round((6 + 2 * g["tall"] + ("vida" in forms)) * s)) - squash
+    tw = min(CX - 6, max(4, round((6 + 2 * g["wide"] + ("forca" in forms)) * s)))  # os punhos e o contorno cabem no quadro (antes, o veterano largo cortava)
+    th = max(4, round((6.8 + 2.2 * g["tall"] + ("vida" in forms)) * s)) - squash  # o tronco alto: um bloco, não um sapo
     tb = FLOOR + 1 - legs
     tt = tb - th
     for r in range(tt, tb):  # o tronco: um bloco de cantos cortados
@@ -688,13 +714,13 @@ def _golem(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) 
 
 
 def _anfibio(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
-    brx = max(4.6, (7.2 + 2 * g["wide"] + ("forca" in forms)) * s)
-    bry = max(3.0, (4.6 + 1.6 * g["tall"] + ("vida" in forms)) * s) - squash * .7
+    brx = min(WIDE - .5, max(4.6, (7.2 + 2 * g["wide"] + ("forca" in forms)) * s))
+    bry = max(2.4, brx * ((.6 if s < .7 else .5) + .12 * g["tall"]) + .5 * ("vida" in forms) * s) - squash * .7  # chato: a altura presa à largura (o bebê, mais redondo)
     bcy = FLOOR + .7 - bry - (1 if step else 0)
     sh.oval(bcy, CX, bry, brx, "B")
     sh.oval(bcy + bry * .5, CX, bry * .5, brx * .7, "B", "P")
-    bump = max(1.7, 2.5 * s)
-    by, bx = bcy - bry * .72, brx * .5
+    bump = max(2.1, 2.5 * s)  # os calombos dos olhos, grandes desde filhote
+    by, bx = bcy - bry * .9, max(bump + .6, brx * .5)  # os calombos dos olhos, saltados por cima do corpo: o alto dele é um M
     for cx in (CX - bx, CX + bx):
         sh.oval(by, cx, bump, bump, "C")
     toes = CX - round(brx * .55)
@@ -767,10 +793,19 @@ def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float
     cx = round(cx)
     center = ears not in ("topete", "barbatana", "antena") and body not in ("ave", "inseto")
     big = s >= .85
-    if element == "brasa" and center:  # a chama
+    baby = s < .7  # no filhote o enfeite é um broto pequeno, que cresce com as fases: não engole a forma do corpo
+    if element == "brasa" and center and baby:  # a chama pequena
+        for dc, hgt in ((-1, 1), (0, 2)):
+            for k in range(hgt):
+                sh.set(top - 1 - k, cx + dc, "S", "A")
+    elif element == "brasa" and center:  # a chama
         for dc, hgt in ((-2, 2), (-1, 3 + big), (0, 4 + big), (1, 2)):
             for k in range(hgt):
                 sh.set(top - 1 - k, cx + dc - (k > 2 and dc < 0), "S", "A")
+    elif element == "folha" and center and baby:  # o broto de duas folhas
+        sh.set(top - 1, cx, "S", "A")
+        sh.set(top - 2, cx - 1, "S", "A")
+        sh.set(top - 2, cx + 1, "S", "A")
     elif element == "folha" and center:  # o broto
         sh.set(top - 1, cx, "S", "A")
         sh.set(top - 2, cx, "S", "A")
@@ -781,12 +816,14 @@ def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float
             sh.set(top - 4, cx + 1, "S", "A")
     elif element == "raio":  # o raio, do lado
         c0 = cx + half - 1
-        for k, dc in enumerate((0, 1, 0, 1, 2)[:4 + big]):
+        for k, dc in enumerate((0, 1, 0, 1, 2)[:2 if baby else 4 + big]):
             sh.set(top - 1 - k, c0 + dc, "S", "A")
     elif element == "mare":  # as barbatanas das bochechas
         r = at["eye"][0] + 1
         out = cx - sh.half(r, at["head"][2]) - 1
-        for k in range(2 + big):
+        for k in range(1 if baby else 2 + big):
+            if out - k < 2 or 2 * cx - 1 - (out - k) > SIZE - 3:  # a ponta para antes da beira (o contorno precisa de uma coluna)
+                break
             sh.set(r - k // 2, out - k, "S", "A")
             sh.set(r - k // 2, 2 * cx - 1 - (out - k), "S", "A")
     elif element == "sombra" and ears in ("nenhuma", "antena", "topete", "barbatana"):  # os chifrinhos
@@ -794,6 +831,9 @@ def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float
         for k, dc in enumerate((0, -1, -1)[:2 + big]):
             sh.set(top - 1 - k, c0 + dc, "S", "A")
             sh.set(top - 1 - k, 2 * cx - 1 - c0 - dc, "S", "A")
+    elif element == "rocha" and center and baby:  # a pontinha do cristal
+        sh.set(top - 1, cx - 1, "S", "A")
+        sh.set(top - 1, cx, "S", "A")
     elif element == "rocha" and center:  # o cristal
         for k in range(2 + big):
             sh.set(top - 1 - k, cx - 1, "S", "A")
@@ -807,6 +847,7 @@ def _tail(sh: _Sheet, kind: str, at: dict, s: float) -> None:
         return
     r, c = at["tail"]
     big = s >= .85
+    c = min(c, SIZE - 3 - {"toco": 2, "longa": 4, "chama": 5, "tufo": 5, "espiral": 3}.get(kind, 4))  # o rabo encolhe antes da beira
     if kind == "toco":
         sh.set(r, c + 1, "S")
         sh.set(r, c + 2, "S")
@@ -1157,14 +1198,15 @@ def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, fram
         if at.get("cyclops"):
             left = right = cx - ew // 2
         rows = range(eye - eh + 1, eye + 2)  # a altura do olho
-        if shape == 1:  # a viseira: uma faixa de lado a lado, na cor da pedra, com o reflexo
-            w = sh.half(eye, hx) + 2
+        if shape == 1:  # a viseira: a faixa na cor da pedra, da largura da cabeça, com o friso em cima e o reflexo; as
+            # pupilas aparecem pela lente (19/11/2026: a de antes passava da cabeça e cobria o rosto, um terço do bichinho)
+            w = sh.half(eye, hx) + (1 if big else 0)
             for c in range(cx - w, cx + w):
                 sh.mark(rows[0] - 1, c, GEAR_D, over=True)
                 for r in rows:
-                    sh.mark(r, c, GEM, over=True)
-                sh.mark(rows[-1] + 1, c, GEAR_D, over=True)
-            for c in range(cx - w + 2, cx - w + 5):
+                    if sh.ink[r][c] not in (PUPIL, GLOW, ODD):
+                        sh.mark(r, c, GEM, over=True)
+            for c in range(cx - w + 1, cx - w + 3):
                 sh.mark(rows[0], c, SPARK, over=True)
             return
         lenses = (left,) if shape == 2 or at.get("cyclops") else (left, right)
@@ -1343,7 +1385,7 @@ def _weight(sh: _Sheet, fat: bool, at: dict) -> None:
         if fat:
             if left > 0 and sh.part[r][left - 1] is None:
                 sh.set(r, left - 1, sh.part[r][left], sh.ramp[r][left], mirror=True)
-        elif len(cols) >= 4:
+        elif len(cols) >= 3:  # o tronco estreito do bípede também afina (19/11/2026)
             for c in (left, SIZE - 1 - left):
                 sh.part[r][c] = sh.ramp[r][c] = sh.ink[r][c] = None
 

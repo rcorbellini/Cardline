@@ -70,14 +70,38 @@ marcada como **proposta**.
 ## 2. Criaturas (o bichinho e os monstrinhos)
 
 - **A silhueta vem primeiro.** Pintado de preto, cada corpo tem de ser reconhecido em um segundo. Base de duas ou três
-  formas simples, e o detalhe por dentro. Confira com `bichinho_folha.py --modo silhuetas`.
+  formas simples, e o detalhe por dentro. Confira com `bichinho_folha.py --modo silhuetas` e meça com `--modo regua`.
 - **Os nove corpos do bichinho** (`petart.BODIES`): bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem e
   anfíbio. O corpo vem do sorteio no nascimento (o elemento pesa, `BODY_WEIGHTS`) e não muda. O elemento muda a cor e o
   enfeite, não o corpo.
+- **A forma-assinatura de cada corpo** (19/11/2026, o redesenho dos corpos; antes, cinco deles eram o mesmo monte com
+  um enfeite em cima). A vista é de frente e espelhada (o rosto, o equipamento e os chapéus se penduram nas âncoras de
+  cada corpo: `head`, `eye`, `neck`, `chest`, `hands`, `feet`, `tail`, `side`), e a forma é o que diz o corpo:
+  | Corpo | A silhueta |
+  |---|---|
+  | bolota | a bola: tão alta quanto larga, com os pezinhos embaixo dela (não dos lados) |
+  | bípede | o boneco: a cabeça grande em cima do corpo estreito, o pescoço marcado, as pernas compridas com o vão entre elas e os braços soltos do corpo (no filhote, chibi: o cabeção e as perninhas) |
+  | quadrúpede | a mesa: o corpo largo no alto das quatro patas, com os vãos entre elas (as de trás na beira, as da frente embaixo do peito), e a cabeça em cima, na frente |
+  | ave | o T: o corpo de ovo, estreito, e as asas abertas para os lados, afinando para a ponta, com as penas da ponta embaixo |
+  | serpente | o S num prato: a rodilha larga no chão, o pescoço fino que sobe curvando para um lado e a cabeça bem mais larga que ele (com o capuz, mais) |
+  | fantasma | a vírgula solta do chão: o alto redondo e largo, o corpo que afina para baixo e a ponta que enrola para um lado. O fantasma de lençol (o arco de barra em pontas) ficou de fora: lembra um jogo famoso |
+  | inseto | as antenas, o corpo em gomos e as seis patas abertas |
+  | golem | o bloco: o tronco alto de cantos cortados, a cabeça afundada nele e os braços grossos até o chão |
+  | anfíbio | o M chato: a altura presa à largura (sempre mais largo que alto) e os calombos dos olhos saltados por cima |
+- **O quadro cabe tudo** (`ROOM`, `WIDE` no petart): o corpo mais alto deixa 7 linhas livres em cima (a chama de 5 do
+  enfeite, o contorno e a linha vazia da beira), o mais largo deixa 3 colunas de cada lado, e o rabo, as asas e os punhos
+  encolhem antes da beira. Nenhum quadro encosta na beira (antes do redesenho, 23 mil em 104 mil).
+- **A régua das silhuetas** (`bichinho_folha.py --modo regua` e `tests/test_bichinho_folha.py`): cada corpo pintado de
+  preto em 40 sementes, e cada silhueta vai para o molde (a média) do corpo mais parecido. O padrão: pela forma (a
+  silhueta recortada e reduzida a 8×8), 95% ou mais no geral em cada fase e nenhum corpo abaixo de 85%; de relance (a
+  silhueta inteira em 6×6, no adulto e no veterano), 95% no geral. No filhote, o corpo cabe em 2×2 blocos de 6×6 e só a
+  régua da forma vale. Antes do redesenho, a forma dava de 82% a 89% (a bolota, 62%); depois, de 96% a 98%.
 - **A semente faz o indivíduo:** as medidas, as orelhas, a cauda, os olhos, a boca e o desenho da pele (`_genes`). Dois
   da mesma espécie se distinguem pelo jeito (`quirks`: a orelha caída, a mancha, o dente, os olhos de duas cores).
 - **A fase é o que já apareceu:** o filhote é pequeno e sem orelhas; o jovem ganha as orelhas e a primeira forma; o
-  adulto, a cauda, os braços e a marca da criação; o veterano, a segunda forma e os pelos brancos.
+  adulto, a cauda, os braços e a marca da criação; o veterano, a segunda forma e os pelos brancos. O enfeite do elemento
+  também cresce: no filhote ele é um broto (a chama de 2, o broto de duas folhas, a pontinha do cristal, o raio curto, a
+  barbatana de 1), para não engolir a forma do corpo, que no filhote tem 8 a 10 pixels.
 - **Uma coisa a mais por estrela de raridade,** sempre na cor dela: as pontas (incomum), os espinhos dos ombros (raro),
   os olhos acesos (épico) e os olhos de ouro com a auréola (lendário). A pessoa aprende a ler a raridade de longe.
 - **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha. O equipamento muda o contorno (o
@@ -231,6 +255,7 @@ marcada como **proposta**.
 | Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` |
 | A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
+| As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
 | Os testes do desenho, da folha e da leitura | `uv run -q pytest -q tests/test_pet.py tests/test_bichinho_folha.py tests/test_bichinho_leitura.py` |
 
 As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PNG.
@@ -259,28 +284,28 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
 
 **Prioridade 1: o que quem joga sente agora**
 
-1. ~~**O bichinho some na própria cena.**~~ **Resolvido em 18/11/2026** (seção 4, "O herói se lê em todo lugar").
-   A medida corrigiu o diagnóstico: no Pico de dia ele já se lia (o contorno escuro na neve); o que sumia era o
-   bichinho nos lugares escuros e de noite (o escuro pintado por cima dele: o pior lugar e elemento com 27% da borda
-   fundida de dia e 34% de noite) e atrás das coisas e da moldura da frente (até 39% coberto). Depois: 8% de dia e 11%
-   de noite (10% e 12% com o tempo), a mediana da borda de noite foi de 46 para 55 (ΔE), e o pior ponto coberto, de
-   39% para 17%. O que fica
-   do caso do Katu (o golem amarelo e preto que parece um baú) é o desenho do corpo: o item 3.
 2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`,
    `app.js:3728`) lembra o cogumelo de um jogo famoso de plataforma, e a gosma de coroa (o `chefe`, `app.js:3773`, e a
    `reigosma`, `app.js:3796`) lembra o rei das gosmas de um RPG famoso. Correção barata: trocar o padrão do chapéu
    (listras, escamas ou o pé torto) e a coroa por outra marca de chefe (os chifres, o manto de lodo, a joia no corpo).
-3. **As silhuetas dos corpos não se separam.** Os nove são de frente e simétricos, e bolota, bípede, quadrúpede e ave
-   são o mesmo oval com orelhas (bolota e ave têm 82% da silhueta em comum). O quadrúpede de frente não mostra as
-   quatro patas, a ave não tem bico nem asa que se leia, e a serpente é um cone. A bíblia pede três quartos, e o
-   sprite é de frente. Correção: uma forma-assinatura por corpo (a ave de asas abertas e bico; o quadrúpede de lado ou
-   em três quartos, comprido; a serpente em S, com a cauda; o bípede alto e magro; a bolota redonda e baixa), com duas
-   ou três opções lado a lado para o dono (`petart._bolota` a `_anfibio`). Decisão de gosto.
+20. **O equipamento completo engole o corpo** (achado em 19/11/2026, no redesenho dos corpos). Com as seis peças, de
+    47% a 60% dos pixels do bichinho viram metal, e é assim que os bichinhos de quem joga há mais tempo aparecem (o
+    Katu, uma bolota veterana, parece um baú). A capa (`lenco` 2) abre até o chão e fecha o vão das pernas e dos
+    braços: debaixo do equipamento completo, o bípede se lê pela forma em 62% das vezes (sem ele, 100%). O que cada
+    peça pinta (média dos corpos, veterano): os óculos 0 15%, o elmo de 13% a 19%, o lenço de 13% a 18%, as botas de 9%
+    a 15%, as luvas de 6% a 13% e o amuleto de 5% a 8%. A viseira (os óculos 1) já foi reduzida, de 34,5% para 23%:
+    ela passava da cabeça e cobria o rosto, e agora as pupilas aparecem pela lente. Correção: cada peça como um detalhe
+    forte, não uma cobertura (o elmo só no alto, a capa atrás e abrindo de lado sem fechar o vão, as luvas e as botas
+    na ponta), com a meta de o equipamento completo pintar no máximo um terço e o corpo continuar na régua da forma.
+    Decisão de gosto (muda o visual de quem tem equipamento).
 4. **As poses e as expressões quase não mudam.** Nas 18 poses só mexem um ou dois pixels da boca e dos olhos: o corpo
    não agacha, não inclina, não levanta o braço, e atacar, defender, ficar triste e machucado parecem o mesmo quadro.
    No corpo vermelho os olhos somem. Correção: a pose no corpo (o comprimir e esticar, a inclinação, o braço, o pulo) e
    o olho com o claro em volta e o brilho (`petart.POSES`, `_face`, `_mouth`); a pele pontilhada mais calma perto do
    rosto, para não brigar com a expressão.
+3. ~~**As silhuetas dos corpos não se separam.**~~ **Resolvido em 19/11/2026** (seção 2, "A forma-assinatura de
+   cada corpo"): pela forma, de 82%–89% para 96%–98% (a bolota, de 62% para 95%); os toques na beira, de 23 mil
+   para nenhum. O que sobra dele nos bichinhos de quem joga há mais tempo é o equipamento: o item 20.
 
 **Prioridade 2: o que ainda não tem arte nem animação** (pedido do dono, 18/11/2026: "muita coisa não tem arte
 associada ainda, ou temos muita oportunidade de ter animações em determinadas ações que não tem e temos muita coisa na
@@ -379,9 +404,12 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 16. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
     chiado na cena que anda. O Vale está bom.
-17. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
-    quadrúpede e da bolota na direita (a folha aponta).
-18. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
+1. **O bichinho some na própria cena.** Rebaixado para cá pelo dono (19/11/2026: "esse foi praticamente
+    insignificante, nem consegui perceber direito a diferença, ele deveria ser um item de prioridade baixa"). Feito
+    em 18/11/2026 (seção 4, "O herói se lê em todo lugar"): a medida melhorou muito (o pior caso, de 34% para 11% da
+    borda fundida de noite), mas o que ela media quase não se vê na tela de quem joga. A lição está na seção 10.
+17. ~~**Sprites que encostam na borda.**~~ **Resolvido em 19/11/2026**, junto com o item 3 (nenhum quadro encosta).
+18. ~~**`petart._fantasma` está escrito duas vezes.**~~ **Resolvido em 19/11/2026**: ficou só o fantasma novo.
 19. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
 
 ## 10. Como esta bíblia se mantém
@@ -390,6 +418,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - A decisão do dono entra com a data e a frase dele, como no `docs/design.md`.
 - O problema achado na conferência entra em "Os problemas conhecidos" e sai quando for corrigido.
 - A referência nova entra em "As fontes", com o que se tirou dela.
+- **A prioridade é o que o dono vê** (a lição do item 1, 19/11/2026): a medida diz se o problema existe e quando ele
+  acabou, mas não quanto ele importa. Antes de escolher o item, a pergunta é "quem joga vai perceber na primeira vez que
+  abrir a aba?". O bichinho dele, que ele vê toda vez, vem antes de um caso de canto do cenário. E o antes e o depois
+  se mostram com os bichinhos de verdade (os do banco, só lendo), não só com as sementes de teste: foi assim que o item
+  20 apareceu.
 
 ## As fontes
 
