@@ -64,3 +64,11 @@ def test_each_star_changes_the_look_and_the_body_still_reads(folha):
     assert r["lendario"]["pixels"] >= .4 and r["epico"]["pixels"] >= .25, r
     assert min(v["corpo"] for k, v in r.items() if isinstance(v, dict)) >= .7, r
     assert r["entre dois lendarios"] > r["entre dois comuns"] + .05, r
+
+
+def test_the_full_gear_does_not_swallow_the_body(folha):
+    """O equipamento completo não engole o bichinho (19/11/2026): antes, as seis peças pintavam de 56% a 76% do miolo de
+    metal, e o corpo se lia debaixo delas em 66%. O padrão é a metade no máximo, e o corpo na régua da massa."""
+    eq = folha.equipamento(seeds=10)
+    assert max(eq["metal"].values()) <= .55 and sum(eq["metal"].values()) / len(eq["metal"]) <= .5, eq
+    assert eq["corpo"] >= .8, eq

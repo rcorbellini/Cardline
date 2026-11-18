@@ -25,7 +25,9 @@ silhueta se ler:
   e a régua não vale);
 - **a beira:** nenhum quadro (corpo, fase, semente, elemento, pose) encosta na linha ou na coluna da beira;
 - **a raridade:** quanto cada estrela muda do comum (os pixels), se o corpo continua se lendo pela massa (a silhueta sem
-  os traços finos, contra os moldes do comum) e quanto dois lendários se distinguem (contra dois comuns).
+  os traços finos, contra os moldes do comum) e quanto dois lendários se distinguem (contra dois comuns);
+- **o equipamento:** quanto do miolo do bichinho (sem o contorno) o conjunto completo pinta de metal, e se o corpo
+  continua se lendo pela massa debaixo dele.
 """
 
 from __future__ import annotations
@@ -154,6 +156,28 @@ def raridade(seeds: int = 24, stage: str = "adulto") -> dict:
     return out
 
 
+def equipamento(seeds: int = 24, stage: str = "veterano") -> dict:
+    """A régua do equipamento: com as seis peças (o desenho de cada uma sorteado), a parte do miolo que vira metal, por
+    corpo, e a parte dos corpos que ainda cai no molde do próprio corpo pela massa."""
+    import random
+    kit = lambda n: {"kinds": [(k, random.Random(n).randrange(3)) for k in petart.GEAR_KINDS]}  # noqa: E731
+    frame = lambda n, b, g=None: petart.frame(n * 7 + 3, ELEMENTS[n % 6], stage, None, "idle", 0, body=b, gear=g)  # noqa: E731
+    mask = lambda rows: np.array([[ch != "." for ch in r] for r in rows])  # noqa: E731
+    names = list(petart.BODIES)
+    molds = {b: np.array([_shape8(_core(mask(frame(n, b)))) for n in range(seeds)]).mean(0) for b in names}
+    metal, hit = {}, []
+    for b in names:
+        px = []
+        for n in range(seeds):
+            rows = frame(n, b, kit(n))
+            inner = [ch for r in rows for ch in r if ch not in ".1f"]  # o miolo: sem o contorno
+            px.append(sum(ch in "ghij" for ch in inner) / len(inner))
+            s = _shape8(_core(mask(rows)))
+            hit.append(min(names, key=lambda o: ((s - molds[o]) ** 2).sum()) == b)
+        metal[b] = float(np.mean(px))
+    return {"metal": metal, "corpo": float(np.mean(hit))}
+
+
 def beira(seeds: int = 60, poses: tuple[str, ...] = ("idle", "walk", "happy", "attack")) -> tuple[int, dict]:
     """Quantos quadros encostam na beira (o alto, a esquerda ou a direita), de cada corpo; e quantos quadros olhou."""
     hits: dict[str, int] = {}
@@ -266,6 +290,9 @@ def main() -> None:
         for rar in RARITIES[1:]:
             print(f"a raridade, {rar}: muda {rr[rar]['pixels']:.0%} dos pixels do comum; o corpo se lê pela massa em {rr[rar]['corpo']:.0%}")
         print(f"dois do mesmo corpo e elemento: comuns diferem em {rr['entre dois comuns']:.0%}, lendários em {rr['entre dois lendarios']:.0%}")
+        eq = equipamento()
+        print(f"o equipamento completo pinta de metal {min(eq['metal'].values()):.0%} a {max(eq['metal'].values()):.0%} do miolo"
+              f" ({', '.join(f'{b} {v:.0%}' for b, v in eq['metal'].items())}); o corpo se lê debaixo dele em {eq['corpo']:.0%}")
 
 
 if __name__ == "__main__":

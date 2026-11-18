@@ -123,9 +123,16 @@ marcada como **proposta**.
   pixels do comum (o incomum 8%, o raro 19%, o épico 33%, o lendário 47%), o corpo continua se lendo pela massa (a
   silhueta sem os traços finos, contra os moldes do comum: de 84% a 94%), e dois lendários do mesmo corpo e elemento se
   distinguem mais que dois comuns (72% contra 61%).
-- **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha. O equipamento muda o contorno (o
-  elmo cobre a cabeça, a capa abre até o chão), e não só a cor de dois pixels. Um teste exige pelo menos seis pixels de
-  equipamento em todo corpo.
+- **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha.
+- **O equipamento é um detalhe forte, não uma cobertura** (19/11/2026; antes, as seis peças pintavam de 56% a 76% do
+  miolo de metal, e o bichinho de quem joga há mais tempo parecia um robô ou um baú). Cada peça muda o contorno num ponto
+  e deixa o corpo à vista: o elmo e o gorro são a calota do alto da cabeça (duas linhas), a coroa é a faixa e as pontas,
+  os óculos são a meia-armação (o aro de cima e a lente na cor da pedra sobre o branco do olho), a viseira vai de um olho
+  ao outro, o lenço é uma faixa abaixo da boca, a capa é a capinha até a cintura (a que abria até o chão fazia um sino e
+  escondia as pernas), as luvas são o punho de 2×2 na mão e as botas pintam o pé (sem a ponta para fora, que alargava a
+  base). Um teste exige pelo menos seis pixels de cada peça em todo corpo; outro, que o conjunto completo pinte no
+  máximo metade do miolo e que o corpo continue na régua da massa debaixo dele (`bichinho_folha.py --modo regua`: de
+  37% a 50% do miolo, e o corpo se lê em 92%).
 - **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
 - **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
@@ -307,16 +314,12 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
    `app.js:3728`) lembra o cogumelo de um jogo famoso de plataforma, e a gosma de coroa (o `chefe`, `app.js:3773`, e a
    `reigosma`, `app.js:3796`) lembra o rei das gosmas de um RPG famoso. Correção barata: trocar o padrão do chapéu
    (listras, escamas ou o pé torto) e a coroa por outra marca de chefe (os chifres, o manto de lodo, a joia no corpo).
-20. **O equipamento completo engole o corpo** (achado em 19/11/2026, no redesenho dos corpos). Com as seis peças, de
-    47% a 60% dos pixels do bichinho viram metal, e é assim que os bichinhos de quem joga há mais tempo aparecem (o
-    Katu, uma bolota veterana, parece um baú). A capa (`lenco` 2) abre até o chão e fecha o vão das pernas e dos
-    braços: debaixo do equipamento completo, o bípede se lê pela forma em 62% das vezes (sem ele, 100%). O que cada
-    peça pinta (média dos corpos, veterano): os óculos 0 15%, o elmo de 13% a 19%, o lenço de 13% a 18%, as botas de 9%
-    a 15%, as luvas de 6% a 13% e o amuleto de 5% a 8%. A viseira (os óculos 1) já foi reduzida, de 34,5% para 23%:
-    ela passava da cabeça e cobria o rosto, e agora as pupilas aparecem pela lente. Correção: cada peça como um detalhe
-    forte, não uma cobertura (o elmo só no alto, a capa atrás e abrindo de lado sem fechar o vão, as luvas e as botas
-    na ponta), com a meta de o equipamento completo pintar no máximo um terço e o corpo continuar na régua da forma.
-    Decisão de gosto (muda o visual de quem tem equipamento).
+20. ~~**O equipamento completo engole o corpo.**~~ **Resolvido em 19/11/2026** (seção 2, "O equipamento é um detalhe
+    forte"): o conjunto completo, medido no miolo (sem o contorno), foi de 56%–76% de metal para 37%–50%, e o corpo se
+    lê debaixo dele em 92% (antes, 66%). O que sobra: seis peças num corpo de 24 pixels ainda pesam juntas (a meta de um
+    terço não coube sem as peças deixarem de ser reconhecíveis), e quando o corpo e o equipamento têm o mesmo tom (o
+    prata num bichinho de rocha, o ouro num de raio) eles se fundem. Caminhos, a decidir com o dono: o corpo mostrar só
+    as três peças mais raras (as outras ficam na Ficha), ou o equipamento ganhar o tom contrário ao do corpo.
 4. **As poses e as expressões quase não mudam.** Nas 18 poses só mexem um ou dois pixels da boca e dos olhos: o corpo
    não agacha, não inclina, não levanta o braço, e atacar, defender, ficar triste e machucado parecem o mesmo quadro.
    No corpo vermelho os olhos somem. Correção: a pose no corpo (o comprimir e esticar, a inclinação, o braço, o pulo) e
