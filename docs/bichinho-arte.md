@@ -119,6 +119,19 @@ marcada como **proposta**.
   pequena (`petPropCanvas`) e depois só copiadas. A cena roda a 8 quadros por segundo no celular.
 - **Variedade sem repetição visível:** a mesma coisa sai com variação (`r`, a semente da posição), e a fileira do fundo
   sorteia entre várias.
+- **O sistema mora no mundo** (o dono, 18/11/2026: derivar numa incubadora do rancho, com a reação de quem está lá, e
+  a barraca do ferreiro que cresce com o nível, porque hoje "só a Hud tem mais itens mas não reflete visualmente").
+  Cada sistema novo do bichinho ganha um lugar e um objeto no mapa, e não só um painel:
+  - **O objeto é o botão:** tocar nele abre o painel, como já fazem o baú do rancho e as barracas da feira. O painel
+    continua como atalho e é o que o leitor de tela lê.
+  - **A ação acontece na cena:** uma animação curta (de 2 a 4 segundos) com antecipação, impacto e dissipação. Com
+    "reduzir movimento", aparece direto o resultado.
+  - **Quem está lá reage:** o bichinho, os moradores e os vizinhos olham, chegam perto ou comemoram, numa pose de um ou
+    dois quadros.
+  - **O progresso muda o desenho:** cada nível ou marco acrescenta algo que se vê. Com 10 níveis, um degrau visível a
+    cada dois ou três basta. O desenho de cada degrau é pintado uma vez (`petPropCanvas`, com o nível na chave).
+  - **Ele substitui um enfeite, não soma:** o objeto entra no lugar de uma coisa do cenário, e o caminho e a
+    plataforma ficam livres.
 
 ## 5. Pixel art (a técnica)
 
@@ -247,8 +260,9 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
 associada ainda, ou temos muita oportunidade de ter animações em determinadas ações que não tem e temos muita coisa na
 Hud que poderiam virar elementos visuais incorporado a área do jogo")
 
-A prioridade 1 conserta o que existe; esta preenche o que falta. Os itens 5 e 6 dão o maior retorno pelo custo. O
-item 8 vem depois do item 1, porque cada coisa nova na cena piora a leitura do bichinho enquanto ela estiver cheia.
+A prioridade 1 conserta o que existe; esta preenche o que falta. Os itens 5 e 6 dão o maior retorno pelo custo, e o
+item 8 é o que mais muda a cara do jogo. Os itens 8 e 9 andam junto com o item 1: o que entra na cena precisa
+de espaço e de leitura, então cada objeto novo substitui um enfeite do lugar, em vez de se somar a ele.
 
 5. **Os momentos grandes passam sem cena.** Crescer de fase (filhote, jovem, adulto, veterano), ganhar a forma nova e
    trocar o segundo elemento são as maiores mudanças no desenho dele, e a cena não mostra nada: só a subida de nível
@@ -273,8 +287,32 @@ item 8 vem depois do item 1, porque cada coisa nova na cena piora a leitura do b
      aprendeu. Viram os ícones de pixel de uma cor (`petIcon`).
    - O diário e "O que aconteceu" são uma lista de frases ("passou do nível 1.190…"). O ícone de cada tipo de
      acontecimento ajuda a passar o olho.
-8. **A HUD que pode virar cena** (depois do item 1). Faz sentido onde o desenho substitui um texto, e não onde se soma
-   a ele:
+8. **Os sistemas da página viram coisas do mundo.** O dono, em 18/11/2026: "Derivar monstrinho, poderia estar em um
+   item como incubadora ou algo assim dentro de um lugar do mapa como o rancho, ao derivar monstrinhos acontecer
+   animação e reação dos que tão por lá, outro exemplo subir o nível do ferreiro podia ter animação dele modificando a
+   loja e ela ficando mais incrementada (hoje só a Hud tem mais itens mas não reflete visualmente)". Hoje quase todo
+   sistema é um painel embaixo da cena, e o mundo não muda quando a pessoa progride. Dois já seguem o caminho certo e
+   são o modelo: o baú do rancho (tocar nele abre o baú, `PET_CHEST_AT`, `app.js:3490`) e as barracas da feira
+   (`petStallsHtml`). O padrão está na seção 4 ("O sistema mora no mundo").
+
+   | Sistema (o painel de hoje) | Onde mora no mundo | A animação | Quem reage |
+   |---|---|---|---|
+   | Os moradores do rancho (`petResidentsHtml`): só uma lista, eles não aparecem na cena | andando no rancho, cada um no posto do ofício: a Brasa no braseiro, a Maré no lago, a Folha na horta, o Raio no para-raios, a Sombra garimpando, a Rocha nas pedras | o trabalho em dois quadros e a produção do dia empilhada ao lado (o pó, o peixe, as moedas) | o bichinho visita quem trabalha |
+   | Derivar um monstrinho (a Reserva, `petDerive`: um diálogo) | a incubadora no rancho, um objeto novo com o ovo da vez | o ovo balança, racha e abre na cor da raridade (o `petReveal` levado para a cena) | os moradores e o bichinho chegam perto, olham e pulam quando ele sai |
+   | O nível das barracas (`petshop`, de 1 a 10): o desenho é o mesmo do 1 ao 10 (`petStall`, `app.js:1346`, não recebe o nível) | a própria barraca, que cresce em degraus visíveis: o toldo maior, a prateleira cheia, a placa nova; no ferreiro, a bigorna e a fornalha (a encomenda, nível 3), a pedra (7) e a mesa da aposta (8) | a obra: o andaime, as marteladas e o barraqueiro pendurando a placa | o barraqueiro comemora, e quem está na feira olha |
+   | A máquina de cápsulas (`petMachineImg`: só no painel) | no rancho ou na praça | a manivela gira, e a cápsula cai e abre (o `petCapsule` levado para a cena) | quem está perto corre para ver |
+   | A expedição (`petTripsHtml`) | a porteira do rancho e a trilha do mapa | ele sai com a trouxinha; longe, a casinha dele fica vazia, e no mapa ele aparece andando | os moradores acenam na saída e na volta |
+   | O salão (os que morreram e se aposentaram, `petHallHtml`) | um memorial no rancho, com uma lápide ou estatueta para cada um | a vela acesa no dia em que ele se foi | o bichinho para em frente de vez em quando |
+   | A fusão e a herança (`petLegacyHtml`, `petFuse`) | um altar ou santuário | os dois entram, a luz das duas cores, e sai um | os moradores se afastam e voltam |
+   | O Monstrodex e o álbum das formas (`petDexHtml`, `petAlbumHtml`) | o observatório do rancho (já existe como item) ou um mural | a figurinha nova colada na parede | |
+   | Os troféus (a pílula "11 troféus") | uma estante no rancho, com uma peça por troféu | o troféu novo brilha | |
+
+   Ordem sugerida, pelo custo e pelo retorno: os moradores na cena (o servidor já manda o sprite de cada um, em
+   `petranch.residents_view`); a barraca que cresce com o nível (o desenho pintado uma vez por nível); a incubadora,
+   que depende dos moradores para a reação; a máquina; a expedição; e por fim o memorial, o altar, o mural e a
+   estante.
+9. **Os números de cima e de baixo da cena que podem virar desenho.** Faz sentido onde o desenho substitui um texto, e
+   não onde se soma a ele:
    - **A fome, a alegria, a energia e a saúde:** o corpo e o lugar contam. Ele fica magrinho, com olheira, pálido ou
      sujo, e o comedouro do rancho fica vazio. O balão já faz um pouco disso (`app.js:4443`). As barras ficam, mais
      discretas, porque a cor e o desenho não podem ser a única pista e o leitor de tela não lê o canvas.
@@ -285,41 +323,40 @@ item 8 vem depois do item 1, porque cada coisa nova na cena piora a leitura do b
      barras.
    - **As vidas da defesa:** já estão em pixel em cima da casa (`app.js:4269`). Quando a casa mostrar o dano
      (rachaduras, a porta torta), a pílula "14 vidas" fica só com o nível.
-   - **Os troféus:** a estante do rancho, com uma peça por troféu.
    - **Fica como está:** o relógio, o nome do lugar e os números das forças e da experiência. São leitura rápida, e a
      cena de 108 px de altura não comporta mais nada.
 
 **Prioridade 3: a coerência do estilo**
 
-9. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
+10. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
    esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
    cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
    múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o
    `petVol` nos corpos de `PET_MON`; a cor do lugar no corpo da espécie, e não só na peça.
-10. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
+11. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
    cinco talentos são o mesmo círculo concêntrico (`PET_SKILL_ICONS`, `app.js:4829`). Fere a regra de silhuetas
    diferentes no mesmo conjunto. Barato.
-11. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
+12. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
    épico são poucos pixels. A cor ainda mora em três lugares com tons diferentes (`petart.GLOWS`, `petart.py:69`, mais
    escuro; `PET_RARITY_GLOW`, `app.js:5777`, e `PET_CAPSULE_GLOW`, `app.js:5594`, iguais entre si). Correção: uma
    fonte só e a marca de cada estrela maior.
-12. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
+13. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
    botas não se leem, e o lenço parece uma tigela. As comidas (`PET_FOODS`) são o modelo: contorno, luz e cor do
    material.
-13. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
+14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
-14. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
+15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
     (`6421`), o devorador-rei é um disco com um retângulo (`6444`), o golem tem a sombra de travesseiro em cada bola e
     os tentáculos do kraken saem soltos do corpo.
 
 **Prioridade 4: o acabamento e a dívida**
 
-15. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
+16. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
     chiado na cena que anda. O Vale está bom.
-16. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
+17. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
     quadrúpede e da bolota na direita (a folha aponta).
-17. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
-18. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
+18. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
+19. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
 
 ## 10. Como esta bíblia se mantém
 
