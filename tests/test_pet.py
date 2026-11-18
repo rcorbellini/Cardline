@@ -1753,12 +1753,18 @@ def test_the_rarity_the_quirks_and_the_story_show_on_the_body(settings, people, 
     con, boss, friend, _ = people
     frame = lambda **kw: petart.sprite(77, "mare", "adulto", poses=("idle",), body="bipede", **kw)["frames"]["idle"][0]  # noqa: E731
     count = lambda f, chars: sum(ch in chars for row in f for ch in row)  # noqa: E731
-    # a raridade: uma coisa a mais por estrela, na cor dela; do épico em diante, os olhos acesos
+    # a raridade (19/11/2026): cada estrela muda o desenho, na cor dela: as marcas do incomum, a peça do corpo no raro,
+    # a borda roxa e a coroa do elemento no épico, e o conjunto do lendário (a borda de ouro, a coroa, as costas, a cauda)
     looks = {r: frame(rarity=r) for r in petart.RARITY_TIER}
-    assert len({tuple(f) for f in looks.values()}) == 4 and looks["epico"] == looks["lendario"]  # o lendário muda a cor (e a página põe a auréola)
+    area = lambda f: sum(ch != "." for row in f for ch in row)  # noqa: E731
+    assert len({tuple(f) for f in looks.values()}) == 5
     assert petart.palette(77, "mare", rarity="epico")[20:22] != petart.palette(77, "mare", rarity="lendario")[20:22]
-    assert count(looks["comum"], "lm") == 0 < count(looks["incomum"], "lm") < count(looks["raro"], "lm")
+    assert count(looks["comum"], "lmz") == 0 < count(looks["incomum"], "lmz") < count(looks["raro"], "lmz") < count(looks["epico"], "lmz")
+    assert area(looks["comum"]) == area(looks["incomum"]) < area(looks["raro"]) < area(looks["epico"])  # o raro em diante muda a forma
+    assert count(looks["epico"], "z") > 10 and count(looks["lendario"], "z") > 10  # a borda da raridade
     assert count(looks["epico"], "d") < count(looks["raro"], "d")  # a pupila escura virou o brilho
+    legends = [petart.sprite(n, "mare", "adulto", poses=("idle",), body="bipede", rarity="lendario")["frames"]["idle"][0] for n in range(77, 87)]
+    assert len({tuple(f) for f in legends}) == 10 and len({petart.legend(n)["crown"] for n in range(77, 97)}) >= 4  # cada um é único
     sp = petart.sprite(77, "mare", "adulto", poses=("idle",), rarity="lendario")
     assert len(sp["palette"]) == petart.COLORS and sp["palette"][20] == petart.GLOWS["lendario"][0]
     # o jeito: cada um muda o desenho; os olhos de duas cores pintam uma pupila só

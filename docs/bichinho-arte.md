@@ -51,10 +51,11 @@ marcada como **proposta**.
 
 ### As paletas
 
-- **O bichinho** tem 34 cores (`petart.COLORS`), em índices de base 36. São a rampa do corpo (`DEEP`, `SHADE`,
-  `BASE`, `LIGHT` e `SHINE`, mais o `LINE`), o enfeite (`ACC_D`, `ACC`, `ACC_L`), a barriga, os olhos, as quatro do
-  equipamento, as da raridade, do jeito, da história, dos talentos e do chapéu. Cor nova entra no fim, sobe o
-  `COLORS` e o `PET_IDX` da página, e o teste confere.
+- **O bichinho** tem 35 cores (`petart.COLORS`), em índices de base 36 (de `1` a `z`, o fim do `PET_IDX` da página).
+  São a rampa do corpo (`DEEP`, `SHADE`, `BASE`, `LIGHT` e `SHINE`, mais o `LINE`), o enfeite (`ACC_D`, `ACC`, `ACC_L`),
+  a barriga, os olhos, as quatro do equipamento, as da raridade (`GLOW`, `GLOW_L` e o escuro `GLOW_D`, de 19/11/2026,
+  que dá volume às peças da raridade), do jeito, da história, dos talentos e do chapéu. Cor nova entra no fim, sobe o
+  `COLORS` e o `PET_IDX` da página (que hoje vai até `z`: a 36ª cor pede mudar a página), e o teste confere.
 - **O tom de cada elemento** fica em `petart.TONES`, o do enfeite em `ACCENTS`, e o dos monstrinhos em `PET_EL` (o
   contorno, a sombra, a cor e o claro). O brilhante gira o tom do corpo e ganha o enfeite dourado.
 - **As pedras e o chão** usam `PET_RAMPS`, de 7 tons, do contorno ao mais claro (basalto, pedra, praia, gruta, areia,
@@ -102,8 +103,26 @@ marcada como **proposta**.
   adulto, a cauda, os braços e a marca da criação; o veterano, a segunda forma e os pelos brancos. O enfeite do elemento
   também cresce: no filhote ele é um broto (a chama de 2, o broto de duas folhas, a pontinha do cristal, o raio curto, a
   barbatana de 1), para não engolir a forma do corpo, que no filhote tem 8 a 10 pixels.
-- **Uma coisa a mais por estrela de raridade,** sempre na cor dela: as pontas (incomum), os espinhos dos ombros (raro),
-  os olhos acesos (épico) e os olhos de ouro com a auréola (lendário). A pessoa aprende a ler a raridade de longe.
+- **Cada estrela muda o desenho, e o lendário é único** (o dono, 19/11/2026: "os bichinhos ainda se parecem bastante,
+  principalmente os de raridade mais alta precisavam ser algo único mesmo"; antes, do comum ao lendário mudavam 13% dos
+  pixels, e o lendário era o épico de olho dourado). Na cor da raridade (`GLOWS`, a rampa `R`), em `petart._rarity`:
+  | Raridade | O que ganha |
+  |---|---|
+  | incomum | as marcas na pele (listras, manchas ou divisas, sorteadas) e as pontas das orelhas e da cauda |
+  | raro | as marcas e a peça do corpo (`_raro`), na cor do corpo com a ponta na da raridade: a crista da bolota, o rabo de leão do bípede, a crina do quadrúpede, o penacho longo da ave, a barbatana da cabeça da serpente, as fitas do fantasma, as antenas de pena do inseto, os cristais do golem, as guelras do anfíbio |
+  | épico | a peça do corpo, a coroa do elemento na cabeça (`_epico`: as três chamas, o leque de barbatanas, a galhada de folhas, os chifres de raio, os chifres de lua, a coroa de cristais), o enfeite do elemento no tamanho cheio, os olhos acesos e a borda roxa (o contorno do lado da luz na cor da raridade) |
+  | lendário | o conjunto sorteado pela semente (`legend`: a coroa de 5 tipos, as costas de 4, a cauda de 3 e as marcas), a borda de ouro, a joia (o enfeite e a barriga numa pedra sorteada: o rubi, a safira, a esmeralda...) e os olhos de ouro; a página põe a auréola. Dois lendários quase nunca saem iguais |
+- **A peça da raridade não enche os vãos nem engorda os lados** (19/11/2026): ela sobe do alto (a crista, a coroa, as
+  asas recolhidas atrás dos ombros) ou segue um contorno que já existe (o rabo, as antenas). Os tufos dos lados faziam a
+  bolota virar sapo, a gola fechava o vão dos braços do bípede, e as asas abertas faziam de todo lendário uma ave. Traço
+  de um pixel sozinho para fora lê como perna de aranha: a peça é um tufo (a base de dois e a ponta de um, `_tuft`). E o
+  que é padrão por cima do corpo (a pele do elemento, que foi testada) vira chuvisco a 24 pixels: um detalhe forte vale
+  mais que cinco fracos. Quem tem asas (a ave, a forma rara, o Alado) ganha as asas em ouro no lendário; os largos e
+  chatos (o anfíbio e o golem), o manto ou os orbes.
+- **A régua da raridade** (`bichinho_folha.py --modo regua`, `tests/test_bichinho_folha.py`): cada estrela muda mais
+  pixels do comum (o incomum 8%, o raro 19%, o épico 33%, o lendário 47%), o corpo continua se lendo pela massa (a
+  silhueta sem os traços finos, contra os moldes do comum: de 84% a 94%), e dois lendários do mesmo corpo e elemento se
+  distinguem mais que dois comuns (72% contra 61%).
 - **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha. O equipamento muda o contorno (o
   elmo cobre a cabeça, a capa abre até o chão), e não só a cor de dois pixels. Um teste exige pelo menos seis pixels de
   equipamento em todo corpo.
@@ -387,10 +406,9 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 11. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
    cinco talentos são o mesmo círculo concêntrico (`PET_SKILL_ICONS`, `app.js:4829`). Fere a regra de silhuetas
    diferentes no mesmo conjunto. Barato.
-12. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
-   épico são poucos pixels. A cor ainda mora em três lugares com tons diferentes (`petart.GLOWS`, `petart.py:69`, mais
-   escuro; `PET_RARITY_GLOW`, `app.js:5777`, e `PET_CAPSULE_GLOW`, `app.js:5594`, iguais entre si). Correção: uma
-   fonte só e a marca de cada estrela maior.
+12. **A cor da raridade mora em três lugares** com tons diferentes (`petart.GLOWS`, mais escuro; `PET_RARITY_GLOW` e
+   `PET_CAPSULE_GLOW` no `app.js`, iguais entre si). Correção: uma fonte só. (A outra metade deste item, a raridade que
+   não se lia no corpo, foi resolvida em 19/11/2026: seção 2, "Cada estrela muda o desenho".)
 13. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
    botas não se leem, e o lenço parece uma tigela. As comidas (`PET_FOODS`) são o modelo: contorno, luz e cor do
    material.

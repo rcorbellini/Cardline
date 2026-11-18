@@ -23,7 +23,9 @@ silhueta se ler:
 - **a forma:** a silhueta recortada no contorno e reduzida a 8×8 (a forma, sem o tamanho), em cada fase;
 - **de relance:** a silhueta inteira reduzida a 6×6 (o que o olho pega de longe; no filhote, o corpo cabe em 2×2 blocos
   e a régua não vale);
-- **a beira:** nenhum quadro (corpo, fase, semente, elemento, pose) encosta na linha ou na coluna da beira.
+- **a beira:** nenhum quadro (corpo, fase, semente, elemento, pose) encosta na linha ou na coluna da beira;
+- **a raridade:** quanto cada estrela muda do comum (os pixels), se o corpo continua se lendo pela massa (a silhueta sem
+  os traços finos, contra os moldes do comum) e quanto dois lendários se distinguem (contra dois comuns).
 """
 
 from __future__ import annotations
@@ -105,6 +107,50 @@ def regua(stage: str, seeds: int = 40, glance: bool = False) -> dict[str, float]
     for b, v in shapes.items():
         dist = np.stack([((v - molds[o]) ** 2).sum((1, 2)) for o in names], 1)
         out[b] = float((dist.argmin(1) == names.index(b)).mean())
+    return out
+
+
+def _core(m: np.ndarray) -> np.ndarray:
+    """A massa do corpo: a silhueta sem os traços de 1 a 2 pixels (a abertura 3×3: erode e dilata), que o olho não
+    toma por forma (o penacho, a antena, a ponta do chifre)."""
+    pad = np.pad(m, 1)
+    win = lambda a: [a[1 + dr:a.shape[0] - 1 + dr, 1 + dc:a.shape[1] - 1 + dc] for dr in (-1, 0, 1) for dc in (-1, 0, 1)]  # noqa: E731
+    eroded = np.logical_and.reduce(win(pad))
+    opened = np.logical_or.reduce(win(np.pad(eroded, 1)))
+    return opened if opened.sum() > 20 else m
+
+
+def raridade(seeds: int = 24, stage: str = "adulto") -> dict:
+    """A régua da raridade: por estrela, a parte dos pixels que muda do comum (mesma semente) e a parte dos corpos que
+    ainda cai no molde do próprio corpo pela massa; e os pixels diferentes entre dois do mesmo corpo e elemento."""
+    def look(n: int, el: str, body: str, rar: str) -> tuple[np.ndarray, np.ndarray]:
+        sp = petart.sprite(n * 7 + 3, el, stage, poses=("idle",), body=body, rarity=rar)
+        rows, pal = sp["frames"]["idle"][0], sp["palette"]
+        m = np.array([[ch != "." for ch in r] for r in rows])
+        rgb = np.array([[_rgb(pal[int(ch, 36) - 1]) if ch != "." else (0, 0, 0) for ch in r] for r in rows], dtype=float)
+        return m, rgb
+    def changed(a, b) -> float:
+        u = a[0] | b[0]
+        return float((((a[0] != b[0]) | (np.abs(a[1] - b[1]).sum(2) > 60)) & u).sum() / max(1, u.sum()))
+    names = list(petart.BODIES)
+    base = {b: [look(n, ELEMENTS[n % 6], b, "comum") for n in range(seeds)] for b in names}
+    molds = {b: np.array([_shape8(_core(x[0])) for x in v]).mean(0) for b, v in base.items()}
+    out = {}
+    for rar in RARITIES[1:]:
+        px, hit = [], []
+        for b in names:
+            looks = [look(n, ELEMENTS[n % 6], b, rar) for n in range(seeds)]
+            px += [changed(a, x) for a, x in zip(base[b], looks)]
+            for x in looks:
+                s = _shape8(_core(x[0]))
+                hit.append(min(names, key=lambda o: ((s - molds[o]) ** 2).sum()) == b)
+        out[rar] = {"pixels": float(np.mean(px)), "corpo": float(np.mean(hit))}
+    for rar in ("comum", "lendario"):
+        d = []
+        for b in names:
+            looks = [look(n * 3 + 1, ELEMENTS[0], b, rar) for n in range(6)]
+            d += [changed(a, x) for a, x in itertools.combinations(looks, 2)]
+        out["entre dois comuns" if rar == "comum" else "entre dois lendarios"] = float(np.mean(d))
     return out
 
 
@@ -216,6 +262,10 @@ def main() -> None:
                 print(f"{kind}, {st}: {np.mean(list(acc.values())):.0%}  " + "  ".join(f"{b} {v:.0%}" for b, v in acc.items()))
         total, hits = beira()
         print(f"a beira: {sum(hits.values())} de {total} quadros encostam" + (f" ({hits})" if hits else ""))
+        rr = raridade()
+        for rar in RARITIES[1:]:
+            print(f"a raridade, {rar}: muda {rr[rar]['pixels']:.0%} dos pixels do comum; o corpo se lê pela massa em {rr[rar]['corpo']:.0%}")
+        print(f"dois do mesmo corpo e elemento: comuns diferem em {rr['entre dois comuns']:.0%}, lendários em {rr['entre dois lendarios']:.0%}")
 
 
 if __name__ == "__main__":

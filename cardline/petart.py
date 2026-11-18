@@ -63,11 +63,14 @@ GLOW, GLOW_L, ODD, SCAR, GREY = "l", "m", "n", "o", "p"  # o olho que brilha, o 
 MEDAL_D, MEDAL, MEDAL_L, RIBBON = "q", "r", "s", "t"
 TALENT, TALENT_D = "u", "v"  # a tinta das marcas dos talentos: clara, com o contorno escuro
 HAT_D, HAT, HAT_L = "w", "x", "y"  # o chapéu comprado
-COLORS = 34
+GLOW_D = "z"  # o escuro da cor da raridade (19/11/2026): as peças grandes do raro, do épico e do lendário têm volume
+COLORS = 35
 RARITY_TIER = {"comum": 0, "incomum": 1, "raro": 2, "epico": 3, "lendario": 4}
 # a cor de cada raridade (as mesmas da revelação do ovo): as marcas dela e os olhos acesos do épico e do lendário
 GLOWS = {"incomum": ("#3fb24a", "#b8f0b0"), "raro": ("#3a8ee6", "#c4e0ff"), "epico": ("#a855e8", "#ead2ff"),
          "lendario": ("#f2b632", "#fff4c4")}
+JEWELS = (350, 205, 145, 280, 40, 175, 320)  # o rubi, a safira, a esmeralda, a ametista, o topázio, a água-marinha, o rosa
+GLOW_DARK = {"incomum": "#1f6e2c", "raro": "#1d4f9c", "epico": "#5e2296", "lendario": "#9a6410"}  # o escuro de cada uma
 ODD_EYES = ("#e8a020", "#3a8ee6", "#3cb86a", "#d84a4a")  # a cor do olho diferente
 MEDALS = {"bronze": ("#6e3a14", "#c27a3a", "#f2b47c"), "prata": ("#4a5260", "#a8b4c2", "#f2f7fc"),
           "ouro": ("#7a4e00", "#e8b020", "#fff0a0")}
@@ -82,7 +85,7 @@ RAMPS = {
     "W": (SHADE, BASE, LIGHT, SHINE, SHINE),  # asas e membranas
     "H": (BELLY_D, BELLY_D, BELLY, SHINE, SHINE),  # chifre, osso e bico claro
     "G": (GEAR_D, GEAR_D, GEAR, GEAR_L, GEAR_L),  # o equipamento
-    "R": (GLOW, GLOW, GLOW, GLOW_L, GLOW_L),  # as marcas da raridade
+    "R": (GLOW_D, GLOW, GLOW, GLOW_L, GLOW_L),  # as marcas e as peças da raridade
 }
 LIT_LINE = {"A": ACC_D, "G": GEAR_D}  # o contorno do lado da luz; o resto usa SELOUT
 
@@ -168,6 +171,10 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
         ah, asat, al = ACCENTS[element] + rng.uniform(-10, 10), .78, .56
     else:
         ah, asat, al = h + turn, .72, .58
+    if rarity == "lendario" and not shiny:  # a joia: o enfeite de cada lendário numa pedra sorteada (dois não saem iguais),
+        ah = random.Random(seed ^ 0x6E3A).choice(JEWELS)  # e a barriga perolada no tom dela
+        asat, al = .82, .56
+        belly_h = ah
     if shiny:
         shift = random.Random(seed ^ 0x5417).choice((140, 180, 220))
         h, belly_h, s = h + shift, belly_h + shift, min(.95, s + .12)
@@ -199,6 +206,7 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
         md, mb, ml, "#c8323c",  # a medalha e a fita
         "#fff0b4", "#7a5a1e",  # TALENT, TALENT_D
         *(hat or ("#3a3a44", "#6a6a78", "#a8a8b8")),  # HAT_D, HAT, HAT_L
+        GLOW_DARK.get(rarity) or _hex(_toward(ah, 245, 10), asat, al - .2),  # GLOW_D
     ]
 
 
@@ -350,7 +358,7 @@ def _render(sh: _Sheet, glint: bool = True) -> tuple[str, ...]:
                 grid[r][c] = LINE
             elif below or right:
                 rr, cc = (r + 1, c) if below else (r, c + 1)
-                grid[r][c] = LIT_LINE.get(sh.ramp[rr][cc], SELOUT)
+                grid[r][c] = getattr(sh, "rim", None) or LIT_LINE.get(sh.ramp[rr][cc], SELOUT)
     return tuple("".join(row) for row in grid)
 
 
@@ -787,13 +795,13 @@ def _ears(sh: _Sheet, g: dict, at: dict, body: str, s: float) -> str:
     return ears
 
 
-def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float) -> None:
-    """O enfeite do elemento, na cabeça ou nos lados dela."""
+def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float, grand: bool = False) -> None:
+    """O enfeite do elemento, na cabeça ou nos lados dela. `grand`: o do épico e do lendário, sempre no tamanho cheio."""
     top, half, cx = at["head"]
     cx = round(cx)
     center = ears not in ("topete", "barbatana", "antena") and body not in ("ave", "inseto")
-    big = s >= .85
-    baby = s < .7  # no filhote o enfeite é um broto pequeno, que cresce com as fases: não engole a forma do corpo
+    big = s >= .85 or grand
+    baby = s < .7 and not grand  # no filhote o enfeite é um broto pequeno, que cresce com as fases: não engole a forma do corpo
     if element == "brasa" and center and baby:  # a chama pequena
         for dc, hgt in ((-1, 1), (0, 2)):
             for k in range(hgt):
@@ -1343,10 +1351,251 @@ def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, fram
 
 # --- a raridade, o jeito e a história ---------------------------------------------------------------
 
-def _rarity(sh: _Sheet, tier: int, at: dict) -> None:
-    """Uma coisa a mais por estrela, na cor da raridade (`GLOWS`): o detalhe do incomum (as pontas das orelhas e da
-    cauda e as pintinhas dos ombros) e o enfeite a mais do raro (os espinhos dos ombros). Os olhos acesos do épico em
-    diante ficam com o rosto (`glow`)."""
+def _trace(sh: _Sheet, r: int, c: int, steps, ramp: str = "R", mirror: bool = False, cx: float | None = None,
+           over: bool = False) -> tuple[int, int]:
+    """Um traço pixel a pixel: de (r, c), cada passo (dr, dc). Pinta só no vazio (o corpo fica por cima) e nunca nas
+    duas linhas e colunas da beira (o contorno e a beira vazia). `mirror` repete do outro lado do eixo (ou de `cx`)."""
+    pts = [(r, c)]
+    for dr, dc in steps:
+        r, c = r + dr, c + dc
+        pts.append((r, c))
+    axis = (2 * round(cx) - 1) if cx is not None else SIZE - 1
+    for rr, cc in pts:
+        for col in ((cc, axis - cc) if mirror else (cc,)):
+            if 2 <= rr < SIZE - 1 and 2 <= col < SIZE - 2 and (over or not sh.filled(rr, col)):
+                sh.set(rr, col, "S", ramp)
+    return pts[-1]
+
+
+def _tuft(sh: _Sheet, r: int, c: int, steps, ramp: str = "L", mirror: bool = False, cx: float | None = None,
+          tip: str | None = "R") -> tuple[int, int]:
+    """Um tufo: o traço e, embaixo dele, o mesmo traço um passo mais curto (a base de dois pixels e a ponta de um). Um
+    traço de um pixel sozinho lê como perna de aranha; o tufo lê como pelo, chama ou pena. Sai na cor do corpo (`L`),
+    com a ponta na cor da raridade: parece parte do bicho, e a raridade se vê."""
+    steps = tuple(steps)
+    if len(steps) >= 2:
+        _trace(sh, r + 1, c, steps[:-1], ramp, mirror, cx)
+    end = _trace(sh, r, c, steps, ramp, mirror, cx)
+    if tip:
+        _trace(sh, end[0], end[1], (), tip, mirror, cx, over=True)
+    return end
+
+
+def _top_of(sh: _Sheet, c: int) -> int | None:
+    """A primeira linha com desenho na coluna `c`, de cima para baixo."""
+    return next((r for r in range(SIZE) if sh.part[r][c] is not None), None)
+
+
+def _edge(sh: _Sheet, r: int, cx: float = CX) -> int:
+    """A coluna logo à esquerda do corpo na linha `r` (de onde uma peça sai para fora)."""
+    return round(cx) - max(1, sh.half(r, cx)) - 1
+
+
+def _marks(sh: _Sheet, at: dict, kind: int, ramp: str = "R") -> None:
+    """As marcas na pele, na cor da raridade: listras, pintas ou divisas no alto do corpo (só onde já há corpo)."""
+    top, chest = at["head"][0], at["chest"]
+    for r in range(top + 2, min(FLOOR - 1, chest + 4)):
+        cols = [c for c in range(SIZE) if sh.part[r][c] in ("B", "C")]
+        if len(cols) < 4:
+            continue
+        left, right = min(cols), max(cols)
+        if kind == 0 and (r - top) % 3 in (0, 1):  # as listras grossas: dos lados para dentro
+            for c in (left, left + 1, left + 2, right, right - 1, right - 2):
+                sh.tint(r, c, ramp)
+        elif kind == 1 and (r - top) % 4 in (1, 2):  # as manchas: blocos de 2×2 dos lados
+            for c in (left + 1, left + 2, right - 1, right - 2):
+                sh.tint(r, c, ramp)
+        elif kind == 2 and (r - top) % 4 in (0, 1, 2):  # as divisas (o V) nas costas
+            k = (r - top) % 4
+            for c in (left + k, left + 1 + k, right - k, right - 1 - k):
+                sh.tint(r, c, ramp)
+
+
+def _raro(sh: _Sheet, body: str, at: dict, s: float) -> None:
+    """A peça do raro (19/11/2026): uma por corpo, na cor do corpo com a ponta na cor da raridade. Ela sobe do alto ou
+    segue um contorno que já existe, e nunca enche os vãos nem engorda os lados: a forma é o que diz o corpo (os tufos
+    dos lados faziam a bolota virar sapo, e a gola fechava o vão dos braços do bípede)."""
+    top, half, hx = at["head"]
+    big = s >= .85
+    m = round(hx)
+    if body == "bolota":  # a crista de espinhos no alto da bola
+        for dc in (-3, -1, 1, 3)[:4 if big else 3]:
+            c = m + dc - (dc > 0)
+            tc = _top_of(sh, c)
+            if tc is not None:
+                _trace(sh, tc - 1, c, ((-1, 0),) if abs(dc) == 1 else (), "L")
+                _trace(sh, tc - 1 - (abs(dc) == 1), c, (), "R", over=True)
+    elif body == "bipede":  # o rabo de leão: comprido, com o tufo na ponta (a cabeça larga não deixa nada nos ombros)
+        if not at.get("tail_tip"):
+            _tail(sh, "tufo", at, s)
+        for r, c in at.get("tail_tip", [])[:1]:
+            for dr, dc in ((0, 0), (-1, 0), (0, 1), (-1, 1)):
+                _trace(sh, r + dr, c + dc, (), "R", over=True)
+    elif body == "quadrupede":  # a crina: espinhos ao longo do alto da cabeça e das costas
+        for c in range(m - max(2, half) - 4, m, 2):
+            tc = _top_of(sh, c)
+            if tc is not None and tc < FLOOR - 4:
+                _trace(sh, tc - 1, c, (), "L", mirror=True, cx=hx)
+                _trace(sh, tc - 2, c, (), "R", mirror=True, cx=hx)
+    elif body == "ave":  # o penacho longo, abrindo para os lados (fino: não engorda a ave)
+        _tuft(sh, top - 1, m - 3, ((-1, -1), (-1, -1), (-1, -1), (-1, 0)) + (((-1, -1),) if big else ()), "A", mirror=True)
+    elif body == "serpente":  # a barbatana no alto da cabeça, de trás para a frente
+        for k, hgt in enumerate((1, 2, 3, 2)):
+            c = m - 2 + k
+            tc = _top_of(sh, c)
+            if tc is not None:
+                end = _trace(sh, tc - 1, c, ((-1, 0),) * (hgt - 1), "A")
+                _trace(sh, end[0], end[1], (), "R", over=True)
+    elif body == "fantasma":  # as fitas finas que saem da ponta e flutuam
+        b = at["bottom"] - 2
+        cols = [c for c in range(SIZE) if sh.part[b][c] is not None]
+        if cols:
+            _trace(sh, b, min(cols) - 1, ((1, -1), (0, -1), (1, -1)), "L")
+            _trace(sh, b + 1, max(cols) + 1, ((0, 1), (1, 1)), "L")
+            _trace(sh, b + 2, min(cols) - 4, (), "R", over=True)
+    elif body == "inseto":  # as antenas de pena: as pontas abrem em leque
+        for c in range(SIZE):
+            r0 = _top_of(sh, c)
+            if r0 is not None and r0 < top - 2:
+                _trace(sh, r0 - 1, c, ((0, -1 if c < m else 1),), "R")
+    elif body == "golem":  # os cristais finos e altos, plantados no alto dos ombros
+        head_l = m - max(2, half) - 1
+        for k, hgt in enumerate((2, 3 + big, 2)):
+            c = head_l - 1 - 2 * k
+            tc = _top_of(sh, c)
+            if tc is not None:
+                end = _trace(sh, tc - 1, c, ((-1, 0),) * (hgt - 1), "R", mirror=True)
+    elif body == "anfibio":  # as guelras de axolote, em três galhos de cada lado da cabeça
+        e = at["eye"][0]
+        for dr, steps in ((-2, ((-1, -1), (-1, -1), (-1, 0))), (0, ((0, -1), (-1, -1), (0, -1), (-1, -1))), (2, ((0, -1), (1, -1), (0, -1)))):
+            end = _trace(sh, e + dr, _edge(sh, e + dr), steps, "A", mirror=True)
+            _trace(sh, end[0], end[1], (), "R", mirror=True, over=True)
+
+
+def _epico(sh: _Sheet, element: str, at: dict, s: float, seed: int) -> None:
+    """A coroa do elemento, a peça do épico (19/11/2026): em volta do enfeite, na cabeça, no tom do enfeite com as pontas
+    na cor da raridade. Fica no alto da cabeça, que já é do enfeite: a forma do corpo continua a dele. (A pele do
+    elemento, um padrão por cima do corpo, virou chuvisco a 24 pixels; as peças nos ombros faziam de todos um monte.)"""
+    top, half, hx = at["head"]
+    m = round(hx)
+    w = max(2, half)
+    tips = []
+    if element == "brasa":  # as três chamas da coroa, de alturas diferentes
+        for dc, hgt in ((-w - 1, 3), (-w + 1, 2)):
+            tips.append(_trace(sh, top, m + dc, ((-1, 0),) * hgt + ((-1, 1),), "A", mirror=True, cx=hx))
+    elif element == "mare":  # o leque de barbatanas de cada lado da cabeça
+        for k in range(3):
+            tips.append(_trace(sh, top + 1 + k, m - w - 1 - k, ((-1, -1),) * (2 - (k == 2)), "A", mirror=True, cx=hx))
+    elif element == "folha":  # a galhada de folhas
+        end = _trace(sh, top, m - w, ((-1, 0), (-1, -1), (-1, -1)), "H", mirror=True, cx=hx)
+        tips.append(_trace(sh, end[0] + 1, end[1] - 1, ((0, -1),), "A", mirror=True, cx=hx))
+        tips.append(_trace(sh, end[0] - 1, end[1], (), "A", mirror=True, cx=hx))
+    elif element == "raio":  # os chifres de raio, em ziguezague
+        tips.append(_trace(sh, top, m - w, ((-1, -1), (-1, 0), (-1, -1), (-1, 0)), "A", mirror=True, cx=hx))
+    elif element == "sombra":  # os chifres de lua, curvando para dentro
+        tips.append(_trace(sh, top + 1, m - w - 1, ((-1, -1), (-1, 0), (-1, 0), (-1, 1), (0, 1)), "A", mirror=True, cx=hx))
+    else:  # a coroa de cristais, de três alturas
+        for dc, hgt in ((-w, 2), (-w - 1, 3), (-w + 2, 1)):
+            tips.append(_trace(sh, top - 1, m + dc, ((-1, 0),) * hgt, "A", mirror=True, cx=hx))
+    for r, c in tips:  # as pontas na cor da raridade
+        _trace(sh, r, c, (), "R", mirror=True, cx=hx, over=True)
+
+
+LEGEND_CROWNS = ("pontas", "chifres", "galhada", "espiras", "estrela")
+LEGEND_BACKS = ("asas", "morcego", "manto", "orbes")
+LEGEND_TAILS = ("cometa", "dupla", "leque")
+
+
+def legend(seed: int) -> dict:
+    """O conjunto do lendário, sorteado pela semente: a coroa, as costas, a cauda e as marcas (centenas de combinações:
+    dois lendários quase nunca saem iguais)."""
+    rng = random.Random(seed ^ 0x1E6E7D)
+    return {"crown": rng.choice(LEGEND_CROWNS), "back": rng.choice(LEGEND_BACKS), "tail": rng.choice(LEGEND_TAILS),
+            "marks": rng.randrange(3)}
+
+
+def _lendario(sh: _Sheet, seed: int, body: str, at: dict, s: float, rare: str, forms: tuple, frame: int) -> None:
+    """O conjunto do lendário (19/11/2026), em ouro: a coroa, as costas, a cauda e as marcas, cada um sorteado."""
+    pick = legend(seed)
+    top, half, hx = at["head"]
+    big = s >= .85
+    m = round(hx)
+    _marks(sh, at, (0, 2, 0)[pick["marks"]], "A")  # as marcas na cor da joia dele; o ouro fica na coroa, nas costas e na borda
+    crown = pick["crown"]
+    if crown == "pontas":  # a coroa de cinco pontas, em cima da cabeça
+        for dc, hgt in ((-3, 1), (-1, 2), (1, 2), (3, 1)):
+            _trace(sh, top - 1, m + dc - (dc > 0), ((-1, 0),) * hgt)
+        _trace(sh, top - 1, m - 1, ((-1, 0),) * (2 + big))
+        _trace(sh, top - 1, m, ((-1, 0),) * (2 + big))
+    elif crown == "chifres":  # os chifres longos, curvando para fora
+        c0 = m - max(2, half) - 1
+        _trace(sh, top + 1, c0, ((-1, -1), (-1, -1), (-1, 0), (-1, 1)) + (((-1, 0),) if big else ()), mirror=True, cx=hx)
+    elif crown == "galhada":  # a galhada com três pontas de cada lado
+        c0 = m - max(2, half)
+        end = _trace(sh, top, c0, ((-1, 0), (-1, -1), (-1, 0), (-1, -1)), mirror=True, cx=hx)
+        _trace(sh, end[0] + 2, end[1] - 1, ((0, -1), (-1, -1)), mirror=True, cx=hx)
+        _trace(sh, end[0] + 1, end[1] + 2, ((-1, 0),), mirror=True, cx=hx)
+    elif crown == "espiras":  # as duas espiras altas, como orelhas de cristal
+        c0 = m - max(2, half) + 1
+        _trace(sh, top - 1, c0, ((-1, 0),) * (3 + big) + ((-1, 1),), mirror=True, cx=hx)
+        _trace(sh, top - 1, c0 - 1, ((-1, 0),) * 2, mirror=True, cx=hx)
+    else:  # a estrela na testa e as duas pontas
+        e = at["eye"][0] - at.get("eye_h", 2) - 1
+        for dr, dc in ((0, -1), (0, 0), (-1, -1), (-1, 0), (1, -1), (1, 0)):
+            if sh.filled(e + dr, m + dc):
+                sh.tint(e + dr, m + dc, "R")
+        _trace(sh, top - 1, m - 2, ((-1, -1),), mirror=True, cx=hx)
+    winged = rare in ("asas_chama", "asas_raio", "asas_petala") or "velocidade" in forms or body == "ave"
+    if winged:  # quem já tem asas ganha as asas em ouro (as penas na cor da raridade) e os orbes
+        for rr in range(SIZE):
+            for c in range(SIZE):
+                if sh.ramp[rr][c] == "W":
+                    sh.ramp[rr][c] = "R"
+    back = pick["back"] if not (winged and pick["back"] in ("asas", "morcego")) else "orbes"
+    if body in ("anfibio", "golem") and back in ("asas", "morcego"):  # os largos e chatos: asas nos ombros fazem um bloco
+        back = "manto" if back == "asas" else "orbes"
+    r, out = at["side"]
+    if back in ("asas", "morcego"):  # as asas recolhidas: sobem atrás dos ombros (de anjo, de morcego), sem abrir para os
+        # lados: a forma do corpo continua a dele (19/11/2026: as abertas faziam de todo lendário uma ave)
+        n = at["neck"]
+        base = _edge(sh, n + 1)
+        for k, hgt in enumerate((5, 6, 4) if back == "asas" else (6, 4, 5)):
+            end = _trace(sh, n + 1 - k // 2, base + 1 - k, ((-1, 0),) * (hgt - 1), "R" if back == "asas" or k != 1 else "W", mirror=True)
+            if back == "asas":
+                _trace(sh, end[0], end[1], ((-1, -1),), mirror=True)
+    elif back == "manto":  # o manto de luz, atrás do corpo: aparece um pixel de cada lado e abre embaixo
+        n = at["neck"]
+        for rr in range(n, FLOOR):
+            _trace(sh, rr, _edge(sh, rr), ((0, -1),) if rr >= FLOOR - 3 else ())
+    else:  # os orbes: três esferas de luz em volta, que sobem e descem
+        bob = frame % 2
+        for rr, cc in ((top + 1 - bob, m - max(2, half) - 3), (at["chest"] + bob, _edge(sh, at["chest"]) - 1)):
+            for dr, dc in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                _trace(sh, rr + dr, cc + dc, (), mirror=True, cx=hx)
+            if 2 <= rr < SIZE and 2 <= cc < SIZE - 2:
+                sh.mark(rr, cc, GLOW_L, mirror=True, over=True)
+    if at.get("tail") and rare != "cauda_peixe":
+        tr, tc = at["tail"]
+        tail = pick["tail"]
+        if tail == "cometa":  # a cauda longa que acaba numa estrela
+            end = _trace(sh, tr, tc + 1, ((0, 1), (-1, 1), (-1, 1), (-1, 0)))
+            for dr, dc in ((-1, 0), (0, -1), (0, 1), (1, 0)):
+                _trace(sh, end[0] + dr, end[1] + dc, ())
+        elif tail == "dupla":  # as duas caudas
+            _trace(sh, tr, tc + 1, ((0, 1), (-1, 1), (-1, 1)))
+            _trace(sh, tr + 1, tc + 1, ((0, 1), (0, 1), (1, 1)))
+        else:  # o leque de penas
+            for dr in (-2, -1, 0, 1):
+                _trace(sh, tr, tc + 1, ((dr // 2, 1), (dr, 1)) if dr else ((0, 1), (0, 1)))
+
+
+def _rarity(sh: _Sheet, tier: int, at: dict, body: str = "bolota", element: str = "brasa", seed: int = 0,
+            s: float = 1.0, rare: str = "", forms: tuple = (), frame: int = 0) -> None:
+    """A raridade no corpo (19/11/2026: cada estrela muda a forma, e o lendário é único). Na cor da raridade (`GLOWS`):
+    o incomum ganha as marcas na pele e as pontas das orelhas e da cauda; o raro, a peça do corpo (os tufos da bolota,
+    a gola do bípede, a juba do quadrúpede, as guelras do anfíbio...); o épico, a peça do raro e a do elemento (a juba
+    de fogo, as barbatanas, a galhada, os chifres de raio, os fiapos, os cristais); o lendário, o conjunto sorteado pela
+    semente (`legend`: a coroa, as costas, a cauda e as marcas). Os olhos acesos do épico em diante ficam com o rosto."""
     if tier >= 1:
         top = at["head"][0]
         for c in range(SIZE):
@@ -1356,21 +1605,16 @@ def _rarity(sh: _Sheet, tier: int, at: dict) -> None:
         for r, c in at.get("tail_tip", [])[:2]:
             if sh.filled(r, c):
                 sh.ramp[r][c] = "R"
-        chest = at["chest"]
-        for r, dc in ((chest - 2, 1), (chest - 1, 2)):  # as pintinhas: dois pontos de cada lado, perto da borda
-            cols = [c for c in range(CX) if 0 <= r < SIZE and sh.part[r][c] in ("B", "C")]
-            if len(cols) >= 4 and sh.ramp[r][min(cols) + dc] in ("B", "Q"):
-                sh.tint(r, min(cols) + dc, "R", mirror=True)
-    if tier >= 2:  # os espinhos dos ombros: três pontas que sobem para fora (mais para cima quando o braço está lá)
-        r, out = at["side"]
-        for lift, inward in ((0, 0), (2, 1), (4, 2), (6, 3)):
-            spots = [(r + dr - 1 - lift, out + dc + inward) for dr, dc in ((-1, 0), (-2, 0), (-3, -1), (-2, -1))]
-            free = [(rr, cc) for rr, cc in spots if 0 <= rr < SIZE and 0 <= cc < CX and not sh.filled(rr, cc)]
-            touch = any(sh.filled(rr + 1, cc) or sh.filled(rr, cc + 1) for rr, cc in free)
-            if len(free) >= 3 and touch:
-                for rr, cc in free:
-                    sh.set(rr, cc, "S", "R", mirror=True)
-                break
+    if tier in (1, 2):  # as marcas na pele: o sinal do incomum, e o raro também (o épico já tem as duas peças e os olhos)
+        _marks(sh, at, random.Random(seed ^ 0x3A7C).randrange(3))
+    if tier in (2, 3):
+        _raro(sh, body, at, s)
+    if tier == 3:
+        _epico(sh, element, at, s, seed)
+        sh.rim = GLOW_D  # a borda roxa do épico (o lendário tem a de ouro)
+    if tier >= 4:
+        _lendario(sh, seed, body, at, s, rare, forms, frame)
+        sh.rim = GLOW_D  # a borda de ouro: o contorno do lado da luz fica dourado (o lendário se lê de longe)
 
 
 def _weight(sh: _Sheet, fat: bool, at: dict) -> None:
@@ -1751,7 +1995,7 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     helmet = kinds.get("elmo") in (0, 1) or hat in ("bone", "gorro", "festa", "cartola", "bruxa", "explorador")  # o elmo e o chapéu cobrem o alto da cabeça
     ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
     if not helmet:
-        _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s)
+        _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s, grand=tier >= 3)
     tail = "longa" if "destreza" in forms else (g["tail"] if age >= 2 else "nenhuma")
     if body in ("bolota", "anfibio", "fantasma", "serpente", "inseto") and "luvas" in kinds and not at.get("hands"):
         at["hands"] = []  # sem braços: as luvas trazem os braços junto
@@ -1768,7 +2012,7 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         _droop(sh, side, at)
     _pattern(sh, "barriga" if "vida" in forms else g["pattern"], g, at)
     _forms_marks(sh, forms, style if age >= 2 else None, g, at, body, s)
-    _rarity(sh, tier, at)
+    _rarity(sh, tier, at, body, element, seed, s, rare if age >= 2 else "", forms, index)
     if rare and age >= 2:
         _rare(sh, rare, at, index)
     at["glow"] = tier >= 3

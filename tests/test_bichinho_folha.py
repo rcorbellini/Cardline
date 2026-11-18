@@ -54,3 +54,13 @@ def test_no_frame_touches_the_edge(folha):
     """Nenhum quadro encosta na beira: o enfeite, o rabo, as asas e os punhos cabem com o contorno (antes eram 23 mil)."""
     total, hits = folha.beira(seeds=6, poses=("idle", "walk"))
     assert total > 1000 and not hits, hits
+
+
+def test_each_star_changes_the_look_and_the_body_still_reads(folha):
+    """A régua da raridade (19/11/2026): cada estrela muda mais do comum, o corpo continua se lendo pela massa, e dois
+    lendários se distinguem mais que dois comuns. Antes, o lendário mudava 13% dos pixels, como o épico."""
+    r = folha.raridade(seeds=10)
+    assert r["incomum"]["pixels"] < r["raro"]["pixels"] < r["epico"]["pixels"] < r["lendario"]["pixels"], r
+    assert r["lendario"]["pixels"] >= .4 and r["epico"]["pixels"] >= .25, r
+    assert min(v["corpo"] for k, v in r.items() if isinstance(v, dict)) >= .7, r
+    assert r["entre dois lendarios"] > r["entre dois comuns"] + .05, r
