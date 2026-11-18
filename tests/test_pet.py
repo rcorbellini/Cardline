@@ -3176,7 +3176,7 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
         with con:
             petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
         assert state["coins"] - before == coins
-    assert all(95 <= i["level"] <= 103 for i in pet._smith_stock(row, state, T0))  # o teto do nível 20 é 100
+    assert all(95 <= i["level"] <= 103 for i in pet._smith_stock(con, row, state, T0))  # o teto do nível 20 é 100
 
 
 
@@ -3224,3 +3224,70 @@ def test_low_health_takes_experience_and_strength(settings, people):
     strong = petdefense.fighter(row, state_of(con, pid) | {"health": 100.0, "place": "praca"}, None, T0, True, "praca")
     tired = petdefense.fighter(row, state_of(con, pid) | {"health": 50.0, "place": "praca"}, None, T0, True, "praca")
     assert tired["dmg"] == pytest.approx(strong["dmg"] * .9, rel=.01)
+
+
+def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(settings, people):
+    """A feira que cresce (17/11/2026): cada barraca sobe de nível com moedas e um material, só até o que o bichinho
+    deixa (um a cada 15 níveis dele); o ferreiro melhora o estoque, abre a encomenda, a pedra e a aposta (com chance
+    real de lendário); a quitanda e o boticário abrem o que vendem a mais."""
+    from cardline import petshop
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, place="feira", xp=pet.xp_for(5), level=5, coins=2_000_000)
+    with con:
+        petgear.give(con, boss.id, "po", 10_000)
+    # no nível 5, o bichinho não deixa a barraca passar do 1, mesmo com recursos sobrando
+    assert petshop.cap(5) == 1 and petshop.cap(30) == 3 and petshop.cap(500) == petshop.TOP
+    with pytest.raises(ValueError, match="ainda é pequeno"):
+        pet.act(con, boss.id, "investir", "ferreiro", now=T0 + 1)
+    # no nível 135, até o 10; cada nível gasta as moedas e o pó
+    patch_state(con, pid, xp=pet.xp_for(135), level=135)
+    for n in range(2, 11):
+        pet.act(con, boss.id, "investir", "ferreiro", now=T0 + n)
+    assert petshop.level(con, boss.id, "ferreiro") == 10
+    assert petgear.mats(con, boss.id)["po"] == 10_000 - sum(15 * n * n for n in range(2, 11))
+    assert state_of(con, pid)["coins"] == 2_000_000 - sum(petshop.COINS.values())
+    with pytest.raises(ValueError, match="o máximo"):
+        pet.act(con, boss.id, "investir", "ferreiro", now=T0 + 20)
+    # o estoque cresce e melhora
+    assert petshop.stock_size(10) > petshop.stock_size(1) and petshop.odds(10)["epico"] > 5 * petshop.odds(1)["epico"]
+    market = pet.market(con, boss.id, now=T0 + 21)
+    assert len(market["smith"]) == petshop.stock_size(10) and market["shops"]["ferreiro"]["level"] == 10
+    # a encomenda (o tipo e a pedra), uma por dia
+    out = pet.act(con, boss.id, "encomenda", "luvas:brasa", now=T0 + 22)
+    got = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND source = 'ferreiro:encomenda'", (boss.id,)).fetchone()
+    assert got["kind"] == "luvas" and got["element"] == "brasa" and "encomenda chegou" in out["text"]
+    with pytest.raises(pet.Limit, match="Uma encomenda por dia"):
+        pet.act(con, boss.id, "encomenda", "elmo:", now=T0 + 23)
+    # a pedra, uma por semana
+    stones = petgear.mats(con, boss.id)["pedra"]
+    pet.act(con, boss.id, "pedra_ferreiro", now=T0 + 24)
+    assert petgear.mats(con, boss.id)["pedra"] == stones + 1
+    with pytest.raises(pet.Limit, match="Uma pedra por semana"):
+        pet.act(con, boss.id, "pedra_ferreiro", now=T0 + 25)
+    # a aposta: com a sorte no menor número, sai o lendário (um único); três por dia
+    row, state = row_of(con, pid), state_of(con, pid)
+    with con:
+        item = petshop.gamble(con, row, state, "botas", 300, T0 + 26, roll=lambda: 0.0)
+    assert item["rarity"] == "lendario" and petgear.unique_of(item) and item["kind"] == "botas"
+    with con:
+        assert petshop.gamble(con, row, state, "botas", 300, T0 + 27, roll=lambda: .99)["rarity"] == "incomum"
+        petshop.gamble(con, row, state, "botas", 300, T0 + 28, roll=lambda: .99)
+    with pytest.raises(pet.Limit, match="3 apostas por dia"):
+        petshop.gamble(con, row, state, "botas", 300, T0 + 29, roll=lambda: .99)
+    # o boticário no nível 3 abre o remédio forte; antes, não se vende
+    with pytest.raises(ValueError, match="não está à venda"):
+        pet.act(con, boss.id, "comprar", "remedio_forte", now=T0 + 30)
+    patch_state(con, pid, items={"remedio": 10, "pimenta_dragao": 15})
+    for n in (2, 3):
+        pet.act(con, boss.id, "investir", "boticario", now=T0 + 30 + n)
+    pet.act(con, boss.id, "comprar", "remedio_forte", now=T0 + 40)
+    patch_state(con, pid, health=10.0)
+    out = pet.act(con, boss.id, "comer", "remedio_forte", now=T0 + 41)
+    assert state_of(con, pid)["health"] >= 90 and "+80 de saúde" in out["text"]
+    # a quitanda no nível 5 vende a comida rara, uma por dia
+    for n in range(2, 6):
+        pet.act(con, boss.id, "investir", "quitanda", now=T0 + 42 + n)
+    pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
+    with pytest.raises(pet.Limit, match="uma vez por dia"):
+        pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)

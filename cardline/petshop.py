@@ -1,0 +1,234 @@
+"""A feira que cresce (17/11/2026, o dono: "o ferreiro está inútil; quem sabe uma forma de upar ele e ele começar a dar
+itens melhores; os níveis da loja precisam ter limite pelo nível do personagem, e os últimos precisam ter chance, mesmo
+pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `docs/bichinho-feira-rancho-dex.md`.
+
+- **O nível de cada barraca** (a quitanda, o boticário e o ferreiro), de 1 a 10, é da conta (`pet_mats`, chave
+  `loja:<barraca>`). Sobe com moedas e um material da barraca (`invest`), e só até o que o bichinho de agora deixa
+  (`cap`: um a cada 15 níveis dele). Com recursos sobrando, o bichinho novo não leva a barraca ao topo.
+- **O ferreiro**: o estoque cresce (4 a 8), a raridade melhora (o épico de 2% a perto de 13%); a encomenda (nível 3,
+  o tipo; nível 5, também a pedra); a pedra de proteção (nível 7, uma por semana); e **a aposta** (nível 8 a 10, como a
+  Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
+- **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia.
+- **O boticário**: o remédio forte (nível 3) e o tônico (nível 5). O guaraná continua em 3 por dia, sem crescer com o
+  nível: a energia é o que mais rende, e o dono quer ela escassa.
+"""
+
+from __future__ import annotations
+
+import random
+import sqlite3
+from datetime import datetime
+
+from . import pet, petgear
+
+SHOPS = ("quitanda", "boticario", "ferreiro")
+TOP = 10
+CAP_EVERY = 15  # um nível de barraca a cada tantos níveis do bichinho
+COINS = {2: 5_000, 3: 12_000, 4: 25_000, 5: 45_000, 6: 75_000, 7: 120_000, 8: 180_000, 9: 260_000, 10: 360_000}  # as moedas de cada nível
+MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
+    "ferreiro": ("po", lambda n: 15 * n * n, "de pó de forja"),
+    "quitanda": ("rara", lambda n: n - 1, "comidas raras (de qualquer elemento)"),
+    "boticario": ("remedio", lambda n: 2 * n, "remédios"),
+}
+UNLOCKS = {  # o que cada nível abre, em palavras (a página)
+    "ferreiro": {2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos",
+                 5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
+                 8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
+    "quitanda": {5: "a comida rara de cada elemento, uma por dia", 8: "o bolo de festa, um por dia"},
+    "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)"},
+}
+RARE_PRICE, CAKE_PRICE = 2_500, 6_000
+STONE_PRICE = 25_000
+GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
+GAMBLE_DAY = 3
+
+
+def level(con: sqlite3.Connection, user_id: int, shop: str) -> int:
+    return max(1, petgear.mats(con, user_id).get(f"loja:{shop}", 1))
+
+
+def cap(pet_level: int) -> int:
+    """O nível mais alto de barraca que um bichinho desse nível deixa subir."""
+    return min(TOP, 1 + max(0, pet_level) // CAP_EVERY)
+
+
+def next_cost(shop: str, now_level: int) -> dict | None:
+    """O que o próximo nível pede (None no topo)."""
+    n = now_level + 1
+    if n > TOP:
+        return None
+    key, qty, label = MATERIAL[shop]
+    return {"to": n, "coins": COINS[n], "material": key, "qty": qty(n), "label": label, "opens": UNLOCKS[shop].get(n)}
+
+
+def invest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, shop: str) -> str:
+    """Sobe a barraca um nível: gasta as moedas e o material. Barra no teto do bichinho, com o motivo."""
+    if shop not in SHOPS:
+        raise ValueError("Essa barraca não sobe de nível.")
+    now_level = level(con, row["user_id"], shop)
+    cost = next_cost(shop, now_level)
+    if cost is None:
+        raise ValueError(f"{pet.STALLS[shop]['label']} já está no nível {TOP}, o máximo.")
+    top = cap(pet.level_of(state["xp"]))
+    if cost["to"] > top:
+        raise ValueError(f"{row['name']} ainda é pequeno para isso: no nível {pet.level_of(state['xp'])}, ele deixa a barraca chegar ao "
+                         f"nível {top}. O próximo vem no nível {CAP_EVERY * (cost['to'] - 1)} dele.")
+    if state["coins"] < cost["coins"]:
+        raise ValueError(f"Faltam moedas: o nível {cost['to']} pede {cost['coins']}.")
+    key, qty = cost["material"], cost["qty"]
+    if key == "po":
+        if not petgear.take(con, row["user_id"], "po", qty):
+            raise ValueError(f"Falta pó de forja: o nível {cost['to']} pede {qty}. O pó vem de desmontar itens.")
+    else:
+        pool = list(pet.RARE_OF.values()) if key == "rara" else ["remedio"]
+        if sum(state["items"].get(k, 0) for k in pool) < qty:
+            raise ValueError(f"Faltam {cost['label']}: o nível {cost['to']} pede {qty}.")
+        left = qty
+        for k in sorted(pool, key=lambda x: -state["items"].get(x, 0)):  # gasta primeiro das que ele tem mais
+            used = min(left, state["items"].get(k, 0))
+            state["items"][k] = state["items"].get(k, 0) - used
+            left -= used
+            if not left:
+                break
+    state["coins"] -= cost["coins"]
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
+                (row["user_id"], f"loja:{shop}", cost["to"]))
+    return f"{pet.STALLS[shop]['label']} subiu para o nível {cost['to']}" + (f": agora tem {cost['opens']}." if cost["opens"] else ".")
+
+
+# --- o ferreiro -----------------------------------------------------------------------------------
+
+def stock_size(lvl: int) -> int:
+    return petgear.STOCK + (lvl - 1) // 2
+
+
+def odds(lvl: int) -> dict[str, float]:
+    """A raridade do estoque pelo nível do ferreiro (o lendário não se vende)."""
+    epic = 2 + 1.2 * (lvl - 1)
+    rare = 15 + 2 * (lvl - 1)
+    common = max(10, 53 - 5 * (lvl - 1))
+    return {"comum": common, "incomum": max(0.0, 100 - common - rare - epic), "raro": rare, "epico": epic}
+
+
+def stock(user_id: int, day: str, item_level: int, lvl: int) -> list[dict]:
+    """O estoque do dia: o mesmo o dia todo, do teto do item, mais itens e melhores com o nível do ferreiro."""
+    rng = random.Random(f"ferreiro:{user_id}:{day}")
+    o = odds(lvl)
+    out = []
+    for _ in range(stock_size(lvl)):
+        item = petgear.make(rng, max(1, item_level + rng.randint(-2, 3)))
+        item["rarity"] = rng.choices(list(o), list(o.values()))[0]
+        out.append(petgear.uniquify(item))
+    return out
+
+
+def daily(state: dict, day: str) -> dict:
+    """O que já se comprou hoje na feira que tem limite por dia (a encomenda, a aposta, as comidas)."""
+    d = state.get("shop") or {}
+    if d.get("day") != day:
+        d = {"day": day, "n": {}, "week": d.get("week"), "stone": d.get("stone")}
+        state["shop"] = d
+    return d
+
+
+def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, element: str | None, item_level: int, now: float) -> dict:
+    """A encomenda (ferreiro no nível 3): um item por dia do tipo escolhido (e, no 5, da pedra escolhida), pelo dobro."""
+    lvl = level(con, row["user_id"], "ferreiro")
+    if lvl < 3:
+        raise ValueError("A encomenda abre no nível 3 do ferreiro.")
+    if kind not in petgear.KINDS:
+        raise ValueError("Escolha o tipo do item.")
+    if element and lvl < 5:
+        raise ValueError("Escolher a pedra abre no nível 5 do ferreiro.")
+    day = pet._day(now)
+    d = daily(state, day)
+    if d["n"].get("encomenda"):
+        raise pet.Limit("Uma encomenda por dia. Amanhã tem outra.")
+    rng = random.Random(f"encomenda:{row['user_id']}:{day}")
+    o = odds(lvl)
+    item = petgear.make(rng, item_level, 0, element if element in petgear.GEMS else None)
+    item.update(kind=kind, rarity=rng.choices(list(o), list(o.values()))[0])
+    item = petgear.uniquify(item)
+    price = 2 * petgear.price(item)
+    if state["coins"] < price:
+        raise ValueError(f"Faltam moedas: a encomenda sai por {price}.")
+    if petgear.full(con, row["user_id"]):
+        raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
+    state["coins"] -= price
+    d["n"]["encomenda"] = 1
+    petgear.add(con, row["user_id"], item, "ferreiro:encomenda", now)
+    return item | {"price": price}
+
+
+def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, item_level: int, now: float, roll=None) -> dict:
+    """A aposta (ferreiro no nível 8 a 10, como a Kadala do Diablo 3): paga e leva um item do tipo escolhido, às cegas.
+    A chance de lendário é pequena e real (0,5% a 2%), e o lendário é um único."""
+    lvl = level(con, row["user_id"], "ferreiro")
+    if lvl < 8:
+        raise ValueError("A aposta abre no nível 8 do ferreiro.")
+    if kind not in petgear.KINDS:
+        raise ValueError("Escolha o tipo do item.")
+    day = pet._day(now)
+    d = daily(state, day)
+    if d["n"].get("aposta", 0) >= GAMBLE_DAY:
+        raise pet.Limit(f"São {GAMBLE_DAY} apostas por dia. Amanhã tem mais.")
+    price = gamble_price(item_level)
+    if state["coins"] < price:
+        raise ValueError(f"Faltam moedas: a aposta custa {price}.")
+    if petgear.full(con, row["user_id"]):
+        raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
+    legend, epic = GAMBLE[lvl]
+    r = (roll or random.random)()
+    rarity = "lendario" if r < legend else "epico" if r < legend + epic else "raro" if r < legend + epic + .5 else "incomum"
+    rng = random.Random()
+    item = petgear.make(rng, item_level)
+    item.update(kind=kind, rarity=rarity)
+    item = petgear.uniquify(item)
+    state["coins"] -= price
+    d["n"]["aposta"] = d["n"].get("aposta", 0) + 1
+    petgear.add(con, row["user_id"], item, "ferreiro:aposta", now)
+    return item | {"price": price}
+
+
+def gamble_price(item_level: int) -> int:
+    return 15_000 + 40 * item_level
+
+
+def stone(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
+    """A pedra de proteção do ferreiro (nível 7): uma por semana."""
+    if level(con, row["user_id"], "ferreiro") < 7:
+        raise ValueError("A pedra de proteção abre no nível 7 do ferreiro.")
+    week = datetime.fromtimestamp(now).strftime("%G-%V")
+    d = daily(state, pet._day(now))
+    if d.get("stone") == week:
+        raise pet.Limit("Uma pedra por semana. Na segunda tem outra.")
+    if state["coins"] < STONE_PRICE:
+        raise ValueError(f"Faltam moedas: a pedra custa {STONE_PRICE}.")
+    state["coins"] -= STONE_PRICE
+    d["stone"] = week
+    petgear.give(con, row["user_id"], "pedra", 1)
+    return STONE_PRICE
+
+
+# --- a quitanda e o boticário -----------------------------------------------------------------------
+
+def extra_items(con: sqlite3.Connection, user_id: int, shop: str) -> dict[str, int]:
+    """O que a barraca vende a mais pelo nível: a chave e o preço (as de limite diário, uma por dia)."""
+    lvl = level(con, user_id, shop)
+    if shop == "quitanda":
+        return ({k: RARE_PRICE for k in pet.RARE_OF.values()} if lvl >= 5 else {}) | ({"bolo": CAKE_PRICE} if lvl >= 8 else {})
+    if shop == "boticario":
+        return ({"remedio_forte": pet.ITEMS["remedio_forte"]["price"]} if lvl >= 3 else {}) | ({"tonico": pet.ITEMS["tonico"]["price"]} if lvl >= 5 else {})
+    return {}
+
+
+def daily_items() -> set[str]:
+    """As comidas da quitanda de nível alto: uma de cada por dia."""
+    return set(pet.RARE_OF.values()) | {"bolo"}
+
+
+def view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
+    """O nível de cada barraca para a página: o de agora, o teto pelo bichinho, o próximo e o que ele abre."""
+    top = cap(pet.level_of(state["xp"]))
+    return {k: {"level": level(con, user_id, k), "top": TOP, "cap": top, "next": next_cost(k, level(con, user_id, k)),
+                "unlocks": [{"level": n, "text": t} for n, t in sorted(UNLOCKS[k].items())]} for k in SHOPS}

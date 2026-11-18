@@ -46,7 +46,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -204,6 +204,10 @@ ITEMS = {
     "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "gain": {"pull": 3}, "days": 1,
                 "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 45, "text": "Amargo, mas devolve a saúde."},
+    # os do boticário de nível alto (17/11/2026, `petshop`): não se compram antes do nível dele
+    "remedio_forte": {"label": "Remédio forte", "food": 0, "joy": -8, "price": 400, "heal": 80, "shop": 3,
+                      "text": "Amarguíssimo: devolve muita saúde de uma vez."},
+    "tonico": {"label": "Tônico", "food": 0, "joy": 30, "price": 900, "heal": 50, "shop": 5, "text": "Doce: devolve a saúde e a alegria juntas."},
     "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 35,
                 "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."},
     "pimenta_dragao": {"label": "Pimenta-dragão", "food": 20, "joy": 16, "price": 0, "element": "brasa", "rarity": "rara", "aff": 5,
@@ -240,6 +244,7 @@ GEAR_FIND, GEAR_LEVEL = .3, 24  # a chance de equipamento por pipeline (com cart
 ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
 REMEDY = 40  # a saúde que o remédio devolve
 ENERGY_ITEMS = tuple(k for k, i in ITEMS.items() if i.get("energy"))  # o que devolve a energia (o guaraná e o açaí)
+MEDS = ("remedio", "remedio_forte", "tonico")  # os que curam (não se come de barriga cheia, ele toma)
 BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada um gasta isto do pique, que volta neste tempo
 # o pique cobra (17/11/2026, o dono: "a energia é muito poderosa: deixa treinar infinito, dá nível infinito e uma bola de
 # neve difícil de controlar"). O energético tira saúde (mais um atrás do outro); com a saúde no fim, tira um dia de vida.
@@ -469,7 +474,7 @@ def taste(seed: int, element: str, item: str) -> float:
     comida do elemento dele agrada; a do elemento que o vence, não)."""
     if item == "racao":
         return 0.0
-    if item == "remedio":
+    if item in MEDS:
         return -.5
     value = random.Random(f"{seed}:gosto:{item}").uniform(-.5, .8) + (petbrain.temperament(seed)["guloso"] - 1) * .5
     of = ITEMS[item].get("element")
@@ -2503,7 +2508,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                          "text": i["text"] + (f" {row['name']} ainda ganha {left} dia{'s' if left != 1 else ''}." if left else
                                               f" {row['name']} já ganhou os dias dele: agora só devolve a saúde.") if k == "nectar" else i["text"],
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
-                         "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
+                         "taste": taste_label(taste(seed, el, k)) if k != "racao" and k not in MEDS else None}
                         for k, i in ITEMS.items()]
         pet["cares"] = {
             "carinho": [{"key": k, "label": c["label"], "text": c["text"]} for k, c in PETTING.items()],
@@ -2558,10 +2563,10 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     name, spec = row["name"], ITEMS.get(item)
     if spec is None:
         raise ValueError("Essa comida não existe.")
-    article = "o" if item in ("biscoito", "mel", "mel_trovao", "bolo", "nectar", "guarana", "acai") else "a"
-    if item == "remedio":
+    article = "o" if item in ("biscoito", "mel", "mel_trovao", "bolo", "nectar", "guarana", "acai", "remedio", "remedio_forte", "tonico") else "a"
+    if item in MEDS:
         if state["health"] >= 95:
-            raise ValueError(f"{name} está com a saúde em dia: guarde o remédio.")
+            raise ValueError(f"{name} está com a saúde em dia: guarde {article} {spec['label'].lower()}.")
     elif spec.get("energy"):  # o que dá pique: quem barra é a energia cheia, não a barriga
         if state["energy"] >= 95:
             raise ValueError(f"{name} está cheio de energia: guarde {article} {spec['label'].lower()} para depois.")
@@ -2575,15 +2580,19 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     used = petbrain.habituate(state["habit"], "comida", now)
     state["food"] = _clamp(state["food"] + spec["food"])
     out["pose"] = "eat"
-    out["fx"] = {"kind": "comer", "arg": item, "taste": None if item in ("racao", "remedio") else taste_label(likes)}
+    out["fx"] = {"kind": "comer", "arg": item, "taste": None if item == "racao" or item in MEDS else taste_label(likes)}
     if item == "racao":
         out["text"] = f"{name} comeu a ração."
         _stim(state, "comida", .6 * used, now)
         return
-    if item == "remedio":
-        state["health"] = _clamp(state["health"] + REMEDY)
+    if item in MEDS:
+        heal = spec.get("heal", REMEDY)
+        state["health"] = _clamp(state["health"] + heal)
         state["joy"] = _clamp(state["joy"] + spec["joy"])
-        out.update(pose="sad", text=f"{name} tomou o remédio de cara feia: +{REMEDY} de saúde.")
+        sweet = spec["joy"] > 0
+        out.update(pose="happy" if sweet else "sad",
+                   text=f"{name} tomou {article} {spec['label'].lower()}{'' if sweet else ' de cara feia'}: +{heal} de saúde"
+                        + (f" e +{spec['joy']} de alegria." if sweet else "."))
         return
     state["joy"] = _clamp(state["joy"] + spec["joy"] * (1 + likes if likes >= 0 else likes))
     state["spoil"] = _clamp(state["spoil"] + (2 if likes >= 0 else 0))
@@ -2944,14 +2953,14 @@ def _smith_sold(state: dict, day: str) -> list[int]:
     return list(smith.get("sold", [])) if smith.get("day") == day else []
 
 
-def _smith_stock(row: sqlite3.Row, state: dict, now: float) -> list[dict]:
+def _smith_stock(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
     level = level_of(state["xp"])  # o ferreiro vende do teto do item (da temporada 1 em diante): mais caro e mais útil (o combustível do elevar)
-    return petgear.stock(row["user_id"], _day(now), petgear.cap(level, now) or level)
+    return petshop.stock(row["user_id"], _day(now), petgear.cap(level, now) or level, petshop.level(con, row["user_id"], "ferreiro"))
 
 
 def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float, out: dict) -> None:
     """Compra um item do estoque do dia do ferreiro: ele vai para o baú."""
-    stock, day = _smith_stock(row, state, now), _day(now)
+    stock, day = _smith_stock(con, row, state, now), _day(now)
     try:
         i = int(arg or "")
         item = stock[i]
@@ -2979,17 +2988,28 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
     sold = _smith_sold(state, _day(now))
     seed, el = row["seed"], row["element"]
     stalls = []
+    today = petshop.daily(state, _day(now))
     for key, st in STALLS.items():
         stall = {"key": key, "label": st["label"], "who": st["who"], "text": st["text"]}
         if "items" in st:
-            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": ITEMS[k]["price"],
-                               "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"),
-                               "taste": taste_label(taste(seed, el, k)) if k != "remedio" else None} for k in st["items"]]
+            extra = petshop.extra_items(con, user_id, key)  # o que o nível da barraca abre
+            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": extra.get(k) or ITEMS[k]["price"],
+                               "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"), "daily": k in petshop.daily_items(),
+                               "sold": bool(today["n"].get(k)) if k in petshop.daily_items() else False,
+                               "taste": taste_label(taste(seed, el, k)) if k not in MEDS else None}
+                              for k in [*st["items"], *[x for x in extra if x not in st["items"]]] if not ITEMS[k].get("shop") or k in extra]
         stalls.append(stall)
     smith = [petgear.describe({**item, "id": i, "pet_id": None, "source": "ferreiro"}, el) | {"price": petgear.price(item), "sold": i in sold}
-             for i, item in enumerate(_smith_stock(row, state, now))]
+             for i, item in enumerate(_smith_stock(con, row, state, now))]
+    item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
     return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
-            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.CHEST}
+            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.CHEST,
+            "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
+            "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
+                           "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
+                           "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
+                           "kinds": [{"key": k, "label": g["label"]} for k, g in petgear.KINDS.items()],
+                           "gems": [{"key": k, "label": ELEMENTS[k]["label"]} for k in petgear.GEMS]}}
 
 
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:
@@ -3078,12 +3098,36 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state)
         _smith_buy(con, row, state, arg, now, out)
+    elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
+        _at_market(row, state)
+        item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
+        if action == "investir":
+            out.update(pose="happy", text=petshop.invest(con, row, state, arg or ""))
+        elif action == "pedra_ferreiro":
+            cost = petshop.stone(con, row, state, now)
+            out.update(pose="happy", text=f"Comprada no ferreiro: uma pedra de proteção, por {cost} moedas.")
+        else:
+            kind, _, gem = (arg or "").partition(":")
+            got = (petshop.order(con, row, state, kind, gem or None, item_level, now) if action == "encomenda"
+                   else petshop.gamble(con, row, state, kind, item_level, now))
+            label = petgear.RARITIES[got["rarity"]]["label"].lower()
+            out.update(pose="happy", fx={"kind": "vestir"},
+                       text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
+                             f"por {got['price']} moedas. Está no baú."))
+            if got["rarity"] == "lendario":
+                _event(con, row, "gear", f"A aposta no ferreiro deu um lendário: {petgear.name(got)}!", now)
     elif action == "comprar":
         spec = ITEMS.get(arg or "")
-        if spec is None or not spec["price"]:
-            raise ValueError("Isso não está à venda.")
+        extra = {k: v for shop in petshop.SHOPS for k, v in petshop.extra_items(con, user_id, shop).items()}  # o que o nível da barraca abre
+        if spec is None or not (spec["price"] or arg in extra) or (spec.get("shop") and arg not in extra):
+            raise ValueError("Isso não está à venda (ou a barraca ainda não chegou no nível que vende).")
         _at_market(row, state)
-        cost = spec["price"]
+        cost = extra.get(arg) or spec["price"]
+        if arg in petshop.daily_items():  # as comidas raras da quitanda: uma de cada por dia
+            d = petshop.daily(state, _day(now))
+            if d["n"].get(arg):
+                raise Limit(f"A quitanda vende {spec['label'].lower()} uma vez por dia. Amanhã tem mais.")
+            d["n"][arg] = 1
         if arg in ENERGY_ITEMS:  # o pique: poucos por dia, cada um o dobro do anterior
             day = _day(now)
             bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == day else {"day": day, "n": 0}
@@ -3195,7 +3239,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         roll = rng.random()
         # o guloso com fome come sozinho o que mais gosta (o muito guloso não poupa nem a rara)
         if state["food"] < 35 and roll < .5 * p["guloso"] * w:
-            have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "remedio" and k not in ENERGY_ITEMS
+            have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k not in MEDS and k not in ENERGY_ITEMS
                     and not ITEMS[k].get("days")  # o que dá dia de vida, ele não come sozinho
                     and (not ITEMS[k].get("rarity") or p["guloso"] >= .7)]
             if have:

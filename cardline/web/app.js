@@ -6074,16 +6074,39 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       : '<small class="muted">não se vende</small>';
     return `<li>${pic}<span class="petoptname"><b>${esc(x.label)}</b><small>${x.worn ? 'em uso' : x.owned ? 'é seu' : x.price ? x.kind_label : 'vem das expedições e dos chefões'}</small></span>${act}</li>`;
   };
+  const level = (st, here) => {  // o nível da barraca (a feira que cresce): o de agora, o teto pelo bichinho, o próximo e o que abre
+    const lv = m?.shops?.[st.key];
+    if (!lv) return '';
+    const n = lv.next;
+    return `<div class="petshoplevel"><p class="kvnote"><b>Nível ${nint(lv.level)} de ${nint(lv.top)}.</b> ${esc(S.pet.pet.name)} deixa a barraca chegar ao nível ${nint(lv.cap)} (mais um a cada 15 níveis dele).
+        ${n ? `O nível ${nint(n.to)} pede ${plural(n.coins, 'moeda', 'moedas')} e ${nint(n.qty)} ${esc(n.label)}${n.opens ? `, e abre ${esc(n.opens)}` : ''}.` : 'Está no topo.'}</p>
+      ${n && here ? `<button type="button" class="btn ghost small" data-invest="${st.key}"${n.to > lv.cap || m.coins < n.coins ? ' disabled' : ''}>Investir no nível ${nint(n.to)}</button>` : ''}
+      <details class="petmore"><summary>O que cada nível abre</summary><ul class="petfoodtext">${lv.unlocks.map(u => `<li${u.level <= lv.level ? '' : ' class="muted"'}><b>Nível ${nint(u.level)}:</b> ${esc(u.text)}</li>`).join('')}</ul></details></div>`;
+  };
+  const smithMore = here => {  // o ferreiro de nível alto: a encomenda, a pedra e a aposta
+    const lv = m?.shops?.ferreiro?.level || 1, x = m?.smith_more;
+    if (!x || lv < 3) return '';
+    const kinds = sel => `<select ${sel}>${x.kinds.map(k => `<option value="${k.key}">${esc(k.label)}</option>`).join('')}</select>`;
+    const odds = x.gamble[lv];
+    return `${kvHead('Encomenda')}<p class="kvnote">Um item por dia do tipo que você escolher${lv >= 5 ? ' e da pedra que quiser' : ''}, pelo dobro do preço.</p>
+      <div class="petshopform">${kinds('data-order-kind')}${lv >= 5 ? `<select data-order-gem><option value="">qualquer pedra</option>${x.gems.map(g => `<option value="${g.key}">${esc(g.label)}</option>`).join('')}</select>` : ''}
+        <button type="button" class="btn ghost small" data-order${here && x.order ? '' : ' disabled'}>${x.order ? 'Encomendar' : 'Amanhã tem outra'}</button></div>
+      ${lv >= 7 ? `${kvHead('Pedra de proteção')}<p class="kvnote">Uma por semana, por ${plural(x.stone_price, 'moeda', 'moedas')}. Você tem ${plural(m.mats.pedra || 0, 'pedra', 'pedras')}.</p>
+        <button type="button" class="btn ghost small" data-stone${here && x.stone && m.coins >= x.stone_price ? '' : ' disabled'}>${x.stone ? 'Comprar a pedra' : 'Na segunda tem outra'}</button>` : ''}
+      ${odds ? `${kvHead('Aposta')}<p class="kvnote">Às cegas: paga ${plural(x.gamble_price, 'moeda', 'moedas')} e leva um item do tipo escolhido. ${Math.round(odds[1] * 100)}% de épico e ${(odds[0] * 100).toLocaleString('pt-BR')}% de lendário (um único). ${x.gamble_left} hoje.</p>
+        <div class="petshopform">${kinds('data-gamble-kind')}<button type="button" class="btn ghost small" data-gamble${here && x.gamble_left > 0 && m.coins >= x.gamble_price ? '' : ' disabled'}>Apostar</button></div>` : ''}`;
+  };
   const body = (st, here) => {
     if (!m) return '<p class="kvnote">Carregando…</p>';
-    if (st.items) return `<ul class="petshoplist">${st.items.map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
-        <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : [])])}</small></span>
-        ${here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`;
+    if (st.items) return `${level(st, here)}<ul class="petshoplist">${st.items.map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+        <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : []), ...(x.daily ? ['uma por dia'] : [])])}</small></span>
+        ${x.sold ? '<small class="muted">amanhã tem</small>' : here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`;
     if (st.key === 'ferreiro') return `<ul class="petshoplist">${m.smith.map((g, i) => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}</b>
         <small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([`nível ${nint(g.level)}`, ...g.bonus.map(b => `+${nint(b.value)}% de ${b.label}`)])}</small>
         <small>${petSpans([`poder ${nint(g.rating ?? 0)} na defesa`, ...(g.match ? ['a pedra combina com o elemento'] : [])])}</small>${petGearEffect(g)}</span>
         ${g.sold ? '<small class="muted">vendido</small>' : here ? price(g.price, `data-smith="${i}"${m.coins < g.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(g.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>
-      <p class="kvnote">O estoque muda todo dia e acompanha o nível dele. O que você compra vai para o baú (${nint(m.chest)} de ${nint(m.cap)}). O lendário não se vende: só se acha.</p>`;
+      <p class="kvnote">O estoque muda todo dia e acompanha o nível dele. O que você compra vai para o baú (${nint(m.chest)} de ${nint(m.cap)}). O lendário não se vende: só se acha, ou sai da aposta.</p>
+      ${smithMore(here)}${level(st, here)}`;
     if (!looks) return '<p class="kvnote">Carregando…</p>';
     const groups = ['tinta', 'chapeu', 'rastro'].map(k => [k, looks.looks.filter(x => x.kind === k)]);
     return `<p class="kvnote">A tinta muda a cor do corpo, o chapéu fica na cabeça (o elmo, quando ele usa, fica no lugar) e o rastro aparece quando ele anda. Não muda as forças.</p>
@@ -6116,13 +6139,26 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     const tab = ev.target.closest('[data-stall]');
     if (tab) { PET.stall = tab.dataset.stall; error = ''; draw(); if (PET.stall === 'atelie' && !looks) load(); return; }
     if (ev.target.closest('[data-go]')) { $('#dlg').close(); petAct('ir', 'feira'); return; }
-    const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), smith = ev.target.closest('[data-smith]'), btn = buy || look || smith;
+    const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), smith = ev.target.closest('[data-smith]');
+    const invest = ev.target.closest('[data-invest]'), order = ev.target.closest('[data-order]'), stone = ev.target.closest('[data-stone]'), gamble = ev.target.closest('[data-gamble]');
+    const btn = buy || look || smith || invest || order || stone || gamble;
     if (!btn || btn.disabled || busy) return;
+    let req = null;
+    if (invest) {
+      const n = m.shops[invest.dataset.invest].next;
+      if (!await ask(`Investir no nível ${n.to}?`, { text: `Custa ${plural(n.coins, 'moeda', 'moedas')} e ${nint(n.qty)} ${n.label}.${n.opens ? ` Abre ${n.opens}.` : ''}`, ok: 'Investir' })) return;
+      req = { action: 'investir', arg: invest.dataset.invest };
+    } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}` };
+    else if (stone) req = { action: 'pedra_ferreiro', arg: null };
+    else if (gamble) {
+      if (!await ask('Apostar no ferreiro?', { text: `Custa ${plural(m.smith_more.gamble_price, 'moeda', 'moedas')}, e o item sai às cegas.`, ok: 'Apostar' })) return;
+      req = { action: 'aposta', arg: $('[data-gamble-kind]').value };
+    }
     busy = btn.disabled = true;
     const keep = $('#dlg').scrollTop;
     try {
-      S.pet = await api('/api/pet/act', json(buy ? { action: 'comprar', arg: buy.dataset.buy } : smith ? { action: 'ferreiro', arg: smith.dataset.smith }
-        : { action: 'estilo', arg: look.dataset.look }));
+      S.pet = await api('/api/pet/act', json(req || (buy ? { action: 'comprar', arg: buy.dataset.buy } : smith ? { action: 'ferreiro', arg: smith.dataset.smith }
+        : { action: 'estilo', arg: look.dataset.look })));
       petSay(S.pet.result); error = '';
       m = await api('/api/pet/feira');
       if (look) looks = await api('/api/pet/looks');

@@ -3326,3 +3326,9 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .petuniq .uniqlore { font-style: italic; color: var(--muted); }
 .petuniq .uniqctx b { font-weight: 600; }
 .petgearimg.unico { box-shadow: 0 0 0 2px var(--uniq); }
+
+/* a feira que cresce (17/11/2026): o nível da barraca e os formulários do ferreiro (a encomenda, a aposta) */
+.petshoplevel { display: grid; gap: 6px; margin: 4px 0 10px; }
+.petshoplevel .btn { justify-self: start; }
+.petshopform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
+.petshopform select { min-width: 0; flex: 1 1 140px; }

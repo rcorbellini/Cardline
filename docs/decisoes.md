@@ -2389,6 +2389,29 @@ acesso, nada adianta".
 - **A mochila:** a Ficha (Itens) mostra os recursos (moedas, pó, pedras, cristais, néctar, fragmentos, cápsulas), cada
   um com de onde vem e para que serve. O dono perguntou onde ver as pedras: antes, só no topo do baú.
 
+## A feira que cresce (17/11/2026)
+
+O dono: "o ferreiro está inútil; os níveis da loja precisam ter limite pelo nível do personagem, e os últimos precisam
+ter chance, mesmo pequena, real de vir algo bom, como o gamble do Diablo". A proposta está em
+`docs/bichinho-feira-rancho-dex.md`; o código, em `petshop.py`.
+
+- **O nível de cada barraca** (a quitanda, o boticário e o ferreiro): de 1 a 10, da conta (`pet_mats`, `loja:<barraca>`).
+  - **O custo:** sobe com moedas (de 5 mil no 2 a 360 mil no 10) e um material. O ferreiro pede pó (15 × n²), a
+    quitanda comidas raras (n − 1) e o boticário remédios (2n).
+  - **O teto:** um nível de barraca a cada 15 níveis do bichinho de agora (`cap`). O de nível 5 não passa do 1, mesmo
+    com recursos sobrando.
+  - **As referências:** os artesãos do Diablo 3, que sobem com ouro e páginas e são da conta, e o Moonlighter.
+- **O ferreiro:**
+  - o estoque passa de 4 para 8 itens, e o épico de 2% para perto de 13%;
+  - a encomenda (nível 3, o tipo; nível 5, também a pedra): uma por dia, pelo dobro;
+  - a pedra de proteção (nível 7): uma por semana, 25 mil moedas. É a terceira fonte dela;
+  - a aposta (nível 8 a 10, como a Kadala do Diablo 3): às cegas, do tipo escolhido, por 15 mil + 40 × o teto. Tem 10%
+    a 20% de épico e 0,5% a 2% de lendário, que é um único. Três por dia.
+- **A quitanda:** a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia.
+- **O boticário:** o remédio forte (+80 de saúde, nível 3) e o tônico (saúde e alegria, nível 5). O guaraná continua
+  em 3 por dia, sem crescer com o nível, porque a energia é o que mais rende. O elixir da proposta ficou de fora pelo
+  mesmo motivo.
+
 ## Em aberto (do dono)
 
 
