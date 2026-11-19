@@ -3506,6 +3506,8 @@ def test_the_farewell_gives_the_next_one_a_memory_and_a_catch_up_by_the_life_it_
     heir = pet.hatch(con, boss.id, None, "Aprendiz", now=T0 + 2)
     st = state_of(con, heir)
     assert st["catchup"] == 70 and st["memory"] == {"from": "Mestre", "options": ["letal", "firme", "sangria"]}
+    shown = pet.view(con, boss.id, boss, now=T0 + 2)["pet"]["memory"]
+    assert shown["from"] == "Mestre" and [o["key"] for o in shown["options"]] == ["letal", "firme", "sangria"]
     with pytest.raises(ValueError, match="não está entre"):
         pet.act(con, boss.id, "lembranca", "eco", now=T0 + 3)
     out = pet.act(con, boss.id, "lembranca", "sangria", now=T0 + 3)

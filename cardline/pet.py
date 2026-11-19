@@ -2516,6 +2516,10 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                            for x in state.get("loadouts") or []]
         pet["loadouts_max"] = LOADOUTS
         pet["goals"] = petgoals.view(row, state, now)  # os objetivos de hoje, da semana e da vida
+        memory = state.get("memory") or {}
+        pet["memory"] = ({"from": memory["from"], "options": [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
+                                                               for k in memory.get("options") or [] if k in petpower.TALENTS]}
+                         if memory.get("options") else None)  # a lembrança: um talento do último que se foi, para escolher
         pet["resources"] = resources(con, owner_id, state)
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
         left = nectar_left(state)
