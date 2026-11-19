@@ -5,6 +5,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py                 # todos os cenários
     uv run python scripts/arena_balance.py nivel elemento  # só esses
     uv run python scripts/arena_balance.py --lutas 60 --procs 8
+    uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real"): dois iguais, perto de
 50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
@@ -65,12 +66,12 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     return row, st, items
 
 
-def fight(specs: list[dict], k: int) -> dict:
+def fight(specs: list[dict], k: int, limit: float = petarena.TIME) -> dict:
     """Uma luta (o primeiro desafia o segundo). O tempo anda de três em três horas, para o tempo do lugar variar."""
     now = NOW + k * 3 * 3600
     fighters = [petarena.fighter(*make(**s), now) for s in specs]
     side = petarena.sides(fighters)
-    winners, rp = petarena.brawl(fighters, side, now, k)
+    winners, rp = petarena.brawl(fighters, side, now, k, limit)
     stances: Counter = Counter()  # o tempo em cada jeito, somado de todos
     for i in range(len(fighters)):
         mine = [s for s in rp["stances"] if s[1] == i]
@@ -83,8 +84,8 @@ def fight(specs: list[dict], k: int) -> dict:
 
 
 def _run(job):
-    specs, k = job
-    return fight(specs, k)
+    specs, k, *limit = job
+    return fight(specs, k, *limit)
 
 
 def battery(pool, specs: list[dict], n: int, swap: bool = True) -> dict:
@@ -198,6 +199,20 @@ def main() -> None:
             out = list(pool.map(_run, jobs))
             print(f"{'quatro, todos contra todos':<38} quem desafia vence {sum(0 in r['winners'] for r in out) / n:4.0%}"
                   f" · {statistics.median(r['time'] for r in out):5.1f}s · poderes {statistics.mean(sum(r['powers'].values()) / 4 for r in out):.1f}")
+        if want("royale"):
+            print("== todos contra todos, até sobrar um (o campeão da arena; iguais, sem laço)")
+            for level in (30, 60):
+                for size in (3, 4, 6):
+                    for limit in (petarena.TIME, 2 * petarena.TIME):
+                        jobs = [([{"seed": (i + 1) * 1000 + k, "level": level, "element": pet.WHEEL[(i + k) % len(pet.WHEEL)]}
+                                  for i in range(size)], k, limit) for k in range(n)]
+                        out = list(pool.map(_run, jobs))
+                        seats = Counter(w for r in out for w in r["winners"] if len(r["winners"]) == 1)
+                        alone = sum(len(r["winners"]) == 1 and sum(h > 0 for h in r["hp"]) == 1 for r in out) / n
+                        share = " ".join(f"{seats[i] / n:.0%}" for i in range(size))
+                        print(f"nível {level}, {size} na areia, limite {limit:.0f}s".ljust(38)
+                              + f" · {statistics.median(r['time'] for r in out):5.1f}s (máx {max(r['time'] for r in out):.0f})"
+                              + f" · sobra um só {alone:4.0%} · cada lugar vence {share}")
 
 
 if __name__ == "__main__":
