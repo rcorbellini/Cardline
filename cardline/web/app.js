@@ -6772,25 +6772,33 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const w = x.weather, boss = p.event && !p.event.down && p.event.place === key ? p.event : null;
   const mates = (S.ranch?.pets || []).filter(o => o.place === key).map(o => o.name);
   const stay = x.here ? p.stay : null;
-  const lines = [
-    w ? `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.` : '',
-    stay?.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
-      : stay ? `Aqui ele acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)} nesta visita).` : '',
-    PET_OF[key] ? `${x.map_type ? `${PET_MAP_TYPES[x.map_type][0]}. ` : ''}${x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.'}` : '',
-    boss ? `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.` : '',
-    key === 'arena' && x.here && p.arena_round ? (p.arena_round.battle
-      ? `${p.arena_round.champ ? `${p.name} é o campeão da arena` : `${p.name} não venceu a última rodada`}. A próxima sai a partir de ${petHour(p.arena_round.next)}, se tiver com quem lutar.`
-      : `Com outro bichinho acordado aqui, sai uma rodada a cada ${nint(p.arena_round.every)} minutos: todos contra todos, até sobrar um.`) : '',
-    key === 'rancho' ? '' : mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : S.ranch?.pets ? 'Ninguém que você vê está lá agora.' : '',
-    x.region ? `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.` : '',
-    x.pulls ? `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.` : PET_OF[key] || x.region ? 'Aqui cai de tudo um pouco.' : '',
-    x.region && !x.locked && !x.found ? `Ainda não descoberto: a primeira ida dá experiência.` : '',
-  ].filter(Boolean);
-  if (x.locked) lines.unshift(`Abre no nível ${x.min}: ${p.name} está no ${p.level.n} (faltam ${plural(x.min - p.level.n, 'nível', 'níveis')}).`);
+  // o cartão de relance (19/11/2026, como o covil): cada fato do lugar é um chip com ícone e o mínimo de texto; a frase inteira só no toque
+  const chips = [];
+  const chip = (id, icon, label, text, cls = '') => chips.push({ id, icon, label, text, cls });
+  if (x.locked) chip('abre', 'cadeado', `Nível ${nint(x.min)}`, `Abre no nível ${x.min}: ${p.name} está no ${p.level.n} (faltam ${plural(x.min - p.level.n, 'nível', 'níveis')}).`, ' warn');
+  if (x.text) chip('sobre', 'lugares', 'Sobre', x.text);
+  if (w) chip('tempo', '', `${w.label}${w.like > 0 ? ' ♥' : w.like < 0 ? ' ✕' : ''}`,
+    `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.`);
+  if (PET_OF[key]) chip('defesa', 'alvo', x.best ? `Nível ${nint(x.best)}` : 'Sem recorde',
+    `${x.map_type ? `${PET_MAP_TYPES[x.map_type][0]}: ${PET_MAP_TYPES[x.map_type][1]} ` : ''}${x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.'}`);
+  if (boss) chip('chefao', 'coroa', `${Math.round(boss.hp / boss.hp_max * 100)}%`, `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.`, ' hot');
+  if (stay) chip('estadia', stay.drills != null ? 'treino' : 'item', `${nint(stay.drills ?? stay.finds)}/${nint(stay.max)}`,
+    stay.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
+      : `Aqui ele acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)} nesta visita).`);
+  if (key === 'arena' && x.here && p.arena_round) chip('rodada', 'desafiar', p.arena_round.battle ? (p.arena_round.champ ? 'Campeão' : 'Perdeu') : `${nint(p.arena_round.every)} min`, p.arena_round.battle
+    ? `${p.arena_round.champ ? `${p.name} é o campeão da arena` : `${p.name} não venceu a última rodada`}. A próxima sai a partir de ${petHour(p.arena_round.next)}, se tiver com quem lutar.`
+    : `Com outro bichinho acordado aqui, sai uma rodada a cada ${nint(p.arena_round.every)} minutos: todos contra todos, até sobrar um.`);
+  if (key !== 'rancho' && S.ranch?.pets) chip('turma', 'perfil', nint(mates.length), mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : 'Ninguém que você vê está lá agora.', mates.length ? '' : ' dim');
+  if (x.region) chip('monstros', 'cristal', nint(x.monsters.length), `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.`);
+  if (x.pulls) chip('cai', 'item', x.pulls, `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.`);
+  if (x.region && !x.locked && !x.found) chip('novo', 'presente', 'Novo', 'Ainda não descoberto: a primeira ida dá experiência.', ' hot');
+  const open = PET.mapChip && chips.find(c => c.id === PET.mapChip);
+  const chipsHtml = `<div class="petlairaffs petmapchips" role="group" aria-label="O lugar de relance">${chips.map(c =>
+    `<button type="button" class="petlairaff${c.cls}" data-pet-mapchip="${c.id}" aria-expanded="${!!open && open.id === c.id}" aria-label="${esc(c.text)}">${c.icon ? petIcon(c.icon) : ''}<span>${esc(c.label)}</span></button>`).join('')}</div>
+    ${open ? `<p class="kvnote petlairafftext">${esc(open.text)}</p>` : ''}`;
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
-    <p class="kvnote">${esc(x.text)}</p>
-    ${lines.length ? `<ul class="petmaplines">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+    ${chipsHtml}
     ${x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>'
       : key === 'feira' ? '<div class="actions"><button type="button" class="btn ghost" data-pet-shop>Ver as barracas</button></div>'
       : key === 'arena' && p.arena_round?.battle ? `<div class="actions"><a class="btn ghost" href="#/inicio/bichinho?luta=${p.arena_round.battle}">Ver a última rodada</a></div>` : '')
@@ -8902,9 +8910,9 @@ $('#home-bichinho').addEventListener('click', ev => {
     return;
   }
   const pin = hit('[data-pet-pin]'), slot = hit('[data-pet-slot]');
-  if (pin) { PET.mapPick = pin.dataset.petPin; PET.slotPick = null; renderPet(); return; }
+  if (pin) { PET.mapPick = pin.dataset.petPin; PET.mapChip = null; PET.slotPick = null; renderPet(); return; }
   const mapView = hit('[data-pet-mapview]');
-  if (mapView) { PET.mapView = mapView.dataset.petMapview; PET.mapPick = null; renderPet(); return; }
+  if (mapView) { PET.mapView = mapView.dataset.petMapview; PET.mapPick = null; PET.mapChip = null; renderPet(); return; }
   if (slot) { PET.slotPick = PET.slotPick === +slot.dataset.petSlot ? null : +slot.dataset.petSlot; renderPet(); return; }
   if (menu) { PET.menu = menu.dataset.petMenu; renderPet(); return; }
   if (act && act.dataset.petAct === 'comer' && ['guarana', 'acai'].includes(act.dataset.arg) && S.pet?.pet?.needs.health < S.pet.pet.health_band.life) {
@@ -8949,6 +8957,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-goals]')) { PET.pick = null; petGo('cuidar'); renderPet(); $('#pet-goals')?.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' }); return; }
   const memBtn = hit('[data-pet-memory]');
   if (memBtn) { petMemory(memBtn); return; }
+  const mapChip = hit('[data-pet-mapchip]');
+  if (mapChip) { const id = mapChip.dataset.petMapchip; PET.mapChip = PET.mapChip === id ? null : id; renderPet(); return; }
   const affBtn = hit('[data-pet-aff]');
   if (affBtn) { const i = +affBtn.dataset.petAff; PET.lairAff = PET.lairAff === i ? null : i; renderPet(); return; }
   const lairBtn = hit('[data-pet-lair]');

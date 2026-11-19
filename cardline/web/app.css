@@ -3487,3 +3487,8 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .petdexghost { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; font-weight: 700; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); opacity: .5; }
 .petdexcell.seen .petdexghost { opacity: 1; }
+/* o cartão do lugar de relance: os mesmos chips do covil, com o aviso (abre depois) e o destaque (chefão, novo) */
+.petmapchips { margin: 2px 0; }
+.petlairaff.warn { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); color: var(--muted); }
+.petlairaff.hot { background: var(--accent); color: var(--accent-ink); }
+.petlairaff.dim { opacity: .6; }

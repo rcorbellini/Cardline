@@ -2192,6 +2192,11 @@ aqui fica a história de cada tela.
   mortas com musgo, as Dunas têm cristas de luz e sombra, cactos e a coluna enterrada, e o Abismo é uma fenda com a luz
   roxa no fundo e pedras flutuando. O portão de volta tem arco de pedra, pedra-chave, o redemoinho aceso e as tochas. A
   névoa dos lugares fechados são rolos com a barriga escura e o alto aceso.
+- **O cartão do lugar (Lugares → Mapa, 19/11/2026).** Mesmo pedido do covil: sem a lista de frases. O cartão abre com o
+  nome e o tipo, e cada fato é um chip com ícone e uma palavra só (o tempo com ♥ ou ✕ para o gosto dele, o recorde da
+  defesa, o chefão de evento com a vida, a estadia em `n/máx`, quantos bichinhos de outros estão lá, os monstrinhos, o que
+  cai mais, "Novo" na descoberta; "Nível N" tracejado no lugar fechado). A frase inteira, com a descrição do lugar em
+  "Sobre", só aparece ao tocar o chip (`PET.mapChip`, que zera ao trocar de lugar). Reusa `.petlairaff`.
 - **O covil (Lugares → Covil, 18/11/2026).** O dono: "tem uma porrada de texto e nada muito visual prático, exemplo
   tentativas e riscada as feitas até o lvl dos chefe do covil mal dá para ver o que passei e não passei". A sub-aba
   passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam) e abre com uma linha só ("Lute quando
