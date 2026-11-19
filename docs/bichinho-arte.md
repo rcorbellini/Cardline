@@ -256,6 +256,20 @@ marcada como **proposta**.
   | As fases | furiosa, o olho branco, o bico aberto no grito e o raio estalando entre as asas e a crista; ferida, a pena que falta na asa, a crista caída, o raio apagado, o voo mais baixo e a pena que cai de tempos em tempos (`petAveLive`, por cima da tela guardada) |
   | As cenas | a arrancada (um salto de 45 px em 0,1 s, menos que um quadro) vira os rastros dela ao longo do salto e o raio no caminho (`petAveDash`, que serve também ao Grifo); o raio do evento sai da crista dela, e não do alto da tela (`petAveStrike`, pelo `petAvePoint`); na queda, o clarão, ela despenca batendo as asas e as penas se espalham na neve, uma delas de ouro, a pena da relíquia (`petAveFall`) |
   | As medidas | na defesa, até 31 px acima do pé, com folga até a barra de vida; no evento ela voa alto, no fundo, e só a ponta das asas encosta nas pílulas do topo na batida para cima (voar mais baixo cobria o meio do campo). Na miniatura, `z` 0,55 e o modo mínimo: planando, sem a asa de lá e sem os contornos de dentro, com a crista, o olho e o bico desenhados à mão |
+- **O Dragão de Brasa, o chefão do Vulcão** (19/11/2026; o dono: "Faz o do vulcão agora"). O segundo lugar que o dono
+  mais joga (a defesa dele no Vulcão passa do nível 500) e o covil dele é o melhor do dono (grau 6). A lore está em
+  `docs/bichinho-lore/chefoes/dragao-de-brasa.md`, escrita antes do primeiro rascunho: o dragão que é uma brasa viva,
+  com a casca de carvão por fora e o fogo guardado por dentro. Ficaram o nome, o vermelho, os chifres, as asas que batem
+  e o fogo pela boca. Antes, era um lagarto laranja de lado, com a barriga creme e uma chama na ponta do rabo (a marca de
+  um lagarto de fogo famoso), que sumia no chão aceso do Vulcão, e as três fases eram iguais. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o dragão pesado de quatro patas, em três quartos: o peito largo, o pescoço curvo, a cabeça alta com a sobrancelha pesada, o rabo comprido que arrasta e a asa de morcego levantada, com o cotovelo, o pulso e três dedos de vãos fundos. Na defesa, só a asa de cá (a de lá embolava com ela); no tamanho grande, as duas |
+  | A cor | a casca vermelho-escura, mais escura que o chão do Vulcão, com a cinza clara assentada em cima (o contorno de cima é cinza, e não preto, e separa ele do fundo escuro) e o fogo de dentro acendendo a borda de baixo (`PET_DRAGAO`). Os chifres de obsidiana e as garras claras. Contra a lava, ele é a silhueta escura |
+  | As fases | calmo, poucas rachaduras, a borda da asa quase apagada e um fio de fumaça na narina; bravo, as rachaduras se espalham e acendem, o coração aparece no peito, o olho fica branco, a pele da asa acende perto da borda e as brasas sobem; ferido, duas placas caíram (o fogo à vista onde estavam, com a chama que escapa), as asas furadas com a borda queimando e a cabeça mais baixa (`petDragaoLive`) |
+  | O sopro | na defesa, a puxada (as brasas entram na boca e o fogo junta nela, antes da hora), o jato da boca até o bichinho no quadro em que a regra o atordoa, e as chamas e a fumaça nele (`petDragaoBreath`). No evento, a bola de fogo em arco, que sai da boca dele no fundo e pega na hora certa (`petDragaoFireball`). O bichinho chamuscado solta fumaça ao lado da cabeça, em vez das estrelas (em cima fica o balão) |
+  | A queda | o clarão, o fogo que apaga (o corpo quente some devagar sobre o frio, de cinza), ele desmorona de cima para baixo, e no monte de cinza sobra a brasa do coração, a relíquia, piscando (`petDragaoFall`). Com "reduzir movimento", o monte com a brasa direto |
+  | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 50 a 52 de largura, dentro da tela de 56. No evento, ele olha para a esquerda (`PET_EVENT_DIR`), porque a tocha do Vulcão ficava na frente da cabeça. Na miniatura, `z` 0,46 e o modo mínimo: o rabo enrolado para cima, a cabeça maior e o chifre em pé, com um pixel de folga de cada lado |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -413,6 +427,9 @@ marcada como **proposta**.
 - **O que anda em cima do chefão fica fora da tela guardada** (`PET_BOSS_LIVE`, 19/11/2026): o desenho de cada quadro e
   fase é pintado uma vez (`petBossCv`), e o que pisca ou cai (o raio da fúria, a pena da ferida) se pinta por cima, a
   cada quadro, a partir dos pontos do próprio desenho (`petAvePoint`), para nascer de onde ele está.
+- **O chefão de evento olha para onde a cena deixa** (`PET_EVENT_DIR`, 19/11/2026): ele fica no meio, no fundo, e as
+  coisas do lugar se pintam na frente dele. Quando uma delas cai no rosto (a tocha do Vulcão na cabeça do dragão), ele
+  vira para o outro lado, e o ataque de longe sai da boca dele já virada.
 
 ## 7. A interface do bichinho
 
@@ -620,9 +637,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê, o devorador-rei
     é um disco com um retângulo, o golem tem a sombra de travesseiro em cada bola e os tentáculos do kraken saem soltos do
     corpo. O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda. Os de fase 3
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda e o Dragão de Brasa, o terceiro. Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
-    Gosmatriz pinga e a Ave-trovão perde penas). A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
+    Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
+    dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
     o modo mínimo da Ave-trovão (a pose que se lê, sem os contornos de dentro, os detalhes à mão) é o caminho.
 
 **Prioridade 4: o acabamento e a dívida**
@@ -722,6 +740,12 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   precisa saber antes que o golpe vem: uma espera curta e clara, com a animação e o efeito juntos). Daí saíram o contorno
   seletivo e nunca preto, as crias escuras atrás da bolsa clara, o grito antes da divisão e a silhueta que muda a cada
   fase. A luz das fontes vem da direita; aqui, da esquerda, como em todo o resto.
+- **A brasa e a lava** (lidas em 19/11/2026, para o Dragão de Brasa): o [Top Down Doom, pedras e lava, no itch.io](https://itch.io/t/4210477/pixel-art-top-down-doom-part-2-rocks-and-lava-nsfw)
+  (a lava joga uma borda vermelha nas pedras escuras em volta), o [Pixel Grimoire sobre a luz](https://medium.com/pixel-grimoire/how-to-start-making-pixel-art-4-f57f51dcfa02)
+  (a borda clara vem de uma segunda luz, mais fraca, e a passagem da luz para a sombra é seca, sem degradê) e o
+  [guia de bases de lava da Warhammer Guild](https://warhammerguild.com/?p=2638) (a pedra escura deixa a lava parecer
+  mais quente). Daí saíram a casca mais escura que o chão, as rachaduras com o tom mais claro só no meio e a borda de
+  baixo acesa pelo fogo de dentro, além da luz de cima, que fica.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).
