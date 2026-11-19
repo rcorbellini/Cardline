@@ -190,6 +190,7 @@ Para não repetir:
 | A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
+| O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
 `docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
@@ -214,6 +215,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   recurso que existe faz o papel.
 - **O painel da economia na página:** hoje só o script.
 - **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem.
+- **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
+  X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
+  `docs/bichinho-chefoes.md` e espera o dono.
 - **Conferir uma semana depois da temporada 1 (o combustível do mesmo tipo, 18/11):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
