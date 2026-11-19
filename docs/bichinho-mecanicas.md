@@ -88,6 +88,10 @@ lugar para o próximo problema aparecer.
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
 | A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho | `petbrain`, `pet.PERSONAS` |
 
+**As fases** (18/11/2026, `docs/bichinho-fases.md`): o começo vai do nível 1 ao 30, o meio do 30 ao 90 e o fim do 90 em
+diante. Cada sistema tem a fase em que é o centro do jogo na tabela de lá. Proposta nova diz em que fase entra; hoje o
+fim é a maior parte da vida (do dia 6 ao 45–80) e o que tem menos coisa nova.
+
 ## 4. As famílias: onde o jogo já se repete
 
 Cada família já tem várias peças. **O próximo problema de uma família se resolve dentro dela:** uma variação, um
