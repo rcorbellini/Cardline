@@ -26,6 +26,10 @@ publicação, a segurança e o banco de produção (nunca rode código novo cont
 3. **Meça o estado de hoje:** o muro (`scripts/bichinho_muro.py`), a arena (`scripts/arena_balance.py`) e a economia
    das contas (`scripts/economia_bichinho.py`). Sem número de antes, não há proposta.
 4. **Outras sessões mexem no bichinho em paralelo** (`git worktree list`). Veja o que está aberto antes de propor em cima.
+5. **O que vive no mundo tem identidade** (o dono, 19/11/2026: "eu tendo a generalizar pra tudo"). Se a proposta cria ou
+   muda algo com nome (um lugar, um chefão, um monstrinho, um personagem, uma forma), o nome e o papel partem do que já
+   existe, e a lore dele fica em `docs/bichinho-lore/` (o modelo está no `README.md` de lá). A habilidade nova é contada
+   pela lore, e não o contrário: o Rei Gosma continua rei. O desenho é do `bichinho-arte`.
 
 ## As dez capacidades
 

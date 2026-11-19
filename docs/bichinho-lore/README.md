@@ -1,0 +1,38 @@
+# A lore do bichinho
+
+A identidade de cada coisa do jogo que tem nome: o bichinho, os lugares e as áreas do mapa, os chefões, os monstrinhos e
+os personagens. A regra está na bíblia de arte (`docs/bichinho-arte.md`, seção 1, "A identidade vem antes do desenho"):
+antes de desenhar, renomear ou mudar a habilidade de alguma coisa, parte-se do que ela já é, escreve-se a identidade e a
+lore aqui, e só então vem a arte. O arquivo muda no mesmo commit do desenho, do nome ou da regra.
+
+A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquivo por coisa, na pasta do tipo dela.
+
+| Pasta | O quê | Onde fica o ponto inicial no código |
+|---|---|---|
+| `bichinhos/` | os corpos, os elementos, as formas raras, as fases e os jeitos | `petart.BODIES` e os `_bolota` a `_anfibio`, `pet.ELEMENTS`, `pet.RARE_FORMS`, `pet.STAGES`, `pet.STYLES` |
+| `lugares/` | os lugares do vale e da fronteira (as áreas do mapa), o rancho e o campo | `pet.PLACES` (o nome e o texto), `PET_SCENES`, `PET_BACKDROPS`, `PET_PATHS` e o mapa (`PET_MAP`, `PET_MAP2`) no `app.js` |
+| `chefoes/` | o chefão de cada lugar (o da defesa, o do evento e o do covil são o mesmo) | `petdefense.BOSSES`, `petgear.RELICS`, `PET_BOSS_ART` |
+| `monstrinhos/` | os tipos e as espécies de cada lugar | `petdefense.MONSTERS`, `petdefense.SPECIES`, `PET_MON`, `PET_SKINS` |
+| `personagens/` | quem atende nas barracas da feira e os moradores do rancho | `petshop` (as barracas), `petranch` (os moradores) |
+
+## O que já tem
+
+- `chefoes/gosmatriz.md`: a Gosmatriz, o chefão da Praça (antes, o Rei Gosma).
+
+## O modelo
+
+Cada arquivo tem estas partes, nesta ordem. O exemplo completo é `chefoes/gosmatriz.md`.
+
+1. **O ponto inicial:** o que a coisa já é hoje, antes de qualquer ideia nova: o nome, o lugar, o que ela faz na regra, o
+   desenho e o que o dono e quem joga já conhecem dela. O nome costuma dizer a identidade (o Rei Gosma é um rei, o Ent
+   Ancião é um velho, a Praça é onde os bichinhos se encontram).
+2. **A identidade:** quem ela é numa frase, o temperamento e o que ela quer. Num lugar, o que se sente estando lá.
+3. **A lore:** a história curta, contada como para quem joga.
+4. **A regra contada pela lore:** por que ela faz o que faz no jogo (por que o chefão vem a cada dez níveis, por que o
+   lugar tem aquele tempo, por que o corpo cresce daquele jeito).
+5. **De onde sai cada parte do desenho:** a tabela que liga cada traço da identidade a uma peça visual.
+6. **As âncoras:** o que não pode mudar sem o dono.
+7. **O que mudou** (quando muda): a data, o que saiu, o que ficou e o que o dono disse.
+
+Quando o jeito de hoje está errado (uma peça que copia outro jogo, um desenho que não se lê), troca-se o jeito e a
+identidade fica. Trocar a identidade (o nome, o papel, o bicho) é decisão do dono, com a proposta antes do desenho.

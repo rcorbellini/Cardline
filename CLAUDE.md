@@ -209,8 +209,9 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
 - `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
   conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
-- `docs/bichinho-lore/`: a lore de cada chefão (a identidade dele, o ponto inicial e as âncoras), escrita antes do desenho
-  e mudada junto com ele.
+- `docs/bichinho-lore/`: a lore de cada coisa do bichinho que tem nome (o bichinho, os lugares, os chefões, os
+  monstrinhos, os personagens): o ponto inicial, a identidade e as âncoras, escritos antes do desenho e mudados junto com
+  ele.
 - `docs/roadmap.md`: o roadmap do núcleo (todas as cartas, as repetidas, a versão certa), o estado de cada objetivo e as prioridades.
 - `cardline/web/CLAUDE.md` e `tests/CLAUDE.md`: as convenções da página e dos testes.
 - `CLAUDE.local.md` (fora do git): o servidor de produção deste PC, as contas e as pendências do dono.

@@ -26,11 +26,12 @@ tom, os testes, o commit, a publicação e a segurança).
    - A aba como a pessoa vê: `scripts/qa_shots.py` (390, 320 e 1200 px). O servidor de teste não cria bichinho; para
      a cena com ele, use a cópia com dados reais (`scripts/qa_copia.py`, só para olhar, e apague a pasta no fim).
    - `$SCRATCH` é o scratchpad da sessão. Pare o servidor no fim pelo PID (`ss -ltnp | grep 8765`), nunca com `pkill -f`.
-3. **Chefão ou personagem com nome: a identidade antes da arte** (o dono, 19/11/2026: "Antes de pensar na arte do boss
-   pense na identidade dele"). Comece pelo ponto inicial (o nome, o lugar, a habilidade, a relíquia e o que já se
-   conhece dele) e escreva ou leia a lore dele em `docs/bichinho-lore/<nome>.md` (o modelo é `gosmatriz.md`) antes do
-   primeiro rascunho. O redesenho mantém a identidade: se o jeito de hoje está errado, troque o jeito, não o bicho.
-   Trocar a identidade é decisão do dono, com a proposta antes do desenho (bíblia, seção 2, "A identidade vem antes do
+3. **A identidade antes da arte, em tudo** (o dono, 19/11/2026: "Antes de pensar na arte do boss pense na identidade
+   dele... eu tendo a generalizar pra tudo"). Vale para o bichinho, os lugares e as áreas do mapa, os chefões, os
+   monstrinhos e os personagens. Comece pelo ponto inicial (o nome, o lugar, o que faz na regra e o que já se conhece
+   dele) e escreva ou leia a lore em `docs/bichinho-lore/<tipo>/<nome>.md` (o modelo está no `README.md` de lá) antes
+   do primeiro rascunho. O redesenho mantém a identidade: se o jeito de hoje está errado, troque o jeito, não o bicho.
+   Trocar a identidade é decisão do dono, com a proposta antes do desenho (bíblia, seção 1, "A identidade vem antes do
    desenho").
 4. **Outras sessões mexem no bichinho em paralelo** (`git worktree list`: bichinho-jogo, bichinho-mundo,
    bichinho-progressao). Antes de uma mudança grande no `app.js` ou no `petart.py`, veja se há trabalho aberto no mesmo

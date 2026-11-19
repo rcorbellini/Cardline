@@ -1,8 +1,8 @@
 # A Gosmatriz, o chefão da Praça
 
-A lore e a identidade dela, para quem for mexer no desenho, no texto ou na mecânica. O modelo destes arquivos e a regra
-de fazer a identidade antes da arte estão na bíblia (`docs/bichinho-arte.md`, seção 2, "A identidade vem antes do
-desenho"). Chave no código: `reigosma` (`petdefense.BOSSES["praca"]`, `PET_BOSS_ART.reigosma`).
+A lore e a identidade dela, para quem for mexer no desenho, no texto ou na mecânica. O modelo destes arquivos está em
+`docs/bichinho-lore/README.md`, e a regra de fazer a identidade antes da arte, na bíblia (`docs/bichinho-arte.md`, seção
+1, "A identidade vem antes do desenho"). Chave no código: `reigosma` (`petdefense.BOSSES["praca"]`, `PET_BOSS_ART.reigosma`).
 
 ## O ponto inicial (o que ele já era)
 
