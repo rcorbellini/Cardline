@@ -21,6 +21,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/ave-trovao.md`: a Ave-trovão Gigante, a chefona do Pico.
 - `chefoes/dragao-de-brasa.md`: o Dragão de Brasa, o chefão do Vulcão.
 - `chefoes/kraken.md`: o Kraken, o chefão da Praia.
+- `chefoes/golem-colossal.md`: o Golem Colossal, o chefão da Pedreira.
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 
 ## O modelo

@@ -285,6 +285,21 @@ marcada como **proposta**.
   | A tinta | na defesa, o manto enche e a tinta junta na boca do sifão (antes da hora), três bolas saem em arco e estouram no bichinho, e a mancha escorre e some (`petKrakenInk`); no evento, duas bolas por bichinho, do sifão dele no fundo. Ferido, a tinta vaza do sifão |
   | A queda | a fuga: o clarão, a maior nuvem de tinta dele, que o cobre e se desfaz, e na poça que seca fica o braço largado, se mexendo, o Tentáculo do Kraken (`petKrakenFall`). Com "reduzir movimento", a poça com o braço direto |
   | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 6 a 52 na tela de 56. No evento ele olha para a direita: virado, uma pedra da Praia caía no olho. Na miniatura, `z` 0,55, a poça menor e sem os braços de lá |
+- **O Golem Colossal, o chefão da Pedreira** (19/11/2026; o dono: "Próximo"). O quarto lugar que o dono mais joga (a
+  defesa dele na Pedreira passa do nível 270). A lore está em `docs/bichinho-lore/chefoes/golem-colossal.md`, escrita
+  antes do primeiro rascunho: o guardião que a Pedreira fez com os blocos que ninguém quis, preso por um núcleo, pelas
+  runas e por braçadeiras de ferro. Ficaram o nome, o cinza, as runas e os olhos acesos (verde-água; bravo, laranja), o
+  musgo nos ombros e o pisão. Antes, era uma pilha de bolas de frente com a sombra de travesseiro em cada uma, e a runa
+  saía embaixo dos pés. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o colosso em três quartos: o tronco em V (largo nos ombros, fino na cintura), a cabeça pequena afundada entre os ombros, os braços longos afastados do corpo com os punhos grandes perto do chão e as pernas curtas e separadas. Os vãos entre os braços, o tronco e as pernas é que tiram a cara de caixa |
+  | A pedra | cada parte é um bloco lavrado de cantos cortados (`petGolem`, pelo `petSculpt`): o topo claro, a frente no meio-tom (mais clara do lado da luz, com a quina acesa em cima) e o lado escuro. O vão de um pixel que os cantos deixam entre dois blocos vira junta escura, e não buraco (no chão de areia, o buraco virava pinta bege) |
+  | Os detalhes | a runa da guarda em losango no peito e os dois olhos acesos, as braçadeiras de ferro com os rebites em cada antebraço e o musgo no topo dos ombros e da cabeça |
+  | As fases | bravo, as runas e os olhos laranja, as rachaduras no tronco e a poeira caindo; ferido, a rachadura larga de cima a baixo com o núcleo aceso nela (no lugar da runa), o pedaço do ombro que caiu, a cabeça mais baixa, as pedrinhas caindo e o núcleo pulsando (`petGolemLive`) |
+  | O pisão | os dois tempos no próprio corpo: antes da hora, os punhos no alto (`o.atk` 1); na hora, os punhos no chão e ele agachado (`o.atk` 2). O chão racha em ziguezague do punho até cada bichinho, a poeira abre em volta e as pedrinhas pulam (`petGolemStomp`); no evento, a rachadura vem do fundo |
+  | A queda | o clarão, ele desaba em faixas (a de cima cai mais), vira um monte de blocos e o núcleo rola para o lado, aceso, a relíquia (`petGolemFall`). Com "reduzir movimento", o monte com o núcleo direto |
+  | As medidas | na defesa, de 26 px acima do pé (30 com os punhos no alto) e 31 de largura. Na miniatura, `z` 0,7, sem o braço e a perna de lá |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -448,6 +463,10 @@ marcada como **proposta**.
 - **O que anda em cima do chefão fica fora da tela guardada** (`PET_BOSS_LIVE`, 19/11/2026): o desenho de cada quadro e
   fase é pintado uma vez (`petBossCv`), e o que pisca ou cai (o raio da fúria, a pena da ferida) se pinta por cima, a
   cada quadro, a partir dos pontos do próprio desenho (`petAvePoint`), para nascer de onde ele está.
+- **O ataque tem dois tempos no corpo** (19/11/2026, do Golem): o chefão recebe `o.atk` 1 antes da hora do golpe (a
+  antecipação) e 2 depois (o golpe), na defesa e no evento, e a tela guardada separa os dois. Quem não precisa trata os
+  dois como "atacando", igual a antes. O desenho do golpe de cada chefão fica em `PET_BOSS_SKILL` (de onde sai e quanto
+  antes começa); o genérico de `PET_BOSS_FX` fica para quem ainda não tem o seu (o mamute, o escorpião, o sapo-rei).
 - **O chefão de evento olha para onde a cena deixa** (`PET_EVENT_DIR`, 19/11/2026): ele fica no meio, no fundo, e as
   coisas do lugar se pintam na frente dele. Quando uma delas cai no rosto (a tocha do Vulcão na cabeça do dragão), ele
   vira para o outro lado, e o ataque de longe sai da boca dele já virada.
@@ -655,10 +674,9 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    material.
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
-15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê, o devorador-rei
-    é um disco com um retângulo, o golem tem a sombra de travesseiro em cada bola e os tentáculos do kraken saem soltos do
-    corpo. O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro e o Kraken o quarto. Os de fase 3
+15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê e o devorador-rei
+    é um disco com um retângulo (o golem e o kraken já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto e o Golem Colossal o quinto. Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
     dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
@@ -692,6 +710,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     muda a fraqueza das gosmas): as crias nascerem do elemento da mãe.
 24. **O seletor das barracas no diálogo aperta em 320 px:** "Quitanda" encosta em "Boticário" e "Ferreiro" corta
     (`.petstallseg`). A correção barata é a letra e o respiro menores abaixo de 360 px.
+26. **As coisas do lugar ficam na frente do chefão do evento** (19/11/2026): ele fica no meio, no fundo, e a cena pinta
+    as coisas dela por cima. No Vulcão a tocha caía na cabeça do dragão (resolvido virando ele, `PET_EVENT_DIR`); na
+    Pedreira, no computador, a picareta fincada no meio fica na frente do peito do Golem Colossal e corta a runa. O
+    caminho é deixar livre o meio do fundo de cada lugar na hora do evento (sumir ou afastar a coisa que cai ali), que é
+    mudança da cena, e não do chefão.
 
 ## 10. Como esta bíblia se mantém
 
