@@ -205,10 +205,28 @@ marcada como **proposta**.
 - **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
   olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`). O modelo para os outros é a Gosmatriz (abaixo):
   a fase se lê na silhueta, a mecânica está desenhada no corpo e a habilidade tem a cena dela, com os três tempos.
+- **A identidade vem antes do desenho** (19/11/2026, o dono, ao aprovar a Gosmatriz: "não tire a identidade do boss,
+  antes ele era o rei gosma, agora ele é um gosma sem referência a rei. Antes de pensar na arte do boss pense na
+  identidade dele, se for preciso monte uma lore e deixe anotada em .md pro chefe que estiver trabalhando. A identidade
+  visual precisa nascer de um ponto inicial e então ser trabalhada"). Vale para todo chefão e todo personagem com nome
+  (os monstrinhos do lugar, os barraqueiros, a curandeira). A ordem:
+  1. **O ponto inicial:** o que ele já é, antes de qualquer ideia nova: o nome, o lugar, a habilidade, o elemento, a
+     relíquia, o desenho de hoje e o que o dono e quem joga já conhecem dele. O nome diz a identidade (o Rei Gosma é um
+     rei; o Ent Ancião, um velho), e o redesenho a mantém.
+  2. **A identidade:** quem ele é numa frase, o temperamento e o que ele quer.
+  3. **A lore**, num arquivo dele em `docs/bichinho-lore/` (o modelo é `gosmatriz.md`): o ponto inicial, a identidade,
+     a história curta, a regra contada pela lore (por que ele vem, o que a habilidade é para ele), de onde sai cada parte
+     do desenho e as âncoras, o que não pode mudar sem o dono.
+  4. **Só então a arte:** cada peça do desenho responde a algo da identidade. Quando o jeito de hoje está errado (a coroa
+     copiada), troca-se o jeito e fica a identidade: outra marca de rei, nunca outro bicho.
+  Trocar a identidade (o nome, o papel, o bicho) é decisão do dono, com a proposta antes do desenho.
 - **A Gosmatriz, o chefão da Praça** (19/11/2026; o dono: "escolha um chefe e trabalhe no visual até ficar o que você
   considera impecável, trabalhe não só a arte mas trabalhe o que for necessário"). Antes era o Rei Gosma: a gosma verde
   de coroa de ouro com o rubi, que copiava o rei das gosmas de jogos famosos, sempre verde embora o elemento dele seja
-  sorteado em cada vez, e com a divisão num anel de oito pixels. As regras dela:
+  sorteado em cada vez, e com a divisão num anel de oito pixels. Aprovada pelo dono no mesmo dia ("gostei bastante do
+  trabalho vamos dar ele com ok"), com a ressalva de que o redesenho trocou a identidade (o rei virou a mãe) em vez de
+  só trocar a coroa: foi daí que saiu a regra de cima. A lore dela está em `docs/bichinho-lore/gosmatriz.md`. As regras
+  dela:
   | O quê | Como |
   |---|---|
   | A ideia | a gosma-mãe: as crias moram em duas bolsas translúcidas nas costas. O nome junta gosma e matriz (a mãe, e a Praça da Matriz das cidades do interior). A chave continua `reigosma`, porque o servidor, os fragmentos e a relíquia (a Geleia da Gosmatriz) usam ela |
@@ -443,6 +461,8 @@ As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PN
 9. A animação tem antecipação e impacto onde precisa, e para com "reduzir movimento".
 10. É original: não lembra personagem nem monstro de outro jogo.
 11. Fica igual na cena, na lista e na miniatura, e o teste do desenho passa.
+12. Chefão ou personagem com nome: a lore está escrita (`docs/bichinho-lore/`), o desenho sai dela e a identidade de
+    antes continua (ou a troca foi aprovada pelo dono antes do desenho).
 
 ### Os problemas conhecidos, por prioridade (a conferência de 18/11/2026)
 
@@ -606,6 +626,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - A decisão do dono entra com a data e a frase dele, como no `docs/design.md`.
 - O problema achado na conferência entra em "Os problemas conhecidos" e sai quando for corrigido.
 - A referência nova entra em "As fontes", com o que se tirou dela.
+- A lore de cada chefão (e de cada personagem com nome) fica no arquivo dele em `docs/bichinho-lore/` e muda no mesmo
+  commit do desenho, do nome ou da habilidade.
 - **A prioridade é o que o dono vê** (a lição do item 1, 19/11/2026): a medida diz se o problema existe e quando ele
   acabou, mas não quanto ele importa. Antes de escolher o item, a pergunta é "quem joga vai perceber na primeira vez que
   abrir a aba?". O bichinho dele, que ele vê toda vez, vem antes de um caso de canto do cenário. E o antes e o depois
