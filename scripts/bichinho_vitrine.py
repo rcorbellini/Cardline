@@ -10,7 +10,8 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
 
-As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones e mapas. A cena sai sem os
+As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas e barracas (cada barraca
+da feira nos níveis de 1 a 10, lado a lado). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
 leitura.
 """
@@ -30,7 +31,7 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas")
+PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas")
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
 ([part, W]) => {
@@ -66,11 +67,15 @@ PAINT = r"""
     for (const [k, rows] of Object.entries(PET_SKILL_ICONS)) add(`talento ${k}`, () => glyph(rows));
   }
   if (part === 'mapas') { add('o vale', () => petMapPaint(W)); add('a fronteira', () => petMap2Paint(W)); }
+  const stall = (draw) => { const c = mk(64, 60); draw(c.getContext('2d')); return c; };
+  if (part === 'barracas') for (const key of ['quitanda', 'boticario', 'ferreiro', 'atelie']) for (let lv = 1; lv <= (key === 'atelie' ? 1 : 10); lv++)
+    add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
   return out;
 }
 """
 BIG = {"cenas", "mapas"}  # as partes de desenho largo: uma por linha
-GROUNDS = {"neutro": (32, 36, 44), "claro": (244, 244, 244), "grama": (124, 179, 66), "escuro": (12, 14, 20)}
+GROUNDS = {"neutro": (32, 36, 44), "claro": (244, 244, 244), "grama": (124, 179, 66), "escuro": (12, 14, 20), "feira": (205, 182, 138)}
+STALLS = {"barracas"}  # as barracas da feira: dez colunas (um nível em cada), no chão da feira
 
 
 def compose(items: list[tuple[str, Image.Image]], scale: int, cols: int, ground: tuple[int, int, int]) -> Image.Image:
@@ -115,9 +120,10 @@ async def run(a) -> None:
                 print(f"{part}: nada para mostrar")
                 continue
             scale = a.escala or (2 if part in BIG else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
-            cols = 1 if part in BIG else 6
+            cols = 1 if part in BIG else 10 if part in STALLS else 6
+            ground = GROUNDS["feira" if part in STALLS and a.fundo == "neutro" else a.fundo]
             path = out / f"vitrine-{part}.png"
-            compose(items, scale, cols, GROUNDS[a.fundo]).save(path)
+            compose(items, scale, cols, ground).save(path)
             print(path, f"({len(items)} desenhos)")
         await browser.close()
 

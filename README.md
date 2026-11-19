@@ -560,7 +560,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
   de todo dia e as de cada elemento), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo) e o **Ferreiro**
   (equipamento novo todo dia, do nível dele, que vai para o baú; o lendário não se vende). As moedas no topo da cena
-  abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá.
+  abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá. A quitanda, o boticário e o
+  ferreiro crescem com o nível de cada um (de 1 a 10), e a cena mostra: o toldo maior, as prateleiras, a placa nova, as
+  lanternas, o telhado e o ouro, e o que o nível abre (a vitrine das comidas raras e o bolo; o remédio forte, o tônico,
+  o açaí e o alambique; a fornalha da encomenda, a bandeja das pedras, a pedra de proteção e o baú da aposta).
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
   carta rara (a partir de US$ 10 ou das raridades altas), às vezes (5%) uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
   uma pipeline roda, ele fica olhando; a que falha o deixa emburrado. A rede decide o que ele faz com as cartas que
@@ -1214,7 +1217,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
-| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
+| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
 | POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (o da oferta), `refazer` (refazer os talentos), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |

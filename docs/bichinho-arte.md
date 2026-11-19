@@ -97,6 +97,7 @@ marcada como **proposta**.
 | Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |
 | Chefão | 56×40 vezes `z` | embaixo, no meio | `PET_BOSS_ART`, `petBossCv` |
 | Coisa do cenário | 64×64 | (32, 60) | `PET_PROPS`, `petPropCanvas` |
+| Barraca da feira | 64×60 por camada; de 31×42 no nível 1 a 43×44 no 10, com o que fica do lado | (32, 56) | `petStall`, `petStallLayer` |
 | Item do rancho | desenhado a partir do pé | (14, 27) numa tela de 28 | `PET_DECOR_ART` |
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
@@ -248,6 +249,38 @@ marcada como **proposta**.
     cada dois ou três basta. O desenho de cada degrau é pintado uma vez (`petPropCanvas`, com o nível na chave).
   - **Ele substitui um enfeite, não soma:** o objeto entra no lugar de uma coisa do cenário, e o caminho e a
     plataforma ficam livres.
+- **A feira que cresce** (18/11/2026, o dono: "fazer uma versão mais elaborada da loja da feira pra cada lvl, pra ela
+  ir evoluindo visualmente conforme sobe lvl"). A quitanda, o boticário e o ferreiro têm um desenho por nível (de 1 a
+  10, `petshop`; o servidor manda em `scene.stalls`), e o nível 10 é outra barraca perto do 1. O ateliê não tem nível e
+  fica no desenho do 1. As regras:
+  - **Cada nível acrescenta uma coisa que se vê, e o que o nível abre aparece na barraca.** A parte comum sobe em
+    degraus: o caixote ou o cesto do lado (2), o toldo maior, mais largo e mais alto, com a sanefa na segunda cor (3), o
+    fundo de tábuas com a prateleira dos dois lados de quem atende (4), a placa nova, maior e com moldura na cor da
+    barraca (5), os postes grossos e as lanternas nos cantos (6), os postes pintados com o pé e o anel de ouro e a
+    segunda prateleira (7), o tapete na frente e os vasos nos cantos do balcão (8), o telhado de telhas na cor da
+    barraca, com a cumeeira e a terceira prateleira (9), e o ouro: a cumeeira, as pontas, a moldura da placa com a
+    joia e as lanternas (10). O que cada uma abre:
+    | Barraca | O que aparece |
+    |---|---|
+    | quitanda | os caixotes de maçã (2), de laranja (3) e de folhas (4), a vitrine de vidro com as seis comidas raras, uma de cada elemento (5), os tomates (6), o bolo de festa com a vela acesa (8) e a abóbora no alto da pilha (9) |
+    | boticário | o cesto de ervas (2), o vidro grande do remédio forte, com a cruz (3), o frasco redondo do tônico, com a bolha que sobe (5), o açaí na tigela (6, e a segunda no 9) e o alambique de cobre do lado (7) |
+    | ferreiro | o escudo encostado (2), a fornalha de pedra com a chaminé que solta fumaça e a bigorna de verdade no toco (3, a encomenda), as espadas de lâmina roxa na parede (4 e 6, mais épicos), a bandeja das pedras de cada elemento (5, a encomenda com a pedra), o fole (6), a pedra de proteção lapidada na almofada, que pisca (7), e o baú da aposta no pano verde, com o "?" de ouro (8; a tampa de ouro no 9 e o brilho em volta no 10, a chance de lendário) |
+  - **O que a cena deixa ver:** em 320 px sobram 30 px entre uma barraca e a outra, a pílula do nome cobre a frente do
+    balcão (nada de desenho ali), as pílulas do topo cobrem as 16 primeiras linhas e a moldura de mato esconde uns 7 px
+    de cada beira. Por isso o crescimento vai para dentro (o fundo, as prateleiras, o balcão) e para cima até o pé
+    menos 44, e o ferreiro, que cresce para o lado (a fornalha), fica no meio da fileira da frente; o ateliê, sem
+    nível, foi para a beira (`PET_STALL_AT`). As barracas de trás desceram 4 px (58 e 66) para a placa sair de baixo
+    das pílulas.
+  - **O que não deu certo:** as listras do toldo abrindo em leque (como as tendas do fundo) viraram diagonais tortas
+    em 3 vezes; ficaram em pé, de 3 px (a do nível 1 é de 2). As telhas desencontradas a cada linha viraram xadrez;
+    ficaram em fileiras de três linhas (a luz, o meio e a sombra), com a junta a cada 4. As bandeirinhas na sanefa e as
+    bananas e as ervas penduradas dentro da barraca brigavam com as prateleiras e viravam chuvisco: saíram. O "?" da
+    aposta flutuando não se lia; foi para a frente do baú.
+  - **Pintado uma vez:** cada barraca e nível tem três camadas paradas (`petStallLayer`: o fundo, atrás de quem atende,
+    a frente e a placa), e só anda o que mexe (`petStallLive`: quem atende, o fogo e a fumaça, a bolha, a vela, o
+    brilho da pedra e o do baú). De noite, a fornalha e as lanternas ganham o halo (`petGlow`).
+  - **No diálogo,** a barraca do nível dela em 2 vezes (`petStallImg`, 52×50 em 104×100). Antes era 48×46 em 72×69, uma
+    escala quebrada (1,5 vez).
 - **O herói se lê em todo lugar** (18/11/2026; a conferência achou que o bichinho sumia no escuro e atrás das coisas).
   O seu é o ponto da cena que o olho acha primeiro, em todo lugar, de dia e de noite, sem mudar a cara do lugar:
   - **A luz dele no escuro:** cada bichinho leva uma luz quente (`petLamp`): o chão em volta dele clareia, atrás dele,
@@ -347,7 +380,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` |
+| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê) |
 | A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -446,7 +479,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    |---|---|---|---|
    | Os moradores do rancho (`petResidentsHtml`): só uma lista, eles não aparecem na cena | andando no rancho, cada um no posto do ofício: a Brasa no braseiro, a Maré no lago, a Folha na horta, o Raio no para-raios, a Sombra garimpando, a Rocha nas pedras | o trabalho em dois quadros e a produção do dia empilhada ao lado (o pó, o peixe, as moedas) | o bichinho visita quem trabalha |
    | Derivar um monstrinho (a Reserva, `petDerive`: um diálogo) | a incubadora no rancho, um objeto novo com o ovo da vez | o ovo balança, racha e abre na cor da raridade (o `petReveal` levado para a cena) | os moradores e o bichinho chegam perto, olham e pulam quando ele sai |
-   | O nível das barracas (`petshop`, de 1 a 10): o desenho é o mesmo do 1 ao 10 (`petStall`, `app.js:1346`, não recebe o nível) | a própria barraca, que cresce em degraus visíveis: o toldo maior, a prateleira cheia, a placa nova; no ferreiro, a bigorna e a fornalha (a encomenda, nível 3), a pedra (7) e a mesa da aposta (8) | a obra: o andaime, as marteladas e o barraqueiro pendurando a placa | o barraqueiro comemora, e quem está na feira olha |
+   | O nível das barracas (`petshop`, de 1 a 10): **a barraca por nível feita em 18/11/2026** (seção 4, "A feira que cresce"); falta a obra | a própria barraca, um desenho por nível, com o que o nível abre (no ferreiro, a fornalha no 3, a pedra no 7 e o baú da aposta no 8) | a obra: o andaime, as marteladas e o barraqueiro pendurando a placa | o barraqueiro comemora, e quem está na feira olha |
    | A máquina de cápsulas (`petMachineImg`: só no painel) | no rancho ou na praça | a manivela gira, e a cápsula cai e abre (o `petCapsule` levado para a cena) | quem está perto corre para ver |
    | A expedição (`petTripsHtml`) | a porteira do rancho e a trilha do mapa | ele sai com a trouxinha; longe, a casinha dele fica vazia, e no mapa ele aparece andando | os moradores acenam na saída e na volta |
    | O salão (os que morreram e se aposentaram, `petHallHtml`) | um memorial no rancho, com uma lápide ou estatueta para cada um | a vela acesa no dia em que ele se foi | o bichinho para em frente de vez em quando |
@@ -455,7 +488,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    | Os troféus (a pílula "11 troféus") | uma estante no rancho, com uma peça por troféu | o troféu novo brilha | |
 
    Ordem sugerida, pelo custo e pelo retorno: os moradores na cena (o servidor já manda o sprite de cada um, em
-   `petranch.residents_view`); a barraca que cresce com o nível (o desenho pintado uma vez por nível); a incubadora,
+   `petranch.residents_view`); a incubadora,
    que depende dos moradores para a reação; a máquina; a expedição; e por fim o memorial, o altar, o mural e a
    estante.
 9. **Os números de cima e de baixo da cena que podem virar desenho.** Faz sentido onde o desenho substitui um texto, e
@@ -514,6 +547,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     misturam com o corpo; a carta e o leque, na cor da joia, ainda se leem. A correção barata é o contorno de dentro
     mais escuro nas peças de ouro quando o corpo é quente; a cara, a peça na cor da joia no lugar do ouro.
 19. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
+23. **O ateliê não cresce** (18/11/2026, junto com a feira que cresce): ele não tem nível no `petshop`, e o desenho do 1
+    fica pequeno ao lado das outras no 10. Caminho, a decidir com o dono (é regra, passa pelo `bichinho-design`): o
+    ateliê crescer com os estilos que a conta já comprou (a vitrine mais cheia, o manequim, o espelho), sem nível novo.
+24. **O seletor das barracas no diálogo aperta em 320 px:** "Quitanda" encosta em "Boticário" e "Ferreiro" corta
+    (`.petstallseg`). A correção barata é a letra e o respiro menores abaixo de 360 px.
 
 ## 10. Como esta bíblia se mantém
 

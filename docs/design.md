@@ -2042,10 +2042,14 @@ aqui fica a história de cada tela.
   perto da praça) com a cena dela (`PET_SCENES.feira`): o chão batido, as tendas e o varal de bandeirinhas no fundo
   (`PET_BACKDROPS.tendas`) e quatro barracas (`petStall`, em `PET_STALL_AT`): a lona listrada nas cores de cada uma, a
   placa com o desenho do que vende, quem atende atrás do balcão (pisca e respira) e o que fica no balcão (as frutas, os
-  frascos, os rolos de tecido e a cartola, o elmo e a espada, com a bigorna e o fogo da forja do lado). **Cada barraca é
+  frascos, os rolos de tecido e a cartola, o elmo e a espada, com a bigorna e o fogo da forja do lado). A quitanda, o
+  boticário e o ferreiro crescem com o nível de cada uma (18/11/2026: um desenho por nível, de 1 a 10, com o que o nível
+  abre; as regras estão na bíblia de arte, `docs/bichinho-arte.md`, "A feira que cresce"); o
+  ferreiro fica no meio da fileira da frente e o ateliê, que não tem nível, na beira. **Cada barraca é
   um botão HTML por cima do desenho** (`.petstall`, do tamanho dela: `--petz` e `--petw` vêm do `petFit`), com o nome
   numa pílula escura no balcão; as coisas soltas do cenário ficam fora da frente delas. Tocar abre **o diálogo da
-  feira** (`petShop`, `.petshop`): as quatro barracas num `.seg`, quem atende (`petStallImg` e o nome) e o que ela vende,
+  feira** (`petShop`, `.petshop`): as quatro barracas num `.seg`, quem atende (`petStallImg`, a barraca no nível dela em 2
+  vezes, 104×100, e o nome) e o que ela vende,
   com o preço no botão. Longe da feira o diálogo abre igual (as moedas no topo da cena levam a ele), mas o preço vira
   texto e o topo diz onde ele está, com **Ir para a feira** (a ação principal; fecha o diálogo e ele vai). O ferreiro
   mostra o estoque do dia com o ícone, os bônus e o poder de cada item, e "vendido" no que já saiu. Cabe em 320 px.

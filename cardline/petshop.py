@@ -52,6 +52,12 @@ def level(con: sqlite3.Connection, user_id: int, shop: str) -> int:
     return max(1, petgear.mats(con, user_id).get(f"loja:{shop}", 1))
 
 
+def levels(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    """O nível de cada barraca, de uma vez (a cena da feira desenha cada uma pelo nível dela)."""
+    mats = petgear.mats(con, user_id)
+    return {k: max(1, mats.get(f"loja:{k}", 1)) for k in SHOPS}
+
+
 def cap(pet_level: int) -> int:
     """O nível mais alto de barraca que um bichinho desse nível deixa subir."""
     return min(TOP, 1 + max(0, pet_level) // CAP_EVERY)

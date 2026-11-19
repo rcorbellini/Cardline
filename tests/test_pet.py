@@ -3291,7 +3291,7 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     deixa (um a cada 15 níveis dele); o ferreiro melhora o estoque, abre a encomenda, a pedra e a aposta (com chance
     real de lendário); a quitanda e o boticário abrem o que vendem a mais."""
     from cardline import petshop
-    con, boss, *_ = people
+    con, boss, friend, _ = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, **WELL, place="feira", xp=pet.xp_for(5), level=5, coins=2_000_000)
     with con:
@@ -3351,6 +3351,12 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
+    # a cena da feira leva o nível de cada barraca (a página desenha cada uma pelo dela), também para quem só olha;
+    # longe da feira, não leva
+    assert pet.view(con, boss.id, boss, now=T0 + 52)["pet"]["scene"]["stalls"] == {"quitanda": 5, "boticario": 3, "ferreiro": 10}
+    assert pet.view(con, boss.id, friend, now=T0 + 52)["pet"]["scene"]["stalls"]["ferreiro"] == 10
+    pet.act(con, boss.id, "ir", "rancho", now=T0 + 53)
+    assert pet.view(con, boss.id, boss, now=T0 + 54)["pet"]["scene"]["stalls"] is None
 
 
 def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(settings, people):

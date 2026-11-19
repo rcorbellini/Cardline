@@ -2477,6 +2477,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "decor": [{"slot": r["slot"], "key": r["key"], "use": petranch.ITEMS[r["key"]]["use"]} for r in con.execute(
                       "SELECT key, slot FROM pet_decor WHERE user_id = ? AND slot IS NOT NULL ORDER BY slot", (row["user_id"],))
                       if r["key"] in petranch.ITEMS] if place == "rancho" else [],
+                  "stalls": petshop.levels(con, row["user_id"]) if place == SHOP else None,  # a feira desenha cada barraca pelo nível dela
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
