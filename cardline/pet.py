@@ -351,8 +351,8 @@ PLACES = {
     "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá mel."},
     "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá amoras."},
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá castanhas."},
-    "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem desafia vem para cá, e quem já está aqui acordado entra na luta. "
-                                        "Quem tem laço luta do mesmo lado."},
+    "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem está aqui acordado entra numa rodada a cada meia hora, todos contra "
+                                        "todos até sobrar um, o campeão da arena. As alianças mudam a cada rodada, e quem desafia também luta aqui."},
     "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
                                         "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
 }
@@ -1456,6 +1456,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
         except _Raced:
             continue
+    arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
     return sent
 
 
@@ -2220,7 +2221,8 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
     if mine["health"] < 30:
         return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
-    today = con.execute("SELECT b_pet, json_extract(log, '$.revenge') AS rev FROM pet_battles WHERE a_user = ? AND at >= ?",
+    today = con.execute("SELECT b_pet, json_extract(log, '$.revenge') AS rev FROM pet_battles WHERE a_user = ? AND at >= ?"
+                        " AND json_extract(log, '$.round') IS NOT 1",
                         (me["user_id"], day)).fetchall()
     if sum(r["b_pet"] == rival["id"] for r in today) >= RIVAL_DAY:
         return f"Vocês já lutaram {RIVAL_DAY} vezes hoje. Amanhã {rival['name']} aceita outro desafio."
@@ -2612,7 +2614,12 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["last"] = ({"stat": last["stat"], "label": STAT_LABELS[last["stat"]], "did": last["did"]}
                        if last and not last["judged"] and now - last["at"] <= JUDGE else None)
         pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?"
-                                                               " AND json_extract(log, '$.revenge') IS NOT 1", (owner_id, _day(now))).fetchone()[0])
+                                                               " AND json_extract(log, '$.revenge') IS NOT 1 AND json_extract(log, '$.round') IS NOT 1",
+                                                               (owner_id, _day(now))).fetchone()[0])
+        last_round = state.get("arena") or {}
+        pet["arena_round"] = ({"battle": last_round["battle"], "champ": last_round["champ"], "at": _iso(last_round["at"]),
+                               "next": _iso(last_round["at"] + ROUND_EVERY), "every": ROUND_EVERY // 60}
+                              if place == ARENA and last_round.get("battle") else {"every": ROUND_EVERY // 60} if place == ARENA else None)
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
         out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
@@ -3326,6 +3333,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             petgoals.tick(con, row, state, "cuidado", now)
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
+    if action == "ir" and state["place"] == ARENA:  # chegou na arena: se já tem com quem lutar, a rodada sai agora
+        fought = arena_round(con, now)
+        if fought:
+            out["round"] = fought[-1]
     return out
 
 
@@ -3847,10 +3858,10 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
                 crowd.append((other, st))
     people = [(me, mine), (rival, theirs), *crowd]
     fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
-    side = petarena.sides(fighters)
     salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
+    side = petarena.pacts(fighters, salt)
     stages = [stage_of(st["xp"])[0] for _, st in people]
-    winners, replay = petarena.brawl(fighters, side, now, salt)
+    winners, replay = petarena.brawl(fighters, side, now, salt, last=True)
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i in winners else -.3)
@@ -3874,12 +3885,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     rematch = revenge_open(mine, rival["id"])  # antes de o resultado mexer nos rivais
     why = _why(fighters, winners)
     revenge = _rivalry(me, mine, rival, theirs) if won and 1 not in winners else _rivalry(rival, theirs, me, mine) if 1 in winners and not won else None
-    snaps = [{"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"], "user": f["row"]["user_id"],
-              "element2": f["element2"], "stage": stages[i], "form": f["state"]["form"], "style": f["state"]["style"],
-              "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
-              "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
-              "origin": f["state"].get("origin"), "hp": f["hp_max"], "side": side[i], "reach": round(f["reach"], 1)}
-             for i, f in enumerate(fighters)]
+    snaps = _snaps(fighters, stages, side)
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     names = _names([r["name"] for r, _ in crowd]) if crowd else ""
     with con:
@@ -3892,15 +3898,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
         told = f"{me['name']} (de {who}) desafiou {rival['name']} na arena, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
         _event(con, rival, "battle", told, now, link=link)
-        names = {f["row"]["id"]: f["row"]["name"] for f in fighters}
-        for f in fighters:  # o laço de quem fez combo junto cresce, como na defesa
-            for mate, n in sorted(f["combos"].items()):
-                tie = f["state"].setdefault("bonds", {}).setdefault(str(mate), {"name": names[mate], "combos": 0})
-                before = bond_level(tie["combos"])
-                tie.update(name=names[mate], combos=tie["combos"] + n)
-                if bond_level(tie["combos"]) > before:
-                    _event(con, f["row"], "bond", f"{f['row']['name']} e {names[mate]} agora são {bond_label(bond_level(tie['combos'])).lower()}:"
-                                                  " o combo dos dois sai mais forte.", now, link=link)
+        _after_fight(con, fighters, side, link, now)
         for i, (r, st) in enumerate(crowd, start=2):
             _event(con, r, "battle", f"{r['name']} entrou na luta da arena entre {me['name']} e {rival['name']} e "
                                      f"{'venceu' if i in winners else 'perdeu'}.", now, link=link)
@@ -3911,6 +3909,115 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         _save(con, me, mine, now)
         _save(con, rival, theirs, now)
         notify.add(con, rival["user_id"], "pet", told, link=link)
+    return cur.lastrowid
+
+
+def _snaps(fighters: list[dict], stages: list[str], side: list[int]) -> list[dict]:
+    """Como cada um estava na luta, para a reprise desenhar (o lado é o do começo: a aliança sorteada)."""
+    return [{"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"], "user": f["row"]["user_id"],
+             "element2": f["element2"], "stage": stages[i], "form": f["state"]["form"], "style": f["state"]["style"],
+             "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
+             "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
+             "origin": f["state"].get("origin"), "hp": f["hp_max"], "side": side[i], "reach": round(f["reach"], 1)}
+            for i, f in enumerate(fighters)]
+
+
+def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int], link: str, now: float) -> None:
+    """O que fica de toda luta da arena: o laço de quem fez combo junto cresce, como na defesa, e cada um guarda com quem
+    se aliou (`pact`: na próxima, os dois quase nunca repetem a dupla)."""
+    names = {f["row"]["id"]: f["row"]["name"] for f in fighters}
+    for i, f in enumerate(fighters):
+        f["state"]["pact"] = next((fighters[j]["row"]["id"] for j in range(len(fighters)) if j != i and side[j] == side[i]), None)
+        for mate, n in sorted(f["combos"].items()):
+            tie = f["state"].setdefault("bonds", {}).setdefault(str(mate), {"name": names[mate], "combos": 0})
+            before = bond_level(tie["combos"])
+            tie.update(name=names[mate], combos=tie["combos"] + n)
+            if bond_level(tie["combos"]) > before:
+                _event(con, f["row"], "bond", f"{f['row']['name']} e {names[mate]} agora são {bond_label(bond_level(tie['combos'])).lower()}:"
+                                              " o combo dos dois sai mais forte.", now, link=link)
+
+
+# --- a rodada da arena (19/11/2026, o dono: "quando coloco dois personagens na arena, eu esperava que uma luta se
+# iniciasse... quando fica somente um vivo ele é o campeão da arena e volta todos novamente... quero duelos dinâmicos").
+# Quem está acordado na arena luta sozinho, de `ROUND_EVERY` em `ROUND_EVERY`, todos contra todos até sobrar um, com as
+# alianças sorteadas de cada rodada (`petarena.pacts`). Ninguém perde nada: todos voltam inteiros para a próxima. O
+# campeão fica com o título até a próxima rodada, e o primeiro título do dia rende o troféu e `petleague.ROUND` na liga.
+# A rodada não gasta o desafio do dia nem a energia e não manda aviso (seria um a cada meia hora): fica no diário.
+
+ROUND_EVERY = 30 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos
+ROUND_MIN_HEALTH = 30  # doente demais não entra (a mesma régua do desafio)
+
+
+def _round_ready(st: dict, now: float) -> bool:
+    return not st["dead"] and not asleep(st, now) and not st.get("trip") and st["health"] >= ROUND_MIN_HEALTH
+
+
+def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
+    """As rodadas da arena que estão na hora: junta quem está acordado lá em grupos de contas que se veem (as duas
+    pessoas precisam poder ver uma à outra, como no feed), até `petarena.MAX`, e cada grupo com dois ou mais luta se
+    ninguém dele lutou uma rodada há menos de `ROUND_EVERY`. Devolve as lutas novas."""
+    now = _ts(now)
+    here = []
+    for row in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? ORDER BY id", (ARENA,)).fetchall():
+        st = _open(row, now)
+        if _round_ready(st, now):
+            here.append((row, st))
+    if len(here) < 2:
+        return []
+    seen: dict[int, set[int]] = {}
+    for row, _ in here:
+        if row["user_id"] not in seen:
+            u = auth.get_user(con, row["user_id"])
+            seen[row["user_id"]] = feed.visible(con, u) if u else set()
+    groups: list[list[tuple[sqlite3.Row, dict]]] = []
+    for row, st in here:  # cada um entra no primeiro grupo em que todos se veem
+        uid = row["user_id"]
+        home = next((g for g in groups if len(g) < petarena.MAX
+                     and all(uid in seen[r["user_id"]] and r["user_id"] in seen[uid] for r, _ in g)), None)
+        if home is None:
+            groups.append([(row, st)])
+        else:
+            home.append((row, st))
+    out = []
+    for group in groups:
+        if len(group) >= 2 and max((st.get("arena") or {}).get("at", 0.0) for _, st in group) <= now - ROUND_EVERY:
+            out.append(_round(con, group, now))
+    return out
+
+
+def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict]], now: float) -> int:
+    """Uma rodada: a luta, o campeão, o que cada um aprende e o diário."""
+    fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
+    salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
+    side = petarena.pacts(fighters, salt, None)
+    stages = [stage_of(st["xp"])[0] for _, st in people]
+    winners, replay = petarena.brawl(fighters, side, now, salt, last=True, hunt=False)
+    champ = winners[0]
+    fell = sorted(replay["downs"], key=lambda d: -d[0])  # o vice: o último a cair
+    second = next((d[1] for d in fell if d[1] != champ), next(i for i in range(len(people)) if i != champ))
+    day = _day(now)
+    for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
+        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i == champ else -.3)
+    (crow, cst), (srow, _) = people[champ], people[second]
+    first = (cst.get("arena") or {}).get("day") != day  # o primeiro título do dia
+    with con:
+        cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                          (_iso(now), crow["id"], srow["id"], crow["user_id"], srow["user_id"], "r",
+                           json.dumps({"fighters": _snaps(fighters, stages, side), "place": ARENA, "replay": replay, "winners": [champ],
+                                       "users": sorted({r["user_id"] for r, _ in people}), "round": 1, "paid": first})))
+        link = f"#/inicio/bichinho?luta={cur.lastrowid}"
+        _after_fight(con, fighters, side, link, now)
+        for i, (_, st) in enumerate(people):
+            st["arena"] = {"at": now, "battle": cur.lastrowid, "champ": i == champ, "day": (st.get("arena") or {}).get("day")}
+        cst["arena"]["day"] = day
+        cst["joy"] = _clamp(cst["joy"] + 3)
+        if first:
+            cst["trophies"] += 1
+            others = _names([r["name"] for j, (r, _) in enumerate(people) if j != champ])
+            _event(con, crow, "battle", f"{crow['name']} venceu a rodada da arena contra {others}: é o campeão da arena.", now,
+                   f"campeao:{day}", link=link)
+        for r, st in people:
+            _save(con, r, st, now)
     return cur.lastrowid
 
 
@@ -3945,7 +4052,8 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
                                         f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))
         mine = next((i for i, f in enumerate(data["fighters"]) if f["owner"] and f["owner"].get("id") == user.id), 0)
         out = {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
-               "fighters": data["fighters"], "winners": data["winners"], "why": data.get("why"), "revenge": bool(data.get("revenge"))}
+               "fighters": data["fighters"], "winners": data["winners"], "why": data.get("why"), "revenge": bool(data.get("revenge")),
+               "round": bool(data.get("round"))}
         if "replay" in data:  # a luta em tempo real (desde 16/11/2026)
             return out | {"replay": data["replay"]}
         return out | {"turns": data["turns"]}  # a de antes, por vezes

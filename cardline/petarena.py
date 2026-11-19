@@ -2,8 +2,12 @@
 
 - **Quem luta:** quem desafia vai para a arena, e quem foi desafiado é chamado para lá. Os outros bichinhos acordados que
   estão na arena (das contas que quem desafiou pode ver) entram também, até `MAX`: é todo mundo contra todo mundo.
-- **Os lados:** quem tem laço (`state.bonds`, os parceiros dos combos) luta do mesmo lado e não se bate. Quem desafiou e
-  quem foi desafiado nunca ficam do mesmo lado.
+- **As alianças mudam a cada luta** (`pacts`, 19/11/2026, o dono: "quero duelos dinâmicos"): cada dupla tira a sorte, e
+  a chance sai da personalidade (o carinhoso se junta, o valente prefere sozinho), do laço, dos rivais e da última luta
+  (quem se aliou da última vez quase nunca repete). A aliança é de dois, só com três ou mais na areia, e o filhote luta
+  sozinho. Quem desafiou e quem foi desafiado nunca ficam juntos.
+- **Até sobrar um** (`last`): quando só sobram aliados, a aliança se desfaz e o pau come. No fim do tempo, a areia
+  fecha (`CLOSE`): ela aperta todos para o meio e machuca um pouco a cada segundo, até sobrar um, o campeão.
 - **O campo:** a areia é um plano de `FIELD` (100 de largura, 30 de fundo, na mesma medida do caminho da defesa). Cada um
   começa num ponto em volta e anda; a luta corre em passos de `DT` segundos, até `TIME`.
 - **A rede decide o jeito** (`STANCES`), de `DECIDE` em `DECIDE` segundos, com o que ele sente na hora: o rival, a
@@ -24,7 +28,8 @@
 - **Os efeitos, em segundos:** queimando, perde vida; molhado, anda e bate mais devagar; preso, não anda e a guarda não
   segura; atordoado, para (e fica um instante sem poder ser atordoado de novo); marcado, leva mais; rachado, defende
   menos; a Onda empurra e tira garra; o Ímã puxa todos para o meio.
-- **Quem vence:** o lado que sobra; no fim do tempo, o que tem mais vida somada (no empate, o de quem foi desafiado).
+- **Quem vence:** o último em pé (a luta de antes de 19/11/2026 parava no lado que sobrava; no fim do tempo, o lado
+  com mais vida somada, e no empate o de quem foi desafiado; o treino ainda para assim).
 
 A luta é determinística (a semente de cada um e o número da luta): a página reprisa o que o servidor guardou.
 """
@@ -93,6 +98,15 @@ CIRCLE = .55  # o quanto ele rodeia o alvo enquanto troca golpes (o lado muda a 
 AURA = .6  # a lentidão em volta dele vale até esta fração do alcance
 MATE_NEAR = 25.0  # o parceiro que conta como perto (o vínculo na rede)
 SPOTS = ((12.0, 15.0), (88.0, 15.0), (50.0, 3.0), (50.0, 27.0), (28.0, 27.0), (72.0, 3.0))  # onde cada um começa
+# as alianças (`pacts`): a chance de cada dupla se juntar, de 0 a 1, antes do peso da fase (`pet.will`)
+PACT0 = .35  # a base
+PACT_CARE, PACT_BRAVE = .35, .35  # a média do carinhoso de cada um puxa para cima; a do valente, para baixo
+PACT_BOND = .12  # cada nível de laço
+PACT_RIVAL = .4  # um dos dois guarda o outro como rival
+PACT_AGAIN = .45  # os dois se aliaram na última luta de algum deles: quase nunca repete
+CLOSE = 20.0  # depois do tempo, a areia fecha em tantos segundos
+CLOSE_HURT = .04  # e machuca tanto da vida de cada um por segundo, crescendo até o dobro
+CLOSE_MIN = 6.0  # o que sobra da areia fechada: a meia largura e o meio fundo
 
 
 def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
@@ -127,42 +141,64 @@ def edge(f: dict, g: dict) -> float:
     return k + (.05 if f.get("element2") and pet.edge(f["element2"], g["element"]) > 0 else 0.0)
 
 
-def sides(fighters: list[dict]) -> list[int]:
-    """O lado de cada um: quem tem laço com alguém fica do lado dele (os parceiros dos parceiros também). O primeiro
-    (quem desafiou) e o segundo (quem foi desafiado) ficam sempre em lados diferentes."""
+def pact_chance(f: dict, g: dict) -> float:
+    """A chance de `f` e `g` se aliarem nesta luta: a personalidade, o laço, os rivais e a última aliança de cada um,
+    vezes o quanto a personalidade age na fase dos dois (o filhote nunca se alia)."""
+    a, b = f["state"], g["state"]
+    pa, pb = pet.personality(f["row"]["seed"], a), pet.personality(g["row"]["seed"], b)
+    tie = (a.get("bonds") or {}).get(str(g["row"]["id"])) or (b.get("bonds") or {}).get(str(f["row"]["id"])) or {}
+    rival = str(g["row"]["id"]) in (a.get("rivals") or {}) or str(f["row"]["id"]) in (b.get("rivals") or {})
+    again = a.get("pact") == g["row"]["id"] or b.get("pact") == f["row"]["id"]
+    p = PACT0 + PACT_CARE * (pa["carinhoso"] + pb["carinhoso"]) / 2 - PACT_BRAVE * (pa["valente"] + pb["valente"]) / 2 \
+        + PACT_BOND * pet.bond_level(tie.get("combos", 0)) - PACT_RIVAL * rival - PACT_AGAIN * again
+    return round(pet._clamp(p, 0, 1) * min(pet.will(a), pet.will(b)), 3)
+
+
+def pacts(fighters: list[dict], salt: int, apart: tuple[int, int] | None = (0, 1)) -> list[int]:
+    """O lado de cada um nesta luta: cada um começa sozinho, e as duplas tiram a sorte numa ordem sorteada (`pact_chance`);
+    cada um entra em uma aliança só. Com menos de três não há aliança, e `apart` (quem desafiou e quem foi desafiado)
+    nunca fica junto. A sorte vem das sementes e do número da luta: a mesma luta sai igual na reprise."""
     n = len(fighters)
     side = list(range(n))
-
-    def root(i: int) -> int:
-        while side[i] != i:
-            i = side[i]
-        return i
-
-    ids = {f["row"]["id"]: i for i, f in enumerate(fighters)}
-    for i, f in enumerate(fighters):
-        for other, tie in (f["state"].get("bonds") or {}).items():
-            j = ids.get(int(other))
-            if j is None or not pet.bond_level(tie.get("combos", 0)):
-                continue
-            a, b = root(i), root(j)
-            if a != b and {a, b} != {root(0), root(1)}:
-                side[max(a, b)] = min(a, b)
-    out = [root(i) for i in range(n)]
-    if n > 1 and out[0] == out[1]:
-        out[1] = n  # o desafio separa os dois, mesmo parceiros
-    return out
+    if n < 3:
+        return side
+    rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:pacto")
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n) if (i, j) != apart]
+    rng.shuffle(pairs)
+    taken: set[int] = set()
+    for i, j in pairs:
+        if len(taken) + 2 < n and i not in taken and j not in taken \
+                and rng.random() < pact_chance(fighters[i], fighters[j]):  # sempre sobra alguém fora da aliança
+            side[j] = i
+            taken |= {i, j}
+    return side
 
 
-def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: float = TIME) -> tuple[list[int], dict]:
-    """A luta de todos contra todos, em tempo real, até `limit` segundos. Devolve quem venceu (os do lado que sobrou) e a
-    reprise: o caminho de cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem
-    caiu. O treino (`spar`) marca o lutador que faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still`
-    (não sai do lugar) e `passive` (não bate)."""
+def allies(side: list[int]) -> list[list[int]]:
+    """As alianças (os lados com mais de um)."""
+    groups: dict[int, list[int]] = {}
+    for i, s in enumerate(side):
+        groups.setdefault(s, []).append(i)
+    return [g for g in groups.values() if len(g) > 1]
+
+
+def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: float = TIME, last: bool = False,
+          hunt: bool = True) -> tuple[list[int], dict]:
+    """A luta de todos contra todos, em tempo real, até `limit` segundos. Devolve quem venceu e a reprise: o caminho de
+    cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem caiu. Com `last`, vai até
+    sobrar um (a aliança se desfaz quando só sobram aliados, e a areia fecha depois do tempo); sem ele, para no lado que
+    sobra (o treino). Com `hunt`, o primeiro e o segundo (quem desafiou e quem foi desafiado) se procuram; sem ele (a
+    rodada da arena), ninguém tem alvo marcado e cada um começa num ponto sorteado. O treino (`spar`) marca o lutador que
+    faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still` (não sai do lugar) e `passive` (não bate)."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
     n = len(fighters)
     W, H = FIELD
+    side = list(side)
+    spots = list(SPOTS)
+    if not hunt:
+        rng.shuffle(spots)
     for i, f in enumerate(fighters):
-        x, y = f.get("spot") or SPOTS[i % len(SPOTS)]
+        x, y = f.get("spot") or spots[i % len(spots)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
                  next=DT * i, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
     shots: list[list] = []
@@ -171,7 +207,13 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     marks: list[list] = []
     stance_log: list[list] = []
     downs: list[list] = []
+    breaks: list[list] = []  # [tempo, quem]: a aliança que se desfez
     t, decision = 0.0, 0
+    end = limit + (CLOSE if last else 0.0)
+
+    def closing() -> float:
+        """O quanto a areia já fechou: 0 até o tempo, 1 no fim."""
+        return min(1.0, max(0.0, (t - limit) / CLOSE)) if last else 0.0
 
     def alive() -> list[int]:
         return [i for i in range(n) if fighters[i]["hp"] > 0]
@@ -277,7 +319,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
 
     def keep(f: dict, jump: tuple[float, float] | None = None) -> None:
         """Dentro da areia; com `jump` (o ponto de antes do empurrão ou do puxão), o caminho guarda o salto."""
-        f["x"], f["y"] = min(W - 3, max(3.0, f["x"])), min(H, max(0.0, f["y"]))
+        k = closing()
+        hw, hh = W / 2 - 3 - (W / 2 - 3 - CLOSE_MIN) * k, H / 2 - (H / 2 - CLOSE_MIN / 2) * k
+        f["x"], f["y"] = min(W / 2 + hw, max(W / 2 - hw, f["x"])), min(H / 2 + hh, max(H / 2 - hh, f["y"]))
         if jump:
             f["keys"].append([round(t, 1), round(jump[0], 1), round(jump[1], 1)])
             f["keys"].append([round(t + .1, 1), round(f["x"], 1), round(f["y"], 1)])
@@ -404,7 +448,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
         taunt = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH]  # a Provocação chama quem está perto
-        chosen = focus or taunt or [j for j in foes if (i, j) in ((0, 1), (1, 0))] or [j for j in foes if str(fighters[j]["row"]["id"]) in rivals]
+        chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))] or [j for j in foes if str(fighters[j]["row"]["id"]) in rivals]
         if chosen:
             return min(chosen, key=lambda j: (dist(me, fighters[j]), j))
         return min(foes, key=lambda j: (dist(me, fighters[j]) + 30 * fighters[j]["hp"] / fighters[j]["hp_max"], j))
@@ -420,7 +464,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         foe = fighters[target]
         ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2 + .1 * pet.edge(me["element"], foe["element"])
         rivals = me["state"].get("rivals") or {}
-        rival = 1.0 if (i, target) in ((0, 1), (1, 0)) or str(foe["row"]["id"]) in rivals else .6
+        rival = 1.0 if hunt and (i, target) in ((0, 1), (1, 0)) or str(foe["row"]["id"]) in rivals else .6
         base = pet.senses(me["state"], now)
         mate = any(dist(me, fighters[j]) <= MATE_NEAR for j in alive() if j != i and side[j] == side[i])
         felt = pet.senses(me["state"], now, rival=rival, vantagem=pet._clamp(ahead, 0, 1),
@@ -519,9 +563,16 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                         keep(f)
                         keep(g)
 
-    while t < limit:
+    while t < end:
         for i in alive():  # o fogo queima e a guarda e a fuga juntam garra
             f = fighters[i]
+            if t >= limit and last:  # a areia fechada machuca, cada vez mais
+                sand = f["hp_max"] * CLOSE_HURT * (1 + closing()) * DT
+                f["hp"] = max(0.0, f["hp"] - sand)
+                f["sand"] = f.get("sand", 0.0) + sand
+                if f["hp"] <= 0 or round(t / DT) % 5 == 0:
+                    shots.append([round(t, 1), -1, i, round(f["sand"], 1), 10])
+                    f["sand"] = 0.0
             burn = on(f, "burn") + on(f, "bleed")  # o fogo e a ferida da Sangria
             if burn:
                 dmg = burn * DT * (1 + min(.6, on(f, "vuln")))
@@ -550,6 +601,13 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         for i in alive():
             walk(i)
         apart()
+        if t >= limit and last:  # a areia aperta todos para o meio
+            for i in alive():
+                f = fighters[i]
+                x, y = f["x"], f["y"]
+                keep(f)
+                if (x, y) != (f["x"], f["y"]):
+                    f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
         ready = alive()
         rng.shuffle(ready)  # a ordem de cada passo é sorteada, e quem cai neste passo ainda solta o golpe que já saía
         for i in ready:  # bater
@@ -577,15 +635,28 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
                 downs.append([round(t, 1), i])
         t += DT
-        if len({side[i] for i in alive()}) <= 1:
-            break
+        live = alive()
+        if len({side[i] for i in live}) <= 1:
+            if not last or len(live) <= 1:
+                break
+            breaks.append([round(t, 1), live])  # só sobraram aliados: cada um por si
+            for i in live:
+                side[i] = n + i
+            for i in live:
+                fighters[i]["target"] = pick(i)
+                fighters[i]["next"] = t
     for f in fighters:
         if f["down"] is None:
             f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
     left = alive()
     replay = {"time": round(t, 1), "field": list(FIELD), "tracks": [f["keys"] for f in fighters], "stances": stance_log, "shots": shots,
-              "powers": powers, "combos": combos, "fx": marks, "downs": downs,
+              "powers": powers, "combos": combos, "fx": marks, "downs": downs, "breaks": breaks, "close": limit if last else None,
               "hp": [round(f["hp"]) for f in fighters], "hp_max": [f["hp_max"] for f in fighters]}
+    if last:  # o campeão: o último em pé; caíram juntos, quem caiu por último (no empate, a sorte); no fim, a mais vida
+        if not left:
+            final = max(f["down"] for f in fighters)
+            return [rng.choice([i for i in range(n) if fighters[i]["down"] == final])], replay
+        return [max(left, key=lambda i: (fighters[i]["hp"] / fighters[i]["hp_max"], -i))], replay
     if not left:
         return [1], replay
     score: dict[int, float] = {}

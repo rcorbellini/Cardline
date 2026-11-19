@@ -3,6 +3,8 @@ se vê (as contas que a pessoa pode ver, como na Turma).
 
 - **Os pontos:** quem desafia ganha `WIN` se vence e `LOSS` se perde (lutar conta); quem é desafiado ganha `HELD` se
   segura. O limite de lutas do dia (`pet.BATTLES_DAY`) é o teto da semana.
+- **A rodada da arena** (`pet.arena_round`, 19/11/2026): o primeiro título de campeão do dia vale `ROUND`; as outras
+  rodadas do dia e quem não venceu não pontuam (a rodada sai sozinha a cada meia hora: valer mais viraria o farm da liga).
 - **As divisões** (`DIVISIONS`) são por pontos, não por posição: ninguém perde a divisão porque o amigo jogou mais, e a
   tabela entre quem se vê não paga duas vezes a mesma luta.
 - **O prêmio** da divisão da semana que passou chega na primeira vez que a pessoa abre o bichinho na semana seguinte
@@ -16,7 +18,7 @@ from datetime import datetime, timedelta
 
 from . import auth, feed, pet, petgear
 
-WIN, LOSS, HELD = 3, 1, 1
+WIN, LOSS, HELD, ROUND = 3, 1, 1, 1
 DIVISIONS = (("diamante", "Diamante", 90), ("ouro", "Ouro", 60), ("prata", "Prata", 30), ("bronze", "Bronze", 10))
 PRIZES = {"bronze": {"coins": 60}, "prata": {"coins": 150, "po": 20}, "ouro": {"coins": 300, "po": 50, "pedra": 1},
           "diamante": {"coins": 500, "po": 100, "pedra": 2, "nectar": 1}}  # o néctar (17/11/2026): uma das fontes raras dele
@@ -44,15 +46,20 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
     """Os pontos de cada conta entre `start` e `end` (as vitórias, as derrotas e as defesas seguradas)."""
     a, b = pet._iso(start), pet._iso(end)
     out: dict[int, dict] = {}
-    for r in con.execute("SELECT a_user, b_user, winner, json_extract(log, '$.revenge') AS rev FROM pet_battles WHERE at >= ? AND at < ?", (a, b)):
-        me = out.setdefault(r["a_user"], {"points": 0, "wins": 0, "losses": 0, "held": 0})
-        if r["winner"] == "a":
+    for r in con.execute("SELECT a_user, b_user, winner, json_extract(log, '$.revenge') AS rev, json_extract(log, '$.paid') AS paid"
+                         " FROM pet_battles WHERE at >= ? AND at < ?", (a, b)):
+        me = out.setdefault(r["a_user"], {"points": 0, "wins": 0, "losses": 0, "held": 0, "rounds": 0})
+        if r["winner"] == "r":  # a rodada: o campeão é o `a`, e só o primeiro título do dia paga
+            if r["paid"]:
+                me["points"] += ROUND
+                me["rounds"] += 1
+        elif r["winner"] == "a":
             me["points"] += WIN * (2 if r["rev"] else 1)  # a revanche vencida vale o dobro (17/11/2026)
             me["wins"] += 1
         else:
             me["points"] += LOSS
             me["losses"] += 1
-            them = out.setdefault(r["b_user"], {"points": 0, "wins": 0, "losses": 0, "held": 0})
+            them = out.setdefault(r["b_user"], {"points": 0, "wins": 0, "losses": 0, "held": 0, "rounds": 0})
             them["points"] += HELD
             them["held"] += 1
     return {k: v for k, v in out.items() if users is None or k in users}
@@ -71,7 +78,7 @@ def view(con: sqlite3.Connection, viewer: auth.User, now: float) -> dict:
     start, end = bounds(now)
     seen = feed.visible(con, viewer) | {viewer.id}
     pts = points(con, start, end, seen)
-    mine = pts.get(viewer.id, {"points": 0, "wins": 0, "losses": 0, "held": 0})
+    mine = pts.get(viewer.id, {"points": 0, "wins": 0, "losses": 0, "held": 0, "rounds": 0})
     div = division(mine["points"])
     nxt = next(((label, need) for k, label, need in reversed(DIVISIONS) if need > mine["points"]), None)
     people: dict = {}
@@ -80,9 +87,9 @@ def view(con: sqlite3.Connection, viewer: auth.User, now: float) -> dict:
     table = [{"owner": feed._person(con, uid, people), "pet": names.get(uid), "me": uid == viewer.id, **v,
               "division": (division(v["points"]) or (None, None))[1]}
              for uid, v in sorted(pts.items(), key=lambda kv: (-kv[1]["points"], -kv[1]["wins"], kv[0]))][:TABLE]
-    return {"week": week(now), "ends": end, "points": mine["points"], "wins": mine["wins"], "losses": mine["losses"], "held": mine["held"],
+    return {"week": week(now), "ends": end, "points": mine["points"], "wins": mine["wins"], "losses": mine["losses"], "held": mine["held"], "rounds": mine["rounds"],
             "division": div[1] if div else None, "next": {"label": nxt[0], "need": nxt[1] - mine["points"]} if nxt else None,
-            "table": table, "rules": {"win": WIN, "loss": LOSS, "held": HELD},
+            "table": table, "rules": {"win": WIN, "loss": LOSS, "held": HELD, "round": ROUND},
             "divisions": [{"label": label, "need": need, "prize": prize_text(k)} for k, label, need in reversed(DIVISIONS)]}
 
 

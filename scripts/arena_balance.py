@@ -7,7 +7,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py --lutas 60 --procs 8
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
 
-As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real"): dois iguais, perto de
+As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
 50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
 treinar e as escolhas únicas ficam entre uns 35 e 65% um contra o outro. Mudou um número da arena, rode de novo.
 """
@@ -66,12 +66,13 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     return row, st, items
 
 
-def fight(specs: list[dict], k: int, limit: float = petarena.TIME) -> dict:
-    """Uma luta (o primeiro desafia o segundo). O tempo anda de três em três horas, para o tempo do lugar variar."""
+def fight(specs: list[dict], k: int, limit: float = petarena.TIME, hunt: bool = True) -> dict:
+    """Uma luta como a do jogo, até sobrar um: o primeiro desafia o segundo (com `hunt`) ou a rodada da arena, sem desafio
+    (sem `hunt`). O tempo anda de três em três horas, para o tempo do lugar variar."""
     now = NOW + k * 3 * 3600
     fighters = [petarena.fighter(*make(**s), now) for s in specs]
-    side = petarena.sides(fighters)
-    winners, rp = petarena.brawl(fighters, side, now, k, limit)
+    side = petarena.pacts(fighters, k, (0, 1) if hunt else None)
+    winners, rp = petarena.brawl(fighters, side, now, k, limit, last=True, hunt=hunt)
     stances: Counter = Counter()  # o tempo em cada jeito, somado de todos
     for i in range(len(fighters)):
         mine = [s for s in rp["stances"] if s[1] == i]
@@ -80,7 +81,20 @@ def fight(specs: list[dict], k: int, limit: float = petarena.TIME) -> dict:
             stances[a[2]] += max(0.0, min(b[0], end) - a[0])
     return {"winners": winners, "time": rp["time"], "powers": Counter(p[1] for p in rp["powers"]), "combos": len(rp["combos"]),
             "stances": stances, "hp": [round(h / m, 2) for h, m in zip(rp["hp"], rp["hp_max"])], "hp_max": rp["hp_max"],
-            "shots": len(rp["shots"]), "fx": Counter(m[2] for m in rp["fx"])}
+            "shots": len(rp["shots"]), "fx": Counter(m[2] for m in rp["fx"]), "side": side, "breaks": len(rp["breaks"]),
+            "closed": rp["time"] > limit}
+
+
+def pacts_with(fighters: list[dict], k: int, care: float) -> list[int]:
+    """As alianças da rodada; com `care`, todos com o carinhoso no máximo (o pior caso para a mesma aliança repetir)."""
+    if not care:
+        return petarena.pacts(fighters, k, None)
+    real = pet.personality
+    pet.personality = lambda seed, state: {**real(seed, state), "carinhoso": care, "valente": 0.0}
+    try:
+        return petarena.pacts(fighters, k, None)
+    finally:
+        pet.personality = real
 
 
 def _run(job):
@@ -103,7 +117,7 @@ def battery(pool, specs: list[dict], n: int, swap: bool = True) -> dict:
         first = 1 if swap and k % 2 else 0
         wins += first in r["winners"]
     return {"win": wins / n, "time": statistics.median(r["time"] for r in out), "time_max": max(r["time"] for r in out),
-            "timeout": sum(r["time"] >= petarena.TIME - .2 for r in out) / n,
+            "timeout": sum(r["closed"] for r in out) / n,
             "powers": statistics.mean(sum(r["powers"].values()) / len(specs) for r in out),
             "combos": statistics.mean(r["combos"] for r in out), "stances": sum((r["stances"] for r in out), Counter()),
             "fx": sum((r["fx"] for r in out), Counter()), "hp_max": out[0]["hp_max"]}
@@ -113,7 +127,7 @@ def line(label: str, r: dict) -> str:
     st = r["stances"]
     total = sum(st.values()) or 1
     mix = " ".join(f"{k[:3]} {st[k] / total:.0%}" for k in petarena.STANCES if st[k])
-    return (f"{label:<38} vence {r['win']:5.0%} · {r['time']:5.1f}s (máx {r['time_max']:.0f}, tempo {r['timeout']:.0%})"
+    return (f"{label:<38} vence {r['win']:5.0%} · {r['time']:5.1f}s (máx {r['time_max']:.0f}, a areia fechou {r['timeout']:.0%})"
             f" · poderes {r['powers']:.1f} · combos {r['combos']:.1f} · {mix}")
 
 
@@ -200,19 +214,41 @@ def main() -> None:
             print(f"{'quatro, todos contra todos':<38} quem desafia vence {sum(0 in r['winners'] for r in out) / n:4.0%}"
                   f" · {statistics.median(r['time'] for r in out):5.1f}s · poderes {statistics.mean(sum(r['powers'].values()) / 4 for r in out):.1f}")
         if want("royale"):
-            print("== todos contra todos, até sobrar um (o campeão da arena; iguais, sem laço)")
+            print("== a rodada da arena: todos contra todos até sobrar um, sem desafio (adultos iguais; as alianças sorteadas)")
             for level in (30, 60):
                 for size in (3, 4, 6):
-                    for limit in (petarena.TIME, 2 * petarena.TIME):
-                        jobs = [([{"seed": (i + 1) * 1000 + k, "level": level, "element": pet.WHEEL[(i + k) % len(pet.WHEEL)]}
-                                  for i in range(size)], k, limit) for k in range(n)]
-                        out = list(pool.map(_run, jobs))
-                        seats = Counter(w for r in out for w in r["winners"] if len(r["winners"]) == 1)
-                        alone = sum(len(r["winners"]) == 1 and sum(h > 0 for h in r["hp"]) == 1 for r in out) / n
-                        share = " ".join(f"{seats[i] / n:.0%}" for i in range(size))
-                        print(f"nível {level}, {size} na areia, limite {limit:.0f}s".ljust(38)
-                              + f" · {statistics.median(r['time'] for r in out):5.1f}s (máx {max(r['time'] for r in out):.0f})"
-                              + f" · sobra um só {alone:4.0%} · cada lugar vence {share}")
+                    jobs = [([{"seed": (i + 1) * 1000 + k, "level": level, "element": pet.WHEEL[(i + k) % len(pet.WHEEL)]}
+                              for i in range(size)], k, petarena.TIME, False) for k in range(n)]
+                    out = list(pool.map(_run, jobs))
+                    seats = Counter(w for r in out for w in r["winners"])
+                    share = " ".join(f"{seats[i] / n:.0%}" for i in range(size))
+                    pacted = sum(bool(petarena.allies(r["side"])) for r in out) / n
+                    print(f"nível {level}, {size} na areia".ljust(24)
+                          + f" · {statistics.median(r['time'] for r in out):5.1f}s (máx {max(r['time'] for r in out):.0f})"
+                          + f" · a areia fechou {sum(r['closed'] for r in out) / n:4.0%} · com aliança {pacted:4.0%}"
+                          + f" · cada lugar vence {share}")
+            print("== as alianças, rodada após rodada (os mesmos bichinhos, adultos; a última aliança fica guardada)")
+            for size in (3, 4, 6):
+                for care in (0.0, 1.0):
+                    rounds, same, any_pact, pairs = 60, 0, 0, Counter()
+                    people = [make(seed=50 + i, level=30) for i in range(size)]
+                    for _, st, _ in people:
+                        st["pact"] = None
+                    prev = None
+                    for k in range(rounds):
+                        fs = [petarena.fighter(r, st, it, NOW) for r, st, it in people]
+                        side = pacts_with(fs, k, care)
+                        now_pairs = frozenset(frozenset(g) for g in petarena.allies(side))
+                        any_pact += bool(now_pairs)
+                        same += bool(now_pairs) and now_pairs == prev
+                        pairs.update(now_pairs)
+                        prev = now_pairs
+                        for i, (r, st, _) in enumerate(people):
+                            mate = next((fs[j]["row"]["id"] for g in petarena.allies(side) if i in g for j in g if j != i), None)
+                            st["pact"] = mate
+                    print(f"{size} na areia, {'todos carinhosos' if care else 'temperamento da semente'}".ljust(40)
+                          + f" · com aliança {any_pact / rounds:4.0%} · a mesma da rodada de antes {same / max(1, any_pact):4.0%}"
+                          + f" · duplas diferentes {len(pairs)} · a mais comum {max(pairs.values(), default=0) / max(1, any_pact):4.0%}")
 
 
 if __name__ == "__main__":

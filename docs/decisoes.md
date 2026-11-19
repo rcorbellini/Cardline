@@ -2675,3 +2675,50 @@ e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso"
   de covil); acompanhar o teto: 360 por dia (o extremo, de quem vence todo o covil). Recusado o 3 de teto (432 por dia,
   84% do covil por dia: o refino ficaria sem pó). Conferir na rodada de 26/11 se o pó ainda sobra.
 
+## A rodada da arena: o campeão e as alianças que mudam (19/11/2026, pedido do dono)
+
+O dono: "quando coloco dois personagens na arena, eu esperava que uma luta se iniciasse... várias pessoas podem entrar na
+arena e ver quem é o campeão... quando fica somente um vivo ele é o campeão da arena e volta todos novamente...
+personalidade pode fazer eles fazer aliança temporárias pq quando resta só dois o pau come, mas não queria que isso fosse
+fixo... quero duelos dinâmicos". Ele escolheu a opção A (a rodada sozinha, com prêmio pequeno) entre três.
+
+- **O que estava errado (medido):** a luta só começava com o Desafiar; os lados vinham do laço, então os mesmos ficavam
+  juntos em 100% das lutas; a luta parava no lado que sobrava (os aliados venciam juntos, sem campeão); no todos contra
+  todos, quem desafiou e quem foi desafiado se caçavam e venciam de 2 a 12% com seis na areia (o resto, até 32%); e de 5
+  a 18% das lutas acabavam no tempo com dois de pé.
+- **O degrau da escada: estender.** A luta é a mesma (`petarena.brawl`); o relógio é a varredura que já faz a defesa
+  andar (`pet.sweep`); a aliança sai da personalidade (`pet.personality`, pesada pela fase em `pet.will`), do laço e dos
+  rivais; o desempate é a areia fechando. Nenhum recurso novo.
+- **A rodada** (`pet.arena_round`): quem está acordado na Arena (sem expedição e com saúde de 30 ou mais) entra, em
+  grupos de contas que se veem uma à outra (como no feed), até seis. Sai uma rodada quando ninguém do grupo lutou há
+  menos de 30 minutos, na varredura (de 10 em 10 minutos) e na hora em que alguém chega na Arena. Ninguém caça ninguém
+  de propósito, e cada um começa num ponto sorteado.
+- **As alianças** (`petarena.pacts`): a cada luta, as duplas tiram a sorte numa ordem sorteada. A chance é 0,35, mais
+  0,35 pela média do carinhoso dos dois, menos 0,35 pela do valente, mais 0,12 por nível de laço, menos 0,4 se um guarda
+  o outro como rival e menos 0,45 se os dois se aliaram na última luta de algum deles, vezes a fase (o filhote nunca se
+  alia). A aliança é de dois, sempre sobra alguém fora, e com dois na areia não há aliança. Quem desafiou e quem foi
+  desafiado nunca ficam juntos.
+- **Até sobrar um:** quando só sobram aliados, a aliança se desfaz e eles se batem. No fim dos 60 s, a areia fecha em
+  20 s, apertando todos para o meio e tirando 4% da vida por segundo (até 8%). O campeão é o último em pé. O desafio
+  também passou a ir até sobrar um; o treino com o treinador continua parando como antes.
+- **O prêmio:** o campeão fica com o título até a próxima rodada e ganha um pouco de alegria. O primeiro título do dia
+  rende um troféu e 1 ponto na liga (`petleague.ROUND`). Não dá experiência nem moedas (seria uma fonte nova de
+  experiência sem a validação forte), não gasta o desafio do dia nem a energia, não machuca e não manda aviso (seria um
+  a cada meia hora): o campeão ganha uma linha no diário por dia. Deixar o bichinho na Arena custa o que a defesa daria
+  nesse tempo.
+- **Medido** (`scripts/arena_balance.py royale`, 120 lutas por linha, adultos iguais):
+
+  | | Antes | Depois |
+  |---|---|---|
+  | A mesma aliança com os mesmos | 100% | 0% (o temperamento da semente) a 12% (todos carinhosos) |
+  | Duplas diferentes em 60 rodadas, com 4 / 6 na areia | 1 | 6 / 15 (todas) |
+  | Sobra um só | 82 a 98% | 100% (a areia fecha em 1 a 8%) |
+  | O lugar de começo, com 6 na areia (nível 30 / 60) | 8 a 25% / 2 a 32% | 11 a 27% / 12 a 21% |
+  | A luta de 6 (mediana) | 26 s | 26 a 28 s (a mais longa, 63 s) |
+
+  O duelo continua nas metas (60 lutas): os iguais vencem de 47 a 58%, cinco níveis a mais de 78 a 87%, o elemento
+  forte de 70 a 77%.
+- **O que fica para depois:** a traição no meio da luta (o teimoso rompendo a aliança quando o parceiro fica fraco),
+  depois de ver a primeira versão no ar; e o desenho da areia fechando e da aliança desfeita (hoje é a frase de baixo e a
+  cor de cada um), com o agente `bichinho-arte`.
+

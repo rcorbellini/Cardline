@@ -77,7 +77,7 @@ lugar para o próximo problema aparecer.
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
 | O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
-| A arena e a liga | desafia | 5 lutas por dia | experiência, moedas, pontos da semana (pó, pedra, néctar) | `petarena`, `petleague` |
+| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 30 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
@@ -89,7 +89,7 @@ lugar para o próximo problema aparecer.
 | Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
-| A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho | `petbrain`, `pet.PERSONAS` |
+| A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho, a aliança na arena (o carinhoso se junta, o valente não) | `petbrain`, `pet.PERSONAS`, `petarena.pact_chance` |
 
 **As fases** (18/11/2026, `docs/bichinho-fases.md`): o começo vai do nível 1 ao 30, o meio do 30 ao 90 e o fim do 90 em
 diante. Cada sistema tem a fase em que é o centro do jogo na tabela de lá. Proposta nova diz em que fase entra; hoje o
@@ -106,7 +106,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 | Sorteios | 5 | o ovo da pipeline, a cápsula do rancho, o estoque e a aposta do ferreiro, o item que cai | `petgear.RARITIES`, `petranch.ODDS`, a sorte (`luck`), o teto pelo nível |
 | Melhorar o item | 7 | o refino da forja, o elevar, o cubo, trocar o efeito, as estrelas da relíquia, os conjuntos, a encomenda | o custo em pó, pedra e cristal; o risco; o teto pelo nível |
 | Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
-| O tempo trabalhando | 5 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho | o quanto rende por hora; o teto (`COIN_TOP`) |
+| O tempo trabalhando | 6 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho, a rodada da arena (só o título e o troféu do dia) | o quanto rende por hora; o teto (`COIN_TOP`) |
 | Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
 | Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa, da pipeline com carta rara e, desde 18/11, do boticário no nível 6: um por dia, dois no 9, dentro dos três energéticos do dia) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
 | Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a linhagem (a essência saiu em 19/11) | o peso de cada camada |
@@ -190,7 +190,9 @@ Para não repetir:
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);
-  - o açaí em 35% das pipelines com carta rara caiu para 10%, e o guaraná sem limite virou 3 por dia, dobrando de preço.
+  - o açaí em 35% das pipelines com carta rara caiu para 10%, e o guaraná sem limite virou 3 por dia, dobrando de preço;
+  - os lados da arena vinham do laço (os mesmos sempre juntos) e a luta parava no lado que sobrava: desde 19/11, a
+    aliança é sorteada a cada luta e a luta vai até sobrar um.
 - **Propostas que o dono recusou** (porque tiravam progresso): a média geométrica das forças, a exigência de força para
   usar o item e a experiência só dos chefões.
 - **Como ler isso:** as voltas são mais caras que as mecânicas. Mudar a regra de quem já joga pede conversão (`_rescale`,
@@ -202,7 +204,7 @@ Para não repetir:
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
-| A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
+| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
