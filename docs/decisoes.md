@@ -2537,3 +2537,14 @@ O dono: "na parte da feira coloca açaí pra vender de forma controlada e só co
 - **Recusadas:** o açaí além do limite (até 305 por dia, o dobro da loja de hoje) e não vender agora.
 - **A página** passa a mostrar o preço de hoje de cada energético (o dobro a cada um comprado), e não só o primeiro.
 
+## A luta da arena sem energia (18/11/2026, pedido do dono)
+
+O dono: "tira o gasto de energia pra desafiar alguém ou pra se locomover entre lugares, tá chatão".
+
+- **A arena:** desafiar não gasta mais energia (eram 15 por luta). O limite são as 5 lutas do dia (`pet.BATTLES_DAY`) e
+  as 3 contra o mesmo bichinho; o sono e a saúde baixa ainda barram.
+- **A auditoria da energia:** sobram até 75 de energia por dia (5 lutas × 15), uns 5 treinos a mais para quem luta todo
+  dia. É menos que um açaí (100).
+- **Ir de um lugar a outro já não gastava energia** (desde a feira virar lugar). O que gasta energia fora do treino e
+  da brincadeira são o covil (`petlair.ENERGY`) e as expedições (`pet.TRIPS`), que ficam como estão.
+

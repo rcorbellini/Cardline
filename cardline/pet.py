@@ -175,7 +175,8 @@ JUDGE = 600.0  # o elogio ou a bronca valem para o treino dos últimos dez minut
 GAME_TIME = 600.0  # o tempo para terminar o mini jogo
 STIM_TAU = {"novidade": 1800.0, "raridade": 1800.0, "falha": 1800.0}  # quanto dura um estímulo; os outros, `CARE_TAU`
 CARE_TAU = 600.0
-TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
+# a luta da arena não gasta energia (18/11/2026, o dono: "tá chatão"): o limite dela são as `BATTLES_DAY` do dia
+TRAIN_ENERGY, PLAY_ENERGY = 15, 10
 WANDER_ENERGY = 20  # cansado, ele não sai passeando por conta própria (prefere cochilar); ir de um lugar a outro não gasta energia
 STAY_FIND, STAY_FINDS = 6 * HOUR, 3  # no lugar de um elemento: 1 achado a cada, até
 BATTLES_DAY = 5
@@ -2155,8 +2156,6 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
         return f"{me['name']} está na expedição."
     if asleep(mine, now):
         return f"{me['name']} está dormindo. Acorde-o para lutar."
-    if mine["energy"] < FIGHT_ENERGY:
-        return f"{me['name']} está sem energia para lutar. {_rest_hint(mine)}"
     if mine["health"] < 30:
         return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
@@ -3729,7 +3728,6 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i in winners else -.3)
-    mine["energy"] = _clamp(mine["energy"] - FIGHT_ENERGY)
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1

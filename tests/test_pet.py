@@ -1415,7 +1415,7 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     # a Maré apaga a Brasa: quem desafia bate mais forte, e o outro, mais fraco
     element(mine, "mare")
     element(theirs, "brasa")
-    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0, at=T0 + DAY)
+    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0, energy=40.0, at=T0 + DAY)
     patch_state(con, theirs, food=80.0, joy=80.0, at=T0 + DAY)
     before = state_of(con, theirs)
     battle_id = pet.battle(con, boss, theirs, now=T0 + DAY)
@@ -1431,7 +1431,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert any(s[1] == 0 and s[2] == 1 and s[3] > 0 for s in rp["shots"])
     assert a["sprite"]["frames"]["walk"] and "seed" not in a and b["owner"]["handle"] == "outra"
     winner, loser = state_of(con, mine), state_of(con, theirs)
-    assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, pet.XP["luta"]) and winner["energy"] < 100
+    assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, pet.XP["luta"])
+    assert winner["energy"] >= 40  # a luta não gasta energia (18/11/2026): o limite é o das lutas do dia
     assert winner["coins"] == pet.START_COINS + 2 + 5
     assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], before["health"], before["coins"])
     assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
