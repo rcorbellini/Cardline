@@ -3133,6 +3133,14 @@ def test_elevate_costs_dust_by_the_levels_it_gains():
     assert one > 0 and many >= 40 * one  # o salto de mil níveis paga cada trecho
     assert petgear.elevate_info(legend, big)["po"] > many  # o lendário custa mais
 
+def test_elevate_dust_weighs_the_destination_level():
+    """O mesmo salto custa mais no nível alto (19/11/2026): 100 níveis até o 200 e até o 800 não valem o mesmo, e o peso
+    para de crescer no teto (ELEVATE_MAX_MULT)."""
+    low, high, top = (petgear.elevate_po("epico", 100, t) for t in (200, 800, 5000))
+    assert low < high and high == top
+    assert top == round(petgear.PO_COST["epico"] * 5 * petgear.ELEVATE_MAX_MULT)
+
+
 def test_each_place_is_the_source_of_one_kind_of_gear():
     """O farm com alvo (18/11/2026): o lugar com elemento dá o tipo dele na maioria das vezes, e cada um dos outros fica
     raro; o lugar sem elemento dá de tudo. É o que faz valer rodar pelos lugares."""

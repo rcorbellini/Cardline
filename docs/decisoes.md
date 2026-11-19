@@ -2668,4 +2668,10 @@ e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso"
   sem pó); cortar o pó do covil ou do desmanche, que deixaria o refino e o refazer (que o dono já achou caros) mais
   difíceis junto.
 - **Quem já joga:** nada a converter. O item que já subiu fica onde está; a regra vale para o próximo elevar.
+- **Segunda dose (19/11/2026, mesmo dia):** o dono disse que o aumento "não refletiu": o salto curto (100 a 160 níveis) ainda
+  custava 32 a 40 de pó, 2% dos 1.889 que ele guardava, porque o custo só olhava os níveis ganhos. Agora o pó é vezes
+  (1 + nível de chegada ÷ 400), até 2,5 (`petgear.elevate_po`, `ELEVATE_SCALE`, `ELEVATE_MAX_MULT`). O salto de 100 níveis
+  da peça épica passa de 40 para 100 de pó do nível 600 em diante. Até o teto, as seis épicas: 8.760 de pó (2,2 semanas
+  de covil); acompanhar o teto: 360 por dia (o extremo, de quem vence todo o covil). Recusado o 3 de teto (432 por dia,
+  84% do covil por dia: o refino ficaria sem pó). Conferir na rodada de 26/11 se o pó ainda sobra.
 

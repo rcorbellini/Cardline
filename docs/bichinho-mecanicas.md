@@ -238,7 +238,7 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
   se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
 - **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,
-  dão 3.600 de pó por semana a quem vence até o grau V. O elevar ficou mais caro (`petgear.ELEVATE_STEP`); se o pó
+  dão 3.600 de pó por semana a quem vence até o grau V. O elevar ficou mais caro (`petgear.ELEVATE_STEP`, e o peso do nível de chegada, `ELEVATE_SCALE`); se o pó
   ainda sobrar, a próxima dose é o prêmio do covil (`petlair.prize`), não um ralo novo.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.

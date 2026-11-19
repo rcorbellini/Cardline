@@ -239,6 +239,12 @@ FUEL = ("comum", "incomum", "raro")
 # (+55 por dia) pede 144 de pó por dia nas seis épicas, perto de 30% do covil; o resto vai para o refino
 # (scripts/bichinho_po.py)
 ELEVATE_STEP = 20
+# o pó do elevar também cresce com o nível de chegada (19/11/2026, o dono: o aumento do pó "não refletiu", e o salto curto de
+# 100 a 160 níveis seguia custando 30 a 40 de pó, 2% do que quem joga guarda). O salto vira vezes (1 + destino ÷ 400), até
+# ELEVATE_MAX_MULT: o item de 600 em diante paga 2,5 vezes. O teto serve para o item perto do teto do nível
+# do bichinho não custar mais que o covil dá (scripts/bichinho_po.py)
+ELEVATE_SCALE = 400
+ELEVATE_MAX_MULT = 2.5
 
 
 def _iso(ts: float) -> str:
@@ -556,12 +562,18 @@ def cube_info(con: sqlite3.Connection, user_id: int, item) -> dict | None:
             "level": max([item["level"], *(m["level"] for m in mates)])}
 
 
+def elevate_po(rarity: str, gain: int, to: int) -> int:
+    """O pó de elevar `gain` níveis até o nível `to`: o PO_COST a cada ELEVATE_STEP ganhos, vezes o peso do nível de chegada."""
+    mult = min(1 + max(0, to) / ELEVATE_SCALE, ELEVATE_MAX_MULT)
+    return round(PO_COST[rarity] * max(1, math.ceil(gain / ELEVATE_STEP)) * mult)
+
+
 def elevate_info(item, fuel_item) -> dict:
     """Elevar o item até o nível do combustível: o nível de destino, o pó e as moedas (mais na raridade alta)."""
     gain = fuel_item["level"] - item["level"]
     mult = RARITIES[item["rarity"]]["power"]
     return {"fuel": fuel_item["id"], "fuel_name": name(fuel_item), "fuel_rarity": fuel_item["rarity"], "to": fuel_item["level"], "gain": gain,
-            "po": PO_COST[item["rarity"]] * max(1, math.ceil(gain / ELEVATE_STEP)), "coins": round((40 + 2 * gain) * mult)}
+            "po": elevate_po(item["rarity"], gain, fuel_item["level"]), "coins": round((40 + 2 * gain) * mult)}
 
 
 def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:

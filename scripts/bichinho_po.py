@@ -22,10 +22,11 @@ import random
 from cardline import petgear, petlair
 
 
-def elevate_po(rarity: str, gain: int, step: int | None) -> int:
-    """O pó de um elevar: o da regra no código (`step` None) ou o PO_COST a cada `step` níveis ganhos."""
+def elevate_po(rarity: str, gain: int, step: int | None, to: int = 0) -> int:
+    """O pó de um elevar até o nível `to`: o da regra no código (`step` None) ou o PO_COST a cada `step` níveis ganhos
+    (sem o peso do nível de chegada; é o que as regras antigas faziam)."""
     if step is None:
-        step = petgear.ELEVATE_STEP
+        return petgear.elevate_po(rarity, gain, to)
     if step == 100:  # a regra até 19/11/2026
         return petgear.PO_COST[rarity] * (1 + gain // 100)
     return petgear.PO_COST[rarity] * max(1, math.ceil(gain / step))
@@ -70,12 +71,13 @@ def main() -> None:
 
     top = petgear.CAP_K * a.nivel
     print(f"\n== Ralos (bichinho do nível {a.nivel}, teto {top}, seis peças {a.raridade} no nível {a.item})")
-    rules = [("antes (1 + ganho // 100)", 100), (f"no código (a cada {petgear.ELEVATE_STEP})", None)] + [(f"a cada {s} níveis", s) for s in a.passo]
+    rules = [("antes (1 + ganho // 100)", 100), (f"a cada {petgear.ELEVATE_STEP}, sem o nível", petgear.ELEVATE_STEP), ("no código (com o nível)", None)] + [(f"a cada {s} níveis", s) for s in a.passo]
     print(f"  {'regra do elevar':26} {'alcançar o teto':>16} {'o dia (+' + str(a.teto_dia) + ')':>12} {'semanas de covil':>17}")
     for label, step in rules:
-        catch = 6 * elevate_po(a.raridade, top - a.item, step)
-        day = 6 * elevate_po(a.raridade, a.teto_dia, step)
+        catch = 6 * elevate_po(a.raridade, top - a.item, step, top)
+        day = 6 * elevate_po(a.raridade, a.teto_dia, step, top)
         print(f"  {label:26} {catch:13} pó {day:9} pó {catch / week:14.2f}")
+    print("\n  o salto de hoje (peça épica, 100 níveis): " + ", ".join(f"até o {t}: {petgear.elevate_po(a.raridade, 100, t)} pó" for t in (200, 500, 700, 1000, top)))
     print(f"\n  refinar uma peça {a.raridade} do +0 ao +5: {refine_po(a.raridade, 5):.0f} pó; ao +10: {refine_po(a.raridade, 10):.0f} pó")
 
 
