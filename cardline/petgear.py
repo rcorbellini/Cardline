@@ -221,11 +221,11 @@ CHEST = 60  # quantos itens cabem no baú
 LEVEL_MAX = 9999
 # o teto (17/11/2026, a ideia do dono): o item nasce no máximo em CAP_K × o nível do bichinho, venha de onde vier. Com os
 # seis lugares, o item do nível N levava o time além de N, e o muro fugia; com o teto, o muro anda com o bichinho
-# (docs/balanceamento-bichinho.md). Estreia com a temporada 1, quando a defesa zera para todo mundo
+# (docs/balanceamento-bichinho.md)
 CAP_K = 5
-# o começo do teto: junto com a temporada 1. Era 23/11/2026; o dono adiou (18/11/2026, "o jogo ainda está em fase de
-# análise, e início de temporada costuma ser danoso nessa fase"): None é sem data, e ele marca depois, com aviso
-CAP_FROM: float | None = None
+# o começo do teto. Ia estrear com a temporada 1 (23/11/2026), que saiu: o dono ligou o teto em 19/11/2026, "o teto de
+# nível do bichinho já existe, é o quanto ele conseguir subir durante a vida útil dele". O item achado antes fica como está
+CAP_FROM = datetime(2026, 11, 19).timestamp()
 # elevar (17/11/2026): o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e
 # some. O refino, o efeito, o conjunto e a pedra ficam: o épico refinado não fica para trás quando cai um item mais alto
 FUEL = ("comum", "incomum", "raro")
@@ -244,7 +244,7 @@ def roll_rarity(rng: random.Random, luck: int = 0) -> str:
 
 def cap(pet_level: int, now: float) -> int | None:
     """O nível mais alto em que o item nasce para um bichinho desse nível (None antes da régua nova)."""
-    return CAP_K * max(1, int(pet_level)) if CAP_FROM is not None and now >= CAP_FROM else None
+    return CAP_K * max(1, int(pet_level)) if now >= CAP_FROM else None
 
 
 # a chance de o item da defesa ou do covil de um lugar com elemento ser do tipo dele (`favored`). Era 0,5 (58% do tipo

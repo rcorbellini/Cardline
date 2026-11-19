@@ -16,7 +16,8 @@ O dono: "sinto que todo problema que temos criamos algo 100% novo em vez de reap
 Os números de 18/11/2026 confirmam:
 - em nove dias (10 a 18/11), foram 73 commits no jogo e 15 módulos `pet*.py`, com 8.782 linhas;
 - o jogo tem 474 constantes de ajuste e 277 funções públicas;
-- tem oito recursos guardados (moedas, pó, pedra, cristal, néctar, fragmentos, cápsulas e essência), fora a energia, a
+- tem oito recursos guardados (moedas, pó, pedra, cristal, néctar, fragmentos, cápsulas e essência; a essência saiu em
+  19/11 com a temporada), fora a energia, a
   experiência e as comidas;
 - tem quatro sistemas de chefão, cinco sorteios e sete jeitos de melhorar um item (seção 4).
 
@@ -56,8 +57,8 @@ lugar para o próximo problema aparecer.
 - **De 6 em 6 horas:** o chefão de evento.
 - **Todo dia:** os limites (lutas, tentativas do covil, o guaraná do boticário, os presentes).
 - **Toda semana:** a liga, a mecânica do covil e a pedra do ferreiro.
-- **A cada 4 semanas:** a temporada, que vira essência. Adiada sem data (18/11/2026): enquanto o jogo está em teste,
-  a pré-temporada continua, a defesa não zera e o item não tem teto (`petdefense.SEASON1`, `petgear.CAP_FROM`).
+- **A vida dele (45 a 80 dias):** o arco longo. A temporada de 4 semanas saiu em 19/11/2026 sem nunca ter começado: a
+  vida já é a temporada, e o próximo bichinho é o recomeço.
 - **A vida dele:** a fase de cada um.
 
 ## 3. Os sistemas
@@ -83,7 +84,6 @@ lugar para o próximo problema aparecer.
 | O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal, a linhagem, a volta rápida, o ovo da fusão | `petlegacy` |
-| A temporada | — | — | a essência (força contra monstrinhos) | `petdefense` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
@@ -107,7 +107,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 | O tempo trabalhando | 5 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho | o quanto rende por hora; o teto (`COIN_TOP`) |
 | Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
 | Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa, da pipeline com carta rara e, desde 18/11, do boticário no nível 6: um por dia, dois no 9, dentro dos três energéticos do dia) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
-| Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a essência, a linhagem | o peso de cada camada |
+| Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a linhagem (a essência saiu em 19/11) | o peso de cada camada |
 | Ritmos | 6 | 3 h, 6 h, o dia, a semana, 4 semanas, a vida | o que cada ritmo reabre |
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
@@ -165,8 +165,11 @@ Nada aqui se propõe desfazer sem o dono pedir.
   - o arcano tempera o poder só na defesa (na arena, até 15% quebrava a roda).
 - **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 50 mil.
 - **O jogo está fácil:** não baratear.
-- **Sem virada de temporada na fase de teste** (18/11/2026): "o jogo ainda tá em fase de análise, início de temporadas
-  costumam ser danosas nessa fase". A temporada 1 e o teto do item esperam a data do dono, com uma semana de aviso.
+- **Sem temporada, nada zera** (18 e 19/11/2026): "início de temporadas costumam ser danosas"; "não precisamos de
+  sistema de temporada, precisamos de sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho, cada um
+  no seu tempo". O teto de nível é o que ele alcança na vida, e o item segue esse teto (5 × o nível).
+- **O bichinho novo pode vir mais forte** pelos itens que o anterior deixou no baú (19/11/2026): o dono não vê problema.
+  Se o nível passar a crescer sem fim por isso, a resposta pensada é um teto de nível pelo anterior (o nível dele + X).
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
 - **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
   (o Diablo, o Monster Rancher), porque é análise.
@@ -179,6 +182,7 @@ Para não repetir:
     mesmo tipo, e o lugar puxa o tipo dele em 79% (era 58%);
   - hibernar virou morrer (10/11);
   - o refazer grátis por temporada virou caro (17/11), e o caro perdeu a pedra, com menos pó e mais moedas (18/11);
+  - a temporada de 4 semanas (o reset da defesa e a essência) saiu antes de começar (19/11): no lugar, os objetivos;
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);
@@ -193,7 +197,7 @@ Para não repetir:
 | Para medir | Ferramenta |
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
-| O muro de um bichinho e o peso de cada peça (itens, talentos, essência, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
+| O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
@@ -228,7 +232,7 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os objetivos no lugar da temporada** (19/11/2026, o dono: "não precisamos de sistema de temporada, precisamos de
   sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho"): a proposta (hoje, a semana e a vida
   dele, com os cristais na despedida) está em `docs/bichinho-objetivos.md` e espera o dono.
-- **Conferir uma semana depois da temporada 1 (o combustível do mesmo tipo, 18/11):** o pó que sobra, por elevar menos
+- **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
 

@@ -2566,3 +2566,19 @@ análise, e início de temporada costuma ser danoso nessa fase".
 - **Para marcar depois:** pôr a data nas duas constantes, de preferência numa segunda à meia-noite, e avisar uma semana
   antes. O teto e a temporada foram pensados para começar juntos.
 
+## Sem temporada: a vida é o arco, e o teto do item liga (19/11/2026, decisão do dono)
+
+O dono: "não acho que precisamos de sistema de temporada, acho que precisamos de sistema de objetivo. Os bichos já
+morrem, o jogador já vai resetar sozinho, cada um no seu tempo; o teto de lvl do bichinho já existe, é o quanto ele
+conseguir subir durante a vida útil dele".
+
+- **A temporada sai** (o reset da defesa a cada 4 semanas e a essência): nunca começou, e ninguém tinha essência nem
+  recorde guardado (medido em 19/11). A coluna `season` e a tabela `pet_seasons` ficam no banco, paradas.
+- **O teto do item liga** (`petgear.CAP_FROM` = 19/11/2026): o item novo nasce até 5 × o nível do bichinho, venha de
+  onde vier. O que já foi achado fica como está.
+- **O baú continua da conta:** o bichinho novo veste os itens altos do anterior. O dono: "não acho um problema o novo
+  personagem vir mais forte devido ao esforço do anterior"; se o nível passar a crescer sem fim por isso, a resposta
+  pensada é um teto pelo anterior (o nível dele + X), não agora.
+- **No lugar, os objetivos** (`docs/bichinho-objetivos.md`, a opção A, aprovada): hoje, a semana e a vida dele, com os
+  objetivos da vida somando cristais na despedida.
+

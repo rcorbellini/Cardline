@@ -9,7 +9,6 @@ as travas: antes de mexer na experiência, nos talentos ou no item, a tabela de 
 As variantes (separadas por vírgula; a primeira linha é sempre o bichinho como está):
 - `sem_itens`: sem nenhum equipamento;
 - `sem_talentos`: sem os talentos e as escolhas únicas;
-- `sem_essencia`: sem a força das temporadas que acabaram;
 - `forcas:F`: todas as forças vezes F (`forcas:1.1` é 10% a mais);
 - `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`).
 
@@ -37,12 +36,11 @@ from cardline import pet, petdefense, petgear  # noqa: E402
 TOP = 20_000  # acima disto, o muro é "mais que"
 
 
-def fighter(con, row, state: dict, items, now: float, place: str, essence: bool) -> dict:
+def fighter(row, state: dict, items, now: float, place: str) -> dict:
     state = copy.deepcopy(state)
     state["sleep_until"] = 0.0  # acordado: o muro é o do bichinho em pé
     state.pop("trip", None)
-    f = petdefense.fighter(row, state, items, now, True, place)
-    return petdefense._essence(con, [f], now)[0] if essence else f
+    return petdefense.fighter(row, state, items, now, True, place)
 
 
 def wall(place: str, f: dict) -> int:
@@ -59,14 +57,12 @@ def wall(place: str, f: dict) -> int:
     return hi
 
 
-def variant(spec: str, state: dict, items: list) -> tuple[dict, list, bool]:
-    state, essence = copy.deepcopy(state), True
+def variant(spec: str, state: dict, items: list) -> tuple[dict, list]:
+    state = copy.deepcopy(state)
     if spec == "sem_itens":
         items = []
     elif spec == "sem_talentos":
         state["talents"], state["paths"] = [], {}
-    elif spec == "sem_essencia":
-        essence = False
     elif spec.startswith("forcas:"):
         k = float(spec.split(":")[1])
         state["stats"] = {s: v * k for s, v in state["stats"].items()}
@@ -77,7 +73,7 @@ def variant(spec: str, state: dict, items: list) -> tuple[dict, list, bool]:
         state["stats"][stat] *= float(k)
     else:
         raise SystemExit(f"variante desconhecida: {spec}")
-    return state, items, essence
+    return state, items
 
 
 def main() -> None:
@@ -85,7 +81,7 @@ def main() -> None:
     p.add_argument("--banco", default="data/cardline.db")
     p.add_argument("--bichinho", type=int, help="o número do bichinho (padrão: o ativo da conta 1)")
     p.add_argument("--lugar", help=f"o lugar da defesa (padrão: onde ele está; os lugares: {', '.join(petdefense.OF)})")
-    p.add_argument("--variantes", default="sem_itens,sem_talentos,sem_essencia")
+    p.add_argument("--variantes", default="sem_itens,sem_talentos")
     a = p.parse_args()
 
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
@@ -102,12 +98,12 @@ def main() -> None:
     items = petgear.worn(con, row["id"])
     print(f"bichinho #{row['id']}, nível {pet.level_of(state.get('xp', 0))}, {row['element'] or 'sem elemento'}, "
           f"{len(items)} item(ns), defesa {petdefense.OF[place]}")
-    base = wall(place, fighter(con, row, state, items, now, place, True))
+    base = wall(place, fighter(row, state, items, now, place))
     print(f"\n{'variante':28} {'muro':>7} {'diferença':>10}")
     print(f"{'como está':28} {base:>7}")
     for spec in [s for s in a.variantes.split(",") if s]:
-        st, it, ess = variant(spec, state, items)
-        w = wall(place, fighter(con, row, st, it, now, place, ess))
+        st, it = variant(spec, state, items)
+        w = wall(place, fighter(row, st, it, now, place))
         print(f"{spec:28} {w:>7} {w - base:>+10}")
 
 

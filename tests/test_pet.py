@@ -1846,7 +1846,6 @@ def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
 
 def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day(settings, people, monkeypatch):
     con, boss, friend, _ = people
-    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # o ferreiro vende do teto (com a data marcada)
     pet_id = pet.hatch(con, boss.id, None, "Feirante", now=T0)
     patch_state(con, pet_id, coins=5000, xp=pet.xp_for(12))
     far = pet.market(con, boss.id, now=T0)
@@ -2907,7 +2906,6 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
     """O teto (17/11/2026, a ideia do dono): o item nasce no máximo em 5 × o nível do bichinho, da temporada 1 em diante.
     Segurando o muro, o item continua caindo, no nível mais alto que o teto deixa (a fronteira conta)."""
     con, boss, friend, third = people
-    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # a régua com data marcada (hoje, sem data: o dono adiou)
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, xp=pet.xp_for(20))  # nível 20: o teto é 100
     row, state = row_of(con, pid), state_of(con, pid)
@@ -3102,38 +3100,6 @@ def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(s
     assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", None}
 
 
-def test_the_season_restarts_the_defense_and_the_best_level_becomes_essence(settings, people, monkeypatch):
-    con, boss, friend, third = people
-    monkeypatch.setattr(petdefense, "SEASON1", T0 - 3 * DAY)  # a temporada 1 começou há três dias
-    assert petdefense.season(T0 - 4 * DAY) == 0 and petdefense.season(T0) == 1 and petdefense.season(T0 + 26 * DAY) == 2
-    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, **WELL)
-    pet.act(con, boss.id, "ir", "praca", now=T0)
-    with con:
-        d = petdefense.load(con, boss.id, "praca", T0)
-        d.update(level=40, best=39)
-        petdefense.store(con, d, T0)
-    row, state = row_of(con, pid), state_of(con, pid)
-    raw = petdefense.fighter(row, state, petgear.worn(con, pid), T0, True, "praca")["dmg"]
-    assert petdefense.team(con, row, state, T0)[0]["dmg"] == pytest.approx(raw)  # sem temporada acabada, sem essência
-    later = T0 + 26 * DAY  # a temporada 2: a defesa recomeça, e o 39 da Praça vira essência
-    assert petdefense.records(con, boss.id, later)["praca"] == {"best": 0, "level": 1} and petdefense.records(con, boss.id)["praca"]["best"] == 39
-    d = petdefense.load(con, boss.id, "praca", later)
-    assert (d["level"], d["best"], d["season"]) == (1, 0, 2)
-    ess = petdefense.essence(con, boss.id, later)
-    assert ess["places"] == {"praca": 39} and ess["mult"] == pytest.approx(1 + petdefense.ESS_K * math.log2(1 + 3.9 / petdefense.ESS_STEP), abs=1e-3)
-    team = petdefense.team(con, row, state, later)
-    assert team[0]["essence"] == ess["mult"] and team[0]["dmg"] == pytest.approx(raw * ess["mult"], rel=1e-3)
-    with con:
-        petdefense.store(con, d, later)  # gravar guarda o recorde da temporada que acabou
-    assert con.execute("SELECT best FROM pet_seasons WHERE user_id = ? AND place = 'praca' AND season = 1", (boss.id,)).fetchone()[0] == 39
-    view = petdefense.season_view(con, boss.id, later)
-    assert view["n"] == 2 and view["essence"] > 0 and view["past"][0]["places"][0] == {"place": "praca", "label": "Praça", "best": 39}
-    assert petdefense.essence(con, boss.id, later)["places"] == {"praca": 39}  # o mesmo recorde, guardado, não soma duas vezes
-    # a arena não vê a essência
-    assert petarena.fighter(row, state, petgear.worn(con, pid), later)["dmg"] == petarena.fighter(row, state, petgear.worn(con, pid), T0)["dmg"]
-
-
 def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings, people, monkeypatch):
     from cardline import petleague
     con, boss, friend, third = people
@@ -3226,7 +3192,6 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
     """A moeda com valor (17/11/2026): a moeda por nível da defesa para de crescer no `COIN_TOP`, e o ferreiro vende do
     teto do item (5 × o nível do bichinho)."""
     con, boss, *_ = people
-    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # o teto com a data marcada (hoje, sem data: o dono adiou)
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, xp=pet.xp_for(20), level=20)
     row, state = row_of(con, pid), state_of(con, pid)
@@ -3465,16 +3430,13 @@ def test_the_apothecary_sells_acai_by_level_inside_the_daily_three(settings, peo
     assert state_of(con, pid)["items"]["acai"] == 3
 
 
-def test_without_a_season_date_nothing_resets_and_items_have_no_cap(settings, people):
-    """A temporada 1 adiada (18/11/2026, o dono: o jogo ainda está em teste): sem data, a pré-temporada continua, a
-    defesa não zera e o item não tem teto."""
+def test_the_defense_never_resets_and_the_item_follows_the_pet_level(settings, people):
+    """Sem temporada (19/11/2026, o dono: "os bichos já morrem, o jogador já vai resetar sozinho"): a defesa não zera
+    nunca, e o item nasce até 5 × o nível do bichinho (o teto da vida dele)."""
     con, boss, *_ = people
-    assert petdefense.SEASON1 is None and petgear.CAP_FROM is None
-    assert petdefense.season(T0 + 400 * DAY) == 0 and petdefense.season_end(0) is None
-    assert petgear.cap(20, T0 + 400 * DAY) is None
     with con:
-        con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at, season) VALUES (?, 'pico', 500, 600, NULL, '{}', ?, 0)",
+        con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, 'pico', 500, 600, NULL, '{}', ?)",
                     (boss.id, T0))
     d = petdefense.load(con, boss.id, "pico", T0 + 400 * DAY)
-    assert (d["level"], d["best"]) == (500, 600)
-    assert petdefense.season_view(con, boss.id, T0)["ends"] is None
+    assert (d["level"], d["best"]) == (500, 600) and petdefense.records(con, boss.id)["pico"] == {"best": 600, "level": 500}
+    assert petgear.cap(20, T0 + 400 * DAY) == 100

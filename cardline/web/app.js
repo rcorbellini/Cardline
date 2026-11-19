@@ -5868,7 +5868,6 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     ${away ? `<p class="petaway">${esc(away)}</p>` : ''}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])}<small>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][1])}</small></dd></div>
-      ${petSeasonHtml(r.season)}
       ${d.siege ? `<div><dt>Agora</dt><dd>As levas pararam<small>O chefão de evento está aqui: o time inteiro bate nele, e as levas voltam do nível ${nint(d.level)} quando ele for embora ou cair. Sozinho, o golpe chega com ${Math.round(d.solo_k * 100)}% da força; o combo, que pede amigos, chega inteiro.</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}, e a cada dez rodadas rende um pouco. Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
       <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível. Juntos, eles fazem combos com os poderes.</small></dd></div>
@@ -5879,21 +5878,6 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
         ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
-}
-// -- a temporada (petdefense.season_view): qual é, quanto falta, a essência e, dobrados, os recordes das que passaram
-const petDays = ts => Math.max(0, Math.ceil((ts * 1000 - Date.now()) / 864e5));
-const petDay = ts => new Date(ts * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-function petSeasonHtml(S2) {
-  if (!S2) return '';
-  const ess = S2.essence ? `Essência: +${nint(S2.essence)}% de força contra os monstrinhos (a defesa e o covil), do melhor nível de cada lugar nas temporadas que passaram.` : 'Sem essência ainda: ela vem do melhor nível de cada lugar quando a temporada acaba.';
-  const now = S2.n === 0 && !S2.ends
-    ? `A ${esc(S2.next.toLowerCase())} começa quando o jogo sair da fase de testes, com uma semana de aviso. Até lá, nada zera.`
-    : S2.n === 0
-    ? `A ${esc(S2.next.toLowerCase())} começa em ${petDay(S2.ends)}: a defesa recomeça do nível 1 em todo lugar, e o melhor nível de cada lugar de agora vira essência, uma força que fica.`
-    : `Acaba em ${plural(petDays(S2.ends), 'dia', 'dias')} (${petDay(S2.ends)}). Aí a defesa recomeça do nível 1, e o recorde de cada lugar vira essência.`;
-  const past = S2.past.length ? `<details class="petmore"><summary>Recordes das temporadas</summary>${S2.past.map(x => `<p class="kvnote"><b>${esc(x.label)}:</b>
-    ${esc(x.places.map(pl => `${pl.label} ${pl.best}`).join(', '))}.</p>`).join('')}</details>` : '';
-  return `<div><dt>Temporada</dt><dd>${esc(S2.label)}<small>${now}${S2.n === 0 && !S2.essence ? '' : ` ${ess}`}</small>${past}</dd></div>`;
 }
 // -- a liga semanal da arena (petleague.py), em cima da Turma: os pontos, a divisão e a tabela entre quem se vê
 function petLeagueHtml(L) {

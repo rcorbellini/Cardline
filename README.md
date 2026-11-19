@@ -372,8 +372,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Magma, Coroa das Cinzas, Capa do Kraken, Grevas do Trovão, Véu da Lua sem Nome, Elmo da Montanha…). Os lendários de
   antes guardam o efeito de antes, e trocar o efeito (3 cristais) os transforma num único. Na ficha,
   cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa (o chefão de dez em
-  dez níveis e, segurando o muro, um item a cada umas sete horas), do covil, das expedições e do ferreiro da feira. Da
-  temporada 1 (23/11/2026) em diante, o item nasce no máximo em 5 × o nível do bichinho: o teto sobe com ele, e o muro
+  dez níveis e, segurando o muro, um item a cada umas sete horas), do covil, das expedições e do ferreiro da feira. Desde
+  19/11/2026, o item nasce no máximo em 5 × o nível do bichinho: o teto sobe com ele, e o muro
   da defesa anda com o nível dele em vez de fugir. A forja refina (+1 a +15) com pó e moedas; **elevar** leva o item ao
   nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e some, com o refino e o efeito de antes
   (o épico refinado não fica para trás quando cai um item mais alto); o **cubo** junta três do mesmo tipo e
@@ -449,8 +449,6 @@ bichinhos dos outros e, sem cuidado, **morre**.
   depois, só fragmentos.
 - **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
   lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
-- **Temporadas:** a cada quatro semanas (a primeira começa em 23/11/2026) a defesa recomeça do nível 1 em todo lugar, e o
-  melhor nível de cada lugar vira **essência**, uma força que fica contra os monstrinhos (a arena não vê).
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
   Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
@@ -504,7 +502,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
   de festa (épico) e o néctar dourado (lendário: saúde cheia e dias de vida, 3, 2 e 1 nos três primeiros de cada
   bichinho; depois, só a saúde). Vêm da sorte das pipelines, dos lugares e da defesa. O néctar é o mais raro: só a
-  pipeline com carta rara (2%), o chefão de cem em cem níveis na primeira vez da temporada (10%) e a divisão Diamante da
+  pipeline com carta rara (2%), o chefão de cem em cem níveis num recorde novo (10%) e a divisão Diamante da
   liga. Ele fica guardado na conta, passa de um bichinho para o outro e não vai de presente. Toda pipeline que termina dá um guaraná, e a defesa dá guaraná nos níveis novos e açaí nos chefões. **Bronca:** olhar sério,
   voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
   dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada

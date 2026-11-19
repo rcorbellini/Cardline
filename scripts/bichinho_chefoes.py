@@ -80,7 +80,7 @@ def main() -> None:
         items = petgear.worn(con, row["id"])
         cells = []
         for place in places:
-            f = petdefense._essence(con, [petdefense.fighter(row, state, items, now, True, place, "pvm")], now)[0]
+            f = petdefense.fighter(row, state, items, now, True, place, "pvm")
             cells.append(f"nível {beyond(place, f, week)}" if a.alem else f"{best_tier(place, f, week)} (sem mec. {best_tier(place, f, calm)})")
         print(f"{'#' + str(row['id']):>9} {lvl:>5}  " + "  ".join(f"{c:>16}" for c in cells))
     print("\nos graus equivalem aos níveis de defesa:", dict(zip(range(1, petlair.TIERS + 1), petlair.LEVELS[1:])))

@@ -41,11 +41,10 @@ def test_the_wall_is_the_first_level_that_does_not_pass_and_the_variants_change_
     assert muro.wall("pico", {"dmg": 777}) == 777
     assert muro.wall("pico", {"dmg": 10 ** 9}) == muro.TOP + 1  # forte demais: "mais que o teto"
     state = {"stats": {"forca": 100.0, "vida": 50.0}, "talents": ["alvo"], "paths": {"10": "x"}}
-    st, items, essence = muro.variant("sem_talentos", state, ["item"])
-    assert st["talents"] == [] and st["paths"] == {} and items == ["item"] and essence
+    st, items = muro.variant("sem_talentos", state, ["item"])
+    assert st["talents"] == [] and st["paths"] == {} and items == ["item"]
     assert state["talents"] == ["alvo"]  # a variante não mexe no bichinho de verdade
     assert muro.variant("sem_itens", state, ["item"])[1] == []
-    assert muro.variant("sem_essencia", state, [])[2] is False
     assert muro.variant("forcas:1.1", state, [])[0]["stats"]["forca"] == pytest.approx(110)
     assert muro.variant("forca:vida:2", state, [])[0]["stats"] == {"forca": 100.0, "vida": 100.0}
     with pytest.raises(SystemExit):

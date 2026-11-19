@@ -327,7 +327,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
     user = auth.get_user(con, row["user_id"])
     ids = (feed.visible(con, user) - {row["user_id"]}) if user else set()
     if not ids:
-        return _essence(con, out, now)
+        return out
     close = feed.following(con, row["user_id"])
     rows = con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
                        (place, *ids)).fetchall()
@@ -338,20 +338,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
             continue
         helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx))
     helpers.sort(key=lambda f: (f["user"] not in close, -f["dmg"] * f["rate"], f["pet"]))
-    return _essence(con, out + helpers[:HELPERS], now)
-
-
-def _essence(con: sqlite3.Connection, fighters: list[dict], now: float) -> list[dict]:
-    """A essência de cada dono (as temporadas que acabaram) no golpe, no poder e na vida de quem defende."""
-    seen: dict[int, float] = {}
-    for f in fighters:
-        k = seen.setdefault(f["user"], essence(con, f["user"], now)["mult"])
-        if k != 1.0:
-            f["dmg"], f["splash"] = round(f["dmg"] * k, 3), round(f["splash"] * k, 3)
-            if "hp" in f:
-                f["hp"] = f["hp"] * k
-        f["essence"] = k
-    return fighters
+    return out + helpers[:HELPERS]
 
 
 def signature(fighters: list[dict]) -> str:
@@ -1060,57 +1047,9 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
             "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None}
 
 
-# --- as temporadas (17/11/2026) --------------------------------------------------------------------
-# A cada quatro semanas a defesa recomeça do nível 1 em todo lugar. O melhor nível de cada lugar fica guardado
-# (pet_seasons) e vira **essência**: a força que fica de uma temporada para a outra, só contra os monstrinhos (a defesa
-# e o covil; a arena não vê). Os níveis de antes da temporada 1 são a pré-temporada (a temporada 0) e também viram essência.
-# o começo da temporada 1 (uma segunda, à meia-noite). Era 23/11/2026; o dono adiou junto com o teto do item
-# (`petgear.CAP_FROM`) enquanto o jogo está em teste: None é sem data, a pré-temporada continua e nada zera
-SEASON1: float | None = None
-SEASON_LEN = 28 * 86400.0
-ESS_K, ESS_STEP = .15, 10.0  # a essência: 1 + ESS_K·log2(1 + pontos/ESS_STEP); o ponto é um décimo do melhor nível de cada lugar
-
-
-def season(now: float) -> int:
-    """A temporada de agora (0: a pré-temporada)."""
-    return 0 if SEASON1 is None or now < SEASON1 else 1 + int((now - SEASON1) // SEASON_LEN)
-
-
-def season_end(n: int) -> float | None:
-    """Quando a temporada `n` acaba (a pré-temporada acaba no começo da 1; None sem a data da temporada 1)."""
-    return None if SEASON1 is None else SEASON1 + n * SEASON_LEN
-
-
-def season_label(n: int) -> str:
-    return "Pré-temporada" if n == 0 else f"Temporada {n}"
-
-
-def _finished(con: sqlite3.Connection, user_id: int, now: float) -> list[sqlite3.Row]:
-    """Os recordes das temporadas que acabaram: os guardados e os das defesas que ainda não viraram (ninguém voltou lá)."""
-    cur = season(now)
-    return con.execute("SELECT season, place, MAX(best) AS best FROM (SELECT season, place, best FROM pet_seasons WHERE user_id = ? AND season < ?"
-                       " UNION ALL SELECT season, place, best FROM pet_defense WHERE user_id = ? AND season < ?)"
-                       " WHERE best > 0 GROUP BY season, place ORDER BY season DESC, best DESC", (user_id, cur, user_id, cur)).fetchall()
-
-
-def essence(con: sqlite3.Connection, user_id: int, now: float) -> dict:
-    """A essência da conta: o melhor nível de cada lugar em todas as temporadas que acabaram, e a força que isso dá."""
-    places: dict[str, int] = {}
-    for r in _finished(con, user_id, now):
-        places[r["place"]] = max(places.get(r["place"], 0), r["best"])
-    pts = sum(places.values()) / 10
-    return {"points": round(pts, 1), "mult": round(1 + ESS_K * math.log2(1 + pts / ESS_STEP), 3), "places": places}
-
-
-def season_view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
-    """A temporada para a página: qual é, quando acaba, a essência e os recordes de cada temporada que passou."""
-    cur, ess = season(now), essence(con, user_id, now)
-    past: dict[int, list] = {}
-    for r in _finished(con, user_id, now):
-        past.setdefault(r["season"], []).append({"place": r["place"], "label": pet.PLACES[r["place"]]["label"], "best": r["best"]})
-    return {"n": cur, "label": season_label(cur), "ends": season_end(cur), "next": season_label(cur + 1),
-            "essence": round((ess["mult"] - 1) * 100), "points": ess["points"],
-            "past": [{"n": n, "label": season_label(n), "places": v} for n, v in sorted(past.items(), reverse=True)]}
+# a temporada (17/11/2026) saiu em 19/11/2026, sem nunca ter começado: o dono preferiu os objetivos ("os bichos já
+# morrem, o jogador já vai resetar sozinho, cada um no seu tempo"). A defesa não zera, e a essência não existe mais. A
+# coluna `season` e a tabela `pet_seasons` ficam no banco, paradas
 
 
 def places() -> tuple[str, ...]:
@@ -1119,28 +1058,19 @@ def places() -> tuple[str, ...]:
 
 
 def load(con: sqlite3.Connection, user_id: int, place: str, now: float | None = None) -> dict:
-    """A defesa da conta num lugar. Com `now`, na temporada de agora: a de uma temporada que acabou volta ao nível 1 (o
-    recorde dela vai para pet_seasons quando `store` grava)."""
+    """A defesa da conta num lugar (`now` ficou da temporada, que saiu: a defesa nunca zera)."""
     row = con.execute("SELECT * FROM pet_defense WHERE user_id = ? AND place = ?", (user_id, place)).fetchone()
-    cur = season(now) if now is not None else None
     if row is None:
-        return {"user_id": user_id, "place": place, "level": 1, "best": 0, "since": None, "state": {}, "season": cur or 0}
-    d = {"user_id": row["user_id"], "place": place, "level": row["level"], "best": row["best"], "since": row["since"],
-         "state": json.loads(row["state"]), "season": row["season"]}
-    if cur is not None and row["season"] < cur:  # a temporada virou: a defesa recomeça, e o lugar onde ele está continua contando
-        d.update(old=(row["season"], row["best"]), level=1, best=0, season=cur, state={})
-    return d
+        return {"user_id": user_id, "place": place, "level": 1, "best": 0, "since": None, "state": {}}
+    return {"user_id": row["user_id"], "place": place, "level": row["level"], "best": row["best"], "since": row["since"],
+            "state": json.loads(row["state"])}
 
 
 def store(con: sqlite3.Connection, d: dict, now: float) -> None:
-    old = d.pop("old", None)
-    if old and old[1] > 0:  # o recorde da temporada que acabou fica guardado (é a essência)
-        con.execute("INSERT INTO pet_seasons(user_id, place, season, best) VALUES (?, ?, ?, ?)"
-                    " ON CONFLICT(user_id, place, season) DO UPDATE SET best = MAX(best, excluded.best)", (d["user_id"], d["place"], *old))
-    con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at, season) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(user_id, place) DO UPDATE SET level = excluded.level, best = excluded.best, since = excluded.since,"
-                " state = excluded.state, updated_at = excluded.updated_at, season = excluded.season",
-                (d["user_id"], d["place"], d["level"], d["best"], d["since"], json.dumps(d["state"]), _iso(now), d.get("season", 0)))
+                " state = excluded.state, updated_at = excluded.updated_at",
+                (d["user_id"], d["place"], d["level"], d["best"], d["since"], json.dumps(d["state"]), _iso(now)))
 
 
 def arrive(con: sqlite3.Connection, user_id: int, place: str, now: float) -> None:
@@ -1363,10 +1293,9 @@ def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
 # --- a tela ---------------------------------------------------------------------------------------
 
 def records(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict[str, dict]:
-    """O nível e o recorde de cada lugar (com `now`, os da temporada de agora; sem, os gravados, de qualquer temporada)."""
-    cur = season(now) if now is not None else None
-    return {r["place"]: {"best": 0, "level": 1} if cur is not None and r["season"] < cur else {"best": r["best"], "level": r["level"]}
-            for r in con.execute("SELECT place, best, level, season FROM pet_defense WHERE user_id = ?", (user_id,))}
+    """O nível e o recorde de cada lugar."""
+    return {r["place"]: {"best": r["best"], "level": r["level"]}
+            for r in con.execute("SELECT place, best, level FROM pet_defense WHERE user_id = ?", (user_id,))}
 
 
 def bestiary(level: int, place: str = "praca") -> list[dict]:
@@ -1391,7 +1320,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `since`)."""
     found = pet._living(con, user.id, now)
     if found is None:
-        return {"defense": None, "records": records(con, user.id, now), "season": season_view(con, user.id, now)}
+        return {"defense": None, "records": records(con, user.id, now)}
     row, state = found
     with con:
         before = pet.stage_of(state["xp"])[0]
@@ -1404,7 +1333,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
             pet._grow(con, row, state, before, now)
             pet._save(con, row, state, now)
     if d is None:
-        return {"defense": None, "records": records(con, user.id, now), "season": season_view(con, user.id, now)}
+        return {"defense": None, "records": records(con, user.id, now)}
     fighters = team(con, row, state, now)
     ev = event_for(con, d["place"], now)
     replay = simulate(d["place"], d["level"], fighters, record=True, event=ev, siege=ev is not None)
@@ -1429,7 +1358,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                  "capsules": away.get("capsules", 0),
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
         "bestiary": bestiary(d["level"], d["place"]),
-    }, "records": records(con, user.id, now), "season": season_view(con, user.id, now)}
+    }, "records": records(con, user.id, now)}
 
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:
