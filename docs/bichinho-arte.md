@@ -34,12 +34,43 @@ marcada como **proposta**.
     quartos não fica embaixo da cabeça.
   As réguas em três quartos (`bichinho_folha.py --modo regua`): a forma de 97% a 99% em cada fase, de relance de 98% a
   100%, e nenhum quadro na beira. O que fica para depois: as poses próprias de cada corpo de lado (o item 4).
-- **O lendário é maior e tem a sua identidade** (proposta, do mesmo pedido: "pode criar novos bichinhos pra raridades
-  diferentes mas sempre respeitando a identidade visual mais elaborada para bichos mais raros"): nos jogos de criaturas,
-  o lendário ocupa mais espaço que os outros, e 24×24 é pouco para um desenho elaborado. A proposta é o lendário num
-  quadro de 32×32 (pixel nativo, nunca ampliado), com uma forma própria de cada corpo. O motivo que é só do cardline: o
-  lendário traz cartas (a crista em leque, a carta que flutua). Testado em 24×24, a carta não se leu (vira escudo ou
-  chama dourada); ela precisa do quadro maior e de aparecer inteira e solta.
+- **O lendário é maior e tem a sua identidade** (o pedido: "pode criar novos bichinhos pra raridades diferentes mas
+  sempre respeitando a identidade visual mais elaborada para bichos mais raros"; **aplicado em 19/11/2026**, o dono:
+  "faz o lendário"). Nos jogos de criaturas, o lendário ocupa mais espaço que os outros, e 24×24 era pouco para um
+  desenho elaborado. As regras:
+  - **O quadro é de 32×32, no pixel nativo, nunca ampliado.** É o mesmo `petart.py`, carregado de novo com o quadro
+    maior (`_grand`, `_SIZE`): o meio, o chão (`FLOOR`), o `ROOM` (10) e o `ZOOM` (1,2: o corpo é 20% maior que o dos
+    outros na mesma fase) saem do tamanho, e as fases continuam as mesmas (o filhote lendário ainda tem cara de filhote).
+    `sprite` e `frame` mandam o lendário para lá sozinhos. A página põe o quadro maior em pé no mesmo chão e no mesmo
+    meio (`petBlit`, `petTopRow`, `petShadowR`, o retrato e a miniatura recortada): quem chama continua passando o alto
+    do quadro de 24.
+  - **A carta é a marca do cardline** (`_card`, `_legend_card`): a borda de ouro claro com os cantos redondos, a janela
+    da arte na cor da joia (com o brilho no canto) e a caixa do texto em ouro, em pé e inteira, flutuando atrás da cabeça
+    (nunca na frente do rosto), com um pixel de vão entre o contorno dela e o do corpo, e subindo e descendo um pixel com
+    o quadro. O tamanho vai com a fase (8×5, 7×5, 6×4). Testado e descartado: o leque de cartas inclinadas (vira crista,
+    pena ou moeda), a mão de três cartas atrás da cabeça (parece uma luva), a carta de baralho com o naipe branco (parece
+    uma bateria) e qualquer carta deitada, girada ou cortada (vira escudo).
+  - **Cada corpo tem a forma dele** (`_legend_form`), a peça grande que muda o contorno, no corpo dele:
+    | Corpo | A forma do lendário |
+    |---|---|
+    | bolota | o anel de planeta: a metade de trás atrás do corpo, a da frente por cima |
+    | bípede | o manto, dos ombros ao chão, abrindo atrás, com a barra de ouro |
+    | quadrúpede | a crina, da nuca ao meio das costas, alta perto da cabeça |
+    | ave | as asas abertas para cima e para trás, pena a pena (sobem quando ela bate) |
+    | serpente | o leque do pescoço atrás da cabeça, com as varetas em ouro |
+    | fantasma | o espírito do baralho: mais duas cartas pequenas girando embaixo, na frente e atrás |
+    | inseto | as asas são duas cartas em pé nas costas (a de lá mais escura); ele não leva a carta solta |
+    | golem | as torres de cristal nos ombros |
+    | anfíbio | a crista ondulada das costas, da nuca à cauda |
+    A coroa (5 tipos) e a cauda (3) continuam sorteadas pela semente (`legend`), com a joia (7 pedras) e o elemento:
+    dois lendários quase nunca saem iguais. Saíram as costas sorteadas (a forma ficou no lugar delas), as marcas na
+    pele (viravam confete perto do resto), a auréola da página (a carta já é o que flutua) e o topázio (no ouro da
+    raridade, a carta e as peças viravam uma mancha dourada; no lugar dele, o peridoto).
+  - **A régua do lendário** (`bichinho_folha.py --modo regua`, `folha.lendarios`): a forma própria de cada corpo se lê
+    entre os lendários (a massa sem a carta solta, contra os moldes dos lendários) em 94% a 97% por fase; ele tem de 1,5
+    a 1,6 vezes a massa do épico da mesma fase; todos trazem a carta, e nenhum quadro encosta na beira. Contra os moldes
+    do comum ele cai menos (a forma muda o contorno de propósito), então a conferência de que cada um ainda é do tipo
+    dele (o quadrúpede de quatro, a ave de bico e asa) é de olho, na folha das fases.
 - **A luz:** vem de cima e da esquerda, sempre (`petart.LIGHT_DIR`, `petVol`, `petRockCv`). A sombra fica embaixo e à
   direita. Peça com a luz do outro lado é defeito.
 - **A cor puxa o tom (hue shifting):** na sombra, a cor gira para o azul ou o roxo, e na luz para o amarelo ou o quente
@@ -137,18 +168,18 @@ marcada como **proposta**.
   | incomum | as marcas na pele (listras, manchas ou divisas, sorteadas) e as pontas das orelhas e da cauda |
   | raro | as marcas e a peça do corpo (`_raro`), na cor do corpo com a ponta na da raridade: a crista da bolota, o rabo de leão do bípede, a crina do quadrúpede, o penacho longo da ave, a barbatana da cabeça da serpente, as fitas do fantasma, as antenas de pena do inseto, os cristais do golem, as guelras do anfíbio |
   | épico | a peça do corpo, a coroa do elemento na cabeça (`_epico`: as três chamas, o leque de barbatanas, a galhada de folhas, os chifres de raio, os chifres de lua, a coroa de cristais), o enfeite do elemento no tamanho cheio, os olhos acesos e a borda roxa (o contorno do lado da luz na cor da raridade) |
-  | lendário | o conjunto sorteado pela semente (`legend`: a coroa de 5 tipos, as costas de 4, a cauda de 3 e as marcas), a borda de ouro, a joia (o enfeite e a barriga numa pedra sorteada: o rubi, a safira, a esmeralda...) e os olhos de ouro; a página põe a auréola. Dois lendários quase nunca saem iguais |
+  | lendário | o quadro de 32×32 com o corpo maior, a forma própria de cada corpo, a coroa e a cauda sorteadas (`legend`), a carta que flutua, a borda de ouro, a joia (o enfeite, a barriga e a carta numa pedra sorteada: o rubi, a safira, a esmeralda...) e os olhos de ouro (seção 1, "O lendário é maior") |
 - **A peça da raridade não enche os vãos nem engorda os lados** (19/11/2026): ela sobe do alto (a crista, a coroa, as
   asas recolhidas atrás dos ombros) ou segue um contorno que já existe (o rabo, as antenas). Os tufos dos lados faziam a
   bolota virar sapo, a gola fechava o vão dos braços do bípede, e as asas abertas faziam de todo lendário uma ave. Traço
   de um pixel sozinho para fora lê como perna de aranha: a peça é um tufo (a base de dois e a ponta de um, `_tuft`). E o
   que é padrão por cima do corpo (a pele do elemento, que foi testada) vira chuvisco a 24 pixels: um detalhe forte vale
-  mais que cinco fracos. Quem tem asas (a ave, a forma rara, o Alado) ganha as asas em ouro no lendário; os largos e
-  chatos (o anfíbio e o golem), o manto ou os orbes.
+  mais que cinco fracos. Quem tem asas (a ave, a forma rara, o Alado) ganha as asas em ouro no lendário. O lendário é a
+  exceção que muda o contorno de propósito, no quadro maior (seção 1).
 - **A régua da raridade** (`bichinho_folha.py --modo regua`, `tests/test_bichinho_folha.py`): cada estrela muda mais
-  pixels do comum (o incomum 8%, o raro 19%, o épico 33%, o lendário 47%), o corpo continua se lendo pela massa (a
-  silhueta sem os traços finos, contra os moldes do comum: de 84% a 94%), e dois lendários do mesmo corpo e elemento se
-  distinguem mais que dois comuns (72% contra 61%).
+  pixels do comum (o incomum 9%, o raro 20%, o épico 34%; o lendário, no quadro maior, 86%), o corpo continua se lendo
+  pela massa até o épico (a silhueta sem os traços finos, contra os moldes do comum: de 84% a 94%), e dois lendários do
+  mesmo corpo e elemento se distinguem mais que dois comuns (70% contra 59%). O lendário tem a régua dele (seção 1).
 - **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha.
 - **O equipamento aparece pela raridade do item** (o dono, 19/11/2026: "o que precisa ser perceptível são itens de
   raridade maior e eles precisam ter um visual mais único, mas vai haver momento onde vão tá com todos slot com essa
@@ -385,7 +416,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    - ~~A Ficha não tem o retrato dele~~ (resolvido em 18/11/2026, o dono: "na parte da ficha ter uma imagem maior dele
      pra poder ver os detalhes, hoje mal dá pra entender"): o retrato (`petPortraitHtml`, `.petportrait`) abre a Ficha.
      É o idle com o que a cena põe em volta (a sombra, o rastro comprado, as faíscas do brilhante, os pontinhos do item
-     épico ou lendário, a faísca do raro e a auréola do lendário), recortado no que foi pintado (o filhote baixinho
+     épico ou lendário e a faísca do raro; a carta do lendário já vem no desenho), recortado no que foi pintado (o filhote baixinho
      também enche o retrato) e aumentado um número inteiro de vezes, até 204 px no celular, 170 px no estreito e 240 px
      no computador, ao lado do hexágono. Os dois quadros do idle trocam no ritmo de respirar dele; com "reduzir
      movimento", fica parado no primeiro.
@@ -468,6 +499,14 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     borda fundida de noite), mas o que ela media quase não se vê na tela de quem joga. A lição está na seção 10.
 17. ~~**Sprites que encostam na borda.**~~ **Resolvido em 19/11/2026**, junto com o item 3 (nenhum quadro encosta).
 18. ~~**`petart._fantasma` está escrito duas vezes.**~~ **Resolvido em 19/11/2026**: ficou só o fantasma novo.
+21. **A miniatura do lendário nas listas não tem escala inteira.** A casa da lista tem 48 px (o 24 em 2 vezes); o
+    lendário entra recortado no que foi pintado (`petImg`, uns 26 a 30 pixels) e fica entre 1,6 e 1,85 vezes, com os
+    pixels de tamanhos um pouco diferentes (no celular de tela 3x quase não se vê; no computador, sim). A barra do foco
+    (36 px) já fazia isso com o de 24. A correção é a casa de 64 px para o lendário na lista (o desenho em 2 vezes, que
+    passa um pouco da casa dos outros).
+22. **O ouro do lendário some no corpo amarelo.** No de raio (o corpo amarelo), as asas, a crina e a borda em ouro se
+    misturam com o corpo; a carta e o leque, na cor da joia, ainda se leem. A correção barata é o contorno de dentro
+    mais escuro nas peças de ouro quando o corpo é quente; a cara, a peça na cor da joia no lugar do ouro.
 19. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
 
 ## 10. Como esta bíblia se mantém

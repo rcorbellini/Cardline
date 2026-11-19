@@ -1087,7 +1087,8 @@ const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did
               disc: undefined, name: null, busy: false, wantFight: null, menu: null, solo: store.get('petsolo', false), pick: null,
               actors: new Map(), ground: null, layout: null };
 const PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes)
-const PET_S = 24;  // o bichinho é um quadro de 24×24 (petart.py)
+const PET_S = 24;  // o bichinho é um quadro de 24×24 (petart.py); o lendário, de 32×32, fica em pé no mesmo chão e no mesmo meio
+const petShadowR = frame => 7 + (frame[0].length - PET_S) / 4;  // a sombra do maior é maior
 const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   z: ['####', '..#.', '.#..', '####'], zs: ['###', '.#.', '###'],
   heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
@@ -1151,8 +1152,8 @@ function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0) {
     petPaint(cv.getContext('2d'), frame, palette, 0, 0);
     byPal.set(key, cv);
   }
-  x = Math.round(x); y = Math.round(y);
-  const h = rows || cv.height;
+  x = Math.round(x) - (cv.width - PET_S) / 2; y = Math.round(y) - (cv.height - PET_S);  // (x, y) é o alto do quadro de 24
+  const h = rows ? rows + cv.height - PET_S : cv.height;
   if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, x, y, cv.width, h); return; }
   ctx.save(); ctx.translate(x + cv.width, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, cv.width, h); ctx.restore();
 }
@@ -1177,9 +1178,16 @@ function petBalloon(c, glyph, cx, top, W, color = '#1d2027') {  // o balão bran
 }
 const petUrls = new Map();
 function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como imagem, para as linhas de lista
-  const frame = Array.isArray(sprite.frames) ? sprite.frames[0] : sprite.frames.idle[0];
+  let frame = Array.isArray(sprite.frames) ? sprite.frames[0] : sprite.frames.idle[0];
   const key = sprite.palette.join() + frame.join('');
   if (!petUrls.has(key)) {
+    if (frame.length > PET_S) {  // o lendário (32×32): recortado no que foi pintado, num quadrado, ele enche a casa da lista
+      const rows = frame.map((row, r) => /[^.]/.test(row) ? r : -1).filter(r => r >= 0);
+      const cols = [...frame[0]].map((_, c) => frame.some(row => row[c] !== '.') ? c : -1).filter(c => c >= 0);
+      const n = Math.max(PET_S, rows.at(-1) - rows[0] + 1, cols.at(-1) - cols[0] + 1) + 2;
+      const l = Math.max(0, Math.round((cols[0] + cols.at(-1) + 1 - n) / 2)), t = Math.max(0, rows.at(-1) + 2 - n);
+      frame = Array.from({ length: n }, (_, r) => (frame[t + r] || '').slice(l, l + n).padEnd(n, '.'));
+    }
     const cv = document.createElement('canvas');
     cv.width = frame[0].length; cv.height = frame.length;
     petPaint(cv.getContext('2d'), frame, sprite.palette, 0, 0);
@@ -1191,7 +1199,7 @@ function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como
 // brilhante, o item épico ou lendário e a raridade), nos dois quadros do idle lado a lado. O quadro é recortado no que foi
 // pintado (o filhote baixinho também enche o retrato), e a página aumenta um número inteiro de vezes (--z, pela largura da
 // tela) e troca os quadros no ritmo de respirar dele; com "reduzir movimento", fica no primeiro.
-const PET_PORT = { w: 40, h: 36, x: 8, y: 8, pad: 1, box: [204, 170, 240] };  // a área de pintar e o maior lado do retrato: no celular, no estreito e no computador
+const PET_PORT = { w: 44, h: 44, x: 10, y: 16, pad: 1, box: [204, 170, 240] };  // a área de pintar e o maior lado do retrato: no celular, no estreito e no computador
 function petPortraitUrl(sprite) {
   const frames = (Array.isArray(sprite.frames) ? sprite.frames : sprite.frames.idle).slice(0, 2), n = frames.length;
   const key = 'port' + sprite.palette.join() + frames.flat().join('') + sprite.rarity + sprite.shiny + sprite.aura + sprite.trail;
@@ -1202,10 +1210,10 @@ function petPortraitUrl(sprite) {
     const c = cv.getContext('2d');
     frames.forEach((f, i) => {
       const x = x0 + i * W, k = i * 8 + 2;
-      c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, 7, 1); c.globalAlpha = 1;
+      c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, petShadowR(f), 1); c.globalAlpha = 1;
       const trail = PET_TRAIL_FX[sprite.trail];
       if (trail) [[10, -3], [6, 1], [2, 5]].forEach(([age, dx]) => { c.globalAlpha = Math.max(.25, 1 - age / 14); trail(c, x + dx, y + 20, age + i); c.globalAlpha = 1; });
-      petPaint(c, f, sprite.palette, x, y);
+      petPaint(c, f, sprite.palette, x - (f[0].length - PET_S) / 2, y - (f.length - PET_S));
       if (sprite.shiny) petShine(c, x, y, i ? 5 : 1);
       if (sprite.aura) petAura(c, x, top, sprite.aura, k + 3);
       PET_RARITY_FX[sprite.rarity]?.(c, x, y, top, k);
@@ -3378,7 +3386,7 @@ const petArc = (k, n, h) => -Math.round(Math.abs(Math.sin(k / n * Math.PI)) * h)
 const PET_TOPS = new WeakMap();
 function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
   const f = sprite.frames.idle?.[0] || Object.values(sprite.frames)[0][0];
-  if (!PET_TOPS.has(f)) PET_TOPS.set(f, Math.max(0, f.findIndex(row => /[^.]/.test(row))));
+  if (!PET_TOPS.has(f)) PET_TOPS.set(f, Math.max(0, f.findIndex(row => /[^.]/.test(row))) - (f.length - PET_S));  // contado do alto do quadro de 24
   return PET_TOPS.get(f);
 }
 const PET_DRILL_FX = {  // o exercício de cada força no canto dela do campo: (x, y) é o alto do quadro dele; f, para onde ele olha
@@ -4533,7 +4541,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       if (a.me && !mod.hide) hero = { x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip };
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
-        c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
+        c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
@@ -4622,10 +4630,7 @@ const PET_RARITY_FX = {  // a raridade em volta dele (o corpo já mostra as marc
     petPx(c, '#c4e0ff', x + at[0] - r, top + at[1], 2 * r + 1, 1); petPx(c, '#c4e0ff', x + at[0], top + at[1] - r, 1, 2 * r + 1); petPx(c, '#ffffff', x + at[0], top + at[1]);
   },
   epico(c, x, y, top, k) { petAura(c, x, top, '#c88cf5', k); },
-  lendario(c, x, y, top, k) {  // a auréola dourada, boiando em cima da cabeça, e os pontinhos de ouro
-    const hy = top - 5 + ((k >> 3) % 2);
-    petPx(c, '#7a4e00', x + 8, hy + 2, 8, 1); petPx(c, '#f2b632', x + 7, hy + 1, 1, 1); petPx(c, '#f2b632', x + 16, hy + 1, 1, 1);
-    petPx(c, '#fff4c4', x + 8, hy, 8, 1); petPx(c, '#ffffff', x + 9 + (k >> 2) % 6, hy, 1, 1);
+  lendario(c, x, y, top, k) {  // os pontinhos de ouro subindo; a auréola saiu (19/11/2026): a carta que flutua é a marca dele
     petAura(c, x, top, '#f6c64a', k + 7);
   },
 };
@@ -7076,7 +7081,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
       const frames = x.sprite.frames[pose] || x.sprite.frames.idle, frame = frames[(tick >> 1) % frames.length];
       const hop = won && !calmMotion() ? -((tick >> 1) % 2) * 2 : 0, sx = fx - 12, sy = fy - PET_S + hop, top = sy + petTopRow(x.sprite);
       things.push({ y: fy, draw: () => {
-        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, 7, 1);
+        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, petShadowR(frame), 1);
         c.globalAlpha = down && !over ? .45 : 1;
         petBlit(c, frame, x.sprite.palette, sx, sy, flip);
         c.globalAlpha = 1;

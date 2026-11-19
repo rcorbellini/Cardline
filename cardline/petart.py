@@ -48,9 +48,12 @@ import math
 import random
 from collections import deque
 
-SIZE = 24
-CX = 12  # o eixo do espelho: entre as colunas 11 e 12
-FLOOR = 22  # a última linha do corpo (os pés); a de baixo fica para o contorno
+SIZE = globals().get("_SIZE", 24)  # o quadro: 24×24; o do lendário, 32×32, é este módulo carregado de novo (`_grand`)
+CX = SIZE // 2  # o eixo do espelho: entre as colunas 11 e 12 (no quadro de 24)
+FLOOR = SIZE - 2  # a última linha do corpo (os pés); a de baixo fica para o contorno
+GRAND = SIZE > 24  # o quadro do lendário (19/11/2026: "faz o lendário"), com o pixel nativo, nunca ampliado
+ZOOM = 1.2 if GRAND else 1.0  # o corpo do lendário é maior que o dos outros na mesma fase, e sobra quadro para as cartas
+GRAND_SIZE = 32
 EMPTY = "."
 # a paleta: um caractere por cor, em base 36
 LINE, DEEP, SHADE, BASE, LIGHT, SHINE = "1", "2", "3", "4", "5", "6"
@@ -69,7 +72,8 @@ RARITY_TIER = {"comum": 0, "incomum": 1, "raro": 2, "epico": 3, "lendario": 4}
 # a cor de cada raridade (as mesmas da revelação do ovo): as marcas dela e os olhos acesos do épico e do lendário
 GLOWS = {"incomum": ("#3fb24a", "#b8f0b0"), "raro": ("#3a8ee6", "#c4e0ff"), "epico": ("#a855e8", "#ead2ff"),
          "lendario": ("#f2b632", "#fff4c4")}
-JEWELS = (350, 205, 145, 280, 40, 175, 320)  # o rubi, a safira, a esmeralda, a ametista, o topázio, a água-marinha, o rosa
+JEWELS = (350, 205, 145, 280, 95, 175, 320)  # o rubi, a safira, a esmeralda, a ametista, o peridoto, a água-marinha, o rosa (o topázio
+# saiu em 19/11/2026: no ouro do lendário, a carta e as peças dele viravam uma mancha dourada)
 GLOW_DARK = {"incomum": "#1f6e2c", "raro": "#1d4f9c", "epico": "#5e2296", "lendario": "#9a6410"}  # o escuro de cada uma
 ODD_EYES = ("#e8a020", "#3a8ee6", "#3cb86a", "#d84a4a")  # a cor do olho diferente
 MEDALS = {"bronze": ("#6e3a14", "#c27a3a", "#f2b47c"), "prata": ("#4a5260", "#a8b4c2", "#f2f7fc"),
@@ -403,7 +407,7 @@ def _profile(g: dict, height: int, width: float) -> list[int]:
     return rows
 
 
-ROOM = 7  # as linhas livres em cima do corpo mais alto: a chama de 5 do enfeite, o contorno e a linha vazia da beira
+ROOM = 10 if GRAND else 7  # as linhas livres em cima do corpo mais alto: a chama de 5 do enfeite, o contorno e a linha vazia da beira
 WIDE = CX - 3  # a meia largura máxima de um corpo: o contorno e a linha vazia da beira cabem dos lados
 
 
@@ -457,7 +461,7 @@ def _bolota(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple)
 def _bipede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
     """O boneco de três quartos: a cabeça grande virada para a frente, com o focinho; o corpo estreito; o braço de lá
     atrás e o de cá na frente; as pernas com o vão, o pé de cá apontando para a frente."""
-    baby = s < .7
+    baby = s / ZOOM < .7
     height = min(FLOOR + 1 - ROOM, round((15 + 4 * g["tall"] + ("vida" in forms)) * s + baby)) - squash
     legs = max(3 if baby else 2, round((3.6 + 2.2 * g["leg"]) * s))
     hry = max(2.6, (3.5 + .9 * g["head"]) * s)
@@ -496,7 +500,7 @@ def _quadrupede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tu
     while legs > 3 and head_top(legs) < ROOM:  # o mais alto encurta as patas: o enfeite cabe em cima
         legs -= 1
     bcy = FLOOR + 1 - legs - bry + .4
-    w = 2 if s >= .8 else 1
+    w = 2 if s / ZOOM >= .8 else 1
     back = round(CX - .5 - brx * .7)
     _legs34(sh, [back, back + w + 1], w, round(bcy), step)  # as de trás e as da frente: o espelho das de trás
     sh.oval(bcy, CX - .5, bry, brx, "C")
@@ -522,7 +526,7 @@ def _ave(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple, fl
     _legs34(sh, [leg], 1, FLOOR + 1 - legs, step, near="H")
     sh.set(FLOOR, SIZE - leg, "S", "H")  # os dedos, para a frente
     sh.set(FLOOR, leg + 1, "S", "Q")
-    big = s >= .85
+    big = s / ZOOM >= .85
     tail_r, tail_c = round(bcy + bry * .15), round(bx - brx)
     for k in range(4 + big + ("velocidade" in forms)):  # as penas da cauda, para trás e para cima
         sh.set(tail_r - k // 2, tail_c - k, "S", "W")
@@ -550,7 +554,7 @@ def _ave(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple, fl
     top = round(hcy - hr)
     heights = ((2, 3), (3, 4), (2, 4))[g["crest"]]
     for dc, hgt in zip((-1, 0), heights):  # a crista
-        for k in range(max(1, hgt - (s < .7))):
+        for k in range(max(1, hgt - (s / ZOOM < .7))):
             sh.set(top - 1 - k, round(hx) + dc - (k >= 2), "S", "A")
     eye = round(hcy - .3)
     return {"head": (top, max(2, round(hr * .6)), hx), "eye": (eye, 1), "cx": hx + hr * .25, "turn": True, "mouth": None,
@@ -567,9 +571,9 @@ def _serpente(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tupl
     c1y = FLOOR + .6 - cry
     sh.oval(c1y, CX - .5, cry, crx, "C")  # a rodilha
     sh.oval(c1y - cry * 1.1, CX - 1.5, cry * .85, crx * .6, "B")
-    for k in range(2 + (s >= .85)):  # a ponta da cauda, atrás, subindo
+    for k in range(2 + (s / ZOOM >= .85)):  # a ponta da cauda, atrás, subindo
         sh.set(round(c1y) - 1 - k, round(CX - .5 - crx) + 1 + (k > 0), "S", "L")
-    height = min(FLOOR + 1 - ROOM, round((16 + 4 * g["tall"] + ("vida" in forms)) * max(s, .8))) - squash
+    height = min(FLOOR + 1 - ROOM, round((16 + 4 * g["tall"] + ("vida" in forms)) * max(s, .8 * ZOOM))) - squash
     top = FLOOR + 1 - height
     hrx, hry = max(3.0, (3.4 + 1.0 * g["head"]) * s), max(2.2, (2.6 + .7 * g["head"]) * s)
     hcy, base = top + hry, round(c1y - cry * 1.4)
@@ -705,10 +709,10 @@ def _anfibio(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple
     """O anfíbio de três quartos: agachado, a cabeça larga na frente com a boca comprida, os calombos dos olhos em cima
     (o de lá mais baixo), a coxa dobrada atrás e a pata da frente."""
     brx = min(WIDE - .5, max(4.6, (6.8 + 1.8 * g["wide"] + ("forca" in forms)) * s))
-    bry = max(2.4, brx * ((.6 if s < .7 else .52) + .1 * g["tall"]) + .5 * ("vida" in forms) * s) - squash * .7
+    bry = max(2.4, brx * ((.6 if s / ZOOM < .7 else .52) + .1 * g["tall"]) + .5 * ("vida" in forms) * s) - squash * .7
     bcy = FLOOR + .6 - bry - (1 if step else 0)
     foot = round(CX - .5 - brx * .55)
-    sh.oval(FLOOR - 1.4, CX - .5 - brx * .55, 2.0 * max(s, .7), 2.4 * max(s, .7), "C")  # a coxa dobrada, atrás
+    sh.oval(FLOOR - 1.4, CX - .5 - brx * .55, 2.0 * max(s, .7 * ZOOM), 2.4 * max(s, .7 * ZOOM), "C")  # a coxa dobrada, atrás
     _legs34(sh, [foot - 1], 3, FLOOR, 0)  # os pés: o de trás comprido e o da frente (o espelho)
     sh.oval(bcy, CX - .5, bry, brx, "B")
     sh.oval(bcy + bry * .45, CX - .5 + brx * .15, bry * .5, brx * .7, "B", "P")
@@ -741,7 +745,7 @@ def _ears(sh: _Sheet, g: dict, at: dict, body: str, s: float) -> str:
     cx = round(hx)
     sh = _Axis(sh, cx)  # o espelho em volta da cabeça
     col = cx - max(2, half)
-    big = s >= .85
+    big = s / ZOOM >= .85
     if ears == "ponta":
         sh.set(top - 1, col, "S", mirror=True)
         sh.set(top - 1, col + 1, "S", "P", mirror=True)
@@ -782,8 +786,8 @@ def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float
     top, half, cx = at["head"]
     cx = round(cx)
     center = ears not in ("topete", "barbatana", "antena") and body not in ("ave", "inseto")
-    big = s >= .85 or grand
-    baby = s < .7 and not grand  # no filhote o enfeite é um broto pequeno, que cresce com as fases: não engole a forma do corpo
+    big = s / ZOOM >= .85 or grand
+    baby = s / ZOOM < .7 and not grand  # no filhote o enfeite é um broto pequeno, que cresce com as fases: não engole a forma do corpo
     if element == "brasa" and center and baby:  # a chama pequena
         for dc, hgt in ((-1, 1), (0, 2)):
             for k in range(hgt):
@@ -863,7 +867,7 @@ def _tail(sh: _Sheet, kind: str, at: dict, s: float) -> None:
     if at.get("tail") is None or kind == "nenhuma":
         return
     r, c = at["tail"]
-    big = s >= .85
+    big = s / ZOOM >= .85
     d = at.get("tail_dir", 1)  # para trás: em três quartos, à esquerda
     reach = {"toco": 2, "longa": 4, "chama": 5, "tufo": 5, "espiral": 3}.get(kind, 4)
     c = min(c, SIZE - 3 - reach) if d > 0 else max(c, 2 + reach)  # o rabo encolhe antes da beira
@@ -948,7 +952,7 @@ def _forms_marks(sh: _Sheet, forms: tuple, style: str | None, g: dict, at: dict,
     if "velocidade" in forms and body not in ("ave", "inseto"):  # as asas nas costas
         r, out = at["side"]
         r -= 2
-        for i in range(2 + (s >= .85)):
+        for i in range(2 + (s / ZOOM >= .85)):
             for k in range(3 - i):
                 if not sh.filled(r - k - i, out - i):
                     sh.set(r - k - i, out - i, "S", "W", mirror=True)
@@ -1350,7 +1354,7 @@ def _gear_epico(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float
     eye, gap = at["eye"]
     gap = at.get("gap", gap)
     ew, eh = at.get("eye_w", 2), at.get("eye_h", 2)
-    big = s >= .85
+    big = s / ZOOM >= .85
     mir = lambda c: 2 * cx - 1 - c  # noqa: E731 - o espelho em volta do centro da cabeça
     if kind == "elmo":  # (19/11/2026: só o alto da cabeça, até duas linhas abaixo do topo; antes ia até os olhos e
         # cobria a cabeça inteira, com as proteções do rosto: o equipamento completo pintava mais da metade do bichinho)
@@ -1607,7 +1611,7 @@ def _raro(sh: _Sheet, body: str, at: dict, s: float) -> None:
     segue um contorno que já existe, e nunca enche os vãos nem engorda os lados: a forma é o que diz o corpo (os tufos
     dos lados faziam a bolota virar sapo, e a gola fechava o vão dos braços do bípede)."""
     top, half, hx = at["head"]
-    big = s >= .85
+    big = s / ZOOM >= .85
     m = round(hx)
     if body == "bolota":  # a crista de espinhos no alto da bola
         for dc in (-3, -1, 1, 3)[:4 if big else 3]:
@@ -1693,25 +1697,177 @@ def _epico(sh: _Sheet, element: str, at: dict, s: float, seed: int) -> None:
 
 
 LEGEND_CROWNS = ("pontas", "chifres", "galhada", "espiras", "estrela")
-LEGEND_BACKS = ("asas", "morcego", "manto", "orbes")
 LEGEND_TAILS = ("cometa", "dupla", "leque")
 
 
 def legend(seed: int) -> dict:
-    """O conjunto do lendário, sorteado pela semente: a coroa, as costas, a cauda e as marcas (centenas de combinações:
-    dois lendários quase nunca saem iguais)."""
+    """O conjunto do lendário, sorteado pela semente: a coroa e a cauda. Com a joia (sete), o elemento e a forma de cada
+    corpo, dois lendários quase nunca saem iguais."""
     rng = random.Random(seed ^ 0x1E6E7D)
-    return {"crown": rng.choice(LEGEND_CROWNS), "back": rng.choice(LEGEND_BACKS), "tail": rng.choice(LEGEND_TAILS),
-            "marks": rng.randrange(3)}
+    return {"crown": rng.choice(LEGEND_CROWNS), "tail": rng.choice(LEGEND_TAILS)}
+
+
+def _inner(r: int, c: int) -> bool:
+    """Dentro do quadro, fora da beira (as duas linhas e colunas do contorno e da beira vazia)."""
+    return 2 <= r < SIZE - 1 and 2 <= c < SIZE - 2
+
+
+def _back(sh: _Sheet, r: int, c: int, ramp: str, front: bool = False) -> None:
+    """Uma peça do lendário: atrás do corpo (só no vazio) ou, com `front`, por cima."""
+    if _inner(r, c) and (front or not sh.filled(r, c)):
+        sh.set(r, c, "S", ramp)
+
+
+def _span(sh: _Sheet, r: int) -> tuple[int, int] | None:
+    """A primeira e a última coluna do corpo (o tronco e a cabeça) na linha `r`."""
+    cols = [c for c in range(SIZE) if 0 <= r < SIZE and sh.part[r][c] in ("B", "C")]
+    return (min(cols), max(cols)) if cols else None
+
+
+def _box(sh: _Sheet) -> tuple[int, int, int, int]:
+    """O retângulo do corpo: a linha de cima, a de baixo, a coluna da esquerda e a da direita."""
+    rows = [r for r in range(SIZE) if _span(sh, r)]
+    cols = [c for c in range(SIZE) if any(sh.part[r][c] in ("B", "C") for r in range(SIZE))]
+    return min(rows), max(rows), min(cols), max(cols)
+
+
+def _card(sh: _Sheet, top: int, left: int, h: int, w: int, far: bool = False) -> None:
+    """A carta (19/11/2026), a marca do lendário: a borda de ouro claro com os cantos redondos, a janela da arte na cor
+    da joia (com o brilho no canto) e a caixa do texto em ouro. Em pé e inteira: deitada ou cortada, ela vira escudo.
+    `far` é a de trás, um tom mais escura (as asas do inseto)."""
+    for i in range(h):
+        for j in range(w):
+            r, c = top + i, left + j
+            if (i in (0, h - 1) and j in (0, w - 1)) or not _inner(r, c):
+                continue
+            edge = i in (0, h - 1) or j in (0, w - 1)
+            if far:
+                sh.mark(r, c, GLOW if edge else ACC_D if i <= h * .58 else GLOW_D, over=True)
+            else:
+                sh.mark(r, c, GLOW_L if edge else ACC_L if (i, j) == (1, 1) else ACC if i <= h * .58 else GLOW, over=True)
+
+
+def _card_size(k: float) -> tuple[int, int]:
+    """A altura e a largura da carta pela fase (k: 0,62 o filhote, 1 o veterano)."""
+    return (8, 5) if k >= .85 else (7, 5) if k >= .7 else (6, 4)
+
+
+def _legend_card(sh: _Sheet, at: dict, frame: int, k: float) -> None:
+    """A carta que flutua atrás da cabeça, no vão mais perto dela (nunca na frente do rosto), subindo e descendo."""
+    h, w = _card_size(k)
+    top, half, hx = at["head"]
+    tr, tc = top + 1, round(hx) - half - w - 3
+
+    def free(r: int, c: int, pad: int) -> bool:  # a carta dentro do quadro, e ela e a folga em volta, no vazio
+        for rr in range(r - pad, r + h + pad):
+            for cc in range(c - pad, c + w + pad):
+                if (r <= rr < r + h and c <= cc < c + w and not _inner(rr, cc)) or sh.filled(rr, cc):
+                    return False
+        return True
+    for pad in (3, 2, 1):  # solta: com o vão de um pixel entre o contorno dela e o do corpo, quando cabe
+        spots = [(abs(r - tr) + abs(c - tc) * 1.3, r, c) for r in range(3, FLOOR - h) for c in range(3, round(hx) - w)
+                 if free(r, c, pad)]
+        if spots:
+            break
+    _, r, c = min(spots) if spots else (0, max(3, tr - h // 2), max(3, tc))
+    _card(sh, r - frame % 2, c, h, w)
+
+
+def _legend_form(sh: _Sheet, body: str, at: dict, s: float, frame: int) -> None:
+    """A forma própria de cada corpo no lendário (19/11/2026): a peça grande que muda o contorno dele, no corpo dele."""
+    top, half, hx = at["head"]
+    k = s / ZOOM  # a fase: de 0,62 (o filhote) a 1 (o veterano)
+    t, b, l, rgt = _box(sh)
+    up = frame % 2
+    if body == "bolota":  # o anel de planeta: a metade de trás atrás do corpo, a da frente por cima
+        cy, rx, ry, cx = (t + b) / 2 + 1, (rgt - l) / 2 + 3.5, 2.2, (l + rgt + 1) / 2
+        for n in range(160):
+            a = 2 * math.pi * n / 160
+            _back(sh, round(cy + ry * math.sin(a) - .5 + .25 * math.cos(a)), round(cx + rx * math.cos(a) - .5), "R",
+                  front=math.sin(a) > 0)
+    elif body == "bipede":  # o manto: dos ombros ao chão, atrás, abrindo; a barra em ouro
+        n = at["neck"]
+        for r in range(n, FLOOR + 1):
+            sp = _span(sh, r) or _span(sh, r - 1)
+            if not sp:
+                continue
+            flare = 2 + round((3 + 3 * k) * ((r - n) / max(1, FLOOR - n)) ** .7)
+            for c in range(sp[0] - flare, sp[0] + 1):
+                if _inner(r, c) and not sh.filled(r, c):
+                    sh.mark(r, c, GLOW if c == sp[0] - flare else ACC if (c + r) % 3 else ACC_D, over=True)
+            if r > n + 2 and _inner(r, sp[1] + 1) and not sh.filled(r, sp[1] + 1):
+                sh.mark(r, sp[1] + 1, ACC_D, over=True)  # a beira do manto do outro lado
+    elif body == "quadrupede":  # a crina: da nuca ao meio das costas, alta perto da cabeça
+        c_head, c_end = round(hx) - half, round(l + (rgt - l) * .35)
+        for c in range(c_end, c_head + 2):
+            top_c = _top_of(sh, c)
+            if top_c is None:
+                continue
+            u = (c - c_end) / max(1, c_head + 1 - c_end)
+            hgt = round(1 + (3 + 2 * k) * u ** 1.2)
+            for i in range(1, hgt + 1):
+                _back(sh, top_c - i, c, "R" if i == hgt and u > .3 else "A")
+            if u > .5 and c % 2 == 0:
+                _back(sh, top_c - hgt - 1, c - 1, "R")
+    elif body == "ave":  # as asas abertas, para cima e para trás (batendo, sobem): penas de dois pixels, a borda clara
+        r0, c0 = at["side"][0] - 1, CX - 1
+        for dc, front, base in ((-2, False, -10), (1, True, -2)):
+            for f in range(4 if k >= .85 else 3):
+                ang = math.radians(base - 28 - f * 20 - 10 * up)
+                ln = (4 + 3.5 * k) * (1.0 - .12 * abs(f - 1))
+                for i in range(round(ln) + 1):
+                    rr, cc = r0 - math.cos(ang) * i, c0 + dc + math.sin(ang) * i
+                    for th, col in ((0, GLOW_L if i > 1 else GLOW), (1, GLOW if i < ln - 1 else None)):
+                        R, C = round(rr + th * .9), round(cc + th * .45)
+                        if col and _inner(R, C) and (front or not sh.filled(R, C)):
+                            sh.mark(R, C, col if front else (GLOW if col == GLOW_L else GLOW_D), over=True)
+    elif body == "serpente":  # o leque do pescoço, atrás da cabeça, com as varetas em ouro
+        cy, cx, rad = top + 3.5, round(hx) - half, 4 + 2.5 * k
+        for r in range(int(cy - rad) - 1, int(cy + rad) + 2):
+            for c in range(int(cx - rad) - 1, int(cx) + 1):
+                d = math.hypot(r + .5 - cy, c + .5 - cx)
+                if d <= rad and c + .5 <= cx:
+                    ang = math.degrees(math.atan2(r + .5 - cy, cx - c - .5))
+                    _back(sh, r, c, "R" if abs((ang + 90) % 30 - 15) < 4 or d > rad - 1 else "A")
+    elif body == "fantasma":  # o espírito do baralho: mais duas cartas, que giram em volta dele, embaixo (a da frente e
+        # a de trás trocam de altura a cada quadro); a carta grande, em cima, já tem o lugar dela
+        mid = round(t + (b - t) * .62)
+        for n, (c, dr) in enumerate(((rgt + 2, 0), (l - 5, -2))):
+            _card(sh, mid + dr + (up if n == 0 else -up), c, 6, 4)
+    elif body == "inseto":  # as asas são duas cartas, em pé nas costas: a de lá mais escura, a de cá na frente (batendo,
+        # sobem um pixel). O inseto lendário não precisa da carta solta: ele voa com elas
+        h, w = _card_size(k)
+        c0 = round(l + (rgt - l) * .3)
+        _card(sh, t - h + 2 - up, c0 - 2, h, w, far=True)
+        _card(sh, t - h + 3 - up, c0 + 1, h, w)
+    elif body == "golem":  # as torres de cristal nos ombros, pontudas
+        for c0, hts in ((l + 1, (4, 6)), (rgt - 2, (5, 3))):
+            for j, hgt in enumerate(hts):
+                hgt = round(hgt * (.7 + .4 * k))
+                for i in range(hgt):
+                    _back(sh, t - 1 - i, c0 + j * 2, "A")
+                    _back(sh, t - 1 - i, c0 + j * 2 + 1, "A" if i < hgt - 1 else "R")
+                _back(sh, t - 1 - hgt, c0 + j * 2, "R")
+    elif body == "anfibio":  # a crista ondulada das costas, como a do tritão, da nuca à cauda
+        c_head = round(hx) - 1
+        for c in range(l + 2, c_head + 1):
+            top_c = _top_of(sh, c)
+            if top_c is None:
+                continue
+            u = (c - l - 2) / max(1, c_head - l - 2)
+            hgt = max(1, round((1.5 + 1.5 * k) * (.6 + .4 * math.sin(u * math.pi * 2.5 + .8)) * (.5 + .7 * u)))
+            for i in range(1, hgt + 1):
+                _back(sh, top_c - i, c, "R" if i == hgt else "A")
 
 
 def _lendario(sh: _Sheet, seed: int, body: str, at: dict, s: float, rare: str, forms: tuple, frame: int) -> None:
-    """O conjunto do lendário (19/11/2026), em ouro: a coroa, as costas, a cauda e as marcas, cada um sorteado."""
+    """O lendário (19/11/2026: "faz o lendário"), no quadro de 32×32 e com o corpo maior: a forma própria de cada corpo
+    (`_legend_form`), a coroa e a cauda sorteadas pela semente (`legend`), as asas em ouro e a carta que flutua atrás da
+    cabeça, a marca do cardline. Sem as marcas na pele: perto do resto, elas viravam confete."""
     pick = legend(seed)
     top, half, hx = at["head"]
-    big = s >= .85
+    big = s / ZOOM >= .85
     m = round(hx)
-    _marks(sh, at, (0, 2, 0)[pick["marks"]], "A")  # as marcas na cor da joia dele; o ouro fica na coroa, nas costas e na borda
     crown = pick["crown"]
     if crown == "pontas":  # a coroa de cinco pontas, em cima da cabeça
         for dc, hgt in ((-3, 1), (-1, 2), (1, 2), (3, 1)):
@@ -1742,29 +1898,9 @@ def _lendario(sh: _Sheet, seed: int, body: str, at: dict, s: float, rare: str, f
             for c in range(SIZE):
                 if sh.ramp[rr][c] == "W":
                     sh.ramp[rr][c] = "R"
-    back = pick["back"] if not (winged and pick["back"] in ("asas", "morcego")) else "orbes"
-    if body in ("anfibio", "golem") and back in ("asas", "morcego"):  # os largos e chatos: asas nos ombros fazem um bloco
-        back = "manto" if back == "asas" else "orbes"
-    r, out = at["side"]
-    if back in ("asas", "morcego"):  # as asas recolhidas: sobem atrás dos ombros (de anjo, de morcego), sem abrir para os
-        # lados: a forma do corpo continua a dele (19/11/2026: as abertas faziam de todo lendário uma ave)
-        n = at["neck"]
-        base = _edge(sh, n + 1)
-        for k, hgt in enumerate((5, 6, 4) if back == "asas" else (6, 4, 5)):
-            end = _trace(sh, n + 1 - k // 2, base + 1 - k, ((-1, 0),) * (hgt - 1), "R" if back == "asas" or k != 1 else "W", mirror=True)
-            if back == "asas":
-                _trace(sh, end[0], end[1], ((-1, -1),), mirror=True)
-    elif back == "manto":  # o manto de luz, atrás do corpo: aparece um pixel de cada lado e abre embaixo
-        n = at["neck"]
-        for rr in range(n, FLOOR):
-            _trace(sh, rr, _edge(sh, rr), ((0, -1),) if rr >= FLOOR - 3 else ())
-    else:  # os orbes: três esferas de luz em volta, que sobem e descem
-        bob = frame % 2
-        for rr, cc in ((top + 1 - bob, m - max(2, half) - 3), (at["chest"] + bob, _edge(sh, at["chest"]) - 1)):
-            for dr, dc in ((0, 0), (0, 1), (1, 0), (1, 1)):
-                _trace(sh, rr + dr, cc + dc, (), mirror=True, cx=hx)
-            if 2 <= rr < SIZE and 2 <= cc < SIZE - 2:
-                sh.mark(rr, cc, GLOW_L, mirror=True, over=True)
+    if body == "fantasma":  # a carta grande acha o lugar dela antes das que giram: assim ela não pula de um quadro ao outro
+        _legend_card(sh, at, frame, s / ZOOM)
+    _legend_form(sh, body, at, s, frame)
     if at.get("tail") and rare != "cauda_peixe":
         tr, tc = at["tail"]
         tail = pick["tail"]
@@ -1780,6 +1916,8 @@ def _lendario(sh: _Sheet, seed: int, body: str, at: dict, s: float, rare: str, f
         else:  # o leque de penas
             for dr in (-2, -1, 0, 1):
                 _trace(sh, tr, tc + d, fl(((dr // 2, 1), (dr, 1)) if dr else ((0, 1), (0, 1))))
+    if body not in ("fantasma", "inseto"):
+        _legend_card(sh, at, frame, s / ZOOM)
 
 
 def _rarity(sh: _Sheet, tier: int, at: dict, body: str = "bolota", element: str = "brasa", seed: int = 0,
@@ -2174,7 +2312,7 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     g = _genes(seed)
     q, life = _parse(quirks), _parse(marks)
     side = q.get("side", 0) if q.get("side") in (0, 1) else 0  # o lado do jeito: 0 a esquerda, 1 a direita
-    s = STAGE_SCALE[stage]
+    s = STAGE_SCALE[stage] * ZOOM
     age = OLDER[stage]
     squash = 1 if (pose in ("idle", "sleep", "eat") and index == 1) or pose == "guard" else 0
     step = (1 if index == 0 else -1) if pose == "walk" else 0
@@ -2249,7 +2387,9 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
 def frame(seed: int, element: str, stage: str, form: str | None, pose: str, index: int = 0, style: str | None = None,
           form2: str | None = None, body: str | None = None, gear: tuple | None = None, rarity: str = "comum",
           quirks: dict | None = None, marks: dict | None = None) -> list[str]:
-    """Um quadro do bichinho: 24 linhas de 24 caracteres."""
+    """Um quadro do bichinho: 24 linhas de 24 caracteres (o lendário, 32 de 32)."""
+    if rarity == "lendario" and not GRAND:
+        return _grand().frame(seed, element, stage, form, pose, index, style, form2, body, gear, rarity, quirks, marks)
     stage = stage if stage in STAGE_SCALE else "filhote"
     body = body if body in BODIES else body_of(seed, element)
     return list(_frame(seed, body, element, stage, _forms(form, form2), style, pose, index, _gear_key(gear),
@@ -2289,7 +2429,11 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
            paint: tuple[float, float, float] | None = None, hat: str | None = None, hat_colors: tuple[str, str, str] | None = None,
            trail: str | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
-    `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem."""
+    `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem.
+    O lendário vem no quadro de 32×32 (`_grand`); a página põe todos em pé no mesmo chão e no mesmo meio."""
+    if rarity == "lendario" and not GRAND:
+        return _grand().sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity, quirks,
+                               marks, origin, talents, rare, paint, hat, hat_colors, trail)
     body = body if body in BODIES else body_of(seed, element)
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
@@ -2302,6 +2446,18 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
             "shiny": bool(shiny), "aura": aura, "rarity": rarity, "trail": trail,
             "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ()))), rare or "", hat or ""))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
+
+
+@functools.cache
+def _grand():
+    """Este módulo no quadro do lendário (32×32): o mesmo desenho, carregado de novo com o quadro maior (`_SIZE`), o
+    meio, o chão e o ZOOM dele. Cada um guarda as suas medidas, então os dois desenham juntos sem se atrapalhar."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(f"{__name__}_{GRAND_SIZE}", __file__)
+    mod = importlib.util.module_from_spec(spec)
+    mod._SIZE = GRAND_SIZE
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def egg(seed: int) -> list[list[str]]:

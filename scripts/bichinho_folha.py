@@ -56,7 +56,7 @@ def _rgb(hexa: str) -> tuple[int, int, int]:
 
 
 def _cell(rows: list[str], pal: list[str], scale: int, ground: str, silhouette: bool = False) -> Image.Image:
-    img = Image.new("RGB", (petart.SIZE * scale, petart.SIZE * scale), _rgb(ground))
+    img = Image.new("RGB", (len(rows[0]) * scale, len(rows) * scale), _rgb(ground))
     px = ImageDraw.Draw(img)
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
@@ -77,7 +77,7 @@ def check(name: str, rows: list[str]) -> list[str]:
     lonely = [(r, c) for r, c in m if not {(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)} & m]
     if lonely:
         out.append(f"{name}: {len(lonely)} pixel(s) solto(s) em {sorted(lonely)[:4]}")
-    edge = petart.SIZE - 1
+    edge = len(rows[0]) - 1
     touch = sorted({side for r, c in m for side, hit in (("alto", r == 0), ("esquerda", c == 0), ("direita", c == edge)) if hit})
     if touch:
         out.append(f"{name}: encosta na borda ({', '.join(touch)})")
@@ -122,12 +122,57 @@ def _core(m: np.ndarray) -> np.ndarray:
     return opened if opened.sum() > 20 else m
 
 
+def _stand(rows: list[str], size: int = petart.GRAND_SIZE) -> list[str]:
+    """O quadro no quadro do lendário, em pé no mesmo chão e no mesmo meio (como a página põe): para comparar o comum
+    (24×24) com o lendário (32×32) pixel a pixel."""
+    side = (size - len(rows[0])) // 2
+    return ["." * size] * (size - len(rows)) + ["." * side + r + "." * (size - len(r) - side) for r in rows]
+
+
+def _main(m: np.ndarray) -> np.ndarray:
+    """A maior mancha ligada da silhueta (pelos quatro lados): o corpo, sem o que flutua solto (a carta do lendário)."""
+    seen, best = np.zeros_like(m, bool), []
+    for r0, c0 in zip(*np.nonzero(m)):
+        if seen[r0, c0]:
+            continue
+        seen[r0, c0], todo, comp = True, [(r0, c0)], []
+        while todo:
+            r, c = todo.pop()
+            comp.append((r, c))
+            for rr, cc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= rr < m.shape[0] and 0 <= cc < m.shape[1] and m[rr, cc] and not seen[rr, cc]:
+                    seen[rr, cc] = True
+                    todo.append((rr, cc))
+        best = max(best, comp, key=len)
+    out = np.zeros_like(m, bool)
+    out[tuple(np.array(best).T)] = True
+    return out
+
+
+def lendarios(stage: str = "adulto", seeds: int = 16) -> dict:
+    """A régua do lendário (19/11/2026): a forma própria de cada corpo (a parte dos lendários de cada corpo que cai no
+    molde dos lendários do mesmo corpo, pela massa e sem a carta solta), quanto ele é maior que o épico da mesma fase,
+    e se todos trazem a carta (o canto dela: o brilho da joia com a borda de ouro em cima e do lado)."""
+    def frame(n: int, body: str, rar: str) -> list[str]:
+        return _stand(petart.frame(n * 7 + 3, ELEMENTS[n % 6], stage, None, "idle", 0, body=body, rarity=rar))
+    mask = lambda rows: np.array([[ch != "." for ch in r] for r in rows])  # noqa: E731
+    card = lambda f: any(f[r][c] == petart.ACC_L and f[r - 1][c] == f[r][c - 1] == petart.GLOW_L and f[r + 1][c] == petart.ACC  # noqa: E731
+                         for r in range(1, len(f) - 1) for c in range(1, len(f) - 1))
+    names = list(petart.BODIES)
+    legs = {b: [frame(n, b, "lendario") for n in range(seeds)] for b in names}
+    shapes = {b: [_shape8(_core(_main(mask(f)))) for f in v] for b, v in legs.items()}
+    molds = {b: np.mean(v, 0) for b, v in shapes.items()}
+    own = {b: float(np.mean([min(names, key=lambda o: ((s - molds[o]) ** 2).sum()) == b for s in v])) for b, v in shapes.items()}
+    size = np.mean([mask(f).sum() / max(1, mask(frame(n, b, "epico")).sum()) for b in names for n, f in enumerate(legs[b][:6])])
+    return {"forma": own, "maior": float(size), "carta": float(np.mean([card(f) for v in legs.values() for f in v]))}
+
+
 def raridade(seeds: int = 24, stage: str = "adulto") -> dict:
     """A régua da raridade: por estrela, a parte dos pixels que muda do comum (mesma semente) e a parte dos corpos que
     ainda cai no molde do próprio corpo pela massa; e os pixels diferentes entre dois do mesmo corpo e elemento."""
     def look(n: int, el: str, body: str, rar: str) -> tuple[np.ndarray, np.ndarray]:
         sp = petart.sprite(n * 7 + 3, el, stage, poses=("idle",), body=body, rarity=rar)
-        rows, pal = sp["frames"]["idle"][0], sp["palette"]
+        rows, pal = _stand(sp["frames"]["idle"][0]), sp["palette"]
         m = np.array([[ch != "." for ch in r] for r in rows])
         rgb = np.array([[_rgb(pal[int(ch, 36) - 1]) if ch != "." else (0, 0, 0) for ch in r] for r in rows], dtype=float)
         return m, rgb
@@ -178,13 +223,13 @@ def equipamento(seeds: int = 24, stage: str = "veterano", rarity: str = "epico")
     return {"metal": metal, "corpo": float(np.mean(hit))}
 
 
-def beira(seeds: int = 60, poses: tuple[str, ...] = ("idle", "walk", "happy", "attack")) -> tuple[int, dict]:
+def beira(seeds: int = 60, poses: tuple[str, ...] = ("idle", "walk", "happy", "attack"), rarity: str = "comum") -> tuple[int, dict]:
     """Quantos quadros encostam na beira (o alto, a esquerda ou a direita), de cada corpo; e quantos quadros olhou."""
     hits: dict[str, int] = {}
     total = 0
     for body, stage, n, el, pose in itertools.product(petart.BODIES, petart.STAGE_SCALE, range(seeds), ELEMENTS, poses):
         for i in range(2 if pose in petart.TWO else 1):
-            rows = petart.frame(n * 7 + 3, el, stage, None, pose, i, body=body)
+            rows = petart.frame(n * 7 + 3, el, stage, None, pose, i, body=body, rarity=rarity)
             total += 1
             if rows[0].strip(".") or any(r[0] != "." or r[-1] != "." for r in rows):
                 hits[body] = hits.get(body, 0) + 1
@@ -192,7 +237,7 @@ def beira(seeds: int = 60, poses: tuple[str, ...] = ("idle", "walk", "happy", "a
 
 
 def sheet(cells: list[tuple[str, Image.Image]], cols: int, scale: int) -> Image.Image:
-    side, label = petart.SIZE * scale, 14
+    side, label = cells[0][1].width, 14
     rows = (len(cells) + cols - 1) // cols
     out = Image.new("RGB", (cols * (side + 4) + 4, rows * (side + label + 4) + 4), (12, 14, 20))
     draw = ImageDraw.Draw(out)
@@ -262,6 +307,8 @@ def main() -> None:
     a = p.parse_args()
 
     items, cols = build(a)
+    if any(len(rows) > petart.SIZE for _, rows, _ in items):  # com o lendário (32×32), todos no quadro dele, no mesmo chão
+        items = [(name, _stand(rows), pal) for name, rows, pal in items]
     silhouette = a.modo in ("silhuetas", "regua")
     cells = [(name, _cell(rows, pal, a.escala, "#f4f4f4" if silhouette else GROUNDS[a.fundo], silhouette)) for name, rows, pal in items]
     a.saida.mkdir(parents=True, exist_ok=True)
@@ -284,11 +331,18 @@ def main() -> None:
             for st in stages:
                 acc = regua(st, glance=kind.startswith("de relance"))
                 print(f"{kind}, {st}: {np.mean(list(acc.values())):.0%}  " + "  ".join(f"{b} {v:.0%}" for b, v in acc.items()))
-        total, hits = beira()
-        print(f"a beira: {sum(hits.values())} de {total} quadros encostam" + (f" ({hits})" if hits else ""))
+        for rar in ("comum", "lendario"):
+            total, hits = beira(seeds=60 if rar == "comum" else 12, rarity=rar)
+            print(f"a beira, {rar}: {sum(hits.values())} de {total} quadros encostam" + (f" ({hits})" if hits else ""))
         rr = raridade()
-        for rar in RARITIES[1:]:
+        for rar in RARITIES[1:-1]:
             print(f"a raridade, {rar}: muda {rr[rar]['pixels']:.0%} dos pixels do comum; o corpo se lê pela massa em {rr[rar]['corpo']:.0%}")
+        print(f"a raridade, lendario: muda {rr['lendario']['pixels']:.0%} dos pixels do comum (ele tem a forma dele, não a do comum)")
+        for st in petart.STAGE_SCALE:
+            lg = lendarios(st)
+            print(f"o lendário, {st}: a forma própria se lê em {np.mean(list(lg['forma'].values())):.0%} ("
+                  + " ".join(f"{b} {v:.0%}" for b, v in lg["forma"].items()) + f"); {lg['maior']:.2f} vezes o épico; "
+                  f"a carta em {lg['carta']:.0%}")
         print(f"dois do mesmo corpo e elemento: comuns diferem em {rr['entre dois comuns']:.0%}, lendários em {rr['entre dois lendarios']:.0%}")
         for rar in ("raro", "epico", "lendario"):
             eq = equipamento(rarity=rar)

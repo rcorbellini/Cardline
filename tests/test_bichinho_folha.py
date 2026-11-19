@@ -54,6 +54,8 @@ def test_no_frame_touches_the_edge(folha):
     """Nenhum quadro encosta na beira: o enfeite, o rabo, as asas e os punhos cabem com o contorno (antes eram 23 mil)."""
     total, hits = folha.beira(seeds=6, poses=("idle", "walk"))
     assert total > 1000 and not hits, hits
+    total, hits = folha.beira(seeds=2, poses=("idle", "walk"), rarity="lendario")  # o lendário, no quadro de 32
+    assert total > 300 and not hits, hits
 
 
 def test_each_star_changes_the_look_and_the_body_still_reads(folha):
@@ -62,7 +64,7 @@ def test_each_star_changes_the_look_and_the_body_still_reads(folha):
     r = folha.raridade(seeds=10)
     assert r["incomum"]["pixels"] < r["raro"]["pixels"] < r["epico"]["pixels"] < r["lendario"]["pixels"], r
     assert r["lendario"]["pixels"] >= .4 and r["epico"]["pixels"] >= .25, r
-    assert min(v["corpo"] for k, v in r.items() if isinstance(v, dict)) >= .7, r
+    assert min(v["corpo"] for k, v in r.items() if isinstance(v, dict) and k != "lendario") >= .7, r  # o lendário tem a dele
     assert r["entre dois lendarios"] > r["entre dois comuns"] + .05, r
 
 
@@ -77,3 +79,22 @@ def test_the_full_gear_does_not_swallow_the_body(folha):
         assert eq["corpo"] >= .8, (rarity, eq)
     plain = folha.equipamento(seeds=4, rarity="incomum")
     assert max(plain["metal"].values()) == 0  # o comum e o incomum não aparecem no corpo
+
+
+def test_the_legend_has_its_own_form_is_bigger_and_carries_the_card(folha):
+    """O lendário (19/11/2026, o dono: "faz o lendário"): no quadro de 32×32, em pé no mesmo chão que os outros, com o
+    corpo maior que o do épico da mesma fase, a forma própria de cada corpo (o anel da bolota, o manto do bípede, a
+    crina, as asas abertas, o leque da serpente, as cartas do fantasma, as asas de carta do inseto, as torres do golem, a
+    crista do anfíbio) e a carta que flutua, a marca do cardline."""
+    from cardline import petart
+    for body in petart.BODIES:
+        for stage in petart.STAGE_SCALE:
+            leg = petart.frame(5, "mare", stage, None, "idle", 0, body=body, rarity="lendario")
+            com = petart.frame(5, "mare", stage, None, "idle", 0, body=body)
+            assert (len(leg), len(leg[0]), len(com)) == (32, 32, 24)
+            gap = lambda f: next(i for i, row in enumerate(reversed(f)) if row.strip("."))  # noqa: E731
+            assert gap(leg) == gap(com) <= 2, (body, stage)  # o pé (ou a ponta do fantasma, que flutua) na mesma altura do chão
+    for stage in ("filhote", "adulto"):
+        r = folha.lendarios(stage, seeds=10)
+        assert min(r["forma"].values()) >= .6 and sum(r["forma"].values()) / 9 >= .85, (stage, r)
+        assert r["maior"] >= 1.35 and r["carta"] == 1.0, (stage, r)
