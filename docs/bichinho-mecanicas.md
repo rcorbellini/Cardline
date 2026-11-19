@@ -232,6 +232,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os objetivos no lugar da temporada** (19/11/2026, o dono: "não precisamos de sistema de temporada, precisamos de
   sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho"): a proposta (hoje, a semana e a vida
   dele, com os cristais na despedida) está em `docs/bichinho-objetivos.md` e espera o dono.
+- **A despedida como estratégia** (19/11/2026, o dono): morrer cedo já rende mais cristal por dia de vida (6,8 no nível 30
+  contra 0,6 no 300); só a falta de ovos segura. A proposta (o que a despedida dá a mais e o ovo da despedida, com a
+  trava dos objetivos da vida) está em `docs/bichinho-despedida.md` e espera o dono.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
