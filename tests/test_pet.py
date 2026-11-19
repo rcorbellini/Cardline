@@ -2159,6 +2159,13 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     pair = petdefense.simulate("vulcao", 30, two, event=ev, siege=True)
     felt = lambda r: r["combo_dmg"] + r["solo_dmg"] * petdefense.SOLO_K  # noqa: E731
     assert pair["combo_dmg"] > 0 and felt(pair) > 2.5 * felt(alone)
+    # o chefão fica no meio e todos alcançam: o primeiro posto (o do dono, o mais longe dele) também solta junto o
+    # poder de quem está ao lado, mesmo com o alcance curto (Brasa e Raio: nenhum dos dois empurra o chefão para perto)
+    hot = [petdefense.fighter({"id": i, "user_id": i, "name": "Z", "element": el, "seed": i}, state | {"place": "vulcao"}, None, T0, i == 1, "vulcao")
+           for i, el in ((1, "brasa"), (2, "raio"))]
+    assert petdefense.PATH / 2 - petdefense.SLOTS[0] > hot[0]["reach"] + petpower.JOIN_REACH
+    joined = petdefense.simulate("vulcao", 30, hot, record=True, event=ev, siege=True)
+    assert any(c[1][0] != 0 and 0 in c[1] for c in joined["combos_log"])
     # na conta: enquanto ele está, o nível não anda, e o golpe de quem está sozinho tira um pouco da vida dele
     mine = pet.hatch(con, boss_user.id, None, "Gota", now=T0)
     patch_state(con, mine, **WELL)

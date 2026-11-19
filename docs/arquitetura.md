@@ -338,7 +338,8 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   (`POWERS`, `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito
   (`fx`: queimar, molhar, prender, atordoar, marcar, rachar, empurrar, puxar, saltar), e o elemento pesa no tempo do
   efeito como pesa no dano. Quem do time está com o poder pela metade e alcança o ponto solta junto, e dois ou mais
-  juntos fazem o combo. A rodada gravada leva `powers_log`, `combos_log` e, em cada monstrinho, `fx` (os efeitos e
+  juntos fazem o combo. No chefão de evento, todos alcançam (o golpe e o combo): até 19/11/2026 o combo olhava a
+  distância, e o 1º posto, o do dono, a 34 do meio, ficava fora dos combos na própria conta. A rodada gravada leva `powers_log`, `combos_log` e, em cada monstrinho, `fx` (os efeitos e
   quando duram); o fogo entra em `shots` (tipo 4) e o combo também (tipo 5), para a barrinha de vida acompanhar.
   `simulate` devolve a conta dos combos e quem fez o primeiro de cada tipo, e `advance` guarda em `state.combos` do
   bichinho do dono (`_combos`, com o diário). A assinatura do time começa com "poderes;": a falha guardada antes deles

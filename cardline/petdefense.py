@@ -786,8 +786,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
                 group = [i]
                 for j, (pj, g) in enumerate(posts):
+                    # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
+                    # ficava fora dos combos com alcance menor que 26
                     if j != i and g["awake"] and g["dmg"] > 0 and hits[j] % g["every"] >= max(1, g["every"] // 2) \
-                            and pdist(j, target) <= g["reach"] + petpower.JOIN_REACH:
+                            and (target.get("event") or pdist(j, target) <= g["reach"] + petpower.JOIN_REACH):
                         group.append(j)
                         hits[j] = 0
                         cool[j] = max(cool[j], 1 / g["rate"])
