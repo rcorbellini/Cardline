@@ -1402,7 +1402,8 @@ function petTrunk(c, x, y, w, h, wood) {  // um tronco: o lado da luz claro, o o
 //    o servidor manda em `scene.stalls`, e o ateliê, que não tem nível, fica no 1). Cada nível acrescenta uma coisa que se vê,
 //    e o que o nível abre aparece na barraca (a bíblia, `docs/bichinho-arte.md`, "A feira que cresce"). O que fica parado é
 //    pintado uma vez por barraca e nível, em três camadas (`petStallLayer`: o fundo, atrás de quem atende, a frente e a
-//    placa); quem atende, o fogo, a fumaça e os brilhos andam a cada quadro (`petStallLive`).
+//    placa); quem atende, o fogo, a fumaça e os brilhos andam a cada quadro (`petStallLive`), e a obra de quando sobe vai
+//    por cima (`petStallBuild`).
 const PET_STALLS = {  // a lona (as duas cores e as duas na sombra), a rampa da cor da barraca (do escuro ao claro) e quem atende
   quitanda: { cloth: ['#2f8a43', '#f4f1e6'], dim: ['#22693a', '#cfc8b4'], ramp: ['#14361e', '#22693a', '#2f8a43', '#4fae5c', '#8ad47e'],
               skin: '#e8b48a', hair: '#5a3a20', top: '#3f9a55', apron: '#f4f1e6' },
@@ -1426,8 +1427,10 @@ function petStall(c, x, y, key, t, lv = petStallLv(key)) {  // a barraca a parti
   c.drawImage(petStallLayer(key, lv, 'sign'), x - 32, y - 56);
   petStallLive(c, x, y, key, lv, t);
 }
-function petStallScene(c, x, y, key, t) {  // a barraca na cena, no nível dela
-  petStall(c, x, y, key, t, petStallLv(key));
+function petStallScene(c, x, y, key, t) {  // a barraca na cena: no nível dela, ou a obra, quando acabou de subir (com o diálogo aberto, ela espera no nível de antes)
+  const b = petStallBuildAt(key);
+  if (b) petStallBuild(c, x, y, key, t, b);
+  else petStall(c, x, y, key, t, PET.build?.key === key && PET.build.t0 == null ? PET.build.from : petStallLv(key));
 }
 const petStallCvs = new Map();
 function petStallLayer(key, lv, part) {  // a parte parada, pintada uma vez por barraca e nível (64×60, o pé em 32, 56): o fundo, a frente e a placa
@@ -1440,9 +1443,15 @@ function petStallLayer(key, lv, part) {  // a parte parada, pintada uma vez por 
   }
   return petStallCvs.get(id);
 }
-function petStallVendor(c, x, y, key, t) {  // quem atende, atrás do balcão: pisca e respira
-  const k = PET_STALLS[key], blink = t != null && (t + key.length * 7) % 30 < 2;
-  const bob = t != null && (t >> 2) % 2 ? 1 : 0, hy = y - 21 + bob;
+function petStallVendor(c, x, y, key, t, pose = null) {  // quem atende, atrás do balcão: pisca e respira; na obra, pendura a placa (`reach`) e comemora (`cheer`)
+  const k = PET_STALLS[key], blink = t != null && !pose && (t + key.length * 7) % 30 < 2;
+  const bob = pose === 'cheer' ? -2 * ((t >> 1) % 2) : t != null && (t >> 2) % 2 ? 1 : 0, hy = y - 21 + bob;
+  if (pose) {  // os braços para cima: os dois na festa, um só para pendurar a placa
+    for (const side of pose === 'cheer' ? [-1, 1] : [1]) {
+      const ax = side < 0 ? x - 6 : x + 5, top = pose === 'reach' ? hy - 3 : hy + 1;
+      petPx(c, PET_STALL_INK, ax - (side < 0 ? 1 : 0), top - 1, 2, hy + 8 - top + 1); petPx(c, k.skin, ax, top, 1, 2); petPx(c, k.top, ax, top + 2, 1, hy + 8 - top - 2);
+    }
+  }
   petPx(c, PET_STALL_INK, x - 5, hy + 6, 10, 7); petPx(c, k.top, x - 4, hy + 7, 8, 6);
   if (k.apron) petPx(c, k.apron, x - 2, hy + 8, 4, 5);
   petPx(c, PET_STALL_INK, x - 4, hy - 1, 8, 8); petPx(c, k.skin, x - 3, hy, 6, 6);
@@ -1451,8 +1460,9 @@ function petStallVendor(c, x, y, key, t) {  // quem atende, atrás do balcão: p
   if (k.hat) { petPx(c, PET_STALL_INK, x - 5, hy - 2, 10, 2); petPx(c, k.hat, x - 4, hy - 2, 8, 2); petPx(c, k.hat, x - 2, hy - 4, 4, 2); }
   if (k.beard) { petPx(c, k.hair, x - 3, hy + 4, 6, 3); petPx(c, k.hair, x - 2, hy + 7, 4, 1); }
   if (key === 'ferreiro') { petPx(c, '#8a5a3a', x - 3, hy, 6, 1); petPx(c, '#2a1a10', x - 3, hy + 4, 6, 1); }  // careca e o bigode
-  const eye = blink ? hy + 3 : hy + 2;
-  petPx(c, PET_STALL_INK, x - 2, eye, 1, 1); petPx(c, PET_STALL_INK, x + 1, eye, 1, 1);
+  const eye = pose === 'cheer' ? hy + 2 : blink ? hy + 3 : hy + 2;
+  if (pose === 'cheer') { petPx(c, PET_STALL_INK, x - 3, eye, 2, 1); petPx(c, PET_STALL_INK, x + 1, eye, 2, 1); petPx(c, '#c0453d', x - 1, hy + 4 + (k.beard ? 2 : 0), 2, 1); }  // os olhos fechados de rir e a boca aberta
+  else { petPx(c, PET_STALL_INK, x - 2, eye, 1, 1); petPx(c, PET_STALL_INK, x + 1, eye, 1, 1); }
 }
 // as medidas de cada nível: o toldo maior (3), o fundo com as prateleiras (4), a placa nova (5), os postes grossos e as
 // lanternas (6), os postes pintados com o ouro (7), o tapete e os vasos (8), o telhado (9) e o ouro todo (10)
@@ -1706,6 +1716,67 @@ function petStallImg(key, lv = petStallLv(key)) {  // a barraca parada, para o d
   cv.width = 52; cv.height = 50;
   petStall(cv.getContext('2d'), 25, 46, key, null, lv);
   return `<img class="petstallimg" src="${cv.toDataURL()}" alt="" width="104" height="100">`;
+}
+// a obra: quando a barraca sobe de nível, o andaime sobe em volta, as marteladas levantam a barraca nova de baixo para
+// cima, quem atende pendura a placa nova e comemora, e quem está na feira olha (`petStallLook`). Toca no alto do diálogo
+// logo depois de investir (`petStallHead`) e na cena quando o diálogo fecha. Com "reduzir movimento", a barraca nova
+// aparece direto.
+const PET_BUILD_LEN = 30;  // em quadros de 8 por segundo: o andaime (0–5), as marteladas (6–17), a placa (18–22) e a festa (23–29)
+function petStallBuildAt(key) {  // o quadro da obra na cena, ou nada
+  const b = PET.build;
+  if (!b || b.key !== key || b.t0 == null) return null;
+  const k = Math.floor((performance.now() - b.t0) / 125);
+  if (k >= PET_BUILD_LEN || calmMotion()) { PET.build = null; return null; }
+  return { from: b.from, to: b.to, k };
+}
+function petStallBuild(c, x, y, key, t, b) {
+  const { from, to, k } = b, line = k < 6 ? 60 : k < 18 ? 60 - (k - 5) * 5 : 0, W = PET_WOOD;  // a linha da obra: embaixo dela, a barraca nova
+  const part = (name, i0, i1, lv) => { if (i1 > i0) c.drawImage(petStallLayer(key, lv, name), 0, i0, 64, i1 - i0, x - 32, y - 56 + i0, 64, i1 - i0); };
+  const both = name => { part(name, 0, line, from); part(name, line, 60, to); };
+  both('back');
+  petStallVendor(c, x, y, key, t, k >= 23 ? 'cheer' : k >= 18 ? 'reach' : null);
+  both('front');
+  if (k < 6) { part('sign', 0, 60, from); petStallLive(c, x, y, key, from, t); }  // a placa velha sai para a obra
+  if (k >= 18) { c.drawImage(petStallLayer(key, to, 'sign'), x - 32, y - 56 + ([-9, -6, -3, -1][k - 18] || 0)); petStallLive(c, x, y, key, to, t); }  // e a nova desce
+  if (k < 20) {  // o andaime: os dois mastros e as tábuas, que sobem no começo e descem antes da placa
+    const h = k < 6 ? Math.round(46 * (k + 1) / 6) : k < 18 ? 46 : Math.round(46 * (20 - k) / 3);
+    for (const px of [x - 21, x + 20]) { petPx(c, W[0], px, y - h, 2, h); petPx(c, W[5], px, y - h, 1, h); }
+    for (const hh of [15, 31, 45]) if (h >= hh) { petPx(c, W[0], x - 22, y - hh, 44, 2); petPx(c, W[5], x - 21, y - hh, 42, 1); petPx(c, W[3], x - 21, y - hh + 1, 42, 1); }
+  }
+  if (k >= 6 && k < 18) {  // a martelada: o martelo levantado e, no quadro seguinte, batendo na linha da obra, com a faísca
+    const hy = Math.max(y - 44, Math.min(y - 3, y - 56 + line)), hx = x + ((k >> 1) % 2 ? 9 : -10);
+    if (k % 2) { petPx(c, '#6b4a2c', hx + 1, hy - 5, 1, 4); petPx(c, PET_STALL_INK, hx - 1, hy - 2, 4, 2); petPx(c, '#c4cbd6', hx - 1, hy - 2, 3, 1); petGlyph(c, PET_GLYPHS.plus, hx - 4, hy - 2, '#fff4b0'); petPx(c, '#ffd24a', hx + 3, hy - 3, 1, 1); }
+    else { petPx(c, '#6b4a2c', hx + 3, hy - 9, 1, 4); petPx(c, PET_STALL_INK, hx + 1, hy - 11, 4, 2); petPx(c, '#c4cbd6', hx + 1, hy - 11, 3, 1); }
+  }
+  if (k < 6 || (k >= 18 && k < 22)) {  // a poeira no pé, quando o andaime sobe e desce
+    const d = k < 6 ? k : k - 18;
+    c.globalAlpha = .75 - d * .1;
+    for (const [dx, s] of [[-17, 1], [-6, 0], [8, 1], [17, 0]]) petDisc(c, '#e8d8b8', x + dx + (dx < 0 ? -d : d), y - 1 - d, 2 + s, 1 + (d >> 2));
+    c.globalAlpha = 1;
+  }
+  if (k >= 23) {  // a festa: os confetes nas cores da barraca e do ouro, e as estrelas em volta de quem atende
+    const cols = [...PET_STALLS[key].cloth, PET_GOLD[3], '#e0344d', '#3a7ae0'], d = k - 23;
+    for (let i = 0; i < 12; i++) petPx(c, cols[i % cols.length], x - 18 + (i * 13) % 37 + ((d + i) % 3 === 0 ? 1 : 0), y - 46 + d * 4 + (i * 7) % 11, (d + i) % 2 ? 2 : 1, 1);
+    if (d % 3 < 2) for (const [sx, sy] of [[-12, -28], [8, -30]]) petGlyph(c, PET_GLYPHS.star, x + sx + (d % 2), y + sy - (d >> 1), d % 2 ? '#fff4c4' : '#f2b632');
+  }
+}
+function petStallLook(key, a, W, mod) {  // durante a obra, quem está parado na feira vira para a barraca e, na festa, comemora junto
+  const b = key === 'feira' && PET.build?.t0 != null ? petStallBuildAt(PET.build.key) : null;
+  if (!b || a.moving || a.asleep || mod.pose || mod.hide) return null;
+  return { flip: PET_STALL_AT[PET.build.key][0] * W < a.x + 12, pose: b.k >= 23 ? 'happy' : null };
+}
+function petStallHead() {  // a obra no desenho do alto do diálogo, logo depois de investir (8 quadros por segundo, até acabar)
+  clearInterval(PET.buildTimer);
+  const paint = () => {
+    const cv = $('[data-stall-build]'), b = PET.build;
+    if (!cv || !b || cv.dataset.stallBuild !== b.key) { clearInterval(PET.buildTimer); return; }
+    const k = Math.floor((performance.now() - b.head) / 125), c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (k >= PET_BUILD_LEN) { petStall(c, 25, 46, b.key, null, b.to); clearInterval(PET.buildTimer); return; }
+    petStallBuild(c, 25, 46, b.key, k, { from: b.from, to: b.to, k });
+  };
+  paint();
+  PET.buildTimer = setInterval(paint, 125);
 }
 const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backdrop), as coisas de cada fileira e a vida do lugar
   rancho: { ground: ['#6aad4c', '#5b9a40', '#7dc25a'], leaf: ['#1d3b22', '#2f6b38', '#3f8f4a', '#5cb05a', '#8ad46c'], wood: ['#3a2414', '#5c3a1f', '#7a5230', '#9c6e43'],
@@ -4791,11 +4862,12 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const now = D ? petDefTime() : 0, firing = atPost && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
       const fallen = !!D?.fallen?.has(a.id);  // caiu na sobrevivência: fica deitado até a próxima rodada
-      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
+      const look = petStallLook(key, a, W, mod);  // a obra de uma barraca: vira para ela e, na festa, comemora
+      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
       const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
       const wl = a.habits?.weather || 0, wk = p.scene.weather?.key, wt = t + (a.me ? 0 : a.id * 5);
       const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
-      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
       const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : t >> 1;
       const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
       const ly = y + PET_LAMP_Y;
@@ -6590,12 +6662,14 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Feira</h2>
       <div class="seg petstallseg" role="group" aria-label="As barracas">${keys.map(k => `<button type="button" data-stall="${k}" aria-pressed="${k === PET.stall}">${esc(m?.stalls.find(x => x.key === k)?.label || PET_STALL_NAME[k])}</button>`).join('')}</div>
-      <div class="petstallhead">${petStallImg(PET.stall, m?.shops?.[PET.stall]?.level || petStallLv(PET.stall))}<span class="petoptname"><b>${esc(st.who || PET_STALL_NAME[PET.stall])}</b><small>${esc(st.text || '')}</small></span></div>
+      <div class="petstallhead">${PET.build?.head && PET.build.key === PET.stall && performance.now() - PET.build.head < PET_BUILD_LEN * 125
+        ? `<canvas class="petstallimg" data-stall-build="${PET.stall}" width="52" height="50" aria-hidden="true"></canvas>` : petStallImg(PET.stall, m?.shops?.[PET.stall]?.level || petStallLv(PET.stall))}<span class="petoptname"><b>${esc(st.who || PET_STALL_NAME[PET.stall])}</b><small>${esc(st.text || '')}</small></span></div>
       ${here ? `<p class="kvnote">Você tem <b class="num">${plural(m ? m.coins : p.coins, 'moeda', 'moedas')}</b>. Elas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos bichinhos dos outros. Não valem dinheiro.</p>`
         : `<div class="petshopaway"><p>${esc(where)}. Para comprar, leve-o até a feira: ir não gasta energia.</p>${p.trip ? '' : `<button type="button" class="btn" data-go${p.asleep ? ' disabled' : ''}>Ir para a feira</button>`}</div>
           ${p.asleep && !p.trip ? `<p class="kvnote">${esc(p.name)} está dormindo: acorde-o para ir.</p>` : ''}`}
       ${body(st, here)}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
+    if ($('[data-stall-build]')) petStallHead();
   };
   const load = async () => {
     try { m = await api('/api/pet/feira'); if (PET.stall === 'atelie' && !looks) looks = await api('/api/pet/looks'); }
@@ -6606,6 +6680,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   load();
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlg').addEventListener('close', petStallClosed, { once: true });
   $('#dlgbody').onclick = async ev => {
     const tab = ev.target.closest('[data-stall]');
     if (tab) { PET.stall = tab.dataset.stall; error = ''; draw(); if (PET.stall === 'atelie' && !looks) load(); return; }
@@ -6626,11 +6701,15 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       req = { action: 'aposta', arg: $('[data-gamble-kind]').value };
     }
     busy = btn.disabled = true;
-    const keep = $('#dlg').scrollTop;
+    const keep = $('#dlg').scrollTop, before = invest ? m.shops[invest.dataset.invest].level : 0;
     try {
       S.pet = await api('/api/pet/act', json(req || (buy ? { action: 'comprar', arg: buy.dataset.buy } : smith ? { action: 'ferreiro', arg: smith.dataset.smith }
         : { action: 'estilo', arg: look.dataset.look })));
       petSay(S.pet.result); error = '';
+      if (invest && !calmMotion()) {  // a obra: toca agora no alto do diálogo e, quando ele fechar, na cena (de onde a barraca estava quando o diálogo abriu)
+        const key = invest.dataset.invest, b = PET.build;
+        PET.build = { key, from: b?.key === key && b.t0 == null ? b.from : before, to: before + 1, head: performance.now(), t0: null };
+      }
       m = await api('/api/pet/feira');
       if (look) looks = await api('/api/pet/looks');
     } catch (e) { error = e.message; }
@@ -6641,6 +6720,11 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   };
 }
 const PET_STALL_NAME = { quitanda: 'Quitanda', boticario: 'Boticário', atelie: 'Ateliê', ferreiro: 'Ferreiro' };
+function petStallClosed() {  // o diálogo da feira fechou: a obra que esperava toca na cena (se ele ainda está na feira)
+  const b = PET.build;
+  if (!b || b.t0 != null) return;
+  if (S.pet?.pet?.scene?.place === 'feira' && performance.now() - b.head < 120000) b.t0 = performance.now(); else PET.build = null;
+}
 function petLoadSave() {  // salvar o que ele veste agora, com um nome
   $('#dlgbody').innerHTML = `<form class="editcard" id="pet-form">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>

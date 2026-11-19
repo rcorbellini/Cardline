@@ -563,7 +563,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá. A quitanda, o boticário e o
   ferreiro crescem com o nível de cada um (de 1 a 10), e a cena mostra: o toldo maior, as prateleiras, a placa nova, as
   lanternas, o telhado e o ouro, e o que o nível abre (a vitrine das comidas raras e o bolo; o remédio forte, o tônico,
-  o açaí e o alambique; a fornalha da encomenda, a bandeja das pedras, a pedra de proteção e o baú da aposta).
+  o açaí e o alambique; a fornalha da encomenda, a bandeja das pedras, a pedra de proteção e o baú da aposta). Quando a
+  barraca sobe, a obra toca no diálogo e na cena: o andaime, as marteladas, a placa nova e a festa de quem atende.
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
   carta rara (a partir de US$ 10 ou das raridades altas), às vezes (5%) uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
   uma pipeline roda, ele fica olhando; a que falha o deixa emburrado. A rede decide o que ele faz com as cartas que

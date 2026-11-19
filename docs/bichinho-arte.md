@@ -279,6 +279,13 @@ marcada como **proposta**.
   - **Pintado uma vez:** cada barraca e nível tem três camadas paradas (`petStallLayer`: o fundo, atrás de quem atende,
     a frente e a placa), e só anda o que mexe (`petStallLive`: quem atende, o fogo e a fumaça, a bolha, a vela, o
     brilho da pedra e o do baú). De noite, a fornalha e as lanternas ganham o halo (`petGlow`).
+  - **A obra** (`petStallBuild`, 30 quadros a 8 por segundo, 3,75 s): o andaime sobe em volta e a placa velha sai
+    (0–5), as marteladas com a faísca levantam a barraca nova de baixo para cima, na linha da obra (6–17), o andaime
+    desce e quem atende estica o braço enquanto a placa nova desce (18–22), e a festa: os braços para cima, os olhos
+    fechados de rir, os confetes nas cores da barraca e as estrelas (23–29). Toca no alto do diálogo logo depois de
+    investir (`petStallHead`) e na cena quando o diálogo fecha (até lá, a barraca espera no nível de antes); quem está
+    parado na feira vira para a barraca e comemora junto na festa (`petStallLook`). Com "reduzir movimento", a barraca
+    nova aparece direto.
   - **No diálogo,** a barraca do nível dela em 2 vezes (`petStallImg`, 52×50 em 104×100). Antes era 48×46 em 72×69, uma
     escala quebrada (1,5 vez).
 - **O herói se lê em todo lugar** (18/11/2026; a conferência achou que o bichinho sumia no escuro e atrás das coisas).
@@ -380,7 +387,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê) |
+| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
 | A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -479,7 +486,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    |---|---|---|---|
    | Os moradores do rancho (`petResidentsHtml`): só uma lista, eles não aparecem na cena | andando no rancho, cada um no posto do ofício: a Brasa no braseiro, a Maré no lago, a Folha na horta, o Raio no para-raios, a Sombra garimpando, a Rocha nas pedras | o trabalho em dois quadros e a produção do dia empilhada ao lado (o pó, o peixe, as moedas) | o bichinho visita quem trabalha |
    | Derivar um monstrinho (a Reserva, `petDerive`: um diálogo) | a incubadora no rancho, um objeto novo com o ovo da vez | o ovo balança, racha e abre na cor da raridade (o `petReveal` levado para a cena) | os moradores e o bichinho chegam perto, olham e pulam quando ele sai |
-   | O nível das barracas (`petshop`, de 1 a 10): **a barraca por nível feita em 18/11/2026** (seção 4, "A feira que cresce"); falta a obra | a própria barraca, um desenho por nível, com o que o nível abre (no ferreiro, a fornalha no 3, a pedra no 7 e o baú da aposta no 8) | a obra: o andaime, as marteladas e o barraqueiro pendurando a placa | o barraqueiro comemora, e quem está na feira olha |
+   | ~~O nível das barracas (`petshop`, de 1 a 10)~~ **Feito em 18/11/2026** (seção 4, "A feira que cresce") | a própria barraca, um desenho por nível, com o que o nível abre (no ferreiro, a fornalha no 3, a pedra no 7 e o baú da aposta no 8) | a obra: o andaime, as marteladas e a placa nova pendurada | quem atende comemora, e quem está na feira olha |
    | A máquina de cápsulas (`petMachineImg`: só no painel) | no rancho ou na praça | a manivela gira, e a cápsula cai e abre (o `petCapsule` levado para a cena) | quem está perto corre para ver |
    | A expedição (`petTripsHtml`) | a porteira do rancho e a trilha do mapa | ele sai com a trouxinha; longe, a casinha dele fica vazia, e no mapa ele aparece andando | os moradores acenam na saída e na volta |
    | O salão (os que morreram e se aposentaram, `petHallHtml`) | um memorial no rancho, com uma lápide ou estatueta para cada um | a vela acesa no dia em que ele se foi | o bichinho para em frente de vez em quando |

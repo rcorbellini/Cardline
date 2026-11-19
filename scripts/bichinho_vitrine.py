@@ -10,8 +10,8 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
 
-As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas e barracas (cada barraca
-da feira nos níveis de 1 a 10, lado a lado). A cena sai sem os
+As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
+feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
 leitura.
 """
@@ -31,7 +31,7 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas")
+PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra")
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
 ([part, W]) => {
@@ -70,12 +70,14 @@ PAINT = r"""
   const stall = (draw) => { const c = mk(64, 60); draw(c.getContext('2d')); return c; };
   if (part === 'barracas') for (const key of ['quitanda', 'boticario', 'ferreiro', 'atelie']) for (let lv = 1; lv <= (key === 'atelie' ? 1 : 10); lv++)
     add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
+  if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
+    add(`${key} ${from}>${from + 1} q${k}`, () => stall(c => petStallBuild(c, 32, 56, key, k, { from, to: from + 1, k })));
   return out;
 }
 """
 BIG = {"cenas", "mapas"}  # as partes de desenho largo: uma por linha
 GROUNDS = {"neutro": (32, 36, 44), "claro": (244, 244, 244), "grama": (124, 179, 66), "escuro": (12, 14, 20), "feira": (205, 182, 138)}
-STALLS = {"barracas"}  # as barracas da feira: dez colunas (um nível em cada), no chão da feira
+STALLS = {"barracas", "obra"}  # as barracas da feira: dez colunas (um nível ou um quadro da obra em cada), no chão da feira
 
 
 def compose(items: list[tuple[str, Image.Image]], scale: int, cols: int, ground: tuple[int, int, int]) -> Image.Image:
