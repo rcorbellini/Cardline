@@ -2595,3 +2595,18 @@ então o teto é algo próximo dessa diferença em vezes, senão vai gerar um st
 - **O ferreiro** vende perto do teto: um raro no nível 1.300 custa umas 32 mil moedas, que sobram nas contas. É o ralo da
   moeda que a decisão de 17/11 previa.
 
+## Os objetivos e a despedida como estratégia (19/11/2026, aprovados pelo dono)
+
+O dono escolheu a opção A dos objetivos (`docs/bichinho-objetivos.md`) e da despedida (`docs/bichinho-despedida.md`):
+"a mecânica de morte do bicho deve fazer parte do jogo e não como coisa ruim; quero que seja até uma estratégia válida".
+
+- **Os objetivos** (`petgoals`): três de hoje (150 moedas e 10 de experiência cada), três da semana (30 de pó cada, e uma
+  pedra pelos três) e dez marcos da vida, marcados com a hora. Contam as ações que já existem: treinar, cuidar, lutar,
+  vencer, o covil e as pipelines. Nenhum paga energia.
+- **A despedida:** cada marco da vida soma 2 cristais aos da raridade e do nível; o próximo bichinho escolhe um talento
+  do último que se foi (a lembrança, até três opções, os mais recentes); a volta rápida vai até 70% do nível do último
+  que se foi (era o maior da conta), ou 85% se ele cumpriu os dez marcos.
+- **O ovo da despedida espera a medida:** o dono: "coloca eles, medimos e depois vemos quantos precisa para gerar um ovo".
+  A régua é `scripts/bichinho_objetivos.py`.
+- **Os itens que dão vida** ficam sem limite por enquanto, como o dono pediu.
+

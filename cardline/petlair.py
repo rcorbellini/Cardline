@@ -25,7 +25,7 @@ import sqlite3
 import zlib
 from datetime import datetime
 
-from . import auth, feed, pet, petdefense, petgear
+from . import auth, feed, pet, petdefense, petgear, petgoals
 
 TIERS = 10
 LEVELS = (0, 20, 50, 90, 140, 200, 270, 350, 440, 540, 650)  # o nível de defesa que cada grau equivale: o X fica além de tudo o que já caiu
@@ -194,6 +194,9 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
         r["best"] = max(r["best"], tier)
         if first:
             r["won"].append(tier)
+            petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
+            if tier == TIERS:
+                petgoals.tick(con, row, state, "covil_x", now)
             worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
             item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                                 petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))

@@ -23,14 +23,16 @@ import random
 import sqlite3
 import zlib
 
-from . import pet, petart, petgear, petpower, petranch
+from . import pet, petart, petgear, petgoals, petpower, petranch
 
 CRYSTAL = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 16}  # pela raridade, vezes 1 + nível / 50
 RELEASE = {"raro": 1, "epico": 2, "lendario": 4}  # o solto da reserva (nível 1): só do raro para cima
 LINEAGE_MAX = 30  # os pontos que contam (1% cada nas forças)
 LINEAGE_K = .01
 HEIR, HEIR_K, HEIR_MAX = .10, .01, .25  # a herança das forças do último: 10% mais 1% por ponto de linhagem, até 25%
-CATCHUP = .7  # o dobro de experiência até 70% do maior nível da conta
+CATCHUP = .7  # o dobro de experiência até 70% do nível do último que se foi
+CATCHUP_FULL = .85  # e até 85%, se ele cumpriu todos os marcos da vida (19/11/2026, a despedida como estratégia)
+MEMORY = 3  # quantos talentos do último que se foi o próximo pode escolher para nascer sabendo (a lembrança)
 PLUS_K = .03  # cada "+" da fusão: 3% nas forças
 FUSE_K = 2  # os cristais da fusão: tantos por estrela dos dois
 FUSE_UP, FUSE_UP_PLUS = .10, .05  # a chance de a raridade subir na fusão, mais tanto por "+"
@@ -55,9 +57,12 @@ def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: b
     Uma vez só. Devolve a frase para o diário ("" se não deixou nada)."""
     if state.get("legacy"):
         return ""
-    n = RELEASE.get(state.get("rarity", "comum"), 0) if released else crystals_of(state)
+    if not released:  # os marcos da vida que saíram até o último dia contam
+        petgoals.check(con, row, state, pet._ts(None) if state.get("dead") is None else state["dead"]["at"])
+    goals = 0 if released else petgoals.life_count(state)
+    n = RELEASE.get(state.get("rarity", "comum"), 0) if released else crystals_of(state) + petgoals.LIFE_CRYSTALS * goals
     points = 0 if released else lineage_of(state)
-    state["legacy"] = {"crystals": n, "lineage": points}
+    state["legacy"] = {"crystals": n, "lineage": points, "goals": goals, "released": released}
     if n:
         petgear.give(con, row["user_id"], "cristal", n)
     parts = ([f"{n} {'cristais' if n != 1 else 'cristal'} de memória"] if n else []) + ([f"{points} ponto{'s' if points != 1 else ''} de linhagem"] if points else [])
@@ -79,9 +84,36 @@ def record(con: sqlite3.Connection, user_id: int) -> int:
     return best
 
 
+def last_gone(con: sqlite3.Connection, user_id: int) -> tuple[sqlite3.Row, dict] | None:
+    """O último bichinho que foi para o salão (de velhice, de doença ou aposentado; o solto da reserva não conta)."""
+    for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY retired_at DESC, id DESC", (user_id,)):
+        st = json.loads(r["state"])
+        if not (st.get("legacy") or {}).get("released"):
+            return r, st
+    return None
+
+
 def catchup_of(con: sqlite3.Connection, user_id: int) -> int:
-    """Até que nível o bichinho que nasce agora ganha o dobro de experiência."""
-    return int(CATCHUP * record(con, user_id))
+    """Até que nível o bichinho que nasce agora ganha o dobro de experiência: 70% do nível do último que se foi, ou 85%
+    se ele cumpriu todos os marcos da vida (até 19/11/2026, 70% do maior nível da conta)."""
+    gone = last_gone(con, user_id)
+    if gone is None:
+        return 0
+    st = gone[1]
+    full = (st.get("legacy") or {}).get("goals", 0) >= len(petgoals.LIFE)
+    return int((CATCHUP_FULL if full else CATCHUP) * pet.level_of(st.get("xp", 0)))
+
+
+def memory_of(con: sqlite3.Connection, user_id: int) -> dict | None:
+    """A lembrança: até `MEMORY` talentos diferentes do último que se foi, para o próximo escolher um e nascer sabendo."""
+    gone = last_gone(con, user_id)
+    if gone is None:
+        return None
+    seen: list[str] = []
+    for k in reversed(gone[1].get("talents") or []):  # os mais recentes primeiro
+        if k in petpower.TALENTS and k not in seen:
+            seen.append(k)
+    return {"from": gone[0]["name"], "options": seen[:MEMORY]} if seen else None
 
 
 def heir_share(points: int) -> float:
@@ -97,6 +129,7 @@ def birth(con: sqlite3.Connection, user_id: int, state: dict) -> None:
     """O que a conta dá ao bichinho que nasce: a linhagem e a volta rápida (guardadas nele, na hora)."""
     state["lineage"] = lineage(con, user_id)
     state["catchup"] = catchup_of(con, user_id)
+    state["memory"] = memory_of(con, user_id)
 
 
 # --- a fusão --------------------------------------------------------------------------------------

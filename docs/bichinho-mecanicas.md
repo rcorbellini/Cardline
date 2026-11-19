@@ -83,8 +83,9 @@ lugar para o próximo problema aparecer.
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédio, energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
 | O estilo | compra | moedas | só o visual | `petlook` |
-| A herança | — | — (a fusão gasta cristais) | o cristal, a linhagem, a volta rápida, o ovo da fusão | `petlegacy` |
+| A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
+| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines) | — | hoje: moedas; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
 | A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho | `petbrain`, `pet.PERSONAS` |
@@ -200,6 +201,7 @@ Para não repetir:
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
+| Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
 
@@ -229,12 +231,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.
-- **Os objetivos no lugar da temporada** (19/11/2026, o dono: "não precisamos de sistema de temporada, precisamos de
-  sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho"): a proposta (hoje, a semana e a vida
-  dele, com os cristais na despedida) está em `docs/bichinho-objetivos.md` e espera o dono.
-- **A despedida como estratégia** (19/11/2026, o dono): morrer cedo já rende mais cristal por dia de vida (6,8 no nível 30
-  contra 0,6 no 300); só a falta de ovos segura. A proposta (o que a despedida dá a mais e o ovo da despedida, com a
-  trava dos objetivos da vida) está em `docs/bichinho-despedida.md` e espera o dono.
+- **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
+  se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 

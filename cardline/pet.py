@@ -46,7 +46,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petdex, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1960,6 +1960,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             text += f". {row['name']} {REACT[did]}"
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
+        petgoals.tick(con, row, state, "pipeline", now)
         if drop:
             petgear.add(con, row["user_id"], drop, f"pipeline:{run['id']}", now)
         for key, n in got.items():
@@ -2394,6 +2395,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
             moved |= petranch.work(con, row, state, now)  # os moradores do rancho trabalham
             moved |= petdex.settle(con, row, state, now)  # os marcos do Monstrodex
+            moved |= petgoals.check(con, row, state, now)  # os marcos da vida dele
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
@@ -2513,6 +2515,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                             "gone": sum(i not in names for i in x["items"]), "on": sorted(i for i in x["items"] if i in names) == now_worn}
                            for x in state.get("loadouts") or []]
         pet["loadouts_max"] = LOADOUTS
+        pet["goals"] = petgoals.view(row, state, now)  # os objetivos de hoje, da semana e da vida
         pet["resources"] = resources(con, owner_id, state)
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
         left = nectar_left(state)
@@ -3185,6 +3188,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         state["coins"] -= cost
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
+    elif action == "lembranca":  # a lembrança (19/11/2026): um talento do último que se foi, para nascer sabendo
+        memory = state.get("memory") or {}
+        if arg not in (memory.get("options") or []):
+            raise ValueError("Essa lembrança não está entre as que ficaram.")
+        state["talents"] = [*(state.get("talents") or []), arg]
+        state["memory"] = None
+        _event(con, row, "talent", f"{name} lembrou de {petpower.TALENTS[arg]['label']}, de {memory['from']}.", now)
+        out.update(pose="happy", text=f"{name} nasceu lembrando de {petpower.TALENTS[arg]['label']}, o talento de {memory['from']}.")
     elif action == "acordar":
         if not asleep(state, now):
             raise ValueError(f"{name} já está acordado.")
@@ -3239,6 +3250,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         raise ValueError("Esse cuidado não existe.")
     out["learned"] = _changed(learned0, state["learned"])
     with con:
+        if action in ("comer", "carinho", "bronca", "brincar"):
+            petgoals.tick(con, row, state, "cuidado", now)
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
     return out
@@ -3489,6 +3502,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     if mates:
         out["text"] += f" Treinou junto de {_names(mates)}: +{round((together - 1) * 100)}%."
     with con:
+        petgoals.tick(con, row, state, "treino", now)
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
     return out
@@ -3740,7 +3754,9 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
+    petgoals.tick(con, me, mine, "luta", now)
     if won:
+        petgoals.tick(con, me, mine, "vitoria", now)
         mine["respect"] = _clamp(mine["respect"] + 2)
     else:
         mine["health"] = max(min(mine["health"], 20.0), mine["health"] - 6)  # apanhar machuca, mas não mata

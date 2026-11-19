@@ -1,0 +1,156 @@
+"""Os objetivos (19/11/2026, o dono: "não precisamos de sistema de temporada, precisamos de sistema de objetivo; os bichos
+já morrem, o jogador já vai resetar sozinho, cada um no seu tempo"). A proposta está em `docs/bichinho-objetivos.md`.
+
+- **Hoje** (`DAILY`): três objetivos sorteados por dia (a semente da conta e do dia), do que a pessoa já faz: treinar,
+  cuidar, lutar, vencer, terminar uma pipeline. Cada um paga moedas e um pouco de experiência. Nenhum paga energia.
+- **A semana** (`WEEKLY`): três objetivos maiores por semana (de segunda a domingo). Cada um paga pó de forja; os três
+  juntos, uma pedra de proteção.
+- **A vida dele** (`LIFE`): dez marcos que contam a história daquele bichinho, cada um uma vez por vida, lidos do estado
+  dele (o nível, a fase, os lugares, as vitórias, o equipamento, a forma rara, o covil, os dias). Ficam marcados com a
+  hora em que saíram (`state["goals"]["life"]`), e cada um soma `LIFE_CRYSTALS` cristais de memória na despedida
+  (`petlegacy.farewell`). A hora é a régua para decidir quantos marcos o ovo da despedida vai pedir
+  (`docs/bichinho-despedida.md`; `scripts/bichinho_objetivos.py`).
+
+O progresso do dia e da semana é um contador no estado do bichinho (`tick`), chamado pelas ações que contam; quem chama
+grava o estado. O prêmio sai na hora em que o objetivo se completa, com a linha no diário.
+"""
+
+from __future__ import annotations
+
+import random
+import sqlite3
+from datetime import datetime
+
+# o que conta: a chave do contador, o texto (com {n}) e quanto pede
+DAILY = {
+    "treino": ("Treinar {n} vezes", 3),
+    "cuidado": ("Cuidar dele {n} vezes", 4),
+    "luta": ("Lutar {n} vezes na arena", 2),
+    "vitoria": ("Vencer {n} luta na arena", 1),
+    "pipeline": ("Terminar {n} pipeline", 1),
+}
+WEEKLY = {
+    "treino": ("Treinar {n} vezes", 20),
+    "vitoria": ("Vencer {n} lutas na arena", 8),
+    "covil": ("Vencer {n} graus do covil (a primeira vez na semana de cada)", 2),
+    "pipeline": ("Terminar {n} pipelines", 3),
+    "cuidado": ("Cuidar dele {n} vezes", 25),
+}
+PICK = 3  # quantos por dia e por semana
+DAY_COINS, DAY_XP = 150, 10  # o prêmio de cada objetivo do dia
+WEEK_PO, WEEK_STONE = 30, 1  # o de cada objetivo da semana, e a pedra dos três
+LIFE = {  # os marcos da vida: o texto
+    "adulto": "Chegar a adulto",
+    "nivel60": "Chegar ao nível 60",
+    "nivel100": "Chegar ao nível 100",
+    "abismo": "Descobrir o Abismo",
+    "vitorias": "Vencer 50 lutas na arena",
+    "treinos": "Treinar 100 vezes",
+    "seis": "Vestir as seis peças",
+    "forma": "Despertar uma forma rara",
+    "covil": "Vencer o grau X de um covil",
+    "dias": "Viver 30 dias",
+}
+LIFE_CRYSTALS = 2  # os cristais de cada marco da vida, na despedida (aprovado pelo dono em 19/11/2026)
+
+
+def _day(now: float) -> str:
+    return datetime.fromtimestamp(now).date().isoformat()
+
+
+def _week(now: float) -> str:
+    y, w, _ = datetime.fromtimestamp(now).isocalendar()
+    return f"{y}-{w:02d}"
+
+
+def _goals(state: dict, now: float) -> dict:
+    """Os contadores dele, com o dia e a semana virados quando passam."""
+    g = state.setdefault("goals", {})
+    if g.get("day") != _day(now):
+        g.update(day=_day(now), n_day={}, paid_day=[])
+    if g.get("week") != _week(now):
+        g.update(week=_week(now), n_week={}, paid_week=[])
+    g.setdefault("n_life", {})
+    g.setdefault("life", {})
+    return g
+
+
+def picks(user_id: int, now: float) -> tuple[list[str], list[str]]:
+    """Os objetivos de hoje e da semana da conta (os mesmos o dia todo e a semana toda)."""
+    day = random.Random(f"objetivos:{user_id}:{_day(now)}").sample(sorted(DAILY), PICK)
+    week = random.Random(f"objetivos:{user_id}:{_week(now)}").sample(sorted(WEEKLY), PICK)
+    return day, week
+
+
+def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: float, n: int = 1) -> None:
+    """Conta uma ação (o treino, o cuidado, a luta…) no dia, na semana e na vida, e paga o que se completou."""
+    from . import pet, petgear
+    g = _goals(state, now)
+    for bucket in ("n_day", "n_week", "n_life"):
+        g[bucket][key] = g[bucket].get(key, 0) + n
+    day, week = picks(row["user_id"], now)
+    for k in day:
+        if k == key and k not in g["paid_day"] and g["n_day"].get(k, 0) >= DAILY[k][1]:
+            g["paid_day"].append(k)
+            state["coins"] += DAY_COINS
+            state["xp"] += DAY_XP
+            pet._event(con, row, "goal", f"Objetivo de hoje: {DAILY[k][0].format(n=DAILY[k][1]).lower()}. +{DAY_COINS} moedas.", now)
+    for k in week:
+        if k == key and k not in g["paid_week"] and g["n_week"].get(k, 0) >= WEEKLY[k][1]:
+            g["paid_week"].append(k)
+            petgear.give(con, row["user_id"], "po", WEEK_PO)
+            extra = ""
+            if len(g["paid_week"]) == PICK:
+                petgear.give(con, row["user_id"], "pedra", WEEK_STONE)
+                extra = " Os três da semana: mais uma pedra de proteção."
+            pet._event(con, row, "goal", f"Objetivo da semana: {WEEKLY[k][0].format(n=WEEKLY[k][1]).lower()}. +{WEEK_PO} de pó de forja.{extra}", now)
+
+
+def _life_done(con: sqlite3.Connection, row: sqlite3.Row, state: dict, g: dict, now: float) -> dict[str, bool]:
+    from . import pet, petgear
+    lvl = pet.level_of(state["xp"])
+    return {
+        "adulto": pet.stage_of(state["xp"])[0] in ("adulto", "veterano"),
+        "nivel60": lvl >= 60,
+        "nivel100": lvl >= 100,
+        "abismo": "abismo" in state.get("found", []),
+        "vitorias": state.get("wins", 0) >= 50,
+        "treinos": g["n_life"].get("treino", 0) >= 100,
+        "seis": len([i for i in petgear.worn(con, row["id"]) if i["kind"] in petgear.KINDS]) >= len(petgear.KINDS),
+        "forma": bool(state.get("rare_form")),
+        "covil": g["n_life"].get("covil_x", 0) >= 1,
+        "dias": pet.age_days(state, now) >= 30,
+    }
+
+
+def check(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """Marca os marcos da vida que ele alcançou (uma vez cada, com a hora). Devolve se algo mudou."""
+    from . import pet
+    g = _goals(state, now)
+    changed = False
+    for k, done in _life_done(con, row, state, g, now).items():
+        if done and k not in g["life"]:
+            g["life"][k] = now
+            changed = True
+            pet._event(con, row, "goal", f"Marco da vida: {LIFE[k].lower()}. Vale {LIFE_CRYSTALS} cristais de memória quando ele for para o salão.", now)
+    return changed
+
+
+def life_count(state: dict) -> int:
+    return len((state.get("goals") or {}).get("life") or {})
+
+
+def view(row: sqlite3.Row, state: dict, now: float) -> dict:
+    """Os objetivos para a página: os de hoje e da semana com o progresso, e os marcos da vida."""
+    g = _goals(state, now)
+    day, week = picks(row["user_id"], now)
+
+    def line(spec: dict, k: str, n: dict, paid: list, prize: str) -> dict:
+        label, need = spec[k]
+        return {"key": k, "label": label.format(n=need), "n": min(need, n.get(k, 0)), "need": need, "done": k in paid, "prize": prize}
+
+    return {"day": [line(DAILY, k, g["n_day"], g["paid_day"], f"{DAY_COINS} moedas") for k in day],
+            "week": [line(WEEKLY, k, g["n_week"], g["paid_week"], f"{WEEK_PO} de pó") for k in week],
+            "week_bonus": "uma pedra de proteção pelos três",
+            "life": [{"key": k, "label": t, "done": k in g["life"]} for k, t in LIFE.items()],
+            "life_crystals": LIFE_CRYSTALS, "life_done": len(g["life"])}

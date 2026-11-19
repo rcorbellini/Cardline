@@ -6193,7 +6193,7 @@ function petLegacyHtml(d) {  // a herança da conta: os cristais de memória, a 
     ${L.pool.length >= 2 ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-fuse>Fundir dois bichinhos</button></div>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem vai para o salão deixa cristais de memória, pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu; o solto da reserva, só do raro para cima.
       Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%).
-      O bichinho novo ganha o dobro de experiência até 70% do maior nível que a conta já teve.
+      O bichinho novo ganha o dobro de experiência até 70% do nível do último que se foi, e até 85% se ele cumpriu todos os marcos da vida. Ele também pode nascer lembrando de um talento do último.
       A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e a fusão gasta ${nint(L.fuse_k)} cristais por estrela dos dois.
       Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p></details></section>`;
 }

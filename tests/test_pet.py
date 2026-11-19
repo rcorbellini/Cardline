@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petlegacy, petpower, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlegacy, petpower, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -88,6 +88,13 @@ def notes(con, user_id) -> list[str]:
 
 
 WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)  # descansado, alimentado e com vínculo: obedece
+
+
+@pytest.fixture(autouse=True)
+def _no_daily_goals(monkeypatch):
+    """Os objetivos do dia e da semana saem do sorteio: sem eles, o prêmio de um objetivo não muda as contas dos outros
+    testes. Os testes dos objetivos sorteiam os seus (`petgoals.picks`)."""
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: ([], []))
 
 
 # --- a rede ---------------------------------------------------------------------------------------
@@ -343,9 +350,11 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     patch_state(con, old, xp=pet.xp_for(100), level=100, rarity="epico", talents=["firme", "firme", "sangria"],
                 stats=dict.fromkeys(pet.STATS, 400))
     pet.retire(con, boss.id, now=T0 + 1)
-    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais; veterano e o nível 100: 3 pontos de linhagem
-    assert petgear.mats(con, boss.id)["cristal"] == 24 and petlegacy.lineage(con, boss.id) == 3
-    assert "Deixou 24 cristais de memória e 3 pontos de linhagem" in diary(con, old, "retire")[0]
+    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais, mais os marcos da vida (adulto, nível 60 e nível 100: 3 × 2);
+    # veterano e o nível 100: 3 pontos de linhagem
+    crystals = 24 + 3 * petgoals.LIFE_CRYSTALS
+    assert petgear.mats(con, boss.id)["cristal"] == crystals and petlegacy.lineage(con, boss.id) == 3
+    assert f"Deixou {crystals} cristais de memória e 3 pontos de linhagem" in diary(con, old, "retire")[0]
     heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
     st = state_of(con, heir)
     # a herança: 10% + 3% (os pontos) das forças; a linhagem entra nas forças da luta; a volta rápida vai até o nível 70
@@ -367,7 +376,7 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     out = pet.act(con, boss.id, "efeito", str(item_id), now=T0 + 5)
     after = petgear.effect(petgear.own(con, boss.id, item_id))
     assert after != before and petgear.EFFECTS[after]["rarity"] == "epico" and "trocou" in out["text"]  # o épico sorteia outro efeito de épico
-    assert petgear.mats(con, boss.id)["cristal"] == 24 - petlegacy.EFFECT_COST
+    assert petgear.mats(con, boss.id)["cristal"] == crystals - petlegacy.EFFECT_COST
     # a fusão: o avô e o neto (os dois no salão) viram um ovo; o filho herda o talento mais forte de cada um e o "+"
     pet.retire(con, boss.id, now=T0 + 6)
     have = petgear.mats(con, boss.id)["cristal"]
@@ -1197,7 +1206,7 @@ def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_ra
     pet.act(con, boss.id, "brincar", "enigma", now=T0 + 1)
     view = pet.view(con, boss.id, boss, now=T0 + 1)
     assert (view["pet"]["stage"], view["pet"]["style"], view["pet"]["kind"]) == ("adulto", "mimado", "Alado Dengoso")
-    assert any("Dengoso" in e["text"] for e in view["diary"][:4]) and view["pet"]["sprite"]["frames"]["idle"][0] != young  # (o mimado crescido já escolhe talento sozinho)
+    assert any("Dengoso" in e["text"] for e in view["diary"][:6]) and view["pet"]["sprite"]["frames"]["idle"][0] != young  # (o mimado crescido já escolhe talento sozinho)
     # veterano: a segunda forma, da segunda força mais treinada
     patch_state(con, pet_id, xp=pet.STAGES[3][2] - 1, energy=100.0)
     pet.act(con, boss.id, "brincar", "danca", now=T0 + 2)
@@ -3449,3 +3458,66 @@ def test_the_defense_never_resets_and_the_item_follows_the_pet_level(settings, p
     d = petdefense.load(con, boss.id, "pico", T0 + 400 * DAY)
     assert (d["level"], d["best"]) == (500, 600) and petdefense.records(con, boss.id)["pico"] == {"best": 600, "level": 500}
     assert petgear.cap(20, T0 + 400 * DAY) == petgear.CAP_K * 20
+
+
+def test_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatch):
+    """Os objetivos (19/11/2026, o dono: "precisamos de sistema de objetivo"): os de hoje pagam moedas, os da semana pagam
+    pó (e os três, uma pedra), uma vez cada; os marcos da vida ficam marcados com a hora e somam cristais na despedida."""
+    con, boss, *_ = people
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: (["treino", "cuidado", "luta"], ["treino", "cuidado", "pipeline"]))
+    pid = pet.hatch(con, boss.id, None, "Meta", now=T0)
+    patch_state(con, pid, **WELL)
+    row, state = row_of(con, pid), state_of(con, pid)
+    coins = state["coins"]
+    with con:
+        for _ in range(3):
+            petgoals.tick(con, row, state, "treino", T0)
+        petgoals.tick(con, row, state, "treino", T0)  # o quarto não paga de novo
+    assert state["coins"] == coins + petgoals.DAY_COINS
+    view = petgoals.view(row, state, T0)
+    assert [x["done"] for x in view["day"]] == [True, False, False] and view["day"][0]["n"] == 3
+    # o dia seguinte zera o de hoje, e a semana continua contando
+    po = petgear.mats(con, boss.id)["po"]
+    with con:
+        for _ in range(petgoals.WEEKLY["treino"][1] - 4):
+            petgoals.tick(con, row, state, "treino", T0 + DAY)
+    assert petgoals.view(row, state, T0 + DAY)["day"][0]["n"] == petgoals.DAILY["treino"][1]  # o de hoje, completo de novo
+    assert petgear.mats(con, boss.id)["po"] == po + petgoals.WEEK_PO
+    stones = petgear.mats(con, boss.id)["pedra"]
+    with con:
+        petgoals.tick(con, row, state, "cuidado", T0 + DAY, n=petgoals.WEEKLY["cuidado"][1])
+        petgoals.tick(con, row, state, "pipeline", T0 + DAY, n=petgoals.WEEKLY["pipeline"][1])
+    assert petgear.mats(con, boss.id)["pedra"] == stones + petgoals.WEEK_STONE  # os três da semana
+    # os marcos da vida: o nível 60 e a fase adulta saem quando ele chega lá, uma vez, com a hora
+    state["xp"] = pet.xp_for(60)
+    with con:
+        assert petgoals.check(con, row, state, T0 + 2 * DAY)
+        assert not petgoals.check(con, row, state, T0 + 3 * DAY)
+    assert set(state["goals"]["life"]) == {"adulto", "nivel60"} and state["goals"]["life"]["nivel60"] == T0 + 2 * DAY
+
+
+def test_the_farewell_gives_the_next_one_a_memory_and_a_catch_up_by_the_life_it_had(settings, people):
+    """A despedida (19/11/2026, o dono: "a morte deve fazer parte do jogo, até uma estratégia"): o próximo escolhe um
+    talento do último que se foi (a lembrança), e a volta rápida vai até 70% do nível dele, ou 85% com todos os marcos."""
+    con, boss, *_ = people
+    old = pet.hatch(con, boss.id, None, "Mestre", now=T0)
+    patch_state(con, old, xp=pet.xp_for(100), level=100, talents=["firme", "sangria", "firme", "letal"])
+    pet.retire(con, boss.id, now=T0 + 1)
+    heir = pet.hatch(con, boss.id, None, "Aprendiz", now=T0 + 2)
+    st = state_of(con, heir)
+    assert st["catchup"] == 70 and st["memory"] == {"from": "Mestre", "options": ["letal", "firme", "sangria"]}
+    with pytest.raises(ValueError, match="não está entre"):
+        pet.act(con, boss.id, "lembranca", "eco", now=T0 + 3)
+    out = pet.act(con, boss.id, "lembranca", "sangria", now=T0 + 3)
+    st = state_of(con, heir)
+    assert st["talents"] == ["sangria"] and st["memory"] is None and "Mestre" in out["text"]
+    # com todos os marcos da vida, a volta rápida vai até 85% do nível dele
+    pet.retire(con, boss.id, now=T0 + 4)
+    with con:
+        row = row_of(con, heir)
+        gone = state_of(con, heir)
+        gone["legacy"]["goals"] = len(petgoals.LIFE)
+        gone["xp"] = pet.xp_for(100)
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(gone), heir))
+    assert petlegacy.catchup_of(con, boss.id) == 85
+
