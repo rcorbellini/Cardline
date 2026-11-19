@@ -3077,6 +3077,17 @@ def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, pe
     assert pet.chest(con, boss.id, now=T0 + 2)["pulls"]["elmo"] == ["Pedreira"]
 
 
+
+def test_elevate_costs_dust_by_the_levels_it_gains():
+    """O pó do elevar acompanha o salto (19/11/2026): subir mil níveis custa bem mais que subir vinte, e o lendário mais
+    que o épico. Antes era quase o mesmo, e as seis peças chegavam ao teto com o pó de umas horas."""
+    def item(rarity, level):
+        return petgear.make(random.Random(level), level) | {"id": level, "rarity": rarity, "kind": "elmo", "level": level}
+    epic, legend, small, big = item("epico", 100), item("lendario", 100), item("comum", 120), item("comum", 1100)
+    one, many = petgear.elevate_info(epic, small)["po"], petgear.elevate_info(epic, big)["po"]
+    assert one > 0 and many >= 40 * one  # o salto de mil níveis paga cada trecho
+    assert petgear.elevate_info(legend, big)["po"] > many  # o lendário custa mais
+
 def test_each_place_is_the_source_of_one_kind_of_gear():
     """O farm com alvo (18/11/2026): o lugar com elemento dá o tipo dele na maioria das vezes, e cada um dos outros fica
     raro; o lugar sem elemento dá de tudo. É o que faz valer rodar pelos lugares."""

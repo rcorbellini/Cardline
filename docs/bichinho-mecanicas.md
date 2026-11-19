@@ -207,6 +207,7 @@ Para não repetir:
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
+| O pó de forja: o que entra (o covil, o desmanche) e o que o elevar, o refino e o refazer tiram | `uv run python scripts/bichinho_po.py [--passo 10] [--raridade lendario]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
 `docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
@@ -236,6 +237,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   `docs/bichinho-chefoes.md` e espera o dono.
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
   se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
+- **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,
+  dão 3.600 de pó por semana a quem vence até o grau V. O elevar ficou mais caro (`petgear.ELEVATE_STEP`); se o pó
+  ainda sobrar, a próxima dose é o prêmio do covil (`petlair.prize`), não um ralo novo.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 

@@ -2654,3 +2654,18 @@ e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso"
 - **Fica para a conversa da feira** (o dono: "o mercado nós vamos trabalhar lá"): o canteiro de ervas do rancho, que
   colhe remédio sozinho, e o boticário, que pede remédios para subir de nível.
 
+## O elevar paga pelos níveis que ganha (19/11/2026, pedido do dono)
+
+- **O problema:** "após farmar algumas horas eu consigo atualizar todos os meus itens pro lvl mais alto e ainda sobra pó".
+  O pó do elevar era o `PO_COST` vezes (1 + o ganho ÷ 100): subir 50 ou 1.400 níveis custava quase o mesmo. As seis
+  peças épicas do dono iam do nível 90 ao teto (1.548) por 720 de pó, e o covil até o grau V dá 3.600 por semana
+  (`scripts/bichinho_po.py`). O dono tinha 1.889 de pó guardado.
+- **O degrau:** ajustar um número. Nada novo: o ralo do pó que sobra já existe (o elevar, e depois o refino).
+- **A regra:** o `PO_COST` da raridade a cada 20 níveis ganhos (`petgear.ELEVATE_STEP`). As seis épicas até o teto:
+  3.504 de pó (0,9 semana do covil); acompanhar o teto (+55 por dia): 144 de pó por dia, perto de 30% do covil. As
+  seis lendárias pedem o dobro. O salto pequeno custa o mesmo de antes. As moedas não mudaram (sobram).
+- **Recusadas:** a cada 10 níveis (7.008 até o teto, 1,8 semana: o elevar comia mais da metade do covil e o refino ficava
+  sem pó); cortar o pó do covil ou do desmanche, que deixaria o refino e o refazer (que o dono já achou caros) mais
+  difíceis junto.
+- **Quem já joga:** nada a converter. O item que já subiu fica onde está; a regra vale para o próximo elevar.
+

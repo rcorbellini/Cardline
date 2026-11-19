@@ -232,6 +232,13 @@ CAP_FROM = datetime(2026, 11, 19).timestamp()
 # elevar (17/11/2026): o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e
 # some. O refino, o efeito, o conjunto e a pedra ficam: o épico refinado não fica para trás quando cai um item mais alto
 FUEL = ("comum", "incomum", "raro")
+# o pó do elevar: o PO_COST da raridade a cada ELEVATE_STEP níveis ganhos. Até 19/11/2026 era o PO_COST vezes (1 + o ganho
+# ÷ 100), quase o mesmo para subir 50 ou 1.400 níveis: as seis peças épicas iam do 90 ao teto do nível 129 por 720 de pó,
+# um quinto da semana do covil, e o pó sobrava (o dono: "após farmar algumas horas eu consigo atualizar todos os meus
+# itens pro lvl mais alto e ainda sobra pó"). Com 20, alcançar o teto custa ~0,9 semana do covil e acompanhar o teto
+# (+55 por dia) pede 144 de pó por dia nas seis épicas, perto de 30% do covil; o resto vai para o refino
+# (scripts/bichinho_po.py)
+ELEVATE_STEP = 20
 
 
 def _iso(ts: float) -> str:
@@ -554,7 +561,7 @@ def elevate_info(item, fuel_item) -> dict:
     gain = fuel_item["level"] - item["level"]
     mult = RARITIES[item["rarity"]]["power"]
     return {"fuel": fuel_item["id"], "fuel_name": name(fuel_item), "fuel_rarity": fuel_item["rarity"], "to": fuel_item["level"], "gain": gain,
-            "po": PO_COST[item["rarity"]] * (1 + gain // 100), "coins": round((40 + 2 * gain) * mult)}
+            "po": PO_COST[item["rarity"]] * max(1, math.ceil(gain / ELEVATE_STEP)), "coins": round((40 + 2 * gain) * mult)}
 
 
 def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
