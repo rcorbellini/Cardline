@@ -2610,3 +2610,21 @@ O dono escolheu a opção A dos objetivos (`docs/bichinho-objetivos.md`) e da de
   A régua é `scripts/bichinho_objetivos.py`.
 - **Os itens que dão vida** ficam sem limite por enquanto, como o dono pediu.
 
+## O remédio caro e pouco, o guaraná mais caro e o objetivo do dia maior (19/11/2026, pedido do dono)
+
+O dono: "coisas que dão energia precisam tirar saúde, para evitar treino infinito; o remédio devolve saúde, mas tira
+alegria, e a alegria se resolve fácil (o bolo, o carinho), e até aí não me importo. O problema é ter remédio a fácil custo
+e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso".
+
+- **O que estava quebrado:** o remédio (40 de saúde) custava 45 moedas, e um guaraná tira de 6 a 12 de saúde: um
+  remédio pagava de 3 a 6 guaranás, e a moeda sobra (de 20 mil a 66 mil por conta). A trava da energia (o energético
+  cobra saúde) não cobrava nada.
+- **Os remédios:** o remédio de 45 para 600 moedas, o forte de 400 para 1.500, o tônico de 900 para 2.000. O boticário
+  vende 2 por dia (`pet.MED_DAY`, os três juntos), cada um o dobro do anterior, como o guaraná.
+- **O guaraná:** de 35 para 300 moedas (300, 600 e 1.200 no dia), ainda 3 por dia.
+- **O estoque de hoje fica** (as contas guardam de 2 a 167 remédios e de 24 a 98 guaranás): a regra nova pesa quando ele
+  acabar. Tirar o que já foi comprado seria uma volta, e as voltas são caras.
+- **O objetivo do dia:** de 150 para 250 moedas cada, e 1.000 a mais pelos três (`petgoals.DAY_BONUS`).
+- **Fica para a conversa da feira** (o dono: "o mercado nós vamos trabalhar lá"): o canteiro de ervas do rancho, que
+  colhe remédio sozinho, e o boticário, que pede remédios para subir de nível.
+

@@ -6581,17 +6581,20 @@ function petGoalsHtml(p) {
   const wk = G.week.filter(g => g.done).length;
   const bonus = `<p class="petgoalbonus${wk === G.week.length ? ' done' : ''}"><span class="petgoalpips" aria-hidden="true">${G.week.map(g => `<i${g.done ? ' class="on"' : ''}></i>`).join('')}</span>
     <span>Os três: ${esc(G.week_bonus.replace(/ pelos três$/, ''))}</span><span class="petgoalprize">${petIcon('pedra')}<b class="num">1</b></span></p>`;
+  const dy = G.day.filter(g => g.done).length;
+  const dayBonus = G.day_bonus ? `<p class="petgoalbonus${dy === G.day.length ? ' done' : ''}"><span class="petgoalpips" aria-hidden="true">${G.day.map(g => `<i${g.done ? ' class="on"' : ''}></i>`).join('')}</span>
+    <span>Os três: ${esc(G.day_bonus.replace(/ pelos três$/, ''))}</span><span class="petgoalprize">${petIcon('moeda')}<b class="num">${esc(G.day_bonus.replace(/\D/g, ''))}</b></span></p>` : '';
   const mark = PET.goalMark, life = G.life;
   const medals = `<div class="petmedals" role="group" aria-label="Os marcos da vida de ${esc(p.name)}">${life.map((m, i) =>
     `<button type="button" class="petmedal${m.done ? ' on' : ''}" data-pet-mark="${i}" aria-expanded="${mark === i}" aria-label="${esc(`${m.label}: ${m.done ? 'feito' : 'ainda não'}`)}">${petIcon(null, (PET_LIFE_ICONS[m.key] || (() => PET_ICONS.alvo))())}</button>`).join('')}</div>
     ${mark != null && life[mark] ? `<p class="kvnote petmedaltext">${life[mark].done ? petIcon('feito') : ''}${esc(life[mark].label)}${life[mark].done ? '' : ' (ainda não)'}</p>` : ''}`;
   const worth = G.life_done * G.life_crystals;
   return `<section class="panel tradegroup petpane petgoalspane" id="pet-goals"><div class="blockhead"><h3>Objetivos</h3></div>
-    <div class="petgoalband"><div class="petgoalhead"><h4>Hoje</h4>${count(G.day)}<small>viram à meia-noite</small></div>${lines(G.day, 'moeda')}</div>
+    <div class="petgoalband"><div class="petgoalhead"><h4>Hoje</h4>${count(G.day)}<small>viram à meia-noite</small></div>${lines(G.day, 'moeda')}${dayBonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A semana</h4>${count(G.week)}<small>viram na segunda</small></div>${lines(G.week, 'po')}${bonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A vida de ${esc(p.name)}</h4><span class="kindchip num">${nint(G.life_done)}/${nint(life.length)}</span></div>${medals}
       <p class="petgoalworth">${petIcon('cristal')}<span>${worth ? `Já valem <b class="num">${plural(worth, 'cristal', 'cristais')}</b> de memória na despedida` : `Cada marco vale ${plural(G.life_crystals, 'cristal', 'cristais')} de memória na despedida`}</span></p></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '150 moedas')}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
       <p class="kvnote">A vida: dez marcos de ${esc(p.name)}, cada um uma vez. Eles não pagam agora: cada um soma ${plural(G.life_crystals, 'cristal', 'cristais')} de memória quando ele for para o salão. Com todos, o próximo ganha a volta rápida até 85% do nível dele, em vez de 70%.</p></details></section>`;
 }
 function petMemoryHtml(p) {  // a lembrança: o bichinho novo escolhe um talento do último que se foi, uma vez só

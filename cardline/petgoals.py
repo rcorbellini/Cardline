@@ -37,7 +37,8 @@ WEEKLY = {
     "cuidado": ("Cuidar dele {n} vezes", 25),
 }
 PICK = 3  # quantos por dia e por semana
-DAY_COINS, DAY_XP = 150, 10  # o prêmio de cada objetivo do dia
+DAY_COINS, DAY_XP = 250, 10  # o prêmio de cada objetivo do dia (era 150; o dono, 19/11/2026)
+DAY_BONUS = 1_000  # as moedas a mais pelos três de hoje
 WEEK_PO, WEEK_STONE = 30, 1  # o de cada objetivo da semana, e a pedra dos três
 LIFE = {  # os marcos da vida: o texto
     "adulto": "Chegar a adulto",
@@ -94,7 +95,11 @@ def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: 
             g["paid_day"].append(k)
             state["coins"] += DAY_COINS
             state["xp"] += DAY_XP
-            pet._event(con, row, "goal", f"Objetivo de hoje: {DAILY[k][0].format(n=DAILY[k][1]).lower()}. +{DAY_COINS} moedas.", now)
+            extra = ""
+            if len(g["paid_day"]) == PICK:
+                state["coins"] += DAY_BONUS
+                extra = f" Os três de hoje: mais {DAY_BONUS} moedas."
+            pet._event(con, row, "goal", f"Objetivo de hoje: {DAILY[k][0].format(n=DAILY[k][1]).lower()}. +{DAY_COINS} moedas.{extra}", now)
     for k in week:
         if k == key and k not in g["paid_week"] and g["n_week"].get(k, 0) >= WEEKLY[k][1]:
             g["paid_week"].append(k)
@@ -151,6 +156,6 @@ def view(row: sqlite3.Row, state: dict, now: float) -> dict:
 
     return {"day": [line(DAILY, k, g["n_day"], g["paid_day"], f"{DAY_COINS} moedas") for k in day],
             "week": [line(WEEKLY, k, g["n_week"], g["paid_week"], f"{WEEK_PO} de pó") for k in week],
-            "week_bonus": "uma pedra de proteção pelos três",
+            "week_bonus": "uma pedra de proteção pelos três", "day_bonus": f"{DAY_BONUS} moedas pelos três",
             "life": [{"key": k, "label": t, "done": k in g["life"]} for k, t in LIFE.items()],
             "life_crystals": LIFE_CRYSTALS, "life_done": len(g["life"])}

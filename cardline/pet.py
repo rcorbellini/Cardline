@@ -204,12 +204,12 @@ ITEMS = {
     # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais)
     "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "gain": {"pull": 3}, "days": 1,
                 "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."},
-    "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 45, "text": "Amargo, mas devolve a saúde."},
+    "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 600, "text": "Amargo, mas devolve a saúde."},
     # os do boticário de nível alto (17/11/2026, `petshop`): não se compram antes do nível dele
-    "remedio_forte": {"label": "Remédio forte", "food": 0, "joy": -8, "price": 400, "heal": 80, "shop": 3,
+    "remedio_forte": {"label": "Remédio forte", "food": 0, "joy": -8, "price": 1_500, "heal": 80, "shop": 3,
                       "text": "Amarguíssimo: devolve muita saúde de uma vez."},
-    "tonico": {"label": "Tônico", "food": 0, "joy": 30, "price": 900, "heal": 50, "shop": 5, "text": "Doce: devolve a saúde e a alegria juntas."},
-    "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 35,
+    "tonico": {"label": "Tônico", "food": 0, "joy": 30, "price": 2_000, "heal": 50, "shop": 5, "text": "Doce: devolve a saúde e a alegria juntas."},
+    "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 300,
                 "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."},
     "pimenta_dragao": {"label": "Pimenta-dragão", "food": 20, "joy": 16, "price": 0, "element": "brasa", "rarity": "rara", "aff": 5,
                        "gain": {"forca": 3}, "text": "Arde de verdade. Muita afinidade com a Brasa e mais força."},
@@ -254,6 +254,12 @@ BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada
 BOOST_HEALTH = {"guarana": 6, "acai": 12}  # a saúde que cada um tira (vezes 1 a 2, pelo pique gasto)
 BOOST_LIFE = 20  # abaixo desta saúde, o energético tira um dia de vida
 BOOST_DAY = 3  # quantos guaranás o boticário vende por dia, cada um o dobro do anterior
+# o remédio de fácil acesso quebrava a trava da energia (19/11/2026, o dono: "coisas que dão energia precisam tirar saúde,
+# para evitar treino infinito; o problema é ter remédio a fácil custo e fácil acesso, assim como os itens de energia"):
+# um remédio de 45 moedas pagava de 3 a 6 guaranás. Agora os três remédios custam caro (o remédio, 600; era 45; o forte,
+# 1.500; o tônico, 2.000) e o boticário vende `MED_DAY` por dia, juntos, cada um o dobro do anterior. O guaraná foi de 35
+# para 300 (dobrando: 300, 600 e 1.200 no dia)
+MED_DAY = 2
 HEALTH_BANDS = ((70, 1.0, 1.0, "Bem", ""), (30, .75, .9, "Abatido", "25% menos experiência e 10% menos força na luta"),
                 (0, .5, 1.0, "Doente", "metade da experiência, a defesa pela metade e não luta"))  # (a partir de, experiência, força)
 
@@ -3017,15 +3023,20 @@ def _at_market(row: sqlite3.Row, state: dict) -> None:
 
 
 def _boost_k(state: dict, key: str, now: float) -> int:
-    """O quanto o energético custa a mais agora: o dobro a cada um já comprado hoje (o preço que a página mostra)."""
-    if key not in ENERGY_ITEMS:
+    """O quanto o energético ou o remédio custa a mais agora: o dobro a cada um já comprado hoje (o preço que a página
+    mostra)."""
+    field, top = ("boosts", BOOST_DAY) if key in ENERGY_ITEMS else ("meds", MED_DAY) if key in MEDS else (None, 1)
+    if field is None:
         return 1
-    bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
-    return 2 ** min(bought["n"], BOOST_DAY - 1)
+    bought = state.get(field) if (state.get(field) or {}).get("day") == _day(now) else {"n": 0}
+    return 2 ** min(bought["n"], top - 1)
 
 
 def _boost_sold(con: sqlite3.Connection, user_id: int, state: dict, key: str, now: float) -> bool:
     """Se o energético acabou hoje no boticário: os três do dia (o guaraná e o açaí juntos) ou o açaí do nível dele."""
+    if key in MEDS:
+        meds = state.get("meds") if (state.get("meds") or {}).get("day") == _day(now) else {"n": 0}
+        return meds["n"] >= MED_DAY
     if key not in ENERGY_ITEMS:
         return False
     bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
@@ -3232,8 +3243,16 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             if arg == "acai" and bought.get("acai", 0) >= petshop.acai_day(petshop.level(con, user_id, "boticario")):
                 raise Limit("O boticário já vendeu o açaí de hoje. Amanhã tem mais (e mais um com ele no nível 9).")
             cost = (extra.get(arg) or spec["price"]) * 2 ** bought["n"]
+        if arg in MEDS:  # os remédios: poucos por dia, juntos, cada um o dobro do anterior
+            day = _day(now)
+            meds = state.get("meds") if (state.get("meds") or {}).get("day") == day else {"day": day, "n": 0}
+            if meds["n"] >= MED_DAY:
+                raise Limit(f"O boticário só vende {MED_DAY} remédios por dia (o remédio, o forte e o tônico juntos). Amanhã tem mais.")
+            cost = (extra.get(arg) or spec["price"]) * 2 ** meds["n"]
         if state["coins"] < cost:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
+        if arg in MEDS:
+            state["meds"] = meds | {"n": meds["n"] + 1}
         if arg in ENERGY_ITEMS:
             state["boosts"] = bought | {"n": bought["n"] + 1} | ({"acai": bought.get("acai", 0) + 1} if arg == "acai" else {})
         state["coins"] -= cost

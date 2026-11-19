@@ -80,12 +80,12 @@ lugar para o próximo problema aparecer.
 | A arena e a liga | desafia | 5 lutas por dia | experiência, moedas, pontos da semana (pó, pedra, néctar) | `petarena`, `petleague` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
-| A feira | compra e sobe as barracas | moedas e um material | comida, remédio, energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
+| A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
-| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines) | — | hoje: moedas; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
+| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
 | A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho | `petbrain`, `pet.PERSONAS` |
@@ -149,6 +149,8 @@ Nada aqui se propõe desfazer sem o dono pedir.
 
 - **Nada do bichinho vai para a pipeline** (o vídeo, o overlay). Ele vive no Início. A pipeline alimentar o bichinho
   pode.
+- **O que devolve a saúde também é escasso** (19/11): "o problema é ter remédio a fácil custo e fácil acesso, assim como
+  ter itens de energia a fácil custo e fácil acesso". O energético cobra saúde, e o remédio barato desfazia a cobrança.
 - **A energia é escassa** (17/11): "a energia é muito poderosa: deixa você treinar infinito". Fonte nova de energia, ou
   algo que a deixe mais fácil, passa pelo dono, com a auditoria de todas as fontes antes.
 - **O refazer é caro de verdade:** moeda sozinha não conta (sobra), e o pó é o gargalo. Em 18/11 o dono achou caro

@@ -755,13 +755,14 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Pique", now=T0)
     # sem energia, o recado diz o que fazer: descansar ou, com a sacola vazia, a loja
     patch_state(con, pet_id, **WELL)
-    patch_state(con, pet_id, energy=5.0, coins=110, items={})
+    price = pet.ITEMS["guarana"]["price"]
+    patch_state(con, pet_id, energy=5.0, coins=3 * price, items={})
     with pytest.raises(ValueError, match="descansar ou compre um guaraná no boticário da feira"):
         pet.train(con, boss.id, "forca", now=T0 + 1)
     patch_state(con, pet_id, place="feira")
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)  # o segundo do dia custa o dobro (17/11/2026)
-    assert state_of(con, pet_id)["coins"] == 110 - 35 - 70 and state_of(con, pet_id)["items"]["guarana"] == 2
+    assert state_of(con, pet_id)["coins"] == 3 * price - price - 2 * price and state_of(con, pet_id)["items"]["guarana"] == 2
     patch_state(con, pet_id, coins=10_000)
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
     with pytest.raises(pet.Limit, match="só vende 3"):  # três por dia
@@ -3577,4 +3578,39 @@ def test_the_farewell_gives_the_next_one_a_memory_and_a_catch_up_by_the_life_it_
         gone["xp"] = pet.xp_for(100)
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(gone), heir))
     assert petlegacy.catchup_of(con, boss.id) == 85
+
+
+def test_medicine_is_expensive_and_few_a_day_so_energy_keeps_costing_health(settings, people):
+    """O remédio caro e pouco (19/11/2026, o dono: "o problema é ter remédio a fácil custo e fácil acesso"): o boticário
+    vende `MED_DAY` remédios por dia, juntos, cada um o dobro do anterior, e a feira mostra o preço de agora."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Doente", now=T0)
+    patch_state(con, pid, **WELL, place="feira", coins=100_000, items={})
+    price = pet.ITEMS["remedio"]["price"]
+    assert price >= 10 * 45  # era 45
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 1)
+    shown = next(i for s in pet.market(con, boss.id, now=T0 + 2)["stalls"] if s["key"] == "boticario" for i in s["items"] if i["key"] == "remedio")
+    assert shown["price"] == 2 * price and not shown["sold"]  # o segundo do dia, o dobro
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 3)
+    with pytest.raises(pet.Limit, match=f"só vende {pet.MED_DAY} remédios"):
+        pet.act(con, boss.id, "comprar", "remedio", now=T0 + 4)
+    assert state_of(con, pid)["coins"] == 100_000 - 3 * price and state_of(con, pid)["items"]["remedio"] == 2
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + DAY)  # no outro dia, volta ao preço de um
+    assert state_of(con, pid)["coins"] == 100_000 - 4 * price
+
+
+def test_all_three_goals_of_the_day_pay_a_bonus(settings, people, monkeypatch):
+    """Os três objetivos de hoje juntos pagam `DAY_BONUS` a mais (19/11/2026, o dono), uma vez."""
+    con, boss, *_ = people
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: (["treino", "cuidado", "luta"], []))
+    pid = pet.hatch(con, boss.id, None, "Tudo", now=T0)
+    row, state = row_of(con, pid), state_of(con, pid)
+    coins = state["coins"]
+    with con:
+        petgoals.tick(con, row, state, "treino", T0, n=3)
+        petgoals.tick(con, row, state, "cuidado", T0, n=4)
+        assert state["coins"] == coins + 2 * petgoals.DAY_COINS
+        petgoals.tick(con, row, state, "luta", T0, n=2)
+        petgoals.tick(con, row, state, "luta", T0)
+    assert state["coins"] == coins + 3 * petgoals.DAY_COINS + petgoals.DAY_BONUS
 
