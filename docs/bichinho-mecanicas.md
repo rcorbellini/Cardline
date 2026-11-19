@@ -225,6 +225,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.
+- **O teto de nível e os objetivos no lugar do reset** (19/11/2026, a ideia do dono): a proposta está em
+  `docs/bichinho-teto-objetivos.md` e espera o dono.
 - **Conferir uma semana depois da temporada 1 (o combustível do mesmo tipo, 18/11):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
