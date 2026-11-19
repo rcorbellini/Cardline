@@ -315,6 +315,12 @@ marcada como **proposta**.
 - **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de
   destaque. O gosto é uma palavra ("adora", "detesta"), não um número nem uma cor.
 - **A cor não é a única pista:** a raridade também vem escrita ("raro") e em estrelas; o perigo, em texto.
+- **Estado se lê sem ler** (o covil, 18/11/2026; o dono: "tem uma porrada de texto e nada muito visual prático... mal dá
+  para ver o que passei e não passei"): o que se gasta vira marcas (as tentativas do dia, as gastas riscadas), os degraus
+  têm três estados de forma diferente (o feito cheio com o visto, o próximo na cor da ação, o fechado tracejado com o
+  cadeado) e a coroa no melhor de sempre; o prêmio é uma fileira de ícones com o número, o progresso é régua ou barra, e
+  a regra longa fica no toque (os chips das mecânicas) ou no "Como funciona". Os ícones novos (`energia`, `item`, `po`,
+  `pedra`, `reliquia`, `frag`, `feito`, `coroa`, `espelho`, `curandeiro`, `imune`) estão em `PET_ICONS`.
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 

@@ -2171,3 +2171,15 @@ aqui fica a história de cada tela.
   mortas com musgo, as Dunas têm cristas de luz e sombra, cactos e a coluna enterrada, e o Abismo é uma fenda com a luz
   roxa no fundo e pedras flutuando. O portão de volta tem arco de pedra, pedra-chave, o redemoinho aceso e as tochas. A
   névoa dos lugares fechados são rolos com a barriga escura e o alto aceso.
+- **O covil (Lugares → Covil, 18/11/2026).** O dono: "tem uma porrada de texto e nada muito visual prático, exemplo
+  tentativas e riscada as feitas até o lvl dos chefe do covil mal dá para ver o que passei e não passei". A sub-aba
+  passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam) e abre com uma linha só ("Lute quando
+  quiser, 3 vezes por dia: vencer um grau abre o próximo."). As mecânicas da semana são chips com ícone (o texto aparece
+  no toque, `aria-expanded`); as tentativas do dia são três marcas ao lado do retrato, as gastas riscadas, com o raio e
+  o custo de energia. Os dez graus têm três formas: o vencido na semana cheio com o visto, o próximo na cor do destaque
+  (é a ação da tela: "lutar", ou "amanhã" sem tentativa), o fechado tracejado e apagado com o cadeado, e a coroa no
+  melhor de sempre, com a legenda embaixo. O prêmio do grau aberto é uma fileira de ícones com o número (o item, o pó, a
+  chance da pedra e da relíquia, os fragmentos, as moedas) e o repetido até segunda; a relíquia tem as estrelas e a barra
+  dos fragmentos até a próxima. Em "Todos os covis", cada chefão tem a régua de I a X acesa até o melhor e as estrelas.
+  Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
+  computador.

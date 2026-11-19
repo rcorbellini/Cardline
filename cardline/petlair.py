@@ -126,6 +126,17 @@ def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
                 (user_id, boss, r["best"], r["week"], json.dumps(r["won"]), r["day"], r["tries"]))
 
 
+def prize(tier: int) -> dict:
+    """O prêmio do grau, para a página desenhar (os mesmos números de `challenge`): o pó, a chance da pedra, os fragmentos
+    e as moedas da primeira vitória da semana, e os fragmentos da vitória repetida."""
+    return {"po": 20 * tier, "stone": round(STONE + .05 * tier, 2), "frags": 2 * tier, "coins": 50 * tier, "repeat": tier}
+
+
+def star_cost(stars: int | None) -> int | None:
+    """Os fragmentos da próxima estrela da relíquia (`star`); sem a relíquia ou com todas as estrelas, nenhum."""
+    return 10 * max(1, stars) if stars and stars < petgear.STARS_MAX else None
+
+
 def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
     """O covil para a página: a mecânica da semana e cada chefão (o grau aberto, o melhor, os vencidos na semana, as
     tentativas de hoje, a relíquia que a conta tem e os fragmentos)."""
@@ -140,8 +151,8 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                     "text": spec["text"], "best": r["best"], "open": min(TIERS, r["best"] + 1),
                     "won": r["won"] if r["week"] == wk else [], "tries": TRIES - (r["tries"] if r["day"] == day else 0),
                     "relic": {"label": relic["label"], "text": relic["text"], "build": relic.get("build"), "stars": have.get(spec["key"]),
-                              "frags": mats.get(f"frag:{spec['key']}", 0)},
-                    "tiers": [{"tier": t, "roman": ROMAN[t], "relic": RELIC_CHANCE[t]} for t in range(1, TIERS + 1)]})
+                              "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
+                    "tiers": [{"tier": t, "roman": ROMAN[t], "relic": RELIC_CHANCE[t]} | prize(t) for t in range(1, TIERS + 1)]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX}
 
 
@@ -190,8 +201,9 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
                 got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
             else:
                 got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
-            petgear.give(con, user.id, "po", 20 * tier)
-            got.append(f"{20 * tier} de pó de forja")
+            pz = prize(tier)
+            petgear.give(con, user.id, "po", pz["po"])
+            got.append(f"{pz['po']} de pó de forja")
             if rng.random() < STONE + .05 * tier:
                 petgear.give(con, user.id, "pedra", 1)
                 got.append("uma pedra de proteção")
@@ -239,7 +251,7 @@ def star(con: sqlite3.Connection, user_id: int, item_id: int) -> str:
     stars = max(1, petgear.refine_of(item))
     if stars >= petgear.STARS_MAX:
         raise ValueError("Essa relíquia já tem todas as estrelas.")
-    cost = 10 * stars
+    cost = star_cost(stars)
     if not petgear.take(con, user_id, f"frag:{item['effect']}", cost):
         raise ValueError(f"Faltam fragmentos: a próxima estrela pede {cost} do chefão dela.")
     con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (stars + 1, item_id))

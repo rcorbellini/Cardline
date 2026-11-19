@@ -3021,6 +3021,9 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
     view = petlair.view(con, boss.id, "praca", T0 + 60)
     here = next(b for b in view["bosses"] if b["here"])
     assert here["best"] >= 1 and 1 in here["won"] and here["tries"] == 0 and here["relic"]["stars"] == 1 and len(view["affixes"]["keys"]) == 2
+    # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
+    assert here["relic"]["need"] == 10 and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
+    assert all(b["relic"]["need"] is None for b in view["bosses"] if not b["relic"]["stars"])
     # o grau X continua impossível para quem vence o I
     team = petdefense.team(con, row_of(con, pid), state_of(con, pid), T0 + 70)
     assert not petlair.fight("praca", 10, team, petlair.affixes(T0))["won"]

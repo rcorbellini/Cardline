@@ -2339,16 +2339,72 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 /* os conjuntos (16/11/2026): a linha do conjunto no item e, no equipamento, os bônus acesos e os que faltam (apagados) */
 .petsetline { color: var(--muted); }
 .petsets small.off { opacity: .5; }
-/* o covil (16/11/2026): o chefão do lugar com o retrato, a grade dos dez graus (o vencido na semana fica marcado, sem cor de
-   destaque: só mais claro) e a lista de todos dobrada */
-.petlairhead { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
-.petlairtiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
-.petlairtier { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 0; border-radius: 12px; font: inherit; color: var(--text); cursor: pointer;
-  background: color-mix(in srgb, var(--text) 8%, transparent); min-width: 0; }
-.petlairtier small { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* o covil (16/11/2026; de relance em 18/11/2026): o chefão com o retrato e as tentativas em marcas (as gastas riscadas), os dez
+   graus em três estados que se distinguem sem ler (o vencido na semana com o visto, o próximo na cor da ação, o fechado
+   apagado com o cadeado; a coroa no melhor de sempre), o prêmio e a relíquia em ícones e as mecânicas da semana em chips */
+.petlair .petico { width: 12px; }
+.petlairaffs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.petlairaff { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px 4px 10px; border: 0; border-radius: 999px; font: inherit;
+  font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.petlairaff .petico { width: 14px; }
+.petlairaff[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 18%, transparent); }
+.petlairafftext { margin: 4px 0 0; }
+.petlairhead { display: flex; gap: 12px; align-items: center; margin: 10px 0 6px; }
+.petlairhead .petlairboss { width: 72px; height: 72px; flex: none; }
+.petlairhead .petoptname > small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.petlairtries { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.petlairtry { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.petlairtry .petico { width: 16px; }
+.petlairtry.spent { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--muted); }
+.petlairtry.spent .petico { opacity: .4; }
+.petlairtry.spent::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 2px; border-radius: 1px; background: var(--text); rotate: -45deg; }
+.petlaircost { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--muted); font-size: 13px; }
+.petlaircost .petico { width: 8px; }
+.petlairtiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; max-width: 560px; }
+.petlairtier { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; padding: 6px 2px; border: 0; border-radius: 12px;
+  font: inherit; color: var(--text); cursor: pointer; background: color-mix(in srgb, var(--text) 10%, transparent); min-width: 0; }
+.petlairtier > b { font-size: 17px; line-height: 1; }
+.petlairtier small { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.petlairtier small .petico { width: 9px; }
+.petlairtier > .petico { width: 14px; }
 .petlairtier.won { background: color-mix(in srgb, var(--text) 16%, transparent); }
-.petlairtier:disabled { opacity: .45; cursor: default; }
-.petlairlist li.here b { text-decoration: underline; }
+.petlairtier.won > .petico { width: 16px; }
+.petlairtier.next { background: var(--accent); color: var(--accent-ink); }
+.petlairtier.next small { color: inherit; font-weight: 700; }
+.petlairtier.shut { background: transparent; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--text) 18%, transparent); }
+.petlairtier.shut > b { opacity: .55; font-size: 15px; }
+.petlairtier.shut > .petico { opacity: .7; width: 9px; }
+.petlairtier:disabled { cursor: default; }
+@media (max-width: 359px) { .petlairtier.next small { font-size: 10px; } .petlairtier > b { font-size: 15px; } }
+.petlairtier.next:disabled { opacity: .55; }
+.petlairbest { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 20px; height: 16px; border-radius: 6px; background: var(--text); color: var(--bg); }
+.petlairbest .petico { width: 12px; }
+.petlairlegend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 10px; font-size: 11px; color: var(--muted); }
+.petlairlegend span { display: inline-flex; align-items: center; gap: 4px; }
+.petlairlegend .petico { width: 10px; }
+.petlairprize { max-width: 540px; display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petlairprizehead, .petlairagain { color: var(--muted); font-size: 12px; }
+.petlairagain { display: inline-flex; align-items: center; gap: 4px; }
+.petlairloot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.petlairloot > span { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; }
+.petlairloot .petico { width: 18px; height: 18px; margin-bottom: 2px; }
+.petlairloot b { font-size: 13px; line-height: 1.1; }
+.petlairloot small { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.petlairrelic { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; margin: 10px 0 4px; }
+.petlairrelic > .petico { width: 22px; }
+.petlairrelic .petoptname small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.petlairfrags { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; }
+.petlairfrags .petstatbar { flex: 1; min-width: 40px; }
+.petlairstars { font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
+.petlairstars.none { color: var(--muted); opacity: .6; }
+.petlairrow { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.petlairrow > b { font-size: 12px; min-width: 2.2em; }
+.petlairrow .petlairstars { font-size: 12px; margin-left: auto; }
+.petlairruler { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; width: 90px; flex: none; }
+.petlairruler i { height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.petlairruler i.on { background: color-mix(in srgb, var(--text) 72%, transparent); }
+.petshoplist.petlairlist li.here { padding: 10px 8px; background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 12px; }
+.petlairlist .petoptname { flex: 1; min-width: 0; }
 details.petmore summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
