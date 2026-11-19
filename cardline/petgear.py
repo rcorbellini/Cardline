@@ -222,7 +222,10 @@ LEVEL_MAX = 9999
 # o teto (17/11/2026, a ideia do dono): o item nasce no máximo em CAP_K × o nível do bichinho, venha de onde vier. Com os
 # seis lugares, o item do nível N levava o time além de N, e o muro fugia; com o teto, o muro anda com o bichinho
 # (docs/balanceamento-bichinho.md)
-CAP_K = 5
+# o quanto: era 5 (17/11). Em 19/11/2026 o dono pediu o teto "próximo à dimensão que hoje já está", senão o item novo
+# não serve para ninguém: os bichinhos vestem itens de 8 a 11,6 vezes o nível deles (o maior item ÷ o nível), e o 12 deixa
+# todos com espaço para achar melhor. O ferreiro vende perto do teto, e a moeda (que sobra) paga
+CAP_K = 12
 # o começo do teto. Ia estrear com a temporada 1 (23/11/2026), que saiu: o dono ligou o teto em 19/11/2026, "o teto de
 # nível do bichinho já existe, é o quanto ele conseguir subir durante a vida útil dele". O item achado antes fica como está
 CAP_FROM = datetime(2026, 11, 19).timestamp()

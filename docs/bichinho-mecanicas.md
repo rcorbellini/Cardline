@@ -167,7 +167,7 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **O jogo está fácil:** não baratear.
 - **Sem temporada, nada zera** (18 e 19/11/2026): "início de temporadas costumam ser danosas"; "não precisamos de
   sistema de temporada, precisamos de sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho, cada um
-  no seu tempo". O teto de nível é o que ele alcança na vida, e o item segue esse teto (5 × o nível).
+  no seu tempo". O teto de nível é o que ele alcança na vida, e o item segue esse teto (12 × o nível, desde 19/11; era 5).
 - **O bichinho novo pode vir mais forte** pelos itens que o anterior deixou no baú (19/11/2026): o dono não vê problema.
   Se o nível passar a crescer sem fim por isso, a resposta pensada é um teto de nível pelo anterior (o nível dele + X).
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).

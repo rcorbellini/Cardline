@@ -2582,3 +2582,16 @@ conseguir subir durante a vida útil dele".
 - **No lugar, os objetivos** (`docs/bichinho-objetivos.md`, a opção A, aprovada): hoje, a semana e a vida dele, com os
   objetivos da vida somando cristais na despedida.
 
+## O teto do item em 12 vezes o nível (19/11/2026, pedido do dono)
+
+O dono: "o teto do item próximo à dimensão que hoje já está: meu personagem tem item de nível X e eu estou no nível Y,
+então o teto é algo próximo dessa diferença em vezes, senão vai gerar um stale muito forte".
+
+- **A medida** (19/11, banco só leitura): os bichinhos vestem o maior item em 8,0 a 11,6 vezes o nível deles (a mediana
+  dos itens, 6,1 a 10,2 vezes), e o recorde da defesa fica em 8 a 16 vezes.
+- **O número:** `petgear.CAP_K` de 5 para 12. Todo bichinho tem espaço para achar item melhor do que veste (o de nível
+  109, com itens até 1.240, acha até 1.308). Com o 5, o teto ficava em metade do que eles vestem, e nenhum item novo
+  servia.
+- **O ferreiro** vende perto do teto: um raro no nível 1.300 custa umas 32 mil moedas, que sobram nas contas. É o ralo da
+  moeda que a decisão de 17/11 previa.
+

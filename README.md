@@ -373,7 +373,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   antes guardam o efeito de antes, e trocar o efeito (3 cristais) os transforma num único. Na ficha,
   cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa (o chefão de dez em
   dez níveis e, segurando o muro, um item a cada umas sete horas), do covil, das expedições e do ferreiro da feira. Desde
-  19/11/2026, o item nasce no máximo em 5 × o nível do bichinho: o teto sobe com ele, e o muro
+  19/11/2026, o item nasce no máximo em 12 × o nível do bichinho: o teto sobe com ele, e o muro
   da defesa anda com o nível dele em vez de fugir. A forja refina (+1 a +15) com pó e moedas; **elevar** leva o item ao
   nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e some, com o refino e o efeito de antes
   (o épico refinado não fica para trás quando cai um item mais alto); o **cubo** junta três do mesmo tipo e

@@ -1847,7 +1847,7 @@ def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
 def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day(settings, people, monkeypatch):
     con, boss, friend, _ = people
     pet_id = pet.hatch(con, boss.id, None, "Feirante", now=T0)
-    patch_state(con, pet_id, coins=5000, xp=pet.xp_for(12))
+    patch_state(con, pet_id, coins=50_000, xp=pet.xp_for(12))
     far = pet.market(con, boss.id, now=T0)
     assert not far["here"] and [s["key"] for s in far["stalls"]] == list(pet.STALLS)
     stall = {s["key"]: s for s in far["stalls"]}
@@ -1855,7 +1855,7 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do teto do item (5 × o nível dele: o 12 dá 60), e o lendário não se vende
     same = lambda m: [(i["kind"], i["rarity"], i["level"], i["element"]) for i in m["smith"]]
     assert same(far) == same(pet.market(con, boss.id, now=T0 + 60)) and len(far["smith"]) == petgear.STOCK
-    assert all(58 <= i["level"] <= 63 for i in far["smith"])
+    assert all(petgear.CAP_K * 12 - 2 <= i["level"] <= petgear.CAP_K * 12 + 3 for i in far["smith"])  # do teto do nível 12
     days = [i for d in range(30) for i in petgear.stock(boss.id, f"2027-01-{d + 1:02d}", 20)]
     assert len({(i["kind"], i["level"]) for i in days}) > 20 and not any(i["rarity"] == "lendario" for i in days)
     with pytest.raises(ValueError, match="A loja fica na Feira"):
@@ -1866,7 +1866,7 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     offer = here["smith"][1]
     chest = len(petgear.items(con, boss.id))
     out = pet.act(con, boss.id, "ferreiro", "1", now=T0 + 4)
-    assert offer["name"] in out["text"] and state_of(con, pet_id)["coins"] == 5000 - offer["price"]
+    assert offer["name"] in out["text"] and state_of(con, pet_id)["coins"] == 50_000 - offer["price"]
     assert len(petgear.items(con, boss.id)) == chest + 1 and petgear.items(con, boss.id)[-1]["source"] == "ferreiro"
     assert pet.market(con, boss.id, now=T0 + 5)["smith"][1]["sold"]
     with pytest.raises(ValueError, match="já foi vendido"):
@@ -2907,9 +2907,10 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
     Segurando o muro, o item continua caindo, no nível mais alto que o teto deixa (a fronteira conta)."""
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, xp=pet.xp_for(20))  # nível 20: o teto é 100
+    patch_state(con, pid, xp=pet.xp_for(20))  # nível 20: o teto é 20 × CAP_K
+    top = petgear.CAP_K * 20
     row, state = row_of(con, pid), state_of(con, pid)
-    assert petgear.cap(20, T0) == 100 and petgear.cap(20, petgear.CAP_FROM - 1) is None  # antes da temporada 1, sem teto
+    assert petgear.cap(20, T0) == top and petgear.cap(20, petgear.CAP_FROM - 1) is None  # antes de ligar, sem teto
     fighters = [petdefense.fighter(row, state | {"place": "praca"}, None, T0, True, "praca")]
     gift = len(petgear.items(con, boss.id))
     with con:
@@ -2917,7 +2918,7 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
         petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 40, "best": 39, "state": {}}, fighters, T0 + 1)
         petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 400, "best": 399, "state": {}}, fighters, petgear.CAP_FROM - 10)
     levels = [i["level"] for i in petgear.items(con, boss.id)][gift:]
-    assert levels == [100, 40, 400]  # o 370 do Abismo vira 100; o 40 fica; antes da régua, sem teto
+    assert levels == [min(370, top), 40, 400]  # o 370 do Abismo para no teto; o 40 fica; antes da régua, sem teto
     # o saque no muro: com a sorte no máximo, cada `FARM_EVERY` rodadas segurando dá um item, do recorde + a fronteira, até o teto
     monkeypatch.setattr(petdefense, "FARM_GEAR_CAP", 1.0)
     d = {"user_id": boss.id, "place": "pantano", "level": 31, "best": 30, "state": {}}
@@ -3201,7 +3202,8 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
         with con:
             petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
         assert state["coins"] - before == coins
-    assert all(95 <= i["level"] <= 103 for i in pet._smith_stock(con, row, state, T0))  # o teto do nível 20 é 100
+    top = petgear.CAP_K * 20  # o teto do nível 20
+    assert all(top - 5 <= i["level"] <= top + 3 for i in pet._smith_stock(con, row, state, T0))
 
 
 
@@ -3439,4 +3441,4 @@ def test_the_defense_never_resets_and_the_item_follows_the_pet_level(settings, p
                     (boss.id, T0))
     d = petdefense.load(con, boss.id, "pico", T0 + 400 * DAY)
     assert (d["level"], d["best"]) == (500, 600) and petdefense.records(con, boss.id)["pico"] == {"best": 600, "level": 500}
-    assert petgear.cap(20, T0 + 400 * DAY) == 100
+    assert petgear.cap(20, T0 + 400 * DAY) == petgear.CAP_K * 20
