@@ -1178,8 +1178,9 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
             changed = True
             continue
         keep.append(o | {"options": options})
-    if changed or len(keep) != len(state.get("offers") or []):
+    if keep != (state.get("offers") or []):  # o talento que chegou ao III sai das ofertas, e isso também se grava
         state["offers"] = keep
+        changed = True
     return changed
 
 
@@ -1230,6 +1231,8 @@ def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
         raise ValueError(f"{row['name']} não tem talento para aprender agora: o próximo vem a cada cinco níveis.")
     if key not in offers[0]["options"]:
         raise ValueError("Esse talento não está entre os que ele pode aprender agora.")
+    if petpower.rank(state.get("talents") or [], key) >= petpower.TALENT_RANKS:
+        raise ValueError(f"{petpower.TALENTS[key]['label']} já está no nível III, o máximo. Escolha outro.")
     state.setdefault("talents", []).append(key)
     state["offers"] = offers[1:]
     t, n = petpower.TALENTS[key], petpower.rank(state["talents"], key)
@@ -2305,7 +2308,8 @@ def _talents_view(state: dict, now: float) -> dict:
     return {"builds": [{"key": k, "label": petpower.BUILDS[k], "n": builds[k]} for k in petpower.BUILDS],
             "learned": [one(k, petpower.rank(talents, k)) for k in dict.fromkeys(talents) if k in petpower.TALENTS],
             "offer": ({"level": state["offers"][0]["level"],
-                       "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"] if k in petpower.TALENTS],
+                       "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"]
+                                   if k in petpower.TALENTS and petpower.rank(talents, k) < petpower.TALENT_RANKS],
                        "more": len(state["offers"]) - 1} if state.get("offers") else None),
             "every": petpower.TALENT_EVERY, "chooser": chooser(state), "respec": respec_cost(state),
             "next": (lvl // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY,

@@ -263,7 +263,9 @@ def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
     specs = []
     for key in talents:
         seen[key] += 1
-        k = RANK_K[min(seen[key], TALENT_RANKS) - 1]
+        if seen[key] > TALENT_RANKS:  # a cópia além do III (de antes da trava, 19/11/2026) não soma
+            continue
+        k = RANK_K[seen[key] - 1]
         spec = TALENTS.get(key, {}).get("mod") or PATH_OF.get(key, (0, {}))[1].get("mod") or {}
         specs.append((spec, k))
     specs += [(spec, 1.0) for spec in extra or []]

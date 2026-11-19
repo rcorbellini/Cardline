@@ -2998,6 +2998,26 @@ def test_respec_redoes_talents_and_unique_choices_and_costs_a_lot_doubling(setti
     assert pet.respec_cost(state_of(con, pid)) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
 
 
+def test_after_a_respec_the_element_talent_stops_at_three_and_the_screen_still_opens(settings, people):
+    """Depois de refazer, as ofertas saem todas juntas e cada uma traz o talento do elemento. Em 19/11/2026 um
+    bichinho chegou a 4 cópias dele, e a aba não abria mais (o "IV" não existe). O III é o teto: a oferta perde o
+    talento cheio, ele não se aprende de novo, e a cópia de antes da trava não soma efeito."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    mine = next(k for k, t in petpower.TALENTS.items() if t.get("element"))
+    others = [k for k, t in petpower.TALENTS.items() if not t.get("element")][:4]
+    offers = [{"level": 5 * n, "options": [mine, others[n % 4], others[(n + 1) % 4]]} for n in range(1, 6)]
+    patch_state(con, pid, xp=pet.xp_for(25), level=25, talents=[mine] * 3, paths={}, offers=offers)
+    with pytest.raises(ValueError, match="nível III, o máximo"):  # o quarto não entra
+        pet.act(con, boss.id, "talento", mine, now=T0)
+    # o estado de antes da trava: quatro cópias e as ofertas com ele; a aba abre e a oferta fica sem ele
+    patch_state(con, pid, talents=[mine] * 4, offers=offers)
+    view = pet.view(con, boss.id, boss, now=T0 + 1)
+    assert view["pet"]["talents"]["offer"]["options"] and mine not in [o["key"] for o in view["pet"]["talents"]["offer"]["options"]]
+    assert all(mine not in o["options"] for o in state_of(con, pid)["offers"])  # a limpeza da oferta se grava
+    assert petpower.mods([mine] * 4) == petpower.mods([mine] * 3)
+
+
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
     from cardline import petlair
     con, boss, friend, third = people
