@@ -18,6 +18,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 ## O que já tem
 
 - `chefoes/gosmatriz.md`: a Gosmatriz, o chefão da Praça (antes, o Rei Gosma).
+- `chefoes/ave-trovao.md`: a Ave-trovão Gigante, a chefona do Pico.
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 
 ## O modelo

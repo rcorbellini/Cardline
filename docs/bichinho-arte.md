@@ -242,6 +242,20 @@ marcada como **proposta**.
   | As cenas | a divisão: o grito, a bolsa que estoura (o clarão, o anel e os pingos) e as três crias voando em arco até onde as gosmas nascem. No evento, ela cospe duas por cima da cabeça até a entrada. A cria pousa achatada e se levanta da poça, recortada no chão, sem esticar o pixel (`petGosmaBirth`). No evento, a bolsa estoura quando a fase muda na frente de quem olha, e ferida ela pinga. A queda: o clarão do corpo, ela afundando na poça, os pingos e a poça que seca (`petGosmaFall`). Com "reduzir movimento", nada disso anda: as gosmas aparecem direto e a queda fica na poça |
   | As medidas | na defesa, de 31 a 39 px de largura e de 18 a 32 de altura, com 4 px de folga até a barra de vida. Na miniatura, `z` 0,56 (os outros chefões usam 0,62), porque as bolsas a deixam mais larga para trás. Nenhum quadro encosta na beira |
   | O nome | leva o artigo dele (`BOSSES.art`, `petdefense.boss_the`): a Gosmatriz, a Sombra Faminta e a Ave-trovão são "a", e as frases do covil e do evento seguem ("A Gosmatriz caiu", "furiosa", "nela") |
+- **A Ave-trovão Gigante, a chefona do Pico** (19/11/2026; o dono: "vamos trabalhar no próximo chefe, escolhe um e
+  atua"). Escolhida pelo que o dono mais vê: a defesa dele no Pico passa do nível 1.300 (uns 130 encontros com ela) e o
+  covil dela é o mais lutado. A primeira feita pela regra da identidade (seção 1): o ponto inicial, a identidade e a lore
+  estão em `docs/bichinho-lore/chefoes/ave-trovao.md`, escritos antes do primeiro rascunho, e o nome, o azul, o raio
+  amarelo, a crista, o voo e as habilidades ficaram. Antes, ela era uma bola de frente com duas asas em triângulo, um ovo
+  amarelo na barriga e riscos amarelos soltos em volta das asas, e as três fases eram quase iguais. As regras dela:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | a ave de rapina em voo, em três quartos e virada para onde voa: a envergadura maior que a de qualquer chefão, as asas em V separadas (a de lá à frente e mais escura) e as penas da ponta abertas como dedos |
+  | O raio | só nas pontas das penas grandes, mergulhadas em amarelo (as da asa de lá, menores e mais apagadas), e na crista, um raio deitado para trás. Um detalhe forte em vez dos riscos soltos |
+  | As poses | as asas para cima e planando (os dois quadros do voo), o mergulho da arrancada na defesa e, no evento (tamanho grande), a carga do raio. As asas e a cauda são polígonos por pose (`PET_AVE_POSE`), crescidos e girados em volta do ombro, e o corpo e a cabeça têm a luz pela inclinação, como a Gosmatriz |
+  | As fases | furiosa, o olho branco, o bico aberto no grito e o raio estalando entre as asas e a crista; ferida, a pena que falta na asa, a crista caída, o raio apagado, o voo mais baixo e a pena que cai de tempos em tempos (`petAveLive`, por cima da tela guardada) |
+  | As cenas | a arrancada (um salto de 45 px em 0,1 s, menos que um quadro) vira os rastros dela ao longo do salto e o raio no caminho (`petAveDash`, que serve também ao Grifo); o raio do evento sai da crista dela, e não do alto da tela (`petAveStrike`, pelo `petAvePoint`); na queda, o clarão, ela despenca batendo as asas e as penas se espalham na neve, uma delas de ouro, a pena da relíquia (`petAveFall`) |
+  | As medidas | na defesa, até 31 px acima do pé, com folga até a barra de vida; no evento ela voa alto, no fundo, e só a ponta das asas encosta nas pílulas do topo na batida para cima (voar mais baixo cobria o meio do campo). Na miniatura, `z` 0,55 e o modo mínimo: planando, sem a asa de lá e sem os contornos de dentro, com a crista, o olho e o bico desenhados à mão |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -393,7 +407,12 @@ marcada como **proposta**.
   menos de um quarto de segundo some entre um quadro e o outro (a cria nasce 0,2 s depois da divisão, e um voo desse
   tamanho não se via). A reprise já sabe o que vem, então a antecipação pode começar antes (o grito, na janela de ataque
   que a defesa já tem), e o resultado pode aparecer um pouco depois, quando a animação pousa: a cria só se desenha quando
-  pousa (`petGosmaBirths`), meio segundo depois de nascer na regra.
+  pousa (`petGosmaBirths`), meio segundo depois de nascer na regra. O que acontece mais rápido que um quadro (a
+  arrancada da Ave-trovão, um salto em 0,1 s) vira rastro: o desenho dele, em branco e transparente, nos pontos do meio
+  do caminho, sumindo em meio segundo.
+- **O que anda em cima do chefão fica fora da tela guardada** (`PET_BOSS_LIVE`, 19/11/2026): o desenho de cada quadro e
+  fase é pintado uma vez (`petBossCv`), e o que pisca ou cai (o raio da fúria, a pena da ferida) se pinta por cima, a
+  cada quadro, a partir dos pontos do próprio desenho (`petAvePoint`), para nascer de onde ele está.
 
 ## 7. A interface do bichinho
 
@@ -601,8 +620,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê, o devorador-rei
     é um disco com um retângulo, o golem tem a sombra de travesseiro em cada bola e os tentáculos do kraken saem soltos do
     corpo. O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa. Os de fase 3 ainda soltam a mesma fumaça
-    cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute.
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda. Os de fase 3
+    ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
+    Gosmatriz pinga e a Ave-trovão perde penas). A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
+    o modo mínimo da Ave-trovão (a pose que se lê, sem os contornos de dentro, os detalhes à mão) é o caminho.
 
 **Prioridade 4: o acabamento e a dívida**
 

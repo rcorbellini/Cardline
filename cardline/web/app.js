@@ -4453,6 +4453,200 @@ function petGosmaFall(c, x, y, k, el, seed) {  // a queda dela: a gelatina vira 
   }
   c.globalAlpha = 1;
 }
+// -- a Ave-trovão Gigante, a chefona do Pico (19/11/2026; a lore está em docs/bichinho-lore/chefoes/ave-trovao.md): a
+//    tempestade do Pico em forma de ave de rapina, em três quartos e virada para onde voa. A envergadura é a maior dos
+//    chefões, o corpo é da cor da nuvem carregada, e o raio fica nas pontas das penas grandes e na crista. As poses: as
+//    asas para cima e planando (os dois quadros do voo), o mergulho da arrancada (na defesa) e a carga do raio (no evento,
+//    no tamanho grande). Furiosa, o olho fica branco, o bico abre e o raio estala entre as asas e a crista
+//    (`petAveLive`); ferida, falta uma pena na asa, a crista cai, o raio apaga, ela voa mais baixo e solta penas
+const PET_AVE = {
+  B: ['#0a1030', '#1a2a6a', '#2a46a0', '#3a68d0', '#6a9aee', '#a8ccff', '#e8f4ff'],  // a nuvem carregada: do contorno ao reflexo
+  C: ['#3a4a78', '#8aa0cc', '#c8d8f0', '#eef4fc'],  // a barriga clara, como a nuvem
+  Y: ['#5a3200', '#c08a10', '#f0c820', '#fff07a', '#ffffe0'],  // o raio
+  K: ['#4a2a04', '#b87a10', '#e8b030', '#ffe080'],  // o bico
+};
+const PET_AVE_POSE = {  // os polígonos, em unidades do corpo (o meio do corpo em 0, 0, virada para a direita); `nf` e `ff` são as pontas das penas grandes
+  up: {
+    near: [[1, -2], [0, -10], [-3, -19], [-5, -15.5], [-7.5, -18], [-8.5, -14.5], [-11, -15.5], [-11, -12.5], [-13.5, -12.5], [-11.5, -9], [-12.5, -7.5], [-9, -5], [-9.5, -3.5], [-6, -1]],
+    far: [[3, -3], [5.5, -11], [5, -20], [3, -16.5], [1.5, -18.5], [0, -15], [-2, -16], [-2, -12.5], [-4, -12], [-2.5, -7], [0, -3.5]],
+    tail: [[-6, 0], [-15, 3], [-12.5, 4.5], [-16.5, 7], [-12, 6.5], [-12.5, 8.5], [-5, 4]], grow: [1.32, -.34, .86, 1.2, .22, .86],
+  },
+  glide: {
+    near: [[1, 0], [-4, 4], [-17, 6], [-13, 7.5], [-16, 9.5], [-12, 9.5], [-13.5, 12], [-9.5, 11], [-10, 13.5], [-7, 11], [-7.5, 9], [-4.5, 7.5], [-4, 4.5]],
+    far: [[2, -3], [-1, -7], [-13, -9.5], [-10, -8], [-12.5, -6.5], [-9, -6], [-10, -4], [-5, -4], [-2, -3]],
+    tail: [[-6, 0], [-15, 2], [-12.5, 3.5], [-16.5, 5.5], [-12, 5.5], [-13, 7.5], [-5, 4]], grow: [1.3, .12, .62, 1.25, 0, .9],
+  },
+  dash: {
+    near: [[1, -1], [-4, -4], [-21, -3], [-17, -1.5], [-20, 0], [-16, .5], [-18, 2], [-14, 2], [-15, 3.5], [-8, 3], [-4, 2.5]],
+    far: [[2, -3], [-3, -7], [-19, -7.5], [-15, -6], [-18, -5], [-14, -4.5], [-16, -3.5], [-11, -3], [-4, -2]],
+    tail: [[-6, 0], [-14, 0], [-12, 1.5], [-17, 2], [-13, 3], [-15, 4.5], [-5, 3.5]], grow: [1.05, 0, 1, 1.05, 0, 1],
+  },
+  nf: [2, 4, 6, 8], ff: [2, 4, 6],
+};
+const PET_AVE_LIGHT = (() => { const v = [-.55, -.75, .6], n = Math.hypot(...v); return v.map(k => k / n); })();
+function petAveShape(z, f, ph, atk) {  // a pose de agora: as asas (já crescidas e giradas em volta do ombro), a cauda, a crista, o bico e a altura do voo
+  const name = atk ? (z >= 1.4 ? 'up' : 'dash') : f ? 'glide' : 'up', P = PET_AVE_POSE[name], [kn, an, sn, kf, af, sf] = P.grow;
+  const grow = (pts, k, a, sq) => pts.map(([u, v]) => { const du = (u - pts[0][0]) * k, dv = (v - pts[0][1]) * k * sq;
+    return [pts[0][0] + du * Math.cos(a) - dv * Math.sin(a), pts[0][1] + du * Math.sin(a) + dv * Math.cos(a)]; });
+  const near = grow(P.near, kn, an, sn), far = grow(P.far, kf, af, sf), dash = name === 'dash', mad = ph === 2 || atk;
+  if (ph === 3) { const k = PET_AVE_POSE.nf[1], [wx, wy] = near[1]; near[k] = [wx + (near[k][0] - wx) * .45, wy + (near[k][1] - wy) * .45]; }  // ferida: a pena que falta
+  const hx = dash ? 10.5 : 8.5, hv = dash ? -2.5 : -4.5;
+  const crest = ph === 3 ? [[hx + .5, hv - 3.6], [hx - 4.5, hv - 6], [hx - 2.4, hv - 6.4], [hx - 8.5, hv - 7.2], [hx - 4.4, hv - 4], [hx - 6.4, hv - 3.8], [hx - 1, hv - 1.6]]
+    : dash ? [[hx + .5, hv - 3.6], [hx - 5, hv - 6.6], [hx - 2.8, hv - 7], [hx - 11.5, hv - 7.6], [hx - 4.8, hv - 3.8], [hx - 7, hv - 3.6], [hx - .5, hv - 1.4]]
+      : [[hx + .6, hv - 3.8], [hx - 4.6, hv - 8], [hx - 2.2, hv - 8.4], [hx - 10.5, hv - 11.8], [hx - 4.8, hv - 5], [hx - 7, hv - 4.8], [hx - 1, hv - 1.8]];
+  const beak = mad ? [[hx + 3.6, hv - 2.2], [hx + 9.2, hv - 1], [hx + 8.6, hv + 1.4], [hx + 7.2, hv - .2], [hx + 3.8, hv + .2]] : dash
+    ? [[hx + 3.6, hv - 2], [hx + 9.4, hv - .4], [hx + 8.6, hv + 2.6], [hx + 7.4, hv + .9], [hx + 3.8, hv + 1.2]]
+    : [[hx + 3.8, hv - 1.8], [hx + 8.4, hv - .6], [hx + 9, hv + 2.8], [hx + 7.6, hv + 1.6], [hx + 4, hv + 1.8]];
+  const jaw = mad ? [[hx + 3.8, hv + 1.4], [hx + 7.6, hv + 2], [hx + 6.6, hv + 3.6], [hx + 4, hv + 2.8]] : null;  // brava, o bico aberto (o grito)
+  const hover = (dash ? 12 : ph === 3 ? 11 : 13) + (dash ? 0 : f ? 1 : -1);  // no evento, gigante, ela voa alto, no fundo: a ponta das asas encosta nas pílulas do topo na batida para cima
+  return { name, near, far, tail: P.tail, crest, beak, jaw, hx, hv, body: dash ? [1, 10.5, 5] : [0, 9.5, 5], hover };
+}
+function petAvePoint(z, f, ph, atk, dir, which) {  // um ponto dela, a partir do pé (x, y): a ponta da crista, a ponta de cada asa ou o meio do corpo
+  const S = petAveShape(z, f, ph, atk), d = dir || 1, cy = -Math.round(S.hover * z);
+  const [u, v] = which === 'crest' ? S.crest[3] : which === 'near' ? S.near[PET_AVE_POSE.nf[0]] : which === 'far' ? S.far[PET_AVE_POSE.ff[0]] : [0, 0];
+  return [Math.round(d * u * z), cy + Math.round(v * z)];
+}
+function petAveTrovao(c, x, y, z, f, o) {
+  const d = o.dir || 1, ph = o.phase || 1, atk = !!o.atk, s = z, A = PET_AVE, L = PET_AVE_LIGHT, big = z >= 1.4, tiny = z < .8;
+  const S = petAveShape(z, tiny ? 1 : f, ph, atk);  // na miniatura, planando: é a pose que se lê como ave no tamanho mínimo
+  const W = Math.ceil(64 * s) + 8, H = Math.ceil(46 * s) + 8, ox = Math.round(x - W / 2), oy = Math.round(y - H + 2);
+  const N = W * H, T = new Int8Array(N).fill(-1), P = new Int8Array(N).fill(-1);  // o tom e a peça de cada pixel (a peça faz os contornos entre elas)
+  const cx = x, cy = y - Math.round(S.hover * s), X = u => cx + d * u * s, Yp = v => cy + v * s;
+  const put = (px, py, t, id) => { const i = Math.round(px) - ox, j = Math.round(py) - oy; if (i >= 0 && j >= 0 && i < W && j < H) { T[j * W + i] = t; P[j * W + i] = id; } };
+  const scan = (pts, fn) => {  // o polígono cheio, linha a linha
+    const q = pts.map(([u, v]) => [X(u), Yp(v)]);
+    for (let yy = Math.floor(Math.min(...q.map(p => p[1]))); yy <= Math.ceil(Math.max(...q.map(p => p[1]))); yy++) {
+      const xs = [], sy = yy + .5;
+      for (let i = 0; i < q.length; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % q.length]; if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs.push(ax + (bx - ax) * (sy - ay) / (by - ay)); }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let xx = Math.round(xs[k]); xx < Math.round(xs[k + 1]); xx++) fn(xx, yy);
+    }
+  };
+  const ball = (u, v, rx, ry, id) => {  // o volume redondo (o corpo, a cabeça): a luz pela inclinação
+    const px0 = X(u), py0 = Yp(v), RX = rx * s, RY = ry * s;
+    for (let yy = Math.floor(py0 - RY); yy <= Math.ceil(py0 + RY); yy++) for (let xx = Math.floor(px0 - RX); xx <= Math.ceil(px0 + RX); xx++) {
+      const a = (xx + .5 - px0) / RX, b = (yy + .5 - py0) / RY, r = a * a + b * b;
+      if (r > 1) continue;
+      const lam = a * d * L[0] * .8 + b * L[1] * .8 + Math.sqrt(1 - r) * L[2];
+      put(xx, yy, lam > .9 ? 5 : lam > .7 ? 4 : lam > .38 ? 3 : lam > .05 ? 2 : 1, id);
+    }
+  };
+  const tips = [];
+  const wing = (pts, fing, far) => {  // a borda da frente (do ombro ao pulso) é a mais clara; a asa de lá, toda mais escura
+    const id = far ? 1 : 3, [sx, sy] = pts[0], [wx, wy] = pts[1], ex = wx - sx, ey = wy - sy, L2 = Math.hypot(ex, ey) || 1;
+    const reach = Math.max(...pts.map(([u, v]) => Math.hypot(u - sx, v - sy)));
+    scan(pts, (px, py) => {
+      const u = (px + .5 - X(sx)) * d / s, v = (py + .5 - Yp(sy)) / s, r = Math.hypot(u, v) / reach, side = Math.abs((u * ey - v * ex) / L2);
+      put(px, py, far ? (side < 1.6 ? 3 : r < .55 ? 2 : 1) : (side < 1.6 ? 4 : r < .55 ? 3 : 2), id);
+    });
+    fing.forEach((k, n) => { if (!(ph === 3 && !far && n === 1)) tips.push({ p: pts[k], id, far, base: [wx + (pts[k][0] - wx) * .45, wy + (pts[k][1] - wy) * .45] }); });
+  };
+  if (!tiny) wing(S.far, PET_AVE_POSE.ff, true);
+  scan(S.tail, (px, py) => put(px, py, (py + .5 - cy) / s < 3 ? 3 : 2, 2));  // a cauda em forquilha
+  ball(S.body[0], 0, S.body[1], S.body[2], 4);  // o corpo, comprido como o de quem corta o vento
+  ball(S.hx, S.hv, 5.2, 4.2, 5);  // a cabeça, comprida para a frente
+  wing(S.near, PET_AVE_POSE.nf, false);
+  if (!tiny) scan(S.crest, (px, py) => put(px, py, (py + .5 - Yp(S.hv - 7)) / s < 0 ? 9 : 8, 6));  // a crista: o raio deitado para trás
+  for (const tp of tips) {  // as pontas das penas grandes, mergulhadas no raio (a da asa de lá, menor)
+    const px0 = X(tp.p[0]), py0 = Yp(tp.p[1]), R = (tp.far ? 2.4 : 3.4) * s;
+    for (let j = Math.floor(py0 - R); j <= py0 + R; j++) for (let i = Math.floor(px0 - R); i <= px0 + R; i++) {
+      const q = (j - oy) * W + (i - ox);
+      if (q < 0 || q >= N || P[q] !== tp.id || Math.hypot(i + .5 - px0, j + .5 - py0) > R) continue;
+      P[q] = tp.far ? 7 : 8; T[q] = (i + .5 - px0) * d + (j + .5 - py0) < 0 ? 9 : 8;
+    }
+  }
+  const at = (i, j) => (i < 0 || j < 0 || i >= W || j >= H) ? -1 : P[j * W + i], grp = v => v === 7 ? 1 : v === 8 ? 3 : v;
+  const dim = ph === 3;  // ferida, o raio apaga
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const q = j * W + i, id = P[q], t = T[q];
+    if (id < 0) continue;
+    const up = at(i, j - 1), dn = at(i, j + 1), lf = at(i - 1, j), rt = at(i + 1, j), nb = [up, dn, lf, rt], g = grp(id);
+    const outer = nb.some(v => v < 0), behind = !tiny && nb.some(v => v >= 0 && grp(v) < g);
+    const yel = id >= 6, belly = id === 4 && (j + oy) > cy + s && (i + ox - cx) * d > -3 * s && t > 1;
+    let col = yel ? (id === 7 || dim ? A.Y[t === 9 ? 2 : 1] : A.Y[t === 9 ? 3 : 2]) : belly ? A.C[Math.min(3, t)] : A.B[t];
+    if (outer || behind) {  // o contorno seletivo: aceso em cima e do lado da luz, escuro embaixo; e onde uma peça passa na frente de outra
+      const lit = outer && (up < 0 || (d > 0 ? lf < 0 : rt < 0)) && dn >= 0;
+      col = yel ? A.Y[lit ? 1 : 0] : lit ? A.B[1] : A.B[0];
+    }
+    petPx(c, col, ox + i, oy + j);
+  }
+  if (big) for (const tp of tips) {  // no tamanho grande, a divisão das penas grandes
+    const [bu, bv] = tp.base, [tu, tv] = tp.p, n = Math.max(2, Math.round(Math.hypot(tu - bu, tv - bv) * s));
+    for (let k = 0; k < n; k++) {
+      const px = Math.round(X(bu + (tu - bu) * k / n)), py = Math.round(Yp(bv + (tv - bv) * k / n)), here = at(px - ox, py - oy);
+      if (here === tp.id) petPx(c, A.B[tp.far ? 0 : 1], px, py); else if (here === 7 || here === 8) petPx(c, A.Y[1], px, py);
+    }
+  }
+  if (tiny) {  // a miniatura: a crista em raio, o olho e o bico, à mão
+    const hx = Math.round(X(S.hx)), hy = Math.round(Yp(S.hv)), stamp = (rows, x0, y0, col) => rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') petPx(c, col[ch], d > 0 ? x0 + i : x0 - i, y0 + j); }));
+    stamp(['.YY', 'YY.', '.YY', 'YY.'], hx - d * 4, hy - 6, { Y: A.Y[2] });
+    stamp(['eo', 'kkk', '.K'], hx + d, hy - 1, { e: A.Y[3], o: A.B[0], k: A.K[2], K: A.K[1] });
+    c.globalAlpha = .25; petDisc(c, '#000000', x, y, Math.round(12 * s), 1); c.globalAlpha = 1;
+    return;
+  }
+  const fill = (pts, colAt) => scan(pts, (px, py) => petPx(c, colAt(py), px, py));
+  if (S.jaw) { fill(S.jaw, py => (py + .5 - Yp(S.hv + 1.4)) / s < 1 ? A.K[1] : A.K[2]); }
+  const by0 = Math.min(...S.beak.map(([, v]) => Yp(v))), by1 = Math.max(...S.beak.map(([, v]) => Yp(v)));
+  fill(S.beak, py => py <= by0 + .5 ? A.K[3] : py >= by1 - 1.5 ? A.K[1] : A.K[2]);  // o bico curvo
+  // o olho de rapina: a íris acesa embaixo da sobrancelha que desce para o bico (brava, branco; ferida, meio fechado)
+  const ex = Math.round(X(S.hx + 1.8)), ey = Math.round(Yp(S.hv - .6)), ew = Math.max(2, Math.round(2 * s)), eh = Math.max(2, Math.round(1.6 * s));
+  const L0 = d > 0 ? ex : ex - ew + 1, half = ph === 3 ? Math.ceil(eh / 2) : 0;
+  petPx(c, A.B[0], L0 - 1, ey, ew + 2, eh + 1);
+  petPx(c, ph === 2 || atk ? '#ffffff' : A.Y[2], L0, ey + half, ew, eh - half);
+  petPx(c, A.B[0], d > 0 ? L0 + ew - 1 : L0, ey + half, 1, eh - half);
+  for (let k = 0; k < ew + 3; k++) petPx(c, A.B[0], d > 0 ? L0 - 2 + k : L0 + ew + 1 - k, ey - 1 + Math.floor(k * .45), 1, 1);
+  c.globalAlpha = .25; petDisc(c, '#000000', x, y, Math.round(12 * s), Math.max(1, Math.round(1.5 * s))); c.globalAlpha = 1;  // a sombra dela, lá embaixo
+}
+function petAveLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nela a cada quadro (fora da tela guardada): o raio da fúria e da carga, e a pena que cai da ferida
+  if (calmMotion()) return;
+  const [kx, ky] = petAvePoint(z, f, ph, atk, dir, 'crest'), [nx, ny] = petAvePoint(z, f, ph, atk, dir, 'near'), [fx, fy] = petAvePoint(z, f, ph, atk, dir, 'far');
+  if ((ph === 2 && tick % 6 < 2) || (atk && z >= 1.4 && tick % 2 === 0)) {  // o raio que estala entre as pontas das asas e a crista (na carga, sem parar)
+    const [ax, ay, bx, by] = (tick >> 1) % 2 ? [nx, ny, kx, ky] : [kx, ky, fx, fy];
+    petBolt(c, x + ax, y + ay, x + bx, y + by, tick, 0);
+  }
+  if (ph === 3) {  // ferida: de tempos em tempos, uma pena cai girando
+    const k = tick % 32, sway = Math.round(Math.sin(k / 3) * 3 * z);
+    if (k < 22) petAveFeather(c, x + Math.round(nx * .5) + sway, y + Math.round(ny * .6) + Math.round(k * k * (-ny * .4) / 484), (tick >> 2) % 2, false);
+  }
+}
+const PET_AVE_FEATHER = [['oB...', '.oBL.', '...BY'], ['...BY', '.oBL.', 'oB...']];  // a pena caindo, inclinada para um lado e para o outro
+function petAveFeather(c, x, y, f, gold) {  // a pena: azul com a ponta de raio (a de ouro é a da relíquia); balança em dois quadros
+  const A = PET_AVE, col = gold ? { o: A.Y[0], B: A.Y[2], L: A.Y[4], Y: A.Y[3] } : { o: A.B[0], B: A.B[3], L: A.B[5], Y: A.Y[2] };
+  PET_AVE_FEATHER[f ? 1 : 0].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') petPx(c, col[ch], x + i - 2, y + j - 1); }));
+}
+function petAveDash(c, ghost, x0, y0, x1, y1, q, tick) {  // a arrancada: os rastros dela ao longo do salto e o raio que fica no caminho
+  if (q >= 1 || calmMotion()) return;
+  for (const [k, a] of [[.25, .4], [.5, .28], [.75, .16]]) {
+    c.globalAlpha = a * (1 - q);
+    c.drawImage(ghost, Math.round(x0 + (x1 - x0) * k - ghost.width / 2), Math.round(y0 + (y1 - y0) * k) - ghost.height + 3);
+  }
+  c.globalAlpha = 1;
+  if (q < .5) petBolt(c, Math.round(x0), Math.round(y0) - 14, Math.round(x1), Math.round(y1) - 14, tick, 0);
+  for (let i = 0; i < 4; i++) { const k = (i + .5) / 4, r = Math.round(q * 6); if (q < .7) petPx(c, PET_AVE.Y[i % 2 ? 2 : 3], Math.round(x0 + (x1 - x0) * k), Math.round(y0 + (y1 - y0) * k) - 14 + (i % 2 ? r : -r)); }
+}
+function petAveStrike(c, ox, oy, tx, ty, q, tick) {  // o raio do evento: sai da crista dela e cai no bichinho, com o clarão e as faíscas no chão
+  if (calmMotion()) return;
+  if (q < .32) petBolt(c, ox, oy, tx, ty, tick, 1);
+  if (q < .12) { c.globalAlpha = .8; petDisc(c, '#fff8c0', tx, ty, 6, 4); c.globalAlpha = 1; }
+  if (q >= .1 && q < .7) for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, r = 3 + q * 12;
+    petPx(c, PET_AVE.Y[i % 2 ? 2 : 3], Math.round(tx + Math.cos(a) * r), Math.round(ty + 3 + Math.sin(a) * r * .4 - q * 4));
+  }
+}
+function petAveFall(c, x, y, k, dir, tick, seed) {  // a queda: o clarão, ela despenca batendo as asas, bate no chão e as penas se espalham (uma de ouro, a da relíquia)
+  const d = dir < 0 ? -1 : 1;
+  if (k < .55) {
+    const fall = Math.max(0, (k - .14) / .41), cv = petBossCv('avetrovao', 1, (tick >> 1) % 2, 3, d, false, k < .14, tick);  // o clarão no primeiro quadro
+    c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3 + Math.round(fall * fall * 12));
+    return;
+  }
+  const p = (k - .55) / .45;
+  c.globalAlpha = Math.max(0, 1 - p * .9); petDisc(c, '#e8f0f8', x, y, Math.round(6 + p * 8), Math.max(1, Math.round(2 - p))); c.globalAlpha = 1;  // a neve que levanta
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * (1.1 + .8 * i / 6) + (seed % 3) * .1, v = 8 + (i * 5 + seed) % 7;
+    petAveFeather(c, Math.round(x + Math.cos(a) * v * p * 1.6 + Math.sin(p * 6 + i) * 2), Math.round(y - 4 + Math.sin(a) * v * p + 22 * p * p), (tick + i) % 2, i === 3);
+  }
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) {  // o dragão vermelho, de asas que batem, chifres, a barriga clara e a chama na ponta do rabo
@@ -4522,26 +4716,7 @@ const PET_BOSS_ART = {
     for (const [dx, dy] of [[-9, -25], [4, -30], [8, -22]]) petPx(c, o.phase > 2 ? '#f08a2c' : '#f2c14e', x + S(dx), y + S(dy), S(1), S(1));
     petPx(c, '#3f8f3a', x - S(6), y - S(18), S(2), S(1)); petPx(c, '#6ac05a', x + S(4), y - S(6), S(2), S(1));  // o musgo
   },
-  avetrovao(c, x, y, z, f, o) {  // a ave do trovão: azul, as penas de raio, a crista amarela e as faíscas; voa
-    const S = v => Math.max(1, Math.round(v * z)), d = o.dir || 1, X = dx => x + d * Math.round(dx * z);
-    const R = ['#0a1430', '#22408a', '#3462c4', '#6a96ee', '#c4dcff'], Y = '#ffd02a', YL = '#fff4a0';
-    const hy = y - S(7) - (f ? S(2) : 0);
-    petDisc(c, '#00000033', x, y, S(10), S(2));
-    for (const s of [-1, 1]) {
-      const tipY = hy - S(f ? 6 : 22);
-      petTri(c, x + s * S(2), hy - S(13), x + s * S(18), tipY, x + s * S(5), hy - S(5), R[2]);
-      petTri(c, x + s * S(2), hy - S(13), x + s * S(18), tipY, x + s * S(12), hy - S(12), R[3]);
-      for (let k = 0; k < 3; k++) { const fx = x + s * S(9 + k * 3), fy = hy - S(f ? 6 : 10 + k * 3); petPx(c, Y, fx, fy, S(1), S(3)); petPx(c, Y, fx + s * S(1), fy + S(2), S(1), S(2)); }
-    }
-    for (let k = -1; k <= 1; k++) petTri(c, X(-3 + k), hy - S(1), X(-5 + k * 2), hy + S(5), X(-1 + k), hy, R[1]);  // o rabo
-    petBlob(c, x, hy - S(8), S(6), S(7), R);
-    petBlob(c, X(1), hy - S(6), S(3), S(4), [R[0], '#c09000', Y, YL]);
-    petBlob(c, X(1), hy - S(17), S(4), S(4), R);
-    for (let k = 0; k < 3; k++) petTri(c, X(-2 + k * 2), hy - S(20), X(k * 2), hy - S(20), X(-3 + k * 2), hy - S(25 - k), Y);  // a crista
-    petTri(c, X(4), hy - S(18), X(4), hy - S(15), X(9), hy - S(16), Y);  // o bico
-    petPx(c, '#ffffff', X(2), hy - S(18), S(2), S(1)); petPx(c, o.phase > 1 ? '#c0101a' : '#0a1430', X(3), hy - S(18), S(1), S(1));
-    if (o.atk || o.phase > 2) for (let i = 0; i < 3; i++) petPx(c, YL, X(-8 + i * 7), hy - S(4 + (i * 5 + f * 3) % 9), S(1), S(2));
-  },
+  avetrovao(c, x, y, z, f, o) { petAveTrovao(c, x, y, z, f, o); },  // a Ave-trovão Gigante (a lore em docs/bichinho-lore/chefoes/ave-trovao.md)
   sombra(c, x, y, z, f, o) {  // a sombra faminta: a massa escura de espinhos, os muitos olhos, o sorriso de dentes e os tentáculos
     const S = v => Math.max(1, Math.round(v * z)), R = ['#04020a', '#120824', '#22123e', '#3a2264', '#5e3c96'];
     petDisc(c, '#00000066', x, y, S(13), S(2));
@@ -4571,6 +4746,9 @@ const PET_BOSS_ART = {
     if (o.phase > 1) for (const [dx, dy] of [[-7, -16], [-6, -15], [-5, -13], [6, -18], [7, -17]]) petPx(c, '#0e1214', x + S(dx), y + S(dy), S(1), S(1));
     if (o.phase > 2) for (const [dx, dy] of [[2, -9], [3, -8], [-9, -9], [10, -12]]) petPx(c, '#0e1214', x + S(dx), y + S(dy), S(1), S(1));
   },
+};
+const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tela guardada dele: (x, y) é o pé
+  avetrovao: (c, x, y, z, f, ph, atk, dir, tick) => petAveLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
@@ -4726,7 +4904,12 @@ const PET_BOSS_FX = {  // o ataque do chefão no posto (q de 0 a 1): de (sx, sy)
     if (q < .5) for (let i = 0; i < 3; i++) { const p = Math.min(1, q * 2 + i * .08), x = sx + (tx - sx) * p, y = sy + (ty - sy) * p - Math.sin(p * Math.PI) * 10; petDisc(c, '#1a1030', x, y, 2, 2); petPx(c, '#5a3a8a', x - 1, y - 1); }
     else { c.globalAlpha = 1.4 - q; petDisc(c, '#1a1030', tx, ty, 6, 3); petDisc(c, '#3a2460', tx - 2, ty - 1, 2, 1); c.globalAlpha = 1; }
   },
-  arrancada(c, sx, sy, tx, ty, q, tk) { if (q < .5) petBolt(c, tx + 3, 0, tx, ty, tk, 1); },  // o raio que cai no bichinho (o do evento)
+  arrancada(c, sx, sy, tx, ty, q, tk) {  // o raio do evento no bichinho: sai da crista da Ave-trovão, no fundo do lugar
+    const e = S.pet?.pet?.scene?.boss, W = sx * 2;
+    if (e?.key !== 'avetrovao') { if (q < .5) petBolt(c, tx + 3, 0, tx, ty, tk, 1); return; }
+    const z = W >= 240 ? 2 : 1.7, [kx, ky] = petAvePoint(z, (tk >> 2) % 2, e.phase || 1, true, 1, 'crest');
+    petAveStrike(c, Math.round(W / 2) + kx, 60 + Math.round(Math.sin(tk / 6) * 2) + ky, tx, ty, q, tk);
+  },
   pisao(c, sx, sy, tx, ty, q) { if (q > .2 && q < .7) for (let i = 0; i < 3; i++) petPx(c, '#c8b898', tx - 6 + i * 6, ty + 6 - Math.round((q - .2) * 10), 2, 1); },
   some(c, sx, sy, tx, ty, q) { c.globalAlpha = .6 * (1 - q); petDisc(c, '#140a24', tx, ty, 9, 5); c.globalAlpha = 1; },
 };
@@ -4785,6 +4968,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       if (dead) {  // quem caiu: as faíscas na cor do elemento voando e a nuvenzinha (o chefão, maior, com o tremor)
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
+        if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
         if (m.kind === 'reigosma') {  // a Gosmatriz vira poça: o clarão do corpo no primeiro quadro, depois a gelatina e os pingos
           const sink = calmMotion() ? 1 : (k - .14) / .3;
           if (sink < 1) {  // o clarão do corpo no primeiro quadro, e depois ela afunda na poça (o desenho desce recortado no chão)
@@ -4806,6 +4990,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const atk = (rp.boss_log || []).some(b => b[2] === m.id && time >= b[0] - .3 && time < b[0] + .4);
         const cv = petBossCv(m.kind, 1, (tick >> 1) % 2, petBossPhase(left), dir < 0 ? -1 : 1, atk, flash, tick, m.element);
         c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3);
+        PET_BOSS_LIVE[m.kind]?.(c, Math.round(x), Math.round(y) + 1, 1, (tick >> 1) % 2, petBossPhase(left), atk, dir < 0 ? -1 : 1, tick);
         if (hidden) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
         const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
@@ -4836,7 +5021,11 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       if (skill === 'pisao') { c.globalAlpha = 1 - q; for (let a = 0; a < 32; a++) { const ang = a / 32 * Math.PI * 2, r = 4 + q * (bid ? 30 : 60); petPx(c, '#e8dcc0', sx + Math.cos(ang) * r, (bid ? sy + 18 : 80) + Math.sin(ang) * r * .35); } c.globalAlpha = 1; }
       if (skill === 'divide') petGosmaSplit(c, D, way, W, bt, bid, time);  // a bolsa estoura e as crias voam (a Gosmatriz)
       if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
-      if (skill === 'arrancada' && bid && q < .5) for (let i = 0; i < 4; i++) petPx(c, '#fff4a0', sx - 10 - i * 4, sy + 6 + i * 3, 6, 1);
+      if (skill === 'arrancada' && bid && q < .6) {  // a arrancada: os rastros dele ao longo do salto e o raio que fica no caminho (a Ave-trovão e o Grifo)
+        const m = byIdB.get(bid), [x0, y0, d0] = petAlong(way(m), Math.min(petTrack(m, bt), 100)), [x1, y1] = petAlong(way(m), Math.min(petTrack(m, bt + .1), 100));
+        const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp));
+        petAveDash(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
+      }
       if (skill === 'some' && !bid && q < .8) { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; }
       if (skill === 'raiz' && !bid && q < .8) for (const m of rp.tracks) { if (time < m.keys[0][0] || time > m.end) continue; const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)); petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round(q * 6), '#7cf09a'); }
       for (const i of hit || []) {
@@ -4964,13 +5153,14 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
   if (!petMonUrls.has(key)) {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 24;
-    if (PET_BOSS_ART[kind]) PET_BOSS_ART[kind](cv.getContext('2d'), 12, 23, kind === 'reigosma' ? .56 : .62, 0, { dir: 1, phase: 1, tick: 0, el: element });  // a Gosmatriz (mais larga para trás, pelas bolsas) sem elemento fica perolada
+    if (PET_BOSS_ART[kind]) PET_BOSS_ART[kind](cv.getContext('2d'), 12, 23, PET_BOSS_MINI[kind] || .62, 0, { dir: 1, phase: 1, tick: 0, el: element });  // a Gosmatriz sem elemento fica perolada
     else { const base = kind.includes('.') ? kind.split('.')[1] : kind; cv.getContext('2d').drawImage(petMonster(base, element, null, 0, kind), -2, -3); }  // a espécie do lugar ("vulcao.gosma")
     petMonUrls.set(key, cv.toDataURL());
   }
@@ -5214,6 +5404,8 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
   if (phase >= 2 && !calmMotion()) { c.globalAlpha = .1 + .08 * ((t >> 2) % 2); petDisc(c, phase === 3 ? '#ff3a2a' : '#ff8a3a', W / 2, 46, 34 * z / 2.2, 24 * z / 2.2); c.globalAlpha = 1; }  // a fúria
   c.globalAlpha = .94; c.drawImage(cv, x, y); c.globalAlpha = 1;
   const fx = x + (cv.width >> 1), fy = y + cv.height - 2;  // o pé dele
+  PET_BOSS_LIVE[boss.key]?.(c, fx, fy, z, (t >> 2) % 2, phase, atk, 1, t);
+  if (boss.key === 'avetrovao') return;  // ferida, ela perde penas e o raio falha (`petAveLive`): a fumaça dos outros não é dela
   if (boss.key === 'reigosma') {  // a Gosmatriz: a bolsa estoura quando a fase muda na frente de quem olha, e ferida ela pinga
     const seen = PET.evGosma, R = PET_GOSMA_RAMPS[boss.element] || PET_GOSMA_RAMPS.neutro;
     if (seen && seen.at === boss.starts_at && phase > seen.phase && !calmMotion()) PET.evGosmaPop = { t0: t, k: Math.min(1, phase - 2), phase: phase - 1 };
