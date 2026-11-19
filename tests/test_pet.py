@@ -3015,8 +3015,10 @@ def test_after_a_respec_the_element_talent_stops_at_three_and_the_screen_still_o
     # o estado de antes da trava: quatro cópias e as ofertas com ele; a aba abre e a oferta fica sem ele
     patch_state(con, pid, talents=[mine] * 4, offers=offers)
     view = pet.view(con, boss.id, boss, now=T0 + 1)
-    assert view["pet"]["talents"]["offer"]["options"] and mine not in [o["key"] for o in view["pet"]["talents"]["offer"]["options"]]
-    assert all(mine not in o["options"] for o in state_of(con, pid)["offers"])  # a limpeza da oferta se grava
+    shown = [o["key"] for o in view["pet"]["talents"]["offer"]["options"]]
+    assert len(shown) == 3 and mine not in shown  # outro talento entra no lugar dele: a oferta segue com três
+    kept = state_of(con, pid)["offers"]
+    assert all(mine not in o["options"] and len(set(o["options"])) == 3 for o in kept)  # a troca se grava
     assert petpower.mods([mine] * 4) == petpower.mods([mine] * 3)
 
 

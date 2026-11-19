@@ -1161,6 +1161,7 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     """As ofertas que ele resolve sozinho: a que não tem mais o que ensinar vira força; e o teimoso (ou o arisco)
     escolhe pelo gosto dele, e o diário conta."""
     changed, keep = False, []
+    redo = (state.get("respec") or {}).get("count", 0)
     for o in state.get("offers") or []:
         options = [k for k in o["options"] if petpower.rank(state.get("talents") or [], k) < petpower.TALENT_RANKS]
         if not options:  # já aprendeu tudo: o nível vira treino
@@ -1168,6 +1169,9 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 _gain(state, stat, 2)
             changed = True
             continue
+        if len(options) < 3:  # o talento que chegou ao III dá lugar a outro do mesmo sorteio: a oferta segue com três
+            extra = petpower.offer(row["seed"], row["element"], o["level"], state.get("talents") or [], options, redo)
+            options += extra[:3 - len(options)]
         if chooser(state) == "ele":
             key = petpower.preferred(options, personality(row["seed"], state), row["seed"])
             state.setdefault("talents", []).append(key)
