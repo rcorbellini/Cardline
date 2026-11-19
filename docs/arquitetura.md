@@ -332,7 +332,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   ação `estilo`), o que o desenho precisa (`sprite_args`: a tinta, o chapéu e as cores dele, o rastro) e a vitrine
   com a prévia (`pet.wardrobe`, `GET /api/pet/looks`). `state.look` guarda o que ele usa.
 - **As formas raras** (`pet.RARE_FORMS`, `_awaken`, `album`): `state.rare_form` guarda a que despertou; `_awaken` roda ao
-  crescer e na leitura do dono; o álbum lê as formas de todos os bichinhos da conta. O desenho é `petart._rare`.
+  crescer e na leitura do dono; o álbum lê todos os bichinhos da conta e separa por elemento: as formas achadas, as
+  combinações já tentadas (a forma e o jeito de quem cresceu, com quem e se deu forma rara) e a dos que ainda crescem
+  (o que já saiu e o que seria hoje: `_ranked` para a forma, `_style` para o jeito). O desenho é `petart._rare`.
 - **Os poderes e os combos** (`petpower.py`): o golpe de todo dia de cada elemento (`BASIC`, um efeito pequeno a cada
   acerto; a faísca do Raio entra em `shots` com o tipo 6), o poder de cada elemento e o combo de cada par são dados
   (`POWERS`, `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito

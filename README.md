@@ -489,7 +489,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
 - **Formas raras:** doze combinações escondidas de elemento, forma do treino e jeito da criação despertam, no adulto,
   uma forma rara com desenho próprio (Fênix, Vulcânico, Leviatã, Sereia, Guardião da mata, Fada, Pássaro-trovão,
   Arcano, Espectro, Oráculo, Colosso, Titã) e +10 em todas as forças. Ninguém conta a combinação: o álbum, na aba
-  Reserva, mostra as que um bichinho seu já despertou (com quem e como) e, das que faltam, só o elemento.
+  Álbum, separa por elemento as que um bichinho seu já despertou (com quem e como), quantas faltam, a combinação de
+  quem ainda cresce (o que já saiu e o que ele seria hoje, com o aviso quando ela já foi tentada) e o histórico das
+  combinações já tentadas, com quem tentou e se deu forma rara.
 - **Formas:** ele passa de Filhote a Jovem no nível 5 (ganha a forma da força que mais treinou: Robusto,
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).

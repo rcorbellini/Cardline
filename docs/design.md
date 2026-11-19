@@ -1914,8 +1914,12 @@ aqui fica a história de cada tela.
 - **As formas raras** (12/11/2026): o desenho de cada uma é do `petart` (`_rare`, `_rare_face`), do adulto em diante,
   feito de peças que leem de longe (asas, barbatana, cauda de peixe, coroa, esferas, manto, placas, punhos, o terceiro
   olho). Na ficha, a linha "Forma rara" diz o nome e o que ela é; o nome dela também substitui a forma comum nas linhas
-  da lista. O álbum fica na aba Reserva (`petAlbumHtml`): as achadas com a combinação e quem despertou; as que faltam,
-  esmaecidas, com "???" e só o elemento, para ser uma coleção a descobrir.
+  da lista. O álbum fica na aba Álbum (`petAlbumHtml`), separado por elemento (19/11/2026, pedido do dono): o título
+  de cada um com a bolinha da cor dele (`.petaldot`) e o placar no `kindchip`; as achadas com a combinação e quem
+  despertou; as que faltam juntas numa linha esmaecida ("??? · ???"), para ser uma coleção a descobrir; o bichinho que
+  ainda cresce (o de agora e os da reserva, com a pílula "agora" ou "na reserva"), com o que já saiu e o que ele seria
+  hoje, e o aviso quando essa combinação já foi tentada; e, embaixo de "Já tentadas: N de 24" (`.petalbumsub`), as
+  combinações dos que cresceram, com quem e se deu forma rara. O elemento do bichinho de agora vem primeiro.
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
 - **O equipamento** fica na ficha (`petGearHtml`). Desde 16/11/2026 são seis lugares no corpo, numa grade

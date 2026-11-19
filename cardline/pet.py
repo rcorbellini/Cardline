@@ -975,21 +975,68 @@ def _awaken(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     return True
 
 
-def album(con: sqlite3.Connection, user_id: int) -> list[dict]:
-    """As formas raras da conta: as que algum bichinho dela já despertou (com quem) e as que faltam, só com o elemento."""
+def _ranked(state: dict) -> list[str]:
+    """As forças pelo que ele mais treinou (no empate, pela força): a primeira vira a forma dele quando fica jovem."""
+    trained, stats = state.get("trained") or {}, state.get("stats") or {}
+    return sorted(STATS, key=lambda s: (-trained.get(s, 0), -stats.get(s, 0)))
+
+
+def album(con: sqlite3.Connection, user_id: int) -> dict:
+    """As formas raras da conta, por elemento: as que algum bichinho dela já despertou (com quem) e as que faltam, só com
+    "???"; as combinações já tentadas (a forma e o jeito dos que cresceram, com quem e se deu uma forma rara); e a dos que
+    ainda crescem, com o que já está decidido e o que ele seria se decidisse hoje. O elemento do bichinho de agora vem
+    primeiro."""
     found: dict[str, str] = {}
-    for r in con.execute("SELECT name, state FROM pets WHERE user_id = ? ORDER BY id", (user_id,)):
-        key = json.loads(r["state"]).get("rare_form")
+    tried: dict[tuple[str, str, str], dict] = {}
+    going: dict[str, list[dict]] = {}
+    waiting: list[str] = []
+    active_element = None
+    for r in con.execute("SELECT name, element, retired_at, stash, state FROM pets WHERE user_id = ? ORDER BY stash IS NOT NULL, id",
+                         (user_id,)):
+        state = json.loads(r["state"])
+        key, element = state.get("rare_form"), r["element"]
+        alive = r["retired_at"] is None and not state.get("dead")
+        if alive and r["stash"] is None:
+            active_element = element
         if key in RARE_FORMS and key not in found:
             found[key] = r["name"]
-    out = []
-    for key, f in RARE_FORMS.items():
-        hint = f"{ELEMENTS[f['element']]['label']}, {FORMS[f['form']]} e {STYLES[f['style']]}"
-        out.append({"key": key, "found": key in found, "label": f["label"] if key in found else "???", "by": found.get(key),
-                    "element": f["element"], "element_label": ELEMENTS[f["element"]]["label"],
-                    "hint": hint if key in found else f"Um {'do' if f['element'] == 'raio' else 'da'} {ELEMENTS[f['element']]['label']}…",
-                    "text": f["text"] if key in found else None})
-    return out
+        if element not in WHEEL:  # sem elemento ainda: a combinação dele só conta quando despertar
+            if alive:
+                waiting.append(r["name"])
+            continue
+        form, style = state.get("form"), state.get("style")
+        if form in FORMS and style in STYLES:
+            one = tried.setdefault((element, form, style), {"form": FORMS[form], "style": STYLES[style], "names": [], "rare": None})
+            one["names"].append(r["name"])
+            if key in RARE_FORMS:
+                one["rare"] = RARE_FORMS[key]["label"]
+        elif alive:  # ainda cresce: a forma sai no nível 5, o jeito no 15; até lá, o que ele seria hoje
+            lean_form = form if form in FORMS else _ranked(state)[0]
+            lean_style = _style(state) if "spoil" in state and "respect" in state else "equilibrado"
+            going.setdefault(element, []).append({"name": r["name"], "active": r["stash"] is None, "form": FORMS.get(form),
+                                                  "form_lean": FORMS[lean_form], "style_lean": STYLES[lean_style],
+                                                  "_combo": (element, lean_form, lean_style)})
+    order = list(dict.fromkeys(f["element"] for f in RARE_FORMS.values()))
+    if active_element in order:
+        order.remove(active_element)
+        order.insert(0, active_element)
+    groups = []
+    for element in order:
+        forms = []
+        for key, f in RARE_FORMS.items():
+            if f["element"] != element:
+                continue
+            hit = key in found
+            forms.append({"key": key, "found": hit, "label": f["label"] if hit else "???", "by": found.get(key),
+                          "combo": f"{FORMS[f['form']]} e {STYLES[f['style']]}" if hit else None, "text": f["text"] if hit else None})
+        mine = [t for (e, *_), t in tried.items() if e == element]
+        on = going.get(element, [])
+        for g in on:
+            seen = tried.get(g.pop("_combo"))
+            g["seen"] = ({"rare": seen["rare"]} if seen else None)
+        groups.append({"key": element, "label": ELEMENTS[element]["label"], "forms": forms, "found": sum(f["found"] for f in forms),
+                       "tries": mine, "going": on, "combos": len(FORMS) * len(STYLES), "form_at": STAGE_LEVELS[1], "style_at": STAGE_LEVELS[2]})
+    return {"found": len(found), "total": len(RARE_FORMS), "elements": groups, "waiting": waiting}
 
 
 def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
@@ -1096,7 +1143,7 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         or (key == "veterano" and not state["form2"])
     if key == before and not missing:
         return changed
-    ranked = sorted(STATS, key=lambda s: (-state["trained"][s], -state["stats"][s]))
+    ranked = _ranked(state)
     text = f"{row['name']} cresceu: agora é {label.lower()}."
     if key != "filhote" and not state["form"]:
         state["form"] = ranked[0]

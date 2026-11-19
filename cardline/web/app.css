@@ -2243,6 +2243,11 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petlogcombo { display: inline-block; width: 5px; height: 5px; margin-left: 3px; border-radius: 50%; background: currentColor; opacity: .7; vertical-align: middle; }
 .petshoplist.petbeasts li { padding: 8px 0; }
 .petbeasts li.later, .petalbum li.later { opacity: .55; }
+/* o álbum das formas raras, por elemento: a bolinha da cor do elemento, o bichinho que cresce e as combinações já tentadas */
+.petaldot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
+.petalbum .petoptname { min-width: 0; }
+.petalbum .petoptname .kindchip { margin-left: 6px; font-size: 11.5px; vertical-align: 1px; }
+.petalbumsub { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .petshoplist.petpersona li { padding: 9px 0; }
 /* o gacha: a chance de cada raridade e a revelação no visor */
 .petodds { margin: 12px 0; font-size: 13.5px; }

@@ -6172,16 +6172,38 @@ function petDexHtml(d) {  // o Monstrodex: as 63 espécies (o corpo e o elemento
     ${kvHead('Marcos')}<ul class="petfoodtext">${X.milestones.map(m => `<li${m.done ? '' : ' class="muted"'}><b>${nint(m.need)}%:</b> ${esc(m.text)}${m.done ? ' ✓' : ''}</li>`).join('')}</ul>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma espécie é vista quando um bichinho dela está numa conta que você vê, e criada quando você teve um dela, em qualquer tempo. Os marcos contam as criadas e pagam uma vez. O gacha das pipelines é o jeito de encontrar espécies novas: as cartas decidem o corpo e o elemento.</p></details></section>`;
 }
-function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
-  const a = d.album;
-  if (!a) return '';
-  const found = a.filter(x => x.found).length;
-  const rows = a.map(x => `<li class="${x.found ? '' : 'later'}"><span class="petoptname"><b>${esc(x.label)}</b>
-    <small>${esc(x.found ? `${x.hint}. ${x.text} Despertou com ${x.by}.` : x.hint)}</small></span></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Formas raras</h3><span class="kindchip">${nint(found)} de ${nint(a.length)}</span></div>
-    <ul class="petshoplist petalbum">${rows}</ul>
+function petAlbumHtml(d) {  // o álbum das formas raras, por elemento: as achadas, as que faltam, a combinação dos que crescem e as já tentadas
+  const A = d.album;
+  if (!A?.elements) return '';
+  const names = xs => new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(xs);
+  const formRows = forms => {  // as achadas, uma por linha; as que faltam, juntas numa linha esmaecida
+    const hidden = forms.filter(f => !f.found).length;
+    return forms.filter(f => f.found).map(f => `<li><span class="petoptname"><b>${esc(f.label)}</b>
+      <small>${esc(`${f.combo}. ${f.text} Despertou com ${f.by}.`)}</small></span></li>`).join('')
+      + (hidden ? `<li class="later"><span class="petoptname"><b>${Array(hidden).fill('???').join(' · ')}</b>
+      <small>${hidden > 1 ? `${hidden} ainda não achadas.` : 'Uma ainda não achada.'}</small></span></li>` : '');
+  };
+  const goRow = (g, E) => {  // o que já está decidido e o que ele seria hoje; a combinação já tentada avisa
+    const now = g.form ? `${g.form} e, por enquanto, ${g.style_lean}: o jeito sai no nível ${E.style_at}.`
+      : `Por enquanto, ${g.form_lean} e ${g.style_lean}: a forma sai no nível ${E.form_at} e o jeito no ${E.style_at}.`;
+    const seen = !g.seen ? '' : g.seen.rare ? ` Essa combinação dá forma rara (${g.seen.rare}).` : ' Essa combinação já foi tentada e não deu.';
+    return `<li class="petalbumnow"><span class="petoptname"><b>${esc(g.name)} <span class="kindchip">${g.active ? 'agora' : 'na reserva'}</span></b>
+      <small>${esc(now + seen)}</small></span></li>`;
+  };
+  const tryRow = t => `<li><span class="petoptname"><b>${esc(t.form)} e ${esc(t.style)}</b>
+    <small>${esc(`${names(t.names)}: ${t.rare ? `deu forma rara (${t.rare})` : 'não deu'}.`)}</small></span></li>`;
+  const group = E => `${kvHead(`<span class="petaldot" style="--c:${(PET_EL[E.key] || [])[2] || 'var(--muted)'}"></span>${esc(E.label)}`,
+      `<span class="kindchip">${nint(E.found)} de ${nint(E.forms.length)}</span>`)}
+    <ul class="petshoplist petalbum">${formRows(E.forms)}${E.going.map(g => goRow(g, E)).join('')}</ul>
+    ${E.tries.length ? `<p class="petalbumsub">Já tentadas: ${nint(E.tries.length)} de ${nint(E.combos)}</p>
+      <ul class="petshoplist petalbum">${E.tries.map(tryRow).join('')}</ul>`
+      : `<p class="petalbumsub">Nenhuma combinação tentada ainda (são ${nint(E.combos)}).</p>`}`;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Formas raras</h3><span class="kindchip">${nint(A.found)} de ${nint(A.total)}</span></div>
+    ${A.elements.map(group).join('')}
+    ${A.waiting.length ? `<p class="kvnote">${esc(names(A.waiting))} ${A.waiting.length > 1 ? 'ainda estão sem elemento: a combinação de cada um entra aqui quando ele despertar' : 'ainda está sem elemento: a combinação entra aqui quando ele despertar'}.</p>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada forma rara desperta num adulto com o elemento, a forma do treino e o jeito da criação certos, e dá +10 em todas as forças.
-      Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta.</p></details></section>`;
+      A forma sai no nível ${nint(A.elements[0]?.form_at ?? 5)}, pela força que ele mais treinou, e o jeito no ${nint(A.elements[0]?.style_at ?? 15)}, pelo mimo e pelo respeito (Dengoso, Disciplinado, Sereno ou Arisco); depois não mudam.
+      Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta, e as que já foram tentadas ficam embaixo de cada elemento.</p></details></section>`;
 }
 function petLegacyHtml(d) {  // a herança da conta: os cristais de memória, a linhagem, a volta rápida e a fusão
   const L = d.legacy;

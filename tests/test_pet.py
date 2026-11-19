@@ -1175,10 +1175,11 @@ def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(setting
     assert "Fênix" in diary(con, pet_id, "rare")[0] and "forma rara" in notes(con, boss.id)[-1]
     pet.view(con, boss.id, boss, now=T0 + 2)
     assert len(diary(con, pet_id, "rare")) == 1 and state_of(con, pet_id)["stats"] == state["stats"]
-    # o álbum: a achada com quem, as outras só com o elemento
-    album = {a["key"]: a for a in view["album"]}
-    assert len(album) == 12 and album["fenix"]["found"] and album["fenix"]["by"] == "Brasinha"
-    assert not album["tita"]["found"] and album["tita"]["label"] == "???" and "Rocha" in album["tita"]["hint"]
+    # o álbum: a achada com a combinação e quem, as outras só "???", embaixo do elemento delas
+    album = {f["key"]: f | {"element": e["key"]} for e in view["album"]["elements"] for f in e["forms"]}
+    assert len(album) == 12 and view["album"]["found"] == 1 and album["fenix"]["found"] and album["fenix"]["by"] == "Brasinha"
+    assert album["fenix"]["combo"] == "Sábio e Sereno"
+    assert not album["tita"]["found"] and album["tita"]["label"] == "???" and album["tita"]["combo"] is None and album["tita"]["element"] == "rocha"
     # a combinação errada não desperta nada; o desenho de cada forma é dele
     other = pet.hatch(con, people[2].id, None, "Comum", now=T0)
     patch_state(con, other, **WELL, xp=pet.STAGES[2][2], level=15, form="forca", style="equilibrado")
@@ -1188,6 +1189,45 @@ def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(setting
     looks = {f["look"] for f in pet.RARE_FORMS.values()}
     frames = {tuple(petart.sprite(5, "brasa", "adulto", "inteligencia", poses=("idle",), style="equilibrado", rare=k)["frames"]["idle"][0]) for k in looks}
     assert tuple(plain) not in frames and len(frames) == len(looks)
+
+
+def test_the_album_keeps_the_combinations_tried_in_each_element_and_the_one_still_growing(settings, people):
+    con, boss, *_ = people
+
+    def born(name, element, where="salão", **changes):  # o ovo do rancho é só para quem não tem nenhum: nasce e muda de lugar no banco
+        pet_id = pet.hatch(con, boss.id, None, name, now=T0)
+        patch_state(con, pet_id, **changes)
+        retired, stash = {"salão": ("2027-01-01", None), "reserva": (None, "2027-01-01"), "agora": (None, None)}[where]
+        with con:
+            con.execute("UPDATE pets SET element = ?, retired_at = '2027-01-01' WHERE id = ?", (element, pet_id))
+        return lambda: con.execute("UPDATE pets SET retired_at = ?, stash = ? WHERE id = ?", (retired, stash, pet_id))
+
+    # dois adultos da Brasa com a mesma combinação, que não deu, e um da Rocha que morreu: o histórico guarda os três
+    moves = [born("Tição", "brasa", form="forca", style="equilibrado"), born("Faísca", "brasa", form="forca", style="equilibrado"),
+             born("Pedrita", "rocha", form="vida", style="selvagem")]
+    # um jovem da Brasa na reserva (a forma já saiu) e o de agora, um filhote da Rocha
+    moves.append(born("Guardado", "brasa", "reserva", form="forca", trained=dict.fromkeys(pet.STATS, 0.0), spoil=50.0, respect=50.0))
+    moves.append(born("Pedrinho", "rocha", "agora", trained=dict.fromkeys(pet.STATS, 0.0) | {"defesa": 3.0}, spoil=80.0, respect=20.0))
+    moves.append(born("Ovinho", "neutro", "reserva"))  # nasceu sem elemento: espera
+    with con:
+        for move in moves:
+            move()
+    A = pet.album(con, boss.id)
+    groups = {e["key"]: e for e in A["elements"]}
+    assert A["elements"][0]["key"] == "rocha"  # o elemento do de agora vem primeiro
+    assert [len(e["forms"]) for e in A["elements"]] == [2] * 6 and A["found"] == 0
+    brasa, rocha = groups["brasa"], groups["rocha"]
+    assert brasa["tries"] == [{"form": "Brutamontes", "style": "Sereno", "names": ["Tição", "Faísca"], "rare": None}]
+    assert brasa["combos"] == len(pet.FORMS) * len(pet.STYLES) and groups["mare"]["tries"] == [] == groups["mare"]["going"]
+    # o jovem da reserva: a forma decidida, o jeito de hoje, e o aviso de que essa combinação já foi tentada
+    assert brasa["going"] == [{"name": "Guardado", "active": False, "form": "Brutamontes", "form_lean": "Brutamontes",
+                               "style_lean": "Sereno", "seen": {"rare": None}}]
+    # o filhote de agora: nada decidido, o que ele seria hoje (o mais treinado, o mimo bem acima do respeito)
+    assert rocha["tries"][0]["names"] == ["Pedrita"]
+    assert rocha["going"] == [{"name": "Pedrinho", "active": True, "form": None, "form_lean": "Couraçado", "style_lean": "Dengoso", "seen": None}]
+    # quem nasceu sem elemento espera
+    assert A["waiting"] == ["Ovinho"]
+    assert pet.view(con, boss.id, boss, now=T0 + 1)["album"]["elements"][0]["key"] == "rocha"
 
 
 def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
