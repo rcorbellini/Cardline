@@ -88,6 +88,11 @@ Uma linha em cada chefão na página, dizendo o que ele é:
 - "No covil: você escolhe o grau; os amigos acordados no lugar entram na luta."
 - "No evento: é de todo mundo. A vida é dividida por quem bate, e cada um ganha pela parte do dano."
 
+Sobre o prêmio do evento (19/11/2026): a parte de cada um é do dano total, mas o dano de cada bichinho só entra quando a defesa
+dele anda (quando alguém olha ou na varredura, de 10 em 10 minutos). Pagar na hora da queda dava 100% ao primeiro que olhava
+(o Dante levou 300 moedas e o total final dava 63%). Por isso o prêmio sai `BOSS_SETTLE` (20 minutos) depois da queda, e a
+página mostra a hora. A porcentagem da lista também é do total: o golpe que derruba passa da vida do chefão, e o excesso conta.
+
 ## As etapas (cada uma num commit)
 
 1. Os graus além do X no covil (`petlair.LEVELS` vira uma função), o prêmio do XI em diante, o recorde por chefão e os

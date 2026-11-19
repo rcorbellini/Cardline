@@ -2686,15 +2686,27 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praca", 500.0, 5, T0 + 240)  # depois de cair, não conta
     assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()[0] == 700
+    assert "minutos" in notes(con, boss_user.id)[-1]  # o aviso diz que o prêmio demora um pouco
+    # logo depois da queda a conta ainda não fechou: o dano de quem bate depois (a defesa dele só anda quando alguém olha ou
+    # na varredura) ainda entra, e o prêmio calculado já daria a parte errada (foi o que pagou 100% ao primeiro, em 19/11/2026)
     patch_state(con, mine, **WELL, at=T0 + 300)
     coins = state_of(con, mine)["coins"]
-    view = pet.view(con, boss_user.id, boss_user, now=T0 + 300)
+    early = pet.view(con, boss_user.id, boss_user, now=T0 + 300)["pet"]["event"]
+    assert state_of(con, mine)["coins"] == coins and not diary(con, mine, "boss")
+    assert early["down"] and early["prize_at"] == petdefense._iso(T0 + 180 + petdefense.BOSS_SETTLE) and early["total"] == 1200
+    with con:  # uma rodada de antes da queda, calculada só agora: conta para a parte de todo mundo
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 100.0, 1, T0 + 150)
+    settled = T0 + 180 + petdefense.BOSS_SETTLE + 1
+    patch_state(con, mine, **WELL, at=settled)
+    view = pet.view(con, boss_user.id, boss_user, now=settled)
     after = state_of(con, mine)
-    assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1
+    assert after["coins"] == coins + 60 + round(240 * 700 / 1300) and after["items"]["bolo"] >= 1
     assert petgear.mats(con, boss_user.id).get("nectar", 0) == 0  # o chefão de evento não dá mais néctar (17/11/2026)
     assert "caiu" in diary(con, mine, "boss")[-1] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
+    assert "54% do dano" in diary(con, mine, "boss")[-1]
     assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
-    pet.view(con, boss_user.id, boss_user, now=T0 + 400)
+    assert view["pet"]["event"]["total"] == 1300
+    pet.view(con, boss_user.id, boss_user, now=settled + 100)
     assert len(diary(con, mine, "boss")) == 1  # o prêmio é uma vez só
     # o que foi embora sem cair só deixa a linha no diário, depois da janela
     other = {"slot": 8, "place": "praia", "start": T0 + DAY, "end": T0 + DAY + 3 * HOUR, **petdefense.BOSSES["praia"]}
@@ -2704,6 +2716,39 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     patch_state(con, theirs, **WELL, at=T0 + DAY + 4 * HOUR)
     pet.view(con, third.id, third, now=T0 + DAY + 4 * HOUR)
     assert "foi embora" in diary(con, theirs, "boss")[-1]
+
+
+def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(settings, people, monkeypatch):
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    fall = T0 + 600
+    with con:
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 500.0, 3, fall - 100)  # vivo ainda: ninguém chega tarde
+    patch_state(con, mine, **WELL, place="praca", stay={"at": fall - 60, "finds": 0}, at=fall - 50)
+    assert pet.view(con, boss_user.id, boss_user, now=fall - 50)["pet"]["event"]["late"] is None
+    with con:
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 2000.0, 5, fall)
+    assert petdefense.boss_life(con, fixed)["done"] == fall
+    # chegou um minuto antes da queda: a primeira rodada (100 s depois da chegada) só viria depois dela
+    patch_state(con, mine, **WELL, place="praca", stay={"at": fall - 60, "finds": 0}, at=fall + 30)
+    event = pet.view(con, boss_user.id, boss_user, now=fall + 30)["pet"]["event"]
+    assert event["down"] and event["mine"] is None
+    assert event["late"] == {"arrived": petdefense._iso(fall - 60), "first": petdefense._iso(fall + 40), "fell": petdefense._iso(fall)}
+    # chegou com tempo de sobra (e não bateu por outro motivo), em outro lugar ou olhando o bichinho de outra conta: sem o aviso
+    patch_state(con, mine, **WELL, place="praca", stay={"at": fall - 300, "finds": 0}, at=fall + 30)
+    assert pet.view(con, boss_user.id, boss_user, now=fall + 30)["pet"]["event"]["late"] is None
+    patch_state(con, mine, **WELL, place="vulcao", stay={"at": fall - 60, "finds": 0}, at=fall + 30)
+    assert pet.view(con, boss_user.id, boss_user, now=fall + 30)["pet"]["event"]["late"] is None
+    patch_state(con, mine, **WELL, place="praca", stay={"at": fall - 60, "finds": 0}, at=fall + 30)
+    assert pet.view(con, boss_user.id, third, now=fall + 30)["pet"]["event"]["late"] is None
+    # quem bateu não precisa do aviso
+    with con:
+        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (7, ?, ?, 10, 1)", (boss_user.id, mine))
+    assert pet.view(con, boss_user.id, boss_user, now=fall + 30)["pet"]["event"]["late"] is None
 
 
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):

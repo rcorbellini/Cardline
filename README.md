@@ -455,7 +455,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no
   lugar, chega inteiro. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
   ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual
-  do chefão (a coroa ou o rastro), que não se vende. O painel do evento fica no alto da aba Lugares.
+  do chefão (a coroa ou o rastro), que não se vende. O prêmio sai 20 minutos depois da queda, quando o dano de todo
+  mundo já entrou na conta (a defesa de cada bichinho só anda quando alguém olha ou na varredura), e a tela mostra a
+  parte de cada um como porcentagem do dano total. Quem chega tão perto da queda que a primeira rodada (100 s depois da
+  chegada) vem depois dela fica sem dano, e a tela diz isso. O painel do evento fica no alto da aba Lugares.
 - **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
   três horas e é o mesmo para todo mundo, e cada elemento gosta de uns e não de outros (a Maré adora a chuva, a Brasa
   murcha nela; o Raio se anima na tempestade; a Sombra gosta da névoa). Gostando, a alegria cai mais devagar, ele

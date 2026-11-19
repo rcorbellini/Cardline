@@ -22,7 +22,8 @@
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele.
   O golpe de quem está sozinho machuca pouco (`SOLO_K`); o combo, que pede amigos, machuca inteiro. Quando ele cai, quem
   bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
-  olhar; se a janela passa, ele vai embora.
+  olhar, mas só `BOSS_SETTLE` depois da queda: o dano de cada um entra quando a defesa dele anda (a de quem não está
+  olhando, na varredura), e a parte é do total já contado; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
   equipamento; o chefão sempre dá equipamento e comida rara, e às vezes o açaí, que enche a energia.
 
@@ -911,6 +912,7 @@ NECTAR_EVERY, NECTAR_BOSS = 100, .1
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
 BOSS_HP = 25000.0  # a vida mínima do chefão, dividida por todo mundo
 BOSS_ROUNDS = 40  # desde 16/11/2026: a vida é a de tantas rodadas do time mais forte (o de antes caía na primeira rodada de quem chegava)
+BOSS_SETTLE = 1200.0  # o prêmio sai tanto tempo depois da queda: a varredura (a cada 10 min) já andou todo mundo, e o dano de cada um já entrou na conta
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -994,7 +996,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (dmg, boss["slot"]))
         if con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND hp <= 0 AND done IS NULL", (at, boss["slot"])).rowcount:
             for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
-                notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
+                notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu chega em uns {round(BOSS_SETTLE / 60)} minutos, quando o dano de todo mundo for contado.",
                            link="#/inicio/bichinho?aba=lugares")
 
 
@@ -1008,6 +1010,8 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     for hit in found:
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
+            if now < hit["done"] + BOSS_SETTLE:  # a defesa de quem bateu só anda quando alguém olha ou na varredura: a parte de cada um só fecha depois
+                continue
             total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
             share = hit["dmg"] / total
             coins, xp = 60 + round(240 * share), 60
@@ -1039,8 +1043,10 @@ def plural_combos(n: int) -> str:
     return f"{n} combo" if n == 1 else f"{n} combos"
 
 
-def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -> dict | None:
-    """O chefão de agora para a página: onde, até quando, a vida, quem mais bateu e quanto a conta bateu."""
+def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, here: tuple[str, float] | None = None) -> dict | None:
+    """O chefão de agora para a página: onde, até quando, a vida, quem mais bateu e quanto a conta bateu. `here` é onde o
+    bichinho de quem olha está e desde quando: se ele chegou tão perto da queda que a primeira rodada dele veio depois,
+    a página explica por que ele não bateu."""
     boss = boss_at(now)
     if boss is None:
         return None
@@ -1048,13 +1054,19 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
     top = con.execute("SELECT h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
                       " ORDER BY h.dmg DESC LIMIT 5", (boss["slot"],)).fetchall()
     mine = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (boss["slot"], user_id)).fetchone() if user_id else None
+    total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchone()[0] or 0.0
+    down = life["done"] is not None
+    late = None  # a defesa bate uma vez a cada LEVEL_TIME, contando da chegada: quem chega perto demais da queda não tem rodada com o chefão vivo
+    if down and mine is None and here and here[0] == boss["place"] and here[1] + LEVEL_TIME >= life["done"]:
+        late = {"arrived": _iso(here[1]), "first": _iso(here[1] + LEVEL_TIME), "fell": _iso(life["done"])}
     el = boss.get("element")
     return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
             "weak": [pet.ELEMENTS[k]["label"] for k in pet.WHEEL if el in pet.WHEEL and pet.edge(k, el) > 0],
             "resist": pet.ELEMENTS[el]["label"] if el in pet.WHEEL else None,
             "label": boss["label"], "art": boss.get("art", "o"), "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
             "where": IN[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
-            "hp_max": round(life["hp_max"]), "down": life["done"] is not None,
+            "hp_max": round(life["hp_max"]), "down": down, "total": total,  # a parte de cada um é do total: o excesso do golpe que derrubou também conta
+            "prize_at": _iso(life["done"] + BOSS_SETTLE) if down else None, "settle": BOSS_SETTLE, "late": late,
             "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
             "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None}
 

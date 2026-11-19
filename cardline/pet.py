@@ -2482,7 +2482,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     stage = stage_of(state["xp"])
     following = [s for s in STAGES if s[2] > state["xp"]]
     feel = mood(con, row, state, now)
-    event = petdefense.boss_view(con, now, owner_id if mine else None)  # o chefão de evento de agora, onde estiver
+    stay_at = (state.get("stay") or {}).get("at")
+    event = petdefense.boss_view(con, now, owner_id if mine else None,  # o chefão de evento de agora, onde estiver
+                                 (state["place"], stay_at) if mine and stay_at and not state.get("trip") else None)
     element = ELEMENTS[row["element"]]
     apt = aptitude(row["seed"], state.get("rarity", "comum"))
     place = state["place"] if state["place"] in PLACES else "rancho"

@@ -2714,6 +2714,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petblock { white-space: normal; }
 .petafter { margin: 0 4px 12px; }
 .petpane .petcommon { margin: 0 0 12px; }
+.petpane .petlate { margin: 10px 0 12px; }  /* o aviso de quem chegou depois da queda: a barra de vida vem logo abaixo */
 .petdiary { list-style: none; margin: 0; padding: 0; }
 .petdiary li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .petdiary li:last-child { border-bottom: 0; padding-bottom: 0; }

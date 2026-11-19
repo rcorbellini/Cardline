@@ -6469,11 +6469,15 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   if (!e) return '';
   const fem = e.art === 'a', pct = Math.round(e.hp / e.hp_max * 100), end = new Date(e.ends_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const here = p.scene.place === e.place;
-  const share = d => { const k = d / Math.max(1, e.hp_max); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% da vida` : nbig(d); };
+  const clock = (iso, sec) => new Date(iso).toLocaleTimeString('pt-BR', sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+  // a parte é do dano de todo mundo (o excesso do golpe que derrubou conta), como no prêmio: nunca passa de 100%
+  const share = d => { const k = Math.min(1, d / Math.max(1, e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% do dano` : 'menos de 0,1% do dano'; };
+  const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(nint(Math.round(x.dmg)))} de dano">${share(x.dmg)}</span></li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Evento: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
-    <div class="petevent">${petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! O prêmio chega para quem bateu.`
+    <div class="petevent">${petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! ${wait ? `O prêmio de quem bateu chega às ${clock(e.prize_at)}, quando o dano de todo mundo estiver contado.` : 'O prêmio chega para quem bateu.'}`
       : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Lá, as levas param e o time bate ${fem ? 'nela' : 'nele'}: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
+    ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${e.down ? '' : `<ul class="petmaplines">
       <li>${esc(['', fem ? 'Inteira.' : 'Inteiro.', `${fem ? 'Furiosa' : 'Furioso'}: ataca mais vezes.`, `${fem ? 'Ferida' : 'Ferido'}: os combos machucam 25% mais.`][e.phase || 1])}</li>
       <li>${esc(e.weak?.length ? `${fem ? 'Fraca' : 'Fraco'} contra ${petAnd(e.weak)}: o combo com um deles machuca 50% mais${e.resist ? `; dois da ${e.resist}, a metade` : ''}.` : 'Sem fraqueza: qualquer combo serve.')}</li>
@@ -6481,7 +6485,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende. O prêmio sai uns ${Math.round((e.settle || 1200) / 60)} minutos depois da queda, quando o dano de todo mundo já foi contado.</p></details></section>`;
 }
 function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele volta
   if (!p.trips) return '';
