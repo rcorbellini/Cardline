@@ -166,7 +166,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
     if spec is None:
         raise ValueError("Esse lugar não tem chefão.")
     if state["place"] != place:
-        raise pet.Limit(f"O covil do {spec['label']} fica {petdefense.IN[place]}: vá até lá.")
+        raise pet.Limit(f"O covil {petdefense.boss_the(spec, before='de')} fica {petdefense.IN[place]}: vá até lá.")
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
     if state["energy"] < ENERGY:
@@ -178,7 +178,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
     if r["week"] != wk:
         r.update(week=wk, won=[])
     if r["tries"] >= TRIES:
-        raise pet.Limit(f"As {TRIES} tentativas de hoje no {spec['label']} acabaram. Amanhã tem mais.")
+        raise pet.Limit(f"As {TRIES} tentativas de hoje {petdefense.boss_the(spec, before='em')} acabaram. Amanhã tem mais.")
     if not 1 <= tier <= min(TIERS, r["best"] + 1):
         raise pet.Limit(f"Vença o grau {ROMAN[max(1, r['best'])]} antes.")
     aff = affixes(now)
@@ -220,10 +220,10 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
         else:
             petgear.give(con, user.id, frag, tier)
             got.append(f"{tier} fragmentos (o prêmio grande deste grau já saiu nesta semana)")
-        text = f"{row['name']} derrubou o {spec['label']} no grau {ROMAN[tier]}! Ganhou {pet._names(got)}."
+        text = f"{row['name']} derrubou {petdefense.boss_the(spec)} no grau {ROMAN[tier]}! Ganhou {pet._names(got)}."
     else:
         pct = round((1 - res["lair"]["left"] / res["boss_hp"]) * 100)
-        text = f"O {spec['label']} aguentou: o time tirou {pct}% da vida dele no grau {ROMAN[tier]}."
+        text = f"{petdefense.boss_the(spec, cap=True)} aguentou: o time tirou {pct}% da vida {'dela' if spec.get('art') == 'a' else 'dele'} no grau {ROMAN[tier]}."
     with con:
         _save(con, user.id, spec["key"], r)
         pet._event(con, row, "boss", text, now)

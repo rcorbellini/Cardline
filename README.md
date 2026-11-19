@@ -449,7 +449,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   depois, só fragmentos.
 - **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
   lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
-- **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
+- **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (a Gosmatriz na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
   Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
   nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no

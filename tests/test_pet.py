@@ -2155,7 +2155,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     shade = boss_round("gruta")
     track = next(tr for tr in shade["tracks"] if tr["boss"])
     assert track["hide"] and not any(sh[2] == track["id"] and sh[4] in (0, 1) and a <= sh[0] < b for sh in shade["shots"] for a, b in track["hide"])
-    # o rei gosma se divide em gosmas quando apanha
+    # a Gosmatriz se divide em gosmas quando apanha
     king = boss_round("praca")
     cuts = sum(b[1] == "divide" for b in king["boss_log"])
     assert cuts >= 1 and len(king["tracks"]) == len(petdefense.roster("praca", 10)) + 3 * cuts
@@ -2173,7 +2173,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     # a fraqueza: o combo com o elemento que vence o dele machuca mais; dois do elemento dele, menos; ferido, mais ainda
     assert petdefense.weakness("brasa", "mare+raio") == 1.5 and petdefense.weakness("brasa", "brasa+brasa") == .5
     assert petdefense.weakness("brasa", "folha+raio") == 1.0 and petdefense.weakness("brasa", "mare+raio", 3) == 1.5 * 1.25
-    assert petdefense.weakness(None, "mare+raio") == 1.0  # o rei gosma não tem fraqueza
+    assert petdefense.weakness(None, "mare+raio") == 1.0  # a Gosmatriz não tem fraqueza
     assert [petdefense.phase({"hp": h, "hp_max": 300}) for h in (300, 150, 50)] == [1, 2, 3]
     con, boss_user, friend, third = people
     mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
@@ -2186,6 +2186,20 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1, "element": "brasa"} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
+
+
+def test_each_boss_name_takes_its_own_article(settings, people, monkeypatch):
+    # o nome de cada chefão com o artigo dele: a Gosmatriz, a Sombra Faminta e a Ave-trovão são "a"; o resto, "o"
+    B = petdefense.BOSSES
+    assert {p for p, b in B.items() if b.get("art") == "a"} == {"praca", "pico", "gruta"} and all(b.get("art", "o") in ("o", "a") for b in B.values())
+    assert petdefense.boss_the(B["praca"]) == "a Gosmatriz" and petdefense.boss_the(B["praca"], cap=True) == "A Gosmatriz"
+    assert petdefense.boss_the(B["gruta"], before="de") == "da Sombra Faminta" and petdefense.boss_the(B["vulcao"], before="em") == "no Dragão de Brasa"
+    # o painel do evento manda o artigo (a página escreve "A Gosmatriz caiu", "furiosa", "nela"); ela não tem elemento nem fraqueza
+    con, boss_user, *_ = people
+    fixed = {"slot": 9, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **B["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
+    assert (seen["label"], seen["art"], seen["element"], seen["weak"]) == ("Gosmatriz", "a", None, [])
 
 
 def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little(settings, people, monkeypatch):
@@ -3088,7 +3102,8 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
         petlair.challenge(con, boss, "praca", 2, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
     won = petlair.challenge(con, boss, "praca", 1, T0 + 20)
-    assert won["won"] and "relíquia Coroa do Rei Gosma" in won["text"] and "fragmentos" in won["text"]
+    assert won["won"] and "relíquia Geleia da Gosmatriz" in won["text"] and "fragmentos" in won["text"]
+    assert "Gota derrubou a Gosmatriz no grau I!" in won["text"]  # o nome dela leva o artigo dela
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
     assert relic["effect"] == "reigosma" and petgear.refine_of(relic) == 1
     # o mesmo grau na mesma semana: só fragmentos; as tentativas do dia acabam

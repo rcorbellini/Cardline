@@ -86,7 +86,7 @@ EFFECTS["muralha"]["build"] = "tanque"
 RELIC = "reliquia"
 STARS_MAX, STAR_K = 5, .25
 RELICS = {
-    "reigosma": {"label": "Coroa do Rei Gosma", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
+    "reigosma": {"label": "Geleia da Gosmatriz", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
     "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},
     "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate fica 20% mais lento, e a lentidão em volta cresce 30%.", "mod": {"chill": .2, "slow": 1.3}},
     "ent": {"label": "Raiz do Ent Ancião", "build": "tanque", "text": "As feridas fecham depressa, e ele segura 5% do dano.", "mod": {"regen": .006, "guard": .05}},

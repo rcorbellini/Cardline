@@ -155,17 +155,17 @@ HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da car
 # o chefão de cada lugar: o mesmo bicho na defesa (a cada dez níveis) e no evento (gigante, a cada seis horas, com a vida
 # dividida por todo mundo). `skill` é o ataque dele (na defesa e, no evento, de longe), `every` de quantos em quantos segundos
 BOSSES = {
-    "praca": {"key": "reigosma", "label": "Rei Gosma", "element": None, "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "divide",
-              "text": "Com dois terços e com um terço da vida, ele se divide em três gosmas."},
+    "praca": {"key": "reigosma", "label": "Gosmatriz", "art": "a", "element": None, "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "divide",
+              "text": "Com dois terços e com um terço da vida, ela se divide em três gosmas."},
     "vulcao": {"key": "dragao", "label": "Dragão de Brasa", "element": "brasa", "hp": 13.0, "speed": 4.2, "armor": .25, "skill": "sopro",
                "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima."},
     "praia": {"key": "kraken", "label": "Kraken", "element": "mare", "hp": 13.0, "speed": 3.8, "armor": .2, "skill": "tinta", "every": 7.0,
               "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade."},
     "bosque": {"key": "ent", "label": "Ent Ancião", "element": "folha", "hp": 11.0, "speed": 3.5, "armor": .3, "skill": "raiz", "regen": .015,
                "text": "Fecha as feridas depressa, menos queimando."},
-    "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
+    "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "art": "a", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
              "every": 5.0, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente."},
-    "gruta": {"key": "sombra", "label": "Sombra Faminta", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
+    "gruta": {"key": "sombra", "label": "Sombra Faminta", "art": "a", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
               "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar."},
     "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
                 "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos."},
@@ -181,6 +181,16 @@ BOSSES = {
                  "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto."},
 }
 BOSS_KEYS = {b["key"] for b in BOSSES.values()}
+
+
+def boss_the(spec: dict, cap: bool = False, before: str = "") -> str:
+    """O nome do chefão com o artigo dele (`art`, "o" se não diz): "a Gosmatriz", "o Dragão de Brasa". `before` junta a
+    preposição ("de" vira "da Gosmatriz", "em" vira "na Gosmatriz"); `cap` é para o começo da frase."""
+    art = spec.get("art", "o")
+    word = {"": art, "de": "d" + art, "em": "n" + art}[before]
+    return f"{word[0].upper() + word[1:] if cap else word} {spec['label']}"
+
+
 EVENT_EVERY = {1: 12.0, 2: 8.0, 3: 6.0}  # o ataque de longe do chefão de evento, de quantos em quantos segundos, por fase
 EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de longe
     "divide": "joga gosmas no caminho", "sopro": "cospe fogo no bichinho mais forte do time (dois segundos sem bater)",
@@ -580,7 +590,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             solo[0] += dmg
         if record:
             shots.append([round(t, 1), i, m["id"], round(dmg, 1), kind])
-        if m.get("skill") == "divide" and m["hp"] > 0:  # o rei gosma se divide com dois terços e com um terço da vida
+        if m.get("skill") == "divide" and m["hp"] > 0:  # a Gosmatriz se divide com dois terços e com um terço da vida
             for cut in (2 / 3, 1 / 3):
                 if m["hp"] < m["max"] * cut and cut not in m.setdefault("cuts", []):
                     m["cuts"].append(cut)
@@ -984,7 +994,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (dmg, boss["slot"]))
         if con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND hp <= 0 AND done IS NULL", (at, boss["slot"])).rowcount:
             for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
-                notify.add(con, hit["user_id"], "pet", f"O {boss['label']} caiu {IN[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
+                notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
                            link="#/inicio/bichinho?aba=lugares")
 
 
@@ -1042,7 +1052,7 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
     return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
             "weak": [pet.ELEMENTS[k]["label"] for k in pet.WHEEL if el in pet.WHEEL and pet.edge(k, el) > 0],
             "resist": pet.ELEMENTS[el]["label"] if el in pet.WHEEL else None,
-            "label": boss["label"], "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
+            "label": boss["label"], "art": boss.get("art", "o"), "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
             "where": IN[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
             "hp_max": round(life["hp_max"]), "down": life["done"] is not None,
             "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],

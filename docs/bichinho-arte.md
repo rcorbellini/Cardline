@@ -203,7 +203,23 @@ marcada como **proposta**.
   silhueta: as placas e a chama no Vulcão, as pinças na Praia, a neve no Pico, os cristais na Gruta. O monstrinho tem de
   ler como inimigo ao lado do bichinho: o contorno mais escuro, os olhos bravos (`petMonFace`).
 - **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
-  olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`).
+  olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`). O modelo para os outros é a Gosmatriz (abaixo):
+  a fase se lê na silhueta, a mecânica está desenhada no corpo e a habilidade tem a cena dela, com os três tempos.
+- **A Gosmatriz, o chefão da Praça** (19/11/2026; o dono: "escolha um chefe e trabalhe no visual até ficar o que você
+  considera impecável, trabalhe não só a arte mas trabalhe o que for necessário"). Antes era o Rei Gosma: a gosma verde
+  de coroa de ouro com o rubi, que copiava o rei das gosmas de jogos famosos, sempre verde embora o elemento dele seja
+  sorteado em cada vez, e com a divisão num anel de oito pixels. As regras dela:
+  | O quê | Como |
+  |---|---|
+  | A ideia | a gosma-mãe: as crias moram em duas bolsas translúcidas nas costas. O nome junta gosma e matriz (a mãe, e a Praça da Matriz das cidades do interior). A chave continua `reigosma`, porque o servidor, os fragmentos e a relíquia (a Geleia da Gosmatriz) usam ela |
+  | A silhueta | a gota pesada que cede embaixo (o bojo a um quinto da altura e a base que recolhe), o alto redondo que vai para a frente (em três quartos, virada para onde anda) e as duas bolsas nas costas. Nada de coroa, ponta ou chifre |
+  | As fases | são a mesma conta da divisão (`petBossPhase`: dois terços e um terço da vida). A bolsa de trás estoura na primeira, e a de cima, que se vê melhor, na segunda; ela encolhe (90% e 82%) e cede, e onde a bolsa estava fica a pele rasgada. A silhueta conta quantas divisões faltam |
+  | O rosto | na calma, a pálpebra pesada e o sorriso de canto (a mãe que não se impressiona); na brava, a pálpebra na diagonal, os olhos vermelhos e os dentes; na ferida, o olho fechado de dor e a gota de suor; e o grito na pose de ataque, quando ela se divide ou arremessa. No tamanho pequeno (a defesa, `z` abaixo de 1,4), o rosto e as crias são desenhados à mão (`PET_GOSMA_FACE`), e a miniatura tem o rosto mínimo |
+  | A cor | a do elemento sorteado, em sete tons mais a luz que atravessa (`PET_GOSMA_RAMPS`, com o tom girando: a sombra para o frio, a luz para o quente). Sem elemento (o evento, o covil e as listas), ela é perolada, que não é a cor de elemento nenhum |
+  | A gelatina | a forma sai de uma conta (`petGosmatriz`: a cúpula e as esferas das bolsas), e a luz de cada pixel vem da inclinação dela (de cima, da esquerda e de frente), então ela sai igual em qualquer tamanho. A luz que atravessa clareia o fundo por dentro e acende a borda de baixo e da frente; o reflexo é um risco branco; o contorno é seletivo, nunca preto. As crias aparecem escuras através da bolsa clara, e o brilho da bolsa fica longe delas |
+  | As cenas | a divisão: o grito, a bolsa que estoura (o clarão, o anel e os pingos) e as três crias voando em arco até onde as gosmas nascem. No evento, ela cospe duas por cima da cabeça até a entrada. A cria pousa achatada e se levanta da poça, recortada no chão, sem esticar o pixel (`petGosmaBirth`). No evento, a bolsa estoura quando a fase muda na frente de quem olha, e ferida ela pinga. A queda: o clarão do corpo, ela afundando na poça, os pingos e a poça que seca (`petGosmaFall`). Com "reduzir movimento", nada disso anda: as gosmas aparecem direto e a queda fica na poça |
+  | As medidas | na defesa, de 31 a 39 px de largura e de 18 a 32 de altura, com 4 px de folga até a barra de vida. Na miniatura, `z` 0,56 (os outros chefões usam 0,62), porque as bolsas a deixam mais larga para trás. Nenhum quadro encosta na beira |
+  | O nome | leva o artigo dele (`BOSSES.art`, `petdefense.boss_the`): a Gosmatriz, a Sombra Faminta e a Ave-trovão são "a", e as frases do covil e do evento seguem ("A Gosmatriz caiu", "furiosa", "nela") |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -342,6 +358,11 @@ marcada como **proposta**.
   achou. A cena não contradiz a frase: o resultado vem do servidor (`fx`).
 - **Com "reduzir movimento"** (`calmMotion()`): nada anda, nada treme nem clareia, e a luta mostra só o resultado. Toda
   animação nova respeita isso.
+- **A 8 quadros por segundo, cada tempo pede dois ou três quadros** (19/11/2026, a divisão da Gosmatriz): o que dura
+  menos de um quarto de segundo some entre um quadro e o outro (a cria nasce 0,2 s depois da divisão, e um voo desse
+  tamanho não se via). A reprise já sabe o que vem, então a antecipação pode começar antes (o grito, na janela de ataque
+  que a defesa já tem), e o resultado pode aparecer um pouco depois, quando a animação pousa: a cria só se desenha quando
+  pousa (`petGosmaBirths`), meio segundo depois de nascer na regra.
 
 ## 7. A interface do bichinho
 
@@ -387,6 +408,11 @@ marcada como **proposta**.
 - **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino. A transparência vale para a sombra de
   contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
   (inteira, de uma vez).
+- **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
+  ficam como estão (`petBossCv`). Antes, o clarão de todo chefão virava uma mancha branca no chão.
+- **O que entra ou sai sem esticar o pixel:** a gosma que se levanta da poça e a Gosmatriz que afunda nela são o mesmo
+  desenho, recortado na linha do chão e subindo ou descendo, nunca ampliado ou achatado (o que daria pixels de tamanhos
+  diferentes).
 
 ## 9. A conferência (QA de asset)
 
@@ -427,10 +453,10 @@ barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele 
 
 **Prioridade 1: o que quem joga sente agora**
 
-2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`,
-   `app.js:3728`) lembra o cogumelo de um jogo famoso de plataforma, e a gosma de coroa (o `chefe`, `app.js:3773`, e a
-   `reigosma`, `app.js:3796`) lembra o rei das gosmas de um RPG famoso. Correção barata: trocar o padrão do chapéu
-   (listras, escamas ou o pé torto) e a coroa por outra marca de chefe (os chifres, o manto de lodo, a joia no corpo).
+2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`)
+   lembra o cogumelo de um jogo famoso de plataforma. Correção barata: trocar o padrão do chapéu (listras, escamas ou o
+   pé torto). ~~A gosma de coroa~~ **resolvida em 19/11/2026:** o Rei Gosma virou a Gosmatriz (seção 2), e o
+   `PET_MON.chefe`, a gosma de coroa e chifres que o servidor nunca mandava, saiu.
 20. ~~**O equipamento completo engole o corpo.**~~ **Resolvido em 19/11/2026** (seção 2, "O equipamento é um detalhe
     forte"): o conjunto completo, medido no miolo (sem o contorno), foi de 56%–76% de metal para 37%–50%, e o corpo se
     lê debaixo dele em 92% (antes, 66%). O que sobra: seis peças num corpo de 24 pixels ainda pesam juntas (a meta de um
@@ -539,9 +565,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    material.
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
-15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
-    (`6421`), o devorador-rei é um disco com um retângulo (`6444`), o golem tem a sombra de travesseiro em cada bola e
-    os tentáculos do kraken saem soltos do corpo.
+15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê, o devorador-rei
+    é um disco com um retângulo, o golem tem a sombra de travesseiro em cada bola e os tentáculos do kraken saem soltos do
+    corpo. O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa. Os de fase 3 ainda soltam a mesma fumaça
+    cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute.
 
 **Prioridade 4: o acabamento e a dívida**
 
@@ -565,6 +593,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 23. **O ateliê não cresce** (18/11/2026, junto com a feira que cresce): ele não tem nível no `petshop`, e o desenho do 1
     fica pequeno ao lado das outras no 10. Caminho, a decidir com o dono (é regra, passa pelo `bichinho-design`): o
     ateliê crescer com os estilos que a conta já comprou (a vitrine mais cheia, o manequim, o espelho), sem nível novo.
+25. **As crias da Gosmatriz nascem cinzentas.** A regra dá às gosmas da divisão o elemento do lugar, e a Praça não tem
+    (`roster_gosma`, `petdefense.py`): elas saem de rocha, de uma mãe de qualquer cor. A cena contorna: as crias aparecem
+    escuras dentro da bolsa e voam na cor delas, e não na da mãe. Caminho, a decidir com o `bichinho-design` (é regra:
+    muda a fraqueza das gosmas): as crias nascerem do elemento da mãe.
 24. **O seletor das barracas no diálogo aperta em 320 px:** "Quitanda" encosta em "Boticário" e "Ferreiro" corta
     (`.petstallseg`). A correção barata é a letra e o respiro menores abaixo de 360 px.
 
@@ -626,6 +658,14 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   visual](https://icewyrmgames.github.io/research/reducing-visual-confusion-in-your-game)); e medir o contraste contra o
   trecho do fundo que menos contrasta, não contra a média da tela ([Xbox, guia de acessibilidade 102](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/102)),
   que é o que a `bichinho_leitura.py` faz pixel a pixel na borda.
+- **A gelatina e o chefão** (lidas em 19/11/2026, para a Gosmatriz): o [tutorial de gosmas do itch.io](https://itch.io/t/1471610/pixel-tutorial-slimes)
+  (o contorno claro faz a gelatina parecer translúcida, o que está dentro aparece como uma sombra escura e o brilho sai de
+  perto dele, e a base espalha para ela não parecer dura) e o [devlog de Pixelaria](https://itch.io/devlog/1120615/-pixelaria-devlog-behind-the-pixels-of-our-adorable-slimes.amp)
+  (os tons de uma cor só, o claro em cima e o escuro embaixo, e o reflexo branco pequeno, que deixa a gosma molhada); e o
+  [Game Developer sobre o aviso do ataque](https://gamedeveloper.com/design/enemy-attacks-and-telegraphing) (quem joga
+  precisa saber antes que o golpe vem: uma espera curta e clara, com a animação e o efeito juntos). Daí saíram o contorno
+  seletivo e nunca preto, as crias escuras atrás da bolsa clara, o grito antes da divisão e a silhueta que muda a cada
+  fase. A luz das fontes vem da direita; aqui, da esquerda, como em todo o resto.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).
