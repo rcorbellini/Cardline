@@ -57,7 +57,7 @@ Para cada uma: o que você faz aqui e onde mora.
    `petMap2Paint`). O jogo vem antes do enfeite: o caminho e a plataforma ficam livres, e o fundo não rouba a leitura.
 5. **Pixel art:** o controle de cada pixel: cachos em vez de pixels soltos, linhas em degraus limpos, volume pela luz
    (nunca a sombra de travesseiro), sem faixas paralelas, pontilhado só como textura, rampas com o tom girando. As
-   ferramentas de pintar são as que já existem (`petVol`, `petRockCv`, `petBlob`, `petDisc`, `petPx`, `_Sheet` no
+   ferramentas de pintar são as que já existem (`petSculpt` nos chefões, `petVol`, `petRockCv`, `petBlob`, `petDisc`, `petPx`, `_Sheet` no
    petart): reaproveite antes de criar outra.
 6. **Animação:** a cena anda a 8 quadros por segundo; as poses têm 1 ou 2 quadros (`petart.TWO`), e o ritmo de cada um
    vem de `habits.rhythm`. Idle, andar, ataque, machucado e a morte (o túmulo no rancho), os cuidados (`PET_FX`,

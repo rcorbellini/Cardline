@@ -270,6 +270,21 @@ marcada como **proposta**.
   | O sopro | na defesa, a puxada (as brasas entram na boca e o fogo junta nela, antes da hora), o jato da boca até o bichinho no quadro em que a regra o atordoa, e as chamas e a fumaça nele (`petDragaoBreath`). No evento, a bola de fogo em arco, que sai da boca dele no fundo e pega na hora certa (`petDragaoFireball`). O bichinho chamuscado solta fumaça ao lado da cabeça, em vez das estrelas (em cima fica o balão) |
   | A queda | o clarão, o fogo que apaga (o corpo quente some devagar sobre o frio, de cinza), ele desmorona de cima para baixo, e no monte de cinza sobra a brasa do coração, a relíquia, piscando (`petDragaoFall`). Com "reduzir movimento", o monte com a brasa direto |
   | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 50 a 52 de largura, dentro da tela de 56. No evento, ele olha para a esquerda (`PET_EVENT_DIR`), porque a tocha do Vulcão ficava na frente da cabeça. Na miniatura, `z` 0,46 e o modo mínimo: o rabo enrolado para cima, a cabeça maior e o chifre em pé, com um pixel de folga de cada lado |
+- **O Kraken, o chefão da Praia** (19/11/2026; o dono: "Faz o próximo"). O terceiro lugar que o dono mais joga (a defesa
+  dele na Praia passa do nível 460). A lore está em `docs/bichinho-lore/chefoes/kraken.md`, escrita antes do primeiro
+  rascunho: o polvo gigante, velho e esperto, que traz o mar com ele e se defende como todo polvo (a tinta, a cor que
+  muda, o braço que larga para fugir). Ficaram o nome, o roxo, o olho de pupila deitada, as manchas do manto e a tinta.
+  Antes, era um ovo roxo de frente com os tentáculos de quadradinhos soltos dos dois lados, e as fases só mudavam a cor
+  do olho. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o manto grande, inclinado para trás, em três quartos e virado para onde vai; a cabeça com o olho saltado na frente; os braços saindo de baixo do manto, grossos na base e finos na ponta (tubos, `petSculpt`), dois deles levantados e enrolados, emoldurando a silhueta. Os braços de lá ficam atrás, mais escuros (na miniatura, saem) |
+  | A cor e as fases | a cor é o humor, como no polvo de verdade (`PET_KRAKEN`): calmo, roxo do anil ao lilás, com as manchas claras; bravo, vermelho-escuro, com as manchas escuras pulsando nos dois quadros e a pálpebra em diagonal; ferido, desbotado (ainda mais escuro que a areia), a pálpebra quase fechada e a ponta de um braço largada, com o toco rosado |
+  | O olho | saltado e dourado, com a pupila deitada e a pálpebra da cor do corpo; as cracas claras no manto contam a idade |
+  | A poça | ele anda numa poça do próprio mar, com a espuma em volta e as bolhas que sobem (`petKrakenLive`): é por isso que a lentidão pega nele pela metade. Ela é meio transparente, e o clarão do golpe não a pinta |
+  | A tinta | na defesa, o manto enche e a tinta junta na boca do sifão (antes da hora), três bolas saem em arco e estouram no bichinho, e a mancha escorre e some (`petKrakenInk`); no evento, duas bolas por bichinho, do sifão dele no fundo. Ferido, a tinta vaza do sifão |
+  | A queda | a fuga: o clarão, a maior nuvem de tinta dele, que o cobre e se desfaz, e na poça que seca fica o braço largado, se mexendo, o Tentáculo do Kraken (`petKrakenFall`). Com "reduzir movimento", a poça com o braço direto |
+  | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 6 a 52 na tela de 56. No evento ele olha para a direita: virado, uma pedra da Praia caía no olho. Na miniatura, `z` 0,55, a poça menor e sem os braços de lá |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -395,6 +410,12 @@ marcada como **proposta**.
   pontilhado na virada, a luz, a luz rebatida embaixo e o brilho.
 - **Sem faixas paralelas** (*banding*): duas fileiras de tons que seguem a mesma borda chamam o olho para a borda. Corte
   em cachos, mude a largura ou deixe a virada da sombra no lugar natural dela.
+- **O chefão se esculpe com o `petSculpt`** (19/11/2026, do Kraken): as peças são bolas (com a inclinação), tubos (um
+  ponto com o raio a cada passo: o braço, o rabo, o pescoço, a pata) e polígonos, num mapa de tom e de peça, e a luz de
+  cada pixel sai da inclinação da peça, então o desenho sai igual em qualquer tamanho. O contorno sai das peças: aceso
+  em cima e do lado da luz, escuro no resto, e onde uma peça passa na frente da outra. O Dragão de Brasa e o Kraken usam
+  ele (o dragão foi passado para ele sem mudar um pixel, conferido nos 160 quadros); chefão novo começa por ele, em vez
+  de outro jeito de pintar.
 - **Pontilhado (*dithering*) com parcimônia:** só como textura (a pedra, a areia, o meio-tom do `petVol`), nunca para
   fingir um degradê inteiro.
 - **Antisserrilhado à mão e pouco:** um tom intermediário no degrau da curva, só onde a linha é longa. No contorno de
@@ -637,7 +658,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê, o devorador-rei
     é um disco com um retângulo, o golem tem a sombra de travesseiro em cada bola e os tentáculos do kraken saem soltos do
     corpo. O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda e o Dragão de Brasa, o terceiro. Os de fase 3
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro e o Kraken o quarto. Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
     dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
