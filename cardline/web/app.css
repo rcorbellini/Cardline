@@ -2462,6 +2462,49 @@ a.petround { text-decoration: none; }
 .petuniqueopt:focus-visible { outline: 2px solid var(--rar-lendario); outline-offset: 2px; }
 .petuniqueopt .petoptname { min-width: 0; }
 .petlost s { color: var(--muted); }
+/* os objetivos (19/11/2026): o chip "2/3" por cima da cena e o painel no Cuidar (barras, o feito, o prêmio em ícone, as
+   dez medalhas da vida). Estado se lê sem ler: o feito é o visto num quadrado cheio; o que falta, o quadrado vazio */
+.pethudside { display: grid; justify-items: end; gap: 4px; }
+.petgoalschip.all { background: rgb(12 14 24 / .78); }
+.petgoalschip .petico { width: 11px; }
+.petgoalband { margin-top: 12px; }
+.petgoalhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.petgoalhead h4 { margin: 0; font-size: 14px; }
+.petgoalhead small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.petgoals { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; max-width: 640px; }
+.petgoals li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 3.6em 52px; align-items: center; gap: 8px; min-height: 40px; }
+.petgoalmark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 22%, transparent); }
+.petgoals li.done .petgoalmark { background: var(--text); color: var(--bg); box-shadow: none; }
+.petgoalmark .petico { width: 12px; }
+.petgoalname { display: grid; gap: 4px; min-width: 0; }
+.petgoalname b { font-size: 13.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.petgoals li.done .petgoalname b { color: var(--muted); }
+.petgoals .petstatbar { height: 6px; }
+.petgoaln { color: var(--muted); font-size: 12px; text-align: right; }
+.petgoalprize { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 13px; }
+.petgoalprize .petico { width: 12px; }
+.petgoals li.done .petgoalprize { opacity: .45; }
+.petgoalbonus { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding: 8px 10px; border-radius: 12px; max-width: 620px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); font-size: 13px; }
+.petgoalbonus > span:nth-child(2) { flex: 1; min-width: 0; }
+.petgoalbonus.done { color: var(--muted); }
+.petgoalpips { display: inline-flex; gap: 3px; }
+.petgoalpips i { width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+.petgoalpips i.on { background: var(--text); box-shadow: none; }
+.petmedals { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0 0; max-width: 460px; }
+.petmedal { display: grid; place-items: center; aspect-ratio: 1; min-height: 24px; padding: 0; border: 0; border-radius: 50%; font: inherit; cursor: pointer;
+  background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 18%, transparent); }
+.petmedal .petico { width: 52%; max-width: 16px; opacity: .55; }
+.petmedal.on { background: var(--text); color: var(--bg); box-shadow: none; }
+.petmedal.on .petico { opacity: 1; }
+.petmedal[aria-expanded="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+.petmedaltext { display: flex; align-items: center; gap: 6px; }
+.petmedaltext .petico { width: 11px; }
+.petgoalworth { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.petgoalworth b { color: var(--text); }
+.petgoalworth .petico { width: 14px; color: var(--text); }
+.petmemory .petunique { margin: 8px 0 0; }
 /* o caminho: os próximos marcos, nível a nível, numa linha do tempo */
 .petroad { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .petroad > li { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 0 0 12px; }

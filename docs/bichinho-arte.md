@@ -361,6 +361,14 @@ marcada como **proposta**.
   cadeado) e a coroa no melhor de sempre; o prêmio é uma fileira de ícones com o número, o progresso é régua ou barra, e
   a regra longa fica no toque (os chips das mecânicas) ou no "Como funciona". Os ícones novos (`energia`, `item`, `po`,
   `pedra`, `reliquia`, `frag`, `feito`, `coroa`, `espelho`, `curandeiro`, `imune`) estão em `PET_ICONS`.
+- **Os objetivos e a lembrança** (19/11/2026, pedido do dono): o dia de relance é o chip `2/3` por cima da cena, embaixo
+  das moedas (`petGoalsChip`, o ícone `alvo`; o `feito` quando fecha os três), e o toque leva ao painel no Cuidar
+  (`petGoalsHtml`). Cada objetivo é a mesma linha: o quadrado do feito (cheio com o visto ou vazio), o nome com a barra
+  fina, o `n/need` e o prêmio em ícone com o número (moeda no dia, pó na semana; apagado depois de recebido). Os três da
+  semana viram três marcas ao lado da pedra. A vida são dez medalhas redondas com o desenho de cada marco
+  (`PET_LIFE_ICONS`): cheias as feitas, vazadas as que faltam, o nome no toque; embaixo, o cristal (ícone `cristal`) com
+  o quanto já valem. A lembrança (`petMemoryHtml`) fica em cima da cena, no destaque da escolha única (`.petunique`),
+  porque é a escolha do nascimento, uma vez só, e confirma antes.
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 

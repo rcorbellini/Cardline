@@ -2191,3 +2191,10 @@ aqui fica a história de cada tela.
   dos fragmentos até a próxima. Em "Todos os covis", cada chefão tem a régua de I a X acesa até o melhor e as estrelas.
   Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
   computador.
+- **Os objetivos e a lembrança (19/11/2026).** O dono pediu as duas telas do sistema de objetivos. O progresso do dia
+  se vê sem abrir nada: o chip "◎ 2/3" por cima da cena, embaixo das moedas, que leva ao painel **Objetivos** no Cuidar
+  (entre os cuidados e "O que aconteceu"). Hoje e A semana são linhas iguais (o quadrado do feito, o nome, a barra, o
+  `n/need` e o prêmio em ícone), com o "viram à meia-noite/na segunda" no canto; os três da semana são três marcas ao lado
+  da pedra. A vida são dez medalhas (o nome no toque, como os chips do covil) e a soma dos cristais que já valem. A regra
+  longa fica no "Como funciona". A lembrança é um cartão em cima da cena, no destaque da escolha única, com as opções de
+  talento como botões e a confirmação antes (uma vez só). O prêmio sai sozinho: não tem botão de receber.
