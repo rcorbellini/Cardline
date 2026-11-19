@@ -3675,6 +3675,11 @@ const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstri
     petPx(c, '#1e2428', x - 1, y - 1, z + 1, z); petPx(c, '#8a98a4', x, y, z - 1, z - 1); petPx(c, '#d0dae2', x, y);
   },
   neutro(c, sx, sy, tx, ty, k, tk, crit) { const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k; petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1, crit ? '#ffffff' : '#fff6c0'); },
+  bola(c, sx, sy, tx, ty, k, tk, crit) {  // a bola de treino do treinador, em arco, com a costura girando
+    const x = Math.round(sx + (tx - sx) * k), y = Math.round(sy + (ty - sy) * k - Math.sin(k * Math.PI) * 6), r = crit ? 3 : 2;
+    petDisc(c, '#1d1f27', x, y, r + 1, r + 1); petDisc(c, '#c0453d', x, y, r, r); petPx(c, '#e0675a', x - 1, y - r + 1, 2, 1);
+    petPx(c, '#f4f1e6', x - r + 1 + (tk % 2), y, 2 * r - 1, 1);
+  },
 };
 const PET_HIT_FX = {  // o acerto, no monstrinho (q de 0 a 1)
   brasa(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#e0563a', x, y, 2 + Math.round(q * 3), 2 + Math.round(q * 2)); petDisc(c, '#ffd27a', x, y, 1 + Math.round(q * 2), 1); c.globalAlpha = 1; },
@@ -3684,6 +3689,7 @@ const PET_HIT_FX = {  // o acerto, no monstrinho (q de 0 a 1)
   sombra(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#5a2e8a', x, y - Math.round(q * 3), 2 + Math.round(q * 3), 2); c.globalAlpha = 1; },
   rocha(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#d8c8a8', x, y + 2, 3 + Math.round(q * 3), 1 + Math.round(q)); c.globalAlpha = 1; petPx(c, '#8a98a4', x - 3 - Math.round(q * 2), y - Math.round(q * 3)); petPx(c, '#8a98a4', x + 3 + Math.round(q * 2), y - Math.round(q * 2)); },
   neutro(c, x, y, q) { if (q < .6) petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1, '#ffffff'); },
+  bola(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#f4f1e6', x, y, 2 + Math.round(q * 3), 1 + Math.round(q * 2)); c.globalAlpha = 1; },  // o baque: a poeirinha
 };
 const petPowerFx = el => PET_POWER_FX[el] || PET_POWER_FX.neutro;
 const PET_STATUS_FX = {  // o que fica no monstrinho enquanto dura: (x, y) é o pé dele; top, o alto
@@ -5740,7 +5746,9 @@ function petTrainHtml(p) {
     <div class="seg pettrainmode" role="group" aria-label="Como treinar"><button type="button" data-pet-solo="0" aria-pressed="false">Mini jogo</button><button type="button" data-pet-solo="1" aria-pressed="false">Sozinho</button></div>
     ${judge}${petStatsHtml(p, true)}
     <p class="kvnote">${PET.solo ? 'Sozinho ele treina sem você jogar, e rende menos.' : 'Cada força tem o mini jogo dela. A nota decide o quanto a força sobe, e completar deixa o próximo mais fácil.'}
-      Ele pode teimar: o elogio depois de obedecer e a bronca depois de teimar ensinam.</p></section>${petBrainHtml(p)}`;
+      Ele pode teimar: o elogio depois de obedecer e a bronca depois de teimar ensinam.</p>
+    ${kvHead('Com o treinador')}<p class="kvnote">Uma rodada de 30 s com o Professor Apito, o treinador do campo, para ver a build em números. No ataque, ele segura o saco: o dano por segundo, os críticos, o golpe e o arcano. Na defesa, ele joga as bolas: o que ${esc(p.name)} leva, esquiva e segura. Não gasta energia nem rende nada.</p>
+    <div class="petspar"><button type="button" class="btn ghost" data-pet-spar="ataque"${p.asleep ? ' disabled' : ''}>Validar ataque</button><button type="button" class="btn ghost" data-pet-spar="defesa"${p.asleep ? ' disabled' : ''}>Validar defesa</button></div></section>${petBrainHtml(p)}`;
 }
 function petMindHtml(p) {  // o humor da hora em jogo: o que a rede está dando na defesa
   const m = p.mind;
@@ -7732,31 +7740,87 @@ function petArenaAt(track, t) {  // onde ele está no tempo t: entre os pontos g
   const last = track.at(-1);
   return [last[1], last[2]];
 }
-function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes, por vezes, abre como era)
+// -- o treinador do campo (19/11/2026, pedido do dono: "um personagem fake que é seu treinador"): no Validar ataque ele
+//    segura o saco acolchoado com o alvo e não bate; no Validar defesa ele joga as bolas de treino (`PET_SHOT_FX.bola`).
+//    Uma figura do mundo, como os barraqueiros da feira: a mesma luz (de cima e da esquerda, que não vira com ele), o
+//    contorno escuro e o pixel inteiro; o boné, o agasalho com a faixa e o apito no peito. Desenhado a partir do pé
+const PET_COACH = { ink: '#1d1f27', skin: '#e0a878', skinD: '#b87a50', hair: '#3a2414', cap: ['#8e2e28', '#c0453d', '#e0675a'],
+  suit: ['#1f3f80', '#2f5fb0', '#4a86e0'], white: '#f4f1e6', pants: ['#2f5fb0', '#1f3f80'], whistle: '#f2c14e',
+  pad: ['#6b5a3a', '#b89a64', '#d8c08a', '#f0e2b8'], ball: ['#8e2e28', '#c0453d', '#e0675a'] };
+function petCoach(c, x, y, pose, tick, flip, mode, since = 9) {
+  const K = PET_COACH, dir = flip ? -1 : 1, calm = calmMotion();
+  const X = (dx, w = 1) => dir > 0 ? x + dx : x - dx - w + 1;  // o que vira com ele: o boné, os olhos, o braço da frente e o que segura
+  const hurt = pose === 'hurt', hit = pose === 'attack';
+  const bob = !calm && (pose === 'idle' || pose === 'guard') && (tick >> 2) % 2 ? 1 : 0;
+  const lean = hurt ? -dir : hit ? dir : 0;  // apanhando, ele recua um pixel; jogando a bola, vai para a frente
+  const step = pose === 'walk' && !calm ? (tick >> 1) % 2 : -1;
+  for (const [lx, k] of [[-3, 0], [1, 1]]) {  // as pernas e os tênis brancos; andando, uma sobe de cada vez
+    const up = step === k ? 1 : 0;
+    petPx(c, K.ink, x + lx - 1, y - 8 - up, 4, 7);
+    petPx(c, K.pants[k], x + lx, y - 8 - up, 2, 5);
+    petPx(c, K.ink, x + lx - 1, y - 3 - up, 4, 3); petPx(c, K.white, x + lx, y - 3 - up, 2, 1); petPx(c, '#c8ccd4', x + lx + 1, y - 2 - up);
+  }
+  const ox = x + lean, ty = y - 16 + bob;  // o tronco: o agasalho, a luz em cima à esquerda, a sombra do outro lado
+  petPx(c, K.ink, ox - 5, ty, 10, 9);
+  petPx(c, K.suit[1], ox - 4, ty + 1, 8, 7);
+  petPx(c, K.suit[2], ox - 4, ty + 1, 3, 2); petPx(c, K.suit[2], ox - 4, ty + 3, 1, 3);
+  petPx(c, K.suit[0], ox + 3, ty + 2, 1, 6); petPx(c, K.suit[0], ox - 4, ty + 7, 8, 1);
+  petPx(c, K.white, ox - 4, ty + 6, 8, 1);  // a faixa da cintura
+  petPx(c, K.white, X(-2), ty + 1, 1, 2); petPx(c, K.white, X(1), ty + 1, 1, 2); petPx(c, K.whistle, X(-1, 2), ty + 3, 2, 1);  // o cordão e o apito
+  const back = X(-7, 2);  // o braço de trás, do lado de lá
+  petPx(c, K.ink, back - 1, ty + 1, 4, 7); petPx(c, K.suit[0], back, ty + 2, 2, 4); petPx(c, K.skinD, back, ty + 6, 2, 1);
+  const hx = ox - 4, hy = ty - 9;  // a cabeça: o rosto, o cabelo do lado de trás, o boné com a aba para a frente
+  petPx(c, K.ink, hx, hy, 8, 9); petPx(c, K.skin, hx + 1, hy + 2, 6, 6); petPx(c, K.skinD, hx + 6, hy + 3, 1, 5); petPx(c, K.skinD, hx + 1, hy + 7, 6, 1);
+  petPx(c, K.hair, X(-3), hy + 3, 1, 3);
+  petPx(c, K.ink, hx - 1, hy - 1, 10, 4); petPx(c, K.cap[1], hx, hy, 8, 3); petPx(c, K.cap[2], hx + 1, hy, 3, 1); petPx(c, K.cap[0], hx, hy + 2, 8, 1);
+  petPx(c, K.ink, X(4, 4), hy + 2, 4, 2); petPx(c, K.cap[0], X(4, 3), hy + 2, 3, 1);  // a aba
+  const ey = hy + 4;
+  if (hurt) { petPx(c, K.ink, X(0, 2), ey, 2, 1); petPx(c, K.ink, X(3, 2), ey, 2, 1); }  // os olhos apertados do tranco
+  else { petPx(c, K.ink, X(1), ey, 1, 2); petPx(c, K.ink, X(3), ey, 1, 2); }
+  if (pose === 'happy') petPx(c, K.ink, X(1, 3), hy + 6, 3, 1);
+  if (mode === 'ataque') {  // o saco acolchoado, na frente, segurado pelas duas mãos; pisca claro quando leva o golpe
+    const flash = since >= 0 && since < .12 && !calm, px0 = X(4, 6), py0 = ty - 3;
+    const P = flash ? [K.pad[1], K.pad[3], K.pad[3], '#ffffff'] : K.pad;
+    petPx(c, K.ink, px0, py0, 6, 13);
+    petPx(c, P[2], px0 + 1, py0 + 1, 4, 11); petPx(c, P[3], px0 + 1, py0 + 1, 2, 2); petPx(c, P[1], px0 + 4, py0 + 2, 1, 10);
+    petPx(c, P[0], px0 + 1, py0 + 4, 4, 1); petPx(c, P[0], px0 + 1, py0 + 8, 4, 1);  // as costuras
+    petPx(c, K.cap[1], px0 + 2, py0 + 5, 2, 3); petPx(c, K.white, px0 + 2, py0 + 6, 2, 1);  // o alvo
+    petPx(c, K.skin, X(3, 2), ty + 3, 2, 2); petPx(c, K.skinD, X(3), ty + 4);  // a mão de cá, segurando
+  } else {  // as bolas: uma na mão, que some quando ele joga (a outra já está voando)
+    const ax = X(hit ? 5 : 4, 2), ay = hit ? ty + 1 : ty + 2;
+    petPx(c, K.ink, ax - 1, ay - 1, 4, 6); petPx(c, K.suit[1], ax, ay, 2, 3); petPx(c, K.skin, ax, ay + 3, 2, 1);
+    if (!hit) { const bx = X(5, 3), by = ty + 5; petPx(c, K.ink, bx - 1, by - 1, 5, 5); petPx(c, K.ball[1], bx, by, 3, 3); petPx(c, K.ball[2], bx, by, 1, 1); petPx(c, K.white, bx, by + 1, 3, 1); }
+  }
+}
+const PET_FIGURES = { treinador: { draw: petCoach, top: 26, shadow: 6 } };  // quem entra na reprise sem ser bichinho: o desenho, o alto e a sombra
+function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (a de antes, por vezes, abre como era)
+  // `opt` é o treino com o treinador (`openSpar`): o lugar, o título, a frase do começo e do fim, o painel de baixo que
+  // conta junto com a luta (`meter`), o texto de como funciona e a outra rodada (`again`)
   if (!f.replay) { openArenaTurns(f); return; }
-  const F = f.fighters, R = f.replay, sides = F.map(x => x.side), n = F.length, end = R.time;
+  const F = f.fighters, R = f.replay, sides = F.map(x => x.side), n = F.length, end = R.time, place = opt.place || 'arena';
   const color = i => PET_ARENA_COLORS[sides[i] % PET_ARENA_COLORS.length];
   const names = list => { const x = list.map(i => F[i].name); return x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : x[0] || ''; };
   const downAt = F.map((_, i) => R.downs.find(d => d[1] === i)?.[0] ?? Infinity);
   $('#dlgbody').innerHTML = `<div class="editcard petfight">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2>Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${n > 2 ? ` <small class="muted">e mais ${n - 2}</small>` : ''}</h2>
-    <div class="pethps petarenahps">${F.map((x, i) => `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${color(i)}"></i> ${esc(x.name)}</b><small class="num"></small></span>
-      <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
-    <div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="A luta na arena entre ${esc(names(F.map((_, i) => i)))}"></canvas></div>
+    <h2>${opt.title ? esc(opt.title) : `Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${n > 2 ? ` <small class="muted">e mais ${n - 2}</small>` : ''}`}</h2>
+    ${opt.hps === false ? '' : `<div class="pethps petarenahps">${F.map((x, i) => x.endless ? '' : `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${color(i)}"></i> ${esc(x.name)}</b><small class="num"></small></span>
+      <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`}
+    <div class="petlcd petarenabox" style="background:${PET_SCENES[place].ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="${esc(opt.label || `A luta na arena entre ${names(F.map((_, i) => i))}`)}"></canvas></div>
     <p class="petsay" id="pet-fightline" role="status"></p>
-    <p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: quem tem laço luta junto.${f.revenge ? ' Foi uma revanche: não gastou o desafio do dia, e a vitória vale o dobro na liga.' : ''}</p>
+    ${opt.meter ? '<div class="petmeter" id="pet-meter"></div>' : ''}
+    ${opt.note != null ? opt.note : `<p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: quem tem laço luta junto.${f.revenge ? ' Foi uma revanche: não gastou o desafio do dia, e a vitória vale o dobro na liga.' : ''}</p>`}
     ${f.why ? `<details class="petmore petwhy"><summary>Por que ${esc(f.why.name)} perdeu</summary><ul class="petfoodtext">${f.why.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${f.why.tips.length ? `<p class="kvnote"><b>O que tentar:</b> ${esc(f.why.tips.join(' '))}</p>` : ''}</details>` : ''}
-    <div class="actions"><button type="button" class="btn ghost" id="pet-fightfast" aria-pressed="false">2×</button><button type="button" class="btn ghost" id="pet-fightskip">Pular</button></div></div>`;
+    <div class="actions"><button type="button" class="btn ghost" id="pet-fightfast" aria-pressed="false">2×</button><button type="button" class="btn ghost" id="pet-fightskip">Pular</button>${opt.again ? '<button type="button" class="btn ghost" id="pet-fightagain">Outra rodada</button>' : ''}</div></div>`;
   $('#dlg').className = 'dlg';
   $('#dlgbody').onclick = null;
   if (!$('#dlg').open) $('#dlg').showModal();
   const cv = $('#pet-arena'), c = cv.getContext('2d'), box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2;
-  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES.arena;
+  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES[place];
   cv.width = W; cv.height = H; cv.style.width = `${W * zoom}px`; cv.style.height = `${H * zoom}px`;
   const copy = src => { const k = document.createElement('canvas'); k.width = src.width; k.height = src.height; k.getContext('2d').drawImage(src, 0, 0); return k; };
-  const ground = copy(petGround('arena', W)), front = copy(petFront('arena', W)), props = petLayout('arena', W);  // uma cópia: a cena de trás guarda a dela
+  const ground = copy(petGround(place, W)), front = copy(petFront(place, W)), props = opt.props ? opt.props(petLayout(place, W), W) : petLayout(place, W);  // uma cópia: a cena de trás guarda a dela
   const X0 = 18, X1 = W - 18, Y0 = 50, Y1 = H - 28;  // onde ficam os pés: a areia entre a arquibancada e a moldura da frente
   const px = ([x, y]) => [Math.round(X0 + (X1 - X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
   const at = (i, t) => px(petArenaAt(R.tracks[i], Math.min(t, downAt[i])));
@@ -7770,6 +7834,8 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     if (k.flash) A.flash = { color: k.flash[0], alpha: Math.min(.7, k.flash[1] * (big ? 1.5 : 1)), ms: k.flash[2], until: now + k.flash[2] };
   };
   const line = time => {  // a frase de baixo: o último acontecimento grande (o poder, o combo, quem caiu, o fim)
+    const own = opt.line?.(time);
+    if (own != null) return own;
     if (time >= end) {
       const won = f.winners, timeout = end >= 59.8 && F.some((_, i) => !won.includes(i) && downAt[i] === Infinity);
       return `${names(won)} ${won.length > 1 ? 'venceram' : 'venceu'}${won.includes(f.mine) ? '!' : '.'}${timeout ? ' O tempo acabou, e o lado com mais vida levou.' : ''}`;
@@ -7799,7 +7865,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     c.save();
     if (shake) c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake));
     c.drawImage(ground, 0, 0);
-    const things = props.map(o => ({ y: o.y, draw: PET_LIVE.has(o.kind) ? () => PET_PROPS[o.kind](c, o.x, o.y, s, o.r, calmMotion() ? 0 : tick) : () => c.drawImage(petPropCanvas(o.kind, 'arena', s, o.r), o.x - 32, o.y - 60) }));
+    const things = props.map(o => ({ y: o.y, draw: PET_LIVE.has(o.kind) ? () => PET_PROPS[o.kind](c, o.x, o.y, s, o.r, calmMotion() ? 0 : tick) : () => c.drawImage(petPropCanvas(o.kind, place, s, o.r), o.x - 32, o.y - 60) }));
     const spot = F.map((_, i) => at(i, time));
     F.forEach((x, i) => {  // cada um: o anel do lado, a sombra, a pose, a vida em cima e o que o efeito deixou nele
       const [fx, fy] = spot[i], down = time >= downAt[i], won = over && f.winners.includes(i);
@@ -7810,15 +7876,17 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
       const foes = F.map((_, j) => j).filter(j => sides[j] !== sides[i] && time < downAt[j]);
       const near = foes.sort((a, b) => Math.hypot(spot[a][0] - fx, spot[a][1] - fy) - Math.hypot(spot[b][0] - fx, spot[b][1] - fy))[0];
       const flip = near != null ? spot[near][0] < fx : fx > W / 2;
-      const frames = x.sprite.frames[pose] || x.sprite.frames.idle, frame = frames[(tick >> 1) % frames.length];
-      const hop = won && !calmMotion() ? -((tick >> 1) % 2) * 2 : 0, sx = fx - 12, sy = fy - PET_S + hop, top = sy + petTopRow(x.sprite);
+      const figure = x.figure && PET_FIGURES[x.figure];  // quem não é bichinho (o treinador) se desenha sozinho, a partir do pé
+      const frames = figure ? [null] : x.sprite.frames[pose] || x.sprite.frames.idle, frame = frames[(tick >> 1) % frames.length];
+      const hop = won && !calmMotion() ? -((tick >> 1) % 2) * 2 : 0, sx = fx - 12, sy = fy - PET_S + hop, top = figure ? fy - figure.top + hop : sy + petTopRow(x.sprite);
       things.push({ y: fy, draw: () => {
-        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, petShadowR(frame), 1);
+        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, figure ? figure.shadow : petShadowR(frame), 1);
         c.globalAlpha = down && !over ? .45 : 1;
-        petBlit(c, frame, x.sprite.palette, sx, sy, flip);
+        if (figure) figure.draw(c, fx, fy + hop, pose, tick, flip, opt.mode, time - hurtAt[i]);
+        else petBlit(c, frame, x.sprite.palette, sx, sy, flip);
         c.globalAlpha = 1;
         if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
-        if (!down && !over) {  // a vida, em cima da cabeça
+        if (!down && !over && !x.endless) {  // a vida, em cima da cabeça
           const k = hp[i] / R.hp_max[i], bw = 14, by = top - 4;
           c.globalAlpha = .55; petPx(c, '#000000', fx - bw / 2 - 1, by - 1, bw + 2, 4); c.globalAlpha = 1;
           petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', fx - bw / 2, by, Math.max(1, Math.round(bw * k)), 2);
@@ -7845,7 +7913,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
         things.push({ y: 998, draw: () => { for (let i = 0; i < 3; i++) petPx(c, '#c88cf5', ax + (tx - ax) * q + i * 2 - 2, ay - 12 + (ty - ay) * q - i, 2, 1); } });
       }
       if (st > time || time > st + .9 || from < 0 || kind === 7) continue;
-      const el = PET_SHOT_FX[F[from].element] ? F[from].element : 'neutro', fly = (time - st) / .25;
+      const el = PET_SHOT_FX[F[from].shot] ? F[from].shot : PET_SHOT_FX[F[from].element] ? F[from].element : 'neutro', fly = (time - st) / .25;
       const [ax, ay] = at(from, st), [tx, ty] = at(to, Math.min(time, st + .25)), sy = ay - 12, hy = ty - 10;
       things.push({ y: 998, draw: () => {
         if ([0, 1, 3, 8].includes(kind)) {
@@ -7889,6 +7957,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     c.restore();
     const fl = A.flash, left = fl ? fl.until - now : 0;
     if (left > 0 && !calmMotion()) { c.globalAlpha = fl.alpha * left / fl.ms; petPx(c, fl.color, 0, 0, W, H); c.globalAlpha = 1; }
+    if (opt.meter) patch($('#pet-meter'), opt.meter(time));  // o painel de baixo conta junto com a luta
     F.forEach((x, i) => {  // a lista em cima: a vida de cada um
       const el = document.querySelector(`.pethp[data-i="${i}"]`);
       if (!el) return;
@@ -7909,6 +7978,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
   };
   const play = from => { cancelAnimationFrame(A.raf); A.base = performance.now() - from * 1000 / A.speed; A.seen.clear(); loop(); };
   $('#pet-fightskip').onclick = () => play(clock() >= end ? 0 : end + .01);
+  if (opt.again) $('#pet-fightagain').onclick = e => opt.again(e.currentTarget);
   $('#pet-fightfast').onclick = e => {  // o dobro da velocidade, sem pular o que já passou
     const t = clock();
     A.speed = A.speed === 1 ? 2 : 1;
@@ -7916,6 +7986,75 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     play(Math.min(t, end + 2.5));
   };
   play(0);
+}
+// -- validar o ataque e a defesa (19/11/2026, pedido do dono): a rodada com o treinador no campo é a reprise da arena
+//    (`openArena`) com a cena do campo, o treinador no lugar do outro e o painel de baixo, que conta junto com a luta, de
+//    segundo em segundo (a medida vem pronta do servidor, `petarena.tally`). Não gasta nem rende nada
+const petDec = (v, d = 1) => v == null ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const petShare = v => v == null ? '–' : `${Math.round(v * 100)}%`;  // a fração inteira (o petPct mostra o décimo)
+function petMeterHtml(r, m) {  // o painel do treino: três números grandes, de onde veio o dano e o resto da medida
+  const atk = r.mode === 'ataque', F = r.fighters, hp = r.replay.hp_max[0], name = F[0].name;
+  const tile = (label, value, sub) => `<div class="petmetertile"><small>${esc(label)}</small><b class="num">${value}</b>${sub ? `<small class="petmetersub">${sub}</small>` : ''}</div>`;
+  const tiles = atk
+    ? tile('DPS', petDec(m.dps), 'dano por segundo') + tile('Dano total', nint(m.dano)) + tile('Críticos', nint(m.criticos), `${petShare(m.crit_pct)} dos acertos`)
+    : tile('DPS levado', petDec(m.dps), 'dano por segundo') + tile('Vida', `${nint(m.vida)}<small>/${nint(hp)}</small>`, m.caiu != null ? `caiu aos ${petDec(m.caiu)} s` : petShare(m.vida / hp))
+      + tile('Esquivas', nint(m.erros), `${petShare(m.esquiva_pct)} dos golpes`);
+  const parts = [['Golpe', m.golpe, atk ? 'com os críticos' : 'as bolas'], [atk ? 'Arcano' : 'Poder', m.arcano, atk ? `o poder: ${F[0].power_label}` : `o dele: ${F[1].power_label}`],
+    ...(atk ? [['Efeito', m.efeito, 'queima e sangria']] : [])];  // o treinador não tem elemento: na defesa, nada fica
+  const top = Math.max(1, m.dano);
+  const bars = `<ul class="petmeterparts">${parts.map(([label, v, sub]) => `<li><span><b>${label}</b><small>${esc(sub)}</small></span>
+    <span class="petstatbar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><b class="num">${nint(v)}</b></li>`).join('')}</ul>`;
+  const rows = atk
+    ? [['Acertos', `${nint(m.acertos)} de ${nint(m.golpes)} (${petShare(m.precisao)})`], ['Maior golpe', nint(m.maior)], ['Poderes', nint(m.poderes)],
+       ['Golpes por segundo', petDec(m.ritmo, 2)], ['Efeitos que deixou', nint(m.efeitos)]]
+    : [['Golpes guardados', nint(m.guardados)], ['Críticos levados', nint(m.criticos)], ['Maior golpe levado', nint(m.maior)], ['Poderes levados', nint(m.poderes)],
+       ['Devolvido (espinhos)', nint(m.devolvido)], ['Curado', nint(m.curado)], ['Efeitos sofridos', nint(m.efeitos)]];
+  return `<div class="petmeterhead"><b>${atk ? `O ataque de ${esc(name)}` : `A defesa de ${esc(name)}`}</b><small class="num">${nint(Math.min(Math.floor(m.t), Math.round(r.limit)))} s de ${nint(Math.round(r.limit))}</small></div>
+    <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
+}
+function openSpar(r) {
+  const atk = r.mode === 'ataque', name = r.fighters[0].name, R = r.replay, end = R.time, S_ = r.sheet, total = r.total;
+  const zero = { ...total, t: 0, ...Object.fromEntries(Object.keys(total).filter(k => typeof total[k] === 'number' && k !== 'vida').map(k => [k, 0])),
+    vida: R.hp_max[0], caiu: null, crit_pct: null, precisao: null, esquiva_pct: null };
+  const at = time => time >= end ? total : r.meter.filter(m => m.t <= time + 1e-6).at(-1) || zero;
+  const fell = !atk && total.caiu != null;
+  const sheet = atk  // o que a rodada não mede: o resto (o crítico, o ritmo, os acertos) vem medido no painel, com o andar e o humor da luta
+    ? `O crítico multiplica o dano por ${petDec(S_.crit_k)}, o poder sai a cada ${nint(S_.every)} golpes, e ${petShare(S_.through)} do golpe passa pela defesa do treinador.`
+    : `A defesa segura ${petShare(S_.hold)} do golpe e ${petShare(S_.hold_power)} do poder${S_.thorns ? `, os espinhos devolvem ${petShare(S_.thorns)} do golpe` : ''}${S_.regen ? `, a vida volta ${petDec(S_.regen)} por segundo` : ''}, e guardando ele segura metade do golpe (o poder passa).`;
+  const say = atk ? PET_STANCE_SAY : { ataca: 'encarou o treinador', especial: 'rodeou o treinador', defende: 'levantou a guarda', hesita: 'recuou' };
+  const cond = r.cond < 1 ? ` ${name} não está bem (fome, tristeza ou doença): os números saem ${petShare(1 - r.cond)} menores que o normal.` : '';
+  openArena({ fighters: r.fighters, replay: R, winners: atk || !fell ? [0] : [1], mine: 0 }, {
+    place: r.place, mode: r.mode, hps: false, title: atk ? `Treino: o ataque de ${name}` : `Treino: a defesa de ${name}`,
+    label: atk ? `${name} bate no saco que o treinador segura, no campo de treino` : `O treinador joga as bolas de treino em ${name}, no campo de treino`,
+    line: time => time >= end
+      ? (atk ? `Fim: ${petDec(total.dps)} de dano por segundo, ${nint(total.criticos)} ${total.criticos === 1 ? 'crítico' : 'críticos'}.`
+        : fell ? `${name} caiu aos ${petDec(total.caiu)} s.` : `${name} aguentou os ${nint(Math.round(end))} s com ${petShare(total.vida / R.hp_max[0])} da vida.`)
+      : time < 1.5 ? (atk ? 'Começou! O treinador segura o saco: pode bater.' : `Começou! O treinador joga as bolas, e ${name} só se defende.`)
+      : (() => {  // o poder que acabou de sair; senão, o jeito que a rede dele escolheu
+        const p = R.powers.filter(x => x[0] <= time && time - x[0] < 2.2).at(-1), F = r.fighters;
+        if (p) return p[1] === 0 ? `${name} soltou ${F[0].power_label} no treinador.` : `O treinador soltou ${F[1].power_label} em ${name}.`;
+        const st = R.stances.filter(x => x[1] === 0 && x[0] <= time).at(-1);
+        return st ? `${name} ${say[st[2]] || 'segue'}.` : '';
+      })(),
+    meter: time => petMeterHtml(r, at(time)),
+    note: `<p class="kvnote petwhere">O Professor Apito luta do tamanho do aluno: ${nint(r.coach)} em cada força (a média das de ${esc(name)}), sem talentos, sem itens e sem elemento. ${esc(sheet)}${esc(cond)} Cada rodada é outra amostra, e não gasta nem rende nada.</p>`,
+    again: btn => petSpar(r.mode, btn),
+  });
+}
+async function petSpar(mode, btn) {  // validar o ataque ou a defesa: ele vai até o campo, e a rodada abre no diálogo
+  if (PET.busy) return;
+  PET.busy = true;
+  btn.disabled = true;
+  let r = null;
+  try {
+    const d = await api('/api/pet/spar', json({ mode }));
+    S.pet = d; r = d.result;
+    if (r.went) { petMoved(); Object.assign(PET, { say: r.text, sayAt: Date.now() }); }
+  } catch (e) { notice(e.message); }
+  PET.busy = false;
+  if (btn.isConnected) btn.disabled = false;
+  renderPet();
+  if (r) openSpar(r);
 }
 function openArenaTurns(f) {  // a luta da arena de antes (até 16/11/2026), jogada a jogada, todos em volta da areia
   const AW = 132, AH = 64, F = f.fighters, n = f.turns.length, scene = PET_SCENES.arena, sides = F.map(x => x.side);
@@ -8109,6 +8248,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   }
   if (act) { petAct(act.dataset.petAct, act.dataset.arg, act); return; }
   if (train) { petTrain(train.dataset.petTrain, train); return; }
+  const spar = hit('[data-pet-spar]');
+  if (spar) { petSpar(spar.dataset.petSpar, spar); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }
   if (hit('[data-pet-shop]')) { petShop(); return; }
   const stall = hit('[data-pet-stall]');

@@ -3525,6 +3525,37 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
     return out
 
 
+def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = None) -> dict:
+    """Validar o ataque ou a defesa com o treinador do campo (19/11/2026, pedido do dono; a luta e a medida em
+    `petarena.spar`). Ele vai até o campo, como no treino (ir não gasta energia, e a defesa de onde ele estava para), e a
+    rodada não gasta nem rende nada: não cansa, não dá experiência e a rede não aprende. Cada rodada é outra amostra.
+    Devolve a reprise, a medida de segundo em segundo, a ficha e os dois lutadores para o desenho."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    name = row["name"]
+    if mode not in petarena.SPAR:
+        raise ValueError("Escolha o que validar: o ataque ou a defesa.")
+    if state.get("trip"):
+        raise ValueError(f"{name} está na expedição. Valide quando ele voltar.")
+    if asleep(state, now):
+        raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
+    went = state["place"] != TRAIN_PLACE
+    if went:
+        with con:
+            _travel(con, row, state, TRAIN_PLACE, now)
+            _save(con, row, state, now)
+    items = petgear.worn(con, row["id"])
+    out = petarena.spar(row, state, items, now, mode, int(now * 1000) & 0x7FFFFFFF)
+    poses = ("idle", "walk", "attack", "guard", "hurt", "happy", "sad")
+    out["fighters"] = [{"name": name, "element": row["element"], "element_label": ELEMENTS[row["element"]]["label"],
+                        "power_label": petpower.power(row["element"])["label"], "sprite": _sprite(row, state, poses, items), "side": 0},
+                       {"name": "Professor Apito", "element": "neutro", "element_label": ELEMENTS["neutro"]["label"],
+                        "power_label": petpower.power("neutro")["label"], "figure": "treinador", "endless": True, "side": 1}]
+    out.update(went=went, place=TRAIN_PLACE, place_label=PLACES[TRAIN_PLACE]["label"], name=name,
+               text=f"{name} foi para o {PLACES[TRAIN_PLACE]['label']}." if went else "")
+    return out
+
+
 def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float, now: float | None = None) -> dict:
     """O fim do mini jogo: a nota (0 a 1) decide o quanto a força sobe. Completar (nota a partir de `GAME_DONE`) rende
     mais, deixa o próximo jogo mais fácil e reforça na rede o que o levou a obedecer; falhar feio a enfraquece."""

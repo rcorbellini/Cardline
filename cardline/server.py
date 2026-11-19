@@ -511,6 +511,10 @@ class PetTrain(BaseModel):
     solo: bool = False  # sem o mini jogo: a nota sai do foco dele
 
 
+class PetSpar(BaseModel):
+    mode: str  # o que validar com o treinador: "ataque" ou "defesa"
+
+
 class PetTrainEnd(BaseModel):
     token: str  # o que o começo do treino devolveu
     score: float  # a nota do mini jogo, de 0 a 1
@@ -1565,6 +1569,14 @@ def create_app(settings: Settings) -> FastAPI:
         `/api/pet/train/finish`; se teima, acabou."""
         c = con()
         result = pet_call(pet_mod.train, c, me(), body.stat, body.solo)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/spar")
+    def pet_spar(body: PetSpar):
+        """Validar o ataque ou a defesa com o treinador do campo: a rodada é simulada na hora (não gasta nem rende nada)
+        e volta em `result`, com a reprise e a medida de segundo em segundo."""
+        c = con()
+        result = pet_call(pet_mod.spar, c, me(), body.mode)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.post("/api/pet/train/finish")

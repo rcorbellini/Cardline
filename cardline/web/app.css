@@ -2738,6 +2738,32 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .pethp.down { opacity: .5; }
 .petside { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); vertical-align: middle; }
 .petfight .petwhere { margin: 0; text-align: center; }
+/* o treino com o treinador (19/11/2026): os dois botões na aba Treino e o painel de baixo da rodada, que conta junto com a
+   luta. Os números são tabulares (`.num`): mudando de segundo em segundo, não podem fazer a linha dançar */
+.petspar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.petmeter { display: grid; gap: 12px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.petmeterhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.petmeterhead b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petmeterhead small { flex: none; color: var(--muted); font-size: 12px; }
+.petmetertiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.petmetertile { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.petmetertile small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petmetertile .petmetersub { white-space: normal; line-height: 1.3; }  /* no celular estreito, "dano por segundo" quebra em vez de cortar */
+.petmetertile b { font-size: 22px; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; }
+.petmetertile b small { display: inline; font-size: 13px; }
+.petmeterparts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.petmeterparts li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 6ch; align-items: center; gap: 10px; font-size: 13px; }
+.petmeterparts li > span:first-child { display: grid; min-width: 0; }
+.petmeterparts small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petmeterparts li > .num { text-align: right; }
+.petmeterkv { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; font-size: 13px; }
+.petmeterkv div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.petmeterkv dt { min-width: 0; color: var(--muted); }
+.petmeterkv dd { margin: 0; white-space: nowrap; }
+@media (max-width: 400px) {
+  .petmeterkv { grid-template-columns: minmax(0, 1fr); }
+  .petmetertile b { font-size: 19px; }
+}
 /* o mini jogo do treino: o tamanho vem do app.js (um número inteiro de vezes); o dedo não rola nem seleciona a tela */
 .petgame .petlcd { padding: 8px; }
 .petgamecv { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }

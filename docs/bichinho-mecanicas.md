@@ -78,6 +78,7 @@ lugar para o próximo problema aparecer.
 | O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
 | A arena e a liga | desafia | 5 lutas por dia | experiência, moedas, pontos da semana (pó, pedra, néctar) | `petarena`, `petleague` |
+| O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |

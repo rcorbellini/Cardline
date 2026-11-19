@@ -2548,6 +2548,32 @@ O dono: "tira o gasto de energia pra desafiar alguém ou pra se locomover entre 
 - **Ir de um lugar a outro já não gastava energia** (desde a feira virar lugar). O que gasta energia fora do treino e
   da brincadeira são o covil (`petlair.ENERGY`) e as expedições (`pet.TRIPS`), que ficam como estão.
 
+## O treinador do campo: validar o ataque e a defesa (19/11/2026, pedido do dono)
+
+O dono: "na parte de treino, vai ter dois botões, validar ataque e validar defesa; ambos levam pro campo de treinamento,
+e lá vai ter um personagem fake que é seu treinador, e ele vai te atacar ou receber os ataques, e enquanto isso os dados
+coletados vão aparecer na parte inferior: tps, quantos críticos saiu, dano arcano, dano do golpe, uma coleta geral".
+
+- **O degrau da escada: recontextualizar.** A rodada é a luta da arena (`petarena.brawl`, com as regras de lá e o tempo
+  do campo), num lutador que faz o que o treino manda: sem a rede (`puppet`), parado (`still`) ou sem bater
+  (`passive`). Nada de motor novo; o "tps" virou o DPS (o dano por segundo).
+- **No ataque,** o treinador segura o saco por 30 s: não bate, não anda e não cai. **Na defesa,** ele joga as bolas e
+  solta o poder, e o bichinho só se defende (a rede dele ainda escolhe guardar, recuar ou encarar); se ele cai, a
+  rodada acaba ali.
+- **O treinador é do tamanho dele:** em cada força, a média das forças do bichinho (sem o equipamento), sem talentos,
+  sem itens e sem elemento. Trocar talentos ou itens deixa o treinador igual, então a comparação entre duas builds vale;
+  treinar as forças o faz crescer junto. A referência fixa por nível foi descartada porque as forças de verdade variam
+  demais com o treino (no nível 50, de 134 a 635).
+- **O nome e a identidade:** o Professor Apito, no jeito de quem atende na feira (o nome do que usa no ofício; "professor"
+  é como se chama o técnico no futebol). Ele lutou dos dois lados da arena, nasceu sem elemento e luta do tamanho do
+  aluno, sem truques (a lore em `docs/bichinho-lore/personagens/professor-apito.md`). Trocar o nome é do dono.
+- **Não gasta nem rende nada:** sem energia, experiência, moedas ou objetivo, e a rede não aprende. Ir até o campo é
+  como no treino (não gasta energia, e a defesa de onde ele estava para). Cada rodada é outra amostra; a mesma hora dá a
+  mesma rodada.
+- **Medido em 19/11/2026** (nível 60, Brasa, com os itens raros de 60, os kits de `scripts/arena_balance.py`): no
+  ataque, o equilibrado faz 41 de DPS, o de golpe 210 e o arcano 143; na defesa, o equilibrado cai aos 24 s e o de golpe
+  aos 16 s, e o tanque segura 60% do golpe e aguenta os 30 s com 70% da vida.
+
 ## A temporada 1 e o teto do item, adiados (18/11/2026, decisão do dono)
 
 O dono: "tô mais preocupado com essa zerada de defesa e seja lá o que mais vai zerar; o jogo ainda tá em fase de

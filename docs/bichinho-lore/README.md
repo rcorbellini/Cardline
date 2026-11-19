@@ -13,11 +13,12 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 | `lugares/` | os lugares do vale e da fronteira (as áreas do mapa), o rancho e o campo | `pet.PLACES` (o nome e o texto), `PET_SCENES`, `PET_BACKDROPS`, `PET_PATHS` e o mapa (`PET_MAP`, `PET_MAP2`) no `app.js` |
 | `chefoes/` | o chefão de cada lugar (o da defesa, o do evento e o do covil são o mesmo) | `petdefense.BOSSES`, `petgear.RELICS`, `PET_BOSS_ART` |
 | `monstrinhos/` | os tipos e as espécies de cada lugar | `petdefense.MONSTERS`, `petdefense.SPECIES`, `PET_MON`, `PET_SKINS` |
-| `personagens/` | quem atende nas barracas da feira e os moradores do rancho | `petshop` (as barracas), `petranch` (os moradores) |
+| `personagens/` | quem atende nas barracas da feira, os moradores do rancho e o treinador do campo | `petshop` (as barracas), `petranch` (os moradores), `petarena.coach` (o treinador) |
 
 ## O que já tem
 
 - `chefoes/gosmatriz.md`: a Gosmatriz, o chefão da Praça (antes, o Rei Gosma).
+- `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 
 ## O modelo
 

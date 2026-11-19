@@ -256,6 +256,15 @@ marcada como **proposta**.
   frase fica embaixo da cena.
 - **Os personagens do mundo** (os barraqueiros da feira, a curandeira) seguem a mesma luz, o mesmo contorno e o mesmo
   tamanho de pixel dos bichinhos. A roupa e o cabelo se separam da pele pela cor.
+- **O treinador do campo, o Professor Apito** (19/11/2026, `petCoach`, `PET_COACH`, `PET_FIGURES`; a lore em
+  `docs/bichinho-lore/personagens/professor-apito.md`): de pé, uns 13×26 a partir do pé, no
+  tamanho do bichinho adulto; o boné vermelho com a aba, o agasalho azul com a faixa branca na cintura, o apito amarelo
+  no cordão e os tênis brancos (o boné e o agasalho são as duas cores dos lados da arena, onde ele lutou). No ataque, segura na frente o saco acolchoado de lona, com as costuras e o alvo
+  vermelho, que pisca claro quando leva o golpe (o primeiro décimo de segundo); na defesa, joga as bolas de treino
+  (`PET_SHOT_FX.bola`, em arco, com a costura girando; `PET_HIT_FX.bola`, a poeirinha). Apanhando, recua um pixel e
+  aperta os olhos; jogando, vai um pixel para a frente; andando, uma perna sobe de cada vez. Quando ele vira, só vira o
+  que tem lado (a aba, os olhos, o cabelo de trás, o braço da frente e o que segura): a luz continua de cima e da
+  esquerda. Figura nova na reprise entra em `PET_FIGURES` (o desenho, o alto e a sombra).
 
 ## 4. Os lugares (o ambiente)
 

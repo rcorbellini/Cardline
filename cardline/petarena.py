@@ -95,10 +95,11 @@ MATE_NEAR = 25.0  # o parceiro que conta como perto (o vínculo na rede)
 SPOTS = ((12.0, 15.0), (88.0, 15.0), (50.0, 3.0), (50.0, 27.0), (28.0, 27.0), (72.0, 3.0))  # onde cada um começa
 
 
-def fighter(row, state: dict, items, now: float) -> dict:
+def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
     """O bichinho na arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
-    únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede."""
-    k = petdefense.kit(row, state, items, now, ARENA)
+    únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede. O treino
+    com o treinador (`spar`) usa a mesma conta no campo, com as regras da arena (`ctx`)."""
+    k = petdefense.kit(row, state, items, now, place, ctx)
     s, m, traits, will = k["stats"], k["m"], k["traits"], k["will"]
     gear = 1 + GEAR_K * math.log10(max(1.0, k["power"]))
     heart = k["cond"] * k["home"]
@@ -152,14 +153,16 @@ def sides(fighters: list[dict]) -> list[int]:
     return out
 
 
-def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple[list[int], dict]:
-    """A luta de todos contra todos, em tempo real. Devolve quem venceu (os do lado que sobrou) e a reprise: o caminho de
-    cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem caiu."""
+def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: float = TIME) -> tuple[list[int], dict]:
+    """A luta de todos contra todos, em tempo real, até `limit` segundos. Devolve quem venceu (os do lado que sobrou) e a
+    reprise: o caminho de cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem
+    caiu. O treino (`spar`) marca o lutador que faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still`
+    (não sai do lugar) e `passive` (não bate)."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
     n = len(fighters)
     W, H = FIELD
     for i, f in enumerate(fighters):
-        x, y = SPOTS[i % len(SPOTS)]
+        x, y = f.get("spot") or SPOTS[i % len(SPOTS)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
                  next=DT * i, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
     shots: list[list] = []
@@ -412,7 +415,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple
         me = fighters[i]
         target = pick(i)
         me["target"] = target
-        if target is None:
+        if target is None or me.get("puppet"):
             return
         foe = fighters[target]
         ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2 + .1 * pet.edge(me["element"], foe["element"])
@@ -442,7 +445,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple
         me = fighters[i]
         if me["target"] is not None and fighters[me["target"]]["hp"] <= 0:  # o alvo caiu: outro
             me["target"] = pick(i)
-        if me["target"] is None or on(me, "stun") or on(me, "root"):
+        if me["target"] is None or on(me, "stun") or on(me, "root") or me.get("still"):
             me["vx"] = me["vy"] = 0.0
             me["back"] = False
             return
@@ -508,14 +511,15 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple
                     if d < SEP:
                         k = (SEP - d) / 2 / (d or 1.0)
                         dx, dy = (f["x"] - g["x"]) * k if d else .5, (f["y"] - g["y"]) * k
-                        f["x"] += dx
-                        f["y"] += dy
-                        g["x"] -= dx
-                        g["y"] -= dy
+                        a_k, b_k = (0, 2) if f.get("still") else (2, 0) if g.get("still") else (1, 1)  # quem não sai do lugar não é empurrado
+                        f["x"] += dx * a_k
+                        f["y"] += dy * a_k
+                        g["x"] -= dx * b_k
+                        g["y"] -= dy * b_k
                         keep(f)
                         keep(g)
 
-    while t < TIME:
+    while t < limit:
         for i in alive():  # o fogo queima e a guarda e a fuga juntam garra
             f = fighters[i]
             burn = on(f, "burn") + on(f, "bleed")  # o fogo e a ferida da Sangria
@@ -551,7 +555,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple
         for i in ready:  # bater
             f = fighters[i]
             f["cd"] -= DT
-            if f["cd"] > 0 or f["stance"] == "hesita" or on(f, "stun") or f["target"] is None:
+            if f["cd"] > 0 or f["stance"] == "hesita" or on(f, "stun") or f["target"] is None or f.get("passive"):
                 continue
             r = reach(f)
             near = [j for j in foes_of(i) if dist(f, fighters[j]) <= r]
@@ -590,3 +594,95 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int) -> tuple
     best = max(score.values())
     win = min((s for s, v in score.items() if v == best), key=lambda s: (s != side[1], s))  # no empate, vence o lado de quem foi desafiado
     return [i for i in range(n) if side[i] == win], replay
+
+
+# --- o treino com o treinador (19/11/2026, pedido do dono): validar o ataque ou a defesa ------------------------------
+# No campo de treino, o treinador segura o saco de pancadas (o ataque: ele não bate nem anda, e a pessoa vê o dano que sai)
+# ou parte para cima (a defesa: ele bate e solta o poder, o bichinho só se defende, e a pessoa vê o que ele segura). A luta
+# é a da arena (`brawl`), com as regras de lá (`ctx` "pvp") e o tempo do campo. O treinador é do tamanho do bichinho: em
+# cada força, a média das forças dele, sem talentos, sem equipamento e sem elemento. O treino não gasta nem rende nada: é
+# só a medida (a rede não aprende, a energia não cai)
+SPAR = {"ataque": "o ataque", "defesa": "a defesa"}
+SPAR_TIME = 30.0  # quanto dura a rodada
+SPAR_HP = 1_000_000  # o treinador não cai
+SPAR_SEED = 0x7E1A0  # a semente do treinador
+SPAR_SPOTS = ((22.0, 15.0), (70.0, 15.0))  # onde cada um começa: o bichinho à esquerda e o treinador à direita
+HIT_KINDS, POWER_KINDS, DOT_KINDS = (0, 1, 6, 8), (2, 5), (4,)  # o golpe (o comum, o crítico, a faísca e o guardado), o poder e o efeito que fica
+
+
+def coach_stat(state: dict) -> int:
+    """A força do treinador: a média das forças do bichinho, sem o equipamento."""
+    return round(sum(state["stats"].values()) / len(state["stats"]))
+
+
+def coach(state: dict, now: float, place: str) -> dict:
+    """O treinador (o Professor Apito): em cada força, a média das forças do bichinho (`coach_stat`), sem talentos, sem itens e sem
+    elemento; filhote para a rede (a personalidade não age) e bem cuidado (a condição não tira nada)."""
+    st = pet._fresh(dict.fromkeys(pet.STATS, coach_stat(state)), now, SPAR_SEED)
+    st.update(food=80.0, joy=80.0, health=100.0)
+    row = {"id": 0, "user_id": 0, "name": "Professor Apito", "element": "neutro", "seed": SPAR_SEED}  # a lore: docs/bichinho-lore/personagens/professor-apito.md
+    f = fighter(row, st, [], now, place, "pvp")
+    f.update(hp_max=SPAR_HP, puppet=True)
+    return f
+
+
+def tally(replay: dict, mode: str, upto: float) -> dict:
+    """O que o treino mediu até `upto` segundos. No ataque, o que o bichinho (0) fez no treinador (1); na defesa, o que o
+    treinador fez nele, mais o que ele devolveu (os espinhos), o que curou e a vida que sobrou."""
+    by, to = (0, 1) if mode == "ataque" else (1, 0)
+    t = max(DT, min(upto, replay["time"]))
+    shots = [s for s in replay["shots"] if s[0] <= upto]
+    dealt = [s for s in shots if s[1] == by and s[2] == to]
+
+    def total(kinds: tuple[int, ...]) -> float:
+        return sum(s[3] for s in dealt if s[4] in kinds)
+
+    hits = [s for s in dealt if s[4] in (0, 1, 8)]
+    misses = sum(s[4] == 3 for s in dealt)
+    damage = total(HIT_KINDS + POWER_KINDS + DOT_KINDS)
+    out = {"t": round(min(upto, replay["time"]), 1), "dano": round(damage), "dps": round(damage / t, 1),
+           "golpe": round(total(HIT_KINDS)), "arcano": round(total(POWER_KINDS)), "efeito": round(total(DOT_KINDS)),
+           "golpes": len(hits) + misses, "acertos": len(hits), "erros": misses, "criticos": sum(s[4] == 1 for s in dealt),
+           "guardados": sum(s[4] == 8 for s in dealt), "maior": round(max((s[3] for s in dealt if s[4] in HIT_KINDS + POWER_KINDS), default=0)),
+           "poderes": sum(p[1] == by and p[0] <= upto for p in replay["powers"]),
+           "efeitos": sum(m[3] == to and m[0] <= upto and m[2] not in ("push", "disrupt") for m in replay["fx"])}
+    out["ritmo"] = round(out["golpes"] / t, 2)
+    out["precisao"] = round(out["acertos"] / out["golpes"], 3) if out["golpes"] else None
+    out["crit_pct"] = round(out["criticos"] / out["acertos"], 3) if out["acertos"] else None
+    if mode == "defesa":
+        lost = sum(s[3] for s in shots if s[2] == 0 and s[4] != 9)  # o que ele perdeu e o que voltou (a cura é o dano negativo)
+        down = next((d[0] for d in replay["downs"] if d[1] == 0 and d[0] <= upto), None)
+        out.update(devolvido=round(sum(s[3] for s in shots if s[1] == 0 and s[2] == 1 and s[4] == 9)),
+                   curado=round(-sum(s[3] for s in shots if s[2] == 0 and s[4] == 7)),
+                   vida=0 if down is not None else max(0, min(replay["hp_max"][0], round(replay["hp_max"][0] - lost))),
+                   caiu=down, esquiva_pct=round(misses / out["golpes"], 3) if out["golpes"] else None)
+    return out
+
+
+def spar(row, state: dict, items, now: float, mode: str, salt: int, place: str = "campo") -> dict:
+    """A rodada com o treinador: a reprise, a medida de segundo em segundo (`meter`, para a página contar junto com a
+    luta), a medida do fim e a ficha (o que cada força vira contra ele: o crítico, o ritmo, o quanto a defesa segura)."""
+    me, them = fighter(row, state, items, now, place, "pvp"), coach(state, now, place)
+    if mode == "ataque":
+        them.update(still=True, passive=True)
+    else:
+        me["passive"] = True
+    me["spot"], them["spot"] = SPAR_SPOTS
+    _, replay = brawl([me, them], [0, 1], now, salt, SPAR_TIME)
+    marks = [float(s) for s in range(1, int(replay["time"]) + 1)]
+    if not marks or marks[-1] < replay["time"]:
+        marks.append(replay["time"])
+    meter = [tally(replay, mode, s) for s in marks]
+    aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador
+    hit = min(.98, max(.5, HIT0 + (me["dex"] - them["vel"]) / HIT_D))
+    sheet = {"crit": round(min(.5, me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
+             "every": max(EVERY_MIN, me["every"]), "reach": round(min(REACH_MAX, me["reach"]), 1), "hit": round(hit, 3),
+             "through": round(100 / (100 + ARMOR * them["armor"] * aim), 3)}
+    if mode == "defesa":
+        aim = 1 - min(AIM_MAX, them["dex"] / AIM_D)
+        sheet = {"hold": round(1 - 100 / (100 + ARMOR * me["armor"] * aim) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
+                 "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR * aim) * (1 - me["guard"] * POWER_GUARD), 3),
+                 "dodge": round(1 - min(.98, max(.5, HIT0 + (them["dex"] - me["vel"]) / HIT_D)), 3), "thorns": me["thorns"],
+                 "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
+    return {"mode": mode, "limit": SPAR_TIME, "replay": replay, "meter": meter, "total": meter[-1], "sheet": sheet, "coach": coach_stat(state),
+            "cond": round(petdefense.kit(row, state, items, now, place)["cond"], 2)}

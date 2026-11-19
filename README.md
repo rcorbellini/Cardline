@@ -1232,6 +1232,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
+| POST | `/api/pet/spar` | `{"mode": "ataque"}` ou `"defesa"`: a rodada de 30 s com o treinador do campo (ele vai até lá). `result` traz a reprise, a medida de segundo em segundo (`meter`: o dano por segundo, os críticos, o golpe, o arcano, o efeito; na defesa, a vida, as esquivas, o guardado, o devolvido e o curado) e a ficha. Não gasta nem rende nada |
 | POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão, como o que morre) |
 | POST | `/api/pet/fuse` | `{"a": 4, "b": 9, "name": "Nome"}`: a fusão de dois do salão ou da reserva num ovo, por cristais de memória; devolve a tela e, em `result`, quem nasceu |
 | GET | `/api/pet/ranch` | os bichinhos das contas que você pode ver, com o que dá para fazer com cada um (`can_cheer`, `can_fight`, `fight_block`) |

@@ -2073,6 +2073,19 @@ aqui fica a história de cada tela.
   cima, a lista com a vida de cada um; embaixo, uma frase só com o que é grande (o poder, o combo, quem caiu, o fim),
   para o leitor de tela não receber uma linha por golpe. "2×" e "Pular"/"Ver de novo". As lutas de antes (por vezes)
   e as de dois de antes da arena abrem como eram. Cabe em 320 px.
+- **O treino com o treinador** (19/11/2026, o dono: "dois botões validar ataque e validar defesa… um personagem fake que
+  é seu treinador… e os dados coletados vão aparecer na parte inferior"): na aba Treino, embaixo das forças, o grupo
+  **Com o treinador** (`kvHead`) com a frase do que cada um mede e os dois botões lado a lado (`.petspar`, `ghost`: a
+  ação principal da aba é o Treinar de cada força). Tocar leva ele ao campo e abre a rodada no diálogo da luta: é o
+  `openArena` com opções (`openSpar`: a cena do campo, o título, a frase do começo e do fim, sem a lista da vida em cima,
+  que o painel já mostra). **O painel de baixo** (`.petmeter`, `petMeterHtml`) conta junto com a luta, de segundo em
+  segundo: três números grandes (no ataque, o DPS, o dano total e os críticos; na defesa, o DPS levado, a vida e as
+  esquivas), de onde veio o dano em barras (`.petstatbar`, sem cor nova: o golpe, o arcano e o efeito) e o resto numa
+  lista de definições (duas colunas; uma abaixo de 400 px). Os números são `.num` (tabulares), para a linha não dançar
+  quando mudam. O tempo diz "9 s de 30", nunca o tempo em que ele caiu (entregaria o fim). Embaixo, a frase do que o
+  treinador é e só o que a rodada não mede (o multiplicador do crítico, o poder a cada tantos golpes, o quanto a defesa
+  segura): a chance de crítico e o ritmo "no papel" brigavam com os medidos, que contam o andar e o humor da luta.
+  **Outra rodada** (`ghost`) mede de novo, com outra amostra. Cabe em 320 px.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).

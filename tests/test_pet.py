@@ -2382,6 +2382,55 @@ def test_an_arena_fight_from_before_the_real_time_still_opens_turn_by_turn(setti
     assert old["arena"] and old["turns"] == turns and "replay" not in old and old["fighters"][0]["sprite"]
 
 
+def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying_anything(settings, people):
+    """Validar o ataque e a defesa com o treinador do campo (19/11/2026, pedido do dono): ele vai até o campo, o treinador
+    segura o saco (o ataque) ou bate (a defesa), a medida sai de segundo em segundo e a rodada não gasta nem rende nada."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Saco", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (pid,))
+    patch_state(con, pid, **WELL, stats={"vida": 140, "forca": 220, "inteligencia": 160, "destreza": 180, "velocidade": 150, "defesa": 100})
+    before = state_of(con, pid)
+    hit = pet.spar(con, boss.id, "ataque", now=T0 + 60)
+    after = state_of(con, pid)
+    assert hit["went"] and after["place"] == pet.TRAIN_PLACE and hit["text"].startswith("Saco foi para o Campo de treino")
+    assert {k: after[k] for k in ("xp", "coins", "learned", "stats")} == {k: before[k] for k in ("xp", "coins", "learned", "stats")}
+    assert after["energy"] == pytest.approx(before["energy"], abs=.5) and after["food"] == pytest.approx(before["food"], abs=.5)  # só o minuto que passou
+    assert hit["coach"] == round(sum(before["stats"].values()) / 6)  # o treinador é do tamanho dele: a média das forças
+    rp, meter, total = hit["replay"], hit["meter"], hit["total"]
+    assert rp["time"] >= petarena.SPAR_TIME and not rp["downs"]  # o treinador não cai, e a rodada vai até o fim
+    assert not any(s[2] == 0 for s in rp["shots"]) and len({tuple(k[1:]) for k in rp["tracks"][1]}) == 1  # no ataque, ele não bate nem sai do lugar
+    assert total["dano"] > 0 and abs(total["dano"] - total["golpe"] - total["arcano"] - total["efeito"]) <= 2
+    assert total["arcano"] > 0 and total["poderes"] >= 1 and total["efeito"] > 0  # o poder sai, e a Brasa queima
+    assert total["criticos"] <= total["acertos"] <= total["golpes"] and total["dps"] == pytest.approx(total["dano"] / rp["time"], rel=.02)
+    assert [m["t"] for m in meter] == sorted(m["t"] for m in meter) and all(a["dano"] <= b["dano"] for a, b in zip(meter, meter[1:]))
+    assert meter[-1] == total and hit["sheet"]["crit"] > 0 and hit["fighters"][0]["sprite"] and hit["fighters"][1]["endless"]
+    # na defesa, ele só se defende: quem bate é o treinador; mais defesa e vida seguram mais
+    guard = pet.spar(con, boss.id, "defesa", now=T0 + 120)
+    rp = guard["replay"]
+    assert not guard["went"] and not any(s[1] == 0 and s[4] != 9 for s in rp["shots"]) and any(s[1] == 1 and s[3] > 0 for s in rp["shots"])
+    total = guard["total"]
+    assert total["dano"] > 0 and total["vida"] < rp["hp_max"][0] and total["golpes"] == total["acertos"] + total["erros"]
+    tank = dict(before["stats"], vida=600, defesa=600)
+    patch_state(con, pid, stats=tank)
+    tough = pet.spar(con, boss.id, "defesa", now=T0 + 120)
+    assert tough["sheet"]["hold"] > guard["sheet"]["hold"] and tough["sheet"]["hp"] > guard["sheet"]["hp"]
+    # a mesma hora dá a mesma rodada; outra hora, outra amostra
+    assert pet.spar(con, boss.id, "ataque", now=T0 + 60)["total"] == pet.spar(con, boss.id, "ataque", now=T0 + 60)["total"]
+    with pytest.raises(ValueError, match="o ataque ou a defesa"):
+        pet.spar(con, boss.id, "cura", now=T0 + 130)
+    patch_state(con, pid, sleep_until=T0 + 10 * HOUR)
+    with pytest.raises(ValueError, match="dormindo"):
+        pet.spar(con, boss.id, "ataque", now=T0 + 140)
+    # a rota devolve a tela com a rodada em `result`
+    patch_state(con, pid, sleep_until=0.0)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        done = client.post("/api/pet/spar", json={"mode": "defesa"}).json()
+        assert done["pet"]["place"] == pet.TRAIN_PLACE and done["result"]["mode"] == "defesa" and done["result"]["meter"]
+        assert client.post("/api/pet/spar", json={"mode": "x"}).status_code == 400
+
+
 def test_the_mood_from_the_brain_changes_how_he_defends_and_each_care_says_what_it_changed(settings, people):
     con, boss, friend, third = people
     # o humor que dispara acima da média vira força no posto; na média, nada
