@@ -1844,8 +1844,9 @@ def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
     assert set(view["pet"]["habits"]["rhythm"]) == {"blink", "breathe", "pace", "hop"}
 
 
-def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day(settings, people):
+def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day(settings, people, monkeypatch):
     con, boss, friend, _ = people
+    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # o ferreiro vende do teto (com a data marcada)
     pet_id = pet.hatch(con, boss.id, None, "Feirante", now=T0)
     patch_state(con, pet_id, coins=5000, xp=pet.xp_for(12))
     far = pet.market(con, boss.id, now=T0)
@@ -2906,6 +2907,7 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
     """O teto (17/11/2026, a ideia do dono): o item nasce no máximo em 5 × o nível do bichinho, da temporada 1 em diante.
     Segurando o muro, o item continua caindo, no nível mais alto que o teto deixa (a fronteira conta)."""
     con, boss, friend, third = people
+    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # a régua com data marcada (hoje, sem data: o dono adiou)
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, xp=pet.xp_for(20))  # nível 20: o teto é 100
     row, state = row_of(con, pid), state_of(con, pid)
@@ -3218,10 +3220,11 @@ def test_places_favor_an_item_kind_and_the_cube_raises_rarity(settings, people):
         pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 3)
 
 
-def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, people):
+def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, people, monkeypatch):
     """A moeda com valor (17/11/2026): a moeda por nível da defesa para de crescer no `COIN_TOP`, e o ferreiro vende do
     teto do item (5 × o nível do bichinho)."""
     con, boss, *_ = people
+    monkeypatch.setattr(petgear, "CAP_FROM", T0 - DAY)  # o teto com a data marcada (hoje, sem data: o dono adiou)
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, xp=pet.xp_for(20), level=20)
     row, state = row_of(con, pid), state_of(con, pid)
@@ -3452,3 +3455,18 @@ def test_the_apothecary_sells_acai_by_level_inside_the_daily_three(settings, peo
     with pytest.raises(pet.Limit, match="já vendeu o açaí de hoje"):
         pet.act(con, boss.id, "comprar", "acai", now=day2 + 2)
     assert state_of(con, pid)["items"]["acai"] == 3
+
+
+def test_without_a_season_date_nothing_resets_and_items_have_no_cap(settings, people):
+    """A temporada 1 adiada (18/11/2026, o dono: o jogo ainda está em teste): sem data, a pré-temporada continua, a
+    defesa não zera e o item não tem teto."""
+    con, boss, *_ = people
+    assert petdefense.SEASON1 is None and petgear.CAP_FROM is None
+    assert petdefense.season(T0 + 400 * DAY) == 0 and petdefense.season_end(0) is None
+    assert petgear.cap(20, T0 + 400 * DAY) is None
+    with con:
+        con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at, season) VALUES (?, 'pico', 500, 600, NULL, '{}', ?, 0)",
+                    (boss.id, T0))
+    d = petdefense.load(con, boss.id, "pico", T0 + 400 * DAY)
+    assert (d["level"], d["best"]) == (500, 600)
+    assert petdefense.season_view(con, boss.id, T0)["ends"] is None

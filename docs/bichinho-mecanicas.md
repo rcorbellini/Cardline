@@ -56,7 +56,8 @@ lugar para o próximo problema aparecer.
 - **De 6 em 6 horas:** o chefão de evento.
 - **Todo dia:** os limites (lutas, tentativas do covil, o guaraná do boticário, os presentes).
 - **Toda semana:** a liga, a mecânica do covil e a pedra do ferreiro.
-- **A cada 4 semanas:** a temporada, que vira essência.
+- **A cada 4 semanas:** a temporada, que vira essência. Adiada sem data (18/11/2026): enquanto o jogo está em teste,
+  a pré-temporada continua, a defesa não zera e o item não tem teto (`petdefense.SEASON1`, `petgear.CAP_FROM`).
 - **A vida dele:** a fase de cada um.
 
 ## 3. Os sistemas
@@ -164,6 +165,8 @@ Nada aqui se propõe desfazer sem o dono pedir.
   - o arcano tempera o poder só na defesa (na arena, até 15% quebrava a roda).
 - **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 50 mil.
 - **O jogo está fácil:** não baratear.
+- **Sem virada de temporada na fase de teste** (18/11/2026): "o jogo ainda tá em fase de análise, início de temporadas
+  costumam ser danosas nessa fase". A temporada 1 e o teto do item esperam a data do dono, com uma semana de aviso.
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
 - **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
   (o Diablo, o Monster Rancher), porque é análise.

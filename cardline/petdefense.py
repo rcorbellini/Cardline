@@ -1064,19 +1064,21 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
 # A cada quatro semanas a defesa recomeça do nível 1 em todo lugar. O melhor nível de cada lugar fica guardado
 # (pet_seasons) e vira **essência**: a força que fica de uma temporada para a outra, só contra os monstrinhos (a defesa
 # e o covil; a arena não vê). Os níveis de antes da temporada 1 são a pré-temporada (a temporada 0) e também viram essência.
-SEASON1 = datetime(2026, 11, 23).timestamp()  # o começo da temporada 1 (uma segunda, à meia-noite)
+# o começo da temporada 1 (uma segunda, à meia-noite). Era 23/11/2026; o dono adiou junto com o teto do item
+# (`petgear.CAP_FROM`) enquanto o jogo está em teste: None é sem data, a pré-temporada continua e nada zera
+SEASON1: float | None = None
 SEASON_LEN = 28 * 86400.0
 ESS_K, ESS_STEP = .15, 10.0  # a essência: 1 + ESS_K·log2(1 + pontos/ESS_STEP); o ponto é um décimo do melhor nível de cada lugar
 
 
 def season(now: float) -> int:
     """A temporada de agora (0: a pré-temporada)."""
-    return 0 if now < SEASON1 else 1 + int((now - SEASON1) // SEASON_LEN)
+    return 0 if SEASON1 is None or now < SEASON1 else 1 + int((now - SEASON1) // SEASON_LEN)
 
 
-def season_end(n: int) -> float:
-    """Quando a temporada `n` acaba (a pré-temporada acaba no começo da 1)."""
-    return SEASON1 + n * SEASON_LEN
+def season_end(n: int) -> float | None:
+    """Quando a temporada `n` acaba (a pré-temporada acaba no começo da 1; None sem a data da temporada 1)."""
+    return None if SEASON1 is None else SEASON1 + n * SEASON_LEN
 
 
 def season_label(n: int) -> str:

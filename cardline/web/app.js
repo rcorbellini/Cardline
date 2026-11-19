@@ -5564,7 +5564,9 @@ const petDay = ts => new Date(ts * 1000).toLocaleDateString('pt-BR', { day: '2-d
 function petSeasonHtml(S2) {
   if (!S2) return '';
   const ess = S2.essence ? `Essência: +${nint(S2.essence)}% de força contra os monstrinhos (a defesa e o covil), do melhor nível de cada lugar nas temporadas que passaram.` : 'Sem essência ainda: ela vem do melhor nível de cada lugar quando a temporada acaba.';
-  const now = S2.n === 0
+  const now = S2.n === 0 && !S2.ends
+    ? `A ${esc(S2.next.toLowerCase())} começa quando o jogo sair da fase de testes, com uma semana de aviso. Até lá, nada zera.`
+    : S2.n === 0
     ? `A ${esc(S2.next.toLowerCase())} começa em ${petDay(S2.ends)}: a defesa recomeça do nível 1 em todo lugar, e o melhor nível de cada lugar de agora vira essência, uma força que fica.`
     : `Acaba em ${plural(petDays(S2.ends), 'dia', 'dias')} (${petDay(S2.ends)}). Aí a defesa recomeça do nível 1, e o recorde de cada lugar vira essência.`;
   const past = S2.past.length ? `<details class="petmore"><summary>Recordes das temporadas</summary>${S2.past.map(x => `<p class="kvnote"><b>${esc(x.label)}:</b>

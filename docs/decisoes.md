@@ -2548,3 +2548,21 @@ O dono: "tira o gasto de energia pra desafiar alguém ou pra se locomover entre 
 - **Ir de um lugar a outro já não gastava energia** (desde a feira virar lugar). O que gasta energia fora do treino e
   da brincadeira são o covil (`petlair.ENERGY`) e as expedições (`pet.TRIPS`), que ficam como estão.
 
+## A temporada 1 e o teto do item, adiados (18/11/2026, decisão do dono)
+
+O dono: "tô mais preocupado com essa zerada de defesa e seja lá o que mais vai zerar; o jogo ainda tá em fase de
+análise, e início de temporada costuma ser danoso nessa fase".
+
+- **O que viraria em 23/11/2026:**
+  - a defesa voltaria ao nível 1 em todos os lugares (os recordes eram de 216 a 1.258), com a essência de +64% a +77%
+    em troca, uns 7 a 8 níveis de muro;
+  - começaria o teto do item (5 × o nível do bichinho). As três contas que mais jogam vestem itens de 400 a 1.240, com
+    o teto perto de 400 a 530: nenhum item novo passaria do que elas vestem por semanas, e o elevar (agora do mesmo tipo)
+    também não ajudaria.
+- **A decisão:** adiar as duas, sem data (`petdefense.SEASON1` e `petgear.CAP_FROM` são `None`). A pré-temporada
+  continua, nada zera, e a página diz que a temporada 1 começa quando o jogo sair da fase de testes, com uma semana de
+  aviso.
+- **Recusadas:** adiar só o zerar (o teto sozinho parava o equipamento de quem joga mais) e manter 23/11.
+- **Para marcar depois:** pôr a data nas duas constantes, de preferência numa segunda à meia-noite, e avisar uma semana
+  antes. O teto e a temporada foram pensados para começar juntos.
+
