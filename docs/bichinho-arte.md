@@ -637,6 +637,18 @@ marcada como **proposta**.
   coisas do lugar se pintam na frente dele. Quando uma delas cai no rosto (a tocha do Vulcão na cabeça do dragão), ele
   vira para o outro lado, e o ataque de longe sai da boca dele já virada.
 
+- **A reprise da expedição** (20/11/2026): ao abrir a viagem, passam de novo as salas novas desde a última olhada
+  (guardadas por viagem no aparelho, `pettripseen`), no máximo as quatro últimas, e a de agora fecha a fila. Cada sala
+  passada dura de 5 a 8 segundos: ele corre (4 px por quadro, os passos trocando a cada quadro, como a corrida da vida
+  à toa) até a peça, atravessa no tempo dela (o pulo do tronco em 9 quadros, a balançada do cipó em 13, cada degrau em 3),
+  pega o que achou (18 quadros: olha, comemora, a coisa sobe e voa para a trouxinha) e sai pela direita; o corte para a
+  próxima é seco, sem transição, como a tela que vira no Pitfall. Na sala de agora, depois da reprise, ele fica à toa com
+  a vida à toa de sempre (`petStep`), numa área da sala que deixa a peça de fora (depois do riacho, longe da grota que
+  assustou o sensível); no barco, ele balança com o mar, olha o horizonte e, na noite, dorme. A pílula de baixo diz a
+  sala ("O riacho · sala 2 de 4" na reprise, "· agora" na de agora). A página relê o bichinho quando a sala de agora
+  acaba (`room_end`), e a sala nova passa como as outras. Com "reduzir movimento", não há reprise: a sala de agora
+  parada, ele de pé do lado da peça (ou no barco) e o painel inteiro.
+
 ## 7. A interface do bichinho
 
 - **A página segue o vidro líquido** (`docs/design.md` e a skill `layout`). Por cima da cena, as pílulas escuras com
@@ -663,6 +675,15 @@ marcada como **proposta**.
   (`PET_LIFE_ICONS`): cheias as feitas, vazadas as que faltam, o nome no toque; embaixo, o cristal (ícone `cristal`) com
   o quanto já valem. A lembrança (`petMemoryHtml`) fica em cima da cena, no destaque da escolha única (`.petunique`),
   porque é a escolha do nascimento, uma vez só, e confirma antes.
+- **A expedição na página** (20/11/2026): o painel de baixo da sala diz quem foi ("Viagem de Fagulha", com o Voltar
+  para o seu), a frase da sala de agora, os gomos e a trouxinha. Os gomos são um por sala, com três formas: a passada
+  cheia, a de agora com a borda e o quanto ele já andou nela, e as que faltam apagadas; o rótulo ("Sala 3 de 16") e a
+  hora da volta ficam em cima, porque com 16 a 19 gomos a barra vira trilho e o número é que se lê. A trouxinha é a
+  fileira de chips com o desenho de cada achado e o número (ou o nome, no que vem um só), mais o acontecimento da
+  personalidade com o ícone dele; é o que chega na volta. Por cima da sala, a pílula da trouxinha (o ícone `trouxa`) conta
+  o que ele já pegou e cresce na reprise, quando a coisa chega voando. No cartão do destino, o que a viagem pode trazer
+  são chips com o desenho e a chance em palavras ("às vezes", "com sorte", "muito raro"), sem o número cru; o número
+  inteiro fica no toque.
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 
@@ -814,7 +835,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    | Derivar um monstrinho (a Reserva, `petDerive`: um diálogo) | a incubadora no rancho, um objeto novo com o ovo da vez | o ovo balança, racha e abre na cor da raridade (o `petReveal` levado para a cena) | os moradores e o bichinho chegam perto, olham e pulam quando ele sai |
    | ~~O nível das barracas (`petshop`, de 1 a 10)~~ **Feito em 18/11/2026** (seção 4, "A feira que cresce") | a própria barraca, um desenho por nível, com o que o nível abre (no ferreiro, a fornalha no 3, a pedra no 7 e o baú da aposta no 8) | a obra: o andaime, as marteladas e a placa nova pendurada | quem atende comemora, e quem está na feira olha |
    | A máquina de cápsulas (`petMachineImg`: só no painel) | no rancho ou na praça | a manivela gira, e a cápsula cai e abre (o `petCapsule` levado para a cena) | quem está perto corre para ver |
-   | A expedição (`petTripsHtml`) | a porteira do rancho e a trilha do mapa | ele sai com a trouxinha; longe, a casinha dele fica vazia, e no mapa ele aparece andando | os moradores acenam na saída e na volta |
+   | ~~A expedição (`petTripsHtml`)~~ **Feita em 20/11/2026** para os moradores (seção 4, "As salas da expedição"): tocar no destino do mapa troca a cena pela sala de agora, e no mapa ele aparece no destino | a sala da viagem, no lugar da cena | a reprise das salas, com o corte seco | falta a saída pela porteira do rancho, com os moradores acenando |
    | O salão (os que morreram e se aposentaram, `petHallHtml`) | um memorial no rancho, com uma lápide ou estatueta para cada um | a vela acesa no dia em que ele se foi | o bichinho para em frente de vez em quando |
    | A fusão e a herança (`petLegacyHtml`, `petFuse`) | um altar ou santuário | os dois entram, a luz das duas cores, e sai um | os moradores se afastam e voltam |
    | O Monstrodex e o álbum das formas (`petDexHtml`, `petAlbumHtml`) | o observatório do rancho (já existe como item) ou um mural | a figurinha nova colada na parede | |
@@ -988,6 +1009,13 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
 - **As salas da expedição** (20/11/2026): [como o Pitfall monta o mundo](https://evoniuk.github.io/posts/pitfall.html) (as
   255 salas saídas de uma semente, uma peça por tela, a entrada de um lado e a saída do outro). Daí saiu só a estrutura:
   as salas da semente da viagem e a peça de cada uma; a câmera e os bichos são os das cenas.
+- **A reprise e os gomos** (20/11/2026): o "bem-vindo de volta" dos jogos idle, a tela que mostra o que rendeu enquanto
+  a pessoa estava fora, é um dos momentos que mais seguram quem joga ([o módulo de idle do Game Bootcamp](https://seanking11.github.io/gamebootcamp/modules/34-idle-incremental),
+  [Clicker Heroes, sobre o resumo da volta](https://blog.clickerheroes.com/?p=1902)): a reprise é ela, contada sala por
+  sala. A barra em gomos só serve quando o número de passos é conhecido ([Guidewire, a barra de passos](https://docs.guidewire.com/jutro/documentation/10.10/progress-indicator-step-bar))
+  e se lê até uns 5 a 7 gomos ([Siteimprove, a barra de vários segmentos](https://fancy.siteimprove.com/lab/components/Data%20visualization/Multi%20segment%20progress%20bar/));
+  com mais, o rótulo compacto ("passo 2 de 5") carrega o número ([UXPin, sobre os rastreadores de progresso](https://www.uxpin.com/studio/blog/design-progress-trackers/)).
+  Daí saíram o "Sala 3 de 16" em cima da barra e a sala de agora com a forma própria.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).

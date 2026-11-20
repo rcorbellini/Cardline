@@ -3524,3 +3524,25 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ideadecide { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .ideadecide select { width: 100%; min-width: 0; margin-top: 4px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .ideadecide .actions { display: flex; justify-content: flex-end; }  /* a decisão da equipe: o botão à direita, como as outras ações */
+/* a expedição (20/11/2026): a sala no lugar da cena e o painel de baixo, com quem foi, os gomos das salas (a passada
+   cheia, a de agora com a borda e o quanto ele já andou nela, as que faltam apagadas), a trouxinha e a volta */
+.pethudbag { display: inline-flex; align-items: center; gap: 5px; }
+.pethudbag .petico { width: 11px; }
+.pettripbar { margin: 0 0 2px; }
+.pettriphead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 0 6px; font-size: 14px; }
+.pettriphead small { color: var(--muted); font-size: 13px; }
+.pettriprooms { display: flex; gap: 3px; margin: 0 0 4px; padding: 0; list-style: none; }
+.pettriprooms li { position: relative; flex: 1; min-width: 0; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.pettriprooms li.done { background: color-mix(in srgb, var(--text) 78%, transparent); }
+.pettriprooms li.now { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 78%, transparent); }
+.pettriprooms li.now i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--text) 42%, transparent); }
+.pettripbag .petlairaff, .pettripgives .petlairaff { cursor: default; padding-left: 6px; }
+.pettripbag .petfood, .pettripgives .petfood { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.pettripgives .petlairaff small { font-weight: 500; color: var(--muted); }
+.pettripwho[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.pettripwho .petoptside .petico { width: 12px; color: var(--text); }
+.pettripstars { font-weight: 500; font-size: 12px; color: var(--muted); }
+.pettripaway { display: inline-flex; align-items: center; gap: 5px; }
+.pettripaway .petico { width: 10px; flex: none; }
+.pettripwholist { margin-top: 4px; }
+@media (max-width: 359px) { .pettripbar .petmini { display: none; } }  /* no celular estreito, o nome cabe ao lado do Voltar */

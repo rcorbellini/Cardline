@@ -2247,3 +2247,19 @@ aqui fica a história de cada tela.
   da pedra. A vida são dez medalhas (o nome no toque, como os chips do covil) e a soma dos cristais que já valem. A regra
   longa fica no "Como funciona". A lembrança é um cartão em cima da cena, no destaque da escolha única, com as opções de
   talento como botões e a confirmação antes (uma vez só). O prêmio sai sozinho: não tem botão de receber.
+- **A expedição na cena** (20/11/2026, o dono: "quando clicar na área do mapa que o morador foi fazer expedição muda a
+  tela do jogo e mostra o monstrinho na expedição"): tocar, no mapa do vale, no destino de quem está viajando troca a cena
+  pela sala da viagem e o painel de baixo pelo painel dela, como o bichinho de outra pessoa tocado: o alto do card é de
+  quem viajou ("Morador do rancho", "Na expedição"), a faixa diz "Viagem de Fagulha" com **Voltar para Chefe** (`ghost`)
+  e o menu redondo continua embaixo. Tocar em outro lugar do mapa, ou em outro botão do menu, volta à cena normal. A arte
+  e o tempo da reprise estão na bíblia (`docs/bichinho-arte.md`, "As salas da expedição" e "A reprise da expedição").
+  - **Os gomos** (`.pettriprooms`): um por sala, sem cor de destaque, com a forma dizendo o estado (cheio, com borda e o
+    quanto andou, apagado); o "Sala 3 de 16" e a "volta às 14:20" ficam em cima, numa linha (`.pettriphead`).
+  - **A trouxinha:** os chips do que ele achou (`.petlairaff`, sem toque), com o desenho em 2 vezes e o número; na
+    pílula de cima da cena, o ícone `trouxa` com o total.
+  - **O cartão do destino** (`petTripCardHtml`): o que a viagem traz em chips com o desenho e a chance em palavras, sem o
+    número cru (a frase inteira fica no toque e no leitor de tela); "Quem vai" é uma lista de opções (`.petopt`, uma
+    marcada por `aria-pressed`, com a lente mais cheia e o visto, sem cor), cada uma com o ofício que para e as horas
+    para ele; a ação principal é **Mandar Fagulha**. Com alguém viajando, o cartão diz quem e a hora da volta e leva à
+    cena (**Ver a expedição**). Na lista dos moradores, quem viaja aparece "Na expedição", com **Ver a viagem** no lugar
+    do Tirar.
