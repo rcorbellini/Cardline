@@ -247,7 +247,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   dos monstrinhos, e o muro é um penhasco (o #12 passa tudo até o 1.751 e deixa 23 passarem no 1.752). Proteção que só
   divide o dano vale no máximo uns 19 níveis, e a imunidade a golpe ou a poder custa de 0 a 47 (o outro canal mata
   sozinho). A proposta (o jeito "protegido", imune ao próprio elemento, do 1000 em diante, com as vidas da casa como
-  resposta) está em `docs/bichinho-imunes.md` e espera o dono. A ideia é dele.
+  resposta) está em `docs/bichinho-imunes.md` e espera o dono. A ideia é dele, e a regra do combo também (19/11: a
+  imunidade existe para pedir ajuda, e o combo atravessa; "imune a todos os poderes não é algo legal"). Com qualquer
+  amigo no lugar, o muro do #12 perde de 4 a 15 níveis; sozinho, 218.
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
   se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
 - **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,

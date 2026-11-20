@@ -12,7 +12,8 @@ a partir de `--de`. As proteções:
 - `golpe`: o golpe comum, o crítico, o salto do golpe, os espinhos e a ferida da Sangria;
 - `poder`: o estouro do poder, o raio que salta, o combo e a queimadura (a queimadura do golpe da brasa também cai aqui:
   a conta é aproximada para o golpe da brasa);
-- `elemento`: tudo o que vem de quem tem o elemento do monstrinho (como o "Imune" do covil, mas pelo elemento dele);
+- `elemento`: tudo o que vem de quem tem o elemento do monstrinho (como o "Imune" do covil, mas pelo elemento dele),
+  menos o combo, que atravessa (o dono, 19/11: a imunidade existe para pedir ajuda; `--combo-bloqueia` mede sem isso);
 - `natureza`: o golpe e o poder de quem tem o elemento do lugar (o lugar protege os seus).
 
 Abre o banco só para ler (`mode=ro`). Sozinho e acordado, com a hora de agora (o humor
@@ -66,6 +67,7 @@ def _load():
     sys.modules[spec.name] = mod
     exec(compile(src.replace(HOOK_AT, DOT + HOOK), "petdefense(imunes)", "exec"), mod.__dict__)
     mod._WARD_K = [.25]
+    mod._COMBO_PASSES = [True]
 
     def hit(ward: str, kind: int, f: dict | None, m: dict) -> bool:
         if ward == "golpe":
@@ -73,6 +75,8 @@ def _load():
         if ward == "poder":
             return kind in PODER
         if f is None:
+            return False
+        if kind == 5 and mod._COMBO_PASSES[0]:  # o combo (o golpe combinado com um amigo) atravessa a proteção
             return False
         return f["element"] == ward  # elemento e natureza guardam o elemento já resolvido
     mod._WARD_HIT = hit
@@ -118,8 +122,8 @@ def warded(kind: str, part: float, start: int, every: int = 1):
     return roster
 
 
-def wall(place: str, f: dict) -> int:
-    passes = lambda lv: D.simulate(place, lv, [f])["passed"]  # noqa: E731
+def wall(place: str, f: dict, friends: list[dict] = ()) -> int:
+    passes = lambda lv: D.simulate(place, lv, [f, *friends])["passed"]  # noqa: E731
     lo, hi = 0, 1
     while hi <= TOP and passes(hi):
         lo, hi = hi, hi * 2
@@ -131,13 +135,13 @@ def wall(place: str, f: dict) -> int:
     return hi
 
 
-def mix(place: str, level: int, f: dict) -> Counter:
-    """O dano de cada canal numa rodada do nível (a queimadura e a sangria entram como `fogo`)."""
-    r = D.simulate(place, level, [f], record=True)
+def mix(place: str, level: int, f: dict, friends: list[dict] = ()) -> Counter:
+    """O dano de cada canal do primeiro posto numa rodada do nível (a queimadura e a sangria entram como `fogo`)."""
+    r = D.simulate(place, level, [f, *friends], record=True)
     names = {0: "golpe", 1: "golpe", 6: "golpe", 9: "golpe", 2: "poder", 5: "combo", 4: "fogo"}
     out = Counter()
     for s in r.get("shots") or []:
-        if len(s) >= 5 and s[3] > 0:
+        if len(s) >= 5 and s[3] > 0 and s[1] == 0:
             out[names.get(s[4], str(s[4]))] += s[3]
     return out
 
@@ -153,9 +157,13 @@ def main() -> None:
     p.add_argument("--cada", type=int, default=1, help="na leva protegida, um monstrinho a cada N (1: a leva inteira; 0: a rampa, 4, 3 e 2 de 500 em 500 níveis)")
     p.add_argument("--vida", type=float, help="a força vida trocada por esta (as vidas da casa: 10 + vida/60, até 30)")
     p.add_argument("--de", type=int, default=0, help="o nível a partir do qual as levas vêm protegidas (0: todos, para medir)")
+    p.add_argument("--amigo", type=int, action="append", default=[], help="um bichinho que ajuda nos outros postos (pode repetir)")
+    p.add_argument("--gemeo", action="store_true", help="uma cópia do próprio bichinho ajuda (o amigo do mesmo elemento)")
+    p.add_argument("--combo-bloqueia", action="store_true", help="o combo também para na proteção do elemento (padrão: atravessa)")
     p.add_argument("--protecoes", default="golpe,poder,elemento,natureza")
     a = p.parse_args()
     D._WARD_K[0] = a.fator
+    D._COMBO_PASSES[0] = not a.combo_bloqueia
 
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -179,14 +187,23 @@ def main() -> None:
             st["stats"]["vida"] = a.vida
         st.pop("trip", None)
         f = D.fighter(row, st, petgear.worn(con, row["id"]), now, True, place)
+        friends = []
+        for n in a.amigo:
+            r2 = con.execute("SELECT * FROM pets WHERE id = ?", (n,)).fetchone()
+            s2 = copy.deepcopy(pet._open(r2, now))
+            s2["sleep_until"] = 0.0
+            s2.pop("trip", None)
+            friends.append(D.fighter(r2, s2, petgear.worn(con, n), now, False, place))
+        if a.gemeo:
+            friends.append(D.fighter(row, st, petgear.worn(con, row["id"]), now, False, place) | {"pet": -row["id"]})
         D.roster = _roster
-        base = wall(place, f)
-        share = mix(place, max(1, base - 1), f)
+        base = wall(place, f, friends)
+        share = mix(place, max(1, base - 1), f, friends)
         tot = sum(share.values()) or 1
         cells = []
         for k in kinds:
             D.roster = warded(k, a.parte, a.de, a.cada)
-            w = wall(place, f)
+            w = wall(place, f, friends)
             cells.append(f"{w:>5} {w - base:+4}")
         D.roster = _roster
         print(f"{row['id']:>8} {row['element'] or '-':6} {place:9} {base:>6}  "

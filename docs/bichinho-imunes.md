@@ -21,6 +21,10 @@ numa cópia de `petdefense`).
   **vida**, que hoje quase não pesa no fim do jogo.
 - **A recomendação:** um jeito novo das levas, o **protegido**, do 1000 em diante. Um monstrinho em quatro da leva é imune
   ao próprio elemento. Do 1500 em diante, um em três; do 2000 em diante, um em dois. Fora do Forte.
+- **O combo atravessa a proteção** (o dono, 19/11/2026: "o motivo de ser imune a um elemento é precisar de ajuda de
+  alguém, aí sai golpe combinado que deveria dar para passar"). Com qualquer amigo no lugar, até um do mesmo elemento ou
+  um bem mais fraco, o muro volta quase inteiro (de −4 a −15 níveis). Sozinho, custa 218 níveis.
+- **Imune a todos os poderes está descartado** (o dono, 19/11/2026: "imune a todos os poderes não é algo legal").
 
 ## O que existe hoje (medido em 19/11/2026)
 
@@ -62,6 +66,21 @@ um em três até o 2000 e um em dois depois.
 | próprio elemento | um em dois, todas as levas | **−752** | 0 |
 | **próprio elemento** | **rampa (recomendada)** | **−217** (para no 1.534) | 0 |
 | próprio elemento, rampa | com vida 600 (20 vidas na casa) | −5 | 0 |
+
+**Com ajuda, e o combo atravessando** (o #12 no Pico, na rampa; o muro do time sem a proteção entre parênteses):
+
+| quem ajuda | o combo atravessa | o combo também para |
+|---|---:|---:|
+| ninguém | −218 (1.752) | −218 |
+| uma cópia dele (o mesmo elemento: só o combo passa) | **−15** (1.774) | −240 |
+| #72, brasa, forte | −14 (1.766) | |
+| #14, rocha, nível 103 | −4 (1.777) | |
+| #90, brasa, nível 59 | −11 (1.757) | −11 |
+
+- **O amigo do mesmo elemento só ajuda pelo combo:** com o combo atravessando, o time perde 15 níveis; se o combo
+  também parasse, perderia 240. É a regra do dono funcionando: a ajuda é o combo.
+- **O amigo de outro elemento resolve de qualquer jeito,** até o #90, de nível 59, porque o golpe dele pega no
+  protegido.
 
 **Como ler:**
 - O #72 é brasa no Pico (raio) e não sente a imunidade ao elemento, porque 70% dos monstrinhos de um lugar têm o
@@ -130,8 +149,9 @@ builds, não nos monstrinhos.
 - Do nível 1000 em diante, algumas levas trazem monstrinhos com o selo de protegido: "Não sente o próprio elemento: o
   bichinho do mesmo elemento não o machuca". A leva mostra o jeito como mostra "veloz" e "blindado".
 - Quem defende fora do elemento do lugar não sente nada.
-- Quem defende em casa perde uma vida da casa por protegido que passa. As respostas: mais vida (até 30 vidas, com 1.200
-  de vida), um amigo de outro elemento no lugar, ou defender num lugar de outro elemento.
+- Quem defende em casa perde uma vida da casa por protegido que passa. A resposta principal é **chamar alguém**: com
+  um amigo no lugar, o combo atravessa a proteção, e o amigo de outro elemento ainda bate direto. Sem amigo, as saídas são
+  mais vida (até 30 vidas, com 1.200 de vida) ou defender num lugar de outro elemento.
 - **O bichinho do administrador (#12, raio, no Pico, nível 1.603 hoje):** pela medida, para de subir no 1.534 com 13
   vidas. A defesa nunca volta de nível: ele segura o 1.603 e continua ganhando o saque de segurar, mas só sobe de novo com
   mais vida, um amigo ou outro lugar. Os recordes guardados não mudam.
@@ -139,8 +159,9 @@ builds, não nos monstrinhos.
 ## As etapas (cada uma num commit, quando o dono aprovar)
 
 1. **A regra:** `MODS["protegido"]` (do 1000, só fora do Forte) com a parte da leva pela rampa; `hurt` passa a olhar
-   `m["immune"]` além de `lair["immune"]`; o texto em `_MOD_TEXT`. Testes em `tests/test_pet.py`: o protegido não perde
-   vida para o mesmo elemento, perde para outro, não aparece antes do 1000 e nem no Forte.
+   `m["immune"]` além de `lair["immune"]`, menos no combo (`kind == 5`); o texto em `_MOD_TEXT`. Testes em
+   `tests/test_pet.py`: o protegido não perde vida para o mesmo elemento, perde para outro e para o combo, não aparece
+   antes do 1000 e nem no Forte.
 2. **A página:** o selo do protegido na leva e na cena. O desenho vai para o agente `bichinho-arte` (o que ele precisa
    mostrar: o monstrinho com um contorno do próprio elemento, legível no celular, e o golpe que não pega, sem número).
 3. **O mapa e as decisões:** `docs/bichinho-mecanicas.md` (os jeitos das levas) e `docs/decisoes.md`.
@@ -156,7 +177,10 @@ builds, não nos monstrinhos.
 
 ## O que o dono decide
 
-1. **A opção:** B (recomendada), A pelo sabor, ou não fazer.
-2. **A rampa:** um em quatro no 1000, um em três no 1500 e um em dois no 2000. Ou começar mais suave e conferir.
-3. **O próprio bichinho dele:** a regra para o #12 no 1.534. Começar no 1000 como ele pediu, ou começar acima do recorde
+1. **A opção:** B, com o combo atravessando (o que o dono pediu em 19/11). A e o "imune a todos os poderes" saíram.
+2. **Sozinho dá para passar?** Hoje sim, com muita vida (com 600 de vida, o #12 perde só 5 níveis). Isso mantém o social
+   leve: quem não tem amigo no topo não trava de vez. Se o dono quiser que a ajuda seja obrigatória mais acima, o
+   degrau do 2000 vira a leva inteira (uns 45 protegidos por rodada, mais que as 30 vidas do teto).
+3. **A rampa:** um em quatro no 1000, um em três no 1500 e um em dois no 2000. Ou começar mais suave e conferir.
+4. **O próprio bichinho dele:** a regra para o #12 no 1.534. Começar no 1000 como ele pediu, ou começar acima do recorde
    de hoje (por exemplo, no 1.700) para ninguém parar já no primeiro dia.
