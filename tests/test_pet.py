@@ -1364,7 +1364,7 @@ def test_the_capsule_machine_gives_ranch_items_that_work_while_the_pet_is_home(s
     from cardline import petranch
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
-    patch_state(con, mine, **WELL, coins=2000)
+    patch_state(con, mine, **WELL, coins=petranch.PRICE * 20)
     # todo item molda uma ligação que a rede tem, e o texto de cada nível diz o número
     assert all(set(i.get("mold", {})) <= petbrain.MOLDABLE for i in petranch.ITEMS.values())
     assert "24%" in petranch.describe("cama", 3) and "6" in petranch.describe("forno", 3)
@@ -3528,6 +3528,10 @@ def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(setti
     pet.act(con, boss.id, "morador", f"por:{forja}", now=T0 + 1)
     pet.act(con, boss.id, "morador", f"por:{pesca}", now=T0 + 1)
     assert [r["id"] for r in petranch.residents(con, boss.id)] == [forja, pesca]
+    # eles aparecem de fato no rancho: a cena da casa leva os dois, com o desenho, os hábitos e o ofício
+    scene = pet.view(con, boss.id, boss, now=T0 + 2)["pet"]["scene"]
+    assert scene["place"] == "rancho" and [r["id"] for r in scene["residents"]] == [forja, pesca]
+    assert all(r["sprite"] and r["habits"] and "por dia" in r["job"] for r in scene["residents"])
     span = state_of(con, forja)["span"]
     # dois dias depois: a forja rende pó, a pesca alga; cada um comeu dois biscoitos; os dois ganharam experiência
     patch_state(con, main, **WELL, at=T0 + 2 * DAY)  # o ativo bem cuidado (senão ele morre no meio do teste)
