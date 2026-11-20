@@ -4,7 +4,7 @@ se vê (as contas que a pessoa pode ver, como na Turma).
 - **Os pontos:** quem desafia ganha `WIN` se vence e `LOSS` se perde (lutar conta); quem é desafiado ganha `HELD` se
   segura. O limite de lutas do dia (`pet.BATTLES_DAY`) é o teto da semana.
 - **A rodada da arena** (`pet.arena_round`, 19/11/2026): o primeiro título de campeão do dia vale `ROUND`; as outras
-  rodadas do dia e quem não venceu não pontuam (a rodada sai sozinha a cada meia hora: valer mais viraria o farm da liga).
+  rodadas do dia e quem não venceu não pontuam (a rodada sai sozinha a cada poucos minutos: valer mais viraria o farm da liga).
 - **As divisões** (`DIVISIONS`) são por pontos, não por posição: ninguém perde a divisão porque o amigo jogou mais, e a
   tabela entre quem se vê não paga duas vezes a mesma luta.
 - **O prêmio** da divisão da semana que passou chega na primeira vez que a pessoa abre o bichinho na semana seguinte

@@ -3834,7 +3834,7 @@ def test_arena_fight_goes_until_one_is_left_the_alliance_breaks_and_the_sand_clo
 
 def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
     """Dois acordados na arena lutam sozinhos, sem desafio: o campeão leva o título, e o primeiro do dia, o troféu e o
-    ponto da liga. A próxima rodada sai meia hora depois. Ninguém perde nada, e o desafio do dia continua inteiro."""
+    ponto da liga. A próxima rodada sai `ROUND_EVERY` depois. Ninguém perde nada, e o desafio do dia continua inteiro."""
     from cardline import petleague
     con, boss, friend, third = people
     ids = [pet.hatch(con, u.id, None, name, now=T0) for u, name in ((boss, "Gota"), (third, "Brasa"), (friend, "Folha"))]
@@ -3857,7 +3857,7 @@ def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
     lost = state_of(con, loser)
     assert not lost["arena"]["champ"] and lost["health"] == pytest.approx(before[loser]["health"], abs=1)  # quem perde não perde nada
     assert "campeão da arena" in diary(con, champ, "battle")[-1]
-    # a próxima rodada: só meia hora depois; o segundo título do dia não paga de novo
+    # a próxima rodada: só depois do intervalo; o segundo título do dia não paga de novo
     assert pet.arena_round(con, T0 + 180 + 60) == []
     again = pet.arena_round(con, T0 + 180 + pet.ROUND_EVERY + 60)
     assert len(again) == 1
@@ -3867,3 +3867,26 @@ def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
     assert all(v["losses"] == 0 and v["held"] == 0 for v in pts.values())  # a rodada não conta como desafio perdido
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]
+
+
+def test_old_unpaid_rounds_are_pruned_and_learning_per_round_is_small(settings, people):
+    """A rodada sai a cada poucos minutos: as sem título pago, de mais de um dia, saem do banco (a sorte da próxima não repete), e o que a
+    rede aprende por rodada é pequeno, para a arena não reescrever a personalidade."""
+    con, boss, friend, third = people
+    ids = [pet.hatch(con, u.id, None, name, now=T0) for u, name in ((boss, "Gota"), (third, "Brasa"))]
+    for pid in ids:
+        patch_state(con, pid, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
+    pet.act(con, boss.id, "ir", "arena", now=T0 + 60)
+    first = pet.act(con, third.id, "ir", "arena", now=T0 + 120)["round"]
+    t = T0 + 120
+    for _ in range(3):
+        t += pet.ROUND_EVERY + 30
+        assert len(pet.arena_round(con, t)) == 1
+    unpaid = [r["id"] for r in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.paid') IS NOT 1")]
+    assert unpaid and first not in unpaid  # a primeira do dia é a paga
+    last = pet.arena_round(con, t + pet.ROUND_KEEP + pet.ROUND_EVERY)
+    assert len(last) == 1
+    left = {r["id"] for r in con.execute("SELECT id FROM pet_battles")}
+    assert first in left and not (set(unpaid) & left) and last[0] in left  # a paga fica; as velhas sem título saem; a nova está lá
+    assert last[0] > max(unpaid)  # a sorte vem do maior id: continua andando
+    assert pet.ROUND_LEARN <= .05

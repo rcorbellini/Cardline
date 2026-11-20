@@ -2738,7 +2738,9 @@ fixo... quero duelos dinâmicos". Ele escolheu a opção A (a rodada sozinha, co
   rivais; o desempate é a areia fechando. Nenhum recurso novo.
 - **A rodada** (`pet.arena_round`): quem está acordado na Arena (sem expedição e com saúde de 30 ou mais) entra, em
   grupos de contas que se veem uma à outra (como no feed), até seis. Sai uma rodada quando ninguém do grupo lutou há
-  menos de 30 minutos, na varredura (de 10 em 10 minutos) e na hora em que alguém chega na Arena. Ninguém caça ninguém
+  menos de 3 minutos (era 30, mudou em 19/11/2026: "sem pausa longa, tipo os mapas de defesa"), na agenda (a cada 30 segundos) e na hora em
+  que alguém chega na Arena. Para a arena não reescrever a personalidade, o que a rede aprende por rodada caiu na mesma proporção
+  (`ROUND_LEARN`, .03), e as rodadas sem título pago saem do banco depois de um dia (`ROUND_KEEP`). Ninguém caça ninguém
   de propósito, e cada um começa num ponto sorteado.
 - **As alianças** (`petarena.pacts`): a cada luta, as duplas tiram a sorte numa ordem sorteada. A chance é 0,35, mais
   0,35 pela média do carinhoso dos dois, menos 0,35 pela do valente, mais 0,12 por nível de laço, menos 0,4 se um guarda
@@ -2751,7 +2753,7 @@ fixo... quero duelos dinâmicos". Ele escolheu a opção A (a rodada sozinha, co
 - **O prêmio:** o campeão fica com o título até a próxima rodada e ganha um pouco de alegria. O primeiro título do dia
   rende um troféu e 1 ponto na liga (`petleague.ROUND`). Não dá experiência nem moedas (seria uma fonte nova de
   experiência sem a validação forte), não gasta o desafio do dia nem a energia, não machuca e não manda aviso (seria um
-  a cada meia hora): o campeão ganha uma linha no diário por dia. Deixar o bichinho na Arena custa o que a defesa daria
+  a cada poucos minutos): o campeão ganha uma linha no diário por dia. Deixar o bichinho na Arena custa o que a defesa daria
   nesse tempo.
 - **Medido** (`scripts/arena_balance.py royale`, 120 lutas por linha, adultos iguais):
 

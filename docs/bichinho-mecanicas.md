@@ -77,7 +77,7 @@ lugar para o próximo problema aparecer.
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
 | O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
-| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 30 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
+| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 3 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |

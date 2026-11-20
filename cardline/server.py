@@ -3746,13 +3746,16 @@ def create_app(settings: Settings) -> FastAPI:
 
     def agenda(stop: threading.Event) -> None:
         """A cada 30 s, publica as programações que chegaram na hora. A cada 10 min, passa pelos bichinhos: enterra
-        quem morreu e avisa o dono da fome, da doença e da velhice."""
+        quem morreu e avisa o dono da fome, da doença e da velhice. A cada 30 s também sai a rodada da arena, se estiver na hora
+        (`pet.ROUND_EVERY`)."""
         turn = 0
         while True:
             try:
                 publish_due()
                 if turn % 20 == 0 and pet_mod.sweep(con()):
                     push_job.wake()
+                elif turn % 20:
+                    pet_mod.arena_round(con())
             except Exception as e:  # noqa: BLE001 - o laço não pode parar
                 print(f"agenda: {e}", file=sys.stderr, flush=True)
             turn += 1

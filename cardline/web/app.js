@@ -7310,7 +7310,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
   return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
-      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos até sobrar um. Quem fica na Arena luta sozinho uma rodada a cada meia hora, sem gastar o desafio:
+      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos até sobrar um. Quem fica na Arena luta sozinho uma rodada a cada poucos minutos, sem gastar o desafio:
       o campeão leva o título, e o primeiro do dia, um troféu e um ponto na liga. As alianças saem da personalidade e mudam a cada luta, e quando só sobram aliados o pau come. A luta é como a defesa:
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
       as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p></details></section>`;

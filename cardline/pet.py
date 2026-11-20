@@ -3981,9 +3981,14 @@ def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int],
 # Quem está acordado na arena luta sozinho, de `ROUND_EVERY` em `ROUND_EVERY`, todos contra todos até sobrar um, com as
 # alianças sorteadas de cada rodada (`petarena.pacts`). Ninguém perde nada: todos voltam inteiros para a próxima. O
 # campeão fica com o título até a próxima rodada, e o primeiro título do dia rende o troféu e `petleague.ROUND` na liga.
-# A rodada não gasta o desafio do dia nem a energia e não manda aviso (seria um a cada meia hora): fica no diário.
+# A rodada não gasta o desafio do dia nem a energia e não manda aviso (seria um a cada poucos minutos): fica no diário.
+# (19/11/2026, o dono: "sem pausa longa, tipo os mapas de defesa": de 30 min para 3 min. O que cada rodada ensina à rede caiu
+# na mesma proporção, para a arena não reescrever a personalidade em poucas horas; as rodadas sem título pago, de mais de um dia,
+# saem do banco.)
 
-ROUND_EVERY = 30 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos
+ROUND_EVERY = 3 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos
+ROUND_LEARN = .03  # o que a rede aprende por rodada (era .3 a cada 30 min: o mesmo por hora)
+ROUND_KEEP = DAY  # as rodadas sem título pago ficam por tanto tempo para a reprise
 ROUND_MIN_HEALTH = 30  # doente demais não entra (a mesma régua do desafio)
 
 
@@ -4027,7 +4032,7 @@ def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
 def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict]], now: float) -> int:
     """Uma rodada: a luta, o campeão, o que cada um aprende e o diário."""
     fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
-    salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
+    salt = con.execute("SELECT COALESCE(MAX(id), 0) FROM pet_battles").fetchone()[0]  # o máximo, não a conta: apagar rodadas velhas não repete a sorte
     side = petarena.pacts(fighters, salt, None)
     stages = [stage_of(st["xp"])[0] for _, st in people]
     winners, replay = petarena.brawl(fighters, side, now, salt, last=True, hunt=False)
@@ -4036,7 +4041,7 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict]], now:
     second = next((d[1] for d in fell if d[1] != champ), next(i for i in range(len(people)) if i != champ))
     day = _day(now)
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
-        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i == champ else -.3)
+        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
     (crow, cst), (srow, _) = people[champ], people[second]
     first = (cst.get("arena") or {}).get("day") != day  # o primeiro título do dia
     with con:
@@ -4057,6 +4062,8 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict]], now:
                    f"campeao:{day}", link=link)
         for r, st in people:
             _save(con, r, st, now)
+        con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1 AND json_extract(log, '$.paid') IS NOT 1",
+                    (_iso(now - ROUND_KEEP),))
     return cur.lastrowid
 
 
