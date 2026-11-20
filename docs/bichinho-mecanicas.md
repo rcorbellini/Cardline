@@ -267,7 +267,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   `docs/bichinho-sugestoes/1-expedicoes.md`): só 4 tinham voltado em nove dias, porque a viagem do ativo disputava com a
   subida da defesa (3,5 vezes a experiência, 15 vezes as cápsulas) e com o sono. Agora viaja um morador por vez, sem
   energia e sem equipamento, e a Ilha traz o cristal e o ovo selvagem. **Conferir em 27/11:** o uso, os cristais e os
-  ovos que entraram (`scripts/bichinho_expedicoes.py`), e se o cristal ficou fácil (a dose é a chance da Ilha).
+  ovos que entraram (`scripts/bichinho_expedicoes.py`), e se o cristal ficou fácil (a dose é a chance da Ilha). E, se
+  nenhum bichinho ativo ficou com uma viagem da regra de antes, tirar o estado "na expedição" do ativo (as travas no
+  cuidado, no treino, no sono, na defesa e na arena, e o `pet._trip_back`): é o que a mudança prometeu simplificar.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
