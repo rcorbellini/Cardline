@@ -5485,7 +5485,7 @@ function petSombraComeAt(c, D, way, m, bt, q, tick) {  // de onde e o quê ela c
   const prey = D.data.replay.tracks.filter(t => !t.boss && t.fate === 'caiu' && Math.abs(t.end - bt) < .25)
     .map(t => [t, petAlong(way(t), Math.min(petTrack(t, t.end), 100))]).sort((a, b) => Math.hypot(a[1][0] - bx, a[1][1] - by) - Math.hypot(b[1][0] - bx, b[1][1] - by))[0];
   const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), [tx, ty] = prey ? prey[1] : [bx + d * 14, by];
-  petSombraCome(c, Math.round(bx), Math.round(by), d, petBossPhase(left), Math.round(tx), Math.round(ty), (PET_EL[prey?.[0].element] || PET_EL.sombra)[3] || '#ffffff', q, tick);
+  (m.kind === 'devoradorrei' ? petDevoradorCome : petSombraCome)(c, Math.round(bx), Math.round(by), d, petBossPhase(left), Math.round(tx), Math.round(ty), (PET_EL[prey?.[0].element] || PET_EL.sombra)[3] || '#ffffff', q, tick);
 }
 function petSombraBreath(c, D, way, W, bt, bid, tx, ty, q, tick) {  // no evento, ela respira a luz do lugar (antes da hora): o brilho de cada bichinho corre para a boca dela, no fundo
   if (bid || q >= 0 || calmMotion()) return;
@@ -6290,6 +6290,267 @@ function petGrifoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o
   }
   if (k >= .5) rest(Math.min(1, (k - .5) / .2));
 }
+const PET_DEVORADOR = {  // o Devorador do abismo (a lore em docs/bichinho-lore/chefoes/devorador-do-abismo.md)
+  K: ['#0a0816', '#161430', '#202c4e', '#30486e', '#466c94', '#6c96b6', '#a0c4d2'],  // a casca: azul-ardósia do fundo, a sombra para o violeta e a luz para o verde-água pálido
+  P: ['#14101e', '#2e2840', '#544e6a', '#7e7892', '#aaa4ba', '#d0cbd9', '#eeeaf2'],  // a mandíbula e a barriga, pálidas
+  M: ['#12040e', '#3a0a22', '#74183e', '#b04864', '#e08a94'],  // a boca por dentro: o vinho escuro, a gengiva e a língua
+  T: ['#6a5e50', '#a89c86', '#d8ccb4', '#f6eedc'],  // os dentes
+  A: ['#4a1c06', '#a8480c', '#ec8a22', '#ffc45a', '#fff0b4'],  // a lanterna de âmbar
+  H: ['#5a0c06', '#c02210', '#f0602a', '#ffa04a', '#ffe0a0'],  // a lanterna de quem está bravo: mais quente
+  R: ['#5a0a0a', '#e8281a', '#ffb0a0'],  // bravo, vermelho
+  S: ['#08060f', '#16101f', '#241b30', '#352a44'],  // o chão do Abismo (a queda)
+  E: ['#0a0816', '#1c1430', '#2c2040', '#4a2e3a', '#7a4a3a'],  // a lanterna apagada: a brasa fria
+};
+const DV_SH = 2;  // o quanto o desenho anda para trás do pé, para a haste com a lanterna caber na tela
+function petDevoradorShape(f, ph, atk) {  // a pose, em unidades (o pé em 0, 0, virado para a direita): a casca, a cabeça, a mandíbula, a haste com a lanterna, as nadadeiras e o rabo
+  const hurt = ph >= 3, mad = ph === 2 || atk === 1, snap = atk === 2 || atk === 3;
+  const open = atk === 1 ? 8 : snap ? .6 : mad ? 5.6 : hurt ? 4.4 : 4, lift = snap || hurt ? -.6 : 0;
+  const up = lift + (f && !atk && !hurt ? .7 : 0), rf = open * .8, st = f ? 1 : -1, sw = f && !atk ? .5 : 0;
+  const upper = [[2, -11.8 - up - rf * .15, 6.2], [10, -10.6 - up - rf * .5, 4.6], [18.4, -8.6 - up - rf, 2.5]];
+  const lower = [[3, -3.8 - lift, 2.4], [11, -3.1 - lift + open * .06, 2.3], [19, -3 - lift + open * .12, 1.8]];
+  const sk = rf * .25;
+  const stalk = [[6, -16.8 - up - sk, 1.5], [6.6, -21.4 - up - sk, 1], [10.6, -25.4 - up - sk, .9], [16.6, -25.8 - up - sk + sw * .3, .8], [21.4, -23 - up - sk + sw, .7], [22.2, -21.6 - up - sk + sw, .55]];
+  const bulb = [22.2, -20.2 - up - sk + sw, mad ? 3.7 : hurt ? 2.7 : 3.3];
+  const upEdge = u => upper[0][1] + upper[0][2] + (u - 2) / 16.4 * ((upper[2][1] + upper[2][2]) - (upper[0][1] + upper[0][2]));  // a beira de baixo da cabeça (onde nascem os dentes de cima)
+  const loEdge = u => lower[0][1] - lower[0][2] + (u - 3) / 16 * ((lower[2][1] - lower[2][2]) - (lower[0][1] - lower[0][2]));  // a beira de cima da mandíbula (onde nascem os de baixo)
+  const spineH = hurt ? [1.6, 3.6, 2] : mad ? [5.6, 6.6, 5.6] : [4.2, 5, 4.2];
+  const spines = [-11.4, -6.8, -2.2].map((u, i) => { const v0 = -10 - up - 8 * Math.sqrt(Math.max(0, 1 - ((u + 4) / 12.6) ** 2)); return [[u, v0 + 1.6, 2], [u - 1.6, v0 - spineH[i], .3]]; });
+  return {
+    up, open, lift, hurt, mad, snap, upper, lower, stalk, bulb, upEdge, loEdge, spines,
+    body: [-4, -10 - up, 12.6, 8, -.04],
+    tail: [[-13, -8 - up * .5, 3.2], [-17, -8.6 - up * .4, 2.3], [-20.4, -10.4, 1.3], [-21.4, -12.6, .5]],
+    near: [[[-2, -5.6 - up * .5, 2.7], [2 + st * .4, -3, 2.3], [5.6 + st * .8, -2.1, 2.1]], [[-11, -5 - up * .5, 2.8], [-13.2 - st * .4, -2.9, 2.4], [-11 - st * .8, -2.2, 2.2]]],
+    far: [[[-1, -6 - up * .5, 2], [3.4 - st * .4, -3.2, 1.8], [7 - st * .8, -1.7, 1.6]], [[-7.5, -6 - up * .5, 2.2], [-9.2 + st * .4, -3.3, 1.9], [-6.8 + st * .8, -1.8, 1.7]]],
+    eye: [7.6, -14 - up - rf * .3], mouth: [12, (upEdge(12) + loEdge(12)) / 2],
+    crack: [[-8.4, -17.4 - up], [-6.2, -14.6 - up], [-7.4, -12 - up], [-5, -9.4 - up], [-6, -6.6 - up]],
+  };
+}
+function petDevorador(c, x, y, z, f, o) {  // o pescador do Abismo; `o.atk` 1 é ele erguido de boca aberta (antes de apagar a lanterna ou de comer), 2 a boca que fecha e 3 a lanterna apagada (escondido)
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), atk = o.atk === true ? 2 : +o.atk || 0, P = PET_DEVORADOR, K = P.K, tiny = z < .8, big = z >= 1.4;
+  if (tiny) { petDevoradorMini(c, x, y, d); return; }
+  const S = petDevoradorShape(f, ph, atk), L = PET_AVE_LIGHT, mad = S.mad, k = big ? 2 : 1;
+  const shade = (nx, ny, nz, dk) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    return Math.max(1, (lam > .86 ? 6 : lam > .62 ? 5 : lam > .34 ? 4 : lam > .04 ? 3 : lam > -.3 ? 2 : 1) - dk);
+  };
+  c.globalAlpha = .3; petDisc(c, '#05030a', x, y, Math.round(19 * z), Math.max(1, Math.round(2 * z))); c.globalAlpha = 1;
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(56 * z) + 6, H: Math.ceil(40 * z) + 6, cx: x - d * DV_SH * z, cy: y, shade });
+  const { ball, tube, scan, X, Yp } = Sc;
+  for (const lg of S.far) tube(lg, 1, 1);
+  tube(S.tail, 2);
+  ball(...S.body.slice(0, 4), 2, 0, S.body[4]);
+  for (const sp of S.spines) tube(sp, 9);
+  // o fundo da boca: do vinho escuro até a língua, entre as duas beiras
+  const iu = u => S.upEdge(u) - 1.6, il = u => S.loEdge(u) + 1.4;
+  scan([[4, iu(4)], [19.4, iu(19.4)], [19.4, il(19.4)], [4, il(4)]], (xx, yy) => Sc.put(xx, yy, 1, 3));
+  if (S.open > 3) scan([[6, il(6) - 1.4], [15, il(15) - 1.6], [18, il(18)], [6, il(6)]], (xx, yy) => Sc.put(xx, yy, 3, 3));  // a língua, quando a boca abre
+  tube(S.lower, 5);
+  tube(S.upper, 6);
+  for (const lg of S.near) tube(lg, 4);
+  tube(S.stalk, 7);
+  // as placas das costas: a junta escura entre elas e a borda da frente acesa (a casca em faixas, e não um ovo)
+  for (let j = 0; j < Sc.H; j++) for (let i = 0; i < Sc.W; i++) {
+    const q = j * Sc.W + i;
+    if (Sc.P[q] !== 2) continue;
+    const u = (i + Sc.ox + .5 - X(0)) * d / z, v = (j + Sc.oy + .5 - Yp(0)) / z;
+    if (u > 6 || v > -3.2) continue;
+    const e = u - ((v + 10) * -.2);
+    for (const pu of [-14, -10.4, -6.8, -3.2, .4]) { const w = e - pu; if (w > -.5 / z && w <= .5 / z) Sc.F[q] = 1; else if (w > .5 / z && w <= 1.4 / z && v < -13) Sc.F[q] = 2; }
+  }
+  const grp = { 1: 1, 2: 2, 9: 2, 3: 3, 5: 5, 6: 6, 4: 7, 7: 8 };
+  Sc.render(v => grp[v] || 0, petDevoradorColor, true);
+  const px = (u, v) => [Math.round(X(u)), Math.round(Yp(v))];
+  // os dentes: os de cima descem entre os de baixo (que sobem); o tamanho segue o vão da boca
+  const tooth = (tx, ty, len, dn) => { for (let r = 0; r < len; r++) { const w2 = r < len * .6; for (let q = 0; q < k; q++) { petPx(c, P.T[3], tx, ty + dn * (r * k + q), k, 1); if (w2) petPx(c, P.T[2], tx + k, ty + dn * (r * k + q), k, 1); } } };
+  const gap = u => S.loEdge(u) - S.upEdge(u), tl = (u, m = 0) => Math.max(2, Math.min(6, Math.round(gap(u) * .55 + 1 + m)));
+  [7.4, 11.8, 16.2].forEach((u, i) => { if (S.hurt && i === 1) return; const [tx, ty] = px(u, S.upEdge(u) - .4); tooth(tx, ty, tl(u, i === 1 ? 1 : 0), 1); });
+  [9.6, 14, 18.4].forEach((u, i) => { const [tx, ty] = px(u, S.loEdge(u) + .4); tooth(tx, ty - (k > 1 ? 0 : 1), tl(u, i === 2 ? (S.hurt ? 0 : 2) : 0), -1); });
+  // o olho sob a sobrancelha pesada; bravo, vermelho
+  const [ex, ey] = px(...S.eye);
+  petPx(c, K[0], ex - (d > 0 ? k : 2 * k), ey - 2 * k, 4 * k, k);  // a sobrancelha
+  petPx(c, mad ? P.R[1] : '#f2e4a0', ex, ey, 2 * k, 2 * k); petPx(c, K[0], ex + (d > 0 ? k : 0), ey + k, k, k);
+  if (mad) petPx(c, P.R[2], ex + (d > 0 ? 0 : k), ey, 1, 1);
+  // as pintas de âmbar no flanco (a luz do corpo)
+  const A = mad ? P.H : P.A;
+  [[-2, -5.6], [-5.2, -4.8], [-8.4, -4.4]].forEach(([u, v], i) => { const [fx, fy] = px(u, v - (S.up || 0) * .5); petPx(c, A[3], fx, fy, k, k); petPx(c, A[1], fx, fy + k, k, k); });
+  if (S.hurt) { let prev = null; for (const pt of S.crack) { const [cx0, cy0] = px(...pt); if (prev) { const n = Math.max(Math.abs(cx0 - prev[0]), Math.abs(cy0 - prev[1])); for (let s = 0; s <= n; s++) { const qx = Math.round(prev[0] + (cx0 - prev[0]) * s / (n || 1)), qy = Math.round(prev[1] + (cy0 - prev[1]) * s / (n || 1)); petPx(c, K[0], qx, qy, k, k); petPx(c, K[6], qx - d * k, qy, k, k); } } prev = [cx0, cy0]; } }
+  // a lanterna: o bulbo redondo (apagado, escondido, só a brasa fria); ferido, rachada
+  const R = Math.max(3, Math.round(S.bulb[2] * z)), [bx, by] = px(S.bulb[0], S.bulb[1]);
+  petDevoradorOrb(c, bx, by, R, atk === 3 ? P.E : S.hurt ? [P.A[0], P.A[0], P.A[1], P.A[1], P.A[2]] : mad ? P.H : P.A);
+  if (S.hurt) { petPx(c, K[0], bx - 1, by - R, 1, R + 2); petPx(c, K[0], bx, by + 1, R, 1); }
+}
+function petDevoradorOrb(c, bx, by, R, ramp) {  // o bulbo redondo da lanterna, com o brilho em cima à esquerda
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+    const r = Math.hypot(i, j); if (r > R + .35) continue;
+    const lam = (-i * .55 - j * .75) / R;
+    petPx(c, r > R - .75 ? ramp[0] : lam > .6 ? ramp[4] : lam > .15 ? ramp[3] : lam > -.45 ? ramp[2] : ramp[1], bx + i, by + j);
+  }
+}
+function petDevoradorColor(id, t, fl, outer, behind, lit, top) {  // a cor de cada pixel do escultor: a casca (2, 4, 6, 7, 9), os fundos (1), a boca (3), a mandíbula (5) e a lanterna (8)
+  const P = PET_DEVORADOR, K = P.K;
+  if (id === 8) return outer ? P.A[0] : P.A[[1, 2, 2, 3, 3, 4][t - 1]];
+  if (id === 3) return outer ? K[0] : P.M[Math.min(4, t === 1 ? 1 : t)];
+  if (id === 5) { if (outer) return lit && top ? P.P[5] : lit ? P.P[4] : K[0]; if (behind) return K[0]; return P.P[Math.max(1, t - 1)]; }
+  if (outer) return lit && top ? K[5] : lit ? K[4] : K[0];
+  if (behind) return K[0];
+  if (id === 1) return K[Math.max(1, t - 1)];
+  if (fl === 1) return K[Math.max(1, t - 2)];
+  if (fl === 2) return K[Math.min(6, t + 1)];
+  return K[t];
+}
+const PET_DEVORADOR_MINI = [  // a miniatura, desenhada à mão em 24 colunas (a 24 px, o escultor vira um bloco): a casca de placas azul-ardósia, a boca de dentes e a lanterna na haste
+  '...........ccccccccc....',
+  '...........c......ooo...',
+  '...........c.....oAaao..',
+  '...........c.....oaaao..',
+  '......c....c.....oaaro..',
+  '...c..c..c.c......ooo...',
+  '...b..b..b.c............',
+  '...ooooooooc..ooo.......',
+  '.oocdccdccdeoocccoooo...',
+  'occbdbbdbbdbccbbbcccco..',
+  'obbbdbbdbbdbbbtmmtmmtmm.',
+  'obbbdbbdbbdbbbtmmtmmtmm.',
+  'odbbabbabbbbbbmtmmtmmt..',
+  '.obbbbdddbbbsooooooo....',
+  '..odddooodddo...........',
+  '..oooo...oooo...........',
+];
+function petDevoradorMini(c, x, y, d) {  // o pé em (x, y): a última linha do desenho fica em y - 1; virado para a esquerda, espelha
+  c.globalAlpha = .3; petDisc(c, '#05030a', x, y - 1, 10, 1); c.globalAlpha = 1;
+  const P = PET_DEVORADOR, col = { o: P.K[0], c: P.K[4], b: P.K[3], d: P.K[2], m: P.M[1], s: P.P[4], t: P.T[3], e: '#f2e4a0', a: P.A[3], A: P.A[4], r: P.A[1] };
+  PET_DEVORADOR_MINI.forEach((r, j) => [...r].forEach((ch, i) => { if (col[ch]) petPx(c, col[ch], x - 12 + (d > 0 ? i : 23 - i), y - PET_DEVORADOR_MINI.length + j, 1, 1); }));
+}
+function petDevoradorPoint(z, f, ph, atk, dir, which) {  // pontos dele, a partir do pé: a lanterna, a boca ou o olho
+  const S = petDevoradorShape(f, Math.min(3, ph), atk), d = dir || 1;
+  const [u, v] = which === 'mouth' ? S.mouth : which === 'eye' ? S.eye : [S.bulb[0], S.bulb[1]];
+  return [Math.round(d * (u - DV_SH) * z), Math.round(v * z)];
+}
+function petDevoradorLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro: o brilho da lanterna (que falha, ferido), as faíscas que sobem dela e, ferido, a baba escura da boca
+  if (calmMotion() || atk === 3) return;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, P = PET_DEVORADOR, hot = ph === 2 || atk === 1, A = hot ? P.H : P.A;
+  const [lx, ly] = petDevoradorPoint(z, f, ph, atk, d, 'lure'), on = ph === 3 ? (tick % 13 < 3 ? 0 : tick % 5 === 0 ? .5 : 1) : 1;
+  if (on) {  // o brilho em dois degraus, e o chão onde a luz cai
+    c.globalAlpha = .1 * on; petDisc(c, A[3], x + lx, y + ly, Math.round((hot ? 14 : 11) * z), Math.round((hot ? 11 : 9) * z));
+    c.globalAlpha = .16 * on; petDisc(c, A[3], x + lx, y + ly, Math.round((hot ? 9 : 7) * z), Math.round((hot ? 7 : 5.5) * z));
+    c.globalAlpha = .09 * on; petDisc(c, A[2], x + Math.round(lx * .8), y, Math.round(15 * z), Math.max(1, Math.round(2 * z)));
+    c.globalAlpha = 1;
+  }
+  for (let i = 0; i < (hot ? 4 : 2); i++) {  // as faíscas que sobem da lanterna
+    const t = (tick * (hot ? 1.4 : 1) + i * 11) % 30;
+    if (t > 22 || !on) continue;
+    c.globalAlpha = 1 - t / 22;
+    petPx(c, i % 2 ? A[3] : A[4], x + lx + Math.round(Math.sin(t / 3 + i * 2) * 3 * k), y + ly - 4 * k - Math.round(t * .6 * k), k, k);
+  }
+  c.globalAlpha = 1;
+  if (ph === 3) {  // ferido, a baba escura que escorre da boca
+    const t = tick % 14, [mx, my] = petDevoradorPoint(z, f, ph, atk, d, 'mouth');
+    if (t < 3) petPx(c, P.M[3], x + mx + d * 5 * k, y + my + k, k, k + (t >> 1));
+    else if (t < 9) { const yy = y + my + Math.round((t - 2) * (t - 2) * .5 * k); petPx(c, P.M[2], x + mx + d * 5 * k, yy, k, 2 * k); }
+  }
+}
+const PET_DV_TINT = new WeakMap();
+function petDevoradorHide(c, cv, x, y, s, tick) {  // ele apaga a lanterna e a casca fica da cor do fundo (s de 0 a 1): sobra uma massa escura, só com o brilho do olho
+  let t = PET_DV_TINT.get(cv);
+  if (!t) {
+    t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height;
+    const g = t.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(14,10,26,.74)'; g.fillRect(0, 0, t.width, t.height);
+    PET_DV_TINT.set(cv, t);
+  }
+  const px = Math.round(x - cv.width / 2), py = Math.round(y) - cv.height + 3;
+  c.globalAlpha = 1 - .5 * s; c.drawImage(cv, px, py);
+  c.globalAlpha = .8 * s; c.drawImage(t, px, py);
+  c.globalAlpha = 1;
+}
+function petDevoradorCome(c, bx, by, d, ph, tx, ty, col, q, tick) {  // ele come quem caiu (q de 0 a 1): o chão se abre debaixo dele, os dentes sobem e fecham, o brilho de quem caiu corre até a lanterna e ela incha (a cura)
+  const P = PET_DEVORADOR, [lx, ly] = petDevoradorPoint(1, 0, ph, 2, d, 'lure'), ox = bx + lx, oy = by + 1 + ly;
+  if (calmMotion()) { if (q > .4 && q < .8) petGlyph(c, PET_GLYPHS.plus, ox - 1, oy - 8, '#7cf09a'); return; }
+  const gy = ty + 2, open = q < .12 ? q / .12 : q < .6 ? 1 : Math.max(0, 1 - (q - .6) / .2), rise = q < .08 ? 0 : q < .28 ? (q - .08) / .2 : q < .5 ? 1 : Math.max(0, 1 - (q - .5) / .15), shut = Math.max(0, Math.min(1, (q - .26) / .14));
+  if (open > 0) {  // a boca do chão: a elipse escura, e em volta os dentes que sobem e se inclinam para dentro
+    const rx = Math.round(3 + open * 8), ry = Math.round(1 + open * 3);
+    c.globalAlpha = .92; petDisc(c, P.S[0], tx, gy, rx, ry); petDisc(c, P.M[0], tx, gy, Math.max(1, rx - 2), Math.max(1, ry - 1)); c.globalAlpha = 1;
+    const n = 9;
+    for (const back of [true, false]) for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + .3, sn = Math.sin(a);
+      if ((sn < 0) !== back) continue;
+      const ex = Math.round(tx + Math.cos(a) * rx * .94), ey = Math.round(gy + sn * ry * .94), h = Math.round(rise * (4 + (i % 2) * 2)), lean = Math.round((tx - ex) * .75 * shut);
+      if (h < 1) continue;
+      petTri(c, ex - 1, ey, ex + 1, ey, ex + lean, ey - h, P.T[3]); petTri(c, ex, ey, ex + 1, ey, ex + lean, ey - h, P.T[2]);
+    }
+  }
+  if (q >= .3 && q < .7) {  // o brilho de quem caiu, puxado em arco até a lanterna
+    const p = (q - .3) / .4, ax = Math.round(tx + (ox - tx) * p), ay = Math.round(ty - 4 + (oy - ty + 4) * p - Math.sin(p * Math.PI) * 8);
+    for (let i = 1; i < 3; i++) { const pp = Math.max(0, p - i * .08); c.globalAlpha = .5 / i; petPx(c, col, Math.round(tx + (ox - tx) * pp), Math.round(ty - 4 + (oy - ty + 4) * pp - Math.sin(pp * Math.PI) * 8), 1, 1); }
+    c.globalAlpha = 1; petPx(c, col, ax - 1, ay - 1, 3, 3); petPx(c, '#ffffff', ax, ay, 1, 1);
+  }
+  if (q >= .66 && q < .98) {  // a lanterna incha e a cura sobe
+    const g = (q - .66) / .32, A = P.A;
+    c.globalAlpha = .4 * (1 - g); petDisc(c, A[3], ox, oy, 6 + Math.round(g * 5), 5 + Math.round(g * 4)); c.globalAlpha = 1;
+    petGlyph(c, PET_GLYPHS.plus, ox - 1, oy - 9 - Math.round(g * 6), '#7cf09a');
+  }
+}
+function petDevoradorJaws(c, W, p, tick) {  // a boca que fecha sobre a cena (p de 0 a 1): a mandíbula de sombra de cima e de baixo, com os dentes que se cruzam, e a cena inteira escurece
+  const P = PET_DEVORADOR, H = PET_H, e = p * p * (3 - 2 * p), cov = Math.round(e * H * .4), th = 4 + Math.round(e * 11), step = 17;
+  if (cov < 1) return;
+  c.globalAlpha = .5 * e; petPx(c, P.S[0], 0, 0, W, H);  // o escuro na fresta
+  c.globalAlpha = .9; petPx(c, P.S[0], 0, 0, W, cov); petPx(c, P.S[0], 0, H - cov, W, cov); petPx(c, P.S[1], 0, cov - 2, W, 2); petPx(c, P.S[1], 0, H - cov, W, 2); c.globalAlpha = 1;
+  for (let x = -step; x < W + step; x += step) {  // os dentes de cima descem; os de baixo sobem, entre eles, cada um de um tamanho
+    const j = (Math.round(x / step) * 7) % 4, tw = th + (j >> 1) * 2, bw = th + ((j + 1) >> 1) * 2;
+    petTri(c, x, cov, x + 11, cov, x + 5, cov + tw, P.T[3]); petTri(c, x + 5, cov, x + 11, cov, x + 5, cov + tw, P.T[2]);
+    petTri(c, x + 8, H - cov, x + 19, H - cov, x + 13, H - cov - bw, P.T[3]); petTri(c, x + 13, H - cov, x + 19, H - cov, x + 13, H - cov - bw, P.T[2]);
+  }
+}
+function petDevoradorBreath(c, D, way, W, bt, bid, tx, ty, q, tick) {  // no evento, antes da hora a boca começa a fechar: os dentes aparecem nas bordas, e a lanterna incha
+  if (bid || q >= 0 || calmMotion()) return;
+  petDevoradorJaws(c, W, (q + .45) / .45 * .3, tick);
+}
+function petDevoradorDark(c, W, q, tick) {  // no evento, a boca fecha (q de 0 a 0,8): a mandíbula cobre a cena, e dentro só a lanterna dele continua acesa
+  const p = calmMotion() ? .6 : q < .3 ? .3 + q / .3 * .7 : Math.max(0, 1 - (q - .3) / .5);
+  petDevoradorJaws(c, W, p, tick);
+  const z = W >= 240 ? 2 : 1.7, ph = S.pet?.pet?.scene?.boss?.phase || 1, P = PET_DEVORADOR, [lx, ly] = petDevoradorPoint(z, 0, ph, 1, 1, 'lure'), ox = Math.round(W / 2) + lx, oy = 60 + Math.round(Math.sin(tick / 6) * 2) + ly;
+  const a = Math.min(1, p * 1.6), A = ph === 2 ? P.H : P.A;
+  c.globalAlpha = .3 * a; petDisc(c, A[3], ox, oy, Math.round(11 * z), Math.round(9 * z)); c.globalAlpha = .4 * a; petDisc(c, A[3], ox, oy, Math.round(7 * z), Math.round(5.5 * z)); c.globalAlpha = 1;
+  petDevoradorOrb(c, ox, oy, Math.max(3, Math.round(3.3 * z)), A);
+}
+function petDevoradorJaw(c, x, y, d) {  // a mandíbula no chão (a relíquia, na queda): pálida, de boca aberta, com os dentes para cima e a presa grande na ponta
+  const P = PET_DEVORADOR, L = PET_AVE_LIGHT, shade = (nx, ny, nz) => { const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2]; return lam > .86 ? 6 : lam > .62 ? 5 : lam > .34 ? 4 : lam > .04 ? 3 : lam > -.3 ? 2 : 1; };
+  const Sc = petSculpt(c, x, y, 1, d, { W: 36, H: 24, cx: x, cy: y, shade });
+  Sc.tube([[-11, -3, 3], [-3, -2.2, 3], [5, -4, 2.6], [10, -8.4, 2], [11.4, -12, 1.2]], 5);
+  Sc.render(() => 1, (id, t, fl, outer, behind, lit, top) => outer ? (lit ? P.P[4] : P.K[0]) : P.P[Math.max(1, t - 1)]);
+  const top = u => u <= -3 ? -5.4 : u <= 5 ? -5.4 - (u + 3) * .16 : -6.7 - (u - 5) * .9;
+  [[-8.4, 3], [-4.8, 4], [-1.2, 5], [2.4, 4], [6, 3]].forEach(([u, h]) => {  // os dentes para cima, na beira da mandíbula
+    const tx = Math.round(x + d * u) - (d < 0 ? 1 : 0), ty = Math.round(y + top(u)) + 1;
+    petPx(c, P.K[0], tx - 1, ty - h - 1, 4, 1); petPx(c, P.T[3], tx, ty - h, 1, h); petPx(c, P.T[2], tx + 1, ty - h + 1, 1, h - 1); petPx(c, P.K[0], tx - 1, ty - h, 1, h); petPx(c, P.K[0], tx + 2, ty - h + 1, 1, h - 1);
+  });
+  const px = Math.round(x + d * 11.4) - (d < 0 ? 1 : 0), py = Math.round(y - 14);  // a presa grande, na ponta
+  petPx(c, P.K[0], px - 1, py - 1, 4, 1); petPx(c, P.T[3], px, py, 1, 4); petPx(c, P.T[2], px + 1, py + 1, 1, 3); petPx(c, P.K[0], px - 1, py, 1, 4); petPx(c, P.K[0], px + 2, py + 1, 1, 3);
+}
+function petDevoradorFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, a lanterna falha e apaga, a casca afunda no chão do Abismo, e fica a mandíbula de boca aberta (a relíquia) com a brasa da lanterna ao lado
+  const d = dir < 0 ? -1 : 1, P = PET_DEVORADOR, S = P.S, rest = [x + d * 16, y - 2];
+  const stain = (a, r) => { c.globalAlpha = a * .9; petDisc(c, S[0], x, y - 1, r, Math.max(2, Math.round(r * .26))); petDisc(c, S[1], x - 1, y - 1, r - 2, Math.max(1, Math.round(r * .2))); c.globalAlpha = 1; };
+  const rest0 = a => {
+    stain(a, 19);
+    if (a >= 1) petDevoradorJaw(c, x - d * 2, y - 1, d);
+    const on = calmMotion() || (tick % 17 < 11);  // a brasa da lanterna, ainda acesa, e de vez em quando apagando
+    petPx(c, P.K[0], rest[0] - 2, rest[1] - 2, 5, 3); petPx(c, on ? P.A[2] : P.E[3], rest[0] - 1, rest[1] - 1, 3, 1); petPx(c, on ? P.A[4] : P.E[4], rest[0], rest[1] - 1, 1, 1);
+  };
+  if (calmMotion()) { rest0(1); return; }
+  if (k < .62) {  // o clarão, e depois a casca afunda no chão (recortada), com a lanterna apagada
+    const cv = petBossCv('devoradorrei', 1, 0, 3, d, k < .3 ? 0 : 3, k < .12, tick), p = Math.max(0, (k - .14) / .48), H = cv.height, d0 = Math.round(p * p * 22);
+    stain(Math.min(1, p * 2), 17);
+    c.drawImage(cv, 0, 0, cv.width, H - 2 - d0, Math.round(x - cv.width / 2), y - H + 2 + d0, cv.width, H - 2 - d0);
+    if (k >= .12 && k < .3) petDevoradorLive(c, x, y, 1, 0, 3, 0, d, tick);  // a lanterna falha antes de apagar
+  }
+  if (k >= .3 && k < 1) {  // o escuro que sobe da casca que afunda
+    const p = (k - .3) / .7;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (1.08 + i * .105) + Math.sin(seed + i) * .1, r = 4 + p * 20, gx = Math.round(x + Math.cos(a) * r), gy = Math.round(y - 6 + Math.sin(a) * r * .5 + p * p * 10);
+      c.globalAlpha = 1 - p; petPx(c, i % 3 ? P.K[2] : P.K[3], gx, gy, i % 3 ? 2 : 1, 1);
+    }
+    c.globalAlpha = 1;
+  }
+  if (k >= .5) rest0(Math.min(1, (k - .5) / .2));
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) { petDragao(c, x, y, z, f, o); },  // o Dragão de Brasa (a lore em docs/bichinho-lore/chefoes/dragao-de-brasa.md)
@@ -6308,12 +6569,14 @@ const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tel
   mamute: (c, x, y, z, f, ph, atk, dir, tick) => petMamuteLive(c, x, y, z, f, ph, atk, dir, tick),
   escorpiao: (c, x, y, z, f, ph, atk, dir, tick) => petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick),
   grifo: (c, x, y, z, f, ph, atk, dir, tick) => petGrifoLive(c, x, y, z, f, ph, atk, dir, tick),
+  devoradorrei: (c, x, y, z, f, ph, atk, dir, tick) => petDevoradorLive(c, x, y, z, f, ph, atk, dir, tick),
   ent: (c, x, y, z, f, ph, atk, dir, tick) => petEntLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os três tempos), no lugar do genérico de `PET_BOSS_FX`: começa `early` antes da regra, com a antecipação
   'dragao:sopro': { early: .4, draw: petDragaoSopro }, 'kraken:tinta': { early: .35, draw: petKrakenTinta },
   'golem:pisao': { early: .4, draw: petGolemPisao }, 'sombra:some': { early: .45, draw: petSombraBreath }, 'mamute:pisao': { early: .4, draw: petMamutePisao },
   'escorpiao:sopro': { early: .4, draw: petEscorpiaoSopro }, 'grifo:arrancada': { early: .35, draw: petGrifoGust },
+  'devoradorrei:some': { early: .45, draw: petDevoradorBreath },
 };
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
@@ -6583,6 +6846,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
         if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
+        if (m.kind === 'devoradorrei') { petDevoradorFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Devorador do abismo apaga a lanterna, afunda no escuro e deixa a mandíbula
         if (m.kind === 'grifo') { petGrifoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Grifo da tempestade despenca, as penas voam e fica a pluma sobre uma nuvenzinha
         if (m.kind === 'escorpiao') { petEscorpiaoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Escorpião-rei afunda na areia, a coroa rola e fica o ferrão em pé
         if (m.kind === 'mamute') { petMamuteFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Mamute de gelo ajoelha, a casca estilhaça e fica a presa no monte de neve
@@ -6605,18 +6869,19 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         petDisc(c, '#ffffff', x, y - 6, 2 + Math.round(k * (boss ? 8 : 4)), 1 + Math.round(k * (boss ? 5 : 3)));
         c.globalAlpha = 1; return;
       }
-      const hidden = (m.hide || []).some(([a0, a1]) => time >= a0 && time < a1), sunk = m.kind === 'sombra' && hidden;  // a Sombra Faminta afunda na própria sombra, em vez de ficar transparente
-      if (hidden && !sunk) c.globalAlpha = .28; else if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
+      const hidden = (m.hide || []).some(([a0, a1]) => time >= a0 && time < a1), sunk = m.kind === 'sombra' && hidden, dune = m.kind === 'devoradorrei' && hidden;  // a Sombra Faminta afunda na própria sombra e o Devorador apaga a lanterna, em vez de ficar transparentes
+      if (hidden && !sunk && !dune) c.globalAlpha = .28; else if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
       c.globalAlpha *= 1; petDisc(c, '#00000033', Math.round(x), Math.round(y), boss ? 10 : 5, 1);
       if (boss) {  // o chefão do lugar: maior, com a fase pela vida e o ataque
         const ab = (rp.boss_log || []).find(b => b[2] === m.id && time >= b[0] - .3 && time < b[0] + .4), atk = ab ? (time < ab[0] ? 1 : 2) : 0;  // o ataque: 1 antes da hora (a antecipação), 2 depois
-        const cv = petBossCv(m.kind, 1, (tick >> 1) % 2, petBossPhase(left), dir < 0 ? -1 : 1, atk, flash, tick, m.element);
+        const cv = petBossCv(m.kind, 1, (tick >> 1) % 2, petBossPhase(left), dir < 0 ? -1 : 1, dune ? 3 : atk, flash, tick, m.element);
         if (sunk) petSombraSink(c, cv, Math.round(x), Math.round(y) + 1, petSombraSunk(m.hide, time), dir, tick);
+        else if (dune) petDevoradorHide(c, cv, x, y + 1, petSombraSunk(m.hide, time), tick);
         else {
           c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3);
           PET_BOSS_LIVE[m.kind]?.(c, Math.round(x), Math.round(y) + 1, 1, (tick >> 1) % 2, petBossPhase(left), atk, dir < 0 ? -1 : 1, tick);
         }
-        if (hidden && !sunk) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
+        if (hidden && !sunk && !dune) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
         const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
         const seal = m.immune && rise >= 1 ? petSeal(m.kind, m.immune, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;
@@ -6649,14 +6914,14 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     things.push({ y: 996, draw: () => {
       if (skill === 'pisao' && !own) { c.globalAlpha = 1 - q; for (let a = 0; a < 32; a++) { const ang = a / 32 * Math.PI * 2, r = 4 + q * (bid ? 30 : 60); petPx(c, '#e8dcc0', sx + Math.cos(ang) * r, (bid ? sy + 18 : 80) + Math.sin(ang) * r * .35); } c.globalAlpha = 1; }
       if (skill === 'divide') petGosmaSplit(c, D, way, W, bt, bid, time);  // a bolsa estoura e as crias voam (a Gosmatriz)
-      if (skill === 'come' && bid && byIdB.get(bid)?.kind === 'sombra') { if (q >= 0) petSombraComeAt(c, D, way, byIdB.get(bid), bt, q, tick); }  // a mão da sombra puxa o brilho de quem caiu
+      if (skill === 'come' && bid && ['sombra', 'devoradorrei'].includes(byIdB.get(bid)?.kind)) { if (q >= 0) petSombraComeAt(c, D, way, byIdB.get(bid), bt, q, tick); }  // a mão da sombra puxa o brilho de quem caiu
       else if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
       if (skill === 'arrancada' && bid && q >= 0 && q < .6) {  // a arrancada: os rastros dele ao longo do salto e, a Ave-trovão, o raio que fica no caminho; o Grifo, as linhas de vento e as penas
         const m = byIdB.get(bid), [x0, y0, d0] = petAlong(way(m), Math.min(petTrack(m, bt), 100)), [x1, y1] = petAlong(way(m), Math.min(petTrack(m, bt + .1), 100));
         const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp));
         (m.kind === 'grifo' ? petGrifoDash : petAveDash)(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
       }
-      if (skill === 'some' && !bid && q >= 0 && q < .8) { if (S.pet?.pet?.scene?.boss?.key === 'sombra') petSombraDark(c, W, q, tick); else { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; } }  // a luz apaga (a Sombra Faminta: só os olhos dela no escuro)
+      if (skill === 'some' && !bid && q >= 0 && q < .8) { if (S.pet?.pet?.scene?.boss?.key === 'sombra') petSombraDark(c, W, q, tick); else if (S.pet?.pet?.scene?.boss?.key === 'devoradorrei') petDevoradorDark(c, W, q, tick); else { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; } }  // a luz apaga (a Sombra Faminta: só os olhos dela no escuro)
       if (skill === 'raiz' && !bid && q >= 0 && q < .8 && S.pet?.pet?.scene?.boss?.key === 'ent') petEntRaiz(c, W, rp, way, time, q, tick);  // a bengala cravada e a seiva correndo pelo chão
       else if (skill === 'raiz' && !bid && q < .8) for (const m of rp.tracks) { if (time < m.keys[0][0] || time > m.end) continue; const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)); petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round(q * 6), '#7cf09a'); }
       for (const i of hit || []) {
@@ -6675,7 +6940,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       && (b[2] ? byIdB.get(b[2])?.kind : S.pet?.pet?.scene?.boss?.key) === 'dragao');  // o sopro do Dragão de Brasa: chamuscado, ele solta fumaça em vez das estrelas
     const stung = kind === 'stun' && (rp.boss_log || []).some(b => b[1] === 'sopro' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot)
       && (b[2] ? byIdB.get(b[2])?.kind : S.pet?.pet?.scene?.boss?.key) === 'escorpiao');  // o ferrão do Escorpião-rei: picado, as bolhas de veneno (depois que o esguicho chega)
-    const dark = kind === 'blind' && S.pet?.pet?.scene?.boss?.key === 'sombra' && (rp.boss_log || []).some(b => b[1] === 'some' && !b[2] && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // a luz que a Sombra Faminta apagou: a sombra sobre os olhos
+    const dark = kind === 'blind' && ['sombra', 'devoradorrei'].includes(S.pet?.pet?.scene?.boss?.key) && (rp.boss_log || []).some(b => b[1] === 'some' && !b[2] && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // a luz que a Sombra Faminta apagou: a sombra sobre os olhos
     things.push({ y: 995, draw: () => {
       const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
       if (burnt) for (let i = 0; i < 3; i++) {
@@ -6807,7 +7072,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
-const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5, escorpiao: .54, grifo: .5 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5, escorpiao: .54, grifo: .5, devoradorrei: .5 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
@@ -9267,17 +9532,7 @@ Object.assign(PET_BOSS_ART, {
   mamute(c, x, y, z, f, o) { petMamute(c, x, y, z, f, o); },  // o Mamute de gelo (a lore em docs/bichinho-lore/chefoes/mamute-de-gelo.md)
   escorpiao(c, x, y, z, f, o) { petEscorpiao(c, x, y, z, f, o); },  // o Escorpião-rei (a lore em docs/bichinho-lore/chefoes/escorpiao-rei.md)
   grifo(c, x, y, z, f, o) { petGrifo(c, x, y, z, f, o); },  // o Grifo da tempestade (a lore em docs/bichinho-lore/chefoes/grifo-da-tempestade.md)
-  devoradorrei(c, x, y, z, f, o) {  // a boca do abismo: a massa escura cheia de olhos, os tentáculos e os dentes
-    const S = v => Math.max(1, Math.round(v * z)), D = ['#05030a', '#140c22', '#24163a', '#3a2a5a', '#5a4a8a'];
-    petDisc(c, '#00000066', x, y, S(17), S(3));
-    for (let i = -3; i <= 3; i++) { const sw = Math.round(Math.sin((f ? 1 : 0) + i) * S(2)); for (let k = 0; k < 6; k++) petPx(c, D[2], x + i * S(4) + sw * (k / 6), y - S(2) - S(k), S(2), S(1)); }
-    petBlob(c, x, y - S(13), S(15), S(11), D);
-    petPx(c, '#1a0a10', x - S(9), y - S(12), S(18), S(5) + (o.atk ? S(3) : 0));
-    for (let i = -8; i < 9; i += 2) { petTri(c, x + S(i), y - S(12), x + S(i + 1), y - S(12), x + S(i) + S(.5), y - S(10), '#efe6d5'); petTri(c, x + S(i), y - S(7) + (o.atk ? S(3) : 0), x + S(i + 1), y - S(7) + (o.atk ? S(3) : 0), x + S(i) + S(.5), y - S(9) + (o.atk ? S(3) : 0), '#efe6d5'); }
-    for (const [dx, dy, r] of [[-8, -19, 2], [0, -21, 2.6], [8, -19, 2], [-4, -16, 1.3], [5, -16, 1.3]]) {
-      petDisc(c, '#c79bf2', x + S(dx), y + S(dy), S(r), S(r)); petDisc(c, o.phase > 1 ? '#ff4a5a' : '#ffffff', x + S(dx), y + S(dy), S(r * .55), S(r * .55));
-    }
-  },
+  devoradorrei(c, x, y, z, f, o) { petDevorador(c, x, y, z, f, o); },  // o Devorador do abismo (a lore em docs/bichinho-lore/chefoes/devorador-do-abismo.md)
 });
 Object.assign(PET_TO, { pantano: 'o pântano', geleira: 'a geleira', dunas: 'as dunas', cidadela: 'a cidadela', abismo: 'o abismo' });
 Object.assign(PET_OF, { pantano: 'do Pântano', geleira: 'da Geleira', dunas: 'das Dunas', cidadela: 'da Cidadela', abismo: 'do Abismo' });

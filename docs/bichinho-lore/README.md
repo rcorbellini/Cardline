@@ -27,6 +27,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/mamute-de-gelo.md`: o Mamute de gelo, o chefão da Geleira.
 - `chefoes/escorpiao-rei.md`: o Escorpião-rei, o chefão das Dunas.
 - `chefoes/grifo-da-tempestade.md`: o Grifo da tempestade, o chefão da Cidadela do céu.
+- `chefoes/devorador-do-abismo.md`: o Devorador do abismo, o chefão do Abismo.
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 
 ## O modelo
