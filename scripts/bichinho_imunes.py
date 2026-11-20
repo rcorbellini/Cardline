@@ -6,7 +6,9 @@ do nível 1000 em diante (docs/bichinho-imunes.md).
     uv run python scripts/bichinho_imunes.py --bichinho 12 --parte 0.34 --fator 0.25
     uv run python scripts/bichinho_imunes.py --bichinho 12 --lugar pico --de 1000 --fator 0 --parte 1 --cada 0 --vida 600
 
-A proteção é medida sem mexer no jogo: o script carrega uma cópia de `petdefense` com um gancho no `hurt` (o dano que
+Desde 19/11/2026 o jogo tem o protegido de verdade (`petdefense.PROTECTED`: o próprio elemento, do 1000, na rampa). O
+script mede sem ele (como era antes) e, com `--com-regra`, com ele; o gancho daqui soma por cima. A proteção é medida
+sem mexer no jogo: o script carrega uma cópia de `petdefense` com um gancho no `hurt` (o dano que
 passa por ele vezes `--fator` quando o monstrinho tem a proteção) e marca os monstrinhos de uma leva em cada `1/--parte`
 a partir de `--de`. As proteções:
 - `golpe`: o golpe comum, o crítico, o salto do golpe, os espinhos e a ferida da Sangria;
@@ -39,7 +41,7 @@ sys.path.insert(0, str(ROOT))
 
 from cardline import pet, petgear  # noqa: E402
 
-HOOK_AT = '    def hurt(m: dict, dmg: float, i: int, kind: int) -> None:\n'
+HOOK_AT = '    def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> None:\n'
 HOOK = HOOK_AT + '''        _w = m.get("ward")
         if _w and _WARD_HIT(_w, kind, posts[i][1] if 0 <= i < len(posts) else None, m):
             dmg *= _WARD_K[0]
@@ -160,10 +162,14 @@ def main() -> None:
     p.add_argument("--amigo", type=int, action="append", default=[], help="um bichinho que ajuda nos outros postos (pode repetir)")
     p.add_argument("--gemeo", action="store_true", help="uma cópia do próprio bichinho ajuda (o amigo do mesmo elemento)")
     p.add_argument("--combo-bloqueia", action="store_true", help="o combo também para na proteção do elemento (padrão: atravessa)")
+    p.add_argument("--com-regra", action="store_true",
+                   help="mantém o protegido de verdade (petdefense.PROTECTED); sem isto, mede como era antes dele")
     p.add_argument("--protecoes", default="golpe,poder,elemento,natureza")
     a = p.parse_args()
     D._WARD_K[0] = a.fator
     D._COMBO_PASSES[0] = not a.combo_bloqueia
+    if not a.com_regra:
+        D.PROTECTED = ()
 
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row

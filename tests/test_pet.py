@@ -2136,6 +2136,33 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
 
 
+def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_combo(monkeypatch):
+    # o protegido (19/11/2026): do 1000 em diante, uns da leva não sentem o próprio elemento; o combo com um amigo passa
+    guarded = lambda place, level: [m for m in petdefense.roster(place, level) if m.get("immune")]  # noqa: E731
+    assert not guarded("pico", 999) and guarded("pico", 1000) and not guarded("forte", 1500)
+    assert all(m["immune"] == m["element"] and not m.get("boss") for m in guarded("pico", 1000))
+    share = lambda level: len(guarded("pico", level)) / len(petdefense.roster("pico", level))  # noqa: E731
+    assert share(1000) < share(1500) < share(2000)  # um em quatro, um em três, um em dois
+    before = [{k: v for k, v in m.items() if k != "immune"} for m in petdefense.roster("pico", 1000)]
+    assert before == [{k: v for k, v in m.items() if k != "immune"} for m in petdefense.roster("pico", 1000)]
+    # a rodada: três gosmas protegidas de Raio, bem devagar até a casa
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "pico"}
+    row = {"id": 1, "user_id": 1, "name": "X", "element": "raio", "seed": 1}
+    gosma = lambda t: petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 300.0, t, "raio", None) | {"immune": "raio", "speed": 1.5}  # noqa: E731
+    monkeypatch.setattr(petdefense, "roster", lambda place, level: [gosma(2.0 * k) for k in range(3)])
+    kills = lambda fighters: petdefense.simulate("pico", 1, fighters)["kills"]  # noqa: E731
+    raio = petdefense.fighter(row, state, None, T0, True, "pico")
+    assert kills([raio]) == 0  # o mesmo elemento não machuca
+    other = petdefense.fighter(row | {"element": "mare"}, state, None, T0, True, "pico")
+    assert kills([other]) > 0  # outro elemento machuca
+    friend = dict(raio, owner=False, lives=0, pet=2, rate=raio["rate"] * .7)  # um amigo de Raio, noutro ritmo (o combo pede o poder dele pela metade)
+    assert kills([raio, friend]) > 0  # dois do mesmo elemento: só o combo passa, e passa
+    monkeypatch.undo()
+    assert petdefense.roster("pico", 1000) == petdefense.roster("pico", 1000)
+    assert any(b["key"] == "protegido" for b in petdefense.bestiary(1000, "pico"))
+    assert not any(b["key"] == "protegido" for b in petdefense.bestiary(1000, "forte"))
+
+
 def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypatch):
     state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1)  # um time que segura o chefão um tempo (o forte o derruba antes de ele atacar)
     def team(place, element="rocha"):
@@ -2164,7 +2191,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     assert cuts >= 1 and len(king["tracks"]) == len(petdefense.roster("praca", 10)) + 3 * cuts
     # o chefão vale cinco vidas na casa; o bestiário diz o chefão do lugar
     assert all(tr["lives"] == petdefense.BOSS_LIVES for tr in king["tracks"] if tr["boss"])
-    assert petdefense.bestiary(10, "vulcao")[-1 - len(petdefense.MODS)] | {"text": ""} == {"key": "dragao", "label": "Dragão de Brasa", "text": "", "from": 10,
+    assert next(b for b in petdefense.bestiary(10, "vulcao") if b["key"] == "dragao") | {"text": ""} == {"key": "dragao", "label": "Dragão de Brasa", "text": "", "from": 10,
                                                                                            "seen": True, "boss": True}
     # a curandeira cura quem anda perto, menos queimando; o tatu protege os vizinhos (o poder passa)
     assert petdefense.MONSTERS["curandeira"]["heals"] > 0 and petdefense.MONSTERS["tatu"]["guards"] > 0

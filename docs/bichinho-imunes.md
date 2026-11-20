@@ -1,8 +1,11 @@
 # Os monstrinhos protegidos do nível 1000 em diante (19/11/2026)
 
+**No ar desde 19/11/2026** (a opção B, com o combo atravessando, começando no 1000; `petdefense.PROTECTED`). A decisão
+está em `docs/decisoes.md`.
+
 A proposta para o pedido do dono: "bichos com proteção que deixa eles imunes a algo, por exemplo a um elemento
 específico ou a golpe. Talvez não uma leva inteira logo de início quando aparecem, mas isso é para o nível 1000+ no
-mapa". A ideia é dele. Aqui ficam a medida, as opções e a recomendação. Nada foi implementado: o jogo ainda não mudou.
+mapa". A ideia é dele. Aqui ficam a medida, as opções e a recomendação.
 
 A régua: `uv run python scripts/bichinho_imunes.py` (lê o banco só para ler e mede sem mexer no jogo, com um gancho
 numa cópia de `petdefense`).

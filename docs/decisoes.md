@@ -2771,3 +2771,33 @@ fixo... quero duelos dinâmicos". Ele escolheu a opção A (a rodada sozinha, co
   depois de ver a primeira versão no ar; e o desenho da areia fechando e da aliança desfeita (hoje é a frase de baixo e a
   cor de cada um), com o agente `bichinho-arte`.
 
+
+## Os monstrinhos protegidos do nível 1000 (19/11/2026, ideia do dono)
+
+- **O pedido:** "bichos com proteção que deixa eles imunes a algo, por exemplo a um elemento ou a golpe", do nível 1000
+  em diante e não uma leva inteira de começo. Na segunda conversa: "imune a todos os poderes não é algo legal; o motivo
+  de ser imune a um elemento é precisar de ajuda de alguém, aí sai golpe combinado que deveria dar para passar".
+- **A regra** (`petdefense.PROTECTED`): do nível 1000, um monstrinho em quatro de cada leva não sente o próprio
+  elemento; do 1500, um em três; do 2000, um em dois. O golpe, o poder e os efeitos de quem tem o elemento dele não pegam;
+  o combo (e o raio que salta do combo) atravessa. Não vem no chefão nem no Forte (no cristal, ele morderia até o fim).
+  Marcar o protegido não gasta sorteio: os níveis abaixo do 1000 ficam iguais.
+- **Por que o elemento e não o golpe ou o poder:** no topo, o muro anda no logaritmo da força e é um penhasco. A proteção
+  que só divide o dano vale no máximo uns 19 níveis, e a imunidade a golpe ou a poder custava de 0 a 47, porque o outro
+  canal mata sozinho. Só a imunidade ao próprio elemento muda o jogo (`docs/bichinho-imunes.md`).
+- **Medido** (`scripts/bichinho_muro.py` e `scripts/bichinho_imunes.py --com-regra`, o #12, raio, no Pico):
+
+  | | Antes | Depois |
+  |---|---:|---:|
+  | Sozinho | 1.752 | 1.534 |
+  | Sozinho, com o triplo de vida (mais vidas na casa) | 1.752 | 1.752 |
+  | Com um amigo do mesmo elemento (só o combo passa) | 1.774 | 1.759 |
+  | Com um amigo de outro elemento (#14, nível 103) | 1.777 | 1.773 |
+
+  O #72 (brasa, no Pico) não muda: quem defende fora do elemento do lugar não sente a regra.
+- **O que muda para quem joga:** quem defende em casa no topo perde uma vida por protegido que passa. A resposta é chamar
+  alguém para o lugar, ou ter mais vida, ou defender num lugar de outro elemento. Sozinho ainda dá para passar com muita
+  vida: o social continua leve.
+- **O #12 do administrador** estava no 1.603: segura esse nível e continua com o saque de segurar, mas só sobe com ajuda,
+  vida ou outro lugar. Os recordes não mudam.
+- **Para depois:** o selo do protegido no desenho e o golpe que não pega, com o agente `bichinho-arte` (hoje o acerto
+  aparece sem número); conferir em uma semana se alguém no topo passou a defender com amigo.

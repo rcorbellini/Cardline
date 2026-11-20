@@ -206,6 +206,12 @@ MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que m
     "esquivo": {"label": "esquivo", "from": 200, "dodge": .15},
     "furioso": {"label": "furioso", "from": 300, "fly": True},
 }
+# o protegido (19/11/2026, a ideia do dono): do nível 1000 em diante, um monstrinho a cada tantos de cada leva não sente o
+# próprio elemento. O golpe, o poder e os efeitos de quem tem o elemento dele não pegam; o combo atravessa ("o motivo de
+# ser imune a um elemento é precisar de ajuda de alguém"). Sozinho em casa, ele passa e tira uma vida: a resposta é um
+# amigo no lugar (o combo, ou o golpe de outro elemento), mais vida ou outro lugar. No Forte não vem (no cristal, ele
+# morderia até o fim). A medida: scripts/bichinho_imunes.py e docs/bichinho-imunes.md
+PROTECTED = ((2000, 2), (1500, 3), (1000, 4))  # a partir de que nível (o que a pessoa vê), um a cada quantos da leva
 
 
 def _iso(ts: float) -> str:
@@ -232,6 +238,7 @@ def roster(place: str, level: int) -> list[dict]:
     base = hp_at(level)
     out, t = [], 0.0
     weights = WAVES.get(place)
+    guard = next((n for lv, n in PROTECTED if shown >= lv), 0) if place not in FORTS else 0
     for _ in range(waves):
         if weights:  # a mistura de cada lugar puxa para os tipos de lá
             pool, mix = list(kinds), []
@@ -244,6 +251,8 @@ def roster(place: str, level: int) -> list[dict]:
         mod = rng.choice(mods) if mods and rng.random() < min(.7, .2 + level / 500) else None
         for i in range(per):
             one = _monster(mix[i % len(mix)], MONSTERS[mix[i % len(mix)]], base, t, home if home and rng.random() < .7 else rng.choice(pet.WHEEL), mod)
+            if guard and i % guard == guard - 1:  # o protegido: não sente o próprio elemento (não gasta sorteio: os níveis abaixo ficam iguais)
+                one["immune"] = one["element"]
             out.append(one | {"species": species(place, one["kind"])})
             t += gap
         t += 3.0
@@ -572,7 +581,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             m["fx"].append([round(t, 1), round(until, 1), kind])
 
-    def hurt(m: dict, dmg: float, i: int, kind: int) -> None:
+    def shielded(m: dict, i: int) -> bool:
+        """O protegido não sente quem tem o elemento dele (o combo passa: quem chama checa)."""
+        return bool(m.get("immune")) and 0 <= i < len(posts) and posts[i][1]["element"] == m["immune"]
+
+    def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> None:
+        if kind != 5 and not through and shielded(m, i):  # o protegido: o golpe não pega (a página mostra o acerto sem dano)
+            dmg, kind = 0.0, 10
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
         if lair and 0 <= i < len(posts):
@@ -607,7 +622,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             m["keys"].append([round(t + .1, 1), round(x, 1)])
         m["x"] = x
 
-    def chain(n: int, start: dict, dmg: float, i: int) -> list[int]:
+    def chain(n: int, start: dict, dmg: float, i: int, through: bool = False) -> list[int]:
         """O raio que salta: do alvo para o mais perto que ainda não levou, até `n` vezes."""
         done, at = [start["id"]], start
         for _ in range(n):
@@ -616,11 +631,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 break
             at = min(near, key=lambda m: (mdist(m, at), m["id"]))
             done.append(at["id"])
-            hurt(at, dmg, i, 2)
+            hurt(at, dmg, i, 2, through)
         return done
 
-    def affect(m: dict, fx: dict, base: float, i: int, k: float = 1.0) -> None:
-        """O efeito num monstrinho. `k` estica o tempo (o elemento forte dura mais; o poder, mais ainda)."""
+    def affect(m: dict, fx: dict, base: float, i: int, k: float = 1.0, through: bool = False) -> None:
+        """O efeito num monstrinho. `k` estica o tempo (o elemento forte dura mais; o poder, mais ainda). O protegido não
+        sente o efeito de quem tem o elemento dele, menos o do combo (`through`)."""
+        if not through and shielded(m, i):
+            return
         if "burn" in fx and not m.get("fireproof"):
             mark(m, "burn", t + fx["burn"][0] * k, base * fx["burn"][1], i)
         if "slow" in fx and not m["fly"]:
@@ -640,7 +658,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         center = target["x"]
         for m in [m for m in active if m["hp"] > 0 and mdist(m, target) <= radius]:
             k = (_edge(src, m) if src else 1.0) * long
-            affect(m, fx, base, i, k)
+            affect(m, fx, base, i, k, src is None)  # sem `src` é o combo, que atravessa o protegido
+            if src is not None and shielded(m, i):
+                continue
             if "push" in fx:
                 jump(m, max(0.0, m["x"] - fx["push"] * k))
             if fx.get("pull"):
@@ -678,7 +698,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         for m in active:
             if m["hp"] > 0 and mdist(m, target) <= petpower.COMBO_RADIUS:
                 hurt(m, boom, group[0], 5)
-        hops = chain(fx.pop("chain", 0), target, total * CHAIN_K * .5, group[0])
+        hops = chain(fx.pop("chain", 0), target, total * CHAIN_K * .5, group[0], True)
         effects(fx, target, petpower.COMBO_RADIUS, total * .5, group[0])
         made[c["key"]] += 1
         burst[0] += boom
@@ -821,7 +841,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
             dmg = f["dmg"] * _edge(f, target) * (1 - armor * (CRIT_PIERCE if crit else 1)) * (2 + f.get("critdmg", 0.0) if crit else 1)  # o crítico acha a fresta e o Golpe letal bate mais
             hurt(target, dmg, i, 1 if crit else 0)
-            if f.get("bleed") and target["hp"] > 0:  # a Sangria: a ferida do golpe comum sangra em três segundos (o fogo não precisa)
+            if f.get("bleed") and target["hp"] > 0 and not shielded(target, i):  # a Sangria: a ferida do golpe comum sangra em três segundos (o fogo não precisa)
                 mark(target, "bleed", t + BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
             if f.get("double") and target["hp"] > 0 and rng.random() < f["double"]:  # o Golpe duplo
                 hurt(target, dmg, i, 1 if crit else 0)
@@ -868,7 +888,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
-                          "hp": round(m["max"], 1),
+                          "hp": round(m["max"], 1), "immune": m.get("immune"),
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"],
                           "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")),
                           "lane": m["lane"]}
@@ -1332,11 +1352,16 @@ def bestiary(level: int, place: str = "praca") -> list[dict]:
                 "from": 10, "seen": level >= 10, "boss": True})
     out += [{"key": k, "label": f"Leva {m['label']}", "text": _MOD_TEXT[k], "from": m["from"], "seen": level >= m["from"], "mod": True}
             for k, m in MODS.items()]
+    if place not in FORTS:
+        start = PROTECTED[-1][0]
+        out.append({"key": "protegido", "label": "Leva protegida", "text": _MOD_TEXT["protegido"], "from": start,
+                    "seen": level >= start, "mod": True})
     return out
 
 
 _MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.", "gigante": "O dobro de vida, mais devagar.",
-             "esquivo": "Desvia mais.", "furioso": "Nada a deixa lenta."}
+             "esquivo": "Desvia mais.", "furioso": "Nada a deixa lenta.",
+             "protegido": "Uns não sentem o próprio elemento; o combo com um amigo passa."}
 
 
 def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:

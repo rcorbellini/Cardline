@@ -133,7 +133,7 @@ não resolvem.
    campo e o kit da defesa (`petdefense.kit`); os monstrinhos de cada lugar têm o corpo de lá e o jeito de agir do tipo
    (`SPECIES`).
 4. **Estender.** Um parâmetro, um grau ou uma variação numa mecânica que já existe. Exemplos: os jeitos das levas
-   (veloz, blindado, gigante), a mecânica da semana do covil, os tipos de mapa, os níveis das barracas.
+   (veloz, blindado, gigante; o protegido do 1000, que trouxe o "Imune" do covil para a defesa), a mecânica da semana do covil, os tipos de mapa, os níveis das barracas.
 5. **Criar.** Só quando os quatro degraus não resolvem. A proposta traz:
    - por que cada degrau de baixo não serve;
    - a família onde entra e o que ela aposenta, junta ou simplifica (o orçamento de complexidade: entra uma, sai ou
@@ -243,13 +243,14 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.
-- **O penhasco do muro e os monstrinhos protegidos** (19/11/2026): no topo, o dano cresce com o item no ritmo da vida
-  dos monstrinhos, e o muro é um penhasco (o #12 passa tudo até o 1.751 e deixa 23 passarem no 1.752). Proteção que só
-  divide o dano vale no máximo uns 19 níveis, e a imunidade a golpe ou a poder custa de 0 a 47 (o outro canal mata
-  sozinho). A proposta (o jeito "protegido", imune ao próprio elemento, do 1000 em diante, com as vidas da casa como
-  resposta) está em `docs/bichinho-imunes.md` e espera o dono. A ideia é dele, e a regra do combo também (19/11: a
-  imunidade existe para pedir ajuda, e o combo atravessa; "imune a todos os poderes não é algo legal"). Com qualquer
-  amigo no lugar, o muro do #12 perde de 4 a 15 níveis; sozinho, 218.
+- **O penhasco do muro** (19/11/2026): no topo, o dano cresce com o item no ritmo da vida dos monstrinhos, e o muro é
+  um penhasco (o #12 passava tudo até o 1.751 e deixava 23 passarem no 1.752). Proteção que só divide o dano vale no
+  máximo uns 19 níveis. O protegido (abaixo) não alisa o penhasco: cria um segundo muro, o das vidas. Alisar o primeiro
+  é outra conversa.
+- **O protegido está no ar** (19/11/2026, a ideia é do dono, e a regra do combo também): do 1000 em diante, uns da leva
+  não sentem o próprio elemento, e o combo atravessa (`petdefense.PROTECTED`, `docs/bichinho-imunes.md`). **Conferir em
+  26/11:** se as contas do topo passaram a defender com amigo, ter mais vida ou trocar de lugar; e o selo no desenho, com
+  o agente `bichinho-arte`.
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
   se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
 - **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,
