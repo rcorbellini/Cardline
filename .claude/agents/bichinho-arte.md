@@ -37,6 +37,8 @@ tom, os testes, o commit, a publicação e a segurança).
    bichinho-progressao). Antes de uma mudança grande no `app.js` ou no `petart.py`, veja se há trabalho aberto no mesmo
    trecho. Trabalhe num worktree seu quando a mudança for longa. A produção serve o `cardline/web` direto da pasta
    principal: o que você salva ali vai para o ar na hora.
+5. **A sugestão da caixa do rancho que pede arte** segue `docs/bichinho-sugestoes/README.md`: a parte visual é sua, e a
+   mecânica por trás dela passa antes pelo `bichinho-design`, que diz o que a tela precisa mostrar e por quê.
 
 ## As dez capacidades
 

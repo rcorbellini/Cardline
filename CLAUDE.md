@@ -105,7 +105,10 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
   - A caixa de sugestões do rancho (`ideas.py`, tabelas `ideas` e `idea_votes`): quem joga manda ideias, vota gostei ou não
     gostei, e a equipe responde com a decisão (`PATCH /api/ideas/{id}`, só o administrador). A tela fica no rancho, em `app.js`
-    (`ideasHtml`).
+    (`ideasHtml`). **Cada sugestão segue `docs/bichinho-sugestoes/README.md`** (pedido do dono, 20/11/2026): a triagem, a
+    medida nos pontos sensíveis (a economia, o começo, o meio e o fim, a arena, os chefões, a defesa, as builds), a proposta
+    com o dono e o status trocado a cada passo, com resposta (`scripts/sugestoes.py`). Mecânica vai ao `bichinho-design`,
+    arte ao `bichinho-arte`, e "Vamos fazer" não quer dizer fazer exatamente o que foi pedido.
   - **Mecânica nova no bichinho passa antes pelo agente `bichinho-design`.** Isso vale para sistema, recurso, moeda, loja,
     chefão, sorteio, coleção ou regra, e também para mexer em números de equilíbrio. Ele sobe a escada do
     reaproveitamento (`docs/bichinho-mecanicas.md`: ajustar → ligar → recontextualizar → estender → criar) e mede antes
@@ -210,6 +213,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
 - `docs/bichinho-mecanicas.md`: o mapa das mecânicas do bichinho (os sistemas, os recursos, as famílias, a escada do
   reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
+- `docs/bichinho-sugestoes/`: como se analisa cada sugestão da caixa do rancho (o processo e o registro, no `README.md`)
+  e a análise de cada uma.
 - `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
   conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
 - `docs/bichinho-lore/`: a lore de cada coisa do bichinho que tem nome (o bichinho, os lugares, os chefões, os

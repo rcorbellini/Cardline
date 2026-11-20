@@ -213,6 +213,7 @@ Para não repetir:
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
 | O pó de forja: o que entra (o covil, o desmanche) e o que o elevar, o refino e o refazer tiram | `uv run python scripts/bichinho_po.py [--passo 10] [--raridade lendario]` |
 | O dano de cada canal (golpe, poder, fogo) e o muro com monstrinhos protegidos (golpe, poder, o próprio elemento; a parte da leva, a rampa, a vida) | `uv run python scripts/bichinho_imunes.py [--de 1000 --fator 0 --cada 0 --vida 600]` |
+| A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
 `docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
@@ -271,6 +272,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Decisão nova do dono:** entra nas travas (seção 6), com a data e a frase dele.
 - **O que foi desfeito:** entra nas voltas (seção 7).
 - **Os números do topo:** são recontados com `scripts/bichinho_alavancas.py` sem argumentos.
+- **A sugestão da caixa do rancho:** segue `docs/bichinho-sugestoes/README.md`. A análise fica em
+  `docs/bichinho-sugestoes/`, e o que ela achar de lacuna entra na seção 9.
 
 ## As fontes
 
