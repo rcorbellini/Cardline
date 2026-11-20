@@ -213,7 +213,11 @@ REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 15, 5, 10
 REFINE_K, REFINE_STAT = .08, .05  # o poder vezes 1,08 e os bônus 5% a mais, a cada +
 REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
 BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedra)
-PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó que o desmanche dá (vezes 1 + o refino)
+PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó que o desmanche dá, pela raridade
+# o desmanche do item refinado devolve só esta parte do pó que o refino gastou (19/11/2026). Antes dava o PO vezes (1 + o
+# refino), mais que o refino custava: o lendário ia ao +1 por 15 de pó e desmontava com 50 a mais, e refinar para
+# desmontar rendia pó (o dono: "refinar um item faz valer mais a pena que vender sem refinar")
+REFINE_REFUND = .5
 PO_COST = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 15}  # o pó que cada + pede (vezes o + de destino)
 MATS = {"po": "pó de forja", "pedra": "pedra de proteção", "nectar": "néctar dourado", "cristal": "cristal de memória"}  # o que a conta guarda (o néctar e o cristal desde 17/11/2026)
 MATCH = 1.15  # o item do mesmo elemento do bichinho
@@ -240,11 +244,13 @@ FUEL = ("comum", "incomum", "raro")
 # (scripts/bichinho_po.py)
 ELEVATE_STEP = 20
 # o pó do elevar também cresce com o nível de chegada (19/11/2026, o dono: o aumento do pó "não refletiu", e o salto curto de
-# 100 a 160 níveis seguia custando 30 a 40 de pó, 2% do que quem joga guarda). O salto vira vezes (1 + destino ÷ 400), até
-# ELEVATE_MAX_MULT: o item de 600 em diante paga 2,5 vezes. O teto serve para o item perto do teto do nível
-# do bichinho não custar mais que o covil dá (scripts/bichinho_po.py)
+# 100 a 160 níveis seguia custando 30 a 40 de pó, 2% do que quem joga guarda). O salto vira vezes (1 + destino ÷ 400).
+# Até a noite de 19/11 o peso parava em 2,5 (do nível 600 em diante), e o dono achou barato de novo: o épico subia do
+# 1.490 ao 1.560 (o poder vezes 59) por 80 de pó, 4% do que ele guardava. Sem o teto, o peso segue o nível: no 1.560 é
+# 4,9, e acompanhar o teto com as seis peças passa do que o covil dá, então se escolhe quais elevar (scripts/bichinho_po.py)
 ELEVATE_SCALE = 400
-ELEVATE_MAX_MULT = 2.5
+# as moedas do elevar (19/11/2026): o que o ferreiro cobraria a mais pelo item no nível de chegada (`price`). Antes eram
+# 40 + 2 por nível, 420 moedas para o salto de 70 níveis do épico, meio por cento das 87 mil que o dono guardava
 
 
 def _iso(ts: float) -> str:
@@ -500,8 +506,10 @@ def scrap_value(item) -> int:
 
 
 def scrap_po(item) -> int:
-    """O pó de forja de desmontar um item: pela raridade, e mais no item refinado."""
-    return PO[item["rarity"]] * (1 + refine_of(item))
+    """O pó de forja de desmontar um item: pela raridade, e a metade do pó que o refino dele gastou (refinar para
+    desmontar nunca rende)."""
+    n = refine_of(item)
+    return PO[item["rarity"]] + int(REFINE_REFUND * PO_COST[item["rarity"]] * n * (n + 1) / 2)
 
 
 def refine_info(item) -> dict | None:
@@ -564,7 +572,7 @@ def cube_info(con: sqlite3.Connection, user_id: int, item) -> dict | None:
 
 def elevate_po(rarity: str, gain: int, to: int) -> int:
     """O pó de elevar `gain` níveis até o nível `to`: o PO_COST a cada ELEVATE_STEP ganhos, vezes o peso do nível de chegada."""
-    mult = min(1 + max(0, to) / ELEVATE_SCALE, ELEVATE_MAX_MULT)
+    mult = 1 + max(0, to) / ELEVATE_SCALE
     return round(PO_COST[rarity] * max(1, math.ceil(gain / ELEVATE_STEP)) * mult)
 
 
@@ -573,7 +581,8 @@ def elevate_info(item, fuel_item) -> dict:
     gain = fuel_item["level"] - item["level"]
     mult = RARITIES[item["rarity"]]["power"]
     return {"fuel": fuel_item["id"], "fuel_name": name(fuel_item), "fuel_rarity": fuel_item["rarity"], "to": fuel_item["level"], "gain": gain,
-            "po": elevate_po(item["rarity"], gain, fuel_item["level"]), "coins": round((40 + 2 * gain) * mult)}
+            "po": elevate_po(item["rarity"], gain, fuel_item["level"]),
+            "coins": round(40 * mult + price({"level": fuel_item["level"], "rarity": item["rarity"]}) - price(item))}
 
 
 def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:

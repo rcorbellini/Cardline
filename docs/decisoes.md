@@ -2686,6 +2686,36 @@ e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso"
   de covil); acompanhar o teto: 360 por dia (o extremo, de quem vence todo o covil). Recusado o 3 de teto (432 por dia,
   84% do covil por dia: o refino ficaria sem pó). Conferir na rodada de 26/11 se o pó ainda sobra.
 
+- **Terceira dose (19/11/2026, à noite):** "continua barato subir lvl de item em pó e moeda". O épico do dono subia do
+  1.490 ao 1.560 (o poder vezes 59) por 80 de pó (4% dos 1.842 que ele guardava) e 420 moedas (0,5% das 87.657). O peso
+  de 2,5 travava do nível 600 em diante, e o dono já está no 1.560. **O degrau:** ajustar um número e ligar o que existe.
+  - O pó: o peso do nível de chegada perdeu o teto (`ELEVATE_MAX_MULT` saiu): no 1.560 é 4,9. O mesmo salto: 80 → 157 de
+    pó; o lendário do 1.250 ao 1.560: 600 → 1.176.
+  - As moedas: o que o ferreiro cobraria a mais pelo item no nível de chegada (`petgear.price`), mais a base. O mesmo
+    salto: 420 → 2.752 moedas.
+  - O efeito: acompanhar o teto com as seis épicas passa a pedir ~700 de pó por dia, mais que o covil dá (~514). Ninguém
+    mantém as seis no teto: escolhe as que importam. Era o que a segunda dose recusou (o 3 de teto); o dono pediu mais
+    caro de novo. Se o refino ficar sem pó, o ajuste é o `ELEVATE_SCALE` (400 → 600 deixa no 1.560 o peso 3,6).
+
+## Refinar para desmontar não rende pó (19/11/2026, pedido do dono)
+
+- **O problema:** "refinar um item faz valer mais a pena que vender sem refinar". O desmanche dava o `PO` da raridade vezes
+  (1 + o refino), e o refino custa o `PO_COST` vezes o + de destino. Do +1 ao +5 nunca falha, então o lendário ia ao +1
+  por 15 de pó e desmontava com 50 a mais; o épico, +2 por 24, com 40 a mais. Era uma torneira de pó escondida.
+- **O degrau:** ajustar um número. O desmanche devolve a base da raridade e a metade do pó que o refino gastou
+  (`petgear.REFINE_REFUND`). Refinar e desmontar sempre perde metade; quem refinou e mudou de ideia recebe metade de volta.
+- **Antes e depois (o pó do desmanche):** épico +1: 40 → 24; épico +5: 120 → 80; épico +10: 220 → 240; lendário +3:
+  200 → 95; lendário +10: 550 → 462. O item sem refino não muda.
+- **Quem já joga:** nada a converter; o item refinado que está no baú desmonta pela regra nova.
+
+## Desmontar vários de uma vez (19/11/2026, pedido do dono)
+
+- "Precisamos de uma forma de desfazer em lote, podendo selecionar vários e fazer de vez." O baú ganhou o **Desmontar
+  vários**: marca os itens (com o atalho dos comuns e incomuns do filtro aberto), vê o pó e as moedas somados e confirma
+  uma vez. É o desmanche de sempre, um por um, na mesma ação (`desmontar` com os ids separados por vírgula). O que está em
+  uso e a relíquia ficam de fora; se um deles vier na lista, o lote todo é recusado.
+- **O degrau:** ligar o que existe. Nenhum recurso novo; só o atalho.
+
 ## A rodada da arena: o campeão e as alianças que mudam (19/11/2026, pedido do dono)
 
 O dono: "quando coloco dois personagens na arena, eu esperava que uma luta se iniciasse... várias pessoas podem entrar na

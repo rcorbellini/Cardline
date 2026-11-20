@@ -3132,11 +3132,27 @@ def test_elevate_costs_dust_by_the_levels_it_gains():
     assert petgear.elevate_info(legend, big)["po"] > many  # o lendário custa mais
 
 def test_elevate_dust_weighs_the_destination_level():
-    """O mesmo salto custa mais no nível alto (19/11/2026): 100 níveis até o 200 e até o 800 não valem o mesmo, e o peso
-    para de crescer no teto (ELEVATE_MAX_MULT)."""
+    """O mesmo salto custa mais no nível alto (19/11/2026): 100 níveis até o 200, o 800 e o 5.000 não valem o mesmo, sem
+    teto no peso (o épico do 1.490 ao 1.560 custava 80 de pó, e o dono achou barato). As moedas seguem o preço do
+    ferreiro: o item mais alto pede mais."""
     low, high, top = (petgear.elevate_po("epico", 100, t) for t in (200, 800, 5000))
-    assert low < high and high == top
-    assert top == round(petgear.PO_COST["epico"] * 5 * petgear.ELEVATE_MAX_MULT)
+    assert low < high < top
+    item = {"rarity": "epico", "level": 1490}
+    near, far = ({"id": 9, "level": lv, "rarity": "raro", "kind": "elmo", "shape": 0, "element": None, "seed": 1} for lv in (1500, 1560))
+    a, b = (petgear.elevate_info(item | {"kind": "elmo"}, f) for f in (near, far))
+    assert b["coins"] > a["coins"] >= petgear.price({"level": 1500, "rarity": "epico"}) - petgear.price(item)
+
+
+def test_refining_to_scrap_never_pays_back_the_dust():
+    """Refinar e desmontar não rende pó (19/11/2026): o desmanche devolve só uma parte do pó que o refino gastou. Antes,
+    o lendário ia ao +1 por 15 de pó e desmontava com 50 a mais."""
+    for rarity in petgear.ORDER:
+        spent = 0
+        for n in range(1, petgear.REFINE_MAX + 1):
+            spent += petgear.PO_COST[rarity] * n
+            gained = petgear.scrap_po({"rarity": rarity, "refine": n}) - petgear.scrap_po({"rarity": rarity, "refine": 0})
+            assert 0 <= gained < spent
+        assert petgear.scrap_po({"rarity": rarity, "refine": 10}) > petgear.scrap_po({"rarity": rarity, "refine": 0})
 
 
 def test_each_place_is_the_source_of_one_kind_of_gear():

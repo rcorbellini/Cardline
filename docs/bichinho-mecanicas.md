@@ -80,7 +80,7 @@ lugar para o próximo problema aparecer.
 | A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 30 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
-| O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
+| O equipamento | veste, refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina (2.000 moedas, desde 19/11; eram 80), põe os itens, escolhe os moradores (que andam pela cena da casa) | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch`, `pet._residents_scene` |
 | O estilo | compra | moedas | só o visual | `petlook` |
@@ -245,6 +245,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,
   dão 3.600 de pó por semana a quem vence até o grau V. O elevar ficou mais caro (`petgear.ELEVATE_STEP`, e o peso do nível de chegada, `ELEVATE_SCALE`); se o pó
   ainda sobrar, a próxima dose é o prêmio do covil (`petlair.prize`), não um ralo novo.
+  Em 19/11 à noite o elevar ficou mais caro de novo: o peso do nível de chegada sem teto (no 1.560, 4,9) e as moedas
+  pelo preço do ferreiro (`petgear.price`). Acompanhar o teto com as seis épicas passa do covil: escolhe-se quais
+  elevar. E fechou-se uma torneira escondida: o desmanche do item refinado dava mais pó que o refino custava; agora
+  devolve a metade do pó do refino (`petgear.REFINE_REFUND`).
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
