@@ -2153,6 +2153,8 @@ def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_com
     kills = lambda fighters: petdefense.simulate("pico", 1, fighters)["kills"]  # noqa: E731
     raio = petdefense.fighter(row, state, None, T0, True, "pico")
     assert kills([raio]) == 0  # o mesmo elemento não machuca
+    blocked = [sh for sh in petdefense.simulate("pico", 1, [raio], record=True)["shots"] if sh[4] == 10]
+    assert blocked and all(sh[3] == 0 and sh[5] in (0, 1, 2, 6, 9) for sh in blocked)  # o acerto segurado diz o tipo (a página desenha o golpe batendo na bolha)
     other = petdefense.fighter(row | {"element": "mare"}, state, None, T0, True, "pico")
     assert kills([other]) > 0  # outro elemento machuca
     friend = dict(raio, owner=False, lives=0, pet=2, rate=raio["rate"] * .7)  # um amigo de Raio, noutro ritmo (o combo pede o poder dele pela metade)

@@ -566,6 +566,23 @@ marcada como **proposta**.
   (inteira, de uma vez).
 - **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
   ficam como estão (`petBossCv`). Antes, o clarão de todo chefão virava uma mancha branca no chão.
+- **O protegido e a bolha** (19/11/2026, a regra do nível 1000 em `docs/bichinho-imunes.md`): o monstrinho que não
+  sente o próprio elemento anda dentro de uma bolha na cor do elemento a que ele é imune (`petSeal`, `PET_EL[m.immune]`).
+  Ela abraça o corpo inteiro (a caixa dos pixels do monstrinho, mais 2 px), com o miolo clarinho atrás dele (22%), o anel
+  na frente com a luz de cima e da esquerda, o brilho de 2 px em cima à esquerda e a borda escura (`k[0]`) só na metade
+  de baixo e da direita, que é o que a deixa ler no chão de neve do Pico. Ela não pode lembrar a casca do blindado (a
+  placa cinza em cima), o pisca do esquivo nem os efeitos de status (que ficam em cima da cabeça): por isso é o corpo
+  todo dentro de uma forma, e não uma marca. Um brilho corre pelo alto do anel a cada 4 s (parado com "reduzir
+  movimento"). Pintada uma vez por espécie, elemento, jeito e lado, como o monstrinho. Testamos o contorno do recorte
+  (some na neve com o raio e a rocha; o duplo parece "selecionado") e o anel tracejado (parece frágil): a bolha cheia
+  com a borda escura venceu.
+- **O golpe que não pega (o acerto de `flag` 10):** o golpe comum voa como sempre e, no lugar do acerto, bate na bolha
+  no lado virado para quem atirou: o anel acende (branco em cima, a borda escura em volta) por 0,2 s, a estrela de
+  quatro pontas com a borda escura do elemento e o miolo branco fica 0,3 s, e três faíscas espirram para fora caindo um
+  pouco (`petSealTink`). Sem número e sem o clarão branco do corpo (ele não apanhou). O poder, a faísca que salta e o
+  espinho não voam: só batem. O servidor manda o tipo do acerto segurado na sexta posição do tiro. Com "reduzir
+  movimento", fica a estrela, sem as faíscas. O erro (`flag` 3) continua o sopro branco em cima: um é "não acertou",
+  o outro é "acertou e não pegou".
 - **O que entra ou sai sem esticar o pixel:** a gosma que se levanta da poça e a Gosmatriz que afunda nela são o mesmo
   desenho, recortado na linha do chão e subindo ou descendo, nunca ampliado ou achatado (o que daria pixels de tamanhos
   diferentes).

@@ -6014,6 +6014,54 @@ function petMonsterWhite(kind, element, mod, f, species = kind) {  // a silhueta
   }
   return petMonFlash.get(key);
 }
+// o protegido (19/11/2026): a bolha na cor do elemento a que ele é imune. Não é a casca do blindado (a placa cinza em cima)
+// nem o pisca do esquivo: é o corpo inteiro dentro de um anel com a luz de cima e da esquerda, o fundo claro de leve e a
+// borda escura embaixo (lê no chão de neve e no escuro). `lit` acende o anel: o golpe que bateu nela e não pegou
+const petSealCv = new Map();
+function petSeal(kind, element, mod, species, flip, lit) {  // {back, front, cx, cy, rx, ry}: duas telas de 36 px, com o monstrinho a 4 px da beira
+  const key = `${species || kind}:${element}:${mod || ''}:${flip ? 1 : 0}:${lit ? 1 : 0}`;
+  if (!petSealCv.has(key)) {
+    const src = petMonster(kind, element, mod, 0, species), px = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, M = 4;
+    let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+    for (let j = 0; j < src.height; j++) for (let i = 0; i < src.width; i++) if (px[(j * src.width + i) * 4 + 3] > 40) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+    if (flip) [x0, x1] = [src.width - 1 - x1, src.width - 1 - x0];
+    const k = PET_EL[element] || PET_EL.rocha, mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = src.width + 2 * M; return cv; };
+    const back = mk(), front = mk(), b = back.getContext('2d'), f = front.getContext('2d');
+    const cx = M + Math.round((x0 + x1) / 2), cy = M + Math.round((y0 + y1) / 2), rx = Math.min(cx - 1, back.width - 2 - cx, Math.ceil((x1 - x0 + 1) / 2) + 2), ry = Math.min(cy - 1, Math.ceil((y1 - y0 + 1) / 2) + 2);
+    b.globalAlpha = .22; petDisc(b, k[3], cx, cy, rx - 1, ry - 1);  // o miolo da bolha, clarinho
+    const ring = new Set(), n = (rx + ry) * 4;
+    for (let i = 0; i < n; i++) {  // o anel em degraus: a luz em cima à esquerda, o tom do elemento, a sombra embaixo à direita
+      const a = i / n * 2 * Math.PI, ux = Math.cos(a), uy = Math.sin(a), x = cx + Math.round(ux * rx), y = cy + Math.round(uy * ry);
+      if (ring.has(`${x},${y}`)) continue;
+      ring.add(`${x},${y}`);
+      const sun = -ux * .6 - uy * .8;
+      petPx(f, lit ? (sun > -.45 ? '#ffffff' : k[3]) : sun > .55 ? k[3] : sun < -.45 ? k[1] : k[2], x, y);
+      if (sun < -.1 || lit) { const ox = x + Math.sign(Math.round(ux * 1.4)), oy = y + Math.sign(Math.round(uy * 1.4)); if (!ring.has(`${ox},${oy}`)) petPx(f, k[0], ox, oy); }  // a borda escura de baixo: lê no chão claro
+    }
+    const sx = cx + Math.round(Math.cos(3.9) * (rx - 2)), sy = cy + Math.round(Math.sin(3.9) * (ry - 2));
+    petPx(f, '#ffffff', sx, sy, 2, 1); petPx(f, '#ffffff', sx, sy + 1);  // o brilho da bolha
+    petSealCv.set(key, { back, front, cx, cy, rx, ry });
+  }
+  return petSealCv.get(key);
+}
+function petSealGlint(c, S0, ox, oy, tk) {  // o brilho que corre pelo alto da bolha de tempos em tempos (parado com "reduzir movimento")
+  const t = tk % 32;
+  if (calmMotion() || t >= 8) return;
+  const a = Math.PI * (1.15 + t * .1), x = ox + S0.cx + Math.round(Math.cos(a) * S0.rx), y = oy + S0.cy + Math.round(Math.sin(a) * S0.ry);
+  petPx(c, '#ffffff', x, y); petPx(c, '#ffffff', x + 1, y);
+}
+function petSealTink(c, x, y, ang, q, k) {  // o golpe que bate na bolha e não pega: a estrela no ponto do toque e as faíscas que espirram para fora
+  if (q < 0 || q >= 1) return;
+  const r = q < .4 ? 3 : 2;  // a estrela de quatro pontas, com a borda escura do elemento (lê na neve) e o miolo branco
+  petPx(c, k[0], x - r - 1, y - 1, 2 * r + 3, 3); petPx(c, k[0], x - 1, y - r - 1, 3, 2 * r + 3);
+  petPx(c, k[2], x - r, y, 2 * r + 1, 1); petPx(c, k[2], x, y - r, 1, 2 * r + 1);
+  petPx(c, '#ffffff', x - 1, y, 3, 1); petPx(c, '#ffffff', x, y - 1, 1, 3);
+  if (calmMotion() || q < .25) return;
+  for (const s of [-.8, 0, .8]) {  // o ricochete: para fora da bolha, caindo um pouco
+    const d = 4 + q * 7, a = ang + s, px = x + Math.round(Math.cos(a) * d), py = y + Math.round(Math.sin(a) * d * .7 + q * q * 4);
+    petPx(c, k[0], px - 1, py - 1, 3, 3); petPx(c, s ? k[2] : '#ffffff', px, py);
+  }
+}
 const petBossPhase = left => left > 2 / 3 ? 1 : left > 1 / 3 ? 2 : 3;
 const PET_BOSS_FX = {  // o ataque do chefão no posto (q de 0 a 1): de (sx, sy) até o bichinho (tx, ty)
   sopro(c, sx, sy, tx, ty, q, tk) {  // o jato de fogo e as chamas no alvo
@@ -6069,11 +6117,12 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   // a vida de cada um: os golpes até agora (andando para a frente; voltando, recomeça)
   if (time < D.last) { D.hp = new Map(); D.shot = 0; }
   D.last = time;
-  D.hitAt = D.hitAt || new Map(); D.healAt = D.healAt || new Map();
+  D.hitAt = D.hitAt || new Map(); D.healAt = D.healAt || new Map(); D.sealAt = D.sealAt || new Map();
   while (D.shot < rp.shots.length && rp.shots[D.shot][0] <= time) {
-    const [st, , id, dmg, flag] = rp.shots[D.shot++];
+    const [st, , id, dmg, flag, held] = rp.shots[D.shot++];
     D.hp.set(id, (D.hp.get(id) || 0) + dmg);
-    if (flag === 7) D.healAt.set(id, st); else if (dmg > 0 && flag !== 4) D.hitAt.set(id, st + (flag === 2 || flag === 5 ? 0 : .25));  // o golpe comum chega depois do voo
+    if (flag === 10) D.sealAt.set(id, st + ((held ?? 0) <= 1 ? .25 : 0));  // o protegido: a bolha acende quando o golpe chega
+    else if (flag === 7) D.healAt.set(id, st); else if (dmg > 0 && flag !== 4) D.hitAt.set(id, st + (flag === 2 || flag === 5 ? 0 : .25));  // o golpe comum chega depois do voo
   }
   let lives = rp.lives_max;
   for (const m of rp.tracks) {
@@ -6124,8 +6173,11 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (hidden && !sunk) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
         const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
+        const seal = m.immune && rise >= 1 ? petSeal(m.kind, m.immune, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;
+        if (seal) c.drawImage(seal.back, sx0, sy0);  // o protegido: o miolo da bolha atrás dele
         if (rise < 1) petGosmaBirth(c, cv, Math.round(x), Math.round(y), dir, PET_EL[m.element] || PET_EL.rocha, rise);
         else { c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, -14, Math.round(y) - 25); c.restore(); }
+        if (seal) { c.drawImage(seal.front, sx0, sy0); petSealGlint(c, seal, sx0, sy0, tick + m.id * 5); }  // e o anel na frente
       }
       c.globalAlpha = 1;
       if (m.mod === 'veloz') { petPx(c, '#ffffff', x - 12 * (dir || 1), y - 8, 4, 1); petPx(c, '#ffffff', x - 14 * (dir || 1), y - 5, 3, 1); }
@@ -6190,12 +6242,23 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   // os golpes de todo dia: o do elemento voa do posto até o monstrinho em 0,25 s e acerta em 0,15 s (o fogo, a gota, a
   //    folha girando, o raio, a bola de sombra, a pedra em arco); o erro é um sopro. O poder e o combo têm o desenho grande
   const byId = new Map(rp.tracks.map(m => [m.id, m])), evAt = [Math.round(W / 2), 52];  // onde o golpe acerta o chefão de evento
-  for (let i = D.shot - 1; i >= 0 && rp.shots[i][0] > time - .4; i--) {
-    const [st, slot, id, , flag] = rp.shots[i], m = byId.get(id), f = d.team[slot];
-    if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7) continue;
+  for (let i = D.shot - 1; i >= 0 && rp.shots[i][0] > time - .6; i--) {
+    const [st, slot, id, , flag, held] = rp.shots[i], m = byId.get(id), f = d.team[slot];
+    if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7 || (flag !== 10 && time - st > .4)) continue;  // só o golpe que bate na bolha dura mais
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
     const [mx, my] = m.event ? evAt : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100)), sx = a.x + 12 + (a.flip ? -5 : 5), sy = a.y + 11;
+    if (flag === 10) {  // o protegido segurou: o golpe comum voa e bate na bolha; o poder, a faísca e o espinho só batem
+      const fly0 = (held ?? 0) <= 1 ? .25 : 0, q = (time - st - fly0) / .3;
+      if (time - st > fly0 + .3) continue;
+      things.push({ y: 998, draw: () => {
+        if (fly0 && fly < 1) { PET_SHOT_FX[el](c, sx, sy, mx, my - 8, fly, tick, held === 1); return; }
+        const [tx, ty, td] = petAlong(way(m), Math.min(petTrack(m, time), 100)), S0 = petSeal(m.kind, m.immune || m.element, m.mod, m.species, td < 0, 0);
+        const ang = Math.atan2(sy - (ty - 29 + S0.cy), sx - (tx - 18 + S0.cx));  // o lado da bolha virado para quem bateu
+        petSealTink(c, Math.round(tx) - 18 + S0.cx + Math.round(Math.cos(ang) * S0.rx), Math.round(ty) - 29 + S0.cy + Math.round(Math.sin(ang) * S0.ry), ang, q, PET_EL[m.immune] || PET_EL.rocha);
+      } });
+      continue;
+    }
     things.push({ y: 998, draw: () => {
       if (flag === 3) { if (fly < 1) petPx(c, '#ffffff', mx + 4, my - 14 - Math.round(fly * 4), 3, 1); return; }
       if (flag === 6) { if (fly < 1) petBolt(c, mx - 6, my - 10, mx, my - 8, tick, 0); return; }  // a faísca que pulou para o vizinho

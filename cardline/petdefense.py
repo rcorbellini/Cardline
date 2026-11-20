@@ -586,8 +586,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         return bool(m.get("immune")) and 0 <= i < len(posts) and posts[i][1]["element"] == m["immune"]
 
     def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> None:
+        blocked = None  # o tipo do acerto que o protegido segurou (a página desenha o golpe que voa e bate na bolha)
         if kind != 5 and not through and shielded(m, i):  # o protegido: o golpe não pega (a página mostra o acerto sem dano)
-            dmg, kind = 0.0, 10
+            dmg, kind, blocked = 0.0, 10, kind
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
         if lair and 0 <= i < len(posts):
@@ -605,7 +606,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if m.get("event") and kind != 5:  # no chefão de evento, o combo conta à parte (`burst`)
             solo[0] += dmg
         if record:
-            shots.append([round(t, 1), i, m["id"], round(dmg, 1), kind])
+            shots.append([round(t, 1), i, m["id"], round(dmg, 1), kind] + ([blocked] if blocked is not None else []))
         if m.get("skill") == "divide" and m["hp"] > 0:  # a Gosmatriz se divide com dois terços e com um terço da vida
             for cut in (2 / 3, 1 / 3):
                 if m["hp"] < m["max"] * cut and cut not in m.setdefault("cuts", []):
