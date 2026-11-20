@@ -7426,7 +7426,7 @@ function petResidentsHtml(p) {  // os moradores do rancho: os da reserva que tra
   const R = p.residents;
   if (!R) return '';
   const rows = R.list.map(x => `<li><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
-      <small>${petSpans([esc(x.job), `nível ${nint(x.level)}`])}</small></span></span>
+      <small>${petSpans([esc(x.job)])}</small><small>${petSpans([`nível ${nint(x.level)}`])}</small></span></span>
     <span class="rowacts"><button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button></span></li>`).join('');
   const free = R.list.length < R.room ? R.free : [];
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Moradores</h3><span class="kindchip">${nint(R.list.length)} de ${nint(R.room)}</span></div>
