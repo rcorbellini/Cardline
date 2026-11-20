@@ -3155,6 +3155,29 @@ def test_refining_to_scrap_never_pays_back_the_dust():
         assert petgear.scrap_po({"rarity": rarity, "refine": 10}) > petgear.scrap_po({"rarity": rarity, "refine": 0})
 
 
+def test_scrapping_many_items_at_once_pays_each_and_refuses_what_is_in_use(settings, people):
+    """O desmanche em lote (19/11/2026, o dono): vários itens de uma vez, cada um com o pó e as moedas de um só. O item
+    vestido na lista recusa o lote inteiro, e nada some."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, coins=0)
+    start = {i["id"] for i in petgear.items(con, boss.id)}  # o que ele já tem (o presente de quando nasce) fica fora
+    with con:
+        ids = [petgear.add(con, boss.id, petgear.make(random.Random(n), 50 + n) | {"rarity": r}, "teste", T0)
+               for n, r in enumerate(("comum", "incomum", "raro", "epico"))]
+    rows = [petgear.own(con, boss.id, i) for i in ids]
+    po, coins = sum(petgear.scrap_po(r) for r in rows[:3]), sum(petgear.scrap_value(r) for r in rows[:3])
+    pet.act(con, boss.id, "vestir", str(ids[3]), now=T0 + 1)
+    with pytest.raises(ValueError, match="em uso"):
+        pet.act(con, boss.id, "desmontar", ",".join(map(str, ids)), now=T0 + 2)
+    assert len(petgear.items(con, boss.id)) == len(start) + 4
+    out = pet.act(con, boss.id, "desmontar", ",".join(map(str, ids[:3])), now=T0 + 3)
+    assert "3 itens viraram" in out["text"] and {i["id"] for i in petgear.items(con, boss.id)} == start | {ids[3]}
+    assert petgear.mats(con, boss.id)["po"] == po and state_of(con, pid)["coins"] == coins
+    with pytest.raises(LookupError):  # o item de outra conta não entra no lote
+        pet.act(con, boss.id, "desmontar", f"{ids[3]},999999", now=T0 + 4)
+
+
 def test_each_place_is_the_source_of_one_kind_of_gear():
     """O farm com alvo (18/11/2026): o lugar com elemento dá o tipo dele na maioria das vezes, e cada um dos outros fica
     raro; o lugar sem elemento dá de tudo. É o que faz valer rodar pelos lugares."""

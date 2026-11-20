@@ -6308,9 +6308,11 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
 async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = null, error = '', stone = false;
+  let data = null, open = null, error = '', stone = false, pick = null;  // pick: os ids marcados para desmontar em lote (null fora da seleção)
+  const loose = i => i.kind !== 'reliquia' && !(data?.worn || []).includes(i.id);  // o que pode entrar no lote: fora de uso, sem a relíquia
   const draw = () => {
     const all = data?.items || [], worn = new Set(data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
+    const picked = pick ? all.filter(i => pick.has(i.id)) : [];
     const part = data?.slots.find(x => x.kind === kind)?.part;
     $('#dlgbody').innerHTML = `<div class="editcard petchest">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
@@ -6318,10 +6320,15 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}. Você tem
         <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>, <b class="num">${nint(data.mats.po)}</b> de pó de forja e
         <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção${data.mats.cristal ? ` e <b class="num">${plural(data.mats.cristal, 'cristal', 'cristais')}</b> de memória` : ''}.${data.top ? ` Para ${esc(data.pet)}, os itens caem até o nível <b class="num">${nint(data.top)}</b>: o teto sobe com o nível dele.` : ''}` : 'Carregando…'}
-        Toque num item para refinar, elevar ou desmontar.</p>
+        ${pick ? 'Marque os itens para desmontar de uma vez. O que está em uso e a relíquia ficam de fora.' : 'Toque num item para refinar, elevar ou desmontar.'}</p>
+      ${data ? `<div class="petchestpick">${pick ? `<button type="button" class="linkbtn" data-pick-low>Marcar comuns e incomuns</button>
+        <button type="button" class="linkbtn" data-pick-none>Desmarcar</button><button type="button" class="linkbtn" data-pick-off>Cancelar</button>`
+        : `<button type="button" class="linkbtn" data-pick-on${data.pet && all.some(loose) ? '' : ' disabled'}>Desmontar vários</button>`}</div>` : ''}
       ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
         `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
-      <ul class="petshoplist petchestlist">${items.map(i => `<li class="${petRar(i.rarity)}">
+      <ul class="petshoplist petchestlist">${items.filter(i => !pick || loose(i)).map(i => pick ? `<li class="${petRar(i.rarity)}">
+        <label class="petchestitem">${petGearImg(i)}<span class="petoptname"><b>${esc(i.name)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `+${nint(i.scrap_po)} de pó`])}</small></span>
+          <input type="checkbox" data-pick="${i.id}"${pick.has(i.id) ? ' checked' : ''} aria-label="Desmontar ${esc(i.name)}"></label></li>` : `<li class="${petRar(i.rarity)}">
         <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${open === i.id}">${petGearImg(i)}
           <span class="petoptname"><b>${esc(i.name)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
           <small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>${petGearEffect(i)}</span></button>
@@ -6347,6 +6354,8 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           <button type="button" class="btn ghost small" data-gear="cubo" data-id="${i.id}"${i.cube.ready && (data.mats.cristal || 0) >= i.cube.cost && data.pet ? '' : ' disabled'}>Subir de raridade</button>` : ''}
           ${i.effect ? `<button type="button" class="btn ghost small" data-gear="efeito" data-id="${i.id}"${(data.mats.cristal || 0) < data.effect_cost || !data.pet ? ' disabled' : ''}>Trocar o efeito · ${nint(data.effect_cost)} cristais</button>` : ''}
           <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap_po)} de pó</button></div>` : ''}</li>`).join('')}</ul>
+      ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
+        <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
         +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p>
       ${data && !items.length ? `<p class="kvnote">Nada para ${esc((part || '').toLowerCase())} no baú. O ferreiro da feira vende um pouco de tudo, todo dia.</p>` : ''}
@@ -6359,6 +6368,25 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
   draw();
   $('#dlgbody').onclick = async ev => {
     if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
+    const box = ev.target.closest('[data-pick]');
+    if (box) { box.checked ? pick.add(+box.dataset.pick) : pick.delete(+box.dataset.pick); draw(); return; }
+    if (ev.target.closest('[data-pick-on]:not([disabled])')) { pick = new Set(); open = null; draw(); return; }
+    if (ev.target.closest('[data-pick-off]')) { pick = null; draw(); return; }
+    if (ev.target.closest('[data-pick-none]')) { pick.clear(); draw(); return; }
+    if (ev.target.closest('[data-pick-low]')) {
+      data.items.filter(i => loose(i) && (!kind || i.kind === kind) && ['comum', 'incomum'].includes(i.rarity)).forEach(i => pick.add(i.id)); draw(); return;
+    }
+    const go = ev.target.closest('[data-pick-go]');
+    if (go && !go.disabled) {
+      const picked = data.items.filter(i => pick.has(i.id));
+      const po = picked.reduce((a, i) => a + i.scrap_po, 0), coins = picked.reduce((a, i) => a + i.scrap, 0);
+      const best = picked.filter(i => ['epico', 'lendario'].includes(i.rarity)).length;
+      if (!await ask(`Desmontar ${plural(picked.length, 'item', 'itens')}?`, { text: `Eles viram ${plural(coins, 'moeda', 'moedas')} e ${nint(po)} de pó de forja, e somem do baú.${best ? ` ${best === 1 ? 'Um é épico ou lendário.' : `${best} são épicos ou lendários.`}` : ''}`, ok: 'Desmontar', danger: true })) return;
+      go.disabled = true;
+      try { S.pet = await api('/api/pet/act', json({ action: 'desmontar', arg: [...pick].join(',') + (pick.size === 1 ? ',' : '') })); petSay(S.pet.result); error = ''; pick = null; data = await api('/api/pet/gear'); }
+      catch (e) { error = e.message; }
+      draw(); renderPet(); return;
+    }
     const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]');
     if (filter) { kind = filter.dataset.gearKind || null; open = null; draw(); return; }
     if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }

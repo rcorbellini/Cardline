@@ -2700,6 +2700,12 @@ a.petround { text-decoration: none; }
   font: inherit; font-size: 13px; cursor: pointer; }
 .petfilter button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 650; }
 .peteffect { color: color-mix(in srgb, var(--rar, var(--accent)) 75%, var(--text)); font-weight: 600; }
+.petchestpick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; }
+.petchestlist label.petchestitem { grid-column: 1 / -1; cursor: pointer; }
+.petchestlist label.petchestitem .petoptname { flex: 1; min-width: 0; }
+.petchestlist label.petchestitem input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
+.petchestbar { position: sticky; bottom: 8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px; border-radius: 16px; background: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+.petchestbar .kvnote { margin: 0; min-width: 0; }
 .petworn { grid-column: 2; justify-self: center; font-size: 11px; color: var(--muted); margin-top: -4px; }
 .petstats li > b .petbonus { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .runrow.petrow { grid-template-columns: 48px minmax(0, 1fr); }

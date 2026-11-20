@@ -2874,6 +2874,9 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         petgear.release(con, row["id"], items[0]["id"] if arg else None)
         out["text"] = f"{petgear.name(items[0])} voltou para o baú." if len(items) == 1 else "Os itens voltaram para o baú."
         return
+    if action == "desmontar" and "," in (arg or ""):  # em lote (19/11/2026, o dono): os ids separados por vírgula
+        _scrap_many(con, row, state, arg, out)
+        return
     item_id, _, flag = (arg or "").partition(":")
     try:
         item = petgear.own(con, row["user_id"], int(item_id))
@@ -2979,6 +2982,28 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         petgear.give(con, row["user_id"], "po", po)
         state["coins"] += value
         out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
+
+
+def _scrap_many(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str, out: dict) -> None:
+    """Desmontar vários itens de uma vez: cada um vira as moedas e o pó do desmanche de um só. O que está vestido e a
+    relíquia não entram, e qualquer um deles na lista recusa o lote inteiro (nada some sem querer)."""
+    try:
+        ids = sorted({int(x) for x in arg.split(",") if x.strip()})
+    except ValueError:
+        raise ValueError("Escolha os itens do baú.") from None
+    if not ids or len(ids) > petgear.CHEST:
+        raise ValueError("Escolha os itens do baú.")
+    items = [petgear.own(con, row["user_id"], i) for i in ids]
+    if any(i["kind"] == petgear.RELIC for i in items):
+        raise ValueError("A relíquia não se desmonta: tire-a da seleção.")
+    if worn := [petgear.name(i) for i in items if i["pet_id"] is not None]:
+        raise ValueError(f"{worn[0]} está em uso: tire do bichinho ou da seleção para desmontar.")
+    value, po = sum(petgear.scrap_value(i) for i in items), sum(petgear.scrap_po(i) for i in items)
+    con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(ids))})", ids)
+    petgear.give(con, row["user_id"], "po", po)
+    state["coins"] += value
+    out["text"] = f"{len(items)} itens viraram {value} moedas e {po} de pó de forja." if len(items) > 1 else \
+        f"{petgear.name(items[0])} virou {value} moedas e {po} de pó de forja."
 
 
 LOADOUTS = 3  # quantos equipamentos salvos cabem
