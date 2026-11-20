@@ -2623,7 +2623,8 @@ a.petround { text-decoration: none; }
 .petslot.locked { align-content: center; cursor: default; background: none; color: var(--muted); outline: 1.5px dashed color-mix(in srgb, var(--text) 12%, transparent); outline-offset: -5px; }
 .petslot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text) inset; }
 .petslot:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
-.petdecorimg { width: 56px; height: 56px; flex: none; image-rendering: pixelated; }
+.petdecorimg { width: 64px; height: 64px; flex: none; image-rendering: pixelated; }
+.petpane > .actions { flex-wrap: wrap; }  /* "Abrir a cápsula grátis" e "Girar: 2.000 moedas" não cabem lado a lado em 390 px */
 .petslotinfo { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
 .petslotinfo .petoptname { flex: 1; min-width: 0; }
 .petmachine { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }

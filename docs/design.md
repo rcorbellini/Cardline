@@ -1741,6 +1741,19 @@ no painel da fala.
   (o administrador). Não conferido ainda: a caixa vazia na tela e a visão de quem não tem bichinho (a aba Lugares não existe
   para essa conta, e sem login a caixa não aparece).
 
+### O rancho repaginado (20/11/2026, pedido do dono)
+
+- **O pedido:** "Dá uma repaginada no rancho, olha item a item e o cenário." A arte (os 23 itens, a cabana, o poço, o chão
+  e a trilha) está em `docs/bichinho-arte.md`, seção 4, "O rancho, a casa", e a lore em `docs/bichinho-lore/lugares/rancho.md`.
+- **O que mudou na página:** a imagem do item nas casas e na lista passou de 56 para 64 px (a tela do desenho é de 32, em
+  2 vezes: com 56 px era 1,75 vez e dava pixels de tamanhos diferentes, e agora a máquina de cápsulas, de 32, também fica
+  inteira). As casas do rancho ficam um pouco mais altas.
+- **Armadilha achada (já existia):** os botões "Abrir a cápsula grátis" e "Girar: N moedas" ficam lado a lado
+  (`.actions > .btn` com `min-width: max-content`) e passavam de 390 px com 2.000 moedas ou mais: a página rolava para o
+  lado. `.petpane > .actions` quebra a linha.
+- **Conferido:** 390 e 320 px (sem rolagem lateral), com o bichinho de verdade (cópia local), e a cena nas larguras de
+  150, 195 e 330.
+
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 As regras da arte (as medidas, as paletas, a luz, a animação, os efeitos e o checklist) ficam em `docs/bichinho-arte.md`;

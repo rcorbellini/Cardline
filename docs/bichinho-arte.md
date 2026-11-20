@@ -117,7 +117,7 @@ marcada como **proposta**.
 | Chefão | 56×40 vezes `z` | embaixo, no meio | `PET_BOSS_ART`, `petBossCv` |
 | Coisa do cenário | 64×64 | (32, 60) | `PET_PROPS`, `petPropCanvas` |
 | Barraca da feira | 64×60 por camada; de 31×42 no nível 1 a 43×44 no 10, com o que fica do lado | (32, 56) | `petStall`, `petStallLayer` |
-| Item do rancho | desenhado a partir do pé | (14, 27) numa tela de 28 | `PET_DECOR_ART` |
+| Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
@@ -453,6 +453,44 @@ marcada como **proposta**.
     cada dois ou três basta. O desenho de cada degrau é pintado uma vez (`petPropCanvas`, com o nível na chave).
   - **Ele substitui um enfeite, não soma:** o objeto entra no lugar de uma coisa do cenário, e o caminho e a
     plataforma ficam livres.
+- **O rancho, a casa** (20/11/2026; o dono: "Dá uma repaginada no rancho, olha item a item e o cenário"). A lore, o
+  ponto inicial e as âncoras estão em `docs/bichinho-lore/lugares/rancho.md`: a clareira no fim de tarde, que é de alguém
+  e tem de parecer usada e cuidada, com o meio livre para quem anda. Antes, os 23 itens eram figuras chapadas (a maioria
+  sem o contorno de baixo, sem material e sem a sombra no chão), com tamanhos sem lógica (a bola de 9 px, o forno que
+  parecia uma abóbora, o para-raios de 1 px), e a cabana, a casinha, o poço e a caixa de correio não tinham luz nem
+  contorno seletivo; o chão era só grama, com pontinhos pretos (as pedrinhas escuras do chão) e sem lugar para onde ir.
+  As regras:
+  - **Os materiais são rampas de cinco tons** (`PET_RC`: madeira, tábua clara, palha, pano, barro, pedra, ferro, folha,
+    telha, água, ouro, roxo, terra, fogo, verde-água, nuvem e azinhavre), do contorno ao claro, com a sombra puxando
+    para o roxo e a luz para o quente. Todo item e toda coisa fixa do rancho usam elas, e a cor de um item vem do
+    material dele (a cama é palha, a rede é lona, o forno é barro, o balanço é madeira), nunca de uma cor solta.
+  - **As quatro ferramentas** (`petRcBox`, `petRcShade`, `petRcLine`, `petRcGlow`): a caixa em três quartos (o contorno
+    escuro embaixo e à direita, o do lado da luz num tom mais claro, a quina acesa, o tampo claro), a sombra de contato (o
+    disco escuro e translúcido, que cai um pouco para a direita), a linha em degraus limpos e a luz que o item solta no
+    chão (a elipse translúcida em duas camadas, de borda seca). Para o volume redondo, as de sempre (`petBlob`, `petVol`).
+  - **O tamanho vai com a raridade** (a tabela das medidas): o comum é a coisa de roça (a cama, o cocho, a bola, o forninho,
+    de 12 a 16 px), e o lendário é o monumento (a fonte da juventude e o observatório, até 27). A tela do painel passou de
+    28 para 32, e mostrada em 64 px (2 vezes, inteiro; a de 56 px era 1,75 vez e dava pixels de tamanhos diferentes).
+  - **Cada item tem uma silhueta que se lê em preto e um traço de ação** (o fogo que dança em três línguas, a água
+    que cai da fonte em arco, o balanço que vai e vem, o peixe que nada, a nota que sobe da caixa de música, a gota de
+    ouro que pulsa na fonte da juventude, o raio que cai no para-raios). Quem mexe tem de 2 a 4 quadros e para com
+    "reduzir movimento" (o `t` nulo é o quadro parado).
+  - **O cenário:** a cabana maior, de tora, com a base de pedra, a janela acesa e a chaminé que solta fumaça
+    (`PET_LIVE`); a casinha dele no mesmo estilo; o poço com o musgo e o telhado de telhas; a caixa de correio com a carta;
+    a cerca com a tampa clara; o laguinho com a vitória-régia, os juncos e as pedras da beira. O chão ganhou as
+    manchas de luz e de sombra das copas, a trilha de terra que sai da porta e vai até o poço (`petDirtPath`; as coisas
+    soltas do chão não nascem em cima dela) e as pedrinhas claras, no lugar das escuras. O meio da cena segue livre.
+  - **A horta do chão não repete o item Horta:** a do chão é o canteiro de abóboras, repolhos e alfaces (as formas
+    redondas, laranja e verde-clara), e o item é a caixa elevada, com o tomate no tutor e o girassol (as formas altas).
+  - **O que mudou de lugar** (a cena mudou de largura, e a cabana ficou maior): a cabana foi de 20% para 17%, o baú de 32%
+    para 33%, a casinha de 44% para 45% e a caixa de correio de 10% para 13,5% (fora da árvore). O clique do baú
+    (`PET_CHEST_AT`) acompanha. Os lugares dos itens (`PET_DECOR_SLOTS`) ficaram.
+  - **A conferência:** a vitrine do rancho (`--parte rancho`) e a cena com os seis lugares cheios (parada e em quadros),
+    a caixa de cada item (nenhum passa de ±15 de largura e 31 de altura, medida em 12 quadros) e a aba no celular. Os
+    itens se medem pelo que o painel mostra: o bichinho olha a lista no celular, e é lá que o item tem de se ler.
+  - **O que fica para depois:** as coisas de uso geral do cenário (a árvore, o arbusto, o cogumelo, as flores, o feno)
+    seguem no desenho de antes, porque servem a outros lugares; a janela da cabana não acende de noite; e os itens não
+    têm a sombra comprida do fim de tarde.
 - **A feira que cresce** (18/11/2026, o dono: "fazer uma versão mais elaborada da loja da feira pra cada lvl, pra ela
   ir evoluindo visualmente conforme sobe lvl"). A quitanda, o boticário e o ferreiro têm um desenho por nível (de 1 a
   10, `petshop`; o servidor manda em `scene.stalls`), e o nível 10 é outra barraca perto do 1. O ateliê não tem nível e
@@ -645,7 +683,7 @@ marcada como **proposta**.
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
 | Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
-| A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
+| A aba como a pessoa vê (com outra sessão usando a porta 8765: `--port 8770` no servidor de teste e `CARDLINE_QA_PORT=8770` nos scripts) | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
 | Os testes do desenho, da folha e da leitura | `uv run -q pytest -q tests/test_pet.py tests/test_bichinho_folha.py tests/test_bichinho_leitura.py` |
@@ -788,8 +826,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 13. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
    botas não se leem, e o lenço parece uma tigela. As comidas (`PET_FOODS`) são o modelo: contorno, luz e cor do
    material.
-14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
-   embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
+14. ~~**Os itens do rancho e algumas coisas são chapados**~~ **Resolvido em 20/11/2026** (seção 4, "O rancho, a casa"): os
+   23 itens e as coisas fixas do rancho (a cabana, a casinha, o poço, a caixa de correio, a cerca, a horta e o laguinho)
+   ganharam o material, o contorno seletivo, a sombra de contato e o tamanho pela raridade. Falta o resto das coisas de uso
+   geral do cenário (a barraca de praia, a lâmpada, o banco...), que não são do rancho.
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o sapo-rei
     é o último ainda desenhado como um disco com a cara em retângulos (o golem, o kraken, a sombra, o ent, o mamute, o escorpião, o grifo e o devorador já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
     habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta, o Ent Ancião o sétimo, o Mamute de gelo o oitavo e o Escorpião-rei o nono, o Grifo da tempestade o décimo e o Devorador do abismo o décimo primeiro. Falta o Sapo-rei (o último, por pedido do dono, 20/11/2026: "deixa o sapo pro fim"). Os de fase 3

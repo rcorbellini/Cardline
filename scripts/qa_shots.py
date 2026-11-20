@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from playwright.async_api import async_playwright
@@ -29,7 +30,8 @@ def session(root: Path, account: str) -> tuple[str, str]:
     """O cookie e o endereço: a cópia (pasta com `token`) ou o servidor de teste (`tokens.json`)."""
     if (root / "token").exists():
         return (root / "token").read_text().strip(), "http://127.0.0.1:8766"
-    return json.loads((root / "tokens.json").read_text())[account], "http://127.0.0.1:8765"
+    port = os.environ.get("CARDLINE_QA_PORT", "8765")  # outra sessão pode ocupar a 8765: suba o servidor com --port e exporte esta
+    return json.loads((root / "tokens.json").read_text())[account], f"http://127.0.0.1:{port}"
 
 
 async def shoot(a) -> None:
