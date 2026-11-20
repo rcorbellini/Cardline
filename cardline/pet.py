@@ -1420,10 +1420,11 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         if where and event_room not in fixed:
             types[event_room] = where
             fixed.add(event_room)
-    for i in range(n):  # o resto se sorteia, nunca igual à de antes nem à de depois (quando ela já está fixa)
+    for i in range(n):  # o resto se sorteia longe das duas salas de antes e das duas de depois (as que já estão fixas): sem o vaivém A-B-A
         if types[i] is None:
-            near = {types[i - 1] if i else None, types[i + 1] if i + 1 < n else None}
-            types[i] = rr.choice([t for t in pools[i] if t not in near] or list(pools[i]))
+            near = {types[j] for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < n}
+            close = {types[j] for j in (i - 1, i + 1) if 0 <= j < n}
+            types[i] = rr.choice([t for t in pools[i] if t not in near] or [t for t in pools[i] if t not in close] or list(pools[i]))
     for f in finds:
         f["room"] = room_of.get(f["kind"], rr.randrange(1, n))
     return {"coins": coins, "xp": xp, "finds": finds, "lines": lines, "train": traits.get("disciplinado", 0) >= PERSONA_MIN,

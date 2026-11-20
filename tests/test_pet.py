@@ -2686,8 +2686,8 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
 
 
 def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch):
-    """As salas da expedição (o estilo do Pitfall, 20/11/2026): uma a cada meia hora, a primeira fixa, nunca duas iguais
-    seguidas, o mar antes da ilha; cada achado numa sala; o acontecimento da personalidade puxa a sala dele. Tudo sai da
+    """As salas da expedição (o estilo do Pitfall, 20/11/2026): uma a cada meia hora, a primeira fixa, nunca a mesma de
+    uma ou de duas salas antes, o mar antes da ilha; cada achado numa sala; o acontecimento da personalidade puxa a sala dele. Tudo sai da
     semente: a mesma viagem dá sempre o mesmo plano."""
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
     for key, t in pet.TRIPS.items():
@@ -2696,6 +2696,7 @@ def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch)
             types = [r["type"] for r in plan["rooms"]]
             assert len(types) == round(t["hours"] * 2) and types[0] == pet.TRIP_ROOMS[key]["first"]
             assert all(a != b for a, b in zip(types, types[1:])) and all(0 <= r["variant"] <= 2 for r in plan["rooms"])
+            assert all(types[i] != types[i - 2] for i in range(2, len(types)))  # sem o vaivém de duas salas
             assert all(0 < f["room"] < len(types) for f in plan["finds"]) and plan == pet.trip_plan(seed, key, calm, 1, t["hours"], None)
             if key == "ilha":
                 land = types.index("chegada")
