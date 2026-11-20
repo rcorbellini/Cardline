@@ -42,6 +42,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
+from . import ideas as ideas_mod
 from . import pet as pet_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
@@ -349,6 +350,19 @@ class Task:
             status = "failed"
         if job:
             job_log.finish(db.connect(self.settings.db_path), job, status, message, result)
+
+
+class IdeaBody(BaseModel):
+    text: str = ""
+
+
+class IdeaVote(BaseModel):
+    up: bool  # gostei (true) ou não gostei (false); votar de novo no mesmo tira o voto
+
+
+class IdeaDecision(BaseModel):
+    status: str  # aberta | analise | fazer | feita | nao (ideas.STATUS)
+    reply: str = ""
 
 
 class SealedBody(BaseModel):
@@ -1626,6 +1640,45 @@ def create_app(settings: Settings) -> FastAPI:
         """A feira de quem entrou: as barracas, o que cada uma vende e o estoque do dia do ferreiro (comprar vai pelo
         `/api/pet/act`, com `comprar`, `estilo` ou `ferreiro`, e só com o bichinho lá)."""
         return pet_call(pet_mod.market, con(), me())
+
+    def who_writes() -> auth.User:
+        """A caixa de sugestões é para quem tem conta: quem só olha não manda nem vota."""
+        who = viewer().user
+        if not who.id:
+            raise HTTPException(401, "Entre com a sua conta do Google para mandar sugestões.")
+        return who
+
+    @app.get("/api/ideas")
+    def ideas_list(order: str = "votos"):
+        """A caixa de sugestões do rancho: as ideias de todas as contas, com o voto de quem entrou."""
+        c, who = con(), who_writes()
+        return ideas_mod.view(c, who, auth.is_admin(c, settings, who), order)
+
+    @app.post("/api/ideas", status_code=201)
+    def ideas_send(body: IdeaBody):
+        c, who = con(), who_writes()
+        pet_call(ideas_mod.create, c, who, body.text)
+        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
+
+    @app.post("/api/ideas/{idea_id}/vote")
+    def ideas_vote(idea_id: int, body: IdeaVote):
+        c, who = con(), who_writes()
+        pet_call(ideas_mod.vote, c, who, idea_id, body.up)
+        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
+
+    @app.patch("/api/ideas/{idea_id}")
+    def ideas_decide(idea_id: int, body: IdeaDecision):
+        """A decisão da equipe (status e resposta): só o administrador. Quem mandou recebe um aviso."""
+        c, who = con(), who_writes()
+        require_admin("decide as sugestões")
+        pet_call(ideas_mod.decide, c, who, idea_id, body.status, body.reply)
+        return ideas_mod.view(c, who, True)
+
+    @app.delete("/api/ideas/{idea_id}")
+    def ideas_delete(idea_id: int):
+        c, who = con(), who_writes()
+        pet_call(ideas_mod.delete, c, who, idea_id, auth.is_admin(c, settings, who))
+        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
 
     @app.get("/api/pet/ranch")
     def pet_ranch():

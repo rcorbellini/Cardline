@@ -43,7 +43,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|ideas|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   // o administrador mexe na pipeline de outra pessoa: o que muda vai como ele (sem o cabeçalho de "ver como"), o resto vai com ele
   const own = OWN.test(path) || (S.me?.admin && /^(POST|PUT|PATCH|DELETE)$/i.test(opts.method || 'GET') && /^\/api\/runs\/\d+/.test(path));
@@ -5738,7 +5738,7 @@ function petMamute(c, x, y, z, f, o) {  // o mamute que dormiu na Geleira; `o.at
   ball(...S.body.slice(0, 4), 2, 0, S.body[4]);
   ball(...S.hump, 2);
   for (const lg of S.near) tube(lg, 2);
-  ball(...S.head.slice(0, 4), 2, 0, S.head[4]);
+  ball(...S.head.slice(0, 4), 6, 0, S.head[4]);
   ball(...S.ear, 2, 1);
   tube(S.trunk, 2);
   tube(S.tusks[1][0], 4);
@@ -5849,6 +5849,209 @@ function petMamuteFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): 
   }
   if (k >= .5) mound(Math.min(1, (k - .5) / .2));
 }
+const PET_ESCORPIAO = {  // o Escorpião-rei (a lore em docs/bichinho-lore/chefoes/escorpiao-rei.md)
+  K: ['#0e0604', '#21110a', '#371d10', '#512b17', '#6e3d1f', '#94582c', '#c08650'],  // a casca de forno: castanho quase preto, com o reflexo de âmbar do sol (escura, ela se lê na areia)
+  V: ['#3a0a04', '#9a1e08', '#e04e16', '#ff9636', '#ffdc96', '#fff6dc'],  // o veneno quente, na bolsa do ferrão e no esguicho
+  G: ['#3a2404', '#8a5a0c', '#d09a1e', '#f6d04a', '#fff2a8'],  // o ouro da coroa da tumba
+  L: ['#0c1a4a', '#3a5ad0', '#9ab4ff'],  // o lápis-lazúli da coroa
+  R: ['#5a0a0a', '#e8281a', '#ffb0a0'],  // bravo, vermelho
+  D: ['#7a5428', '#b08848', '#d8b06a', '#f0d498', '#fff0c8'],  // a areia das Dunas (a queda)
+};
+const PET_ESCORPIAO_CROWN = [  // a coroa desenhada à mão (virada para a direita): o contorno (o), o ouro (a, c), as pontas (b) e a pedra (L). O contorno entre as pontas é o que as separa da areia, que é da cor do ouro
+  ['....b....', '.b..a..b.', 'oaooaooao', 'oaaaaaaao', 'occcLccco', '.ooooooo.'],
+  ['b.b.b', 'aaaaa', 'acLca'],  // a miniatura
+];
+function petEscorpiaoCrown(c, x, y, k, d, tilt = 0, mini = false, rows = 99) {  // a coroa com o pé em (x, y), no meio; `tilt` a entorta para trás (ferido)
+  const P = PET_ESCORPIAO, pat = PET_ESCORPIAO_CROWN[mini ? 1 : 0], w = pat[0].length, h = pat.length;
+  const col = { o: P.G[0], a: P.G[3], b: P.G[4], c: P.G[2], L: P.L[1] };
+  pat.forEach((r, j) => { if (j >= rows) return; const sk = Math.round((h - 1 - j) * tilt);
+    [...r].forEach((ch, i) => { if (ch === '.') return; const ii = d > 0 ? i : w - 1 - i; petPx(c, col[ch], x + (ii - (w >> 1) - d * sk) * k, y - (h - j) * k, k, k); }); });
+  if (!mini && h <= rows) petPx(c, P.L[2], x, y - 3 * k + (k > 1 ? 0 : 1), Math.max(1, k >> 1), Math.max(1, k >> 1));  // o brilho da pedra
+}
+function petEscorpiaoShape(f, ph, atk) {  // a pose, em unidades (o pé em 0, 0, virado para a direita): o corpo, a cabeça, as pernas, as pinças, o rabo e o ferrão
+  const hurt = ph >= 3, mad = ph === 2 || !!atk, a = atk === 1 ? -.24 : hurt ? -.06 : 0, sq = hurt ? .88 : 1, J = [-12, -6];
+  const rot = ([u, v, r]) => {  // armado, o rabo gira para trás em volta da base; no bote, ele estica para a frente (mais na ponta)
+    const du = u - J[0], dv = (v - J[1]) * sq, w = atk === 2 ? Math.max(0, -dv / 20) : 0;
+    return [J[0] + du * Math.cos(a) - dv * Math.sin(a) + 3.4 * w, J[1] + du * Math.sin(a) + dv * Math.cos(a) - 1.2 * w, r]; };
+  const tail = [[-12, -6, 2.5], [-15, -8.4, 2.8], [-16.8, -11.4, 2.2], [-17.8, -14.8, 2.55], [-17.4, -18.4, 2], [-15.8, -21.6, 2.3], [-13.2, -24.2, 1.8],
+    [-10, -26, 2.05], [-6.6, -26.8, 1.6], [-3.4, -26.4, 1.85], [-.8, -25.2, 1.45]].map(rot);  // cinco gomos, mais finos para a ponta (as juntas nos pontos pares)
+  const ves = rot([1.8, -23.6]), acu = [[3.4, -22.4, 1.05], [4.6, -20.8, .8], [4.8, -19, .55], [4.2, -17.6, .35]].map(rot);
+  const step = i => (i % 2 === f ? .7 : -.7), open = mad && !hurt ? 1.3 : hurt ? .5 : 0;
+  const leg = (u0, s, i, far) => far ? [[u0 + 1.4, -4.6, .9], [u0 + 1.4 + s * 2.6, -5.6, .8], [u0 + 1.4 + s * 4 + step(i + 1), -1.4, .7]]
+    : [[u0, -3.4, 1.05], [u0 + s * 2.8, -4.4, .95], [u0 + s * 4.4 + step(i), -.4, .8]];
+  const legs = (far) => [[5, 1], [1.5, 1], [-2, -1], [-5.5, -1]].map(([u0, s], i) => leg(u0, s, i, far));
+  return {
+    body: [-3, -5.2, 10.6, 4.5, -.04], head: [8, -5.6, 5.2, 3.8, .08], tail, ves, acu, far: legs(true), near: legs(false),
+    pin: {  // a pinça de cá (o braço, a mão e os dedos); ferido, o dedo de cima quebrado
+      arm: [[10.4, -4.6, 1.4], [13.4, -7.6, 1.3], [16, -7.8, 1.25]], hand: [19.2, -7.8, 3.8, 2.8, -.15],
+      up: hurt ? [[22, -9.6, 1.25], [23.2, -10.2, .9]] : [[22, -9.6, 1.25], [24.2, -10.6 - open, .9], [25.6, -9.6 - open, .45]],
+      lo: [[22, -6.2, 1.1], [24.2, -5.6 + open * .6, .75], [25.2, -6.6 + open * .6, .4]] },
+    pinFar: { arm: [[9, -6.4, 1.15], [12, -10.4, 1.05], [14.6, -11.2, 1]], hand: [17.2, -11.8, 3, 2.2, -.15],
+      up: [[19.4, -13.2, .95], [21.4, -14 - open * .8, .7], [22.6, -13.2 - open * .8, .4]], lo: [[19.6, -10.8, .85], [21.4, -10.4, .6], [22.2, -11, .35]] },
+    crown: [8.4, -8.4], eye: [12.2, -6.6], plates: [-10, -6.6, -3.2, .2], crack: [[-8.4, -9.2], [-6.6, -7.6], [-7.6, -6], [-5.8, -4.2], [-6.6, -2.6]],
+  };
+}
+function petEscorpiao(c, x, y, z, f, o) {  // o rei das Dunas; `o.atk` 1 é o rabo armado para trás (antes do ferrão) e 2 o bote; a fase 4 é ele sem a coroa (a queda)
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), atk = o.atk === true ? 2 : +o.atk || 0, P = PET_ESCORPIAO, K = P.K, V = P.V, tiny = z < .8, big = z >= 1.4;
+  if (tiny) x = Math.round(x - d * 2 * z);
+  const S = petEscorpiaoShape(f, o.phase === 4 ? 3 : ph, atk), L = PET_AVE_LIGHT, mad = ph === 2 || atk;
+  if (tiny) {  // na miniatura, o rabo mais enrolado por cima das costas (cabe na tela de 24) e mais grosso, para se ler
+    const curl = ([u, v, r]) => [-12 + (u + 12) * .62 + 3, -6 + (v + 6) * .9, r * 1.15];
+    S.tail = S.tail.map(curl); S.ves = curl([...S.ves, 0]); S.acu = S.acu.map(curl);
+  }
+  const shade = (nx, ny, nz, dk, id, best) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    let t = lam > .86 ? 6 : lam > .62 ? 5 : lam > .34 ? 4 : lam > .04 ? 3 : lam > -.3 ? 2 : 1;
+    if (id === 4 && best) { const p = (best.k * 10) % 2; if (p < .35 || p > 1.7) t -= 2; else if (p > .8 && p < 1.2 && t > 2) t++; }  // as juntas dos gomos do rabo
+    return Math.max(1, t - dk);
+  };
+  c.globalAlpha = .3; petDisc(c, '#5a3010', x + d * Math.round(2 * z), y, Math.round(19 * z), Math.max(1, Math.round(2 * z))); c.globalAlpha = 1;
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(56 * z) + 6, H: Math.ceil(40 * z) + 6, cx: x - d * z, cy: y, shade });
+  const { ball, tube, X, Yp } = Sc;
+  const claw = (p, id, dk) => { tube(p.arm, id, dk); ball(...p.hand.slice(0, 4), id, dk, p.hand[4]); tube(p.up, id, dk); tube(p.lo, id, dk); };
+  if (!tiny) { for (const lg of S.far) tube(lg, 1, 1); claw(S.pinFar, 1, 1); }
+  ball(...S.body.slice(0, 4), 2, 0, S.body[4]);
+  ball(...S.head.slice(0, 4), 2, 0, S.head[4]);
+  tube(S.tail, 4);
+  ball(S.ves[0], S.ves[1], 2.5, 2.1, 7, 0, .3);
+  tube(S.acu, 8);
+  for (const lg of S.near) tube(lg, 3);
+  claw(S.pin, 5, 0);
+  // as placas das costas: a borda de trás de cada uma, escura, e a de frente acesa (a casca em escamas, e não um ovo)
+  if (!tiny) for (let j = 0; j < Sc.H; j++) for (let i = 0; i < Sc.W; i++) {
+    const q = j * Sc.W + i;
+    if (Sc.P[q] !== 2) continue;
+    const u = (i + Sc.ox + .5 - X(0)) * d / z, v = (j + Sc.oy + .5 - Yp(0)) / z;
+    if (v > -3.2 || u > 3) continue;
+    for (const pu of S.plates) { const e = u - pu; if (e > -.5 / z && e <= .5 / z) Sc.F[q] = 1; else if (e > .5 / z && e <= 1.5 / z && v < -6.5) Sc.F[q] = 2; }
+  }
+  const grp = { 1: 1, 2: 2, 6: 3, 4: 4, 7: 5, 8: 5, 3: 6, 5: 7 };
+  Sc.render(v => grp[v] || 0, petEscorpiaoColor, !tiny);
+  const k = big ? 2 : 1, px = (u, v) => [Math.round(X(u)), Math.round(Yp(v))];
+  if (!tiny && ph === 3) { let prev = null; for (const pt of S.crack) { const [cx0, cy0] = px(...pt); if (prev) { const n = Math.max(Math.abs(cx0 - prev[0]), Math.abs(cy0 - prev[1])); for (let s = 0; s <= n; s++) { const qx = Math.round(prev[0] + (cx0 - prev[0]) * s / (n || 1)), qy = Math.round(prev[1] + (cy0 - prev[1]) * s / (n || 1)); petPx(c, K[0], qx, qy, k, k); petPx(c, K[6], qx - d * k, qy, k, k); } } prev = [cx0, cy0]; } }  // ferido: a casca rachada, com a beira acesa
+  // os olhos na frente da cabeça; bravo, vermelhos
+  const [ex, ey] = px(...S.eye);
+  petPx(c, mad ? P.R[1] : K[0], ex, ey, k, k); petPx(c, mad ? P.R[1] : K[0], ex - d * 2 * k, ey - k, k, k);
+  if (mad || big) petPx(c, mad ? P.R[2] : K[6], ex, ey, 1, 1);
+  // a coroa da tumba, enganchada na frente da cabeça; ferido, torta para trás
+  if (o.phase !== 4) { const [cx, cy] = px(...S.crown); petEscorpiaoCrown(c, cx - (ph === 3 ? 2 * d * k : 0), cy + (ph === 3 ? k : 0) + 1, k, d, ph === 3 ? -.6 : 0, tiny); }
+}
+function petEscorpiaoColor(id, t, fl, outer, behind, lit, top) {  // a cor de cada pixel do escultor: a casca, a bolsa de veneno (7) e a ponta do ferrão (8)
+  const K = PET_ESCORPIAO.K, V = PET_ESCORPIAO.V;
+  if (id === 7) return outer ? V[0] : V[[1, 1, 2, 3, 4, 5][t - 1]];
+  if (id === 8) return outer ? K[0] : [K[1], K[2], V[1], V[1], V[2], V[3]][t - 1];
+  if (outer) return lit && top ? K[5] : lit ? K[4] : K[0];
+  if (behind) return K[0];
+  if (id === 1) return K[Math.max(1, t - 1)];
+  if (fl === 1) return K[Math.max(1, t - 2)];
+  if (fl === 2) return K[Math.min(6, t + 1)];
+  return K[t];
+}
+function petEscorpiaoSting(c, x, y, d) {  // o ferrão em pé (a relíquia, na queda): o último gomo, a bolsa de veneno e a ponta curva para a frente, com a luz do corpo
+  const L = PET_AVE_LIGHT, shade = (nx, ny, nz) => { const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2]; return lam > .86 ? 6 : lam > .62 ? 5 : lam > .34 ? 4 : lam > .04 ? 3 : lam > -.3 ? 2 : 1; };
+  const Sc = petSculpt(c, x, y, 1, d, { W: 16, H: 22, cy: y, shade });
+  Sc.tube([[-1, 0, 2], [-.6, -3, 2.3], [0, -5.4, 1.8]], 4);
+  Sc.ball(.4, -8.6, 2.4, 3, 7, 0, .2);
+  Sc.tube([[1.6, -11.2, 1.1], [3, -12.8, .85], [4.6, -12.6, .6], [5.4, -11, .4]], 8);
+  Sc.render(v => ({ 4: 1, 7: 2, 8: 2 })[v] || 0, petEscorpiaoColor);
+}
+function petEscorpiaoPoint(z, f, ph, atk, dir, which) {  // pontos dele, a partir do pé: a ponta do ferrão (de onde sai o veneno), a bolsa do ferrão, a coroa ou a rachadura
+  const S = petEscorpiaoShape(f, Math.min(3, ph), atk), d = dir || 1;
+  const [u, v] = which === 'crown' ? [S.crown[0], S.crown[1] - 6 / z] : which === 'ves' ? S.ves : which === 'crack' ? S.crack[1] : S.acu.at(-1);
+  return [Math.round(d * (u - 1) * z), Math.round(v * z)];
+}
+function petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro: a coroa que brilha ao sol, a bolsa do ferrão que acende antes do bote, o veneno que pinga (bravo) e a areia que cai da rachadura (ferido)
+  if (calmMotion()) return;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, V = PET_ESCORPIAO.V;
+  const g = tick % 28;
+  if (g < 4 && ph < 3) { const [cx, cy] = petEscorpiaoPoint(z, f, ph, atk, d, 'crown'), r = g < 2 ? g + 1 : 3 - g;  // o brilho da coroa ao sol
+    petPx(c, '#ffffff', x + cx - r * k, y + cy, (2 * r + 1) * k, k); petPx(c, '#ffffff', x + cx, y + cy - r * k, k, (2 * r + 1) * k); }
+  if (atk === 1) { const [vx, vy] = petEscorpiaoPoint(z, f, ph, atk, d, 'ves'); c.globalAlpha = .25 + .2 * (tick % 2); petDisc(c, V[3], x + vx, y + vy, 3 * k, 3 * k); c.globalAlpha = 1; }  // a bolsa acende antes do bote
+  if (ph >= 2 && atk !== 2) {  // o veneno que pinga do ferrão
+    const per = ph === 2 ? 9 : 15, t = tick % per, [sx, sy] = petEscorpiaoPoint(z, f, ph, atk, d, 'sting');
+    if (t < 3) petPx(c, V[3], x + sx, y + sy + k, k, k + (t >> 1));  // a gota juntando
+    else if (t < 7) { const yy = y + sy + Math.round((t - 2) * (t - 2) * .7 * k) + k; petPx(c, V[0], x + sx, yy - k, k, 3 * k); petPx(c, V[3], x + sx, yy, k, k); }
+  }
+  if (ph === 3) for (let i = 0; i < 2; i++) {  // a areia que escorre da casca rachada
+    const t = (tick + i * 7) % 14, [cx, cy] = petEscorpiaoPoint(z, f, ph, atk, d, 'crack');
+    if (t < 9) petPx(c, PET_ESCORPIAO.D[i ? 1 : 0], x + cx + (i ? d * 2 * k : 0), y + cy + Math.round(t * t * .1 * k) + k, k, k);
+  }
+}
+function petEscorpiaoSpit(c, sx, sy, tx, ty, q, tick, far) {  // o esguicho (q de -0,4 a 1, e 0 é o bote): a gota que acende no ferrão, o veneno em arco até o bichinho e o respingo nele
+  const V = PET_ESCORPIAO.V, drop = (x, y, r) => { petPx(c, V[0], x - r, y - r, 2 * r + 1, 2 * r + 1); petPx(c, V[2], x - r + 1, y - r + 1, Math.max(1, 2 * r - 1), Math.max(1, 2 * r - 1)); petPx(c, V[4], x - r + 1, y - r + 1, 1, 1); };
+  if (calmMotion()) { if (q >= 0 && q < .6) for (const [dx, dy] of [[-4, 2], [3, 0], [0, 5]]) drop(tx + dx, ty + dy, 1); return; }
+  if (q < 0) {  // a gota que junta e acende na ponta do ferrão
+    const p = (q + .4) / .4, r = p < .5 ? 0 : 1;
+    if (p > .2) drop(sx, sy + 1 + r, r);
+    return;
+  }
+  const T = .2, peak = far ? 26 : 12;
+  if (q < T) {  // o veneno em arco, com o rastro de gotas
+    const p = q / T;
+    for (let i = 4; i >= 0; i--) {
+      const pp = Math.max(0, p - i * .09), bx = Math.round(sx + (tx - sx) * pp), by = Math.round(sy + (ty - sy) * pp - Math.sin(pp * Math.PI) * peak);
+      if (i) { petPx(c, V[0], bx - 1, by - 1, 2, 2); petPx(c, V[i < 3 ? 3 : 2], bx, by, 1, 1); } else drop(bx, by, far ? 2 : 1);
+    }
+    return;
+  }
+  const p = (q - T) / (1 - T);
+  if (p < .14) { petDisc(c, V[0], tx, ty, 4, 3); petDisc(c, V[2], tx, ty, 3, 2); petPx(c, V[3], tx - 2, ty - 1, 3, 1); petPx(c, V[5], tx - 2, ty - 1, 1, 1); }  // o respingo (uma mancha, e não uma cruz: a cruz é a cura)
+  if (p < .5) for (let i = 0; i < 6; i++) {  // as gotas que espirram para os lados e caem
+    const a = Math.PI * (1.08 + .84 * i / 5), r = 3 + p * 18;
+    const gx = Math.round(tx + Math.cos(a) * r), gy = Math.round(ty + Math.sin(a) * r * .7 + p * p * 30);
+    petPx(c, V[0], gx - 1, gy - 1, 2, 2); petPx(c, V[i % 2 ? 2 : 3], gx, gy, 1, 1);
+  }
+}
+function petEscorpiaoSopro(c, D, way, W, bt, bid, tx, ty, q, tick) {  // de onde sai o veneno: do ferrão dele no caminho, ou do ferrão dele no fundo, no evento (o arco mais alto)
+  if (bid) {
+    const m = D.data.replay.tracks.find(t => t.id === bid);
+    if (!m) return;
+    const [bx, by, bd] = petAlong(way(m), Math.min(petTrack(m, Math.max(bt, Math.min(m.end, bt + q))), 100)), ph = petBossPhase(Math.max(0, 1 - (D.hp?.get(m.id) || 0) / m.hp));
+    const [sx, sy] = petEscorpiaoPoint(1, 0, ph, q < 0 ? 1 : 2, bd < 0 ? -1 : 1, 'sting');
+    petEscorpiaoSpit(c, Math.round(bx) + sx, Math.round(by) + 1 + sy, tx, ty - 2, q, tick, false);
+    return;
+  }
+  const z = W >= 240 ? 2 : 1.7, [sx, sy] = petEscorpiaoPoint(z, 0, S.pet?.pet?.scene?.boss?.phase || 1, q < 0 ? 1 : 2, PET_EVENT_DIR.escorpiao || 1, 'sting');
+  petEscorpiaoSpit(c, Math.round(W / 2) + sx, 60 + Math.round(Math.sin(tick / 6) * 2) + sy, tx, ty - 2, q, tick, true);
+}
+function petEscorpiaoVenom(c, ax, top, tick) {  // o bichinho picado: as bolhas de veneno que sobem e estouram ao lado da cabeça (em cima fica o balão)
+  const V = PET_ESCORPIAO.V;
+  for (let i = 0; i < 2; i++) {
+    const t = calmMotion() ? 2 : (tick + i * 5) % 10, side = i ? 1 : -1, bx = ax + side * (7 + (i ? 1 : 0)), by = top + 7 - t;
+    if (t < 7) { petPx(c, V[0], bx - 1, by - 1, 3, 3); petPx(c, V[3], bx, by, 1, 1); }
+    else if (t < 9) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2]]) petPx(c, V[3], bx + dx, by + dy, 1, 1);  // a bolha estoura
+  }
+}
+function petEscorpiaoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, a coroa rola, a casca afunda na areia e fica o ferrão em pé no monte (a relíquia), com a coroa meio enterrada ao lado
+  const d = dir < 0 ? -1 : 1, P = PET_ESCORPIAO, Dn = P.D, V = P.V, K = P.K, rest = [x + d * 15, y + 1];
+  const mound = (a) => {  // o monte de areia com a sombra (areia sozinha sumia no chão), o ferrão em pé e a coroa meio enterrada na frente
+    c.globalAlpha = a * .5; petDisc(c, Dn[0], x + 1, y - 1, 13, 3); c.globalAlpha = a;
+    petDisc(c, Dn[1], x, y - 2, 11, 3); petDisc(c, Dn[2], x - 1, y - 3, 9, 2); petDisc(c, Dn[3], x - 3, y - 4, 5, 1);
+    if (a >= 1) petEscorpiaoSting(c, x - d * 2, y - 4, d);  // o ferrão em pé, saindo do monte (aparece inteiro, sem ficar transparente)
+    petEscorpiaoCrown(c, rest[0], rest[1] + 1, 1, d, .5, false, 5); petDisc(c, Dn[1], rest[0], rest[1] - 1, 6, 1); petPx(c, Dn[3], rest[0] - 4, rest[1] - 2, 4, 1);  // a coroa: só as pontas fora da areia
+    c.globalAlpha = 1;
+  };
+  if (calmMotion()) { mound(1); return; }
+  if (k < .6) {  // a casca afunda na areia, recortada no chão
+    const cv = petBossCv('escorpiao', 1, 0, k < .12 ? 3 : 4, d, false, k < .12, tick), p = Math.max(0, (k - .12) / .48), H = cv.height, d0 = Math.round(p * p * 16);
+    c.drawImage(cv, 0, 0, cv.width, H - 2 - d0, Math.round(x - cv.width / 2), y - H + 2 + d0, cv.width, H - 2 - d0);
+  }
+  if (k >= .12 && k < .5) {  // a coroa salta da cabeça e rola na areia
+    const [cx, cy] = petEscorpiaoPoint(1, 0, 3, 0, d, 'crown'), p = (k - .12) / .38, x0 = x + cx, y0 = y + cy + 5;
+    const bx = Math.round(x0 + (rest[0] - x0) * p), by = Math.round(y0 + (rest[1] - y0) * p - Math.abs(Math.sin(p * Math.PI * 1.6)) * (10 - p * 6));
+    petEscorpiaoCrown(c, bx, by, 1, d, [0, .5, 0, -.5][(tick >> 0) % 4]);
+  }
+  if (k >= .3 && k < 1) {  // a areia que sobe quando ele afunda
+    const p = (k - .3) / .7;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * (1.05 + i * .09) + Math.sin(seed + i) * .1, r = 4 + p * 22, gx = Math.round(x - d * 2 + Math.cos(a) * r), gy = Math.round(y - 6 + Math.sin(a) * r * .5 + p * p * 14);
+      c.globalAlpha = 1 - p; petPx(c, Dn[i % 3 ? 1 : 3], gx, gy, i % 3 ? 2 : 1, 1);
+    }
+    if (k >= .45) { const s2 = (k - .45) / .55; c.globalAlpha = .7 * (1 - s2); for (const [dx, r] of [[-10, 3], [0, 4], [10, 3]]) petDisc(c, Dn[4], x + dx + Math.round(dx * s2 * .6), y - 3 - Math.round(s2 * 5), r + Math.round(s2 * 3), 2 + Math.round(s2)); }
+    c.globalAlpha = 1;
+  }
+  if (k >= .5) mound(Math.min(1, (k - .5) / .2));
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) { petDragao(c, x, y, z, f, o); },  // o Dragão de Brasa (a lore em docs/bichinho-lore/chefoes/dragao-de-brasa.md)
@@ -5865,11 +6068,13 @@ const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tel
   golem: (c, x, y, z, f, ph, atk, dir, tick) => petGolemLive(c, x, y, z, f, ph, atk, dir, tick),
   sombra: (c, x, y, z, f, ph, atk, dir, tick) => petSombraLive(c, x, y, z, f, ph, atk, dir, tick),
   mamute: (c, x, y, z, f, ph, atk, dir, tick) => petMamuteLive(c, x, y, z, f, ph, atk, dir, tick),
+  escorpiao: (c, x, y, z, f, ph, atk, dir, tick) => petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick),
   ent: (c, x, y, z, f, ph, atk, dir, tick) => petEntLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os três tempos), no lugar do genérico de `PET_BOSS_FX`: começa `early` antes da regra, com a antecipação
   'dragao:sopro': { early: .4, draw: petDragaoSopro }, 'kraken:tinta': { early: .35, draw: petKrakenTinta },
   'golem:pisao': { early: .4, draw: petGolemPisao }, 'sombra:some': { early: .45, draw: petSombraBreath }, 'mamute:pisao': { early: .4, draw: petMamutePisao },
+  'escorpiao:sopro': { early: .4, draw: petEscorpiaoSopro },
 };
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
@@ -6139,6 +6344,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
         if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
+        if (m.kind === 'escorpiao') { petEscorpiaoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Escorpião-rei afunda na areia, a coroa rola e fica o ferrão em pé
         if (m.kind === 'mamute') { petMamuteFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Mamute de gelo ajoelha, a casca estilhaça e fica a presa no monte de neve
         if (m.kind === 'ent') { petEntFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Ent Ancião tomba como árvore cortada e fica a raiz com o broto
         if (m.kind === 'sombra') { petSombraFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Sombra Faminta se desfaz, os brilhos fogem e fica o véu
@@ -6227,6 +6433,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!a) continue;
     const burnt = kind === 'stun' && (rp.boss_log || []).some(b => b[1] === 'sopro' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot)
       && (b[2] ? byIdB.get(b[2])?.kind : S.pet?.pet?.scene?.boss?.key) === 'dragao');  // o sopro do Dragão de Brasa: chamuscado, ele solta fumaça em vez das estrelas
+    const stung = kind === 'stun' && (rp.boss_log || []).some(b => b[1] === 'sopro' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot)
+      && (b[2] ? byIdB.get(b[2])?.kind : S.pet?.pet?.scene?.boss?.key) === 'escorpiao');  // o ferrão do Escorpião-rei: picado, as bolhas de veneno (depois que o esguicho chega)
     const dark = kind === 'blind' && S.pet?.pet?.scene?.boss?.key === 'sombra' && (rp.boss_log || []).some(b => b[1] === 'some' && !b[2] && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // a luz que a Sombra Faminta apagou: a sombra sobre os olhos
     things.push({ y: 995, draw: () => {
       const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
@@ -6234,6 +6442,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const t = calmMotion() ? 3 : (tick + i * 4) % 12, r = 1 + (t >> 2), side = i === 1 ? 0 : i - 1;  // ao lado da cabeça, para fora (em cima fica o balão)
         c.globalAlpha = .9 * (1 - t / 14); petDisc(c, i === 1 ? '#e0d6d0' : '#b8aca6', ax + side * (6 + (t >> 1)) + (i === 1 ? 3 : 0), top + 5 - Math.round(t * .8), r, r); c.globalAlpha = 1;
       }
+      else if (stung) { if (calmMotion() || time >= p0 + .2) petEscorpiaoVenom(c, ax, top, tick); }
       else if (dark) petSombraBlind(c, ax, top, tick);
       else if (kind === 'stun') for (let i = 0; i < 3; i++) { const ang = tick * .7 + i * 2.09; petGlyph(c, PET_GLYPHS.plus, ax - 1 + Math.round(Math.cos(ang) * 7), top - 3 + Math.round(Math.sin(ang) * 2), '#ffe066'); }
       else for (let i = 0; i < 3; i++) petPx(c, '#2a1840', ax - 5 + i * 4, top + 4 + ((tick + i * 3) % 7), 2, 2);
@@ -6358,7 +6567,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
-const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5, escorpiao: .54 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
@@ -6715,6 +6924,7 @@ async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que n
 async function loadRanch() {
   try { S.ranch = await api('/api/pet/ranch'); } catch (e) { S.ranch = { error: e.message }; }
   renderPet();
+  loadIdeas();
 }
 
 // uma barra em gomos, como a do visor de um bichinho virtual: `warn` pinta de vermelho quando está no fim
@@ -7770,8 +7980,93 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
     ${petMapCardHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${view === 'fronteira' ? 'Além do vale: os lugares abrem com o nível dele, cada um com os monstrinhos e o chefão dele. A defesa de lá é mais forte e rende mais, e a primeira ida é uma descoberta.'
       : 'Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições, que levam horas.'}</p></details></section>
-    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) + petResidentsHtml(p) : ''}${p.trip ? petTripsHtml(p) : ''}`;
+    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) + petResidentsHtml(p) + ideasHtml() : ''}${p.trip ? petTripsHtml(p) : ''}`;
 }
+// -- a caixa de sugestões do rancho (ideas.py): quem joga manda uma ideia, diz gostei ou não gostei, e vê a decisão da equipe.
+// O rascunho (o texto e as respostas do administrador) fica aqui: a página do bichinho é redesenhada a cada volta dele.
+const IDEA = { order: 'votos', draft: '', replies: {}, busy: false };
+async function loadIdeas() {
+  if (!S.me?.user) { S.ideas = null; return; }
+  try { S.ideas = await api(`/api/ideas?order=${IDEA.order}`); } catch (e) { S.ideas = { error: e.message }; }
+  renderPet();
+}
+async function ideaCall(path, opts, onOk) {  // uma ação da caixa: `onOk` limpa o rascunho antes da página ser redesenhada; depois a caixa é lida de novo
+  if (IDEA.busy) return false;
+  IDEA.busy = true;
+  let ok = false;
+  try { await api(path, opts); ok = true; if (onOk) onOk(); await loadIdeas(); } catch (e) { notice(e.message); }
+  IDEA.busy = false;
+  return ok;
+}
+const ideaDay = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+function ideasHtml() {
+  const I = S.ideas;
+  if (!S.me?.user || !I) return '';
+  const head = `<div class="blockhead"><h3>Caixa de sugestões</h3>${I.error ? '' : `<span class="kindchip">${nint(I.ideas.length)} ${I.ideas.length === 1 ? 'ideia' : 'ideias'}</span>`}</div>`;
+  if (I.error) return `<section class="panel tradegroup petpane ideas" id="ideas">${head}<p class="kvnote">${esc(I.error)}</p></section>`;
+  const L = I.limits, left = I.left_today;
+  const order = `<div class="petfilter ideaorder" role="group" aria-label="Ordem das sugestões">${[['votos', 'Mais votadas'], ['novas', 'Mais novas']]
+    .map(([k, l]) => `<button type="button" data-idea-order="${k}" aria-pressed="${IDEA.order === k}">${l}</button>`).join('')}</div>`;
+  const rows = I.ideas.map(x => {
+    const who = x.user.name || (x.user.handle ? `@${x.user.handle}` : 'Alguém');
+    const decide = !I.admin ? '' : `<form class="ideadecide" data-idea-decide="${x.id}">
+      <label>Status<select name="status">${I.statuses.map(st => `<option value="${esc(st.key)}"${st.key === x.status ? ' selected' : ''}>${esc(st.label)}</option>`).join('')}</select></label>
+      <label>Resposta da equipe<textarea name="reply" rows="2" maxlength="${L.reply}" data-idea-reply="${x.id}">${esc(x.id in IDEA.replies ? IDEA.replies[x.id] : x.reply || '')}</textarea></label>
+      <div class="actions"><button type="submit" class="btn ghost small">Salvar decisão</button></div></form>`;
+    return `<li class="idea${x.mine ? ' mine' : ''}">
+      <div class="ideahead"><span class="ideawho">${avatar(x.user, 'small')}<span><b>${esc(who)}</b><small>${esc(ideaDay(x.created_at))}${x.mine ? ' · sua' : ''}</small></span></span>
+        <span class="kindchip">${esc(x.status_label)}</span></div>
+      <p class="ideatext">${esc(x.text)}</p>
+      ${x.reply ? `<div class="ideareply"><b>Decisão da equipe${x.replied_at ? ` · ${esc(ideaDay(x.replied_at))}` : ''}</b><p>${esc(x.reply)}</p></div>` : ''}
+      <div class="ideaacts">
+        <button type="button" class="react" data-idea="${x.id}" data-idea-vote="1" aria-pressed="${x.vote === true}" aria-label="Gostei${x.up ? ` (${nint(x.up)})` : ''}"><span aria-hidden="true">👍</span><span class="n">${nint(x.up)}</span></button>
+        <button type="button" class="react" data-idea="${x.id}" data-idea-vote="0" aria-pressed="${x.vote === false}" aria-label="Não gostei${x.down ? ` (${nint(x.down)})` : ''}"><span aria-hidden="true">👎</span><span class="n">${nint(x.down)}</span></button>
+        ${x.can_delete ? `<button type="button" class="linkbtn danger" data-idea-del="${x.id}">Apagar</button>` : ''}
+      </div>${decide}</li>`;
+  }).join('');
+  return `<section class="panel tradegroup petpane ideas" id="ideas">${head}
+    <p class="kvnote">Mande uma ideia para o cardline. A equipe lê as sugestões: as que viram decisão ficam aqui, com a resposta.</p>
+    <form class="ideaform" id="idea-form"><label for="idea-text">Sua sugestão</label>
+      <textarea id="idea-text" rows="3" maxlength="${L.max}" placeholder="O que deixaria o cardline melhor?">${esc(IDEA.draft)}</textarea>
+      <div class="actions"><small class="ideacount" id="idea-count">${nint(IDEA.draft.length)} de ${nint(L.max)} · ${nint(left)} de ${nint(L.day)} hoje</small>
+        <button type="submit" class="btn ghost"${left ? '' : ' disabled'}>Enviar sugestão</button></div></form>
+    ${order}
+    ${rows ? `<ul class="idealist">${rows}</ul>` : '<p class="kvnote">Ainda não tem sugestão. Seja a primeira.</p>'}
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada conta manda até ${nint(L.day)} sugestões por dia. Gostei e não gostei mostram o que mais importa para quem joga; uma pessoa vota uma vez em cada ideia, e votar de novo tira o voto.
+      Só a equipe decide: a decisão aparece na ideia e quem mandou recebe um aviso. Enquanto a ideia está na fila, quem mandou pode apagá-la.</p></details></section>`;
+}
+function ideaClick(el) {  // os botões da caixa: votar, apagar e a ordem da lista
+  if (el.dataset.ideaOrder) { IDEA.order = el.dataset.ideaOrder; loadIdeas(); return; }
+  if (el.dataset.ideaVote) { ideaCall(`/api/ideas/${el.dataset.idea}/vote`, json({ up: el.dataset.ideaVote === '1' })); return; }
+  if (el.dataset.ideaDel) {
+    ask('Apagar a sugestão?', { text: 'Ela sai da caixa. Depois que a equipe responder, a sugestão fica registrada e não dá para apagar.', ok: 'Apagar', danger: true })
+      .then(ok => ok && ideaCall(`/api/ideas/${el.dataset.ideaDel}`, { method: 'DELETE' }));
+  }
+}
+function ideaInput(ev) {  // o rascunho vai guardado a cada tecla, para a página não perder o que a pessoa escreveu
+  const t = ev.target;
+  if (t.id === 'idea-text') {
+    IDEA.draft = t.value;
+    const c = $('#idea-count'); if (c) c.textContent = `${nint(t.value.length)} de ${nint(S.ideas?.limits?.max || 400)} · ${nint(S.ideas?.left_today ?? 0)} de ${nint(S.ideas?.limits?.day || 5)} hoje`;
+  } else if (t.dataset.ideaReply) IDEA.replies[t.dataset.ideaReply] = t.value;
+}
+function ideaSubmit(ev) {  // o envio da sugestão e a decisão da equipe (sem recarregar a página)
+  const f = ev.target;
+  if (f.id !== 'idea-form' && !f.dataset.ideaDecide) return;  // os outros formulários do bichinho seguem o caminho deles
+  ev.preventDefault();
+  if (f.id === 'idea-form') {
+    const text = IDEA.draft.trim();
+    if (!text) return;
+    ideaCall('/api/ideas', json({ text }), () => { IDEA.draft = ''; });  // o texto só some se foi gravado
+    return;
+  }
+  if (f.dataset.ideaDecide) {  // a decisão da equipe: só o administrador vê o formulário, e o servidor confere de novo
+    const id = f.dataset.ideaDecide, body = { status: f.elements.status.value, reply: f.elements.reply.value };
+    ideaCall(`/api/ideas/${id}`, json(body, 'PATCH'), () => { delete IDEA.replies[id]; });
+  }
+}
+$('#home-bichinho').addEventListener('input', ideaInput);
+$('#home-bichinho').addEventListener('submit', ideaSubmit);
 function petResidentsHtml(p) {  // os moradores do rancho: os da reserva que trabalham no ofício do elemento, sem envelhecer
   const R = p.residents;
   if (!R) return '';
@@ -8730,17 +9025,7 @@ Object.assign(PET_BOSS_ART, {
     for (let i = -2; i <= 2; i++) petTri(c, x + i * S(3) - S(2), y - S(24) - up, x + i * S(3) + S(2), y - S(24) - up, x + i * S(3), y - S(29) - up, i % 2 ? '#4ab05a' : '#7cc66e');
   },
   mamute(c, x, y, z, f, o) { petMamute(c, x, y, z, f, o); },  // o Mamute de gelo (a lore em docs/bichinho-lore/chefoes/mamute-de-gelo.md)
-  escorpiao(c, x, y, z, f, o) {  // o escorpião de casca dourada, as pinças e o ferrão arqueado
-    const S = v => Math.max(1, Math.round(v * z)), d = o.dir || 1, X = dx => x + d * S(dx), R = ['#3a1a00', '#a0500a', '#e0902a', '#ffd070', '#fff0b0'];
-    petDisc(c, '#00000044', x, y, S(16), S(2));
-    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) petPx(c, R[0], X(-6 + i * 4), y - S(4) + (s > 0 ? 0 : S(1)) + ((f + i) % 2), S(1), S(4));
-    petBlob(c, X(0), y - S(7), S(11), S(5), R);
-    for (let i = 0; i < 7; i++) { const a = Math.PI * (.1 + i * .13); petBlob(c, X(-9 - Math.cos(a) * S(5)), y - S(9) - Math.round(Math.sin(a) * S(14)), S(3 - i * .2), S(2.4), R); }
-    petTri(c, X(-5), y - S(26), X(-1), y - S(24), X(-2), y - S(30) - (o.atk ? S(2) : 0), '#c0101a');  // o ferrão
-    for (const s of [-1, 1]) { petBlob(c, X(13), y - S(8) + s * S(4), S(4), S(2.5), R); petTri(c, X(15), y - S(9) + s * S(4), X(20 + (f ? 1 : 0)), y - S(10) + s * S(5), X(17), y - S(7) + s * S(4), R[3]); }
-    for (const s of [-1, 1]) { petDisc(c, '#141414', X(8), y - S(10) + s * S(1.5), S(1), S(1)); }
-    if (o.phase > 1) petPx(c, '#c0101a', X(8), y - S(10), S(1), S(1));
-  },
+  escorpiao(c, x, y, z, f, o) { petEscorpiao(c, x, y, z, f, o); },  // o Escorpião-rei (a lore em docs/bichinho-lore/chefoes/escorpiao-rei.md)
   grifo(c, x, y, z, f, o) {  // o grifo: a cabeça de águia, as asas que batem e o corpo de leão, com raios em volta
     const S = v => Math.max(1, Math.round(v * z)), d = o.dir || 1, X = dx => x + d * S(dx), R = ['#2a1a06', '#8a6020', '#c8963a', '#f0c870', '#fff0c0'], W2 = ['#20304a', '#4a6aa8', '#8ab0e8', '#dcecff'];
     petDisc(c, '#00000044', x, y, S(15), S(2));
@@ -9666,6 +9951,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   const tab = hit('[data-pettab]'), menu = hit('[data-pet-menu]'), act = hit('[data-pet-act]'), train = hit('[data-pet-train]'), solo = hit('[data-pet-solo]'),
     disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
   const sub = hit('[data-petsub]');
+  const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order]');
+  if (idea) { ideaClick(idea); return; }
   if (tab || sub) {
     petGo(tab ? tab.dataset.pettab : petTab, sub?.dataset.petsub);
     if (PET.pick) { PET.pick = null; PET.gmenu = false; petDraw(); }  // o menu é o do seu: o card volta para ele

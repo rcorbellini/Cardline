@@ -1727,6 +1727,20 @@ no painel da fala.
   pipeline do fichário, "Guardar o fichário" (`ghost small`, no título do bloco) cria o lugar com as páginas; depois, o título
   vira o link "Guardado em “Fichário preto”".
 
+### A caixa de sugestões do rancho (19/11/2026, pedido do dono)
+
+- **O pedido:** no rancho, uma caixa de mensagem em que quem joga manda ideias de melhoria, vê as dos outros, diz gostei
+  ou não gostei, e vê o que a equipe decidiu ("o usuário pede X; analisamos e decidimos implantar Z; fica registrado").
+- **Sem controle novo:** o gostei e o não gostei são o botão de reação do feed (`.react`, com a lente marcada sem cor), o
+  nome vem com o `avatar` dos comentários, a ordem (Mais votadas / Mais novas) é o `.petfilter` do mapa, e o status é o
+  `.kindchip`. Nenhum botão novo com cor: o envio é `ghost`, e a decisão da equipe (só o administrador) também.
+- **Decisão de produto:** a caixa mostra o nome do perfil, não o e-mail, e a resposta da equipe fica registrada. Quem
+  mandou só apaga enquanto a fila não tem decisão. O rascunho (o texto e as respostas) fica na memória da página, porque
+  o bichinho redesenha a tela a cada volta dele e o texto digitado não pode sumir.
+- **Conferido:** 390, 320 e 1200 px, no escuro e no claro, com ideias, o voto marcado e o formulário de decisão aberto
+  (o administrador). Não conferido ainda: a caixa vazia na tela e a visão de quem não tem bichinho (a aba Lugares não existe
+  para essa conta, e sem login a caixa não aparece).
+
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 As regras da arte (as medidas, as paletas, a luz, a animação, os efeitos e o checklist) ficam em `docs/bichinho-arte.md`;

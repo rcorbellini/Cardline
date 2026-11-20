@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 59
+SCHEMA_VERSION = 60
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -613,6 +613,25 @@ CREATE TABLE IF NOT EXISTS pet_assists (  -- a ajuda de um bichinho na defesa de
     paid        INTEGER NOT NULL DEFAULT 0,  -- quantos já viraram moedas
     PRIMARY KEY (helper_pet, owner_user, place, day)
 );
+
+CREATE TABLE IF NOT EXISTS ideas (  -- a caixa de sugestões do rancho (ideas.py): a ideia de quem joga e a decisão da equipe
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text       TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'aberta',  -- aberta | analise | fazer | feita | nao (ideas.STATUS)
+    reply      TEXT,                            -- o que a equipe decidiu e por quê
+    replied_at TEXT,                            -- quando a decisão mudou pela última vez
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ideas_created ON ideas(created_at);
+
+CREATE TABLE IF NOT EXISTS idea_votes (  -- gostei (up = 1) ou não gostei (up = 0): um voto por pessoa e ideia
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    up      INTEGER NOT NULL,
+    PRIMARY KEY (idea_id, user_id)
+);
 """
 
 
@@ -755,6 +774,7 @@ MIGRATIONS = {
                      _add_column(con, "pet_gear", "refine", "INTEGER NOT NULL DEFAULT 0")),
     58: lambda con: _add_column(con, "pet_bosses", "peak", "REAL"),  # o covil (pet_lairs) nasce pelo SCHEMA
     59: lambda con: _add_column(con, "pet_defense", "season", "INTEGER NOT NULL DEFAULT 0"),  # as temporadas (pet_seasons nasce pelo SCHEMA)
+    60: lambda con: None,  # a caixa de sugestões (ideas, idea_votes) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

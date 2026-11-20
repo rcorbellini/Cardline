@@ -349,6 +349,21 @@ marcada como **proposta**.
   | O pisão | antes da hora, ele empina: as patas da frente sobem dobradas, o corpo inclina e a tromba vai para o alto (`o.atk` 1); na hora, as patas no chão e a cabeça baixa (`o.atk` 2). Do pé, o anel de geada abre e as pontas de gelo estouram do chão, uma atrás da outra, até o bichinho, e depois viram cacos (`petMamuteShards`); no evento, as pontas vêm do fundo. É outro pisão que o do Golem (o chão que racha) |
   | A queda | o clarão, ele ajoelha e deita (o corpo desce recortado no chão), a casca estilhaça em cacos que voam e a neve sobe; fica o monte de neve com a sombra azulada (branco sozinho sumia), os cacos em volta e a presa deitada em cima, a relíquia (`petMamuteFall`). Com "reduzir movimento", o monte com a presa direto |
   | As medidas | na defesa, até 25 px acima do pé (30 empinado, com a tromba) e de 12 a 51 na tela de 56. Na miniatura, `z` 0,5, o corpo 3 unidades para trás, sem as pernas de lá, a franja e as placas (no lugar delas, três pontinhos de gelo) |
+- **O Escorpião-rei, o chefão das Dunas** (19/11/2026; o dono: "faz o refactory e tente encaixar junto uma coroa e um
+  rabo maior"). A lore está em `docs/bichinho-lore/chefoes/escorpiao-rei.md`, escrita antes do primeiro rascunho: o
+  escorpião mais velho das Dunas, que entrou na tumba do rei enterrado e saiu com a coroa enganchada na casca; as múmias o
+  seguem desde então. Ficaram o nome, as pinças, o ferrão, a brasa, a casca dura e o olho vermelho quando bravo. Antes, era
+  uma bolha dourada da cor da areia, com uma coluna de bolinhas no lugar do rabo e um risco de ferrão, e o ataque era o
+  jato de fogo do dragão. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o escorpião de verdade em três quartos: o corpo baixo e comprido, a cabeça chata na frente (uma peça à parte, com o contorno entre ela e as costas), as quatro pernas de cada lado (as de lá mais escuras), as duas pinças de mão grossa (a de lá mais alta, menor e mais escura) e o rabo de cinco gomos, que sobe das costas num arco alto e para a frente, com a bolsa do ferrão e a ponta curva por cima da cabeça (`petEscorpiaoShape`, pelo `petSculpt`). O rabo é maior que o corpo e é o ponto mais alto do desenho: o que se lê de longe (pedido do dono) |
+  | A cor | a casca de forno, castanho quase preto com o reflexo de âmbar em cima (`PET_ESCORPIAO.K`): dourado, ele sumia na areia (decisão de gosto, para o dono confirmar). As costas em placas (a borda de trás escura e a da frente acesa) e as juntas do rabo escuras, com o meio de cada gomo mais claro. A bolsa do ferrão é o veneno quente, em laranja aceso (`PET_ESCORPIAO.V`) |
+  | A coroa | a coroa da tumba na frente da cabeça, desenhada à mão (`PET_ESCORPIAO_CROWN`): três pontas (a do meio mais alta) e a pedra de lápis-lazúli no meio, e não o rubi da coroa de jogo. O ouro é da cor da areia das Dunas: o que a separa do chão é o contorno escuro entre as pontas, e não a cor. Na defesa, 9×6; no evento, em 2 vezes; na miniatura, 5×3 |
+  | As fases | bravo, os olhos vermelhos, as pinças abertas e o veneno pingando do ferrão; ferido, a coroa torta para trás, o dedo de cima da pinça de cá quebrado, a rachadura na casca com a beira acesa, o rabo mais baixo e a areia escorrendo da rachadura (`petEscorpiaoLive`). Calmo, a coroa brilha ao sol de tempos em tempos |
+  | O ferrão | antes da hora, o rabo arma para trás, a bolsa acende e a gota junta na ponta (`o.atk` 1); na hora, o bote: o rabo estica para a frente, mais na ponta (`o.atk` 2), e o veneno voa em arco, com o rastro de gotas, e espirra no bichinho numa mancha (e não numa cruz: a cruz é a cura) e em gotas que caem (`petEscorpiaoSpit`). No evento, o arco é mais alto e sai do ferrão dele no fundo. O bichinho picado tem as bolhas de veneno que sobem e estouram ao lado da cabeça (`petEscorpiaoVenom`), no lugar das estrelas, a partir de quando o veneno chega. Alguns escorpiões do deserto de verdade esguicham o veneno (a lore) |
+  | A queda | o clarão, a coroa salta e rola na areia, a casca afunda recortada no chão (a fase 4 é ele sem a coroa), a areia sobe, e fica o monte de areia com a sombra, o ferrão em pé (a relíquia, esculpido com a mesma luz do corpo, `petEscorpiaoSting`) e a coroa meio enterrada na frente: o próximo que a achar vira o rei (`petEscorpiaoFall`). Com "reduzir movimento", o monte direto |
+  | As medidas | na defesa, até 29 px acima do pé (5 de folga até a barra) e de 6 a 54 na tela de 56 (o meio vai um pixel para trás, para a pinça não encostar na beira). Na miniatura, `z` 0,54, o rabo mais enrolado e mais grosso por cima das costas, sem as pernas e a pinça de lá |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -515,7 +530,7 @@ marcada como **proposta**.
 - **O ataque tem dois tempos no corpo** (19/11/2026, do Golem): o chefão recebe `o.atk` 1 antes da hora do golpe (a
   antecipação) e 2 depois (o golpe), na defesa e no evento, e a tela guardada separa os dois. Quem não precisa trata os
   dois como "atacando", igual a antes. O desenho do golpe de cada chefão fica em `PET_BOSS_SKILL` (de onde sai e quanto
-  antes começa); o genérico de `PET_BOSS_FX` fica para quem ainda não tem o seu (o mamute, o escorpião, o sapo-rei).
+  antes começa); o genérico de `PET_BOSS_FX` fica para quem ainda não tem o seu (o sapo-rei e o grifo).
 - **O chefão de evento olha para onde a cena deixa** (`PET_EVENT_DIR`, 19/11/2026): ele fica no meio, no fundo, e as
   coisas do lugar se pintam na frente dele. Quando uma delas cai no rosto (a tocha do Vulcão na cabeça do dragão), ele
   vira para o outro lado, e o ataque de longe sai da boca dele já virada.
@@ -741,11 +756,12 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê e o devorador-rei
-    é um disco com um retângulo (o golem, o kraken, a sombra, o ent e o mamute já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta, o Ent Ancião o sétimo e o Mamute de gelo o oitavo. Faltam o Sapo-rei, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
+    é um disco com um retângulo (o golem, o kraken, a sombra, o ent, o mamute e o escorpião já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta, o Ent Ancião o sétimo, o Mamute de gelo o oitavo e o Escorpião-rei o nono. Faltam o Sapo-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
-    dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
+    dragão na regra, e o texto da habilidade (`petdefense`, "cospe fogo no bichinho mais forte do time") ainda fala em
+    fogo; o desenho já é o esguicho de veneno dele (seção 2). Trocar o texto é da regra (`bichinho-design`). A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
     o modo mínimo da Ave-trovão (a pose que se lê, sem os contornos de dentro, os detalhes à mão) é o caminho.
 
 **Prioridade 4: o acabamento e a dívida**
@@ -856,6 +872,10 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   [guia de bases de lava da Warhammer Guild](https://warhammerguild.com/?p=2638) (a pedra escura deixa a lava parecer
   mais quente). Daí saíram a casca mais escura que o chão, as rachaduras com o tom mais claro só no meio e a borda de
   baixo acesa pelo fogo de dentro, além da luz de cima, que fica.
+- **O escorpião que esguicha** (19/11/2026, para o Escorpião-rei): o [*Parabuthus transvaalicus*, na Wikipédia](https://en.wikipedia.org/wiki/Parabuthus_transvaalicus),
+  um escorpião do deserto do sul da África que esguicha o veneno pelo ferrão a até um metro. Daí saiu o ataque de longe dele
+  (o veneno em arco, e não o fogo do dragão); o resto do desenho é a anatomia comum dos escorpiões (a cabeça, as costas em
+  placas, as quatro pernas de cada lado, as pinças e os cinco gomos do rabo com a bolsa e a ponta do ferrão).
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).

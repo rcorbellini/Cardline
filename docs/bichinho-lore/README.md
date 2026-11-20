@@ -25,6 +25,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/sombra-faminta.md`: a Sombra Faminta, a chefona da Gruta.
 - `chefoes/ent-anciao.md`: o Ent Ancião, o chefão do Bosque.
 - `chefoes/mamute-de-gelo.md`: o Mamute de gelo, o chefão da Geleira.
+- `chefoes/escorpiao-rei.md`: o Escorpião-rei, o chefão das Dunas.
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 
 ## O modelo
