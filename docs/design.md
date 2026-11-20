@@ -659,6 +659,10 @@ mesmo em todos os gráficos:
 
 ## Armadilhas que já quebraram o layout
 
+- **Linha com `.rinfo` e texto longo (Moradores do rancho, 19/11/2026).** `.rinfo > small > span` tem `nowrap`, então
+  uma frase longa (o ofício dos moradores) estendia a linha para fora do cartão e o "Tirar" caía em cima do texto.
+  Além do `flex: 1; min-width: 0` no `.runrow`, a lista precisa de `white-space: normal` nesses spans. No celular, o
+  botão desce para baixo do nome (como no `.petranch`).
 - **O `app.css` ganha do `glass.css`.** Uma regra mais específica do `app.css` passa por cima da do vidro. Já
   aconteceu com o fundo vermelho do deslizar (`.swipe-act.right button`) e com a borda dourada do funil aberto
   (`.filtertoggle[aria-expanded]`). No vidro, use a mesma especificidade ou maior e zere `border-color`.
