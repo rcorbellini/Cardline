@@ -335,6 +335,20 @@ marcada como **proposta**.
   | A queda | o clarão, ele tomba para a frente como árvore cortada (girando em volta do pé), o baque solta as folhas de outono e a poeira de terra, o tronco afunda e fica a raiz, onde o broto cresce: a relíquia, e o porquê de ele voltar (`petEntFall`). Com "reduzir movimento", a raiz com o broto direto |
   | As medidas | na defesa, até 30 px acima do pé (4 de folga até a barra) e de 15 a 42 na tela de 56. Na miniatura, `z` 0,6, sem as raízes e o braço de lá e com um galho seco só |
   | O nome | "Ent" é a palavra de Tolkien para as árvores que andam. O nome é âncora (trocar é decisão do dono, anotada na lore); o desenho foge do ent dos filmes (o gigante magro, de pernas compridas e barba de musgo) |
+- **O Mamute de gelo, o chefão da Geleira** (19/11/2026; o dono: "Agora faz o mamute"). A lore está em
+  `docs/bichinho-lore/chefoes/mamute-de-gelo.md`, escrita antes do primeiro rascunho: o mamute que dormiu mil anos dentro
+  da Geleira e acordou com uma casca de gelo presa no pelo. Ficaram o nome, as presas, a tromba, a lentidão, o pisão, o
+  gelo nas costas e o olho vermelho quando bravo. Antes, era um ovo branco de lado com a cabeça redonda de olho
+  arregalado, as pernas de palito e duas pontas de gelo, e branco na neve ele sumia. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o mamute de verdade em três quartos: a corcova alta nos ombros, as costas que descem até o quadril, a cabeça alta e abaulada, a orelha pequena, a tromba entre as presas, as presas longas que curvam para cima (a de lá mais curta e escura) e as quatro pernas grossas como colunas (`petMamuteShape`, pelo `petSculpt`) |
+  | A cor | o pelo marrom-acinzentado (`PET_MAMUTE.F`): o que é de gelo nele é a casca, e não o pelo; branco, ele sumia na neve (decisão de gosto, para o dono confirmar). O pelo tem a franja que pende da barriga e das pernas (o pixel de baixo da beira desce, pelo hash) e mechas em riscos compridos e raros (riscos curtos e muitos viraram camuflagem e depois tricô) |
+  | A casca | as placas angulosas de gelo azul nas costas e na corcova, com a face de cima clara, a do lado escura e um brilho branco em cada uma (`PET_MAMUTE.I`) |
+  | As fases | bravo, o olho vermelho, a sobrancelha de pelo descendo e o vapor da tromba em jatos; ferido, metade das placas caiu, a ponta da presa de cá quebrou, a cabeça baixa e os cacos de gelo caindo (`petMamuteLive`). Calmo, ele bufa vapor de vez em quando |
+  | O pisão | antes da hora, ele empina: as patas da frente sobem dobradas, o corpo inclina e a tromba vai para o alto (`o.atk` 1); na hora, as patas no chão e a cabeça baixa (`o.atk` 2). Do pé, o anel de geada abre e as pontas de gelo estouram do chão, uma atrás da outra, até o bichinho, e depois viram cacos (`petMamuteShards`); no evento, as pontas vêm do fundo. É outro pisão que o do Golem (o chão que racha) |
+  | A queda | o clarão, ele ajoelha e deita (o corpo desce recortado no chão), a casca estilhaça em cacos que voam e a neve sobe; fica o monte de neve com a sombra azulada (branco sozinho sumia), os cacos em volta e a presa deitada em cima, a relíquia (`petMamuteFall`). Com "reduzir movimento", o monte com a presa direto |
+  | As medidas | na defesa, até 25 px acima do pé (30 empinado, com a tromba) e de 12 a 51 na tela de 56. Na miniatura, `z` 0,5, o corpo 3 unidades para trás, sem as pernas de lá, a franja e as placas (no lugar delas, três pontinhos de gelo) |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -710,9 +724,9 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê e o devorador-rei
-    é um disco com um retângulo (o golem, o kraken, a sombra e o ent já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta e o Ent Ancião o sétimo. Faltam o Sapo-rei, o Mamute de gelo, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
-    ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
+    é um disco com um retângulo (o golem, o kraken, a sombra, o ent e o mamute já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta, o Ent Ancião o sétimo e o Mamute de gelo o oitavo. Faltam o Sapo-rei, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
+    ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
     dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:
     o modo mínimo da Ave-trovão (a pose que se lê, sem os contornos de dentro, os detalhes à mão) é o caminho.
