@@ -2256,6 +2256,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petrevealcv { width: 192px; height: 144px; image-rendering: pixelated; }
 @media (min-width: 440px) { .petrevealcv { width: 256px; height: 192px; } }
 .petreserve .rowacts { flex-wrap: wrap; justify-content: flex-end; }
+.petreserve .rinfo > small > span { white-space: normal; }  /* o ofício é uma frase longa: quebra (o `nowrap` do .rinfo a estendia para fora) */
 .petfuselist { list-style: none; margin: 8px -16px 0; padding: 0; }  /* a lista da fusão, dentro do diálogo: sem o recuo do ul, de borda a borda */
 .petreveal .actions { flex-wrap: wrap; justify-content: center; }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
@@ -2353,7 +2354,7 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
   font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .petlairaff .petico { width: 14px; }
 .petlairaff[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 18%, transparent); }
-.petlairafftext { margin: 4px 0 0; }
+.petlairafftext { margin: 4px 0 0; white-space: pre-line; }  /* o texto pode vir em linhas (os bônus do conjunto, um por quantidade de peças) */
 .petlairhead { display: flex; gap: 12px; align-items: center; margin: 10px 0 6px; }
 .petlairhead .petlairboss { width: 72px; height: 72px; flex: none; }
 .petlairhead .petoptname > small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2544,7 +2545,7 @@ a.petround { text-decoration: none; }
 .petsheet dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .petsheet dd small { display: block; font-size: 12.5px; color: var(--muted); }
 .pettrainmode { margin: 0 0 12px; }
-.petplaces > li > .runrow, .petranch > li > .runrow { flex: 1; min-width: 0; }
+.petplaces > li > .runrow, .petranch > li > .runrow, .petreserve > li > .runrow { flex: 1; min-width: 0; }
 .petplaceimg { padding: 0; object-fit: cover; }
 /* o mapa dos lugares (aba Lugares): o desenho em pixels num número inteiro de vezes, com os lugares como botões por cima */
 .petmapbox { display: flex; justify-content: center; margin: 2px 0 10px; }
@@ -2793,9 +2794,9 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
   .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
   /* no rancho, os dois botões descem para baixo do nome: ao lado, espremiam o texto */
-  .petranch > li { flex-wrap: wrap; }
-  .petranch > li > .runrow { flex-basis: 100%; }
-  .petranch .rowacts { margin: -2px 16px 12px 74px; }
+  .petranch > li, .petreserve > li { flex-wrap: wrap; }
+  .petranch > li > .runrow, .petreserve > li > .runrow { flex-basis: 100%; }
+  .petranch .rowacts, .petreserve .rowacts { margin: -2px 16px 12px 74px; }
   .petsheet > div { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
 }
 @media (max-width: 359px) {
