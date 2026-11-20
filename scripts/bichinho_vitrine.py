@@ -10,7 +10,7 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
 
-As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
+As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
 feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
 leitura.
@@ -31,7 +31,7 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra")
+PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra")
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
 ([part, W]) => {
@@ -52,6 +52,8 @@ PAINT = r"""
     if (s.front) x.drawImage(petFront(key, W), 0, 0);
     return c;
   });
+  if (part === 'salas') for (const [to, types] of Object.entries(PET_TRIP_TYPES)) for (const type of types) for (let v = 0; v < 3; v++)
+    add(`${to}.${type} ${v}`, () => petTripStill(to, type, v, W, PET_TRIP_SEA.has(type) ? 1 + ((v + types.indexOf(type)) % 4) : 0));
   if (part === 'monstros') for (const kind of Object.keys(PET_MON)) for (const el of els) add(`${kind} ${el}`, () => petMonster(kind, el, '', 0));
   if (part === 'especies') for (const [place, kinds] of Object.entries(PET_SKINS)) for (const kind of Object.keys(kinds)) add(`${place}.${kind}`, () => petMonster(kind, 'rocha', '', 0, `${place}.${kind}`));
   if (part === 'chefoes') for (const key of Object.keys(PET_BOSS_ART)) add(key, () => petBossCv(key, 1, 0, 1, 1, false, false, 0));
@@ -75,7 +77,7 @@ PAINT = r"""
   return out;
 }
 """
-BIG = {"cenas", "mapas"}  # as partes de desenho largo: uma por linha
+BIG = {"cenas", "mapas", "salas"}  # as partes de desenho largo: uma por linha (as salas, três por linha: as variantes)
 GROUNDS = {"neutro": (32, 36, 44), "claro": (244, 244, 244), "grama": (124, 179, 66), "escuro": (12, 14, 20), "feira": (205, 182, 138)}
 STALLS = {"barracas", "obra"}  # as barracas da feira: dez colunas (um nível ou um quadro da obra em cada), no chão da feira
 
@@ -122,7 +124,7 @@ async def run(a) -> None:
                 print(f"{part}: nada para mostrar")
                 continue
             scale = a.escala or (2 if part in BIG else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
-            cols = 1 if part in BIG else 10 if part in STALLS else 6
+            cols = 3 if part == "salas" else 1 if part in BIG else 10 if part in STALLS else 6
             ground = GROUNDS["feira" if part in STALLS and a.fundo == "neutro" else a.fundo]
             path = out / f"vitrine-{part}.png"
             compose(items, scale, cols, ground).save(path)

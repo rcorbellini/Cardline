@@ -124,6 +124,7 @@ marcada como **proposta**.
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
+| Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
 
 ### As paletas
@@ -551,6 +552,34 @@ marcada como **proposta**.
     chão novo, tempo novo ou mudança no escuro passa por essa medida. A luz fica a 15 px do alto do quadro dele
     (`PET_LAMP_Y`): pôr no meio do corpo pela altura de cada um saiu pior com o golem e o filhote.
 
+- **As salas da expedição** (20/11/2026; o dono: "quando clicar na área do mapa que o morador foi fazer expedição muda a
+  tela do jogo e mostra o monstrinho na expedição; [...] trabalhar bem nos detalhes, não podemos cair a qualidade"; a lore
+  da Trilha da mata, das Ruínas antigas e da Ilha distante em `docs/bichinho-lore/lugares/`). A viagem é uma fila de
+  salas, uma a cada meia hora (a regra, `pet.trip_plan`), e cada sala é uma tela parada, como no Pitfall: ele entra pela
+  esquerda, atravessa a peça da sala e sai pela direita, e a tela corta seco para a próxima. Do Pitfall vem só a
+  estrutura (as salas que viram de tela, uma peça por sala); a câmera continua a das cenas, em três quartos, e nada do
+  emblema dele entra (jacaré, poço de piche, escorpião, barra de ouro). As regras:
+  | O quê | Como |
+  |---|---|
+  | A composição | o fundo do destino na faixa de cima (27 linhas), o caminho de lado a lado na linha 72 (`PET_TRIP_PY`), a fileira de trás com o pé entre 37 e 51 e a da frente entre 91 e 104, e a peça da sala no meio. As coisas pequenas (a flor, o tufo, a concha) são pintadas no chão, fora do caminho e da peça |
+  | A peça | tem pelo menos um quarto da largura da cena no celular (40 a 60 px numa sala de 127 a 214) e fica no meio dela: em 0,5, 0,56 ou 0,45 da largura, conforme a variante (0 a 2), que também vira o lado dela (`R.d`) e troca um detalhe (os cogumelos no tronco, a ponta da verga quebrada, a rachadura na carta do guardião) |
+  | O que atravessa e o que fica atrás | os obstáculos atravessam o caminho (o tronco, o riacho, a grota, a ponte, a coluna caída, a poça da maré, os caranguejos) e o resto fica atrás dele, de frente para a câmera (a placa, o portal, a cripta, o guardião, a fogueira). Um portal atravessado num caminho de lado a lado, em três quartos, se vê de perfil e vira um risco: por isso ele fica atrás do caminho, e ele para na frente dele |
+  | A profundidade | a peça que atravessa o caminho é cortada na linha do pé (`petTripSplit`): a metade de trás fica atrás dele, e a da frente, na frente. O que fica na frente e o cobre mais de 12% fica translúcido, como nas cenas (`petMaskCovers`), menos o que esconde de propósito (o tronco oco, a toca: `solid`) |
+  | O chão de cada destino | a Trilha é o Bosque (a floresta no fundo, a terra batida, as folhas secas); as Ruínas têm o chão novo, a grama rala verde-oliva com as lajes velhas aparecendo, o caminho de lajes e o fundo novo do platô (`PET_BACKDROPS.plato`: as mesas de pedra lilás lá longe e a encosta de perto com os arcos quebrados no alto); a Ilha é a areia da Praia com o mar na faixa de cima (`beira`); e o mar aberto é um chão inteiro de água (`petTripOpenSea`), com a ilha no horizonte, maior a cada sala do mar |
+  | A pedra das ruínas | o creme quente das colunas do mapa, com a sombra puxando para o roxo (`PET_TRIP_STONE`), e a carta entalhada (`petTripCard`: os cantos redondos, a moldura, a janela da arte e a caixa do texto, fundas, com a sombra em cima e à esquerda) como a marca delas: na estela (`PET_PROPS.estela`), em cima do portal, em cima da porta da cripta e no escudo do guardião. O lendário que passa pelo portal faz a carta da verga brilhar (a lore) |
+  | O barco | o barquinho de vela listrada da Praia, do tamanho de levar um bichinho (34 px): atrás dele, o mastro, a vela e o fundo do casco; na frente, o costado, que cobre os pés (sem recorte). Ele balança com o mar (1 px; nas ondas grandes, 3) e, na noite, leva a lanterna acesa |
+  | A noite | as salas escurecem de noite como as cenas, com a luz dele no chão e o furo no escuro (`petLamp`, `petDark`); a noite no mar é sempre noite, e a fogueira tem a luz dela. O que brilha (o fogo, a lanterna, o cristal) ganha o halo em degraus (`petTripGlow`) |
+  | Pintada uma vez | o chão (com o fundo, o caminho e a peça no chão) e cada parte de pé são telas guardadas por destino, tipo, variante e largura (`PET_TRIP_CV`); por quadro, só se copiam, e só anda o que mexe (a água do riacho, o cipó, as abelhas, o fogo, os caranguejos, as gaivotas, o tablado da ponte que desce onde ele pisa) |
+  As salas de cada destino (os tipos são do servidor, `pet.TRIP_ROOMS`; o desenho é `PET_TRIP_ROOMS`):
+  | Destino | As salas, e o que ele faz em cada uma |
+  |---|---|
+  | Trilha da mata | a placa da entrada, com a cerca e a porteira aberta (ele lê); o tronco do temporal, na diagonal, com a raiz arrancada (pula); o riacho com as pedras de pisar (pula de pedra em pedra); a grota, com a árvore torta e o cipó (atravessa balançando, a única sala com cipó); a amoreira (passa embaixo); a toca na raiz grande, que faz o arco por cima do caminho; a clareira, com o círculo de sol e os raios; o tronco oco, com a colmeia (entra de um lado e sai do outro) |
+  | Ruínas antigas | a escada da encosta (o platô em cima, com o muro de arrimo e a escada de lado; ele sobe degrau por degrau, e a sala de cima fica 12 px mais alta); a ponte de corda sobre a fenda; a calçada das colunas (as da frente na frente dele); a coluna caída em tambores (sobe e desce); o portal com a carta; a cripta no monte, com a porta e a carta em cima; o pátio da figueira, com o muro e as raízes; o guardião de pedra, de capuz, com a carta-escudo |
+  | Ilha distante | o píer da Praia (anda no píer e entra no barco); o mar aberto (as gaivotas; nas variantes, os peixes ou o tronco boiando); as ondas grandes; o rochedo das gaivotas; a noite no mar (dorme no barco); a chegada (pula do barco na areia); o coqueiral (o coqueiro da frente deita por cima do caminho); as pedras dos caranguejos; a gruta da maré, com a poça; a fogueira; a praia de conchas, com a vieira grande; o cristal na pedra; o ninho com o ovo |
+  - **O acontecimento usa a sala dele e as poses que existem:** o guloso come (a amora, o figo, o coco na boca, mordido a cada passo), o curioso entra na toca, na cripta ou na gruta (some e volta com o "!"), o dorminhoco dorme (no tronco oco, encostado na coluna, do lado da fogueira), o carinhoso faz amizade com o bichinho selvagem do lugar (o Vagalume e a Mariposa do Bosque, a Tartaruga da Praia, de `PET_MON`, sem os olhos bravos), o valente encara o guardião (os olhos acendem e nada acontece) ou enfrenta o monstrinho do lugar (o Ouriço do Bosque, o Caranguejo da Praia, com o golpe e o acerto do elemento dele, `PET_SHOT_FX`, `PET_HIT_FX`), o disciplinado treina golpes e o sensível sua e dá meia-volta na grota, no guardião ou nos caranguejos, e fica longe deles (`fear`).
+  - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória e o ovo selvagem, desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
+  - **O que não deu certo** (os rascunhos de 20/11/2026): a raiz arrancada em riscos finos virou um sol (ficou o torrão com as raízes grossas, `petTripTube`); os dois nós da árvore da toca, com a toca embaixo, viraram um rosto (ficou uma cicatriz de lado); a concha em espiral virou um porquinho rosado (ficou a vieira, o leque com as costelas); o primeiro platô, com as mesas claras e o ar por cima, virou uma fileira de dentes (as mesas ficaram lilás e mais escuras que o céu); as algas no pé da gruta em linha viraram um tracejado (ficaram em tufos); o guardião de capuz mais largo que os ombros virou uma lápide (o capuz estreitou e os ombros abriram); o tronco oco com os veios iguais virou um barril (as fendas ficaram de tamanhos diferentes).
+
 ## 5. Pixel art (a técnica)
 
 - **Grupos, não pixels soltos:** cor em cachos (*clusters*). Pixel sozinho só onde é de propósito (o brilho do olho,
@@ -682,7 +711,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
+| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
 | A aba como a pessoa vê (com outra sessão usando a porta 8765: `--port 8770` no servidor de teste e `CARDLINE_QA_PORT=8770` nos scripts) | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -956,6 +985,9 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   [Wikipédia, sobre o grupo](https://en.wikipedia.org/wiki/Anglerfish): a esca (a lanterna) na ponta do ilício (a haste,
   um raio da nadadeira dorsal), num copo que reflete a luz. Daí saiu a haste com a lanterna que atrai; a luz de verdade é
   azul-esverdeada, e a dele é âmbar (decisão de gosto, na seção 2).
+- **As salas da expedição** (20/11/2026): [como o Pitfall monta o mundo](https://evoniuk.github.io/posts/pitfall.html) (as
+  255 salas saídas de uma semente, uma peça por tela, a entrada de um lado e a saída do outro). Daí saiu só a estrutura:
+  as salas da semente da viagem e a peça de cada uma; a câmera e os bichos são os das cenas.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).
