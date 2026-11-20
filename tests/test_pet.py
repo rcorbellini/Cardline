@@ -1733,6 +1733,26 @@ def test_the_personality_shows_with_age_and_shapes_what_the_pet_does_when_idle(s
     assert row_of(con, mine)["name"] == "Bolota"
 
 
+def test_the_sweep_moves_the_place_column_when_the_pet_wanders_off(settings, people, monkeypatch):
+    """Quem sai sozinho na varredura (sem ninguém abrir a página) muda também a coluna `place`, que a lista de quem
+    está em cada lugar lê. Antes ela ficava no lugar velho, e o bichinho aparecia junto do chefão sem lutar com ele."""
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    traits = dict.fromkeys(pet.PERSONAS, 0.0) | {"arisco": 1.0}
+    monkeypatch.setattr(pet, "personality", lambda seed, state: dict(traits))
+    patch_state(con, pet_id, **WELL)
+    pet.act(con, boss.id, "ir", "gruta", now=T0 + 1)
+    assert row_of(con, pet_id)["place"] == "gruta"
+    for k in range(1, 6):
+        patch_state(con, pet_id, xp=pet.STAGES[2][2], energy=100.0, food=95.0, joy=95.0, health=100.0, sleep_until=0.0)
+        pet.sweep(con, T0 + 24 * k * HOUR)
+        if diary(con, pet_id, "will"):
+            break
+    left = diary(con, pet_id, "will")[0]
+    assert "saiu sozinho da gruta" in left
+    assert row_of(con, pet_id)["place"] == state_of(con, pet_id)["place"] != "gruta"
+
+
 def test_the_personality_acts_on_its_own_as_the_pet_grows(settings, people, monkeypatch):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)

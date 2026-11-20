@@ -1448,8 +1448,9 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     petdefense.advance(con, row, state, now)
                 petdefense.collect_boss(con, row, state, now)
                 _grow(con, row, state, before, now)
-                if not con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
-                                   (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
+                # o lugar vai junto: quem sai sozinho na varredura muda de lugar, e a lista de quem está em cada lugar lê a coluna
+                if not con.execute("UPDATE pets SET state = ?, updated_at = ?, place = ? WHERE id = ? AND state = ?",
+                                   (json.dumps(state), _iso(now), state["place"], row["id"], row["state"])).rowcount:
                     raise _Raced  # o dono mexeu nele agora: desfaz a defesa também, e a próxima leitura conta de novo
                 for text in texts:
                     notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
@@ -3063,6 +3064,11 @@ def _at(place: str) -> str:
     return "n" + _to(place)
 
 
+def _from(place: str) -> str:
+    """"da praça", "do vulcão": de onde ele saiu."""
+    return "d" + _to(place)
+
+
 def _at_market(row: sqlite3.Row, state: dict) -> None:
     """Comprar é na feira: ele precisa estar lá (e não na expedição)."""
     if state.get("trip"):
@@ -3454,7 +3460,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             was = place
             _travel(con, row, state, dest, t)
             why = "é curioso" if p["curioso"] >= p["arisco"] else "é arisco"
-            text = f"{name} saiu sozinho {'do rancho' if was == 'rancho' else 'de ' + _to(was)} e foi para {_to(dest)}: ele {why}."
+            text = f"{name} saiu sozinho {_from(was)} e foi para {_to(dest)}: ele {why}."
             _event(con, row, "will", text, t)
             notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
             changed = True
