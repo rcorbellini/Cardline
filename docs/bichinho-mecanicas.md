@@ -212,6 +212,7 @@ Para não repetir:
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
 | O pó de forja: o que entra (o covil, o desmanche) e o que o elevar, o refino e o refazer tiram | `uv run python scripts/bichinho_po.py [--passo 10] [--raridade lendario]` |
+| O dano de cada canal (golpe, poder, fogo) e o muro com monstrinhos protegidos (golpe, poder, o próprio elemento; a parte da leva, a rampa, a vida) | `uv run python scripts/bichinho_imunes.py [--de 1000 --fator 0 --cada 0 --vida 600]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
 `docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
@@ -242,6 +243,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.
+- **O penhasco do muro e os monstrinhos protegidos** (19/11/2026): no topo, o dano cresce com o item no ritmo da vida
+  dos monstrinhos, e o muro é um penhasco (o #12 passa tudo até o 1.751 e deixa 23 passarem no 1.752). Proteção que só
+  divide o dano vale no máximo uns 19 níveis, e a imunidade a golpe ou a poder custa de 0 a 47 (o outro canal mata
+  sozinho). A proposta (o jeito "protegido", imune ao próprio elemento, do 1000 em diante, com as vidas da casa como
+  resposta) está em `docs/bichinho-imunes.md` e espera o dono. A ideia é dele.
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo
   se decide com a medida (`scripts/bichinho_objetivos.py`), como o dono pediu.
 - **O covil é a torneira grande do pó** (19/11/2026): 12 chefões × 20 de pó por grau, na primeira vitória da semana,
