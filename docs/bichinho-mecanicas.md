@@ -81,6 +81,8 @@ lugar para o próximo problema aparecer.
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
+
+Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o elemento: assim qualquer bichinho usa o conjunto de qualquer lugar, e o mapa tem todas as combinações. O "gelo" do tanque (`chill`) é a lentidão em quem bate, não dano de gelo; desde 19/11 o texto diz "lentidão em quem bate". O chip do conjunto no mapa mostra os bônus de 2, 4 e 6 peças (`places[].set_bonus`).
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina (2.000 moedas, desde 19/11; eram 80), põe os itens, escolhe os moradores (que andam pela cena da casa) | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch`, `pet._residents_scene` |
 | O estilo | compra | moedas | só o visual | `petlook` |

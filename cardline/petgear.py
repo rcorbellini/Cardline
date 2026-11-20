@@ -144,7 +144,7 @@ def sets_worn(item) -> dict[str, int]:
 
 
 MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes mais rápidos", "hp": "vida", "crit": "chance de crítico",
-            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "gelo em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
+            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
             "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
             "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida", "reach": "alcance",
             "disrupt": "de chance de quebrar a concentração de quem leva o golpe"}

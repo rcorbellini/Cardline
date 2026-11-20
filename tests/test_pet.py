@@ -1598,6 +1598,8 @@ def test_the_frontier_opens_with_the_level_with_its_own_monsters_and_a_stronger_
     places = {x["key"]: x for x in pet.view(con, boss.id, boss, now=T0)["pet"]["places"]}
     assert places["pantano"]["locked"] and places["pantano"]["min"] == 12 and places["pantano"]["monsters"] == ["Sapo-saltador", "Vagalume"]
     assert places["pantano"]["boss"] == "Sapo-rei" and not places["praca"]["locked"]
+    # o mapa mostra os bônus do conjunto do lugar (2, 4 e 6 peças), em palavras
+    assert [b["need"] for b in places["pantano"]["set_bonus"]] == [2, 4, 6] and "área do poder" in places["pantano"]["set_bonus"][0]["text"]
     with pytest.raises(ValueError, match="abre no nível 12"):
         pet.act(con, boss.id, "ir", "pantano", now=T0 + 1)
     road = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["road"]

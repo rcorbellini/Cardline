@@ -7217,7 +7217,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   if (key !== 'rancho' && S.ranch?.pets) chip('turma', 'perfil', nint(mates.length), mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : 'Ninguém que você vê está lá agora.', mates.length ? '' : ' dim');
   if (x.region) chip('monstros', 'frag', nint(x.monsters.length), `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.`);
   if (x.set_build) chip('set', { tanque: 'imune', golpe: 'desafiar', arcano: 'cristal' }[x.set_build], `Set ${PET_BUILDS[x.set_build]}`,
-    `O item da defesa ou do covil daqui é do conjunto ${PET_BUILDS[x.set_build]}: duas, quatro e seis peças do mesmo lugar dão bônus nesse estilo.`);
+    `O item da defesa ou do covil daqui é do conjunto daqui, no estilo ${PET_BUILDS[x.set_build].toLowerCase()}. ${(x.set_bonus || []).map(b => `${b.need} peças: ${b.text}`).join('. ')}. Os bônus somam e não dependem do elemento.`);
   if (x.pulls) chip('cai', 'item', x.pulls, `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.`);
   if (x.region && !x.locked && !x.found) chip('novo', 'presente', 'Novo', 'Ainda não descoberto: a primeira ida dá experiência.', ' hot');
   const open = PET.mapChip && chips.find(c => c.id === PET.mapChip);

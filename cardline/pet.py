@@ -2615,7 +2615,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
                           "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,
-                          "set_build": petgear.SETS[k]["build"] if k in petgear.SETS else None}
+                          "set_build": petgear.SETS[k]["build"] if k in petgear.SETS else None,
+                          "set_bonus": [{"need": need, "text": petgear.mod_text(b)} for need, b in petgear.SETS[k]["bonus"].items()] if k in petgear.SETS else []}
                          for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]
