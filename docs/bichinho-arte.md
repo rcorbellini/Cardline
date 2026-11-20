@@ -318,6 +318,23 @@ marcada como **proposta**.
   | O evento | antes da hora, ela abre a boca e o brilho de cada bichinho corre até ela (`petSombraBreath`, pela `PET_BOSS_SKILL`); na hora, o escuro desce na cena inteira e só os olhos dela brilham nele (`petSombraDark`); o bichinho cego fica com a faixa de sombra sobre os olhos, com os fiapos nas pontas (`petSombraBlind`), no lugar das gotas da tinta |
   | A queda | o clarão, ela some subindo em fiapos, os brilhos que ela comeu fogem para os lados, de volta para os cristais, e o véu cai ondulando e fica deitado no chão, com a beira lilás e o brilho da relíquia (`petSombraFall`, `petSombraVeil`). Com "reduzir movimento", o véu no chão direto |
   | As medidas | na defesa, até 28 px acima do pé (6 de folga até a barra) e de 1 a 48 na tela de 56; a tela guardada não depende mais do quadro da cena (antes, os olhos piscavam dentro dela e cada quadro gerava uma tela nova). Na miniatura, `z` 0,62, o corpo 4 unidades para trás, sem o véu, a mão de lá e as línguas de baixo |
+- **O Ent Ancião, o chefão do Bosque** (19/11/2026; o dono: "Próximo"). O sexto lugar que o dono mais joga (a defesa
+  dele no Bosque passa do nível 150). A lore está em `docs/bichinho-lore/chefoes/ent-anciao.md`, escrita antes do
+  primeiro rascunho: a árvore mais velha do Bosque, que arrancou as raízes e saiu andando, e volta para a clareira onde
+  ficava. Ficaram o nome, a copa verde, os olhos acesos quando bravo, a copa de outono quando ferido, a lentidão e a cura.
+  Antes, era um ovo de frente com o rosto de retângulos, os braços de graveto com bolas verdes na ponta (a árvore de
+  mentira de outro jogo) e a copa em nuvens que sumia no meio do Bosque. As regras dele:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | o velho curvado em três quartos: o tronco grosso e curto, dobrado para a frente, que se apoia em cinco raízes abertas (não são duas pernas), a copa nas costas como uma corcunda, os galhos secos espetando para cima e a bengala de galho seco na mão da frente, com o cabo curvo (`petEntShape`, pelo `petSculpt`) |
+  | A copa | dez tufos achatados, cada um com a luz dele (uma bola só virava nuvem; bolas iguais, brócolis), e a beira serrilhada: um pixel da beira sai e uma ponta de folha nasce, pelo hash da posição. A cor é velha: verde fundo e apagado, com o claro em cinza de líquen (`PET_ENT.L`); as copas vivas do Bosque são saturadas, e ele se separa delas |
+  | A casca | os sulcos verticais, o claro à esquerda e o escuro à direita, e o nó nas costas |
+  | O rosto | a sobrancelha de casca pesada (com a luz em cima), os olhos fundos acesos de seiva, o nariz de nó de galho e a boca rachada, desenhados à mão em blocos de `k` pixels |
+  | As fases | bravo, os olhos laranja, a sobrancelha desce no meio, a boca abre gritando e a copa eriça (as pontas sobem dois pixels); ferido, a copa de outono (`PET_ENT.A`), os tufos do alto caídos, mais galhos secos à vista, um olho fechado, as costas mais curvadas e as folhas caindo balançando (`petEntLive`). Calmo, uma folha solta de vez em quando |
+  | A cura do evento | antes da hora, a bengala sobe (`o.atk` 1); na hora, ela crava no chão, a terra pula, e a seiva corre em zigue-zague do pé da bengala até cada monstrinho, que sara (`petEntRaiz`). A seiva é âmbar, de resina: verde, sumia na grama |
+  | A queda | o clarão, ele tomba para a frente como árvore cortada (girando em volta do pé), o baque solta as folhas de outono e a poeira de terra, o tronco afunda e fica a raiz, onde o broto cresce: a relíquia, e o porquê de ele voltar (`petEntFall`). Com "reduzir movimento", a raiz com o broto direto |
+  | As medidas | na defesa, até 30 px acima do pé (4 de folga até a barra) e de 15 a 42 na tela de 56. Na miniatura, `z` 0,6, sem as raízes e o braço de lá e com um galho seco só |
+  | O nome | "Ent" é a palavra de Tolkien para as árvores que andam. O nome é âncora (trocar é decisão do dono, anotada na lore); o desenho foge do ent dos filmes (o gigante magro, de pernas compridas e barba de musgo) |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -693,8 +710,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê e o devorador-rei
-    é um disco com um retângulo (o golem, o kraken e a sombra já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto e a Sombra Faminta a sexta. Faltam o Ent Ancião, o Sapo-rei, o Mamute de gelo, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
+    é um disco com um retângulo (o golem, o kraken, a sombra e o ent já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto, a Sombra Faminta a sexta e o Ent Ancião o sétimo. Faltam o Sapo-rei, o Mamute de gelo, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
     dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:

@@ -5549,29 +5549,155 @@ function petSombraFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): 
     petSombraVeil(c, x - d * Math.round(Math.sin(p * 5) * 3 * (1 - p)), Math.round(y - 20 + p * 20), p * 6, p >= 1, tick);
   }
 }
+const PET_ENT = {  // o Ent Ancião (a lore em docs/bichinho-lore/chefoes/ent-anciao.md)
+  B: ['#140b05', '#2e1c0e', '#4a2f18', '#664424', '#855e34', '#a67e4e', '#c8a272'],  // a casca: o contorno, os sulcos e a luz
+  L: ['#06120e', '#0e2418', '#173622', '#22482c', '#335c38', '#5c7c52', '#9aae8a'],  // a copa velha: verde fundo e apagado, com o claro em cinza de líquen (as copas vivas do Bosque são saturadas; ele se separa delas)
+  A: ['#200e04', '#4a2208', '#7a3c0e', '#a85c16', '#d08a24', '#eab848', '#f8dc80'],  // ferido: o outono
+  D: ['#2a2018', '#5a4a38', '#8a7860'],  // o galho seco e a bengala
+  E: ['#3a5a10', '#b8e05a', '#f0ffb0'],  // os olhos, verdes de seiva
+  H: ['#5a1a04', '#ff8a2a', '#ffe0a0'],  // bravo, acesos em laranja
+};
+function petEntShape(f, ph, atk) {  // a pose, em unidades (o pé em 0, 0, virado para a direita): as raízes, o tronco curvado, a copa, os galhos secos, os braços e a bengala
+  const w = f ? 1 : -1, hurt = ph === 3, mad = ph === 2, bow = hurt ? 1.2 : 0;
+  const cane = atk === 1 ? [[12, -22, .75], [13, -6.5, .7]] : atk === 2 ? [[12.8, -12, .75], [14.2, .6, .7]] : [[12.4, -14.5, .75], [13.6 + w * .3, 0, .7]];  // antes da hora, a bengala no alto; na hora, cravada no chão
+  return {
+    roots: [  // [pontos, peça] — as de lá primeiro (mais escuras)
+      [[[-1, -4, 2.2], [-7, -2.6 + (f ? 0 : -.8), 1.4], [-11.5, 0, .7]], 1],
+      [[[2, -4, 2.2], [6.5, -2.4 + (f ? -.8 : 0), 1.3], [9.5, 0, .7]], 1],
+      [[[-2, -3.5, 2.6], [-6, -1.6, 1.8], [-9.5, .2 + (f ? -.8 : 0), .9]], 2],
+      [[[0, -3, 2.8], [-1.5, 0, 1.6], [-3.5, .6, .9]], 2],
+      [[[2.5, -3.4, 2.6], [6, -1.5, 1.7], [9, .2 + (f ? 0 : -.8), .9]], 2],
+    ],
+    trunk: [[0, -4, 5.6], [1.2, -10, 5.2], [3.6 + bow * .4, -15.4 + bow, 4.6], [6 + bow * .6, -18.6 + bow * 1.4, 3.6]],
+    crown: [  // os tufos da copa, nas costas e em cima, como uma corcunda: [u, v, rx, ry] (ferido, os do alto caíram)
+      [-7, -15.5 + bow, 3.6, 2.6], [-4.5, -12.2, 3, 2.2], [-9, -19.4 + bow, 3.4, 2.5], [-5, -19 + bow, 4.4, 2.8], [0, -20.6 + bow, 4.2, 2.6],
+      [-3.4, -23 + bow, 4.4, 2.6], [3.4, -22.6 + bow, 3.4, 2.4], ...(hurt ? [] : [[1, -25.6 + bow, 3.8, 2.3], [-5.5, -26 + bow, 3, 2.1], [6.6, -20, 2.6, 2]]),
+    ],
+    dry: [[[-5, -24 + bow, .7], [-8.5, -28.4 + bow - w * .3, .4]], [[3, -25.6 + bow, .6], [5, -29 + bow, .4], [7.4, -29.6 + bow, .3]],
+      ...(hurt ? [[[0, -22 + bow, .7], [-1.4, -27 + bow, .4]], [[-7, -18 + bow, .6], [-11.5, -22 + bow, .35]]] : [])],
+    near: atk === 1 ? [[4.4, -11.5 + bow, 1.8], [8.6, -16, 1.3], [12, -18.6, 1.1]] : atk === 2 ? [[4.4, -11 + bow, 1.8], [9, -10, 1.3], [12.8, -8.6, 1.1]] : [[4.2, -11 + bow, 1.8], [8.4, -7.6 + bow * .5, 1.3], [12.4, -9.4, 1.1]],
+    far: [[-.5, -14.5 + bow, 1.4], [-3, -10.5, 1.1], [-3.8, -7, .8]],
+    cane,
+    face: [6.4 + bow * .6, -17.6 + bow * 1.4], mad, hurt,
+  };
+}
+function petEnt(c, x, y, z, f, o) {  // o velho curvado de bengala; `o.atk` 1 é a bengala no alto (antes da cura do evento) e 2 a bengala cravada
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), atk = o.atk === true ? 2 : +o.atk || 0, P = PET_ENT, B = P.B, tiny = z < .8, big = z >= 1.4;
+  if (tiny) x = Math.round(x - d * 1.5 * z);
+  const S = petEntShape(f, ph, atk), L = PET_AVE_LIGHT, LV = ph === 3 ? P.A : P.L;
+  const shade = (nx, ny, nz, dk) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    return Math.max(1, (lam > .88 ? 6 : lam > .66 ? 5 : lam > .38 ? 4 : lam > .08 ? 3 : lam > -.3 ? 2 : 1) - dk);
+  };
+  c.globalAlpha = .3; petDisc(c, '#000000', x, y, Math.round(13 * z), Math.max(1, Math.round(1.8 * z))); c.globalAlpha = 1;
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(56 * z) + 6, H: Math.ceil(40 * z) + 6, cy: y, shade });
+  const { ball, tube, put, X, Yp } = Sc;
+  if (!tiny) tube(S.far, 1, 1);
+  for (const [pts, id] of S.roots) if (id === 1 && !tiny) tube(pts, 1, 1);
+  for (const [pts, id] of S.roots) if (id === 2) tube(pts, 2);
+  tube(S.trunk, 2);
+  for (const cr of S.crown) ball(...cr, 4);  // cada tufo com a luz dele: é o que faz a copa ser de folhas, e não uma nuvem
+  if (!tiny) {  // a beira da copa, serrilhada: alguns pixels da beira saem e algumas pontas de folha nascem em cima
+    const hsh = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 0, P0 = Sc.P.slice(), T0 = Sc.T.slice();
+    for (let j = 1; j < Sc.H - 1; j++) for (let i = 1; i < Sc.W - 1; i++) {
+      const q = j * Sc.W + i;
+      if (P0[q] === 4 && (P0[q - 1] < 0 || P0[q + 1] < 0 || P0[q - Sc.W] < 0) && hsh(i, j) % 3 === 0) Sc.P[q] = -1;
+      else if (P0[q] < 0 && P0[q + Sc.W] === 4 && hsh(i + 7, j) % (S.mad || atk ? 2 : 3) === 0) {  // bravo, a copa eriça: as pontas sobem dois pixels
+        Sc.P[q] = 4; Sc.T[q] = Math.min(6, T0[q + Sc.W] + 1);
+        if ((S.mad || atk) && j > 1 && hsh(i, j + 3) % 2 === 0) { Sc.P[q - Sc.W] = 4; Sc.T[q - Sc.W] = Sc.T[q]; }
+      }
+    }
+  }
+  for (const br of S.dry) if (!tiny || br === S.dry[0]) tube(br, 5);
+  tube(S.cane, 6); tube(S.near, 3);
+  // a casca: os sulcos verticais e os nós
+  if (!tiny) for (let j = 0; j < Sc.H; j++) for (let i = 0; i < Sc.W; i++) {
+    const q = j * Sc.W + i;
+    if (Sc.P[q] !== 2) continue;
+    const u = ((i + Sc.ox - x) * d) / z, v = (j + Sc.oy - y) / z;
+    if ((Math.round(u * 1.1 + v * .22 + 40) % 3 === 0) && Sc.T[q] > 1 && v < -2) Sc.T[q] -= 1;  // o sulco
+  }
+  const [fu, fv] = S.face;
+  if (!tiny) {  // o nó da casca nas costas
+    put(X(-2.5), Yp(-9), 1, 2); put(X(-2), Yp(-9), 1, 2); put(X(-2.5), Yp(-9.8), 5, 2);
+  }
+  Sc.render(v => v === 4 ? 4 : v, (id, t, fl, outer, behind, lit, top) => {
+    const R = id === 4 ? LV : id === 5 || id === 6 ? null : B;
+    if (id === 5 || id === 6) return outer ? P.D[0] : P.D[t >= 4 ? 2 : 1];
+    if (outer) return lit && top ? R[4] : lit ? R[3] : R[0];
+    if (behind) return R[0];
+    return R[Math.max(1, t - (id === 1 ? 1 : 0))];
+  }, !tiny);
+  // o rosto: a sobrancelha de casca pesada, os olhos fundos de seiva, o nariz de nó e a boca rachada
+  const k = big ? 2 : 1, E = S.mad || atk ? P.H : P.E, ex = Math.round(X(fu)), ey = Math.round(Yp(fv)), sd = d > 0 ? 0 : -1;
+  const px = (du, dv, col, w = 1, h = 1) => petPx(c, col, d > 0 ? ex + du * k : ex - du * k - (w - 1) * k, ey + dv * k, w * k, h * k);
+  const browTilt = S.mad || atk ? 1 : 0;
+  px(-3, -1, B[0], 6, 1); px(-3, -2, B[5], 4, 1); px(1, -1 + browTilt, B[0], 2, 1);  // a sobrancelha, que desce no meio quando bravo
+  for (const du of [-2, 1]) { px(du, 0, B[0], 2, 1); if (!S.hurt || du > 0) { px(du + (d > 0 ? 1 : 0), 0, E[1], 1, 1); if (big) petPx(c, E[2], d > 0 ? ex + (du + 1) * k : ex - (du + 1) * k - k + 1, ey, 1, 1); } }  // os olhos fundos, acesos de seiva (ferido, um fechado)
+  if (S.hurt) px(-2, 0, B[1], 2, 1);
+  px(3, 1, B[3], 2, 1); px(4, 1, B[5], 1, 1); px(3, 2, B[0], 2, 1);  // o nariz de nó
+  px(-1, 3, B[0], 4, 1); if (atk || S.mad) { px(-1, 4, B[0], 4, 1); px(0, 4, '#3a0e04', 2, 1); }  // a boca rachada (aberta, gritando, quando bravo)
+}
+function petEntPoint(z, f, ph, atk, dir, which) {  // pontos dele, a partir do pé: a ponta da bengala no chão, ou o meio da copa
+  const S = petEntShape(f, Math.min(3, ph), atk), d = dir || 1, [u, v] = which === 'cane' ? S.cane[1] : [S.crown[1][0], S.crown[1][1]];
+  return [Math.round(d * u * z), Math.round(v * z)];
+}
+function petEntLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro: a folha que solta da copa (ferido, o outono caindo) e a piscada do velho
+  if (calmMotion()) return;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, n = ph === 3 ? 4 : ph === 2 ? 2 : 1, LV = ph === 3 ? PET_ENT.A : PET_ENT.L;
+  for (let i = 0; i < n; i++) {  // as folhas que caem balançando, da copa até o chão
+    const per = ph === 3 ? 26 : 44, t = (tick + i * 11) % per, life = ph === 3 ? 22 : 18;
+    if (t > life) continue;
+    const u = [-6, -1, -9, 3][i], v = [-17, -21, -21, -20][i], fy = Math.round((v * z) + t * 1.1 * k), fx = Math.round(d * u * z + Math.sin(t / 2.4 + i) * 3);
+    if (fy > -1) continue;
+    c.globalAlpha = t > life - 4 ? (life - t) / 4 : 1; petPx(c, LV[t % 4 < 2 ? 5 : 3], x + fx, y + fy, k + (t % 4 < 2 ? 1 : 0), k); c.globalAlpha = 1;
+  }
+}
+function petEntRaiz(c, W, rp, way, time, q, tick) {  // a cura do evento (q de 0 a 0,8): a bengala cravada, e a seiva corre pelo chão do pé dele até cada monstrinho, que sara
+  const z = W >= 240 ? 2 : 1.7, ph = S.pet?.pet?.scene?.boss?.phase || 1, [cx, cy] = petEntPoint(z, 0, ph, 2, PET_EVENT_DIR.ent || 1, 'cane');
+  const ox = Math.round(W / 2) + cx, oy = 60 + Math.round(Math.sin(tick / 6) * 2) + cy, reach = calmMotion() ? 1 : Math.min(1, q / .35), fade = q < .55 ? 1 : (.8 - q) / .25;
+  c.globalAlpha = Math.max(0, fade);
+  if (!calmMotion() && q < .2) { for (let i = 0; i < 6; i++) { const a = Math.PI * (1.1 + i * .16); petPx(c, '#7a5a34', Math.round(ox + Math.cos(a) * (3 + q * 30)), Math.round(oy - Math.abs(Math.sin(a)) * q * 14), 1, 1); } }  // a terra que pula da bengala
+  for (const m of rp.tracks) {
+    if (m.event || time < m.keys[0][0] || time > m.end) continue;
+    const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)), n = Math.max(3, Math.ceil(Math.hypot(mx - ox, my - oy) / 2));
+    let lx = ox, ly = oy;
+    for (let i = 1; i <= n * reach; i++) {  // a raiz de seiva, em zigue-zague pelo chão
+      const p = i / n, nx = Math.round(ox + (mx - ox) * p + ((i * 7) % 3 - 1)), ny = Math.round(oy + (my + 1 - oy) * p);
+      petPx(c, '#6a4210', lx, ly + 1, 2, 1); petPx(c, (i + (tick >> 1)) % 4 === 0 ? '#fff6c0' : '#f0b83a', nx, ny, 2, 1);  // a seiva é resina: âmbar, que se lê na grama
+      lx = nx; ly = ny;
+    }
+    if (reach >= 1) petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round((q - .35) * 10), '#7cf09a');
+  }
+  c.globalAlpha = 1;
+}
+const PET_ENT_STUMP = ['....ss.....', '...sSs.....', '..oSSso....', 'ooSSSSsoo..', 'oSSSSSSsoooo', '.ooooooooo..'];  // a raiz que fica (o S é a casca, o s a luz e o o o contorno)
+function petEntFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, ele tomba para a frente como árvore cortada, as folhas voam, o tronco afunda na terra e fica a raiz com o broto (a relíquia)
+  const d = dir < 0 ? -1 : 1, P = PET_ENT;
+  const stump = () => { PET_ENT_STUMP.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') petPx(c, ch === 'o' ? P.B[0] : ch === 'S' ? P.B[3] : P.B[5], x + d * (i - 5) - (d < 0 ? 1 : 0), y - 6 + j); }));
+    const g = calmMotion() ? 1 : Math.min(1, Math.max(0, (k - .7) / .25)), h = Math.round(1 + g * 3);  // o broto, que cresce
+    petPx(c, '#2e6a1e', x + d * 1, y - 6 - h, 1, h); if (g > .3) { petPx(c, '#6ac05a', x + d * 2, y - 6 - h, 2, 1); petPx(c, '#8ad848', x - d * 1 - (d < 0 ? 1 : 0), y - 5 - h, 2, 1); } };
+  if (calmMotion()) { stump(); return; }
+  if (k < .62) {  // ele tomba para a frente, girando em volta do pé, e o tronco afunda
+    const cv = petBossCv('ent', 1, 0, 3, d, false, k < .12, tick), p = Math.max(0, (k - .12) / .38), ang = d * Math.min(1, p * p) * 1.45, sink = Math.max(0, (k - .5) / .12);
+    c.save(); c.translate(x, y + Math.round(sink * 6)); c.rotate(ang); c.globalAlpha = 1 - sink;
+    c.drawImage(cv, Math.round(-cv.width / 2), -cv.height + 3); c.restore(); c.globalAlpha = 1;
+  }
+  if (k >= .45 && k < 1) {  // o baque: as folhas de outono voam e a poeira de terra
+    const p = (k - .45) / .55;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * (1.05 + i * .09), r = 6 + p * 22, lx = Math.round(x + d * 16 + Math.cos(a) * r * (i % 2 ? 1 : .7)), ly = Math.round(y - 2 - Math.sin(p * Math.PI) * (6 + (i * 5) % 9) + p * 3);
+      c.globalAlpha = 1 - p; petPx(c, P.A[3 + (i % 3)], lx, ly, 2, 1);
+    }
+    c.globalAlpha = .5 * (1 - p); petDisc(c, '#a08a60', x + d * 14, y - 1, 8 + Math.round(p * 8), 2); c.globalAlpha = 1;
+  }
+  if (k >= .55) stump();
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) { petDragao(c, x, y, z, f, o); },  // o Dragão de Brasa (a lore em docs/bichinho-lore/chefoes/dragao-de-brasa.md)
   kraken(c, x, y, z, f, o) { petKraken(c, x, y, z, f, o); },  // o Kraken (a lore em docs/bichinho-lore/chefoes/kraken.md)
-  ent(c, x, y, z, f, o) {  // a árvore que anda: o tronco de casca, o rosto entalhado, os galhos e a copa (ferido, as folhas caem)
-    const S = v => Math.max(1, Math.round(v * z)), bark = ['#160c04', '#3e2610', '#5e3e1e', '#7e5a34', '#a07a4c'];
-    const leaf = o.phase > 2 ? ['#2a1e08', '#7a5a18', '#a8862a', '#d0b04a', '#f0d890'] : ['#0e2a12', '#2a6a2a', '#3f8f3a', '#6ac05a', '#a8e08a'];
-    petDisc(c, '#00000044', x, y, S(13), S(2));
-    for (const s of [-1, 1]) { petBlob(c, x + s * S(6), y - S(2), S(4), S(2), bark); petPx(c, bark[0], x + s * S(10), y - S(1), S(2), S(1)); }
-    const lift = o.atk ? 4 : f ? 1 : 0;
-    for (const s of [-1, 1]) {  // os braços de galho
-      for (let i = 0; i < 6; i++) petPx(c, bark[i % 2 ? 2 : 3], x + s * S(6 + i * 1.3), y - S(14 + i * (.6 + lift * .25)), S(2), S(2));
-      petBlob(c, x + s * S(14), y - S(19 + lift), S(3), S(2), leaf);
-    }
-    petBlob(c, x, y - S(11), S(7), S(10), bark);
-    for (const dx of [-3, 0, 3]) petPx(c, bark[0], x + S(dx), y - S(17), 1, S(9));
-    const eye = o.phase > 1 ? '#ff7a3a' : '#a8ff6a';
-    for (const s of [-1, 1]) { petPx(c, '#0a0602', x + s * S(3) - S(1.5), y - S(15), S(3), S(2)); petPx(c, eye, x + s * S(3) - S(.5), y - S(15), S(1), S(1)); }
-    petPx(c, '#0a0602', x - S(2), y - S(10), S(5), S(2) + (o.atk ? S(1) : 0));
-    petBlob(c, x - S(7), y - S(24), S(6), S(5), leaf); petBlob(c, x + S(7), y - S(24), S(6), S(5), leaf); petBlob(c, x, y - S(28), S(8), S(5), leaf);
-    for (const [dx, dy] of [[-9, -25], [4, -30], [8, -22]]) petPx(c, o.phase > 2 ? '#f08a2c' : '#f2c14e', x + S(dx), y + S(dy), S(1), S(1));
-    petPx(c, '#3f8f3a', x - S(6), y - S(18), S(2), S(1)); petPx(c, '#6ac05a', x + S(4), y - S(6), S(2), S(1));  // o musgo
-  },
+  ent(c, x, y, z, f, o) { petEnt(c, x, y, z, f, o); },  // o Ent Ancião (a lore em docs/bichinho-lore/chefoes/ent-anciao.md)
   avetrovao(c, x, y, z, f, o) { petAveTrovao(c, x, y, z, f, o); },  // a Ave-trovão Gigante (a lore em docs/bichinho-lore/chefoes/ave-trovao.md)
   sombra(c, x, y, z, f, o) { petSombra(c, x, y, z, f, o); },  // a Sombra Faminta (a lore em docs/bichinho-lore/chefoes/sombra-faminta.md)
   golem(c, x, y, z, f, o) { petGolem(c, x, y, z, f, o); },  // o Golem Colossal (a lore em docs/bichinho-lore/chefoes/golem-colossal.md)
@@ -5582,6 +5708,7 @@ const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tel
   kraken: (c, x, y, z, f, ph, atk, dir, tick) => petKrakenLive(c, x, y, z, f, ph, atk, dir, tick),
   golem: (c, x, y, z, f, ph, atk, dir, tick) => petGolemLive(c, x, y, z, f, ph, atk, dir, tick),
   sombra: (c, x, y, z, f, ph, atk, dir, tick) => petSombraLive(c, x, y, z, f, ph, atk, dir, tick),
+  ent: (c, x, y, z, f, ph, atk, dir, tick) => petEntLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os três tempos), no lugar do genérico de `PET_BOSS_FX`: começa `early` antes da regra, com a antecipação
   'dragao:sopro': { early: .4, draw: petDragaoSopro }, 'kraken:tinta': { early: .35, draw: petKrakenTinta },
@@ -5806,6 +5933,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
         if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
+        if (m.kind === 'ent') { petEntFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Ent Ancião tomba como árvore cortada e fica a raiz com o broto
         if (m.kind === 'sombra') { petSombraFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Sombra Faminta se desfaz, os brilhos fogem e fica o véu
         if (m.kind === 'golem') { petGolemFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Golem Colossal desaba em monte de pedra e o núcleo rola
         if (m.kind === 'kraken') { petKrakenFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Kraken foge na nuvem de tinta e larga um braço
@@ -5873,7 +6001,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         petAveDash(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
       }
       if (skill === 'some' && !bid && q >= 0 && q < .8) { if (S.pet?.pet?.scene?.boss?.key === 'sombra') petSombraDark(c, W, q, tick); else { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; } }  // a luz apaga (a Sombra Faminta: só os olhos dela no escuro)
-      if (skill === 'raiz' && !bid && q < .8) for (const m of rp.tracks) { if (time < m.keys[0][0] || time > m.end) continue; const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)); petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round(q * 6), '#7cf09a'); }
+      if (skill === 'raiz' && !bid && q >= 0 && q < .8 && S.pet?.pet?.scene?.boss?.key === 'ent') petEntRaiz(c, W, rp, way, time, q, tick);  // a bengala cravada e a seiva correndo pelo chão
+      else if (skill === 'raiz' && !bid && q < .8) for (const m of rp.tracks) { if (time < m.keys[0][0] || time > m.end) continue; const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)); petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round(q * 6), '#7cf09a'); }
       for (const i of hit || []) {
         const a = actorOf(i);
         if (a && own) own.draw(c, D, way, W, bt, bid, Math.round(a.x) + 12, Math.round(a.y) + 10, q, tick);
@@ -6008,7 +6137,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
-const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
