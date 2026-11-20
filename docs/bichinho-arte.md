@@ -300,6 +300,24 @@ marcada como **proposta**.
   | O pisão | os dois tempos no próprio corpo: antes da hora, os punhos no alto (`o.atk` 1); na hora, os punhos no chão e ele agachado (`o.atk` 2). O chão racha em ziguezague do punho até cada bichinho, a poeira abre em volta e as pedrinhas pulam (`petGolemStomp`); no evento, a rachadura vem do fundo |
   | A queda | o clarão, ele desaba em faixas (a de cima cai mais), vira um monte de blocos e o núcleo rola para o lado, aceso, a relíquia (`petGolemFall`). Com "reduzir movimento", o monte com o núcleo direto |
   | As medidas | na defesa, de 26 px acima do pé (30 com os punhos no alto) e 31 de largura. Na miniatura, `z` 0,7, sem o braço e a perna de lá |
+- **A Sombra Faminta, a chefona da Gruta** (19/11/2026; o dono: "Estamos trabalhando em refactory dos chefes, já fizemos
+  alguns, análise e faça o próximo"). O quinto lugar que o dono mais joga (a defesa dele na Gruta passa do nível 260). A
+  lore está em `docs/bichinho-lore/chefoes/sombra-faminta.md`, escrita antes do primeiro rascunho: a sombra que ficou sem
+  dono, o escuro do fundo da Gruta que se levanta do chão, com fome de luz (cada olho é um brilho que ela comeu). Ficaram
+  o nome, o escuro, os muitos olhos amarelos (brava, vermelhos), os dentes, o sumir e o comer. Antes, era a bola roxa de
+  frente com espinhos na cabeça e o sorriso de dentes de orelha a orelha, a silhueta de um fantasma famoso de outro
+  jogo, e roxa na Gruta roxa. As regras dela:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | a sombra curvada para a frente, como uma onda que vai quebrar, em três quartos: sobe da própria sombra no chão (sem pés), a beirada da cabeça cobre o rosto, as línguas de sombra escorrem para trás do alto e das costas, e as duas mãos compridas se apoiam no chão à frente, com os dedos abertos (`petSombraShape`, pelo `petSculpt`). Atrás, o véu meio transparente que ela arrasta |
+  | A cor | a coisa mais escura da Gruta: o anil quase preto, chapado (três tons, e não a rampa inteira: com a rampa, ela virava borracha), com o lilás dos cristais só no alto da cabeça e das línguas (`PET_SOMBRA`). Contra o chão da Gruta, ela é a silhueta escura. A sombra no chão é uma elipse só, a 45%: duas, uma por cima da outra, passavam do limite do clarão e ficavam brancas no golpe |
+  | O rosto | no escuro debaixo da beirada (um tom abaixo do corpo), os olhos amarelos, cada um de um tamanho, e a boca torta de lado, com os dentes de cima de dois tamanhos (iguais, viravam um pente) e o fundo aceso da luz engolida quando abre. Nada de sorriso de orelha a orelha |
+  | As fases | calma, três olhos de pálpebra pesada e a boca entreaberta; brava, cinco olhos vermelhos, a pálpebra em diagonal, a boca aberta, ela mais alta, e o olho grande pulsando; ferida, dois olhos apagados (só a fenda), os rasgos compridos no corpo por onde se vê o fundo, as línguas de cima perdidas, a cabeça caída e os brilhos que escapam pelos rasgos e sobem (`petSombraLive`). Calma, ela pisca um olho de cada vez |
+  | O sumir | ela afunda na própria sombra: em 0,3 s o corpo desce recortado no chão, escondida anda só a sombra com três olhos achatados piscando, e nos últimos 0,3 s sobe de novo (`petSombraSunk`, `petSombraSink`). O Devorador do abismo, que também some, continua com o desenho de antes |
+  | O comer | a mão de sombra sobe do chão debaixo de quem caiu e fecha os dedos, o rastro no chão a liga a ela, o brilho de quem caiu (na cor do elemento dele) voa em arco até a boca, e o gole acende a boca e solta a cura (`petSombraCome`, `petSombraComeAt`, que acha quem caiu no mesmo instante). O rastro sozinho, preto, sumia nos tijolos do caminho: a mão em pé, com as pontas lilás, é que se lê |
+  | O evento | antes da hora, ela abre a boca e o brilho de cada bichinho corre até ela (`petSombraBreath`, pela `PET_BOSS_SKILL`); na hora, o escuro desce na cena inteira e só os olhos dela brilham nele (`petSombraDark`); o bichinho cego fica com a faixa de sombra sobre os olhos, com os fiapos nas pontas (`petSombraBlind`), no lugar das gotas da tinta |
+  | A queda | o clarão, ela some subindo em fiapos, os brilhos que ela comeu fogem para os lados, de volta para os cristais, e o véu cai ondulando e fica deitado no chão, com a beira lilás e o brilho da relíquia (`petSombraFall`, `petSombraVeil`). Com "reduzir movimento", o véu no chão direto |
+  | As medidas | na defesa, até 28 px acima do pé (6 de folga até a barra) e de 1 a 48 na tela de 56; a tela guardada não depende mais do quadro da cena (antes, os olhos piscavam dentro dela e cada quadro gerava uma tela nova). Na miniatura, `z` 0,62, o corpo 4 unidades para trás, sem o véu, a mão de lá e as línguas de baixo |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -675,8 +693,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 14. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
    embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
 15. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão, o escorpião não se lê e o devorador-rei
-    é um disco com um retângulo (o golem e o kraken já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
-    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto e o Golem Colossal o quinto. Os de fase 3
+    é um disco com um retângulo (o golem, o kraken e a sombra já foram refeitos). O modelo para refazer cada um é a Gosmatriz (seção 2): a fase na silhueta, a mecânica desenhada no corpo, a
+    habilidade com a cena dela e o rosto desenhado à mão no tamanho da defesa; a Ave-trovão foi a segunda, o Dragão de Brasa o terceiro, o Kraken o quarto, o Golem Colossal o quinto e a Sombra Faminta a sexta. Faltam o Ent Ancião, o Sapo-rei, o Mamute de gelo, o Escorpião-rei, o Grifo da tempestade e o Devorador do abismo (que divide o sumir com a Sombra e ainda fica transparente). Os de fase 3
     ainda soltam a mesma fumaça cinza no evento (`petEventBossDraw`), boa para a pedra e estranha no sapo e no mamute (a
     Gosmatriz pinga, a Ave-trovão perde penas e o Dragão de Brasa solta o fogo dele). O Escorpião-rei divide o sopro com o
     dragão na regra, mas o desenho do sopro dele continua o jato genérico (`PET_BOSS_FX.sopro`), que não é um ferrão. A miniatura dos outros (`petMonImg`, a 0,62) embaralha os detalhes:

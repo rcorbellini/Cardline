@@ -5309,6 +5309,246 @@ function petGolemFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o
   petPx(c, ST[0], cx - 2, cy - 2, 5, 5); petPx(c, PET_GOLEM.RU[1], cx - 1, cy - 1, 3, 3); petPx(c, on ? PET_GOLEM.RU[2] : PET_GOLEM.RU[1], cx, cy, 1, 1);
   if (on) { c.globalAlpha = .35; petDisc(c, PET_GOLEM.RU[1], cx, cy, 4, 3); c.globalAlpha = 1; }
 }
+const PET_SOMBRA = {  // a Sombra Faminta (a lore em docs/bichinho-lore/chefoes/sombra-faminta.md)
+  K: ['#05030b', '#0b0716', '#120d22', '#1a1430', '#241c42', '#33295a', '#4a3d80'],  // o corpo: o contorno e o anil do escuro, do fundo até a luz
+  RIM: ['#5e4ea0', '#8a78d0'],  // o lilás dos cristais, no alto e do lado da luz
+  E: ['#3a2606', '#c08a1a', '#ffd84a', '#fff6c8'],  // os olhos amarelos: os brilhos que ela comeu
+  R: ['#3a0808', '#b0201a', '#ff4a32', '#ffd0b8'],  // brava, vermelhos
+  T: ['#5a5070', '#c8c0da', '#f4f0fa'],  // os dentes
+  M: ['#000000', '#24100a', '#5a3010', '#a8761a'],  // o fundo da boca, aceso da luz engolida
+  F: '#06040c',  // a sombra no chão, de onde ela sobe
+};
+function petSombraShape(f, ph, atk) {  // a pose, em unidades (o pé em 0, 0, virada para a direita): o corpo, a beirada da cabeça, o véu, os fiapos, as mãos, os olhos e a boca
+  const w = f ? 1 : -1, hurt = ph === 3, mad = ph === 2 || !!atk, sag = hurt ? 1.6 : 0, up = mad && !hurt ? -1 : 0, gape = atk ? 3.2 : mad ? 2.4 : hurt ? 1.6 : 1.1;
+  return {
+    trunk: [-1, -10.5 + sag * .4, 8.6, 11 - up * .5, .34],
+    hood: [4.4, -18.4 + sag + up, 7.6, 5.4, hurt ? .85 : .72],
+    face: [6.4, -12.6 + sag * .6, 4.4, 4],
+    base: [[-11, 0], [-8, -4.5], [-3, -6.5], [5, -6], [8.5, -2.2], [10, 0]],
+    veil: [[-2, -22.5 + sag + up], [-8.5, -21.5 + sag], [-13.5, -17], [-18, -11.5], [-21.5 - w * .4, -6], [-25.5 - w * .6, -1.6], [-24, 0], [-8, 0]],
+    wisps: [  // as línguas de sombra que escorrem para trás do alto e das costas (a ferida perde as de cima)
+      ...(hurt ? [] : [[[1.5, -22.6 + up, 1.9], [-2.5, -25.6 + up + w * .3, 1.15], [-6, -26.4 + up - w * .4, .5]]]),
+      [[-3.2, -21 + up + sag, 1.9], [-7.8, -23.2 + up + sag - w * .3, 1.15], [-11.8, -23.4 + up + sag + w * .4, .5]],
+      [[-6.4, -17.2 + up + sag * .5, 1.8], [-11, -18.4 + up + w * .3, 1.05], [-15, -18 + up - w * .4, .45]],
+      ...(hurt ? [] : [[[-8.4, -11.6, 1.6], [-12.8, -11.8 - w * .3, .95], [-16.4, -10.8 + w * .3, .4]]])],
+    near: [[3.4, -5.6, 2.3], [9.2, -6.8 + up * .5, 1.45], [13.6 + w * .4, -3.8, 1.05], [15.8 + w * .6, -1, .8]],
+    far: [[1.5, -7.5, 1.8], [7.2, -9 + up * .5, 1.2], [10.8 - w * .4, -5.2, .95], [11.8 - w * .6, -1.2, .7]],
+    eyes: [[6.6, -13.4 + sag * .6, 1.9], [3.4, -15.2 + sag * .6, 1.2], [9.6, -12.4 + sag * .6, .95], [2.2, -12.4 + sag * .6, .85], [9.6, -15.4 + sag * .6, .85]],
+    lit: hurt ? [1, 1, 0, 1, 0] : mad ? [1, 1, 1, 1, 1] : [1, 1, 1, 0, 0],
+    mouth: [[.6, -6.4 + sag * .5], [5.4, -7.4 + sag * .5], [10.4, -8.8 + sag * .5]], gape,
+  };
+}
+function petSombra(c, x, y, z, f, o) {  // a sombra que se levanta do chão: o corpo curvado em três quartos, o véu, os olhos e a boca; `o.atk` é a boca aberta (o gole, a respiração)
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), atk = +o.atk || (o.atk === true ? 2 : 0), P = PET_SOMBRA, K = P.K, tiny = z < .8, big = z >= 1.4;
+  if (tiny) x = Math.round(x - d * 4 * z);  // na miniatura, o corpo vai um pouco para trás, para os dedos caberem
+  const S = petSombraShape(f, ph, atk), L = PET_AVE_LIGHT, mad = ph === 2 || atk;
+  const shade = (nx, ny, nz, dk) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    return Math.max(1, (lam > .8 ? 4 : lam > .45 ? 3 : 2) - dk);
+  };
+  // a sombra no chão, de onde ela sobe: vai com ela e se arrasta atrás (meio transparente: o clarão do golpe não a pinta)
+  const fx = u => Math.round(x + d * u * z);
+  c.globalAlpha = .45; petDisc(c, P.F, fx(-8), y, Math.round(19 * z), Math.max(1, Math.round(2.4 * z))); c.globalAlpha = 1;  // uma elipse só: duas, uma por cima da outra, passavam do limite do clarão
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(56 * z) + 6, H: Math.ceil(40 * z) + 6, cy: y, shade });
+  const { ball, tube, scan, put, X, Yp } = Sc;
+  if (!tiny) scan(S.veil, (px, py) => put(px, py, 2, 5));  // o véu, que ela arrasta atrás (meio transparente)
+  if (!tiny) tube(S.far, 1, 1);  // a mão de lá
+  scan(S.base, (px, py) => put(px, py, 2, 2));
+  ball(...S.trunk.slice(0, 4), 2, 0, S.trunk[4]);
+  ball(...S.hood.slice(0, 4), 2, 0, S.hood[4]);
+  for (const ws of S.wisps) if (!tiny || ws === S.wisps[0]) tube(ws, 2);
+  { const [u, v, rx, ry] = S.face, cx = X(u), cy = Yp(v);  // o rosto, no escuro debaixo da beirada da cabeça
+    for (let j = Math.floor(cy - ry * z); j <= cy + ry * z; j++) for (let i = Math.floor(cx - rx * z); i <= cx + rx * z; i++) { if (Math.hypot((i + .5 - cx) / (rx * z), (j + .5 - cy) / (ry * z)) > 1) continue; const q = (j - Sc.oy) * Sc.W + (i - Sc.ox); if (q >= 0 && q < Sc.N && Sc.P[q] === 2) Sc.T[q] = 1; } }
+  tube(S.near, 3);
+  const finger = (pts, id) => { for (let i = 0; i + 1 < pts.length; i++) { const [au, av] = pts[i], [bu, bv] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bu - au, bv - av) * z * 1.5)); for (let k = 0; k <= n; k++) put(X(au + (bu - au) * k / n), Yp(av + (bv - av) * k / n), 3, id); } };
+  const hand = (pts, id, s) => { const [hu, hv] = pts.at(-1); for (const [a, b] of [[3, .4], [3.4, -.4], [2.4, -1.6]]) finger([[hu, hv], [hu + a * s * .55, hv + b * .4 - .3], [hu + a * s, Math.min(0, hv + b)]], id); };
+  hand(S.near, 3, 1); if (!tiny) hand(S.far, 1, .8);
+  if (ph === 3 && !tiny) for (const [u, v, r, a] of [[-3, -12.5, 1.9, .9], [-6.2, -6.5, 1.5, -.7], [.2, -3.6, 1.1, .5]]) {  // ferida: os rasgos por onde a luz escapa
+    const R = Math.max(.8, r * z), cx = X(u), cy = Yp(v);
+    for (let j = Math.floor(cy - R); j <= cy + R; j++) for (let i = Math.floor(cx - R); i <= cx + R; i++) { const ex = i + .5 - cx, ey = j + .5 - cy, ca = Math.cos(a * d), sa = Math.sin(a * d); if (Math.hypot((ex * ca + ey * sa), (-ex * sa + ey * ca) * 2.6) > R) continue; const q = (j - Sc.oy) * Sc.W + (i - Sc.ox); if (q >= 0 && q < Sc.N && Sc.P[q] === 2) Sc.P[q] = -1; }
+  }
+  Sc.render(v => v === 5 ? 0 : v, (id, t, fl, outer, behind, lit, top) => {
+    c.globalAlpha = id === 5 ? .55 : 1;
+    if (id === 5) return outer ? K[1] : K[Math.min(3, t)];
+    if (outer) return lit && top && t >= 3 ? P.RIM[big ? 1 : 0] : lit && t >= 3 ? K[5] : K[0];  // o lilás dos cristais só no alto da cabeça, não nas pontas
+    if (behind) return K[0];
+    return K[Math.max(1, t - (id === 1 ? 1 : 0))];
+  }, !tiny);
+  c.globalAlpha = 1;
+  // a boca, torta e de lado: fechada, a linha com as pontas dos dentes; aberta, o fundo aceso da luz engolida
+  const mp = S.mouth.map(([u, v]) => [X(u), Yp(v)]), seg = t => { const k = Math.min(1.999, t * 2), i = Math.floor(k), r = k - i; return [mp[i][0] + (mp[i + 1][0] - mp[i][0]) * r, mp[i][1] + (mp[i + 1][1] - mp[i][1]) * r]; };
+  const mw = Math.round(Math.abs(mp[2][0] - mp[0][0])), gp = S.gape * z;
+  for (let s = 0; s <= mw; s++) {
+    const t = s / mw, [mx, my] = seg(t), open = Math.round(gp * Math.sin(Math.PI * Math.min(1, t * 1.15)));
+    const tooth = s > 0 && s < mw && s % 2 === (d > 0 ? 1 : 0), tl = [2, 1, 2, 2, 1, 2, 1][s % 7];  // os dentes de cima, de dois tamanhos (não é um pente)
+    if (open <= 0 && !tooth) { petPx(c, tooth && s > 0 && s < mw ? P.T[1] : K[0], mx, my, 1, 1); if (tooth && s > 0 && s < mw && big) petPx(c, P.T[0], mx, my + 1, 1, 1); continue; }
+    for (let j = 0; j <= open; j++) petPx(c, j === 0 || j === open ? K[0] : P.M[Math.min(3, 1 + Math.round((1 - Math.abs(t - .55) * 2) * (j / open) * 2))], mx, my + j, 1, 1);
+    if (tooth) { const h = Math.min(Math.max(1, open), Math.max(1, Math.round(z * .7 * tl))); petPx(c, P.T[tl > 1 ? 2 : 1], mx, my + 1, 1, h); petPx(c, P.T[0], mx, my + h, 1, 1); }
+    else if (open > 1 && s % 3 === 1) petPx(c, P.T[1], mx, my + open - 1, 1, 1);  // os de baixo, pequenos
+  }
+  // os olhos: os brilhos que ela comeu, cada um de um tamanho (calma, a pálpebra pesada; brava, vermelhos e todos abertos; ferida, dois apagados)
+  const E = mad ? P.R : P.E;
+  S.eyes.forEach(([u, v, r], i) => {
+    if (tiny && i > 2) return;
+    const cx = X(u), cy = Yp(v), R = Math.max(tiny ? .6 : .8, r * z);
+    if (!S.lit[i]) { if (ph === 3) petPx(c, K[0], Math.round(cx - R * .5), Math.round(cy), Math.max(1, Math.round(R)), 1); return; }  // o olho apagado: só a fenda escura
+    for (let j = Math.floor(cy - R - 1); j <= cy + R + 1; j++) for (let ii = Math.floor(cx - R - 1); ii <= cx + R + 1; ii++) {
+      const e = Math.hypot((ii + .5 - cx) / R, (j + .5 - cy) / (R * .9));
+      if (e > 1) continue;
+      const lid = ph === 3 ? -.05 : mad ? -.55 + ((ii + .5 - cx) * d) / R * .45 : -.2;  // a linha da pálpebra (de -1 em cima a 1 embaixo)
+      if ((j + .5 - cy) / R < lid) continue;
+      petPx(c, (ii + .5 - cx) * d + (j + .5 - cy) < -R * .5 ? E[3] : e > .7 ? E[1] : E[2], ii, j);
+    }
+    if (R >= 1.4 && !tiny) petPx(c, E[0], Math.round(cx), Math.round(cy - R * .3), 1, Math.max(1, Math.round(R * .9)));  // a pupila em fenda, no maior
+  });
+}
+const PET_SOMBRA_TEARS = [[-3, -12.5, 1.9, .9], [-6.2, -6.5, 1.5, -.7], [.2, -3.6, 1.1, .5]];  // ferida: os rasgos por onde a luz escapa [u, v, tamanho, giro]
+function petSombraPoint(z, f, ph, atk, dir, which) {  // pontos dela, a partir do pé: a boca, os olhos acesos ou os rasgos (os dois últimos em lista)
+  const S = petSombraShape(f, Math.min(3, ph), atk), d = dir || 1, at = ([u, v, r]) => [Math.round(d * u * z), Math.round(v * z), r];
+  if (which === 'eyes') return S.eyes.filter((_, i) => S.lit[i]).map(at);
+  if (which === 'tears') return PET_SOMBRA_TEARS.map(at);
+  const [u, v] = S.mouth[1];
+  return at([u, v + S.gape * .5]);
+}
+function petSombraLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nela a cada quadro: a fumaça das pontas, a piscada e, ferida, a luz que escapa pelos rasgos
+  if (calmMotion()) return;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, S = petSombraShape(f, Math.min(3, ph), atk), P = PET_SOMBRA;
+  S.wisps.forEach((ws, i) => {  // a fumaça que solta das pontas e vai para trás
+    const [u, v] = ws.at(-1), t = (tick + i * 5) % 16;
+    if (t > 11) return;
+    c.globalAlpha = .75 * (1 - t / 12); petPx(c, P.K[3], x + Math.round(d * (u - t * .6) * z), y + Math.round((v - t * .35) * z), k, k);
+  });
+  c.globalAlpha = 1;
+  const eyes = petSombraPoint(z, f, ph, atk, d, 'eyes'), bi = Math.floor(tick / 29) % Math.max(1, eyes.length);  // a piscada: um olho de cada vez
+  if (tick % 29 < 2 && eyes[bi] && !(ph === 2 || atk)) { const [ex, ey, r] = eyes[bi], R = Math.max(1, Math.round(r * z)); petDisc(c, P.K[1], x + ex, y + ey, R, R); }
+  if (ph === 2 && !atk) for (const [ex, ey, r] of eyes.slice(0, 1)) if ((tick >> 2) % 2) { c.globalAlpha = .25; petDisc(c, P.R[2], x + ex, y + ey, Math.round(r * z), Math.round(r * z)); c.globalAlpha = 1; }  // brava, o olho grande pulsa
+  if (ph === 3) petSombraTearsLight(c, x, y, z, d, tick);
+}
+function petSombraTearsLight(c, x, y, z, d, tick) {  // os brilhos que ela comeu escapando pelos rasgos e subindo
+  const k = z >= 1.4 ? 2 : 1;
+  petSombraPoint(z, 0, 3, 0, d, 'tears').forEach(([tx, ty], i) => {
+    const t = (tick + i * 7) % 21;
+    if (t > 15) return;
+    c.globalAlpha = 1 - t / 16;
+    petPx(c, t < 4 ? PET_SOMBRA.E[3] : PET_SOMBRA.E[2], x + tx - d * Math.round(t * .4) + (i % 2 ? (t >> 2) % 2 : 0), y + ty - Math.round(t * .9 * k), k, k);
+  });
+  c.globalAlpha = 1;
+}
+function petSombraSunk(hide, time) {  // o quanto ela está afundada na sombra (0 em pé, 1 afundada): 0,3 s para descer e 0,3 s para subir
+  for (const [a0, a1] of hide || []) if (time >= a0 && time < a1) return calmMotion() ? 1 : Math.max(0, Math.min(1, (time - a0) / .3, (a1 - time) / .3));
+  return 0;
+}
+function petSombraSink(c, cv, x, y, s, dir, tick) {  // ela afunda na própria sombra no chão (s de 0 a 1): o corpo desce recortado no chão, a sombra cresce, e afundada só os olhos brilham nela
+  const d = dir < 0 ? -1 : 1, P = PET_SOMBRA, H = cv.height, w = cv.width, d0 = Math.round(s * (H - 4));
+  c.globalAlpha = .5 + .35 * s; petDisc(c, P.F, x - d * Math.round(4 + 3 * s), y, Math.round(13 + 7 * s), 2 + Math.round(s)); c.globalAlpha = 1;
+  if (d0 < H - 4) c.drawImage(cv, 0, 0, w, H - 2 - d0, Math.round(x - w / 2), Math.round(y) - H + 3 + d0, w, H - 2 - d0);
+  if (s < .6) return;
+  c.globalAlpha = Math.min(1, (s - .6) / .3);
+  for (const [dx, big, ph] of [[3, 1, 0], [6, 0, 9], [-1, 0, 17]]) {  // os olhos na sombra do chão, achatados, piscando cada um no seu tempo
+    if ((tick + ph) % 31 < 2) continue;
+    petPx(c, P.E[2], x + d * dx - (big ? 1 : 0), y - 1, big ? 3 : 2, 1); if (big) petPx(c, P.E[3], x + d * dx - (d > 0 ? 1 : -1), y - 1, 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+function petSombraCome(c, bx, by, d, ph, tx, ty, col, q, tick) {  // ela come quem caiu (q de 0 a 1): a mão da sombra corre pelo chão até lá, puxa o brilho dele até a boca, e o gole cura
+  const P = PET_SOMBRA, [mx, my] = petSombraPoint(1, 0, ph, 2, d, 'mouth'), ox = bx + mx, oy = by + 1 + my;
+  if (calmMotion()) { if (q > .4 && q < .8) petGlyph(c, PET_GLYPHS.plus, ox - 1, oy - 8, '#7cf09a'); return; }
+  const reach = q < .45 ? Math.min(1, q / .22) : Math.max(0, 1 - (q - .45) / .25), sx = bx + (Math.sign(tx - bx) || d) * 8, sy = by;
+  if (reach > 0) {  // a sombra que corre pelo chão, com a mão aberta na ponta
+    const ex = sx + (tx - sx) * reach, ey = sy + (ty + 2 - sy) * reach, n = Math.max(2, Math.ceil(Math.hypot(ex - sx, ey - sy) / 2));
+    c.globalAlpha = .85;
+    for (let i = 0; i <= n; i++) { const p = i / n, wv = Math.round(Math.sin(p * 6 + tick * .6) * (1 - p) * 1.5), px = Math.round(sx + (ex - sx) * p), py = Math.round(sy + (ey - sy) * p) + wv; petPx(c, P.F, px, py, 2, 1 + (p < .6 ? 1 : 0)); petPx(c, P.RIM[p > .3 ? 1 : 0], px, py - 1, 2, 1); }  // a beira lilás, para ler no chão escuro
+    c.globalAlpha = 1;
+  }
+  const up = q < .2 ? q / .2 : q < .4 ? 1 : Math.max(0, 1 - (q - .4) / .15), shut = Math.min(1, Math.max(0, (q - .18) / .12));  // a mão de sombra sobe do chão debaixo de quem caiu, fecha os dedos e afunda
+  if (up > 0) {
+    const h = Math.round(2 + up * 5), hx = Math.round(tx), hy = Math.round(ty) + 2;
+    petPx(c, P.K[0], hx - 2, hy - h, 5, h); petPx(c, P.K[3], hx - 1, hy - h + 1, 3, h - 1); petPx(c, P.RIM[0], hx - 2, hy - h, 1, h);  // o punho, com a beira lilás do lado da luz
+    for (const [s0, len] of [[-1, 3], [0, 4], [1, 3]]) {  // os dedos: abertos subindo, fechados por cima de quem caiu
+      const lean = s0 * (2 - shut * 3);
+      for (let k = 1; k <= len; k++) { const fx = hx + s0 * 2 + Math.round(lean * k / len), fy = hy - h - k + Math.round(shut * (k > 2 ? k - 2 : 0)); petPx(c, k === len ? P.RIM[1] : P.K[1], fx, fy, 1, 1); }
+    }
+  }
+  if (q >= .22 && q < .6) {  // o brilho de quem caiu, puxado em arco até a boca
+    const p = (q - .22) / .38, gx = Math.round(tx + (ox - tx) * p), gy = Math.round(ty - 4 + (oy - ty + 4) * p - Math.sin(p * Math.PI) * 6);
+    for (let i = 1; i < 3; i++) { const pp = Math.max(0, p - i * .08); c.globalAlpha = .5 / i; petPx(c, col, Math.round(tx + (ox - tx) * pp), Math.round(ty - 4 + (oy - ty + 4) * pp - Math.sin(pp * Math.PI) * 6), 1, 1); }
+    c.globalAlpha = 1; petPx(c, col, gx - 1, gy - 1, 3, 3); petPx(c, '#ffffff', gx, gy, 1, 1);
+  }
+  if (q >= .6 && q < .95) {  // o gole: o clarão na boca e a cura
+    const g = (q - .6) / .35;
+    if (g < .4) { c.globalAlpha = .5 * (1 - g / .4); petDisc(c, P.E[2], ox, oy, 3, 2); c.globalAlpha = 1; }
+    petGlyph(c, PET_GLYPHS.plus, ox - 1, oy - 10 - Math.round(g * 6), '#7cf09a');
+  }
+}
+function petSombraComeAt(c, D, way, m, bt, q, tick) {  // de onde e o quê ela come: quem caiu perto dela no mesmo instante
+  const [bx, by, bd] = petAlong(way(m), Math.min(petTrack(m, bt), 100)), d = bd < 0 ? -1 : 1;
+  const prey = D.data.replay.tracks.filter(t => !t.boss && t.fate === 'caiu' && Math.abs(t.end - bt) < .25)
+    .map(t => [t, petAlong(way(t), Math.min(petTrack(t, t.end), 100))]).sort((a, b) => Math.hypot(a[1][0] - bx, a[1][1] - by) - Math.hypot(b[1][0] - bx, b[1][1] - by))[0];
+  const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), [tx, ty] = prey ? prey[1] : [bx + d * 14, by];
+  petSombraCome(c, Math.round(bx), Math.round(by), d, petBossPhase(left), Math.round(tx), Math.round(ty), (PET_EL[prey?.[0].element] || PET_EL.sombra)[3] || '#ffffff', q, tick);
+}
+function petSombraBreath(c, D, way, W, bt, bid, tx, ty, q, tick) {  // no evento, ela respira a luz do lugar (antes da hora): o brilho de cada bichinho corre para a boca dela, no fundo
+  if (bid || q >= 0 || calmMotion()) return;
+  const z = W >= 240 ? 2 : 1.7, ph = S.pet?.pet?.scene?.boss?.phase || 1, [mx, my] = petSombraPoint(z, 0, ph, 1, PET_EVENT_DIR.sombra || 1, 'mouth');
+  const ox = Math.round(W / 2) + mx, oy = 60 + Math.round(Math.sin(tick / 6) * 2) + my, p = Math.min(1, (q + .45) / .4);
+  for (let i = 0; i < 3; i++) {
+    const pp = Math.max(0, p - i * .07), gx = Math.round(tx + (ox - tx) * pp * pp), gy = Math.round(ty - 6 + (oy - ty + 6) * pp * pp);
+    c.globalAlpha = i ? .5 / i : 1; petPx(c, i ? PET_SOMBRA.E[2] : PET_SOMBRA.E[3], gx, gy, 2, i ? 1 : 2);
+  }
+  c.globalAlpha = 1;
+}
+function petSombraDark(c, W, q, tick) {  // no evento, a luz apaga (q de 0 a 0,8): o escuro desce na cena inteira, e nele só os olhos dela brilham
+  const a = calmMotion() ? .35 : .62 * (q < .35 ? 1 : Math.max(0, 1 - (q - .35) / .45));
+  c.globalAlpha = a; petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1;
+  const z = W >= 240 ? 2 : 1.7, ph = S.pet?.pet?.scene?.boss?.phase || 1, ox = Math.round(W / 2), oy = 60 + Math.round(Math.sin(tick / 6) * 2);
+  for (const [ex, ey, r] of petSombraPoint(z, 0, ph, 2, PET_EVENT_DIR.sombra || 1, 'eyes')) {
+    const R = Math.max(1, Math.round(r * z * .45)), E = ph === 2 ? PET_SOMBRA.R : PET_SOMBRA.E;
+    c.globalAlpha = Math.min(1, a * 1.6); petPx(c, E[2], ox + ex - R, oy + ey - (R >> 1), R * 2, Math.max(1, R)); petPx(c, E[3], ox + ex - (R >> 1), oy + ey - (R >> 1), 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+function petSombraBlind(c, ax, top, tick) {  // o bichinho que a escuridão cegou: a faixa de sombra sobre os olhos, com os fiapos nas pontas
+  const P = PET_SOMBRA, y = top + 5;
+  c.globalAlpha = .8; petPx(c, P.F, ax - 6, y, 13, 3); petPx(c, P.K[3], ax - 5, y, 11, 1);
+  if (!calmMotion()) for (const s of [-1, 1]) { const t = (tick + (s > 0 ? 4 : 0)) % 8; c.globalAlpha = .7 * (1 - t / 8); petPx(c, P.F, ax + s * (7 + (t >> 1)) - (s < 0 ? 1 : 0), y + 1 - (t >> 2), 2, 1); }
+  c.globalAlpha = 1;
+}
+function petSombraVeil(c, x, y, sway, flat, tick) {  // o véu que fica: o pano de sombra, caindo (ondula) ou deitado no chão, com a beira lilás e o brilho da relíquia
+  const P = PET_SOMBRA, n = 18;
+  for (let i = 0; i < n; i++) {
+    const u = i - (n >> 1), e = Math.abs(u) / (n / 2), top = flat ? Math.round(-2 + e * 1.5) : Math.round(Math.sin(i / 2.6 + sway) * 2) - 4, h = flat ? Math.max(1, Math.round(3 - e * 2)) : 4 + (i % 4 === 1 ? 1 : 0);
+    c.globalAlpha = .9; petPx(c, P.K[4], x + u, y + top, 1, h); petPx(c, P.K[2], x + u, y + top + h - 1, 1, 1);
+    petPx(c, i % 5 === 2 ? P.RIM[1] : P.RIM[0], x + u, y + top, 1, 1);  // a beira, acesa pelo lilás dos cristais
+  }
+  c.globalAlpha = 1;
+  if (flat && (calmMotion() || (tick >> 2) % 3 !== 2)) { petPx(c, P.RIM[1], x - 3, y - 3, 1, 1); petPx(c, '#ffffff', x - 3, y - 3, 1, 1); }  // o brilho da relíquia
+}
+function petSombraFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, ela se desfaz em fiapos que sobem, os brilhos que comeu fogem para os lados, e o véu cai e fica no chão (a relíquia)
+  const d = dir < 0 ? -1 : 1, P = PET_SOMBRA;
+  if (calmMotion()) { petSombraVeil(c, x, y, 0, true, tick); return; }
+  if (k < .55) {  // o clarão, e depois ela some subindo
+    const cv = petBossCv('sombra', 1, 0, 3, d, false, k < .14, tick), p = Math.max(0, (k - .14) / .41);
+    c.globalAlpha = k < .14 ? 1 : 1 - p; c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3 - Math.round(p * 6)); c.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) {  // os fiapos que sobem
+      const t = p + (i % 4) * .07, fx = x + d * Math.round(-12 + i * 3.4), fy = y - 6 - (i * 7 % 16) - Math.round(t * 22);
+      c.globalAlpha = Math.max(0, .8 * (1 - t)); petPx(c, P.K[i % 2 ? 2 : 3], fx + Math.round(Math.sin(t * 9 + i) * 2), fy, 2, 2);
+    }
+    c.globalAlpha = 1;
+  }
+  if (k >= .14 && k < .85) {  // os brilhos que ela comeu fogem para os lados (de volta para os cristais)
+    const p = (k - .14) / .71, eyes = petSombraPoint(1, 0, 2, 0, d, 'eyes');
+    eyes.forEach(([ex, ey], i) => {
+      const a = -Math.PI / 2 + (i - 2) * .55 + Math.sin(seed + i) * .2, r = p * 34, gx = Math.round(x + ex + Math.cos(a) * r), gy = Math.round(y + ey + Math.sin(a) * r * .7 + p * p * 10);
+      c.globalAlpha = 1 - p * .8; petPx(c, P.E[2], gx - 1, gy - 1, 2, 2); petPx(c, P.E[3], gx, gy - 1, 1, 1);
+      c.globalAlpha = .4 * (1 - p); petPx(c, P.E[1], Math.round(gx - Math.cos(a) * 3), Math.round(gy - Math.sin(a) * 2), 1, 1);
+    });
+    c.globalAlpha = 1;
+  }
+  if (k >= .25) {  // o véu: cai balançando e deita no chão
+    const p = Math.min(1, (k - .25) / .45);
+    petSombraVeil(c, x - d * Math.round(Math.sin(p * 5) * 3 * (1 - p)), Math.round(y - 20 + p * 20), p * 6, p >= 1, tick);
+  }
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) { petDragao(c, x, y, z, f, o); },  // o Dragão de Brasa (a lore em docs/bichinho-lore/chefoes/dragao-de-brasa.md)
@@ -5333,20 +5573,7 @@ const PET_BOSS_ART = {
     petPx(c, '#3f8f3a', x - S(6), y - S(18), S(2), S(1)); petPx(c, '#6ac05a', x + S(4), y - S(6), S(2), S(1));  // o musgo
   },
   avetrovao(c, x, y, z, f, o) { petAveTrovao(c, x, y, z, f, o); },  // a Ave-trovão Gigante (a lore em docs/bichinho-lore/chefoes/ave-trovao.md)
-  sombra(c, x, y, z, f, o) {  // a sombra faminta: a massa escura de espinhos, os muitos olhos, o sorriso de dentes e os tentáculos
-    const S = v => Math.max(1, Math.round(v * z)), R = ['#04020a', '#120824', '#22123e', '#3a2264', '#5e3c96'];
-    petDisc(c, '#00000066', x, y, S(13), S(2));
-    for (let i = -3; i <= 3; i++) petPx(c, R[1], x + i * S(3), y - S(4), S(2), S(3) + ((i + f + 9) % 2) * S(2));
-    petBlob(c, x, y - S(12), S(11), S(10), R);
-    for (let i = -2; i <= 2; i++) petTri(c, x + i * S(4) - S(2), y - S(19), x + i * S(4) + S(2), y - S(19), x + i * S(4) + (f ? S(1) : -S(1)), y - S(26 - Math.abs(i)), R[1]);
-    const eye = o.phase > 1 ? '#ff4a3a' : '#ffe066';
-    for (const [dx, dy, r, k] of [[-5, 15, 2.2, 0], [4, 16, 2.6, 3], [0, 20, 1.6, 5], [-8, 10, 1.4, 7], [8, 11, 1.4, 2]]) {
-      if ((o.tick + k * 7) % 40 < 3) { petPx(c, R[0], x + S(dx) - S(r), y - S(dy), S(r * 2), 1); continue; }  // pisca
-      petDisc(c, eye, x + S(dx), y - S(dy), S(r), S(r * .8)); petPx(c, '#000000', x + S(dx), y - S(dy) - S(r * .6), 1, S(r * 1.2));
-    }
-    petPx(c, '#000000', x - S(7), y - S(9), S(14), S(3) + (o.atk ? S(2) : 0));
-    for (let i = 0; i < 6; i++) petTri(c, x - S(7) + i * S(2.4), y - S(9), x - S(5.6) + i * S(2.4), y - S(9), x - S(6.3) + i * S(2.4), y - S(7), '#f4f1e6');
-  },
+  sombra(c, x, y, z, f, o) { petSombra(c, x, y, z, f, o); },  // a Sombra Faminta (a lore em docs/bichinho-lore/chefoes/sombra-faminta.md)
   golem(c, x, y, z, f, o) { petGolem(c, x, y, z, f, o); },  // o Golem Colossal (a lore em docs/bichinho-lore/chefoes/golem-colossal.md)
 };
 const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tela guardada dele: (x, y) é o pé
@@ -5354,14 +5581,15 @@ const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tel
   dragao: (c, x, y, z, f, ph, atk, dir, tick) => petDragaoLive(c, x, y, z, f, ph, atk, dir, tick),
   kraken: (c, x, y, z, f, ph, atk, dir, tick) => petKrakenLive(c, x, y, z, f, ph, atk, dir, tick),
   golem: (c, x, y, z, f, ph, atk, dir, tick) => petGolemLive(c, x, y, z, f, ph, atk, dir, tick),
+  sombra: (c, x, y, z, f, ph, atk, dir, tick) => petSombraLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os três tempos), no lugar do genérico de `PET_BOSS_FX`: começa `early` antes da regra, com a antecipação
   'dragao:sopro': { early: .4, draw: petDragaoSopro }, 'kraken:tinta': { early: .35, draw: petKrakenTinta },
-  'golem:pisao': { early: .4, draw: petGolemPisao },
+  'golem:pisao': { early: .4, draw: petGolemPisao }, 'sombra:some': { early: .45, draw: petSombraBreath },
 };
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
-  const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? el || '' : ''}:${key === 'sombra' ? tick % 48 : 0}`;
+  const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? el || '' : ''}`;
   let cv = PET_BOSS_CV.get(id);
   if (!cv) {
     cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -5578,6 +5806,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
         if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
+        if (m.kind === 'sombra') { petSombraFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Sombra Faminta se desfaz, os brilhos fogem e fica o véu
         if (m.kind === 'golem') { petGolemFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Golem Colossal desaba em monte de pedra e o núcleo rola
         if (m.kind === 'kraken') { petKrakenFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Kraken foge na nuvem de tinta e larga um braço
         if (m.kind === 'dragao') { petDragaoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Dragão de Brasa apaga, vira cinza e deixa a brasa do coração
@@ -5595,15 +5824,18 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         petDisc(c, '#ffffff', x, y - 6, 2 + Math.round(k * (boss ? 8 : 4)), 1 + Math.round(k * (boss ? 5 : 3)));
         c.globalAlpha = 1; return;
       }
-      const hidden = (m.hide || []).some(([a0, a1]) => time >= a0 && time < a1);
-      if (hidden) c.globalAlpha = .28; else if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
+      const hidden = (m.hide || []).some(([a0, a1]) => time >= a0 && time < a1), sunk = m.kind === 'sombra' && hidden;  // a Sombra Faminta afunda na própria sombra, em vez de ficar transparente
+      if (hidden && !sunk) c.globalAlpha = .28; else if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
       c.globalAlpha *= 1; petDisc(c, '#00000033', Math.round(x), Math.round(y), boss ? 10 : 5, 1);
       if (boss) {  // o chefão do lugar: maior, com a fase pela vida e o ataque
         const ab = (rp.boss_log || []).find(b => b[2] === m.id && time >= b[0] - .3 && time < b[0] + .4), atk = ab ? (time < ab[0] ? 1 : 2) : 0;  // o ataque: 1 antes da hora (a antecipação), 2 depois
         const cv = petBossCv(m.kind, 1, (tick >> 1) % 2, petBossPhase(left), dir < 0 ? -1 : 1, atk, flash, tick, m.element);
-        c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3);
-        PET_BOSS_LIVE[m.kind]?.(c, Math.round(x), Math.round(y) + 1, 1, (tick >> 1) % 2, petBossPhase(left), atk, dir < 0 ? -1 : 1, tick);
-        if (hidden) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
+        if (sunk) petSombraSink(c, cv, Math.round(x), Math.round(y) + 1, petSombraSunk(m.hide, time), dir, tick);
+        else {
+          c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y) - cv.height + 3);
+          PET_BOSS_LIVE[m.kind]?.(c, Math.round(x), Math.round(y) + 1, 1, (tick >> 1) % 2, petBossPhase(left), atk, dir < 0 ? -1 : 1, tick);
+        }
+        if (hidden && !sunk) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
         const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
         if (rise < 1) petGosmaBirth(c, cv, Math.round(x), Math.round(y), dir, PET_EL[m.element] || PET_EL.rocha, rise);
@@ -5633,13 +5865,14 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     things.push({ y: 996, draw: () => {
       if (skill === 'pisao' && !own) { c.globalAlpha = 1 - q; for (let a = 0; a < 32; a++) { const ang = a / 32 * Math.PI * 2, r = 4 + q * (bid ? 30 : 60); petPx(c, '#e8dcc0', sx + Math.cos(ang) * r, (bid ? sy + 18 : 80) + Math.sin(ang) * r * .35); } c.globalAlpha = 1; }
       if (skill === 'divide') petGosmaSplit(c, D, way, W, bt, bid, time);  // a bolsa estoura e as crias voam (a Gosmatriz)
-      if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
+      if (skill === 'come' && bid && byIdB.get(bid)?.kind === 'sombra') { if (q >= 0) petSombraComeAt(c, D, way, byIdB.get(bid), bt, q, tick); }  // a mão da sombra puxa o brilho de quem caiu
+      else if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
       if (skill === 'arrancada' && bid && q < .6) {  // a arrancada: os rastros dele ao longo do salto e o raio que fica no caminho (a Ave-trovão e o Grifo)
         const m = byIdB.get(bid), [x0, y0, d0] = petAlong(way(m), Math.min(petTrack(m, bt), 100)), [x1, y1] = petAlong(way(m), Math.min(petTrack(m, bt + .1), 100));
         const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp));
         petAveDash(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
       }
-      if (skill === 'some' && !bid && q < .8) { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; }
+      if (skill === 'some' && !bid && q >= 0 && q < .8) { if (S.pet?.pet?.scene?.boss?.key === 'sombra') petSombraDark(c, W, q, tick); else { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; } }  // a luz apaga (a Sombra Faminta: só os olhos dela no escuro)
       if (skill === 'raiz' && !bid && q < .8) for (const m of rp.tracks) { if (time < m.keys[0][0] || time > m.end) continue; const [mx, my] = petAlong(way(m), Math.min(petTrack(m, time), 100)); petGlyph(c, PET_GLYPHS.plus, mx - 1, my - 22 - Math.round(q * 6), '#7cf09a'); }
       for (const i of hit || []) {
         const a = actorOf(i);
@@ -5655,12 +5888,14 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!a) continue;
     const burnt = kind === 'stun' && (rp.boss_log || []).some(b => b[1] === 'sopro' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot)
       && (b[2] ? byIdB.get(b[2])?.kind : S.pet?.pet?.scene?.boss?.key) === 'dragao');  // o sopro do Dragão de Brasa: chamuscado, ele solta fumaça em vez das estrelas
+    const dark = kind === 'blind' && S.pet?.pet?.scene?.boss?.key === 'sombra' && (rp.boss_log || []).some(b => b[1] === 'some' && !b[2] && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // a luz que a Sombra Faminta apagou: a sombra sobre os olhos
     things.push({ y: 995, draw: () => {
       const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
       if (burnt) for (let i = 0; i < 3; i++) {
         const t = calmMotion() ? 3 : (tick + i * 4) % 12, r = 1 + (t >> 2), side = i === 1 ? 0 : i - 1;  // ao lado da cabeça, para fora (em cima fica o balão)
         c.globalAlpha = .9 * (1 - t / 14); petDisc(c, i === 1 ? '#e0d6d0' : '#b8aca6', ax + side * (6 + (t >> 1)) + (i === 1 ? 3 : 0), top + 5 - Math.round(t * .8), r, r); c.globalAlpha = 1;
       }
+      else if (dark) petSombraBlind(c, ax, top, tick);
       else if (kind === 'stun') for (let i = 0; i < 3; i++) { const ang = tick * .7 + i * 2.09; petGlyph(c, PET_GLYPHS.plus, ax - 1 + Math.round(Math.cos(ang) * 7), top - 3 + Math.round(Math.sin(ang) * 2), '#ffe066'); }
       else for (let i = 0; i < 3; i++) petPx(c, '#2a1840', ax - 5 + i * 4, top + 4 + ((tick + i * 3) % 7), 2, 2);
     } });
@@ -5773,7 +6008,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
-const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
