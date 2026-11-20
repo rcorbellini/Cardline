@@ -6052,6 +6052,244 @@ function petEscorpiaoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1
   }
   if (k >= .5) mound(Math.min(1, (k - .5) / .2));
 }
+const PET_GRIFO = {  // o Grifo da tempestade (a lore em docs/bichinho-lore/chefoes/grifo-da-tempestade.md)
+  K: ['#1c0e10', '#3c2018', '#6a3a1e', '#94622a', '#bd8a3c', '#e0b258', '#f8dc90'],  // o corpo de leão: castanho-dourado, a sombra para o vinho e a luz para o amarelo
+  H: ['#2a1c24', '#5e4450', '#9a7a78', '#cfae8c', '#ecd2a8', '#fbeccc', '#ffffff'],  // a cabeça e o peito de águia: creme, com a sombra lilás-rosada
+  W: ['#0e0a22', '#20183e', '#362a64', '#54448e', '#7a68b8', '#aca0e0', '#e6deff'],  // as asas: o índigo da nuvem carregada, com a ponta das penas clara
+  G: ['#3e2804', '#92620a', '#d49c1c', '#f6d04a', '#fff2a4'],  // o bico e as garras
+  E: ['#0e4a78', '#3aaee0', '#b4eeff', '#ffffff'],  // as faíscas azul-claras da tempestade (o amarelo é do raio da Ave-trovão)
+  R: ['#5a0a0a', '#e8281a', '#ffb0a0'],  // bravo, vermelho
+  C: ['#6c6890', '#a29ec0', '#cfcbe4', '#f0eefa'],  // a nuvem da queda
+};
+const GRIFO_SH = 3;  // o quanto o desenho anda para a frente do pé, para o corpo ficar no meio da tela (a cauda vai longe para trás)
+function petGrifoShape(f, ph, atk) {  // a pose, em unidades (o pé em 0, 0, virado para a direita): o corpo, a cabeça, as patas, a cauda e as penas das duas asas
+  const hurt = ph >= 3, mad = ph === 2 || !!atk, lift = hurt ? 2 : atk === 2 ? 4 : 3, vb = -9 - lift - (!atk && !hurt && f ? 1 : 0), back = atk === 1, dive = atk === 2;
+  const hd = back ? [8.6, vb - 10.6] : dive ? [13.4, vb - 7.8] : hurt ? [11.4, vb - 7.8] : [10.4, vb - 10];
+  const neck = [[5, vb - 2.6, 4.1], [(5 + hd[0] - 1.6) / 2 + (dive ? 0 : -.4), (vb - 2.6 + hd[1] + 1.4) / 2, 3.7], [hd[0] - 1.4, hd[1] + 1.4, 3.3]];
+  const open = mad || hurt, pit = dive ? 1 : 0;
+  const beak = [[hd[0] + 3, hd[1] - .4, 2.3], [hd[0] + 6.4, hd[1] + .2 + pit * .5, 1.9], [hd[0] + 8, hd[1] + 2.6 + pit, 1.1], [hd[0] + 8.2, hd[1] + 4.2 + pit, .55]];
+  const jaw = open ? [[hd[0] + 2.8, hd[1] + 2.4, 1.2], [hd[0] + 5.8, hd[1] + 4.6 + pit * 1.2, .8]] : [[hd[0] + 2.8, hd[1] + 2.1, 1.2], [hd[0] + 5.8, hd[1] + 2.6 + pit * .6, .8]];
+  const rise = mad ? .8 : 0, crest = [[[hd[0] - 2.4, hd[1] - 3.8, 1.3], [hd[0] - 5.8, hd[1] - 4.6 - rise, .95], [hd[0] - 9, hd[1] - 3.8 - rise * .8, .45]],
+    [[hd[0] - 1.2, hd[1] - 4.2, 1.2], [hd[0] - 4, hd[1] - 5.2 - rise, .85], [hd[0] - 7.2, hd[1] - 5.2 - rise, .4]]];
+  const wp = (sh, wr, a0, a1, l0, l1, n, gap) => ({ sh, wr, a0, a1, l0, l1, n: 6, gap });
+  const WP = back ? wp([1, vb - 5], [-.5, vb - 8.6], -90, -166, 7, 14, 7) : dive ? wp([1, vb - 4.5], [-7, vb - 6.5], -170, -204, 15, 13, 7)
+    : hurt ? wp([1, vb - 4.5], [-5, vb - 4.5], -158, -222, 10.5, 10, 6, [1, 3]) : f ? wp([1, vb - 5], [-4.5, vb - 7], -150, -222, 13, 13, 7) : wp([1, vb - 5], [-1.5, vb - 8.4], -98, -170, 7, 14, 7);
+  const fan = (P, far) => {
+    const N = P.n, out = [];
+    for (let i = 0; i < N; i++) {
+      const g = i / (N - 1), e = Math.pow(g, 1.15);
+      if (P.gap && P.gap.includes(i)) continue;
+      out.push({ b: [P.wr[0] + (P.sh[0] - P.wr[0]) * e, P.wr[1] + (P.sh[1] - P.wr[1]) * e], th: P.a0 + (P.a1 - P.a0) * g, trail: P.a1 - P.a0,
+        len: (P.l0 + (P.l1 - P.l0) * g + Math.sin(g * Math.PI) * 1.4) * (far ? .86 : 1), w0: 4.4, w1: 2.9, i, N });
+    }
+    return out;
+  };
+  const farP = { ...WP, sh: [WP.sh[0] + 2.6, WP.sh[1] - 1.4], wr: [WP.wr[0] + 2.6, WP.wr[1] - 1.4], a0: WP.a0 - 5, a1: WP.a1 - 5 };
+  const near = fan(WP, false), far = fan(farP, true);
+  const tipOf = F => [F.b[0] + Math.cos(F.th * Math.PI / 180) * F.len, F.b[1] + Math.sin(F.th * Math.PI / 180) * F.len];
+  const tl = dive ? -3 : back ? 2 : hurt ? 2 : 0, sh2 = .8;
+  const tail = [[-12, vb + .5, 1.9], [-16.5, vb + 3 + tl * .3, 1.6], [-21, vb + 2.4 + tl * .6, 1.3], [-24, vb - .8 + tl, 1.05]].map(([u, v, r]) => [-12 + (u + 12) * sh2, v, r]);
+  const tu = tail.at(-1);
+  return {
+    vb, lift, mad, body: [-2, vb, 11, 5, dive ? .22 : back ? -.2 : -.05], haunch: [-8.5, vb + .8, 5.2, 5.4], chest: [5, vb - 1.4, 5.4, 5.6],
+    neck, head: [hd[0], hd[1], 5, 4.4, .12], beak, jaw, crest: hurt ? crest.slice(0, 1) : crest,
+    legN: [[4.5, vb + 3, 2.6], [dive ? 9 : 7.2, vb + (dive ? 4.2 : 5.4), 2], [dive ? 13 : 9.8, vb + (dive ? 5.2 : 6.4), 1.5]],
+    legF: [[7, vb + 2.4, 2.2], [10, vb + 4.4, 1.7], [12.2, vb + 5, 1.2]],
+    claws: [[[dive ? 13 : 10.2, vb + (dive ? 5.4 : 6.6), .9], [dive ? 15.6 : 12.3, vb + (dive ? 7.4 : 8.2), .5]], [[dive ? 13.2 : 10.4, vb + (dive ? 5 : 6.2), .8], [dive ? 16 : 13, vb + (dive ? 5.6 : 6.8), .45]], [[dive ? 12.6 : 9.8, vb + (dive ? 5.8 : 7), .8], [dive ? 14.2 : 11.2, vb + (dive ? 8.4 : 9.3), .45]]],
+    hindN: [[-9.5, vb + 3.6, 2.5], [-12.5, vb + 6.6, 2], [-10.8, vb + 8.8, 1.7]], hindF: [[-5.5, vb + 3.6, 2.2], [-8, vb + 6.4, 1.8], [-6.5, vb + 8.6, 1.5]],
+    tail, tuft: tu, plume: [[-158, 6.5], [-188, 7.5], [-128, 5.5]].map(([th, len], i) => ({ b: [tu[0] + 1, tu[1] + .2], th, trail: 30, len: len * .85, w0: 2.8, w1: 1.5, i: i * 2, N: 5 })), near, far, arm: [WP.sh, WP.wr], tips: near.map(tipOf),
+    eye: [hd[0] + 1.9, hd[1] - .9], beakTip: [beak[3][0], beak[3][1]],
+  };
+}
+function petGrifo(c, x, y, z, f, o) {  // o guardião das ruínas do céu; `o.atk` 1 é ele armando a arrancada (asas para o alto, corpo para trás) e 2 a arrancada (asas varridas para trás)
+  if (z < .8) { petGrifoMini(c, x, y, o.dir || 1); return; }
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), atk = o.atk === true ? 2 : +o.atk || 0, P = PET_GRIFO, K = P.K, H = P.H, W = P.W, G = P.G, E = P.E, tiny = z < .8, big = z >= 1.4;
+  const S = petGrifoShape(f, ph, atk), L = PET_AVE_LIGHT, mad = S.mad, k = big ? 2 : 1;
+  const shade = (nx, ny, nz, dk) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    return Math.max(1, (lam > .86 ? 6 : lam > .62 ? 5 : lam > .34 ? 4 : lam > .04 ? 3 : lam > -.3 ? 2 : 1) - dk);
+  };
+  c.globalAlpha = .26; petDisc(c, '#3a3470', x + d * Math.round(2 * z), y, Math.round((16 - S.lift) * z), Math.max(1, Math.round(1.6 * z))); c.globalAlpha = 1;  // a sombra no chão (voa: fica mais fraca e pequena)
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(56 * z) + 6, H: Math.ceil(40 * z) + 6, cx: x + d * GRIFO_SH * z, cy: y, shade });
+  const { ball, tube, scan, put, X, Yp } = Sc;
+  const feather = (F, id) => {  // uma pena: o quadrilátero fino do pé à ponta, com a luz de um lado, a borda escura do lado de trás (separa da pena do lado) e a ponta clara
+    const th = F.th * Math.PI / 180, dv = [Math.cos(th), Math.sin(th)], nv = [-dv[1], dv[0]], ts = Math.sign(F.trail) || -1, Lu = [-.55 * d, -.75], ls = Math.sign(nv[0] * Lu[0] + nv[1] * Lu[1]) || 1;
+    const hw = a => (F.w0 + (F.w1 - F.w0) * a) / 2, at = (a, s) => [F.b[0] + dv[0] * F.len * a + nv[0] * hw(a) * s, F.b[1] + dv[1] * F.len * a + nv[1] * hw(a) * s];
+    const tipc = [F.b[0] + dv[0] * (F.len + 1.3), F.b[1] + dv[1] * (F.len + 1.3)];
+    scan([at(0, -1), at(1, -1), tipc, at(1, 1), at(0, 1)], (px, py) => {
+      const u = (px + .5 - X(0)) * d / z, v = (py + .5 - Yp(0)) / z, rx = u - F.b[0], ry = v - F.b[1];
+      const a = (rx * dv[0] + ry * dv[1]) / F.len, bb = Math.max(-1, Math.min(1, (rx * nv[0] + ry * nv[1]) / Math.max(.4, hw(Math.min(1, a)))));
+      const side = bb * ls;
+      let t = side > .3 ? 4 : side > -.4 ? 3 : 2;
+      if (a < .22) t--;
+      put(px, py, t, id, bb * ts > .7 ? 1 : a > .8 ? (mad && F.i % 2 === 0 ? 3 : 2) : 0);
+    });
+  };
+  const hind = (pts, id) => { tube(pts, id); ball(pts[2][0] + .4, pts[2][1] + .6, 2.1, 1.3, id); };
+  if (!tiny) { for (const F of S.far) feather(F, 1); hind(S.hindF, 7); tube(S.legF, 11); }
+  tube(S.tail, 3); for (const F of S.plume) feather(F, 8);
+  ball(...S.body.slice(0, 4), 2, 0, S.body[4]);
+  ball(...S.haunch, 2);
+  hind(S.hindN, 10);
+  ball(...S.chest, 4);
+  tube(S.neck, 4);
+  for (const cr of S.crest) tube(cr, 4);
+  ball(...S.head.slice(0, 4), 4, 0, S.head[4]);
+  tube(S.legN, 9);
+  for (const cl of S.claws) tube(cl, 5);
+  tube(S.jaw, 5, 1);
+  tube(S.beak, 5);
+  for (const F of S.near) feather(F, 6);
+  tube(S.arm.map(([u, v], i) => [u, v, i ? 1.5 : 2.3]), 6);
+  const grp = { 1: 1, 7: 1, 11: 1, 3: 2, 8: 2, 2: 3, 10: 4, 4: 5, 5: 6, 9: 6, 6: 7 }, ramp = { 1: W, 6: W, 8: W, 4: H, 9: H, 11: H, 5: G };
+  Sc.render(v => grp[v] || 0, (id, t, fl, outer, behind, lit, top) => {
+    const R = ramp[id] || K;
+    if (outer) return lit && top ? R[5] : lit ? R[4] : R[0];
+    if (behind) return R[0];
+    if (id === 6 || id === 1 || id === 8) { if (fl === 1) return W[1]; if (fl === 2) return W[5]; if (fl === 3) return E[2]; }
+    if (id === 8 && lit) return W[5];
+    return R[Math.max(1, t - (id === 1 || id === 7 || id === 11 ? 1 : 0))];
+  }, !tiny);
+  // o rosto: a sobrancelha pesada descendo para o bico, o olho âmbar (bravo, vermelho) e a narina
+  const px = (u, v) => [Math.round(X(u)), Math.round(Yp(v))], [ex, ey] = px(...S.eye), ed = d > 0 ? 0 : -1;
+  petPx(c, H[0], ex - 2 * d * k + (d > 0 ? 0 : -k), ey - k - (mad ? k : 0), 4 * k, k);  // a sobrancelha pesada
+  petPx(c, mad ? P.R[1] : G[2], ex + ed * k, ey, 2 * k, 2 * k);  // o olho
+  petPx(c, mad ? P.R[0] : K[0], ex + (d > 0 ? k : -k) + ed * k, ey, k, k);  // a pupila, para a frente
+  petPx(c, mad ? P.R[2] : G[4], ex + (d > 0 ? 0 : -k) + ed * k, ey + k, 1, 1);  // o brilho
+  if (!tiny && ph === 3) petPx(c, K[1], Math.round(X(-4)), Math.round(Yp(S.vb + 1)), Math.max(1, Math.round(z * 2)), 1);  // ferido: o corte no flanco
+}
+const PET_GRIFO_MINI = [  // a miniatura, desenhada à mão em 24 colunas (a 24 px, o escultor vira um bloco): a asa índigo, a cabeça de águia de bico dourado, o corpo de leão e o penacho da cauda
+  '...otoootoootoo.........',
+  '...ovWoovWoovWo.........',
+  '...ovwWwvwWwvwWooo......',
+  '...ovwwwwwwwwwoccCCo....',
+  '....ovwwwwwwwoccCCCco...',
+  '....ovvwwwwwWocccoepco..',
+  '.....ovvwwwWoocccccGGo..',
+  '.....oovvwwWoocmcmGGGGo.',
+  '....ooookKKKoccmsoGgGo..',
+  '..oookKKKKkkoocmsoGgo...',
+  '.owwokkKKKkkkdoCCcmo....',
+  '.owwwodkkKKkddoCCcmso...',
+  '..ooooodkkkkdooCCcmo....',
+  '......ododokoooyGyo.....',
+  '......odo.odo.ogGgo.....',
+  '.......oo..oo.ooooo.....',
+];
+function petGrifoMini(c, x, y, d) {  // o pé em (x, y): a última linha do desenho fica em y - 1; virado para a esquerda, espelha
+  const P = PET_GRIFO, col = { o: P.K[0], p: P.K[0], v: P.W[2], w: P.W[3], W: P.W[4], t: P.W[5], d: P.K[2], k: P.K[3], K: P.K[4], s: P.H[2], m: P.H[3], c: P.H[4], C: P.H[5], g: P.G[1], y: P.G[2], e: P.G[2], G: P.G[3] };
+  PET_GRIFO_MINI.forEach((r, j) => [...r].forEach((ch, i) => { if (col[ch]) petPx(c, col[ch], x - 12 + (d > 0 ? i : 23 - i), y - PET_GRIFO_MINI.length + j, 1, 1); }));
+}
+function petGrifoPoint(z, f, ph, atk, dir, which) {  // pontos dele, a partir do pé: a ponta do bico, a ponta da asa da frente ou a de trás, o penacho da cauda
+  const S = petGrifoShape(f, Math.min(3, ph), atk), d = dir || 1;
+  const [u, v] = which === 'beak' ? S.beakTip : which === 'tuft' ? S.tuft : which === 'back' ? S.tips.at(-1) : which === 'mid' ? S.tips[S.tips.length >> 1] : which === 'front' ? [15.5, S.vb + .5] : S.tips[0];
+  return [Math.round(d * (u + GRIFO_SH) * z), Math.round(v * z)];
+}
+function petGrifoArc(c, x0, y0, x1, y1, tk) {  // a faísca azul que estala entre duas pontas: o zigue-zague em três passos, com o miolo branco
+  const E = PET_GRIFO.E, n = 4;
+  let ax = x0, ay = y0;
+  for (let i = 1; i <= n; i++) {
+    const bx = i === n ? x1 : Math.round(x0 + (x1 - x0) * i / n + (((i * 5 + tk * 3) % 5) - 2)), by = i === n ? y1 : Math.round(y0 + (y1 - y0) * i / n + (((i * 3 + tk * 2) % 5) - 2));
+    petRay(c, ax, ay, bx, by, E[1]); petRay(c, ax, ay + 1, bx, by + 1, E[0]);
+    ax = bx; ay = by;
+  }
+  petPx(c, E[3], x0, y0); petPx(c, E[3], x1, y1);
+}
+function petGrifoLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro: a faísca nas pontas (calmo, uma de vez em quando; bravo, estalando entre as asas), a antecipação e, ferido, as penas que caem
+  if (calmMotion()) return;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, E = PET_GRIFO.E, tiny = z < .8;
+  const [ax, ay] = petGrifoPoint(z, f, ph, atk, d, 'tip'), [bx, by] = petGrifoPoint(z, f, ph, atk, d, 'back'), [tx, ty] = petGrifoPoint(z, f, ph, atk, d, 'tuft');
+  if (tiny) return;
+  if (ph === 2 && tick % 3 !== 2) { const [cx2, cy2] = petGrifoPoint(z, f, ph, atk, d, 'mid'); petGrifoArc(c, x + ax, y + ay, x + cx2, y + cy2, tick); if (tick % 2) petGrifoArc(c, x + cx2, y + cy2, x + bx, y + by, tick + 1); }
+  else if (ph === 1 && tick % 26 < 3) { const r = tick % 26 < 2 ? 1 : 2; petPx(c, E[3], x + ax - r * k, y + ay, (2 * r + 1) * k, k); petPx(c, E[3], x + ax, y + ay - r * k, k, (2 * r + 1) * k); }
+  if (atk === 1) for (let i = 0; i < 3; i++) { const t = (tick + i * 2) % 5; petPx(c, E[i % 2 ? 2 : 1], x + ax + d * (i - 1) * 3 * k, y + ay - t * k, k, k); }  // a faísca junta nas pontas das asas antes da arrancada
+  if (ph === 3) for (let i = 0; i < 2; i++) {  // as penas que caem das asas, balançando
+    const t = (tick + i * 8) % 18;
+    if (t > 14) continue;
+    const bxx = i ? bx : ax + d * 2;
+    petPx(c, PET_GRIFO.W[i ? 4 : 5], x + bxx + Math.round(Math.sin((t + i * 3) / 2.2) * 2 * k), y + (i ? by : ay) + t * k, 3 * k, k);
+    petPx(c, PET_GRIFO.W[1], x + bxx + Math.round(Math.sin((t + i * 3) / 2.2) * 2 * k) + (d > 0 ? 3 : -1) * k, y + (i ? by : ay) + t * k, k, k);
+  }
+}
+function petGrifoDash(c, ghost, x0, y0, x1, y1, q, tick) {  // a arrancada: os rastros dele ao longo do salto, as linhas de vento (azul-claro e branco) e as penas que ficam para trás
+  if (q >= 1 || calmMotion()) return;
+  const E = PET_GRIFO.E, W = PET_GRIFO.W;
+  for (const [k, a] of [[.25, .4], [.5, .28], [.75, .16]]) {
+    c.globalAlpha = a * (1 - q);
+    c.drawImage(ghost, Math.round(x0 + (x1 - x0) * k - ghost.width / 2), Math.round(y0 + (y1 - y0) * k) - ghost.height + 3);
+  }
+  c.globalAlpha = 1 - q * .8;
+  const dx = Math.sign(x1 - x0) || 1;
+  for (let i = 0; i < 6; i++) {  // as linhas de vento, em alturas diferentes, deitadas no sentido do salto
+    const kk = (i + .5) / 6, px0 = Math.round(x0 + (x1 - x0) * kk), py0 = Math.round(y0 + (y1 - y0) * kk) - 8 - (i % 3) * 5 - Math.round(q * 3), n = 7 + (i % 3) * 2;
+    petPx(c, i % 2 ? E[2] : '#ffffff', dx > 0 ? px0 - n : px0, py0, n, 1); petPx(c, E[1], dx > 0 ? px0 - n - 2 : px0 + n, py0 + 1, Math.max(2, n - 3), 1);
+  }
+  for (let i = 0; i < 3; i++) {  // as penas que ele larga e que caem devagar
+    const kk = .3 + i * .22, px0 = Math.round(x0 + (x1 - x0) * kk), py0 = Math.round(y0 + (y1 - y0) * kk) - 14 + Math.round(q * q * 14);
+    petPx(c, W[i % 2 ? 5 : 4], px0 - 1, py0, 3, 1); petPx(c, W[1], px0 + dx * 2, py0 + 1, 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+function petGrifoGust(c, D, way, W, bt, bid, tx, ty, q, tick) {  // a rajada do evento (q de -0,35 a 1, e 0 é a hora): a faísca junta nas pontas das asas, o vento sai delas em fitas, com penas, até o bichinho e gira em volta dele
+  if (bid) return;
+  const e = S.pet?.pet?.scene?.boss, z = W >= 240 ? 2 : 1.7, [ox, oy] = petGrifoPoint(z, 0, e?.phase || 1, 2, PET_EVENT_DIR.grifo || 1, 'front'), sx = Math.round(W / 2) + ox, sy = 60 + Math.round(Math.sin(tick / 6) * 2) + oy, G = PET_GRIFO, E = G.E;
+  if (calmMotion()) { if (q >= 0 && q < .6) for (let i = 0; i < 3; i++) petPx(c, E[2], tx - 5 + i * 5, ty - 3 + (i % 2) * 5, 4, 1); return; }
+  if (q < 0) { for (let i = 0; i < 4; i++) { const t = (tick + i * 2) % 6; petPx(c, E[i % 2 ? 2 : 1], sx - 4 + i * 3, sy - 1 - t, 1, 1 + (t >> 2)); } return; }
+  const fly = Math.min(1, q / .28);
+  c.globalAlpha = q < .5 ? 1 : (1 - q) / .5;
+  for (let r = -1; r <= 1; r++) {  // as três fitas de vento, uma por cima da outra, em arco: duas de altura e o miolo branco
+    for (let i = 0; i < 18; i++) {
+      const p = i / 18 * fly, bx = Math.round(sx + (tx - sx) * p), by = Math.round(sy + (ty - sy) * p - Math.sin(p * Math.PI) * 12 + r * 4 + Math.sin(p * 9 + tick * .5 + r) * 1.5);
+      if (p < fly - .01 && (i + r) % 6 !== 5) { petPx(c, r ? E[1] : '#ffffff', bx, by, 3 + (i % 2), 2); petPx(c, r ? E[2] : E[2], bx, by, 2, 1); }
+    }
+  }
+  for (let i = 0; i < 4; i++) { const p = Math.max(0, fly - .08 - i * .1); if (p > 0) { const bx = Math.round(sx + (tx - sx) * p), by = Math.round(sy + (ty - sy) * p - Math.sin(p * Math.PI) * 12); petPx(c, G.W[i % 2 ? 5 : 4], bx, by + 3, 4, 2); petPx(c, G.W[1], bx + 4, by + 3, 1, 2); } }  // as penas que vão na rajada
+  if (q >= .28) {  // o redemoinho em volta do bichinho: dois anéis que giram e as penas
+    const s2 = (q - .28) / .72;
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2 + s2 * (ring ? -8 : 7), r = (ring ? 12 : 8) - s2 * 2, hh = (i % 3) * 2 + ring * 4 - s2 * 3;
+      petPx(c, i % 2 ? E[2] : '#ffffff', Math.round(tx + Math.cos(a) * r), Math.round(ty + 3 + Math.sin(a) * r * .4 - hh), 3, 1); petPx(c, E[1], Math.round(tx + Math.cos(a) * r) + 3, Math.round(ty + 3 + Math.sin(a) * r * .4 - hh), 1, 1);
+    }
+    for (let i = 0; i < 3; i++) { const a = s2 * 8 + i * 2.1; petPx(c, G.W[i % 2 ? 5 : 4], Math.round(tx + Math.cos(a) * 9), Math.round(ty - 2 + Math.sin(a) * 4 - s2 * 6), 4, 2); }
+  }
+  c.globalAlpha = 1;
+}
+function petGrifoPlume(c, x, y, d, tick) {  // a pluma comprida (a relíquia) deitada sobre a nuvem: o vão escuro do índigo, a ponta clara e o cálamo dourado
+  const P = PET_GRIFO, L = PET_AVE_LIGHT, shade = (nx, ny, nz, dk) => { const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2]; return Math.max(1, (lam > .8 ? 6 : lam > .5 ? 5 : lam > .22 ? 4 : lam > -.05 ? 3 : lam > -.4 ? 2 : 1) - dk); };
+  const Sc = petSculpt(c, x, y, 1, d, { W: 34, H: 20, cy: y, shade });
+  Sc.tube([[-8, -2.4, .7], [-4.6, -3.4, 1.9], [0, -5, 2.3], [5, -7.2, 2.1], [9, -9.2, 1.4], [11, -10.8, .5]], 6);
+  Sc.tube([[-11, -1.4, .55], [-7.6, -2.1, .55]], 5);
+  Sc.render(v => v === 5 ? 2 : 1, (id, t, fl, outer, behind, lit, top) => {
+    const R = id === 5 ? P.G : P.W;
+    if (outer) return lit && top ? R[Math.min(R.length - 1, 5)] : lit ? R[4] : R[0];
+    if (behind) return R[0];
+    return R[Math.max(1, Math.min(R.length - 1, t))];
+  });
+  if (!calmMotion() && tick % 14 < 3) { const sx = x + d * 11, sy = y - 10, r = tick % 14 < 2 ? 1 : 2; petPx(c, P.E[3], sx - r, sy, 2 * r + 1, 1); petPx(c, P.E[3], sx, sy - r, 1, 2 * r + 1); }  // a faísca que ainda há na ponta
+}
+function petGrifoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, ele despenca batendo as asas, bate no chão numa nuvem de poeira, as penas voam para todo lado e fica a pluma sobre uma nuvenzinha (a relíquia)
+  const d = dir < 0 ? -1 : 1, P = PET_GRIFO, C = P.C;
+  const rest = (a) => {  // a nuvenzinha com a sombra (o chão da Cidadela é claro: branco sozinho sumia) e a pluma em cima
+    c.globalAlpha = a; petDisc(c, C[0], x + 1, y - 1, 12, 3); petDisc(c, C[1], x, y - 2, 11, 3); petDisc(c, C[2], x - 1, y - 3, 8, 2); petDisc(c, C[3], x - 3, y - 4, 4, 1);
+    petGrifoPlume(c, x - d * 1, y - 2, d, tick); c.globalAlpha = 1;
+  };
+  if (calmMotion()) { rest(1); return; }
+  if (k < .5) {  // despenca batendo as asas
+    const fall = Math.max(0, (k - .12) / .38), cv = petBossCv('grifo', 1, (tick >> 1) % 2, 3, d, false, k < .12, tick);
+    c.drawImage(cv, Math.round(x - cv.width / 2 + d * fall * 6), Math.round(y) - cv.height + 3 + Math.round(fall * fall * 6));
+  }
+  if (k >= .42 && k < 1) {  // as penas voam para todo lado e a poeira abre em volta
+    const p = (k - .42) / .58;
+    c.globalAlpha = Math.max(0, 1 - p);
+    petDisc(c, C[3], x, y - 2 - Math.round(p * 3), Math.round(4 + p * 12), Math.max(1, Math.round(2 + p)));
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * (1.04 + i * .092) + Math.sin(seed + i) * .12, r = 5 + p * 24, fx = Math.round(x + Math.cos(a) * r * 1.2), fy = Math.round(y - 7 + Math.sin(a) * r * .8 + p * p * 20);
+      petPx(c, i % 3 ? P.W[4] : P.K[5], fx, fy, 3, 1); petPx(c, P.W[1], fx + (i % 2 ? 3 : -1), fy, 1, 1);
+    }
+    c.globalAlpha = 1;
+  }
+  if (k >= .5) rest(Math.min(1, (k - .5) / .2));
+}
 const PET_BOSS_ART = {
   reigosma(c, x, y, z, f, o) { petGosmatriz(c, x, y, z, f, o); },  // a Gosmatriz (a chave é a de antes: o servidor, os fragmentos e a relíquia usam ela)
   dragao(c, x, y, z, f, o) { petDragao(c, x, y, z, f, o); },  // o Dragão de Brasa (a lore em docs/bichinho-lore/chefoes/dragao-de-brasa.md)
@@ -6069,12 +6307,13 @@ const PET_BOSS_LIVE = {  // o que anda no chefão a cada quadro, por cima da tel
   sombra: (c, x, y, z, f, ph, atk, dir, tick) => petSombraLive(c, x, y, z, f, ph, atk, dir, tick),
   mamute: (c, x, y, z, f, ph, atk, dir, tick) => petMamuteLive(c, x, y, z, f, ph, atk, dir, tick),
   escorpiao: (c, x, y, z, f, ph, atk, dir, tick) => petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick),
+  grifo: (c, x, y, z, f, ph, atk, dir, tick) => petGrifoLive(c, x, y, z, f, ph, atk, dir, tick),
   ent: (c, x, y, z, f, ph, atk, dir, tick) => petEntLive(c, x, y, z, f, ph, atk, dir, tick),
 };
 const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os três tempos), no lugar do genérico de `PET_BOSS_FX`: começa `early` antes da regra, com a antecipação
   'dragao:sopro': { early: .4, draw: petDragaoSopro }, 'kraken:tinta': { early: .35, draw: petKrakenTinta },
   'golem:pisao': { early: .4, draw: petGolemPisao }, 'sombra:some': { early: .45, draw: petSombraBreath }, 'mamute:pisao': { early: .4, draw: petMamutePisao },
-  'escorpiao:sopro': { early: .4, draw: petEscorpiaoSopro },
+  'escorpiao:sopro': { early: .4, draw: petEscorpiaoSopro }, 'grifo:arrancada': { early: .35, draw: petGrifoGust },
 };
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
@@ -6344,6 +6583,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
         if (boss && !D.felled?.has(m.id)) { (D.felled = D.felled || new Set()).add(m.id); petScreen(m.element, true); petBanner(`${PET_MON_LABEL[m.kind] || d.boss_name || 'O chefão'} caiu!`); }
         if (m.kind === 'avetrovao') { petAveFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // a Ave-trovão despenca numa chuva de penas
+        if (m.kind === 'grifo') { petGrifoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Grifo da tempestade despenca, as penas voam e fica a pluma sobre uma nuvenzinha
         if (m.kind === 'escorpiao') { petEscorpiaoFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Escorpião-rei afunda na areia, a coroa rola e fica o ferrão em pé
         if (m.kind === 'mamute') { petMamuteFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Mamute de gelo ajoelha, a casca estilhaça e fica a presa no monte de neve
         if (m.kind === 'ent') { petEntFall(c, Math.round(x), Math.round(y) + 1, calmMotion() ? 1 : k, dir, tick, m.id); return; }  // o Ent Ancião tomba como árvore cortada e fica a raiz com o broto
@@ -6411,10 +6651,10 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       if (skill === 'divide') petGosmaSplit(c, D, way, W, bt, bid, time);  // a bolsa estoura e as crias voam (a Gosmatriz)
       if (skill === 'come' && bid && byIdB.get(bid)?.kind === 'sombra') { if (q >= 0) petSombraComeAt(c, D, way, byIdB.get(bid), bt, q, tick); }  // a mão da sombra puxa o brilho de quem caiu
       else if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
-      if (skill === 'arrancada' && bid && q < .6) {  // a arrancada: os rastros dele ao longo do salto e o raio que fica no caminho (a Ave-trovão e o Grifo)
+      if (skill === 'arrancada' && bid && q >= 0 && q < .6) {  // a arrancada: os rastros dele ao longo do salto e, a Ave-trovão, o raio que fica no caminho; o Grifo, as linhas de vento e as penas
         const m = byIdB.get(bid), [x0, y0, d0] = petAlong(way(m), Math.min(petTrack(m, bt), 100)), [x1, y1] = petAlong(way(m), Math.min(petTrack(m, bt + .1), 100));
         const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp));
-        petAveDash(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
+        (m.kind === 'grifo' ? petGrifoDash : petAveDash)(c, petBossCv(m.kind, 1, 0, petBossPhase(left), d0 < 0 ? -1 : 1, true, true, tick, m.element), x0, Math.round(y0) + 1, x1, Math.round(y1) + 1, q / .6, tick);
       }
       if (skill === 'some' && !bid && q >= 0 && q < .8) { if (S.pet?.pet?.scene?.boss?.key === 'sombra') petSombraDark(c, W, q, tick); else { c.globalAlpha = .5 * (1 - q); petPx(c, '#06040c', 0, 0, W, PET_H); c.globalAlpha = 1; } }  // a luz apaga (a Sombra Faminta: só os olhos dela no escuro)
       if (skill === 'raiz' && !bid && q >= 0 && q < .8 && S.pet?.pet?.scene?.boss?.key === 'ent') petEntRaiz(c, W, rp, way, time, q, tick);  // a bengala cravada e a seiva correndo pelo chão
@@ -6567,7 +6807,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
-const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5, escorpiao: .54 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
+const PET_BOSS_MINI = { reigosma: .56, avetrovao: .55, dragao: .46, kraken: .55, golem: .7, sombra: .62, ent: .6, mamute: .5, escorpiao: .54, grifo: .5 };  // o tamanho na miniatura de quem passa da tela de 24 em 0,62 (a Gosmatriz, pelas bolsas; a Ave-trovão, pelas asas; o Dragão de Brasa, comprido)
 const petMonUrls = new Map();
 function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
   const key = `${kind}:${element}`;
@@ -9026,18 +9266,7 @@ Object.assign(PET_BOSS_ART, {
   },
   mamute(c, x, y, z, f, o) { petMamute(c, x, y, z, f, o); },  // o Mamute de gelo (a lore em docs/bichinho-lore/chefoes/mamute-de-gelo.md)
   escorpiao(c, x, y, z, f, o) { petEscorpiao(c, x, y, z, f, o); },  // o Escorpião-rei (a lore em docs/bichinho-lore/chefoes/escorpiao-rei.md)
-  grifo(c, x, y, z, f, o) {  // o grifo: a cabeça de águia, as asas que batem e o corpo de leão, com raios em volta
-    const S = v => Math.max(1, Math.round(v * z)), d = o.dir || 1, X = dx => x + d * S(dx), R = ['#2a1a06', '#8a6020', '#c8963a', '#f0c870', '#fff0c0'], W2 = ['#20304a', '#4a6aa8', '#8ab0e8', '#dcecff'];
-    petDisc(c, '#00000044', x, y, S(15), S(2));
-    const up = f ? 8 : 18;
-    petTri(c, X(-2), y - S(16), X(-18), y - S(up), X(-8), y - S(9), W2[1]); petTri(c, X(-2), y - S(16), X(-14), y - S(up + 4), X(-18), y - S(up), W2[2]);
-    for (const dx of [-8, -3, 4, 8]) petPx(c, R[0], X(dx), y - S(6), S(2), S(6));
-    petBlob(c, X(-2), y - S(10), S(11), S(6), R); petTri(c, X(-12), y - S(10), X(-18), y - S(16), X(-14), y - S(8), R[2]);
-    petBlob(c, X(8), y - S(19), S(5), S(6), W2); petTri(c, X(12), y - S(19), X(18), y - S(17), X(12), y - S(16), '#f2c14e');
-    petDisc(c, '#ffffff', X(9), y - S(21), S(1.5), S(1.5)); petDisc(c, o.phase > 1 ? '#c0101a' : '#141414', X(9.5), y - S(21), S(.8), S(.8));
-    petTri(c, X(2), y - S(16), X(-6), y - S(up - 2), X(4), y - S(10), W2[3]);
-    if (f) { petPx(c, '#ffe066', X(-16), y - S(26), S(1), S(3)); petPx(c, '#ffe066', X(14), y - S(27), S(1), S(3)); }
-  },
+  grifo(c, x, y, z, f, o) { petGrifo(c, x, y, z, f, o); },  // o Grifo da tempestade (a lore em docs/bichinho-lore/chefoes/grifo-da-tempestade.md)
   devoradorrei(c, x, y, z, f, o) {  // a boca do abismo: a massa escura cheia de olhos, os tentáculos e os dentes
     const S = v => Math.max(1, Math.round(v * z)), D = ['#05030a', '#140c22', '#24163a', '#3a2a5a', '#5a4a8a'];
     petDisc(c, '#00000066', x, y, S(17), S(3));
