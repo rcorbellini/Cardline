@@ -213,6 +213,7 @@ Para não repetir:
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |
 | O pó de forja: o que entra (o covil, o desmanche) e o que o elevar, o refino e o refazer tiram | `uv run python scripts/bichinho_po.py [--passo 10] [--raridade lendario]` |
 | O dano de cada canal (golpe, poder, fogo) e o muro com monstrinhos protegidos (golpe, poder, o próprio elemento; a parte da leva, a rampa, a vida) | `uv run python scripts/bichinho_imunes.py [--de 1000 --fator 0 --cada 0 --vida 600]` |
+| As expedições: o uso, e a Ilha contra subir a defesa, segurar o muro e dormir, e o dia inteiro em cada regra | `uv run python scripts/bichinho_expedicoes.py` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -262,6 +263,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   tudo, o épico 75%, o resto a metade). Acompanhar o teto com as seis épicas passa do covil: escolhe-se quais
   elevar. E fechou-se uma torneira escondida: o desmanche do item refinado dava mais pó que o refino custava; agora
   devolve a metade do pó do refino (`petgear.REFINE_REFUND`).
+- **As expedições não compensam** (20/11/2026, a sugestão #1 da caixa, `docs/bichinho-sugestoes/1-expedicoes.md`): só
+  4 voltaram em nove dias, nenhuma desde 16/11. O item nasce em 2 × o nível e vira pó (o muro das contas está de 724 a
+  1.648); de dia, a subida da defesa rende 3,5 vezes a experiência e 15 vezes as cápsulas; à noite, a viagem tira o
+  sono (138 de energia no dia). A proposta (o item no nível do muro, com a sorte do chefão, e o cartão que conta) espera
+  o dono.
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
