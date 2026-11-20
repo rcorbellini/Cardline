@@ -16,6 +16,7 @@ from cardline.config import Settings
 from cardline.server import create_app
 
 pytestmark = pytest.mark.contas  # cada conta entra com a própria sessão
+REAL_PICKS = petgoals.picks  # o sorteio de verdade dos objetivos (o fixture `_no_daily_goals` troca ele nos outros testes)
 
 T0 = 1_800_000_000.0  # um instante fixo: as regras recebem a hora, e o teste anda no tempo
 HOUR, DAY = 3600.0, 86400.0
@@ -94,7 +95,7 @@ WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)  # desc
 def _no_daily_goals(monkeypatch):
     """Os objetivos do dia e da semana saem do sorteio: sem eles, o prêmio de um objetivo não muda as contas dos outros
     testes. Os testes dos objetivos sorteiam os seus (`petgoals.picks`)."""
-    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: ([], []))
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: ([], []))
 
 
 # --- a rede ---------------------------------------------------------------------------------------
@@ -1428,16 +1429,6 @@ def test_the_capsule_machine_gives_ranch_items_that_work_while_the_pet_is_home(s
     assert [d["key"] for d in seen["scene"]["decor"]] == ["braseiro", "musica", "observatorio", "cama"] and "ranch" not in seen
 
 
-def test_free_capsules_come_from_the_far_expeditions(settings, people, monkeypatch):
-    con, boss, friend, third = people
-    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
-    patch_state(con, mine, **WELL, xp=pet.xp_for(6), level=6, form="vida", capsules=0, decor_gift=True)
-    monkeypatch.setitem(pet.TRIPS["ilha"], "capsule", 1.0)
-    pet.act(con, boss.id, "expedicao", "ilha", now=T0)
-    pet.view(con, boss.id, boss, now=T0 + 12 * HOUR)
-    assert state_of(con, mine)["capsules"] == 1 and "cápsula" in diary(con, mine, "trip")[-1]
-
-
 def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -2621,57 +2612,151 @@ def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
     assert view["bonds"]["partners"][0] == {"pet": 99, "name": "Trovão", "combos": 12, "level": 2, "label": "Parceiros"}
 
 
-def test_an_expedition_takes_hours_brings_things_back_and_the_personality_shapes_it(settings, people, monkeypatch):
-    from cardline import petlook
+def _resident(con, user_id, main, name, element, now, seed=1):
+    """Um monstrinho na reserva (a cópia do ativo, para não depender do gacha), posto para morar no rancho."""
+    with con:
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                          " SELECT user_id, ?, game, run_id, ?, seed + ?, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                          (name, element, seed, pet._iso(now), main))
+    patch_state(con, cur.lastrowid, xp=0, level=1, items={})
+    pet.act(con, user_id, "morador", f"por:{cur.lastrowid}", now=now)
+    return cur.lastrowid
+
+
+def _stashed(con, user_id) -> int:
+    return con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (user_id,)).fetchone()[0]
+
+
+def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people, monkeypatch):
+    """As expedições (20/11/2026, a sugestão #1 da caixa e as ideias do dono): quem viaja é um morador do rancho, um por
+    vez, e o ativo fica onde está. O ofício do morador para na viagem, a página só vê as salas que ele já passou, e a
+    volta entrega o que a viagem decidiu na saída."""
     con, boss, *_ = people
-    pet_id = pet.hatch(con, boss.id, None, "Viajante", now=T0)
-    patch_state(con, pet_id, **WELL, xp=pet.STAGES[1][2], level=5)
-    with pytest.raises(ValueError, match="não existe"):
-        pet.act(con, boss.id, "expedicao", "lua", now=T0)
-    patch_state(con, pet_id, xp=0, level=1)
-    with pytest.raises(ValueError, match="filhote"):
-        pet.act(con, boss.id, "expedicao", "trilha", now=T0)
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
     monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
-    patch_state(con, pet_id, xp=pet.STAGES[1][2], level=5, energy=100.0, place="praca")
-    with con:
-        con.execute("UPDATE pets SET place = 'praca' WHERE id = ?", (pet_id,))
-    out = pet.act(con, boss.id, "expedicao", "ruinas", now=T0)
-    trip = state_of(con, pet_id)["trip"]
-    assert trip["end"] == T0 + 4 * HOUR and state_of(con, pet_id)["energy"] == 100 - pet.TRIPS["ruinas"]["energy"] and "volta às" in out["text"]
-    # longe, ele não cuida, não treina, não luta e não defende
-    with pytest.raises(ValueError, match="expedição"):
-        pet.act(con, boss.id, "comer", "racao", now=T0 + 1)
-    with pytest.raises(ValueError, match="expedição"):
-        pet.train(con, boss.id, "forca", now=T0 + 1)
-    assert petdefense.fighter(row_of(con, pet_id), state_of(con, pet_id), None, T0 + 1, True, "praca")["awake"] is False
-    view = pet.view(con, boss.id, boss, now=T0 + HOUR)["pet"]
-    assert view["trip"]["label"] == "Ruínas antigas" and "expedição" in view["mood"]["text"]
-    # a volta: as moedas, a experiência, a comida e o diário; a sorte é da expedição (refazer dá o mesmo)
-    coins, xp = state_of(con, pet_id)["coins"], state_of(con, pet_id)["xp"]
-    raw = state_of(con, pet_id)
-    pet.view(con, boss.id, boss, now=T0 + 4 * HOUR + 1)
-    back = state_of(con, pet_id)
-    assert back["trip"] is None and back["coins"] > coins and back["xp"] >= xp + pet.TRIPS["ruinas"]["xp"]
-    assert "voltou de ruínas antigas" in diary(con, pet_id, "trip")[-1] and "voltou da expedição" in notes(con, boss.id)[-1]
-    again = dict(raw)
-    pet._trip_back(con, row_of(con, pet_id), again, T0 + 4 * HOUR + 1)
-    assert again["coins"] == back["coins"]
-    # a personalidade: o sensível volta mais cedo, o dorminhoco demora; o valente, o guloso e o disciplinado contam no diário
-    row = row_of(con, pet_id)
-    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"sensivel": 1.0})
-    assert pet.trip_length(row, back, "ilha") == (8 * .6, "sensivel")
-    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"dorminhoco": 1.0})
-    assert pet.trip_length(row, back, "ilha")[0] == pytest.approx(8 * 1.3)
-    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"valente": 1.0, "guloso": 1.0})
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    forja = _resident(con, boss.id, main, "Faísca", "brasa", T0 + 1, seed=1)
+    pesca = _resident(con, boss.id, main, "Onda", "mare", T0 + 1, seed=2)
+    with pytest.raises(ValueError, match="não existe"):
+        pet.act(con, boss.id, "expedicao", f"lua:{forja}", now=T0 + 2)
+    with pytest.raises(ValueError, match="moradores"):
+        pet.act(con, boss.id, "expedicao", "ilha", now=T0 + 2)
+    with pytest.raises(LookupError, match="não mora"):
+        pet.act(con, boss.id, "expedicao", f"ilha:{main}", now=T0 + 2)
+    out = pet.act(con, boss.id, "expedicao", f"ruinas:{forja}", now=T0 + 2)
+    trip = state_of(con, forja)["trip"]
+    assert "Faísca partiu para ruínas antigas" in out["text"] and trip["end"] == T0 + 2 + 4 * HOUR
+    assert len(trip["rooms"]) == 8 and trip["rooms"][0]["type"] == "escada"
+    # o ativo fica: sem viagem, sem gastar energia, defendendo e treinando
+    assert not state_of(con, main).get("trip") and state_of(con, main)["energy"] == WELL["energy"]
+    assert petdefense.fighter(row_of(con, main), state_of(con, main), None, T0 + 3, True, "praca")["awake"] is True
+    # uma por vez; e, longe, o morador não sai da reserva, não é solto, não é fundido e não sai do rancho
+    with pytest.raises(ValueError, match="Uma expedição por vez"):
+        pet.act(con, boss.id, "expedicao", f"trilha:{pesca}", now=T0 + 3)
+    for call in (lambda: pet.swap(con, boss.id, forja, now=T0 + 3), lambda: pet.release(con, boss.id, forja, now=T0 + 3),
+                 lambda: petlegacy.fuse(con, boss.id, forja, pesca, "Filho", now=T0 + 3),
+                 lambda: pet.act(con, boss.id, "morador", f"tirar:{forja}", now=T0 + 3)):
+        with pytest.raises(ValueError, match="expedição"):
+            call()
+    # no meio da viagem: as salas que ele já passou (a de agora inclusive), nenhuma depois; em casa, só o outro morador
+    view = pet.view(con, boss.id, boss, now=T0 + 2 + 90 * 60)["pet"]
+    ex = view["expedition"]
+    assert ex["pet"]["name"] == "Faísca" and ex["rooms_total"] == 8 and ex["room"] == 3 and len(ex["rooms"]) == 4
+    assert ex["pet"]["sprite"] and view["travelers"] == [] and all(t["gives"] for t in view["trips"])
+    assert [r["id"] for r in pet._residents_scene(con, boss.id, T0 + 2 + 90 * 60)] == [pesca]
+    assert next(r for r in view["residents"]["list"] if r["id"] == forja)["trip"]["label"] == "Ruínas antigas"
+    # a volta: o que a viagem decidiu na saída chega inteiro, e o ofício não conta as horas longe (a forja não fez pó)
+    before, po = state_of(con, main), petgear.mats(con, boss.id).get("po", 0)
+    pet.view(con, boss.id, boss, now=T0 + 2 + 4 * HOUR + 1)
+    after, back = state_of(con, main), state_of(con, forja)
+    assert not back.get("trip") and back["xp"] == trip["xp"] and back["job"]["at"] >= trip["end"]
+    assert after["coins"] == before["coins"] + trip["coins"] and petgear.mats(con, boss.id).get("po", 0) == po
+    for f in trip["finds"]:
+        if f["kind"] == "comida":
+            assert after["items"][f["key"]] == before["items"].get(f["key"], 0) + f["n"]
+    assert diary(con, main, "trip")[-1].startswith("Faísca voltou de ruínas antigas") and notes(con, boss.id)[-1] == "Faísca voltou da expedição."
+    assert view and pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["pet"]["expedition"] is None
+    # quem viajava pela regra de antes (o ativo) volta normalmente, e sem equipamento
+    gear = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (boss.id,)).fetchone()[0]
+    patch_state(con, main, trip={"to": "trilha", "start": T0 + 5 * HOUR, "end": T0 + 7 * HOUR, "why": None, "seed": 5})
+    pet.view(con, boss.id, boss, now=T0 + 7 * HOUR + 1)
+    assert not state_of(con, main).get("trip") and "voltou de trilha da mata" in diary(con, main, "trip")[-1]
+    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (boss.id,)).fetchone()[0] == gear
+
+
+def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch):
+    """As salas da expedição (o estilo do Pitfall, 20/11/2026): uma a cada meia hora, a primeira fixa, nunca duas iguais
+    seguidas, o mar antes da ilha; cada achado numa sala; o acontecimento da personalidade puxa a sala dele. Tudo sai da
+    semente: a mesma viagem dá sempre o mesmo plano."""
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    for key, t in pet.TRIPS.items():
+        for seed in range(40):
+            plan = pet.trip_plan(seed, key, calm, 1, t["hours"], None)
+            types = [r["type"] for r in plan["rooms"]]
+            assert len(types) == round(t["hours"] * 2) and types[0] == pet.TRIP_ROOMS[key]["first"]
+            assert all(a != b for a, b in zip(types, types[1:])) and all(0 <= r["variant"] <= 2 for r in plan["rooms"])
+            assert all(0 < f["room"] < len(types) for f in plan["finds"]) and plan == pet.trip_plan(seed, key, calm, 1, t["hours"], None)
+            if key == "ilha":
+                land = types.index("chegada")
+                sea = set(pet.TRIP_ROOMS["ilha"]["sea"])
+                assert set(types[1:land]) <= sea and 1 <= land - 1 <= pet.TRIP_SEA and not set(types[land + 1:]) & sea
+    # o cristal e o ovo: só na Ilha, cada um na sala dele; sem vaga na reserva, nada de ovo
+    monkeypatch.setitem(pet.TRIPS["ilha"], "crystal", 1.0)
+    monkeypatch.setitem(pet.TRIPS["ilha"], "egg", 1.0)
+    plan = pet.trip_plan(7, "ilha", calm, 1, 8, None)
+    where = {f["kind"]: f["room"] for f in plan["finds"]}
+    assert plan["rooms"][where["cristal"]]["type"] == "cristal" and plan["rooms"][where["ovo"]]["type"] == "ninho"
+    assert "ovo" not in {f["kind"] for f in pet.trip_plan(7, "ilha", calm, 1, 8, None, egg_ok=False)["finds"]}
+    assert not {"cristal", "ovo"} & {f["kind"] for f in pet.trip_plan(7, "ruinas", calm, 5, 4, None)["finds"]}
+    assert "acai" not in {f["key"] for s_ in range(200) for f in pet.trip_plan(s_, "ilha", calm, 5, 8, None)["finds"]}  # a energia é escassa
+    # a personalidade: o sensível dá meia-volta na última sala; o guloso para na amoreira e come metade do que achou
+    shy = pet.trip_plan(3, "trilha", calm | {"sensivel": 1.0}, 1, 2 * .6, "sensivel")
+    assert shy["event"] == {"kind": "sensivel", "room": len(shy["rooms"]) - 1} and shy["rooms"][-1]["type"] == "grota"
+    glut = pet.trip_plan(3, "trilha", calm | {"guloso": 1.0}, 1, 2, None)
+    assert glut["rooms"][glut["event"]["room"]]["type"] == "amoreira" and "guloso" in glut["lines"][0]
+    # o visual que a conta já tem não vem de novo
     monkeypatch.setitem(pet.TRIPS["trilha"], "look", 1.0)
-    patch_state(con, pet_id, energy=100.0, at=T0 + 5 * HOUR)
-    pet.act(con, boss.id, "expedicao", "trilha", now=T0 + 5 * HOUR)
-    # a varredura do servidor traz ele de volta e avisa, mesmo sem ninguém abrir
-    assert pet.sweep(con, now=T0 + 8 * HOUR) >= 1
-    line = diary(con, pet_id, "trip")[-1]
-    assert "monstrinho" in line and "guloso" in line and state_of(con, pet_id)["trip"] is None
-    assert petlook.owned(con, boss.id) & set(pet.TRIP_LOOKS)
+    assert "visual" in {f["kind"] for f in pet.trip_plan(3, "trilha", calm, 1, 2, None)["finds"]}
+    assert "visual" not in {f["kind"] for f in pet.trip_plan(3, "trilha", calm, 1, 2, None, looks=())["finds"]}
+
+
+def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_back(settings, people, monkeypatch):
+    """Só a Ilha traz, com sorte, um cristal de memória e um ovo selvagem (o ovo do rancho: comum, sem carta), para a
+    reserva. A varredura do servidor traz o morador de volta e avisa, mesmo sem ninguém abrir. Mandar uma expedição conta
+    no objetivo do dia."""
+    con, boss, *_ = people
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["expedicao", "treino", "cuidado"], []))
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20}, capsules=0, decor_gift=True)
+    viajante = _resident(con, boss.id, main, "Brisa", "folha", T0 + 1)
+    for field in ("crystal", "egg", "capsule"):
+        monkeypatch.setitem(pet.TRIPS["ilha"], field, 1.0)
+    pet.act(con, boss.id, "expedicao", f"ilha:{viajante}", now=T0 + 2)
+    assert "mandar 1 expedição" in diary(con, main, "goal")[-1].lower()
+    crystals, stashed = petgear.mats(con, boss.id).get("cristal", 0), _stashed(con, boss.id)
+    assert pet.sweep(con, now=T0 + 2 + 8 * HOUR) >= 1
+    assert petgear.mats(con, boss.id)["cristal"] == crystals + 1 and state_of(con, main)["capsules"] == 1
+    assert _stashed(con, boss.id) == stashed + 1 and notes(con, boss.id)[-1] == "Brisa voltou da expedição."
+    egg = con.execute("SELECT id FROM pets WHERE user_id = ? ORDER BY id DESC LIMIT 1", (boss.id,)).fetchone()["id"]
+    assert state_of(con, egg)["rarity"] == "comum" and "ovo selvagem" in diary(con, egg, "born")[-1]
+    assert "um cristal de memória" in diary(con, main, "trip")[-1] and not state_of(con, viajante).get("trip")
+
+
+def test_the_expedition_joins_the_daily_draw_from_the_21st_for_who_has_residents():
+    """O desafio do dia (a ideia do dono): mandar uma expedição entra no sorteio de 21/11/2026 em diante, e só para quem
+    tem morador. Antes, o sorteio é o de sempre: os objetivos de um dia não mudam no meio dele."""
+    from datetime import datetime
+    old = datetime(2026, 11, 20, 12).timestamp()
+    keys = sorted(k for k in petgoals.DAILY if k != "expedicao")
+    for uid in range(1, 40):
+        assert REAL_PICKS(uid, old)[0] == random.Random(f"objetivos:{uid}:2026-11-20").sample(keys, petgoals.PICK)
+    days = [datetime(2026, 11, 21 + d, 12).timestamp() for d in range(9)]
+    drawn = [REAL_PICKS(uid, t, True)[0] for uid in range(1, 30) for t in days]
+    assert any("expedicao" in d for d in drawn) and all(len(d) == petgoals.PICK == len(set(d)) for d in drawn)
+    assert not any("expedicao" in REAL_PICKS(uid, t, False)[0] for uid in range(1, 30) for t in days)
 
 
 def test_each_place_has_its_weather_and_each_element_likes_some(settings, people, monkeypatch):
@@ -3730,7 +3815,7 @@ def test_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatc
     """Os objetivos (19/11/2026, o dono: "precisamos de sistema de objetivo"): os de hoje pagam moedas, os da semana pagam
     pó (e os três, uma pedra), uma vez cada; os marcos da vida ficam marcados com a hora e somam cristais na despedida."""
     con, boss, *_ = people
-    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: (["treino", "cuidado", "luta"], ["treino", "cuidado", "pipeline"]))
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["treino", "cuidado", "luta"], ["treino", "cuidado", "pipeline"]))
     pid = pet.hatch(con, boss.id, None, "Meta", now=T0)
     patch_state(con, pid, **WELL)
     row, state = row_of(con, pid), state_of(con, pid)
@@ -3812,7 +3897,7 @@ def test_medicine_is_expensive_and_few_a_day_so_energy_keeps_costing_health(sett
 def test_all_three_goals_of_the_day_pay_a_bonus(settings, people, monkeypatch):
     """Os três objetivos de hoje juntos pagam `DAY_BONUS` a mais (19/11/2026, o dono), uma vez."""
     con, boss, *_ = people
-    monkeypatch.setattr(petgoals, "picks", lambda user_id, now: (["treino", "cuidado", "luta"], []))
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["treino", "cuidado", "luta"], []))
     pid = pet.hatch(con, boss.id, None, "Tudo", now=T0)
     row, state = row_of(con, pid), state_of(con, pid)
     coins = state["coins"]

@@ -69,6 +69,9 @@ def _pity_rate() -> float:
     return p / (1 - (1 - p) ** petgear.PITY)
 
 
+# a Ilha antes de 20/11/2026 (quando a viagem era do bichinho ativo): a energia da saída e a chance de equipamento. A
+# primeira rodada da análise mede contra ela; desde então, quem viaja é um morador, sem energia e sem equipamento
+OLD_ILHA = {"energy": 55, "gear": .7}
 PAYS_H = 3600 / petdefense.LEVEL_TIME / petdefense.FARM_EVERY  # o muro: as vezes por hora que segurar paga
 TRAIN_XP = pet.XP["treino"] / pet.TRAIN_ENERGY  # a experiência do treino bem feito, por ponto de energia
 
@@ -92,7 +95,7 @@ def climb_rate(con: sqlite3.Connection, user_id: int) -> float:
 
 def ilha(rule: dict, level: int, top: int) -> dict:
     """O que uma Ilha traz em média, e a energia que ele tem na volta a mais ou a menos que antes de sair."""
-    t = pet.TRIPS["ilha"]
+    t = pet.TRIPS["ilha"] | OLD_ILHA  # a Ilha do bichinho ativo, como era antes de 20/11/2026
     cap = petgear.CAP_K * level
     item_level = min(cap, 2 * level) if rule["level"] == "dobro" else max(min(cap, 2 * level), top)
     useful = item_level >= top - 10  # o item dez níveis abaixo do muro vale a metade: vira pó
@@ -131,7 +134,7 @@ def usage(con: sqlite3.Connection) -> None:
 
 # a segunda rodada (20/11/2026, o dono: mandar um morador do rancho, com prêmios que não se acham em outro lugar): a
 # chance de cada prêmio raro por Ilha, para medir o mês. São as doses da proposta, não o jogo de hoje
-RANCH = {"cristal": .05, "ovo": .01}
+RANCH = {"cristal": pet.TRIPS["ilha"].get("crystal", .05), "ovo": pet.TRIPS["ilha"].get("egg", .01)}
 
 
 def prizes(con: sqlite3.Connection, user_id: int, st: dict, rate: float) -> None:

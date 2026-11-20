@@ -79,7 +79,7 @@ lugar para o próximo problema aparecer.
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
 | A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 3 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
-| As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
+| As expedições (do rancho, desde 20/11) | manda um morador por 2, 4 ou 8 h, um por vez; o ativo continua defendendo; a viagem é uma fila de salas (o estilo do Pitfall), e a página mostra as que ele já passou | o ofício do morador nas horas da viagem | moedas (para o ativo), experiência (para o morador), comida, comida rara, visual, cápsula; só na Ilha, o cristal (5%) e o ovo selvagem (1%) | `pet.TRIPS`, `pet.trip_plan`, `pet.expedition` |
 | O equipamento | veste, refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 
 Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o elemento: assim qualquer bichinho usa o conjunto de qualquer lugar, e o mapa tem todas as combinações. O "gelo" do tanque (`chill`) é a lentidão em quem bate, não dano de gelo; desde 19/11 o texto diz "lentidão em quem bate". O chip do conjunto no mapa mostra os bônus de 2, 4 e 6 peças (`places[].set_bonus`).
@@ -88,7 +88,7 @@ Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o element
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
-| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
+| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines; de 21/11, manda uma expedição, se tem morador) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
 | A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho, a aliança na arena (o carinhoso se junta, o valente não) | `petbrain`, `pet.PERSONAS`, `petarena.pact_chance` |
@@ -108,7 +108,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 | Sorteios | 5 | o ovo da pipeline, a cápsula do rancho, o estoque e a aposta do ferreiro, o item que cai | `petgear.RARITIES`, `petranch.ODDS`, a sorte (`luck`), o teto pelo nível |
 | Melhorar o item | 7 | o refino da forja, o elevar, o cubo, trocar o efeito, as estrelas da relíquia, os conjuntos, a encomenda | o custo em pó, pedra e cristal; o risco; o teto pelo nível |
 | Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
-| O tempo trabalhando | 6 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho, a rodada da arena (só o título e o troféu do dia) | o quanto rende por hora; o teto (`COIN_TOP`) |
+| O tempo trabalhando | 6 | a defesa, o muro, as expedições (dos moradores, desde 20/11: não disputam mais com a defesa), os moradores do rancho, a colheita do rancho, a rodada da arena (só o título e o troféu do dia) | o quanto rende por hora; o teto (`COIN_TOP`) |
 | Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
 | Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa, da pipeline com carta rara e, desde 18/11, do boticário no nível 6: um por dia, dois no 9, dentro dos três energéticos do dia) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
 | Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a linhagem (a essência saiu em 19/11) | o peso de cada camada |
@@ -263,11 +263,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   tudo, o épico 75%, o resto a metade). Acompanhar o teto com as seis épicas passa do covil: escolhe-se quais
   elevar. E fechou-se uma torneira escondida: o desmanche do item refinado dava mais pó que o refino custava; agora
   devolve a metade do pó do refino (`petgear.REFINE_REFUND`).
-- **As expedições não compensam** (20/11/2026, a sugestão #1 da caixa, `docs/bichinho-sugestoes/1-expedicoes.md`): só
-  4 voltaram em nove dias, nenhuma desde 16/11. O item nasce em 2 × o nível e vira pó (o muro das contas está de 724 a
-  1.648); de dia, a subida da defesa rende 3,5 vezes a experiência e 15 vezes as cápsulas; à noite, a viagem tira o
-  sono (138 de energia no dia). A proposta (o item no nível do muro, com a sorte do chefão, e o cartão que conta) espera
-  o dono.
+- **As expedições passaram para os moradores** (20/11/2026, a sugestão #1 da caixa e as ideias do dono,
+  `docs/bichinho-sugestoes/1-expedicoes.md`): só 4 tinham voltado em nove dias, porque a viagem do ativo disputava com a
+  subida da defesa (3,5 vezes a experiência, 15 vezes as cápsulas) e com o sono. Agora viaja um morador por vez, sem
+  energia e sem equipamento, e a Ilha traz o cristal e o ovo selvagem. **Conferir em 27/11:** o uso, os cristais e os
+  ovos que entraram (`scripts/bichinho_expedicoes.py`), e se o cristal ficou fácil (a dose é a chance da Ilha).
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 

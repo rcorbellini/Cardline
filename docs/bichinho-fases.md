@@ -62,7 +62,7 @@ A marca diz em que fase o sistema é o centro do jogo. "Todas" é o que acompanh
 | O chefão de evento | todas | igual em qualquer nível (o prêmio não cresce) |
 | O covil, graus I a X | **meio** | o X equivale ao nível 650 da defesa, que o nível 79 já passa |
 | A arena e a liga | meio e fim | sem liga nivelada: o fim ganha |
-| As expedições | começo | o prêmio é fixo (moedas de 8 a 70); no fim, pouco |
+| As expedições | meio e fim | desde 20/11, de um morador (pede a segunda pipeline); a Ilha traz o cristal e o ovo selvagem |
 | O equipamento: refino, elevar, cubo, efeito | meio e fim | |
 | As relíquias e as estrelas | fim | do covil; as estrelas com os fragmentos |
 | A feira: barracas 1 a 6 | começo e meio | até o nível 80 |
@@ -81,13 +81,13 @@ O que cada fase dá de cada recurso (✔ fonte principal; · fonte pequena; — 
 |---|---|---|---|
 | Experiência | ✔ treino, defesa (1 por nível), descobertas, lutas | ✔ a defesa na subida (até 864 níveis por dia) | · no muro, a defesa para de dar; sobram o treino e as lutas |
 | Moedas | ✔ defesa (cresce com o nível), pipelines | ✔ defesa | · param de crescer no nível 300 da defesa (`COIN_TOP`), e sobram (18 mil a 145 mil por conta) |
-| Itens | ✔ o chefão de dez em dez, as expedições | ✔ o chefão, a fronteira (o nível mais o começo dela), o covil | ✔ o muro (3,5 por dia), o covil (1 por grau por semana), a aposta |
+| Itens | ✔ o chefão de dez em dez | ✔ o chefão, a fronteira (o nível mais o começo dela), o covil | ✔ o muro (3,5 por dia), o covil (1 por grau por semana), a aposta |
 | Pó de forja | · desmontar | ✔ desmontar, o covil (20 por grau) | ✔ o mesmo; o gargalo da forja e do refazer |
 | Pedra de proteção | · o chefão da defesa (5%) | ✔ o covil (30% + 5% por grau), o evento | ✔ o ferreiro (1 por semana, 25 mil) |
-| Cristal de memória | — | — | **só quando ele vai embora** (e o Monstrodex em 25%, uma vez) |
+| Cristal de memória | — | · a Ilha (5%, por um morador) | **quando ele vai embora** (e o Monstrodex em 25%, uma vez); a Ilha |
 | Néctar | · pipeline com carta rara | · | ✔ o chefão de cem em cem, a liga |
 | Fragmentos da relíquia | · o evento | ✔ o covil | ✔ o covil, o evento |
-| Cápsulas | ✔ o evento, as expedições | ✔ | · |
+| Cápsulas | ✔ o evento | ✔ as expedições dos moradores | · |
 | Essência | — | — | ✔ a temporada (a cada 4 semanas) |
 | Energia | ✔ o sono, o guaraná | ✔ | ✔ o açaí do boticário (nível 6 e 9) |
 

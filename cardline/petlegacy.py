@@ -168,6 +168,9 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
         raise LookupError("Esses bichinhos não estão no salão nem na reserva (ou já viraram outro).")
     ra, rb = found[a_id], found[b_id]
     sa, sb = pet._stored(ra, now), pet._stored(rb, now)
+    for r, st in ((ra, sa), (rb, sb)):
+        if st.get("trip"):
+            raise ValueError(f"{pet.away_text(r['name'], st['trip'])} A fusão espera a volta.")
     cost = fuse_cost(sa, sb)
     living = pet._living(con, user_id, now)
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (user_id,)).fetchone()[0]

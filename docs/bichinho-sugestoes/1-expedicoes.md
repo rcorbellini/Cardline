@@ -1,6 +1,7 @@
 # Sugestão #1: as expedições não compensam (análise, 20/11/2026)
 
-**Status na caixa:** Em análise (20/11/2026). Espera a decisão do dono (no fim).
+**Status na caixa:** Vamos fazer (20/11/2026). O dono deixou as escolhas com o design ("pode tomar as rédeas e decidir
+o que fica mais saudável"); elas estão em "A decisão", no fim.
 
 **Duas rodadas.** A primeira (o resumo e as opções A, B e C, abaixo) consertava a viagem do bichinho principal. O dono
 respondeu com ideias novas (mandar um morador do rancho, prêmios que não se acham em outro lugar, a viagem no desafio
@@ -490,3 +491,32 @@ foram mostrados ao dono; são esboço, não estão no repositório.
   como já acontece na defesa.
 - **O viajante manda o desenho completo** (andar, à toa, feliz, olhando, comendo, dormindo e atacando): os moradores na
   cena de hoje não têm o comer nem o olhar.
+
+## A decisão (20/11/2026)
+
+O dono: "Certo, pode tomar as rédeas e decidir o que fica mais saudável, gostei das opções. Então quando clicar na área
+do mapa que o morador foi fazer expedição muda a tela do jogo e mostra o monstrinho na expedição; [...] trabalhar bem
+nos detalhes, não podemos cair a qualidade." O design escolheu:
+
+1. **Só os moradores viajam, um por vez** (a opção 1 da segunda rodada). O ativo não viaja mais; quem estava viajando
+   pela regra de antes volta normalmente.
+2. **O cristal na Ilha, a 5%,** e **o ovo selvagem, comum, a 1%,** só com vaga na reserva na saída.
+3. **Sem energético, sem amora e sem açaí** na viagem (a comida rara dela deixou de incluir o açaí), e sem equipamento.
+4. **O desafio do dia** a partir de 21/11, só para quem tem morador.
+5. **A tela:** tocar no destino do mapa onde o morador está troca a cena do jogo pela sala da expedição (o pedido do
+   dono, a opção 1 da arte). A câmera é a das cenas. A lore da trilha, das ruínas e da ilha vem antes do desenho; as
+   ruínas são as tábuas em forma de carta entalhadas, ligadas à carta do lendário (a sugestão da arte).
+
+**A regra no servidor** (`cardline/pet.py`): `TRIPS` (sem energia nem equipamento; o cristal e o ovo na Ilha),
+`TRIP_ROOMS`, `TRIP_EVENTS`, `trip_plan` (a viagem inteira, decidida na saída), `_trip_go` (o morador sai: a ação
+`expedicao` com "destino:id"), `_trips_back` (a volta, quando o dono olha e na varredura), `expedition` (o que a página
+vê: `pet.expedition`), `trip_gives` e `_travelers_view` (o cartão do mapa: `pet.trips[].gives` e `pet.travelers`). O ovo
+selvagem nasce por `derive(..., wild=semente)`.
+
+**A resposta para a caixa (Vamos fazer):**
+
+> Vamos fazer, um pouco diferente do pedido. A expedição vai para o rancho: quem viaja é um morador, e o seu bichinho
+> continua defendendo. Ela traz o que não se acha fácil: comida, cápsula, o visual que não se vende e, só na Ilha, com
+> sorte, um cristal de memória ou um ovo selvagem. Dá para acompanhar a viagem sala por sala, no estilo dos jogos
+> antigos, e ela entra nos objetivos do dia. Obrigado pela ideia!
+

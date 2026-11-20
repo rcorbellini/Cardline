@@ -134,4 +134,4 @@ entra em `docs/decisoes.md` com a data, citando "a sugestão #N da caixa".
 
 | # | A sugestão | Status | A análise |
 |---|---|---|---|
-| 1 | "Arruma as expedições, não compensa hoje fazer elas" | Em análise (20/11/2026); a análise espera o dono | [`1-expedicoes.md`](1-expedicoes.md) |
+| 1 | "Arruma as expedições, não compensa hoje fazer elas" | Vamos fazer (20/11/2026): as expedições passam para os moradores | [`1-expedicoes.md`](1-expedicoes.md) |

@@ -2,7 +2,7 @@
 já morrem, o jogador já vai resetar sozinho, cada um no seu tempo"). A proposta está em `docs/bichinho-objetivos.md`.
 
 - **Hoje** (`DAILY`): três objetivos sorteados por dia (a semente da conta e do dia), do que a pessoa já faz: treinar,
-  cuidar, lutar, vencer, terminar uma pipeline. Cada um paga moedas e um pouco de experiência. Nenhum paga energia.
+  cuidar, lutar, vencer, terminar uma pipeline e, de 21/11/2026 em diante, mandar uma expedição (só quem tem morador). Cada um paga moedas e um pouco de experiência. Nenhum paga energia.
 - **A semana** (`WEEKLY`): três objetivos maiores por semana (de segunda a domingo). Cada um paga pó de forja; os três
   juntos, uma pedra de proteção.
 - **A vida dele** (`LIFE`): dez marcos que contam a história daquele bichinho, cada um uma vez por vida, lidos do estado
@@ -28,7 +28,11 @@ DAILY = {
     "luta": ("Lutar {n} vezes na arena", 2),
     "vitoria": ("Vencer {n} luta na arena", 1),
     "pipeline": ("Terminar {n} pipeline", 1),
+    "expedicao": ("Mandar {n} expedição", 1),  # 20/11/2026, a ideia do dono: só para quem tem morador no rancho
 }
+# a expedição entra no sorteio do dia a partir daqui: antes, o sorteio é o de sempre, para os objetivos de um dia não
+# mudarem no meio dele
+TRAVEL_FROM = "2026-11-21"
 WEEKLY = {
     "treino": ("Treinar {n} vezes", 20),
     "vitoria": ("Vencer {n} lutas na arena", 8),
@@ -76,9 +80,16 @@ def _goals(state: dict, now: float) -> dict:
     return g
 
 
-def picks(user_id: int, now: float) -> tuple[list[str], list[str]]:
-    """Os objetivos de hoje e da semana da conta (os mesmos o dia todo e a semana toda)."""
-    day = random.Random(f"objetivos:{user_id}:{_day(now)}").sample(sorted(DAILY), PICK)
+def picks(user_id: int, now: float, travel: bool = True) -> tuple[list[str], list[str]]:
+    """Os objetivos de hoje e da semana da conta (os mesmos o dia todo e a semana toda). `travel`: se a conta tem morador
+    no rancho (sem ele, a expedição não entra no sorteio, e o lugar dela vai para o próximo da fila)."""
+    rng = random.Random(f"objetivos:{user_id}:{_day(now)}")
+    if _day(now) < TRAVEL_FROM:
+        day = rng.sample(sorted(k for k in DAILY if k != "expedicao"), PICK)
+    else:
+        order = sorted(DAILY)
+        rng.shuffle(order)
+        day = [k for k in order if travel or k != "expedicao"][:PICK]
     week = random.Random(f"objetivos:{user_id}:{_week(now)}").sample(sorted(WEEKLY), PICK)
     return day, week
 
@@ -89,7 +100,7 @@ def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: 
     g = _goals(state, now)
     for bucket in ("n_day", "n_week", "n_life"):
         g[bucket][key] = g[bucket].get(key, 0) + n
-    day, week = picks(row["user_id"], now)
+    day, week = picks(row["user_id"], now, can_travel(con, row["user_id"]))
     for k in day:
         if k == key and k not in g["paid_day"] and g["n_day"].get(k, 0) >= DAILY[k][1]:
             g["paid_day"].append(k)
@@ -145,10 +156,16 @@ def life_count(state: dict) -> int:
     return len((state.get("goals") or {}).get("life") or {})
 
 
-def view(row: sqlite3.Row, state: dict, now: float) -> dict:
+def can_travel(con: sqlite3.Connection, user_id: int) -> bool:
+    """Se a conta pode mandar uma expedição: ela tem morador no rancho."""
+    from . import petranch
+    return bool(petranch.residents(con, user_id))
+
+
+def view(row: sqlite3.Row, state: dict, now: float, travel: bool = True) -> dict:
     """Os objetivos para a página: os de hoje e da semana com o progresso, e os marcos da vida."""
     g = _goals(state, now)
-    day, week = picks(row["user_id"], now)
+    day, week = picks(row["user_id"], now, travel)
 
     def line(spec: dict, k: str, n: dict, paid: list, prize: str) -> dict:
         label, need = spec[k]

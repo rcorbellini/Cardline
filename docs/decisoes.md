@@ -2820,3 +2820,37 @@ profunda". E: "quando for por pra vamos fazer, não quer dizer que vai fazer exa
   ideia é "a sugestão #N da caixa".
 - **A primeira:** a #1, "as expedições não compensam", foi para Em análise em 20/11. A análise está em
   `docs/bichinho-sugestoes/1-expedicoes.md` e espera o dono.
+
+## As expedições passam para os moradores do rancho (20/11/2026, a sugestão #1 da caixa e as ideias do dono)
+
+A sugestão #1 da caixa: "Arruma as expedições, não compensa hoje fazer elas". O dono respondeu à análise com as ideias
+dele (mandar um morador do rancho, um prêmio que não se acha em outro lugar, a viagem no desafio do dia e o cenário que
+muda) e deixou as escolhas com o design: "pode tomar as rédeas e decidir o que fica mais saudável". A análise, com os
+números, está em `docs/bichinho-sugestoes/1-expedicoes.md`.
+
+- **Quem viaja é um morador, um por vez; o bichinho ativo não viaja mais.** A viagem do ativo perdia de dia para a
+  subida da defesa (3,5 vezes a experiência, 15 vezes as cápsulas) e à noite para o sono. Com o morador, o ativo
+  continua defendendo. A personalidade que decide a viagem é a do morador, e as estrelas dele dão sorte, como no ofício.
+  O custo é o ofício parado nas horas da viagem. Uma viagem por vez segura a renda: no máximo três Ilhas por dia.
+- **Sem energia e sem equipamento.** O morador vive na reserva, e a energia é do ativo (a trava). O equipamento sai da
+  viagem porque, com o ativo defendendo, ele viraria renda a mais (+40% do que um dia de muro dá).
+- **O prêmio é o que não se acha fácil:** a comida, a comida rara (sem o açaí: a energia é escassa), o visual que não se
+  vende e a cápsula, como antes; e, só na Ilha, com sorte, um cristal de memória (5%) e um ovo selvagem (1%). O
+  energético e a amora, que o dono citou, ficaram de fora: as contas guardam de 29 a 106 guaranás e de 34 a 114
+  amoras-da-noite, e a subida dá uns 6 guaranás e 6 açaís por dia. O cristal e o ovo é que são raros (três contas com
+  zero cristal; duas com 1 e 5 bichinhos).
+- **O ovo selvagem é o ovo do rancho achado na viagem:** comum, sem carta e sem a sorte das cartas, para a reserva. A
+  pipeline continua sendo a fonte dos monstrinhos fortes, que é o laço do jogo com o cardline. Ele só sai se a reserva
+  tem vaga na saída e chega mesmo que ela encha durante a viagem (a trouxinha já o mostrou).
+- **O que a viagem traz é decidido na saída** (`pet.trip_plan`, pela semente): a página mostra as salas que ele já
+  passou, e a volta entrega exatamente o que a trouxinha mostrou.
+- **As salas, no estilo do Pitfall** (o dono pediu que o design escolhesse entre ele e a corrida antiga): uma sala a
+  cada meia hora, a primeira fixa, o mar antes da ilha, cada achado numa sala e o acontecimento da personalidade na sala
+  dele. O Pitfall põe a personalidade na tela, reaproveita os desenhos de lado e conta o tempo da viagem; a corrida
+  vista de trás pediria as costas de todos os corpos. A câmera é a das cenas (a arte decidiu: do Pitfall vem a
+  estrutura, não o emblema).
+- **O desafio do dia:** "Mandar 1 expedição" entra no sorteio de 21/11 em diante, só para quem tem morador. O sorteio de
+  20/11 ficou igual, para os objetivos de um dia não mudarem no meio dele.
+- **Quem estava viajando pela regra de antes** volta normalmente (sem equipamento). Ninguém estava.
+- **Conferir em 27/11:** o uso das expedições, os cristais e os ovos que entraram, com `scripts/bichinho_expedicoes.py`.
+

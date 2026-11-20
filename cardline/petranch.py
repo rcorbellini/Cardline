@@ -376,6 +376,8 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
         state["job"] = {"at": now, "acc": 0.0, "xp": 0.0}
         text = f"{row['name']} foi morar no rancho. {job_text(row['element'])}."
     else:
+        if state.get("trip"):
+            raise ValueError(f"{pet.away_text(row['name'], state['trip'])} Ele sai do rancho quando voltar.")
         state.pop("job", None)
         text = f"{row['name']} voltou a só esperar na reserva."
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
@@ -396,6 +398,8 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     hungry = []
     for r in found:
         st = json.loads(r["state"])
+        if st.get("trip"):  # na expedição, o ofício para (a volta faz o tempo contar de novo da hora em que ele chegou)
+            continue
         job = st["job"]
         days = max(0.0, now - job["at"]) / pet.DAY
         if days < 1 / 24:
@@ -455,8 +459,10 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
     rows = []
     for r in found:
         st = pet._stored(r, 0)
+        trip = st.get("trip")
         rows.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": job_text(r["element"]), "level": pet.level_of(st.get("xp", 0)),
-                     "sprite": pet._card(con, r, st, 0, people)["sprite"]})
+                     "sprite": pet._card(con, r, st, 0, people)["sprite"],
+                     "trip": {"to": trip["to"], "label": pet.TRIPS[trip["to"]]["label"], "end": pet._iso(trip["end"])} if trip else None})
     free = [{"id": r["id"], "name": r["name"], "job": job_text(r["element"])} for r in con.execute(
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]

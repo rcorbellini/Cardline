@@ -35,6 +35,7 @@ não se compram nem valem nada fora daqui.
 from __future__ import annotations
 
 import colorsys
+import contextlib
 import json
 import math
 import random
@@ -135,15 +136,45 @@ RARE_FORMS = {
              "text": "Os punhos de cristal de quem treinou força com disciplina."},
 }
 RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
-TRIPS = {  # as expedições: as horas, a energia, o que rendem (moedas, experiência) e a chance de equipamento, de comida rara e de visual
-    "trilha": {"label": "Trilha da mata", "hours": 2, "energy": 20, "coins": (8, 16), "xp": 12, "gear": .15, "rare": .15, "look": 0.0,
-               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida, umas moedas e, às vezes, equipamento."},
-    "ruinas": {"label": "Ruínas antigas", "hours": 4, "energy": 35, "coins": (18, 32), "xp": 28, "gear": .4, "rare": .3, "look": .05, "capsule": .2,
-               "food": ("amora", "castanha", "mel"), "text": "Mais longe: mais moedas, equipamento quase sempre e coisas raras."},
-    "ilha": {"label": "Ilha distante", "hours": 8, "energy": 55, "coins": (40, 70), "xp": 60, "gear": .7, "rare": .5, "look": .15, "capsule": .4,
-             "food": ("alga", "pimenta", "fruta"), "text": "A noite toda: o que mais rende, até o visual que não se vende."},
+# as expedições (20/11/2026, a sugestão #1 da caixa e as ideias do dono; docs/bichinho-sugestoes/1-expedicoes.md): quem
+# viaja é um morador do rancho, um por vez, e o bichinho ativo continua defendendo. A viagem não gasta energia e não traz
+# equipamento (a defesa é o lugar do item): traz o que não se acha fácil em outro lugar. As horas, as moedas (para o
+# ativo), a experiência (para o morador), a comida, a chance da comida rara, do visual que não se vende, da cápsula e, só
+# na Ilha, do cristal de memória e do ovo selvagem
+TRIPS = {
+    "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (8, 16), "xp": 12, "rare": .15, "look": 0.0,
+               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida e, às vezes, a comida rara."},
+    "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2,
+               "food": ("amora", "castanha", "mel"), "text": "Mais longe: mais comida rara e, às vezes, uma cápsula ou o visual que não se vende."},
+    "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .5, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,
+             "food": ("alga", "pimenta", "fruta"),
+             "text": "A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem."},
 }
 TRIP_LOOKS = ("explorador", "pegadas")  # o visual que só as expedições trazem
+# as salas (o estilo do Pitfall, decidido pelo design em 20/11/2026): a viagem é uma fila de salas que viram de tela, uma
+# a cada `TRIP_ROOM` segundos, sorteadas da semente da viagem. A primeira de cada destino é fixa; nunca duas iguais
+# seguidas; na Ilha, o mar (até `TRIP_SEA` salas) vem antes da chegada. O desenho de cada tipo é da arte (`PET_TRIP_ROOMS`)
+TRIP_ROOM = 1800.0
+TRIP_SEA = 4
+TRIP_ROOMS = {
+    "trilha": {"first": "placa", "rooms": ("tronco", "riacho", "grota", "amoreira", "toca", "clareira", "oco")},
+    "ruinas": {"first": "escada", "rooms": ("ponte", "colunas", "caida", "portal", "cripta", "figueira", "guardiao")},
+    "ilha": {"first": "pier", "sea": ("mar", "ondas", "rochedo", "noite"), "land": "chegada",
+             "rooms": ("coqueiral", "caranguejos", "gruta", "fogueira", "conchas")},
+}
+TRIP_FIND_ROOMS = {"cristal": "cristal", "ovo": "ninho"}  # o achado que tem a sala dele (só existe com ele, na Ilha)
+# o acontecimento da personalidade (no máximo um por viagem) e a sala de cada destino em que ele acontece (None: numa sala
+# qualquer, sem mudar o tipo). O sensível dá meia-volta na última sala: a viagem dele acaba ali
+TRIP_EVENTS = {
+    "sensivel": {"trilha": "grota", "ruinas": "guardiao", "ilha": "caranguejos"},
+    "curioso": {"trilha": "toca", "ruinas": "cripta", "ilha": "gruta"},
+    "guloso": {"trilha": "amoreira", "ruinas": "figueira", "ilha": "coqueiral"},
+    "valente": {"trilha": None, "ruinas": "guardiao", "ilha": None},
+    "carinhoso": {"trilha": "clareira", "ruinas": "figueira", "ilha": "conchas"},
+    "dorminhoco": {"trilha": "oco", "ruinas": "caida", "ilha": "fogueira"},
+    "disciplinado": {"trilha": None, "ruinas": None, "ilha": None},
+}
+TRIP_STAR = .25  # cada estrela a mais do morador: tanto a mais de sorte nas coisas raras (como no ofício)
 BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
 BOND_K = .15  # o combo de quem tem laço sai mais forte: tanto por nível do laço
 
@@ -1311,31 +1342,254 @@ def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | N
     return base, None
 
 
-def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str | None, now: float, out: dict) -> None:
-    """Manda ele numa expedição: gasta a energia, a defesa de onde ele estava para, e ele some até voltar."""
-    spec = TRIPS.get(key or "")
-    name = row["name"]
-    if spec is None:
+def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: float, why: str | None,
+              looks: tuple[str, ...] = TRIP_LOOKS, egg_ok: bool = True) -> dict:
+    """A viagem inteira, decidida na saída pela semente: o que ele acha e em que sala, as salas (o tipo e a variante) e o
+    acontecimento da personalidade. A página mostra as salas que ele já passou, e a volta entrega o que está aqui: o que a
+    trouxinha mostra é o que chega. `looks` são os visuais da viagem que a conta ainda não tem; `egg_ok`, se a reserva
+    tem vaga para um ovo."""
+    spec, plan = TRIPS[key], TRIP_ROOMS[key]
+    rng = random.Random(f"{seed}:volta")
+    scale = .6 if why == "sensivel" else 1.0  # o sensível volta mais cedo e traz menos
+    luck = (1.5 if traits.get("curioso", 0) >= PERSONA_MIN else 1.0) * (1 + TRIP_STAR * (stars - 1))
+    coins = round(rng.randint(*spec["coins"]) * scale * (1.3 if traits.get("arisco", 0) >= PERSONA_MIN else 1.0))
+    xp = round(spec["xp"] * scale * (1.5 if traits.get("valente", 0) >= PERSONA_MIN else 1.0))
+    food: Counter = Counter(rng.choice(spec["food"]) for _ in range(1 + rng.randrange(3)))
+    lines = []
+    if traits.get("guloso", 0) >= PERSONA_MIN:  # o guloso come metade do que achou no caminho
+        for k in list(food)[:max(1, sum(food.values()) // 2)]:
+            food[k] -= 1
+        food = +food
+        lines.append("comeu no caminho metade do que achou: ele é guloso")
+    finds = [{"kind": "comida", "key": k, "n": n} for k, n in food.items()]
+    if rng.random() < spec["rare"] * luck * scale:  # a comida rara de um elemento (o açaí não: a energia é escassa)
+        finds.append({"kind": "rara", "key": rng.choice(sorted(RARE_OF.values())), "n": 1})
+    if random.Random(f"{seed}:capsula").random() < spec.get("capsule", 0) * luck * scale:
+        finds.append({"kind": "capsula", "key": None, "n": 1})
+    if looks and rng.random() < spec["look"] * luck:
+        finds.append({"kind": "visual", "key": rng.choice(looks), "n": 1})
+    if random.Random(f"{seed}:cristal").random() < spec.get("crystal", 0) * luck * scale:
+        finds.append({"kind": "cristal", "key": None, "n": 1})
+    friend = 1.5 if traits.get("carinhoso", 0) >= PERSONA_MIN else 1.0  # o carinhoso faz amizade: o selvagem vem mais
+    if egg_ok and random.Random(f"{seed}:ovo").random() < spec.get("egg", 0) * luck * scale * friend:
+        finds.append({"kind": "ovo", "key": None, "n": 1})
+    if traits.get("valente", 0) >= PERSONA_MIN:
+        lines.append("enfrentou um monstrinho no caminho: ele é valente")
+    if traits.get("carinhoso", 0) >= PERSONA_MIN:
+        lines.append("fez amizade com um bichinho selvagem: ele é carinhoso")
+    if why == "sensivel":
+        lines.append("se assustou e voltou mais cedo: ele é sensível")
+    if why == "sensivel":
+        event = "sensivel"
+    else:
+        felt = [t for t in TRIP_EVENTS if t != "sensivel" and traits.get(t, 0) >= PERSONA_MIN]
+        event = max(felt, key=lambda t: (traits[t], t)) if felt else None
+    # as salas: a primeira fixa; na Ilha, o mar, a chegada e a ilha
+    rr = random.Random(f"{seed}:salas")
+    n = max(2, round(hours * HOUR / TRIP_ROOM))
+    types = [plan["first"]]
+    pools = [None]
+    if "sea" in plan:
+        for _ in range(min(TRIP_SEA, max(1, (n - 2) // 3), n - 2)):
+            types.append(None)
+            pools.append(plan["sea"])
+        if len(types) < n:
+            types.append(plan["land"])
+            pools.append(None)
+    land = list(range(len(types), n))
+    types += [None] * (n - len(types))
+    pools += [plan["rooms"]] * (n - len(pools))
+    fixed = {i for i, t in enumerate(types) if t}
+    spots = land or [n - 1]
+    room_of: dict[str, int] = {}
+    for f in finds:  # o cristal e o ovo têm a sala deles, na ilha
+        kind = f["kind"]
+        if kind in TRIP_FIND_ROOMS:
+            free = [i for i in spots if i not in fixed and i != n - 1] or [i for i in spots if i not in fixed] or spots
+            i = rr.choice(free)
+            types[i], room_of[kind] = TRIP_FIND_ROOMS[kind], i
+            fixed.add(i)
+    event_room = None
+    if event:
+        where = TRIP_EVENTS[event][key]
+        if event == "sensivel":
+            event_room = n - 1
+        else:
+            choices = [i for i in (land or range(1, n)) if i not in fixed] or [i for i in range(1, n) if i not in fixed] or [n - 1]
+            event_room = rr.choice(choices)
+        if where and event_room not in fixed:
+            types[event_room] = where
+            fixed.add(event_room)
+    for i in range(n):  # o resto se sorteia, nunca igual à de antes nem à de depois (quando ela já está fixa)
+        if types[i] is None:
+            near = {types[i - 1] if i else None, types[i + 1] if i + 1 < n else None}
+            types[i] = rr.choice([t for t in pools[i] if t not in near] or list(pools[i]))
+    for f in finds:
+        f["room"] = room_of.get(f["kind"], rr.randrange(1, n))
+    return {"coins": coins, "xp": xp, "finds": finds, "lines": lines, "train": traits.get("disciplinado", 0) >= PERSONA_MIN,
+            "rooms": [{"type": t, "variant": rr.randrange(3)} for t in types],
+            "event": {"kind": event, "room": event_room} if event else None}
+
+
+def travelers(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
+    """Os moradores da conta que estão numa expedição (uma por vez: a lista tem no máximo um)."""
+    return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL"
+                       " AND json_extract(state, '$.trip') IS NOT NULL ORDER BY id", (user_id,)).fetchall()
+
+
+def away_text(name: str, trip: dict) -> str:
+    """A frase de quem está longe, para as ações que esperam a volta."""
+    return f"{name} está na expedição ({TRIPS[trip['to']]['label'].lower()}) e volta às {datetime.fromtimestamp(trip['end']).strftime('%H:%M')}."
+
+
+def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float, out: dict) -> None:
+    """Manda um morador do rancho numa expedição (`arg`: o destino e o morador, "ilha:12"). O bichinho ativo continua onde
+    está. Uma por vez na conta; o ofício do morador para até a volta (o que ele fez até agora fica pago). Quem chama
+    grava, dentro de uma transação."""
+    key, _, pid = (arg or "").partition(":")
+    if key not in TRIPS:
         raise ValueError("Essa expedição não existe.")
-    if state.get("trip"):
-        raise ValueError(f"{name} já está numa expedição.")
-    if stage_of(state["xp"])[0] == "filhote":
-        raise ValueError(f"{name} ainda é filhote: as expedições são do jovem em diante.")
-    if state["energy"] < spec["energy"]:
-        raise ValueError(f"{name} está sem energia para a expedição ({spec['energy']}). {_rest_hint(state)}")
-    hours, why = trip_length(row, state, key)
-    petdefense.leave(con, row, state, now)
-    state["energy"] = _clamp(state["energy"] - spec["energy"])
-    state["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": secrets.randbits(31)}
+    try:
+        target = int(pid)
+    except ValueError:
+        raise ValueError("As expedições agora são dos moradores do rancho: escolha quem vai.") from None
+    if not any(r["id"] == target for r in petranch.residents(con, row["user_id"])):
+        raise LookupError("Esse monstrinho não mora no rancho. Ponha ele para morar lá para mandá-lo numa expedição.")
+    away = travelers(con, row["user_id"])
+    if away:
+        raise ValueError(f"{away_text(away[0]['name'], json.loads(away[0]['state'])['trip'])} Uma expedição por vez.")
+    petranch.work(con, row, state, now)  # o ofício até a saída fica pago
+    mover = con.execute("SELECT * FROM pets WHERE id = ?", (target,)).fetchone()
+    st = json.loads(mover["state"])
+    hours, why = trip_length(mover, st, key)
+    owned = petlook.owned(con, row["user_id"])
+    stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (row["user_id"],)).fetchone()[0]
+    seed = secrets.randbits(31)
+    plan = trip_plan(seed, key, personality(mover["seed"], st), MON_RARITIES[st.get("rarity", "comum")]["stars"], hours, why,
+                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE)
+    st["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": seed} | plan
+    con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), target))
+    petgoals.tick(con, row, state, "expedicao", now)
     back = datetime.fromtimestamp(now + hours * HOUR).strftime("%H:%M")
     note = {"sensivel": " Ele é sensível: deve voltar mais cedo.", "dorminhoco": " Ele é dorminhoco: vai cochilar no caminho.",
             "curioso": " Ele é curioso: vai explorar cada canto."}.get(why, "")
-    out.update(pose="walk", fx={"kind": "ir", "arg": "rancho"}, text=f"{name} partiu para {spec['label'].lower()} e volta às {back}.{note}")
+    out.update(pose="happy", fx={"kind": "ir", "arg": "rancho"}, trip=key,
+               text=f"{mover['name']} partiu para {TRIPS[key]['label'].lower()} e volta às {back}.{note}")
+
+
+def trip_gives(key: str) -> list[dict]:
+    """O que uma expedição pode trazer, para o cartão do mapa: a experiência dele, a comida e as chances (as de um
+    morador de uma estrela, sem personalidade forte)."""
+    t = TRIPS[key]
+    out = [{"kind": "xp", "label": f"{t['xp']} de experiência para ele", "chance": 1.0}, {"kind": "comida", "label": "comida", "chance": 1.0}]
+    for kind, field, label in (("rara", "rare", "a comida rara"), ("capsula", "capsule", "uma cápsula"), ("visual", "look", "o visual que não se vende"),
+                               ("cristal", "crystal", "um cristal de memória"), ("ovo", "egg", "um ovo selvagem")):
+        if t.get(field):
+            out.append({"kind": kind, "label": label, "chance": t[field]})
+    return out
+
+
+def _travelers_view(con: sqlite3.Connection, user_id: int) -> list[dict]:
+    """Os moradores que podem ir, para escolher no cartão do mapa: o ofício que para, as estrelas e quanto cada
+    expedição dura para ele (a personalidade muda: o sensível volta mais cedo, o dorminhoco e o curioso demoram)."""
+    out = []
+    for r in petranch.residents(con, user_id):
+        st = json.loads(r["state"])
+        lengths = {k: trip_length(r, st, k) for k in TRIPS}
+        out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.job_text(r["element"]),
+                    "stars": MON_RARITIES[st.get("rarity", "comum")]["stars"],
+                    "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()}})
+    return out
+
+
+def _trip_due(con: sqlite3.Connection, user_id: int, now: float) -> bool:
+    return any(json.loads(r["state"])["trip"]["end"] <= now for r in travelers(con, user_id))
+
+
+def _find_label(f: dict) -> str:
+    kind = f["kind"]
+    if kind in ("comida", "rara"):
+        return f"{f['n']} {ITEMS[f['key']]['label'].lower()}"
+    if kind == "visual":
+        return f"o visual {petlook.LOOKS[f['key']]['label'].lower()}, que não se vende"
+    return {"capsula": "uma cápsula da máquina do rancho", "cristal": "um cristal de memória", "ovo": "um ovo selvagem"}[kind]
+
+
+def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A volta dos moradores que estavam viajando, quando dá a hora: entrega o que a viagem decidiu na saída (a moeda, a
+    comida e a cápsula para o ativo; a experiência para o morador, até o teto dos moradores; o visual, o cristal e o ovo
+    para a conta), o diário e o sino. O ofício volta a contar da hora da volta. Quem chama grava, numa transação.
+    Devolve se alguém voltou."""
+    back = False
+    for r in travelers(con, row["user_id"]):
+        st = json.loads(r["state"])
+        trip = st["trip"]
+        if now < trip["end"]:
+            continue
+        st.pop("trip")
+        if st.get("job"):
+            st["job"]["at"] = max(st["job"].get("at", 0), trip["end"])  # o tempo longe não conta no ofício
+        top = xp_for(max(1, level_of(state["xp"]) - petranch.RES_GAP))
+        gained = max(0, min(trip["xp"], top - st.get("xp", 0)))
+        st["xp"] = st.get("xp", 0) + gained
+        lines = list(trip["lines"])
+        if trip.get("train"):
+            best = max(STATS, key=lambda s: (aptitude(r["seed"], st.get("rarity", "comum"))[s], s))
+            if _gain(st, best, 3):
+                lines.append(f"treinou {STAT_LABELS[best].lower()} no caminho: ele é disciplinado")
+        if not con.execute("UPDATE pets SET state = ? WHERE id = ? AND state = ?", (json.dumps(st), r["id"], r["state"])).rowcount:
+            continue  # outra conta chegou antes: a próxima leitura entrega
+        state["coins"] += trip["coins"]
+        got = [f"{trip['coins']} moedas"] + ([f"+{gained} de experiência para ele"] if gained else [])
+        for f in trip["finds"]:
+            kind = f["kind"]
+            if kind in ("comida", "rara"):
+                state["items"][f["key"]] = state["items"].get(f["key"], 0) + f["n"]
+            elif kind == "capsula":
+                state["capsules"] = state.get("capsules", 0) + 1
+            elif kind == "visual":
+                petlook.give(con, row["user_id"], f["key"], now)
+            elif kind == "cristal":
+                petgear.give(con, row["user_id"], "cristal", 1)
+            elif kind == "ovo":
+                derive(con, row["user_id"], None, None, suggest(trip["seed"]), now, wild=trip["seed"], tx=False)
+            got.append(_find_label(f))
+        text = (f"{r['name']} voltou de {TRIPS[trip['to']]['label'].lower()}: {_names(got)}."
+                + "".join(f" {line[0].upper()}{line[1:]}." for line in lines))
+        _event(con, row, "trip", text, now)
+        notify.add(con, row["user_id"], "pet", f"{r['name']} voltou da expedição.", link="#/inicio/bichinho")
+        back = True
+    return back
+
+
+def expedition(con: sqlite3.Connection, user_id: int, now: float) -> dict | None:
+    """A expedição de agora, para a página: quem foi (com o desenho para a sala), o destino, a hora da volta e as salas
+    que ele já passou, a de agora inclusive, com o que achou e o acontecimento de cada uma. As salas que faltam não saem
+    daqui: a surpresa fica para a volta."""
+    rows = travelers(con, user_id)
+    if not rows:
+        return None
+    r = rows[0]
+    st = _stored(r, now)
+    trip = st["trip"]
+    total = len(trip["rooms"])
+    span = (trip["end"] - trip["start"]) / total
+    cur = min(total - 1, max(0, int((now - trip["start"]) // span)))
+    event = trip.get("event") or {}
+    rooms = [{"i": i, "type": room["type"], "variant": room["variant"],
+              "finds": [{"kind": f["kind"], "key": f["key"], "n": f["n"], "label": _find_label(f)} for f in trip["finds"] if f["room"] == i],
+              "event": event.get("kind") if event.get("room") == i else None}
+             for i, room in enumerate(trip["rooms"][:cur + 1])]
+    card = _card(con, r, st, now, {}, ("idle", "blink", "walk", "sleep", "happy", "attack", "eat", "watch", "sad"))
+    return {"pet": {k: card[k] for k in ("id", "name", "element", "sprite", "habits")}, "to": trip["to"], "label": TRIPS[trip["to"]]["label"],
+            "start": _iso(trip["start"]), "end": _iso(trip["end"]), "why": trip.get("why"), "rooms_total": total, "room": cur,
+            "room_end": _iso(min(trip["end"], trip["start"] + (cur + 1) * span)), "rooms": rooms, "back": now >= trip["end"]}
 
 
 def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
-    """A volta da expedição, quando dá a hora: o que ele achou (a sorte é da expedição, então refazer dá o mesmo), o
-    que a personalidade fez no caminho, o diário e o sino. Devolve se ele voltou."""
+    """A volta do bichinho ativo que estava numa expedição de antes de 20/11/2026 (quando elas passaram para os
+    moradores): o que ele achou (a sorte é da expedição, então refazer dá o mesmo), o que a personalidade fez no caminho,
+    o diário e o sino. Sem equipamento, como as de agora. Devolve se ele voltou."""
     trip = state.get("trip")
     if not trip or now < trip["end"]:
         return False
@@ -1376,10 +1630,6 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     for key, n in found.items():
         state["items"][key] = state["items"].get(key, 0) + n
     got = [f"{coins} moedas", f"+{xp} de experiência", *(f"{n} {ITEMS[k]['label'].lower()}" for k, n in found.items())]
-    if rng.random() < spec["gear"] * scale:
-        item = petgear.make(rng, max(1, level_of(state["xp"]) * 2), 1 if rng.random() < .3 * lucky else 0, None, petgear.cap(level_of(state["xp"]), now))
-        if petgear.add(con, row["user_id"], item, f"expedicao:{trip['to']}", now):
-            got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
     if random.Random(f"{trip['seed']}:capsula").random() < spec.get("capsule", 0) * lucky * scale:
         state["capsules"] = state.get("capsules", 0) + 1
         got.append("uma cápsula da máquina do rancho")
@@ -1416,7 +1666,8 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         state = _open(row, now)
         name = row["name"]
         texts = []
-        fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0 or bool(state.get("trip")))  # há o que fazer
+        fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0 or bool(state.get("trip"))
+                                       or _trip_due(con, row["user_id"], now))  # há o que fazer
         if not state["dead"]:
             old = (now - state["born"]) > WARN_AGE * state["span"]
             checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
@@ -1441,7 +1692,9 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                         sent += 1
                     continue
                 before = stage_of(state["xp"])[0]
-                if _trip_back(con, row, state, now):  # a volta da expedição avisa o dono mesmo sem ele abrir
+                if _trip_back(con, row, state, now):  # a volta de uma expedição de antes (a do ativo) avisa o dono
+                    sent += 1
+                if _trips_back(con, row, state, now):  # a volta do morador avisa o dono mesmo sem ele abrir
                     sent += 1
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
@@ -1710,20 +1963,25 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
     return derive(con, user_id, run_id, cards, name, now)["pet"]
 
 
-def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: list[str] | None, name: str, now: float | None = None) -> dict:
+def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: list[str] | None, name: str, now: float | None = None,
+           wild: int | None = None, tx: bool = True) -> dict:
     """O gacha: o cardline escolhe as cartas da pipeline (`choose`; `cards` à mão é só para os testes), elas decidem o
     monstrinho, e as que ficam de fora puxam a sorte da raridade e do brilho. A pipeline vira um monstrinho uma vez só, e
     as cartas escolhidas ficam travadas na conta. Se já existe um bichinho ativo, o novo vai para a reserva (onde o tempo
-    não passa)."""
+    não passa).
+
+    Com `wild` (a semente de uma expedição), é o ovo selvagem que o morador achou: o ovo do rancho (comum, sem carta e
+    sem a sorte das cartas), mesmo para quem já tem bichinhos, e ele vai para a reserva mesmo cheia (a trouxinha já o
+    mostrou). Com `tx` falso, grava dentro da transação de quem chama (a volta da expedição, na varredura)."""
     now, name = _ts(now), _name(name)
     living = _living(con, user_id, now)
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (user_id,)).fetchone()[0]
-    if living and stashed >= RESERVE:
+    if living and stashed >= RESERVE and wild is None:
         raise ValueError(f"A reserva está cheia ({RESERVE}). Solte um monstrinho para derivar outro.")
     if run_id is None:
-        if living or stashed:
+        if (living or stashed) and wild is None:
             raise ValueError("O ovo do rancho é só para quem ainda não tem nenhum monstrinho. Derive de uma pipeline.")
-        seed = _ranch_seed(con, user_id)
+        seed = wild if wild is not None else _ranch_seed(con, user_id)
         rng = random.Random(seed)
         sp = {"seed": seed, "element": "neutro", "stats": {s_: 6 + rng.randrange(17) for s_ in STATS}, "aff": {}, "rare": False,
               "game": None, "cards": []}
@@ -1766,7 +2024,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
         share = petlegacy.heir_share(state["lineage"])
         for stat, value in json.loads(elder["state"])["stats"].items():
             _gain(state, stat, value * share)
-    with con:
+    with con if tx else contextlib.nullcontext():
         cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho', ?)",
                           (user_id, name, sp["game"], run_id, sp["element"], sp["seed"], _iso(now), json.dumps(state), _iso(now),
@@ -1780,7 +2038,8 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
                         (run_id, user_id, row["id"], _iso(now), json.dumps(cards), pool, rarity, int(shine)))
             con.executemany("INSERT OR IGNORE INTO pet_cards(user_id, card_id, pet_id, at) VALUES (?, ?, ?, ?)",
                             [(user_id, c, row["id"], _iso(now)) for c in cards])
-        origin = f"da pipeline #{run_id}, de {_names([c['name'] for c in sp['cards']])}" if run_id else "de um ovo do rancho"
+        origin = (f"da pipeline #{run_id}, de {_names([c['name'] for c in sp['cards']])}" if run_id
+                  else "de um ovo selvagem da expedição" if wild is not None else "de um ovo do rancho")
         _event(con, row, "born", f"{name} nasceu {origin}: {info['label'].lower()} ({'★' * info['stars']})" + (", brilhante!" if shine else ".")
                + (f" Herdou forças de {elder['name']}." if elder and not living else "") + (" Foi para a reserva." if living else ""), now,
                link=f"#/pipelines/{run_id}" if run_id else None)
@@ -1826,6 +2085,9 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
                       (pet_id, user_id)).fetchone()
     if row is None:
         raise LookupError("Esse monstrinho não está na reserva.")
+    trip = json.loads(row["state"]).get("trip")
+    if trip:
+        raise ValueError(f"{away_text(row['name'], trip)} Ele sai da reserva quando voltar.")
     living = _living(con, user_id, now)
     with con:
         if living:
@@ -1853,6 +2115,8 @@ def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | Non
     if row is None:
         raise LookupError("Esse monstrinho não está na reserva.")
     state = _stored(row, now)
+    if state.get("trip"):
+        raise ValueError(f"{away_text(row['name'], state['trip'])} Dá para soltá-lo quando voltar.")
     coins = 5 * MON_RARITIES[state.get("rarity", "comum")]["stars"]
     living = _living(con, user_id, now)
     with con:
@@ -2334,6 +2598,8 @@ def _residents_scene(con: sqlite3.Connection, user_id: int, now: float) -> list[
     out = []
     for r in petranch.residents(con, user_id):
         st = _stored(r, now)
+        if st.get("trip"):  # longe, na expedição: não está em casa
+            continue
         card = _card(con, r, st, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry"))
         out.append({k: card[k] for k in ("id", "name", "element", "sprite", "habits")} | {"job": petranch.job_text(r["element"])})
     return out
@@ -2462,6 +2728,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
             moved |= petranch.work(con, row, state, now)  # os moradores do rancho trabalham
+            moved |= _trips_back(con, row, state, now)  # a volta do morador que estava na expedição, se já deu a hora
             moved |= petdex.settle(con, row, state, now)  # os marcos do Monstrodex
             moved |= petgoals.check(con, row, state, now)  # os marcos da vida dele
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
@@ -2565,8 +2832,10 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["ranch"] = petranch.view(con, owner_id, state, row["element"])
         pet["residents"] = petranch.residents_view(con, owner_id, state)
         pet["looks"] = petlook.catalog(con, owner_id, state)
-        pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "energy": t["energy"],
-                         "hours": round(trip_length(row, state, k)[0], 1)} for k, t in TRIPS.items()]
+        pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "hours": t["hours"], "rooms": round(t["hours"] * HOUR / TRIP_ROOM),
+                         "gives": trip_gives(k)} for k, t in TRIPS.items()]
+        pet["expedition"] = expedition(con, owner_id, now)  # o morador que está viajando agora (as salas que ele já passou)
+        pet["travelers"] = _travelers_view(con, owner_id) if not pet["expedition"] else []  # quem do rancho pode ir
         # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas
         pet["bonds"] = {"partners": sorted(({"pet": int(k), "name": v["name"], "combos": v["combos"], "level": bond_level(v["combos"]),
                                              "label": bond_label(bond_level(v["combos"]))} for k, v in (state.get("bonds") or {}).items()),
@@ -2586,7 +2855,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                             "gone": sum(i not in names for i in x["items"]), "on": sorted(i for i in x["items"] if i in names) == now_worn}
                            for x in state.get("loadouts") or []]
         pet["loadouts_max"] = LOADOUTS
-        pet["goals"] = petgoals.view(row, state, now)  # os objetivos de hoje, da semana e da vida
+        pet["goals"] = petgoals.view(row, state, now, petgoals.can_travel(con, owner_id))  # os objetivos de hoje, da semana e da vida
         memory = state.get("memory") or {}
         pet["memory"] = ({"from": memory["from"], "options": [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
                                                                for k in memory.get("options") or [] if k in petpower.TALENTS]}
@@ -3183,9 +3452,9 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     learned0 = dict(state["learned"])
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
-    if action == "expedicao":
-        _trip_go(con, row, state, arg, now, out)
+    if action == "expedicao":  # mandar um morador numa expedição (o ativo fica onde está, dormindo ou longe também)
         with con:
+            _trip_go(con, row, state, arg, now, out)
             _event(con, row, "trip", out["text"], now)
             _save(con, row, state, now)
         return out
