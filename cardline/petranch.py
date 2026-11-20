@@ -30,10 +30,10 @@ from . import petbrain
 
 RARITIES = {"comum": "Comum", "incomum": "Incomum", "raro": "Raro", "epico": "Épico", "lendario": "Lendário"}
 ODDS = {"comum": .5, "incomum": .3, "raro": .14, "epico": .05, "lendario": .01}  # a chance de cada raridade na cápsula
-PRICE = 80  # as moedas de uma cápsula
+PRICE = 2_000  # as moedas de uma cápsula (eram 80 até 19/11/2026: as contas compravam a coleção inteira com o que sobrava)
 SLOTS, SLOTS_MORE = 4, (6, 12)  # os lugares do rancho, e com quantos itens diferentes abre cada um a mais
 LEVELS = (1, 2, 4)  # as cópias que levam a cada nível (★, ★★, ★★★)
-REFUND = {"comum": 10, "incomum": 20, "raro": 40, "epico": 80, "lendario": 160}  # o repetido depois do máximo vira moedas
+REFUND = {"comum": 250, "incomum": 500, "raro": 1_000, "epico": 2_000, "lendario": 4_000}  # o repetido depois do máximo vira moedas
 MOLD_EVERY = 6 * 3600.0  # o costume: a cada tanto em casa, a ligação que o item molda muda um pouco
 MAKE_CAP = 6  # o que se colhe de uma vez, no máximo (quem volta depois de muito tempo não acha o rancho entupido)
 EL = {"brasa": "Brasa", "mare": "Maré", "folha": "Folha", "raio": "Raio", "sombra": "Sombra", "rocha": "Rocha"}

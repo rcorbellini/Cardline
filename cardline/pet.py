@@ -2326,6 +2326,18 @@ def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str |
     return out
 
 
+def _residents_scene(con: sqlite3.Connection, user_id: int, now: float) -> list[dict]:
+    """Os moradores do rancho na cena da casa: andam à toa como os outros bichinhos (os hábitos de cada um), sempre
+    acordados (estão trabalhando), e o toque diz o ofício. O estado deles está parado na reserva, então não anda o tempo."""
+    people: dict = {}
+    out = []
+    for r in petranch.residents(con, user_id):
+        st = _stored(r, now)
+        card = _card(con, r, st, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry"))
+        out.append({k: card[k] for k in ("id", "name", "element", "sprite", "habits")} | {"job": petranch.job_text(r["element"])})
+    return out
+
+
 def _hall(con: sqlite3.Connection, owner_id: int, now: float) -> list[dict]:
     people: dict = {}
     out = []
@@ -2538,6 +2550,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                       if r["key"] in petranch.ITEMS] if place == "rancho" else [],
                   "stalls": petshop.levels(con, row["user_id"]) if place == SHOP else None,  # a feira desenha cada barraca pelo nível dela
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
+                  "residents": _residents_scene(con, row["user_id"], now) if place == "rancho" else [],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
     out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX, "powers": petpower.table()} | gacha
@@ -2601,7 +2614,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
-                          "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None}
+                          "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,
+                          "set_build": petgear.SETS[k]["build"] if k in petgear.SETS else None}
                          for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]

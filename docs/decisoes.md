@@ -1881,6 +1881,17 @@ decidido sem perguntar:
   raridades (comum 50%, incomum 30%, raro 14%, épico 5%, lendário 1%), e dentro da raridade o que a conta ainda não tem
   sai o dobro, para colecionar não virar frustração. O repetido sobe o item de nível (★★ com duas cópias, ★★★ com
   quatro) e, no máximo, vira moedas; assim nenhuma cápsula é perdida.
+  - **A cápsula de 80 foi para 2.000 moedas (19/11/2026).** O dono: "sobe e muito o valor de moedas da máquina de
+    cápsulas, lá tem coisas que pode ajudar muito". Com 80, as contas tinham de 27 mil a 87 mil moedas paradas, o que
+    dava de 340 a 1.090 cápsulas: a coleção inteira no ★★★ (~900 cápsulas, na simulação do `roll`) saía do que sobrava,
+    e duas contas já tinham 21 dos 22 itens. Com 2.000, a mesma coleção custa 1,8 milhão de moedas: vira o ralo de
+    longo prazo da moeda que sobra (o problema da seção 2 de `bichinho-longo-prazo.md`), num sistema que já existe. Os
+    objetivos do dia (1.750) pagam perto de uma cápsula por dia, e as grátis (chefões e expedições de longe) ficam
+    valendo muito mais. O repetido no máximo devolve na mesma proporção de antes (×25: o comum 250, o lendário 4.000).
+  - **Os moradores aparecem no rancho (19/11/2026).** O dono pediu os moradores "aparecendo de fato no lugar". Eles
+    entram no elenco da cena da casa (`scene.residents`) e vivem como os bichinhos de outras contas: a vida à toa pelos
+    hábitos de cada um, sempre acordados (estão trabalhando). O toque diz quem é e o ofício. Nenhum desenho novo: o
+    sprite e a vida à toa já existiam.
   - **O efeito não é só visual**, e vale só com ele em casa: é o que faz o rancho competir com a defesa e com o campo
     pelo tempo dele (em casa ele descansa e sara; fora, defende ou treina). Os tipos: o descanso (a cama, a rede, a cama
     de nuvem), a fome e a alegria (o comedouro, a bola, a caixa de brinquedos, que também faz o carinho e a brincadeira

@@ -84,7 +84,7 @@ verdade têm 2 a 7 dias, e a vida vai de 45 a 100. A primeira morte de verdade v
 - Segurando o muro, entram 86 por dia no nível 50 e 1.181 no 800.
 - As contas guardam 18.794, 54.812, 62.335 e 88.267 moedas.
 - O que custa:
-  - a cápsula do rancho: 80;
+  - a cápsula do rancho: 80 (2.000 desde 19/11/2026);
   - o visual: 180 a 220;
   - o refino: até uns 1.300;
   - o item raro de nível 400 no ferreiro: 9.836.

@@ -3277,7 +3277,8 @@ const PET_FLOOR = { top: 44, bottom: PET_H - 26 };  // onde os pés podem pisar 
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
   const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
-    ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o, habits: o.habits, element: o.element }))];
+    ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o, habits: o.habits, element: o.element })),
+    ...(p.scene.residents || []).map(o => ({ id: 1e6 + o.id, sprite: o.sprite, asleep: false, resident: o, habits: o.habits, element: o.element }))];  // os moradores do rancho (o id é número: entra na conta do ritmo de cada um)
   for (const a of list) {
     const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
     cast.set(a.id, Object.assign(old, a));
@@ -6951,7 +6952,9 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     ? `${p.arena_round.champ ? `${p.name} é o campeão da arena` : `${p.name} não venceu a última rodada`}. A próxima sai a partir de ${petHour(p.arena_round.next)}, se tiver com quem lutar.`
     : `Com outro bichinho acordado aqui, sai uma rodada a cada ${nint(p.arena_round.every)} minutos: todos contra todos, até sobrar um.`);
   if (key !== 'rancho' && S.ranch?.pets) chip('turma', 'perfil', nint(mates.length), mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : 'Ninguém que você vê está lá agora.', mates.length ? '' : ' dim');
-  if (x.region) chip('monstros', 'cristal', nint(x.monsters.length), `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.`);
+  if (x.region) chip('monstros', 'frag', nint(x.monsters.length), `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.`);
+  if (x.set_build) chip('set', { tanque: 'imune', golpe: 'desafiar', arcano: 'cristal' }[x.set_build], `Set ${PET_BUILDS[x.set_build]}`,
+    `O item da defesa ou do covil daqui é do conjunto ${PET_BUILDS[x.set_build]}: duas, quatro e seis peças do mesmo lugar dão bônus nesse estilo.`);
   if (x.pulls) chip('cai', 'item', x.pulls, `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.`);
   if (x.region && !x.locked && !x.found) chip('novo', 'presente', 'Novo', 'Ainda não descoberto: a primeira ida dá experiência.', ' hot');
   const open = PET.mapChip && chips.find(c => c.id === PET.mapChip);
@@ -9136,6 +9139,8 @@ $('#home-bichinho').addEventListener('click', ev => {
       const dist = Math.hypot(a.x + 12 - x, a.y + 14 - y);
       if (dist < near) { best = a.me ? null : a.id; me = a.me; near = dist; }
     }
+    const res = PET.actors.get(best)?.resident;  // o morador não é de outra pessoa: o toque só diz quem é e o que faz
+    if (res) { PET.say = `${res.name} mora no rancho. ${res.job}.`; PET.sayAt = Date.now(); best = null; if (PET.pick) PET.pick = null; renderPet(); petDraw(); return; }
     if (best !== PET.pick) { PET.pick = best; PET.gmenu = false; PET.focusSay = null; renderPet(); petDraw(); if (best) petGlance(best); }
     if (best || !S.pet.mine) return;
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;

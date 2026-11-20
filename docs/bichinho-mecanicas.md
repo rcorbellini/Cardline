@@ -82,7 +82,7 @@ lugar para o próximo problema aparecer.
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
-| O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
+| O rancho | gira a máquina (2.000 moedas, desde 19/11; eram 80), põe os itens, escolhe os moradores (que andam pela cena da casa) | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch`, `pet._residents_scene` |
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
@@ -233,7 +233,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **A "sorte"** (o *magic find*): ficou de fora porque pedia uma força nova. Antes de criar, procure se uma força ou um
   recurso que existe faz o papel.
 - **O painel da economia na página:** hoje só o script.
-- **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem.
+- **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem. Em 19/11 a
+  cápsula do rancho foi de 80 para 2.000 moedas (o ralo num sistema que existe: a coleção inteira no ★★★ pede ~900
+  cápsulas, 1,8 milhão de moedas). **Conferir em 26/11:** o estoque das contas (`scripts/economia_bichinho.py`) e as
+  cápsulas grátis guardadas (havia contas com 40 e 45 sem abrir).
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.
