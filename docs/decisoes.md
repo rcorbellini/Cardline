@@ -2697,6 +2697,12 @@ e fácil acesso, assim como ter itens de energia a fácil custo e fácil acesso"
     mantém as seis no teto: escolhe as que importam. Era o que a segunda dose recusou (o 3 de teto); o dono pediu mais
     caro de novo. Se o refino ficar sem pó, o ajuste é o `ELEVATE_SCALE` (400 → 600 deixa no 1.560 o peso 3,6).
 
+- **O desconto pela raridade (19/11/2026, logo depois):** o dono: o custo novo "tá bom pra itens de raridade máxima",
+  e "diminuir de leve pro roxo, bastante pros azul e as verdes/brancas". O pó e as moedas do elevar ganham um peso pela
+  raridade (`petgear.ELEVATE_RARITY`): lendário 1, épico 0,75, raro, incomum e comum 0,5. O refino não muda (o `PO_COST`
+  é o mesmo). O salto do 1.490 ao 1.560: lendário 294 de pó e 4.048 moedas (igual); épico 157 → 118 e 2.640 → 1.980;
+  raro 78 → 39 e 1.764 → 882; incomum 40 → 20; comum 20 → 10.
+
 ## Refinar para desmontar não rende pó (19/11/2026, pedido do dono)
 
 - **O problema:** "refinar um item faz valer mais a pena que vender sem refinar". O desmanche dava o `PO` da raridade vezes

@@ -251,6 +251,9 @@ ELEVATE_STEP = 20
 ELEVATE_SCALE = 400
 # as moedas do elevar (19/11/2026): o que o ferreiro cobraria a mais pelo item no nível de chegada (`price`). Antes eram
 # 40 + 2 por nível, 420 moedas para o salto de 70 níveis do épico, meio por cento das 87 mil que o dono guardava
+# o desconto do elevar pela raridade (19/11/2026, o dono: o custo novo "tá bom pra itens de raridade máxima", e dá para
+# "diminuir de leve pro roxo, bastante pros azul e as verdes/brancas"). Vale no pó e nas moedas; o refino não muda
+ELEVATE_RARITY = {"comum": .5, "incomum": .5, "raro": .5, "epico": .75, "lendario": 1.0}
 
 
 def _iso(ts: float) -> str:
@@ -572,8 +575,8 @@ def cube_info(con: sqlite3.Connection, user_id: int, item) -> dict | None:
 
 def elevate_po(rarity: str, gain: int, to: int) -> int:
     """O pó de elevar `gain` níveis até o nível `to`: o PO_COST a cada ELEVATE_STEP ganhos, vezes o peso do nível de chegada."""
-    mult = 1 + max(0, to) / ELEVATE_SCALE
-    return round(PO_COST[rarity] * max(1, math.ceil(gain / ELEVATE_STEP)) * mult)
+    mult = (1 + max(0, to) / ELEVATE_SCALE) * ELEVATE_RARITY[rarity]
+    return max(1, round(PO_COST[rarity] * max(1, math.ceil(gain / ELEVATE_STEP)) * mult))
 
 
 def elevate_info(item, fuel_item) -> dict:
@@ -582,7 +585,8 @@ def elevate_info(item, fuel_item) -> dict:
     mult = RARITIES[item["rarity"]]["power"]
     return {"fuel": fuel_item["id"], "fuel_name": name(fuel_item), "fuel_rarity": fuel_item["rarity"], "to": fuel_item["level"], "gain": gain,
             "po": elevate_po(item["rarity"], gain, fuel_item["level"]),
-            "coins": round(40 * mult + price({"level": fuel_item["level"], "rarity": item["rarity"]}) - price(item))}
+            "coins": round((40 * mult + price({"level": fuel_item["level"], "rarity": item["rarity"]}) - price(item))
+                           * ELEVATE_RARITY[item["rarity"]])}
 
 
 def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:

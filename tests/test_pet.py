@@ -3140,7 +3140,12 @@ def test_elevate_dust_weighs_the_destination_level():
     item = {"rarity": "epico", "level": 1490}
     near, far = ({"id": 9, "level": lv, "rarity": "raro", "kind": "elmo", "shape": 0, "element": None, "seed": 1} for lv in (1500, 1560))
     a, b = (petgear.elevate_info(item | {"kind": "elmo"}, f) for f in (near, far))
-    assert b["coins"] > a["coins"] >= petgear.price({"level": 1500, "rarity": "epico"}) - petgear.price(item)
+    assert b["coins"] > a["coins"]
+    # a raridade baixa paga menos pelo mesmo salto (o dono: o lendário fica como está, o épico um pouco menos, o resto bem menos)
+    cost = {r: petgear.elevate_info({"rarity": r, "level": 1490}, far) for r in petgear.ORDER}
+    for low, high in zip(petgear.ORDER, petgear.ORDER[1:]):
+        assert cost[low]["po"] < cost[high]["po"] and cost[low]["coins"] < cost[high]["coins"]
+    assert cost["lendario"]["po"] == petgear.elevate_po("lendario", 70, 1560) == round(15 * 4 * (1 + 1560 / 400))
 
 
 def test_refining_to_scrap_never_pays_back_the_dust():

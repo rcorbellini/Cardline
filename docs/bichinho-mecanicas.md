@@ -246,7 +246,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   dão 3.600 de pó por semana a quem vence até o grau V. O elevar ficou mais caro (`petgear.ELEVATE_STEP`, e o peso do nível de chegada, `ELEVATE_SCALE`); se o pó
   ainda sobrar, a próxima dose é o prêmio do covil (`petlair.prize`), não um ralo novo.
   Em 19/11 à noite o elevar ficou mais caro de novo: o peso do nível de chegada sem teto (no 1.560, 4,9) e as moedas
-  pelo preço do ferreiro (`petgear.price`). Acompanhar o teto com as seis épicas passa do covil: escolhe-se quais
+  pelo preço do ferreiro (`petgear.price`), com o desconto da raridade (`ELEVATE_RARITY`: o lendário paga
+  tudo, o épico 75%, o resto a metade). Acompanhar o teto com as seis épicas passa do covil: escolhe-se quais
   elevar. E fechou-se uma torneira escondida: o desmanche do item refinado dava mais pó que o refino custava; agora
   devolve a metade do pó do refino (`petgear.REFINE_REFUND`).
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
