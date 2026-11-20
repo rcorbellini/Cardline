@@ -5,7 +5,9 @@ Lê o banco só para ler (`mode=ro`) e mede, sem mexer no jogo:
 - **a Ilha contra as outras 8 horas:** o que ela traz em média (a experiência em níveis, os itens, o nível em que eles
   nascem, os épicos que servem, a cápsula, a energia que sobra) contra subir a defesa (no ritmo que a conta subiu nos
   últimos dias), segurar o muro do recorde e dormir;
-- **o dia inteiro:** 16 horas subindo a defesa e a noite (8 horas) dormindo ou na Ilha, em cada regra.
+- **o dia inteiro:** 16 horas subindo a defesa e a noite (8 horas) dormindo ou na Ilha, em cada regra;
+- **os prêmios da segunda rodada:** o que a conta guarda de cada prêmio que o dono citou (o energético, a amora, o
+  cristal, o ovo), quanto a subida já dá por dia, e o que a viagem de um morador daria por mês (`RANCH`).
 
 A defesa espera enquanto ele dorme (`petdefense.kit`, "awake"): à noite, a expedição só disputa com o sono. De dia, ela
 disputa com a subida, que é o motor do jogo.
@@ -28,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petdefense, petgear  # noqa: E402
+from cardline import pet, petdefense, petgear, petranch  # noqa: E402
 
 # as regras: onde o item nasce ("dobro": 2 × o nível; "muro": o nível do item do muro da conta, com o teto), a chance
 # da sorte do chefão no item (sem o comum, o resto em dobro), se ele dorme na viagem (a energia volta no ritmo do sono)
@@ -127,6 +129,30 @@ def usage(con: sqlite3.Connection) -> None:
     print("  por destino:", ", ".join(f"{k}: {n}" for k, n in where.most_common()) or "nenhuma")
 
 
+# a segunda rodada (20/11/2026, o dono: mandar um morador do rancho, com prêmios que não se acham em outro lugar): a
+# chance de cada prêmio raro por Ilha, para medir o mês. São as doses da proposta, não o jogo de hoje
+RANCH = {"cristal": .05, "ovo": .01}
+
+
+def prizes(con: sqlite3.Connection, user_id: int, st: dict, rate: float) -> None:
+    """O que a conta já tem de cada prêmio que o dono citou, quanto a subida da defesa já dá por dia e o que a viagem do
+    morador daria por mês (1, 2 ou 3 Ilhas por dia), com o que ele deixa de fazer no ofício."""
+    mats = dict(con.execute("SELECT key, n FROM pet_mats WHERE user_id = ?", (user_id,)).fetchall())
+    items = st.get("items", {})
+    cards = con.execute("SELECT COUNT(*) FROM collection WHERE run_id IN (SELECT id FROM runs WHERE user_id = ?)", (user_id,)).fetchone()[0]
+    used = con.execute("SELECT COUNT(*) FROM pet_cards WHERE user_id = ?", (user_id,)).fetchone()[0]
+    homes = [r[0] for r in con.execute("SELECT element FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL"
+                                       " AND json_extract(state, '$.job') IS NOT NULL", (user_id,))]
+    print(f"  Os prêmios citados: guaraná {items.get('guarana', 0)} (a subida dá {rate * 24 * petdefense.BOOST_DROP:.1f} por dia),"
+          f" açaí {items.get('acai', 0)} ({rate * 2.4 * petdefense.ACAI_BOSS:.1f} por dia), amora {items.get('amora', 0)},"
+          f" amora-da-noite {items.get('amora_noite', 0)}, comida rara {sum(items.get(k, 0) for k in pet.RARE_OF.values())},"
+          f" cristal {mats.get('cristal', 0)}, cartas que ainda podem virar ovo {cards - used}")
+    print(f"  Os moradores ({len(homes)}): {', '.join(petranch.JOBS.get(e, petranch.JOBS['neutro'])[0] for e in homes) or 'nenhum'}")
+    for n in (1, 2, 3):
+        print(f"    {n} Ilha(s) por dia, num mês: {30 * n * RANCH['cristal']:.1f} cristais, {30 * n * RANCH['ovo']:.1f} ovos,"
+              f" {30 * n * pet.TRIPS['ilha'].get('capsule', 0):.0f} cápsulas; o ofício para {n * pet.TRIPS['ilha']['hours']:.0f} h por dia")
+
+
 def _row(label: str, d: dict) -> str:
     return (f"  {label:<26} {d['levels']:>6.2f} {d['items']:>5.2f} {d['epics']:>6.3f} {d['po']:>5.0f} {d['capsules']:>8.2f}"
             f" {d['energy']:>7.0f}")
@@ -166,6 +192,7 @@ def main() -> None:
                                  for k, v in ilha(r, level, top).items() if k != "item_level"} | {"energy": ilha(r, level, top)["energy"]})
                                for n, r in RULES.items())):
             print(_row(label, {k: day[k] + night[k] for k in ("levels", "items", "epics", "po", "capsules", "energy")}))
+        prizes(con, row["user_id"], st, rate)
 
 
 if __name__ == "__main__":
