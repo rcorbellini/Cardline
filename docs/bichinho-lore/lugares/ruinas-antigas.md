@@ -69,3 +69,16 @@ o que outros viajantes perderam no caminho: uma cápsula da máquina do rancho, 
 - O nome Ruínas antigas, no platô do alto do mapa.
 - O guardião de pedra com a carta-escudo, que não se mexe.
 - O creme das colunas, como no mapa.
+
+## O guardião (23/11/2026, a sugestão #7 da caixa)
+
+O guardião de pedra continua sem se mexer. Ele segura a passagem para o fundo das ruínas com a carta-escudo, e só abaixa
+a carta quando o morador bate o bastante nela. A porta que ele guarda é a das salas mais antigas, onde ficam as coisas
+raras. Quem bate forte passa logo; quem bate fraco fica ali, batendo, e pode não chegar ao fundo antes da hora de voltar.
+Ninguém se machuca: a estátua não ataca. O sensível sua e volta, como sempre. A pedra é forte contra quem é da pedra.
+
+| A regra (`pet.TRIP_GUARD["ruinas"]`) | Na lore | No desenho |
+|---|---|---|
+| a luta dura de 1 a 4 salas, pelo dano do morador e o elemento contra a pedra | ele bate na carta-escudo até ela baixar | a sala do guardião repetida, com a carta-escudo que baixa um pouco a cada sala |
+| as coisas raras ficam depois dele | o fundo das ruínas, as salas mais antigas | as salas de depois |
+| quem leva 4 salas não passa | a hora de voltar chega antes | ele volta da porta |

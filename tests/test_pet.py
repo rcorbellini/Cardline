@@ -2706,6 +2706,55 @@ def test_three_residents_travel_at_once_one_per_destination(settings, people, mo
     assert len(pet.travelers(con, boss.id)) == 3
 
 
+def test_the_guardian_holds_the_resident_and_the_rare_finds_wait_after_him():
+    """O guardião (23/11/2026, a sugestão #7 da caixa): nas Ruínas e na Ilha, ele segura o morador por tantas salas quanto o
+    dano dele pede, as salas da luta são as do guardião, e as coisas raras ficam depois dele. Quem passa rápido traz mais
+    que a média, quem leva 2 salas traz o mesmo que sem o guardião, e quem não passa a tempo não traz as coisas raras. O
+    sensível dá meia-volta nele, e a Trilha não tem guardião."""
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    rare = set(pet.TRIP_RARE)
+    for key, g in pet.TRIP_GUARD.items():
+        hours = pet.TRIPS[key]["hours"]
+        mean = {}
+        for fight in (None, 1, 2, 3, 4):
+            total = 0
+            for seed in range(1500):
+                plan = pet.trip_plan(seed, key, calm, 1, hours, None, fight=fight)
+                got = [f for f in plan["finds"] if f["kind"] in rare]
+                total += len(got)
+                if fight and seed < 60:
+                    gd, n = plan["guard"], len(plan["rooms"])
+                    assert [r["type"] for r in plan["rooms"][gd["room"]:gd["room"] + gd["rooms"]]] == [g["room"]] * gd["rooms"]
+                    assert all(f["room"] >= gd["room"] + gd["rooms"] for f in got) and gd["passed"] == (gd["room"] + gd["rooms"] < n)
+            mean[fight] = total / 1500
+        assert mean[1] > mean[2] > mean[3] > mean[4] and abs(mean[2] - mean[None]) <= .12 * mean[None]
+        assert pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)["guard"] is None
+    assert pet.trip_plan(3, "trilha", calm, 1, 2, None, fight=1)["guard"] is None
+
+
+def test_the_guardian_counts_the_residents_hit_and_element(settings, people):
+    """Quantas salas o guardião segura: o morador forte passa numa sala, o fraco leva mais, e o elemento bom contra o
+    guardião ajuda (a roda dos monstrinhos)."""
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    weak = _resident(con, boss.id, main, "Fraco", "neutro", T0 + 1, seed=1)
+    patch_state(con, weak, stats=dict.fromkeys(pet.STATS, 1))
+    strong = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
+    patch_state(con, strong, stats=dict.fromkeys(pet.STATS, 400))
+    rooms = lambda pid, key: pet.guard_rooms(row_of(con, pid), state_of(con, pid), key, T0 + 2)
+    assert rooms(strong, "ilha") == 1 and rooms(weak, "ilha") > 1 and rooms(weak, "trilha") is None
+    # o mesmo morador, forte e fraco contra a maré da Ilha
+    good = next(el for el in pet.WHEEL if pet.edge(el, "mare") > 0)
+    bad = next(el for el in pet.WHEEL if pet.edge(el, "mare") < 0)
+    hit = {}
+    for el in (good, bad):
+        with con:
+            con.execute("UPDATE pets SET element = ? WHERE id = ?", (el, weak))
+        hit[el] = rooms(weak, "ilha")
+    assert hit[good] < hit[bad]
+
+
 def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch):
     """As salas da expedição (o estilo do Pitfall, 20/11/2026): uma a cada meia hora, a primeira fixa, nunca a mesma de
     uma ou de duas salas antes, o mar antes da ilha; cada achado numa sala; o acontecimento da personalidade puxa a sala dele. Tudo sai da
@@ -2754,6 +2803,7 @@ def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
     patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20}, capsules=0, decor_gift=True)
     viajante = _resident(con, boss.id, main, "Brisa", "folha", T0 + 1)
+    patch_state(con, viajante, stats=dict.fromkeys(pet.STATS, 400))  # forte: passa pelo guardião numa sala (a sugestão #7)
     for field in ("crystal", "egg", "capsule"):
         monkeypatch.setitem(pet.TRIPS["ilha"], field, 1.0)
     pet.act(con, boss.id, "expedicao", f"ilha:{viajante}", now=T0 + 2)

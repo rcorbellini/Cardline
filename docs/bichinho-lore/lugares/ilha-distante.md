@@ -75,3 +75,16 @@ abre quando a água desce; e quem acende a fogueira na praia tem companhia até 
 - O nome Ilha distante, no canto do mapa, com o coqueiro.
 - Só a Ilha traz o cristal de memória e o ovo selvagem, e cada um tem a sala dele.
 - O ovo selvagem é comum, nasce livre e tem o desenho do ovo do bichinho.
+
+## O guardião: o Caranguejo das pedras (23/11/2026, a sugestão #7 da caixa)
+
+Entre a praia da chegada e o miolo da ilha, onde ficam os ninhos e onde o mar deixa os cristais, há um caminho de pedras.
+Ali mora o maior dos caranguejos que "não gostam de visita": o Caranguejo das pedras, da maré, com uma pinça maior que a
+outra. Ele não deixa ninguém passar sem briga. Quem é forte, ou de um elemento que a maré não aguenta, faz ele recuar
+para a toca logo; quem é fraco leva a noite inteira na beira das pedras. Ninguém se machuca: o caranguejo só empurra e
+belisca, e no fim volta para a toca. O sensível vê as pinças e dá meia-volta, como sempre.
+
+| A regra (`pet.TRIP_GUARD["ilha"]`) | Na lore | No desenho |
+|---|---|---|
+| a luta dura de 1 a 4 salas, pelo dano do morador e o elemento contra a maré | ele empurra o caranguejo até a toca | a sala dos caranguejos repetida, com o grande na frente e recuando um pouco a cada sala |
+| as coisas raras (o cristal, o ovo, a cápsula) ficam depois dele | o miolo da ilha, acima da maré | as salas de depois |

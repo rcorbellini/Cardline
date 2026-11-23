@@ -11871,6 +11871,14 @@ function petTripDraw(c, W, ex) {  // um quadro da sala: o chão guardado, o que 
 const PET_TRIP_EVENT = {  // o acontecimento da personalidade, numa palavra, com o ícone
   curioso: ['Explorou', PET_GLYPHS.q], guloso: ['Comeu no caminho', PET_ICONS.comer], carinhoso: ['Fez amizade', PET_ICONS.carinho], dorminhoco: ['Cochilou', PET_ICONS.dormir],
   valente: ['Enfrentou um monstrinho', PET_ICONS.desafiar], disciplinado: ['Treinou', PET_ICONS.treino], sensivel: ['Deu meia-volta', PET_GLYPHS.sweat] };
+const PET_TRIP_GUARD_EL = { rocha: 'pedra', mare: 'maré' };
+function petTripGuardSay(t, x) {  // quanto o guardião do destino segura esse morador, em palavras
+  const n = x.guard?.[t.key];
+  if (!t.guard || !n) return '';
+  if (x.why?.[t.key] === 'sensivel') return 'Dá meia-volta no guardião';
+  const left = t.guard.tail + 1 - n;
+  return left <= 0 ? 'Não passa do guardião a tempo' : n === 1 ? 'Passa pelo guardião numa sala' : `O guardião segura ${n} salas`;
+}
 const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorminhoco: 'Dorminhoco: cochila no caminho', curioso: 'Curioso: demora mais e acha mais coisa rara' };
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
   comida: ['Comida', () => petFoodImg('castanha')], rara: ['Rara', () => petFoodImg('fruta_estrela')], capsula: ['Cápsula', () => petTripFindImg({ kind: 'capsula' })],
@@ -11895,6 +11903,7 @@ function petTripHudHtml(ex) {  // por cima da sala: o destino, a hora e a trouxi
 }
 function petTripNow(ex) {  // a frase da sala de agora: o que ele fez nela (e o acontecimento, quando é nela)
   const r = ex.rooms[ex.room], spec = PET_TRIP_ROOMS[r?.type] || {};
+  if (!ex.back && r?.guard && ex.guard && !r.event) return `${ex.pet.name} ${ex.guard.passed === false ? 'ainda não passou de' : ex.guard.passed ? 'passou por' : 'está enfrentando'} ${ex.guard.label}.`;
   return ex.back ? `${ex.pet.name} está voltando para o rancho.` : `${ex.pet.name} ${(r?.event && spec.ev?.[r.event]) || spec.now || 'segue viagem'}.`;
 }
 const petTripLabel = ex => `${ex.label}, sala ${ex.room + 1} de ${ex.rooms_total}: ${(PET_TRIP_ROOMS[ex.rooms[ex.room]?.type] || {}).label || ''}. ${petTripNow(ex)}`;  // para o leitor de tela
@@ -11904,6 +11913,7 @@ function petTripBagHtml(ex) {  // a trouxinha: o que ele achou até agora (o mes
   const chips = [...got.values()].map(f => `<span class="petlairaff" role="listitem" title="${esc(f.label)}" aria-label="${esc(f.label)}">${petTripFindImg(f)}<span>${f.kind === 'comida' || f.kind === 'rara' ? nint(f.n)
     : esc({ capsula: 'Cápsula', visual: 'Visual', cristal: 'Cristal de memória', ovo: 'Ovo selvagem' }[f.kind] || f.label)}</span></span>`);
   for (const r of ex.rooms) if (r.event && PET_TRIP_EVENT[r.event]) { const [label0, rows] = PET_TRIP_EVENT[r.event], label = r.type === 'guardiao' && r.event === 'valente' ? 'Encarou o guardião' : label0; chips.push(`<span class="petlairaff" role="listitem">${petIcon('', rows)}<span>${esc(label)}</span></span>`); }
+  if (ex.guard?.passed != null) chips.push(`<span class="petlairaff" role="listitem">${petIcon(ex.guard.passed ? 'feito' : 'cadeado')}<span>${esc(ex.guard.passed ? 'Passou pelo guardião' : 'Não passou do guardião')}</span></span>`);
   return chips.length ? `<div class="petlairaffs pettripbag" role="list" aria-label="Na trouxinha">${chips.join('')}</div>` : '<p class="kvnote petcommon">Nada ainda: o que ele achar entra aqui.</p>';
 }
 function petTripJob(ex, r) {  // o que ele deixa de fazer: o ofício para enquanto ele viaja
@@ -11953,7 +11963,7 @@ function petTripCardHtml(p, t) {  // o destino da expedição no mapa
     const full = `${g.label[0].toUpperCase()}${g.label.slice(1)}${word ? `, ${word}` : ''}`;
     return label ? `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}">${img()}<span>${esc(label)}${word ? ` <small>${esc(word)}</small>` : ''}</span></span>`
       : `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}"><span>${esc(g.kind === 'xp' ? `+${(g.label.match(/\d+/) || [''])[0]} XP` : full)}</span></span>`;
-  }).join('')}</div><p class="kvnote">${esc(t.text)}</p>`;
+  }).join('')}</div><p class="kvnote">${esc(t.text)}</p>${t.guard ? `<p class="kvnote">${esc(`No caminho, ${t.guard.label} (${PET_TRIP_GUARD_EL[t.guard.element] || t.guard.element}) segura quem passa. Quanto mais forte o morador, e com o elemento bom contra o guardião, mais rápido ele passa e mais salas sobram no fim, onde ficam as coisas raras. Ninguém se machuca.`)}</p>` : ''}`;
   if (here) return `<div class="petmapcard">${head}<p class="kvnote petcommon">${esc(`${ex.pet.name} está na sala ${ex.room + 1} de ${ex.rooms_total} e volta às ${petHour(ex.end)}. A cena lá em cima mostra onde ele está.`)}</p>
     ${gives}<div class="actions"><button type="button" class="btn ghost" data-pet-tripview>Ver a expedição</button></div></div>`;
   const list = p.travelers || [];
@@ -11964,7 +11974,7 @@ function petTripCardHtml(p, t) {  // o destino da expedição no mapa
   const opts = list.map(x => {
     const r = petTripResident(p, x.id), why = x.why?.[t.key];
     return `<button type="button" class="petopt pettripwho" data-pet-tripwho="${x.id}" aria-pressed="${x.id === who.id}">${r ? petImg(r.sprite) : ''}<span class="petoptname"><b>${esc(x.name)}${x.stars > 1 ? ` <span class="pettripstars">${PET_STARS(x.stars)}</span>` : ''}</b>
-      <small>${esc(x.job.split(',')[0])}</small>${why ? `<small>${esc(PET_TRIP_WHY[why] || '')}</small>` : ''}</span>
+      <small>${esc(x.job.split(',')[0])}</small>${why ? `<small>${esc(PET_TRIP_WHY[why] || '')}</small>` : ''}${petTripGuardSay(t, x) ? `<small>${esc(petTripGuardSay(t, x))}</small>` : ''}</span>
       <span class="petoptside"><b class="num">${petTripHours(x.hours[t.key])}</b>${x.id === who.id ? petIcon('feito') : ''}</span></button>`;
   }).join('');
   return `<div class="petmapcard">${head}${gives}<div class="pettriphead"><b>Quem vai</b><small>${esc(`${p.name} fica`)}</small></div><div class="petmenu pettripwholist" role="group" aria-label="Quem vai">${opts}</div>

@@ -22,7 +22,7 @@ lugar que ele sobe, abaixo do recorde (vira pó); o sono fora do rancho (sem o d
 
 Com `--moradores`, mede a viagem dos moradores (desde 20/11/2026): o destino e quem foi em cada volta; a força de cada
 morador (a luta da arena sem equipamento, `petarena.fighter`) e quantas salas o guardião de cada destino seguraria cada
-um (`GUARD`, a dose da proposta, não o jogo de hoje); e o dia de cada conta com uma vaga por conta (hoje) ou uma vaga
+um (`pet.guard_rooms`); e o dia de cada conta com uma vaga por conta (hoje) ou uma vaga
 por destino (`DAY_PLAN`).
 """
 
@@ -162,26 +162,14 @@ def prizes(con: sqlite3.Connection, user_id: int, st: dict, rate: float) -> None
               f" {30 * n * pet.TRIPS['ilha'].get('capsule', 0):.0f} cápsulas; o ofício para {n * pet.TRIPS['ilha']['hours']:.0f} h por dia")
 
 
-# as sugestões #7 e #8 (23/11/2026): as doses da proposta, não o jogo de hoje. O guardião de cada destino tem um
-# elemento (a pedra das Ruínas, a maré da Ilha) e "aguenta" tanto, na unidade do dano por segundo de um morador
-# (`petarena.fighter`: o golpe vezes a cadência) numa sala de meia hora; a Trilha não tem guardião (a lore: sem perigo).
-# A luta dura de 1 a `GUARD_MAX` salas; as salas que ela come saem do fim da viagem, onde ficam os achados raros
-GUARD = {"ruinas": ("rocha", 14.0), "ilha": ("mare", 28.0)}
-GUARD_MAX = 4
-TAIL = {"ruinas": 3, "ilha": 4}  # as salas depois do guardião para quem vence numa sala a menos que a mediana (a calibragem)
-RUINS_PO = 30  # o pó das Ruínas na proposta da #8 (a defesa dá de 100 a 130 por 8 horas, em qualquer nível)
+# as sugestões #7 e #8 (23/11/2026): o guardião é o do jogo (`pet.TRIP_GUARD`, `pet.guard_rooms`); `TAIL` são as salas
+# depois dele para quem passa numa sala só
+TAIL = {k: g["tail"] for k, g in pet.TRIP_GUARD.items()}
+RUINS_PO = pet.TRIPS["ruinas"].get("po", 0)  # o pó das Ruínas (a defesa dá de 100 a 130 por 8 horas, em qualquer nível)
 # o dia de quem joga muito e de quem joga pouco: as viagens de cada destino por dia, com uma vaga por conta e com uma por
 # destino. O "hoje" é o medido (todas na Ilha)
 DAY_PLAN = {"ativo": {"hoje": {"ilha": 2}, "vagas": {"ilha": 2, "ruinas": 2, "trilha": 3}},
             "casual": {"hoje": {"ilha": 1}, "vagas": {"ilha": 1, "ruinas": 1}}}
-
-
-def guard_rooms(f: dict, key: str) -> int:
-    """As salas que o guardião de `key` segura o morador `f` (o lutador da arena)."""
-    import math
-    element, hold = GUARD[key]
-    k = {1: 1.3, -1: .75, 0: 1.0}[pet.edge(f["element"], element)]
-    return max(1, min(GUARD_MAX, math.ceil(hold / (f["dmg"] * f["rate"] * k))))
 
 
 def residents_report(con: sqlite3.Connection) -> None:
@@ -203,7 +191,7 @@ def residents_report(con: sqlite3.Connection) -> None:
         st = json.loads(r["state"])
         st.setdefault("element2", None)
         f = petarena.fighter(r, st, [], now)
-        rooms = {k: guard_rooms(f, k) for k in GUARD}
+        rooms = {k: pet.guard_rooms(r, st, k, now) for k in pet.TRIP_GUARD}
         print(f"  conta {r['user_id']:>3} {r['name']:<12} {r['element']:<7} {st.get('rarity', 'comum'):<9} nível {pet.level_of(st.get('xp', 0)):>3}"
               f"  dano/s {f['dmg'] * f['rate']:>5.1f}  força 10^{math.log10(f['hp_max'] * f['dmg'] * f['rate']):.2f}"
               f"  salas: {rooms['ruinas']}, {rooms['ilha']}  (o achado raro: Ruínas x{(TAIL['ruinas'] + 1 - rooms['ruinas']) / (TAIL['ruinas'] - 1):.2f},"

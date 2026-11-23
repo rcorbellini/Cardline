@@ -177,6 +177,18 @@ TRIP_EVENTS = {
     "disciplinado": {"trilha": None, "ruinas": None, "ilha": None},
 }
 TRIP_STAR = .25  # cada estrela a mais do morador: tanto a mais de sorte nas coisas raras (como no ofício)
+# o guardião (23/11/2026, a sugestão #7 da caixa: docs/bichinho-sugestoes/7-8-expedicoes.md): nas Ruínas, o guardião de
+# pedra, que não se mexe e segura a passagem com a carta-escudo; na Ilha, o Caranguejo das pedras, que não gosta de visita.
+# Ele segura o morador por tantas salas quanto o dano dele pede (`guard_rooms`: o lutador da arena sem equipamento, com a
+# roda dos monstrinhos), de 1 a `GUARD_MAX`. As salas da luta saem do fim, e as coisas raras ficam depois dele: `tail`
+# salas para quem passa numa sala só. Calibrado para quem leva 2 salas (a mediana dos moradores de 23/11) trazer o mesmo de
+# antes; o que passa numa traz mais, e o que leva 4, menos (nas Ruínas, não passa e volta). Ninguém se machuca. O
+# sensível dá meia-volta nele, como antes. A Trilha não tem guardião: é a viagem sem perigo
+TRIP_GUARD = {"ruinas": {"room": "guardiao", "element": "rocha", "hold": 14.0, "tail": 3, "label": "o guardião de pedra"},
+              "ilha": {"room": "caranguejos", "element": "mare", "hold": 28.0, "tail": 4, "label": "o Caranguejo das pedras"}}
+GUARD_MAX = 4
+GUARD_EDGE = {1: 1.3, -1: .75, 0: 1.0}  # a roda dos monstrinhos (a da defesa), não a da arena
+TRIP_RARE = ("rara", "capsula", "visual", "cristal", "ovo")  # o que fica depois do guardião
 BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
 BOND_K = .15  # o combo de quem tem laço sai mais forte: tanto por nível do laço
 
@@ -1344,16 +1356,36 @@ def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | N
     return base, None
 
 
+def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float) -> int | None:
+    """As salas que o guardião de `key` segura este morador: o dano por segundo dele na arena, sem equipamento (o golpe vezes
+    a cadência), com o elemento contra o do guardião. None onde não há guardião."""
+    g = TRIP_GUARD.get(key)
+    if not g:
+        return None
+    f = petarena.fighter(row, {"element2": None, **state}, [], now)
+    hit = f["dmg"] * f["rate"] * GUARD_EDGE[edge(row["element"], g["element"])]
+    return max(1, min(GUARD_MAX, math.ceil(g["hold"] / max(hit, 1e-6))))
+
+
 def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: float, why: str | None,
-              looks: tuple[str, ...] = TRIP_LOOKS, egg_ok: bool = True) -> dict:
-    """A viagem inteira, decidida na saída pela semente: o que ele acha e em que sala, as salas (o tipo e a variante) e o
-    acontecimento da personalidade. A página mostra as salas que ele já passou, e a volta entrega o que está aqui: o que a
-    trouxinha mostra é o que chega. `looks` são os visuais da viagem que a conta ainda não tem; `egg_ok`, se a reserva
-    tem vaga para um ovo."""
+              looks: tuple[str, ...] = TRIP_LOOKS, egg_ok: bool = True, fight: int | None = None) -> dict:
+    """A viagem inteira, decidida na saída pela semente: o que ele acha e em que sala, as salas (o tipo e a variante), o
+    guardião e o acontecimento da personalidade. A página mostra as salas que ele já passou, e a volta entrega o que está
+    aqui: o que a trouxinha mostra é o que chega. `looks` são os visuais da viagem que a conta ainda não tem; `egg_ok`, se a
+    reserva tem vaga para um ovo; `fight`, as salas que o guardião segura ele (`guard_rooms`; None: sem guardião)."""
     spec, plan = TRIPS[key], TRIP_ROOMS[key]
     rng = random.Random(f"{seed}:volta")
     scale = .6 if why == "sensivel" else 1.0  # o sensível volta mais cedo e traz menos
     luck = (1.5 if traits.get("curioso", 0) >= PERSONA_MIN else 1.0) * (1 + TRIP_STAR * (stars - 1))
+    guard = TRIP_GUARD.get(key) if fight and why != "sensivel" else None  # o sensível dá meia-volta nele (o acontecimento)
+    n = max(2, round(hours * HOUR / TRIP_ROOM))
+    after = 0
+    if guard:
+        fight = min(fight, GUARD_MAX)
+        g0 = max(1, n - guard["tail"] - 1)  # onde ele começa: quem passa numa sala ainda tem `tail` salas depois
+        fight = min(fight, n - g0)
+        after = n - g0 - fight
+        luck *= after / (guard["tail"] - 1)  # as salas depois dele: a sorte nas coisas raras cresce e cai com elas
     coins = round(rng.randint(*spec["coins"]) * scale * (1.3 if traits.get("arisco", 0) >= PERSONA_MIN else 1.0))
     xp = round(spec["xp"] * scale * (1.5 if traits.get("valente", 0) >= PERSONA_MIN else 1.0))
     food: Counter = Counter(rng.choice(spec["food"]) for _ in range(1 + rng.randrange(3)))
@@ -1388,9 +1420,11 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
     else:
         felt = [t for t in TRIP_EVENTS if t != "sensivel" and traits.get(t, 0) >= PERSONA_MIN]
         event = max(felt, key=lambda t: (traits[t], t)) if felt else None
+    if guard:
+        lines.append(f"passou por {guard['label']} em {fight} {'sala' if fight == 1 else 'salas'}" if after else
+                     f"não passou de {guard['label']} a tempo e voltou sem as coisas do fim")
     # as salas: a primeira fixa; na Ilha, o mar, a chegada e a ilha
     rr = random.Random(f"{seed}:salas")
-    n = max(2, round(hours * HOUR / TRIP_ROOM))
     types = [plan["first"]]
     pools = [None]
     if "sea" in plan:
@@ -1405,11 +1439,22 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
     pools += [plan["rooms"]] * (n - len(pools))
     fixed = {i for i, t in enumerate(types) if t}
     spots = land or [n - 1]
+    rare_rooms = None
+    if guard:  # as salas do guardião (todas do tipo dele), e as coisas raras só depois
+        g0 = n - after - fight
+        for i in range(g0, g0 + fight):
+            types[i] = guard["room"]
+            fixed.add(i)
+        rare_rooms = list(range(g0 + fight, n))
+        spots = rare_rooms or spots
     room_of: dict[str, int] = {}
     for f in finds:  # o cristal e o ovo têm a sala deles, na ilha
         kind = f["kind"]
         if kind in TRIP_FIND_ROOMS:
-            free = [i for i in spots if i not in fixed and i != n - 1] or [i for i in spots if i not in fixed] or spots
+            free = [i for i in spots if i not in fixed and i != n - 1] or [i for i in spots if i not in fixed]
+            if not free:  # não sobrou sala livre depois do guardião: fica numa delas, sem a sala própria
+                room_of[kind] = rr.choice(spots)
+                continue
             i = rr.choice(free)
             types[i], room_of[kind] = TRIP_FIND_ROOMS[kind], i
             fixed.add(i)
@@ -1418,6 +1463,8 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         where = TRIP_EVENTS[event][key]
         if event == "sensivel":
             event_room = n - 1
+        elif guard and where == guard["room"]:  # o acontecimento dele é com o guardião: na primeira sala da luta
+            event_room = n - after - fight
         else:
             choices = [i for i in (land or range(1, n)) if i not in fixed] or [i for i in range(1, n) if i not in fixed] or [n - 1]
             event_room = rr.choice(choices)
@@ -1430,10 +1477,11 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
             close = {types[j] for j in (i - 1, i + 1) if 0 <= j < n}
             types[i] = rr.choice([t for t in pools[i] if t not in near] or [t for t in pools[i] if t not in close] or list(pools[i]))
     for f in finds:
-        f["room"] = room_of.get(f["kind"], rr.randrange(1, n))
+        f["room"] = room_of.get(f["kind"], rr.choice(rare_rooms) if rare_rooms and f["kind"] in TRIP_RARE else rr.randrange(1, n))
     return {"coins": coins, "xp": xp, "finds": finds, "lines": lines, "train": traits.get("disciplinado", 0) >= PERSONA_MIN,
             "rooms": [{"type": t, "variant": rr.randrange(3)} for t in types],
-            "event": {"kind": event, "room": event_room} if event else None}
+            "event": {"kind": event, "room": event_room} if event else None,
+            "guard": {"room": n - after - fight, "rooms": fight, "passed": after > 0} if guard else None}
 
 
 def travelers(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
@@ -1474,7 +1522,7 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (row["user_id"],)).fetchone()[0]
     seed = secrets.randbits(31)
     plan = trip_plan(seed, key, personality(mover["seed"], st), MON_RARITIES[st.get("rarity", "comum")]["stars"], hours, why,
-                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE)
+                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now))
     st["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": seed} | plan
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), target))
     petgoals.tick(con, row, state, "expedicao", now)
@@ -1499,7 +1547,7 @@ def trip_gives(key: str) -> list[dict]:
     return out
 
 
-def _travelers_view(con: sqlite3.Connection, user_id: int) -> list[dict]:
+def _travelers_view(con: sqlite3.Connection, user_id: int, now: float) -> list[dict]:
     """Os moradores que podem ir, para escolher no cartão do mapa: o ofício que para, as estrelas e quanto cada
     expedição dura para ele (a personalidade muda: o sensível volta mais cedo, o dorminhoco e o curioso demoram). Quem
     já está viajando fica de fora."""
@@ -1511,7 +1559,8 @@ def _travelers_view(con: sqlite3.Connection, user_id: int) -> list[dict]:
         lengths = {k: trip_length(r, st, k) for k in TRIPS}
         out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.job_text(r["element"]),
                     "stars": MON_RARITIES[st.get("rarity", "comum")]["stars"],
-                    "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()}})
+                    "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()},
+                    "guard": {k: guard_rooms(r, st, k, now) for k in TRIP_GUARD}})
     return out
 
 
@@ -1594,14 +1643,20 @@ def expedition(con: sqlite3.Connection, r: sqlite3.Row, now: float) -> dict:
     span = (trip["end"] - trip["start"]) / total
     cur = min(total - 1, max(0, int((now - trip["start"]) // span)))
     event = trip.get("event") or {}
+    guard = trip.get("guard")
     rooms = [{"i": i, "type": room["type"], "variant": room["variant"],
               "finds": [{"kind": f["kind"], "key": f["key"], "n": f["n"], "label": _find_label(f)} for f in trip["finds"] if f["room"] == i],
-              "event": event.get("kind") if event.get("room") == i else None}
+              "event": event.get("kind") if event.get("room") == i else None,
+              "guard": bool(guard) and guard["room"] <= i < guard["room"] + guard["rooms"]}
              for i, room in enumerate(trip["rooms"][:cur + 1])]
     card = _card(con, r, st, now, {}, ("idle", "blink", "walk", "sleep", "happy", "attack", "eat", "watch", "sad"))
     return {"pet": {k: card[k] for k in ("id", "name", "element", "sprite", "habits")}, "to": trip["to"], "label": TRIPS[trip["to"]]["label"],
             "start": _iso(trip["start"]), "end": _iso(trip["end"]), "why": trip.get("why"), "rooms_total": total, "room": cur,
-            "room_end": _iso(min(trip["end"], trip["start"] + (cur + 1) * span)), "rooms": rooms, "back": now >= trip["end"]}
+            "room_end": _iso(min(trip["end"], trip["start"] + (cur + 1) * span)), "rooms": rooms, "back": now >= trip["end"],
+            # o guardião só aparece quando ele chega nele (a surpresa de passar ou não fica para as salas seguintes)
+            "guard": ({"label": TRIP_GUARD[trip["to"]]["label"], "room": guard["room"], "rooms": guard["rooms"],
+                       "passed": guard["passed"] if cur >= guard["room"] + guard["rooms"] - 1 else None}
+                      if guard and cur >= guard["room"] else None)}
 
 
 def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
@@ -2851,9 +2906,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["residents"] = petranch.residents_view(con, owner_id, state)
         pet["looks"] = petlook.catalog(con, owner_id, state)
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "hours": t["hours"], "rooms": round(t["hours"] * HOUR / TRIP_ROOM),
-                         "gives": trip_gives(k)} for k, t in TRIPS.items()]
+                         "gives": trip_gives(k),
+                         "guard": {"label": TRIP_GUARD[k]["label"], "element": TRIP_GUARD[k]["element"], "max": GUARD_MAX,
+                                   "tail": TRIP_GUARD[k]["tail"]} if k in TRIP_GUARD else None} for k, t in TRIPS.items()]
         pet["expeditions"] = expeditions(con, owner_id, now)  # os moradores viajando agora, um por destino (as salas que já passaram)
-        pet["travelers"] = _travelers_view(con, owner_id)  # quem do rancho pode ir (quem está viajando fica de fora)
+        pet["travelers"] = _travelers_view(con, owner_id, now)  # quem do rancho pode ir (quem está viajando fica de fora)
         # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas
         pet["bonds"] = {"partners": sorted(({"pet": int(k), "name": v["name"], "combos": v["combos"], "level": bond_level(v["combos"]),
                                              "label": bond_label(bond_level(v["combos"]))} for k, v in (state.get("bonds") or {}).items()),
