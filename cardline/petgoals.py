@@ -131,20 +131,28 @@ def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: 
             pet._event(con, row, "goal", f"Objetivo da semana: {WEEKLY[k][0].format(n=WEEKLY[k][1]).lower()}. +{WEEK_PO} de pó de forja.{extra}", now)
 
 
-def _life_done(con: sqlite3.Connection, row: sqlite3.Row, state: dict, g: dict, now: float) -> dict[str, bool]:
+def _life_progress(state: dict, g: dict, now: float) -> dict[str, tuple[int, int]]:
+    """Os marcos da vida que têm quantidade: o quanto ele tem e o quanto o marco pede (para a página mostrar o caminho)."""
     from . import pet
     lvl = pet.level_of(state["xp"])
     return {
+        "nivel60": (lvl, 60),
+        "nivel100": (lvl, 100),
+        "vitorias": (state.get("wins", 0), 50),
+        "treinos": (g["n_life"].get("treino", 0), 100),
+        "girar": (g["n_life"].get("girar", 0), LIFE_SPINS),
+        "dias": (int(pet.age_days(state, now)), 30),
+    }
+
+
+def _life_done(con: sqlite3.Connection, row: sqlite3.Row, state: dict, g: dict, now: float) -> dict[str, bool]:
+    from . import pet
+    prog = {k: v >= need for k, (v, need) in _life_progress(state, g, now).items()}
+    return prog | {
         "adulto": pet.stage_of(state["xp"])[0] in ("adulto", "veterano"),
-        "nivel60": lvl >= 60,
-        "nivel100": lvl >= 100,
         "abismo": "abismo" in state.get("found", []),
-        "vitorias": state.get("wins", 0) >= 50,
-        "treinos": g["n_life"].get("treino", 0) >= 100,
-        "girar": g["n_life"].get("girar", 0) >= LIFE_SPINS,
         "forma": bool(state.get("rare_form")),
         "covil": g["n_life"].get("covil_x", 0) >= 1,
-        "dias": pet.age_days(state, now) >= 30,
     }
 
 
@@ -172,6 +180,15 @@ def can_travel(con: sqlite3.Connection, user_id: int) -> bool:
     return bool(petranch.residents(con, user_id))
 
 
+def _life_label(k: str, text: str, g: dict, state: dict, now: float) -> str:
+    """O texto do marco; enquanto não foi alcançado, e tem quantidade, mostra o caminho: "Vencer 50 lutas na arena (ainda não, 15/50)"."""
+    prog = _life_progress(state, g, now).get(k)
+    if prog is None or k in g["life"]:
+        return text
+    have, need = prog
+    return f"{text} (ainda não, {min(have, need)}/{need})"
+
+
 def view(row: sqlite3.Row, state: dict, now: float, travel: bool = True) -> dict:
     """Os objetivos para a página: os de hoje e da semana com o progresso, e os marcos da vida."""
     g = _goals(state, now)
@@ -184,5 +201,5 @@ def view(row: sqlite3.Row, state: dict, now: float, travel: bool = True) -> dict
     return {"day": [line(DAILY, k, g["n_day"], g["paid_day"], f"{DAY_COINS} moedas") for k in day],
             "week": [line(WEEKLY, k, g["n_week"], g["paid_week"], f"{WEEK_PO} de pó") for k in week],
             "week_bonus": "uma pedra de proteção pelos três", "day_bonus": f"{DAY_BONUS} moedas pelos três",
-            "life": [{"key": k, "label": t, "done": k in g["life"]} for k, t in LIFE.items()],
+            "life": [{"key": k, "label": _life_label(k, t, g, state, now), "done": k in g["life"]} for k, t in LIFE.items()],
             "life_crystals": LIFE_CRYSTALS, "life_done": life_count(state)}

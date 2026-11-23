@@ -4079,3 +4079,15 @@ def test_the_spin_joins_the_draws_only_from_its_day_and_week(monkeypatch):
     assert not any("girar" in REAL_PICKS(uid, datetime(2026, 11, 23, 12).timestamp())[1] for uid in range(1, 60))
     assert any("girar" in REAL_PICKS(uid, datetime(2026, 11, 24 + d, 12).timestamp(), True)[0] for uid in range(1, 60) for d in range(3))
     assert any("girar" in REAL_PICKS(uid, datetime(2026, 11, 30, 12).timestamp())[1] for uid in range(1, 60))
+
+
+def test_the_life_milestones_with_a_count_show_the_way_until_done(settings, people, monkeypatch):
+    """Os marcos com quantidade mostram o caminho enquanto não saem ("Vencer 50 lutas na arena (ainda não, 15/50)"),
+    e os sem quantidade ou já alcançados ficam com o texto de sempre."""
+    st = {"xp": 0, "wins": 15, "dead": None, "born": 0, "goals": {}}
+    g = {"n_life": {"treino": 40, "girar": 21}, "life": {}}
+    assert petgoals._life_label("vitorias", "Vencer 50 lutas na arena", g, st, 0) == "Vencer 50 lutas na arena (ainda não, 15/50)"
+    assert petgoals._life_label("girar", "Girar a máquina 250 vezes", g, st, 0) == "Girar a máquina 250 vezes (ainda não, 21/250)"
+    assert petgoals._life_label("abismo", "Descobrir o Abismo", g, st, 0) == "Descobrir o Abismo"  # sem quantidade
+    g["life"]["vitorias"] = 1
+    assert petgoals._life_label("vitorias", "Vencer 50 lutas na arena", g, st, 0) == "Vencer 50 lutas na arena"  # já saiu
