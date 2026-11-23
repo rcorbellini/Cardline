@@ -3474,6 +3474,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             if arg in ("girar", "capsula"):
                 got = petranch.spin(con, row["user_id"], state, arg == "capsula", now)
+                petgoals.tick(con, row, state, "girar", now)  # o objetivo da máquina: a paga e a grátis contam igual
                 text = (f"Saiu da cápsula: {got['label']} ({got['rarity_label'].lower()})." if got["new"] else
                         f"Saiu de novo: {got['label']}, que já está no máximo e virou {got['refund']} moedas." if got.get("max") else
                         f"Saiu de novo: {got['label']}, que subiu para {'★' * got['level']}." if got.get("up") else

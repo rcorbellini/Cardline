@@ -190,7 +190,7 @@ Para não repetir:
   - o refazer grátis por temporada virou caro (17/11), e o caro perdeu a pedra, com menos pó e mais moedas (18/11);
   - a temporada de 4 semanas (o reset da defesa e a essência) saiu antes de começar (19/11): no lugar, os objetivos;
   - o marco "Vestir as seis peças" saiu da vida (23/11, sugestão do administrador): o equipamento é da conta, não do
-    bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina 10 vezes" (o contador da vida, sem sistema novo);
+    bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina 250 vezes" (o dono, 23/11: 10 era fácil demais) (o contador da vida, sem sistema novo);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);
@@ -245,7 +245,7 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   cápsula do rancho foi de 80 para 2.000 moedas (o ralo num sistema que existe: a coleção inteira no ★★★ pede ~900
   cápsulas, 1,8 milhão de moedas). **Conferir em 26/11:** o estoque das contas (`scripts/economia_bichinho.py`) e as
   cápsulas grátis guardadas (havia contas com 40 e 45 sem abrir). **Conferir em 26/11 também o giro:** os objetivos de
-  girar (dia 1, semana 5, vida 10) são o ralo de moedas; a conta do que sai do sorteio está em
+  girar (dia 1, semana 5, vida 250) são o ralo de moedas; a conta do que sai do sorteio está em
   `scripts/bichinho_objetivos.py --sorteio`, e o ovo da despedida com a troca, em `--ovo --troca seis=girar`.
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em

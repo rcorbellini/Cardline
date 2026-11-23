@@ -6,7 +6,7 @@ já morrem, o jogador já vai resetar sozinho, cada um no seu tempo"). A propost
 - **A semana** (`WEEKLY`): três objetivos maiores por semana (de segunda a domingo). Cada um paga pó de forja; os três
   juntos, uma pedra de proteção.
 - **A vida dele** (`LIFE`): dez marcos que contam a história daquele bichinho, cada um uma vez por vida, lidos do estado
-  dele (o nível, a fase, os lugares, as vitórias, o equipamento, a forma rara, o covil, os dias). Ficam marcados com a
+  dele (o nível, a fase, os lugares, as vitórias, a forma rara, o covil, os giros da máquina, os dias). Ficam marcados com a
   hora em que saíram (`state["goals"]["life"]`), e cada um soma `LIFE_CRYSTALS` cristais de memória na despedida
   (`petlegacy.farewell`). A hora é a régua para decidir quantos marcos o ovo da despedida vai pedir
   (`docs/bichinho-despedida.md`; `scripts/bichinho_objetivos.py`).
@@ -29,21 +29,27 @@ DAILY = {
     "vitoria": ("Vencer {n} luta na arena", 1),
     "pipeline": ("Terminar {n} pipeline", 1),
     "expedicao": ("Mandar {n} expedição", 1),  # 20/11/2026, a ideia do dono: só para quem tem morador no rancho
+    "girar": ("Girar a máquina {n} vez", 1),  # 23/11/2026: a cápsula paga ou a grátis, qualquer giro conta
 }
 # a expedição entra no sorteio do dia a partir daqui: antes, o sorteio é o de sempre, para os objetivos de um dia não
 # mudarem no meio dele
 TRAVEL_FROM = "2026-11-21"
+GIRO_FROM = "2026-11-24"  # o giro entra no sorteio do dia a partir daqui (mesma regra da expedição)
 WEEKLY = {
     "treino": ("Treinar {n} vezes", 20),
     "vitoria": ("Vencer {n} lutas na arena", 8),
     "covil": ("Vencer {n} graus do covil (a primeira vez na semana de cada)", 2),
     "pipeline": ("Terminar {n} pipelines", 3),
     "cuidado": ("Cuidar dele {n} vezes", 25),
+    "girar": ("Girar a máquina {n} vezes", 5),  # 23/11/2026: 5 giros são 10 mil moedas de máquina na semana
 }
+WEEK_FROM = {"girar": "2026-49"}  # o giro entra no sorteio da semana a partir da 49ª (não muda a semana que está começando)
+DAILY_FROM = {"expedicao": TRAVEL_FROM, "girar": GIRO_FROM}
 PICK = 3  # quantos por dia e por semana
 DAY_COINS, DAY_XP = 250, 10  # o prêmio de cada objetivo do dia (era 150; o dono, 19/11/2026)
 DAY_BONUS = 1_000  # as moedas a mais pelos três de hoje
 WEEK_PO, WEEK_STONE = 30, 1  # o de cada objetivo da semana, e a pedra dos três
+LIFE_SPINS = 250  # os giros da máquina que o marco "girar" pede na vida (23/11/2026, o dono: 250, não 10; trocou "Vestir as seis peças")
 LIFE = {  # os marcos da vida: o texto
     "adulto": "Chegar a adulto",
     "nivel60": "Chegar ao nível 60",
@@ -51,7 +57,7 @@ LIFE = {  # os marcos da vida: o texto
     "abismo": "Descobrir o Abismo",
     "vitorias": "Vencer 50 lutas na arena",
     "treinos": "Treinar 100 vezes",
-    "seis": "Vestir as seis peças",
+    "girar": f"Girar a máquina {LIFE_SPINS} vezes",
     "forma": "Despertar uma forma rara",
     "covil": "Vencer o grau X de um covil",
     "dias": "Viver 30 dias",
@@ -84,13 +90,16 @@ def picks(user_id: int, now: float, travel: bool = True) -> tuple[list[str], lis
     """Os objetivos de hoje e da semana da conta (os mesmos o dia todo e a semana toda). `travel`: se a conta tem morador
     no rancho (sem ele, a expedição não entra no sorteio, e o lugar dela vai para o próximo da fila)."""
     rng = random.Random(f"objetivos:{user_id}:{_day(now)}")
-    if _day(now) < TRAVEL_FROM:
-        day = rng.sample(sorted(k for k in DAILY if k != "expedicao"), PICK)
+    today = _day(now)
+    pool = [k for k in sorted(DAILY) if DAILY_FROM.get(k, "") <= today]  # o que já está no ar hoje (o resto entra depois)
+    if today < TRAVEL_FROM:
+        day = rng.sample([k for k in pool if k != "expedicao"], PICK)
     else:
-        order = sorted(DAILY)
+        order = list(pool)
         rng.shuffle(order)
         day = [k for k in order if travel or k != "expedicao"][:PICK]
-    week = random.Random(f"objetivos:{user_id}:{_week(now)}").sample(sorted(WEEKLY), PICK)
+    wk = _week(now)
+    week = random.Random(f"objetivos:{user_id}:{wk}").sample([k for k in sorted(WEEKLY) if WEEK_FROM.get(k, "") <= wk], PICK)
     return day, week
 
 
@@ -123,7 +132,7 @@ def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: 
 
 
 def _life_done(con: sqlite3.Connection, row: sqlite3.Row, state: dict, g: dict, now: float) -> dict[str, bool]:
-    from . import pet, petgear
+    from . import pet
     lvl = pet.level_of(state["xp"])
     return {
         "adulto": pet.stage_of(state["xp"])[0] in ("adulto", "veterano"),
@@ -132,7 +141,7 @@ def _life_done(con: sqlite3.Connection, row: sqlite3.Row, state: dict, g: dict, 
         "abismo": "abismo" in state.get("found", []),
         "vitorias": state.get("wins", 0) >= 50,
         "treinos": g["n_life"].get("treino", 0) >= 100,
-        "seis": len([i for i in petgear.worn(con, row["id"]) if i["kind"] in petgear.KINDS]) >= len(petgear.KINDS),
+        "girar": g["n_life"].get("girar", 0) >= LIFE_SPINS,
         "forma": bool(state.get("rare_form")),
         "covil": g["n_life"].get("covil_x", 0) >= 1,
         "dias": pet.age_days(state, now) >= 30,
@@ -153,7 +162,8 @@ def check(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
 
 
 def life_count(state: dict) -> int:
-    return len((state.get("goals") or {}).get("life") or {})
+    """Quantos marcos da vida (os de hoje, `LIFE`) ele já tem. Os que saíram e foram tirados (o "seis") não contam."""
+    return len([k for k in ((state.get("goals") or {}).get("life") or {}) if k in LIFE])
 
 
 def can_travel(con: sqlite3.Connection, user_id: int) -> bool:
@@ -175,4 +185,4 @@ def view(row: sqlite3.Row, state: dict, now: float, travel: bool = True) -> dict
             "week": [line(WEEKLY, k, g["n_week"], g["paid_week"], f"{WEEK_PO} de pó") for k in week],
             "week_bonus": "uma pedra de proteção pelos três", "day_bonus": f"{DAY_BONUS} moedas pelos três",
             "life": [{"key": k, "label": t, "done": k in g["life"]} for k, t in LIFE.items()],
-            "life_crystals": LIFE_CRYSTALS, "life_done": len(g["life"])}
+            "life_crystals": LIFE_CRYSTALS, "life_done": life_count(state)}

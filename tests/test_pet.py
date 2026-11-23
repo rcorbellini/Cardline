@@ -2751,7 +2751,7 @@ def test_the_expedition_joins_the_daily_draw_from_the_21st_for_who_has_residents
     tem morador. Antes, o sorteio é o de sempre: os objetivos de um dia não mudam no meio dele."""
     from datetime import datetime
     old = datetime(2026, 11, 20, 12).timestamp()
-    keys = sorted(k for k in petgoals.DAILY if k != "expedicao")
+    keys = sorted(k for k in petgoals.DAILY if k not in ("expedicao", "girar"))  # o giro entra só em 24/11
     for uid in range(1, 40):
         assert REAL_PICKS(uid, old)[0] == random.Random(f"objetivos:{uid}:2026-11-20").sample(keys, petgoals.PICK)
     days = [datetime(2026, 11, 21 + d, 12).timestamp() for d in range(9)]
@@ -4027,3 +4027,55 @@ def test_old_unpaid_rounds_are_pruned_and_learning_per_round_is_small(settings, 
     assert first in left and not (set(unpaid) & left) and last[0] in left  # a paga fica; as velhas sem título saem; a nova está lá
     assert last[0] > max(unpaid)  # a sorte vem do maior id: continua andando
     assert pet.ROUND_LEARN <= .05
+
+
+def test_the_capsule_machine_counts_for_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatch):
+    """Girar a máquina (23/11/2026): a grátis e a paga contam igual. O dia paga na primeira volta, a semana na quinta
+    (5 giros, 30 de pó), e a vida marca o marco "girar" no giro LIFE_SPINS (250)."""
+    from cardline import petranch
+    con, boss, *_ = people
+    monkeypatch.setattr(petranch, "roll", lambda rng, have: "cama")
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["girar"], ["girar"]))
+    mine = pet.hatch(con, boss.id, None, "Giro", now=T0)
+    patch_state(con, mine, **WELL, capsules=1, coins=petranch.PRICE * 4)
+    coins, po = state_of(con, mine)["coins"], petgear.mats(con, boss.id).get("po", 0)
+    pet.act(con, boss.id, "rancho", "capsula", now=T0 + 10)  # a grátis conta
+    assert state_of(con, mine)["coins"] == coins + petgoals.DAY_COINS  # a primeira volta já paga o do dia
+    for i in range(4):
+        pet.act(con, boss.id, "rancho", "girar", now=T0 + 20 + i)  # a paga também conta
+    assert petgear.mats(con, boss.id).get("po", 0) == po + petgoals.WEEK_PO
+    assert state_of(con, mine)["goals"]["n_week"]["girar"] == 5
+
+
+def test_the_life_milestone_girar_replaces_the_seis_and_the_old_mark_no_longer_counts(settings, people, monkeypatch):
+    """O marco "seis" saiu (ele lia a roupa, que é da conta, não do bichinho). Quem já tinha o "seis" marcado não o
+    conta mais; o "girar" marca no giro LIFE_SPINS da vida e vale cristais como os outros."""
+    from cardline import petranch
+    con, boss, *_ = people
+    monkeypatch.setattr(petranch, "roll", lambda rng, have: "cama")
+    mine = pet.hatch(con, boss.id, None, "Vida", now=T0)
+    st = state_of(con, mine)
+    st.update(capsules=petgoals.LIFE_SPINS, goals={"life": {"seis": T0}})
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), mine))
+    assert petgoals.life_count(state_of(con, mine)) == 0  # o "seis" antigo não conta
+    for i in range(petgoals.LIFE_SPINS):
+        pet.act(con, boss.id, "rancho", "capsula", now=T0 + 10 + i)
+    row, state = row_of(con, mine), state_of(con, mine)
+    petgoals.check(con, row, state, T0 + 100)
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), mine))
+    state = state_of(con, mine)
+    assert "girar" in state["goals"]["life"] and petgoals.life_count(state) == 1
+    view = petgoals.view(row_of(con, mine), state, T0 + 100)
+    assert view["life_done"] == 1 and [m["key"] for m in view["life"]] == list(petgoals.LIFE)
+
+
+def test_the_spin_joins_the_draws_only_from_its_day_and_week(monkeypatch):
+    """O giro entra no sorteio do dia a partir de 24/11 e no da semana a partir da 49ª: antes, o sorteio é o de sempre
+    (um objetivo novo não muda o que já está na lista de quem joga no meio do dia)."""
+    from datetime import datetime
+    assert not any("girar" in REAL_PICKS(uid, datetime(2026, 11, 23, 12).timestamp(), True)[0] for uid in range(1, 60))
+    assert not any("girar" in REAL_PICKS(uid, datetime(2026, 11, 23, 12).timestamp())[1] for uid in range(1, 60))
+    assert any("girar" in REAL_PICKS(uid, datetime(2026, 11, 24 + d, 12).timestamp(), True)[0] for uid in range(1, 60) for d in range(3))
+    assert any("girar" in REAL_PICKS(uid, datetime(2026, 11, 30, 12).timestamp())[1] for uid in range(1, 60))
