@@ -4612,3 +4612,24 @@ def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matche
     pet.retire(con, boss.id, now=T0 + 2)
     assert petgear.mats(con, boss.id)["cristal"] - have == preview["crystals"] and petlegacy.lineage(con, boss.id) == preview["lineage"]
     assert petlegacy.catchup_of(con, boss.id) == preview["catchup"]
+
+
+def test_the_life_marks_count_for_who_never_was_active(settings, people):
+    """O dono (23/11/2026): o marco de nível que o morador alcança subindo no rancho conta, e a despedida de quem nunca foi
+    o ativo também paga os marcos. Os dias de vida ficam parados na reserva."""
+    con, boss, *_ = people
+    active = pet.hatch(con, boss.id, None, "Ativo", now=T0)
+    patch_state(con, active, xp=pet.xp_for(150), level=150)
+    with con:
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash) SELECT user_id, 'Morador', game, run_id, element, seed + 1, born_at, state, updated_at, place, ? FROM pets WHERE id = ?",
+                          (pet._iso(T0), active))
+    res = cur.lastrowid
+    patch_state(con, res, xp=pet.xp_for(120), level=120, rarity="comum", goals={}, frozen_at=T0 + DAY, born=T0)
+    shown = next(r for r in pet.reserve(con, boss.id) if r["id"] == res)
+    marks = {m["key"] for m in shown["life"] if m["done"]}
+    assert {"adulto", "nivel60"} <= marks and "dias" not in marks  # o nível conta; a idade, parada, não
+    assert shown["leaves_marks"] == petgoals.LIFE_CRYSTALS * shown["leaves_goals"] and shown["leaves_goals"] >= 2
+    have = petgear.mats(con, boss.id).get("cristal", 0)
+    got = pet.release(con, boss.id, res, now=T0 + 40 * DAY)
+    assert got == shown["leaves"] and petgear.mats(con, boss.id)["cristal"] == have + got
+    assert state_of(con, res)["legacy"]["goals"] == shown["leaves_goals"]

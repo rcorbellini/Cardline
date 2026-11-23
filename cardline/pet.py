@@ -1658,6 +1658,7 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         top = xp_for(max(1, level_of(state["xp"]) - petranch.RES_GAP))
         gained = max(0, min(trip["xp"], top - st.get("xp", 0)))
         st["xp"] = st.get("xp", 0) + gained
+        petgoals.check(con, r, st, now)  # o morador também alcança os marcos da vida (o nível)
         lines = list(trip["lines"])
         if trip.get("train"):
             best = max(STATS, key=lambda s: (aptitude(r["seed"], st.get("rarity", "comum"))[s], s))
@@ -2314,11 +2315,12 @@ def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
     people: dict = {}
     out = []
     for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL ORDER BY id DESC", (user_id,)):
-        state = _stored(r, 0)
+        state = petgoals.preview(con, r, _stored(r, 0), time.time())  # os marcos que ele já alcançou, sem gravar
+        left = petlegacy.leaves(state, True)
         out.append(_card(con, r, state, 0, people) | {"since": r["stash"], "cards": [c["name"] for c in state.get("cards", [])],
                                                      "level": level_of(state.get("xp", 0)), "job": bool(state.get("job")),
                                                      "away": bool(state.get("trip") or state.get("arena_post")),
-                                                     "leaves": petlegacy.leaves(state, True)["crystals"],
+                                                     "leaves": left["crystals"], "leaves_marks": left["marks"], "leaves_goals": left["goals"],
                                                      "life": petgoals.life_view(state, state.get("frozen_at") or state["born"])})  # parado: a idade de quando parou
     return out
 

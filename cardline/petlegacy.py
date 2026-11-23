@@ -56,12 +56,16 @@ def lineage_of(state: dict) -> int:
 
 def leaves(state: dict, released: bool = False) -> dict:
     """O que ele deixaria se fosse para o salão agora, sem gravar nada (a prévia da despedida usa a mesma conta).
-    `released`: quem sai da reserva ou do rancho, que não deixa linhagem nem marcos (quem viveu a vida foi o ativo)."""
+    `released`: quem sai da reserva ou do rancho, que não deixa linhagem (a linhagem, a herança e a volta rápida são do
+    ativo). Os marcos da vida valem para todos: o morador que subiu de nível no rancho também os alcança (o dono,
+    23/11/2026: "mandar embora sem nunca estar ativo também deveria contar"). `marks` são os cristais dos marcos."""
     rarity = state.get("rarity", "comum")
-    if released:
-        return {"crystals": RELEASE.get(rarity, 0) + max(0, crystals_of(state) - CRYSTAL.get(rarity, 1)), "lineage": 0, "goals": 0}
     goals = petgoals.life_count(state)
-    return {"crystals": crystals_of(state) + petgoals.LIFE_CRYSTALS * goals, "lineage": lineage_of(state), "goals": goals}
+    marks = petgoals.LIFE_CRYSTALS * goals
+    if released:
+        return {"crystals": RELEASE.get(rarity, 0) + max(0, crystals_of(state) - CRYSTAL.get(rarity, 1)) + marks, "lineage": 0,
+                "goals": goals, "marks": marks}
+    return {"crystals": crystals_of(state) + marks, "lineage": lineage_of(state), "goals": goals, "marks": marks}
 
 
 def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: bool = False) -> str:
@@ -69,8 +73,8 @@ def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: b
     Uma vez só. Devolve a frase para o diário ("" se não deixou nada)."""
     if state.get("legacy"):
         return ""
-    if not released:  # os marcos da vida que saíram até o último dia contam
-        petgoals.check(con, row, state, pet._ts(None) if state.get("dead") is None else state["dead"]["at"])
+    # os marcos da vida que saíram até o último dia contam, também para quem sai da reserva (o dono, 23/11/2026)
+    petgoals.check(con, row, state, pet._ts(None) if state.get("dead") is None else state["dead"]["at"])
     left = leaves(state, released)
     n, points = left["crystals"], left["lineage"]
     state["legacy"] = {"crystals": n, "lineage": points, "goals": left["goals"], "released": released}

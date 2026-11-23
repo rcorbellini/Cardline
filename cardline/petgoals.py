@@ -144,7 +144,7 @@ def _life_progress(state: dict, g: dict, now: float) -> dict[str, tuple[int, int
         "vitorias": (state.get("wins", 0), 50),
         "treinos": (g["n_life"].get("treino", 0), 100),
         "girar": (g["n_life"].get("girar", 0), LIFE_SPINS),
-        "dias": (int(pet.age_days(state, now)), 30),
+        "dias": (int(pet.age_days(state, state.get("frozen_at") or now)), 30),  # na reserva e no rancho, a idade fica parada
     }
 
 
@@ -190,6 +190,17 @@ def _life_label(k: str, text: str, g: dict, state: dict, now: float) -> str:
         return text
     have, need = prog
     return f"{text} (ainda não, {min(have, need)}/{need})"
+
+
+def preview(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> dict:
+    """Uma cópia do estado com os marcos que ele já alcançou marcados, sem gravar nada (o painel mostra os marcos e os
+    cristais de quem está na reserva, e quem descansa só é conferido de verdade quando trabalha ou se despede)."""
+    state = json.loads(json.dumps(state))
+    g = _goals(state, now)
+    for k, done in _life_done(con, row, state, g, now).items():
+        if done:
+            g["life"].setdefault(k, now)
+    return state
 
 
 def life_view(state: dict, now: float) -> list[dict]:

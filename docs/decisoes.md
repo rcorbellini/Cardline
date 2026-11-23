@@ -3023,4 +3023,11 @@ quarta rodadas).
     fusão. Mais fica com o Diário e o Álbum.
 - **Quem já joga:** os que já estão no salão ficam como estão (a despedida é gravada uma vez). **Conferir em 30/11** o
   estoque de cristal com `scripts/bichinho_salao.py`: se crescer sem a fusão gastar, a dose é o peso do nível.
+- **Os marcos da vida valem para todos (o dono, no mesmo dia):** "se pegar lvl mínimo com ele upando no rancho deveria
+  contar sim, e mandar embora sem nunca estar ativo também deveria contar". O morador confere os marcos quando trabalha
+  e quando volta da expedição (o nível, adulto), e a despedida de quem sai da reserva paga 2 cristais por marco, como a
+  do ativo. Os dias de vida ficam parados na reserva e no rancho, então "Viver 30 dias" só anda no ativo. A linhagem, a
+  herança e a volta rápida continuam só do ativo. A lista e a confirmação mostram quantos cristais vêm dos marcos.
+  Medido na cópia do banco: a reserva de hoje, em todas as contas, deixaria 58 cristais em vez de 26 (32 dos marcos),
+  uma vez só.
 

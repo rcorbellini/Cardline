@@ -10793,18 +10793,21 @@ $('#home-bichinho').addEventListener('submit', ideaSubmit);
 // quem descansa na reserva, o novo monstrinho e o salão (dobrado, com os ovos soltos no nível 1 numa linha). Cada saída
 // diz o que deixa ("deixa 3 cristais") antes do toque; o Despedir do ativo fica no fim da linha, longe do Mudar o nome
 const petLeft = n => n ? `deixa ${plural(n, 'cristal', 'cristais')}` : 'não deixa cristais';
-const petBye = r => `<button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}">Despedir</button>`;
+const petBye = r => `<button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}" data-marks="${r.leaves_marks || 0}" data-goals="${r.leaves_goals || 0}">Despedir</button>`;
+// de onde vêm os cristais da despedida: a raridade e o nível, e os marcos da vida ("4 pelos 2 marcos da vida")
+const petLeftWhy = (n, marks, goals) => !n ? '' : !marks ? ` (pela raridade e pelo nível)` : marks === n ? ` (pelos ${plural(goals, 'marco', 'marcos')} da vida)`
+  : `: ${nint(n - marks)} pela raridade e pelo nível, ${nint(marks)} pelos ${plural(goals, 'marco', 'marcos')} da vida`;
 // os marcos da vida de cada um (o dono, 23/11/2026: "mostrar os marcos de vida deles aí na lista, como tá cada um"): o
 // número na linha, e o toque abre a lista com o caminho dos que faltam
-const petMarksBtn = (life, id) => life?.length ? `<button type="button" class="linkbtn petmarksbtn" data-pet-marks="${id}">${petIcon(null, PET_ICONS.alvo)}marcos ${nint(life.filter(m => m.done).length)}/${nint(life.length)}</button>` : '';
+const petMarksBtn = (life, id) => life?.length ? `<button type="button" class="linkbtn petmarksbtn" data-pet-marks="${id}">${petIcon(null, PET_ICONS.alvo)}marcos ${nint(life.filter(m => m.done).length)}/${nint(life.length)}${(n => n ? ` · ${plural(n, 'cristal', 'cristais')}` : '')(life.filter(m => m.done).length * (S.pet?.pet?.goals?.life_crystals || 2))}</button>` : '';
 function petMarks(id) {  // o diálogo dos marcos de um bichinho do painel (o ativo ou um da reserva)
   const p = S.pet?.pet, x = id === 'ativo' ? { name: p?.name, life: p?.goals?.life } : (S.pet?.reserve || []).find(r => String(r.id) === id);
   if (!x?.life) return;
-  const done = x.life.filter(m => m.done).length, worth = done * (p?.goals?.life_crystals || 2);
+  const each = p?.goals?.life_crystals || 2, done = x.life.filter(m => m.done).length, worth = done * each;
   $('#dlgbody').innerHTML = `<div class="editcard"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>A vida de ${esc(x.name)}</h2><p class="kvnote"><span class="num">${nint(done)} de ${nint(x.life.length)}</span> marcos.
-      ${id === 'ativo' ? (worth ? `Já valem ${plural(worth, 'cristal', 'cristais')} de memória na despedida.` : '')
-        : 'Os marcos andam e valem cristais quando ele é o ativo. Na reserva e no rancho, o tempo dele fica parado.'}</p>
+      Cada um vale ${plural(each, 'cristal', 'cristais')} de memória na despedida${worth ? `: os dele já valem ${plural(worth, 'cristal', 'cristais')}` : ''}.
+      ${id === 'ativo' ? '' : 'No rancho ele sobe de nível e alcança os marcos de nível; os dias de vida ficam parados.'}</p>
     <ul class="petmarklist">${x.life.map(m => `<li class="${m.done ? 'on' : ''}">${petIcon(null, (PET_LIFE_ICONS[m.key] || (() => PET_ICONS.alvo))())}<span>${esc(m.label)}</span>${m.done ? petIcon('feito') : ''}</li>`).join('')}</ul></div>`;
   $('#dlg').className = 'dlg narrow';
   $('#dlgbody').onclick = null;
@@ -11251,7 +11254,7 @@ async function petSwap(id) {
 }
 async function petRelease(btn) {  // a despedida de quem está na reserva: deixa só cristais, pelo que viveu
   const name = btn.dataset.name, n = +btn.dataset.leaves;
-  if (!await ask(`Despedir-se de ${name}?`, { text: `${name} vai para o salão e não volta. ${n ? `Deixa ${plural(n, 'cristal', 'cristais')} de memória.` : 'Não deixa cristais: só quem é raro ou viveu um tempo no rancho deixa.'}`, ok: `Despedir ${name}`, danger: true })) return;
+  if (!await ask(`Despedir-se de ${name}?`, { text: `${name} vai para o salão e não volta. ${n ? `Deixa ${plural(n, 'cristal', 'cristais')} de memória${petLeftWhy(n, +btn.dataset.marks, +btn.dataset.goals)}.` : 'Não deixa cristais: deixa quem é raro, quem subiu de nível ou quem tem marcos da vida.'}`, ok: `Despedir ${name}`, danger: true })) return;
   try { S.pet = await api('/api/pet/release', json({ pet_id: +btn.dataset.petRelease })); } catch (e) { notice(e.message); }
   renderPet();
 }
@@ -11639,7 +11642,7 @@ function petRename() {
 }
 async function petRetire() {  // a despedida do ativo: a confirmação diz o que ele deixa (a mesma conta do servidor)
   const name = S.pet.pet.name, F = S.pet.pet.farewell || {};
-  const left = [F.crystals && plural(F.crystals, 'cristal', 'cristais') + ' de memória', F.lineage && plural(F.lineage, 'ponto', 'pontos') + ' de linhagem'].filter(Boolean);
+  const left = [F.crystals && plural(F.crystals, 'cristal', 'cristais') + ' de memória' + petLeftWhy(F.crystals, F.marks || 0, F.goals || 0).replace(/^: (.*)$/, ' ($1)'), F.lineage && plural(F.lineage, 'ponto', 'pontos') + ' de linhagem'].filter(Boolean);
   const text = `${name} vai para o salão e não volta. ${left.length ? `Deixa ${petAnd(left)}. ` : ''}O próximo herda ${Math.round((F.heir || 0) * 100)}% das forças dele${F.catchup ? ` e ganha o dobro de experiência até o nível ${nint(F.catchup)}` : ''}.`;
   if (!await ask(`Despedir-se de ${name}?`, { text, ok: `Despedir ${name}`, danger: true })) return;
   try { S.pet = await api('/api/pet/retire', { method: 'POST' }); Object.assign(PET, { say: null, brain: null, did: null, disc: undefined, name: null }); renderPet(); }

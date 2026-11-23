@@ -26,7 +26,7 @@ import secrets
 import sqlite3
 from datetime import datetime
 
-from . import petbrain, petgear
+from . import petbrain, petgear, petgoals
 
 RARITIES = {"comum": "Comum", "incomum": "Incomum", "raro": "Raro", "epico": "Épico", "lendario": "Lendário"}
 ODDS = {"comum": .5, "incomum": .3, "raro": .14, "epico": .05, "lendario": .01}  # a chance de cada raridade na cápsula
@@ -432,6 +432,7 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
             got[k] = got.get(k, 0) + 1
         if st.get("xp", 0) < cap_xp:
             st["xp"] = min(cap_xp, st.get("xp", 0) + round(RES_XP * fed * fx["xp"]))
+        petgoals.check(con, r, st, now)  # subindo no rancho, ele também alcança os marcos da vida (o dono, 23/11/2026)
         job["at"] = now
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
     for key, n in got.items():  # o que rendeu: a conta (o pó, a pedra, os fragmentos), as moedas e a sacola do ativo
