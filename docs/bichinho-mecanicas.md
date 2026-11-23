@@ -223,6 +223,7 @@ Para não repetir:
 | O covil por dentro (a sugestão #14): se o bichinho alcança o chefão, quanto dura a luta em cada grau, o que machuca e até onde iria além do X, com o chefão onde para hoje e do lado do time | `uv run python scripts/bichinho_covil.py [--lugar pico]` |
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
+| Quem vai para o salão e por onde (solto, aposentado, morto, fundido; as rajadas de soltar), a reserva e os moradores de hoje e o que cada um deixaria ao sair, hoje e pelo que viveu (a sugestão #10) | `uv run python scripts/bichinho_salao.py [--niveis 1,10,20,50]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
