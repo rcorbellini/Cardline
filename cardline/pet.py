@@ -2795,15 +2795,29 @@ def _residents_scene(con: sqlite3.Connection, user_id: int, now: float) -> list[
     return out
 
 
+# os que se despediram sem viver (no nível 1: o ovo do gacha solto da reserva; os de antes de 23/11/2026 nem têm o
+# `released`): o salão só os conta, numa linha, para não virar uma lista de ovos (o painel Bichinhos, sugestão #10)
+_EGG = "json_extract(state, '$.dead') IS NULL AND COALESCE(json_extract(state, '$.xp'), 0) < ?"
+
+
+def hall_eggs(con: sqlite3.Connection, owner_id: int) -> int:
+    """Quantos se despediram no nível 1 (o salão mostra só a conta deles)."""
+    return con.execute(f"SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NOT NULL AND {_EGG}",
+                       (owner_id, xp_for(2))).fetchone()[0]
+
+
 def _hall(con: sqlite3.Connection, owner_id: int, now: float) -> list[dict]:
+    """O salão: os 12 últimos que viveram (os que morreram, os que se despediram e os moradores que saíram), sem os ovos."""
     people: dict = {}
     out = []
-    for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 12", (owner_id,)):
+    for r in con.execute(f"SELECT * FROM pets WHERE user_id = ? AND retired_at IS NOT NULL AND NOT ({_EGG}) ORDER BY id DESC LIMIT 12",
+                         (owner_id, xp_for(2))):
         state = _stored(r, now)
         dead = state["dead"]
         out.append(_card(con, r, state, 0, people) | {
             "retired_at": r["retired_at"], "born_at": r["born_at"], "days": age_days(state, now) if dead else None,
             "legacy": state.get("legacy"), "fused": bool(state.get("fused_into")), "plus": state.get("plus", 0),
+            "released": bool(state.get("released")), "level": level_of(state.get("xp", 0)),
             "dead": {"cause": dead["cause"], "label": CAUSES[dead["cause"]]} if dead else None})
     return out
 
@@ -2904,7 +2918,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 _bury(con, row, state)
         row = None
     hall = _hall(con, owner_id, now)
+    gone = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NOT NULL", (owner_id,)).fetchone()[0]
     gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX,
+             "hall_total": gone, "hall_eggs": hall_eggs(con, owner_id),  # o salão inteiro e os ovos que ele só conta
              "legacy": petlegacy.view(con, owner_id), "dex": petdex.view(con, viewer)} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)

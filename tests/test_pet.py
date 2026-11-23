@@ -4466,6 +4466,9 @@ def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matche
     got = sum(pet.release(con, boss.id, eggs[n], now=T0 + 1) for n in ("Ovo", "Raro", "Velho"))
     assert got == sum(shown.values()) and petgear.mats(con, boss.id).get("cristal", 0) == before + got
     assert petlegacy.last_gone(con, boss.id) is None and petlegacy.lineage(con, boss.id) == 0  # a vida que conta é a do ativo
+    # o salão do painel Bichinhos: os ovos do nível 1 viram uma conta, e o morador que viveu fica na lista
+    view = pet.view(con, boss.id, boss, now=T0 + 2)
+    assert [h["name"] for h in view["hall"]] == ["Velho"] and view["hall"][0]["released"] and view["hall_eggs"] == 2 and view["hall_total"] == 3
     # a prévia do ativo é o que a despedida grava
     preview = pet.view(con, boss.id, boss, now=T0 + 2)["pet"]["farewell"]
     have = petgear.mats(con, boss.id).get("cristal", 0)

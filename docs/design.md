@@ -1835,9 +1835,31 @@ aqui fica a história de cada tela.
   A pessoa não escolhe as cartas (pedido do dono): elas aparecem na revelação ("Nasceu de Mulan e Elsa"). A revelação (`petReveal`) é o canvas do visor: o ovo balança três vezes,
   racha, o clarão vem na cor da raridade (a cor é mídia aqui, como a cena) e ele aparece com as faíscas; o título diz o
   nome, a raridade e as estrelas. Na página, a raridade tem a cor dela (veja "A raridade com cara própria").
-- **A aba Reserva** (`petGachaHtml`): **Derivar um monstrinho** (a ação principal da aba) e a lista da reserva, cada um
-  com **Trazer** (`ghost`) e **Soltar** (texto, com confirmação). Sem bichinho no rancho, a mesma tela aparece no lugar
-  do ovo.
+- **O painel Bichinhos** (`petBichosHtml`, 23/11/2026, sugestão #10 da caixa: "soltar e aposentar levam ao mesmo
+  salão, e a página não diz o que cada um deixa"): a gestão que morava em quatro lugares (Mais → Reserva, o rodapé do
+  Diário, Mais → Salão e os Moradores) virou um painel só no Rancho (Lugares → Mapa → Rancho, embaixo dos Itens do
+  rancho). Uma linha de contas em cima ("1 ativo · 5 trabalhando · 3 descansando · 69 no salão") e os grupos na ordem da
+  vida, cada um com o título em versalete (`kvHead`), para quem é quem se ler de relance:
+  - **Ativo:** o nome, o nível e o elemento, **Mudar o nome** (texto, embaixo do nome) e **Despedir** (texto vermelho)
+    no fim da linha. A ação mais cara do jogo fica longe do Mudar o nome, e no celular a linha do ativo não quebra
+    (`.petwho`); a confirmação diz o que ele deixa (cristais, linhagem, herança, volta rápida).
+  - **Trabalhando** ("5 de 5"): os moradores com o ofício, o nível e "deixa N cristais"; **Tirar** (`ghost`) e
+    **Despedir**. Quem viaja ou está na Arena mostra onde está e **Ver a viagem** ou **Ver a arena**, sem despedir.
+  - **Descansando na reserva:** o nível, o corpo, o elemento e o que deixa, com o cristal (`.petleaves`): "deixa 1
+    cristal" ou "não deixa cristais"; **Trazer** e **Pôr para morar** (`ghost`, quando há vaga) e **Despedir**. Com mais
+    de cinco, os de baixo dobram em "Mais N na reserva".
+  - **Novo monstrinho** ("8 de 12 na reserva": os moradores também ocupam a reserva): **Derivar um monstrinho**, a ação
+    principal do painel.
+  - **Salão:** os cristais no chip, a conta ("4 viveram · 65 saíram no nível 1"), **Fundir dois bichinhos** à vista e o
+    resto dobrado em "Ver o salão e a herança" (a linhagem, a herança, a volta rápida e os 12 últimos que viveram). Quem
+    se despediu no nível 1 sem morrer (o ovo do gacha) não vira linha: o servidor só conta (`pet.hall_eggs`), e a lista
+    termina em "e mais N que saíram no nível 1, sem viver", para o salão não virar uma lista de ovos.
+  - Um **Como funciona** no fim, com a regra da reserva, dos moradores, da despedida, da herança e da fusão.
+
+  Mais ficou com Diário e Álbum. Os `?aba=reserva`, `?aba=salao` (e `?aba=bichinhos`) dos avisos abrem o Rancho no mapa
+  do vale e rolam até o painel (`petRanchOpen`). Sem bichinho ativo, o painel aparece no lugar do ovo (sem o grupo
+  Ativo); sem reserva nem pipeline, o ovo do rancho vem antes e o painel só mostra o salão. No perfil de outra pessoa
+  continua só o salão (`petHallHtml`), sem ações.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, numa pílula na cor da raridade (`petRarChip`), junto do gosto.
@@ -2034,7 +2056,7 @@ aqui fica a história de cada tela.
     o nome, uma frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira
     exercita). A comida mostra seis e dobra o resto em "Mais N comidas". Embaixo do card, as últimas linhas do diário.
   - **Lugares, Ficha e Mais** têm sub-abas (`PET_SUBS`, a linha `.seg` embaixo do card): Mapa, Defesa e Turma; Resumo,
-    Talentos, Itens e Laços; Diário e Reserva. Cada uma mostra só o seu pedaço.
+    Talentos, Itens e Laços; Diário e Álbum (a Reserva e o Salão foram para o painel Bichinhos do Rancho). Cada uma mostra só o seu pedaço.
   - **O toque na cena** também escolhe: no seu bichinho, Cuidar; no chefão de evento, o Mapa (com ele em cima); no
     caminho dos monstrinhos, a Defesa; em outro bichinho, o card dele (abaixo). O `?aba=` dos avisos abre o pedaço certo
     (`PET_ABA`, com os nomes de antes).

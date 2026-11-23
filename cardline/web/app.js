@@ -1075,18 +1075,24 @@ function renderRankings() {
 // Mais. O que aparece embaixo é o do botão escolhido, e as sub-abas dele (`PET_SUBS`) separam o que antes rolava junto
 const PET_MODES = { cuidar: 'Cuidar', treino: 'Treinar', lugares: 'Lugares', ficha: 'Ficha', mais: 'Mais' };
 const PET_SUBS = { lugares: { mapa: 'Mapa', defesa: 'Defesa', chefao: 'Covil', turma: 'Turma' }, ficha: { resumo: 'Resumo', talentos: 'Talentos', itens: 'Itens', lacos: 'Laços' },
-  mais: { diario: 'Diário', reserva: 'Reserva', album: 'Álbum', salao: 'Salão' } };  // a Reserva separada (17/11/2026): o álbum e o salão têm a aba deles
-const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['mais', 'reserva'], diario: ['mais', 'diario'], album: ['mais', 'album'], salao: ['mais', 'salao'], cuidar: ['cuidar'],
+  mais: { diario: 'Diário', album: 'Álbum' } };  // a Reserva e o Salão foram para o painel Bichinhos do Rancho (sugestão #10, 23/11/2026)
+// o `?aba=` dos avisos; reserva, salão e bichinhos abrem o painel Bichinhos no Rancho (`PET_RANCH_ABA`, em `petRanchOpen`)
+const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['lugares', 'mapa'], diario: ['mais', 'diario'], album: ['mais', 'album'], salao: ['lugares', 'mapa'], bichinhos: ['lugares', 'mapa'], cuidar: ['cuidar'],
   mapa: ['lugares', 'mapa'], defesa: ['lugares', 'defesa'], chefao: ['lugares', 'chefao'], turma: ['lugares', 'turma'], talentos: ['ficha', 'talentos'], itens: ['ficha', 'itens'], lacos: ['ficha', 'lacos'] };  // o ?aba= dos avisos
 let petTab = store.get('pettab', 'cuidar');
 const petSub = Object.assign({ lugares: 'mapa', ficha: 'resumo', mais: 'diario' }, store.get('petsub', {}));
 if (PET_ABA[petTab] && !(petTab in PET_MODES)) [petTab, petSub[PET_ABA[petTab][0]]] = PET_ABA[petTab];  // os nomes de antes (reserva, diário)
 if (!(petTab in PET_MODES)) petTab = 'cuidar';
+for (const m in PET_SUBS) if (!PET_SUBS[m][petSub[m]]) petSub[m] = Object.keys(PET_SUBS[m])[0];  // a sub-aba guardada que não existe mais (a Reserva, o Salão)
+const PET_RANCH_ABA = new Set(['reserva', 'salao', 'bichinhos']);
 function petGo(mode, sub) {  // escolhe o que aparece embaixo da cena (e a sub-aba dele)
   petTab = mode;
   if (sub && PET_SUBS[mode]?.[sub]) petSub[mode] = sub;
   store.set('pettab', petTab); store.set('petsub', petSub);
   if (mode === 'cuidar' && !PET.menu) PET.menu = 'comer';
+}
+function petRanchOpen() {  // o painel Bichinhos: o Rancho escolhido no mapa do vale, e a página rola até ele depois de desenhar
+  Object.assign(PET, { mapView: 'vale', mapPick: 'rancho', mapChip: null, wantBichos: true });
 }
 S.pet = null; S.ranch = null;
 // `say`, `pose` e `brain` são o que o último cuidado respondeu (valem por um tempo); `disc` e `name`, a escolha de quem
@@ -10228,7 +10234,7 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
     ${petMapCardHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${view === 'fronteira' ? 'Além do vale: os lugares abrem com o nível dele, cada um com os monstrinhos e o chefão dele. A defesa de lá é mais forte e rende mais, e a primeira ida é uma descoberta.'
       : 'Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições: um morador do rancho vai sozinho, por horas, e o seu continua aqui. Tocar no destino de quem está viajando mostra a viagem na cena.'}</p></details></section>
-    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) + petResidentsHtml(p) + ideasHtml() : ''}${p.trip ? petTripsHtml(p) : ''}`;
+    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) + petBichosHtml(S.pet) + ideasHtml() : ''}${p.trip ? petTripsHtml(p) : ''}`;
 }
 // -- a caixa de sugestões do rancho (ideas.py): quem joga manda uma ideia, diz gostei ou não gostei, e vê a decisão da equipe.
 // O rascunho (o texto e as respostas do administrador) fica aqui: a página do bichinho é redesenhada a cada volta dele.
@@ -10321,22 +10327,71 @@ function ideaSubmit(ev) {  // o envio da sugestão e a decisão da equipe (sem r
 }
 $('#home-bichinho').addEventListener('input', ideaInput);
 $('#home-bichinho').addEventListener('submit', ideaSubmit);
-function petResidentsHtml(p) {  // os moradores do rancho: os da reserva que trabalham no ofício do elemento, sem envelhecer
-  const R = p.residents;
-  if (!R) return '';
-  const rows = R.list.map(x => `<li><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
-      ${x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>` : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : `<small>${petSpans([esc(x.job)])}</small>`}<small>${petSpans([`nível ${nint(x.level)}`])}</small></span></span>
-    <span class="rowacts">${x.trip ? `<button type="button" class="btn ghost small" data-pet-tripopen="${esc(x.trip.to)}">Ver a viagem</button>`
-      : x.arena ? '<button type="button" class="btn ghost small" data-pet-arenaopen>Ver a arena</button>'  // na Arena, como o viajante: o "Trazer de volta" fica no cartão da Arena
-      : `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>`}</span></li>`).join('');
-  const free = R.list.length < R.room ? R.free : [];
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Moradores</h3><span class="kindchip">${nint(R.list.length)} de ${nint(R.room)}</span></div>
-    ${rows ? `<ul class="slist listrows petreserve">${rows}</ul>` : '<p class="kvnote">Ninguém mora no rancho ainda.</p>'}
-    ${free.length ? `${kvHead('Da reserva')}<ul class="petshoplist">${free.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${esc(x.job)}</small></span>
-      <button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${x.id}">Pôr para morar</button></li>`).join('')}</ul>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Até ${nint(R.room)} monstrinhos da reserva moram no rancho (o rancho com mais lugares abre mais, até ${nint(R.max)}). Lá os dias não contam: eles não envelhecem.
-      Cada um trabalha no ofício do elemento (a Brasa forja pó, a Maré pesca, a Folha cuida da horta, o Raio faz moedas, a Sombra garimpa fragmentos, a Rocha tira pó e, às vezes, uma pedra de proteção) e come uma comida da sacola por dia: sem comida, para.
-      Eles ganham ${nint(R.xp_day)} de experiência por dia, até o nível ${nint(R.cap)} (10 abaixo de ${esc(p.name)}). Os itens do rancho ajudam: a cama faz trabalhar mais depressa, o comedouro faz comer menos, o boneco de treino e os brinquedos dão mais experiência, e o item de um elemento faz o morador dele render mais.</p></details></section>`;
+// o painel Bichinhos (sugestão #10, 23/11/2026): a gestão que morava em quatro lugares (Mais → Reserva, o rodapé do Diário,
+// Mais → Salão e os Moradores) num painel só no Rancho. Quem é quem em grupos, na ordem da vida: o ativo, quem trabalha,
+// quem descansa na reserva, o novo monstrinho e o salão (dobrado, com os ovos soltos no nível 1 numa linha). Cada saída
+// diz o que deixa ("deixa 3 cristais") antes do toque; o Despedir do ativo fica no fim da linha, longe do Mudar o nome
+const petLeft = n => n ? `deixa ${plural(n, 'cristal', 'cristais')}` : 'não deixa cristais';
+const petBye = r => `<button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}">Despedir</button>`;
+const petAway = x => x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>`
+  : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : '';
+function petBichosHtml(d, { derive = true } = {}) {
+  const p = d.pet, R = p?.residents, reserve = d.reserve || [], pulls = d.pulls || [], L = d.legacy;
+  const byId = new Map(reserve.map(r => [r.id, r])), free = new Set(R && R.list.length < R.room ? R.free.map(x => x.id) : []);
+  const row = (x, body, acts) => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo">${body}</span></span><span class="rowacts">${acts}</span></li>`;
+  const title = x => `<span class="rtitle"><b>${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}</b>${x.stars ? petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`) : ''}</span>`;
+  // o ativo: o Mudar o nome embaixo do nome, o Despedir no fim da linha (a ação mais cara do jogo, separada)
+  const active = p ? `${kvHead('Ativo')}<ul class="slist listrows petreserve petwho">${row(p, `${title(p)}
+      <small>${petSpans([`nível ${nint(p.level?.n || 1)}`, p.stage_label, petElement(p)])}</small>
+      <small><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button></small>`,
+    '<button type="button" class="linkbtn danger" data-pet-retire>Despedir</button>')}</ul>` : '';
+  // quem trabalha: os moradores (com o ativo, a lista do servidor; sem ele, os da reserva que têm ofício)
+  const workers = R ? R.list.map(x => ({ ...byId.get(x.id), ...x })) : reserve.filter(r => r.job);
+  const work = workers.map(x => row(x, `${title(x)}
+      ${petAway(x) || `<small>${petSpans([x.job === true ? 'morador' : x.job || 'morador'])}</small>`}
+      <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [petLeft(x.leaves)])])}</small>`,
+    x.trip ? `<button type="button" class="btn ghost small" data-pet-tripopen="${esc(x.trip.to)}">Ver a viagem</button>`
+      : x.arena ? '<button type="button" class="btn ghost small" data-pet-arenaopen>Ver a arena</button>'  // o "Trazer de volta" fica no cartão da Arena
+      : x.away ? '' : `${R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}${x.leaves != null ? petBye(x) : ''}`)).join('');
+  // quem descansa na reserva: trazer (vira o ativo), pôr para morar ou despedir; com muitos, os de baixo dobram
+  const resting = reserve.filter(r => !r.job), FEW = 4;
+  const rest = resting.map(r => row(r, `${title(r)}
+      <small>${petSpans([`nível ${nint(r.level || 1)}`, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
+      <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>`,
+    r.away ? '' : `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Pôr para morar</button>` : ''}${petBye(r)}`));
+  const full = reserve.length >= d.reserve_max;
+  const eggs = d.hall_eggs || 0, lived = Math.max(d.hall.length, (d.hall_total || 0) - eggs), gone = lived + eggs;
+  const left = h => h.fused ? 'virou fusão' : h.legacy?.crystals ? `deixou ${plural(h.legacy.crystals, 'cristal', 'cristais')}` : '';
+  const pct = v => `${Math.round(v * 100)}%`;
+  const sum = [p && '1 ativo', workers.length && `${nint(workers.length)} trabalhando`, resting.length && `${nint(resting.length)} descansando`, gone && `${nint(gone)} no salão`].filter(Boolean);
+  const chip = (a, b) => `<span class="kindchip num">${a}${b != null ? ` de ${b}` : ''}</span>`;
+  return `<section class="panel tradegroup petpane petbichos" id="pet-bichos"><div class="blockhead"><h3>Bichinhos</h3></div>
+    ${sum.length ? `<p class="kvnote petcommon">${petSpans(sum)}</p>` : ''}
+    ${active}
+    ${R || workers.length ? `${kvHead('Trabalhando', R ? chip(nint(R.list.length), nint(R.room)) : '')}${work ? `<ul class="slist listrows petreserve">${work}</ul>` : '<p class="kvnote">Ninguém mora no rancho ainda: ponha um da reserva para trabalhar.</p>'}` : ''}
+    ${kvHead('Descansando na reserva', resting.length ? chip(nint(resting.length)) : '')}
+    ${rest.length ? `<ul class="slist listrows petreserve">${rest.slice(0, resting.length > FEW + 1 ? FEW : FEW + 1).join('')}</ul>
+      ${resting.length > FEW + 1 ? `<details class="petmore"><summary>Mais ${nint(resting.length - FEW)} na reserva</summary><ul class="slist listrows petreserve">${rest.slice(FEW).join('')}</ul></details>` : ''}`
+      : '<p class="kvnote">Ninguém descansando. O monstrinho novo de uma pipeline chega aqui.</p>'}
+    ${derive ? `${kvHead('Novo monstrinho', `<span class="kindchip num">${nint(reserve.length)} de ${nint(d.reserve_max)} na reserva</span>`)}
+      <p class="kvnote">Cada pipeline de abertura ou de cadastro vira um monstrinho uma vez, e ele vem descansar na reserva (quem trabalha no rancho também ocupa um lugar dela).${pulls.length ? ` ${plural(pulls.length, 'pipeline pronta', 'pipelines prontas')} para usar.` : ''}</p>
+      <div class="petacts"><button type="button" class="btn" data-pet-derive${pulls.length && !(p && full) ? '' : ' disabled'}>Derivar um monstrinho</button></div>
+      ${p && full ? '<p class="kvnote">A reserva está cheia: despeça-se de um para derivar outro.</p>' : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}` : ''}
+    ${gone || L?.crystals ? `${kvHead('Salão', L ? `<span class="kindchip">${plural(L.crystals, 'cristal', 'cristais')}</span>` : '')}
+      <p class="kvnote">${gone ? `${petSpans([plural(lived, 'viveu', 'viveram'), ...(eggs ? [`${nint(eggs)} ${eggs === 1 ? 'saiu' : 'saíram'} no nível 1`] : [])])}.` : 'Ninguém no salão ainda.'}</p>
+      ${L?.pool.length >= 2 ? '<div class="petacts"><button type="button" class="btn ghost small" data-pet-fuse>Fundir dois bichinhos</button></div>' : ''}
+      <details class="petmore"><summary>Ver o salão e a herança</summary>
+        ${L ? `<dl class="kv">${kv('Linhagem', `${nint(L.lineage)} de ${nint(L.lineage_max)} · +${pct(L.lineage * L.lineage_k)} nas forças de quem nasce`)}
+          ${kv('Herança', `${pct(L.heir)} das forças do último que se foi`)}${L.catchup ? kv('Volta rápida', `o dobro de experiência até o nível ${nint(L.catchup)}`) : ''}</dl>` : ''}
+        ${d.hall.length ? `<ul class="slist listrows">${d.hall.map(h => `<li class="${petRar(h.rarity)}"><span class="runrow petrow still">${petImg(h.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(h.name)}${h.plus ? ` +${nint(h.plus)}` : ''}</b></span>
+          <small>${petSpans([...petLine(h), petFate(h), left(h)].filter(Boolean))}</small></span></span></li>`).join('')}</ul>` : ''}
+        ${lived > d.hall.length || eggs ? `<p class="kvnote">${petSpans([...(lived > d.hall.length ? [`e mais ${nint(lived - d.hall.length)} de antes`] : []), ...(eggs ? [`e mais ${nint(eggs)} que ${eggs === 1 ? 'saiu' : 'saíram'} no nível 1, sem viver`] : [])])}.</p>` : ''}
+      </details>` : ''}
+    <details class="petmore pethow"><summary>Como funciona</summary>
+      <p class="kvnote">O ativo é o que vive: come, treina, defende e envelhece. Na reserva o tempo não passa (não come, não cresce, não envelhece); trazer um de lá guarda o ativo no lugar dele.${R ? ` Até ${nint(R.room)} da reserva moram no rancho (o rancho com mais lugares abre mais, até ${nint(R.max)}) e trabalham no ofício do elemento (a Brasa forja pó, a Maré pesca, a Folha cuida da horta, o Raio faz moedas, a Sombra garimpa fragmentos, a Rocha tira pó e, às vezes, uma pedra de proteção), comendo uma comida da sacola por dia: sem comida, param. Eles não envelhecem e ganham ${nint(R.xp_day)} de experiência por dia, até o nível ${nint(R.cap)} (10 abaixo de ${esc(p.name)}). Os itens do rancho ajudam: a cama faz trabalhar mais depressa, o comedouro faz comer menos, o boneco de treino e os brinquedos dão mais experiência, e o item de um elemento faz o morador dele render mais.` : ''}</p>
+      <p class="kvnote">Despedir manda para o salão, e ele não volta. O ativo deixa cristais de memória pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu, pontos de linhagem, a herança das forças e a volta rápida para o próximo. Quem sai da reserva ou do trabalho deixa só cristais: do raro para cima e o que o nível somou acima do 1.</p>
+      ${L ? `<p class="kvnote">Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%). O bichinho novo ganha o dobro de experiência até 70% do nível do último que se foi, e até 85% se ele cumpriu todos os marcos da vida.</p>
+      <p class="kvnote">A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e a fusão gasta ${nint(L.fuse_k)} cristais por estrela dos dois. Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p>` : ''}</details></section>`;
 }
 function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto), o que tudo junto faz por ele, a máquina e os guardados
   const r = p.ranch;
@@ -10623,8 +10678,7 @@ function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas li
   if (few) return rows ? `<section class="panel tradegroup petpane"><div class="blockhead"><h3>O que aconteceu</h3>${all.length > few
       ? '<button type="button" class="linkbtn" data-pettab="mais" data-petsub="diario">Ver o diário</button>' : ''}</div><ul class="petdiary">${rows}</ul></section>` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Diário</h3></div>
-    ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as viagens, as visitas e as lutas.</p>'}</section>
-    <p class="petfoot"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button><button type="button" class="linkbtn danger" data-pet-retire>Despedir</button></p>`;
+    ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as viagens, as visitas e as lutas.</p>'}</section>`;
 }
 // -- o gacha: uma pipeline de abertura ou de cadastro vira um monstrinho. Escolhem-se de 1 a 3 cartas dela: elas decidem
 //    qual monstrinho sai (as mesmas cartas dão o mesmo em qualquer conta); as que ficam de fora puxam a raridade e o
@@ -10638,26 +10692,7 @@ const petRar = r => petRarKey(r) === 'comum' ? '' : ` prar prar-${petRarKey(r)}`
 const petRarChip = (r, label) => label ? `<span class="rarchip prar-${petRarKey(r)}">${esc(label)}</span>` : '';
 const PET_RARITY_GLOW = { comum: '#f4f4f4', incomum: '#7cd67c', raro: '#6aaaf0', epico: '#c07af0', lendario: '#f6c64a' };
 const petPct = v => v >= .1 ? `${Math.round(v * 100)}%` : v >= .001 ? `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : v > 0 ? 'menos de 0,1%' : '0%';
-function petReserveRows(d, own = true) {  // os monstrinhos da reserva: trazer para o rancho ou soltar
-  return (d.reserve || []).map(r => `<li class="${petRar(r.rarity)}"><span class="runrow petrow still">${petImg(r.sprite)}<span class="rinfo">
-      <span class="rtitle"><b>${esc(r.name)}</b>${petRarChip(r.rarity, `${r.rarity_label} ${PET_STARS(r.stars)}`)}</span>
-      <small>${petSpans([r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
-      ${r.cards?.length ? `<small class="petblock">de ${esc(petAnd(r.cards))}</small>` : ''}</span></span>
-    <span class="rowacts">${own ? `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>
-      <button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}">Despedir</button>` : ''}</span></li>`).join('');
-}
 const petEmptyHtml = (title, text) => `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${esc(title)}</h3></div><p class="kvnote">${esc(text)}</p></section>`;
-function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que estão guardados
-  const pulls = d.pulls || [], reserve = d.reserve || [], full = d.pet && reserve.length >= d.reserve_max;
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Novo monstrinho</h3><span class="kindchip">${plural(pulls.length, 'pipeline', 'pipelines')}</span></div>
-      <p class="kvnote petcommon">Cada pipeline de abertura ou de cadastro vira um monstrinho uma vez. O cardline escolhe as cartas mais marcantes dela (de uma a três, conforme o tamanho), e elas decidem o monstrinho: as mesmas cartas dão sempre o mesmo, em qualquer conta.
-        As que ficam de fora puxam a raridade: uma carta escaneada sozinha sai comum. A carta que virou monstrinho não volta a ser escolhida.</p>
-      <div class="petacts"><button type="button" class="btn" data-pet-derive${pulls.length && !full ? '' : ' disabled'}>Derivar um monstrinho</button></div>
-      ${full ? `<p class="kvnote">A reserva está cheia: despeça-se de um para derivar outro.</p>` : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}</section>
-    <section class="panel tradegroup petpane"><div class="blockhead"><h3>Reserva</h3><span class="kindchip">${nint(reserve.length)} de ${nint(d.reserve_max)}</span></div>
-      ${reserve.length ? `<ul class="slist listrows petreserve">${petReserveRows(d)}</ul>` : '<p class="kvnote">Ninguém na reserva.</p>'}
-      <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Na reserva o tempo não passa: ele não come, não cresce e não envelhece. Só o do rancho vive, defende e treina; trazer um da reserva guarda o atual no lugar dele.</p></details></section>`;
-}
 async function petDerive() {  // o diálogo do gacha: a pipeline (o cardline escolhe as cartas dela), o nome e a revelação
   const d = S.pet, G = { run: null, error: '', busy: false, name: '' };
   const chances = r => `${r.odds.filter(o => o.chance > 0).map(o => `${o.label} ${petPct(o.chance)}`).join(' · ')} · Brilhante ${petPct(r.shiny)}`;
@@ -10743,7 +10778,7 @@ async function petRelease(btn) {  // a despedida de quem está na reserva: deixa
 }
 
 function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, trazer da reserva ou, sem nada, o ovo do rancho
-  if ((d.pulls || []).length || (d.reserve || []).length) return petGachaHtml(d) + petHallHtml(d);
+  if ((d.pulls || []).length || (d.reserve || []).length) return petBichosHtml(d);  // o painel do rancho, sem o ativo
   PET.disc = null;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ovo do rancho</h3></div>
       <p class="kvnote petcommon">Sem pipeline ainda: o ovo do rancho dá um monstrinho comum, sem elemento. Com uma abertura ou um cadastro, você escolhe as cartas e a raridade pode subir.</p></section>
@@ -10751,7 +10786,7 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
       <div class="pethatchrow"><input id="pet-name" maxlength="${d.name_max}" required autocomplete="off" value="${esc(d.egg.suggest || '')}">
         <button class="btn">Chocar o ovo</button></div>
       <p class="error" id="pet-error" role="alert" hidden></p></form>
-    ${petHallHtml(d)}`;
+    ${d.hall.length || d.hall_eggs || d.legacy?.crystals ? petBichosHtml(d, { derive: false }) : ''}`;
 }
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
   <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div>
@@ -10792,6 +10827,7 @@ function renderPet() {
     if (d.mine) { if (patch(pane, petHatchHtml(d)) && PET.name != null) $('#pet-name').value = PET.name; }  // o nome que a pessoa já digitou fica
     else patch(pane, petHallHtml(d));
     petAnimate();
+    petBichosScroll();
     return;
   }
   const p = d.pet;
@@ -10818,14 +10854,20 @@ function renderPet() {
     Object.entries(subs).map(([k, t]) => `<button type="button" data-petsub="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? '' : (petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
-    : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) : sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.'))
-      : sub === 'salao' ? petHallHtml(d) || petEmptyHtml('Salão', 'Ninguém no salão ainda: aqui ficam os que morreram e os que se despediram.') : petDiaryHtml(d))
+    : petTab === 'mais' ? (sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.')) : petDiaryHtml(d))
     : petGoalsHtml(p) + petDiaryHtml(d, 6)));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petMapDraw();
   petAnimate();
   petArenaLive();
   petArenaStill();
+  petBichosScroll();
+}
+function petBichosScroll() {  // o link de um aviso (?aba=reserva, salao) pediu o painel Bichinhos: rola até ele quando ele aparece
+  const el = PET.wantBichos && $('#pet-bichos');
+  if (!el) return;
+  PET.wantBichos = false;
+  requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' }));
 }
 
 function petSay(r) {  // a resposta dele vira a frase, a pose e o efeito da cena por uns segundos
@@ -23092,6 +23134,7 @@ function applyUrl() {
       homeTab = 'bichinho'; PET.wantFight = +p?.get('luta') || null;
       const aba = PET_ABA[p?.get('aba')];
       if (aba) petGo(...aba);
+      if (PET_RANCH_ABA.has(p?.get('aba'))) petRanchOpen();
     }
   }
   if (!p) return;

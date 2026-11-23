@@ -51,7 +51,8 @@ lugar para o próximo problema aparecer.
    muro.
 7. **Ir embora:** de velhice (de 45 a 80 dias), de doença ou pela despedida (o botão Despedir, no ativo e em quem está na
    reserva, desde 23/11, a sugestão #10). A herança (o cristal, a linhagem, a volta rápida e a fusão) ajuda o próximo
-   bichinho; quem sai da reserva deixa só cristais, pelo que viveu (`petlegacy.leaves`).
+   bichinho; quem sai da reserva deixa só cristais, pelo que viveu (`petlegacy.leaves`). A tela de tudo isso é o painel
+   Bichinhos do Rancho (o ativo, quem trabalha, quem descansa, o derivar, o salão e a fusão; `petBichosHtml`).
 
 **Os arcos de tempo** que dão ritmo ao ciclo:
 - **De 3 em 3 horas:** o clima de cada lugar.
