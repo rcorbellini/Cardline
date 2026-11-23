@@ -2631,6 +2631,10 @@ a.petround { text-decoration: none; }
 .petbossline::before { left: 33.3%; }
 .petbossline::after { left: 66.6%; }
 .petevent .kvnote { flex: 1; min-width: 0; margin: 0; }
+/* a Rainha das Doze: a miniatura no cartão do chefão (64×32 em 2 vezes) e o retrato no covil (96×44 em 3 vezes), no pixel inteiro */
+.petevent .petqueenimg { width: 128px; height: 64px; flex: none; }
+.petqueenportrait { display: block; width: 288px; height: 132px; margin: 6px auto 8px; border-radius: 12px; background: var(--lcd-bg); image-rendering: pixelated; }
+@media (max-width: 359px) { .petqueenportrait { width: 192px; height: 88px; } }  /* em 320 px, 2 vezes: 288 não cabe no painel */
 /* os itens do rancho: os lugares numa grade (o item com o nome e as estrelas), o que está escolhido, a máquina e os guardados */
 .petslots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 2px 0 8px; }
 .petslot { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 96px; padding: 6px 4px; border: 0;

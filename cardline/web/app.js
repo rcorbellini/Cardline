@@ -1376,6 +1376,15 @@ const PET_RELIC_ART = {
   golem: { pal: ['#4a4a58', '#8a8a9a', '#c8c8d6', '#ffb02e'], rows: [
     '............', '...oooooo...', '..olllbbbo..', '.olbbbbbbdo.', '.olbssssbdo.', '.obbswwsbdo.', '.obbswwsbdo.', '.olbssssddo.', '.obbbbbdddo.', '..obbddddo..', '...oooooo...', '............'] },
 };
+// as três partes da Rainha das Doze (só caem dela): a escama de nácar, a garra com o aro de ouro e o terceiro olho
+Object.assign(PET_RELIC_ART, {
+  escama: { pal: ['#5c2648', '#b4b8c8', '#eef2e4', '#f6d860'], rows: [
+    '............', '...oooooo...', '..owlllllo..', '.olllbbblldo', '.olbbbbbbbdo', '.olbddddbbdo', '.obbbbbbbbdo', '..obbbbbbdo.', '..obddddbdo.', '...obbbbdo..', '....obbdo...', '.....oo.....'] },
+  garra: { pal: ['#2e2430', '#76687a', '#c8b8c4', '#e0b030'], rows: [
+    '.oooo.......', 'osssso......', 'ossssoo.....', '.oolllbo....', '...olbbbo...', '....olbbdo..', '.....olbdo..', '.....olbdo..', '......obdo..', '......obdo..', '......odo...', '.......o....'] },
+  olho: { pal: ['#7a4e0a', '#e0b030', '#fff8e0', '#e0901a'], rows: [
+    '............', '............', '....oooo....', '..oobbbboo..', '.obllsssllbo', 'oblsswosslbo', 'oblssoosslbo', '.odllsssldo.', '..oodddddo..', '....oooo....', '............', '............'] },
+});
 const PET_RELIC_W = { golem: '#fff6c8' };
 function petRelicPaint(c, key) {  // pinta a relíquia da chave no canvas 12×12; false se a chave não tem desenho (cai no genérico)
   const a = PET_RELIC_ART[key];
@@ -10560,8 +10569,9 @@ function petQueenHtml(p, L) {
   if (!K) return '';
   const ico = name => petIcon(name, PET_ICONS[name]);
   const ok = K.ready >= K.need && !K.up && !p.asleep && !p.trip && L.bosses.some(b => b.here);
-  const legend = K.legend.map(x => `<li><span class="petoptname"><b>${esc(x.label)}</b><small>${esc(PET_BUILDS[x.build] || x.build)} · ${esc(x.text)}</small></span></li>`).join('');
+  const legend = K.legend.map(x => `<li>${petGearImg({ kind: 'reliquia', relic: x.key, shape: 0, colors: ['#000', '#000', '#000', '#000'] })}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(PET_BUILDS[x.build] || x.build)} · ${esc(x.text)}</small></span></li>`).join('');
   return `<details class="petmore"><summary>A Rainha das Doze · ${nint(K.ready)}/${nint(K.need)} relíquias</summary>
+    <img class="petqueenportrait" src="${petQueenImg('dragao', null, 96, 44)}" alt="A Rainha das Doze: a serpente coroada, com a cabeça do Dragão de Brasa na frente e outras duas atrás" width="288" height="132">
     <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, devolvidas acordam a Rainha das Doze: a mãe dos chefões, uma quimera com uma cabeça de cada filho. Ela vem ao lugar onde o seu está por três horas, com uma cabeça de cada vez na frente: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. A cada 6 segundos ela solta o poder do elemento da cabeça, cheio em quem tem a Provocação e um pouco em todos: quem cai fica 10 segundos fora. O time precisa de um tanque treinado em vida e defesa, mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado. O ovo que ela deixa é sempre lendário, e quem ajudou também tem uma chance pequena da relíquia lendária.</p>
     <span class="petstatbar petqueenbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
     <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
@@ -10648,7 +10658,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(nint(Math.round(x.dmg)))} de dano">${share(x.dmg)}</span></li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${e.queen ? 'Covil' : e.called ? `Covil, grau ${e.called.roman}` : 'Evento'}: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
-    <div class="petevent">${petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! ${wait ? `O prêmio de quem bateu chega às ${clock(e.prize_at)}, quando o dano de todo mundo estiver contado.` : 'O prêmio chega para quem bateu.'}`
+    <div class="petevent">${e.queen ? `<img class="petmini petqueenimg" src="${petQueenImg(e.key, e.queen, 64, 32)}" alt="" width="128" height="64">` : petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! ${wait ? `O prêmio de quem bateu chega às ${clock(e.prize_at)}, quando o dano de todo mundo estiver contado.` : 'O prêmio chega para quem bateu.'}`
       : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, ${e.called ? (e.called.mine ? 'chamado por você no covil' : 'chamado no covil por outra pessoa') : 'para todo mundo'}. Lá, as levas param e o time bate ${fem ? 'nela' : 'nele'}: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
     ${e.queen && !e.down ? `<p class="kvnote">Fase ${e.queen.phase} de 3, com a cabeça ${PET_OF_BOSS(e.queen.as)} na frente: ${e.queen.immune ? `imune ${e.queen.immune === 'Raio' ? 'ao' : 'à'} ${esc(e.queen.immune)} até as ${clock(e.queen.until)}` : 'sem imunidade agora'}. A cada terço da vida outra cabeça toma a frente, e ela fica imune ao elemento novo por 20 minutos. A cada 6 segundos ela solta o poder do elemento da cabeça: o golpe cheio vai em quem tem a Provocação (o tanque; sem ele, em qualquer um), e um pouco em todos. Quem cai fica 10 segundos fora.</p>` : ''}
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
