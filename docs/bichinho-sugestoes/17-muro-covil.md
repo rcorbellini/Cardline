@@ -15,10 +15,8 @@ até o X e que a luta nem aparece.
 - **#12: é de propósito** (uma trava do dono, de 19/11): o item é da conta, e o bichinho novo vem forte pelo baú. O
   teto do item (12 × o nível) segura o resto: o que cai para ele nasce no 528, e o muro dele só anda quando ele sobe de
   nível. Não há nada a mexer, só a explicar.
-- **#14: a proposta já existe e espera o dono desde 18/11** (`docs/bichinho-chefoes.md`: os graus além do X). Os números de
-  hoje a reforçam: um bichinho de nível 44 já vence o X em todos os chefões. E a luta do covil não é desenhada
-  (a página só mostra o texto), embora o servidor já simule a rodada: mostrar é reaproveitar o campo da defesa, um
-  trabalho do `bichinho-arte`.
+- **#14: tem a análise própria,** em [`14-covil.md`](14-covil.md): o chefão do covil parava fora do alcance (um
+  defeito), cai num golpe em todo grau, e a luta não é desenhada.
 
 ## 2. As sugestões e o problema por trás
 

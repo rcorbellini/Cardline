@@ -219,6 +219,7 @@ Para não repetir:
 | As expedições: o uso, e a Ilha contra subir a defesa, segurar o muro e dormir, e o dia inteiro em cada regra | `uv run python scripts/bichinho_expedicoes.py` |
 | As expedições dos moradores: o destino de cada volta, a força de cada morador, as salas que o guardião seguraria e o dia com uma vaga por destino (as sugestões #7 e #8) | `uv run python scripts/bichinho_expedicoes.py --moradores` |
 | O saque no muro (a sugestão #17): quem está parado no muro, se o muro caiu num chefão, o teto e o nível do saque; o dia no muro (itens, épicos, pó e experiência) hoje, com o chefão que volta e subindo | `uv run python scripts/bichinho_saque.py [--volta 8]` |
+| O covil por dentro (a sugestão #14): se o bichinho alcança o chefão, quanto dura a luta em cada grau, o que machuca e até onde iria além do X, com o chefão onde para hoje e do lado do time | `uv run python scripts/bichinho_covil.py [--lugar pico]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -284,7 +285,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **O muro rende pouco e não conta** (23/11/2026, as sugestões #17, #12 e #14, `docs/bichinho-sugestoes/17-muro-covil.md`):
   parado no muro, 3,5 itens por dia, 0,06 épico e nenhuma experiência, contra 86 itens e 5,3 épicos subindo. O texto do
   cartão (que dizia "a cada dez rodadas") foi corrigido. A proposta, o chefão que volta no muro, espera o dono; o covil
-  segue na proposta dos graus além do X (um bichinho de nível 44 já vence o X em todos os chefões).
+  segue na proposta dos graus além do X.
+- **O covil tem o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): ele para a
+  12,65 do posto de quem luta sozinho, e quem tem alcance menor nunca acerta (a destreza decide, não a força). Quem
+  alcança derruba em 0,2 s em todo grau: os ativos vencem o equivalente aos níveis 950 a 2.800, e o X é o 650. O
+  conserto (o chefão colado no time), os graus além do X e a luta desenhada esperam o dono.
 
 ## 10. Como este mapa se mantém
 
