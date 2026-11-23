@@ -4497,11 +4497,16 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     first, later = petdefense.called_at(con, "vulcao", T0 + 30), petdefense.called_at(con, "vulcao", T0 + 20 + petdefense.QUEEN_IMMUNE + 5)
     assert first["queen"] and first["immune"] == first["element"] and later["as"] == first["as"] and later["immune"] is None
     ev = petdefense.event_for(con, "vulcao", T0 + 30)
-    assert ev["immune"] == first["immune"] and ev["revide"]
-    # o revide: quem mais bate fica dez segundos fora
+    assert ev["immune"] == first["immune"] and ev["arcane"] > 0
+    # o poder arcano dela: o golpe cheio vai em quem provoca, e os outros sentem só um pouco; quem cai volta depois de 10 s
     f1 = petdefense.fighter(row_of(con, pid), state_of(con, pid), [], T0 + 30, True, "vulcao", "pvm")
-    rd = petdefense.simulate("vulcao", 1, [f1], record=True, event=ev, siege=True)
-    assert any(fx[2] == "stun" and fx[1] - fx[0] >= petdefense.QUEEN_DOWN - .1 for fx in rd["post_fx"])
+    tank, hitter = dict(f1, taunt=1.0, pet=-1, hp=1e300), dict(f1, taunt=0.0, pet=-2, hp=ev["arcane"] * 10)
+    rd = petdefense.simulate("vulcao", 1, [hitter, tank], record=True, event=ev, siege=True)
+    on = {i: [b[3] for b in rd["bites"] if b[2] == i] for i in (0, 1)}
+    assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # o tanque segura o cheio; o de golpe, a sobra
+    alone = petdefense.simulate("vulcao", 1, [dict(hitter, hp=1.0)], record=True, event=ev, siege=True)
+    hits = [b[0] for b in alone["bites"]]
+    assert hits and all(b - a >= petdefense.QUEEN_DOWN - .1 for a, b in zip(hits, hits[1:]))  # caído, fica fora 10 s: o próximo golpe só depois
     shown = petdefense.boss_view(con, T0 + 30, boss.id, place="vulcao")
     assert shown["label"] == "Rainha das Doze" and shown["queen"]["as"] == first["as"] and shown["called"]["mine"]
     # o combo com o elemento dela não pega; o de outro elemento, sim

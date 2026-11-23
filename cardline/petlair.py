@@ -260,11 +260,11 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
 # cabeça de cada filho (docs/bichinho-lore/chefoes/rainha-das-doze.md). As relíquias são os pedaços dela; devolvidas, ela
 # acorda e vem até o lugar onde o bichinho está. É a luta do chefão chamado, por três horas, em três fases pela vida (de terço em terço): em cada uma ela veste a
 # forma de um dos chefões (o ataque, o elemento e a fraqueza dele), é imune ao elemento dessa forma nos primeiros 20 minutos
-# da fase e revida, derrubando por 10 s quem mais bate nela (`petdefense.queen_spec`). A vida: a de QUEEN_ROUNDS rodadas
+# da fase e, sozinha, solta o poder do elemento da cabeça em quem provoca (`petdefense.queen_spec`). A vida: a de QUEEN_ROUNDS rodadas
 # de um bichinho com o item no teto, lendário e o conjunto fechado (o #12 assim tem muro 3.273 e tira 5 × 10¹⁰⁴ por rodada,
-# 23/11/2026). Medido nas formas e imunidades dela: um desses sozinho tira 32% em três horas; dois de elementos diferentes
-# (o combo entra inteiro), 150%, perto de duas horas; o mais forte de hoje, nada que apareça
-QUEEN_LEVEL, QUEEN_ROUNDS = 3270, 270
+# 23/11/2026). Medido nas fases, nas imunidades e no poder arcano dela, em três horas: dois desses de golpe tiram 27%; dois
+# e um tanque treinado em vida e defesa, 116%; três de golpe, 86%; três e o tanque, 188%; o mais forte de hoje, nada
+QUEEN_LEVEL, QUEEN_ROUNDS = 3270, 200
 QUEEN_STAY = 3 * 3600.0
 QUEEN_RELIC, QUEEN_HELP_RELIC = .10, .05  # a chance de uma das três relíquias lendárias: de quem chamou e de cada um que ajudou (a repetida vira fragmentos)
 QUEEN_FRAGS = 750  # os fragmentos dela para quem chamou (a 5ª estrela pede 3.000: umas quatro vitórias)

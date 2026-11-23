@@ -10,7 +10,7 @@ na página, `petQueenHtml` e o cartão do chefão (`petEventHtml`).
 | O quê | O que já existia |
 |---|---|
 | A ideia do dono | "um boss especial que pra invocar ele precisa consumir todas as relíquias e todas precisam estar lvl 5 (...) um boss late game e inviável de se derrotar se não tiver um time quase todos itens lendários set fechados e lvl considerável" |
-| A regra das fases (o dono) | três fases pela vida; nos primeiros 20 minutos de cada uma, imune ao elemento novo; ela revida e derruba quem mais bate por 10 s |
+| A regra das fases (o dono) | três fases pela vida; nos primeiros 20 minutos de cada uma, imune ao elemento novo; ela ataca sozinha, soltando o poder do elemento da cabeça, e o tanque segura (a primeira versão, o revide em quem mais batia, saiu: "ela não revida quem mais ataca, ela ataca em idle") |
 | O nome (o dono) | "Carta Primeira" (a primeira proposta) foi recusado: "ele é tipo uma quimera com partes de vários chefões, precisa ser algo mais" grandioso, a mãe de monstros de várias cabeças. Ficou **Rainha das Doze**, escolhido pelo dono entre três |
 | As relíquias | pedaços dos doze chefões (a Geleia da Gosmatriz, o Coração do Dragão, a Presa do Mamute...), uma por chefão, que só caem no covil |
 
@@ -30,8 +30,8 @@ As relíquias que os bichinhos tiram dos chefões são esses pedaços. Quem junt
 devolve, acorda a Rainha. Ela vem até onde o bichinho está, e as relíquias voltam para o corpo dela: foram o preço.
 
 Na luta, uma cabeça de cada vez toma a frente. Enquanto a cabeça é nova, o elemento dela não fere a Rainha. Quando a
-cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não aceita quem bate demais: dá
-um golpe de volta, e quem mais bateu fica fora um tempo.
+cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não se cansa de atacar: a cabeça
+da frente sopra o poder do elemento dela sem parar, e quem se põe na frente (o que provoca) segura o pior.
 
 Quando cai, às vezes ela deixa uma parte de si: a escama, a garra ou o olho. E sempre deixa um ovo, um filho novo, ainda
 sem lugar no vale, que nasce lendário.
@@ -44,7 +44,7 @@ sem lugar no vale, que nasce lendário.
 | Fica três horas no lugar de quem chamou, como o chefão de evento, e quem estiver lá bate junto | ela vem até quem a acordou; acordar a mãe é coisa de time |
 | Três fases pela vida, cada uma na forma de um chefão (o ataque, o elemento e a fraqueza dele) | a cabeça de um filho toma a frente |
 | Imune ao elemento da forma nos primeiros 20 minutos da fase | a cabeça nova ainda está inteira; depois, cansa e fica exposta |
-| Revida: derruba quem mais bate, por 10 s | ela não aceita quem bate demais |
+| A cada 6 s solta o poder do elemento da cabeça: cheio em quem provoca (o tanque), 15% nos outros; quem cai fica 10 s fora | a cabeça da frente sopra o elemento dela; quem se põe na frente segura o pior |
 | A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
 | 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
 | O ovo lendário garantido | um filho novo, que ainda não escolheu lugar |
@@ -56,13 +56,13 @@ sem lugar no vale, que nasce lendário.
 | a mãe coroada, maior que qualquer chefão | o corpo de quimera, a coroa, e o tamanho acima dos chefões de evento no campo |
 | uma cabeça de cada filho | em cada fase, a cabeça do chefão da forma na frente, com as cores e os traços dele; as outras, menores, atrás |
 | a cabeça nova, imune | o brilho do elemento em volta da cabeça da frente nos 20 minutos dela; o golpe desse elemento bate na bolha |
-| o revide | o golpe de volta em quem mais bateu |
+| o poder arcano | o estouro do elemento saindo da cabeça da frente: cheio no tanque, uma onda fraca nos outros |
 | a escama, a garra e o olho | os ícones das três relíquias lendárias |
 
 ## As âncoras (o que não pode mudar sem o dono)
 
 - O nome, Rainha das Doze, e o papel: a mãe dos doze chefões.
 - O preço: as doze relíquias com todas as estrelas, consumidas inteiras.
-- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e o revide.
+- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e o poder arcano que o tanque segura.
 - É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
 - O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.

@@ -2096,9 +2096,14 @@ bilhões) não diziam nada.
   as estrelas, consumidas inteiras, e desce no lugar de quem chamou como o chefão chamado, por três horas. A regra das fases
   (o dono, 23/11): três fases pela vida, de terço em terço; em cada uma ela veste a forma de um chefão (o ataque, o elemento e
   a fraqueza dele) e, nos primeiros 20 minutos da fase, é imune ao elemento da forma; depois, fica sem imunidade até perder
-  mais um terço. Ela revida: derruba quem mais bate nela, que fica 10 segundos fora. A vida
-  é a de 270 rodadas de um bichinho com tudo no teto, lendário e o conjunto fechado (o #12 assim): um desses sozinho tira 32%
-  em três horas; dois de elementos diferentes, 150%; o mais forte de hoje, nada. O prêmio (o dono): um lendário no teto,
+  mais um terço. Ela ataca sozinha (o dono: "ela ataca em idle soltando poder arcano do seu elemento"; o revide em quem mais
+  batia saiu): a cada 6 s solta o poder do elemento da cabeça, de 70 mordidas de um monstrinho do nível dela, cheio em quem
+  tem a Provocação (o tanque; sem ele, num sorteado) e 15% nos outros; a guarda, a defesa e a roda dos elementos pesam, e quem
+  cai fica 10 s fora. Medido com o #12 levado ao teto: o de golpe aguenta 34 mordidas, o tanque treinado em vida e defesa 780,
+  então o de golpe cai de uma vez e o tanque segura uns 13 golpes. A vida
+  é a de 200 rodadas de um bichinho com tudo no teto, lendário e o conjunto fechado (o #12 assim). Em três horas, com as
+  fases, as imunidades e o poder arcano: dois de golpe tiram 27%; dois e um tanque treinado, 116%; três de golpe, 86%; três
+  e o tanque, 188%; o mais forte de hoje, nada. O tanque vale mais que um terceiro atacante. O prêmio (o dono): um lendário no teto,
   10% de uma das três relíquias lendárias que só caem dela (5% para cada um que ajudou, o dono) (a Escama, tanque; a Garra, golpe; o Olho, arcano:
   cada uma junta os efeitos de duas de chefão do mesmo estilo), 750 fragmentos dela (a 5ª estrela pede 3.000), 10 cristais,
   200 de pó, a pedra e o ovo lendário garantido. O nome, Rainha das Doze, é do dono (o primeiro,

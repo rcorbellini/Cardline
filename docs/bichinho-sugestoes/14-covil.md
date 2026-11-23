@@ -371,3 +371,19 @@ forma de um chefão; nos primeiros 20 minutos de cada fase ela é imune ao eleme
 até perder mais um terço. Ela revida: derruba quem mais bate nela, que fica 10 segundos fora (o time que depende de um só
 bichinho perde o ritmo). A relíquia lendária: 10% para quem chamou e 5% para cada um que ajudou. O dono pediu também um
 nome melhor ("ele é tipo uma quimera com partes de vários chefões") e uma arte única para cada forma.
+
+**O poder arcano no lugar do revide (o dono, 23/11/2026):** "ela não revida quem mais ataca, ela ataca em idle soltando poder
+arcano do seu elemento (...) ele [o tanque] deveria puxar o agro com os talentos". A escada: o degrau 3, recontextualizar a
+Provocação (o talento de tanque que já puxa os monstrinhos na sobrevivência) e a vida dos postos (a mesma da sobrevivência).
+A medida (o #12 levado ao teto como golpe; o mesmo, treinado em vida e defesa, com os talentos de tanque e a Escama, como
+tanque; quanto da vida dela o time tira em três horas, pela força do golpe arcano em mordidas de um monstrinho do nível dela):
+
+| Golpe arcano | 2 de golpe | 2 de golpe + tanque | 3 de golpe | 3 de golpe + tanque |
+|---|---|---|---|---|
+| 17 | 78% | 123% | 166% | 201% |
+| 30 | 45% | 113% | 131% | 188% |
+| 45 | 36% | 98% | 93% | 162% |
+| **70 (entrou, com a vida a 200 rodadas: os números abaixo já com ela)** | 27% | 116% | 86% | 188% |
+
+Com 70, o tanque vale mais que um terceiro atacante, e o tanque só de talentos (57 mordidas de vida efetiva) não basta: cai
+a cada golpe. O tanque de verdade é o treinado em vida e defesa (780).
