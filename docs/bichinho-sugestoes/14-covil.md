@@ -149,3 +149,74 @@ semanas (o teto do item sobe 12 níveis da defesa por nível do bichinho). C bat
 **Rascunho, com A aprovado:** "Vamos fazer! Você tinha razão nas duas coisas. O chefão ficava longe demais, e quem tinha
 pouco alcance nem conseguia bater nele; os fortes o derrubavam num golpe, por isso ele nem aparecia. Agora ele chega colado
 no time, a luta aparece no campo, e o covil passa do X sem fim, com o prêmio crescendo. Obrigado pela ideia!"
+
+## 11. A conversa com o dono (23/11/2026)
+
+O dono aprovou os graus sem fim ("duas semanas não é tanto, daria pra pôr níveis sem fim") e trouxe duas ideias dele: a
+relíquia mais cara de subir até a 5ª estrela e um chefão especial, invocado com as doze relíquias na 5ª estrela.
+
+### A luta "igual à do chefão de evento"
+
+| Se "igual" quer dizer | A consequência |
+|---|---|
+| **Aparecer no campo, como o de evento** | É a reprise da defesa (`petDefenseDraw`) mostrando a rodada que o covil já grava (`fight(record=True)` devolve as mesmas `tracks` e `shots` da defesa). O degrau é o 3, sem arte nova: o chefão grande e a vida dele já se desenham. O custo: o resultado sai depois da reprise (até 90 s), a defesa da tela pausa durante ela e, se o de evento estiver no lugar, os dois chefões grandes aparecem juntos. |
+| **Funcionar como o de evento** (uma vida só para todo mundo, de tempo em tempo, a vida pela força de quem joga) | O covil deixa de ser a escada de cada um: a vida pela força é a liga nivelada que o dono recusou, e o jogo fica com dois chefões de evento iguais (a família dos chefões cresce em vez de diminuir). Não recomendo. |
+
+### A relíquia mais cara (a medida)
+
+- **Hoje:** a próxima estrela custa 50 × as estrelas que ela tem (50, 100, 150, 200: 500 de 1 a 5; 350 para a que já
+  nasce com 3, do VIII em diante).
+- **No banco (23/11, só leitura), uma semana depois de o covil abrir:** a conta mais ativa tem 9 relíquias, todas com 5
+  estrelas, e ainda guarda 1.245 fragmentos sem uso; outra tem uma com 5 e uma com 3, e guarda 930. A entrada da mais ativa
+  foi perto de 4.400 fragmentos na semana (uns 370 por chefão). A estrela é um ralo que acabou em dias.
+- **Com os graus sem fim, a entrada cresce sozinha:** o prêmio da 1ª vitória dá 2 × o grau, e a repetição dá o grau (no
+  XXXI, 62 e 31). Por isso o fragmento para no valor do X (20 e 10) do XI em diante, senão o custo novo cai de novo.
+
+| Regra | 1★ → 5★ | 3★ → 5★ | A conta mais ativa, uma relíquia | As doze |
+|---|---|---|---|---|
+| Hoje (50 × estrelas) | 500 | 350 | dias | ~1 semana |
+| **300 × estrelas (recomendo)** | 3.000 | 2.100 | ~6 semanas | ~2 meses de todas juntas |
+| Dobrando (100, 300, 900, 2.700) | 4.000 | 3.600 | ~10 semanas | ~3 meses |
+
+Quem já tem a 5ª estrela: mudar a regra de quem já joga pede decidir a conversão. O mais simples é manter as estrelas
+(foram ganhas na regra de antes); a conta mais ativa chega com elas ao primeiro chamado do chefão novo, e o chamado as
+consome.
+
+### O chefão especial (a ideia do dono)
+
+- **A escada:** é o degrau 4, estender o covil: a 13ª luta do covil (`petlair.fight`), com o time, as mecânicas e a
+  reprise de lá. O que ela tem de novo é o custo de entrada (as doze relíquias na 5ª estrela) e as fases.
+- **A identidade parte do que existe:** as relíquias são pedaços dos doze chefões, e as Ruínas antigas são o lugar das
+  cartas de pedra que acordavam ("entalhada com cuidado, a carta acordava e o bicho saía dela"). As doze relíquias postas
+  no portal acordam a carta grande da verga: a criatura mais antiga do vale, entalhada antes de todos os chefões. O nome e
+  o desenho são do dono e do `bichinho-arte`; a lore vai para `docs/bichinho-lore/chefoes/`.
+- **O que ele tem de diferente de tudo:** ele não tem um elemento. A cada fase, ele veste o elemento e a habilidade de um
+  dos chefões que as relíquias acordaram (os `skill` de `petdefense.BOSSES`), então nenhuma build e nenhum elemento vence
+  sozinho: o time precisa cobrir a roda. Isso puxa os conjuntos fechados de lugares diferentes, e não uma build dominante.
+- **A força:** calibrada pela régua, não no olho. Ela fica num grau em que o time mais forte de hoje perde e o mesmo time
+  com quase tudo lendário, os conjuntos fechados e o teto do item vence perto dos 90 s. Hoje o mais forte (nível 231, 2
+  lendários e 4 épicos) vence sozinho até o equivalente ao nível 2.800.
+- **O ralo:** o chamado consome as relíquias. Com a estrela a 300, refazer as doze leva uns dois meses de fragmentos para
+  a conta mais ativa. É o ritmo de um chefão de fim de jogo, e os 1.245 fragmentos parados viram uso.
+- **O prêmio:** veja as opções abaixo.
+
+| | Consumir a relíquia inteira | Consumir só as estrelas (ela volta a 1★) |
+|---|---|---|
+| O ralo | os fragmentos, e também a sorte da queda (25% no X por semana) | só os fragmentos (12 × 3.000) |
+| Quem invoca | fica sem o efeito das relíquias até elas caírem de novo | fica com o efeito mais fraco, e sobe de novo |
+| O tempo até o próximo chamado | 2 a 4 meses, conforme a sorte | uns 2 meses, previsível |
+
+| O prêmio único (opções) | O que reaproveita | O risco |
+|---|---|---|
+| **O ovo da carta de pedra (recomendo):** uma espécie que só nasce dele (o Monstrodex ganha a 64ª) | o ovo selvagem das expedições, o Monstrodex, o gacha | nenhum na força: o bichinho novo começa do 1 |
+| Um lendário único exclusivo (`petunique`) | o catálogo dos únicos | é força pura: pesa na arena e precisa da bateria |
+| O visual, o título e o marco no feed | `petlook`, `feed` | é pouco sozinho; bom junto com o ovo |
+
+O resto do prêmio é o "coisas boas" que já existe: o lendário do nível do teto, cristal de memória, pó e pedra.
+
+### O que o dono decide
+
+1. Como a luta do covil fica "igual à de evento": só aparecendo no campo (recomendo), ou não.
+2. O custo da estrela (recomendo 300 × as estrelas) e se as estrelas de quem já tem ficam.
+3. No chefão especial: consumir a relíquia inteira ou só as estrelas; o prêmio único (recomendo o ovo, com o visual e o
+   título); se o time é o de hoje (o seu e os amigos acordados no lugar) ou também os moradores do rancho.
