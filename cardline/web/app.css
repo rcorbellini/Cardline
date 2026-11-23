@@ -2748,6 +2748,16 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .pethp.down { opacity: .5; }
 .petside { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); vertical-align: middle; }
 .petfight .petwhere { margin: 0; text-align: center; }
+/* a arena contínua (23/11/2026, a sugestão #11): o ciclo de agora no cartão da Arena, sem o diálogo (o mesmo desenho da
+   reprise, sem os botões), e o placar do dia embaixo. Preenchimento raso, sem vidro sobre vidro */
+.petarenaboard { display: grid; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+.petarenaboard h4 { margin: 0; font-size: 14px; }
+.petarenaboard .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.petarenalive { min-width: 0; }
+.petarenalivebox.editcard { padding: 0; gap: 6px; }
+.petarenalivebox h2 { font-size: 14px; padding-right: 0; }
+.petarenalivebox .petarenahps { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.petarenalivebox .petsay { margin: 0; font-size: 13px; }
 /* o treino com o treinador (19/11/2026): os dois botões na aba Treino e o painel de baixo da rodada, que conta junto com a
    luta. Os números são tabulares (`.num`): mudando de segundo em segundo, não podem fazer a linha dançar */
 .petspar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }

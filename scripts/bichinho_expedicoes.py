@@ -19,6 +19,7 @@ lugar que ele sobe, abaixo do recorde (vira pó); o sono fora do rancho (sem o d
     uv run python scripts/bichinho_expedicoes.py              # data/cardline.db
     uv run python scripts/bichinho_expedicoes.py caminho/do.db
     uv run python scripts/bichinho_expedicoes.py --moradores  # as sugestões #7 e #8 (docs/bichinho-sugestoes/7-8-expedicoes.md)
+    uv run python scripts/bichinho_expedicoes.py --guardiao   # a sugestão #11: o guardião de cada destino pela meta do dono
 
 Com `--moradores`, mede a viagem dos moradores (desde 20/11/2026): o destino e quem foi em cada volta; a força de cada
 morador (a luta da arena sem equipamento, `petarena.fighter`) e quantas salas o guardião de cada destino seguraria cada
@@ -29,6 +30,7 @@ por destino (`DAY_PLAN`).
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import sys
 from collections import Counter
@@ -208,6 +210,65 @@ def residents_report(con: sqlite3.Connection) -> None:
                   f" {xp} de experiência para os moradores, {po} de pó")
 
 
+# o guardião em cada destino (a sugestão #11, terceira rodada, o dono: "que os personagens mais fortes do jogo atualmente
+# fiquem a ponto de não passar (mesmo com item) na expedição de 8h, próximo de não passar na de 4h e passando na de 2h").
+# As salas da viagem (`TRIP_ROOM`, meia hora), o `tail` de cada guardião e a meta: as salas que o mais forte leva. A Trilha
+# ainda não tem guardião: entra aqui o proposto (o dono da toca, de folha)
+GUARD_PLAN = {"trilha": {"element": "folha", "tail": 3, "goal": 1, "fail": 3},
+              "ruinas": {"element": "rocha", "tail": 3, "goal": 3, "fail": 4},
+              "ilha": {"element": "mare", "tail": 4, "goal": 4, "fail": 5}}
+GUARD_ROOM_K = .97  # o guardião segura um pouco menos que as salas inteiras da meta (o mais forte passa raspando)
+
+
+def _best_set(con: sqlite3.Connection, user_id: int, element: str) -> list:
+    """Os melhores itens da conta para este elemento, um de cada tipo (vestidos ou no baú): o teto do que ele vestiria."""
+    rows = con.execute("SELECT * FROM pet_gear WHERE user_id = ?", (user_id,)).fetchall()
+    out = []
+    for kind in list(petgear.KINDS) + [petgear.RELIC]:
+        mine = [g for g in rows if g["kind"] == kind]
+        if mine:
+            out.append(max(mine, key=lambda g: petgear._one_power(g, element)))
+    return out
+
+
+def _rooms(hold: float, hit: float, fail: int) -> int:
+    return max(1, min(fail, math.ceil(hold / max(hit, 1e-6))))
+
+
+def guardian_report(con: sqlite3.Connection) -> None:
+    import time
+    from cardline import petarena
+    now = time.time()
+    people = []
+    for r in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND (stash IS NULL OR json_extract(state, '$.job') IS NOT NULL)"
+                         " ORDER BY user_id, id"):
+        st = pet._open(r, now) if r["stash"] is None else json.loads(r["state"])
+        st.setdefault("element2", None)
+        f = petarena.fighter(r, st, _best_set(con, r["user_id"], r["element"]), now)
+        level = pet.level_of(st.get("xp", 0))
+        if level >= 5:
+            people.append({"user": r["user_id"], "name": r["name"], "kind": "ativo" if r["stash"] is None else "morador",
+                           "element": r["element"], "level": level, "hit": f["dmg"] * f["rate"]})
+    edge = lambda p, g: pet.GUARD_EDGE[pet.edge(p["element"], g["element"])]  # noqa: E731
+    tops = {"o mais forte do jogo": max(people, key=lambda p: p["hit"]),
+            "o mais forte que viaja hoje (morador)": max((p for p in people if p["kind"] == "morador"), key=lambda p: p["hit"])}
+    print("O golpe por segundo de cada um, com os melhores itens da conta (o que o guardião mede):")
+    for p in sorted(people, key=lambda p: -p["hit"]):
+        print(f"  conta {p['user']:>3} {p['kind']:<8} {p['name']:<12} {p['element']:<7} nível {p['level']:>3}  {p['hit']:>8.0f}")
+    for label, top in tops.items():
+        holds = {k: g["goal"] * GUARD_ROOM_K * top["hit"] * edge(top, g) if g["goal"] > 1 else top["hit"] * edge(top, g)
+                 for k, g in GUARD_PLAN.items()}
+        print(f"\nCalibrado: {label} ({top['name']}, {top['hit']:.0f} por segundo): o guardião da Trilha {holds['trilha']:.0f},"
+              f" das Ruínas {holds['ruinas']:.0f}, da Ilha {holds['ilha']:.0f}")
+        print(f"  {'':<34} {'Trilha':>7} {'Ruínas':>7} {'Ilha':>7}   (as salas; 'não' = não passa e volta sem as coisas raras)")
+        for p in sorted(people, key=lambda p: -p["hit"]):
+            cells = []
+            for k, g in GUARD_PLAN.items():
+                n = _rooms(holds[k], p["hit"] * edge(p, g), g["fail"])
+                cells.append("não" if n >= g["fail"] else str(n))
+            print(f"  conta {p['user']:>3} {p['kind']:<8} {p['name']:<15} " + " ".join(f"{c:>7}" for c in cells))
+
+
 def _row(label: str, d: dict) -> str:
     return (f"  {label:<26} {d['levels']:>6.2f} {d['items']:>5.2f} {d['epics']:>6.3f} {d['po']:>5.0f} {d['capsules']:>8.2f}"
             f" {d['energy']:>7.0f}")
@@ -220,6 +281,9 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     if "--moradores" in sys.argv:
         residents_report(con)
+        return
+    if "--guardiao" in sys.argv:
+        guardian_report(con)
         return
     usage(con)
     print(f"\nO item com a sorte do chefão: {_epic(1):.2%} épico ou melhor e {_po(1):.1f} de pó; sem ela: {_epic(0):.2%} e"

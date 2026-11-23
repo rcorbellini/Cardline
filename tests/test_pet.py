@@ -2716,39 +2716,79 @@ def test_the_trail_brings_real_coins_and_the_card_says_so():
     coins = [pet.trip_plan(seed, "trilha", calm, 1, 2, None)["coins"] for seed in range(50)]
     assert min(coins) >= pet.petranch.PRICE // 4 and max(coins) <= pet.petranch.PRICE
     assert pet.trip_plan(1, "trilha", calm, 1, 1.2, "sensivel")["coins"] < min(coins)
-    assert [g["kind"] for g in pet.trip_gives("trilha")].count("moedas") == 1
-    assert not any(g["kind"] == "moedas" for k in ("ruinas", "ilha") for g in pet.trip_gives(k))
+    assert [g["kind"] for g in pet.trip_gives("trilha") if not g.get("end")].count("moedas") == 1
+    assert not any(g["kind"] == "moedas" and not g.get("end") for k in ("ruinas", "ilha") for g in pet.trip_gives(k))
 
 
-def test_the_guardian_holds_the_resident_and_the_rare_finds_wait_after_him():
-    """O guardião (23/11/2026, a sugestão #7 da caixa): nas Ruínas e na Ilha, ele segura o morador por tantas salas quanto o
-    dano dele pede, as salas da luta são as do guardião, e as coisas raras ficam depois dele. Quem passa rápido traz mais
-    que a média, quem leva 2 salas traz o mesmo que sem o guardião, e quem não passa a tempo não traz as coisas raras. O
-    sensível dá meia-volta nele, e a Trilha não tem guardião."""
+def test_the_guardian_holds_the_resident_and_the_end_prize_waits_after_him():
+    """O guardião (23/11/2026, as sugestões #7 e #11 da caixa): nos três destinos, ele segura o morador por tantas salas
+    quanto o dano dele pede, e as salas da luta são as dele. O prêmio do começo (a comida, as coisas raras de sempre) cai
+    antes dele, para todo mundo; o do fim (as moedas, o pó, o cristal e o ovo a mais) só depois, para quem passa, e cresce
+    com as salas que sobram. Quem não passa a tempo volta só com o do começo. O sensível dá meia-volta nele e não leva o
+    fim."""
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
-    rare = set(pet.TRIP_RARE)
     for key, g in pet.TRIP_GUARD.items():
         hours = pet.TRIPS[key]["hours"]
-        mean = {}
-        for fight in (None, 1, 2, 3, 4):
+        late = {}
+        for fight in range(1, pet.GUARD_MAX + 1):
             total = 0
-            for seed in range(1500):
+            for seed in range(300):
                 plan = pet.trip_plan(seed, key, calm, 1, hours, None, fight=fight)
-                got = [f for f in plan["finds"] if f["kind"] in rare]
-                total += len(got)
-                if fight and seed < 60:
-                    gd, n = plan["guard"], len(plan["rooms"])
-                    assert [r["type"] for r in plan["rooms"][gd["room"]:gd["room"] + gd["rooms"]]] == [g["room"]] * gd["rooms"]
-                    assert all(f["room"] >= gd["room"] + gd["rooms"] for f in got) and gd["passed"] == (gd["room"] + gd["rooms"] < n)
-            mean[fight] = total / 1500
-        assert mean[1] > mean[2] > mean[3] > mean[4] and abs(mean[2] - mean[None]) <= .12 * mean[None]
-        assert pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)["guard"] is None
-    assert pet.trip_plan(3, "trilha", calm, 1, 2, None, fight=1)["guard"] is None
+                gd, n = plan["guard"], len(plan["rooms"])
+                assert [r["type"] for r in plan["rooms"][gd["room"]:gd["room"] + gd["rooms"]]] == [g["room"]] * gd["rooms"]
+                assert all(f["room"] >= gd["room"] + gd["rooms"] for f in plan["finds"] if f.get("end"))
+                assert all(f["room"] < (gd["room"] if gd["room"] > 1 else gd["room"] + gd["rooms"]) for f in plan["finds"] if not f.get("end"))
+                assert gd["passed"] == (gd["room"] + gd["rooms"] < n)
+                total += sum(f["n"] for f in plan["finds"] if f.get("end") and f["kind"] in ("moedas", "po"))
+            late[fight] = total / 300
+        passing = [late[f] for f in range(1, pet.GUARD_MAX + 1) if pet.trip_plan(1, key, calm, 1, hours, None, fight=f)["guard"]["passed"]]
+        assert passing and passing == sorted(passing, reverse=True) and passing[-1] > 0
+        assert late[pet.GUARD_MAX] == 0  # não passou: nada do fim
+        shy = pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)
+        assert shy["guard"] is None and not any(f.get("end") for f in shy["finds"])
+    # o cristal continua mais comum que o ovo, no começo e no fim
+    for key, t in pet.TRIPS.items():
+        for part in (t, t.get("end") or {}):
+            if part.get("egg"):
+                assert part.get("crystal", 0) >= 4 * part["egg"]
 
 
-def test_the_guardian_counts_the_residents_hit_and_element(settings, people):
+def test_the_strongest_in_the_game_barely_passes_the_island_and_items_count(settings, people):
+    """A meta do dono (23/11/2026, a sugestão #11): o guardião é calibrado pelo mais forte do jogo, com os itens. Com o golpe
+    dele, ele passa a Trilha numa sala, as Ruínas perto de não passar e a Ilha a ponto de não passar. E o guardião mede o
+    morador com os itens que ele veste: vestido, ele passa mais rápido."""
+    top = 25_933  # o golpe por segundo do mais forte do jogo em 23/11 (nível 228, raio, os melhores itens da conta)
+    rooms = {k: max(1, min(pet.GUARD_MAX, math.ceil(g["hold"] / (top * pet.GUARD_EDGE[pet.edge("raio", g["element"])]))))
+             for k, g in pet.TRIP_GUARD.items()}
+    fail = {k: len(pet.trip_plan(1, k, dict.fromkeys(pet.PERSONAS, 0.0), 1, pet.TRIPS[k]["hours"], None, fight=pet.GUARD_MAX)["rooms"])
+            for k in pet.TRIP_GUARD}
+    assert rooms["trilha"] == 1 and rooms["ruinas"] == pet.TRIP_GUARD["ruinas"]["tail"] and rooms["ilha"] == pet.TRIP_GUARD["ilha"]["tail"]
+    assert all(fail.values())
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    res = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
+    patch_state(con, res, stats=dict.fromkeys(pet.STATS, 2000))
+    bare = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2)
+    item = petgear.make(random.Random(5), 3000)
+    item.update(rarity="lendario", element=None, kind="luvas")
+    iid = petgear.add(con, boss.id, item, "teste", T0)
+    pet.act(con, boss.id, "vestir", f"{iid}@{res}", now=T0 + 2)
+    assert [i["id"] for i in petgear.worn(con, res)] == [iid] and iid not in [i["id"] for i in petgear.worn(con, main)]
+    dressed = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2, petgear.worn(con, res))
+    assert dressed < bare
+    assert any(w["id"] == res and w["worn"] == [iid] for w in pet.chest(con, boss.id, T0 + 3)["wearers"])
+    with pytest.raises(LookupError, match="não mora"):
+        pet.act(con, boss.id, "vestir", f"{iid}@999999", now=T0 + 3)
+    pet.act(con, boss.id, "tirar", f"{iid}@{res}", now=T0 + 3)
+    assert petgear.worn(con, res) == []
+
+
+def test_the_guardian_counts_the_residents_hit_and_element(settings, people, monkeypatch):
     """Quantas salas o guardião segura: o morador forte passa numa sala, o fraco leva mais, e o elemento bom contra o
-    guardião ajuda (a roda dos monstrinhos)."""
+    guardião ajuda (a roda dos monstrinhos). Medido com um guardião pequeno (o de verdade é calibrado pelo mais forte do
+    jogo)."""
+    monkeypatch.setitem(pet.TRIP_GUARD, "ilha", pet.TRIP_GUARD["ilha"] | {"hold": 28.0})
     con, boss, *_ = people
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
     patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
@@ -2757,7 +2797,7 @@ def test_the_guardian_counts_the_residents_hit_and_element(settings, people):
     strong = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
     patch_state(con, strong, stats=dict.fromkeys(pet.STATS, 400))
     rooms = lambda pid, key: pet.guard_rooms(row_of(con, pid), state_of(con, pid), key, T0 + 2)
-    assert rooms(strong, "ilha") == 1 and rooms(weak, "ilha") > 1 and rooms(weak, "trilha") is None
+    assert rooms(strong, "ilha") == 1 and rooms(weak, "ilha") > 1 and rooms(weak, "praca") is None
     # o mesmo morador, forte e fraco contra a maré da Ilha
     good = next(el for el in pet.WHEEL if pet.edge(el, "mare") > 0)
     bad = next(el for el in pet.WHEEL if pet.edge(el, "mare") < 0)
@@ -3274,17 +3314,18 @@ def test_the_nectar_is_rare_only_on_the_hundreds_first_time_and_in_the_diamond_l
         petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 100, "best": 99, "state": {}}, fighters, T0 + 300)
     assert petgear.mats(con, boss.id)["nectar"] == 1 and "nectar" not in state["items"]
     assert "néctar dourado" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'gear' ORDER BY id DESC", (pid,)).fetchone()[0]
-    # a liga: só o Diamante dá
-    assert "néctar" in petleague.prize_text("diamante") and not any(p.get("nectar") for k, p in petleague.PRIZES.items() if k != "diamante")
+    # a liga diária (23/11/2026): o néctar só a cada dez dias cheios, inteiro
     monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
+    monkeypatch.setattr(petleague, "BACK", 30)
     start, _ = petleague.bounds(T0 + DAY)
     with con:
-        for k in range(30):  # trinta vitórias: 90 pontos, o Diamante
-            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
-                        (pet._iso(start - 3 * DAY + k * 60), pid, boss.id, friend.id))
+        for d in range(petleague.NECTAR_EVERY):  # dez dias cheios (quatro vitórias por dia: 12 pontos)
+            for k in range(4):
+                con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                            (pet._iso(start - (d + 1) * DAY + HOUR + k * 60), pid, boss.id, friend.id))
     patch_state(con, pid, **WELL)
     pet.view(con, boss.id, boss, now=start + HOUR)
-    assert petgear.mats(con, boss.id)["nectar"] == 2
+    assert petgear.mats(con, boss.id)["nectar"] == 2 and petleague.full_days(con, boss.id) == petleague.NECTAR_EVERY
 
 
 def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(settings, people, monkeypatch):
@@ -3571,30 +3612,50 @@ def test_a_relic_counts_as_a_piece_of_the_set_of_its_boss_place(settings, people
     assert "40% vida" in petgear.relic_text("mamute", 5) and petgear.relic_text("mamute", 1) == petgear.RELICS["mamute"]["text"]
 
 
-def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings, people, monkeypatch):
+def test_the_daily_league_pays_each_day_by_points_up_to_the_cap_and_once(settings, people, monkeypatch):
+    """A liga diária, sem divisões (23/11/2026, a sugestão #11 da caixa): os pontos do dia viram moedas e pó até o teto, o
+    prêmio chega no dia seguinte, uma vez só por dia da conta (mesmo trocando de bichinho), e o dia cheio soma no contador
+    que nunca zera: a pedra a cada três. Quem tinha a semana da liga de antes guardada não recebe a semana."""
     from cardline import petleague
     con, boss, friend, third = people
     monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
-    pid = pet.hatch(con, boss.id, None, "Gota", now=T0 - HOUR)  # o prêmio vai para o bichinho vivo de agora
-    patch_state(con, pid, **WELL)
-    start, _ = petleague.bounds(T0)
-    last = start - 3 * DAY  # no meio da semana que passou
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0 - HOUR)
+    patch_state(con, pid, **WELL, league="2026-47")
+    today, _ = petleague.bounds(T0)
+    wins = {3: 12, 2: 2, 1: 4}  # dias atrás: as vitórias (12 vitórias passam do teto)
+
+    def won(at):
+        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                    (pet._iso(at), pid, boss.id, friend.id))
     with con:
-        for k in range(12):  # doze vitórias desafiando: 36 pontos, a Prata
-            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
-                        (pet._iso(last + k * 60), pid, boss.id, friend.id))
-        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, ?, ?, ?, 'a', '{}')",
-                    (pet._iso(last + 3600), pid, friend.id, boss.id))  # o amigo desafiou e venceu: 3 para ele, nada para quem perdeu
-    before = petleague.view(con, boss, last + 7200)
-    assert (before["points"], before["wins"], before["division"]) == (36, 12, "Prata") and before["next"] == {"label": "Ouro", "need": 24}
-    assert petleague.view(con, boss, T0)["points"] == 0  # a semana nova começa do zero
-    coins = state_of(con, pid)["coins"]
-    pet.view(con, boss.id, boss, now=T0)  # a primeira vez que abre na semana nova: o prêmio da Prata
-    assert state_of(con, pid)["coins"] >= coins + petleague.PRIZES["prata"]["coins"] and petgear.mats(con, boss.id)["po"] >= 20
-    assert "ficou no Prata" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()[0]
-    paid = state_of(con, pid)["coins"]
-    pet.view(con, boss.id, boss, now=T0 + 60)
-    assert state_of(con, pid)["coins"] == paid  # uma vez só
+        for back, n in wins.items():
+            for k in range(n):
+                won(today - back * DAY + HOUR + k * 60)
+        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, ?, ?, ?, 'b', '{}')",
+                    (pet._iso(today - DAY + 2 * HOUR), pid, friend.id, boss.id))  # o amigo desafiou e perdeu: 1 para quem segurou
+    day = petleague.points(con, today - DAY, today)
+    assert day[boss.id]["points"] == 4 * 3 + 1 and day[boss.id]["held"] == 1 and day[friend.id]["points"] == 1
+    assert petleague.prize(36) == {"coins": 20 * petleague.CAP, "po": petleague.CAP, "full": True}
+    with con:
+        won(T0 + 30)  # hoje: ainda não paga
+    view = petleague.view(con, boss, T0 + 60)
+    assert view["points"] == 3 and view["prize"]["coins"] == 60 and "division" not in view and view["table"][0]["me"]
+    coins, po = state_of(con, pid)["coins"], petgear.mats(con, boss.id).get("po", 0)
+    pet.view(con, boss.id, boss, now=T0 + 120)  # a primeira vez que abre: os três dias de antes
+    paid = state_of(con, pid)
+    expect = sum(min(petleague.CAP, v) for v in (36, 6, 13))
+    assert paid["coins"] == coins + 20 * expect and petgear.mats(con, boss.id)["po"] == po + expect and "league" not in paid
+    assert petleague.full_days(con, boss.id) == 2 and petgear.mats(con, boss.id).get("pedra", 0) == 0
+    assert "A liga pagou o dia" in diary(con, pid, "fight")[-1]
+    pet.view(con, boss.id, boss, now=T0 + 180)
+    assert state_of(con, pid)["coins"] == paid["coins"]  # uma vez só
+    # amanhã, o terceiro dia cheio: a pedra
+    with con:
+        for k in range(3):
+            won(T0 + 240 + k * 60)
+    patch_state(con, pid, **WELL)
+    pet.view(con, boss.id, boss, now=today + DAY + HOUR)
+    assert petleague.full_days(con, boss.id) == 3 and petgear.mats(con, boss.id)["pedra"] == 1
 
 
 def test_saved_loadouts_swap_all_items_at_once(settings, people):
@@ -4075,9 +4136,12 @@ def test_arena_fight_goes_until_one_is_left_the_alliance_breaks_and_the_sand_clo
     assert all(abs(k[1] - half) <= petarena.CLOSE_MIN + .1 for track in rp["tracks"] for k in track if k[0] >= rp["time"] - .2)
 
 
-def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
-    """Dois acordados na arena lutam sozinhos, sem desafio: o campeão leva o título, e o primeiro do dia, o troféu e o
-    ponto da liga. A próxima rodada sai `ROUND_EVERY` depois. Ninguém perde nada, e o desafio do dia continua inteiro."""
+def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(settings, people, monkeypatch):
+    """A arena contínua (23/11/2026, a sugestão #11 da caixa e a ideia do dono): quem está na Arena luta sozinho, num ciclo
+    de `ROUND_EVERY`. Quem cai volta em `RESPAWN` segundos, inteiro, até a areia fechar; o último em pé leva o bônus, e o
+    primeiro título do dia, o troféu. Cada ciclo começa com todos vivos e a vida cheia. As ações (o abate, a ajuda, o time,
+    o último) somam no placar do dia, que vale pontos na liga até o teto, mais a presença. Ninguém perde nada, e o desafio
+    do dia continua inteiro. Contas que não se veem não lutam juntas."""
     from cardline import petleague
     con, boss, friend, third = people
     ids = [pet.hatch(con, u.id, None, name, now=T0) for u, name in ((boss, "Gota"), (third, "Brasa"), (friend, "Folha"))]
@@ -4088,51 +4152,116 @@ def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
     pet.act(con, friend.id, "ir", "arena", now=T0 + 60)  # privada: não se veem, não lutam juntas
     assert pet.arena_round(con, T0 + 120) == []
     before = {pid: state_of(con, pid) for pid in ids}
-    out = pet.act(con, third.id, "ir", "arena", now=T0 + 180)  # o segundo chega: a rodada sai na hora
-    fid = out["round"]
-    fight = pet.battle_json(con, fid, boss)
-    assert [f["name"] for f in fight["fighters"]] == ["Gota", "Brasa"] and len(fight["winners"]) == 1
+    out = pet.act(con, third.id, "ir", "arena", now=T0 + 180)  # o segundo chega: o ciclo sai na hora
+    fight = pet.battle_json(con, out["round"], boss)
+    assert [f["name"] for f in fight["fighters"]] == ["Gota", "Brasa"] and len(fight["winners"]) == 1 and fight["cycle"]
+    R = fight["replay"]
+    assert R["time"] >= pet.ROUND_FIGHT - 1 or len({i for _, i in R["downs"]}) == 1  # a luta segue até a areia fechar
+    assert all(t <= pet.ROUND_FIGHT for t, _ in R["ups"]) and all(any(u[1] == i and u[0] > d for u in R["ups"])
+                                                                   for d, i in R["downs"] if d + pet.RESPAWN < pet.ROUND_FIGHT - 1)
     with pytest.raises(LookupError):
-        pet.battle_json(con, fid, friend)
-    champ = ids[fight["winners"][0]]
-    loser = ids[1 - fight["winners"][0]]
+        pet.battle_json(con, out["round"], friend)
+    champ, loser = ids[fight["winners"][0]], ids[1 - fight["winners"][0]]
     assert state_of(con, champ)["trophies"] == before[champ]["trophies"] + 1 and state_of(con, champ)["arena"]["champ"]
     lost = state_of(con, loser)
-    assert not lost["arena"]["champ"] and lost["health"] == pytest.approx(before[loser]["health"], abs=1)  # quem perde não perde nada
+    assert lost["health"] == pytest.approx(before[loser]["health"], abs=1)  # quem perde não perde nada
     assert "campeão da arena" in diary(con, champ, "battle")[-1]
-    # a próxima rodada: só depois do intervalo; o segundo título do dia não paga de novo
+    scores = fight["scores"]
+    assert scores[str(row_of(con, champ)["user_id"])]["ultimo"] == 1 and all(c["pontos"] >= 0 for c in scores.values())
+    # o próximo ciclo: só depois do intervalo, e o segundo título do dia não dá troféu de novo
     assert pet.arena_round(con, T0 + 180 + 60) == []
     again = pet.arena_round(con, T0 + 180 + pet.ROUND_EVERY + 60)
     assert len(again) == 1
-    week = petleague.bounds(T0)
-    pts = petleague.points(con, *week)
-    assert all(v["rounds"] <= 1 for v in pts.values()) and pts[row_of(con, champ)["user_id"]]["points"] >= petleague.ROUND  # um título pago por dia
-    assert all(v["losses"] == 0 and v["held"] == 0 for v in pts.values())  # a rodada não conta como desafio perdido
+    day = petleague.bounds(T0)
+    tally = pet.arena_tally(con, *day)
+    assert tally[boss.id]["ciclos"] == 2 and tally[boss.id]["pontos"] == sum(
+        json.loads(r["log"])["scores"][str(boss.id)].get("pontos", 0) for r in con.execute("SELECT log FROM pet_battles WHERE json_extract(log, '$.cycle') = 1"))
+    # a liga: um ponto a cada `ARENA_PER_POINT` do placar, até o teto, mais a presença
+    monkeypatch.setattr(pet, "ARENA_PER_POINT", 1)
+    monkeypatch.setattr(pet, "ARENA_PRESENCE", 2)
+    pts = petleague.points(con, *day)
+    assert pts[boss.id]["arena"] <= pet.ARENA_LEAGUE_MAX and pts[boss.id]["losses"] == 0 and pts[boss.id]["held"] == 0
+    assert pet.arena_points(con, *day)[boss.id] == min(pet.ARENA_SCORE_MAX, tally[boss.id]["pontos"]) + 1
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]
+    board = view["pet"]["arena_board"]
+    assert board["mine"]["ciclos"] == 2 and board["fighter"]["name"] == "Gota" and {r["pet"] for r in board["table"]} == {"Gota", "Brasa"}
 
 
-def test_old_unpaid_rounds_are_pruned_and_learning_per_round_is_small(settings, people):
-    """A rodada sai a cada poucos minutos: as sem título pago, de mais de um dia, saem do banco (a sorte da próxima não repete), e o que a
-    rede aprende por rodada é pequeno, para a arena não reescrever a personalidade."""
+def test_who_released_a_combo_together_gets_the_assist_even_without_a_hit_of_its_own():
+    """O combo fica no nome de quem soltou primeiro: se ele derruba, o abate é desse, e quem soltou junto leva a ajuda."""
+    side = [0, 0, 1, 1]  # 0 e 1 juntos; 2 cai; 3 está na aliança de quem cai
+    replay = {"shots": [[5.0, 0, 2, 40.0, 5]], "downs": [[5.0, 2]], "combos": [[5.0, [0, 1], 0.0, 0.0, "x", 0, 40, [2]]]}
+    acts = petarena.score(replay, side, None)
+    assert acts[0]["abate"] == 1 and acts[1]["ajuda"] == 1 and acts[1]["time"] == 1
+    assert acts[3]["ajuda"] == 0 and acts[2]["ajuda"] == 0
+    old = petarena.score({"shots": replay["shots"], "downs": replay["downs"]}, side, None)  # a reprise sem combos ainda conta
+    assert old[0]["abate"] == 1 and old[1]["ajuda"] == 0
+
+
+def test_old_cycles_lose_the_replay_keep_the_score_and_go_after_a_week(settings, people):
+    """O ciclo sai a cada poucos minutos: só os dois mais novos guardam a reprise (o placar fica, para a liga), e os de mais
+    de `ROUND_KEEP` saem do banco. O que a rede aprende por ciclo é pequeno, para a arena não reescrever a personalidade."""
     con, boss, friend, third = people
     ids = [pet.hatch(con, u.id, None, name, now=T0) for u, name in ((boss, "Gota"), (third, "Brasa"))]
     for pid in ids:
         patch_state(con, pid, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
     pet.act(con, boss.id, "ir", "arena", now=T0 + 60)
     first = pet.act(con, third.id, "ir", "arena", now=T0 + 120)["round"]
-    t = T0 + 120
+    t, made = T0 + 120, [first]
     for _ in range(3):
         t += pet.ROUND_EVERY + 30
-        assert len(pet.arena_round(con, t)) == 1
-    unpaid = [r["id"] for r in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.paid') IS NOT 1")]
-    assert unpaid and first not in unpaid  # a primeira do dia é a paga
-    last = pet.arena_round(con, t + pet.ROUND_KEEP + pet.ROUND_EVERY)
-    assert len(last) == 1
-    left = {r["id"] for r in con.execute("SELECT id FROM pet_battles")}
-    assert first in left and not (set(unpaid) & left) and last[0] in left  # a paga fica; as velhas sem título saem; a nova está lá
-    assert last[0] > max(unpaid)  # a sorte vem do maior id: continua andando
+        made += pet.arena_round(con, t)
+    assert len(made) == 4
+    pet.battle_json(con, first, boss)  # o primeiro do dia (o do troféu) guarda a reprise
+    kept = {r["id"] for r in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.replay') IS NOT NULL AND json_extract(log, '$.paid') IS NOT 1")}
+    assert kept <= set(made[-pet.ROUND_REPLAYS:]) and made[-1] in kept
+    gone = [m for m in made if m not in kept and not json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (m,)).fetchone()["log"]).get("paid")]
+    for m in gone:
+        with pytest.raises(LookupError, match="já saiu"):
+            pet.battle_json(con, m, boss)
+    assert all(json.loads(r["log"]).get("scores") for r in con.execute("SELECT log FROM pet_battles"))
+    with con:  # os ciclos de antes ficam velhos (mais de `ROUND_KEEP`)
+        for m in made:
+            con.execute("UPDATE pet_battles SET at = ? WHERE id = ?", (pet._iso(t - pet.ROUND_KEEP - HOUR), m))
+    last = pet.arena_round(con, t + pet.ROUND_EVERY + 30)
+    assert {r["id"] for r in con.execute("SELECT id FROM pet_battles")} == set(last) and last[0] > max(made)
     assert pet.ROUND_LEARN <= .05
+
+
+def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settings, people, monkeypatch):
+    """O morador na Arena (23/11/2026, a sugestão #11 da caixa): ele vai com os itens que veste, o ofício para enquanto ele
+    está lá, e o ativo continua defendendo. Um lutador por conta: com o morador lá, o ativo não entra na conta dele, e o ativo
+    que vai à Arena traz o morador de volta. Na Arena, o morador não viaja."""
+    monkeypatch.setattr(pet, "personality", lambda seed, state: dict.fromkeys(pet.PERSONAS, 0.0))
+    con, boss, friend, third = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    res = _resident(con, boss.id, main, "Lutador", "brasa", T0 + 1, seed=3)
+    patch_state(con, res, stats=dict.fromkeys(pet.STATS, 120), health=100.0)
+    item = petgear.make(random.Random(5), 30)
+    item.update(rarity="raro", element=None, kind="luvas")
+    iid = petgear.add(con, boss.id, item, "teste", T0)
+    pet.act(con, boss.id, "vestir", f"{iid}@{res}", now=T0 + 2)
+    rival = pet.hatch(con, third.id, None, "Rival", now=T0)
+    patch_state(con, rival, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
+    pet.act(con, third.id, "ir", "arena", now=T0 + 3)
+    out = pet.act(con, boss.id, "arena_morador", f"ir:{res}", now=T0 + 10)
+    assert "Arena" in out["text"] and out.get("round")
+    fight = pet.battle_json(con, out["round"], boss)
+    snaps = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (out["round"],)).fetchone()["log"])["fighters"]
+    assert next(f for f in snaps if f["name"] == "Lutador")["gear"] and state_of(con, main)["place"] != "arena"
+    assert any(f["name"] == "Lutador" for f in fight["fighters"])
+    with pytest.raises(ValueError, match="Arena"):
+        pet.act(con, boss.id, "expedicao", f"trilha:{res}", now=T0 + 20)
+    job_at = state_of(con, res)["job"]["at"]
+    pet.view(con, boss.id, boss, now=T0 + 6 * HOUR)  # o ofício não conta o tempo na Arena
+    assert state_of(con, res)["job"]["at"] == job_at and state_of(con, res)["arena_post"]
+    # o ativo vai à Arena: o morador volta, e o ofício conta de novo dali
+    pet.act(con, boss.id, "ir", "arena", now=T0 + 6 * HOUR + 10)
+    assert not state_of(con, res).get("arena_post") and state_of(con, res)["job"]["at"] >= T0 + 6 * HOUR
+    with pytest.raises(ValueError, match="um lutador por conta"):
+        pet.act(con, boss.id, "arena_morador", f"ir:{res}", now=T0 + 6 * HOUR + 20)
 
 
 def test_the_capsule_machine_counts_for_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatch):

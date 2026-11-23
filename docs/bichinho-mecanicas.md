@@ -56,7 +56,8 @@ lugar para o próximo problema aparecer.
 - **De 3 em 3 horas:** o clima de cada lugar.
 - **De 6 em 6 horas:** o chefão de evento.
 - **Todo dia:** os limites (lutas, tentativas do covil, o guaraná do boticário, os presentes).
-- **Toda semana:** a liga, a mecânica do covil e a pedra do ferreiro.
+- **Todo dia:** a liga (diária e sem divisões desde 23/11, a sugestão #11).
+- **Toda semana:** a mecânica do covil e a pedra do ferreiro.
 - **A vida dele (45 a 80 dias):** o arco longo. A temporada de 4 semanas saiu em 19/11/2026 sem nunca ter começado: a
   vida já é a temporada, e o próximo bichinho é o recomeço.
 - **A vida dele:** a fase de cada um.
@@ -77,10 +78,10 @@ lugar para o próximo problema aparecer.
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
 | O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
-| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 3 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
+| A arena e a liga | desafia (5 por dia) ou deixa um lutador na Arena: o ativo ou um morador do rancho, com os itens que veste (desde 23/11, a sugestão #11); a Arena é contínua: um ciclo a cada 3 min, quem cai volta em 10 s, nos últimos 20 s a areia fecha e o último em pé leva o bônus; cada ciclo começa com todos vivos | — (o ativo: o que a defesa daria; o morador: o ofício) | o desafio: experiência, moedas; o ciclo: o placar do dia (abate 3, ajuda 2, time 1, último 3, `petarena.POINTS`; o abate é o último golpe, e quem soltou junto o combo que derrubou leva a ajuda), sem prêmio por posição, que vale na liga um ponto a cada 300, até 4, mais 1 pela presença (20 ciclos); o primeiro título do dia, o troféu; a liga (diária, sem divisões, desde 23/11): 20 moedas e 1 de pó por ponto, até 15 no dia; o dia cheio (10) soma no contador da conta, que nunca zera: a pedra a cada 3, o néctar a cada 10 | `petarena`, `pet.arena_round`, `pet.arena_post`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
-| As expedições (do rancho, desde 20/11) | manda um morador por 2, 4 ou 8 h, um por destino (até três juntos, desde 23/11); o ativo continua defendendo; a viagem é uma fila de salas (o estilo do Pitfall), e a página mostra as que ele já passou | o ofício do morador nas horas da viagem | moedas (para o ativo), experiência (para o morador), comida, comida rara, visual, cápsula; na Trilha, 600 a 1.000 moedas (meio giro da máquina); nas Ruínas, 30 de pó; só na Ilha, o cristal (5%) e o ovo selvagem (1%). Nas Ruínas e na Ilha, o guardião (`TRIP_GUARD`, desde 23/11) segura o morador pelo dano dele e o elemento, e as coisas raras ficam depois dele | `pet.TRIPS`, `pet.trip_plan`, `pet.expedition` |
-| O equipamento | veste, refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
+| As expedições (do rancho, desde 20/11) | manda um morador por 2, 4 ou 8 h, um por destino (até três juntos, desde 23/11); o ativo continua defendendo; a viagem é uma fila de salas (o estilo do Pitfall), e a página mostra as que ele já passou | o ofício do morador nas horas da viagem | moedas (para o ativo), experiência (para o morador), comida, comida rara, visual, cápsula; na Trilha, 600 a 1.000 moedas (meio giro da máquina); nas Ruínas, 30 de pó; só na Ilha, o cristal (5%) e o ovo selvagem (1%). Nos três destinos, o guardião (`TRIP_GUARD`; a Trilha desde a sugestão #11) segura o morador pelo dano dele com os itens que veste e o elemento; ele é calibrado pelo mais forte do jogo, e o prêmio do fim (`TRIPS[...]["end"]`: moedas, pó, cápsula, cristal e ovo a mais) só vem depois dele, para quem passa; o do começo cai antes, para todos | `pet.TRIPS`, `pet.trip_plan`, `pet.expedition` |
+| O equipamento | veste (o ativo e os moradores, desde a sugestão #11: cada item num bichinho só), refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 
 Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o elemento: assim qualquer bichinho usa o conjunto de qualquer lugar, e o mapa tem todas as combinações. O "gelo" do tanque (`chill`) é a lentidão em quem bate, não dano de gelo; desde 19/11 o texto diz "lentidão em quem bate". O chip do conjunto no mapa mostra os bônus de 2, 4 e 6 peças (`places[].set_bonus`).
 | A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
@@ -108,7 +109,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 | Sorteios | 5 | o ovo da pipeline, a cápsula do rancho, o estoque e a aposta do ferreiro, o item que cai | `petgear.RARITIES`, `petranch.ODDS`, a sorte (`luck`), o teto pelo nível |
 | Melhorar o item | 7 | o refino da forja, o elevar, o cubo, trocar o efeito, as estrelas da relíquia, os conjuntos, a encomenda | o custo em pó, pedra e cristal; o risco; o teto pelo nível |
 | Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
-| O tempo trabalhando | 6 | a defesa, o muro, as expedições (dos moradores, desde 20/11: não disputam mais com a defesa), os moradores do rancho, a colheita do rancho, a rodada da arena (só o título e o troféu do dia) | o quanto rende por hora; o teto (`COIN_TOP`) |
+| O tempo trabalhando | 6 | a defesa, o muro, as expedições (dos moradores, desde 20/11: não disputam mais com a defesa), os moradores do rancho, a colheita do rancho, a Arena contínua (o placar do dia, que vale até 5 pontos na liga; o ativo ou um morador) | o quanto rende por hora; o teto (`COIN_TOP`) |
 | Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
 | Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa, da pipeline com carta rara e, desde 18/11, do boticário no nível 6: um por dia, dois no 9, dentro dos três energéticos do dia) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
 | Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a linhagem (a essência saiu em 19/11) | o peso de cada camada |
@@ -218,6 +219,10 @@ Para não repetir:
 | O dano de cada canal (golpe, poder, fogo) e o muro com monstrinhos protegidos (golpe, poder, o próprio elemento; a parte da leva, a rampa, a vida) | `uv run python scripts/bichinho_imunes.py [--de 1000 --fator 0 --cada 0 --vida 600]` |
 | As expedições: o uso, e a Ilha contra subir a defesa, segurar o muro e dormir, e o dia inteiro em cada regra | `uv run python scripts/bichinho_expedicoes.py` |
 | As expedições dos moradores: o destino de cada volta, a força de cada morador, as salas que o guardião seguraria e o dia com uma vaga por destino (as sugestões #7 e #8) | `uv run python scripts/bichinho_expedicoes.py --moradores` |
+| O saque no muro (a sugestão #17): quem está parado no muro, se o muro caiu num chefão, o teto e o nível do saque; o dia no muro (itens, épicos, pó e experiência) hoje, com o chefão que volta e subindo | `uv run python scripts/bichinho_saque.py [--volta 8]` |
+| O covil por dentro (a sugestão #14): se o bichinho alcança o chefão, quanto dura a luta em cada grau, o que machuca e até onde iria além do X, com o chefão onde para hoje e do lado do time | `uv run python scripts/bichinho_covil.py [--lugar pico]` |
+| O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
+| A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -279,6 +284,18 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Conferir em 26/11 (uma semana do combustível do mesmo tipo e do teto do item):** o pó que sobra, por elevar menos
   (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
 
+- **A luta da arena no topo é de um golpe** (23/11/2026, medido para a sugestão #11, `scripts/bichinho_arena.py`): entre os
+  ativos de verdade, com o equipamento, a rodada acaba em 0 a 2 s, e o mais forte vence de 92% a 100%. As metas da arena
+  (o duelo de 20 a 30 s) foram medidas nos níveis 30 e 60, com bichinhos de mentira. Mexer nisso pede a validação forte.
+
+- **O muro rende pouco e não conta** (23/11/2026, as sugestões #17, #12 e #14, `docs/bichinho-sugestoes/17-muro-covil.md`):
+  parado no muro, 3,5 itens por dia, 0,06 épico e nenhuma experiência, contra 86 itens e 5,3 épicos subindo. O texto do
+  cartão (que dizia "a cada dez rodadas") foi corrigido. A proposta, o chefão que volta no muro, espera o dono; o covil
+  segue na proposta dos graus além do X.
+- **O covil tem o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): ele para a
+  12,65 do posto de quem luta sozinho, e quem tem alcance menor nunca acerta (a destreza decide, não a força). Quem
+  alcança derruba em 0,2 s em todo grau: os ativos vencem o equivalente aos níveis 950 a 2.800, e o X é o 650. O
+  conserto (o chefão colado no time), os graus além do X e a luta desenhada esperam o dono.
 
 ## 10. Como este mapa se mantém
 

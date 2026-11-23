@@ -183,13 +183,15 @@ def allies(side: list[int]) -> list[list[int]]:
 
 
 def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: float = TIME, last: bool = False,
-          hunt: bool = True) -> tuple[list[int], dict]:
+          hunt: bool = True, respawn: float | None = None) -> tuple[list[int], dict]:
     """A luta de todos contra todos, em tempo real, até `limit` segundos. Devolve quem venceu e a reprise: o caminho de
     cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem caiu. Com `last`, vai até
     sobrar um (a aliança se desfaz quando só sobram aliados, e a areia fecha depois do tempo); sem ele, para no lado que
     sobra (o treino). Com `hunt`, o primeiro e o segundo (quem desafiou e quem foi desafiado) se procuram; sem ele (a
     rodada da arena), ninguém tem alvo marcado e cada um começa num ponto sorteado. O treino (`spar`) marca o lutador que
-    faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still` (não sai do lugar) e `passive` (não bate)."""
+    faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still` (não sai do lugar) e `passive` (não bate).
+    Com `respawn` (a arena contínua, 23/11/2026), quem cai antes do tempo volta depois de tantos segundos, com a vida cheia,
+    num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
     n = len(fighters)
     W, H = FIELD
@@ -207,6 +209,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     marks: list[list] = []
     stance_log: list[list] = []
     downs: list[list] = []
+    ups: list[list] = []  # [tempo, quem]: quem voltou (a arena contínua)
     breaks: list[list] = []  # [tempo, quem]: a aliança que se desfez
     t, decision = 0.0, 0
     end = limit + (CLOSE if last else 0.0)
@@ -564,6 +567,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                         keep(g)
 
     while t < end:
+        if respawn is not None and t < limit:  # quem caiu volta, inteiro, num ponto sorteado (depois do tempo, não volta mais)
+            for i, f in enumerate(fighters):
+                if f["hp"] <= 0 and f["down"] is not None and t >= f["down"] + respawn - 1e-6:
+                    x, y = rng.choice(SPOTS)
+                    f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False,
+                             stance="ataca", target=None, next=t, breath=0.0, pain=0.0)
+                    f["keys"].append([round(t, 1), round(x, 1), round(y, 1)])
+                    ups.append([round(t, 1), i])
         for i in alive():  # o fogo queima e a guarda e a fuga juntam garra
             f = fighters[i]
             if t >= limit and last:  # a areia fechada machuca, cada vez mais
@@ -636,6 +647,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 downs.append([round(t, 1), i])
         t += DT
         live = alive()
+        if respawn is not None and t < limit:  # na arena contínua, a luta segue até o tempo: quem caiu ainda volta
+            continue
         if len({side[i] for i in live}) <= 1:
             if not last or len(live) <= 1:
                 break
@@ -650,7 +663,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
     left = alive()
     replay = {"time": round(t, 1), "field": list(FIELD), "tracks": [f["keys"] for f in fighters], "stances": stance_log, "shots": shots,
-              "powers": powers, "combos": combos, "fx": marks, "downs": downs, "breaks": breaks, "close": limit if last else None,
+              "powers": powers, "combos": combos, "fx": marks, "downs": downs, "ups": ups, "breaks": breaks, "close": limit if last else None,
               "hp": [round(f["hp"]) for f in fighters], "hp_max": [f["hp_max"] for f in fighters]}
     if last:  # o campeão: o último em pé; caíram juntos, quem caiu por último (no empate, a sorte); no fim, a mais vida
         if not left:
@@ -673,6 +686,45 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
 # é a da arena (`brawl`), com as regras de lá (`ctx` "pvp") e o tempo do campo. O treinador é do tamanho do bichinho: em
 # cada força, a média das forças dele, sem talentos, sem equipamento e sem elemento. O treino não gasta nem rende nada: é
 # só a medida (a rede não aprende, a energia não cai)
+# --- os pontos da arena contínua (23/11/2026, a sugestão #11 da caixa, a ideia do dono: "matou um é ponto, ajudou é ponto,
+# tava no time de quem matou é ponto (não a mesma quantia), foi o último a ficar vivo mais ponto") -----------------------
+# O abate é o último golpe antes da queda; a ajuda, ter batido nele nos `HELP` segundos antes (e, desde 23/11, ter soltado
+# junto um combo que o acertou nesse tempo: o estouro fica no nome de quem soltou primeiro); o time, estar na aliança de
+# quem derrubou; o último, o último em pé quando a areia fecha. Medidos em `scripts/bichinho_arena.py --pontos`
+POINTS = {"abate": 3, "ajuda": 2, "time": 1, "ultimo": 3}
+HELP = 10.0
+
+
+def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, int]]:
+    """As ações de cada um numa luta (o abate, a ajuda, o time e o último em pé) e os pontos (`pontos`)."""
+    out = [dict.fromkeys(POINTS, 0) for _ in side]
+    hits: dict[int, list] = {}
+    for s in replay["shots"]:
+        if s[1] >= 0 and s[1] != s[2] and s[3] > 0:
+            hits.setdefault(s[2], []).append(s)
+    for t, down in replay["downs"]:
+        got = [s for s in hits.get(down, []) if s[0] <= t]
+        if not got:
+            continue
+        killer = got[-1][1]
+        out[killer]["abate"] += 1
+        helped = {s[1] for s in got if s[0] >= t - HELP}
+        for c in replay.get("combos", []):  # o combo fica no nome de quem soltou primeiro: quem soltou junto também ajudou
+            if t - HELP <= c[0] <= t and down in c[7]:
+                helped.update(c[1])
+        for who in helped - {killer, down}:
+            out[who]["ajuda"] += 1
+        if side.count(side[killer]) > 1:
+            for j, sd in enumerate(side):
+                if j not in (killer, down) and sd == side[killer]:
+                    out[j]["time"] += 1
+    if champ is not None:
+        out[champ]["ultimo"] += 1
+    for c in out:
+        c["pontos"] = sum(POINTS[k] * c[k] for k in POINTS)
+    return out
+
+
 SPAR = {"ataque": "o ataque", "defesa": "a defesa"}
 SPAR_TIME = 30.0  # quanto dura a rodada
 SPAR_HP = 1_000_000  # o treinador não cai

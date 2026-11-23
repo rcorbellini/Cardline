@@ -2900,3 +2900,77 @@ está em `docs/bichinho-sugestoes/7-8-expedicoes.md`. O dono: "Faz as duas junta
   `scripts/economia_bichinho.py`).
 - **O covil** não mudou de regra: a experiência (20 por grau) sai na primeira vitória de cada grau na semana, e a semana é
   da conta. Agora a tela diz isso.
+
+## O guardião pelo mais forte do jogo, com os itens, e o prêmio do fim (23/11/2026, a sugestão #11 da caixa)
+
+A análise está em `docs/bichinho-sugestoes/11-arena.md` (a terceira rodada). O dono: "Tanto expedição quanto arena
+precisa ser com itens, sem itens a mecânica de farm acaba em um único personagem, com itens você é obrigado a farmar item
+pra todos"; "que os personagens mais fortes do jogo atualmente fiquem a ponto de não passar (mesmo com item) na
+expedição de 8h, próximo de não passar na de 4h e passando na de 2h"; e, sobre qual "mais forte": "o mais forte do jogo
+mesmo, é pra melhorar os bônus depois dele pensando nisso, o conteúdo antes dele é com recompensa early game, o depois
+dele late".
+
+- **O morador veste itens:** o baú escolhe quem veste (o ativo ou um morador; cada item num bichinho só), e o guardião
+  mede o morador com os itens que ele veste (`pet.guard_rooms`).
+- **O guardião nos três destinos, calibrado pelo mais forte do jogo em 23/11** (o ativo de nível 228, com os melhores
+  itens da conta: 25.933 de golpe por segundo; `scripts/bichinho_expedicoes.py --guardiao`): a Trilha 19.000 (ele passa
+  numa sala), as Ruínas 56.000 (3 salas de 4: perto de não passar) e a Ilha 130.000 (4 de 5: a ponto de não passar). A
+  Trilha ganhou o dela, o Ouriço da toca, de folha, que mora na toca da raiz. O máximo de salas da luta foi de 4 para 5
+  (`GUARD_MAX`), para a Ilha poder não deixar passar.
+- **O prêmio do começo e o do fim:** o de sempre (as moedas, a comida, o pó das Ruínas, a comida rara, a cápsula, o
+  visual, o cristal e o ovo da Ilha) cai antes do guardião, para todo mundo. O do fim (`TRIPS[...]["end"]`) só vem
+  depois dele, para quem passa, e cresce com as salas que sobram (`end_share`, até o inteiro):
+
+  | Destino | O prêmio do fim (inteiro) | O mais forte de hoje, raspando |
+  |---|---|---|
+  | Trilha | 800 a 1.200 moedas, 20 de pó | inteiro |
+  | Ruínas | 60 de pó, cápsula 50%, cristal 5% | metade |
+  | Ilha | 2.000 a 3.000 moedas, 80 de pó, cristal 20%, ovo 4% | um terço |
+
+  O cristal continua cinco vezes mais comum que o ovo: o ovo selvagem é comum, solto não deixa cristal, e só vira
+  cristais se viver a vida como ativo (1 × (1 + nível ÷ 50) na despedida, mais 2 por marco).
+- **Como o mais forte chega à expedição:** quem viaja é o morador. O ativo vai para a reserva (trocar de bichinho) com os
+  itens que veste, e pode morar no rancho e viajar; a conta perde a defesa dele enquanto isso. A calibração vale para
+  quem tiver essa força como morador, e o guardião não sobe sozinho: quando o topo do jogo mudar, a régua mostra os
+  números de novo.
+- **O que muda para quem joga hoje:** quase ninguém passa o guardião. O prêmio do começo é o de antes (sem a sorte das
+  salas, que agora é só do fim): na média, o morador traz o mesmo que trazia antes de 23/11. As viagens que já saíram
+  voltam pelo plano da saída.
+
+## A liga diária, sem divisões (23/11/2026, a sugestão #11 da caixa)
+
+O dono: "Como tá as recompensas da liga? Tem como colocar elas diária? Por hora não precisamos de divisão, mal temos
+players." A análise e a tabela de antes e depois estão em `docs/bichinho-sugestoes/11-arena.md` (a segunda rodada).
+
+- **Os pontos** são os de antes (desafiar e vencer 3, a revanche vencida 6, perder 1, segurar 1, a Arena até 1 por dia),
+  contados por dia, da meia-noite à meia-noite.
+- **O prêmio do dia** (`petleague.PER_POINT`): 20 moedas e 1 de pó por ponto, até 15 pontos (`CAP`, cinco vitórias). Ele
+  chega no dia seguinte, na primeira vez que a pessoa abre o bichinho, uma vez por dia da conta (até 7 dias para trás).
+- **A pedra e o néctar, inteiros:** o dia com 10 pontos (`FULL`) é um dia cheio, e o contador da conta nunca zera nem pede
+  dias seguidos: uma pedra a cada 3 dias cheios, um néctar a cada 10. Com os pontos de 17 a 22/11, as quatro contas
+  fariam 3,7 pedras e 1,1 néctar por semana (antes, 3 e 1, numa conta só), 3.900 moedas (antes 1.010) e 195 de pó (antes
+  170).
+- **Sem divisões e sem prêmio por posição:** a tabela mostra os pontos de hoje entre quem se vê.
+- **A troca:** a liga semanal pagaria pela primeira vez na semana de 23/11, e não pagou nada. A diária paga desde 23/11
+  (`START`), e a semana guardada no bichinho (`state["league"]`) sai sem pagar.
+
+## A Arena contínua, com o morador e o placar do dia (23/11/2026, a sugestão #11 da caixa)
+
+O dono: "matou um é ponto, ajudou é ponto, tava no time de quem matou é ponto (não a mesma quantia, precisa ser
+dimensionado), foi o último a ficar vivo mais ponto, e a batalha fica contínua: morre, dá um tempo de respawn e volta"; e
+"importante no retorno voltar com todos vivos". A análise está em `docs/bichinho-sugestoes/11-arena.md` (a terceira e a
+quarta rodadas).
+
+- **O ciclo** (`pet._round`, `petarena.brawl` com `respawn`): a cada 3 minutos, quem está na Arena luta um ciclo. Quem cai
+  volta em 10 segundos (`pet.RESPAWN`), inteiro, num ponto sorteado; nos últimos 20 segundos a areia fecha, ninguém volta,
+  e o último em pé leva o bônus. Cada ciclo começa com todos vivos e a vida cheia. A rodada pede duas contas.
+- **Os pontos** (`petarena.POINTS`, `petarena.score`): derrubar 3, ajudar (ter batido em quem caiu nos 10 s antes) 2,
+  estar na aliança de quem derrubou 1, o último em pé 3. Medido com os bichinhos de 23/11 (`scripts/bichinho_arena.py
+  --pontos`): de 3 a 94 pontos por ciclo; entre os ativos, o mais fraco faz 11% do placar (antes, 3% dos títulos).
+- **O placar do dia** fica no cartão da Arena, sem prêmio por posição. Na liga do dia, a Arena vale um ponto a cada 300 do
+  placar, até 4 (o forte chega em uns 40 minutos, o do meio em umas 3 horas), mais 1 pela presença (20 ciclos lutados).
+- **O morador na Arena** (`pet.arena_post`): um lutador por conta, o ativo ou um morador, com os itens que veste. O
+  morador deixa o ofício enquanto luta e não viaja; o ativo que vai à Arena traz o morador de volta.
+- **Na página:** o ciclo de agora toca no cartão da Arena, do segundo em que está, como a defesa; no fim, busca o próximo.
+- **O banco:** os dois ciclos mais novos guardam a reprise (25 KB cada); os outros guardam só o placar, por 8 dias, para a
+  liga. Uma luta de 3 minutos leva uns 0,3 s para simular: uns 7 s de processador por hora por grupo.
