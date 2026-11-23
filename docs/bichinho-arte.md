@@ -584,7 +584,26 @@ marcada como **proposta**.
   | Ruínas antigas | a escada da encosta (o platô em cima, com o muro de arrimo e a escada de lado; ele sobe degrau por degrau, e a sala de cima fica 12 px mais alta); a ponte de corda sobre a fenda; a calçada das colunas (as da frente na frente dele); a coluna caída em tambores (sobe e desce); o portal com a carta; a cripta no monte, com a porta e a carta em cima; o pátio da figueira, com o muro e as raízes; o guardião de pedra, de capuz, com a carta-escudo |
   | Ilha distante | o píer da Praia (anda no píer e entra no barco); o mar aberto (as gaivotas; nas variantes, os peixes ou o tronco boiando); as ondas grandes; o rochedo das gaivotas; a noite no mar (dorme no barco); a chegada (pula do barco na areia); o coqueiral (o coqueiro da frente deita por cima do caminho); as pedras dos caranguejos; a gruta da maré, com a poça; a fogueira; a praia de conchas, com a vieira grande; o cristal na pedra; o ninho com o ovo |
   - **O acontecimento usa a sala dele e as poses que existem:** o guloso come (a amora, o figo, o coco na boca, mordido a cada passo), o curioso entra na toca, na cripta ou na gruta (some e volta com o "!"), o dorminhoco dorme (no tronco oco, encostado na coluna, do lado da fogueira), o carinhoso faz amizade com o bichinho selvagem do lugar (o Vagalume e a Mariposa do Bosque, a Tartaruga da Praia, de `PET_MON`, sem os olhos bravos), o valente encara o guardião (os olhos acendem e nada acontece) ou enfrenta o monstrinho do lugar (o Ouriço do Bosque, o Caranguejo da Praia, com o golpe e o acerto do elemento dele, `PET_SHOT_FX`, `PET_HIT_FX`), o disciplinado treina golpes e o sensível sua e dá meia-volta na grota, no guardião ou nos caranguejos, e fica longe deles (`fear`).
-  - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória e o ovo selvagem, desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
+  - **A luta com o guardião** (23/11/2026, a sugestão #7 da caixa; a lore nas seções "O guardião" de
+    `docs/bichinho-lore/lugares/ruinas-antigas.md` e `ilha-distante.md`). As salas da luta (`guard: true`) repetem a sala
+    do guardião, e o que muda de uma para a outra é o quanto ele cedeu: na sala `j` de `m`, de `j/(m+1)` para
+    `(j+1)/(m+1)` (`petTripGuardOf`), e na última, se passou, de uma vez. A conta com `m+1` deixa sempre um pedaço para o
+    fim: quem passa vê a carta deitar (ou o caranguejo sumir) num golpe só, e quem não passa para a um passo disso.
+    | O quê | Como |
+    |---|---|
+    | O golpe | três por sala (`petTripFight`), cada um em 9 quadros: a preparação (ele recua 1 px e olha), o golpe (a pose `attack`, 1 px para a frente) com o tranco de 1 px no guardião e o acerto do elemento dele (`PET_HIT_FX`) com as lascas, e a volta. Ninguém se machuca: o guardião não revida |
+    | As Ruínas | o guardião não se mexe; a carta-escudo e as mãos são pintadas por quadro (`petTripGuardCard`, o corpo fica na tela guardada) e baixam até 10 px, com o manto aparecendo por cima. Passou: a carta escorrega e deita na frente do pedestal (a carta vista de cima, encurtada, com a moldura e a janela), com a poeira dos dois lados, e ele comemora (a estrela) e segue. O valente encara antes de bater (os olhos acendem, a veia) |
+    | A Ilha | o Caranguejo das pedras (`petTripBigCrab`, 34×21): o casco do caranguejo da Praia em grande, com as cracas (é o das pedras), os olhos no talo virados para quem chega e a pinça grande erguida do lado do rosto (`PET_TRIP_CLAW`, 10×10, fechada e aberta: a cunha entre os dedos é o que faz ler pinça, e não um dedo apontando). Ele fica no meio do caminho e recua 20 px nas salas da luta; aberta antes do empurrão, fechada no golpe. Passou: anda de lado até a toca, no pé da pedra grande, e some nela; os caranguejos pequenos ficam na beira do caminho |
+    | Quem não passa | na sala da luta que não é a última, ele fica na frente, suando, e não sai pela direita (a próxima sala é o guardião de novo); na sala de agora, continua batendo em ciclo (18 quadros). Na última sem passar, para na frente, parado, com a pose triste de vez em quando |
+    | Quem passa rápido | a mesma sala com a carta caindo (ou o caranguejo indo para a toca) logo na primeira sala da luta, e a estrela: é o que a pessoa compara para escolher quem mandar |
+    | O achado na sala da luta | fica antes do guardião (ele pega na ida), como o do sensível |
+    | Reduzir movimento | sem reprise; na sala de agora, ele de pé na frente do guardião, com a carta (ou o caranguejo) onde a luta parou |
+    O que não deu certo (os rascunhos de 23/11/2026): a pinça como um oval com dois dedos retos para a frente virou um
+    dedo apontando (ficou a pinça erguida com a cunha); os olhos colados, com o contorno de cada um encostando no outro,
+    viraram um óculos escuro (ficou um vão de 2 px entre eles); o caranguejo sumindo com a transparência em cada parte
+    mostrava as pernas por dentro do casco (ele é pintado inteiro à parte e copiado translúcido); a carta deitada como uma
+    laje lisa virou um degrau do pedestal (ficou a carta encurtada, com a janela e a caixa do texto).
+  - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória, o ovo selvagem e, nas Ruínas, o pó de forja: o montinho de limalha com as faíscas em cima, como o ícone `po`; desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
   - **O que não deu certo** (os rascunhos de 20/11/2026): a raiz arrancada em riscos finos virou um sol (ficou o torrão com as raízes grossas, `petTripTube`); os dois nós da árvore da toca, com a toca embaixo, viraram um rosto (ficou uma cicatriz de lado); a concha em espiral virou um porquinho rosado (ficou a vieira, o leque com as costelas); o primeiro platô, com as mesas claras e o ar por cima, virou uma fileira de dentes (as mesas ficaram lilás e mais escuras que o céu); as algas no pé da gruta em linha viraram um tracejado (ficaram em tufos); o guardião de capuz mais largo que os ombros virou uma lápide (o capuz estreitou e os ombros abriram); o tronco oco com os veios iguais virou um barril (as fendas ficaram de tamanhos diferentes).
 
 ## 5. Pixel art (a técnica)
@@ -682,6 +701,11 @@ marcada como **proposta**.
   (`PET_LIFE_ICONS`): cheias as feitas, vazadas as que faltam, o nome no toque; embaixo, o cristal (ícone `cristal`) com
   o quanto já valem. A lembrança (`petMemoryHtml`) fica em cima da cena, no destaque da escolha única (`.petunique`),
   porque é a escolha do nascimento, uma vez só, e confirma antes.
+- **A rota de cada viagem no mapa** (23/11/2026, até três moradores viajando juntos): do rancho até o destino, o tracejado
+  de 3 px aceso e 3 apagado, que anda na direção do destino, com 1 px de sombra embaixo e sem os 4 px das pontas (que
+  ficam embaixo dos pinos). Os pontos soltos piscando de antes sumiam no mapa cheio. O pino do destino leva o desenho de
+  quem está lá. No cartão do destino, o guardião é uma linha com o desenho dele (um pedaço da sala, `petTripGuardImg`), o
+  nome e uma frase curta; a explicação inteira fica no toque.
 - **A expedição na página** (20/11/2026): o painel de baixo da sala diz quem foi ("Viagem de Fagulha", com o Voltar
   para o seu), a frase da sala de agora, os gomos e a trouxinha. Os gomos são um por sala, com três formas: a passada
   cheia, a de agora com a borda e o quanto ele já andou nela, e as que faltam apagadas; o rótulo ("Sala 3 de 16") e a
@@ -929,6 +953,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     Pedreira, no computador, a picareta fincada no meio fica na frente do peito do Golem Colossal e corta a runa. O
     caminho é deixar livre o meio do fundo de cada lugar na hora do evento (sumir ou afastar a coisa que cai ali), que é
     mudança da cena, e não do chefão.
+27. **O empurrão no Caranguejo das pedras usa a pose do golpe** (23/11/2026): o bichinho não tem a pose de empurrar, então
+    na Ilha ele "bate" no caranguejo como bate na carta das Ruínas. Lê como luta, e não como empurrão. Caminho, se o dono
+    quiser a diferença: uma pose `push` de 2 quadros no `petart.POSES` (o corpo inclinado para a frente, as patas
+    esticadas), que serve também para o rancho (empurrar o carrinho). A miniatura do caranguejo no cartão do destino
+    (24×24) corta a ponta da pinça e a pinça pequena: ele tem 34 px de largura.
 
 ## 10. Como esta bíblia se mantém
 

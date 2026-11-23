@@ -9040,7 +9040,11 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
   for (const away of [...(p.trip ? [p.trip] : []), ...petExs(p)]) {  // a rota de cada expedição, de onde ele saiu (o morador, do rancho) até lá
     if (!PET_MAP[away.to]) continue;
     const [ax, ay] = petMapAt(away === p.trip ? p.scene.place : 'rancho', W), [bx2, by2] = petMapAt(away.to, W), n = Math.max(Math.abs(bx2 - ax), Math.abs(by2 - ay), 1);
-    for (let i = 0; i <= n; i += 3) if ((i + t) % 6 < 3) petPx(c, '#ffe066', ax + Math.round((bx2 - ax) * i / n), ay + Math.round((by2 - ay) * i / n), 1, 1);
+    for (let i = 4; i <= n - 3; i++) {  // o tracejado que anda para o destino, com a sombra embaixo: lê no mapa cheio (eram pontos soltos piscando, que somiam com três viagens)
+      if (((i - t) % 6 + 6) % 6 >= 3) continue;
+      const x = ax + Math.round((bx2 - ax) * i / n), y = ay + Math.round((by2 - ay) * i / n);
+      petPx(c, '#2a1a08', x, y + 1, 1, 1); petPx(c, '#ffe066', x, y, 1, 1);
+    }
   }
   if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
 }
@@ -10559,7 +10563,7 @@ function petTripColumn(c, x, y, h, R = PET_TRIP_STONE, broken = 0) {  // a colun
   petPx(c, R[0], x - 5, top, 11, 4); petPx(c, R[3], x - 4, top + 1, 9, 2); petPx(c, R[5], x - 4, top + 1, 9, 1); petPx(c, R[2], x - 4, top + 3, 9, 1);  // o capitel
   petPx(c, R[0], x - 6, top - 1, 13, 2); petPx(c, R[4], x - 5, top - 1, 11, 1);
 }
-function petTripGuardian(c, x, y, v = 0) {  // o guardião de pedra das Ruínas antigas: a figura de capuz no pedestal, com a carta de pedra na frente, como escudo
+function petTripGuardian(c, x, y, v = 0, card = true) {  // o guardião de pedra das Ruínas antigas: a figura de capuz no pedestal, com a carta de pedra na frente, como escudo (sem `card`, a carta fica para `petTripGuardCard`)
   const st = PET_TRIP_STONE;
   c.globalAlpha = .25; petDisc(c, '#000', x + 3, y + 1, 16, 2); c.globalAlpha = 1;
   petPx(c, st[0], x - 13, y - 9, 27, 10); petPx(c, st[3], x - 12, y - 8, 25, 8); petPx(c, st[4], x - 12, y - 8, 25, 2); petPx(c, st[2], x - 12, y - 4, 25, 1); petPx(c, st[1], x - 12, y - 1, 25, 1);  // o pedestal
@@ -10574,11 +10578,87 @@ function petTripGuardian(c, x, y, v = 0) {  // o guardião de pedra das Ruínas 
   petPx(c, st[5], x - 1, y - 39, 1, 2);
   for (let r = 0; r < 5; r++) { const h = [2, 3, 3, 3, 2][r]; petPx(c, r ? '#4a4456' : '#2e2a36', x - h + 1, y - 34 + r, 2 * h - 1, 1); }  // o rosto, na sombra do capuz
   for (const dx of [-2, 1]) petPx(c, '#6e6878', x + dx, y - 32, 2, 1);  // os olhos, duas fendas apagadas
-  petTripCard(c, x - 7, y - 25, 14, 18);  // a carta-escudo
-  for (const dx of [-9, 8]) { petPx(c, st[0], x + dx, y - 18, 3, 4); petPx(c, st[4], x + dx + 1, y - 18, 1, 2); }  // as mãos segurando a carta
-  petTripMoss(c, x - 5, y - 37, 5); petTripMoss(c, x - 9, y - 27, 4); if (v) petTripMoss(c, x + 4, y - 26, 4);
-  if (v === 2) for (let k = 0; k < 5; k++) petPx(c, st[1], x + 4 - (k % 2), y - 22 + k * 3, 1, 2);  // a rachadura na carta
+  petTripMoss(c, x - 5, y - 37, 5); petTripMoss(c, x - 9, y - 27, 4);
+  if (card) petTripGuardCard(c, x, y, v);
 }
+function petTripGuardCard(c, x, y, v = 0, L = 0, jolt = 0) {  // a carta-escudo e as mãos do guardião: `L` de 0 (erguida) a 1 (deitada no chão, a passagem livre); `jolt`, o tranco do golpe
+  const st = PET_TRIP_STONE;
+  if (L >= 1) {  // deitada na frente do pedestal: a face de cima, com a moldura gasta, e as mãos soltas do lado do manto
+    c.globalAlpha = .25; petPx(c, '#000', x - 7, y + 7, 17, 1); c.globalAlpha = 1;
+    petTripCard(c, x - 7, y - 1, 15, 7);  // a carta vista de cima, encurtada: a moldura, a janela e a caixa do texto continuam lá
+    petPx(c, st[0], x - 6, y + 6, 13, 1); petPx(c, st[1], x - 6, y + 5, 13, 1);  // a espessura da pedra, na frente
+    for (const dx of [-10, 9]) { petPx(c, st[0], x + dx, y - 13, 3, 4); petPx(c, st[4], x + dx + 1, y - 13, 1, 2); }
+    return;
+  }
+  const dy = Math.round(L * 10), cx = x + jolt;  // baixa um pouco a cada sala da luta: o manto aparece por cima dela
+  petTripCard(c, cx - 7, y - 25 + dy, 14, 18);
+  for (const dx of [-9, 8]) { petPx(c, st[0], cx + dx, y - 18 + dy, 3, 4); petPx(c, st[4], cx + dx + 1, y - 18 + dy, 1, 2); }  // as mãos segurando a carta
+  if (v) petTripMoss(c, cx + 4, y - 26 + dy, 4);
+  if (v === 2) for (let k = 0; k < 5; k++) petPx(c, st[1], cx + 4 - (k % 2), y - 22 + dy + k * 3, 1, 2);  // a rachadura na carta
+}
+const PET_TRIP_CLAW = [  // a pinça grande do Caranguejo das pedras, virada para a esquerda: fechada e aberta (a cunha entre os dedos)
+  ['..........', '.ooo......', 'ohlmo.....', 'ohmmmooo..', '.ooooommo.', 'ohlmmmmmmo', 'ohmmmmmmdo', '.ommmmmddo', '..oommddo.', '...ooooo..'],
+  ['.ooo......', 'ohlmo.....', 'ohmmmooo..', '.ooooommo.', '.....ommmo', '.oooommmmo', 'ohlmmmmmmo', 'ohmmmmmddo', '.oommmddo.', '...ooooo..']];
+function petTripBigCrab(c, x, y, t = 0, o = {}) {  // o Caranguejo das pedras (o guardião da Ilha): o maior dos caranguejos, virado para quem chega (à esquerda), a pinça grande na frente e as cracas no casco; (x, y) é o meio do pé
+  if (o.alpha != null && o.alpha < 1) {  // sumindo na toca: pintado inteiro à parte e copiado translúcido (sem as partes que se cobrem aparecendo)
+    const k = petTripCanvas(44, 28).getContext('2d');
+    petTripBigCrab(k, 22, 25, t, { ...o, alpha: null });
+    c.globalAlpha = Math.max(0, o.alpha); c.drawImage(k.canvas, x - 22, y - 25); c.globalAlpha = 1;
+    return;
+  }
+  const R = ['#4a0c06', '#a8281a', '#d8442a', '#f07a4a', '#ffb08a'], ramp = [R[0], R[1], R[2], R[3]], step = o.walk ? (t >> 1) % 2 : 0;
+  c.globalAlpha = .28; petDisc(c, '#000', x, y, 11, 2); c.globalAlpha = 1;
+  for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) {  // as pernas, três de cada lado, em degraus; andando, sobem uma sim, outra não
+    const lx = x + sd * (6 + i * 2), up = (i + step + (sd > 0 ? 1 : 0)) % 2 && o.walk ? 1 : 0;
+    petPx(c, sd > 0 ? R[1] : R[2], lx, y - 6, 2, 1); petPx(c, R[0], lx + (sd > 0 ? 1 : 0), y - 5 - up, 1, 3 - (up ? 0 : 1) + up); petPx(c, R[1], lx + sd + (sd > 0 ? 1 : 0), y - 3 - up, 1, 2 + up);
+  }
+  petBlob(c, x + 1, y - 8, 8, 4, ramp);  // o casco
+  petPx(c, R[4], x - 3, y - 12, 4, 1); petPx(c, R[3], x - 5, y - 11, 2, 1);
+  for (const [bx, by] of [[x + 3, y - 11], [x + 6, y - 10], [x + 4, y - 8]]) { petPx(c, '#5a5448', bx, by + 1, 2, 1); petPx(c, '#e8e2d0', bx, by, 2, 1); }  // as cracas: é o das pedras
+  petPx(c, R[0], x - 5, y - 6, 6, 1);  // a boca
+  petPx(c, R[1], x + 9, y - 10, 2, 2); petBlob(c, x + 11, y - 12, 2, 2, ramp); petPx(c, R[0], x + 13, y - 14, 2, 1);  // a pinça pequena, atrás
+  petPx(c, R[0], x - 11, y - 12, 5, 4); petPx(c, R[2], x - 10, y - 11, 3, 2);  // o braço da grande, subindo do casco
+  const claw = o.open ? PET_TRIP_CLAW[1] : PET_TRIP_CLAW[0], col = { o: R[0], d: R[1], m: R[2], l: R[3], h: R[4] };  // a pinça grande, erguida do lado do rosto: aberta antes do empurrão, fechada no golpe
+  claw.forEach((row, j) => [...row].forEach((ch, i) => { if (col[ch]) petPx(c, col[ch], x - 20 + i, y - 21 + j); }));
+  for (const ex of [x - 4, x + 2]) {  // os olhos no talo, olhando para quem chega
+    petPx(c, R[1], ex + 1, y - 14, 1, 3);
+    petPx(c, R[0], ex - 1, y - 18, 4, 4); petPx(c, '#ffffff', ex, y - 17, 2, 2); petPx(c, '#1a0a08', ex, y - 16, 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+function petTripGuardOf(ex, i) {  // a luta com o guardião nesta sala: qual delas (j de m), se é a última e se ele passou, e o quanto a carta (ou o caranguejo) já cedeu antes e depois dela
+  const g = ex?.guard, r = ex?.rooms?.[i];
+  if (!g || !r?.guard) return null;
+  const j = i - g.room, m = g.rooms, last = j === m - 1, won = last && g.passed === true;
+  return { j, m, last, won, lost: last && g.passed === false, L0: j / (m + 1), L1: won ? 1 : (j + 1) / (m + 1) };
+}
+function petTripFight(S, g, o) {  // os golpes nas salas da luta: três por sala, cada um com a preparação, o tranco e o acerto do elemento; a carta (ou o caranguejo) cede um pouco a cada um
+  const N = 3, Lp = g.won ? Math.min(.8, (g.j + 1) / (g.m + 1)) : g.L1, el = PET_HIT_FX[S.el] ? S.el : 'neutro';
+  let L = g.L0;
+  for (let h = 0; h < N; h++) {
+    const La = L, Lb = g.L0 + (Lp - g.L0) * (h + 1) / N, [ix, iy] = o.at(La);
+    S.act(9, k => ({ pose: k < 3 ? 'watch' : k < 5 ? 'attack' : 'idle', dx: k < 3 ? -1 : k < 5 ? 1 : 0, gl: k < 4 ? La : Lb, gj: k === 4 || k === 5 ? 1 : 0, open: k < 4,
+      over: k >= 4 && k < 8 ? c => { PET_HIT_FX[el](c, ix, iy, (k - 4) / 4); o.chips?.(c, ix, iy, k - 4); } : null }));
+    L = Lb;
+    const to = o.x(L);
+    if (Math.abs(to - S.x) >= 1) { const Lc = L; S.go(to, { speed: 1, mod: () => ({ gl: Lc }) }); }
+  }
+  if (g.won) { o.win(S, L); S.guard = { L0: g.L0, L1: 1, end: S.steps.length }; return; }
+  const Lc = L;
+  S.act(14, k => ({ pose: g.lost && k > 5 ? 'sad' : 'idle', gl: Lc, over: (c, x, y, W, top) => petGlyph(c, PET_GLYPHS.sweat, x + 20, top + 1 + (k % 4 < 2 ? 0 : 1), '#4aa3df') }));
+  S.held = true; S.guard = { L0: g.L0, L1: Lc, end: S.steps.length };
+}
+function petTripFightIdle(ex, hx, y, o) {  // na sala de agora, no meio da luta: ele continua batendo, com o fôlego entre os golpes; na última sala sem passar, fica parado na frente
+  const g = petTripGuardOf(ex, ex.room);
+  if (!g || g.won) return null;
+  const t = PET.tick, k = t % 18, el = PET_HIT_FX[ex.pet.element] ? ex.pet.element : 'neutro';
+  if (g.lost || calmMotion()) return { x: hx, y, pose: g.lost && t % 40 < 10 ? 'sad' : t % 28 === 0 ? 'blink' : 'idle', frame: 0, gl: g.L1 };
+  const [ix, iy] = o.at(g.L1);
+  return { x: hx, y, pose: k < 3 ? 'watch' : k < 5 ? 'attack' : 'idle', dx: k < 3 ? -1 : k < 5 ? 1 : 0, gl: g.L1, gj: k === 4 || k === 5 ? 1 : 0, open: k < 4,
+    over: k >= 4 && k < 8 ? c => { PET_HIT_FX[el](c, ix, iy, (k - 4) / 4); o.chips?.(c, ix, iy, k - 4); }
+      : k >= 10 ? (c, x, yy, W, top) => petGlyph(c, PET_GLYPHS.sweat, x + 20, top + 1, '#4aa3df') : null };
+}
+const petTripChips = col => (c, x, y, q) => { for (const [vx, vy] of [[-2, -1], [-1, 1], [1, -2]]) petPx(c, col, x + vx * (q + 1), y + vy + q * q, 1, 1); };  // as lascas do golpe, que caem
 function petTripPalm(c, x, y, h, lean, s, nuts = 3) {  // o coqueiro da ilha, maior que o da Praia: o tronco em anéis curvando para `lean`, os cocos e as folhas caindo na ponta
   c.globalAlpha = .25; petDisc(c, '#000', x + Math.round(lean * .6) + 3, y, 12, 2); c.globalAlpha = 1;
   const W2 = ['#2a1a0e', '#6b4a2c', '#8a6640', '#b08a5c'];
@@ -10858,14 +10938,19 @@ function petTripScript(ex, i, room) {
       S.go(ix - 22); S.pick(f, ix, S.ground(ix - 12) + 24);
     }
   };
-  if (S.ev === 'sensivel') finds();
+  const early = S.ev === 'sensivel' || r.guard;  // o sensível pega na ida; na luta, o achado fica antes do guardião
+  if (early) finds();
   spec.cross?.(S);
-  if (S.ev !== 'sensivel') finds();
+  if (!early) finds();
   if (S.ev && !S.evDone) petTripEvent(S, S.ev);
-  if (S.fled) { /* o sensível já foi embora pela esquerda (ou ficou longe da peça, na sala de agora) */ }
+  if (S.fled || S.held) { /* o sensível já foi embora pela esquerda (ou ficou longe da peça, na sala de agora); o que luta fica na frente do guardião */ }
   else if (S.stay) spec.settle ? spec.settle(S) : S.go(Math.min(R.W - 30, S.x + 14), { speed: 2 });
   else if (!S.boat || spec.sail) S.go(R.W + 2);
   else S.act(12, () => ({ pose: 'idle' }));
+  if (S.guard) steps.forEach((st, j) => {  // a carta (ou o caranguejo) como estava antes da luta, e como ficou depois
+    const f = st.f, gl = j < S.guard.end ? S.guard.L0 : S.guard.L1;
+    st.f = k => { const m = f(k); return m.gl == null ? { ...m, gl } : m; };
+  });
   const total = steps.reduce((n, st) => n + st.len, 0);
   return { i, steps, items, total, room, x: S.x, last: steps.at(-1) };
 }
@@ -11411,10 +11496,27 @@ const PET_TRIP_ROOMS = {
     keep: R => [[R.cx - 26, R.cx + 26]],
     fear: R => R.cx - 14,
     thumb: R => [R.cx, 48],
-    layers(R) { R.layer(61, c => petTripGuardian(c, R.cx, 61, R.v)); },
+    hit: R => R.cx - 12 - 14,  // onde ele fica para bater na carta (o alto à esquerda do quadro dele)
+    fight: R => ({ x: () => R.cx - 12 - 14, at: L => [R.cx - 8, 61 - 18 + Math.round(L * 10)], chips: petTripChips('#d8ccb4') }),
+    layers(R) { R.layer(61, c => petTripGuardian(c, R.cx, 61, R.v, false)); },
+    things(list, c, R, t, mod) { list.push({ y: 61.5, draw: k => petTripGuardCard(k, R.cx, 61, R.v, mod?.gl || 0, mod?.gj || 0) }); },  // a carta baixa na luta: pintada por quadro
     over(c, R, t, mod) { if (mod?.eyes) for (const dx of [-2, 1]) { petPx(c, '#ffd27a', R.cx + dx, 61 - 32, 2, 1); petTripGlow(c, [[R.cx + dx, 61 - 32, '#ffb24a', 5]], t, 1.4); } },
+    idle(R, a, t, ex) { return petTripFightIdle(ex, this.hit(R), PET_TRIP_Y, this.fight(R)); },
+    zone(R) { return [R.cx + 14, R.W - 30, PET_TRIP_Y - 4, 80]; },  // passou: ele fica do outro lado da carta deitada
     cross(S) {
-      const R = S.R;
+      const R = S.R, g = petTripGuardOf(S.ex, S.i);
+      if (g) {  // a luta (a sugestão #7): ele bate na carta-escudo, que baixa um pouco a cada sala; na última, deita de vez (passou) ou fica (não passou)
+        S.go(this.hit(R));
+        if (S.ev === 'valente') { S.evDone = true; S.act(16, k => ({ pose: k < 10 ? 'watch' : 'idle', eyes: k >= 4, over: k >= 6 && k < 12 ? S.balloon('vein', '#c0302a') : null })); }
+        petTripFight(S, g, { ...this.fight(R), win(S2, L) {  // o último golpe: a carta escorrega, deita na frente do pedestal com a poeira, e ele comemora
+          S2.act(20, k => ({ pose: k < 8 ? 'watch' : 'happy', gl: k < 6 ? L + (1 - L) * k / 6 : 1,
+            over: (c, x, y, W, top) => {
+              if (k >= 6 && k < 13) { c.globalAlpha = 1 - (k - 6) / 7; for (const sd of [-1, 1]) petDisc(c, '#d8ccb4', R.cx + sd * (6 + (k - 6)), 61 + 3, 3, 1); c.globalAlpha = 1; }
+              if (k >= 9) petBalloon(c, 'star', x + 12, top, W, '#e8b020');
+            } }));
+        } });
+        return;
+      }
       S.go(R.cx - 12 - 26);
       if (S.ev === 'sensivel') { petTripScare(S); return; }
       if (S.ev === 'valente') {
@@ -11550,14 +11652,37 @@ const PET_TRIP_ROOMS = {
     fear: R => R.cx - 26,
     layers(R) {
       const { cx } = R;
-      R.layer(60, c => { for (const [dx, w, h] of [[-22, 18, 12], [16, 22, 14], [2, 10, 7]]) c.drawImage(petRockCv(400 + dx + R.v, w, h, 'praia', { sharp: 1 }), cx + dx - (w >> 1), 60 - h); });
+      R.layer(60, c => {
+        for (const [dx, w, h] of [[-22, 18, 12], [16, 22, 14], [2, 10, 7]]) c.drawImage(petRockCv(400 + dx + R.v, w, h, 'praia', { sharp: 1 }), cx + dx - (w >> 1), 60 - h);
+        const [tx, ty] = this.toca(R);  // a toca do Caranguejo das pedras, no pé da pedra grande, com a areia cavada na frente
+        petDisc(c, '#b8a070', tx, ty + 2, 5, 1); petDisc(c, '#2a1a14', tx, ty, 4, 2); petDisc(c, '#0e0806', tx, ty + 1, 3, 1); petPx(c, '#e8d4a0', tx - 4, ty + 3, 3, 1);
+      });
       R.layer(92, c => { for (const [dx, w, h] of [[-12, 16, 10], [22, 20, 12]]) c.drawImage(petRockCv(420 + dx + R.v, w, h, 'praia', { sharp: 1 }), cx + dx - (w >> 1), 92 - h); });
     },
-    things(list, c, R, t) {  // os caranguejos andando de lado no caminho
-      for (const [dx, dy, r] of [[-6, -4, .1], [6, 4, .4], [16, -1, .7]]) { const y = PET_TRIP_FOOT + dy; list.push({ y, draw: k => PET_PROPS.crab(k, R.cx + dx, y, R.s, r, t || null) }); }
+    things(list, c, R, t, mod) {  // os caranguejos andando de lado no caminho; na luta, o grande no meio dele, e os pequenos na beira
+      const big = mod?.gl != null;
+      for (const [dx, dy, r] of big ? [[-24, -9, .1], [30, 9, .7]] : [[-6, -4, .1], [6, 4, .4], [16, -1, .7]]) { const y = PET_TRIP_FOOT + dy; list.push({ y, draw: k => PET_PROPS.crab(k, R.cx + dx, y, R.s, r, t || null) }); }
+      if (!big || (mod.gl >= 1 && !mod.crab)) return;
+      const at = mod.crab || { x: this.crabX(R, mod.gl), y: PET_TRIP_FOOT };
+      list.push({ y: at.y, draw: k => petTripBigCrab(k, Math.round(at.x) + (mod.gj || 0), Math.round(at.y), t, { open: mod.open, walk: !!mod.crab, alpha: at.a }) });
     },
+    crabX: (R, L) => R.cx + 4 + Math.round(L * 20),  // o Caranguejo das pedras recua pelo caminho a cada empurrão, até a toca
+    toca: R => [R.cx + 20, 57],
+    fight(R) { return { x: L => this.crabX(R, L) - 12 - 22, at: L => [this.crabX(R, L) - 19, PET_TRIP_FOOT - 16], chips: petTripChips('#fff4e0') }; },
+    idle(R, a, t, ex) { const g = petTripGuardOf(ex, ex.room); return g ? petTripFightIdle(ex, this.fight(R).x(g.L1), PET_TRIP_Y, this.fight(R)) : null; },
     cross(S) {
-      const R = S.R;
+      const R = S.R, g = petTripGuardOf(S.ex, S.i);
+      if (g) {  // a luta (a sugestão #7): ele empurra o Caranguejo das pedras, que recua um pouco a cada sala; na última, some na toca (passou) ou fica (não passou)
+        const f = this.fight(R), [tx, ty] = this.toca(R);
+        S.go(f.x(g.L0));
+        petTripFight(S, g, { ...f, win: (S2, L) => {  // o caranguejo desiste: anda de lado até a toca e some nela, e ele comemora
+          const x0 = this.crabX(R, L);
+          S2.act(22, k => { const q = Math.min(1, k / 14);
+            return { pose: k < 10 ? 'watch' : 'happy', gl: k < 16 ? L : 1, crab: k < 16 ? { x: x0 + (tx - x0) * q, y: PET_TRIP_FOOT + (ty + 3 - PET_TRIP_FOOT) * q, a: k < 12 ? 1 : 1 - (k - 12) / 4 } : null,
+              over: k >= 12 ? (c, x, y, W, top) => petBalloon(c, 'star', x + 12, top, W, '#e8b020') : null }; });
+        } });
+        return;
+      }
       S.go(R.cx - 38);
       if (S.ev === 'sensivel') { petTripScare(S); return; }
       S.act(8, () => ({ pose: 'watch' }));
@@ -11704,6 +11829,8 @@ const PET_TRIP_FINDS = {
     rows: ['............', '.o.o........', 'ohohoo......', '.oppppo.....', '.oppppo.....', '..oooo.o.o..', '......ohohoo', '.......oppppo', '.......oppppo', '........oooo', '............', '............'] },
   cristal: { c: { o: '#2a1a4a', v: '#8a6ad8', V: '#c9b6ff', h: '#ffffff', d: '#5a3aa0' },  // o cristal de memória: o que fica de quem se foi
     rows: ['............', '.....oo.....', '....ohVo....', '...ohVVVo...', '..ohVVvvVo..', '..oVVvvvdo..', '..ovvvvddo..', '...ovvddo...', '....ovdo....', '.....oo.....', '............', '............'] },
+  po: { c: { o: '#241c2c', h: '#e8e2f0', l: '#b8b0c8', m: '#8a8298', d: '#5e566c', s: '#ffd27a', y: '#ffb24a', w: '#fff4c8' },  // o pó de forja das Ruínas: o montinho de limalha, com as faíscas em cima (o ícone `po`)
+    rows: ['............', '.......y....', '..y...ywy...', '.......y..y.', '............', '.....oo.....', '....ohlo....', '...ohllmo...', '..ohlmsmdo..', '.ohlmmmmddo.', 'olmmsmmmmddo', '.oooooooooo.'] },
   ovo: { c: { o: '#3a3220', e: '#efe6c8', E: '#d2c49a', h: '#ffffff', s: '#7a6a38', S: '#5a4a24' },  // o ovo selvagem: a casca creme com as pintas (sem a cor das cartas)
     rows: ['....oooo....', '...oheeEo...', '..ohesseEo..', '..oeeeeeEo..', '.oeseeesEEo.', '.oeeeeeeEEo.', '.oeeSeeeEEo.', '.oeeeeesEEo.', '..oeeeeEEo..', '..oEEEEEEo..', '...oooooo...', '............'] },
 };
@@ -11779,8 +11906,10 @@ function petTripZone(room, ex) {  // onde ele anda à toa: [x mínimo, x máximo
 }
 function petTripIdle(a, room, ex, t) {  // um quadro dele à toa, com a vida à toa de sempre (`petStep`), dentro da área da sala
   const spec = room.spec, R = room.R;
-  if (spec.idle) return spec.idle(R, a, t, ex);
-  if (calmMotion()) return { x: a.x, y: a.y, pose: 'idle', frame: 0, flip: a.flip };
+  const own = spec.idle?.(R, a, t, ex);
+  if (own) return own;
+  const g = petTripGuardOf(ex, ex.room), gl = g ? { gl: g.L1 } : {};  // passou pelo guardião: a carta fica deitada, o caranguejo na toca
+  if (calmMotion()) return { x: a.x, y: a.y, pose: 'idle', frame: 0, flip: a.flip, ...gl };
   const z = petTripZone(room, ex), w = z[1] - z[0] + PET_S + 4, floor = { top: PET_FLOOR.top, bottom: PET_FLOOR.bottom }, layout = PET.layout;
   PET.layout = { key: 'expedicao', W: w, props: room.props.filter(o => o.x > z[0] - 8 && o.x < z[1] + 32 && o.y - 26 >= z[2] - 14 && o.y - 26 <= z[3]).map(o => ({ ...o, x: o.x - z[0] })) };
   Object.assign(PET_FLOOR, { top: z[2], bottom: z[3] });
@@ -11788,7 +11917,7 @@ function petTripIdle(a, room, ex, t) {  // um quadro dele à toa, com a vida à 
   let mod = null;
   try { mod = petStep(a, w, true); } finally { a.x += z[0]; Object.assign(PET_FLOOR, floor); PET.layout = layout; }
   const rh = a.habits?.rhythm || {}, blink = t % (rh.blink || 28) === 0;
-  return { ...(mod || {}), x: a.x, y: a.y, pose: mod?.pose || (a.moving ? 'walk' : blink ? 'blink' : 'idle'), flip: mod?.flip ?? a.flip };
+  return { ...(mod || {}), x: a.x, y: a.y, pose: mod?.pose || (a.moving ? 'walk' : blink ? 'blink' : 'idle'), flip: mod?.flip ?? a.flip, ...gl };
 }
 function petTripBag(ex, F) {  // quanto já está na trouxinha: as salas de antes inteiras e, na reprise, o que ele já pegou nesta
   const n = f => f.n || 1;
@@ -11883,7 +12012,7 @@ const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorm
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
   comida: ['Comida', () => petFoodImg('castanha')], rara: ['Rara', () => petFoodImg('fruta_estrela')], capsula: ['Cápsula', () => petTripFindImg({ kind: 'capsula' })],
   visual: ['Visual', () => petTripFindImg({ kind: 'visual', key: 'explorador' })], cristal: ['Cristal', () => petTripFindImg({ kind: 'cristal' })],
-  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petIcon('po')] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
+  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petTripFindImg({ kind: 'po' })] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
 const petTripOften = ch => ch >= .95 ? '' : ch >= .4 ? 'muitas vezes' : ch >= .12 ? 'às vezes' : ch >= .03 ? 'com sorte' : 'muito raro';  // a chance em palavras, sem o número cru
 const petTripHours = h => `${String(Math.round(h * 10) / 10).replace('.', ',')} h`;
 const petTripResident = (p, id) => p.residents?.list?.find(r => r.id === id);
@@ -11903,14 +12032,17 @@ function petTripHudHtml(ex) {  // por cima da sala: o destino, a hora e a trouxi
 }
 function petTripNow(ex) {  // a frase da sala de agora: o que ele fez nela (e o acontecimento, quando é nela)
   const r = ex.rooms[ex.room], spec = PET_TRIP_ROOMS[r?.type] || {};
-  if (!ex.back && r?.guard && ex.guard && !r.event) return `${ex.pet.name} ${ex.guard.passed === false ? 'ainda não passou de' : ex.guard.passed ? 'passou por' : 'está enfrentando'} ${ex.guard.label}.`;
+  if (!ex.back && r?.guard && ex.guard && !r.event) {  // "não passou do guardião", "passou pelo caranguejo": o artigo vai junto
+    const g = ex.guard, bare = g.label.replace(/^o /, '');
+    return `${ex.pet.name} ${g.passed === false ? `ainda não passou do ${bare}` : g.passed ? `passou pelo ${bare}` : `está enfrentando ${g.label}`}.`;
+  }
   return ex.back ? `${ex.pet.name} está voltando para o rancho.` : `${ex.pet.name} ${(r?.event && spec.ev?.[r.event]) || spec.now || 'segue viagem'}.`;
 }
 const petTripLabel = ex => `${ex.label}, sala ${ex.room + 1} de ${ex.rooms_total}: ${(PET_TRIP_ROOMS[ex.rooms[ex.room]?.type] || {}).label || ''}. ${petTripNow(ex)}`;  // para o leitor de tela
 function petTripBagHtml(ex) {  // a trouxinha: o que ele achou até agora (o mesmo que chega na volta) e o que aconteceu no caminho
   const got = new Map();
   for (const r of ex.rooms) for (const f of r.finds) { const k = `${f.kind}:${f.key || ''}`, g = got.get(k); if (g) g.n += f.n || 1; else got.set(k, { ...f, n: f.n || 1 }); }
-  const chips = [...got.values()].map(f => `<span class="petlairaff" role="listitem" title="${esc(f.label)}" aria-label="${esc(f.label)}">${petTripFindImg(f)}<span>${f.kind === 'comida' || f.kind === 'rara' ? nint(f.n)
+  const chips = [...got.values()].map(f => `<span class="petlairaff" role="listitem" title="${esc(f.label)}" aria-label="${esc(f.label)}">${petTripFindImg(f)}<span>${f.kind === 'comida' || f.kind === 'rara' || f.kind === 'po' ? nint(f.n)
     : esc({ capsula: 'Cápsula', visual: 'Visual', cristal: 'Cristal de memória', ovo: 'Ovo selvagem' }[f.kind] || f.label)}</span></span>`);
   for (const r of ex.rooms) if (r.event && PET_TRIP_EVENT[r.event]) { const [label0, rows] = PET_TRIP_EVENT[r.event], label = r.type === 'guardiao' && r.event === 'valente' ? 'Encarou o guardião' : label0; chips.push(`<span class="petlairaff" role="listitem">${petIcon('', rows)}<span>${esc(label)}</span></span>`); }
   if (ex.guard?.passed != null) chips.push(`<span class="petlairaff" role="listitem">${petIcon(ex.guard.passed ? 'feito' : 'cadeado')}<span>${esc(ex.guard.passed ? 'Passou pelo guardião' : 'Não passou do guardião')}</span></span>`);
@@ -11955,6 +12087,26 @@ function petTripPlaceImg(key) {  // o destino como imagem, para o cartão do map
   }
   return `<img class="petmini petplaceimg" src="${petPlaceUrls.get(id)}" alt="" width="48" height="48">`;
 }
+function petTripGuardImg(key) {  // o guardião do destino, para o cartão: um pedaço da sala dele, com a carta-escudo (as Ruínas) ou o Caranguejo das pedras (a Ilha)
+  const id = `guard:${key}`;
+  if (!petPlaceUrls.has(id)) {
+    const type = PET_TRIP_GUARD_ROOM[key], room = petTripRoom(key, type, 0, 120), cx = room.R.cx, cv = petTripCanvas(24, 24), c = cv.getContext('2d');
+    if (key === 'ilha') {
+      const x = room.spec.crabX(room.R, 0);
+      c.drawImage(petTripStill(key, type, 0, 120), x - 15, PET_TRIP_FOOT - 22, 24, 24, 0, 0, 24, 24);
+      petTripBigCrab(c, 15, 22, 0, {});
+    } else c.drawImage(petTripStill(key, type, 0, 120), cx - 12, 61 - 38, 24, 24, 0, 0, 24, 24);
+    petPlaceUrls.set(id, cv.toDataURL());
+  }
+  return `<img class="petmini petplaceimg" src="${petPlaceUrls.get(id)}" alt="" width="48" height="48">`;
+}
+const PET_TRIP_GUARD_ROOM = { ruinas: 'guardiao', ilha: 'caranguejos' };
+function petTripGuardHtml(t) {  // a linha do guardião no cartão do destino: o desenho, o nome e o que ele faz, curto
+  const g = t.guard, el = PET_TRIP_GUARD_EL[g.element] || g.element, name = `${g.label[0].toUpperCase()}${g.label.slice(1)}`;
+  const full = `${name} segura quem passa. Quanto mais forte o morador, e com o elemento bom contra ${el}, mais rápido ele passa e mais salas sobram no fim, onde ficam as coisas raras. Ninguém se machuca.`;
+  return `<div class="petmapcardhead pettripguard" title="${esc(full)}">${petTripGuardImg(t.key)}<span class="petoptname"><b>${esc(name)}</b>
+    <small>${esc(`Segura quem passa (${el}). Quem passa rápido chega às coisas raras do fim. Ninguém se machuca.`)}</small></span></div>`;
+}
 function petTripCardHtml(p, t) {  // o destino da expedição no mapa
   const ex = petExAt(p, t.key), here = !!ex;
   const head = `<div class="petmapcardhead">${petTripPlaceImg(t.key)}<span class="petoptname"><b>${esc(t.label)}</b><small>${petSpans(['expedição', `${petTripHours(t.hours)}`, plural(t.rooms, 'sala', 'salas')])}</small></span>${here ? `<span class="kindchip">${esc(ex.pet.name)} está lá</span>` : ''}</div>`;
@@ -11963,7 +12115,7 @@ function petTripCardHtml(p, t) {  // o destino da expedição no mapa
     const full = `${g.label[0].toUpperCase()}${g.label.slice(1)}${word ? `, ${word}` : ''}`;
     return label ? `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}">${img()}<span>${esc(label)}${word ? ` <small>${esc(word)}</small>` : ''}</span></span>`
       : `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}"><span>${esc(g.kind === 'xp' ? `+${(g.label.match(/\d+/) || [''])[0]} XP` : full)}</span></span>`;
-  }).join('')}</div><p class="kvnote">${esc(t.text)}</p>${t.guard ? `<p class="kvnote">${esc(`No caminho, ${t.guard.label} (${PET_TRIP_GUARD_EL[t.guard.element] || t.guard.element}) segura quem passa. Quanto mais forte o morador, e com o elemento bom contra o guardião, mais rápido ele passa e mais salas sobram no fim, onde ficam as coisas raras. Ninguém se machuca.`)}</p>` : ''}`;
+  }).join('')}</div><p class="kvnote">${esc(t.text)}</p>${t.guard ? petTripGuardHtml(t) : ''}`;
   if (here) return `<div class="petmapcard">${head}<p class="kvnote petcommon">${esc(`${ex.pet.name} está na sala ${ex.room + 1} de ${ex.rooms_total} e volta às ${petHour(ex.end)}. A cena lá em cima mostra onde ele está.`)}</p>
     ${gives}<div class="actions"><button type="button" class="btn ghost" data-pet-tripview>Ver a expedição</button></div></div>`;
   const list = p.travelers || [];
