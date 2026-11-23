@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 62
+SCHEMA_VERSION = 63
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -589,15 +589,19 @@ CREATE TABLE IF NOT EXISTS pet_looks (  -- o visual do bichinho que a conta comp
     PRIMARY KEY (user_id, key)
 );
 
-CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho de seis horas: a vida que sobra e quando caiu
-    slot      INTEGER PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho de seis horas (e o chamado no covil): a vida que sobra e quando caiu
+    slot      INTEGER PRIMARY KEY,  -- o trecho de seis horas; o chamado no covil tem o número negativo
     place     TEXT NOT NULL,
     hp        REAL NOT NULL,
     hp_max    REAL NOT NULL,
     starts_at TEXT NOT NULL,
     ends_at   TEXT NOT NULL,
     done      REAL,  -- o instante em que caiu (segundos desde 1970); vazio enquanto está de pé
-    peak      REAL   -- o maior dano de uma rodada nele (o próximo chega com a vida de tantas rodadas disso)
+    peak      REAL,  -- o maior dano de uma rodada nele (o próximo chega com a vida de tantas rodadas disso)
+    owner     INTEGER,  -- o chamado no covil (petlair.summon): a conta que chamou; vazio no de evento
+    tier      INTEGER,  -- o grau do chamado
+    t0        REAL,  -- quando o chamado chegou e quando vai embora (segundos desde 1970)
+    t1        REAL
 );
 
 CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão, com os combos, e se já recebeu o prêmio
@@ -793,8 +797,25 @@ MIGRATIONS = {
     60: lambda con: None,  # a caixa de sugestões (ideas, idea_votes) nasce pelo SCHEMA
     61: lambda con: _purse(con),  # o bolso é da conta (pet_purse nasce pelo SCHEMA)
     62: lambda con: None,  # o fluxo da economia (pet_flow nasce pelo SCHEMA)
+    63: lambda con: _lair_call(con),  # o covil vira o chamado do chefão (sugestão #14): os graus novos
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
+
+
+def _lair_call(con: sqlite3.Connection) -> None:
+    """O covil como o chefão de evento (23/11/2026, a sugestão #14): o chefão chamado é uma linha de `pet_bosses` com a conta,
+    o grau e a hora. Os graus mudaram de nível (o I era o 20 e o X o 650; agora o I é o 600, de 50 em 50, sem fim): cada
+    conta guarda o grau novo mais alto que não passa do nível que já tinha vencido (o X de antes vira o II), e a semana recomeça."""
+    for col in ("owner", "tier"):
+        _add_column(con, "pet_bosses", col, "INTEGER")
+    for col in ("t0", "t1"):
+        _add_column(con, "pet_bosses", col, "REAL")
+    old = (0, 20, 50, 90, 140, 200, 270, 350, 440, 540, 650)
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'pet_lairs'").fetchone():
+        for r in con.execute("SELECT user_id, boss, best FROM pet_lairs").fetchall():
+            lv = old[min(max(r[2], 0), 10)]
+            best = 0 if lv < 600 else 1 + (lv - 600) // 50
+            con.execute("UPDATE pet_lairs SET best = ?, won = '[]', week = NULL WHERE user_id = ? AND boss = ?", (best, r[0], r[1]))
 
 
 def _purse(con: sqlite3.Connection) -> None:

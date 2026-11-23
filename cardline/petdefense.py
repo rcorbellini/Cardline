@@ -448,7 +448,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     boss_log: list[list] = []
     post_fx: list[list] = []
     core_log: list[list] = []  # no Forte, cada mordida no cristal: [t, quem, vidas]
-    ev_cd = EVENT_EVERY.get((event or {}).get("phase", 1), 12.0) if event else 0.0
+    ev_k = .5 if (event or {}).get("fury") else 1.0  # o Furioso (a mecânica da semana): na segunda metade da estada, ataca duas vezes mais depressa
+    ev_cd = EVENT_EVERY.get((event or {}).get("phase", 1), 12.0) * ev_k if event else 0.0
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
 
     def spawn(m: dict, x: float, at: float, lane: int | None = None) -> None:
@@ -803,7 +804,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if event:
             ev_cd -= DT
             if ev_cd <= 0:
-                ev_cd = EVENT_EVERY.get(event.get("phase", 1), 12.0)
+                ev_cd = EVENT_EVERY.get(event.get("phase", 1), 12.0) * ev_k
                 event_turn()
         for i, (p, f) in enumerate(posts):  # bater
             cool[i] = max(0.0, cool[i] - DT)
@@ -950,6 +951,24 @@ def boss_at(ts: float) -> dict | None:
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
 
 
+def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
+    """O chefão chamado no covil (`petlair.summon`) que está neste lugar nessa hora, ou None. É o mesmo chefão do evento,
+    com a vida fixa pelo grau e uma hora no campo; quem estiver no lugar bate nele como no de evento."""
+    r = con.execute("SELECT slot, owner, tier, t0, t1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND t0 <= ? AND t1 > ?"
+                    " ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
+    if r is None:
+        return None
+    return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"], **BOSSES[place]}
+
+
+def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
+    """O chefão que está neste lugar nessa hora: o de evento, se for a vez dele aqui; senão, o chamado no covil."""
+    boss = boss_at(at)
+    if boss is not None and boss["place"] == place:
+        return boss
+    return called_at(con, place, at)
+
+
 def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
     """A vida que sobra do chefão (cheia, se ninguém bateu ainda) e se já caiu."""
     r = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
@@ -977,13 +996,33 @@ def weakness(element: str | None, key: str, stage: int = 1) -> float:
 
 def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão de evento que ataca de longe a defesa deste lugar nessa hora (a habilidade e a fase de agora), ou None."""
-    boss = boss_at(at)
-    if boss is None or boss["place"] != place:
+    boss = present(con, place, at)
+    if boss is None:
         return None
     life = boss_life(con, boss)
     if life["done"] is not None and at >= life["done"]:
         return None
-    return {"skill": boss["skill"], "phase": phase(life), "element": boss.get("element")}
+    fury = "furioso" in _week(at)["keys"] and at >= (boss["start"] + boss["end"]) / 2
+    return {"skill": boss["skill"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
+
+
+def _week(at: float) -> dict:
+    from . import petlair  # o covil importa a defesa: aqui, só na hora
+    return petlair.affixes(at)
+
+
+def affix_k(aff: dict, by: dict | None, solo: float, element: str | None = None) -> tuple[dict | None, float]:
+    """As mecânicas da semana no chefão (o de evento e o chamado, a mesma regra): o Blindado segura 40% do golpe e do poder,
+    o Espelho devolve um quinto deles, o Curandeiro fecha um quarto de cada ferida e o Imune quase não sente o combo que
+    tem o elemento da semana."""
+    keys = aff["keys"]
+    k = (.6 if "blindado" in keys else 1.0) * (.8 if "espelho" in keys else 1.0)
+    heal = .75 if "curandeiro" in keys else 1.0
+    if by and "imune" in keys and aff.get("element"):
+        by = {key: v * (.25 if aff["element"] in key.split("+") else 1.0) for key, v in by.items()}
+    if by:
+        by = {key: v * heal for key, v in by.items()}
+    return by, solo * k * heal
 
 
 def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float, combos: int, at: float, by: dict | None = None,
@@ -991,22 +1030,28 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
     """Uma rodada no chefão do lugar, se ele estava lá nessa hora: os combos e, com o redutor `SOLO_K`, os golpes e os
     poderes (`solo`) tiram a vida (que é de todo mundo) e contam para a conta. Com `by` (o estouro de cada par de
     elementos), a fraqueza dele pesa. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois."""
-    boss = boss_at(at)
-    if boss is None or boss["place"] != place:
+    boss = present(con, place, at)
+    if boss is None:
         return
     stage = phase(boss_life(con, boss))
+    aff = _week(at)
+    by, solo = affix_k(aff, by, solo)
     if by:
         dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
+    elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
+        dmg *= .75
     dmg += solo * SOLO_K * (1.25 if stage == 3 else 1.0)
     if dmg <= 0:
         return
-    if con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone() is None:
+    called = boss.get("owner") is not None
+    if not called and con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone() is None:
         # a vida pela força de quem joga: tantas rodadas do maior dano de uma rodada nos chefões de antes (nunca menos que BOSS_HP)
         peak = con.execute("SELECT MAX(peak) FROM pet_bosses WHERE slot >= ?", (boss["slot"] - 8,)).fetchone()[0] or 0.0
         hp = max(BOSS_HP, BOSS_ROUNDS * peak)
         con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
                     (boss["slot"], place, hp, hp, _iso(boss["start"]), _iso(boss["end"])))
-    con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (dmg, boss["slot"]))
+    if not called:  # o chamado tem a vida pelo grau: o dano nele não mexe na vida do próximo de evento
+        con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (dmg, boss["slot"]))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
     if done is not None and at >= done:
         return
@@ -1025,7 +1070,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo e o visual do
     chefão (o néctar saiu daqui em 17/11/2026: com tantos chefões, ele deixava de ser raro). O que foi embora sem cair
     só deixa a linha no diário."""
-    found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
+    found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at, b.owner, b.tier FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
                         " WHERE h.user_id = ? AND h.paid = 0", (row["user_id"],)).fetchall()
     changed = False
     for hit in found:
@@ -1035,6 +1080,18 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                 continue
             total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
             share = hit["dmg"] / total
+            if hit["owner"] is not None:  # o chamado no covil: quem chamou leva o prêmio do grau; quem ajudou, os fragmentos pela parte dele
+                from . import petlair
+                if hit["owner"] == row["user_id"]:
+                    petlair.settle(con, row, state, hit["place"], hit["tier"], share, now)
+                else:
+                    frags = 3 + round(12 * share)
+                    petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
+                    pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} chamado caiu {where}! {row['name']} ajudou "
+                               f"({round(share * 100)}% do dano) e ganhou {frags} fragmentos da relíquia dele.", now)
+                con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+                changed = True
+                continue
             coins, xp = 60 + round(240 * share), 60
             state["coins"] += coins
             petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
@@ -1053,7 +1110,12 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                        f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
-            pet._event(con, row, "boss", f"O {label} foi embora {there} com {left}% da vida: faltaram combos.", now)
+            if hit["owner"] is not None:
+                from . import petlair
+                pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} foi embora {there} com {left}% da vida, no grau "
+                           f"{petlair.roman(hit['tier'])}: o time não derrubou na hora dele.", now)
+            else:
+                pet._event(con, row, "boss", f"O {label} foi embora {there} com {left}% da vida: faltaram combos.", now)
         else:
             continue
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
@@ -1065,11 +1127,17 @@ def plural_combos(n: int) -> str:
     return f"{n} combo" if n == 1 else f"{n} combos"
 
 
-def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, here: tuple[str, float] | None = None) -> dict | None:
+def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, here: tuple[str, float] | None = None,
+              place: str | None = None) -> dict | None:
     """O chefão de agora para a página: onde, até quando, a vida, quem mais bateu e quanto a conta bateu. `here` é onde o
     bichinho de quem olha está e desde quando: se ele chegou tão perto da queda que a primeira rodada dele veio depois,
-    a página explica por que ele não bateu."""
+    a página explica por que ele não bateu. O chefão chamado no covil do lugar de quem olha vem no lugar do de evento de
+    longe (é ele que está no campo), com `called`: o grau e de quem foi o chamado."""
     boss = boss_at(now)
+    spot = here[0] if here else place  # onde o bichinho de quem olha está
+    mine_here = called_at(con, spot, now) if spot else None
+    if mine_here is not None and (boss is None or boss["place"] != spot):
+        boss = mine_here
     if boss is None:
         return None
     life = boss_life(con, boss)
@@ -1090,7 +1158,13 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
             "hp_max": round(life["hp_max"]), "down": down, "total": total,  # a parte de cada um é do total: o excesso do golpe que derrubou também conta
             "prize_at": _iso(life["done"] + BOSS_SETTLE) if down else None, "settle": BOSS_SETTLE, "late": late,
             "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
-            "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None}
+            "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None,
+            "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]), "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None}
+
+
+def _roman(n: int) -> str:
+    from . import petlair
+    return petlair.roman(n)
 
 
 # a temporada (17/11/2026) saiu em 19/11/2026, sem nunca ter começado: o dono preferiu os objetivos ("os bichos já
@@ -1406,7 +1480,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
                   "mood": f.get("mood")}
                  for i, f in enumerate(fighters)],
-        "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id),
+        "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id, place=d["place"]),
         "away": {"levels": away["levels"], "coins": away["coins"],
                  "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
                  "capsules": away.get("capsules", 0),
@@ -1419,4 +1493,5 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     con.execute("DELETE FROM pet_defense WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_seasons WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_boss_hits WHERE user_id = ?", (user_id,))
+    con.execute("DELETE FROM pet_bosses WHERE owner = ?", (user_id,))  # os chefões que a conta chamou no covil
     con.execute("DELETE FROM pet_assists WHERE ? IN (helper_user, owner_user)", (user_id,))

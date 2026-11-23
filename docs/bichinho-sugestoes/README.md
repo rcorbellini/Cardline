@@ -86,7 +86,7 @@ por todos e diz, em uma linha, os que não se aplicam e por quê.
 | O começo, o meio e o fim | Muda o quê em cada fase? O começo é rico e curto; o fim é a maior parte da vida e o que tem menos coisa nova. | `docs/bichinho-fases.md` |
 | A progressão | Mexe na experiência, nos talentos ou no peso do item? Cria dias parados (a estagnação)? Então vem a validação forte: a arena, o muro e as tabelas de antes e depois. | `bichinho_muro.py`, `arena_balance.py` |
 | A defesa | Quantos níveis de muro muda? O muro anda no logaritmo da força: +10% de dano vale perto de 1,3 nível. | `bichinho_muro.py`, `bichinho_imunes.py` |
-| Os chefões | Muda o grau que cada um vence (o covil, o de evento, os da defesa)? | `bichinho_chefoes.py` |
+| Os chefões | Muda o grau que cada um vence (o covil, o de evento, os da defesa)? | `bichinho_covil.py` |
 | A arena (o PvP) | Quebra a roda dos elementos ou o triângulo das builds (nenhum lado acima de uns 70 a 78% contra o fraco)? Bônus que vale para todos os lados quebra a roda. | `arena_balance.py` |
 | As builds e as escolhas | Cria uma opção que domina ("a única que vale a pena") ou uma armadilha que ninguém escolhe? | `arena_balance.py`, `bichinho_muro.py --variantes` |
 | O tempo trabalhando (o idle) | Compete com as outras atividades da família (a defesa, o muro, as expedições, o rancho, a arena) pelo mesmo tempo? Quanto rende por hora contra elas? | a medida da sugestão |

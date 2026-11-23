@@ -1614,16 +1614,16 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/pet/lair")
     def pet_lair():
-        """O covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, as tentativas e a relíquia."""
+        """O covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, os chamados, o chefão no campo e a relíquia."""
         c = con()
         found = pet_mod._living(c, me(), time.time())
         return pet_call(pet_lair_mod.view, c, me(), found[1]["place"] if found else "", time.time())
 
     @app.post("/api/pet/lair")
     def pet_lair_fight(body: PetLair):
-        """Desafia o chefão do lugar onde o seu está, no grau escolhido; devolve como foi e a tela de novo."""
+        """Chama o chefão do lugar onde o seu está, no grau escolhido: ele chega no campo e fica uma hora; devolve a tela de novo."""
         c = con()
-        result = pet_call(pet_lair_mod.challenge, c, viewer().user, body.place, body.tier, time.time())
+        result = pet_call(pet_lair_mod.summon, c, viewer().user, body.place, body.tier, time.time())
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/gear")

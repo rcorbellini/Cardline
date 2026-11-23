@@ -2231,7 +2231,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "vulcao", 0.0, 2, T0 + 60, {"mare+raio": 100.0, "brasa+brasa": 100.0})
     assert petdefense.boss_life(con, fixed)["hp"] == 1000 - 150 - 50
-    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1, "element": "brasa"} and petdefense.event_for(con, "praia", T0 + 60) is None
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1, "element": "brasa", "fury": False} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
 
@@ -3512,52 +3512,66 @@ def test_after_a_respec_the_element_talent_stops_at_three_and_the_screen_still_o
     assert petpower.mods([mine] * 4) == petpower.mods([mine] * 3)
 
 
-def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
+def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(settings, people, monkeypatch):
     from cardline import petlair
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
     patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), talents=["firme", "sangria", "letal"])
     pet.act(con, boss.id, "ir", "praca", now=T0)
-    assert petlair.level(1) < petlair.level(10) and petlair.tier_hp("praca", 10) > 1e6 * petlair.tier_hp("praca", 1)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
+    # os graus não têm fim, e cada um pede mais que o anterior
+    assert petlair.level(1) < petlair.level(10) < petlair.level(30) and petlair.tier_hp("praca", 2) > petlair.tier_hp("praca", 1)
+    assert petlair.roman(14) == "XIV" and petlair.prize(30)["po"] == petlair.prize(10)["po"]  # o pó e os fragmentos param no X
     with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
-        petlair.challenge(con, boss, "praca", 2, T0 + 10)
+        petlair.summon(con, boss, "praca", 2, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
-    won = petlair.challenge(con, boss, "praca", 1, T0 + 20)
-    assert won["won"] and "relíquia Geleia da Gosmatriz" in won["text"] and "fragmentos" in won["text"]
-    assert "Gota derrubou a Gosmatriz no grau I!" in won["text"]  # o nome dela leva o artigo dela
+    called = petlair.summon(con, boss, "praca", 1, T0 + 20)
+    assert "Gota chamou a Gosmatriz no grau I!" in called["text"]  # o nome dela leva o artigo dela
+    with pytest.raises(pet.Limit, match="já está no campo"):  # um chefão por vez no lugar
+        petlair.summon(con, boss, "praca", 1, T0 + 30)
+    # ele está no campo como o de evento: a defesa do lugar bate nele, e a página mostra de quem é o chamado
+    ev = petdefense.event_for(con, "praca", T0 + 60)
+    assert ev is not None and ev["skill"] == petdefense.BOSSES["praca"]["skill"]
+    shown = petdefense.boss_view(con, T0 + 60, boss.id, place="praca")
+    assert shown["called"] == {"tier": 1, "roman": "I", "mine": True} and shown["hp_max"] == round(petlair.tier_hp("praca", 1))
+    # quem mais está no lugar bate junto; o chefão cai, e o prêmio sai depois da conta de todo mundo
+    with con:
+        petdefense._boss_hit(con, row_of(con, fid), "praca", 1.0, 1, T0 + 100)
+        petdefense._boss_hit(con, row_of(con, pid), "praca", 1e40, 3, T0 + 200)
+    life = petdefense.boss_life(con, petdefense.called_at(con, "praca", T0 + 200))
+    assert life["done"] is not None
+    pet.view(con, boss.id, boss, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
+    pet.view(con, friend.id, friend, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
     assert relic["effect"] == "reigosma" and petgear.refine_of(relic) == 1
-    # o mesmo grau na mesma semana: só fragmentos; as tentativas do dia acabam
-    again = petlair.challenge(con, boss, "praca", 1, T0 + 30)
-    assert again["won"] and "já saiu nesta semana" in again["text"] and "Gorro" not in again["text"]
-    petlair.challenge(con, boss, "praca", 2, T0 + 40)
-    with pytest.raises(pet.Limit, match="tentativas de hoje"):
-        petlair.challenge(con, boss, "praca", 2, T0 + 50)
-    view = petlair.view(con, boss.id, "praca", T0 + 60)
+    # quem chamou leva o prêmio do grau; quem ajudou, só os fragmentos (o grau e a relíquia são de quem chamou)
+    assert petgear.mats(con, friend.id).get("frag:reigosma", 0) >= 3
+    assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
+    view = petlair.view(con, boss.id, "praca", T0 + 3000)
     here = next(b for b in view["bosses"] if b["here"])
-    assert here["best"] >= 1 and 1 in here["won"] and here["tries"] == 0 and here["relic"]["stars"] == 1 and len(view["affixes"]["keys"]) == 2
+    assert here["best"] == 1 and 1 in here["won"] and here["tries"] == petlair.TRIES - 1 and here["relic"]["stars"] == 1
+    assert here["open"] == 2 and here["tiers"][-1]["roman"] == "II" and len(view["affixes"]["keys"]) == 2
+    # caído, o lugar fica livre para o próximo chamado
+    petlair.summon(con, boss, "praca", 2, T0 + 3100)
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
-    assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
-    assert all(b["relic"]["need"] is None for b in view["bosses"] if not b["relic"]["stars"])
-    # o grau X continua impossível para quem vence o I
-    team = petdefense.team(con, row_of(con, pid), state_of(con, pid), T0 + 70)
-    assert not petlair.fight("praca", 10, team, petlair.affixes(T0))["won"]
+    assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 20, "frags": 2, "coins": 50, "repeat": 1}.items() <= here["tiers"][0].items()
     # a relíquia vestida muda o bichinho (pelo efeito dela, sem somar força nem poder), e sobe de estrela com os fragmentos
-    pet.act(con, boss.id, "vestir", str(relic["id"]), now=T0 + 80)
+    pet.act(con, boss.id, "vestir", str(relic["id"]), now=T0 + 3280)
     worn = petgear.worn(con, pid)
     assert any(i["kind"] == "reliquia" for i in worn) and petgear.power([r for r in worn if r["kind"] == "reliquia"]) == 1.0
-    kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0 + 80, "praca")
+    kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0 + 3280, "praca")
     assert kit["m"]["hp"] > 1 and kit["m"]["regen"] > 0 and "reliquia:reigosma:1" in kit["talents"]
     with con:
         petgear.give(con, boss.id, "frag:reigosma", petgear.STAR_FRAG - 1 - petgear.mats(con, boss.id).get("frag:reigosma", 0))
     # um fragmento a menos não sobe: a estrela é o ralo dos fragmentos
     with pytest.raises(ValueError, match="Faltam fragmentos"):
-        pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 89)
+        pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 3289)
     with con:
         petgear.give(con, boss.id, "frag:reigosma", 1)
-    assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 90)["text"]
+    assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 3290)["text"]
     with pytest.raises(ValueError, match="não se forja"):
-        pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 91)
+        pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 3291)
 
 
 def test_the_event_boss_comes_with_the_life_of_the_strongest_teams(settings, people, monkeypatch):
@@ -4448,6 +4462,27 @@ def test_the_economy_log_migrates(settings):
     con = db.connect(path)
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert con.execute("SELECT COUNT(*) FROM pet_flow").fetchone()[0] == 0
+
+
+def test_the_lair_call_migrates_and_keeps_the_level_each_account_had_won(settings, people):
+    """O covil vira o chamado (23/11/2026): o pet_bosses ganha a conta, o grau e a hora, e os graus vencidos mudam de número
+    pelo nível que cada um já tinha vencido (o X de antes, o nível 650, vira o II novo; abaixo do 600, nada)."""
+    con, boss, friend, _ = people
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'reigosma', 10, '2026-47', '[10]', NULL, 0)", (boss.id,))
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'reigosma', 6, '2026-47', '[6]', NULL, 0)", (friend.id,))
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN owner")
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN tier")
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN t0")
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN t1")
+    con.execute("PRAGMA user_version = 62")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert {"owner", "tier", "t0", "t1"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")}
+    best = dict(con.execute("SELECT user_id, best FROM pet_lairs").fetchall())
+    assert best == {boss.id: 2, friend.id: 0}
+    assert con.execute("SELECT won FROM pet_lairs WHERE user_id = ?", (boss.id,)).fetchone()[0] == "[]"  # a semana recomeça nos graus novos
 
 
 def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matches(settings, people):

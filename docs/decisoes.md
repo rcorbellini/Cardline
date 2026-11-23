@@ -2082,6 +2082,16 @@ bilhões) não diziam nada.
   **A estrela mais cara (23/11/2026, o dono, na sugestão #14):** a próxima estrela pede 300 fragmentos por estrela que a
   relíquia já tem (3.000 de 1 a 5; era 50, e antes 10). Na primeira semana do covil, a conta mais ativa pôs nove relíquias na
   5ª estrela e guardou 1.245 fragmentos sem uso. As estrelas de quem já tinha ficaram (foram ganhas na regra de antes).
+  **O covil vira o chefão de evento (23/11/2026, o dono, na sugestão #14: "não quero outra mecânica pra mesma coisa").**
+  A luta de 90 s no meio saiu: o chefão do covil não alcançava quem tinha pouca destreza e caía num golpe em todo grau. Agora
+  a pessoa chama o chefão do lugar num grau (20 de energia, 3 chamados por dia em cada um); ele chega no campo da defesa
+  como o de evento, fica uma hora e cai pelas regras dele (o combo inteiro, o golpe e o poder a 15%, a fraqueza, as fases), e
+  quem estiver no lugar bate junto. A vida é fixa pelo grau (não segue ninguém): 18 rodadas de quem segura o muro no nível
+  dele, sozinho. Os graus não têm fim: o I no nível 600 (o dono achou o 200 fácil demais), de 50 em 50 (com 100, a beira
+  caía num golpe e a seguinte era impossível). Quem chamou leva o prêmio do grau; quem ajudou, fragmentos pela parte do
+  dano. O pó e os fragmentos param de crescer no X. A mecânica da semana vale nos dois jeitos do chefão. Os graus vencidos
+  foram convertidos pelo nível (o X de antes, o 650, virou o II), e a semana recomeçou. Medido (sozinho, sem a mecânica):
+  a beira do #12 é o XLVI, a do #105 o X, a do #72 o XII e a do #90 o I, cada uma de 3 a 18 rodadas.
 - **Etapa 6, conjuntos por lugar — feita (17/11/2026).** O item que cai na defesa ou no covil de um lugar é do conjunto
   dele (pela origem gravada, então vale também para os itens de antes): duas, quatro e seis peças vestidas do mesmo lugar
   dão bônus somados, no estilo do lugar (`petgear.SETS`): tanque na Praia, no Bosque, na Pedreira, no Forte e na Geleira;

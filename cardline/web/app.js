@@ -10106,9 +10106,9 @@ function petLeagueHtml(L) {
       O dia com ${nint(L.full)} pontos é um dia cheio: a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
       O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver, sem prêmio por posição.</p></details></section>`;
 }
-// -- o covil dos chefões (petlair.py): o chefão do lugar em graus de I a X, a mecânica da semana, as tentativas do dia e a
-//    relíquia dele. Abre na sub-aba Chefão de Lugares
-const PET_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+// -- o covil dos chefões (petlair.py): o chefão do lugar em graus sem fim, chamado ao campo (23/11/2026, a sugestão #14: a
+//    luta é a do chefão de evento, coletiva, com a vida pelo grau), a mecânica da semana, os chamados do dia e a relíquia
+//    dele. Abre na sub-aba Chefão de Lugares
 async function loadLair() {
   try { S.lair = await api('/api/pet/lair'); } catch (e) { S.lair = { error: e.message }; }
   if (petTab === 'lugares' && petSub.lugares === 'chefao') renderPet();
@@ -10119,15 +10119,17 @@ async function petLairFight(tier, btn) {
   btn.disabled = true;
   try {
     const r = await api('/api/pet/lair', json({ place: here.place, tier }));
-    S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: r.result.won ? 'happy' : 'sad' });
+    S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
+  if (typeof loadDefense === 'function') loadDefense();  // ele chega no campo: a rodada de agora já é contra ele
   renderPet();
 }
 const PET_AFFIX_ICONS = { blindado: () => PET_SKILL_ICONS.casca, espelho: () => PET_ICONS.espelho, furioso: () => PET_SKILL_ICONS.furia,
   curandeiro: () => PET_ICONS.curandeiro, imune: () => PET_ICONS.imune };
-function petLairRuler(best) {  // a régua dos dez graus: aceso até o melhor de sempre
-  return `<span class="petlairruler" role="img" aria-label="${best ? `melhor grau ${PET_ROMAN[best]} de X` : 'nenhum grau vencido'}">${PET_ROMAN.slice(1).map((_, i) => `<i${i < best ? ' class="on"' : ''}></i>`).join('')}</span>`;
+function petLairRuler(best, roman) {  // a régua da dezena de graus do melhor de sempre (os graus não têm fim): acesa até ele
+  const lit = best ? (best - 1) % 10 + 1 : 0;
+  return `<span class="petlairruler" role="img" aria-label="${best ? `melhor grau ${roman}` : 'nenhum grau vencido'}">${Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('')}</span>`;
 }
 function petLairStars(relic, max) {  // as estrelas da relíquia (apagadas quando ainda não tem)
   const n = relic.stars || 0;
@@ -10142,27 +10144,29 @@ function petLairHtml(p) {
   if (!L || L.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Covil</h3></div><p class="kvnote">${L?.error ? esc(L.error) : 'Carregando…'}</p></section>`;
   const here = L.bosses.find(b => b.here), A = L.affixes, R = PET.lairResult;
   const where = b => (p.places.find(x => x.key === b.place) || {}).label || b.place;
-  const lead = `<p class="kvnote">Lute quando quiser, ${L.tries} vezes por dia: vencer um grau abre o próximo.</p>`;
+  const lead = `<p class="kvnote">Chame o chefão ${L.tries} vezes por dia: ele fica uma hora no campo, e quem estiver no lugar bate junto. Vencer um grau abre o próximo.</p>`;
   const ico = (name, rows) => petIcon(name, rows || PET_ICONS[name]);
   const affs = `<div class="petlairaffs" role="group" aria-label="As mecânicas da semana">${A.keys.map((k, i) =>
     `<button type="button" class="petlairaff" data-pet-aff="${i}" aria-expanded="${PET.lairAff === i}">${ico(k, PET_AFFIX_ICONS[k]())}<span>${esc(A.labels[i])}</span></button>`).join('')}</div>
     ${PET.lairAff != null && A.texts[PET.lairAff] ? `<p class="kvnote petlairafftext">${esc(A.texts[PET.lairAff])}</p>` : ''}`;
   let lair = '<p class="kvnote">Não tem chefão aqui. Cada lugar de defesa (menos o Forte) tem o covil do chefão dele: vá até lá pelo mapa.</p>';
   if (here) {
-    const spent = L.tries - here.tries, busy = p.asleep || !!p.trip;
-    const tries = `<div class="petlairtries" role="img" aria-label="${plural(here.tries, 'tentativa', 'tentativas')} de ${L.tries} hoje, ${nint(L.energy)} de energia cada">
+    const C = here.called, up = C && !C.down, busy = p.asleep || !!p.trip || up;
+    const tries = `<div class="petlairtries" role="img" aria-label="${plural(here.tries, 'chamado', 'chamados')} de ${L.tries} hoje, ${nint(L.energy)} de energia cada">
       ${Array.from({ length: L.tries }, (_, i) => `<span class="petlairtry${i < here.tries ? '' : ' spent'}">${ico('desafiar')}</span>`).join('')}
       <span class="petlaircost">${ico('energia')}<b class="num">${nint(L.energy)}</b></span></div>`;
     const tiers = here.tiers.map(t => {
       const won = here.won.includes(t.tier), shut = t.tier > here.open, next = t.tier === here.open && !won;
       const off = shut || !here.tries || busy;
       const cls = won ? ' won' : shut ? ' shut' : next ? ' next' : '';
-      const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${!here.tries ? 'amanhã' : 'lutar'}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
+      const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${!here.tries ? 'amanhã' : 'chamar'}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
       const say = `Grau ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}`;
       return `<button type="button" class="petlairtier${cls}" data-pet-lair="${t.tier}" aria-label="${esc(say)}"${off ? ' disabled' : ''}>${t.tier === here.best ? `<span class="petlairbest">${ico('coroa')}</span>` : ''}<b>${t.roman}</b>${sub}</button>`;
     }).join('');
     const legend = `<p class="petlairlegend"><span>${ico('feito')}vencido na semana</span><span>${ico('cadeado')}fechado</span><span>${ico('coroa')}seu melhor</span></p>`;
-    const t = here.tiers[here.open - 1], again = here.won.includes(t.tier);
+    const t = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], again = here.won.includes(t.tier);
+    const field = C ? `<p class="petaway">${C.down ? `${esc(here.label)} caiu no grau ${C.roman}! O prêmio chega quando o dano de todo mundo for contado.`
+      : `${esc(here.label)} está no campo no grau ${C.roman}, com ${Math.max(1, Math.round(C.hp / C.hp_max * 100))}% da vida, até as ${new Date(C.ends_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.${C.mine ? '' : ' Quem chamou foi outra pessoa: bata junto.'}`}</p>` : '';
     const prize = `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
         : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
@@ -10176,16 +10180,16 @@ function petLairHtml(p) {
         : `<small class="num">${nint(rl.frags)}</small><small>${rl.stars ? 'todas as estrelas' : 'guardados até a relíquia sair'}</small>`}</span></div>`;
     lair = `<div class="petlairhead">${petMonImg(here.key, here.element).replace('class="petmini"', 'class="petmini petlairboss"')}
         <span class="petoptname"><b>${esc(here.label)}</b><small>${esc(here.text)}</small>${tries}</span></div>
-      ${R ? `<p class="petaway">${esc(R.text)}</p>` : ''}
+      ${field || (R ? `<p class="petaway">${esc(R.text)}</p>` : '')}
       <div class="petlairtiers" role="group" aria-label="Os graus">${tiers}</div>${legend}${prize}${relic}`;
   }
   const list = L.bosses.map(b => `<li${b.here ? ' class="here"' : ''}>${petMonImg(b.key, b.element)}<span class="petoptname"><b>${esc(b.label)}</b>
-    <small>${esc(where(b))}${b.here ? ' · você está aqui' : ''}</small><span class="petlairrow">${petLairRuler(b.best)}<b class="num">${b.best ? PET_ROMAN[b.best] : '–'}</b>${petLairStars(b.relic, L.stars_max)}</span></span></li>`).join('');
+    <small>${esc(where(b))}${b.here ? ' · você está aqui' : ''}</small><span class="petlairrow">${petLairRuler(b.best, b.best_roman)}<b class="num">${b.best_roman || '–'}</b>${petLairStars(b.relic, L.stars_max)}</span></span></li>`).join('');
   return `<section class="panel tradegroup petpane petlair"><div class="blockhead"><h3>Covil${here ? ` ${esc(PET_OF[here.place] || '')}` : ''}</h3></div>
     ${lead}${affs}${lair}
     <details class="petmore"><summary>Todos os covis</summary><ul class="petshoplist petlairlist">${list}</ul></details>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">O grau I tem a força do nível 20 da defesa; o X, a do 650. A vida é fixa: o X é quase impossível e continua assim. Um alvo só: o golpe (o crítico acha a fresta da casca) rende aqui, e o tanque segura a mordida.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau, e a semana é da conta, não do bichinho: se outro já venceu, o novo só ganha fragmentos; depois, até segunda, só fragmentos. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau, e a semana é da conta, não do bichinho: se outro já venceu, o novo só ganha fragmentos; depois, até segunda, só fragmentos. Quem ajudou ganha fragmentos pela parte do dano. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três; do X em diante, o pó e os fragmentos param de crescer.</p></details></section>`;
 }
 function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a vida, quem mais bateu e como ajudar
   const e = p.event;
@@ -10197,9 +10201,9 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   const share = d => { const k = Math.min(1, d / Math.max(1, e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% do dano` : 'menos de 0,1% do dano'; };
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(nint(Math.round(x.dmg)))} de dano">${share(x.dmg)}</span></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Evento: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${e.called ? `Covil, grau ${e.called.roman}` : 'Evento'}: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
     <div class="petevent">${petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! ${wait ? `O prêmio de quem bateu chega às ${clock(e.prize_at)}, quando o dano de todo mundo estiver contado.` : 'O prêmio chega para quem bateu.'}`
-      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Lá, as levas param e o time bate ${fem ? 'nela' : 'nele'}: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
+      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, ${e.called ? (e.called.mine ? 'chamado por você no covil' : 'chamado no covil por outra pessoa') : 'para todo mundo'}. Lá, as levas param e o time bate ${fem ? 'nela' : 'nele'}: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${e.down ? '' : `<ul class="petmaplines">
       <li>${esc(['', fem ? 'Inteira.' : 'Inteiro.', `${fem ? 'Furiosa' : 'Furioso'}: ataca mais vezes.`, `${fem ? 'Ferida' : 'Ferido'}: os combos machucam 25% mais.`][e.phase || 1])}</li>
@@ -10208,7 +10212,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende. O prêmio sai uns ${Math.round((e.settle || 1200) / 60)} minutos depois da queda, quando o dano de todo mundo já foi contado.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${e.called ? 'Chamado no covil, ele fica uma hora. Quem chamou leva o prêmio do grau; quem ajudou ganha fragmentos pela parte do dano.' : 'Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu'} ${e.called ? '' : 'ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende.'} O prêmio sai uns ${Math.round((e.settle || 1200) / 60)} minutos depois da queda, quando o dano de todo mundo já foi contado.</p></details></section>`;
 }
 function petTripsHtml(p) {  // a viagem do ativo pela regra de antes de 20/11/2026 (quando as expedições passaram para os moradores): só quando ele volta
   if (!p.trip) return '';

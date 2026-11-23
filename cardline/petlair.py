@@ -1,20 +1,26 @@
-"""O covil dos chefões (16/11/2026): o chefão de cada lugar, em graus de I a X, com prêmio que não cai em outro lugar.
+"""O covil dos chefões (16/11/2026; o chamado, 23/11/2026): o chefão de cada lugar, em graus sem fim, com prêmio que não
+cai em outro lugar.
 
 O dono: "chefes praticamente impossíveis com loots melhores; uma vez que consegue derrotar, farmar precisa ainda ser difícil;
-os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda de fato".
+os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda de fato". E, na sugestão #14 (23/11/2026):
+"a luta coletiva igual boss de tempo em tempo, não quero outra mecânica pra mesma coisa".
 
-- **Os graus:** o grau T é o chefão do lugar com a força do nível de defesa `LEVELS[T]` (o I, do nível 20; o X, do 650),
-  com a vida fixa (não cresce junto com quem joga: o X continua quase impossível). Vencer um grau abre o seguinte.
-- **A luta:** o time (o seu e os amigos acordados que estão no lugar, como na defesa) no meio, o chefão colado nele,
-  mordendo pela força do grau e usando o ataque dele; quem cai fica de fora. Passa quem derruba o chefão antes de
-  `FIGHT_TIME` segundos. Um alvo só: o golpe (o crítico, a sangria) rende aqui o que o arcano rende nas levas.
-- **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo): blindado, espelho, furioso,
-  curandeiro, imune a um elemento.
-- **As tentativas:** `TRIES` por dia em cada chefão, e cada uma gasta energia.
-- **O prêmio:** a primeira vitória da semana em cada grau dá o prêmio grande (um item do nível do grau, com a sorte do
-  chefão; pó de forja; às vezes a pedra de proteção; às vezes a **relíquia** do chefão, mais nos graus altos, e do VIII
-  em diante já com três estrelas). Depois, na mesma semana, o mesmo grau só dá fragmentos dele, que sobem a relíquia de
-  estrela (`petgear.RELICS`).
+- **O chamado:** a pessoa chama o chefão do lugar onde o bichinho está, num grau (`summon`). Ele chega no campo da defesa
+  como o chefão de evento (`petdefense.called_at`), fica `STAY` segundos e cai pelas mesmas regras: quem estiver no lugar
+  bate nele nas rodadas da defesa, o combo inteiro e o golpe e o poder a `petdefense.SOLO_K`, com a fraqueza, as fases e o
+  ataque de longe. A vida é **fixa pelo grau** (não segue a força de ninguém: a trava "sem liga nivelada").
+- **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 50 em 50, sem fim). A vida dele é a de
+  `ROUNDS` rodadas do dano de um bichinho sozinho que segura o muro nesse nível (`SIEGE_K` vidas de monstrinho por rodada,
+  medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.
+- **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo, no chefão de evento e no chamado:
+  `petdefense.affix_k`): blindado, espelho, furioso, curandeiro, imune a um elemento.
+- **Os chamados:** `TRIES` por dia em cada chefão, e cada um gasta energia; um chefão por vez em cada lugar.
+- **O prêmio**, quando ele cai (`settle`, pago com o do evento, `petdefense.collect_boss`): a primeira vitória da semana em
+  cada grau dá o prêmio grande para quem chamou (um item do nível do grau, com a sorte do chefão; pó de forja; às vezes a
+  pedra de proteção; às vezes a **relíquia** do chefão, mais nos graus altos, e do VIII em diante já com três estrelas).
+  Depois, na mesma semana, o mesmo grau só dá fragmentos dele, que sobem a relíquia de estrela (`petgear.RELICS`). Quem
+  ajudou ganha os fragmentos pela parte do dano. Do grau X em diante, o pó e os fragmentos param de crescer (a estrela é o
+  ralo deles); as moedas e a experiência continuam.
 """
 
 from __future__ import annotations
@@ -25,27 +31,40 @@ import sqlite3
 import zlib
 from datetime import datetime
 
-from . import auth, feed, pet, petdefense, petgear, petgoals
+from . import auth, pet, petdefense, petgear, petgoals
 
-TIERS = 10
-LEVELS = (0, 20, 50, 90, 140, 200, 270, 350, 440, 540, 650)  # o nível de defesa que cada grau equivale: o X fica além de tudo o que já caiu
-FIGHT_TIME = 90.0  # quanto dura a luta (depois, o chefão fica)
-HP_K = 10.0  # a vida do chefão: a de um monstrinho do nível do grau, vezes a do chefão (BOSSES.hp), vezes isto
-BITE = 6.0  # a mordida do chefão no covil, em monstrinhos do nível do grau (na defesa, `petdefense.BOSS_BITE`)
-TRIES = 3  # tentativas por dia em cada chefão
-ENERGY = 20  # a energia de cada tentativa
-ROMAN = ("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
-RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau
+TIERS = 10  # o grau X: daqui em diante o pó e os fragmentos param de crescer (e vencer o X é o objetivo da vida)
+# o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
+# mundo). Com 100 níveis, um grau tinha 1.400 vezes a vida do anterior: a beira caía num golpe e a seguinte era impossível;
+# com 50 (37 vezes), a beira leva de uma a 36 rodadas
+FIRST, STEP = 600, 50
+ROUNDS = 18  # a vida do grau: tantas rodadas (meia hora) do dano de quem segura o muro no nível dele, sozinho
+SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do nível do muro de quem bate (a mediana dos bichinhos ativos, 23/11/2026)
+STAY = 3600.0  # quanto o chefão chamado fica no campo
+TRIES = 3  # chamados por dia em cada chefão
+ENERGY = 20  # a energia de cada chamado
+RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
 ANCESTRAL = 8  # do grau VIII em diante a relíquia sai com três estrelas
-STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau)
+STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau, até o X)
 AFFIXES = {
-    "blindado": {"label": "Blindado", "text": "A casca segura 40% do golpe comum (o poder passa)."},
-    "espelho": {"label": "Espelho", "text": "Um quinto do dano do crítico volta em quem bateu."},
-    "furioso": {"label": "Furioso", "text": "Depois de 45 segundos ele morde o dobro, duas vezes mais depressa: derrube antes."},
-    "curandeiro": {"label": "Curandeiro", "text": "A cada 20 segundos chama duas curandeiras que o curam: derrube-as."},
-    "imune": {"label": "Imune", "text": "Um elemento quase não machuca (um quarto do dano)."},
+    "blindado": {"label": "Blindado", "text": "A casca segura 40% do golpe e do poder (o combo passa)."},
+    "espelho": {"label": "Espelho", "text": "Um quinto do golpe e do poder bate no espelho e volta (o combo passa)."},
+    "furioso": {"label": "Furioso", "text": "Na segunda metade da estada, ele ataca de longe duas vezes mais depressa: derrube antes."},
+    "curandeiro": {"label": "Curandeiro", "text": "As curandeiras dele fecham um quarto de cada ferida."},
+    "imune": {"label": "Imune", "text": "O combo com um elemento quase não machuca (um quarto do dano)."},
 }
 WHEEL_LABELS = {"brasa": "à Brasa", "mare": "à Maré", "folha": "à Folha", "raio": "ao Raio", "sombra": "à Sombra", "rocha": "à Rocha"}
+_ROMAN = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
+          (5, "V"), (4, "IV"), (1, "I"))
+
+
+def roman(n: int) -> str:
+    """O grau em algarismos romanos (os graus não têm fim)."""
+    out = ""
+    for v, s in _ROMAN:
+        while n >= v:
+            out, n = out + s, n - v
+    return out
 
 
 def week(now: float) -> str:
@@ -71,47 +90,17 @@ def bosses() -> dict[str, dict]:
 
 def level(tier: int) -> int:
     """O nível de defesa que o grau equivale."""
-    return LEVELS[tier]
+    return FIRST + STEP * (tier - 1)
 
 
 def tier_hp(place: str, tier: int) -> float:
-    spec = petdefense.BOSSES[place]
-    return petdefense.hp_at(level(tier)) * spec["hp"] * HP_K
+    """A vida do chefão no grau: `ROUNDS` rodadas de quem segura o muro no nível dele (a mesma em todo lugar)."""
+    return ROUNDS * SIEGE_K * petdefense.hp_at(level(tier))
 
 
-def setup(place: str, tier: int, aff: dict) -> dict:
-    """O que a luta precisa (`petdefense.simulate(lair=...)`): o chefão colado no time, quem ele chama e as mecânicas."""
-    spec = petdefense.BOSSES[place]
-    base = petdefense.hp_at(level(tier))
-    element = spec["element"] or random.Random(f"{place}:{tier}").choice(pet.WHEEL)
-    boss = petdefense._monster(spec["key"], spec | {"lives": 0}, base, 0.0, element, None)
-    boss["hp"] = tier_hp(place, tier)
-    boss.update(boss=True, skill=spec["skill"], every=spec.get("every", 0.0), fireproof=bool(spec.get("fireproof")), swim=bool(spec.get("swim")),
-                minion=base * BITE / petdefense.BOSS_BITE, x0=petdefense.PATH - petdefense.SURV_STOP, lane=4, speed=0.0)
-    if "blindado" in aff["keys"]:
-        boss["armor"] = min(.8, boss["armor"] + .4)
-    queue = [boss]
-    if "curandeiro" in aff["keys"]:  # as curandeiras, de 20 em 20 segundos, do lado dele
-        heal = petdefense.MONSTERS["curandeira"]
-        for t in range(20, int(FIGHT_TIME), 20):
-            for k in range(2):
-                m = petdefense._monster("curandeira", heal, base, float(t) + k * .4, element, None)
-                m.update(heals=.02, lane=3 + 2 * k)
-                queue.append(m)
-    queue.sort(key=lambda m: m["t"])
-    return {"queue": queue, "time": FIGHT_TIME, "mirror": .2 if "espelho" in aff["keys"] else 0.0,
-            "immune": aff["element"] if "imune" in aff["keys"] else None, "fury_at": 45.0 if "furioso" in aff["keys"] else 1e9}
+def relic_chance(tier: int) -> float:
+    return RELIC_CHANCE[min(tier, TIERS)]
 
-
-def fight(place: str, tier: int, fighters: list[dict], aff: dict, record: bool = False) -> dict:
-    """Uma luta no covil: o resultado da defesa em modo covil (`won`, a vida que sobrou do chefão, a reprise)."""
-    res = petdefense.simulate(place, level(tier), fighters, record=record, lair=setup(place, tier, aff))
-    res["won"] = res["passed"]
-    res["boss_hp"] = tier_hp(place, tier)
-    return res
-
-
-# --- a conta ---------------------------------------------------------------------------------------
 
 def _row(con: sqlite3.Connection, user_id: int, boss: str) -> dict:
     r = con.execute("SELECT * FROM pet_lairs WHERE user_id = ? AND boss = ?", (user_id, boss)).fetchone()
@@ -127,9 +116,10 @@ def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
 
 
 def prize(tier: int) -> dict:
-    """O prêmio do grau, para a página desenhar (os mesmos números de `challenge`): o pó, a chance da pedra, os fragmentos
-    e as moedas da primeira vitória da semana, e os fragmentos da vitória repetida."""
-    return {"po": 20 * tier, "stone": round(STONE + .05 * tier, 2), "frags": 2 * tier, "coins": 50 * tier, "repeat": tier}
+    """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
+    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. O pó e os fragmentos param no X."""
+    t = min(tier, TIERS)
+    return {"po": 20 * t, "stone": round(STONE + .05 * t, 2), "frags": 2 * t, "coins": 50 * tier, "xp": 20 * tier, "repeat": t}
 
 
 def star_cost(stars: int | None) -> int | None:
@@ -137,9 +127,20 @@ def star_cost(stars: int | None) -> int | None:
     return petgear.STAR_FRAG * max(1, stars) if stars and stars < petgear.STARS_MAX else None
 
 
+def _called(con: sqlite3.Connection, place: str, now: float, user_id: int) -> dict | None:
+    """O chefão chamado de pé neste lugar agora, para a página: o grau, a vida, até quando e se foi a conta que chamou."""
+    boss = petdefense.called_at(con, place, now)
+    if boss is None:
+        return None
+    life = petdefense.boss_life(con, boss)
+    return {"tier": boss["tier"], "roman": roman(boss["tier"]), "hp": life["hp"], "hp_max": life["hp_max"], "down": life["done"] is not None,
+            "ends_at": petdefense._iso(boss["end"]), "mine": boss["owner"] == user_id}
+
+
 def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
-    """O covil para a página: a mecânica da semana e cada chefão (o grau aberto, o melhor, os vencidos na semana, as
-    tentativas de hoje, a relíquia que a conta tem e os fragmentos)."""
+    """O covil para a página: a mecânica da semana e cada chefão (o grau aberto, o melhor, os vencidos na semana, os
+    chamados de hoje, o chefão chamado de pé no lugar, a relíquia que a conta tem e os fragmentos). Os graus mostrados são
+    os perto da beira: os cinco abaixo do aberto e ele."""
     wk, day = week(now), datetime.fromtimestamp(now).date().isoformat()
     mats = petgear.mats(con, user_id)
     have = {r["effect"]: petgear.refine_of(r) for r in con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = ?", (user_id, petgear.RELIC))}
@@ -147,17 +148,21 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
     for place, spec in bosses().items():
         r = _row(con, user_id, spec["key"])
         relic = petgear.RELICS[spec["key"]]
+        top = r["best"] + 1
         out.append({"place": place, "key": spec["key"], "label": spec["label"], "here": place == here, "element": spec["element"],
-                    "text": spec["text"], "best": r["best"], "open": min(TIERS, r["best"] + 1),
+                    "text": spec["text"], "best": r["best"], "best_roman": roman(r["best"]) if r["best"] else None, "open": top,
                     "won": r["won"] if r["week"] == wk else [], "tries": TRIES - (r["tries"] if r["day"] == day else 0),
+                    "called": _called(con, place, now, user_id) if place == here else None,
                     "relic": {"label": relic["label"], "text": petgear.relic_text(spec["key"], have.get(spec["key"]) or 1), "build": relic.get("build"), "stars": have.get(spec["key"]),
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
-                    "tiers": [{"tier": t, "roman": ROMAN[t], "relic": RELIC_CHANCE[t]} | prize(t) for t in range(1, TIERS + 1)]})
-    return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX}
+                    "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t)} | prize(t) for t in range(max(1, top - 5), top + 1)]})
+    return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX,
+            "stay": STAY, "first": FIRST, "step": STEP}
 
 
-def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
-    """Desafia o chefão do lugar onde o seu está, no grau escolhido. Gasta uma tentativa e energia; ganha o prêmio."""
+def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
+    """Chama o chefão do lugar onde o seu está, no grau escolhido: gasta um chamado e energia, e ele chega no campo por
+    `STAY` segundos. O prêmio sai quando ele cai (`settle`)."""
     found = pet._living(con, user.id, now)
     if found is None:
         raise LookupError("Choque um ovo antes.")
@@ -170,7 +175,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
     if state["energy"] < ENERGY:
-        raise pet.Limit(f"{row['name']} está sem energia para o chefão (pede {ENERGY}).")
+        raise pet.Limit(f"{row['name']} está sem energia para chamar o chefão (pede {ENERGY}).")
     wk, day = week(now), datetime.fromtimestamp(now).date().isoformat()
     r = _row(con, user.id, spec["key"])
     if r["day"] != day:
@@ -178,60 +183,77 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
     if r["week"] != wk:
         r.update(week=wk, won=[])
     if r["tries"] >= TRIES:
-        raise pet.Limit(f"As {TRIES} tentativas de hoje {petdefense.boss_the(spec, before='em')} acabaram. Amanhã tem mais.")
-    if not 1 <= tier <= min(TIERS, r["best"] + 1):
-        raise pet.Limit(f"Vença o grau {ROMAN[max(1, r['best'])]} antes.")
-    aff = affixes(now)
-    team = petdefense.team(con, row, state, now, "pvm")  # contra o chefão: os efeitos de chefão dos únicos
-    res = fight(place, tier, team, aff, record=True)
+        raise pet.Limit(f"Os {TRIES} chamados de hoje {petdefense.boss_the(spec, before='de')} acabaram. Amanhã tem mais.")
+    if not 1 <= tier <= r["best"] + 1:
+        raise pet.Limit(f"Vença o grau {roman(max(1, r['best']))} antes.")
+    up = petdefense.called_at(con, place, now)
+    if up is not None and petdefense.boss_life(con, up)["done"] is None:
+        raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} já está no campo: ajude a derrubar antes de chamar de novo.")
+    for at in (now, now + STAY):  # o de evento tem a vez dele: não se chama em cima da visita dele
+        ev = petdefense.boss_at(at)
+        if ev is not None and ev["place"] == place:
+            raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
+    hp = tier_hp(place, tier)
+    slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
     state["energy"] = pet._clamp(state["energy"] - ENERGY)
     r["tries"] += 1
-    got: list[str] = []
-    rng = random.Random(zlib.crc32(f"covil:{user.id}:{spec['key']}:{tier}:{now}".encode()))
-    frag = f"frag:{spec['key']}"
-    if res["won"]:
-        first = tier not in r["won"]
-        r["best"] = max(r["best"], tier)
-        if first:
-            r["won"].append(tier)
-            petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
-            if tier == TIERS:
-                petgoals.tick(con, row, state, "covil_x", now)
-            worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
-            item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
-                                petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
-            if petgear.add(con, user.id, item, f"covil:{spec['key']}:{tier}", now):
-                got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
-            else:
-                got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
-            pz = prize(tier)
-            petgear.give(con, user.id, "po", pz["po"], "covil")
-            got.append(f"{pz['po']} de pó de forja")
-            if rng.random() < STONE + .05 * tier:
-                petgear.give(con, user.id, "pedra", 1)
-                got.append("uma pedra de proteção")
-            if rng.random() < RELIC_CHANCE[tier]:
-                got.append(_relic(con, user.id, spec, tier, now))
-            petgear.give(con, user.id, frag, 2 * tier)
-            got.append(f"{2 * tier} fragmentos")
-            state["coins"] += 50 * tier
-            petgear.flow(con, user.id, "moedas", 50 * tier, "covil")
-            state["xp"] += 20 * tier
-            got.append(f"{50 * tier} moedas")
-        else:
-            petgear.give(con, user.id, frag, tier)
-            got.append(f"{tier} fragmentos (o prêmio grande deste grau já saiu nesta semana)")
-        text = f"{row['name']} derrubou {petdefense.boss_the(spec)} no grau {ROMAN[tier]}! Ganhou {pet._names(got)}."
-    else:
-        pct = round((1 - res["lair"]["left"] / res["boss_hp"]) * 100)
-        text = f"{petdefense.boss_the(spec, cap=True)} aguentou: o time tirou {pct}% da vida {'dela' if spec.get('art') == 'a' else 'dele'} no grau {ROMAN[tier]}."
+    text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
+            f"no campo: quem estiver {petdefense.IN[place]} bate junto.")
     with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + STAY), user.id, tier, now, now + STAY))
+        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))  # quem chamou recebe, mesmo sem bater
         _save(con, user.id, spec["key"], r)
         pet._event(con, row, "boss", text, now)
         pet._save(con, row, state, now)
-    return {"won": res["won"], "text": text, "tier": tier, "roman": ROMAN[tier], "boss": spec["label"], "key": spec["key"],
-            "left": res["lair"]["left"], "hp": res["boss_hp"], "time": res["time"], "team": [f["name"] for f in team],
-            "affixes": aff["labels"], "tries": TRIES - r["tries"]}
+    return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
+            "ends_at": petdefense._iso(now + STAY), "tries": TRIES - r["tries"]}
+
+
+def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float) -> None:
+    """O chefão chamado caiu: o prêmio do grau para quem chamou (dentro da transação de quem paga, `collect_boss`)."""
+    spec = bosses()[place]
+    user_id = row["user_id"]
+    wk = week(now)
+    r = _row(con, user_id, spec["key"])
+    if r["week"] != wk:
+        r.update(week=wk, won=[])
+    got: list[str] = []
+    rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
+    frag = f"frag:{spec['key']}"
+    pz = prize(tier)
+    r["best"] = max(r["best"], tier)
+    if tier not in r["won"]:
+        r["won"].append(tier)
+        petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
+        if tier >= TIERS:
+            petgoals.tick(con, row, state, "covil_x", now)
+        worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
+        item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
+                            petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
+        if petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now):
+            got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
+        else:
+            got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
+        petgear.give(con, user_id, "po", pz["po"], "covil")
+        got.append(f"{pz['po']} de pó de forja")
+        if rng.random() < pz["stone"]:
+            petgear.give(con, user_id, "pedra", 1)
+            got.append("uma pedra de proteção")
+        if rng.random() < relic_chance(tier):
+            got.append(_relic(con, user_id, spec, tier, now))
+        petgear.give(con, user_id, frag, pz["frags"])
+        got.append(f"{pz['frags']} fragmentos")
+        state["coins"] += pz["coins"]
+        petgear.flow(con, user_id, "moedas", pz["coins"], "covil")
+        state["xp"] += pz["xp"]
+        got.append(f"{pz['coins']} moedas")
+    else:
+        petgear.give(con, user_id, frag, pz["repeat"])
+        got.append(f"{pz['repeat']} fragmentos (o prêmio grande deste grau já saiu nesta semana)")
+    _save(con, user_id, spec["key"], r)
+    pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu no grau {roman(tier)}, {petdefense.IN[place]}! {row['name']} "
+               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
 
 
 def _relic(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, now: float) -> str:

@@ -301,3 +301,33 @@ mais alto abaixo (o X de hoje, nível 650, vira o V).
    mostrando o chefão no campo. A régua nova mede as 18 rodadas de cada grau.
 3. **O chefão das doze relíquias:** a entrada, as fases, a vida calibrada, o prêmio, as três relíquias lendárias (com a
    bateria da arena), a lore e o desenho (`bichinho-arte`).
+
+## 13. O que entrou (23/11/2026)
+
+O dono: "Ainda acho que nível 1 estaria fácil demais, o último chefão pode ter imunidade de alguns minutos de um elemento
+de cada fase (...) No restante pode seguir".
+
+- **O covil chama o chefão de evento** (`petlair.summon`, `petdefense.called_at` e `present`): a luta de 90 s, a reprise
+  dela e a régua antiga (`scripts/bichinho_chefoes.py`) saíram. O chefão chamado é uma linha de `pet_bosses` com a conta, o
+  grau e a hora (esquema 63).
+- **O grau I mais alto:** o I no nível 600 (a beira do bichinho equipado mais fraco), e o degrau é de 50 níveis, não de
+  100. A medida mostrou o porquê: com 100, cada grau tinha 1.400 vezes a vida do anterior, e a beira caía em menos de uma
+  rodada (o #12 derrubava o XXIII em 0,3 rodada e não chegava perto do XXIV). Com 50, são 37 vezes, e a beira de cada um
+  é uma luta de verdade:
+
+| Bichinho | Muro | Beira (sozinho, sem a mecânica da semana) | Rodadas na beira (de 36) |
+|---|---|---|---|
+| #12 (nível 231) | 2.857 | XLVI | 10 |
+| #72 (nível 173) | 1.202 | XII | 3 |
+| #105 (nível 50) | 1.048 | X | 18 |
+| #90 (nível 83) | 590 | I | 14 |
+
+  O mais forte leva umas duas semanas para subir cada covil (3 chamados por dia), como o dono aceitou.
+- **A calibragem:** a vida do grau é 18 rodadas × 16 vidas de monstrinho do nível dele (`SIEGE_K`, a mediana dos
+  bichinhos ativos foi 17,8: `scripts/bichinho_covil.py --calibrar`).
+- **A mecânica da semana nos dois jeitos do chefão** (`petdefense.affix_k`): o Blindado e o Espelho tiram do golpe e do
+  poder, o Curandeiro fecha um quarto de cada ferida, o Imune tira o combo de um elemento, e o Furioso faz o ataque de
+  longe vir duas vezes mais depressa na segunda metade da estada.
+- **Quem já jogava:** o melhor grau virou o grau novo do mesmo nível (o X de antes virou o II), e a semana recomeçou.
+- **O chefão das doze relíquias** ganhou a ideia do dono: em cada fase (de 20 minutos), ele fica imune ao elemento daquela
+  fase, e depois troca. Entra na etapa dele.
