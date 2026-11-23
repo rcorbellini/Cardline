@@ -4344,7 +4344,7 @@ const PET_PAIRS = {  // os encontros: o papel (0, quem chamou; 1, quem foi chama
   },
   combo(role, k, a, b) {  // os dois soltam o poder no mesmo ponto: o combo estoura no meio, e o nome dele aparece embaixo
     const mx = Math.round((a.x + b.x) / 2) + 12, my = Math.round(Math.max(a.y, b.y)) + 21;
-    if (role === 0 && k === 18) { petBanner(`Combo: ${petComboLabel(a.element, b.element)}!`); petScreen(b.element || a.element); }
+    if (role === 0 && k === 18) { petBanner(`Combo: ${petComboLabel(a.element, b.element)}!`); petComboScreen(a.element, b.element); }
     return { pose: k < 6 ? 'watch' : k < 18 ? 'attack' : k < 40 ? 'idle' : 'happy', flip: a.x > b.x,
              front: c => {
                if (k >= 6 && k < 26) petPowerFx(a.element)(c, mx + (role ? 3 : -3), my, (k - 6) / 20, PET.tick, .7);
@@ -4374,107 +4374,327 @@ function petBolt(c, x0, y0, x1, y1, tk, thick = 1) {  // o raio em zigue-zague, 
     px = nx; py = ny;
   }
 }
-const PET_POWER_FX = {  // o poder grande: (x, y) é o chão no meio dele; s, o tamanho (1 na defesa, menos à toa e na luta)
-  brasa(c, x, y, p, tk, s = 1) {  // a Labareda: o chão em brasa, a coluna de fogo que sobe e as fagulhas
-    const k = PET_EL.brasa, rise = Math.min(1, p / .25), fall = p > .65 ? (1 - p) / .35 : 1;
-    const w = Math.max(2, Math.round(9 * s)), h = Math.round(56 * s * rise * (p > .65 ? .3 + .7 * fall : 1));
-    c.globalAlpha = .7 * fall;
-    petDisc(c, k[1], x, y, Math.round((6 + 20 * rise) * s), Math.max(1, Math.round((2 + 5 * rise) * s)));
-    petDisc(c, '#ffb04a', x, y, Math.round((3 + 12 * rise) * s), Math.max(1, Math.round((1 + 3 * rise) * s)));
-    c.globalAlpha = fall;
-    for (let j = 0; j < h; j++) {  // a coluna: vermelho por fora, laranja, e o miolo amarelo; cada linha balança
-      const taper = 1 - (j / Math.max(1, h)) ** 2 * .6, ww = Math.max(1, Math.round(w * taper)), wob = ((j * 7 + tk * 3) % 5) - 2;
-      petPx(c, k[1], x - ww + wob, y - 2 - j, ww * 2 + 1, 1);
-      petPx(c, k[2], x - Math.round(ww * .65) + wob, y - 2 - j, Math.round(ww * 1.3) + 1, 1);
-      petPx(c, '#ffd27a', x - Math.round(ww * .3) + wob, y - 2 - j, Math.max(1, Math.round(ww * .6)), 1);
+// -- os ajudantes dos efeitos (23/11/2026, com a referência do pixelfx, só lida): os três tempos de todo estouro (junta,
+//    clarão, some), o anel no chão, as faíscas que esfriam pela rampa e o sumiço em pontilhado, nunca em degradê
+const petSeg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));  // quanto de p já passou no trecho [a, b]
+const petOut = t => 1 - (1 - t) ** 3;  // começa rápido e assenta devagar (o anel, o estouro)
+const petN = (i, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };  // um número fixo de 0 a 1 para cada partícula
+const petNoise = (x, s = 0) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (petN(i, s) * (1 - u) + petN(i + 1, s) * u) * 2 - 1; };  // o ruído suave, de -1 a 1: a borda que ondula
+let PET_FX_TK = 0;  // o quadro do efeito que está sendo pintado: a borda tremida das poças anda com ele
+function petLight(c, x, y, r, col, a = .3, sy = .7) {  // a luz do efeito no que está em volta: seis elipses fracas somadas, em degraus (como a luz do bichinho), mais forte no meio. Fora do `petFade`, que perderia a soma
+  if (a <= .01 || r < 2) return;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) { const rr = Math.round(r * (1 - i * .15)); c.globalAlpha = a * .13; petDisc(c, col, x, y, rr, Math.max(1, Math.round(rr * sy))); }
+  c.restore();
+}
+function petPool(c, color, cx, cy, rx, ry = rx) {  // a elipse de borda tremida: cada linha com a largura dela de cada lado, ondulando com o quadro (a poça, a mancha, o bolo de fumaça)
+  if (rx < 4) { petDisc(c, color, cx, cy, rx, ry); return; }
+  const sd = (rx * 7 + ry * 13) % 97, j = Math.min(3, rx * .14);
+  c.fillStyle = color;
+  for (let dy = -ry; dy <= ry; dy++) {
+    const half = rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + .5)) ** 2)), t = dy * .8 + PET_FX_TK * .35;
+    const l = Math.round(half + j * petNoise(t, sd)), r = Math.round(half + j * petNoise(t, sd + 5));
+    if (l + r >= 0) c.fillRect(Math.round(cx) - l, Math.round(cy) + dy, l + r + 1, 1);
+  }
+}
+const PET_STAR_K = ['#5a4a20', '#c8a040', '#f0d870', '#fff6c0'];  // a rampa da luz (o sem elemento), no formato de `PET_EL`
+const petK = el => PET_EL[el] || PET_STAR_K;
+const petHot = k => ['#ffffff', k[3], k[2], k[1]];  // o que esfria: do branco ao escuro do elemento
+const PET_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const PET_FADE = { pool: [], pats: new Map(), depth: 0 };
+function petFade(c, keep, draw) {  // desenha e deixa só `keep` (0 a 1) dos pixels, no pontilhado de 4×4: o efeito some em pixel, não em transparência
+  if (keep >= .97) { draw(c); return; }
+  const lv = Math.round(keep * 16), cv = c.canvas;
+  if (lv <= 0 || !cv) return;
+  const d = PET_FADE.depth++;
+  try {
+    const t = PET_FADE.pool[d] ||= document.createElement('canvas');
+    if (t.width !== cv.width || t.height !== cv.height) { t.width = cv.width; t.height = cv.height; }
+    const x = t.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, t.width, t.height); x.setTransform(c.getTransform()); x.globalAlpha = 1;
+    draw(x);
+    let pat = PET_FADE.pats.get(`${d}:${lv}`);
+    if (!pat) {
+      const m = document.createElement('canvas'), mx = m.getContext('2d');
+      m.width = m.height = 4; mx.fillStyle = '#000';
+      PET_BAYER.forEach((b, i) => { if (b < lv) mx.fillRect(i % 4, i >> 2, 1, 1); });
+      pat = x.createPattern(m, 'repeat'); PET_FADE.pats.set(`${d}:${lv}`, pat);
     }
-    for (let i = 0; i < 16 * s; i++) {
-      const a = i * 2.4, r = (6 + (i * 5) % 20) * s * rise, up = ((tk * 2 + i * 9) % 34) * s;
-      petPx(c, i % 3 ? '#ffd27a' : '#fff6d0', x + Math.round(Math.cos(a) * r), y - 6 - up);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in';
+    x.fillStyle = pat; x.fillRect(0, 0, t.width, t.height); x.globalCompositeOperation = 'source-over';
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(t, 0, 0); c.restore();
+  } finally { PET_FADE.depth--; }
+}
+function petRing(c, x, y, r, sy, col, lit = null, half = 0, brk = 0, seed = 0) {  // o anel achatado no chão; `lit`, a cor do lado da luz (em cima e à esquerda); half -1 só a metade de lá, 1 a de cá; brk, quanto falta (em pedaços)
+  if (r < 1) return;
+  const n = Math.max(16, Math.round(r * 7));
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, cs = Math.cos(a), sn = Math.sin(a);
+    if (half && (sn < 0 ? -1 : 1) !== half) continue;
+    if (brk && petNoise(a * 2.4 + seed, 17) < brk * 2 - 1) continue;
+    petPx(c, lit && -.7 * cs - .7 * sn > .35 ? lit : col, x + Math.round(cs * r), y + Math.round(sn * r * sy));
+  }
+}
+function petShock(c, x, y, t, R, sy, ramp) {  // a onda de choque: abre rápido e assenta, afina, esfria pela rampa e se quebra em pedaços; a metade de cá mais grossa
+  if (t <= 0 || t >= 1) return;
+  const r = Math.max(1, Math.round(R * petOut(t))), col = ramp[Math.min(ramp.length - 1, Math.floor(t * ramp.length))], brk = .15 + .55 * t, sd = Math.round(R * 3);
+  petRing(c, x, y, r, sy, col, t < .5 ? '#ffffff' : null, 0, brk, sd);
+  if (t < .6) petRing(c, x, y, r - 1, sy, col, null, 1, brk, sd);
+  if (t < .3) petRing(c, x, y, r + 1, sy, ramp[Math.min(ramp.length - 1, 2)], null, 1, brk + .25, sd);
+}
+function petSparks(c, x, y, t, n, seed, ramp, o = {}) {  // as faíscas: saem do ponto, caem com o peso (g < 0 sobe) e esfriam pela rampa; cada uma vive um pouco diferente
+  if (t <= 0) return;
+  const v = o.v ?? 28, g = o.g ?? 30, spread = o.spread ?? 1, size = o.size ?? 1;
+  n = Math.round(n * 1.5);
+  for (let i = 0; i < n; i++) {
+    const life = .5 + .5 * petN(i, seed + 3), q = t / life;
+    if (q >= 1) continue;
+    const a = -Math.PI / 2 + (petN(i, seed) - .5) * Math.PI * spread, sp = v * (.35 + .65 * petN(i, seed + 1));
+    const dx = Math.cos(a) * sp, dy = Math.sin(a) * sp, e = petOut(q), px = x + dx * e, py = y + dy * e * .8 + g * q * q;
+    const ci = Math.min(ramp.length - 1, Math.floor(q * ramp.length)), z = q < .5 ? size : 1;
+    const vx = dx * 3 * (1 - q) ** 2, vy = dy * 2.4 * (1 - q) ** 2 + 2 * g * q, vl = Math.hypot(vx, vy) || 1, len = q < .4 ? 3 : q < .75 ? 2 : 0;
+    if (len) petRay(c, px - vx / vl * len, py - vy / vl * len, px, py, ramp[Math.min(ramp.length - 1, ci + 1)]);  // o risco na direção em que anda, um tom mais frio
+    petPx(c, ramp[ci], px, py, z, z);
+  }
+}
+function petFlare(c, x, y, r, k) {  // o clarão do impacto: o miolo branco, a borda do elemento e a cruz de luz (um quadro inteiro, nunca menos)
+  r = Math.max(1, Math.round(r));
+  petDisc(c, k[2], x, y, r + 1, Math.max(1, Math.round((r + 1) * .75)));
+  petDisc(c, k[3], x, y, r, Math.max(1, Math.round(r * .75)));
+  petDisc(c, '#ffffff', x, y, Math.max(1, r - 2), Math.max(1, Math.round((r - 2) * .75)));
+  petPx(c, '#ffffff', x - r * 2, y, r * 4 + 1, 1); petPx(c, '#ffffff', x, y - r * 2, 1, r * 4 + 1);
+}
+function petTongue(c, x, y, h, w, ramp, wob = 0) {  // uma língua de fogo: larga embaixo, fina em cima, com o contorno, a cor, o miolo e a ponta clara
+  for (let j = 0; j < h; j++) {
+    const t = j / Math.max(1, h), tw = Math.round(w * (1 - t ** 1.3)), dx = Math.round(Math.sin(j * .6 + wob) * t * 1.5);
+    if (tw < 0) continue;
+    petPx(c, ramp[0], x - tw + dx, y - j, 2 * tw + 1, 1);
+    if (tw >= 1) petPx(c, ramp[1], x - tw + 1 + dx, y - j, 2 * tw - 1, 1);
+    if (tw >= 2 && t < .7) petPx(c, ramp[2], x - tw + 2 + dx, y - j, 2 * tw - 3, 1);
+  }
+  petPx(c, ramp[3], x + Math.round(Math.sin(h * .6 + wob) * 1.5), y - h);
+}
+const PET_RUNES = [['##.', '#..', '.##'], ['#.#', '.#.', '#.#'], ['###', '..#', '.#.'], ['.#.', '#.#', '##.']];  // as runas do círculo (desenho nosso)
+function petRunes(c, x, y, r, sy, turn, k1, k2, n = 8) {  // o círculo de runas no chão: o anel duplo e as runas girando, as de lá mais apagadas que as de cá
+  petRing(c, x, y, r, sy, k1[1], k1[3]); petRing(c, x, y, Math.max(1, r - 5), sy, k2[1], k2[3]);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + turn, near = Math.sin(a) > 0, rr = r - 2.5, rows = PET_RUNES[i % 4];
+    const gx = x + Math.round(Math.cos(a) * rr) - 1, gy = y + Math.round(Math.sin(a) * rr * sy) - 1, k = i % 2 ? k1 : k2;
+    rows.forEach((row, j) => { for (let q = 0; q < 3; q++) if (row[q] === '#') petPx(c, near ? k[3] : k[2], gx + q, gy + j); });
+  }
+}
+function petStar4(c, x, y, R, K, tk) {  // a estrela de quatro pontas: as pontas grossas no meio e finas na ponta, a de pé maior, e as diagonais curtas que piscam
+  if (R < 1) return;
+  const ray = (len, horiz, col, wmul) => {
+    for (let d = 0; d <= len; d++) {
+      const hw = Math.round((1 - d / len) ** 1.6 * wmul);
+      if (hw < 0) continue;
+      for (const sg of [-1, 1]) horiz ? petPx(c, col, x + sg * d, y - hw, 1, 2 * hw + 1) : petPx(c, col, x - hw, y + sg * d, 2 * hw + 1, 1);
     }
-    c.globalAlpha = 1;
-  },
-  mare(c, x, y, p, tk, s = 1) {  // a Onda: a parede de água cresce, corre para a toca e quebra em espuma
-    const k = PET_EL.mare, w = Math.max(4, Math.round(26 * s)), cx = x + Math.round((14 - 40 * p) * s);
-    const h = Math.round(34 * s * Math.sin(Math.min(1, p * 1.15) * Math.PI)), fade = p > .8 ? (1 - p) / .2 : 1;
-    c.globalAlpha = .35 * fade; petDisc(c, k[2], x, y + 1, Math.round(30 * s), Math.max(1, Math.round(4 * s)));
-    c.globalAlpha = fade;
-    for (let i = -w; i <= w; i++) {
-      const u = i / w, hh = Math.max(1, Math.round(h * (1 - u * u) * (u < 0 ? 1 : .55 + .45 * (1 - u))));
-      petPx(c, k[0], cx + i, y - hh, 1, hh); petPx(c, k[1], cx + i, y - hh, 1, Math.max(1, hh - 2));
-      petPx(c, k[2], cx + i, y - hh, 1, Math.max(1, Math.round(hh * .45))); petPx(c, '#e8f6ff', cx + i, y - hh - 1);
-      if (i % 4 === 0 && hh > 6) petPx(c, '#bfe6ff', cx + i, y - hh + 3);
-    }
-    for (let j = 0; j < 9 * s; j++) {  // a crista que enrola na frente, branca de espuma
-      const hx = cx - Math.round(w * .55) - j, hy = y - h - 1 + Math.round((j / (9 * s)) ** 2 * h * .55) - Math.round(Math.sin(j / (9 * s) * Math.PI) * 3 * s);
-      petPx(c, '#ffffff', hx, hy, 2, 2); petPx(c, '#bfe6ff', hx, hy + 2, 2, 1);
-    }
-    for (let i = 0; i < 14 * s; i++) petPx(c, '#bfe6ff', cx - w - 4 + ((i * 7 + tk * 2) % (2 * w + 4)), y - h - 2 - ((i * 3 + tk) % 7));
-    c.globalAlpha = 1;
-  },
-  folha(c, x, y, p, tk, s = 1) {  // o Cipó: as raízes rasgam o chão, os ramos grossos sobem enrolando e as folhas voam
-    const k = PET_EL.folha, grow = Math.min(1, p / .3), fade = p > .75 ? (1 - p) / .25 : 1, n = Math.max(3, Math.round(7 * s));
-    c.globalAlpha = fade;
-    for (let r = 0; r < 4; r++) for (let j = 0; j < 20 * s * grow; j++) petPx(c, '#3a2a14', x + (r < 2 ? -1 : 1) * j, y + ((j + r) % 3) - 1);
-    for (let v = 0; v < n; v++) {
-      const vx = x - Math.round(20 * s) + Math.round(v * 40 * s / (n - 1)), hgt = Math.round((14 + (v * 7) % 18) * s * grow), ph = v * 1.7;
-      const at = j => vx + Math.round(Math.sin(j * .35 + ph + tk * .2) * 2.2 * s);
-      for (let j = 0; j < hgt; j++) {
-        petPx(c, k[0], at(j) - 1, y - j, 3, 1); petPx(c, j % 4 === 1 ? k[3] : k[1], at(j), y - j);
-        if (j % 6 === 3) { petPx(c, k[2], at(j) + 1, y - j - 1, 2, 1); petPx(c, k[3], at(j) + 2, y - j - 2); }
+  };
+  const w = Math.max(1, R / 5);
+  ray(R, true, K[2], w + 1); ray(Math.round(R * 1.3), false, K[2], w + 1);
+  ray(R, true, K[3], w); ray(Math.round(R * 1.3), false, K[3], w);
+  ray(Math.round(R * .7), true, '#ffffff', 0); ray(Math.round(R * .9), false, '#ffffff', 0);
+  const dg = Math.round(R * (tk % 2 ? .45 : .3));
+  for (let d = 1; d <= dg; d++) for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) petPx(c, d < dg * .5 ? K[3] : K[2], x + sx * d, y + sy * d);
+}
+
+const PET_POWER_FX = {  // o poder grande: (x, y) é o chão no meio dele; s, o tamanho (1 na defesa, menos à toa e na luta); p de 0 a 1 em 1,3 s (uns 11 quadros)
+  brasa(c, x, y, p, tk, s = 1) {  // a Labareda: o chão racha e acende, a coluna de fogo sobe torta com a borda rasgada, os fios quentes e os pulsos subindo por dentro, a coroa de línguas, as brasas e a fumaça que rola no fim
+    const F = ['#fff8e0', '#ffe9a0', '#ffd060', '#ffb038', '#ff8a2a', '#f05a20', '#c8301c', '#7a1a12'];
+    const rise = petOut(petSeg(p, 0, .22)), cool = petSeg(p, .35, .95), fall = petSeg(p, .6, .95), out = 1 - petSeg(p, .75, 1);
+    const h = Math.round(56 * s * rise * (1 - .85 * fall * fall)), w = Math.max(2, 11 * s * (1 + .5 * Math.exp(-p * 12)) * (1 - .6 * fall));
+    petLight(c, x, y - Math.round(h * .45), Math.round(34 * s), '#ff8a30', .4 * out * rise);
+    petLight(c, x, y, Math.round(28 * s), '#ff6a20', .35 * out, .3);
+    if (p < .16) petFlare(c, x, y - 4, 4 * s, ['', '', '#ffc040', '#fff4c0']);
+    petShock(c, x, y, petSeg(p, 0, .45), 30 * s, .3, F.slice(1, 7));
+    petFade(c, out, c => {
+      for (let i = 0; i < 8; i++) {  // as rachaduras: correm do meio para fora, em degraus, acesas e depois fuligem
+        let a = i / 8 * 6.283 + petN(i, 301) * .6, px = x, py = y;
+        const len = Math.round((10 + 12 * petN(i, 302)) * s * petSeg(p, 0, .3) * 2), heat = 1 - cool;
+        for (let d = 0; d < Math.min(len, (10 + 12 * petN(i, 302)) * s); d += 2) {
+          a += (petN(i * 31 + d, 303) - .5) * 1.1;
+          const nx = px + Math.cos(a) * 2, ny = py + Math.sin(a) * .7, u = d / (22 * s);
+          petRay(c, px, py, nx, ny, heat - u * .5 > .7 ? F[2] : heat - u * .5 > .45 ? F[4] : heat - u * .5 > .2 ? F[6] : '#2a1a14');
+          px = nx; py = ny;
+        }
       }
-      if (hgt > 3) petBlob(c, at(hgt), y - hgt, 2, 2, [k[0], k[1], k[2], k[3]]);
+      for (let j = 0; j < h; j++) {  // a coluna, linha a linha: o meio balança com a altura, cada lado com a sua largura, oito tons do miolo para fora
+        const v = j / Math.max(1, h), cx = x + petNoise(j * .05 + tk * .3, 3) * 3 * s * v;
+        const foot = 1 + .7 * Math.max(0, 1 - j / (8 * s)) ** 2, top = 1 - petSeg(v, .8, 1) * .7, base = w * foot * top;
+        const wl = base * (1 + .6 * Math.max(0, petNoise(j * .22 + tk * 1.3, 4)) ** 1.4), wr = base * (1 + .6 * Math.max(0, petNoise(j * .22 + tk * 1.3, 5)) ** 1.4);
+        const pulse = ((j * .05 - tk * .4) % 1 + 1) % 1 < .12 ? 1 : 0;
+        for (let X = Math.floor(cx - wl * 1.15); X <= Math.ceil(cx + wr * 1.15); X++) {
+          const dx = X + .5 - cx, q = Math.abs(dx) / (dx < 0 ? wl : wr);
+          if (q > 1.15) continue;
+          let lvl = q < .1 ? 0 : q < .22 ? 1 : q < .36 ? 2 : q < .5 ? 3 : q < .64 ? 4 : q < .8 ? 5 : q < .95 ? 6 : 7;
+          if ([0, 1, 2].some(k => Math.abs(dx / w - (k - 1) * .5 - .12 * Math.sin(tk * .9 + k * 3 + j * .08)) < .09)) lvl -= 1;  // os fios quentes, que torcem subindo
+          lvl = Math.max(0, Math.min(7, lvl - pulse + Math.round(cool * 2.5)));
+          if (lvl >= 6 && petN(X * 7 + j * 31, tk) < .45) continue;  // a borda rasgada
+          petPx(c, F[lvl], X, y - 1 - j);
+        }
+      }
+      if (h > 6 && fall < .6) for (let i = 0; i < 3; i++) {  // a coroa: as línguas que se soltam no alto, nascendo de dentro da coluna
+        const tx = x + Math.round(((i - 1) * .7 * w + petNoise(tk * .5 + i, 9 + i) * 2)), th = Math.round((6 + 6 * (.5 + .5 * petNoise(tk * .7 + i, 7 + i))) * s * (i === 1 || i === 2 ? 1 : .6));
+        petTongue(c, tx + Math.round(petNoise(h * .05 + tk * .3, 3) * 3 * s), y - h + Math.round(th * .6), th, Math.max(1, Math.round(2.2 * s)), [F[6], F[4], F[2], F[1]], tk + i);
+      }
+    });
+    petSparks(c, x, y - Math.round(h * .6), petSeg(p, .05, .95), Math.round(12 * s), 7, F.slice(0, 7), { v: 34 * s, g: 44 * s, spread: 1.3 });
+    petSparks(c, x, y - h + 4, petSeg(p, .15, 1), Math.round(6 * s), 8, [F[3], F[5], F[6], '#5a4a50', '#6a6068'], { v: 14 * s, g: -18 * s, spread: 1.6, size: 2 });  // as línguas que se soltam e viram fumaça
+    if (p > .45) petFade(c, .5 * (1 - petSeg(p, .82, 1)), c => {  // a fumaça que rola quando a coluna cai
+      for (let i = 0; i < 6; i++) {
+        const u = petSeg(p, .45 + i * .05, 1), r = Math.max(2, Math.round((3 + 5 * u) * s));
+        if (u > 0) petPool(c, i % 2 ? '#5a5058' : '#7a7078', x + Math.round(((i % 3) - 1) * 6 * s + (i % 2 ? 1 : -1) * u * 8 * s), y - h - Math.round((4 + 10 * u + i * 2) * s), r, Math.max(1, r - 1));
+      }
+    });
+  },
+  mare(c, x, y, p, tk, s = 1) {  // a Onda: a parede de água sobe atrás, corre para a toca com a crista de espuma enrolando na frente e quebra em espuma; a borda ondula e os veios correm por dentro
+    const k = PET_EL.mare, w = Math.max(6, Math.round(26 * s)), run = petSeg(p, 0, .7), cx = x + Math.round((16 - 34 * run) * s);
+    const grow = Math.sin(Math.min(1, p * 1.6) * Math.PI / 2), brk = petSeg(p, .55, .8), h = Math.round(30 * s * grow * (1 - .8 * brk));
+    const crest = cx - w + Math.round(.44 * w), foam = ['#ffffff', '#e8f6ff', '#bfe6ff', k[3]], W = ['#14305a', k[1], '#3a78c8', k[2], '#7ab8f0', k[3]];
+    petShock(c, x + Math.round(16 * s), y, petSeg(p, 0, .4), 20 * s, .3, foam);
+    petFade(c, 1 - petSeg(p, .75, 1), c => {
+      c.globalAlpha = .45; petPool(c, k[1], x, y + 1, Math.round(30 * s), Math.max(1, Math.round(4 * s))); c.globalAlpha = 1;  // a água espalhada no chão
+      let top = [];
+      for (let i = -w; i <= w; i++) {  // o perfil: a frente (à esquerda) em pé, as costas descendo devagar, e a borda ondulando
+        const u = (i + w) / (2 * w), f = (u < .22 ? Math.sin(u / .22 * Math.PI / 2) : (1 - (u - .22) / .78) ** 1.4) * (u > .3 ? 1 + .22 * Math.sin((u - .3) * 14 - tk * .9) : 1);  // as costas com a ondulação que corre
+        const hh = Math.max(1, Math.round(h * f + petNoise(i * .3 + tk * .8, 41) * 2.2 * s * f)), X = cx + i;
+        top.push(hh);
+        for (let j = 0; j < hh; j++) {  // por dentro: o tom pela altura, com os veios claros que descem em diagonal
+          const v = j / hh, vein = ((i * .5 + j * .9 + tk * 2.2) % 9 + 9) % 9 < 1 && v > .3 && v < .9;
+          petPx(c, vein ? W[4] : W[Math.min(4, 1 + Math.floor(v * 3.2))], X, y - j);
+        }
+        petPx(c, W[0], X, y);
+      }
+      for (let i = -w; i <= w; i++) {  // a espuma na crista: o branco por cima, rasgado, mais grosso perto da frente
+        const hh = top[i + w], X = cx + i, near = 1 - Math.abs((i + w) / (2 * w) - .22) * 2.2;
+        if (petN(i * 3 + tk, 43) < .2) continue;
+        petPx(c, '#ffffff', X, y - hh - 1); if (near > .3) petPx(c, '#e8f6ff', X, y - hh);
+        if (near > .6 && petN(i + tk * 5, 44) < .5) petPx(c, '#ffffff', X, y - hh - 2);
+      }
+      const R = Math.max(2, Math.round(h * .3));  // o lábio que enrola para a frente, quebrado em pedaços de espuma
+      if (h > 6) for (let a = 0; a <= 1.001; a += .06) { if (petN(Math.round(a * 50) + tk, 45) < .25) continue; const ang = -Math.PI / 2 - a * Math.PI * 1.15; petPx(c, a < .55 ? '#ffffff' : '#bfe6ff', crest + Math.round(Math.cos(ang) * R), y - h + R + Math.round(Math.sin(ang) * R), a < .4 ? 2 : 1, 1); }
+    });
+    petSparks(c, crest, y - h, petSeg(p, .05, .7), Math.round(10 * s), 11, foam, { v: 16 * s, g: 22 * s, spread: .9 });
+    petSparks(c, cx - Math.round(w * .5), y - 4, petSeg(p, .55, 1), Math.round(16 * s), 13, foam, { v: 26 * s, g: 34 * s, spread: 1.4 });
+    petShock(c, cx - Math.round(w * .3), y, petSeg(p, .55, .9), 22 * s, .3, foam);
+  },
+  folha(c, x, y, p, tk, s = 1) {  // o Cipó: a terra estoura, os ramos grossos sobem enrolando com folhas dos dois lados e o broto em ponta, e as folhas caem
+    const k = PET_EL.folha, grow = petOut(petSeg(p, .05, .4)), n = Math.max(3, Math.round(6 * s));
+    petShock(c, x, y, petSeg(p, 0, .4), 24 * s, .3, ['#ffffff', k[3], k[2], k[1]]);
+    petFade(c, 1 - petSeg(p, .75, 1), c => {
+      const dirt = Math.min(1, p * 5);
+      petPool(c, '#2a1e0e', x, y, Math.round(22 * s * dirt), Math.max(1, Math.round(3 * s)));  // a terra revirada
+      petPool(c, '#5a4024', x - 1, y - 1, Math.round(15 * s * dirt), Math.max(1, Math.round(2 * s)));
+      for (let v = 0; v < n; v++) {
+        const vx = x - Math.round(20 * s) + Math.round(v * 40 * s / (n - 1)), hgt = Math.round((14 + (v * 7) % 16) * s * grow), ph = v * 1.7;
+        const at = j => vx + Math.round(Math.sin(j * .3 + ph + tk * .25) * 2.2 * s);
+        for (let j = 0; j < hgt; j++) {
+          const wd = j < hgt * .5 ? 3 : 2;  // o ramo afina na ponta; a luz do lado esquerdo
+          petPx(c, k[0], at(j) - 1, y - j, wd + 1, 1); petPx(c, k[1], at(j), y - j, wd - 1, 1); petPx(c, k[2], at(j), y - j);
+          if (j % 5 === 2 && j > 2) {  // a folha, de um lado e do outro
+            const side = (j / 5 | 0) % 2 ? 1 : -1, lx = at(j) + (side > 0 ? wd : -3);
+            petPx(c, k[0], lx, y - j - 1, 3, 2); petPx(c, k[2], lx, y - j - 1, 2, 1); petPx(c, k[3], lx + (side > 0 ? 0 : 1), y - j - 1);
+          }
+        }
+        if (hgt > 4) { const tx = at(hgt); petPx(c, k[0], tx - 1, y - hgt, 3, 1); petPx(c, k[2], tx, y - hgt); petPx(c, k[3], tx, y - hgt - 1); petPx(c, k[0], tx, y - hgt - 2); }  // o broto da ponta
+      }
+    });
+    petSparks(c, x, y - 2, petSeg(p, 0, .5), Math.round(12 * s), 21, ['#9a7a50', '#7a5a34', '#5a4024', '#3a2a14'], { v: 22 * s, g: 44 * s, size: 2 });
+    petFade(c, 1 - petSeg(p, .88, 1), c => {
+      for (let i = 0; i < 6; i++) {  // as folhas soltas caindo e balançando
+        const u = petSeg(p, .35 + i * .05, 1);
+        if (u <= 0) continue;
+        const lx = x + Math.round((petN(i, 23) - .5) * 44 * s + Math.sin(u * 7 + i) * 4), ly = y - Math.round((34 - 30 * u) * s);
+        petPx(c, k[1], lx, ly, 2, 1); petPx(c, (tk + i) % 2 ? k[3] : k[2], lx + ((tk + i) % 2), ly - 1);
+      }
+    });
+  },
+  raio(c, x, y, p, tk, s = 1, from = null, hops = []) {  // a Corrente: o raio grosso cai num clarão, o chão queima, as faíscas pulam e ficam os estalos no chão; o raio salta de um em um
+    const k = PET_EL.raio, top = Math.max(0, y - Math.round(80 * s));
+    if (p < .45 || (p < .7 && tk % 2)) {  // o raio: grosso no começo e piscando no fim, sem quadro vazio enquanto cai
+      const thick = p < .15 ? 2 : p < .45 ? (s >= .9 ? 1 : 0) : 0;
+      petBolt(c, from ? from[0] : x + 4, from ? from[1] : top, x, y - 4, tk, thick);
+      if (!from && p < .45) petBolt(c, x + Math.round(14 * s), top, x + 3, y - 3, tk + 5, 0);
+      let prev = [x, y - 6];
+      for (const h of hops) { petBolt(c, prev[0], prev[1], h[0], h[1] - 6, tk + 2, 0); prev = [h[0], h[1] - 6]; }
     }
-    for (let i = 0; i < 9; i++) { const a = tk * .3 + i * .8; petPx(c, i % 2 ? k[3] : k[2], x + Math.round(Math.cos(a) * (14 + i) * s), y - 10 - Math.round(Math.sin(a) * 8 * s) - i * 2, 2, 1); }
-    c.globalAlpha = 1;
+    if (p < .16) petFlare(c, x, y - 3, 5 * s, k);
+    petShock(c, x, y, petSeg(p, 0, .4), 22 * s, .3, petHot(k));
+    petFade(c, 1 - petSeg(p, .7, 1), c => {
+      petPool(c, '#2a2410', x, y, Math.round(9 * s), Math.max(1, Math.round(2.5 * s))); petRing(c, x, y, Math.round(9 * s), .3, k[1]);  // o chão queimado
+      if (p > .2) for (let i = 0; i < 4; i++) {  // os estalos que correm no chão
+        if ((tk + i) % 3 === 0) continue;
+        const a = i / 4 * 6.283 + tk, r = (6 + (tk * 3 + i * 5) % 8) * s;
+        let px = x, py = y - 1;
+        for (let j = 1; j <= 3; j++) { const nx = x + Math.cos(a) * r * j / 3 + ((j + tk) % 3) - 1, ny = y - 1 + Math.sin(a) * r * .3 * j / 3; petRay(c, px, py, nx, ny, j === 1 ? '#ffffff' : k[3]); px = nx; py = ny; }
+      }
+    });
+    petSparks(c, x, y - 3, petSeg(p, 0, .7), Math.round(14 * s), 31, petHot(k), { v: 30 * s, g: 56 * s, spread: 1.4 });
   },
-  raio(c, x, y, p, tk, s = 1, from = null, hops = []) {  // a Corrente: os raios caem do céu, e o raio salta de um em um
-    if (!(p < .6 || (p < .85 && tk % 2))) return;
-    const top = Math.max(0, y - Math.round(80 * s));
-    petBolt(c, from ? from[0] : x + 4, from ? from[1] : top, x, y - 4, tk, s >= .9 ? 1 : 0);
-    if (!from) petBolt(c, x + Math.round(14 * s), top, x + 3, y - 3, tk + 5, 0);
-    let prev = [x, y - 6];
-    for (const h of hops) { petBolt(c, prev[0], prev[1], h[0], h[1] - 6, tk + 2, 0); prev = [h[0], h[1] - 6]; }
-    c.globalAlpha = .55 * (1 - p); petDisc(c, '#fff090', x, y - 3, Math.round(9 * s), Math.max(1, Math.round(3 * s))); c.globalAlpha = 1;
-    for (let i = 0; i < 12 * s; i++) { const a = i * .55 + tk; petPx(c, i % 2 ? '#fff8c0' : '#f0c820', x + Math.round(Math.cos(a) * (4 + p * 16) * s), y - 2 + Math.round(Math.sin(a) * 3 * s)); }
-  },
-  sombra(c, x, y, p, tk, s = 1) {  // a Maldição: o poço escuro se abre no chão, com o anel de runas, os tentáculos e o olho grande
-    const k = PET_EL.sombra, open = Math.min(1, p / .3), fade = p > .75 ? (1 - p) / .25 : 1;
+  sombra(c, x, y, p, tk, s = 1) {  // a Maldição: o poço se abre com o círculo de runas girando, as mãos de sombra sobem, o olho grande abre em cima e as almas sobem
+    const k = PET_EL.sombra, open = petOut(petSeg(p, 0, .3));
     const rx = Math.max(2, Math.round(26 * s * open)), ry = Math.max(1, Math.round(7 * s * open));
-    c.globalAlpha = .85 * fade; petDisc(c, '#1a0f2a', x, y, rx, ry); petDisc(c, k[0], x, y, Math.max(1, rx - 3), Math.max(1, ry - 1));
-    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283 + p * 4; petPx(c, i % 4 ? k[2] : k[3], x + Math.round(Math.cos(a) * rx), y + Math.round(Math.sin(a) * ry)); }
-    for (let v = 0; v < 6 * s; v++) {
-      const vx = x - rx + Math.round((v + .5) * 2 * rx / (6 * s)), hgt = Math.round((10 + (v * 5) % 14) * s * open);
-      for (let j = 0; j < hgt; j++) petPx(c, j % 3 ? k[1] : k[0], vx + Math.round(Math.sin(j * .5 + v + tk * .4) * 2), y - j, 2, 1);
-    }
-    c.globalAlpha = fade;
-    const z = Math.max(1, Math.round(3 * s));  // o olho grande, que abre em cima do poço
-    if (p > .15 && p < .85) { petGlyphZ(c, PET_GLYPHS.eye, x - Math.round(5 * z / 2) + 1, y - Math.round(38 * s) + 1, '#1a0f2a', z); petGlyphZ(c, PET_GLYPHS.eye, x - Math.round(5 * z / 2), y - Math.round(38 * s), k[3], z); }
-    c.globalAlpha = 1;
-  },
-  rocha(c, x, y, p, tk, s = 1) {  // o Tremor: a rachadura corre pelo chão, os espinhos de pedra sobem um a um e a poeira abre
-    const k = PET_EL.rocha, reach = Math.round(34 * s * Math.min(1, p / .25)), fade = p > .75 ? (1 - p) / .25 : 1;
-    c.globalAlpha = .45 * fade; petDisc(c, '#d8c8a8', x, y, reach + 4, Math.max(2, Math.round(reach * .22)));
-    c.globalAlpha = fade;
-    for (const dir of [-1, 1]) for (let j = 0; j < reach; j++) petPx(c, '#2a2018', x + dir * j, y + ((j * 7) % 5 === 0 ? -1 : 0) + ((j * 3) % 7 === 0 ? 1 : 0), 1, 2);
-    for (let i = 0; i < Math.max(3, Math.round(7 * s)); i++) {
-      const n = Math.max(3, Math.round(7 * s)), sx = x + Math.round((i - (n - 1) / 2) * 9 * s), when = Math.abs(i - (n - 1) / 2) * .05;
-      const q = Math.max(0, Math.min(1, (p - when) / .2)), hgt = Math.round((8 + (i * 5) % 10) * s * q * (p > .7 ? fade : 1));
-      for (let j = 0; j < hgt; j++) {
-        const ww = Math.max(1, Math.round((1 - j / hgt) * 3 * s));
-        petPx(c, k[0], sx - ww - 1, y - j, ww * 2 + 3, 1); petPx(c, k[1], sx - ww, y - j, ww * 2 + 1, 1); petPx(c, k[3], sx - ww, y - j);
+    petShock(c, x, y, petSeg(p, 0, .4), 30 * s, .3, ['#ffffff', k[3], k[2], k[1]]);
+    petFade(c, 1 - petSeg(p, .72, 1), c => {
+      petPool(c, '#120820', x, y, rx, ry); petPool(c, k[0], x, y, Math.max(1, rx - 3), Math.max(1, ry - 1)); petPool(c, '#08040e', x, y, Math.max(1, rx - 9), Math.max(1, ry - 3));
+      if (rx > 8) petRunes(c, x, y, rx + 3, ry / rx, p * 3, k, k, 10);
+      for (let v = 0; v < 6 * s; v++) {  // as mãos de sombra: grossas embaixo, com a borda clara do lado da luz e a ponta que enrola
+        const vx = x - rx + Math.round((v + .5) * 2 * rx / (6 * s)), hgt = Math.round((10 + (v * 5) % 14) * s * open);
+        for (let j = 0; j < hgt; j++) {
+          const sx = vx + Math.round(Math.sin(j * .45 + v + tk * .4) * 2), wd = j < hgt * .6 ? 2 : 1;
+          petPx(c, k[0], sx - 1, y - j, wd + 2, 1); petPx(c, k[1], sx, y - j, wd, 1); if (j % 3 === 1) petPx(c, k[2], sx, y - j);
+        }
+        if (hgt > 5) petPx(c, k[3], vx + Math.round(Math.sin(hgt * .45 + v + tk * .4) * 2) + (v % 2 ? 1 : -1), y - hgt);
       }
-    }
-    for (let i = 0; i < 10 * s; i++) { const up = Math.round(Math.sin(Math.min(1, p * 1.4) * Math.PI) * (10 + (i % 4) * 4) * s); petPx(c, k[2], x + Math.round((i - 5) * 4 * s), y - 3 - up, 2, 2); }
-    c.globalAlpha = 1;
+      const lid = petSeg(p, .12, .28) * (1 - petSeg(p, .6, .72));  // o olho grande: abre, olha e fecha
+      if (lid > 0) {
+        const ex = x, ey = y - Math.round(30 * s), W = Math.max(3, Math.round(8 * s)), H = Math.max(1, Math.round(4 * s * lid));
+        petPool(c, '#120820', ex, ey, W + 1, H + 1); petPool(c, k[3], ex, ey, W, H); petPool(c, '#f0e0ff', ex - 1, ey - 1, Math.max(1, W - 3), Math.max(0, H - 2));
+        if (H >= 2) { petPool(c, k[1], ex, ey, Math.max(1, Math.round(3 * s)), H); petPx(c, '#120820', ex, ey - H + 1, 1, 2 * H - 1); petPx(c, '#ffffff', ex - 2, ey - 1); }
+        else petPx(c, k[1], ex - W + 2, ey, 2 * W - 3, 1);
+      }
+    });
+    petSparks(c, x, y - 4, petSeg(p, .2, 1), Math.round(10 * s), 41, [k[3], k[2], k[1], k[0]], { v: 10 * s, g: -26 * s, spread: 2 });  // as almas sobem
   },
-  neutro(c, x, y, p, tk, s = 1) {  // a Estrela: a estrela de oito pontas que abre em luz
-    const r = Math.round((6 + 26 * p) * s), cy = y - Math.round(12 * s);
-    c.globalAlpha = 1 - p;
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + p; petRay(c, x, cy, x + Math.round(Math.cos(a) * r), cy + Math.round(Math.sin(a) * r * .7), i % 2 ? '#fff6c0' : '#ffffff'); }
-    petDisc(c, '#fff6c0', x, cy, Math.max(1, Math.round(5 * s)), Math.max(1, Math.round(4 * s)));
-    c.globalAlpha = 1;
-    if (p < .7) petGlyph(c, PET_GLYPHS.star, x - 2, cy - 2, '#ffffff');
+  rocha(c, x, y, p, tk, s = 1) {  // o Tremor: o baque abre a rachadura, os espinhos de pedra sobem um a um (claros na luz, escuros na sombra), as lascas pulam e a poeira assenta
+    const k = PET_EL.rocha, reach = Math.round(34 * s * petOut(petSeg(p, 0, .25))), dust = ['#ffffff', '#e8dcc0', '#d8c8a8', '#a89878'];
+    petShock(c, x, y, petSeg(p, 0, .45), 36 * s, .28, dust);
+    petFade(c, .5 * (1 - petSeg(p, .55, 1)), c => {  // a poeira que levanta dos lados e assenta, atrás das pedras
+      for (let i = 0; i < 6; i++) { const u = petSeg(p, .1, 1), r = Math.max(1, Math.round((2 + 3 * u) * s)); petPool(c, i % 2 ? '#d8c8a8' : '#c0b090', x + Math.round((i - 2.5) * 12 * s), y - Math.round((2 + 4 * u) * s), r, Math.max(1, r - 1)); }
+    });
+    petFade(c, 1 - petSeg(p, .72, 1), c => {
+      for (const dir of [-1, 1]) for (let j = 0; j < reach; j++) petPx(c, '#2a2018', x + dir * j, y + ((j * 7) % 5 === 0 ? -1 : 0) + ((j * 3) % 7 === 0 ? 1 : 0), 1, 2);
+      const n = Math.max(3, Math.round(7 * s));
+      for (let i = 0; i < n; i++) {
+        const sx = x + Math.round((i - (n - 1) / 2) * 9 * s), when = Math.abs(i - (n - 1) / 2) * .05;
+        const q = petOut(petSeg(p, when, when + .15)), hgt = Math.round((9 + (i * 5) % 10) * s * q), lean = (petN(i, 311) - .5) * .7, base = (2.6 + 1.6 * petN(i, 312)) * s;
+        let tipX = sx;
+        for (let j = 0; j < hgt; j++) {  // a lasca: inclinada, a borda que treme de cada lado, a face da luz (esquerda), a do meio e a da sombra
+          const v = j / hgt, mx = sx + Math.round(lean * j), wl = Math.max(0, Math.round((1 - v) ** .8 * base + petNoise(j * .7 + i * 5, 313) * .9)), wr = Math.max(0, Math.round((1 - v) ** 1.2 * base + petNoise(j * .7 + i * 5, 314) * .9));
+          petPx(c, k[0], mx - wl - 1, y - j, wl + wr + 3, 1); petPx(c, k[2], mx - wl, y - j, wl + wr + 1, 1);
+          petPx(c, k[3], mx - wl, y - j, Math.max(1, Math.round(wl * .6)), 1); if (wr > 0) petPx(c, k[1], mx + Math.max(1, wr - 1), y - j, 1 + (wr > 2 ? 1 : 0), 1);
+          if ((j + i) % 5 === 2 && wl + wr > 2) petPx(c, k[1], mx - 1, y - j, 2, 1);  // a quina de uma faceta
+          tipX = mx;
+        }
+        if (hgt > 2) { petPx(c, k[0], tipX + (lean > 0 ? 1 : -1), y - hgt - 1); petPx(c, k[3], tipX, y - hgt); }
+      }
+    });
+    petSparks(c, x, y - 3, petSeg(p, .02, .8), Math.round(10 * s), 51, [k[3], k[2], k[1], k[0]], { v: 26 * s, g: 64 * s, size: 2 });
+  },
+  neutro(c, x, y, p, tk, s = 1) {  // a Estrela: o clarão de luz, a estrela de quatro pontas que abre e encolhe, os dois anéis e o pó de estrela que cai piscando
+    const K = PET_STAR_K, cy = y - Math.round(14 * s);
+    if (p < .16) petFlare(c, x, cy, 6 * s, K);
+    petShock(c, x, y, petSeg(p, 0, .45), 30 * s, .3, petHot(K));
+    petShock(c, x, y, petSeg(p, .12, .6), 20 * s, .3, petHot(K));
+    petFade(c, 1 - petSeg(p, .65, 1), c => petStar4(c, x, cy, Math.round((14 - 8 * petSeg(p, .2, 1)) * s * petOut(petSeg(p, 0, .15))), K, tk));
+    for (let i = 0; i < 10 * s; i++) {  // o pó de estrela: cruzinhas que caem e piscam
+      const u = petSeg(p, .1 + (i % 4) * .05, 1);
+      if (u <= 0 || u >= 1 || (tk + i) % 3 === 0) continue;
+      const sx = x + Math.round((petN(i, 61) - .5) * 50 * s), sy = cy - Math.round(14 * s * petN(i, 62)) + Math.round(u * 22 * s);
+      if (u < .6) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 1, i % 2 ? K[3] : '#ffffff'); else petPx(c, K[2], sx, sy);
+    }
   },
 };
 const PET_SCREEN = {  // o que o poder faz na cena inteira: o tremor (px, ms) e o clarão (cor, força, ms)
@@ -4482,27 +4702,33 @@ const PET_SCREEN = {  // o que o poder faz na cena inteira: o tremor (px, ms) e 
   folha: { shake: [1, 240] }, raio: { flash: ['#ffffff', .5, 140] }, sombra: { flash: ['#1a0a2a', .35, 450] },
   rocha: { shake: [3, 520], flash: ['#d8c8a8', .2, 140] }, neutro: { flash: ['#fff6c0', .3, 160] },
 };
-function petScreen(el, big = false) {  // o tremor e o clarão do poder (no combo, mais fortes); com "reduzir movimento", nada
+function petScreen(el, big = false) { petScreenFx(PET_SCREEN[el] || PET_SCREEN.neutro, big); }  // o tremor e o clarão do poder (no combo, mais fortes)
+function petScreenFx(fx, big = false) {  // com "reduzir movimento", nada
   if (calmMotion()) return;
-  const fx = PET_SCREEN[el] || PET_SCREEN.neutro, now = performance.now();
+  const now = performance.now();
   if (fx.shake) PET.shake = { amp: fx.shake[0] + (big ? 1 : 0), until: now + fx.shake[1] * (big ? 1.4 : 1) };
   if (fx.flash) PET.flash = { color: fx.flash[0], alpha: Math.min(.7, fx.flash[1] * (big ? 1.5 : 1)), ms: fx.flash[2], until: now + fx.flash[2] };
 }
-function petCharge(c, x, y, el, q, tk) {  // ele junta a força antes do poder: as faíscas do elemento chegam nele e o chão acende
-  const k = PET_EL[el] || ['', '', '#fff6c0', '#ffffff'];
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + tk * .2, r = (1 - q) * 20 + 3; petPx(c, i % 2 ? k[3] : k[2], x + Math.round(Math.cos(a) * r), y - 10 + Math.round(Math.sin(a) * r * .6)); }
-  c.globalAlpha = .5 * q; petDisc(c, k[2], x, y, 9, 3); c.globalAlpha = 1;
+function petCharge(c, x, y, el, q, tk) {  // ele junta a força antes do poder: os riscos do elemento correm para ele, o anel no chão fecha e a bola de luz cresce em cima da cabeça
+  const k = petK(el);
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * 6.283 + tk * .35 + petN(i, 5), r = (1 - q) * 22 + 5, px = x + Math.cos(a) * r, py = y - 10 + Math.sin(a) * r * .6;
+    petPx(c, k[1], px + Math.cos(a) * 2, py + Math.sin(a) * 1.2); petPx(c, i % 2 ? k[3] : k[2], px, py);
+  }
+  petRing(c, x, y, Math.max(2, Math.round(16 - 12 * q)), .3, k[2], k[3]);
+  const r = Math.round(q * 2.5), oy = y - 26;
+  petPool(c, k[1], x, oy, r + 1, r + 1); petPool(c, k[2], x, oy, r, r); petPx(c, '#ffffff', x - (r > 1 ? 1 : 0), oy - (r > 1 ? 1 : 0));
 }
 const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstrinho (k de 0 a 1); `crit`: o crítico, maior
   brasa(c, sx, sy, tx, ty, k, tk, crit) {
     const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2;
     for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#ffd27a' : '#e0563a', x - (tx - sx) * .05 * i + ((tk + i) % 3) - 1, y - (ty - sy) * .05 * i - i % 2);
-    petDisc(c, '#a8301e', x, y, r, r); petDisc(c, '#e0563a', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffd27a', x, y);
+    petPool(c, '#a8301e', x, y, r, r); petPool(c, '#e0563a', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffd27a', x, y);
   },
   mare(c, sx, sy, tx, ty, k, tk, crit) {
     const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2;
     for (let i = 1; i <= 2; i++) petPx(c, '#bfe6ff', x - (tx - sx) * .06 * i, y - (ty - sy) * .06 * i + i);
-    petDisc(c, '#2a5ea8', x, y, r, r); petDisc(c, '#4a8ee0', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffffff', x - 1, y - 1);
+    petPool(c, '#2a5ea8', x, y, r, r); petPool(c, '#4a8ee0', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffffff', x - 1, y - 1);
   },
   folha(c, sx, sy, tx, ty, k, tk, crit) {  // a folha girando
     const x = Math.round(sx + (tx - sx) * k), y = Math.round(sy + (ty - sy) * k - Math.sin(k * Math.PI) * 4), z = crit ? 2 : 1;
@@ -4513,7 +4739,7 @@ const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstri
   sombra(c, sx, sy, tx, ty, k, tk, crit) {
     const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k + Math.sin(k * 9) * 1.5, r = crit ? 3 : 2;
     for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#5a2e8a' : '#8a50c0', x - (tx - sx) * .05 * i, y - (ty - sy) * .05 * i + Math.sin(k * 9 + i) * 2);
-    petDisc(c, '#1e0e30', x, y, r, r); petPx(c, '#d0a0ff', x, y);
+    petPool(c, '#1e0e30', x, y, r, r); petPx(c, '#d0a0ff', x, y);
   },
   rocha(c, sx, sy, tx, ty, k, tk, crit) {  // a pedra vai em arco
     const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k - Math.sin(k * Math.PI) * 10, z = crit ? 4 : 3;
@@ -4522,21 +4748,35 @@ const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstri
   neutro(c, sx, sy, tx, ty, k, tk, crit) { const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k; petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1, crit ? '#ffffff' : '#fff6c0'); },
   bola(c, sx, sy, tx, ty, k, tk, crit) {  // a bola de treino do treinador, em arco, com a costura girando
     const x = Math.round(sx + (tx - sx) * k), y = Math.round(sy + (ty - sy) * k - Math.sin(k * Math.PI) * 6), r = crit ? 3 : 2;
-    petDisc(c, '#1d1f27', x, y, r + 1, r + 1); petDisc(c, '#c0453d', x, y, r, r); petPx(c, '#e0675a', x - 1, y - r + 1, 2, 1);
+    petPool(c, '#1d1f27', x, y, r + 1, r + 1); petPool(c, '#c0453d', x, y, r, r); petPx(c, '#e0675a', x - 1, y - r + 1, 2, 1);
     petPx(c, '#f4f1e6', x - r + 1 + (tk % 2), y, 2 * r - 1, 1);
   },
 };
 const PET_HIT_FX = {  // o acerto, no monstrinho (q de 0 a 1)
-  brasa(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#e0563a', x, y, 2 + Math.round(q * 3), 2 + Math.round(q * 2)); petDisc(c, '#ffd27a', x, y, 1 + Math.round(q * 2), 1); c.globalAlpha = 1; },
+  brasa(c, x, y, q) { c.globalAlpha = 1 - q; petPool(c, '#e0563a', x, y, 2 + Math.round(q * 3), 2 + Math.round(q * 2)); petPool(c, '#ffd27a', x, y, 1 + Math.round(q * 2), 1); c.globalAlpha = 1; },
   mare(c, x, y, q) { for (let i = 0; i < 5; i++) { const a = -Math.PI * (i + .5) / 5; petPx(c, '#bfe6ff', x + Math.round(Math.cos(a) * (2 + q * 5)), y + Math.round(Math.sin(a) * (2 + q * 4)) + Math.round(q * q * 4)); } },
   folha(c, x, y, q) { for (let i = 0; i < 3; i++) petPx(c, i % 2 ? '#4ab05a' : '#a0e090', x - 3 + i * 3 + Math.round((i - 1) * q * 3), y - Math.round(q * 4) + i, 2, 1); },
   raio(c, x, y, q) { const r = q < .5 ? 2 : 1; petPx(c, '#fff8c0', x - r * 2, y, r * 4 + 1, 1); petPx(c, '#fff8c0', x, y - r * 2, 1, r * 4 + 1); petPx(c, '#ffffff', x, y); },
-  sombra(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#5a2e8a', x, y - Math.round(q * 3), 2 + Math.round(q * 3), 2); c.globalAlpha = 1; },
-  rocha(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#d8c8a8', x, y + 2, 3 + Math.round(q * 3), 1 + Math.round(q)); c.globalAlpha = 1; petPx(c, '#8a98a4', x - 3 - Math.round(q * 2), y - Math.round(q * 3)); petPx(c, '#8a98a4', x + 3 + Math.round(q * 2), y - Math.round(q * 2)); },
+  sombra(c, x, y, q) { c.globalAlpha = 1 - q; petPool(c, '#5a2e8a', x, y - Math.round(q * 3), 2 + Math.round(q * 3), 2); c.globalAlpha = 1; },
+  rocha(c, x, y, q) { c.globalAlpha = 1 - q; petPool(c, '#d8c8a8', x, y + 2, 3 + Math.round(q * 3), 1 + Math.round(q)); c.globalAlpha = 1; petPx(c, '#8a98a4', x - 3 - Math.round(q * 2), y - Math.round(q * 3)); petPx(c, '#8a98a4', x + 3 + Math.round(q * 2), y - Math.round(q * 2)); },
   neutro(c, x, y, q) { if (q < .6) petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1, '#ffffff'); },
-  bola(c, x, y, q) { c.globalAlpha = 1 - q; petDisc(c, '#f4f1e6', x, y, 2 + Math.round(q * 3), 1 + Math.round(q * 2)); c.globalAlpha = 1; },  // o baque: a poeirinha
+  bola(c, x, y, q) { c.globalAlpha = 1 - q; petPool(c, '#f4f1e6', x, y, 2 + Math.round(q * 3), 1 + Math.round(q * 2)); c.globalAlpha = 1; },  // o baque: a poeirinha
 };
-const petPowerFx = el => PET_POWER_FX[el] || PET_POWER_FX.neutro;
+const petPowerFx = el => {  // o poder do elemento, que guarda o quadro para a borda tremida (`petPool`)
+  const f = PET_POWER_FX[el] || PET_POWER_FX.neutro;
+  const L = PET_POWER_LIGHT[el];
+  return (c, x, y, p, tk, ...rest) => {
+    PET_FX_TK = tk;
+    const s = rest[0] ?? 1;
+    const life = el === 'raio' ? 1 - petSeg(p, .05, .5) : (1 - petSeg(p, .7, 1));  // o raio acende de uma vez e apaga logo
+    if (L) petLight(c, x, y - Math.round(L[1] * s), Math.round(L[2] * s), L[0], L[3] * Math.min(1, p * 10 + .3) * life);
+    f(c, x, y, p, tk, ...rest);
+  };
+};
+const PET_POWER_LIGHT = {  // a luz de cada poder no que está em volta (a Labareda acende a dela): a cor, a altura, o raio e a força
+  mare: ['#4a9ee0', 10, 30, .3], folha: ['#60c060', 10, 28, .25], raio: ['#fff090', 20, 40, .5],
+  sombra: ['#8a50c0', 12, 32, .35], rocha: ['#d8c8a8', 6, 30, .2], neutro: ['#fff6c0', 14, 34, .4],
+};
 const PET_STATUS_FX = {  // o que fica no monstrinho enquanto dura: (x, y) é o pé dele; top, o alto
   burn(c, x, y, top, tk) { for (let i = 0; i < 3; i++) { const h = 1 + (tk + i * 2) % 3; petPx(c, i % 2 ? '#ffd27a' : '#e0563a', x - 4 + i * 4, top - h + 3, 1, h); } },
   slow(c, x, y, top, tk) { for (let i = 0; i < 2; i++) petPx(c, '#7fc4ff', x - 3 + i * 6, top + 4 + (tk + i * 3) % 8, 1, 2); },
@@ -4553,14 +4793,297 @@ function petComboKey(a, b) {  // o mesmo nome curto do servidor (`petpower.key`)
   return [fix(a), fix(b)].sort((x, y) => PET_COMBO_ORDER.indexOf(x) - PET_COMBO_ORDER.indexOf(y)).join('+');
 }
 const petComboLabel = (a, b) => S.pet?.powers?.combos?.[petComboKey(a, b)]?.label || 'Combo';
-function petComboFx(c, x, y, p, tk, e1, e2, s = 1.4) {  // o combo: os dois poderes juntos e maiores, e o anel nas duas cores
+// -- o combo (23/11/2026, o pedido do dono: "queria que o combo mudasse visualmente"): antes eram os dois poderes um em
+//    cima do outro. Agora todo combo abre igual (as duas forças giram para o meio em cima do círculo de runas, que fecha, e
+//    se encontram no clarão com os dois anéis), e o que vem depois é o desenho próprio do par, que conta o nome e a regra
+//    dele (`petpower._PAIRS`). p vai de 0 a 1 em 1,6 s (uns 13 quadros): a abertura até 0,3; o desenho do par (q) de 0,2 a 1
+function petComboIntro(c, x, y, p, tk, k1, k2, s) {  // as duas forças: as bolas das duas cores giram para o meio, o círculo de runas fecha e, no encontro, o clarão e os anéis
+  const g = petSeg(p, 0, .2), cy = y - Math.round(12 * s);
+  if (g < 1) {
+    petRunes(c, x, y, Math.round((32 - 18 * g) * s), .32, p * 9, k1, k2);
+    for (const [k, off] of [[k1, 0], [k2, Math.PI]]) {
+      const ang = off + g * 4, d = (1 - petOut(g)) * 26 * s + 2, ox = Math.round(x + Math.cos(ang) * d), oy = Math.round(cy + Math.sin(ang) * d * .5);
+      for (let t = 1; t <= 4; t++) { const a2 = ang - t * .22, d2 = d + t; petPx(c, t < 3 ? k[2] : k[1], x + Math.cos(a2) * d2, cy + Math.sin(a2) * d2 * .5); }  // o rastro
+      petPool(c, k[0], ox, oy, 3, 3); petPool(c, k[2], ox, oy, 2, 2); petPx(c, k[3], ox - 1, oy - 1, 2, 1); petPx(c, '#ffffff', ox - 1, oy - 1);
+    }
+  }
+  if (p >= .15 && p < .3) { petPool(c, k2[2], x, cy, Math.round(9 * s), Math.round(7 * s)); petFlare(c, x, cy, 7 * s, k1); }
+  petShock(c, x, y, petSeg(p, .17, .55), 40 * s, .3, petHot(k1));
+  petShock(c, x, y, petSeg(p, .24, .62), 28 * s, .3, petHot(k2));
+  petSparks(c, x, cy, petSeg(p, .17, .7), Math.round(8 * s), 71, petHot(k1), { v: 34 * s, g: 30 * s, spread: 2 });
+  petSparks(c, x, cy, petSeg(p, .17, .7), Math.round(8 * s), 72, petHot(k2), { v: 34 * s, g: 30 * s, spread: 2 });
+}
+const PET_COMBO_FX = {  // o desenho de cada par, depois da abertura: (x, y) é o chão no meio; q de 0 a 1; k1 e k2, as rampas
+  'brasa+mare'(c, x, y, q, tk, s) {  // Vapor: o chão quente ferve e solta o vapor, que estufa em bolos do chão para cima e cobre quem está em volta, com as gotas pingando
+    const g = petOut(petSeg(q, 0, .35)), steam = ['#8a9cb0', '#a8b8c8', '#d8e4ee', '#ffffff'];
+    petFade(c, 1 - petSeg(q, .65, 1), c => {
+      petPool(c, '#c86a30', x, y, Math.round(24 * s * g), Math.max(1, Math.round(4 * s)));  // o chão molhado e quente
+      petPool(c, '#e89a50', x - 2, y - 1, Math.round(14 * s * g), Math.max(1, Math.round(2 * s)));
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) {  // os bolos de vapor: largos embaixo, mais altos e menores em cima
+        const n = 5 - row, bx = x + Math.round((((i + .5) / n - .5) * (40 - row * 10) + (petN(i + row * 5, 86) - .5) * 6) * s * g), up = Math.round((row * 7 + petN(i + row * 5, 87) * 4 + q * 6 * (row + 1)) * s);
+        const r = Math.max(2, Math.round((5 - row + 4 * petN(i + row * 5, 81)) * s * (.4 + .6 * g)));
+        const px = bx + Math.round(Math.sin(tk * .5 + i + row) * s), py = y - Math.round(4 * s) - up, ry = Math.max(2, Math.round(r * .8));  // o bolo sem contorno: a sombra embaixo à direita, o corpo e a luz em cima à esquerda
+        petPool(c, steam[1], px + 1, py + 1, r, ry); petPool(c, steam[2], px, py, Math.max(1, r - 1), Math.max(1, ry - 1)); petPool(c, steam[3], px - Math.round(r * .3), py - Math.round(ry * .35), Math.max(1, Math.round(r * .45)), Math.max(1, Math.round(ry * .4)));
+      }
+    });
+    petSparks(c, x, y - Math.round(4 * s), petSeg(q, .1, 1), Math.round(10 * s), 84, ['#ffffff', '#e8f6ff', '#a0d0ff'], { v: 18 * s, g: -16 * s, spread: 1.4 });  // os fiapos que sobem
+    petSparks(c, x, y - Math.round(22 * s), petSeg(q, .3, 1), Math.round(6 * s), 85, ['#a0d0ff', '#4a8ee0', '#2a5ea8'], { v: 12 * s, g: 40 * s, spread: 2 });  // as gotas
+  },
+  'brasa+folha'(c, x, y, q, tk, s) {  // Incêndio: o mato pega fogo de ponta a ponta: a fileira de línguas de fogo em cima dos galhos que queimam, e as brasas
+    const W = Math.round(30 * s), spread = petOut(petSeg(q, 0, .35)), n = Math.max(4, Math.round(9 * s)), fire = ['#a8301e', '#e0563a', '#ffb04a', '#ffd27a'];
+    petFade(c, 1 - petSeg(q, .7, 1), c => {
+      petPool(c, '#1e140c', x, y, Math.round(W * spread) + 3, Math.max(1, Math.round(4 * s)));  // o chão queimado e os galhos
+      for (let i = -2; i <= 2; i++) { petPx(c, '#3a2a14', x + Math.round(i * 12 * s * spread) - 3, y - 1 + (i % 2), 7, 1); petPx(c, '#ff9a40', x + Math.round(i * 12 * s * spread), y - 1 + (i % 2)); }
+      for (let i = 0; i < n; i++) {
+        const fx = x + Math.round(((i + (petN(i, 92) - .5) * .7) / (n - 1) - .5) * 2 * W * spread), mid = 1 - Math.abs(i / (n - 1) - .5) * 1.2;
+        const h = Math.round((5 + 12 * mid * (.6 + .4 * petN(i, 93)) + 5 * (.5 + .5 * petNoise(tk * .8 + i * 3.1, 91))) * s * (1 - .45 * petSeg(q, .45, 1)));
+        petTongue(c, fx, y - 1 + (i % 2), h, Math.max(1, Math.round((1.8 + 1.6 * petN(i, 94)) * s)), fire, tk * .9 + i);
+      }
+    });
+    petSparks(c, x, y - Math.round(12 * s), petSeg(q, 0, 1), Math.round(14 * s), 92, ['#ffffff', '#ffd27a', '#ffb04a', '#a8301e'], { v: 26 * s, g: -10 * s, spread: 1.6 });
+  },
+  'brasa+raio'(c, x, y, q, tk, s) {  // Plasma: a bola de plasma incha, branca no meio, com os arcos estalando na borda, e estoura no anel grande
+    const k = PET_EL.raio, cy = y - Math.round(14 * s), pop = petSeg(q, .55, .65);
+    if (q < .6) {
+      const R = Math.max(2, Math.round(13 * s * petOut(petSeg(q, 0, .3)) * (1 + .25 * petSeg(q, .4, .6))));
+      petPool(c, '#a8301e', x, cy, R + 1, R + 1); petPool(c, '#e0563a', x, cy, R, R); petPool(c, '#ffb04a', x - 1, cy - 1, Math.round(R * .75), Math.round(R * .75));
+      petPool(c, '#fff090', x - 1, cy - 1, Math.round(R * .5), Math.round(R * .5)); petPool(c, '#ffffff', x - 2, cy - 2, Math.max(1, Math.round(R * .25)), Math.max(1, Math.round(R * .25)));
+      for (let i = 0; i < 4; i++) { const a = petN(i + tk * 4, 101) * 6.283; petBolt(c, x + Math.cos(a) * R, cy + Math.sin(a) * R, x + Math.cos(a) * (R + 8 * s), cy + Math.sin(a) * (R + 8 * s), tk + i, 0); }
+    }
+    if (pop > 0 && pop < 1) petFlare(c, x, cy, 9 * s, ['', '', '#ffb04a', '#fff090']);
+    petShock(c, x, cy + Math.round(6 * s), petSeg(q, .55, .95), 46 * s, .45, ['#ffffff', '#fff090', '#ffb04a', '#e0563a']);
+    petSparks(c, x, cy, petSeg(q, .55, 1), Math.round(18 * s), 102, ['#ffffff', '#fff090', '#ffb04a', '#e0563a'], { v: 44 * s, g: 30 * s, spread: 2 });
+    petFade(c, 1 - petSeg(q, .75, 1), c => { if (q > .6) { petPool(c, '#2a1a10', x, y, Math.round(14 * s), Math.max(1, Math.round(3 * s))); petRing(c, x, y, Math.round(14 * s), .25, k[1]); } });
+  },
+  'brasa+sombra'(c, x, y, q, tk, s) {  // Fogo-fátuo: as chamas de alma, roxas com o coração laranja, rodam e flutuam em volta da marca escura no chão
+    const k = PET_EL.sombra, g = petOut(petSeg(q, 0, .3)), wisp = [k[1], k[2], '#ffb04a', k[3]];
+    petFade(c, 1 - petSeg(q, .7, 1), c => {
+      petPool(c, '#120820', x, y, Math.round(22 * s * g), Math.max(1, Math.round(5 * s * g))); petRing(c, x, y, Math.round(22 * s * g), .23, k[1], k[2]);
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * 6.283 + q * 5, fx = x + Math.round(Math.cos(a) * 20 * s * g), fy = y - Math.round((8 + 6 * Math.sin(q * 9 + i)) * s) + Math.round(Math.sin(a) * 5 * s);
+        for (let t = 1; t <= 3; t++) petPx(c, t === 1 ? k[2] : k[1], fx - Math.round(Math.cos(a + Math.PI / 2) * t * 2), fy + t);  // o rastro de fumaça
+        petTongue(c, fx, fy, Math.round(9 * s), Math.max(1, Math.round(2.4 * s)), wisp, tk + i);
+        petPx(c, '#ffffff', fx - 1, fy - 2);
+      }
+    });
+  },
+  'brasa+rocha'(c, x, y, q, tk, s) {  // Magma: o chão racha e vira casca preta por cima da lava, as rachaduras acesas pulsam, a boca do meio borbulha e as pedras em brasa voam
+    const g = petOut(petSeg(q, 0, .3)), rx = Math.max(2, Math.round(27 * s * g)), ry = Math.max(1, Math.round(7 * s * g)), glow = (tk % 4) < 2;
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, '#140a08', x, y, rx + 2, ry + 1); petPool(c, '#3a2a24', x, y, rx, ry); petPool(c, '#4a3830', x - 2, y - 1, Math.max(1, rx - 4), Math.max(1, ry - 2));  // a casca
+      for (let i = 0; i < 7; i++) {  // as rachaduras: saem da boca para a beira, em degraus, acesas
+        const a = i / 7 * 6.283 + .4;
+        let px = x, py = y;
+        for (let j = 1; j <= 6; j++) {
+          const nx = x + Math.cos(a + ((j + i) % 3 - 1) * .25) * rx * j / 6, ny = y + Math.sin(a) * ry * j / 6;
+          petRay(c, px, py, nx, ny, j < 3 ? '#ffd27a' : j < 5 ? (glow ? '#ffb04a' : '#e0563a') : '#a8301e'); px = nx; py = ny;
+        }
+      }
+      petPool(c, '#a8301e', x, y, Math.max(1, Math.round(6 * s * g)), Math.max(1, Math.round(2 * s * g))); petPool(c, '#ffb04a', x, y, Math.max(1, Math.round(4 * s * g)), 1);  // a boca
+      const ph = tk % 5;  // a bolha da boca: cresce e estoura
+      if (ph < 3) { petPool(c, '#ffd27a', x, y - 1 - ph, 1 + (ph >> 1), 1 + (ph >> 1)); petPx(c, '#ffffff', x - 1, y - 2 - ph); } else petRing(c, x, y - 2, 4, .5, '#ffd27a');
+    });
+    petSparks(c, x, y - 2, petSeg(q, 0, 1), Math.round(10 * s), 114, ['#ffffff', '#ffd27a', '#ffb04a', '#a8301e', '#3a2a20'], { v: 32 * s, g: 64 * s, size: 2 });
+  },
+  'folha+mare'(c, x, y, q, tk, s) {  // Pântano: a lama verde do brejo abre no chão, as bolhas sobem e estouram, os juncos balançam e boiam as folhas redondas
+    const g = petOut(petSeg(q, 0, .3)), rx = Math.max(2, Math.round(27 * s * g)), ry = Math.max(1, Math.round(7 * s * g)), f = PET_EL.folha;
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, '#16200e', x, y, rx + 2, ry + 1); petPool(c, '#34421e', x, y, rx, ry); petPool(c, '#46582a', x - 2, y - 1, Math.max(1, rx - 5), Math.max(1, ry - 2));
+      for (let i = 0; i < 3; i++) petPx(c, '#6a8040', x - Math.round(rx * .6) + i * Math.round(rx * .4), y - 1 + (i % 2), Math.round(4 * s), 1);  // o brilho da água parada
+      for (let i = 0; i < 3; i++) { const px = x + Math.round((petN(i, 121) - .5) * 1.4 * rx), py = y + Math.round((petN(i, 122) - .5) * ry); petPool(c, f[1], px, py, 2, 1); petPx(c, f[2], px - 1, py - 1, 2, 1); petPx(c, '#34421e', px + 1, py); }
+      for (let i = 0; i < 6; i++) {  // os juncos na beira, com a ponta marrom
+        const jx = x + Math.round((i / 5 - .5) * 1.8 * rx), h = Math.round((8 + 6 * petN(i, 123)) * s * g), sw = Math.round(Math.sin(tk * .5 + i) * 1.2);
+        for (let j = 0; j < h; j++) petPx(c, j % 3 ? f[1] : f[2], jx + Math.round(sw * j / h), y + (i % 2) - j);
+        petPx(c, '#5a3a1a', jx + sw, y + (i % 2) - h - 2, 1, 3);
+      }
+      for (let i = 0; i < 4; i++) {  // as bolhas: sobem da lama, crescem e estouram
+        const ph = (tk + i * 2) % 7, bx = x + Math.round((i - 1.5) * rx * .4);
+        if (ph < 5) { petPool(c, '#6a8040', bx, y - 1 - (ph >> 1), 1, 1); petPx(c, '#c8d8a0', bx - 1, y - 2 - (ph >> 1)); } else petRing(c, bx, y - 1, 2, .5, '#c8d8a0');
+      }
+    });
+  },
+  'folha+raio'(c, x, y, q, tk, s) {  // Espinho elétrico: os cipós sobem, e o raio corre de ponta a ponta entre eles, estalando
+    PET_POWER_FX.folha(c, x, y, Math.min(1, q * .9), tk, s);
+    if (q > .15 && q < .8) for (let i = 0; i < 3; i++) {
+      if ((tk + i) % 3 === 2) continue;
+      const x1 = x + Math.round((-20 + i * 14) * s), y1 = y - Math.round((10 + (i * 7) % 10) * s), x2 = x1 + Math.round(14 * s), y2 = y - Math.round((10 + ((i + 1) * 7) % 10) * s);
+      petBolt(c, x1, y1, x2, y2, tk + i, 0); petPx(c, '#ffffff', x1 - 1, y1 - 1, 3, 3);
+    }
+    petSparks(c, x, y - Math.round(14 * s), petSeg(q, .15, .9), Math.round(10 * s), 131, petHot(PET_EL.raio), { v: 26 * s, g: 40 * s, spread: 2 });
+  },
+  'folha+sombra'(c, x, y, q, tk, s) {  // Espinheiro: os galhos de espinho, quase pretos, sobem em arco e se curvam, com os espinhos claros e o brilho roxo
+    const k = PET_EL.sombra, g = petOut(petSeg(q, 0, .4)), stems = [[-18, -1, 22], [-8, 1, 26], [2, -1, 30], [12, 1, 24], [20, -1, 18]];
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, '#120820', x, y, Math.round(26 * s * g), Math.max(1, Math.round(4 * s)));
+      stems.forEach(([ox, dir, L], i) => {
+        let px = x + ox * s, py = y, a = -Math.PI / 2;
+        const len = Math.round(L * s * g);
+        for (let j = 0; j < len; j++) {
+          a += dir * .06; px += Math.cos(a); py += Math.sin(a);
+          const wd = j < len * .5 ? 2 : 1;
+          petPx(c, '#0a0410', px - 1, py, wd + 2, 1); petPx(c, k[0], px, py, wd, 1); if (j % 4 === 0) petPx(c, k[1], px, py);
+          if (j % 4 === 2) { const side = (j >> 2) % 2 ? 1 : -1; petPx(c, '#0a0410', px + side * 2, py - 1); petPx(c, k[3], px + side * 3, py - 2); }  // o espinho
+        }
+        if ((tk + i) % 4 === 0 && len > 6) petPx(c, '#ffffff', px, py - 1);  // o brilho na ponta
+      });
+    });
+    petSparks(c, x, y - Math.round(10 * s), petSeg(q, .3, 1), Math.round(8 * s), 141, [k[3], k[2], k[1]], { v: 12 * s, g: -20 * s, spread: 2 });
+  },
+  'folha+rocha'(c, x, y, q, tk, s) {  // Muralha: os blocos de pedra sobem em fileira, do meio para os lados, com as raízes enroladas
+    const k = PET_EL.rocha, f = PET_EL.folha, n = 5;
+    petShock(c, x, y, petSeg(q, 0, .4), 34 * s, .28, ['#ffffff', '#e8dcc0', '#d8c8a8', '#a89878']);
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      for (let i = 0; i < n; i++) {
+        const bx = x + Math.round((i - 2) * 10 * s), when = Math.abs(i - 2) * .08, u = petOut(petSeg(q, when, when + .2));
+        const w = Math.max(3, Math.round(9 * s)), h = Math.round((14 + (i % 2) * 6 - Math.abs(i - 2) * 2) * s * u), top = y - h;
+        if (h < 1) continue;
+        for (let j = -1; j <= w; j++) {  // coluna a coluna: o alto lascado, a borda escura, a face clara da esquerda e a sombra da direita
+          const ct = top + Math.round(petN(j + i * 13, 152) * 2.4 * s) + (j < 0 || j === w ? 1 : 0), X = bx - (w >> 1) + j;
+          petPx(c, k[0], X, ct - 1, 1, y - ct + 1);
+          if (j < 0 || j === w) continue;
+          petPx(c, j < 2 ? k[3] : j >= w - 2 ? k[1] : k[2], X, ct, 1, y - ct);
+          petPx(c, k[3], X, ct, 1, 1);
+          if ((j + i) % 4 === 1 && h > 6) petPx(c, k[1], X, ct + 2 + ((j * 5) % (h - 4)), 1, 2);  // as marcas da pedra
+        }
+        if (h > 8) petPx(c, k[1], bx - (w >> 1) + 1, top + (h >> 1), w - 2, 1);  // a junta do meio
+        for (let j = 0; j < w; j++) { const ry = top + Math.round(h * .3 + Math.sin(j * .9 + i) * 2); if (ry < y) petPx(c, (j + i) % 3 ? f[1] : f[2], bx - (w >> 1) + j, ry); }  // a raiz
+      }
+    });
+    petSparks(c, x, y - 2, petSeg(q, 0, .6), Math.round(10 * s), 151, [k[3], k[2], k[1], k[0]], { v: 24 * s, g: 60 * s, size: 2 });
+  },
+  'raio+mare'(c, x, y, q, tk, s) {  // Choque d'água: a poça abre no chão, e os raios correm por cima dela, do meio até a beira, piscando
+    const k = PET_EL.mare, g = petOut(petSeg(q, 0, .3)), rx = Math.max(2, Math.round(28 * s * g)), ry = Math.max(1, Math.round(7 * s * g));
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, k[0], x, y, rx + 1, ry + 1); petPool(c, k[1], x, y, rx, ry); petPool(c, k[2], x - 2, y - 1, Math.max(1, rx - 6), Math.max(1, ry - 2));
+      petRing(c, x, y, Math.max(1, Math.round(rx * (.4 + .6 * ((tk % 4) / 4)))), ry / rx, k[3]);  // a onda que corre na água
+      if (q > .1 && q < .85) for (let i = 0; i < 5; i++) {
+        if ((tk + i) % 2) continue;
+        const a = petN(i + tk * 5, 161) * 6.283;
+        petBolt(c, x, y - 1, x + Math.cos(a) * rx * .9, y + Math.sin(a) * ry * .9, tk + i, 0);
+      }
+    });
+    petSparks(c, x, y - 2, petSeg(q, .1, 1), Math.round(14 * s), 162, petHot(PET_EL.raio), { v: 30 * s, g: 50 * s, spread: 1.5 });
+  },
+  'mare+sombra'(c, x, y, q, tk, s) {  // Abismo: o redemoinho escuro gira no chão e puxa para o meio, da espuma azul na beira ao preto do fundo
+    const g = petOut(petSeg(q, 0, .3)), rx = Math.max(2, Math.round(28 * s * g)), ry = Math.max(1, Math.round(8 * s * g)), m = PET_EL.mare, k = PET_EL.sombra;
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, m[0], x, y, rx, ry); petPool(c, k[0], x, y, Math.round(rx * .7), Math.round(ry * .7)); petPool(c, '#05020a', x, y, Math.max(1, Math.round(rx * .3)), Math.max(1, Math.round(ry * .3)));
+      for (let arm = 0; arm < 3; arm++) for (let t = 0; t < 1; t += .025) {  // os braços da espiral, girando
+        const r = rx * (1 - t), a = arm * 2.094 + t * 5 + q * 9, col = t < .3 ? '#bfe6ff' : t < .55 ? m[2] : t < .8 ? k[2] : k[1];
+        petPx(c, col, x + Math.round(Math.cos(a) * r), y + Math.round(Math.sin(a) * r * ry / rx), t < .3 ? 2 : 1, 1);
+      }
+      petRing(c, x, y, rx + 1, (ry + 1) / (rx + 1), '#e8f6ff', '#ffffff', 1);  // a espuma da beira de cá
+    });
+    for (let i = 0; i < 8; i++) {  // o que ele puxa: os pontos que correm para o meio
+      const u = (q * 2 + petN(i, 171)) % 1, a = i * .8 + q * 8, r = (1 - u) * (rx + 10 * s);
+      petPx(c, u > .6 ? k[3] : m[3], x + Math.cos(a) * r, y - Math.round(6 * s * (1 - u)) + Math.sin(a) * r * .3);
+    }
+  },
+  'rocha+mare'(c, x, y, q, tk, s) {  // Lamaçal: a lama espirra numa coroa de gotas grossas, a poça abre brilhando molhada, com a casca rachada nas beiras, e as bolhas de barro estouram
+    const g = petOut(petSeg(q, 0, .3)), rx = Math.max(2, Math.round(26 * s * g)), ry = Math.max(1, Math.round(7 * s * g)), mud = ['#2a1c10', '#5a4024', '#7a5a34', '#a8885a'];
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, mud[0], x, y, rx + 1, ry + 1); petPool(c, mud[1], x, y, rx, ry); petPool(c, mud[2], x - 2, y - 1, Math.max(1, rx - 7), Math.max(1, ry - 2));
+      for (let i = 0; i < 3; i++) petPx(c, mud[3], x - Math.round(rx * .5) + i * Math.round(rx * .3), y - Math.round(ry * .4) + (i % 2), Math.max(2, Math.round(5 * s)), 1);  // o brilho molhado, do lado da luz
+      for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const cx0 = x + sg * Math.round(rx * (.7 + j * .1)); petPx(c, mud[0], cx0, y - 1 + j, 1, 2); petPx(c, mud[0], cx0 - sg, y + j, 2, 1); }  // a casca rachada nas beiras
+      for (let i = 0; i < 3; i++) { const ph = (tk + i * 2) % 5, bx = x + Math.round((i - 1) * rx * .5); if (ph < 3) { petPool(c, mud[3], bx, y - (ph >> 1), 1 + (ph >> 1), 1); petPx(c, '#d8c0a0', bx - 1, y - 1 - (ph >> 1)); } else petRing(c, bx, y, 3, .4, mud[3]); }
+      for (let i = 0; i < 9; i++) {  // a coroa: as gotas grossas que sobem em leque e caem
+        const u = petSeg(q, i * .02, .55 + i * .02), a = Math.PI + (i + .5) / 9 * Math.PI, d = 26 * s * u;
+        if (u <= 0 || u >= 1) continue;
+        const gx = x + Math.cos(a) * d, gy = y - 2 + Math.sin(a) * d * .9 * Math.sin(u * Math.PI) + 20 * s * u * u;
+        petPool(c, mud[0], gx, gy, 2, 2); petPool(c, i % 2 ? mud[2] : mud[1], gx, gy, 1, 1); petPx(c, mud[3], gx - 1, gy - 1);
+      }
+    });
+  },
+  'raio+sombra'(c, x, y, q, tk, s) {  // Eclipse: o sol preto aparece no alto com a coroa de luz piscando, a sombra cobre o chão e os raios caem dele
+    const cy = y - Math.round(36 * s), g = petOut(petSeg(q, 0, .3)), R = Math.max(2, Math.round(9 * s * g)), k = PET_EL.sombra, r = PET_EL.raio;
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      c.globalAlpha = .6; petPool(c, '#05020a', x, y, Math.round(30 * s * g), Math.max(1, Math.round(6 * s * g))); c.globalAlpha = 1;
+      for (let i = 0; i < 16; i++) {  // a coroa: os raios em volta, compridos e curtos, piscando
+        const a = i / 16 * 6.283, L = R + Math.round(((i + tk) % 3 ? 3 : 6) * s);
+        petRay(c, x + Math.cos(a) * (R + 1), cy + Math.sin(a) * (R + 1), x + Math.cos(a) * L, cy + Math.sin(a) * L, i % 2 ? r[2] : r[3]);
+      }
+      petPool(c, '#fff8c0', x, cy, R + 1, R + 1); petPool(c, '#05020a', x + 1, cy, R, R); petPx(c, k[2], x - R + 2, cy - 1, 1, 2);  // o disco, com a beirada acesa à esquerda
+      if (q > .2 && q < .75 && tk % 3 === 0) petBolt(c, x + R * .5, cy + R, x + Math.round((petN(tk, 191) - .5) * 40 * s), y - 3, tk, 0);
+    });
+    if (q > .2 && q < .8) for (let i = 0; i < 3; i++) { const a = tk * .6 + i * 2.09; petPx(c, '#ffe066', x + Math.round(Math.cos(a) * 16 * s), y - 6 + Math.round(Math.sin(a) * 3)); }  // a tontura de quem está embaixo
+  },
+  'rocha+raio'(c, x, y, q, tk, s) {  // Ímã: a pedra de ímã flutua no meio, as linhas de força correm para ela e puxam as lascas, e no fim ela bate no chão
+    const k = PET_EL.rocha, r = PET_EL.raio, g = petOut(petSeg(q, 0, .25)), drop = petSeg(q, .6, .7), cy = y - Math.round(12 * s * (1 - drop));
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      if (q < .65) for (let i = 1; i <= 3; i++) {  // as linhas de força, tracejadas, andando para dentro
+        const ex = Math.round((8 + i * 9) * s * g), ey = Math.round((4 + i * 3) * s * g), n = Math.max(16, ex * 6);
+        for (let j = 0; j < n; j++) {
+          const a = j / n * 6.283, flow = petNoise(a * 3 - tk * .9 + i * 7, 205);
+          if (flow < .1) continue;
+          const wob = 1 + .12 * petNoise(a * 4 + tk * .5, 206 + i);
+          petPx(c, flow > .6 ? '#ffffff' : i % 2 ? r[2] : r[3], x + Math.round(Math.cos(a) * ex * wob), cy + Math.round(Math.sin(a) * ey * wob));
+        }
+      }
+      petBlob(c, x, cy, Math.max(2, Math.round(5 * s)), Math.max(2, Math.round(5 * s)), [k[0], k[1], k[2], k[3]]);
+      petPx(c, r[3], x - 1, cy - 1); petRing(c, x, cy, Math.round(7 * s), 1, r[2]);
+    });
+    for (let i = 0; i < 10; i++) {  // as lascas puxadas para o meio
+      const u = Math.min(1, q * 1.6 + petN(i, 201) * .3), a = petN(i, 202) * 6.283, d = (1 - u) * 34 * s;
+      if (u < 1) petPx(c, i % 2 ? k[3] : k[1], x + Math.cos(a) * d, cy + Math.sin(a) * d * .5, 2, 2);
+    }
+    if (drop > 0 && drop < 1) petFlare(c, x, y - 2, 5 * s, r);
+    petShock(c, x, y, petSeg(q, .62, 1), 34 * s, .3, ['#ffffff', '#e8dcc0', '#d8c8a8', '#a89878']);
+  },
+  'rocha+sombra'(c, x, y, q, tk, s) {  // Cripta: as lápides sobem do chão com a runa roxa acesa, e as almas escapam
+    const k = PET_EL.rocha, d = PET_EL.sombra;
+    petFade(c, 1 - petSeg(q, .72, 1), c => {
+      petPool(c, '#120820', x, y, Math.round(26 * s), Math.max(1, Math.round(5 * s)));
+      [[-14, 11, .1], [0, 15, 0], [14, 10, .15]].forEach(([ox, H, when], i) => {
+        const u = petOut(petSeg(q, when, when + .25)), h = Math.round(H * s * u), w = Math.max(2, Math.round(4 * s)), bx = x + Math.round(ox * s), top = y - h;
+        if (h < 2) return;
+        petPx(c, k[0], bx - w - 1, top + w, 2 * w + 3, h - w + 1); petPool(c, k[0], bx, top + w, w + 1, w + 1);
+        petPx(c, k[2], bx - w, top + w, 2 * w + 1, h - w); petPool(c, k[2], bx, top + w, w, w);
+        petPx(c, k[3], bx - w, top + w - 1, 1, h - w + 1); petPx(c, k[1], bx + w, top + w, 1, h - w);  // a luz à esquerda, a sombra à direita
+        if (h > w + 4) { const ry = top + w + 2; petPx(c, d[3], bx, ry, 1, 4); petPx(c, d[3], bx - 1, ry + 1, 3, 1); petPx(c, d[2], bx - 1, ry + 3); }  // a runa acesa
+        petPx(c, k[0], bx - w - 2, y - 1, 2 * w + 5, 1);  // a terra mexida no pé
+      });
+    });
+    petSparks(c, x, y - Math.round(8 * s), petSeg(q, .2, 1), Math.round(10 * s), 211, [d[3], d[2], d[1], d[0]], { v: 10 * s, g: -30 * s, spread: 2 });
+  },
+  ressonancia(c, x, y, q, tk, s, a) {  // a Ressonância (dois do mesmo elemento): o poder maior, com o eco que bate de novo atrás e os anéis da vibração
+    const k = petK(a);
+    if (q > .25) petFade(c, .5, c => PET_POWER_FX[a](c, x + Math.round(6 * s), y, petSeg(q, .25, 1), tk + 3, s * .9));  // o eco
+    PET_POWER_FX[a](c, x, y, Math.min(1, q * 1.05), tk, s * 1.15);
+    for (let i = 0; i < 3; i++) petShock(c, x, y, petSeg(q, i * .18, i * .18 + .4), (26 + i * 8) * s, .3, petHot(k));
+  },
+  cadente(c, x, y, q, tk, s, a, b, k1, k2, p) {  // a Estrela cadente: a estrela cai do alto com o rastro na cor do outro, bate no chão e o poder do outro sai maior
+    const K = PET_STAR_K, f = petSeg(p, 0, .22);
+    if (f < 1) {
+      const sx = x - Math.round(40 * s * (1 - f)), sy = y - Math.round(70 * s * (1 - f)) - 4;
+      for (let t = 1; t <= 10; t++) petPx(c, t < 4 ? K[3] : t < 7 ? k2[3] : k2[2], sx - Math.round(t * 1.6 * s), sy - Math.round(t * 2.8 * s), t < 5 ? 2 : 1, t < 5 ? 2 : 1);  // o rastro
+      petStar4(c, sx, sy, Math.round(5 * s), K, tk);
+    }
+    if (p >= .2 && p < .32) petFlare(c, x, y - 4, 7 * s, K);
+    petShock(c, x, y, petSeg(p, .2, .6), 40 * s, .3, petHot(K));
+    if (p >= .22) PET_POWER_FX[b](c, x, y, petSeg(p, .22, 1), tk, s * 1.15);
+    if (b !== 'neutro') petSparks(c, x, y - Math.round(10 * s), petSeg(p, .22, .9), Math.round(10 * s), 221, petHot(K), { v: 34 * s, g: 30 * s, spread: 2 });
+  },
+};
+function petComboFx(c, x, y, p, tk, e1, e2, s = 1.4) {  // o combo: a abertura das duas forças e o desenho próprio do par
   if (p < 0 || p > 1) return;
-  const k1 = PET_EL[e1] || ['', '', '#fff6c0', '#ffffff'], k2 = PET_EL[e2] || k1, r = Math.round((4 + p * 12) * s);
-  petPowerFx(e1)(c, x - 2, y, p, tk, s);
-  if (e2 !== e1) petPowerFx(e2)(c, x + 2, y, Math.min(1, p * 1.1), tk + 3, s);
-  c.globalAlpha = Math.max(0, 1 - p);
-  for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283; petPx(c, i % 2 ? k1[3] : k2[3], x + Math.round(Math.cos(a) * r), y - 5 + Math.round(Math.sin(a) * r * .45)); }
-  c.globalAlpha = 1;
+  PET_FX_TK = tk;
+  const [a, b] = petComboKey(e1, e2).split('+'), k1 = petK(a), k2 = petK(b);
+  petLight(c, x, y - Math.round(10 * s), Math.round(36 * s), k1[2], .3 * petSeg(p, .1, .3) * (1 - petSeg(p, .75, 1)));  // a luz das duas cores em volta
+  if (b !== a) petLight(c, x, y - Math.round(10 * s), Math.round(26 * s), k2[2], .3 * petSeg(p, .1, .3) * (1 - petSeg(p, .75, 1)));
+  if (a === 'neutro') { PET_COMBO_FX.cadente(c, x, y, petSeg(p, .2, 1), tk, s, a, b, k1, k2, p); return; }
+  petComboIntro(c, x, y, p, tk, k1, k2, s);
+  const draw = a === b ? PET_COMBO_FX.ressonancia : PET_COMBO_FX[`${a}+${b}`];
+  if (p >= .2 && draw) draw(c, x, y, petSeg(p, .2, 1), tk, s, a, b, k1, k2, p);
+}
+const PET_COMBO_SCREEN = {  // o que o combo faz na cena inteira, quando o par pede outro clarão que o do elemento (no formato de `PET_SCREEN`)
+  'brasa+mare': { shake: [1, 200], flash: ['#e8f0f8', .3, 280] }, 'brasa+raio': { shake: [3, 320], flash: ['#ffffff', .45, 180] },
+  'brasa+rocha': { shake: [3, 420], flash: ['#ff7a30', .28, 220] }, 'raio+sombra': { flash: ['#05020a', .5, 560] },
+  'mare+sombra': { shake: [1, 400], flash: ['#0e1030', .4, 420] }, 'rocha+sombra': { shake: [2, 360], flash: ['#1a0a2a', .35, 380] },
+  'rocha+raio': { shake: [3, 300], flash: ['#fff8c0', .3, 160] }, 'folha+rocha': { shake: [3, 480] },
+};
+function petComboScreen(e1, e2) {  // o tremor e o clarão do combo: os do par, ou os do elemento de quem não é a luz, mais fortes
+  const key = petComboKey(e1, e2), [a, b] = key.split('+');
+  if (PET_COMBO_SCREEN[key]) petScreenFx(PET_COMBO_SCREEN[key], true); else petScreen(b === 'neutro' ? a : b, true);
 }
 function petBanner(text) { PET.banner = { text, until: performance.now() + 1800 }; }  // o nome do combo, na linha de baixo da cena
 const petBannerText = () => PET.banner && performance.now() < PET.banner.until ? PET.banner.text : null;
@@ -7846,7 +8369,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const [e1, e2] = key.split('+');
     if (D.banner !== ct) {  // o nome do combo embaixo da cena; o dos parceiros leva o nome dos dois
       const label = S.pet?.powers?.combos?.[key]?.label || 'combo', who = group.map(g => d.team[g]?.name).filter(Boolean).slice(0, 2);
-      D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`); petScreen(e2 === 'neutro' ? e1 : e2, true);
+      D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`); petComboScreen(e1, e2);
     }
     const [gx, gy] = aim(cx, hops, ct), pp = (time - ct) / 1.6;
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
@@ -12522,7 +13045,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   const clock = () => calmMotion() ? end + 3 : (performance.now() - A.base) / 1000 * A.speed;
   const screen = (el, big) => {  // o tremor e o clarão do poder, só nesta tela
     if (calmMotion()) return;
-    const k = PET_SCREEN[el] || PET_SCREEN.neutro, now = performance.now();
+    const k = typeof el === 'object' ? el : PET_SCREEN[el] || PET_SCREEN.neutro, now = performance.now();  // o elemento, ou o do par (`PET_COMBO_SCREEN`)
     if (k.shake) A.shake = { amp: k.shake[0] + (big ? 1 : 0), until: now + k.shake[1] * (big ? 1.4 : 1) };
     if (k.flash) A.flash = { color: k.flash[0], alpha: Math.min(.7, k.flash[1] * (big ? 1.5 : 1)), ms: k.flash[2], until: now + k.flash[2] };
   };
@@ -12642,7 +13165,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     for (const [ct, group, cx0, cy0, key] of R.combos) {
       if (time < ct || time >= ct + 1.6) continue;
       const [e1, e2] = key.split('+'), [gx, gy] = px([cx0, cy0]), pp = (time - ct) / 1.6, seen = `c${ct}`;
-      if (!A.seen.has(seen)) { A.seen.add(seen); screen(e2 === 'neutro' ? e1 : e2, true); }
+      if (!A.seen.has(seen)) { A.seen.add(seen); screen(PET_COMBO_SCREEN[petComboKey(e1, e2)] || (e2 === 'neutro' ? e1 : e2), true); }
       things.push({ y: 997, draw: () => {
         if (pp < .35) for (const g of group) { const [ax, ay] = at(g, ct); petRay(c, ax, ay - 12, gx, gy - 6, (PET_EL[F[g].element] || ['', '', '#fff6c0', '#ffffff'])[3]); }
         petComboFx(c, gx, gy, pp, tick, e1, e2, .9);

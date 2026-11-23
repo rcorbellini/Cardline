@@ -729,9 +729,64 @@ marcada como **proposta**.
   `PET_STATUS_FX`). As cores vêm de `PET_EL`.
 - **O suco (*juice*) com medida:** o tremor e o clarão da cena (`PET_SCREEN`, `petScreen`) só no poder e no combo, mais
   fortes no combo. Efeito em toda ação cansa e esconde o que importa.
-- **Os combos:** os feixes de quem soltou junto, os dois poderes e o anel nas duas cores (`petComboFx`), e o nome
-  embaixo da cena (`petBanner`).
-- **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino. A transparência vale para a sombra de
+- **Os três tempos a 8 quadros por segundo** (23/11/2026, a reforma dos poderes, com a referência do pixelfx): o poder
+  dura 1,3 s (uns 11 quadros) e o combo 1,6 s (uns 13). A antecipação é o `petCharge` (0,35 s antes: os riscos do
+  elemento correm para ele, o anel no chão fecha e a bola de luz cresce em cima da cabeça). O impacto ocupa os dois
+  primeiros quadros: o clarão (`petFlare`: o miolo branco, a borda do elemento e a cruz de luz, nunca menos que um quadro
+  inteiro, senão some entre um quadro e o outro) e a onda de choque no chão (`petShock`), que abre rápido, assenta,
+  afina e esfria do branco ao escuro do elemento. O corpo do poder vem depois, e a dissipação ocupa os últimos 25% a 30%.
+- **O efeito some em pontilhado, nunca em transparência** (`petFade`, o Bayer de 4×4 em 16 níveis): antes, todo poder
+  sumia com o `globalAlpha`, o degradê que a regra de baixo já proibia. A transparência fica só para o que ela já valia
+  (a sombra no chão, o calor embaixo do Vapor, a sombra do Eclipse).
+- **A cor esfria com a vida** (a rampa `petHot`: o branco, o claro, a cor e a sombra do elemento): as faíscas
+  (`petSparks`, que saem do ponto, caem com o peso ou sobem, com `g` negativo, e deixam um rastro um tom mais frio), o
+  chão queimado da Labareda (do amarelo ao marrom) e a própria coluna de fogo, que começa branca no miolo e termina
+  vermelha, soltando a fumaça. Cada partícula tem a vida dela (`petN`, fixo por partícula): nada sai em fila.
+- **Sem forma fechada** (23/11/2026, o dono, vendo a primeira versão: "tô achando esse refactory visual muito geométrico
+  ainda parece o que tínhamos antes"). Os efeitos que se leem como magia não têm elipse perfeita nem coluna reta: a borda
+  ondula com o ruído (`petNoise`), cada linha tem a largura dela de cada lado (`petPool` nas poças e manchas, e a coluna
+  da Labareda pixel a pixel), o anel de choque se quebra em pedaços e é mais grosso na metade de cá (`petRing` com
+  `brk`), a faísca é um risco na direção em que anda, não um ponto, e o efeito acende o que está em volta (`petLight`:
+  seis elipses fracas somadas, que se leem como luz e não como alvo; com quatro fortes, viravam anéis). O fogo é feito
+  como no pilar de fogo da referência: oito tons do miolo para fora pela distância ao meio, os fios mais quentes torcendo
+  por dentro, os pulsos que sobem, a borda rasgada (o tom mais de fora cai em metade dos pixels), o meio que balança com
+  a altura, as línguas da coroa e as rachaduras acesas no chão, que esfriam em fuligem.
+- **Os poderes, um por um** (o que mudou em 23/11/2026): a Estrela virou a estrela de quatro pontas (`petStar4`), que abre
+  no clarão, encolhe e solta o pó de estrela, com os dois anéis; a Labareda ganhou o clarão, a terra que esfria, as
+  brasas e a fumaça no fim; a Onda deixou de ser um morro azul e virou onda (a frente em pé, as costas descendo, a crista
+  de espuma enrolando para a frente e a quebra em espuma); o Cipó trocou as bolinhas da ponta (pareciam pirulitos) por
+  folhas dos dois lados e o broto em ponta, com a terra que espirra e as folhas caindo; a Corrente não tem mais quadro
+  vazio enquanto cai (grossa no clarão, piscando no fim) e deixa o chão queimado e os estalos correndo; a Maldição ganhou
+  o círculo de runas, as mãos com a borda da luz e o olho que abre, olha e fecha, mais perto do poço; o Tremor ganhou as
+  faces de luz e de sombra nas pedras, as lascas que pulam e a poeira atrás.
+- **O combo tem a cara dele** (23/11/2026, o dono: "queria que o combo mudasse visualmente"). Antes eram os dois
+  poderes um em cima do outro, e o Vapor era fogo e onda juntos. Agora todo combo abre igual, que é o que diz "combo"
+  de relance (`petComboIntro`: as duas bolas das cores giram para o meio em cima do círculo de runas, que fecha; no
+  encontro, o clarão e os dois anéis, um de cada cor), e o resto é o desenho do par (`PET_COMBO_FX`), que conta o nome e a
+  regra dele (`petpower._PAIRS`). A identidade é o nome: o desenho responde a ele.
+  | Par | Combo | O desenho |
+  |---|---|---|
+  | brasa + mare | Vapor | o chão quente ferve e solta os bolos de vapor, do chão para cima, com os fiapos e as gotas |
+  | brasa + folha | Incêndio | a fileira de línguas de fogo (`petTongue`) sobre os galhos e o chão queimado |
+  | brasa + raio | Plasma | a bola de plasma que incha com os arcos na borda e estoura no anel grande |
+  | brasa + sombra | Fogo-fátuo | as chamas de alma, roxas com o coração laranja, rodando em volta da marca escura |
+  | brasa + rocha | Magma | a casca preta rachada, com as rachaduras acesas pulsando, a boca que borbulha e as pedras em brasa |
+  | folha + mare | Pântano | a lama verde, os juncos com a ponta marrom, as folhas redondas e as bolhas |
+  | folha + raio | Espinho elétrico | o Cipó, com o raio correndo de ponta a ponta |
+  | folha + sombra | Espinheiro | os galhos quase pretos em arco, com os espinhos claros |
+  | folha + rocha | Muralha | os blocos de pedra que sobem do meio para os lados, com a raiz enrolada |
+  | raio + mare | Choque d'água | a poça, com os raios correndo do meio até a beira |
+  | mare + sombra | Abismo | o redemoinho que gira e puxa, da espuma azul ao preto do fundo |
+  | rocha + mare | Lamaçal | a coroa de gotas de lama, a poça molhada e a casca rachada nas beiras |
+  | raio + sombra | Eclipse | o sol preto no alto com a coroa piscando, a sombra no chão e os raios que caem dele |
+  | rocha + raio | Ímã | a pedra que flutua, as linhas de força tracejadas andando para dentro, as lascas puxadas e o baque |
+  | rocha + sombra | Cripta | as lápides que sobem com a runa roxa acesa, e as almas escapando |
+  | dois iguais | Ressonância | o poder maior, o eco que bate de novo em pontilhado e três anéis de vibração |
+  | com a luz | Estrela cadente | a estrela cai do alto com o rastro na cor do outro, bate e o poder do outro sai maior (sem a abertura) |
+  O tremor e o clarão da cena também vêm do par quando ele pede (`PET_COMBO_SCREEN`: o Eclipse escurece, o Plasma
+  clareia, a Muralha treme mais); os outros usam os do elemento, mais fortes. Os feixes de quem soltou junto e o nome
+  embaixo da cena (`petBanner`) continuam.
+- **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino (o sumiço é o pontilhado do `petFade`). A transparência vale para a sombra de
   contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
   (inteira, de uma vez).
 - **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
@@ -764,7 +819,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
+| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte poderes` e `--parte combos`: cada poder e os 28 combos, quadro a quadro na folha e andando juntos num GIF, a 8 quadros por segundo; `--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
 | A aba como a pessoa vê (com outra sessão usando a porta 8765: `--port 8770` no servidor de teste e `CARDLINE_QA_PORT=8770` nos scripts) | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -995,6 +1050,14 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   [Pixel Parmesan sobre pontilhado](https://pixelparmesan.com/dithering-for-pixel-artists) e
   [sobre antisserrilhado](https://pixelparmesan.com/anti-aliasing-fundamentals-for-pixel-artists), e o
   [contorno colorido da Lospec](https://lospec.com/articles/pixel-art-outlines-part-2-using-color).
+- **Os efeitos (lida em 23/11/2026):** a biblioteca [pixelfx](https://github.com/patch-gg/pixelfx) (MIT; só lida, nenhum
+  código nem desenho veio dela), o guia de autoria e os efeitos arcanos (a bola, o círculo de runas, o estouro de mana) e
+  a explosão pequena. O que se tirou: o estouro em três tempos (junta, o clarão branco e os anéis que abrem com a
+  desaceleração cúbica, afinando e esfriando do branco para a cor), o círculo de runas achatado no chão com as de lá mais
+  apagadas, a rampa de cor pela vida da partícula (o fogo esfria subindo e vira fumaça), o chão queimado que esfria do
+  branco ao fuligem, as faíscas com peso e o rastro mais frio, e "linhas e luz, não preenchimento", com o miolo branco e a
+  borda de 1 px. O que não serve aqui: o clarão de 0,06 s (a 8 quadros por segundo some; o nosso dura um quadro
+  inteiro) e a fumaça em transparência suave (a nossa é pontilhada).
 - **As paletas:** [Slynyrd, Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (a rampa
   com até 20° de giro por passo, a saturação no meio, nunca 0% nem 100%) e a
   [lista de paletas da Lospec](https://lospec.com/palette-list).

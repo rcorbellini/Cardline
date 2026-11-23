@@ -10,6 +10,9 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
 
+As partes que andam, poderes (o poder de cada elemento) e combos (os 28 pares), saem em folha (um quadro por coluna) e em
+GIF, a 8 quadros por segundo, como a cena.
+
 As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
 feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
@@ -31,10 +34,13 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra")
+PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra",
+         "poderes", "combos")
+ANIM = {"poderes": 11, "combos": 13}  # os efeitos que andam: quantos quadros a 8 por segundo (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
-([part, W]) => {
+([part, W, fundo]) => {
+  const ANIM_JS = { poderes: 11, combos: 13 };
   const out = [], els = ['brasa', 'mare', 'folha', 'raio', 'sombra', 'rocha'];
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const add = (name, fn) => { try { const c = fn(); if (c) out.push({ name, url: c.toDataURL() }); } catch (e) { out.push({ name, error: String(e && e.message || e) }); } };
@@ -74,6 +80,20 @@ PAINT = r"""
     add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
   if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
     add(`${key} ${from}>${from + 1} q${k}`, () => stall(c => petStallBuild(c, 32, 56, key, k, { from, to: from + 1, k })));
+  if (part in ANIM_JS) {  // cada quadro do efeito, a 8 por segundo, num chão de grama com dois monstrinhos de escala
+    const F = ANIM_JS[part], rows = part === 'poderes' ? ['neutro', ...els].map(e => [e, e]) : [];
+    if (part === 'combos') { const o = PET_COMBO_ORDER; for (let i = 0; i < o.length; i++) for (let j = i; j < o.length; j++) rows.push([o[i] + '+' + o[j], o[i], o[j]]); }
+    for (const [name, e1, e2] of rows) for (let k = 0; k < F; k++) add(`${name} ${k}`, () => {
+      const c = mk(120, 100), x = c.getContext('2d');
+      const night = fundo === 'escuro';  // de noite: o céu e o chão escuros, onde a luz do efeito aparece
+      if (night) { x.fillStyle = '#141626'; x.fillRect(0, 0, 120, 62); }
+      x.fillStyle = night ? '#2a3a2a' : '#5f8a3e'; x.fillRect(0, 62, 120, 38); x.fillStyle = night ? '#34463a' : '#6f9c48'; x.fillRect(0, 62, 120, 2);
+      x.drawImage(petMonster('gosma', 'rocha', '', 0), 60 - 30 - 14, 84 - 26); x.drawImage(petMonster('gosma', 'rocha', '', 0), 60 + 28 - 14, 80 - 26);
+      if (part === 'poderes') petPowerFx(e1)(x, 60, 84, k / (F - 1), k, 1, null, e1 === 'raio' ? [[88, 80]] : []);
+      else petComboFx(x, 60, 84, k / (F - 1), k, e1, e2, 1.3);
+      return c;
+    });
+  }
   return out;
 }
 """
@@ -99,6 +119,17 @@ def compose(items: list[tuple[str, Image.Image]], scale: int, cols: int, ground:
     return out
 
 
+def save_anim(items: list[tuple[str, Image.Image]], frames: int, base: Path, scale: int) -> None:
+    """O efeito que anda: a folha (uma linha por efeito, um quadro por coluna) e o GIF a 8 quadros por segundo."""
+    ground = GROUNDS["escuro"]
+    compose(items, scale, frames, ground).save(f"{base}.png")
+    rows = [items[i : i + frames] for i in range(0, len(items), frames)]
+    cols = 4 if len(rows) <= 8 else 7
+    shots = [compose([(r[k][0].rsplit(" ", 1)[0], r[k][1]) for r in rows], 2, cols, ground) for k in range(frames)]
+    shots[0].save(f"{base}.gif", save_all=True, append_images=shots[1:], duration=125, loop=0)
+    print(f"{base}.png", f"{base}.gif", f"({len(rows)} efeitos, {frames} quadros)")
+
+
 async def run(a) -> None:
     token, url = session(a.root, a.conta)
     out = a.saida or a.root / "vitrine"
@@ -113,7 +144,7 @@ async def run(a) -> None:
         await page.goto(url + "/")
         await page.wait_for_function("typeof PET_SCENES !== 'undefined'")
         for part in parts:
-            got = await page.evaluate(PAINT, [part, a.largura])
+            got = await page.evaluate(PAINT, [part, a.largura, a.fundo])
             items = []
             for it in got:
                 if "error" in it:
@@ -122,6 +153,9 @@ async def run(a) -> None:
                 items.append((it["name"], Image.open(io.BytesIO(base64.b64decode(it["url"].split(",", 1)[1]))).convert("RGBA")))
             if not items:
                 print(f"{part}: nada para mostrar")
+                continue
+            if part in ANIM:  # a folha com cada quadro na linha, e o GIF com todos andando juntos
+                save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)
                 continue
             scale = a.escala or (2 if part in BIG else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
             cols = 3 if part == "salas" else 1 if part in BIG else 10 if part in STALLS else 6
