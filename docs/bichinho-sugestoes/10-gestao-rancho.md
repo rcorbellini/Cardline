@@ -236,7 +236,7 @@ Sem soltar, a reserva só esvazia pela fusão (dois viram um) ou trazendo um par
 3. **O prêmio de quem sai do rancho:** os cristais pelo que viveu sem as moedas (recomendado), ou manter as moedas e só
    mudar o nome.
 
-**O rascunho da resposta para a caixa** (para quando o dono decidir; o status continua "Em análise" até lá):
+**A decisão (23/11/2026):** a opção 2, com o verbo Despedir e os cristais pelo que viveu. A resposta que foi para a caixa:
 
 > Obrigado pela ideia! Você tem razão: soltar e aposentar levam ao mesmo salão, e a página não diz o que cada um deixa.
 > Não vamos tirar o soltar, porque é ele que esvazia a reserva para derivar outro. Vamos deixar um botão só, Despedir,

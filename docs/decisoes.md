@@ -2974,3 +2974,22 @@ quarta rodadas).
 - **Na página:** o ciclo de agora toca no cartão da Arena, do segundo em que está, como a defesa; no fim, busca o próximo.
 - **O banco:** os dois ciclos mais novos guardam a reprise (25 KB cada); os outros guardam só o placar, por 8 dias, para a
   liga. Uma luta de 3 minutos leva uns 0,3 s para simular: uns 7 s de processador por hora por grupo.
+
+## A despedida: um verbo só, cristais pelo que viveu e a gestão no Rancho (23/11/2026, a sugestão #10 da caixa)
+
+- **O problema:** "soltar" (quem está na reserva) e "aposentar" (o ativo) levavam ao mesmo salão, com nomes e prêmios
+  diferentes, e a confirmação não dizia o que cada um deixava. A gestão estava em quatro telas (Mais → Reserva, o rodapé
+  do Diário, Mais → Salão e Lugares → Rancho). A sugestão pedia para tirar o soltar; não tiramos, porque é ele que abre
+  vaga na reserva para derivar outro (73 dos 85 que foram para o salão, quase todos no nível 1, em rajadas).
+- **O dono escolheu** a opção 2 da análise (`docs/bichinho-sugestoes/10-gestao-rancho.md`) e o verbo "Despedir":
+  - **um verbo só,** Despedir, no ativo e em quem está na reserva, e a confirmação mostra antes o que ele deixa (a mesma
+    conta da despedida, `petlegacy.leaves`);
+  - **quem sai da reserva deixa cristais pelo que viveu, não moedas:** os de antes (só do raro para cima) mais o que o
+    nível somou acima do 1. O ovo novo deixa o mesmo de antes, então o gacha não vira fonte de cristal; o morador que
+    trabalhou deixa mais (um raro do nível 76: 7 em vez de 1). A linhagem, a herança das forças, a volta rápida e a
+    lembrança continuam só do ativo;
+  - **a gestão toda no Rancho:** o painel Bichinhos junta o ativo, os moradores, a reserva, o novo monstrinho, o salão e a
+    fusão. Mais fica com o Diário e o Álbum.
+- **Quem já joga:** os que já estão no salão ficam como estão (a despedida é gravada uma vez). **Conferir em 30/11** o
+  estoque de cristal com `scripts/bichinho_salao.py`: se crescer sem a fusão gastar, a dose é o peso do nível.
+

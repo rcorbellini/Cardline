@@ -1551,10 +1551,10 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/pet/release")
     def pet_release(body: PetPick):
-        """Solta um monstrinho da reserva: ele vai para o salão e deixa moedas para o ativo."""
+        """A despedida de um monstrinho da reserva (ou do rancho): ele vai para o salão e deixa cristais pelo que viveu."""
         c = con()
-        coins = pet_call(pet_mod.release, c, me(), body.pet_id)
-        return pet_mod.view(c, me(), viewer().user) | {"result": {"coins": coins}}
+        crystals = pet_call(pet_mod.release, c, me(), body.pet_id)
+        return pet_mod.view(c, me(), viewer().user) | {"result": {"crystals": crystals}}
 
     @app.post("/api/pet/fuse", status_code=201)
     def pet_fuse(body: PetFuse):
@@ -1602,6 +1602,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/pet/retire")
     def pet_retire():
+        """A despedida do ativo: ele vai para o salão e deixa os cristais, a linhagem e a herança para o próximo."""
         c = con()
         pet_call(pet_mod.retire, c, me())
         return pet_mod.view(c, me(), viewer().user)

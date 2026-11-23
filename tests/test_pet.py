@@ -296,10 +296,12 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
     back = pet.view(con, boss.id, boss, now=T0 + 10 * DAY)["pet"]
     assert back["needs"]["food"] == round(legend["food"]) and back["days"] == 0 and back["stars"] == 5
     assert [r["name"] for r in pet.reserve(con, boss.id)] == ["Faísca"]
-    # soltar: vai para o salão e deixa moedas para o ativo
+    # a despedida de quem está na reserva: vai para o salão e deixa cristais (nada de moedas para o ativo)
     coins = state_of(con, second["pet"])["coins"]
-    assert pet.release(con, boss.id, out["pet"], now=T0 + 10 * DAY) == 5 * pet.MON_RARITIES[state["rarity"]]["stars"]
-    assert state_of(con, second["pet"])["coins"] > coins and pet.reserve(con, boss.id) == []
+    leaves = pet.reserve(con, boss.id)[0]["leaves"]
+    assert pet.release(con, boss.id, out["pet"], now=T0 + 10 * DAY) == leaves
+    assert state_of(con, second["pet"])["coins"] == coins and pet.reserve(con, boss.id) == []
+    assert "se despediu" in diary(con, out["pet"], "retire")[0]
     # sem pipeline e sem nenhum monstrinho: o ovo do rancho, sem elemento e sempre comum
     egg = pet.hatch(con, friend.id, None, "Ovinho", now=T0)
     assert tuple(con.execute("SELECT element, game FROM pets WHERE id = ?", (egg,)).fetchone()) == ("neutro", None)
@@ -4441,3 +4443,32 @@ def test_the_economy_log_migrates(settings):
     con = db.connect(path)
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert con.execute("SELECT COUNT(*) FROM pet_flow").fetchone()[0] == 0
+
+
+def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matches(settings, people):
+    """A sugestão #10 da caixa (23/11/2026): um verbo só para o salão, e quem sai da reserva deixa cristais pelo que viveu.
+    O ovo do nível 1 deixa o mesmo de antes (só do raro para cima); o morador que subiu deixa mais. A prévia que a página
+    mostra é a mesma conta que a despedida grava, e quem sai da reserva não conta para a volta rápida."""
+    con, boss, *_ = people
+    active = pet.hatch(con, boss.id, None, "Ativo", now=T0)
+    patch_state(con, active, xp=pet.xp_for(40), level=40)
+    eggs = {}
+    for name, rarity, level in (("Ovo", "comum", 1), ("Raro", "raro", 1), ("Velho", "raro", 76)):
+        with con:
+            cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash) SELECT user_id, ?, game, run_id, element, seed + ?, born_at, state, updated_at, place, ? FROM pets WHERE id = ?",
+                              (name, len(eggs) + 1, pet._iso(T0), active))
+        eggs[name] = cur.lastrowid
+        patch_state(con, eggs[name], rarity=rarity, xp=pet.xp_for(level) if level > 1 else 0, level=level)
+    shown = {r["name"]: r["leaves"] for r in pet.reserve(con, boss.id)}
+    assert shown["Ovo"] == 0 and shown["Raro"] == petlegacy.RELEASE["raro"]  # o ovo novo: o mesmo de antes
+    assert shown["Velho"] > shown["Raro"]  # o morador que viveu deixa mais
+    before = petgear.mats(con, boss.id).get("cristal", 0)
+    got = sum(pet.release(con, boss.id, eggs[n], now=T0 + 1) for n in ("Ovo", "Raro", "Velho"))
+    assert got == sum(shown.values()) and petgear.mats(con, boss.id).get("cristal", 0) == before + got
+    assert petlegacy.last_gone(con, boss.id) is None and petlegacy.lineage(con, boss.id) == 0  # a vida que conta é a do ativo
+    # a prévia do ativo é o que a despedida grava
+    preview = pet.view(con, boss.id, boss, now=T0 + 2)["pet"]["farewell"]
+    have = petgear.mats(con, boss.id).get("cristal", 0)
+    pet.retire(con, boss.id, now=T0 + 2)
+    assert petgear.mats(con, boss.id)["cristal"] - have == preview["crystals"] and petlegacy.lineage(con, boss.id) == preview["lineage"]
+    assert petlegacy.catchup_of(con, boss.id) == preview["catchup"]

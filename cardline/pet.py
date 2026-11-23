@@ -2285,8 +2285,9 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
 
 
 def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> int:
-    """Solta um monstrinho da reserva: ele vai para o salão e deixa moedas para o bichinho ativo (mais quanto mais raro).
-    Devolve as moedas."""
+    """A despedida de um monstrinho da reserva (o morador também): ele vai para o salão e deixa cristais pelo que viveu
+    (`petlegacy.leaves`). Até 23/11/2026 deixava moedas para o ativo e se chamava "soltar" (a sugestão #10 da caixa: dois
+    verbos para o mesmo salão confundiam). Devolve os cristais."""
     now = _ts(now)
     row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL",
                       (pet_id, user_id)).fetchone()
@@ -2294,20 +2295,17 @@ def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | Non
         raise LookupError("Esse monstrinho não está na reserva.")
     state = _stored(row, now)
     if state.get("trip"):
-        raise ValueError(f"{away_text(row['name'], state['trip'])} Dá para soltá-lo quando voltar.")
-    coins = 5 * MON_RARITIES[state.get("rarity", "comum")]["stars"]
-    living = _living(con, user_id, now)
+        raise ValueError(f"{away_text(row['name'], state['trip'])} Dá para se despedir quando ele voltar.")
+    if state.get("arena_post"):
+        raise ValueError(f"{row['name']} está na Arena. Traga-o de volta pelo cartão da Arena para se despedir.")
     with con:
         state["released"] = True
-        left = petlegacy.farewell(con, row, state, released=True)  # do raro para cima, cristais
+        state.pop("job", None)
+        left = petlegacy.farewell(con, row, state, released=True)
         con.execute("UPDATE pets SET retired_at = ?, stash = NULL, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
-        _event(con, row, "retire", f"{row['name']} foi solto e foi para o salão." + left, now)
-        if living:
-            cur, cur_state = living
-            cur_state["coins"] += coins
-            _save(con, cur, cur_state, now)
-    return coins if living else 0
+        _event(con, row, "retire", f"{row['name']} se despediu e foi para o salão." + left, now)
+    return state["legacy"]["crystals"]
 
 
 def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
@@ -2316,7 +2314,10 @@ def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
     out = []
     for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL ORDER BY id DESC", (user_id,)):
         state = _stored(r, 0)
-        out.append(_card(con, r, state, 0, people) | {"since": r["stash"], "cards": [c["name"] for c in state.get("cards", [])]})
+        out.append(_card(con, r, state, 0, people) | {"since": r["stash"], "cards": [c["name"] for c in state.get("cards", [])],
+                                                     "level": level_of(state.get("xp", 0)), "job": bool(state.get("job")),
+                                                     "away": bool(state.get("trip") or state.get("arena_post")),
+                                                     "leaves": petlegacy.leaves(state, True)["crystals"]})
     return out
 
 
@@ -2353,6 +2354,15 @@ def _mine(con: sqlite3.Connection, user_id: int, now: float) -> tuple[sqlite3.Ro
     return found
 
 
+def farewell_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
+    """O que o ativo deixa se a pessoa se despedir agora (a confirmação mostra antes do toque): os cristais, a linhagem,
+    quanto das forças o próximo herda e até que nível ele ganha a volta rápida. A mesma conta do `petlegacy.farewell`."""
+    left = petlegacy.leaves(state)
+    full = left["goals"] >= len(petgoals.LIFE)
+    return left | {"heir": petlegacy.heir_share(min(petlegacy.LINEAGE_MAX, petlegacy.lineage(con, user_id) + left["lineage"])),
+                   "catchup": int((petlegacy.CATCHUP_FULL if full else petlegacy.CATCHUP) * level_of(state.get("xp", 0)))}
+
+
 def rename(con: sqlite3.Connection, user_id: int, name: str) -> None:
     row, _ = _mine(con, user_id, _ts(None))
     with con:
@@ -2365,7 +2375,7 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
     now = _ts(now)
     row, state = _mine(con, user_id, now)
     with con:
-        _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão." + petlegacy.farewell(con, row, state), now)
+        _event(con, row, "retire", f"{row['name']} se despediu e foi para o salão." + petlegacy.farewell(con, row, state), now)
         purse_stow(con, user_id, state)
         con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
@@ -3042,6 +3052,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["memory"] = ({"from": memory["from"], "options": [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
                                                                for k in memory.get("options") or [] if k in petpower.TALENTS]}
                          if memory.get("options") else None)  # a lembrança: um talento do último que se foi, para escolher
+        pet["farewell"] = farewell_view(con, owner_id, state)  # a prévia da despedida: o que ele deixa se for agora
         pet["resources"] = resources(con, owner_id, state)
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
         left = nectar_left(state)

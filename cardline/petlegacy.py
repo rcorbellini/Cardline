@@ -3,8 +3,8 @@ a chegar rápido num resultado próximo?", e "algo que gaste recurso, com os bic
 como os Stones of Jordan do Diablo 2). A análise está em `docs/bichinho-longo-prazo.md`.
 
 - **O cristal de memória** (`pet_mats`, chave `cristal`): o bichinho que vai para o salão (de velhice, de doença ou
-  aposentado) deixa cristais pela raridade e pelo quanto viveu (`crystals_of`). O monstrinho solto da reserva só deixa
-  do raro para cima. A fonte é lenta e não se farma: o bichinho vive semanas. O cristal é gasto na fusão, em trocar o
+  aposentado) deixa cristais pela raridade e pelo quanto viveu (`crystals_of`). Quem sai da reserva deixa do raro para
+  cima e o que o nível somou (`leaves`). A fonte é lenta e não se farma: o bichinho vive semanas. O cristal é gasto na fusão, em trocar o
   efeito único de um item e vai de presente para os amigos (um por dia, como a comida).
 - **A linhagem**: quem chega a adulto deixa 1 ponto; veterano, 2; e o nível 100, mais 1 (`lineage_of`). Os pontos são
   da conta e dão 1% nas forças de cada bichinho que nasce depois (até `LINEAGE_MAX`), e a herança das forças do último
@@ -26,7 +26,9 @@ import zlib
 from . import pet, petart, petgear, petgoals, petpower, petranch
 
 CRYSTAL = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 16}  # pela raridade, vezes 1 + nível / 50
-RELEASE = {"raro": 1, "epico": 2, "lendario": 4}  # o solto da reserva (nível 1): só do raro para cima
+RELEASE = {"raro": 1, "epico": 2, "lendario": 4}  # quem sai da reserva no nível 1: só do raro para cima
+# e, acima do nível 1, os cristais que o nível soma (23/11/2026, a sugestão #10 da caixa: o morador que trabalhou deixa
+# mais; o ovo novo deixa o mesmo de antes, então o gacha não vira fonte de cristal)
 LINEAGE_MAX = 30  # os pontos que contam (1% cada nas forças)
 LINEAGE_K = .01
 HEIR, HEIR_K, HEIR_MAX = .10, .01, .25  # a herança das forças do último: 10% mais 1% por ponto de linhagem, até 25%
@@ -52,6 +54,16 @@ def lineage_of(state: dict) -> int:
     return {"adulto": 1, "veterano": 2}.get(stage, 0) + (1 if pet.level_of(state.get("xp", 0)) >= 100 else 0)
 
 
+def leaves(state: dict, released: bool = False) -> dict:
+    """O que ele deixaria se fosse para o salão agora, sem gravar nada (a prévia da despedida usa a mesma conta).
+    `released`: quem sai da reserva ou do rancho, que não deixa linhagem nem marcos (quem viveu a vida foi o ativo)."""
+    rarity = state.get("rarity", "comum")
+    if released:
+        return {"crystals": RELEASE.get(rarity, 0) + max(0, crystals_of(state) - CRYSTAL.get(rarity, 1)), "lineage": 0, "goals": 0}
+    goals = petgoals.life_count(state)
+    return {"crystals": crystals_of(state) + petgoals.LIFE_CRYSTALS * goals, "lineage": lineage_of(state), "goals": goals}
+
+
 def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: bool = False) -> str:
     """O que o bichinho deixa ao ir para o salão: os cristais (para a conta) e os pontos de linhagem (guardados nele).
     Uma vez só. Devolve a frase para o diário ("" se não deixou nada)."""
@@ -59,10 +71,9 @@ def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: b
         return ""
     if not released:  # os marcos da vida que saíram até o último dia contam
         petgoals.check(con, row, state, pet._ts(None) if state.get("dead") is None else state["dead"]["at"])
-    goals = 0 if released else petgoals.life_count(state)
-    n = RELEASE.get(state.get("rarity", "comum"), 0) if released else crystals_of(state) + petgoals.LIFE_CRYSTALS * goals
-    points = 0 if released else lineage_of(state)
-    state["legacy"] = {"crystals": n, "lineage": points, "goals": goals, "released": released}
+    left = leaves(state, released)
+    n, points = left["crystals"], left["lineage"]
+    state["legacy"] = {"crystals": n, "lineage": points, "goals": left["goals"], "released": released}
     if n:
         petgear.give(con, row["user_id"], "cristal", n, "despedida")
     parts = ([f"{n} {'cristais' if n != 1 else 'cristal'} de memória"] if n else []) + ([f"{points} ponto{'s' if points != 1 else ''} de linhagem"] if points else [])

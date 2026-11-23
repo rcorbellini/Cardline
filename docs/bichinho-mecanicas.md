@@ -49,8 +49,9 @@ lugar para o próximo problema aparecer.
 5. **Defender:** o idle. A defesa dos lugares rende experiência, moedas, itens do conjunto do lugar, pó, pedra e néctar.
 6. **Equipar:** o item multiplica o golpe e amplia as forças treinadas. A forja, o elevar, o cubo e o resto empurram o
    muro.
-7. **Ir embora:** de velhice (de 45 a 80 dias), de doença ou aposentado. A herança (o cristal, a linhagem, a volta rápida
-   e a fusão) ajuda o próximo bichinho.
+7. **Ir embora:** de velhice (de 45 a 80 dias), de doença ou pela despedida (o botão Despedir, no ativo e em quem está na
+   reserva, desde 23/11, a sugestão #10). A herança (o cristal, a linhagem, a volta rápida e a fusão) ajuda o próximo
+   bichinho; quem sai da reserva deixa só cristais, pelo que viveu (`petlegacy.leaves`).
 
 **Os arcos de tempo** que dão ritmo ao ciclo:
 - **De 3 em 3 horas:** o clima de cada lugar.

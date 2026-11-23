@@ -10451,7 +10451,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
       as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p></details></section>`;
 }
-const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
+const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `despediu-se em ${dayShort(h.retired_at.slice(0, 10))}`;
 function petDexHtml(d) {  // o Monstrodex: as 63 espécies (o corpo e o elemento), vistas e criadas, a pesquisa de cada uma e os marcos
   const X = d.dex;
   if (!X) return '';
@@ -10509,7 +10509,7 @@ function petLegacyHtml(d) {  // a herança da conta: os cristais de memória, a 
     <dl class="kv">${kv('Cristais de memória', nint(L.crystals))}${kv('Linhagem', `${nint(L.lineage)} de ${nint(L.lineage_max)} · +${pct(L.lineage * L.lineage_k)} nas forças de quem nasce`)}
       ${kv('Herança', `${pct(L.heir)} das forças do último que se foi`)}${L.catchup ? kv('Volta rápida', `o dobro de experiência até o nível ${nint(L.catchup)}`) : ''}</dl>
     ${L.pool.length >= 2 ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-fuse>Fundir dois bichinhos</button></div>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem vai para o salão deixa cristais de memória, pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu; o solto da reserva, só do raro para cima.
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem vai para o salão deixa cristais de memória, pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu; quem sai da reserva, do raro para cima e o que o nível somou acima do 1. A linhagem, a herança e a volta rápida são só do ativo.
       Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%).
       O bichinho novo ganha o dobro de experiência até 70% do nível do último que se foi, e até 85% se ele cumpriu todos os marcos da vida. Ele também pode nascer lembrando de um talento do último.
       A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e a fusão gasta ${nint(L.fuse_k)} cristais por estrela dos dois.
@@ -10624,7 +10624,7 @@ function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas li
       ? '<button type="button" class="linkbtn" data-pettab="mais" data-petsub="diario">Ver o diário</button>' : ''}</div><ul class="petdiary">${rows}</ul></section>` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Diário</h3></div>
     ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as viagens, as visitas e as lutas.</p>'}</section>
-    <p class="petfoot"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button><button type="button" class="linkbtn danger" data-pet-retire>Aposentar</button></p>`;
+    <p class="petfoot"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button><button type="button" class="linkbtn danger" data-pet-retire>Despedir</button></p>`;
 }
 // -- o gacha: uma pipeline de abertura ou de cadastro vira um monstrinho. Escolhem-se de 1 a 3 cartas dela: elas decidem
 //    qual monstrinho sai (as mesmas cartas dão o mesmo em qualquer conta); as que ficam de fora puxam a raridade e o
@@ -10644,7 +10644,7 @@ function petReserveRows(d, own = true) {  // os monstrinhos da reserva: trazer p
       <small>${petSpans([r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
       ${r.cards?.length ? `<small class="petblock">de ${esc(petAnd(r.cards))}</small>` : ''}</span></span>
     <span class="rowacts">${own ? `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>
-      <button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-stars="${r.stars}">Soltar</button>` : ''}</span></li>`).join('');
+      <button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}">Despedir</button>` : ''}</span></li>`).join('');
 }
 const petEmptyHtml = (title, text) => `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${esc(title)}</h3></div><p class="kvnote">${esc(text)}</p></section>`;
 function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que estão guardados
@@ -10653,7 +10653,7 @@ function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que est
       <p class="kvnote petcommon">Cada pipeline de abertura ou de cadastro vira um monstrinho uma vez. O cardline escolhe as cartas mais marcantes dela (de uma a três, conforme o tamanho), e elas decidem o monstrinho: as mesmas cartas dão sempre o mesmo, em qualquer conta.
         As que ficam de fora puxam a raridade: uma carta escaneada sozinha sai comum. A carta que virou monstrinho não volta a ser escolhida.</p>
       <div class="petacts"><button type="button" class="btn" data-pet-derive${pulls.length && !full ? '' : ' disabled'}>Derivar um monstrinho</button></div>
-      ${full ? `<p class="kvnote">A reserva está cheia: solte um para derivar outro.</p>` : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}</section>
+      ${full ? `<p class="kvnote">A reserva está cheia: despeça-se de um para derivar outro.</p>` : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Reserva</h3><span class="kindchip">${nint(reserve.length)} de ${nint(d.reserve_max)}</span></div>
       ${reserve.length ? `<ul class="slist listrows petreserve">${petReserveRows(d)}</ul>` : '<p class="kvnote">Ninguém na reserva.</p>'}
       <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Na reserva o tempo não passa: ele não come, não cresce e não envelhece. Só o do rancho vive, defende e treina; trazer um da reserva guarda o atual no lugar dele.</p></details></section>`;
@@ -10735,9 +10735,9 @@ async function petSwap(id) {
   catch (e) { notice(e.message); }
   renderPet();
 }
-async function petRelease(btn) {
-  const name = btn.dataset.name, coins = 5 * +btn.dataset.stars;
-  if (!await ask(`Soltar ${name}?`, { text: `${name} vai para o salão e não volta. O bichinho do rancho ganha ${plural(coins, 'moeda', 'moedas')}.`, ok: 'Soltar', danger: true })) return;
+async function petRelease(btn) {  // a despedida de quem está na reserva: deixa só cristais, pelo que viveu
+  const name = btn.dataset.name, n = +btn.dataset.leaves;
+  if (!await ask(`Despedir-se de ${name}?`, { text: `${name} vai para o salão e não volta. ${n ? `Deixa ${plural(n, 'cristal', 'cristais')} de memória.` : 'Não deixa cristais: só quem é raro ou viveu um tempo no rancho deixa.'}`, ok: `Despedir ${name}`, danger: true })) return;
   try { S.pet = await api('/api/pet/release', json({ pet_id: +btn.dataset.petRelease })); } catch (e) { notice(e.message); }
   renderPet();
 }
@@ -10819,7 +10819,7 @@ function renderPet() {
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? '' : (petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
     : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) : sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.'))
-      : sub === 'salao' ? petHallHtml(d) || petEmptyHtml('Salão', 'Ninguém no salão ainda: aqui ficam os que morreram e os aposentados.') : petDiaryHtml(d))
+      : sub === 'salao' ? petHallHtml(d) || petEmptyHtml('Salão', 'Ninguém no salão ainda: aqui ficam os que morreram e os que se despediram.') : petDiaryHtml(d))
     : petGoalsHtml(p) + petDiaryHtml(d, 6)));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petMapDraw();
@@ -11116,9 +11116,11 @@ function petRename() {
     catch (e) { const el = $('#pet-form-error'); el.textContent = e.message; el.hidden = false; }
   };
 }
-async function petRetire() {
-  const name = S.pet.pet.name;
-  if (!await ask(`Aposentar ${name}?`, { text: `${name} vai para o salão e não volta. Ele deixa cristais de memória e linhagem, e o próximo bichinho herda parte das forças dele.`, ok: 'Aposentar', danger: true })) return;
+async function petRetire() {  // a despedida do ativo: a confirmação diz o que ele deixa (a mesma conta do servidor)
+  const name = S.pet.pet.name, F = S.pet.pet.farewell || {};
+  const left = [F.crystals && plural(F.crystals, 'cristal', 'cristais') + ' de memória', F.lineage && plural(F.lineage, 'ponto', 'pontos') + ' de linhagem'].filter(Boolean);
+  const text = `${name} vai para o salão e não volta. ${left.length ? `Deixa ${petAnd(left)}. ` : ''}O próximo herda ${Math.round((F.heir || 0) * 100)}% das forças dele${F.catchup ? ` e ganha o dobro de experiência até o nível ${nint(F.catchup)}` : ''}.`;
+  if (!await ask(`Despedir-se de ${name}?`, { text, ok: `Despedir ${name}`, danger: true })) return;
   try { S.pet = await api('/api/pet/retire', { method: 'POST' }); Object.assign(PET, { say: null, brain: null, did: null, disc: undefined, name: null }); renderPet(); }
   catch (e) { notice(e.message); }
 }
