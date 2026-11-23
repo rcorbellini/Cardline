@@ -9324,7 +9324,7 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
 }
 // -- a caixa de sugestões do rancho (ideas.py): quem joga manda uma ideia, diz gostei ou não gostei, e vê a decisão da equipe.
 // O rascunho (o texto e as respostas do administrador) fica aqui: a página do bichinho é redesenhada a cada volta dele.
-const IDEA = { order: 'votos', draft: '', replies: {}, busy: false };
+const IDEA = { order: 'votos', show: 'abertas', draft: '', replies: {}, busy: false };
 async function loadIdeas() {
   if (!S.me?.user) { S.ideas = null; return; }
   try { S.ideas = await api(`/api/ideas?order=${IDEA.order}`); } catch (e) { S.ideas = { error: e.message }; }
@@ -9342,12 +9342,17 @@ const ideaDay = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit
 function ideasHtml() {
   const I = S.ideas;
   if (!S.me?.user || !I) return '';
-  const head = `<div class="blockhead"><h3>Caixa de sugestões</h3>${I.error ? '' : `<span class="kindchip">${nint(I.ideas.length)} ${I.ideas.length === 1 ? 'ideia' : 'ideias'}</span>`}</div>`;
+  const done = x => x.status === 'feita' || x.status === 'nao';  // concluída: feita ou decidida que não vai ser feita
+  const all = I.error ? [] : I.ideas, nOpen = all.filter(x => !done(x)).length, nDone = all.length - nOpen;
+  const shown = all.filter(x => (IDEA.show === 'feitas') === done(x));
+  const head = `<div class="blockhead"><h3>Caixa de sugestões</h3>${I.error ? '' : `<span class="kindchip">${nint(nOpen)} ${nOpen === 1 ? 'aberta' : 'abertas'}</span>`}</div>`;
   if (I.error) return `<section class="panel tradegroup petpane ideas" id="ideas">${head}<p class="kvnote">${esc(I.error)}</p></section>`;
   const L = I.limits, left = I.left_today;
   const order = `<div class="petfilter ideaorder" role="group" aria-label="Ordem das sugestões">${[['votos', 'Mais votadas'], ['novas', 'Mais novas']]
     .map(([k, l]) => `<button type="button" data-idea-order="${k}" aria-pressed="${IDEA.order === k}">${l}</button>`).join('')}</div>`;
-  const rows = I.ideas.map(x => {
+  const show = `<div class="petfilter ideaorder" role="group" aria-label="Filtrar as sugestões">${[['abertas', `Abertas (${nint(nOpen)})`], ['feitas', `Concluídas (${nint(nDone)})`]]
+    .map(([k, l]) => `<button type="button" data-idea-show="${k}" aria-pressed="${IDEA.show === k}">${l}</button>`).join('')}</div>`;
+  const rows = shown.map(x => {
     const who = x.user.name || (x.user.handle ? `@${x.user.handle}` : 'Alguém');
     const decide = !I.admin ? '' : `<form class="ideadecide" data-idea-decide="${x.id}">
       <label>Status<select name="status">${I.statuses.map(st => `<option value="${esc(st.key)}"${st.key === x.status ? ' selected' : ''}>${esc(st.label)}</option>`).join('')}</select></label>
@@ -9370,12 +9375,13 @@ function ideasHtml() {
       <textarea id="idea-text" rows="3" maxlength="${L.max}" placeholder="O que deixaria o cardline melhor?">${esc(IDEA.draft)}</textarea>
       <div class="actions"><small class="ideacount" id="idea-count">${nint(IDEA.draft.length)} de ${nint(L.max)} · ${nint(left)} de ${nint(L.day)} hoje</small>
         <button type="submit" class="btn ghost"${left ? '' : ' disabled'}>Enviar sugestão</button></div></form>
-    ${order}
-    ${rows ? `<ul class="idealist">${rows}</ul>` : '<p class="kvnote">Ainda não tem sugestão. Seja a primeira.</p>'}
+    ${show}${order}
+    ${rows ? `<ul class="idealist">${rows}</ul>` : `<p class="kvnote">${IDEA.show === 'feitas' ? 'Nenhuma sugestão concluída ainda.' : all.length ? 'Nenhuma sugestão aberta agora.' : 'Ainda não tem sugestão. Seja a primeira.'}</p>`}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada conta manda até ${nint(L.day)} sugestões por dia. Gostei e não gostei mostram o que mais importa para quem joga; uma pessoa vota uma vez em cada ideia, e votar de novo tira o voto.
       Só a equipe decide: a decisão aparece na ideia e quem mandou recebe um aviso. Enquanto a ideia está na fila, quem mandou pode apagá-la.</p></details></section>`;
 }
-function ideaClick(el) {  // os botões da caixa: votar, apagar e a ordem da lista
+function ideaClick(el) {  // os botões da caixa: votar, apagar, o filtro e a ordem da lista
+  if (el.dataset.ideaShow) { IDEA.show = el.dataset.ideaShow; renderPet(); return; }
   if (el.dataset.ideaOrder) { IDEA.order = el.dataset.ideaOrder; loadIdeas(); return; }
   if (el.dataset.ideaVote) { ideaCall(`/api/ideas/${el.dataset.idea}/vote`, json({ up: el.dataset.ideaVote === '1' })); return; }
   if (el.dataset.ideaDel) {
@@ -12914,7 +12920,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   const tab = hit('[data-pettab]'), menu = hit('[data-pet-menu]'), act = hit('[data-pet-act]'), train = hit('[data-pet-train]'), solo = hit('[data-pet-solo]'),
     disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
   const sub = hit('[data-petsub]');
-  const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order]');
+  const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order],[data-idea-show]');
   if (idea) { ideaClick(idea); return; }
   if (tab || sub) {
     petGo(tab ? tab.dataset.pettab : petTab, sub?.dataset.petsub);

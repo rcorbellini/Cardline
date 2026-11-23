@@ -1734,6 +1734,9 @@ no painel da fala.
 - **Sem controle novo:** o gostei e o não gostei são o botão de reação do feed (`.react`, com a lente marcada sem cor), o
   nome vem com o `avatar` dos comentários, a ordem (Mais votadas / Mais novas) é o `.petfilter` do mapa, e o status é o
   `.kindchip`. Nenhum botão novo com cor: o envio é `ghost`, e a decisão da equipe (só o administrador) também.
+- **O filtro (23/11/2026, pedido do dono):** a caixa abre só com as abertas (na fila, em análise, vamos fazer); as concluídas
+  (feita e não vamos fazer) ficam atrás do filtro "Concluídas", o mesmo `.petfilter` da ordem. O filtro é só da página
+  (`IDEA.show`), e o contador do topo conta as abertas.
 - **Decisão de produto:** a caixa mostra o nome do perfil, não o e-mail, e a resposta da equipe fica registrada. Quem
   mandou só apaga enquanto a fila não tem decisão. O rascunho (o texto e as respostas) fica na memória da página, porque
   o bichinho redesenha a tela a cada volta dele e o texto digitado não pode sumir.
