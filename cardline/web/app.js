@@ -10145,9 +10145,9 @@ function petCardHtml(p, L) {
   const ok = K.ready >= K.need && !K.up && !p.asleep && !p.trip && L.bosses.some(b => b.here);
   const legend = K.legend.map(x => `<li><span class="petoptname"><b>${esc(x.label)}</b><small>${esc(PET_BUILDS[x.build] || x.build)} · ${esc(x.text)}</small></span></li>`).join('');
   return `<details class="petmore"><summary>A Carta Primeira · ${nint(K.ready)}/${nint(K.need)} relíquias</summary>
-    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, postas no portal das Ruínas acordam a carta de pedra mais antiga do vale. Ela desce no lugar onde o seu está por três horas e, a cada 20 minutos, veste a forma de um chefão e fica imune ao elemento dele: o time precisa de mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado.</p>
-    <span class="petstatbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
-    <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia lendária'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo lendário'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
+    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, postas no portal das Ruínas acordam a carta de pedra mais antiga do vale. Ela desce no lugar onde o seu está por três horas e, a cada 20 minutos, veste a forma de um chefão e fica imune ao elemento dele: o time precisa de mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado. O ovo que ela deixa é sempre lendário.</p>
+    <span class="petstatbar petcardbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
+    <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
       .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
     <ul class="petshoplist">${legend}</ul>
     <p class="kvnote">Fragmentos da Carta Primeira: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha.</p>
