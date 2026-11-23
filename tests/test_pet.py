@@ -351,9 +351,9 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     patch_state(con, old, xp=pet.xp_for(100), level=100, rarity="epico", talents=["firme", "firme", "sangria"],
                 stats=dict.fromkeys(pet.STATS, 400))
     pet.retire(con, boss.id, now=T0 + 1)
-    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais, mais os marcos da vida (adulto, nível 60 e nível 100: 3 × 2);
-    # veterano e o nível 100: 3 pontos de linhagem
-    crystals = 24 + 3 * petgoals.LIFE_CRYSTALS
+    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais, mais os marcos da vida (adulto e nível 100; o de nível 200 não
+    # saiu: 2 × 2); veterano e o nível 100: 3 pontos de linhagem
+    crystals = 24 + 2 * petgoals.LIFE_CRYSTALS
     assert petgear.mats(con, boss.id)["cristal"] == crystals and petlegacy.lineage(con, boss.id) == 3
     assert f"Deixou {crystals} cristais de memória e 3 pontos de linhagem" in diary(con, old, "retire")[0]
     heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
@@ -3840,8 +3840,8 @@ def test_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatc
         petgoals.tick(con, row, state, "cuidado", T0 + DAY, n=petgoals.WEEKLY["cuidado"][1])
         petgoals.tick(con, row, state, "pipeline", T0 + DAY, n=petgoals.WEEKLY["pipeline"][1])
     assert petgear.mats(con, boss.id)["pedra"] == stones + petgoals.WEEK_STONE  # os três da semana
-    # os marcos da vida: o nível 60 e a fase adulta saem quando ele chega lá, uma vez, com a hora
-    state["xp"] = pet.xp_for(60)
+    # os marcos da vida: o nível 100 e a fase adulta saem quando ele chega lá, uma vez, com a hora
+    state["xp"] = pet.xp_for(100)
     with con:
         assert petgoals.check(con, row, state, T0 + 2 * DAY)
         assert not petgoals.check(con, row, state, T0 + 3 * DAY)
@@ -4087,7 +4087,7 @@ def test_the_life_milestones_with_a_count_show_the_way_until_done(settings, peop
     st = {"xp": 0, "wins": 15, "dead": None, "born": 0, "goals": {}}
     g = {"n_life": {"treino": 40, "girar": 21}, "life": {}}
     assert petgoals._life_label("vitorias", "Vencer 50 lutas na arena", g, st, 0) == "Vencer 50 lutas na arena (ainda não, 15/50)"
-    assert petgoals._life_label("girar", "Girar a máquina 250 vezes", g, st, 0) == "Girar a máquina 250 vezes (ainda não, 21/250)"
+    assert petgoals._life_label("girar", "Girar a máquina no rancho 250 vezes", g, st, 0) == "Girar a máquina no rancho 250 vezes (ainda não, 21/250)"
     assert petgoals._life_label("abismo", "Descobrir o Abismo", g, st, 0) == "Descobrir o Abismo"  # sem quantidade
     g["life"]["vitorias"] = 1
     assert petgoals._life_label("vitorias", "Vencer 50 lutas na arena", g, st, 0) == "Vencer 50 lutas na arena"  # já saiu

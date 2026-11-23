@@ -190,7 +190,7 @@ Para não repetir:
   - o refazer grátis por temporada virou caro (17/11), e o caro perdeu a pedra, com menos pó e mais moedas (18/11);
   - a temporada de 4 semanas (o reset da defesa e a essência) saiu antes de começar (19/11): no lugar, os objetivos;
   - o marco "Vestir as seis peças" saiu da vida (23/11, sugestão do administrador): o equipamento é da conta, não do
-    bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina 250 vezes" (o dono, 23/11: 10 era fácil demais) (o contador da vida, sem sistema novo);
+    bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina no rancho 250 vezes" (o dono, 23/11: 10 era fácil demais) (o contador da vida, sem sistema novo);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);

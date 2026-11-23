@@ -38,7 +38,7 @@ por esta, a pedido do dono.
 - **A semana:** 3 objetivos maiores (vencer 2 graus novos do covil, chegar a uma divisão da liga, ajudar um amigo na
   defesa, achar um épico). Paga pó e pedra (os gargalos), em dose medida.
 - **A vida dele:** uns 10 marcos que contam a história daquele bichinho, cada um uma vez por vida: chegar ao Abismo,
-  vencer o grau X de um covil, 100 vitórias na arena, vestir as seis peças, uma forma rara, o nível 100, criar uma
+  vencer o grau X de um covil, 100 vitórias na arena, uma forma rara, o nível 200, criar uma
   espécie nova no Monstrodex… Cada um soma cristais à despedida (por exemplo, 2 cada: até 20 a mais que os da
   raridade e do nível).
 - **Por que a vida paga na despedida:** o cristal fica sendo o prêmio de uma vida bem vivida, como já é, só que agora

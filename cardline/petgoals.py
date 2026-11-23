@@ -29,7 +29,7 @@ DAILY = {
     "vitoria": ("Vencer {n} luta na arena", 1),
     "pipeline": ("Terminar {n} pipeline", 1),
     "expedicao": ("Mandar {n} expedição", 1),  # 20/11/2026, a ideia do dono: só para quem tem morador no rancho
-    "girar": ("Girar a máquina {n} vez", 1),  # 23/11/2026: a cápsula paga ou a grátis, qualquer giro conta
+    "girar": ("Girar a máquina no rancho {n} vez", 1),  # 23/11/2026: a cápsula paga ou a grátis, qualquer giro conta
 }
 # a expedição entra no sorteio do dia a partir daqui: antes, o sorteio é o de sempre, para os objetivos de um dia não
 # mudarem no meio dele
@@ -41,7 +41,7 @@ WEEKLY = {
     "covil": ("Vencer {n} graus do covil (a primeira vez na semana de cada)", 2),
     "pipeline": ("Terminar {n} pipelines", 3),
     "cuidado": ("Cuidar dele {n} vezes", 25),
-    "girar": ("Girar a máquina {n} vezes", 5),  # 23/11/2026: 5 giros são 10 mil moedas de máquina na semana
+    "girar": ("Girar a máquina no rancho {n} vezes", 5),  # 23/11/2026: 5 giros são 10 mil moedas de máquina na semana
 }
 WEEK_FROM = {"girar": "2026-49"}  # o giro entra no sorteio da semana a partir da 49ª (não muda a semana que está começando)
 DAILY_FROM = {"expedicao": TRAVEL_FROM, "girar": GIRO_FROM}
@@ -52,12 +52,12 @@ WEEK_PO, WEEK_STONE = 30, 1  # o de cada objetivo da semana, e a pedra dos três
 LIFE_SPINS = 250  # os giros da máquina que o marco "girar" pede na vida (23/11/2026, o dono: 250, não 10; trocou "Vestir as seis peças")
 LIFE = {  # os marcos da vida: o texto
     "adulto": "Chegar a adulto",
-    "nivel60": "Chegar ao nível 60",
-    "nivel100": "Chegar ao nível 100",
+    "nivel60": "Chegar ao nível 100",  # a chave é a de antes (quem já tinha o 60 mantém o marco)
+    "nivel100": "Chegar ao nível 200",
     "abismo": "Descobrir o Abismo",
     "vitorias": "Vencer 50 lutas na arena",
     "treinos": "Treinar 100 vezes",
-    "girar": f"Girar a máquina {LIFE_SPINS} vezes",
+    "girar": f"Girar a máquina no rancho {LIFE_SPINS} vezes",
     "forma": "Despertar uma forma rara",
     "covil": "Vencer o grau X de um covil",
     "dias": "Viver 30 dias",
@@ -136,8 +136,8 @@ def _life_progress(state: dict, g: dict, now: float) -> dict[str, tuple[int, int
     from . import pet
     lvl = pet.level_of(state["xp"])
     return {
-        "nivel60": (lvl, 60),
-        "nivel100": (lvl, 100),
+        "nivel60": (lvl, 100),
+        "nivel100": (lvl, 200),
         "vitorias": (state.get("wins", 0), 50),
         "treinos": (g["n_life"].get("treino", 0), 100),
         "girar": (g["n_life"].get("girar", 0), LIFE_SPINS),
