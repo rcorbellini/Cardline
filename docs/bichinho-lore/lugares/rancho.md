@@ -72,3 +72,6 @@ moradores, a luz de cima e da esquerda.
   sombra de contato e o tamanho pela raridade; a cabana, a casinha, o poço, a caixa de correio, o laguinho e a cerca
   foram refeitos no mesmo padrão; o chão ganhou a trilha de terra e as manchas de luz. Ficaram os lugares de cada coisa,
   as cores principais (o telhado vermelho, o baú, o azul da caixa de correio), os nomes e as chaves.
+- **20/11/2026, v3** (o dono: "ainda continua com aspecto muito geométrico"): o desenho passou a ser esculpido, com
+  volume e luz por pixel, no lugar de retângulos e elipses. A identidade ficou: a clareira de fim de tarde, a cabana, o
+  miolo livre, as âncoras e as chaves. Mudou o jeito de desenhar o chão, a mata e a moldura da frente.

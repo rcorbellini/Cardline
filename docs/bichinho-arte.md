@@ -489,6 +489,13 @@ marcada como **proposta**.
   - **A conferência:** a vitrine do rancho (`--parte rancho`) e a cena com os seis lugares cheios (parada e em quadros),
     a caixa de cada item (nenhum passa de ±15 de largura e 31 de altura, medida em 12 quadros) e a aba no celular. Os
     itens se medem pelo que o painel mostra: o bichinho olha a lista no celular, e é lá que o item tem de se ler.
+  - **A v3, a esculpida** (20/11/2026; o dono: "ainda continua com aspecto muito geométrico"): nada de retângulo nem
+    elipse chapada. O escultor (`petRcSculptor`) junta volumes (a bola de borda ondulada, o tubo, a caixa de quina gasta, as
+    folhas em cachos) num mapa de peça e de luz, e a luz de cada pixel vem da inclinação dele (de cima, da esquerda e de
+    frente). O material dá a textura (o veio, o fio da palha, o tijolo, a pedra), o contorno é seletivo e as rampas têm 6
+    tons. O parado é esculpido uma vez (`petRcSprite`, em cache) e o que mexe vai por cima. O chão (`petRcGround`: grama em
+    manchas de ruído suave, tufos em cachos, terreiro e trilha de beira viva), a mata do fundo (`petRcBackdrop`) e a
+    moldura da frente (`petRcFront`) seguem a mesma regra, e as rampas novas são `PET_RC_GRASS` e `PET_RC_HOLE`.
   - **O que fica para depois:** as coisas de uso geral do cenário (a árvore, o arbusto, o cogumelo, as flores, o feno)
     seguem no desenho de antes, porque servem a outros lugares; a janela da cabana não acende de noite; e os itens não
     têm a sombra comprida do fim de tarde.
