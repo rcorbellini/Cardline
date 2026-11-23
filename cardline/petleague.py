@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta
 
 from . import auth, feed, pet, petgear
 
-WIN, LOSS, HELD, ROUND = 3, 1, 1, 1
+WIN, LOSS, HELD = 3, 1, 1
 CAP = 15  # os pontos do dia que pagam
 FULL = 10  # o dia cheio
 PER_POINT = {"coins": 20, "po": 1}  # o prêmio de cada ponto

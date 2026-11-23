@@ -215,28 +215,10 @@ def gear_report(con: sqlite3.Connection, n: int) -> None:
 
 
 # a arena contínua (a ideia do dono, 23/11/2026: "matou um é ponto, ajudou é ponto, tava no time de quem matou é ponto,
-# foi o último a ficar vivo mais ponto"): os pesos de cada ação, medidos nas rodadas de hoje (sem a volta de quem cai)
-POINTS = {"abate": 3, "ajuda": 2, "time": 1, "ultimo": 3}
-HELP_WINDOW = 10.0  # quem bateu no que caiu nos últimos tantos segundos ajudou
-
-
-def score(replay: dict, side: list[int], champ: int) -> list[Counter]:
-    """As ações de cada um numa luta: quem derrubou (o último golpe antes da queda), quem ajudou (bateu nele na janela), quem
-    estava na aliança de quem derrubou, e o último em pé."""
-    out = [Counter() for _ in side]
-    for t, down in replay["downs"]:
-        hits = [s for s in replay["shots"] if s[2] == down and s[1] >= 0 and s[1] != down and s[3] > 0 and s[0] <= t]
-        if not hits:
-            continue
-        killer = hits[-1][1]
-        out[killer]["abate"] += 1
-        for who in {s[1] for s in hits if s[0] >= t - HELP_WINDOW and s[1] != killer}:
-            out[who]["ajuda"] += 1
-        for j, sd in enumerate(side):
-            if j not in (killer, down) and sd == side[killer] and side.count(sd) > 1:
-                out[j]["time"] += 1
-    out[champ]["ultimo"] += 1
-    return out
+# foi o último a ficar vivo mais ponto"): os pesos e a conta são os do jogo (`petarena.POINTS`, `petarena.score`), e o
+# ciclo é o de `pet._round` (a volta em `pet.RESPAWN` segundos até a areia fechar)
+POINTS = petarena.POINTS
+HELP_WINDOW = petarena.HELP
 
 
 def points_report(con: sqlite3.Connection, n: int) -> None:
@@ -257,7 +239,8 @@ def points_report(con: sqlite3.Connection, n: int) -> None:
               "os moradores vestidos (um por conta)": [(u, "morador", dressed[u]) for u in sorted(dressed)],
               "um por conta: os ativos 37 e 20, os moradores vestidos 1 e 5": [(37, "ativo", actives[37]), (20, "ativo", actives[20]),
                                                                               (1, "morador", dressed[1]), (5, "morador", dressed[5])]}
-    print(f"\nOs pontos da arena contínua por ação ({n} lutas por cenário; pesos {POINTS}; a ajuda: {HELP_WINDOW:.0f} s):")
+    print(f"\nOs pontos da arena contínua por ciclo ({n} ciclos de {pet.ROUND_EVERY} s por cenário, a volta em {pet.RESPAWN:.0f} s;"
+          f" pesos {POINTS}; a ajuda: {HELP_WINDOW:.0f} s; um ponto da liga a cada {pet.ARENA_PER_POINT}, até {pet.ARENA_SCORE_MAX}):")
     for label, group in scenes.items():
         if any(p is None for _, _, p in group):
             continue
@@ -265,16 +248,17 @@ def points_report(con: sqlite3.Connection, n: int) -> None:
         for k in range(n):
             fs = [petarena.fighter(r, json.loads(json.dumps(st)), items, now) for _, _, (r, st, items) in group]
             side = petarena.pacts(fs, 20_000 + k, None)
-            winners, replay = petarena.brawl(fs, side, now, 20_000 + k, last=True, hunt=False)
-            for i, c in enumerate(score(replay, side, winners[0])):
-                total[i] += c
+            winners, replay = petarena.brawl(fs, side, now, 20_000 + k, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+            for i, c in enumerate(petarena.score(replay, side, winners[0])):
+                total[i] += Counter({a: v for a, v in c.items() if a != "pontos"})
         pts = [sum(POINTS[a] * v for a, v in c.items()) for c in total]
         print(f"  {label}:")
         for i, (u, kind, (r, st, _)) in enumerate(group):
             c = total[i]
             print(f"    conta {u:>3} {kind:<8} {r['name']:<10} nível {pet.level_of(st['xp']):>3}  abates {c['abate'] / n:>4.2f}"
                   f"  ajudas {c['ajuda'] / n:>4.2f}  time {c['time'] / n:>4.2f}  último {c['ultimo'] / n:>4.2f}"
-                  f"  pontos por luta {pts[i] / n:>5.2f}  ({pts[i] / max(1, sum(pts)):.0%})")
+                  f"  pontos por ciclo {pts[i] / n:>5.2f}  ({pts[i] / max(1, sum(pts)):.0%})"
+                  f"  ciclos para os {pet.ARENA_SCORE_MAX} pontos da liga: {pet.ARENA_SCORE_MAX * pet.ARENA_PER_POINT / max(.01, pts[i] / n):.0f}")
 
 
 def main() -> None:

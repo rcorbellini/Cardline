@@ -720,3 +720,28 @@ placar por ponto) se fecham com `scripts/bichinho_arena.py --pontos`, já com a 
 (`pet_mats`, `liga_dias`), que nunca zera; a pedra a cada 3 dias cheios e o néctar a cada 10. O prêmio chega no dia
 seguinte, uma vez por dia da conta (`liga_dia`, o último dia pago), mesmo trocando de bichinho. A tabela é a de hoje,
 sem divisões. O esquema do banco não mudou.
+
+### Etapa 3: a arena contínua
+
+- **O ciclo:** a cada 3 minutos; quem cai volta em 10 segundos, inteiro; nos últimos 20 segundos a areia fecha e ninguém
+  volta; o último em pé leva o bônus. Cada ciclo começa com todos vivos e a vida cheia.
+- **Os pontos por ciclo** (abate 3, ajuda 2, time 1, último 3), medidos com a volta (`scripts/bichinho_arena.py --pontos`,
+  30 ciclos por cenário):
+
+  | Cenário | Pontos por ciclo | Parte do placar |
+  |---|---|---|
+  | Os 4 ativos: o 37, o 1, o 20 e o 5 | 83, 48, 39, 21 | 43%, 25%, 20%, 11% |
+  | Um por conta: os ativos 37 e 20, os moradores vestidos 1 e 5 | 94, 26, 17, 25 | 58%, 16%, 10%, 16% |
+  | Só os moradores vestidos: o de nível 125, o 23 e o 20 | 51, 6, 3 | 85%, 10%, 5% |
+
+  Com a volta, o fraco pontua pela ajuda e pelo time (o ativo da conta 5 faz 11% do placar; nos títulos, fazia 3%). Entre
+  os moradores, o nível ainda decide, e a presença é o que garante o ponto do fraco.
+- **Na liga do dia:** um ponto a cada 300 do placar, até 4 (o forte chega em uns 13 ciclos, o do meio em uns 60), mais 1
+  pela presença (20 ciclos). No máximo 5 dos 15 do dia: a Arena ajuda a fechar o dia cheio, mas sozinha não fecha.
+- **O morador na Arena:** um lutador por conta (o ativo ou um morador, com os itens que veste); o ofício para enquanto ele
+  luta; na Arena, ele não viaja; o ativo que vai à Arena traz o morador de volta.
+- **Na página:** o ciclo de agora toca no cartão da Arena, como a defesa toca a rodada dela, e embaixo fica o placar do dia.
+- **O servidor:** um ciclo de 4 lutadores leva uns 0,3 s para simular (uns 7 s por hora por grupo). Os dois ciclos mais
+  novos guardam a reprise (uns 25 KB cada); os outros, só o placar, por 8 dias. O esquema do banco não mudou.
+- **Conferir em 30/11:** quantas contas deixam alguém na Arena, os pontos de cada uma na liga e se o fraco chega à presença
+  (`scripts/bichinho_arena.py`).

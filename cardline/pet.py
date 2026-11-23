@@ -44,7 +44,7 @@ import sqlite3
 import time
 import zlib
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
@@ -414,8 +414,8 @@ PLACES = {
     "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá mel."},
     "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá amoras."},
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá castanhas."},
-    "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem está aqui acordado entra numa rodada a cada meia hora, todos contra "
-                                        "todos até sobrar um, o campeão da arena. As alianças mudam a cada rodada, e quem desafia também luta aqui."},
+    "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem está aqui luta sem parar, um ciclo a cada 3 minutos. Quem cai volta, e "
+                                        "o último em pé quando a areia fecha leva o bônus. Um morador do rancho pode lutar no lugar do seu, e quem desafia também luta aqui."},
     "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
                                         "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
 }
@@ -1551,6 +1551,8 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
         raise ValueError("As expedições agora são dos moradores do rancho: escolha quem vai.") from None
     if not any(r["id"] == target for r in petranch.residents(con, row["user_id"])):
         raise LookupError("Esse monstrinho não mora no rancho. Ponha ele para morar lá para mandá-lo numa expedição.")
+    if json.loads(next(r for r in petranch.residents(con, row["user_id"]) if r["id"] == target)["state"]).get("arena_post"):
+        raise ValueError("Esse morador está na Arena. Traga ele de volta para mandá-lo numa expedição.")
     for r in travelers(con, row["user_id"]):
         trip = json.loads(r["state"])["trip"]
         if r["id"] == target:
@@ -1609,7 +1611,7 @@ def _travelers_view(con: sqlite3.Connection, user_id: int, now: float) -> list[d
     out = []
     for r in petranch.residents(con, user_id):
         st = json.loads(r["state"])
-        if st.get("trip"):
+        if st.get("trip") or st.get("arena_post"):
             continue
         worn = petgear.worn(con, r["id"])
         lengths = {k: trip_length(r, st, k) for k in TRIPS}
@@ -2274,6 +2276,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
         state = _stored(row, now)
         _thaw(state, now - state.get("frozen_at", now))
         state.pop("job", None)  # quem morava no rancho volta a ser o ativo
+        state.pop("arena_post", None)
         state["place"], state["stay"] = "rancho", {"at": now, "finds": 0}
         state["home"] = petranch.placed(con, user_id)
         purse_take(con, user_id, state)
@@ -3080,10 +3083,18 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?"
                                                                " AND json_extract(log, '$.revenge') IS NOT 1 AND json_extract(log, '$.round') IS NOT 1",
                                                                (owner_id, _day(now))).fetchone()[0])
-        last_round = state.get("arena") or {}
+        posted = next((r for r in petranch.residents(con, owner_id) if json.loads(r["state"]).get("arena_post")), None)
+        fighter_state = json.loads(posted["state"]) if posted else state
+        last_round = fighter_state.get("arena") or {}
+        here = place == ARENA or posted is not None
         pet["arena_round"] = ({"battle": last_round["battle"], "champ": last_round["champ"], "at": _iso(last_round["at"]),
                                "next": _iso(last_round["at"] + ROUND_EVERY), "every": ROUND_EVERY // 60}
-                              if place == ARENA and last_round.get("battle") else {"every": ROUND_EVERY // 60} if place == ARENA else None)
+                              if here and last_round.get("battle") else {"every": ROUND_EVERY // 60} if here else None)
+        pet["arena_board"] = arena_board(con, owner_id, now) | {
+            "fighter": ({"id": posted["id"], "name": posted["name"], "resident": True} if posted
+                        else {"id": row["id"], "name": row["name"], "resident": False} if place == ARENA else None),
+            "residents": [{"id": r["id"], "name": r["name"], "gear": len(petgear.worn(con, r["id"])), "away": bool(json.loads(r["state"]).get("trip"))}
+                          for r in petranch.residents(con, owner_id)]}
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
         out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
@@ -3663,6 +3674,21 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _event(con, row, "trip", out["text"], now)
             _save(con, row, state, now)
         return out
+    if action == "arena_morador":  # pôr um morador na Arena ou trazê-lo de volta ("ir:12", "voltar:12")
+        verb, _, pid = (arg or "").partition(":")
+        try:
+            target = int(pid)
+        except ValueError:
+            raise ValueError("Escolha um morador do rancho.") from None
+        with con:
+            petranch.work(con, row, state, now)  # o ofício até agora fica pago
+            out.update(pose="happy", text=arena_post(con, user_id, "ir" if verb == "ir" else "voltar", target, now))
+            _save(con, row, state, now)
+        if verb == "ir":
+            fought = arena_round(con, now)
+            if fought:
+                out["round"] = fought[-1]
+        return out
     if action == "morador":  # pôr um da reserva para morar no rancho, ou tirá-lo (longe ou dormindo também)
         verb, _, pid = (arg or "").partition(":")
         try:
@@ -3856,6 +3882,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
     if action == "ir" and state["place"] == ARENA:  # chegou na arena: se já tem com quem lutar, a rodada sai agora
+        with con:  # um lutador por conta: o morador que estava lá volta para o rancho
+            for r in petranch.residents(con, user_id):
+                if json.loads(r["state"]).get("arena_post"):
+                    arena_post(con, user_id, "voltar", r["id"], now)
         fought = arena_round(con, now)
         if fought:
             out["round"] = fought[-1]
@@ -4477,97 +4507,196 @@ def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int],
 # na mesma proporção, para a arena não reescrever a personalidade em poucas horas; as rodadas sem título pago, de mais de um dia,
 # saem do banco.)
 
-ROUND_EVERY = 3 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos
+ROUND_EVERY = 3 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos (o ciclo da arena contínua)
 ROUND_LEARN = .03  # o que a rede aprende por rodada (era .3 a cada 30 min: o mesmo por hora)
-ROUND_KEEP = DAY  # as rodadas sem título pago ficam por tanto tempo para a reprise
+ROUND_KEEP = 8 * DAY  # o placar de cada ciclo fica por tanto tempo (a liga paga até 7 dias para trás)
+ROUND_REPLAYS = 2  # os ciclos mais novos de cada grupo guardam a reprise inteira (o de agora e o de antes)
 ROUND_MIN_HEALTH = 30  # doente demais não entra (a mesma régua do desafio)
+# a arena contínua (23/11/2026, a sugestão #11 da caixa e a ideia do dono: "matou um é ponto, ajudou é ponto, tava no time
+# de quem matou é ponto, foi o último a ficar vivo mais ponto, e a batalha fica contínua: morre, dá um tempo de respawn e
+# volta"; e "importante no retorno voltar com todos vivos"). A rodada virou um ciclo de `ROUND_EVERY`: quem cai volta em
+# `RESPAWN` segundos, com a vida cheia; nos últimos `petarena.CLOSE` segundos a areia fecha, ninguém volta, e o último em pé
+# leva o bônus. Cada ciclo começa com todos vivos e inteiros. Os pontos (`petarena.score`) somam no placar do dia, que não dá
+# prêmio por posição: na liga do dia, a Arena vale um ponto a cada `ARENA_PER_POINT` do placar, até `ARENA_SCORE_MAX`, mais
+# a presença (`ARENA_PRESENCE` ciclos lutados no dia). Cada conta põe um lutador na Arena: o ativo ou um morador do rancho,
+# com os itens que veste (o morador deixa o ofício enquanto está lá). A rodada pede duas contas
+RESPAWN = 10.0
+ROUND_FIGHT = ROUND_EVERY - petarena.CLOSE  # o tempo com volta; depois, a areia fecha
+ARENA_PER_POINT, ARENA_SCORE_MAX, ARENA_PRESENCE = 300, 4, 20
+ARENA_LEAGUE_MAX = ARENA_SCORE_MAX + 1  # os pontos da Arena que contam na liga do dia
 
 
-ARENA_LEAGUE_MAX = 1  # os pontos da Arena que contam na liga do dia (o primeiro título do dia)
+def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict]:
+    """O placar da Arena de cada conta entre `start` e `end`: os pontos, os ciclos lutados e cada ação."""
+    out: dict[int, dict] = {}
+    for r in con.execute("SELECT json_extract(log, '$.scores') AS sc FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1",
+                         (_iso(start), _iso(end))):
+        for uid, c in json.loads(r["sc"] or "{}").items():
+            acc = out.setdefault(int(uid), {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)})
+            acc["ciclos"] += 1
+            for k, v in c.items():
+                acc[k] = acc.get(k, 0) + v
+    return out
 
 
 def arena_points(con: sqlite3.Connection, start: float, end: float) -> dict[int, int]:
-    """Os pontos da Arena de cada conta entre `start` e `end`, para a liga (`petleague.points`): o primeiro título do dia."""
-    out: dict[int, int] = {}
-    for r in con.execute("SELECT a_user FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.round') = 1"
-                         " AND json_extract(log, '$.paid') = 1", (_iso(start), _iso(end))):
-        out[r["a_user"]] = min(ARENA_LEAGUE_MAX, out.get(r["a_user"], 0) + 1)
-    return out
+    """Os pontos da Arena de cada conta para a liga (`petleague.points`): um a cada `ARENA_PER_POINT` do placar, até
+    `ARENA_SCORE_MAX`, mais um pela presença (`ARENA_PRESENCE` ciclos lutados)."""
+    return {uid: min(ARENA_SCORE_MAX, t["pontos"] // ARENA_PER_POINT) + (t["ciclos"] >= ARENA_PRESENCE)
+            for uid, t in arena_tally(con, start, end).items()}
 
 
 def _round_ready(st: dict, now: float) -> bool:
     return not st["dead"] and not asleep(st, now) and not st.get("trip") and st["health"] >= ROUND_MIN_HEALTH
 
 
-def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
-    """As rodadas da arena que estão na hora: junta quem está acordado lá em grupos de contas que se veem (as duas
-    pessoas precisam poder ver uma à outra, como no feed), até `petarena.MAX`, e cada grupo com dois ou mais luta se
-    ninguém dele lutou uma rodada há menos de `ROUND_EVERY`. Devolve as lutas novas."""
-    now = _ts(now)
-    here = []
+def arena_people(con: sqlite3.Connection, now: float) -> list[tuple[sqlite3.Row, dict, bool]]:
+    """Quem está na Arena pronto para o ciclo: os ativos acordados e os moradores postos lá (`arena_post`), um por conta.
+    O terceiro campo diz se é morador."""
+    out, seen = [], set()
     for row in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? ORDER BY id", (ARENA,)).fetchall():
         st = _open(row, now)
-        if _round_ready(st, now):
-            here.append((row, st))
+        if _round_ready(st, now) and row["user_id"] not in seen:
+            out.append((row, st, False))
+            seen.add(row["user_id"])
+    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.arena_post') IS NOT NULL"
+                           " ORDER BY id").fetchall():
+        st = _stored(row, now)
+        if row["user_id"] not in seen and not st.get("trip") and st.get("health", 100) >= ROUND_MIN_HEALTH:
+            out.append((row, st, True))
+            seen.add(row["user_id"])
+    return out
+
+
+def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
+    """Os ciclos da arena que estão na hora: junta quem está na Arena em grupos de contas que se veem (as duas pessoas
+    precisam poder ver uma à outra, como no feed), até `petarena.MAX`, e cada grupo com duas contas ou mais luta se ninguém
+    dele lutou um ciclo há menos de `ROUND_EVERY`. Devolve as lutas novas."""
+    now = _ts(now)
+    here = arena_people(con, now)
     if len(here) < 2:
         return []
     seen: dict[int, set[int]] = {}
-    for row, _ in here:
+    for row, _, _ in here:
         if row["user_id"] not in seen:
             u = auth.get_user(con, row["user_id"])
             seen[row["user_id"]] = feed.visible(con, u) if u else set()
-    groups: list[list[tuple[sqlite3.Row, dict]]] = []
-    for row, st in here:  # cada um entra no primeiro grupo em que todos se veem
-        uid = row["user_id"]
+    groups: list[list[tuple[sqlite3.Row, dict, bool]]] = []
+    for person in here:  # cada um entra no primeiro grupo em que todos se veem
+        uid = person[0]["user_id"]
         home = next((g for g in groups if len(g) < petarena.MAX
-                     and all(uid in seen[r["user_id"]] and r["user_id"] in seen[uid] for r, _ in g)), None)
+                     and all(uid in seen[r["user_id"]] and r["user_id"] in seen[uid] for r, _, _ in g)), None)
         if home is None:
-            groups.append([(row, st)])
+            groups.append([person])
         else:
-            home.append((row, st))
+            home.append(person)
     out = []
     for group in groups:
-        if len(group) >= 2 and max((st.get("arena") or {}).get("at", 0.0) for _, st in group) <= now - ROUND_EVERY:
+        if len({r["user_id"] for r, _, _ in group}) >= 2 and max((st.get("arena") or {}).get("at", 0.0) for _, st, _ in group) <= now - ROUND_EVERY:
             out.append(_round(con, group, now))
     return out
 
 
-def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict]], now: float) -> int:
-    """Uma rodada: a luta, o campeão, o que cada um aprende e o diário."""
-    fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
+def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]], now: float) -> int:
+    """Um ciclo: a luta com volta, o placar de cada um, o último em pé, o que cada um aprende e o diário."""
+    fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st, _ in people]
     salt = con.execute("SELECT COALESCE(MAX(id), 0) FROM pet_battles").fetchone()[0]  # o máximo, não a conta: apagar rodadas velhas não repete a sorte
     side = petarena.pacts(fighters, salt, None)
-    stages = [stage_of(st["xp"])[0] for _, st in people]
-    winners, replay = petarena.brawl(fighters, side, now, salt, last=True, hunt=False)
+    stages = [stage_of(st["xp"])[0] for _, st, _ in people]
+    winners, replay = petarena.brawl(fighters, side, now, salt, limit=ROUND_FIGHT, last=True, hunt=False, respawn=RESPAWN)
     champ = winners[0]
+    acts = petarena.score(replay, side, champ)
     fell = sorted(replay["downs"], key=lambda d: -d[0])  # o vice: o último a cair
     second = next((d[1] for d in fell if d[1] != champ), next(i for i in range(len(people)) if i != champ))
     day = _day(now)
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
-    (crow, cst), (srow, _) = people[champ], people[second]
-    first = (cst.get("arena") or {}).get("day") != day  # o primeiro título do dia
+    (crow, cst, _), (srow, _, _) = people[champ], people[second]
+    first = (cst.get("arena") or {}).get("day") != day  # o primeiro título do dia: o troféu
+    scores = {str(r["user_id"]): {k: v for k, v in acts[i].items() if v} for i, (r, _, _) in enumerate(people)}
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), crow["id"], srow["id"], crow["user_id"], srow["user_id"], "r",
                            json.dumps({"fighters": _snaps(fighters, stages, side), "place": ARENA, "replay": replay, "winners": [champ],
-                                       "users": sorted({r["user_id"] for r, _ in people}), "round": 1, "paid": first})))
+                                       "users": sorted({r["user_id"] for r, _, _ in people}), "round": 1, "cycle": 1, "paid": first,
+                                       "scores": scores})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _after_fight(con, fighters, side, link, now)
-        for i, (_, st) in enumerate(people):
-            st["arena"] = {"at": now, "battle": cur.lastrowid, "champ": i == champ, "day": (st.get("arena") or {}).get("day")}
+        for i, (r, st, _) in enumerate(people):
+            st["arena"] = {"at": now, "battle": cur.lastrowid, "champ": i == champ, "day": (st.get("arena") or {}).get("day"),
+                           "points": acts[i]["pontos"]}
         cst["arena"]["day"] = day
-        cst["joy"] = _clamp(cst["joy"] + 3)
+        cst["joy"] = _clamp(cst.get("joy", 50) + 3)
         if first:
-            cst["trophies"] += 1
-            others = _names([r["name"] for j, (r, _) in enumerate(people) if j != champ])
-            _event(con, crow, "battle", f"{crow['name']} venceu a rodada da arena contra {others}: é o campeão da arena.", now,
+            cst["trophies"] = cst.get("trophies", 0) + 1
+            others = _names([r["name"] for j, (r, _, _) in enumerate(people) if j != champ])
+            _event(con, crow, "battle", f"{crow['name']} foi o último em pé na arena contra {others}: é o campeão da arena.", now,
                    f"campeao:{day}", link=link)
-        for r, st in people:
-            _save(con, r, st, now)
-        con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1 AND json_extract(log, '$.paid') IS NOT 1",
-                    (_iso(now - ROUND_KEEP),))
+        for r, st, resident in people:
+            if resident:  # o morador não anda pelo `_save` (o lugar dele é o rancho)
+                con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
+            else:
+                _save(con, r, st, now)
+        old = [x["id"] for x in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.paid') IS NOT 1"
+                                            " AND json_extract(log, '$.replay') IS NOT NULL AND id < ? ORDER BY id DESC", (cur.lastrowid,))][ROUND_REPLAYS - 1:]
+        if old:  # a reprise dos ciclos velhos sai; o placar fica (a liga do dia lê)
+            con.execute(f"UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE id IN ({','.join('?' * len(old))})", old)
+        con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1", (_iso(now - ROUND_KEEP),))
     return cur.lastrowid
+
+
+def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
+    """O placar do dia da Arena entre quem a conta vê (sem prêmio por posição), o da conta, os pontos que ele vale na liga
+    de hoje e as regras do ciclo."""
+    start, end = day_bounds(now)
+    tally = arena_tally(con, start, end)
+    u = auth.get_user(con, user_id)
+    seen = (feed.visible(con, u) if u else set()) | {user_id}
+    people: dict = {}
+    names = {r["user_id"]: r["name"] for r in con.execute(f"SELECT user_id, name FROM pets WHERE {LIVE}")}
+    rows = [{"owner": feed._person(con, uid, people), "pet": names.get(uid), "me": uid == user_id, **t}
+            for uid, t in sorted(tally.items(), key=lambda kv: (-kv[1]["pontos"], kv[0])) if uid in seen][:20]
+    mine = tally.get(user_id, {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)})
+    return {"table": rows, "mine": mine, "league": arena_points(con, start, end).get(user_id, 0),
+            "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY,
+                      "per_point": ARENA_PER_POINT, "score_max": ARENA_SCORE_MAX, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX}}
+
+
+def day_bounds(now: float) -> tuple[float, float]:
+    """A meia-noite de hoje e a de amanhã (o dia do placar e da liga)."""
+    start = datetime.combine(datetime.fromtimestamp(now).date(), datetime.min.time())
+    return start.timestamp(), (start + timedelta(days=1)).timestamp()
+
+
+def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, now: float) -> str:
+    """Pôr um morador do rancho na Arena (no lugar do ativo, que continua defendendo) ou trazê-lo de volta. Um lutador por
+    conta: o ativo que já está na Arena volta para o rancho. Enquanto ele está lá, o ofício para."""
+    row = next((r for r in petranch.residents(con, user_id) if r["id"] == pet_id), None)
+    if row is None:
+        raise LookupError("Esse monstrinho não mora no rancho. Ponha ele para morar lá para mandá-lo à Arena.")
+    st = json.loads(row["state"])
+    if verb == "ir":
+        if st.get("trip"):
+            raise ValueError(away_text(row["name"], st["trip"]))
+        if st.get("arena_post"):
+            raise ValueError(f"{row['name']} já está na Arena.")
+        for other in petranch.residents(con, user_id):
+            if other["id"] != pet_id and json.loads(other["state"]).get("arena_post"):
+                raise ValueError(f"{other['name']} já está na Arena: um lutador por conta. Traga ele de volta antes.")
+        me = active(con, user_id)
+        if me is not None and me["place"] == ARENA:
+            raise ValueError(f"{me['name']} já está na Arena: um lutador por conta. Leve ele para outro lugar antes.")
+        st["arena_post"] = {"since": now}
+        text = f"{row['name']} foi para a Arena lutar os ciclos, com o que veste. O ofício dele para enquanto ele está lá."
+    else:
+        if not st.pop("arena_post", None):
+            raise ValueError(f"{row['name']} não está na Arena.")
+        if st.get("job"):
+            st["job"]["at"] = max(st["job"].get("at", 0), now)  # o tempo na Arena não conta no ofício
+        text = f"{row['name']} voltou da Arena para o rancho."
+    con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), row["id"]))
+    _event(con, row, "stash", text, now)
+    return text
 
 
 def _rivalry(winner: sqlite3.Row, won_state: dict, loser: sqlite3.Row, lost_state: dict) -> str | None:
@@ -4589,6 +4718,8 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
     data = json.loads(row["log"]) if row else {}
     if row is None or user.id not in {row["a_user"], row["b_user"], *data.get("users", [])}:
         raise LookupError("Essa luta não existe.")
+    if data.get("cycle") and "fighters" not in data:
+        raise LookupError("A reprise desse ciclo da Arena já saiu: só os dois mais novos ficam guardados.")
     people: dict = {}
     poses = ("idle", "walk", "attack", "guard", "hurt", "happy", "sad")
     if "fighters" in data:  # a luta da arena: todos os que entraram
@@ -4602,7 +4733,8 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
         mine = next((i for i, f in enumerate(data["fighters"]) if f["owner"] and f["owner"].get("id") == user.id), 0)
         out = {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
                "fighters": data["fighters"], "winners": data["winners"], "why": data.get("why"), "revenge": bool(data.get("revenge")),
-               "round": bool(data.get("round"))}
+               "round": bool(data.get("round")), "cycle": bool(data.get("cycle")), "scores": data.get("scores"),
+               "live": {"start": row["at"], "every": ROUND_EVERY} if data.get("cycle") else None}
         if "replay" in data:  # a luta em tempo real (desde 16/11/2026)
             return out | {"replay": data["replay"]}
         return out | {"turns": data["turns"]}  # a de antes, por vezes

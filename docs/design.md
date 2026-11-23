@@ -1759,6 +1759,12 @@ no painel da fala.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
+- **A Arena contínua no cartão do lugar** (23/11/2026, a sugestão #11 da caixa): o ciclo de agora toca dentro do cartão da
+  Arena (`petArenaBoardHtml`, `#pet-arenalive`), com o mesmo desenho da reprise (`openArena(f, { host, at })`), sem o
+  diálogo e sem os botões, a partir do segundo em que o ciclo está; no fim, a página busca o próximo. Embaixo, o placar do
+  dia na mesma lista da liga (`.petleague`), sem prêmio por posição. O cartão não abre outro vidro: a reprise é um
+  `editcard` sem preenchimento (`.petarenalivebox`). Conferido em 390, 320 e 1200 px, nos dois temas, sem rolagem lateral.
+
 As regras da arte (as medidas, as paletas, a luz, a animação, os efeitos e o checklist) ficam em `docs/bichinho-arte.md`;
 aqui fica a história de cada tela.
 

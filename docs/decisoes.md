@@ -2953,3 +2953,24 @@ players." A análise e a tabela de antes e depois estão em `docs/bichinho-suges
 - **Sem divisões e sem prêmio por posição:** a tabela mostra os pontos de hoje entre quem se vê.
 - **A troca:** a liga semanal pagaria pela primeira vez na semana de 23/11, e não pagou nada. A diária paga desde 23/11
   (`START`), e a semana guardada no bichinho (`state["league"]`) sai sem pagar.
+
+## A Arena contínua, com o morador e o placar do dia (23/11/2026, a sugestão #11 da caixa)
+
+O dono: "matou um é ponto, ajudou é ponto, tava no time de quem matou é ponto (não a mesma quantia, precisa ser
+dimensionado), foi o último a ficar vivo mais ponto, e a batalha fica contínua: morre, dá um tempo de respawn e volta"; e
+"importante no retorno voltar com todos vivos". A análise está em `docs/bichinho-sugestoes/11-arena.md` (a terceira e a
+quarta rodadas).
+
+- **O ciclo** (`pet._round`, `petarena.brawl` com `respawn`): a cada 3 minutos, quem está na Arena luta um ciclo. Quem cai
+  volta em 10 segundos (`pet.RESPAWN`), inteiro, num ponto sorteado; nos últimos 20 segundos a areia fecha, ninguém volta,
+  e o último em pé leva o bônus. Cada ciclo começa com todos vivos e a vida cheia. A rodada pede duas contas.
+- **Os pontos** (`petarena.POINTS`, `petarena.score`): derrubar 3, ajudar (ter batido em quem caiu nos 10 s antes) 2,
+  estar na aliança de quem derrubou 1, o último em pé 3. Medido com os bichinhos de 23/11 (`scripts/bichinho_arena.py
+  --pontos`): de 3 a 94 pontos por ciclo; entre os ativos, o mais fraco faz 11% do placar (antes, 3% dos títulos).
+- **O placar do dia** fica no cartão da Arena, sem prêmio por posição. Na liga do dia, a Arena vale um ponto a cada 300 do
+  placar, até 4 (o forte chega em uns 40 minutos, o do meio em umas 3 horas), mais 1 pela presença (20 ciclos lutados).
+- **O morador na Arena** (`pet.arena_post`): um lutador por conta, o ativo ou um morador, com os itens que veste. O
+  morador deixa o ofício enquanto luta e não viaja; o ativo que vai à Arena traz o morador de volta.
+- **Na página:** o ciclo de agora toca no cartão da Arena, do segundo em que está, como a defesa; no fim, busca o próximo.
+- **O banco:** os dois ciclos mais novos guardam a reprise (25 KB cada); os outros guardam só o placar, por 8 dias, para a
+  liga. Uma luta de 3 minutos leva uns 0,3 s para simular: uns 7 s de processador por hora por grupo.
