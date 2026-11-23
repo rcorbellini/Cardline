@@ -144,8 +144,11 @@ RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
 # ativo), a experiência (para o morador), a comida, a chance da comida rara, do visual que não se vende, da cápsula e, só
 # na Ilha, do cristal de memória e do ovo selvagem
 TRIPS = {
-    "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (8, 16), "xp": 12, "rare": .15, "look": 0.0,
-               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida e, às vezes, a comida rara."},
+    # a Trilha traz moedas de verdade (23/11/2026, o dono: "ele não tá sobrando"): a conta que mais joga gasta tudo na
+    # máquina do rancho (`petranch.PRICE`, 2.000 o giro). 600 a 1.000 por viagem é meio giro; três por dia, uns 10% do que
+    # ela ganha
+    "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .15, "look": 0.0,
+               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara."},
     "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 30,
                "food": ("amora", "castanha", "mel"), "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende."},
     "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .5, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,
@@ -1538,6 +1541,8 @@ def trip_gives(key: str) -> list[dict]:
     morador de uma estrela, sem personalidade forte)."""
     t = TRIPS[key]
     out = [{"kind": "xp", "label": f"{t['xp']} de experiência para ele", "chance": 1.0}, {"kind": "comida", "label": "comida", "chance": 1.0}]
+    if t["coins"][0] >= 100:  # as moedas só entram no cartão onde pesam (na Trilha)
+        out.append({"kind": "moedas", "label": f"{t['coins'][0]} a {t['coins'][1]} moedas", "chance": 1.0})
     if t.get("po"):
         out.append({"kind": "po", "label": f"{t['po']} de pó de forja", "chance": 1.0})
     for kind, field, label in (("rara", "rare", "a comida rara"), ("capsula", "capsule", "uma cápsula"), ("visual", "look", "o visual que não se vende"),

@@ -231,3 +231,10 @@ continua mandando a Ilha, e os outros moradores ficam parados. Não recomendo.
 > Vamos fazer! Nas Ruínas e na Ilha, o morador vai encontrar um guardião. Quanto mais forte ele for, e com o elemento
 > certo, mais rápido passa e mais salas sobram no fim da viagem, que é onde ficam as coisas raras. Ninguém se machuca: o
 > pior é voltar antes. A Trilha continua tranquila. Obrigado pela ideia!
+
+## Depois: as moedas da Trilha (23/11/2026, o dono)
+
+O dono: "Pode por ouro como recompensa da trilha de 2h ele não tá sobrando não, só olha a conta do admin". A análise
+tinha olhado o saldo, e o saldo da conta 1 estava baixo porque ela gasta tudo na máquina do rancho: entram de 7 mil a 32
+mil moedas por dia, e cada giro custa 2.000. A Trilha passou a trazer de 600 a 1.000 moedas por viagem (meio giro). O
+número e a conta estão em `docs/decisoes.md`, na seção "Uma expedição por destino e o guardião".

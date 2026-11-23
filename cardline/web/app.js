@@ -12013,7 +12013,7 @@ const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorm
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
   comida: ['Comida', () => petFoodImg('castanha')], rara: ['Rara', () => petFoodImg('fruta_estrela')], capsula: ['Cápsula', () => petTripFindImg({ kind: 'capsula' })],
   visual: ['Visual', () => petTripFindImg({ kind: 'visual', key: 'explorador' })], cristal: ['Cristal', () => petTripFindImg({ kind: 'cristal' })],
-  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petTripFindImg({ kind: 'po' })] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
+  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petTripFindImg({ kind: 'po' })], moedas: ['Moedas', () => petIcon('moeda')] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
 const petTripOften = ch => ch >= .95 ? '' : ch >= .4 ? 'muitas vezes' : ch >= .12 ? 'às vezes' : ch >= .03 ? 'com sorte' : 'muito raro';  // a chance em palavras, sem o número cru
 const petTripHours = h => `${String(Math.round(h * 10) / 10).replace('.', ',')} h`;
 const petTripResident = (p, id) => p.residents?.list?.find(r => r.id === id);

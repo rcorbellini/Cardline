@@ -2709,6 +2709,17 @@ def test_three_residents_travel_at_once_one_per_destination(settings, people, mo
     assert len(pet.travelers(con, boss.id)) == 3
 
 
+def test_the_trail_brings_real_coins_and_the_card_says_so():
+    """A Trilha traz moedas que pesam (23/11/2026, o dono): meio giro da máquina do rancho por viagem, e o cartão conta.
+    O sensível traz menos, como em tudo."""
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    coins = [pet.trip_plan(seed, "trilha", calm, 1, 2, None)["coins"] for seed in range(50)]
+    assert min(coins) >= pet.petranch.PRICE // 4 and max(coins) <= pet.petranch.PRICE
+    assert pet.trip_plan(1, "trilha", calm, 1, 1.2, "sensivel")["coins"] < min(coins)
+    assert [g["kind"] for g in pet.trip_gives("trilha")].count("moedas") == 1
+    assert not any(g["kind"] == "moedas" for k in ("ruinas", "ilha") for g in pet.trip_gives(k))
+
+
 def test_the_guardian_holds_the_resident_and_the_rare_finds_wait_after_him():
     """O guardião (23/11/2026, a sugestão #7 da caixa): nas Ruínas e na Ilha, ele segura o morador por tantas salas quanto o
     dano dele pede, as salas da luta são as do guardião, e as coisas raras ficam depois dele. Quem passa rápido traz mais
