@@ -1542,7 +1542,7 @@ def trip_gives(key: str) -> list[dict]:
     t = TRIPS[key]
     out = [{"kind": "xp", "label": f"{t['xp']} de experiência para ele", "chance": 1.0}, {"kind": "comida", "label": "comida", "chance": 1.0}]
     if t["coins"][0] >= 100:  # as moedas só entram no cartão onde pesam (na Trilha)
-        out.append({"kind": "moedas", "label": f"{t['coins'][0]} a {t['coins'][1]} moedas", "chance": 1.0})
+        out.append({"kind": "moedas", "label": f"{t['coins'][0]:,} a {t['coins'][1]:,} moedas".replace(",", "."), "chance": 1.0})
     if t.get("po"):
         out.append({"kind": "po", "label": f"{t['po']} de pó de forja", "chance": 1.0})
     for kind, field, label in (("rara", "rare", "a comida rara"), ("capsula", "capsule", "uma cápsula"), ("visual", "look", "o visual que não se vende"),
