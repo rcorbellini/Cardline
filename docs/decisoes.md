@@ -2854,3 +2854,21 @@ números, está em `docs/bichinho-sugestoes/1-expedicoes.md`.
 - **Quem estava viajando pela regra de antes** volta normalmente (sem equipamento). Ninguém estava.
 - **Conferir em 27/11:** o uso das expedições, os cristais e os ovos que entraram, com `scripts/bichinho_expedicoes.py`.
 
+
+## Uma expedição por destino e o guardião (23/11/2026, as sugestões #7 e #8 da caixa)
+
+As sugestões #7 ("chefes na expedição que ele precisa solar; as etapas finais com os melhores bônus") e #8 ("mais de
+uma expedição por vez; a de 2 h e a de 4 h trazendo moedas e pó"). A medida: desde 20/11, as 10 voltas foram todas da
+Ilha, e quem ia não importava (uma conta mandava sempre o sensível e deixava em casa o morador nível 125). A análise
+está em `docs/bichinho-sugestoes/7-8-expedicoes.md`. O dono: "Faz as duas junta opção 1".
+
+- **Uma vaga por destino** (`pet._trip_go`): até três moradores viajam juntos, um para cada destino. A Ilha continua uma
+  por vez, então o cristal e o ovo ficam nas doses de 20/11. Mais vagas em qualquer destino abririam duas Ilhas juntas.
+- **O pó das Ruínas** (`TRIPS["ruinas"]["po"]`, 30, e 18 para o sensível): menos por hora que a defesa (7,5 contra uns
+  16). Moedas, não: sobram em três das quatro contas.
+- **O guardião** (`TRIP_GUARD`): o guardião de pedra das Ruínas e o da Ilha medem o morador com o lutador da arena, sem
+  equipamento, e com a roda dos monstrinhos. A luta come salas, e os achados raros ficam nas salas depois dele. Na média,
+  o morador traz o mesmo que antes; o forte ou de elemento bom traz mais, e o fraco, menos. Ninguém se machuca: o pior é
+  voltar antes do fim. A Trilha continua sem perigo.
+- **Conferir em 30/11:** o uso por destino, o pó, os cristais e os ovos, e se a escolha do morador mudou
+  (`scripts/bichinho_expedicoes.py --moradores`).

@@ -1,6 +1,7 @@
 # Sugestões #7 e #8: o chefão na expedição e as viagens juntas (análise, 23/11/2026)
 
-**Status na caixa:** Em análise (23/11/2026). As duas chegaram em 22/11, cada uma com 2 gostei e nenhum não gostei. A
+**Status na caixa:** Vamos fazer (23/11/2026): o dono escolheu a opção 1 ("Faz as duas junta opção 1"), com as
+escolhas recomendadas (a vaga por destino, o pó nas Ruínas, o guardião que não machuca). As duas chegaram em 22/11, cada uma com 2 gostei e nenhum não gostei. A
 análise é uma só porque as duas apontam o mesmo defeito por lados diferentes.
 
 A régua: `uv run python scripts/bichinho_expedicoes.py --moradores` (lê o banco só para ler). Mede as voltas desde a

@@ -2629,7 +2629,7 @@ def _stashed(con, user_id) -> int:
 
 def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people, monkeypatch):
     """As expedições (20/11/2026, a sugestão #1 da caixa e as ideias do dono): quem viaja é um morador do rancho, um por
-    vez, e o ativo fica onde está. O ofício do morador para na viagem, a página só vê as salas que ele já passou, e a
+    destino (23/11/2026, a sugestão #8), e o ativo fica onde está. O ofício do morador para na viagem, a página só vê as salas que ele já passou, e a
     volta entrega o que a viagem decidiu na saída."""
     con, boss, *_ = people
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
@@ -2651,9 +2651,12 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
     # o ativo fica: sem viagem, sem gastar energia, defendendo e treinando
     assert not state_of(con, main).get("trip") and state_of(con, main)["energy"] == WELL["energy"]
     assert petdefense.fighter(row_of(con, main), state_of(con, main), None, T0 + 3, True, "praca")["awake"] is True
-    # uma por vez; e, longe, o morador não sai da reserva, não é solto, não é fundido e não sai do rancho
-    with pytest.raises(ValueError, match="Uma expedição por vez"):
-        pet.act(con, boss.id, "expedicao", f"trilha:{pesca}", now=T0 + 3)
+    # um por destino, e quem já está longe não vai de novo; e, longe, o morador não sai da reserva, não é solto, não é
+    # fundido e não sai do rancho
+    with pytest.raises(ValueError, match="Um morador por destino"):
+        pet.act(con, boss.id, "expedicao", f"ruinas:{pesca}", now=T0 + 3)
+    with pytest.raises(ValueError, match="está na expedição"):
+        pet.act(con, boss.id, "expedicao", f"trilha:{forja}", now=T0 + 3)
     for call in (lambda: pet.swap(con, boss.id, forja, now=T0 + 3), lambda: pet.release(con, boss.id, forja, now=T0 + 3),
                  lambda: petlegacy.fuse(con, boss.id, forja, pesca, "Filho", now=T0 + 3),
                  lambda: pet.act(con, boss.id, "morador", f"tirar:{forja}", now=T0 + 3)):
@@ -2661,28 +2664,46 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
             call()
     # no meio da viagem: as salas que ele já passou (a de agora inclusive), nenhuma depois; em casa, só o outro morador
     view = pet.view(con, boss.id, boss, now=T0 + 2 + 90 * 60)["pet"]
-    ex = view["expedition"]
+    [ex] = view["expeditions"]
     assert ex["pet"]["name"] == "Faísca" and ex["rooms_total"] == 8 and ex["room"] == 3 and len(ex["rooms"]) == 4
-    assert ex["pet"]["sprite"] and view["travelers"] == [] and all(t["gives"] for t in view["trips"])
+    assert ex["pet"]["sprite"] and [t["id"] for t in view["travelers"]] == [pesca] and all(t["gives"] for t in view["trips"])
     assert [r["id"] for r in pet._residents_scene(con, boss.id, T0 + 2 + 90 * 60)] == [pesca]
     assert next(r for r in view["residents"]["list"] if r["id"] == forja)["trip"]["label"] == "Ruínas antigas"
-    # a volta: o que a viagem decidiu na saída chega inteiro, e o ofício não conta as horas longe (a forja não fez pó)
+    # a volta: o que a viagem decidiu na saída chega inteiro (com o pó das Ruínas), e o ofício não conta as horas longe
+    # (a forja não fez pó)
     before, po = state_of(con, main), petgear.mats(con, boss.id).get("po", 0)
     pet.view(con, boss.id, boss, now=T0 + 2 + 4 * HOUR + 1)
     after, back = state_of(con, main), state_of(con, forja)
     assert not back.get("trip") and back["xp"] == trip["xp"] and back["job"]["at"] >= trip["end"]
-    assert after["coins"] == before["coins"] + trip["coins"] and petgear.mats(con, boss.id).get("po", 0) == po
+    dust = next(f["n"] for f in trip["finds"] if f["kind"] == "po")
+    assert dust == pet.TRIPS["ruinas"]["po"] and "de pó de forja" in diary(con, main, "trip")[-1]
+    assert after["coins"] == before["coins"] + trip["coins"] and petgear.mats(con, boss.id).get("po", 0) == po + dust
     for f in trip["finds"]:
         if f["kind"] == "comida":
             assert after["items"][f["key"]] == before["items"].get(f["key"], 0) + f["n"]
     assert diary(con, main, "trip")[-1].startswith("Faísca voltou de ruínas antigas") and notes(con, boss.id)[-1] == "Faísca voltou da expedição."
-    assert view and pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["pet"]["expedition"] is None
+    assert view and pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["pet"]["expeditions"] == []
     # quem viajava pela regra de antes (o ativo) volta normalmente, e sem equipamento
     gear = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (boss.id,)).fetchone()[0]
     patch_state(con, main, trip={"to": "trilha", "start": T0 + 5 * HOUR, "end": T0 + 7 * HOUR, "why": None, "seed": 5})
     pet.view(con, boss.id, boss, now=T0 + 7 * HOUR + 1)
     assert not state_of(con, main).get("trip") and "voltou de trilha da mata" in diary(con, main, "trip")[-1]
     assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (boss.id,)).fetchone()[0] == gear
+
+
+def test_three_residents_travel_at_once_one_per_destination(settings, people, monkeypatch):
+    """A vaga por destino (23/11/2026, a sugestão #8 da caixa): três moradores viajam juntos, um para cada destino; o
+    a página mostra as três viagens, e ninguém sobra para mandar."""
+    con, boss, *_ = people
+    monkeypatch.setattr(pet, "personality", lambda seed, state: dict.fromkeys(pet.PERSONAS, 0.0))
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    who = [_resident(con, boss.id, main, n, "brasa", T0 + 1, seed=i) for i, n in enumerate(("Um", "Dois", "Três"), 1)]
+    for key, pid in zip(pet.TRIPS, who):
+        pet.act(con, boss.id, "expedicao", f"{key}:{pid}", now=T0 + 2)
+    view = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]
+    assert sorted(e["to"] for e in view["expeditions"]) == sorted(pet.TRIPS) and view["travelers"] == []
+    assert len(pet.travelers(con, boss.id)) == 3
 
 
 def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch):

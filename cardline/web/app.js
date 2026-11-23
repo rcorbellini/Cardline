@@ -9037,9 +9037,9 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
     for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; petPx(c, '#ff4a5a', ex + Math.round(Math.cos(ang) * r), ey + Math.round(Math.sin(ang) * r * .6)); }
     c.globalAlpha = 1;
   }
-  const away = p.trip || p.expedition;
-  if (away && PET_MAP[away.to]) {  // a rota da expedição, de onde ele saiu (o morador, do rancho) até lá
-    const [ax, ay] = petMapAt(p.trip ? p.scene.place : 'rancho', W), [bx2, by2] = petMapAt(away.to, W), n = Math.max(Math.abs(bx2 - ax), Math.abs(by2 - ay), 1);
+  for (const away of [...(p.trip ? [p.trip] : []), ...petExs(p)]) {  // a rota de cada expedição, de onde ele saiu (o morador, do rancho) até lá
+    if (!PET_MAP[away.to]) continue;
+    const [ax, ay] = petMapAt(away === p.trip ? p.scene.place : 'rancho', W), [bx2, by2] = petMapAt(away.to, W), n = Math.max(Math.abs(bx2 - ax), Math.abs(by2 - ay), 1);
     for (let i = 0; i <= n; i += 3) if ((i + t) % 6 < 3) petPx(c, '#ffe066', ax + Math.round((bx2 - ax) * i / n), ay + Math.round((by2 - ay) * i / n), 1, 1);
   }
   if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
@@ -9050,7 +9050,7 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
   const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: !!(p.event && !p.event.down && p.event.place === x.key),
     locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
-    away: p.expedition?.to === t.key ? p.expedition.pet : null })) : [];
+    away: petExAt(p, t.key)?.pet || null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
     const [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > .9 ? ' r' : '';
     const say = [q.label, ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
@@ -11341,7 +11341,7 @@ const PET_TRIP_ROOMS = {
       });
     },
     over(c, R, t, mod) {  // o lendário faz a carta da verga brilhar quando passa por ela (a carta que ele leva é a lembrança desse tempo)
-      const ex = S.pet?.pet?.expedition;
+      const ex = petTripOn();
       if (ex?.pet?.sprite?.rarity !== 'lendario' || mod?.x == null || Math.abs(mod.x + 12 - R.cx) > 18) return;
       petTripCard(c, R.cx - 6, 62 - 54, 12, 15, PET_TRIP_STONE, t % 8 < 4 ? '#ffe08a' : '#f6c64a');
       petTripGlow(c, [[R.cx, 62 - 47, '#ffe08a', 12]], t, 1.6);
@@ -11720,9 +11720,11 @@ function petTripFindCv(f) {  // o desenho do achado: a comida é a de sempre; o 
 }
 const petTripFindImg = f => `<img class="petfood" src="${petTripFindCv(f).toDataURL()}" alt="" width="24" height="24">`;
 // -- a sala na cena: quando ela aparece, a reprise das salas novas e ele à toa na de agora
+const petExs = p => p?.expeditions || [];  // as expedições de agora, uma por destino
+const petExAt = (p, key) => petExs(p).find(e => e.to === key) || null;
 function petTripOn(d = S.pet) {  // a expedição à vista: a pessoa escolheu, no mapa do vale, o destino de quem está viajando
-  const p = d?.pet, ex = p?.expedition;
-  return d?.mine && ex && !PET.pick && petTab === 'lugares' && petSub.lugares === 'mapa' && petMapView(p) === 'vale' && PET.mapPick === ex.to ? ex : null;
+  const p = d?.pet, ex = petExAt(p, PET.mapPick);
+  return d?.mine && ex && !PET.pick && petTab === 'lugares' && petSub.lugares === 'mapa' && petMapView(p) === 'vale' ? ex : null;
 }
 const petTripId = ex => `${ex.pet.id}:${ex.start}`;
 function petTripSeaIdx(ex, i) {  // a sala do mar: quantas do mar ele já passou até ela (a ilha cresce no horizonte)
@@ -11873,7 +11875,7 @@ const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorm
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
   comida: ['Comida', () => petFoodImg('castanha')], rara: ['Rara', () => petFoodImg('fruta_estrela')], capsula: ['Cápsula', () => petTripFindImg({ kind: 'capsula' })],
   visual: ['Visual', () => petTripFindImg({ kind: 'visual', key: 'explorador' })], cristal: ['Cristal', () => petTripFindImg({ kind: 'cristal' })],
-  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
+  ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petIcon('po')] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
 const petTripOften = ch => ch >= .95 ? '' : ch >= .4 ? 'muitas vezes' : ch >= .12 ? 'às vezes' : ch >= .03 ? 'com sorte' : 'muito raro';  // a chance em palavras, sem o número cru
 const petTripHours = h => `${String(Math.round(h * 10) / 10).replace('.', ',')} h`;
 const petTripResident = (p, id) => p.residents?.list?.find(r => r.id === id);
@@ -11920,17 +11922,18 @@ function petTripUnderHtml(d, ex) {  // embaixo da sala: quem foi (e a volta para
     <p class="kvnote petcommon">${esc(petTripJob(ex, r))}</p>
     ${petDockHtml(p)}`;
 }
-function petTripWatch(d) {  // a sala vira na hora certa: a página relê o bichinho quando a sala de agora acaba; na volta, a frase do diário
-  const ex = d?.mine ? d.pet?.expedition : null, was = PET.tripWas;
+function petTripWatch(d) {  // a sala vira na hora certa: a página relê o bichinho quando a primeira sala de agora acaba; na volta, a frase do diário
+  const exs = d?.mine ? petExs(d.pet) : [], was = PET.tripWas || [];
   clearTimeout(PET.tripTimer); PET.tripTimer = null;
-  if (was && !ex && d?.mine) {
-    const line = (d.diary || []).find(e => e.text?.startsWith(`${was} voltou`));
+  const gone = d?.mine ? was.filter(n => !exs.some(e => e.pet.name === n)) : [];
+  if (gone.length) {
+    const line = (d.diary || []).find(e => gone.some(n => e.text?.startsWith(`${n} voltou`)));
     if (line) Object.assign(PET, { say: line.text, sayAt: Date.now() });
     PET.tv = null;
   }
-  PET.tripWas = ex ? ex.pet.name : null;
-  if (!ex) return;
-  const ms = ex.back ? 5000 : Math.min(30 * 60e3, Math.max(1500, new Date(ex.room_end).getTime() - Date.now() + 1500));
+  PET.tripWas = exs.map(e => e.pet.name);
+  if (!exs.length) return;
+  const ms = Math.min(...exs.map(ex => ex.back ? 5000 : Math.min(30 * 60e3, Math.max(1500, new Date(ex.room_end).getTime() - Date.now() + 1500))));
   PET.tripTimer = setTimeout(() => { if (currentView() === 'resumo' && homeTab === 'bichinho') loadPet(true); }, ms);
 }
 function petTripPlaceImg(key) {  // o destino como imagem, para o cartão do mapa: um pedaço da primeira sala, com a peça dela
@@ -11943,7 +11946,7 @@ function petTripPlaceImg(key) {  // o destino como imagem, para o cartão do map
   return `<img class="petmini petplaceimg" src="${petPlaceUrls.get(id)}" alt="" width="48" height="48">`;
 }
 function petTripCardHtml(p, t) {  // o destino da expedição no mapa
-  const ex = p.expedition, here = ex?.to === t.key;
+  const ex = petExAt(p, t.key), here = !!ex;
   const head = `<div class="petmapcardhead">${petTripPlaceImg(t.key)}<span class="petoptname"><b>${esc(t.label)}</b><small>${petSpans(['expedição', `${petTripHours(t.hours)}`, plural(t.rooms, 'sala', 'salas')])}</small></span>${here ? `<span class="kindchip">${esc(ex.pet.name)} está lá</span>` : ''}</div>`;
   const gives = `<div class="petlairaffs pettripgives" role="list" aria-label="O que ela traz">${t.gives.map(g => {
     const [label, img] = PET_TRIP_GIVE[g.kind] || [], word = petTripOften(g.chance);
@@ -11953,9 +11956,8 @@ function petTripCardHtml(p, t) {  // o destino da expedição no mapa
   }).join('')}</div><p class="kvnote">${esc(t.text)}</p>`;
   if (here) return `<div class="petmapcard">${head}<p class="kvnote petcommon">${esc(`${ex.pet.name} está na sala ${ex.room + 1} de ${ex.rooms_total} e volta às ${petHour(ex.end)}. A cena lá em cima mostra onde ele está.`)}</p>
     ${gives}<div class="actions"><button type="button" class="btn ghost" data-pet-tripview>Ver a expedição</button></div></div>`;
-  if (ex) return `<div class="petmapcard">${head}${gives}<p class="kvnote">${esc(`Uma expedição por vez: ${ex.pet.name} está na ${ex.label.toLowerCase()} e volta às ${petHour(ex.end)}.`)}</p>
-    <div class="actions"><button type="button" class="btn ghost" data-pet-pin="${esc(ex.to)}">Ver onde ${esc(ex.pet.name)} está</button></div></div>`;
   const list = p.travelers || [];
+  if (!list.length && petExs(p).length) return `<div class="petmapcard">${head}${gives}<p class="kvnote">${esc(`Os moradores do rancho estão todos viajando: ${petExs(p).map(e => e.pet.name).join(', ')}. Quando um voltar, ele pode vir para cá.`)}</p></div>`;
   if (!list.length) return `<div class="petmapcard">${head}${gives}<p class="kvnote">Quem viaja é um morador do rancho, e o rancho ainda não tem morador. Ponha um monstrinho da reserva para morar lá.</p>
     <div class="actions"><button type="button" class="btn ghost" data-pet-pin="rancho">Ver o rancho</button></div></div>`;
   const who = list.find(x => x.id === PET.tripWho) || list[0];
