@@ -31,7 +31,15 @@ function ask(title, { text = '', ok = 'OK', cancel = 'Cancelar', danger = false 
 }
 const notice = (title, text = '') => ask(title, { text, cancel: null });  // só informa: um botão, o OK
 // atualiza o HTML de um container só quando mudou (não reinicia vídeo, foco, <details>...)
-const patch = (el, html) => { if (el._html === html) return false; el.innerHTML = html; el._html = html; return true; };
+const patch = (el, html) => {  // troca o HTML, mas um campo com id que estava focado dentro dele volta com o foco e o cursor (a releitura de fundo não pode tirar o que a pessoa digita)
+  if (el._html === html) return false;
+  const a = document.activeElement, live = a && a !== el && el.contains(a) && a.id && /^(TEXTAREA|INPUT)$/.test(a.tagName) ? a : null;
+  const at = live ? [live.id, live.selectionStart, live.selectionEnd] : null;
+  el.innerHTML = html; el._html = html;
+  const back = at && document.getElementById(at[0]);
+  if (back && back.tagName === a.tagName) { back.focus({ preventScroll: true }); try { back.setSelectionRange(at[1], at[2]); } catch (e) { /* campo sem cursor (ex.: número) */ } }
+  return true;
+};
 
 const S = { meta: null, col: { cards: {}, owned: [] }, runs: [], runsAll: [], run: null, runId: null, cur: 'USD', files: [],
             xhr: null, me: null, viewAs: null, game: 'lorcana', trades: [], trade: null, tradeId: null };
@@ -9302,7 +9310,7 @@ function ideasHtml() {
     const who = x.user.name || (x.user.handle ? `@${x.user.handle}` : 'Alguém');
     const decide = !I.admin ? '' : `<form class="ideadecide" data-idea-decide="${x.id}">
       <label>Status<select name="status">${I.statuses.map(st => `<option value="${esc(st.key)}"${st.key === x.status ? ' selected' : ''}>${esc(st.label)}</option>`).join('')}</select></label>
-      <label>Resposta da equipe<textarea name="reply" rows="2" maxlength="${L.reply}" data-idea-reply="${x.id}">${esc(x.id in IDEA.replies ? IDEA.replies[x.id] : x.reply || '')}</textarea></label>
+      <label>Resposta da equipe<textarea id="idea-reply-${x.id}" name="reply" rows="2" maxlength="${L.reply}" data-idea-reply="${x.id}">${esc(x.id in IDEA.replies ? IDEA.replies[x.id] : x.reply || '')}</textarea></label>
       <div class="actions"><button type="submit" class="btn ghost small">Salvar decisão</button></div></form>`;
     return `<li class="idea${x.mine ? ' mine' : ''}">
       <div class="ideahead"><span class="ideawho">${avatar(x.user, 'small')}<span><b>${esc(who)}</b><small>${esc(ideaDay(x.created_at))}${x.mine ? ' · sua' : ''}</small></span></span>
@@ -9605,7 +9613,7 @@ async function petFuse() {  // a fusão: escolher dois, ver o preço, dar o nome
 // os objetivos (19/11/2026, pedido do dono; a regra é "estado se lê sem ler"): hoje e a semana em barras, com o feito
 // marcado e o prêmio em ícone; a vida em dez medalhas (acesas as feitas, o nome no toque) e os cristais que já valem
 const PET_LIFE_ICONS = { adulto: () => PET_SKILL_ICONS.estrela, nivel60: () => PET_SKILL_ICONS.sol, nivel100: () => PET_ICONS.coroa, abismo: () => PET_SKILL_ICONS.montanha,
-  vitorias: () => PET_ICONS.desafiar, treinos: () => PET_ICONS.treino, seis: () => PET_ICONS.item, forma: () => PET_SKILL_ICONS.brilho, covil: () => PET_ICONS.reliquia,
+  vitorias: () => PET_ICONS.desafiar, treinos: () => PET_ICONS.treino, girar: () => PET_ICONS.item, forma: () => PET_SKILL_ICONS.brilho, covil: () => PET_ICONS.reliquia,
   dias: () => PET_SKILL_ICONS.ampulheta };
 function petGoalsHtml(p) {
   const G = p.goals;
@@ -9634,7 +9642,7 @@ function petGoalsHtml(p) {
     <div class="petgoalband"><div class="petgoalhead"><h4>A semana</h4>${count(G.week)}<small>viram na segunda</small></div>${lines(G.week, 'po')}${bonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A vida de ${esc(p.name)}</h4><span class="kindchip num">${nint(G.life_done)}/${nint(life.length)}</span></div>${medals}
       <p class="petgoalworth">${petIcon('cristal')}<span>${worth ? `Já valem <b class="num">${plural(worth, 'cristal', 'cristais')}</b> de memória na despedida` : `Cada marco vale ${plural(G.life_crystals, 'cristal', 'cristais')} de memória na despedida`}</span></p></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, girar a máquina, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
       <p class="kvnote">A vida: dez marcos de ${esc(p.name)}, cada um uma vez. Eles não pagam agora: cada um soma ${plural(G.life_crystals, 'cristal', 'cristais')} de memória quando ele for para o salão. Com todos, o próximo ganha a volta rápida até 85% do nível dele, em vez de 70%.</p></details></section>`;
 }
 function petMemoryHtml(p) {  // a lembrança: o bichinho novo escolhe um talento do último que se foi, uma vez só
