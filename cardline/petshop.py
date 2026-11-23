@@ -88,7 +88,7 @@ def invest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, shop: str) ->
         raise ValueError(f"Faltam moedas: o nível {cost['to']} pede {cost['coins']}.")
     key, qty = cost["material"], cost["qty"]
     if key == "po":
-        if not petgear.take(con, row["user_id"], "po", qty):
+        if not petgear.take(con, row["user_id"], "po", qty, "barracas"):
             raise ValueError(f"Falta pó de forja: o nível {cost['to']} pede {qty}. O pó vem de desmontar itens.")
     else:
         pool = list(pet.RARE_OF.values()) if key == "rara" else ["remedio"]
@@ -102,6 +102,7 @@ def invest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, shop: str) ->
             if not left:
                 break
     state["coins"] -= cost["coins"]
+    petgear.flow(con, row["user_id"], "moedas", -cost["coins"], "barracas")
     con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
                 (row["user_id"], f"loja:{shop}", cost["to"]))
     return f"{pet.STALLS[shop]['label']} subiu para o nível {cost['to']}" + (f": agora tem {cost['opens']}." if cost["opens"] else ".")
@@ -166,6 +167,7 @@ def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, ele
     if petgear.full(con, row["user_id"]):
         raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
     state["coins"] -= price
+    petgear.flow(con, row["user_id"], "moedas", -price, "encomenda")
     d["n"]["encomenda"] = 1
     petgear.add(con, row["user_id"], item, "ferreiro:encomenda", now)
     return item | {"price": price}
@@ -196,6 +198,7 @@ def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, it
     item.update(kind=kind, rarity=rarity)
     item = petgear.uniquify(item)
     state["coins"] -= price
+    petgear.flow(con, row["user_id"], "moedas", -price, "aposta")
     d["n"]["aposta"] = d["n"].get("aposta", 0) + 1
     petgear.add(con, row["user_id"], item, "ferreiro:aposta", now)
     return item | {"price": price}
@@ -216,6 +219,7 @@ def stone(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
     if state["coins"] < STONE_PRICE:
         raise ValueError(f"Faltam moedas: a pedra custa {STONE_PRICE}.")
     state["coins"] -= STONE_PRICE
+    petgear.flow(con, row["user_id"], "moedas", -STONE_PRICE, "pedra")
     d["stone"] = week
     petgear.give(con, row["user_id"], "pedra", 1)
     return STONE_PRICE

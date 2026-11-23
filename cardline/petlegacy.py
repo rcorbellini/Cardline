@@ -64,7 +64,7 @@ def farewell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, released: b
     points = 0 if released else lineage_of(state)
     state["legacy"] = {"crystals": n, "lineage": points, "goals": goals, "released": released}
     if n:
-        petgear.give(con, row["user_id"], "cristal", n)
+        petgear.give(con, row["user_id"], "cristal", n, "despedida")
     parts = ([f"{n} {'cristais' if n != 1 else 'cristal'} de memória"] if n else []) + ([f"{points} ponto{'s' if points != 1 else ''} de linhagem"] if points else [])
     return f" Deixou {pet._names(parts)}." if parts else ""
 
@@ -177,7 +177,7 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     stashed -= sum(1 for r in (ra, rb) if r["stash"] is not None)  # os da reserva que entram saem dela
     if living and stashed >= pet.RESERVE:
         raise ValueError(f"A reserva está cheia ({pet.RESERVE}). Solte um monstrinho para fundir.")
-    if not petgear.take(con, user_id, "cristal", cost):
+    if not petgear.take(con, user_id, "cristal", cost, "fusao"):
         have = petgear.mats(con, user_id).get("cristal", 0)
         raise ValueError(f"A fusão de {ra['name']} e {rb['name']} pede {cost} cristais de memória (você tem {have}). "
                          "Os cristais vêm dos bichinhos que vão para o salão.")

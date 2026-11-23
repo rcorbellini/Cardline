@@ -10,6 +10,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
+from . import petgear
+
 KINDS = {"tinta": "Tinta", "chapeu": "Chapéu", "rastro": "Rastro"}
 LOOKS = {
     # as tintas: o tom do corpo (graus), a saturação e a luz; o enfeite e a barriga continuam dele
@@ -83,6 +85,7 @@ def act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None,
         if state["coins"] < spec["price"]:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {spec['price']}.")
         state["coins"] -= spec["price"]
+        petgear.flow(con, row["user_id"], "moedas", -spec["price"], "estilo")
         give(con, row["user_id"], key, now)
         look[spec["kind"]] = key
         return f"Comprado e já em uso: {spec['label'].lower()}."

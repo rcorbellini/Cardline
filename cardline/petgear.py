@@ -597,14 +597,33 @@ def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
     return out
 
 
-def give(con: sqlite3.Connection, user_id: int, key: str, n: int) -> None:
+# Os três ponteiros da economia (pedido do dono, 23/11/2026): o que entra e o que sai de moedas, pó e cristal, somado por
+# dia, conta e origem (`pet_flow`). Só mede, não muda regra: a leitura é o `scripts/bichinho_fluxo.py`. A origem que
+# ninguém anotou aparece como "outro", e é sinal de torneira ou ralo novo sem nome.
+FLOW = {"moedas": "moedas", "po": "pó", "cristal": "cristal"}
+
+
+def flow(con: sqlite3.Connection, user_id: int, res: str, n: int, src: str = "outro") -> None:
+    """Anota `n` de `res` entrando (positivo) ou saindo (negativo) da conta, pela origem `src`, no dia de hoje."""
+    if res not in FLOW or not n:
+        return
+    con.execute("INSERT INTO pet_flow(day, user_id, res, src, gain, spend) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(day, user_id, res, src) DO UPDATE SET gain = gain + excluded.gain, spend = spend + excluded.spend",
+                (datetime.now().date().isoformat(), user_id, res, src, max(n, 0), max(-n, 0)))
+
+
+def give(con: sqlite3.Connection, user_id: int, key: str, n: int, src: str = "outro") -> None:
     con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = n + excluded.n",
                 (user_id, key, n))
+    flow(con, user_id, key, n, src)
 
 
-def take(con: sqlite3.Connection, user_id: int, key: str, n: int) -> bool:
+def take(con: sqlite3.Connection, user_id: int, key: str, n: int, src: str = "outro") -> bool:
     """Gasta `n` do que a conta guarda; sem o bastante, não gasta nada (devolve False)."""
-    return con.execute("UPDATE pet_mats SET n = n - ? WHERE user_id = ? AND key = ? AND n >= ?", (n, user_id, key, n)).rowcount > 0
+    ok = con.execute("UPDATE pet_mats SET n = n - ? WHERE user_id = ? AND key = ? AND n >= ?", (n, user_id, key, n)).rowcount > 0
+    if ok:
+        flow(con, user_id, key, -n, src)
+    return ok
 
 
 ROLL = random.random  # o sorteio da forja (os testes trocam)
@@ -663,9 +682,9 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
         spare = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
                             " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
         if spare is None:
-            give(con, user_id, "po", scrap_po(item))
+            give(con, user_id, "po", scrap_po(item), "desmanche")
             return None
-        give(con, user_id, "po", scrap_po(spare))
+        give(con, user_id, "po", scrap_po(spare), "desmanche")
         con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

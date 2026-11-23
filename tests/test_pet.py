@@ -4246,3 +4246,40 @@ def test_the_pocket_migration_adds_every_pet_of_the_account_once(tmp_path):
     assert _pocket(con, res) == (0, {}) and _pocket(con, gone) == (0, {})
     row = con.execute("SELECT coins, items FROM pet_purse WHERE user_id = ?", (b.id,)).fetchone()
     assert row["coins"] == 40 and json.loads(row["items"]) == {"alga": 5} and _pocket(con, dead) == (0, {})
+
+
+def _flow(con, user_id, res) -> dict:
+    return {r["src"]: (r["gain"], r["spend"]) for r in
+            con.execute("SELECT src, SUM(gain) gain, SUM(spend) spend FROM pet_flow WHERE user_id = ? AND res = ? GROUP BY src", (user_id, res))}
+
+
+def test_the_economy_logs_what_comes_in_and_goes_out(settings, people):
+    """Os três ponteiros (23/11/2026): cada moeda, pó e cristal que entra ou sai fica somado por dia, conta e origem."""
+    con, boss, friend, _ = people
+    pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Conta", now=T0)
+    assert _flow(con, boss.id, "moedas") == {"inicio": (pet.START_COINS, 0)}  # o kit do primeiro bichinho da conta é uma torneira
+    # o que a conta guarda: a entrada e a saída com a origem; o gasto que falta não se anota
+    petgear.give(con, boss.id, "po", 50, "covil")
+    assert petgear.take(con, boss.id, "po", 20, "refino") and not petgear.take(con, boss.id, "po", 999, "elevar")
+    petgear.give(con, boss.id, "cristal", 3)
+    petgear.give(con, boss.id, "pedra", 1, "covil")  # a pedra não é um dos três ponteiros
+    assert _flow(con, boss.id, "po") == {"covil": (50, 0), "refino": (0, 20)}
+    assert _flow(con, boss.id, "cristal") == {"outro": (3, 0)} and not _flow(con, boss.id, "pedra")
+    # as moedas do bichinho: a compra na feira sai pelo ralo do que se comprou
+    patch_state(con, pet_id, **WELL)
+    patch_state(con, pet_id, place="feira", coins=10_000, items={})
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
+    assert _flow(con, boss.id, "moedas")["feira_energia"] == (0, 10_000 - state_of(con, pet_id)["coins"])
+    assert not _flow(con, friend.id, "moedas")
+
+
+def test_the_economy_log_migrates(settings):
+    path = settings.db_path
+    con = db.connect(path)
+    con.execute("DROP TABLE pet_flow")
+    con.execute("PRAGMA user_version = 61")
+    con.commit()
+    con.close()
+    con = db.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert con.execute("SELECT COUNT(*) FROM pet_flow").fetchone()[0] == 0

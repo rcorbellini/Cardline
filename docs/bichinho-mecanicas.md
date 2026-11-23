@@ -210,6 +210,7 @@ Para não repetir:
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
+| **Os três ponteiros da economia** (moedas, pó e cristal, desde 23/11/2026): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res po] [--contas] [--diario]` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
 | O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
 | O grau do covil que cada bichinho vence sozinho, e além do X | `uv run python scripts/bichinho_chefoes.py [--alem]` |

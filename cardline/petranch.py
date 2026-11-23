@@ -26,7 +26,7 @@ import secrets
 import sqlite3
 from datetime import datetime
 
-from . import petbrain
+from . import petbrain, petgear
 
 RARITIES = {"comum": "Comum", "incomum": "Incomum", "raro": "Raro", "epico": "Épico", "lendario": "Lendário"}
 ODDS = {"comum": .5, "incomum": .3, "raro": .14, "epico": .05, "lendario": .01}  # a chance de cada raridade na cápsula
@@ -245,9 +245,11 @@ def spin(con: sqlite3.Connection, user_id: int, state: dict, free: bool, now: fl
         if state["coins"] < PRICE:
             raise ValueError(f"Faltam moedas: a cápsula custa {PRICE}.")
         state["coins"] -= PRICE
+        petgear.flow(con, user_id, "moedas", -PRICE, "maquina")
     key = roll(secrets.SystemRandom(), set(owned(con, user_id)))
     got = give(con, user_id, key, now)
     state["coins"] += got["refund"]
+    petgear.flow(con, user_id, "moedas", got["refund"], "maquina")
     return got | item(key, got["level"])
 
 
@@ -433,13 +435,14 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
     for key, n in got.items():  # o que rendeu: a conta (o pó, a pedra, os fragmentos), as moedas e a sacola do ativo
         if key in ("po", "pedra"):
-            petgear.give(con, row["user_id"], key, n)
+            petgear.give(con, row["user_id"], key, n, "oficio")
         elif key == "frag":
             for _ in range(n):
                 boss = random.Random(f"garimpo:{row['user_id']}:{now}:{_}").choice(sorted(petgear.RELICS))
                 petgear.give(con, row["user_id"], f"frag:{boss}", 1)
         elif key == "moedas":
             state["coins"] += n
+            petgear.flow(con, row["user_id"], "moedas", n, "oficio")
         else:
             state["items"][key] = state["items"].get(key, 0) + n
     if got and now - state.get("jobs_log", 0) >= 6 * 3600:  # o diário conta o trabalho de vez em quando, não a cada leitura

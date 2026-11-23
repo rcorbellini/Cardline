@@ -205,7 +205,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
             else:
                 got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
             pz = prize(tier)
-            petgear.give(con, user.id, "po", pz["po"])
+            petgear.give(con, user.id, "po", pz["po"], "covil")
             got.append(f"{pz['po']} de pó de forja")
             if rng.random() < STONE + .05 * tier:
                 petgear.give(con, user.id, "pedra", 1)
@@ -215,6 +215,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
             petgear.give(con, user.id, frag, 2 * tier)
             got.append(f"{2 * tier} fragmentos")
             state["coins"] += 50 * tier
+            petgear.flow(con, user.id, "moedas", 50 * tier, "covil")
             state["xp"] += 20 * tier
             got.append(f"{50 * tier} moedas")
         else:

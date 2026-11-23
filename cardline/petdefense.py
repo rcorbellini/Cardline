@@ -1037,6 +1037,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             share = hit["dmg"] / total
             coins, xp = 60 + round(240 * share), 60
             state["coins"] += coins
+            petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
             state["xp"] += xp
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
             state["capsules"] = state.get("capsules", 0) + 1
@@ -1232,6 +1233,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     worth = level + REGIONS.get(place, {}).get("start", 0)  # na fronteira, o nível rende como o de tantos acima
     coins = 1 + min(worth, COIN_TOP) // 10  # a moeda por nível para de crescer no `COIN_TOP` (a fonte não cresce sem fim)
     state["coins"] += coins
+    petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
     away["coins"] += coins
     away["levels"] += 1
     deeds = state.setdefault("deeds", {})  # o recorde dele (a medalha no peito)
@@ -1298,6 +1300,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
         st["farmed"] = st.get("farmed", 0) + 1
         coins = round((1 + min(d["best"], COIN_TOP) // 20) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
         state["coins"] += coins
+        petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
         _away(d)["coins"] += coins
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
         top = petgear.cap(pet.level_of(state["xp"]), at)
@@ -1326,6 +1329,7 @@ def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     for a in found:
         n = min(a["levels"], ASSIST_DAY) - a["paid"]  # até ASSIST_DAY por dia em cada lugar de cada amigo
         state["coins"] += n
+        petgear.flow(con, row["user_id"], "moedas", n, "ajuda")
         con.execute("UPDATE pet_assists SET paid = MIN(levels, ?) WHERE helper_pet = ? AND owner_user = ? AND place = ? AND day = ?",
                     (ASSIST_DAY, a["helper_pet"], a["owner_user"], a["place"], a["day"]))
         who = feed._person(con, a["owner_user"], people)

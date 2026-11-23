@@ -1314,8 +1314,9 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
     short += [f"{cost['po'] - have['po']} de pó de forja"] if have["po"] < cost["po"] else []
     if short:
         raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens.")
-    petgear.take(con, row["user_id"], "po", cost["po"])
+    petgear.take(con, row["user_id"], "po", cost["po"], "refazer")
     state["coins"] -= cost["coins"]
+    petgear.flow(con, row["user_id"], "moedas", -cost["coins"], "refazer")
     state["respec"] = {"count": (state.get("respec") or {}).get("count", 0) + 1}
     state["talents"], state["paths"], state["path_due"] = [], {}, []
     lvl = level_of(state["xp"])
@@ -1609,6 +1610,7 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         if not con.execute("UPDATE pets SET state = ? WHERE id = ? AND state = ?", (json.dumps(st), r["id"], r["state"])).rowcount:
             continue  # outra conta chegou antes: a próxima leitura entrega
         state["coins"] += trip["coins"]
+        petgear.flow(con, row["user_id"], "moedas", trip["coins"], "expedicao")
         got = [f"{trip['coins']} moedas"] + ([f"+{gained} de experiência para ele"] if gained else [])
         for f in trip["finds"]:
             kind = f["kind"]
@@ -1619,9 +1621,9 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
             elif kind == "visual":
                 petlook.give(con, row["user_id"], f["key"], now)
             elif kind == "cristal":
-                petgear.give(con, row["user_id"], "cristal", 1)
+                petgear.give(con, row["user_id"], "cristal", 1, "expedicao")
             elif kind == "po":
-                petgear.give(con, row["user_id"], "po", f["n"])
+                petgear.give(con, row["user_id"], "po", f["n"], "expedicao")
             elif kind == "ovo":
                 derive(con, row["user_id"], None, None, suggest(trip["seed"]), now, wild=trip["seed"], tx=False)
             got.append(_find_label(f))
@@ -1704,6 +1706,7 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     if trip.get("why") == "sensivel":
         lines.append("se assustou e voltou mais cedo: ele é sensível")
     state["coins"] += coins
+    petgear.flow(con, row["user_id"], "moedas", coins, "expedicao")
     state["xp"] += xp
     for key, n in found.items():
         state["items"][key] = state["items"].get(key, 0) + n
@@ -2135,6 +2138,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     with con if tx else contextlib.nullcontext():
         if con.execute("SELECT 1 FROM pets WHERE user_id = ? LIMIT 1", (user_id,)).fetchone():
             state["coins"], state["items"] = 0, {}  # o kit do começo é só do primeiro da conta: o bolso é da conta
+        petgear.flow(con, user_id, "moedas", state["coins"], "inicio")
         if not living:
             purse_take(con, user_id, state)
         cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
@@ -2401,6 +2405,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             state["items"][key] = state["items"].get(key, 0) + n
         _stash_nectar(con, row, state)  # o néctar fica guardado na conta
         state["coins"] += coins
+        petgear.flow(con, row["user_id"], "moedas", coins, "pipelines")
         for key, n in found.items():  # as cores das cartas puxam o elemento dele
             state["aff"][key] = round(state["aff"].get(key, 0.0) + aff_k * min(4.0, n / 3), 2)
         if row["element"] in found:  # as cartas do elemento dele o fortalecem
@@ -3283,7 +3288,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         if not info["ready"]:
             raise ValueError(f"O cubo pede mais dois do tipo {petgear.KINDS[item['kind']]['label'].lower()}, da mesma raridade "
                              f"({petgear.RARITIES[item['rarity']]['label'].lower()}), fora de uso, no baú.")
-        if not petgear.take(con, row["user_id"], "cristal", info["cost"]):
+        if not petgear.take(con, row["user_id"], "cristal", info["cost"], "cubo"):
             raise ValueError(f"O cubo pede {info['cost']} {'cristais' if info['cost'] != 1 else 'cristal'} de memória. "
                              "Eles vêm dos bichinhos que vão para o salão.")
         con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(info['mates']))})", info["mates"])
@@ -3306,7 +3311,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
                 [k for k, e in petgear.EFFECTS.items() if e["rarity"] == "epico" and k != old] if item["rarity"] == "epico" else [])
         if item["kind"] == petgear.RELIC or not pool:
             raise ValueError("Só o épico e o lendário têm efeito para trocar.")
-        if not petgear.take(con, row["user_id"], "cristal", petlegacy.EFFECT_COST):
+        if not petgear.take(con, row["user_id"], "cristal", petlegacy.EFFECT_COST, "trocar_efeito"):
             raise ValueError(f"Trocar o efeito pede {petlegacy.EFFECT_COST} cristais de memória. Eles vêm dos bichinhos que vão para o salão.")
         new = pool[min(len(pool) - 1, int(petgear.ROLL() * len(pool)))]
         if new in petunique.UNIQUES:
@@ -3330,9 +3335,10 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         info = petgear.elevate_info(item, fuel)
         if state["coins"] < info["coins"]:
             raise ValueError(f"Faltam moedas: elevar {label} até o nível {info['to']} custa {info['coins']}.")
-        if not petgear.take(con, row["user_id"], "po", info["po"]):
+        if not petgear.take(con, row["user_id"], "po", info["po"], "elevar"):
             raise ValueError(f"Falta pó de forja: elevar {label} até o nível {info['to']} pede {info['po']}. O pó vem de desmontar itens.")
         state["coins"] -= info["coins"]
+        petgear.flow(con, row["user_id"], "moedas", -info["coins"], "elevar")
         con.execute("DELETE FROM pet_gear WHERE id = ?", (fuel["id"],))
         con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (info["to"], item["id"]))
         out.update(pose="happy", fx={"kind": "vestir"},
@@ -3348,9 +3354,10 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             raise ValueError(f"{label} já está no +{petgear.REFINE_MAX}, o máximo.")
         if state["coins"] < info["coins"]:
             raise ValueError(f"Faltam moedas: refinar {label} custa {info['coins']}.")
-        if not petgear.take(con, row["user_id"], "po", info["po"]):
+        if not petgear.take(con, row["user_id"], "po", info["po"], "refino"):
             raise ValueError(f"Falta pó de forja: o +{info['to']} pede {info['po']}. O pó vem de desmontar itens.")
         state["coins"] -= info["coins"]
+        petgear.flow(con, row["user_id"], "moedas", -info["coins"], "refino")
         n = info["to"]
         if petgear.ROLL() < info["chance"]:
             con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n, item["id"]))
@@ -3367,8 +3374,9 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     else:
         value, po = petgear.scrap_value(item), petgear.scrap_po(item)
         con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
-        petgear.give(con, row["user_id"], "po", po)
+        petgear.give(con, row["user_id"], "po", po, "desmanche")
         state["coins"] += value
+        petgear.flow(con, row["user_id"], "moedas", value, "desmanche")
         out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
 
 
@@ -3388,8 +3396,9 @@ def _scrap_many(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str
         raise ValueError(f"{worn[0]} está em uso: tire do bichinho ou da seleção para desmontar.")
     value, po = sum(petgear.scrap_value(i) for i in items), sum(petgear.scrap_po(i) for i in items)
     con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(ids))})", ids)
-    petgear.give(con, row["user_id"], "po", po)
+    petgear.give(con, row["user_id"], "po", po, "desmanche")
     state["coins"] += value
+    petgear.flow(con, row["user_id"], "moedas", value, "desmanche")
     out["text"] = f"{len(items)} itens viraram {value} moedas e {po} de pó de forja." if len(items) > 1 else \
         f"{petgear.name(items[0])} virou {value} moedas e {po} de pó de forja."
 
@@ -3513,6 +3522,7 @@ def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str 
         raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
     petgear.add(con, row["user_id"], item, "ferreiro", now)
     state["coins"] -= cost
+    petgear.flow(con, row["user_id"], "moedas", -cost, "ferreiro")
     state["smith"] = {"day": day, "sold": sold + [i]}
     out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: {petgear.name(item)}. Está no baú.")
 
@@ -3698,6 +3708,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         if arg in ENERGY_ITEMS:
             state["boosts"] = bought | {"n": bought["n"] + 1} | ({"acai": bought.get("acai", 0) + 1} if arg == "acai" else {})
         state["coins"] -= cost
+        petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "lembranca":  # a lembrança (19/11/2026): um talento do último que se foi, para nascer sabendo
@@ -3895,6 +3906,7 @@ def _auto_cheer(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         notify.add(con, other["user_id"], "pet", f"{row['name']} fez carinho em {other['name']} por conta própria.", link="#/inicio/bichinho")
         state["joy"] = _clamp(state["joy"] + 3)
         state["coins"] += 1
+        petgear.flow(con, row["user_id"], "moedas", 1, "carinho")
         _event(con, row, "will", f"{row['name']} fez carinho em {other['name']} sozinho: ele é carinhoso.", now)
         return True
     return False
@@ -4034,6 +4046,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     if done:
         coins = round(1 + 3 * score)
         state["coins"] += coins
+        petgear.flow(con, user_id, "moedas", coins, "treino")
         state["joy"] = _clamp(state["joy"] + 4)
         state["respect"] = _clamp(state["respect"] + 1)
         state["learned"] = petbrain.learn(state["learned"], game["trace"], .35 * score)
@@ -4124,6 +4137,7 @@ def cheer(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | No
         if mine:  # quem visita também volta contente, com uma moeda
             mine[1]["joy"] = _clamp(mine[1]["joy"] + 3)
             mine[1]["coins"] += 1
+            petgear.flow(con, user.id, "moedas", 1, "carinho")
             _save(con, mine[0], mine[1], now)
 
 
@@ -4250,8 +4264,8 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
     with con:
         _event(con, row, "gift", f"{who} deu {label} para {row['name']}.", now, f"{user.id}:{_day(now)}")
         if crystal:
-            petgear.take(con, user.id, "cristal", 1)
-            petgear.give(con, row["user_id"], "cristal", 1)
+            petgear.take(con, user.id, "cristal", 1, "presente")
+            petgear.give(con, row["user_id"], "cristal", 1, "presente")
         else:
             mine["items"][key] -= 1
             state["items"][key] = state["items"].get(key, 0) + 1
@@ -4301,6 +4315,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
+    petgear.flow(con, me["user_id"], "moedas", 5 if won else 1, "desafio")
     petgoals.tick(con, me, mine, "luta", now)
     if won:
         petgoals.tick(con, me, mine, "vitoria", now)
@@ -4314,6 +4329,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
             if i:  # quem não desafiou só ganha
                 st["joy"] = _clamp(st["joy"] + 3)
                 st["coins"] += 2
+                petgear.flow(con, people[i][0]["user_id"], "moedas", 2, "desafio")
     _stim(theirs, "rival", .6, now)
     rematch = revenge_open(mine, rival["id"])  # antes de o resultado mexer nos rivais
     why = _why(fighters, winners)

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 61
+SCHEMA_VERSION = 62
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -532,6 +532,16 @@ CREATE TABLE IF NOT EXISTS pet_purse (  -- o bolso da conta enquanto não há bi
     items    TEXT NOT NULL DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS pet_flow (  -- o fluxo dos três ponteiros da economia (petgear.flow): moedas, pó e cristal, por dia e por origem
+    day      TEXT NOT NULL,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    res      TEXT NOT NULL,
+    src      TEXT NOT NULL,
+    gain     INTEGER NOT NULL DEFAULT 0,
+    spend    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, user_id, res, src)
+);
+
 CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     place      TEXT NOT NULL,
@@ -782,6 +792,7 @@ MIGRATIONS = {
     59: lambda con: _add_column(con, "pet_defense", "season", "INTEGER NOT NULL DEFAULT 0"),  # as temporadas (pet_seasons nasce pelo SCHEMA)
     60: lambda con: None,  # a caixa de sugestões (ideas, idea_votes) nasce pelo SCHEMA
     61: lambda con: _purse(con),  # o bolso é da conta (pet_purse nasce pelo SCHEMA)
+    62: lambda con: None,  # o fluxo da economia (pet_flow nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

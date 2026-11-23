@@ -108,8 +108,9 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
     if div:
         p = PRIZES[div[0]]
         state["coins"] += p["coins"]
+        petgear.flow(con, row["user_id"], "moedas", p["coins"], "liga")
         if p.get("po"):
-            petgear.give(con, row["user_id"], "po", p["po"])
+            petgear.give(con, row["user_id"], "po", p["po"], "liga")
         if p.get("pedra"):
             petgear.give(con, row["user_id"], "pedra", p["pedra"])
         if p.get("nectar"):

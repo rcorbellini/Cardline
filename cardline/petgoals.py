@@ -114,16 +114,18 @@ def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: 
         if k == key and k not in g["paid_day"] and g["n_day"].get(k, 0) >= DAILY[k][1]:
             g["paid_day"].append(k)
             state["coins"] += DAY_COINS
+            petgear.flow(con, row["user_id"], "moedas", DAY_COINS, "objetivos")
             state["xp"] += DAY_XP
             extra = ""
             if len(g["paid_day"]) == PICK:
                 state["coins"] += DAY_BONUS
+                petgear.flow(con, row["user_id"], "moedas", DAY_BONUS, "objetivos")
                 extra = f" Os três de hoje: mais {DAY_BONUS} moedas."
             pet._event(con, row, "goal", f"Objetivo de hoje: {DAILY[k][0].format(n=DAILY[k][1]).lower()}. +{DAY_COINS} moedas.{extra}", now)
     for k in week:
         if k == key and k not in g["paid_week"] and g["n_week"].get(k, 0) >= WEEKLY[k][1]:
             g["paid_week"].append(k)
-            petgear.give(con, row["user_id"], "po", WEEK_PO)
+            petgear.give(con, row["user_id"], "po", WEEK_PO, "objetivos")
             extra = ""
             if len(g["paid_week"]) == PICK:
                 petgear.give(con, row["user_id"], "pedra", WEEK_STONE)
