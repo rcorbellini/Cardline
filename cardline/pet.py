@@ -145,8 +145,8 @@ RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
 # na Ilha, do cristal de memória e do ovo selvagem
 TRIPS = {
     # a Trilha traz moedas de verdade (23/11/2026, o dono: "ele não tá sobrando"): a conta que mais joga gasta tudo na
-    # máquina do rancho (`petranch.PRICE`, 2.000 o giro). 600 a 1.000 por viagem é meio giro; três por dia, uns 10% do que
-    # ela ganha
+    # feira (`petshop.COINS`: 329 mil já postos nas barracas, e faltam uns 2,9 milhões para as três no nível 10). 600 a
+    # 1.000 por viagem; três por dia, uns 10% do que ela ganha
     "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .15, "look": 0.0,
                "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara."},
     "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 30,

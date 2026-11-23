@@ -235,6 +235,7 @@ continua mandando a Ilha, e os outros moradores ficam parados. Não recomendo.
 ## Depois: as moedas da Trilha (23/11/2026, o dono)
 
 O dono: "Pode por ouro como recompensa da trilha de 2h ele não tá sobrando não, só olha a conta do admin". A análise
-tinha olhado o saldo, e o saldo da conta 1 estava baixo porque ela gasta tudo na máquina do rancho: entram de 7 mil a 32
-mil moedas por dia, e cada giro custa 2.000. A Trilha passou a trazer de 600 a 1.000 moedas por viagem (meio giro). O
+tinha olhado só o saldo e errou: as moedas não sobram para quem usa a feira. A conta 1 recebe de 7 mil a 32 mil moedas
+por dia e gasta tudo subindo as barracas (329 mil até agora; faltam uns 2,9 milhões para as três no nível 10). Os giros
+da máquina dela são os grátis. As contas com saldo alto quase não subiram a feira. A Trilha passou a trazer de 600 a 1.000 moedas por viagem (meio giro). O
 número e a conta estão em `docs/decisoes.md`, na seção "Uma expedição por destino e o guardião".

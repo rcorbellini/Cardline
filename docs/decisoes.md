@@ -2865,14 +2865,17 @@ está em `docs/bichinho-sugestoes/7-8-expedicoes.md`. O dono: "Faz as duas junta
 - **Uma vaga por destino** (`pet._trip_go`): até três moradores viajam juntos, um para cada destino. A Ilha continua uma
   por vez, então o cristal e o ovo ficam nas doses de 20/11. Mais vagas em qualquer destino abririam duas Ilhas juntas.
 - **O pó das Ruínas** (`TRIPS["ruinas"]["po"]`, 30, e 18 para o sensível): menos por hora que a defesa (7,5 contra uns
-  16). Moedas, não: sobram em três das quatro contas.
+  16). Moedas, não, porque pareciam sobrar em três das quatro contas. Errado: veja as moedas da Trilha, abaixo.
 - **O guardião** (`TRIP_GUARD`): o guardião de pedra das Ruínas e o da Ilha medem o morador com o lutador da arena, sem
   equipamento, e com a roda dos monstrinhos. A luta come salas, e os achados raros ficam nas salas depois dele. Na média,
   o morador traz o mesmo que antes; o forte ou de elemento bom traz mais, e o fraco, menos. Ninguém se machuca: o pior é
   voltar antes do fim. A Trilha continua sem perigo.
 - **As moedas da Trilha** (23/11/2026, o dono: "ele não tá sobrando, só olha a conta do admin"): a medida deu razão a
   ele. A conta 1 recebe de 7 mil a 32 mil moedas por dia (o covil, o trabalho dos moradores, os objetivos) e gasta tudo na
-  máquina do rancho (2.000 o giro): o saldo fica entre 2,5 mil e 6,6 mil. As outras guardam de 38 mil a 191 mil. A Trilha
+  feira: 329 mil já foram para as barracas, e faltam uns 2,9 milhões para as três chegarem ao nível 10 (`petshop.COINS`),
+  mais o que se compra nelas. Os giros da máquina dela são os grátis, que não custam moedas. O saldo fica entre 2,5 mil e
+  6,6 mil. As contas que guardam de 38 mil a 191 mil quase não subiram a feira: é moeda parada, não sobra. A análise
+  tinha lido o saldo como sobra; a régua certa é o que falta gastar na feira. A Trilha
   passou de 8 a 16 moedas para 600 a 1.000 (meio giro): três viagens por dia somam uns 2,4 mil, perto de 10% do que a conta
   1 ganha, e uma por dia, uns 4% para quem joga pouco. As Ruínas e a Ilha seguem com as moedas de antes: cada destino
   tem o seu prêmio (a Trilha as moedas e a comida, as Ruínas o pó, a Ilha o raro).
