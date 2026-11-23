@@ -2496,11 +2496,11 @@ RESOURCES = (  # a mochila (17/11/2026): o que a conta e o bichinho guardam, de 
     ("moedas", "Moedas", "A defesa (até o nível 300), as pipelines, as lutas, os chefões e a ajuda aos amigos.",
      "A feira, a forja, o elevar, a máquina do rancho e o refazer."),
     ("po", "Pó de forja", "Desmontar itens (mais na raridade alta), o covil e a liga.", "Refinar, elevar e refazer os talentos."),
-    ("pedra", "Pedra de proteção", "O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (Ouro e Diamante).",
+    ("pedra", "Pedra de proteção", "O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (uma a cada 3 dias cheios).",
      "Segurar o item na forja do +10 em diante e refazer os talentos."),
-    ("cristal", "Cristal de memória", "Os bichinhos que vão para o salão, pela raridade e pelo nível.",
+    ("cristal", "Cristal de memória", "Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião).",
      "A fusão, trocar o efeito de um item, o cubo e o presente aos amigos."),
-    ("nectar", "Néctar dourado", "A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga Diamante.",
+    ("nectar", "Néctar dourado", "A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga (um a cada 10 dias cheios).",
      "Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho)."),
     ("frag", "Fragmentos de relíquia", "O chefão de evento e o covil, de cada chefão.", "Subir as estrelas da relíquia do mesmo chefão."),
     ("capsulas", "Cápsulas", "Os chefões e as expedições de longe.", "Uma volta grátis na máquina do rancho."),
@@ -2930,7 +2930,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
-            helped |= petleague.settle(con, row, state, now)  # o prêmio da liga da semana que passou
+            helped |= petleague.settle(con, row, state, now)  # o prêmio da liga dos dias que passaram
             moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
@@ -4471,7 +4471,7 @@ def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int],
 # iniciasse... quando fica somente um vivo ele é o campeão da arena e volta todos novamente... quero duelos dinâmicos").
 # Quem está acordado na arena luta sozinho, de `ROUND_EVERY` em `ROUND_EVERY`, todos contra todos até sobrar um, com as
 # alianças sorteadas de cada rodada (`petarena.pacts`). Ninguém perde nada: todos voltam inteiros para a próxima. O
-# campeão fica com o título até a próxima rodada, e o primeiro título do dia rende o troféu e `petleague.ROUND` na liga.
+# campeão fica com o título até a próxima rodada, e o primeiro título do dia rende o troféu e um ponto na liga (`arena_points`).
 # A rodada não gasta o desafio do dia nem a energia e não manda aviso (seria um a cada poucos minutos): fica no diário.
 # (19/11/2026, o dono: "sem pausa longa, tipo os mapas de defesa": de 30 min para 3 min. O que cada rodada ensina à rede caiu
 # na mesma proporção, para a arena não reescrever a personalidade em poucas horas; as rodadas sem título pago, de mais de um dia,
@@ -4481,6 +4481,18 @@ ROUND_EVERY = 3 * 60  # de quanto em quanto tempo sai uma rodada com os mesmos
 ROUND_LEARN = .03  # o que a rede aprende por rodada (era .3 a cada 30 min: o mesmo por hora)
 ROUND_KEEP = DAY  # as rodadas sem título pago ficam por tanto tempo para a reprise
 ROUND_MIN_HEALTH = 30  # doente demais não entra (a mesma régua do desafio)
+
+
+ARENA_LEAGUE_MAX = 1  # os pontos da Arena que contam na liga do dia (o primeiro título do dia)
+
+
+def arena_points(con: sqlite3.Connection, start: float, end: float) -> dict[int, int]:
+    """Os pontos da Arena de cada conta entre `start` e `end`, para a liga (`petleague.points`): o primeiro título do dia."""
+    out: dict[int, int] = {}
+    for r in con.execute("SELECT a_user FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.round') = 1"
+                         " AND json_extract(log, '$.paid') = 1", (_iso(start), _iso(end))):
+        out[r["a_user"]] = min(ARENA_LEAGUE_MAX, out.get(r["a_user"], 0) + 1)
+    return out
 
 
 def _round_ready(st: dict, now: float) -> bool:

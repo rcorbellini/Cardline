@@ -9186,18 +9186,24 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
         ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
 }
-// -- a liga semanal da arena (petleague.py), em cima da Turma: os pontos, a divisão e a tabela entre quem se vê
+// -- a liga do dia da arena (petleague.py, diária e sem divisões desde 23/11/2026), em cima da Turma: os pontos de hoje, o
+//    prêmio que eles valem, o dia cheio e a tabela de hoje entre quem se vê (sem prêmio por posição)
 function petLeagueHtml(L) {
   if (!L) return '';
+  const R = L.rules, paid = Math.min(L.points, L.cap);
   const rows = L.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(x.pet || '—')}</b>
-    <small>${petSpans([`de ${petOwner(x.owner)}`, `${plural(x.wins, 'vitória', 'vitórias')}`, ...(x.held ? [`${plural(x.held, 'defesa segurada', 'defesas seguradas')}`] : [])])}</small></span>
-    <b class="num">${nint(x.points)}</b>${x.division ? `<small class="kindchip">${esc(x.division)}</small>` : ''}</li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Liga da semana</h3><span class="kindchip">${L.division ? esc(L.division) : 'sem divisão'}</span></div>
-    <p class="kvnote petcommon">${petSpans([plural(L.points, 'ponto', 'pontos'), L.next ? `faltam ${nint(L.next.need)} para o ${esc(L.next.label)}` : 'a divisão mais alta', `fecha em ${plural(petDays(L.ends), 'dia', 'dias')}`])}</p>
-    ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou nesta semana ainda.</p>'}
-    <details class="petmore"><summary>Como funciona</summary><p class="kvnote">Desafiar e vencer vale ${L.rules.win} pontos; perder vale ${L.rules.loss} (lutar conta);
-      segurar quem desafia vale ${L.rules.held}; ser o campeão de uma rodada da arena vale ${L.rules.round} (uma vez por dia). A divisão é pelos pontos, não pela posição: ${esc(L.divisions.map(d => `${d.label} com ${d.need} (${d.prize})`).join('; '))}.
-      O prêmio da semana chega na segunda, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver.</p></details></section>`;
+    <small>${petSpans([`de ${petOwner(x.owner)}`, `${plural(x.wins, 'vitória', 'vitórias')}`, ...(x.held ? [`${plural(x.held, 'defesa segurada', 'defesas seguradas')}`] : []),
+      ...(x.arena ? [`${plural(x.arena, 'ponto', 'pontos')} da Arena`] : [])])}</small></span>
+    <b class="num">${nint(x.points)}</b></li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Liga de hoje</h3><span class="kindchip">${L.points >= L.full ? 'dia cheio' : `${nint(paid)} de ${nint(L.cap)}`}</span></div>
+    <p class="kvnote petcommon">${petSpans([plural(L.points, 'ponto', 'pontos'), `amanhã: ${plural(L.prize.coins, 'moeda', 'moedas')} e ${nint(L.prize.po)} de pó`,
+      L.points >= L.full ? 'o dia já está cheio' : `faltam ${nint(L.full - L.points)} para o dia cheio`])}</p>
+    <p class="kvnote">${esc(`${plural(L.days, 'dia cheio', 'dias cheios')} na conta: a próxima pedra de proteção em ${plural(L.stone_in, 'dia cheio', 'dias cheios')}, o próximo néctar dourado em ${plural(L.nectar_in, 'dia cheio', 'dias cheios')}.`)}</p>
+    ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou hoje ainda.</p>'}
+    <details class="petmore"><summary>Como funciona</summary><p class="kvnote">Desafiar e vencer vale ${R.win} pontos; perder vale ${R.loss} (lutar conta);
+      segurar quem desafia vale ${R.held}; a Arena vale até ${R.arena} por dia. Cada ponto vale ${plural(R.per_point.coins, 'moeda', 'moedas')} e ${nint(R.per_point.po)} de pó, até ${nint(L.cap)} pontos no dia.
+      O dia com ${nint(L.full)} pontos é um dia cheio: a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
+      O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver, sem prêmio por posição.</p></details></section>`;
 }
 // -- o covil dos chefões (petlair.py): o chefão do lugar em graus de I a X, a mecânica da semana, as tentativas do dia e a
 //    relíquia dele. Abre na sub-aba Chefão de Lugares

@@ -56,7 +56,8 @@ lugar para o próximo problema aparecer.
 - **De 3 em 3 horas:** o clima de cada lugar.
 - **De 6 em 6 horas:** o chefão de evento.
 - **Todo dia:** os limites (lutas, tentativas do covil, o guaraná do boticário, os presentes).
-- **Toda semana:** a liga, a mecânica do covil e a pedra do ferreiro.
+- **Todo dia:** a liga (diária e sem divisões desde 23/11, a sugestão #11).
+- **Toda semana:** a mecânica do covil e a pedra do ferreiro.
 - **A vida dele (45 a 80 dias):** o arco longo. A temporada de 4 semanas saiu em 19/11/2026 sem nunca ter começado: a
   vida já é a temporada, e o próximo bichinho é o recomeço.
 - **A vida dele:** a fase de cada um.
@@ -77,7 +78,7 @@ lugar para o próximo problema aparecer.
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
 | O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
 | O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
-| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 3 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga: pó, pedra, néctar | `petarena`, `pet.arena_round`, `petleague` |
+| A arena e a liga | desafia (5 por dia) ou deixa ele na Arena (a rodada sozinha, a cada 3 min, até sobrar um; as alianças sorteadas pela personalidade) | — (na Arena, o que a defesa daria) | o desafio: experiência, moedas; a rodada: o título de campeão, e o primeiro do dia, o troféu e 1 ponto na liga; a liga (diária, sem divisões, desde 23/11): 20 moedas e 1 de pó por ponto, até 15 no dia; o dia cheio (10) soma no contador da conta, que nunca zera: a pedra a cada 3, o néctar a cada 10 | `petarena`, `pet.arena_round`, `petleague` |
 | O treinador (validar o ataque e a defesa) | uma rodada de 30 s no campo | — | só a medida: o dano por segundo, os críticos, o golpe, o arcano; o que leva, esquiva e segura | `petarena.spar`, `pet.spar` |
 | As expedições (do rancho, desde 20/11) | manda um morador por 2, 4 ou 8 h, um por destino (até três juntos, desde 23/11); o ativo continua defendendo; a viagem é uma fila de salas (o estilo do Pitfall), e a página mostra as que ele já passou | o ofício do morador nas horas da viagem | moedas (para o ativo), experiência (para o morador), comida, comida rara, visual, cápsula; na Trilha, 600 a 1.000 moedas (meio giro da máquina); nas Ruínas, 30 de pó; só na Ilha, o cristal (5%) e o ovo selvagem (1%). Nos três destinos, o guardião (`TRIP_GUARD`; a Trilha desde a sugestão #11) segura o morador pelo dano dele com os itens que veste e o elemento; ele é calibrado pelo mais forte do jogo, e o prêmio do fim (`TRIPS[...]["end"]`: moedas, pó, cápsula, cristal e ovo a mais) só vem depois dele, para quem passa; o do começo cai antes, para todos | `pet.TRIPS`, `pet.trip_plan`, `pet.expedition` |
 | O equipamento | veste (o ativo e os moradores, desde a sugestão #11: cada item num bichinho só), refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |

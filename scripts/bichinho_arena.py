@@ -66,21 +66,18 @@ def usage(con: sqlite3.Connection) -> None:
     for r in con.execute("SELECT substr(at, 1, 10) d, COUNT(*) n, COUNT(DISTINCT a_user) u FROM pet_battles WHERE winner != 'r'"
                          " GROUP BY d ORDER BY d DESC LIMIT 8"):
         print(f"  {r['d']}: {r['n']} desafios, {r['u']} contas")
-    weeks: dict[str, Counter] = defaultdict(Counter)
+    print("\nOs pontos da liga por dia (a regra de hoje: diária, até o teto; os dias cheios):")
     first = con.execute("SELECT MIN(at) FROM pet_battles").fetchone()[0]
     if first:
         t = datetime.fromisoformat(first).timestamp()
-        end = time.time()
-        while t < end + 7 * 86400:
+        while t < time.time():
             s, e = petleague.bounds(t)
             pts = petleague.points(con, s, e)
             if pts:
-                weeks[petleague.week(s)] = Counter({u: v["points"] for u, v in pts.items()})
+                line = ", ".join(f"conta {u}: {v['points']}{' (cheio)' if v['points'] >= petleague.FULL else ''}"
+                                 for u, v in sorted(pts.items(), key=lambda kv: -kv[1]["points"]))
+                print(f"  {datetime.fromtimestamp(s).date()}: {line}")
             t = e + 1
-    print("\nOs pontos da liga por semana (a regra de hoje; a liga paga desde a semana de 23/11):")
-    for w, pts in sorted(weeks.items()):
-        line = ", ".join(f"conta {u}: {p} ({(petleague.division(p) or ('', 'nenhuma'))[1]})" for u, p in pts.most_common())
-        print(f"  {w}: {line}")
 
 
 def per_hour(con: sqlite3.Connection) -> None:

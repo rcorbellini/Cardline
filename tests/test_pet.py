@@ -3314,17 +3314,18 @@ def test_the_nectar_is_rare_only_on_the_hundreds_first_time_and_in_the_diamond_l
         petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 100, "best": 99, "state": {}}, fighters, T0 + 300)
     assert petgear.mats(con, boss.id)["nectar"] == 1 and "nectar" not in state["items"]
     assert "néctar dourado" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'gear' ORDER BY id DESC", (pid,)).fetchone()[0]
-    # a liga: só o Diamante dá
-    assert "néctar" in petleague.prize_text("diamante") and not any(p.get("nectar") for k, p in petleague.PRIZES.items() if k != "diamante")
+    # a liga diária (23/11/2026): o néctar só a cada dez dias cheios, inteiro
     monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
+    monkeypatch.setattr(petleague, "BACK", 30)
     start, _ = petleague.bounds(T0 + DAY)
     with con:
-        for k in range(30):  # trinta vitórias: 90 pontos, o Diamante
-            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
-                        (pet._iso(start - 3 * DAY + k * 60), pid, boss.id, friend.id))
+        for d in range(petleague.NECTAR_EVERY):  # dez dias cheios (quatro vitórias por dia: 12 pontos)
+            for k in range(4):
+                con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                            (pet._iso(start - (d + 1) * DAY + HOUR + k * 60), pid, boss.id, friend.id))
     patch_state(con, pid, **WELL)
     pet.view(con, boss.id, boss, now=start + HOUR)
-    assert petgear.mats(con, boss.id)["nectar"] == 2
+    assert petgear.mats(con, boss.id)["nectar"] == 2 and petleague.full_days(con, boss.id) == petleague.NECTAR_EVERY
 
 
 def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(settings, people, monkeypatch):
@@ -3611,30 +3612,50 @@ def test_a_relic_counts_as_a_piece_of_the_set_of_its_boss_place(settings, people
     assert "40% vida" in petgear.relic_text("mamute", 5) and petgear.relic_text("mamute", 1) == petgear.RELICS["mamute"]["text"]
 
 
-def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings, people, monkeypatch):
+def test_the_daily_league_pays_each_day_by_points_up_to_the_cap_and_once(settings, people, monkeypatch):
+    """A liga diária, sem divisões (23/11/2026, a sugestão #11 da caixa): os pontos do dia viram moedas e pó até o teto, o
+    prêmio chega no dia seguinte, uma vez só por dia da conta (mesmo trocando de bichinho), e o dia cheio soma no contador
+    que nunca zera: a pedra a cada três. Quem tinha a semana da liga de antes guardada não recebe a semana."""
     from cardline import petleague
     con, boss, friend, third = people
     monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
-    pid = pet.hatch(con, boss.id, None, "Gota", now=T0 - HOUR)  # o prêmio vai para o bichinho vivo de agora
-    patch_state(con, pid, **WELL)
-    start, _ = petleague.bounds(T0)
-    last = start - 3 * DAY  # no meio da semana que passou
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0 - HOUR)
+    patch_state(con, pid, **WELL, league="2026-47")
+    today, _ = petleague.bounds(T0)
+    wins = {3: 12, 2: 2, 1: 4}  # dias atrás: as vitórias (12 vitórias passam do teto)
+
+    def won(at):
+        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                    (pet._iso(at), pid, boss.id, friend.id))
     with con:
-        for k in range(12):  # doze vitórias desafiando: 36 pontos, a Prata
-            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
-                        (pet._iso(last + k * 60), pid, boss.id, friend.id))
-        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, ?, ?, ?, 'a', '{}')",
-                    (pet._iso(last + 3600), pid, friend.id, boss.id))  # o amigo desafiou e venceu: 3 para ele, nada para quem perdeu
-    before = petleague.view(con, boss, last + 7200)
-    assert (before["points"], before["wins"], before["division"]) == (36, 12, "Prata") and before["next"] == {"label": "Ouro", "need": 24}
-    assert petleague.view(con, boss, T0)["points"] == 0  # a semana nova começa do zero
-    coins = state_of(con, pid)["coins"]
-    pet.view(con, boss.id, boss, now=T0)  # a primeira vez que abre na semana nova: o prêmio da Prata
-    assert state_of(con, pid)["coins"] >= coins + petleague.PRIZES["prata"]["coins"] and petgear.mats(con, boss.id)["po"] >= 20
-    assert "ficou no Prata" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()[0]
-    paid = state_of(con, pid)["coins"]
-    pet.view(con, boss.id, boss, now=T0 + 60)
-    assert state_of(con, pid)["coins"] == paid  # uma vez só
+        for back, n in wins.items():
+            for k in range(n):
+                won(today - back * DAY + HOUR + k * 60)
+        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, ?, ?, ?, 'b', '{}')",
+                    (pet._iso(today - DAY + 2 * HOUR), pid, friend.id, boss.id))  # o amigo desafiou e perdeu: 1 para quem segurou
+    day = petleague.points(con, today - DAY, today)
+    assert day[boss.id]["points"] == 4 * 3 + 1 and day[boss.id]["held"] == 1 and day[friend.id]["points"] == 1
+    assert petleague.prize(36) == {"coins": 20 * petleague.CAP, "po": petleague.CAP, "full": True}
+    with con:
+        won(T0 + 30)  # hoje: ainda não paga
+    view = petleague.view(con, boss, T0 + 60)
+    assert view["points"] == 3 and view["prize"]["coins"] == 60 and "division" not in view and view["table"][0]["me"]
+    coins, po = state_of(con, pid)["coins"], petgear.mats(con, boss.id).get("po", 0)
+    pet.view(con, boss.id, boss, now=T0 + 120)  # a primeira vez que abre: os três dias de antes
+    paid = state_of(con, pid)
+    expect = sum(min(petleague.CAP, v) for v in (36, 6, 13))
+    assert paid["coins"] == coins + 20 * expect and petgear.mats(con, boss.id)["po"] == po + expect and "league" not in paid
+    assert petleague.full_days(con, boss.id) == 2 and petgear.mats(con, boss.id).get("pedra", 0) == 0
+    assert "A liga pagou o dia" in diary(con, pid, "fight")[-1]
+    pet.view(con, boss.id, boss, now=T0 + 180)
+    assert state_of(con, pid)["coins"] == paid["coins"]  # uma vez só
+    # amanhã, o terceiro dia cheio: a pedra
+    with con:
+        for k in range(3):
+            won(T0 + 240 + k * 60)
+    patch_state(con, pid, **WELL)
+    pet.view(con, boss.id, boss, now=today + DAY + HOUR)
+    assert petleague.full_days(con, boss.id) == 3 and petgear.mats(con, boss.id)["pedra"] == 1
 
 
 def test_saved_loadouts_swap_all_items_at_once(settings, people):
@@ -4144,9 +4165,9 @@ def test_the_arena_round_runs_by_itself_and_crowns_a_champion(settings, people):
     assert pet.arena_round(con, T0 + 180 + 60) == []
     again = pet.arena_round(con, T0 + 180 + pet.ROUND_EVERY + 60)
     assert len(again) == 1
-    week = petleague.bounds(T0)
-    pts = petleague.points(con, *week)
-    assert all(v["rounds"] <= 1 for v in pts.values()) and pts[row_of(con, champ)["user_id"]]["points"] >= petleague.ROUND  # um título pago por dia
+    day = petleague.bounds(T0)
+    pts = petleague.points(con, *day)
+    assert all(v["arena"] <= pet.ARENA_LEAGUE_MAX for v in pts.values()) and pts[row_of(con, champ)["user_id"]]["arena"] >= 1  # um título pago por dia
     assert all(v["losses"] == 0 and v["held"] == 0 for v in pts.values())  # a rodada não conta como desafio perdido
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]

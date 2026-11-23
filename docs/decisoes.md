@@ -2936,3 +2936,20 @@ dele late".
 - **O que muda para quem joga hoje:** quase ninguém passa o guardião. O prêmio do começo é o de antes (sem a sorte das
   salas, que agora é só do fim): na média, o morador traz o mesmo que trazia antes de 23/11. As viagens que já saíram
   voltam pelo plano da saída.
+
+## A liga diária, sem divisões (23/11/2026, a sugestão #11 da caixa)
+
+O dono: "Como tá as recompensas da liga? Tem como colocar elas diária? Por hora não precisamos de divisão, mal temos
+players." A análise e a tabela de antes e depois estão em `docs/bichinho-sugestoes/11-arena.md` (a segunda rodada).
+
+- **Os pontos** são os de antes (desafiar e vencer 3, a revanche vencida 6, perder 1, segurar 1, a Arena até 1 por dia),
+  contados por dia, da meia-noite à meia-noite.
+- **O prêmio do dia** (`petleague.PER_POINT`): 20 moedas e 1 de pó por ponto, até 15 pontos (`CAP`, cinco vitórias). Ele
+  chega no dia seguinte, na primeira vez que a pessoa abre o bichinho, uma vez por dia da conta (até 7 dias para trás).
+- **A pedra e o néctar, inteiros:** o dia com 10 pontos (`FULL`) é um dia cheio, e o contador da conta nunca zera nem pede
+  dias seguidos: uma pedra a cada 3 dias cheios, um néctar a cada 10. Com os pontos de 17 a 22/11, as quatro contas
+  fariam 3,7 pedras e 1,1 néctar por semana (antes, 3 e 1, numa conta só), 3.900 moedas (antes 1.010) e 195 de pó (antes
+  170).
+- **Sem divisões e sem prêmio por posição:** a tabela mostra os pontos de hoje entre quem se vê.
+- **A troca:** a liga semanal pagaria pela primeira vez na semana de 23/11, e não pagou nada. A diária paga desde 23/11
+  (`START`), e a semana guardada no bichinho (`state["league"]`) sai sem pagar.

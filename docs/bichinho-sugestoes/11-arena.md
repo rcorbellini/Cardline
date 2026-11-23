@@ -713,3 +713,10 @@ placar por ponto) se fecham com `scripts/bichinho_arena.py --pontos`, já com a 
   topo mudar.
 - **A arte que falta** (o agente `bichinho-arte`): o Ouriço da toca enrolado na sala da toca, cedendo a cada golpe, e o
   desenho dele no cartão da Trilha. Por enquanto, a sala da luta é a da toca, sem ele.
+
+### Etapa 2: a liga diária
+
+`petleague.py` passou a contar o dia: 20 moedas e 1 de pó por ponto, até 15; o dia cheio com 10, no contador da conta
+(`pet_mats`, `liga_dias`), que nunca zera; a pedra a cada 3 dias cheios e o néctar a cada 10. O prêmio chega no dia
+seguinte, uma vez por dia da conta (`liga_dia`, o último dia pago), mesmo trocando de bichinho. A tabela é a de hoje,
+sem divisões. O esquema do banco não mudou.
