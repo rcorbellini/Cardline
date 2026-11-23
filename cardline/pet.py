@@ -4529,11 +4529,15 @@ ARENA_LEAGUE_MAX = ARENA_SCORE_MAX + 1  # os pontos da Arena que contam na liga 
 def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict]:
     """O placar da Arena de cada conta entre `start` e `end`: os pontos, os ciclos lutados e cada ação."""
     out: dict[int, dict] = {}
-    for r in con.execute("SELECT json_extract(log, '$.scores') AS sc FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1",
-                         (_iso(start), _iso(end))):
+    for r in con.execute("SELECT json_extract(log, '$.scores') AS sc, json_extract(log, '$.who') AS who, json_extract(log, '$.fighters') AS f"
+                         " FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1 ORDER BY id", (_iso(start), _iso(end))):
+        # quem lutou por cada conta (o morador, quando foi ele): o nome guardado no ciclo; nos de antes, o da reprise, se ela ainda existe
+        who = json.loads(r["who"]) if r["who"] else {str(f["user"]): f["name"] for f in json.loads(r["f"] or "[]")}
         for uid, c in json.loads(r["sc"] or "{}").items():
             acc = out.setdefault(int(uid), {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)})
             acc["ciclos"] += 1
+            if who.get(uid):
+                acc["pet"] = who[uid]  # o último que lutou no dia
             for k, v in c.items():
                 acc[k] = acc.get(k, 0) + v
     return out
@@ -4619,7 +4623,7 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                           (_iso(now), crow["id"], srow["id"], crow["user_id"], srow["user_id"], "r",
                            json.dumps({"fighters": _snaps(fighters, stages, side), "place": ARENA, "replay": replay, "winners": [champ],
                                        "users": sorted({r["user_id"] for r, _, _ in people}), "round": 1, "cycle": 1, "paid": first,
-                                       "scores": scores})))
+                                       "scores": scores, "who": {str(r["user_id"]): r["name"] for r, _, _ in people}})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _after_fight(con, fighters, side, link, now)
         for i, (r, st, _) in enumerate(people):

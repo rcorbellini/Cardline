@@ -4252,6 +4252,9 @@ def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settin
     snaps = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (out["round"],)).fetchone()["log"])["fighters"]
     assert next(f for f in snaps if f["name"] == "Lutador")["gear"] and state_of(con, main)["place"] != "arena"
     assert any(f["name"] == "Lutador" for f in fight["fighters"])
+    # o placar do dia mostra quem lutou (o morador), não o ativo da conta (o dono, 23/11/2026)
+    board = pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["arena_board"]
+    assert next(x for x in board["table"] if x["me"])["pet"] == "Lutador" and board["fighter"]["name"] == "Lutador"
     with pytest.raises(ValueError, match="Arena"):
         pet.act(con, boss.id, "expedicao", f"trilha:{res}", now=T0 + 20)
     job_at = state_of(con, res)["job"]["at"]
