@@ -65,7 +65,7 @@ lugar para o próximo problema aparecer.
 
 | Sistema | O que a pessoa faz | Gasta | Rende | Mora em |
 |---|---|---|---|---|
-| Nascer (o gacha das pipelines) | escolhe a pipeline | a pipeline (cada uma uma vez) | o bichinho, com raridade e brilho; a reserva de 12 | `pet.derive`, `pet.choose` |
+| Nascer (o gacha das pipelines) | escolhe a pipeline | a pipeline (cada uma uma vez) | o bichinho, com raridade e brilho; a reserva de 12; o bolso (moedas e comidas) é da conta e anda com o ativo (`pet.purse_stow`, `pet.purse_take`) | `pet.derive`, `pet.choose` |
 | Cuidar | come, carinho, brinca, bronca, dorme | comida | as barras, o gosto, a rede (`mold`), a afinidade | `pet.act` |
 | Treinar | o mini jogo no campo | energia | forças, prática, experiência | `pet.train`, `pet.GAMES` |
 | A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |

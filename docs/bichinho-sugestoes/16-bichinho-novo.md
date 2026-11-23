@@ -1,5 +1,9 @@
 # A sugestão #16: o bichinho que entra no lugar de outro (23/11/2026)
 
+> **Decisão do dono (23/11/2026):** o bolso (moedas e comidas) é da conta, e isso é um bug, não um desenho. Está feito
+> (esquema 61, `docs/decisoes.md`), e as opções B e C da queixa 2 abaixo caem. O covil só ganhou a explicação na tela.
+> A queixa 1 (o poder cedo) segue a medir.
+
 ## 1. O resumo
 
 Três queixas de quem trocou de bichinho (um novo, de nível 1, que veio da reserva para o rancho). Duas têm causa

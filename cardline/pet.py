@@ -1718,12 +1718,42 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     return True
 
 
+def purse_stow(con: sqlite3.Connection, user_id: int, state: dict) -> None:
+    """O bolso é da conta (23/11/2026, a sugestão #16 da caixa): as moedas e as comidas moram no bichinho ativo, e quando
+    ele sai (morre, se aposenta ou vai para a reserva) o bolso fica guardado na conta para o próximo ativo."""
+    coins = int(state.get("coins") or 0)
+    items = {k: n for k, n in (state.get("items") or {}).items() if n > 0}
+    state["coins"], state["items"] = 0, {}
+    if not coins and not items:
+        return
+    row = con.execute("SELECT coins, items FROM pet_purse WHERE user_id = ?", (user_id,)).fetchone()
+    held = json.loads(row["items"]) if row else {}
+    for k, n in items.items():
+        held[k] = held.get(k, 0) + n
+    con.execute("INSERT INTO pet_purse(user_id, coins, items) VALUES (?, ?, ?)"
+                " ON CONFLICT(user_id) DO UPDATE SET coins = excluded.coins, items = excluded.items",
+                (user_id, (row["coins"] if row else 0) + coins, json.dumps(held)))
+
+
+def purse_take(con: sqlite3.Connection, user_id: int, state: dict) -> None:
+    """O bichinho que vira o ativo recebe o bolso da conta."""
+    row = con.execute("SELECT coins, items FROM pet_purse WHERE user_id = ?", (user_id,)).fetchone()
+    if row is None:
+        return
+    state["coins"] = int(state.get("coins") or 0) + row["coins"]
+    items = state.setdefault("items", {})
+    for k, n in json.loads(row["items"]).items():
+        items[k] = items.get(k, 0) + n
+    con.execute("DELETE FROM pet_purse WHERE user_id = ?", (user_id,))
+
+
 def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     """Leva para o salão o bichinho que morreu: a linha no diário e o aviso para o dono. Devolve a frase."""
     at, cause = state["dead"]["at"], state["dead"]["cause"]
     days = age_days(state, at)
     text = f"{row['name']} morreu {CAUSES[cause]}, com {days} dia{'s' if days != 1 else ''}." + petlegacy.farewell(con, row, state)
     _event(con, row, "death", text, at)
+    purse_stow(con, row["user_id"], state)  # o bolso é da conta
     con.execute("UPDATE pets SET retired_at = ?, state = ?, updated_at = ? WHERE id = ?", (_iso(at), json.dumps(state), _iso(at), row["id"]))
     petgear.release(con, row["id"])
     notify.add(con, row["user_id"], "pet", text + " Ele está no salão, e o próximo ovo herda parte das forças dele.",
@@ -2098,6 +2128,10 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
         for stat, value in json.loads(elder["state"])["stats"].items():
             _gain(state, stat, value * share)
     with con if tx else contextlib.nullcontext():
+        if con.execute("SELECT 1 FROM pets WHERE user_id = ? LIMIT 1", (user_id,)).fetchone():
+            state["coins"], state["items"] = 0, {}  # o kit do começo é só do primeiro da conta: o bolso é da conta
+        if not living:
+            purse_take(con, user_id, state)
         cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho', ?)",
                           (user_id, name, sp["game"], run_id, sp["element"], sp["seed"], _iso(now), json.dumps(state), _iso(now),
@@ -2167,6 +2201,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
             cur, state = living
             petdefense.leave(con, cur, state, now)
             state["frozen_at"] = now
+            purse_stow(con, user_id, state)
             _save(con, cur, state, now)
             con.execute("UPDATE pets SET stash = ? WHERE id = ?", (_iso(now), cur["id"]))
             _event(con, cur, "stash", f"{cur['name']} foi para a reserva.", now)
@@ -2175,6 +2210,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
         state.pop("job", None)  # quem morava no rancho volta a ser o ativo
         state["place"], state["stay"] = "rancho", {"at": now, "finds": 0}
         state["home"] = petranch.placed(con, user_id)
+        purse_take(con, user_id, state)
         con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
         _event(con, row, "stash", f"{row['name']} saiu da reserva e voltou para o rancho.", now)
 
@@ -2261,6 +2297,7 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
     row, state = _mine(con, user_id, now)
     with con:
         _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão." + petlegacy.farewell(con, row, state), now)
+        purse_stow(con, user_id, state)
         con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
 

@@ -9217,7 +9217,8 @@ function petLairHtml(p) {
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
         : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
           .map(([k, n, l]) => `<span>${ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
-      ${again ? '' : `<small class="petlairagain">Repetido até segunda: ${ico('frag')}<b class="num">${nint(t.repeat)}</b></small>`}</div>`;
+      ${again ? '<small class="petlairagain">A experiência sai só na 1ª vitória de cada grau na semana; repetir dá fragmentos.</small>'
+        : `<small class="petlairagain">Repetido até segunda: ${ico('frag')}<b class="num">${nint(t.repeat)}</b> · a experiência sai só nesta vitória</small>`}</div>`;
     const rl = here.relic, need = rl.need;
     const relic = `<div class="petlairrelic">${ico('reliquia')}<span class="petoptname"><b>${esc(rl.label)}</b><small>${esc(rl.text)}</small></span>
       ${petLairStars(rl, L.stars_max)}
@@ -9234,7 +9235,7 @@ function petLairHtml(p) {
     ${lead}${affs}${lair}
     <details class="petmore"><summary>Todos os covis</summary><ul class="petshoplist petlairlist">${list}</ul></details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">O grau I tem a força do nível 20 da defesa; o X, a do 650. A vida é fixa: o X é quase impossível e continua assim. Um alvo só: o golpe (o crítico acha a fresta da casca) rende aqui, e o tanque segura a mordida.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau; depois, até segunda, só fragmentos. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três.</p></details></section>`;
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau, e a semana é da conta, não do bichinho: se outro já venceu, o novo só ganha fragmentos; depois, até segunda, só fragmentos. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três.</p></details></section>`;
 }
 function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a vida, quem mais bateu e como ajudar
   const e = p.event;

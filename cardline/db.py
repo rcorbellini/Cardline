@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 60
+SCHEMA_VERSION = 61
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -526,6 +526,12 @@ CREATE TABLE IF NOT EXISTS pet_mats (  -- o que a conta guarda para a forja (pet
     PRIMARY KEY (user_id, key)
 );
 
+CREATE TABLE IF NOT EXISTS pet_purse (  -- o bolso da conta enquanto não há bichinho ativo (pet.purse_stow): as moedas e as comidas que ficam
+    user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    coins    INTEGER NOT NULL DEFAULT 0,
+    items    TEXT NOT NULL DEFAULT '{}'
+);
+
 CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     place      TEXT NOT NULL,
@@ -775,8 +781,37 @@ MIGRATIONS = {
     58: lambda con: _add_column(con, "pet_bosses", "peak", "REAL"),  # o covil (pet_lairs) nasce pelo SCHEMA
     59: lambda con: _add_column(con, "pet_defense", "season", "INTEGER NOT NULL DEFAULT 0"),  # as temporadas (pet_seasons nasce pelo SCHEMA)
     60: lambda con: None,  # a caixa de sugestões (ideas, idea_votes) nasce pelo SCHEMA
+    61: lambda con: _purse(con),  # o bolso é da conta (pet_purse nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
+
+
+def _purse(con: sqlite3.Connection) -> None:
+    """O bolso passou a ser da conta: as moedas e as comidas de todos os bichinhos da conta (a reserva, os moradores, o
+    salão) se somam uma vez no ativo, ou no bolso da conta se não há ativo. Os outros ficam sem bolso."""
+    import json
+    rows: dict[int, list] = {}
+    for r in con.execute("SELECT id, user_id, state, retired_at, stash FROM pets ORDER BY id").fetchall():
+        rows.setdefault(r["user_id"], []).append(r)
+    for uid, pets in rows.items():
+        coins, items, target = 0, {}, None
+        for r in pets:
+            st = json.loads(r["state"])
+            coins += int(st.get("coins") or 0)
+            for k, n in (st.get("items") or {}).items():
+                items[k] = items.get(k, 0) + n
+            if r["retired_at"] is None and r["stash"] is None:
+                target = r["id"]
+        for r in pets:
+            st = json.loads(r["state"])
+            if r["id"] == target:
+                st["coins"], st["items"] = coins, {k: n for k, n in items.items() if n}
+            else:
+                st["coins"], st["items"] = 0, {}
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
+        if target is None and (coins or items):
+            con.execute("INSERT OR REPLACE INTO pet_purse(user_id, coins, items) VALUES (?, ?, ?)",
+                        (uid, coins, json.dumps({k: n for k, n in items.items() if n})))
 
 
 def _pulls(con: sqlite3.Connection) -> None:

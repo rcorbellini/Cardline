@@ -811,7 +811,10 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     patch_state(con, pet_id, food=20.0, joy=90.0, energy=100.0, items={"guarana": 3}, at=T0 + 5 * DAY)
     pet.view(con, boss.id, boss, now=T0 + 5 * DAY)
     pet.view(con, boss.id, boss, now=T0 + 6 * DAY)
-    assert state_of(con, pet_id)["items"]["guarana"] == 3 and not any("sozinho" in t for t in diary(con, pet_id, "will"))
+    held = state_of(con, pet_id)["items"].get("guarana", 0)
+    purse = con.execute("SELECT items FROM pet_purse WHERE user_id = ?", (boss.id,)).fetchone()  # se ele morreu, o bolso ficou na conta
+    held += json.loads(purse["items"]).get("guarana", 0) if purse else 0
+    assert held == 3 and not any("sozinho" in t for t in diary(con, pet_id, "will"))
 
 
 def test_the_bars_ask_for_care_and_the_coins_are_worth_more(settings, people):
@@ -4162,3 +4165,73 @@ def test_the_life_milestones_with_a_count_show_the_way_until_done(settings, peop
     assert petgoals._life_label("abismo", "Descobrir o Abismo", g, st, 0) == "Descobrir o Abismo"  # sem quantidade
     g["life"]["vitorias"] = 1
     assert petgoals._life_label("vitorias", "Vencer 50 lutas na arena", g, st, 0) == "Vencer 50 lutas na arena"  # já saiu
+
+
+# --- o bolso é da conta (23/11/2026, a sugestão #16 da caixa) -----------------------------------------
+
+def _pocket(con, pet_id):
+    st = state_of(con, pet_id)
+    return st["coins"], {k: n for k, n in st["items"].items() if n}
+
+
+def test_the_pocket_follows_the_account_when_the_pet_swaps_with_the_reserve(settings, people):
+    """A comida e as moedas são da conta: quem sai da reserva recebe o bolso de quem foi para ela, e o novo da reserva
+    nasce sem o kit do começo (só o primeiro bichinho da conta o ganha)."""
+    con, boss, friend, _ = people
+    first = pet.hatch(con, boss.id, None, "Primeiro", now=T0)
+    patch_state(con, first, coins=500, items={"mel": 7, "biscoito": 3})
+    run = done_run(settings, con, boss.id, [("ruby_1", 1.0), ("ruby_2", 2.0), ("ruby_3", 25.0)])
+    second = pet.derive(con, boss.id, run, None, "Segundo", now=T0 + 10)
+    assert second["reserve"] and _pocket(con, second["pet"]) == (0, {})  # o novo, na reserva, não ganha o kit de novo
+    assert _pocket(con, first) == (500, {"mel": 7, "biscoito": 3})
+    pet.swap(con, boss.id, second["pet"], now=T0 + 20)
+    assert _pocket(con, second["pet"]) == (500, {"mel": 7, "biscoito": 3})  # o bolso foi com o ativo
+    assert _pocket(con, first) == (0, {})
+    pet.swap(con, boss.id, first, now=T0 + 30)
+    assert _pocket(con, first) == (500, {"mel": 7, "biscoito": 3}) and _pocket(con, second["pet"]) == (0, {})
+
+
+def test_the_pocket_survives_the_death_and_the_retirement(settings, people):
+    """O bichinho morre (ou se aposenta) e não leva o esforço: o próximo ovo recebe o bolso da conta."""
+    con, boss, *_ = people
+    first = pet.hatch(con, boss.id, None, "Velho", now=T0)
+    patch_state(con, first, coins=900, items={"fruta": 4})
+    pet.retire(con, boss.id, now=T0 + HOUR)
+    assert _pocket(con, first) == (0, {})
+    assert con.execute("SELECT coins FROM pet_purse WHERE user_id = ?", (boss.id,)).fetchone()[0] == 900
+    run = done_run(settings, con, boss.id, [("ruby_1", 1.0), ("ruby_2", 2.0), ("ruby_3", 25.0)])
+    nxt = pet.derive(con, boss.id, run, None, "Novo", now=T0 + 2 * HOUR)
+    assert not nxt["reserve"] and _pocket(con, nxt["pet"]) == (900, {"fruta": 4})
+    assert con.execute("SELECT COUNT(*) FROM pet_purse WHERE user_id = ?", (boss.id,)).fetchone()[0] == 0
+
+
+def test_the_pocket_migration_adds_every_pet_of_the_account_once(tmp_path):
+    """Migração 61: as moedas e as comidas de todos os bichinhos da conta (reserva e salão) se somam no ativo, uma vez;
+    sem ativo, vão para o bolso da conta."""
+    path = tmp_path / "old.db"
+    con = db.connect(path)
+    a = auth.upsert_user(con, "a@teste.dev", "A")
+    b = auth.upsert_user(con, "b@teste.dev", "B")
+
+    def add(uid, name, coins, items, retired=None, stash=None):
+        st = pet._fresh({s: 10 for s in pet.STATS}, T0, 1)
+        st.update(coins=coins, items=items)
+        con.execute("INSERT INTO pets(user_id, name, element, seed, born_at, state, updated_at, retired_at, stash) VALUES (?, ?, 'neutro', 1, ?, ?, ?, ?, ?)",
+                    (uid, name, pet._iso(T0), json.dumps(st), pet._iso(T0), retired, stash))
+        return con.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    with con:
+        live = add(a.id, "Ativo", 100, {"mel": 1})
+        res = add(a.id, "Reserva", 50, {"mel": 2, "fruta": 3}, stash=pet._iso(T0))
+        gone = add(a.id, "Salão", 7, {}, retired=pet._iso(T0))
+        dead = add(b.id, "Morto", 40, {"alga": 5}, retired=pet._iso(T0))
+    con.execute("DROP TABLE pet_purse")
+    con.execute("PRAGMA user_version = 60")
+    con.commit()
+    con.close()
+    con = db.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert _pocket(con, live) == (157, {"mel": 3, "fruta": 3})
+    assert _pocket(con, res) == (0, {}) and _pocket(con, gone) == (0, {})
+    row = con.execute("SELECT coins, items FROM pet_purse WHERE user_id = ?", (b.id,)).fetchone()
+    assert row["coins"] == 40 and json.loads(row["items"]) == {"alga": 5} and _pocket(con, dead) == (0, {})

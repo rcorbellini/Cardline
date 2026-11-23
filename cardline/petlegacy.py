@@ -201,6 +201,9 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     state["talents"] = [key for key, n in talents for _ in range(n)]
     birth(con, user_id, state)
     with con:
+        state["coins"], state["items"] = 0, {}  # o bolso é da conta: o filho recebe o dela, se for o ativo
+        if not living:
+            pet.purse_take(con, user_id, state)
         cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
                           " VALUES (?, ?, NULL, NULL, ?, ?, ?, ?, ?, 'rancho', ?)",
                           (user_id, name, element, seed, pet._iso(now), json.dumps(state), pet._iso(now), pet._iso(now) if living else None))

@@ -2872,3 +2872,22 @@ está em `docs/bichinho-sugestoes/7-8-expedicoes.md`. O dono: "Faz as duas junta
   voltar antes do fim. A Trilha continua sem perigo.
 - **Conferir em 30/11:** o uso por destino, o pó, os cristais e os ovos, e se a escolha do morador mudou
   (`scripts/bichinho_expedicoes.py --moradores`).
+
+## O bolso é da conta: as moedas e as comidas (23/11/2026, a sugestão #16 da caixa)
+
+- **O problema:** quem trocava de bichinho, ou botava um novo para jogar, via o novo começar com 2 biscoitos e 30 moedas,
+  enquanto o bolso de verdade ficava no outro. E o bichinho que morre levava o esforço dele. O dono: "o bolso não deveria
+  ser do bichinho, ele é da conta, o bichinho morre e não pode levar consigo o esforço acumulado, assim como os itens. Isso
+  é bug". Não é uma mecânica nova: o que a conta ganha e gasta sempre foi da conta, só o jeito de guardar estava errado.
+- **A regra:** as moedas e as comidas moram no bichinho ativo (assim nada do que lê `state["coins"]` e `state["items"]`
+  mudou) e **andam com o ativo**: quando ele sai (morre, se aposenta ou vai para a reserva), o bolso fica na conta
+  (`pet_purse`, `pet.purse_stow`) e o próximo ativo o recebe (`pet.purse_take`: sair da reserva, nascer sem ativo,
+  a fusão sem ativo). Quem está na reserva, no salão ou morando no rancho fica sem bolso. O kit do começo (2 biscoitos e
+  30 moedas) é só do primeiro bichinho da conta.
+- **A migração (esquema 61):** as moedas e as comidas de todos os bichinhos da conta (a reserva, os moradores, o salão) se
+  somam uma vez no ativo (ou no bolso da conta, se não há ativo). Nada se perde e nada se duplica. Foi medido no banco de
+  produção só para ler: a reserva de uma conta somava 141 mil moedas, que passam a ser dela inteira (a cápsula do rancho,
+  2.000 moedas, e os objetivos de girar são os ralos: **conferir em 30/11** o estoque das contas com
+  `scripts/economia_bichinho.py`).
+- **O covil** não mudou de regra: a experiência (20 por grau) sai na primeira vitória de cada grau na semana, e a semana é
+  da conta. Agora a tela diz isso.
