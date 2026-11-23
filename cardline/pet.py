@@ -2317,7 +2317,8 @@ def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
         out.append(_card(con, r, state, 0, people) | {"since": r["stash"], "cards": [c["name"] for c in state.get("cards", [])],
                                                      "level": level_of(state.get("xp", 0)), "job": bool(state.get("job")),
                                                      "away": bool(state.get("trip") or state.get("arena_post")),
-                                                     "leaves": petlegacy.leaves(state, True)["crystals"]})
+                                                     "leaves": petlegacy.leaves(state, True)["crystals"],
+                                                     "life": petgoals.life_view(state, state.get("frozen_at") or state["born"])})  # parado: a idade de quando parou
     return out
 
 

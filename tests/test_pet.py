@@ -4462,6 +4462,8 @@ def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matche
     shown = {r["name"]: r["leaves"] for r in pet.reserve(con, boss.id)}
     assert shown["Ovo"] == 0 and shown["Raro"] == petlegacy.RELEASE["raro"]  # o ovo novo: o mesmo de antes
     assert shown["Velho"] > shown["Raro"]  # o morador que viveu deixa mais
+    life = {r["name"]: r["life"] for r in pet.reserve(con, boss.id)}["Velho"]  # os marcos de cada um, para o painel
+    assert len(life) == len(petgoals.LIFE) and next(m for m in life if m["key"] == "nivel60")["label"].endswith("(ainda não, 76/100)")
     before = petgear.mats(con, boss.id).get("cristal", 0)
     got = sum(pet.release(con, boss.id, eggs[n], now=T0 + 1) for n in ("Ovo", "Raro", "Velho"))
     assert got == sum(shown.values()) and petgear.mats(con, boss.id).get("cristal", 0) == before + got

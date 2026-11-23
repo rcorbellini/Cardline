@@ -10333,6 +10333,22 @@ $('#home-bichinho').addEventListener('submit', ideaSubmit);
 // diz o que deixa ("deixa 3 cristais") antes do toque; o Despedir do ativo fica no fim da linha, longe do Mudar o nome
 const petLeft = n => n ? `deixa ${plural(n, 'cristal', 'cristais')}` : 'não deixa cristais';
 const petBye = r => `<button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-leaves="${r.leaves || 0}">Despedir</button>`;
+// os marcos da vida de cada um (o dono, 23/11/2026: "mostrar os marcos de vida deles aí na lista, como tá cada um"): o
+// número na linha, e o toque abre a lista com o caminho dos que faltam
+const petMarksBtn = (life, id) => life?.length ? `<button type="button" class="linkbtn petmarksbtn" data-pet-marks="${id}">${petIcon(null, PET_ICONS.alvo)}marcos ${nint(life.filter(m => m.done).length)}/${nint(life.length)}</button>` : '';
+function petMarks(id) {  // o diálogo dos marcos de um bichinho do painel (o ativo ou um da reserva)
+  const p = S.pet?.pet, x = id === 'ativo' ? { name: p?.name, life: p?.goals?.life } : (S.pet?.reserve || []).find(r => String(r.id) === id);
+  if (!x?.life) return;
+  const done = x.life.filter(m => m.done).length, worth = done * (p?.goals?.life_crystals || 2);
+  $('#dlgbody').innerHTML = `<div class="editcard"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>A vida de ${esc(x.name)}</h2><p class="kvnote"><span class="num">${nint(done)} de ${nint(x.life.length)}</span> marcos.
+      ${id === 'ativo' ? (worth ? `Já valem ${plural(worth, 'cristal', 'cristais')} de memória na despedida.` : '')
+        : 'Os marcos andam e valem cristais quando ele é o ativo. Na reserva e no rancho, o tempo dele fica parado.'}</p>
+    <ul class="petmarklist">${x.life.map(m => `<li class="${m.done ? 'on' : ''}">${petIcon(null, (PET_LIFE_ICONS[m.key] || (() => PET_ICONS.alvo))())}<span>${esc(m.label)}</span>${m.done ? petIcon('feito') : ''}</li>`).join('')}</ul></div>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+}
 const petAway = x => x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>`
   : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : '';
 function petBichosHtml(d, { derive = true } = {}) {
@@ -10343,13 +10359,14 @@ function petBichosHtml(d, { derive = true } = {}) {
   // o ativo: o Mudar o nome embaixo do nome, o Despedir no fim da linha (a ação mais cara do jogo, separada)
   const active = p ? `${kvHead('Ativo')}<ul class="slist listrows petreserve petwho">${row(p, `${title(p)}
       <small>${petSpans([`nível ${nint(p.level?.n || 1)}`, p.stage_label, petElement(p)])}</small>
-      <small><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button></small>`,
+      <small class="petrowlinks"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button>${petMarksBtn(p.goals?.life, 'ativo')}</small>`,
     '<button type="button" class="linkbtn danger" data-pet-retire>Despedir</button>')}</ul>` : '';
   // quem trabalha: os moradores (com o ativo, a lista do servidor; sem ele, os da reserva que têm ofício)
   const workers = R ? R.list.map(x => ({ ...byId.get(x.id), ...x })) : reserve.filter(r => r.job);
   const work = workers.map(x => row(x, `${title(x)}
       ${petAway(x) || `<small>${petSpans([x.job === true ? 'morador' : x.job || 'morador'])}</small>`}
-      <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [petLeft(x.leaves)])])}</small>`,
+      <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [petLeft(x.leaves)])])}</small>
+      ${x.life ? `<small>${petMarksBtn(x.life, x.id)}</small>` : ''}`,
     x.trip ? `<button type="button" class="btn ghost small" data-pet-tripopen="${esc(x.trip.to)}">Ver a viagem</button>`
       : x.arena ? '<button type="button" class="btn ghost small" data-pet-arenaopen>Ver a arena</button>'  // o "Trazer de volta" fica no cartão da Arena
       : x.away ? '' : `${R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}${x.leaves != null ? petBye(x) : ''}`)).join('');
@@ -10357,7 +10374,8 @@ function petBichosHtml(d, { derive = true } = {}) {
   const resting = reserve.filter(r => !r.job), FEW = 4;
   const rest = resting.map(r => row(r, `${title(r)}
       <small>${petSpans([`nível ${nint(r.level || 1)}`, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
-      <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>`,
+      <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>
+      <small>${petMarksBtn(r.life, r.id)}</small>`,
     r.away ? '' : `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Pôr para morar</button>` : ''}${petBye(r)}`));
   const full = reserve.length >= d.reserve_max;
   const eggs = d.hall_eggs || 0, lived = Math.max(d.hall.length, (d.hall_total || 0) - eggs), gone = lived + eggs;
@@ -13983,6 +14001,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-all]')) { PET.all = !PET.all; renderPet(); return; }
   if (hit('[data-pet-rename]')) { petRename(); return; }
   if (hit('[data-pet-retire]')) { petRetire(); return; }
+  if (hit('[data-pet-marks]')) { petMarks(hit('[data-pet-marks]').dataset.petMarks); return; }
   if (ev.target.id === 'pet-scene' && petTripOn()) return;  // a sala da expedição: os bichinhos de lá não são estes
   if (ev.target.id === 'pet-scene' && S.pet?.pet) {  // o toque num bichinho da cena mostra de quem ele é (e o carinho, o desafio)
     const r = ev.target.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * ev.target.width, y = (ev.clientY - r.top) / r.height * ev.target.height;

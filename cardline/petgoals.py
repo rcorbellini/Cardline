@@ -17,6 +17,7 @@ grava o estado. O prêmio sai na hora em que o objetivo se completa, com a linha
 
 from __future__ import annotations
 
+import json
 import random
 import sqlite3
 from datetime import datetime
@@ -189,6 +190,14 @@ def _life_label(k: str, text: str, g: dict, state: dict, now: float) -> str:
         return text
     have, need = prog
     return f"{text} (ainda não, {min(have, need)}/{need})"
+
+
+def life_view(state: dict, now: float) -> list[dict]:
+    """Os marcos da vida dele, com o caminho dos que faltam (o painel Bichinhos mostra os de cada um). Lê uma cópia: não
+    grava nada."""
+    state = json.loads(json.dumps(state))
+    g = _goals(state, now)
+    return [{"key": k, "label": _life_label(k, t, g, state, now), "done": k in g["life"]} for k, t in LIFE.items()]
 
 
 def view(row: sqlite3.Row, state: dict, now: float, travel: bool = True) -> dict:

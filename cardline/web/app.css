@@ -2263,6 +2263,17 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petleaves .petico { width: 10px; flex: none; }
 .petbichos .kvhead b { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .petbichos .rinfo .linkbtn { font-size: 12px; }
+/* os marcos da vida de cada um: o número na linha (um link com o alvo) e a lista no diálogo, com o caminho dos que faltam */
+.petbichos .petmarksbtn { display: inline-flex; align-items: center; gap: 4px; }
+.petmarksbtn .petico { width: 10px; flex: none; }
+.petbichos .petrowlinks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.petmarklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+.petmarklist li { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.petmarklist li:last-child { border-bottom: 0; }
+.petmarklist li > span { flex: 1; min-width: 0; }
+.petmarklist li .petico { width: 16px; flex: none; opacity: .55; }
+.petmarklist li.on { color: var(--text); }
+.petmarklist li.on .petico { opacity: 1; }
 .petbichos details .slist + .kvnote { margin-top: 10px; }
 .petfuselist { list-style: none; margin: 8px -16px 0; padding: 0; }  /* a lista da fusão, dentro do diálogo: sem o recuo do ul, de borda a borda */
 .petreveal .actions { flex-wrap: wrap; justify-content: center; }
