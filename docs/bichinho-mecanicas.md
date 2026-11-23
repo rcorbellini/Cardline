@@ -88,7 +88,7 @@ Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o element
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
 | As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
-| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines; de 21/11, manda uma expedição, se tem morador) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida | `petgoals` |
+| Os objetivos | faz o que já faz (treina, cuida, luta, o covil, as pipelines; de 21/11, manda uma expedição, se tem morador; de 24/11, gira a máquina, paga ou grátis) | — | hoje: 250 moedas cada e 1.000 pelos três; a semana: pó (e a pedra pelos três); a vida: 10 marcos, 2 cristais cada na despedida (o marco "girar", 10 giros, troca o "seis") | `petgoals` |
 | O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
 | O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
 | A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho, a aliança na arena (o carinhoso se junta, o valente não) | `petbrain`, `pet.PERSONAS`, `petarena.pact_chance` |
@@ -189,6 +189,8 @@ Para não repetir:
   - hibernar virou morrer (10/11);
   - o refazer grátis por temporada virou caro (17/11), e o caro perdeu a pedra, com menos pó e mais moedas (18/11);
   - a temporada de 4 semanas (o reset da defesa e a essência) saiu antes de começar (19/11): no lugar, os objetivos;
+  - o marco "Vestir as seis peças" saiu da vida (23/11, sugestão do administrador): o equipamento é da conta, não do
+    bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina 10 vezes" (o contador da vida, sem sistema novo);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
   - o elemento mudava, e a natureza ficou fixa (17/11);
   - o épico com efeito único virou "só o lendário é único" (17/11);
@@ -214,6 +216,7 @@ Para não repetir:
 | O pó de forja: o que entra (o covil, o desmanche) e o que o elevar, o refino e o refazer tiram | `uv run python scripts/bichinho_po.py [--passo 10] [--raridade lendario]` |
 | O dano de cada canal (golpe, poder, fogo) e o muro com monstrinhos protegidos (golpe, poder, o próprio elemento; a parte da leva, a rampa, a vida) | `uv run python scripts/bichinho_imunes.py [--de 1000 --fator 0 --cada 0 --vida 600]` |
 | As expedições: o uso, e a Ilha contra subir a defesa, segurar o muro e dormir, e o dia inteiro em cada regra | `uv run python scripts/bichinho_expedicoes.py` |
+| As expedições dos moradores: o destino de cada volta, a força de cada morador, as salas que o guardião seguraria e o dia com uma vaga por destino (as sugestões #7 e #8) | `uv run python scripts/bichinho_expedicoes.py --moradores` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -241,7 +244,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem. Em 19/11 a
   cápsula do rancho foi de 80 para 2.000 moedas (o ralo num sistema que existe: a coleção inteira no ★★★ pede ~900
   cápsulas, 1,8 milhão de moedas). **Conferir em 26/11:** o estoque das contas (`scripts/economia_bichinho.py`) e as
-  cápsulas grátis guardadas (havia contas com 40 e 45 sem abrir).
+  cápsulas grátis guardadas (havia contas com 40 e 45 sem abrir). **Conferir em 26/11 também o giro:** os objetivos de
+  girar (dia 1, semana 5, vida 10) são o ralo de moedas; a conta do que sai do sorteio está em
+  `scripts/bichinho_objetivos.py --sorteio`, e o ovo da despedida com a troca, em `--ovo --troca seis=girar`.
 - **Os chefões não desafiam os níveis altos** (18/11/2026): todo bichinho do nível 79 para cima vence o covil no grau
   X, e o chefão de evento cai sempre, com 1,2 conta batendo. A proposta (os graus além do X) está em
   `docs/bichinho-chefoes.md` e espera o dono.

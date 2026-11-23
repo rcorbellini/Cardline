@@ -135,3 +135,5 @@ entra em `docs/decisoes.md` com a data, citando "a sugestão #N da caixa".
 | # | A sugestão | Status | A análise |
 |---|---|---|---|
 | 1 | "Arruma as expedições, não compensa hoje fazer elas" | Vamos fazer (20/11/2026): as expedições passam para os moradores | [`1-expedicoes.md`](1-expedicoes.md) |
+| 7 | "Chefes na expedição que ele precisa solar; as etapas finais com os melhores bônus" | Em análise (23/11/2026) | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
+| 8 | "Mais de uma expedição por vez; a de 2 h e a de 4 h trazendo moedas e pó" | Em análise (23/11/2026) | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
