@@ -65,9 +65,30 @@ Quem vai volta antes do almoço, com a sacola cheia e as patas sujas de terra.
 | a clareira | o círculo de luz no chão, com as flores em volta |
 | o tronco oco | o tronco deitado ao longo do caminho, com a boca nas duas pontas e a colmeia; ele entra de um lado e sai do outro |
 
+## O Ouriço da toca, o guardião da Trilha (23/11/2026, a sugestão #11 da caixa)
+
+O ponto inicial: a toca embaixo da raiz grande ("ninguém sabe o que mora lá") e o Ouriço do Bosque, o monstrinho que já
+anda pela mata e foge do golpe do valente. A regra nova: a Trilha ganhou um guardião, forte como o bichinho mais forte do
+jogo, e o prêmio do fim fica depois dele (`pet.TRIP_GUARD["trilha"]`).
+
+A lore: o que mora na toca é o Ouriço mais velho do Bosque, tão grande que os espinhos raspam o teto da raiz. Ele dorme
+o dia inteiro e não gosta de visita: quando alguém passa, ele se enrola na boca da toca e vira uma bola de espinhos que
+fecha o caminho. Quem bate forte o bastante faz ele desenrolar e voltar a dormir; quem não consegue segue a trilha do
+lado de cá, com o que achou no começo. Atrás da toca fica a parte da mata que só os mais fortes conhecem, com as moedas
+perdidas dos primeiros moradores e o pó das pedras do riacho de cima.
+
+| A regra | Na lore | No desenho (com o agente `bichinho-arte`) |
+|---|---|---|
+| o guardião segura nas salas da toca | o Ouriço enrolado na boca da toca | a bola de espinhos que cede um pouco a cada golpe |
+| de folha | o bicho do Bosque | as cores do Ouriço do Bosque, maior e mais escuro |
+| ninguém se machuca | ele só se enrola | quem não passa fica parado na frente, suando |
+| o prêmio do fim depois dele | a mata de trás da toca | as salas depois dele, as mesmas da trilha |
+
+O sensível continua dando meia-volta na grota, antes de chegar à toca.
+
 ## As âncoras (o que não muda sem o dono)
 
-- É a expedição de perto, a mais curta, pela mata atrás do Bosque.
+- É a expedição de perto, a mais curta, pela mata atrás do Bosque. Desde 23/11, com o guardião na toca.
 - O nome Trilha da mata e a placa na entrada.
 - A grota com o cipó, e o cipó só nela.
 - Nada do Pitfall além da estrutura das salas: nada de jacaré, poço de piche, escorpião ou barra de ouro.

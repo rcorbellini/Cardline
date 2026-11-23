@@ -148,13 +148,21 @@ TRIPS = {
     # feira (`petshop.COINS`: 329 mil já postos nas barracas, e faltam uns 2,9 milhões para as três no nível 10). 600 a
     # 1.000 por viagem; três por dia, uns 10% do que ela ganha
     "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .15, "look": 0.0,
-               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara."},
+               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara.",
+               "end": {"coins": (800, 1200), "po": 20}},
     "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 30,
-               "food": ("amora", "castanha", "mel"), "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende."},
+               "food": ("amora", "castanha", "mel"), "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende.",
+               "end": {"po": 60, "capsule": .5, "crystal": .05}},
     "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .5, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,
              "food": ("alga", "pimenta", "fruta"),
-             "text": "A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem."},
+             "text": "A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem.",
+             "end": {"coins": (2000, 3000), "po": 80, "crystal": .2, "egg": .04}},
 }
+# o prêmio do fim (23/11/2026, a sugestão #11 da caixa, o dono: "o conteúdo antes dele é com recompensa early game, o depois
+# dele late"): o que vem acima (`coins`, `rare`, `capsule`, `crystal`...) é o prêmio do começo e cai nas salas antes do
+# guardião, para todo mundo, como antes. O `end` só vem para quem passa o guardião, nas salas depois dele, e cresce com as
+# salas que sobram (`end_share`): o guardião é calibrado pelo mais forte do jogo, então o fim é de quem chega no topo. O
+# cristal segue cinco vezes mais comum que o ovo (o ovo vale mais: é uma vida, que deixa cristais na despedida)
 TRIP_LOOKS = ("explorador", "pegadas")  # o visual que só as expedições trazem
 # as salas (o estilo do Pitfall, decidido pelo design em 20/11/2026): a viagem é uma fila de salas que viram de tela, uma
 # a cada `TRIP_ROOM` segundos, sorteadas da semente da viagem. A primeira de cada destino é fixa; nunca duas iguais
@@ -187,11 +195,18 @@ TRIP_STAR = .25  # cada estrela a mais do morador: tanto a mais de sorte nas coi
 # salas para quem passa numa sala só. Calibrado para quem leva 2 salas (a mediana dos moradores de 23/11) trazer o mesmo de
 # antes; o que passa numa traz mais, e o que leva 4, menos (nas Ruínas, não passa e volta). Ninguém se machuca. O
 # sensível dá meia-volta nele, como antes. A Trilha não tem guardião: é a viagem sem perigo
-TRIP_GUARD = {"ruinas": {"room": "guardiao", "element": "rocha", "hold": 14.0, "tail": 3, "label": "o guardião de pedra"},
-              "ilha": {"room": "caranguejos", "element": "mare", "hold": 28.0, "tail": 4, "label": "o Caranguejo das pedras"}}
-GUARD_MAX = 4
+# (23/11/2026, a sugestão #11 da caixa, o dono: "que os personagens mais fortes do jogo atualmente fiquem a ponto de não
+# passar (mesmo com item) na expedição de 8h, próximo de não passar na de 4h e passando na de 2h"): o guardião passou a
+# medir o morador com os itens que ele veste e foi calibrado pelo bichinho mais forte do jogo em 23/11 (nível 228, com os
+# melhores itens da conta: 25.933 de golpe por segundo). Ele passa a Trilha numa sala, as Ruínas em 3 (de 4 possíveis) e a
+# Ilha em 4 (de 5). A Trilha ganhou o dela: o Ouriço da toca, que mora na toca da raiz. Quem não passa traz o prêmio do
+# começo (as salas antes dele) e volta sem o do fim. A régua: `scripts/bichinho_expedicoes.py --guardiao`
+TRIP_GUARD = {"trilha": {"room": "toca", "element": "folha", "hold": 19_000.0, "tail": 3, "label": "o Ouriço da toca"},
+              "ruinas": {"room": "guardiao", "element": "rocha", "hold": 56_000.0, "tail": 3, "label": "o guardião de pedra"},
+              "ilha": {"room": "caranguejos", "element": "mare", "hold": 130_000.0, "tail": 4, "label": "o Caranguejo das pedras"}}
+GUARD_MAX = 5
 GUARD_EDGE = {1: 1.3, -1: .75, 0: 1.0}  # a roda dos monstrinhos (a da defesa), não a da arena
-TRIP_RARE = ("rara", "capsula", "visual", "cristal", "ovo")  # o que fica depois do guardião
+TRIP_RARE = ("rara", "capsula", "visual", "cristal", "ovo")  # as coisas raras (do começo: antes do guardião)
 BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
 BOND_K = .15  # o combo de quem tem laço sai mais forte: tanto por nível do laço
 
@@ -1360,15 +1375,28 @@ def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | N
     return base, None
 
 
-def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float) -> int | None:
-    """As salas que o guardião de `key` segura este morador: o dano por segundo dele na arena, sem equipamento (o golpe vezes
-    a cadência), com o elemento contra o do guardião. None onde não há guardião."""
+def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float, items=()) -> int | None:
+    """As salas que o guardião de `key` segura este morador: o dano por segundo dele na arena, com os itens que ele veste
+    (`items`; o golpe vezes a cadência), com o elemento contra o do guardião. None onde não há guardião."""
     g = TRIP_GUARD.get(key)
     if not g:
         return None
-    f = petarena.fighter(row, {"element2": None, **state}, [], now)
+    f = petarena.fighter(row, {"element2": None, **state}, list(items), now)
     hit = f["dmg"] * f["rate"] * GUARD_EDGE[edge(row["element"], g["element"])]
     return max(1, min(GUARD_MAX, math.ceil(g["hold"] / max(hit, 1e-6))))
+
+
+def guard_passes(key: str, hours: float, rooms: int) -> bool:
+    """Se o morador que o guardião segura `rooms` salas passa por ele antes do fim de uma viagem de `hours` horas (a mesma
+    conta de `trip_plan`)."""
+    n = max(2, round(hours * HOUR / TRIP_ROOM))
+    return rooms < n - max(1, n - TRIP_GUARD[key]["tail"] - 1)
+
+
+def end_share(guard: dict, after: int) -> float:
+    """O quanto do prêmio do fim vem: as salas que sobraram depois do guardião, até o inteiro (quem passa numa sala, ou
+    quase). Quem não passa não leva nada do fim."""
+    return min(1.0, after / (guard["tail"] - 1)) if after > 0 else 0.0
 
 
 def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: float, why: str | None,
@@ -1389,7 +1417,7 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         g0 = max(1, n - guard["tail"] - 1)  # onde ele começa: quem passa numa sala ainda tem `tail` salas depois
         fight = min(fight, n - g0)
         after = n - g0 - fight
-        luck *= after / (guard["tail"] - 1)  # as salas depois dele: a sorte nas coisas raras cresce e cai com elas
+    share = end_share(guard, after) if guard else 0.0  # o prêmio do fim: as salas que sobram depois dele
     coins = round(rng.randint(*spec["coins"]) * scale * (1.3 if traits.get("arisco", 0) >= PERSONA_MIN else 1.0))
     xp = round(spec["xp"] * scale * (1.5 if traits.get("valente", 0) >= PERSONA_MIN else 1.0))
     food: Counter = Counter(rng.choice(spec["food"]) for _ in range(1 + rng.randrange(3)))
@@ -1408,11 +1436,22 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         finds.append({"kind": "capsula", "key": None, "n": 1})
     if looks and rng.random() < spec["look"] * luck:
         finds.append({"kind": "visual", "key": rng.choice(looks), "n": 1})
-    if random.Random(f"{seed}:cristal").random() < spec.get("crystal", 0) * luck * scale:
-        finds.append({"kind": "cristal", "key": None, "n": 1})
+    end = spec.get("end") or {}
     friend = 1.5 if traits.get("carinhoso", 0) >= PERSONA_MIN else 1.0  # o carinhoso faz amizade: o selvagem vem mais
-    if egg_ok and random.Random(f"{seed}:ovo").random() < spec.get("egg", 0) * luck * scale * friend:
-        finds.append({"kind": "ovo", "key": None, "n": 1})
+    for kind, field, k in (("cristal", "crystal", 1.0), ("ovo", "egg", friend)):  # um só de cada: o do fim (depois dele) ou o do começo
+        if kind == "ovo" and not egg_ok:
+            continue
+        roll, late = random.Random(f"{seed}:{kind}").random(), end.get(field, 0) * luck * share * scale * k
+        if roll < late + spec.get(field, 0) * luck * scale * k:
+            finds.append({"kind": kind, "key": None, "n": 1} | ({"end": True} if roll < late else {}))
+    if share:  # o prêmio do fim: as moedas, o pó e a cápsula de quem passou, pelas salas que sobraram
+        re_ = random.Random(f"{seed}:fim")
+        if end.get("coins"):
+            finds.append({"kind": "moedas", "key": None, "n": round(re_.randint(*end["coins"]) * share * scale), "end": True})
+        if end.get("po"):
+            finds.append({"kind": "po", "key": None, "n": round(end["po"] * share * scale), "end": True})
+        if re_.random() < end.get("capsule", 0) * luck * share * scale:
+            finds.append({"kind": "capsula", "key": None, "n": 1, "end": True})
     if traits.get("valente", 0) >= PERSONA_MIN:
         lines.append("enfrentou um monstrinho no caminho: ele é valente")
     if traits.get("carinhoso", 0) >= PERSONA_MIN:
@@ -1442,25 +1481,25 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
     types += [None] * (n - len(types))
     pools += [plan["rooms"]] * (n - len(pools))
     fixed = {i for i, t in enumerate(types) if t}
-    spots = land or [n - 1]
-    rare_rooms = None
-    if guard:  # as salas do guardião (todas do tipo dele), e as coisas raras só depois
+    land_rooms = land or [n - 1]
+    early_rooms, late_rooms = list(range(1, n)), []
+    if guard:  # as salas do guardião (todas do tipo dele): o prêmio do começo antes dele, o do fim depois
         g0 = n - after - fight
         for i in range(g0, g0 + fight):
             types[i] = guard["room"]
             fixed.add(i)
-        rare_rooms = list(range(g0 + fight, n))
-        spots = rare_rooms or spots
-    room_of: dict[str, int] = {}
-    for f in finds:  # o cristal e o ovo têm a sala deles, na ilha
+        early_rooms, late_rooms = list(range(1, g0)) or list(range(g0, g0 + fight)), list(range(g0 + fight, n))  # na Trilha curta, o do começo cai na luta
+    room_of: dict[int, int] = {}
+    for j, f in enumerate(finds):  # o cristal e o ovo têm a sala deles, na ilha
         kind = f["kind"]
         if kind in TRIP_FIND_ROOMS:
+            spots = late_rooms if f.get("end") else [i for i in land_rooms if i in early_rooms] or early_rooms
             free = [i for i in spots if i not in fixed and i != n - 1] or [i for i in spots if i not in fixed]
-            if not free:  # não sobrou sala livre depois do guardião: fica numa delas, sem a sala própria
-                room_of[kind] = rr.choice(spots)
+            if not free:  # não sobrou sala livre: fica numa delas, sem a sala própria
+                room_of[j] = rr.choice(spots)
                 continue
             i = rr.choice(free)
-            types[i], room_of[kind] = TRIP_FIND_ROOMS[kind], i
+            types[i], room_of[j] = TRIP_FIND_ROOMS[kind], i
             fixed.add(i)
     event_room = None
     if event:
@@ -1480,8 +1519,8 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
             near = {types[j] for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < n}
             close = {types[j] for j in (i - 1, i + 1) if 0 <= j < n}
             types[i] = rr.choice([t for t in pools[i] if t not in near] or [t for t in pools[i] if t not in close] or list(pools[i]))
-    for f in finds:
-        f["room"] = room_of.get(f["kind"], rr.choice(rare_rooms) if rare_rooms and f["kind"] in TRIP_RARE else rr.randrange(1, n))
+    for j, f in enumerate(finds):
+        f["room"] = room_of[j] if j in room_of else rr.choice(late_rooms if f.get("end") else early_rooms)
     return {"coins": coins, "xp": xp, "finds": finds, "lines": lines, "train": traits.get("disciplinado", 0) >= PERSONA_MIN,
             "rooms": [{"type": t, "variant": rr.randrange(3)} for t in types],
             "event": {"kind": event, "room": event_room} if event else None,
@@ -1526,7 +1565,7 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (row["user_id"],)).fetchone()[0]
     seed = secrets.randbits(31)
     plan = trip_plan(seed, key, personality(mover["seed"], st), MON_RARITIES[st.get("rarity", "comum")]["stars"], hours, why,
-                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now))
+                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now, petgear.worn(con, target)))
     st["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": seed} | plan
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), target))
     petgoals.tick(con, row, state, "expedicao", now)
@@ -1550,6 +1589,16 @@ def trip_gives(key: str) -> list[dict]:
                                ("cristal", "crystal", "um cristal de memória"), ("ovo", "egg", "um ovo selvagem")):
         if t.get(field):
             out.append({"kind": kind, "label": label, "chance": t[field]})
+    end, g = t.get("end") or {}, TRIP_GUARD.get(key)
+    if g:  # o prêmio do fim, para quem passa o guardião
+        after = f"depois de {g['label']}"
+        if end.get("coins"):
+            out.append({"kind": "moedas", "label": f"{end['coins'][0]:,} a {end['coins'][1]:,} moedas {after}".replace(",", "."), "chance": 1.0, "end": True})
+        if end.get("po"):
+            out.append({"kind": "po", "label": f"{end['po']} de pó de forja {after}", "chance": 1.0, "end": True})
+        for kind, field, label in (("capsula", "capsule", "uma cápsula"), ("cristal", "crystal", "um cristal de memória"), ("ovo", "egg", "um ovo selvagem")):
+            if end.get(field):
+                out.append({"kind": kind, "label": f"{label} {after}", "chance": end[field], "end": True})
     return out
 
 
@@ -1562,11 +1611,14 @@ def _travelers_view(con: sqlite3.Connection, user_id: int, now: float) -> list[d
         st = json.loads(r["state"])
         if st.get("trip"):
             continue
+        worn = petgear.worn(con, r["id"])
         lengths = {k: trip_length(r, st, k) for k in TRIPS}
+        guard = {k: guard_rooms(r, st, k, now, worn) for k in TRIP_GUARD}
         out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.job_text(r["element"]),
+                    "gear": len(worn), "passes": {k: guard_passes(k, lengths[k][0], n) for k, n in guard.items()},
                     "stars": MON_RARITIES[st.get("rarity", "comum")]["stars"],
                     "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()},
-                    "guard": {k: guard_rooms(r, st, k, now) for k in TRIP_GUARD}})
+                    "guard": guard})
     return out
 
 
@@ -1582,6 +1634,8 @@ def _find_label(f: dict) -> str:
         return f"o visual {petlook.LOOKS[f['key']]['label'].lower()}, que não se vende"
     if kind == "po":
         return f"{f['n']} de pó de forja"
+    if kind == "moedas":
+        return f"{f['n']:,} moedas".replace(",", ".")
     return {"capsula": "uma cápsula da máquina do rancho", "cristal": "um cristal de memória", "ovo": "um ovo selvagem"}[kind]
 
 
@@ -1624,6 +1678,9 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
                 petgear.give(con, row["user_id"], "cristal", 1, "expedicao")
             elif kind == "po":
                 petgear.give(con, row["user_id"], "po", f["n"], "expedicao")
+            elif kind == "moedas":  # o prêmio do fim, de quem passou o guardião
+                state["coins"] += f["n"]
+                petgear.flow(con, row["user_id"], "moedas", f["n"], "expedicao")
             elif kind == "ovo":
                 derive(con, row["user_id"], None, None, suggest(trip["seed"]), now, wild=trip["seed"], tx=False)
             got.append(_find_label(f))
@@ -3253,18 +3310,39 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
                f"{name} brincou de {what}, sem muita empolgação: o treino de {stat} fica um pouco mais fácil.")
 
 
+def _wearer(con: sqlite3.Connection, row: sqlite3.Row, pid: str) -> sqlite3.Row:
+    """Quem veste: o bichinho ativo ou um morador do rancho da conta (o morador vai à expedição e à Arena com os itens que
+    veste, 23/11/2026, o dono: "com itens você é obrigado a farmar item pra todos"). Um item é de um bichinho só: vestir
+    num tira do outro."""
+    try:
+        target = int(pid)
+    except ValueError:
+        raise ValueError("Escolha quem vai vestir.") from None
+    if target == row["id"]:
+        return row
+    found = next((r for r in petranch.residents(con, row["user_id"]) if r["id"] == target), None)
+    if found is None:
+        raise LookupError("Esse monstrinho não mora no rancho. Só o bichinho ativo e os moradores vestem itens.")
+    return found
+
+
 def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
     """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar),
     elevar (sobe para o nível do combustível, `petgear.fuel`, que some) ou desmontar (vira moedas e pó de forja). Na
     forja, `arg` "12:pedra" usa a pedra de proteção."""
     name = row["name"]
+    who = row
+    if action in ("vestir", "tirar") and "@" in (arg or ""):  # num morador do rancho (23/11/2026, a sugestão #11): "12@34"
+        arg, _, pid = arg.partition("@")
+        who = _wearer(con, row, pid)
+        name = who["name"]
     if action == "tirar":  # com o id em `arg`, só aquele item; sem, todos
-        items = petgear.worn(con, row["id"])
+        items = petgear.worn(con, who["id"])
         if arg:
             items = [i for i in items if str(i["id"]) == str(arg)]
         if not items:
             raise ValueError(f"{name} não está usando isso." if arg else f"{name} não está usando nada.")
-        petgear.release(con, row["id"], items[0]["id"] if arg else None)
+        petgear.release(con, who["id"], items[0]["id"] if arg else None)
         out["text"] = f"{petgear.name(items[0])} voltou para o baú." if len(items) == 1 else "Os itens voltaram para o baú."
         return
     if action == "desmontar" and "," in (arg or ""):  # em lote (19/11/2026, o dono): os ids separados por vírgula
@@ -3345,7 +3423,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
                    text=f"{label} subiu do nível {item['level']} para o {info['to']}, com o refino e o efeito de antes. {info['fuel_name']} foi o combustível.")
         return
     if action == "vestir":
-        petgear.equip(con, row["user_id"], item["id"], row["id"])
+        petgear.equip(con, row["user_id"], item["id"], who["id"])
         part = petgear.KINDS.get(item["kind"], {"part": "Relíquia"})["part"]
         out.update(pose="happy", text=f"{name} agora usa: {label} ({part.lower()}).", fx={"kind": "vestir"})
     elif action == "forjar":
@@ -4091,10 +4169,13 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None,
                                                      "cube": petgear.cube_info(con, user_id, i)})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
+    wearers = ([{"id": row["id"], "name": row["name"], "active": True, "worn": worn}] if row else []) + [
+        {"id": r["id"], "name": r["name"], "active": False, "worn": [i["id"] for i in petgear.worn(con, r["id"])]}
+        for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só)
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
-            "pet": row["name"] if row else None, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
+            "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
             "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
             + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}
 

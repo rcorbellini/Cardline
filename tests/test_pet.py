@@ -2716,39 +2716,79 @@ def test_the_trail_brings_real_coins_and_the_card_says_so():
     coins = [pet.trip_plan(seed, "trilha", calm, 1, 2, None)["coins"] for seed in range(50)]
     assert min(coins) >= pet.petranch.PRICE // 4 and max(coins) <= pet.petranch.PRICE
     assert pet.trip_plan(1, "trilha", calm, 1, 1.2, "sensivel")["coins"] < min(coins)
-    assert [g["kind"] for g in pet.trip_gives("trilha")].count("moedas") == 1
-    assert not any(g["kind"] == "moedas" for k in ("ruinas", "ilha") for g in pet.trip_gives(k))
+    assert [g["kind"] for g in pet.trip_gives("trilha") if not g.get("end")].count("moedas") == 1
+    assert not any(g["kind"] == "moedas" and not g.get("end") for k in ("ruinas", "ilha") for g in pet.trip_gives(k))
 
 
-def test_the_guardian_holds_the_resident_and_the_rare_finds_wait_after_him():
-    """O guardião (23/11/2026, a sugestão #7 da caixa): nas Ruínas e na Ilha, ele segura o morador por tantas salas quanto o
-    dano dele pede, as salas da luta são as do guardião, e as coisas raras ficam depois dele. Quem passa rápido traz mais
-    que a média, quem leva 2 salas traz o mesmo que sem o guardião, e quem não passa a tempo não traz as coisas raras. O
-    sensível dá meia-volta nele, e a Trilha não tem guardião."""
+def test_the_guardian_holds_the_resident_and_the_end_prize_waits_after_him():
+    """O guardião (23/11/2026, as sugestões #7 e #11 da caixa): nos três destinos, ele segura o morador por tantas salas
+    quanto o dano dele pede, e as salas da luta são as dele. O prêmio do começo (a comida, as coisas raras de sempre) cai
+    antes dele, para todo mundo; o do fim (as moedas, o pó, o cristal e o ovo a mais) só depois, para quem passa, e cresce
+    com as salas que sobram. Quem não passa a tempo volta só com o do começo. O sensível dá meia-volta nele e não leva o
+    fim."""
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
-    rare = set(pet.TRIP_RARE)
     for key, g in pet.TRIP_GUARD.items():
         hours = pet.TRIPS[key]["hours"]
-        mean = {}
-        for fight in (None, 1, 2, 3, 4):
+        late = {}
+        for fight in range(1, pet.GUARD_MAX + 1):
             total = 0
-            for seed in range(1500):
+            for seed in range(300):
                 plan = pet.trip_plan(seed, key, calm, 1, hours, None, fight=fight)
-                got = [f for f in plan["finds"] if f["kind"] in rare]
-                total += len(got)
-                if fight and seed < 60:
-                    gd, n = plan["guard"], len(plan["rooms"])
-                    assert [r["type"] for r in plan["rooms"][gd["room"]:gd["room"] + gd["rooms"]]] == [g["room"]] * gd["rooms"]
-                    assert all(f["room"] >= gd["room"] + gd["rooms"] for f in got) and gd["passed"] == (gd["room"] + gd["rooms"] < n)
-            mean[fight] = total / 1500
-        assert mean[1] > mean[2] > mean[3] > mean[4] and abs(mean[2] - mean[None]) <= .12 * mean[None]
-        assert pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)["guard"] is None
-    assert pet.trip_plan(3, "trilha", calm, 1, 2, None, fight=1)["guard"] is None
+                gd, n = plan["guard"], len(plan["rooms"])
+                assert [r["type"] for r in plan["rooms"][gd["room"]:gd["room"] + gd["rooms"]]] == [g["room"]] * gd["rooms"]
+                assert all(f["room"] >= gd["room"] + gd["rooms"] for f in plan["finds"] if f.get("end"))
+                assert all(f["room"] < (gd["room"] if gd["room"] > 1 else gd["room"] + gd["rooms"]) for f in plan["finds"] if not f.get("end"))
+                assert gd["passed"] == (gd["room"] + gd["rooms"] < n)
+                total += sum(f["n"] for f in plan["finds"] if f.get("end") and f["kind"] in ("moedas", "po"))
+            late[fight] = total / 300
+        passing = [late[f] for f in range(1, pet.GUARD_MAX + 1) if pet.trip_plan(1, key, calm, 1, hours, None, fight=f)["guard"]["passed"]]
+        assert passing and passing == sorted(passing, reverse=True) and passing[-1] > 0
+        assert late[pet.GUARD_MAX] == 0  # não passou: nada do fim
+        shy = pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)
+        assert shy["guard"] is None and not any(f.get("end") for f in shy["finds"])
+    # o cristal continua mais comum que o ovo, no começo e no fim
+    for key, t in pet.TRIPS.items():
+        for part in (t, t.get("end") or {}):
+            if part.get("egg"):
+                assert part.get("crystal", 0) >= 4 * part["egg"]
 
 
-def test_the_guardian_counts_the_residents_hit_and_element(settings, people):
+def test_the_strongest_in_the_game_barely_passes_the_island_and_items_count(settings, people):
+    """A meta do dono (23/11/2026, a sugestão #11): o guardião é calibrado pelo mais forte do jogo, com os itens. Com o golpe
+    dele, ele passa a Trilha numa sala, as Ruínas perto de não passar e a Ilha a ponto de não passar. E o guardião mede o
+    morador com os itens que ele veste: vestido, ele passa mais rápido."""
+    top = 25_933  # o golpe por segundo do mais forte do jogo em 23/11 (nível 228, raio, os melhores itens da conta)
+    rooms = {k: max(1, min(pet.GUARD_MAX, math.ceil(g["hold"] / (top * pet.GUARD_EDGE[pet.edge("raio", g["element"])]))))
+             for k, g in pet.TRIP_GUARD.items()}
+    fail = {k: len(pet.trip_plan(1, k, dict.fromkeys(pet.PERSONAS, 0.0), 1, pet.TRIPS[k]["hours"], None, fight=pet.GUARD_MAX)["rooms"])
+            for k in pet.TRIP_GUARD}
+    assert rooms["trilha"] == 1 and rooms["ruinas"] == pet.TRIP_GUARD["ruinas"]["tail"] and rooms["ilha"] == pet.TRIP_GUARD["ilha"]["tail"]
+    assert all(fail.values())
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    res = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
+    patch_state(con, res, stats=dict.fromkeys(pet.STATS, 2000))
+    bare = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2)
+    item = petgear.make(random.Random(5), 3000)
+    item.update(rarity="lendario", element=None, kind="luvas")
+    iid = petgear.add(con, boss.id, item, "teste", T0)
+    pet.act(con, boss.id, "vestir", f"{iid}@{res}", now=T0 + 2)
+    assert [i["id"] for i in petgear.worn(con, res)] == [iid] and iid not in [i["id"] for i in petgear.worn(con, main)]
+    dressed = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2, petgear.worn(con, res))
+    assert dressed < bare
+    assert any(w["id"] == res and w["worn"] == [iid] for w in pet.chest(con, boss.id, T0 + 3)["wearers"])
+    with pytest.raises(LookupError, match="não mora"):
+        pet.act(con, boss.id, "vestir", f"{iid}@999999", now=T0 + 3)
+    pet.act(con, boss.id, "tirar", f"{iid}@{res}", now=T0 + 3)
+    assert petgear.worn(con, res) == []
+
+
+def test_the_guardian_counts_the_residents_hit_and_element(settings, people, monkeypatch):
     """Quantas salas o guardião segura: o morador forte passa numa sala, o fraco leva mais, e o elemento bom contra o
-    guardião ajuda (a roda dos monstrinhos)."""
+    guardião ajuda (a roda dos monstrinhos). Medido com um guardião pequeno (o de verdade é calibrado pelo mais forte do
+    jogo)."""
+    monkeypatch.setitem(pet.TRIP_GUARD, "ilha", pet.TRIP_GUARD["ilha"] | {"hold": 28.0})
     con, boss, *_ = people
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
     patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
@@ -2757,7 +2797,7 @@ def test_the_guardian_counts_the_residents_hit_and_element(settings, people):
     strong = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
     patch_state(con, strong, stats=dict.fromkeys(pet.STATS, 400))
     rooms = lambda pid, key: pet.guard_rooms(row_of(con, pid), state_of(con, pid), key, T0 + 2)
-    assert rooms(strong, "ilha") == 1 and rooms(weak, "ilha") > 1 and rooms(weak, "trilha") is None
+    assert rooms(strong, "ilha") == 1 and rooms(weak, "ilha") > 1 and rooms(weak, "praca") is None
     # o mesmo morador, forte e fraco contra a maré da Ilha
     good = next(el for el in pet.WHEEL if pet.edge(el, "mare") > 0)
     bad = next(el for el in pet.WHEEL if pet.edge(el, "mare") < 0)

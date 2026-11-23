@@ -8456,10 +8456,12 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
 async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = null, error = '', stone = false, pick = null;  // pick: os ids marcados para desmontar em lote (null fora da seleção)
-  const loose = i => i.kind !== 'reliquia' && !(data?.worn || []).includes(i.id);  // o que pode entrar no lote: fora de uso, sem a relíquia
+  let data = null, open = null, error = '', stone = false, pick = null, who = null;  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+  const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
+  const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
+  const loose = i => i.kind !== 'reliquia' && !holder(i.id);  // o que pode entrar no lote: fora de uso, sem a relíquia
   const draw = () => {
-    const all = data?.items || [], worn = new Set(data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
+    const W = wearer(), all = data?.items || [], worn = new Set(W ? W.worn : data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
     const picked = pick ? all.filter(i => pick.has(i.id)) : [];
     const part = data?.slots.find(x => x.kind === kind)?.part;
     $('#dlgbody').innerHTML = `<div class="editcard petchest">
@@ -8472,6 +8474,9 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       ${data ? `<div class="petchestpick">${pick ? `<button type="button" class="linkbtn" data-pick-low>Marcar comuns e incomuns</button>
         <button type="button" class="linkbtn" data-pick-none>Desmarcar</button><button type="button" class="linkbtn" data-pick-off>Cancelar</button>`
         : `<button type="button" class="linkbtn" data-pick-on${data.pet && all.some(loose) ? '' : ' disabled'}>Desmontar vários</button>`}</div>` : ''}
+      ${data?.wearers?.length > 1 && !pick ? `<div class="petfilter" role="group" aria-label="Quem veste">${data.wearers.map(w =>
+        `<button type="button" data-gear-who="${w.id}" aria-pressed="${w.id === W.id}">${esc(w.name)}${w.active ? '' : ' <small>morador</small>'}</button>`).join('')}</div>
+        ${W && !W.active ? `<p class="kvnote">${esc(W.name)} mora no rancho e vai à expedição com o que vestir: com itens, o guardião segura ele menos.</p>` : ''}` : ''}
       ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
         `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
       <ul class="petshoplist petchestlist">${items.filter(i => !pick || loose(i)).map(i => pick ? `<li class="${petRar(i.rarity)}">
@@ -8482,7 +8487,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           <small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>${petGearEffect(i)}</span></button>
         ${worn.has(i.id) ? `<button type="button" class="btn ghost small" data-gear="tirar" data-id="${i.id}">Tirar</button>`
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
-        ${worn.has(i.id) ? '<small class="petworn">vestido</small>' : ''}
+        ${worn.has(i.id) ? '<small class="petworn">vestido</small>' : holder(i.id) ? `<small class="petworn">com ${esc(holder(i.id).name)}</small>` : ''}
         ${open === i.id && i.kind === 'reliquia' ? `<div class="petchestmore"><p class="petforge"><b>${'★'.repeat(i.stars)}${'☆'.repeat(i.stars_max - i.stars)}</b>
             <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos do chefão dela (tem ${nint(data.mats[`frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
           ${i.stars < i.stars_max ? `<button type="button" class="btn ghost small" data-gear="estrela" data-id="${i.id}"${(data.mats[`frag:${i.relic}`] || 0) < i.star_cost ? ' disabled' : ''}>Subir uma estrela</button>` : ''}</div>`
@@ -8535,7 +8540,8 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       catch (e) { error = e.message; }
       draw(); renderPet(); return;
     }
-    const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]');
+    const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]'), pickWho = ev.target.closest('[data-gear-who]');
+    if (pickWho) { who = +pickWho.dataset.gearWho; open = null; draw(); return; }
     if (filter) { kind = filter.dataset.gearKind || null; open = null; draw(); return; }
     if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
     if (!act || act.disabled) return;
@@ -8548,7 +8554,8 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       && !await ask(`Refinar ${item.name} sem pedra?`, { text: `A chance é de ${Math.round(item.next.chance * 100)}%. Se falhar, o item pode se partir e sumir do baú.`, ok: 'Refinar', danger: true })) return;
     act.disabled = true;
     const keep = $('#dlg').scrollTop;
-    const arg = act.dataset.gear === 'forjar' && stone && item.next?.risk === 'quebra' ? `${act.dataset.id}:pedra` : act.dataset.id;
+    const W = wearer(), on = W && !W.active && ['vestir', 'tirar'].includes(act.dataset.gear) ? `@${W.id}` : '';  // no morador escolhido
+    const arg = act.dataset.gear === 'forjar' && stone && item.next?.risk === 'quebra' ? `${act.dataset.id}:pedra` : `${act.dataset.id}${on}`;
     try { S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg })); petSay(S.pet.result); error = ''; data = await api('/api/pet/gear'); if (!data.items.some(x => x.id === item.id)) open = null; }
     catch (e) { error = e.message; }
     if (act.dataset.gear === 'desmontar') open = null;
@@ -12043,13 +12050,13 @@ function petTripDraw(c, W, ex) {  // um quadro da sala: o chão guardado, o que 
 const PET_TRIP_EVENT = {  // o acontecimento da personalidade, numa palavra, com o ícone
   curioso: ['Explorou', PET_GLYPHS.q], guloso: ['Comeu no caminho', PET_ICONS.comer], carinhoso: ['Fez amizade', PET_ICONS.carinho], dorminhoco: ['Cochilou', PET_ICONS.dormir],
   valente: ['Enfrentou um monstrinho', PET_ICONS.desafiar], disciplinado: ['Treinou', PET_ICONS.treino], sensivel: ['Deu meia-volta', PET_GLYPHS.sweat] };
-const PET_TRIP_GUARD_EL = { rocha: 'pedra', mare: 'maré' };
+const PET_TRIP_GUARD_EL = { rocha: 'pedra', mare: 'maré', folha: 'folha' };
 function petTripGuardSay(t, x) {  // quanto o guardião do destino segura esse morador, em palavras
   const n = x.guard?.[t.key];
   if (!t.guard || !n) return '';
   if (x.why?.[t.key] === 'sensivel') return 'Dá meia-volta no guardião';
-  const left = t.guard.tail + 1 - n;
-  return left <= 0 ? 'Não passa do guardião a tempo' : n === 1 ? 'Passa pelo guardião numa sala' : `O guardião segura ${n} salas`;
+  const pass = x.passes ? x.passes[t.key] : t.guard.tail + 1 - n > 0;  // o servidor diz se dá tempo (a Trilha é curta)
+  return !pass ? 'Não passa do guardião a tempo' : n === 1 ? 'Passa pelo guardião numa sala' : `O guardião segura ${n} salas`;
 }
 const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorminhoco: 'Dorminhoco: cochila no caminho', curioso: 'Curioso: demora mais e acha mais coisa rara' };
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
@@ -12143,18 +12150,18 @@ function petTripGuardImg(key) {  // o guardião do destino, para o cartão: um p
   }
   return `<img class="petmini petplaceimg" src="${petPlaceUrls.get(id)}" alt="" width="48" height="48">`;
 }
-const PET_TRIP_GUARD_ROOM = { ruinas: 'guardiao', ilha: 'caranguejos' };
+const PET_TRIP_GUARD_ROOM = { trilha: 'toca', ruinas: 'guardiao', ilha: 'caranguejos' };
 function petTripGuardHtml(t) {  // a linha do guardião no cartão do destino: o desenho, o nome e o que ele faz, curto
   const g = t.guard, el = PET_TRIP_GUARD_EL[g.element] || g.element, name = `${g.label[0].toUpperCase()}${g.label.slice(1)}`;
-  const full = `${name} segura quem passa. Quanto mais forte o morador, e com o elemento bom contra ${el}, mais rápido ele passa e mais salas sobram no fim, onde ficam as coisas raras. Ninguém se machuca.`;
+  const full = `${name} segura quem passa. Ele é forte como o bichinho mais forte do jogo: quanto mais forte o morador, com os itens que veste e o elemento bom contra ${el}, mais rápido ele passa e mais salas sobram para o prêmio do fim. Quem não passa traz o prêmio do começo. Ninguém se machuca.`;
   return `<div class="petmapcardhead pettripguard" title="${esc(full)}">${petTripGuardImg(t.key)}<span class="petoptname"><b>${esc(name)}</b>
-    <small>${esc(`Segura quem passa (${el}). Quem passa rápido chega às coisas raras do fim. Ninguém se machuca.`)}</small></span></div>`;
+    <small>${esc(`Segura quem passa (${el}). Depois dele vem o prêmio do fim, para os mais fortes, vestidos. Ninguém se machuca.`)}</small></span></div>`;
 }
 function petTripCardHtml(p, t) {  // o destino da expedição no mapa
   const ex = petExAt(p, t.key), here = !!ex;
   const head = `<div class="petmapcardhead">${petTripPlaceImg(t.key)}<span class="petoptname"><b>${esc(t.label)}</b><small>${petSpans(['expedição', `${petTripHours(t.hours)}`, plural(t.rooms, 'sala', 'salas')])}</small></span>${here ? `<span class="kindchip">${esc(ex.pet.name)} está lá</span>` : ''}</div>`;
   const gives = `<div class="petlairaffs pettripgives" role="list" aria-label="O que ela traz">${t.gives.map(g => {
-    const [label, img] = PET_TRIP_GIVE[g.kind] || [], word = petTripOften(g.chance);
+    const [label, img] = PET_TRIP_GIVE[g.kind] || [], word = g.end ? `${petTripOften(g.chance) || 'sempre'}, no fim` : petTripOften(g.chance);
     const full = `${g.label[0].toUpperCase()}${g.label.slice(1)}${word ? `, ${word}` : ''}`;
     return label ? `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}">${img()}<span>${esc(label)}${word ? ` <small>${esc(word)}</small>` : ''}</span></span>`
       : `<span class="petlairaff" role="listitem" title="${esc(full)}" aria-label="${esc(full)}"><span>${esc(g.kind === 'xp' ? `+${(g.label.match(/\d+/) || [''])[0]} XP` : full)}</span></span>`;

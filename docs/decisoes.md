@@ -2900,3 +2900,39 @@ está em `docs/bichinho-sugestoes/7-8-expedicoes.md`. O dono: "Faz as duas junta
   `scripts/economia_bichinho.py`).
 - **O covil** não mudou de regra: a experiência (20 por grau) sai na primeira vitória de cada grau na semana, e a semana é
   da conta. Agora a tela diz isso.
+
+## O guardião pelo mais forte do jogo, com os itens, e o prêmio do fim (23/11/2026, a sugestão #11 da caixa)
+
+A análise está em `docs/bichinho-sugestoes/11-arena.md` (a terceira rodada). O dono: "Tanto expedição quanto arena
+precisa ser com itens, sem itens a mecânica de farm acaba em um único personagem, com itens você é obrigado a farmar item
+pra todos"; "que os personagens mais fortes do jogo atualmente fiquem a ponto de não passar (mesmo com item) na
+expedição de 8h, próximo de não passar na de 4h e passando na de 2h"; e, sobre qual "mais forte": "o mais forte do jogo
+mesmo, é pra melhorar os bônus depois dele pensando nisso, o conteúdo antes dele é com recompensa early game, o depois
+dele late".
+
+- **O morador veste itens:** o baú escolhe quem veste (o ativo ou um morador; cada item num bichinho só), e o guardião
+  mede o morador com os itens que ele veste (`pet.guard_rooms`).
+- **O guardião nos três destinos, calibrado pelo mais forte do jogo em 23/11** (o ativo de nível 228, com os melhores
+  itens da conta: 25.933 de golpe por segundo; `scripts/bichinho_expedicoes.py --guardiao`): a Trilha 19.000 (ele passa
+  numa sala), as Ruínas 56.000 (3 salas de 4: perto de não passar) e a Ilha 130.000 (4 de 5: a ponto de não passar). A
+  Trilha ganhou o dela, o Ouriço da toca, de folha, que mora na toca da raiz. O máximo de salas da luta foi de 4 para 5
+  (`GUARD_MAX`), para a Ilha poder não deixar passar.
+- **O prêmio do começo e o do fim:** o de sempre (as moedas, a comida, o pó das Ruínas, a comida rara, a cápsula, o
+  visual, o cristal e o ovo da Ilha) cai antes do guardião, para todo mundo. O do fim (`TRIPS[...]["end"]`) só vem
+  depois dele, para quem passa, e cresce com as salas que sobram (`end_share`, até o inteiro):
+
+  | Destino | O prêmio do fim (inteiro) | O mais forte de hoje, raspando |
+  |---|---|---|
+  | Trilha | 800 a 1.200 moedas, 20 de pó | inteiro |
+  | Ruínas | 60 de pó, cápsula 50%, cristal 5% | metade |
+  | Ilha | 2.000 a 3.000 moedas, 80 de pó, cristal 20%, ovo 4% | um terço |
+
+  O cristal continua cinco vezes mais comum que o ovo: o ovo selvagem é comum, solto não deixa cristal, e só vira
+  cristais se viver a vida como ativo (1 × (1 + nível ÷ 50) na despedida, mais 2 por marco).
+- **Como o mais forte chega à expedição:** quem viaja é o morador. O ativo vai para a reserva (trocar de bichinho) com os
+  itens que veste, e pode morar no rancho e viajar; a conta perde a defesa dele enquanto isso. A calibração vale para
+  quem tiver essa força como morador, e o guardião não sobe sozinho: quando o topo do jogo mudar, a régua mostra os
+  números de novo.
+- **O que muda para quem joga hoje:** quase ninguém passa o guardião. O prêmio do começo é o de antes (sem a sorte das
+  salas, que agora é só do fim): na média, o morador traz o mesmo que trazia antes de 23/11. As viagens que já saíram
+  voltam pelo plano da saída.
