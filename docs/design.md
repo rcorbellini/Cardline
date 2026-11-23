@@ -1759,11 +1759,32 @@ no painel da fala.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
-- **A Arena contínua no cartão do lugar** (23/11/2026, a sugestão #11 da caixa): o ciclo de agora toca dentro do cartão da
-  Arena (`petArenaBoardHtml`, `#pet-arenalive`), com o mesmo desenho da reprise (`openArena(f, { host, at })`), sem o
-  diálogo e sem os botões, a partir do segundo em que o ciclo está; no fim, a página busca o próximo. Embaixo, o placar do
-  dia na mesma lista da liga (`.petleague`), sem prêmio por posição. O cartão não abre outro vidro: a reprise é um
-  `editcard` sem preenchimento (`.petarenalivebox`). Conferido em 390, 320 e 1200 px, nos dois temas, sem rolagem lateral.
+- **A Arena como a expedição** (23/11/2026, a sugestão #11 da caixa; refeita no mesmo dia, o dono: "A seleção de personagem
+  tá ruim, deveria ser semelhante ao da expedição + um item na lista do personagem ativo, junto com um painel de status
+  resumido" e "A visualização da arena [...] deveria ser semelhante à da expedição: clica no local + ver arena e aí aparece
+  na área principal"). Antes, o ciclo tocava dentro do cartão do lugar e a escolha era uma fileira de botões "Mandar".
+  - **O cartão da Arena** (`petArenaPickHtml`): "Quem luta" é a mesma lista do "Quem vai" da expedição (`.petopt
+    .pettripwho`, uma marcada por `aria-pressed`, sem cor), com o ativo como o primeiro item e os moradores depois; cada
+    um diz "o ativo" ou "morador do rancho", o nível e o estado ("Na areia agora", "Na expedição", "Dormindo"), e o DPS
+    no canto, para comparar sem abrir nada. Embaixo, a **ficha de relance** do escolhido (`petArenaSheetHtml`, num fundo
+    leve, sem vidro): três números grandes (vida, DPS e o poder, com "a cada N golpes", os `.petmetertile` do treino) e
+    os pares das forças mais altas (com os itens), crítico, alcance, itens e build. Os números vêm do servidor
+    (`arena_board.sheets`, a mesma conta da luta: `petarena.sheet`). A ação principal muda com o escolhido: **Levar
+    Gota** (o ativo), **Mandar Lutador** (o morador), **Trazer Brasinha de volta** (`ghost`) ou desligada com o motivo
+    embaixo (um lutador por conta, na expedição, dormindo). Ao lado, **Ver a arena** (`ghost`).
+  - **A Arena na cena** (`petArenaOn`, como `petTripOn`): o "Ver a arena" esconde a `.petscene` e mostra o ciclo de agora
+    no lugar dela (`#pet-arenaview`, a reprise `openArena(f, { host, at })`); sem ciclo, a areia vazia com a frase do
+    porquê (`petArenaStill`). O alto do card diz "A Arena" ("Ao vivo" ou "Sem ciclo agora"), e o painel de baixo traz a
+    faixa de quem luta com **Voltar para Gota**, os pontos de hoje, o placar do dia (`.petleague`), o "Como funciona" e o
+    menu redondo. Tocar em outro lugar do mapa, ou no Voltar, devolve a cena.
+  - **O lutador fora do cartão** (o dono, no mesmo dia): o morador na Arena tem **Ver a arena** na lista dos moradores do
+    rancho (no lugar do Tirar, como o **Ver a viagem** de quem viaja), que abre o mapa na Arena e a Arena na cena; e a
+    miniatura dele fica em cima do lugar Arena no mapa, como a de quem viaja (`petArenaResident`). O placar do dia mostra
+    o nome de quem lutou (o morador, quando foi ele), não o do ativo da conta.
+  - **Armadilha:** a reprise mede a largura do pai do canvas; a areia vazia fora do `.petarenalivebox` herdava o
+    preenchimento do `.petlcd` e passava da borda. E o `.petmapcard` em grid precisa de `grid-template-columns:
+    minmax(0, 1fr)`, senão um valor `nowrap` da ficha alarga a coluna além do cartão. Conferido em 390, 320 e 1200 px,
+    nos dois temas, sem rolagem lateral.
 
 As regras da arte (as medidas, as paletas, a luz, a animação, os efeitos e o checklist) ficam em `docs/bichinho-arte.md`;
 aqui fica a história de cada tela.

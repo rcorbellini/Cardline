@@ -2599,7 +2599,7 @@ a.petround { text-decoration: none; }
 .petmapcardhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .petmapcardhead .petoptname { flex: 1; min-width: 0; }
 .petmapcard .kvnote { margin: 0; }
-.petmapcard .actions { margin: 2px 0 0; }
+.petmapcard .actions { margin: 2px 0 0; flex-wrap: wrap; }  /* "Trazer Brasinha de volta" e "Ver a arena" não cabem lado a lado em 390 px: quebra */
 .petmaplines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
 .petevent { display: flex; align-items: center; gap: 10px; }
 /* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases */
@@ -2750,10 +2750,17 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petfight .petwhere { margin: 0; text-align: center; }
 /* a arena contínua (23/11/2026, a sugestão #11): o ciclo de agora no cartão da Arena, sem o diálogo (o mesmo desenho da
    reprise, sem os botões), e o placar do dia embaixo. Preenchimento raso, sem vidro sobre vidro */
-.petarenaboard { display: grid; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
-.petarenaboard h4 { margin: 0; font-size: 14px; }
-.petarenaboard .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .petarenalive { min-width: 0; }
+/* a Arena refeita (23/11/2026, o dono: "semelhante à expedição"): no cartão, a escolha de quem luta e a ficha de relance;
+   na cena, o ciclo de agora (`#pet-arenaview`, no lugar da `.petscene`) */
+.petmapcard { grid-template-columns: minmax(0, 1fr); }  /* um valor longo da ficha não alarga o cartão */
+.petarenasheet { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.petarenasheet .pettriphead { margin: 0; min-width: 0; }
+.petarenasheet .pettriphead small { min-width: 0; text-align: right; }
+.petarenasheet .petmeterkv dd { white-space: normal; text-align: right; }
+#pet-arenaview { min-width: 0; }
+#pet-arenaview .petarenalivebox { gap: 8px; }
+#pet-arenaview .petsay { margin: 0; }
 .petarenalivebox.editcard { padding: 0; gap: 6px; }
 .petarenalivebox h2 { font-size: 14px; padding-right: 0; }
 .petarenalivebox .petarenahps { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }

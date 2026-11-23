@@ -4246,6 +4246,11 @@ def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settin
     rival = pet.hatch(con, third.id, None, "Rival", now=T0)
     patch_state(con, rival, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
     pet.act(con, third.id, "ir", "arena", now=T0 + 3)
+    # a ficha de relance do ativo e de cada morador (a escolha do lutador, 23/11/2026)
+    sheets = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["arena_board"]["sheets"]
+    assert set(sheets) == {str(main), str(res)}
+    s = sheets[str(res)]
+    assert s["hp"] > 0 and s["dps"] >= s["dmg"] * s["rate"] > 0 and s["every"] >= petarena.EVERY_MIN and len(s["top"]) == 2
     out = pet.act(con, boss.id, "arena_morador", f"ir:{res}", now=T0 + 10)
     assert "Arena" in out["text"] and out.get("round")
     fight = pet.battle_json(con, out["round"], boss)

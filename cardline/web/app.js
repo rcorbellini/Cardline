@@ -8797,6 +8797,7 @@ function petCovers(o, key, s, hero) {  // a parte do seu que esta coisa do cená
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
+  if (cv.parentElement.hidden) return;  // a Arena à vista: a cena fica escondida
   const { W } = petFit(cv), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
   const trip = p && petTripOn(d);
   if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
@@ -9864,11 +9865,17 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
   }
   if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
 }
+function petArenaResident(p) {  // o morador que luta na Arena, com o desenho (a miniatura no mapa, como a de quem viaja)
+  const f = p.arena_board?.fighter;
+  if (!f?.resident) return null;
+  const r = (p.residents?.list || []).find(x => x.id === f.id);
+  return r ? { name: r.name, sprite: r.sprite } : null;
+}
 function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichinhos dos outros estão lá, o chefão; o seu fica em cima de onde está
   const pick = petMapPick(p);
   const set = petMapView(p) === 'fronteira' ? PET_MAP2 : PET_MAP;
   const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: !!(p.event && !p.event.down && p.event.place === x.key),
-    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found }));
+    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
@@ -9915,35 +9922,109 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     `<button type="button" class="petlairaff${c.cls}" data-pet-mapchip="${c.id}" aria-expanded="${!!open && open.id === c.id}" aria-label="${esc(c.text)}">${c.icon ? petIcon(c.icon) : ''}<span>${esc(c.label)}</span></button>`).join('')}</div>
     ${open ? `<p class="kvnote petlairafftext">${esc(open.text)}</p>` : ''}`;
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
-  const arena = key === 'arena' ? petArenaBoardHtml(p) : '';
+  const arena = key === 'arena' && !x.locked && p.arena_board;  // a Arena: a escolha de quem luta e o "Ver a arena", que leva o ciclo para a cena
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
-    ${x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>'
-      : key === 'feira' ? '<div class="actions"><button type="button" class="btn ghost" data-pet-shop>Ver as barracas</button></div>'
-      : '')  // a Arena mostra o ciclo de agora no próprio cartão (`petArenaBoardHtml`)
+    ${arena ? petArenaPickHtml(p)
+      : x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>'
+      : key === 'feira' ? '<div class="actions"><button type="button" class="btn ghost" data-pet-shop>Ver as barracas</button></div>' : '')
       : x.locked ? `<div class="actions"><button type="button" class="btn" disabled>Abre no nível ${nint(x.min)}</button></div>`
-      : `<div class="actions"><button type="button" class="btn" data-pet-act="ir" data-arg="${key}"${p.asleep || p.trip ? ' disabled' : ''}>Ir para ${esc(PET_TO[key] || x.label.toLowerCase())}</button></div>${why ? `<p class="kvnote">${why}</p>` : ''}`}${arena}</div>`;
+      : `<div class="actions"><button type="button" class="btn" data-pet-act="ir" data-arg="${key}"${p.asleep || p.trip ? ' disabled' : ''}>Ir para ${esc(PET_TO[key] || x.label.toLowerCase())}</button></div>${why ? `<p class="kvnote">${why}</p>` : ''}`}</div>`;
 }
-// -- a arena contínua (23/11/2026, a sugestão #11 da caixa): o ciclo de agora tocando no lugar (como a defesa), o placar
-//    do dia de quem se vê (sem prêmio por posição), o que ele vale na liga e o morador que luta no lugar do ativo
-function petArenaBoardHtml(p) {
-  const B = p.arena_board;
-  if (!B) return '';
-  const R = B.rules, me = B.fighter, live = me && p.arena_round?.battle, M = B.mine;
+// -- a arena contínua (23/11/2026, a sugestão #11 da caixa; a tela refeita no mesmo dia, o dono: "deveria ser semelhante
+//    à da expedição"): no cartão do lugar, a escolha de quem luta (o ativo e os moradores, na lista da expedição) com a
+//    ficha de relance do escolhido; o "Ver a arena" leva o ciclo de agora para a cena e o placar do dia para baixo dela
+function petArenaCands(p) {  // quem pode lutar: o ativo e cada morador do rancho, com a ficha (`arena_board.sheets`)
+  const B = p.arena_board, res = p.residents?.list || [], sheets = B.sheets || {};
+  return [{ id: p.id, name: p.name, sprite: p.sprite, level: p.level?.n, active: true, sheet: sheets[p.id], away: !!p.trip, asleep: p.asleep },
+    ...B.residents.map(r => { const x = res.find(q => q.id === r.id); return { id: r.id, name: r.name, sprite: x?.sprite, level: x?.level, sheet: sheets[r.id], away: r.away, trip: x?.trip }; })];
+}
+function petArenaSheetHtml(x) {  // a ficha de relance: três números grandes (o que decide a luta) e o resto em pares
+  const s = x.sheet;
+  if (!s) return '';
+  const tile = (label, value, sub) => `<div class="petmetertile"><small>${esc(label)}</small><b class="num">${value}</b>${sub ? `<small class="petmetersub">${esc(sub)}</small>` : ''}</div>`;
+  const rows = [['Forças', s.top.map(([k, v]) => `${k} ${nint(v)}`).join(', ')], ['Crítico', petShare(s.crit)],
+    ['Alcance', petDec(s.reach)], ['Itens', s.gear ? plural(s.gear, 'vestido', 'vestidos') : 'nenhum'], ['Build', s.lean ? PET_BUILDS[s.lean] : 'sem lado']];
+  return `<div class="petarenasheet" aria-live="polite"><div class="pettriphead"><b>${esc(x.name)}</b><small>${esc([...(x.level ? [`nível ${nint(x.level)}`] : []), s.element_label, s.power_label].join(' · '))}</small></div>
+    <div class="petmetertiles">${tile('Vida', nint(s.hp))}${tile('DPS', petDec(s.dps), 'dano por segundo')}${tile('Poder', nint(s.power), `a cada ${s.every} golpes`)}</div>
+    <dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`;
+}
+function petArenaPickHtml(p) {  // no cartão da Arena: quem luta (um por conta), a ficha do escolhido, a ação e o "Ver a arena"
+  const B = p.arena_board, me = B.fighter, list = petArenaCands(p);
+  const who = list.find(x => x.id === PET.arenaWho) || list.find(x => x.id === me?.id) || list[0];
+  const opts = list.map(x => {
+    const on = me?.id === x.id, state = on ? 'Na areia agora' : x.away ? (x.active ? 'Na expedição' : `Na expedição${x.trip ? `, volta às ${petHour(x.trip.end)}` : ''}`) : x.asleep ? 'Dormindo' : '';
+    return `<button type="button" class="petopt pettripwho" data-pet-arenawho="${x.id}" aria-pressed="${x.id === who.id}">${x.sprite ? petImg(x.sprite) : ''}<span class="petoptname"><b>${esc(x.name)}</b>
+      <small>${petSpans([x.active ? 'o ativo' : 'morador do rancho', ...(x.level ? [`nível ${nint(x.level)}`] : [])])}</small>${state ? `<small>${esc(state)}</small>` : ''}</span>
+      <span class="petoptside">${x.sheet ? `<b class="num">${petDec(x.sheet.dps)}</b><small>DPS</small>` : ''}${x.id === who.id ? petIcon('feito') : ''}</span></button>`;
+  }).join('');
+  const other = me && me.id !== who.id ? me.name : '';
+  let act = '', note = '';
+  if (me?.id === who.id) {
+    if (me.resident) act = `<button type="button" class="btn ghost" data-pet-act="arena_morador" data-arg="voltar:${who.id}">Trazer ${esc(who.name)} de volta</button>`;
+    else note = `${who.name} luta os ciclos aqui. Para sair, leve ele para outro lugar.`;
+  } else if (who.away) {
+    act = `<button type="button" class="btn" disabled>${esc(`Mandar ${who.name}`)}</button>`; note = `${who.name} está na expedição: escolha outro, ou espere a volta.`;
+  } else if (who.active) {
+    act = `<button type="button" class="btn" data-pet-act="ir" data-arg="arena"${p.asleep ? ' disabled' : ''}>${esc(`Levar ${who.name}`)}</button>`;
+    note = p.asleep ? `${who.name} está dormindo: acorde-o para ir.` : `${who.name} vai lutar os ciclos e para de defender onde está.${other ? ` ${other} volta para o rancho: um lutador por conta.` : ''}`;
+  } else if (me && !me.resident) {
+    act = `<button type="button" class="btn" disabled>${esc(`Mandar ${who.name}`)}</button>`; note = `${me.name} já está na Arena: um lutador por conta. Leve ${me.name} para outro lugar antes.`;
+  } else if (me) {
+    act = `<button type="button" class="btn" disabled>${esc(`Mandar ${who.name}`)}</button>`; note = `${me.name} já está na Arena: um lutador por conta. Traga ${me.name} de volta antes.`;
+  } else {
+    act = `<button type="button" class="btn" data-pet-act="arena_morador" data-arg="ir:${who.id}">${esc(`Mandar ${who.name}`)}</button>`;
+    note = `${who.name} vai com o que veste e deixa o ofício enquanto luta; ${p.name} continua onde está.`;
+  }
+  return `<div class="pettriphead"><b>Quem luta</b><small>um por conta</small></div><div class="petmenu pettripwholist" role="group" aria-label="Quem luta na Arena">${opts}</div>
+    ${petArenaSheetHtml(who)}
+    <div class="actions">${act}<button type="button" class="btn ghost" data-pet-arenaview>Ver a arena</button></div>${note ? `<p class="kvnote">${esc(note)}</p>` : ''}`;
+}
+function petArenaOn(d = S.pet) {  // a Arena à vista: o lugar escolhido no mapa do vale e o "Ver a arena" tocado (como a expedição)
+  const p = d?.pet;
+  return !!(d?.mine && p?.arena_board && PET.arenaView && !PET.pick && petTab === 'lugares' && petSub.lugares === 'mapa' && petMapView(p) === 'vale' && petMapPick(p) === 'arena');
+}
+const petArenaLiveId = p => p.arena_board?.fighter && p.arena_round?.battle;
+function petArenaHeadHtml(p) {  // o alto do card com a Arena à vista
+  const B = p.arena_board, live = petArenaLiveId(p);
+  return `<div class="pethead"><div class="petname"><b>A Arena</b><small>${petSpans(['o ciclo contínuo', `um a cada ${nint(B.rules.every / 60)} min`])}</small></div><span class="kindchip">${live ? 'Ao vivo' : 'Sem ciclo agora'}</span></div>`;
+}
+const petArenaViewHtml = p => petArenaLiveId(p) ? `<div class="petarenalive" id="pet-arenalive" data-battle="${p.arena_round.battle}"></div>` : '<div class="petarenalive" id="pet-arenastill"></div>';
+function petArenaStill() {  // sem ciclo para ver: a areia vazia, com a frase do porquê (desenhada uma vez)
+  const host = $('#pet-arenastill'), p = S.pet?.pet;
+  if (!host || host.childElementCount || !p) return;
+  const me = p.arena_board.fighter;
+  host.innerHTML = `<div class="editcard petfight petarenalivebox"><div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas class="petarenacv" role="img" aria-label="A areia da Arena, vazia"></canvas></div>
+    <p class="petsay">${esc(me ? `${me.name} espera o próximo ciclo: ele sai em até ${nint(p.arena_board.rules.every / 60)} minutos, quando outra conta que você vê tiver alguém na Arena.`
+      : 'Ninguém da sua conta está na Arena. Escolha quem luta no cartão da Arena, embaixo do mapa.')}</p></div>`;
+  const cv = host.querySelector('canvas'), c = cv.getContext('2d'), box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2;
+  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES.arena;
+  cv.width = W; cv.height = H; cv.style.width = `${W * zoom}px`; cv.style.height = `${H * zoom}px`;
+  c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, H);
+  c.drawImage(petGround('arena', W), 0, 0);
+  for (const o of [...petLayout('arena', W)].sort((a, b) => a.y - b.y)) {
+    if (PET_LIVE.has(o.kind)) PET_PROPS[o.kind](c, o.x, o.y, s, o.r, 0);
+    else c.drawImage(petPropCanvas(o.kind, 'arena', s, o.r), o.x - 32, o.y - 60);
+  }
+  c.drawImage(petFront('arena', W), 0, 0);
+}
+function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a volta para o seu), os pontos de hoje, o placar e o menu redondo
+  const p = d.pet, B = p.arena_board, R = B.rules, me = B.fighter, M = B.mine;
+  const fighter = me && petArenaCands(p).find(x => x.id === me.id);
   const acts = c => petSpans([plural(c.abate || 0, 'abate', 'abates'), plural(c.ajuda || 0, 'ajuda', 'ajudas'), ...(c.time ? [`${nint(c.time)} no time`] : []), ...(c.ultimo ? [plural(c.ultimo, 'vez o último em pé', 'vezes o último em pé')] : [])]);
   const rows = B.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(x.pet || '—')}</b>
     <small>${petSpans([`de ${petOwner(x.owner)}`, plural(x.ciclos, 'ciclo', 'ciclos')])}</small><small>${acts(x)}</small></span><b class="num">${nint(x.pontos)}</b></li>`).join('');
-  const send = (B.residents || []).filter(r => !r.away && r.id !== me?.id).map(r => `<button type="button" class="btn ghost small" data-pet-act="arena_morador" data-arg="ir:${r.id}">Mandar ${esc(r.name)}${r.gear ? ` <small>${plural(r.gear, 'item', 'itens')}</small>` : ''}</button>`).join('');
-  return `<div class="petarenaboard"><h4>A Arena contínua</h4>
-    <p class="kvnote">${esc(me ? `${me.name}${me.resident ? ', do rancho,' : ''} luta os ciclos aqui.${live ? ' O ciclo de agora:' : ` O próximo ciclo sai em até ${nint(R.every / 60)} minutos, se outra conta tiver alguém na Arena.`}` : 'Ninguém da sua conta está na Arena agora. Vá até aqui, ou mande um morador do rancho com o que ele veste: o seu continua defendendo.')}</p>
-    ${live ? `<div class="petarenalive" id="pet-arenalive" data-battle="${p.arena_round.battle}"></div>` : ''}
-    ${me?.resident ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="arena_morador" data-arg="voltar:${me.id}">Trazer ${esc(me.name)} de volta</button></div>` : send && !me ? `<div class="actions">${send}</div>` : ''}
-    <p class="kvnote petcommon">${petSpans([`hoje: ${plural(M.pontos, 'ponto', 'pontos')} em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, `vale ${nint(B.league)} de ${nint(R.league_max)} na liga de hoje`])}</p>
-    ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou na Arena hoje.</p>'}
+  return `<div class="petfocusbar pettripbar"><span>${fighter?.sprite ? petImg(fighter.sprite) : petPlaceImg('arena')}<span>${me ? `<b>${esc(me.name)}</b> na Arena` : 'Ninguém seu na Arena'}</span></span>
+      <button type="button" class="btn ghost small" data-pet-arenaclose>Voltar para ${esc(p.name)}</button></div>
+    <div class="pettriphead"><b>Hoje</b><small>${esc(`vale ${nint(B.league)} de ${nint(R.league_max)} na liga`)}</small></div>
+    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`])}</p>
+    <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
+    ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote petcommon">Ninguém lutou na Arena hoje.</p>'}
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">A luta não para: um ciclo a cada ${nint(R.every / 60)} minutos, e cada ciclo começa com todos vivos e a vida cheia. Quem cai volta em ${nint(R.respawn)} segundos.
       Nos últimos ${nint(R.close)} segundos a areia fecha e ninguém volta: o último em pé leva o bônus. Os pontos do placar: derrubar vale ${R.points.abate}, ajudar (ter batido em quem caiu pouco antes) vale ${R.points.ajuda},
       estar na aliança de quem derrubou vale ${R.points.time}, e ser o último em pé vale ${R.points.ultimo}. O placar do dia não dá prêmio por posição: na liga de hoje, cada ${nint(R.per_point)} pontos valem 1, até ${nint(R.score_max)},
-      e lutar ${nint(R.presence)} ciclos no dia vale mais 1. Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. Ninguém perde nada.</p></details></div>`;
+      e lutar ${nint(R.presence)} ciclos no dia vale mais 1. Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. Ninguém perde nada.</p></details>
+    ${petDockHtml(p)}`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
 async function petArenaLive() {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo
@@ -10246,6 +10327,7 @@ function petResidentsHtml(p) {  // os moradores do rancho: os da reserva que tra
   const rows = R.list.map(x => `<li><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
       ${x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>` : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : `<small>${petSpans([esc(x.job)])}</small>`}<small>${petSpans([`nível ${nint(x.level)}`])}</small></span></span>
     <span class="rowacts">${x.trip ? `<button type="button" class="btn ghost small" data-pet-tripopen="${esc(x.trip.to)}">Ver a viagem</button>`
+      : x.arena ? '<button type="button" class="btn ghost small" data-pet-arenaopen>Ver a arena</button>'  // na Arena, como o viajante: o "Trazer de volta" fica no cartão da Arena
       : `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>`}</span></li>`).join('');
   const free = R.list.length < R.room ? R.free : [];
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Moradores</h3><span class="kindchip">${nint(R.list.length)} de ${nint(R.room)}</span></div>
@@ -10674,7 +10756,7 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
   <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div>
     <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div></div>
-  <div id="pet-under"></div></section>`;
+  <div id="pet-arenaview" hidden></div><div id="pet-under"></div></section>`;
 function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
   const p = d?.mine && d.pet;
   if (!p?.level) return;
@@ -10717,15 +10799,19 @@ function renderPet() {
   petTripWatch(d);
   patch(top, PET_CARD);
   const trip = petTripOn(d);  // a expedição à vista: a cena vira a sala, e o card é de quem viajou
+  const arena = !trip && petArenaOn(d);  // a Arena à vista: o ciclo de agora no lugar da cena, e o placar embaixo
   const card = top.querySelector('.petcard'), rar = (trip && trip.pet.sprite?.rarity) || (PET.pick && p.scene.others.find(o => o.id === PET.pick)?.rarity) || p.rarity || 'comum';
   if (card.dataset.rar !== rar) card.dataset.rar = rar;  // a moldura do épico e do lendário (do bichinho tocado, quando há um)
-  card.classList.toggle('petfocus', !!PET.pick || !!trip);
+  card.classList.toggle('petfocus', !!PET.pick || !!trip || arena);
   const focus = PET.pick ? p.scene.others.find(o => o.id === PET.pick) : null;  // o bichinho de outra pessoa, tocado: o card é dele
-  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : petHeadHtml(d));
+  card.querySelector('.petscene').hidden = arena;
+  $('#pet-arenaview').hidden = !arena;
+  patch($('#pet-arenaview'), arena ? petArenaViewHtml(p) : '');
+  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
   patch($('#pet-hud'), trip ? petTripHudHtml(trip) : petHudHtml(d));
   patch($('#pet-bossbar'), trip ? '' : petBossBarHtml(p));
   patch($('#pet-stalls'), trip ? '' : petStallsHtml(d));
-  patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : petUnderHtml(d));
+  patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
   $('#pet-scene').setAttribute('aria-label', trip ? petTripLabel(trip) : `${p.scene.label}: ${p.mood.text}${p.scene.others.length ? ` Com ${petAnd(p.scene.others.map(o => o.name))}.` : ''}`);
   const subs = d.mine && !focus ? PET_SUBS[petTab] : null, sub = subs ? petSub[petTab] : null;  // as sub-abas do botão escolhido (Lugares, Ficha, Mais)
   patch(bar, subs ? `<div class="toolbar feedbar"><div class="seg" role="group" aria-label="${esc(PET_MODES[petTab])}">${
@@ -10739,6 +10825,7 @@ function renderPet() {
   petMapDraw();
   petAnimate();
   petArenaLive();
+  petArenaStill();
 }
 
 function petSay(r) {  // a resposta dele vira a frase, a pose e o efeito da cena por uns segundos
@@ -13777,7 +13864,17 @@ $('#home-bichinho').addEventListener('click', ev => {
     return;
   }
   const pin = hit('[data-pet-pin]'), slot = hit('[data-pet-slot]');
-  if (pin) { PET.mapPick = pin.dataset.petPin; PET.mapChip = null; PET.slotPick = null; renderPet(); return; }
+  if (pin) { PET.mapPick = pin.dataset.petPin; PET.mapChip = null; PET.slotPick = null; PET.arenaView = false; renderPet(); return; }
+  const arenaWho = hit('[data-pet-arenawho]');
+  if (arenaWho) { PET.arenaWho = +arenaWho.dataset.petArenawho; renderPet(); return; }
+  const arenaOpen = hit('[data-pet-arenaopen]');
+  if (arenaOpen || hit('[data-pet-arenaview]')) {  // a Arena na cena: o ciclo de agora e o placar do dia, como a expedição (do rancho, abre o mapa nela)
+    if (arenaOpen) { PET.mapView = 'vale'; PET.mapPick = 'arena'; PET.mapChip = null; petGo('lugares', 'mapa'); }
+    PET.arenaView = true; renderPet();
+    $('#pet-top').scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+  if (hit('[data-pet-arenaclose]')) { PET.arenaView = false; renderPet(); return; }
   const tripWho = hit('[data-pet-tripwho]'), tripOpen = hit('[data-pet-tripopen]');
   if (tripWho) { PET.tripWho = +tripWho.dataset.petTripwho; renderPet(); return; }
   if (tripOpen || hit('[data-pet-tripview]')) {  // abre a viagem: o destino escolhido no mapa do vale, e a cena à vista

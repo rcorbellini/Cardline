@@ -126,7 +126,7 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
             "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(row["element"])["fx"] else 0.0),
             "every": EVERY0 - int(s["inteligencia"] // EVERY_I) + m["every"], "slow": (AURA0 + s["defesa"] / AURA_D) * m["slow"],
-            "speed": min(SPEED_MAX, SPEED0 + s["velocidade"] / SPEED_V), "armor": s["defesa"], "dex": s["destreza"],
+            "speed": min(SPEED_MAX, SPEED0 + s["velocidade"] / SPEED_V), "armor": s["defesa"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
             # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder
@@ -731,6 +731,19 @@ SPAR_HP = 1_000_000  # o treinador não cai
 SPAR_SEED = 0x7E1A0  # a semente do treinador
 SPAR_SPOTS = ((22.0, 15.0), (70.0, 15.0))  # onde cada um começa: o bichinho à esquerda e o treinador à direita
 HIT_KINDS, POWER_KINDS, DOT_KINDS = (0, 1, 6, 8), (2, 5), (4,)  # o golpe (o comum, o crítico, a faísca e o guardado), o poder e o efeito que fica
+
+
+def sheet(f: dict) -> dict:
+    """A ficha de relance de quem vai lutar (a escolha do lutador da Arena, 23/11/2026): a vida, o golpe, o ritmo, o dano
+    por segundo do golpe (com o crítico, antes da defesa de quem leva), o poder e de quantos em quantos golpes ele sai, o
+    crítico, o alcance, as duas forças mais altas (com os itens) e o arquétipo. A mesma conta da luta (`fighter`)."""
+    rate, crit = min(RATE_MAX, f["rate"]), min(.5, f["crit"])
+    top = sorted(f["stats"].items(), key=lambda kv: (-kv[1], kv[0]))[:2]
+    return {"hp": f["hp_max"], "dmg": round(f["dmg"], 1), "rate": round(rate, 2),
+            "dps": round(f["dmg"] * rate * (1 + crit * (CRIT_K + f["critdmg"] - 1)), 1),
+            "power": round(f["splash"]), "every": max(EVERY_MIN, f["every"]), "crit": round(crit, 3),
+            "reach": round(min(REACH_MAX, f["reach"]), 1), "top": [[k, round(v)] for k, v in top],
+            "lean": petpower.lean(f["talents"])}
 
 
 def coach_stat(state: dict) -> int:

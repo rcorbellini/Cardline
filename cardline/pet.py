@@ -3094,7 +3094,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             "fighter": ({"id": posted["id"], "name": posted["name"], "resident": True} if posted
                         else {"id": row["id"], "name": row["name"], "resident": False} if place == ARENA else None),
             "residents": [{"id": r["id"], "name": r["name"], "gear": len(petgear.worn(con, r["id"])), "away": bool(json.loads(r["state"]).get("trip"))}
-                          for r in petranch.residents(con, owner_id)]}
+                          for r in petranch.residents(con, owner_id)],
+            "sheets": _arena_sheets(con, row, state, owner_id, now)}
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
         out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
@@ -4647,6 +4648,20 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
             con.execute(f"UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE id IN ({','.join('?' * len(old))})", old)
         con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1", (_iso(now - ROUND_KEEP),))
     return cur.lastrowid
+
+
+def _arena_sheets(con: sqlite3.Connection, row: sqlite3.Row, state: dict, user_id: int, now: float) -> dict:
+    """A ficha de relance de cada um que pode lutar na Arena (o ativo e os moradores do rancho), com os itens que veste,
+    pelo número do bichinho: a página mostra a do escolhido para ajudar na escolha (`petarena.sheet`)."""
+    def one(r: sqlite3.Row, st: dict) -> dict:
+        worn = petgear.worn(con, r["id"])
+        s = petarena.sheet(petarena.fighter(r, st, worn, now))
+        return s | {"top": [[STAT_LABELS[k], v] for k, v in s["top"]], "gear": len(worn), "element_label": ELEMENTS[r["element"]]["label"],
+                    "power_label": petpower.power(r["element"])["label"]}
+    out = {str(row["id"]): one(row, state)}
+    for r in petranch.residents(con, user_id):
+        out[str(r["id"])] = one(r, _stored(r, now))
+    return out
 
 
 def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
