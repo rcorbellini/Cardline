@@ -3537,7 +3537,7 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
     here = next(b for b in view["bosses"] if b["here"])
     assert here["best"] >= 1 and 1 in here["won"] and here["tries"] == 0 and here["relic"]["stars"] == 1 and len(view["affixes"]["keys"]) == 2
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
-    assert here["relic"]["need"] == 50 and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
+    assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
     assert all(b["relic"]["need"] is None for b in view["bosses"] if not b["relic"]["stars"])
     # o grau X continua impossível para quem vence o I
     team = petdefense.team(con, row_of(con, pid), state_of(con, pid), T0 + 70)
@@ -3549,7 +3549,12 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
     kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0 + 80, "praca")
     assert kit["m"]["hp"] > 1 and kit["m"]["regen"] > 0 and "reliquia:reigosma:1" in kit["talents"]
     with con:
-        petgear.give(con, boss.id, "frag:reigosma", 50)
+        petgear.give(con, boss.id, "frag:reigosma", petgear.STAR_FRAG - 1 - petgear.mats(con, boss.id).get("frag:reigosma", 0))
+    # um fragmento a menos não sobe: a estrela é o ralo dos fragmentos
+    with pytest.raises(ValueError, match="Faltam fragmentos"):
+        pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 89)
+    with con:
+        petgear.give(con, boss.id, "frag:reigosma", 1)
     assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 90)["text"]
     with pytest.raises(ValueError, match="não se forja"):
         pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 91)

@@ -2079,6 +2079,9 @@ bilhões) não diziam nada.
   o X ficam fora de alcance de tudo o que já caiu no jogo. Sozinho, o golpe vai mais longe que o arcano (no grau seguinte
   tira 89% contra 26%). **O chefão de evento** chega com a vida de 40 rodadas do maior dano de uma rodada nos chefões
   das últimas 48 h (nunca menos de 25.000; antes caía na primeira rodada de quem chegava) e dá fragmentos da relíquia dele.
+  **A estrela mais cara (23/11/2026, o dono, na sugestão #14):** a próxima estrela pede 300 fragmentos por estrela que a
+  relíquia já tem (3.000 de 1 a 5; era 50, e antes 10). Na primeira semana do covil, a conta mais ativa pôs nove relíquias na
+  5ª estrela e guardou 1.245 fragmentos sem uso. As estrelas de quem já tinha ficaram (foram ganhas na regra de antes).
 - **Etapa 6, conjuntos por lugar — feita (17/11/2026).** O item que cai na defesa ou no covil de um lugar é do conjunto
   dele (pela origem gravada, então vale também para os itens de antes): duas, quatro e seis peças vestidas do mesmo lugar
   dão bônus somados, no estilo do lugar (`petgear.SETS`): tanque na Praia, no Bosque, na Pedreira, no Forte e na Geleira;

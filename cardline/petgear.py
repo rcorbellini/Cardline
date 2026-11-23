@@ -85,7 +85,10 @@ EFFECTS["muralha"]["build"] = "tanque"
 # dele; sobe de estrela (1 a 5, `refine`) com os fragmentos do mesmo chefão. Não se vende, não se forja, não soma força
 RELIC = "reliquia"
 STARS_MAX, STAR_K = 5, .25
-STAR_FRAG = 50  # os fragmentos da próxima estrela: 50 vezes as estrelas que ela já tem (100 para a 2ª, 200 para a 3ª...: 500 ao todo, uns 4 semanas)
+# os fragmentos da próxima estrela: tantos vezes as estrelas que ela já tem (300, 600, 900, 1.200: 3.000 de 1 a 5). Era 50 (500 ao
+# todo): na primeira semana do covil a conta mais ativa pôs nove relíquias na 5ª estrela e guardou 1.245 fragmentos sem uso
+# (o dono, 23/11/2026: "aumentar consideravelmente"). As estrelas de quem já tinha ficaram
+STAR_FRAG = 300
 RELICS = {
     "reigosma": {"label": "Geleia da Gosmatriz", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
     "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},

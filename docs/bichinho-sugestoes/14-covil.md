@@ -220,3 +220,84 @@ O resto do prêmio é o "coisas boas" que já existe: o lendário do nível do t
 2. O custo da estrela (recomendo 300 × as estrelas) e se as estrelas de quem já tem ficam.
 3. No chefão especial: consumir a relíquia inteira ou só as estrelas; o prêmio único (recomendo o ovo, com o visual e o
    título); se o time é o de hoje (o seu e os amigos acordados no lugar) ou também os moradores do rancho.
+
+## 12. As decisões do dono (23/11/2026) e o desenho que sai delas
+
+1. **A luta do covil vira a do chefão de evento** ("não quero outra mecânica pra mesma coisa"). E o grau I precisa ser
+   mais difícil.
+2. **A estrela a 300 × as estrelas: feita.** As estrelas de quem já tinha ficaram.
+3. **O chefão das doze relíquias consome as relíquias inteiras.**
+4. **O prêmio dele:** a chance de uma relíquia lendária, mais forte, que só cai dele (três, uma por build), com
+   fragmentos próprios; o ovo com o bichinho lendário garantido; uns 10 cristais de memória.
+
+### O covil como o chefão de evento (a família dos chefões diminui)
+
+Um chefão só, com dois jeitos de chegar. O de tempo em tempo continua igual (a cada 6 h, num lugar sorteado, com a vida
+pela força de quem joga). O do covil é o mesmo chefão, **chamado** pela pessoa no lugar dela, num grau:
+
+| | O de evento (hoje) | O do covil (proposta) |
+|---|---|---|
+| Quem chama | o relógio, a cada 6 h | a pessoa, no lugar onde o bichinho está: 20 de energia, 3 chamados por dia em cada chefão |
+| Onde luta | no campo da defesa, de longe, nas rodadas (100 s cada) | igual: aparece grande no campo, com a vida, as fases e a habilidade dele |
+| Quem bate | todo mundo que está no lugar: o combo inteiro, o golpe e o poder a 15% (`SOLO_K`) | igual: quem está no lugar (os amigos acordados) entra na luta |
+| A vida | 40 rodadas do maior dano recente (segue a força de quem joga) | **fixa pelo grau** (não segue ninguém: a trava "sem liga nivelada" fica) |
+| Quanto fica | 3 horas | 1 hora (36 rodadas); se não cair, vai embora, e o chamado foi gasto |
+| O prêmio | pela parte do dano: moedas, bolo, cápsula, pedra, fragmentos, visual | quem chamou: o prêmio do grau (a 1ª vitória da semana); quem ajudou: o do evento, pela parte do dano |
+
+- **O que sai:** a luta de 90 s no meio (`petlair.fight`) e a página da frase. O covil passa a usar o `petdefense` do
+  evento (`event_for`, `_boss_hit`, `collect_boss`) e o desenho que já existe. **As mecânicas da semana** viram as do
+  chefão: ou entram no de evento também (uma regra só para os dois), ou saem (o chefão já tem a habilidade e as fases).
+  Recomendo que entrem nos dois.
+- **A consequência para quem joga:** o covil fica idle, como o resto. Chama, vê o chefão chegar no campo e volta depois;
+  quem tem amigos no lugar derruba mais depressa (o combo inteiro), e quem está sozinho bate a 15%. A luta de um golpe
+  some: a vida é medida em rodadas.
+- **O banco:** o chefão chamado é uma linha em `pet_bosses` com a conta e o grau (o esquema muda; backup antes).
+
+### O grau I mais difícil (a medida)
+
+Os graus de hoje (do nível 20 ao 650) ficaram abaixo do muro de todo mundo. O recorde da defesa dos bichinhos ativos vai
+de 171 (o #90, nível 82) a 1.688 (o #12), e o muro do #12 pela régua é 2.857. Nenhum bichinho ativo tem o grau I como
+desafio.
+
+A proposta: a vida do grau T é a de **18 rodadas** (meia hora, metade da estada) do dano de um bichinho sozinho que segura
+o muro no nível do grau, e os graus vão de 100 em 100 a partir do 200 (o I no 200, o X no 1.100, sem fim). Com isso:
+
+| Bichinho (recorde) | Grau da beira hoje (I = 20, X = 650) | Com I = 200, de 100 em 100 |
+|---|---|---|
+| #90 (171) | passa do X | o I é a luta dele |
+| #105 (1.054) | passa do X | perto do IX |
+| #13, #100, #72 (1.172 a 1.228) | passa do X | perto do X |
+| #12 (muro 2.857) | passa do X | perto do XXVII |
+
+Quem já tem graus vencidos guarda o mesmo nível: o grau dele é convertido para o grau novo que tem o nível equivalente
+mais alto abaixo (o X de hoje, nível 650, vira o V).
+
+### O chefão das doze relíquias
+
+- **A luta:** a mesma do covil (o chefão chamado, no campo, coletivo), com três fases (as do evento: inteiro, furioso,
+  ferido), cada uma com o elemento e a habilidade de um dos doze chefões, sorteados no chamado. Ele fica 3 horas, como o
+  de evento: é uma luta de time.
+- **A entrada:** as doze relíquias na 5ª estrela, consumidas inteiras. Sem elas, o efeito delas some até caírem de novo
+  (25% por semana no X): entre um chamado e outro, de 2 a 4 meses para a conta mais ativa.
+- **A força:** a vida em que o time mais forte de hoje (o #12 e os amigos no lugar) não derruba nas 3 horas, e o mesmo
+  time com quase tudo lendário, os conjuntos fechados e o item no teto derruba. Calibrada pela régua na etapa dele.
+- **A lore** (a proposta; o nome é do dono e do `bichinho-arte`): as relíquias são pedaços dos doze chefões; postas no
+  portal das Ruínas, acordam a carta grande da verga, a criatura mais antiga do vale, e ela desce até onde o bichinho está.
+- **O prêmio (a decisão do dono):**
+
+| Prêmio | Como | A medida |
+|---|---|---|
+| **A relíquia lendária** (chance) | três, uma por build, das partes da carta de pedra da lore: a moldura (tanque), a janela da arte (golpe) e a caixa do texto (arcano); só caem dele; no mesmo lugar da relíquia (um por bichinho), então ela troca a de chefão, não soma com ela | mais forte que a de chefão na 5ª estrela; a força passa pela bateria da arena antes de abrir |
+| **Os fragmentos dela** | só dele, a cada vitória; sobem a lendária com a mesma regra da estrela | com um chamado a cada 2 a 4 meses, a dose por vitória decide quantas vitórias até a 5ª estrela (proponho umas quatro) |
+| **O ovo lendário** | o ovo selvagem das expedições, com a raridade lendária garantida | o lendário no gacha das pipelines sai em no máximo 1,9% (com a sorte toda, numa pipeline grande): é a coisa mais rara do jogo, e aqui sai por esforço |
+| **10 cristais de memória** | o recurso que já existe | 10 é quase um cubo de épico para lendário (12) ou três trocas de efeito (3 cada); a Ilha dá 5% por viagem. É uma dose boa para um prêmio de meses |
+| O lendário do nível do teto, o pó e a pedra | o prêmio do grau | — |
+
+### As etapas (cada uma num commit)
+
+1. **A estrela a 300** (feita, 23/11/2026).
+2. **O covil como o chefão de evento:** o chamado, a vida pelo grau (I no 200, de 100 em 100, sem fim, o fragmento parado
+   no valor do X do XI em diante), a conversão dos graus vencidos, as mecânicas da semana nos dois, a página do covil
+   mostrando o chefão no campo. A régua nova mede as 18 rodadas de cada grau.
+3. **O chefão das doze relíquias:** a entrada, as fases, a vida calibrada, o prêmio, as três relíquias lendárias (com a
+   bateria da arena), a lore e o desenho (`bichinho-arte`).

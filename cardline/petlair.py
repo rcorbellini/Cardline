@@ -248,7 +248,7 @@ def _relic(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, now: fl
 
 
 def star(con: sqlite3.Connection, user_id: int, item_id: int) -> str:
-    """Sobe a relíquia de estrela com os fragmentos do chefão dela (50 por estrela que ela já tem)."""
+    """Sobe a relíquia de estrela com os fragmentos do chefão dela (`petgear.STAR_FRAG` por estrela que ela já tem)."""
     item = petgear.own(con, user_id, item_id)
     if item["kind"] != petgear.RELIC:
         raise ValueError("Só a relíquia sobe de estrela.")
