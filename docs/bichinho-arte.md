@@ -115,6 +115,7 @@ marcada como **proposta**.
 | Monstrinho | 28×28 | (14, 26) | `PET_MON`, `petMonster` |
 | Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |
 | Chefão | 56×40 vezes `z` | embaixo, no meio | `PET_BOSS_ART`, `petBossCv` |
+| A Rainha das Doze | 68×33 vezes `z` (o desenho tem 52×33) | embaixo, 5 unidades atrás do meio | `petQueen`, `petQueenCv` |
 | Coisa do cenário | 64×64 | (32, 60) | `PET_PROPS`, `petPropCanvas` |
 | Barraca da feira | 64×60 por camada; de 31×42 no nível 1 a 43×44 no 10, com o que fica do lado | (32, 56) | `petStall`, `petStallLayer` |
 | Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
@@ -401,6 +402,23 @@ marcada como **proposta**.
   | A queda | o clarão, a lanterna falha e apaga, a casca afunda no chão do Abismo (recortada no chão, com a mancha escura em volta) e sobe o escuro; fica a mandíbula pálida de boca aberta, com os dentes para cima e a presa grande, e ao lado a brasa da lanterna, que de vez em quando quase apaga: a Boca, a relíquia (`petDevoradorFall`, `petDevoradorJaw`). Com "reduzir movimento", a mandíbula direto |
   | As medidas | na defesa, até 28 px acima do pé (6 de folga até a barra) e de 4 a 52 na tela de 56; no evento, 57 px. A miniatura é desenhada à mão em 24 colunas (`PET_DEVORADOR_MINI`): o corpo de placas, a boca de dentes e a lanterna na haste |
   | A fonte | o pescador-abissal de verdade: a *esca* na ponta do *ilício* (um raio da nadadeira dorsal que virou haste), acesa por bactérias, e os da família que andam sobre as nadadeiras (o [Smithsonian, sobre as bactérias que acendem a esca](https://ocean.si.edu/ocean-life/fish/meet-tiny-bacteria-give-anglerfishes-their-spooky-glow); a [Wikipédia, sobre o grupo](https://en.wikipedia.org/wiki/Anglerfish)). Tirou-se só a ideia (a haste com a luz); a lanterna de âmbar, a casca de placas e a boca do chão são dele. A luz de verdade é azul-esverdeada: o âmbar é decisão de gosto (a cor de uma janela de casa, que atrai quem está perdido, e que o separa dos cogumelos verde-água do Abismo) |
+- **A Rainha das Doze, a mãe dos chefões** (23/11/2026; o dono: "uma arte única, pra cada uma das formas dele", "tipo
+  uma quimera com partes de vários chefões"). A lore está em `docs/bichinho-lore/chefoes/rainha-das-doze.md`, com a
+  tabela "De onde sai cada parte do desenho". A referência de tom que o dono deu foi a mãe de monstros de várias cabeças
+  dos mitos; nada de nome, desenho ou personagem de outro jogo. O desenho é `petQueen`, pintado pelo `petSculpt` numa tela
+  só (`petQueenCv`), e vale no lugar do chefão da forma quando `scene.boss.queen` existe. As regras dela:
+  | O quê | Como |
+  |---|---|
+  | A silhueta | a serpente enrolada no chão em duas voltas (a de baixo maior) com a ponta da cauda saindo para trás, o tronco em pé com os dois braços de garra apoiados na frente e o leque de pescoços saindo do peito: o dela, o mais alto, com a coroa, o da cabeça da frente, comprido e para a frente, e dois atrás, menores. A coroa e a cabeça da frente se leem em preto, de longe |
+  | A cor | o corpo em vinho-escuro (`PET_QUEEN.Q`: a sombra para o roxo, a luz para o coral), que não é a cor de elemento nenhum nem a de nenhum filho, com o contorno de cima aceso em coral (separa ela do fundo escuro da Gruta e do Abismo). As escamas em meia-lua esparsas só no meio-tom |
+  | O que é dela | as três relíquias lendárias estão no corpo: as escamas de nácar no peito (a Escama), as garras com a ponta clara (a Garra) e o terceiro olho de âmbar no meio do aro da coroa (o Olho). A coroa tem doze pontas (sete à vista), cada uma com a joia de um filho (`PET_QUEEN.GEM`), e os pescoços dela e da cabeça da frente levam um aro de ouro |
+  | As cabeças | onze, uma por chefão com elemento (`PET_QUEEN_HEADS`), cada uma com a rampa e o traço dele: o chifre de obsidiana e a boca acesa do Dragão, o manto e o olho de pupila deitada do Kraken, a copa e a barba de musgo do Ent, a crista de raio e o bico da Ave-trovão, os olhos e os dentes da Sombra, a coroa de folhas e o papo do Sapo-rei, a tromba, a presa e o gelo do Mamute, a coroa da tumba e a pinça do Escorpião, as orelhas de pena e a juba índigo do Grifo, a lanterna e a mandíbula pálida do Devorador e o bloco de pedra com os olhos e a runa acesos do Golem. A da frente tem 1,45 vez o tamanho; as de trás, 0,85, um tom mais escuras. Bravas, os olhos da cabeça da frente ficam como os do chefão bravo (o branco, o vermelho, as runas quentes); o Kraken e o Ent mudam de cor como eles |
+  | As fases | a fase é a cabeça: a do chamado na fase de agora vem na frente (`queen.heads`, as três do chamado, que o servidor manda; sem a lista, as duas seguintes da roda). Atrás, a que já lutou fica caída, com o olho fechado e o fogo apagado, e a que espera fica em pé: a silhueta conta quantas faltam. O olho dela também conta: calma, fechado; furiosa, aberto em ouro; ferida, meio fechado, e a cabeça da frente mais baixa |
+  | A troca | quando a fase muda na frente de quem olha, o clarão branco no corpo e o anel do elemento que abre em volta da cabeça nova (`PET.evQueenSwap`) |
+  | A imunidade | a bolha na cor do elemento em volta da cabeça da frente enquanto `queen.immune` existe (`petQueenShield`, o mesmo anel em degraus da bolha do protegido), com o brilho que corre pelo alto. O golpe desse elemento (`kind` 10) voa até a cabeça e bate na bolha, no lado virado para quem bateu (`petQueenShieldAt`, `petSealTink`) |
+  | O poder dela | a cada 6 s, o poder do elemento da cabeça da frente (`petQueenArcane`, das mordidas do monstrinho -1 da reprise): na antecipação, a bola do elemento cresce na boca e as faíscas correm para ela (0,6 s); no impacto, o raio da boca até quem provoca e o poder grande do elemento nele (`petPowerFx`, em 0,55); nos outros, a onda fraca no chão. Fora da sobrevivência, o número do golpe sobe no tanque. O ataque da forma (o sopro, a tinta, o pisão) sai da boca dela, com o desenho genérico: o próprio de cada chefão sai do corpo dele |
+  | As medidas | no evento, o pé dois pixels abaixo do dos outros chefões e o mesmo `z` (2 a partir de 240 de largura, 1,7 abaixo): 52 unidades de largura (104 px), mais larga que qualquer chefão de evento, e 33 de altura, com a coroa encostando no alto da cena. Mais alta não cabe: a cena tem 108 de altura e o fundo dela é o chão do campo |
+  | O retrato | `petQueenImg`: 96×44 em 3 vezes no covil (2 vezes abaixo de 360 px), com a cabeça do Dragão na frente; 64×32 em 2 vezes no cartão do chefão, com a cabeça da fase. As relíquias lendárias são ícones de 12×12 como as outras (`PET_RELIC_ART`): a escama de nácar com as placas, a garra com o aro de ouro e o olho de âmbar |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
   pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
   e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
@@ -1032,6 +1050,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     quiser a diferença: uma pose `push` de 2 quadros no `petart.POSES` (o corpo inclinado para a frente, as patas
     esticadas), que serve também para o rancho (empurrar o carrinho). A miniatura do caranguejo no cartão do destino
     (24×24) corta a ponta da pinça e a pinça pequena: ele tem 34 px de largura.
+28. **A Rainha das Doze atrás das coisas do lugar** (23/11/2026): é o item 26 com ela, que é a mais larga. Na Pedreira, o
+    carrinho de mina cobre a cabeça do Golem; no Vulcão, a tocha passa pela bolha da cabeça da frente; na Praia, o
+    guarda-sol. O caminho é o mesmo do 26. Também: o peito de nácar (a Escama) lê como uma placa clara, e não como
+    escamas; a cabeça do Golem ainda parece um capacete; e o retrato do cartão (64×32) deixa as cabeças de trás pequenas
+    demais para reconhecer.
 
 ## 10. Como esta bíblia se mantém
 

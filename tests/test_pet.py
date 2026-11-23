@@ -4509,6 +4509,8 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     assert hits and all(b - a >= petdefense.QUEEN_DOWN - .1 for a, b in zip(hits, hits[1:]))  # caído, fica fora 10 s: o próximo golpe só depois
     shown = petdefense.boss_view(con, T0 + 30, boss.id, place="vulcao")
     assert shown["label"] == "Rainha das Doze" and shown["queen"]["as"] == first["as"] and shown["called"]["mine"]
+    heads = shown["queen"]["heads"]  # as três cabeças do chamado, para o desenho: a da fase 1 é a que está na frente
+    assert len(set(heads)) == 3 and heads[0] == shown["key"] and all(petdefense.BOSSES[petdefense.queen_form(first["slot"], n + 1)]["key"] == k for n, k in enumerate(heads))
     # o combo com o elemento dela não pega; o de outro elemento, sim
     el = first["immune"]
     other = next(e for e in pet.WHEEL if e != el and pet.edge(e, el) <= 0)

@@ -1249,7 +1249,8 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
             "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]) if boss["tier"] else None, "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None,
             "queen": {"as": boss["as"], "phase": boss["queen_phase"], "element": pet.ELEMENTS[boss["form_element"]]["label"],
                      "immune": pet.ELEMENTS[boss["immune"]]["label"] if boss["immune"] else None,
-                     "until": _iso(boss["immune_until"]) if boss["immune_until"] else None} if boss.get("queen") else None}
+                     "until": _iso(boss["immune_until"]) if boss["immune_until"] else None,
+                     "heads": [BOSSES[queen_form(boss["slot"], n)]["key"] for n in (1, 2, 3)]} if boss.get("queen") else None}  # as três cabeças do chamado, para o desenho (a da fase na frente, as outras atrás)
 
 
 def _roman(n: int) -> str:

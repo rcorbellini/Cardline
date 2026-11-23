@@ -8198,6 +8198,405 @@ const PET_BOSS_SKILL = {  // o ataque desenhado de um chefão (de onde sai e os 
   'escorpiao:sopro': { early: .4, draw: petEscorpiaoSopro }, 'grifo:arrancada': { early: .35, draw: petGrifoGust },
   'devoradorrei:some': { early: .45, draw: petDevoradorBreath },
 };
+// -- a Rainha das Doze (a lore em docs/bichinho-lore/chefoes/rainha-das-doze.md): a mãe dos chefões, uma serpente-quimera
+//    enrolada no chão e coroada, com o tronco em pé, as garras na frente (a Garra), as escamas de nácar (a Escama) e o
+//    terceiro olho na coroa (o Olho). Do peito saem os pescoços: o dela, com a coroa de doze pontas (uma joia de cada
+//    filho), e os das cabeças dos filhos. Em cada fase, a cabeça do chefão da forma vem na frente, grande, com as cores e
+//    os traços dele (`PET_QUEEN_HEADS`); as outras duas do chamado ficam atrás, menores: a que já lutou caída, de olho
+//    fechado, e a que espera, em pé
+const PET_QUEEN = {
+  Q: ['#0e0610', '#26102a', '#3e1a3c', '#5c2648', '#7e3656', '#a24e62', '#cc7a78'],  // o corpo: vinho-escuro, a sombra para o roxo e a luz para o coral
+  N: ['#2a2238', '#5a5070', '#8a86a0', '#b4b8c8', '#d4dcd8', '#eef2e4', '#ffffff'],  // o nácar das escamas da barriga (a Escama): a sombra lilás e a luz creme
+  G: ['#3a2204', '#7a4e0a', '#b88218', '#e0b030', '#f6d860', '#fff0a8', '#fffbe0'],  // o ouro da coroa
+  C: ['#120a10', '#2e2430', '#4e4450', '#76687a', '#a090a0', '#c8b8c4', '#f0e4ec'],  // as garras (a Garra)
+  O: ['#5a2a04', '#e0901a', '#ffe070', '#ffffff'],  // o terceiro olho (o Olho): o âmbar aceso
+  // a joia de cada filho na coroa, na ordem dos lugares
+  GEM: { reigosma: '#7ae0b0', dragao: '#ff8a2a', kraken: '#b490e6', ent: '#9ad05a', avetrovao: '#f0c820', sombra: '#8a78d0', saporei: '#7cc66e',
+    mamute: '#9cd8f4', escorpiao: '#4a6ae0', grifo: '#e6deff', devoradorrei: '#ffc45a', golem: '#5ae2d2' },
+};
+const PET_QUEEN_FORMS = ['dragao', 'kraken', 'ent', 'avetrovao', 'sombra', 'saporei', 'mamute', 'escorpiao', 'grifo', 'devoradorrei', 'golem'];  // as cabeças que tomam a frente (os chefões com elemento, `petdefense.QUEEN_FORMS`)
+const petR7 = a => a.length >= 7 ? a.slice(0, 7) : Array.from({ length: 7 }, (_, i) => a[Math.round(i * (a.length - 1) / 6)]);  // a rampa de 7 tons a partir de uma mais curta
+const PET_QUEEN_CX = 5;  // o meio do desenho, em unidades à frente do pé (a cabeça da frente vai longe)
+function petQueenShape(f, ph) {  // a pose (em unidades, o pé em 0, 0, virada para a direita): onde ficam a cabeça da frente, a dela e as de trás
+  const b = f ? .5 : 0, low = ph === 3 ? 1 : 0;
+  return {
+    front: [22, -15 + b + low], mother: [.5, -25.5 - b * .5], back: [[-10.5, -23 + b * .4], [-16.5, -14.5 - b * .4]],
+    kF: 1.45, kM: 1.1, kB: .85,
+    neckF: [[4, -14, 3.8], [9.5, -19 + b * .5, 3], [14.5, -19 + b, 2.7], [18, -16.5 + b + low, 2.6]],
+    neckM: [[1.5, -14, 3.8], [1, -20, 3], [0, -23.5 - b * .5, 2.6]],
+    neckB: [[[-1, -15, 3.2], [-5, -20.5, 2.5], [-8.5, -22.5 + b * .4, 2.1]], [[-3, -12, 3.2], [-9, -14, 2.5], [-13.5, -14.5 - b * .4, 2.1]]],
+  };
+}
+function petQueenPoint(z, dir, f, ph, which = 'head') {  // um ponto dela a partir do pé: o meio da cabeça da frente (`head`) ou a boca dela (`mouth`)
+  const S = petQueenShape(f, ph), d = dir || 1, [u, v] = which === 'mouth' ? [S.front[0] + 5.5, S.front[1] + 1.5] : S.front;
+  return [Math.round(d * u * z), Math.round(v * z)];
+}
+// as cabeças dos filhos: (A, k, dk, o) com A as peças da Rainha em volta do meio da cabeça; k é o tamanho (1 na frente) e
+// dk escurece (as de trás). Cada uma leva a rampa e o traço do chefão dela: o chifre e o fogo do Dragão, o olho de pupila
+// deitada do Kraken, a copa do Ent, o bico e a crista de raio da Ave-trovão, os olhos e a boca da Sombra, a coroa de
+// folhas do Sapo-rei, as presas e a tromba do Mamute, as pinças e a coroa do Escorpião, as orelhas de pena do Grifo, a
+// lanterna e a boca do Devorador e o bloco de pedra com as runas do Golem
+const PET_QUEEN_HEADS = {
+  dragao(A, k, dk, o) {
+    const D = PET_DRAGAO, K = A.reg(D.K), H = A.reg(petR7(D.H));
+    A.poly([[.7, -2.9], [-3.4, -5.3], [-5.8, -5.9], [-3.6, -3.9], [-.4, -1.9]], H, 2);  // o chifre de lá
+    A.ball(0, 0, 4, 3.3, K, dk); A.ball(.9, -2, 2.1, 1, K, dk);  // a cabeça e a sobrancelha pesada
+    A.tube([[1.2, .6, 2.6], [5.8, 1.2, 1.8]], K, dk);  // o focinho
+    A.tube([[.4, 2, 1.7], [5, 2.5, 1.1]], K, dk + 1);  // o queixo
+    A.poly([[-.2, -2.6], [-4.6, -5.4], [-7.6, -6.2], [-4.8, -3.6], [-1.2, -1.2]], A.reg(petR7(D.H)), (u, v) => v < -4.2 ? 4 : 3);  // o chifre de cá
+    A.line([[1.6, 1.6], [5.4, 1.9]], A.em(o.ph > 1 ? D.G[4] : D.G[3]));  // a boca acesa
+    A.dot(2.1, -.8, A.em(o.ph > 1 ? '#ffffff' : D.G[4]), 1.3);  // o olho
+    for (const [u, v] of [[-1.6, .6], [-2.3, 1.3], [-1, -.9]]) A.dot(u, v, A.em(o.ph > 1 ? D.G[3] : D.G[2]));  // as rachaduras
+  },
+  kraken(A, k, dk, o) {
+    const P = PET_KRAKEN, C = o.ph === 3 ? P.W : o.ph === 2 ? P.R : P.P, K = A.reg(C);
+    A.tube([[-1.8, 2.6, 1.1], [-2.6, 5, .75], [-1.4, 6.4, .45]], K, dk + 1);  // os braços da barba
+    A.ball(-1.3, -1.4, 3.7, 4.3, K, dk, -.55);  // o manto, deitado para trás
+    A.ball(.9, .7, 3, 2.8, K, dk);  // a cabeça
+    A.tube([[.4, 2.6, 1.2], [1.6, 4.8, .85], [3.2, 5.4, .55], [3.7, 4.4, .4]], K, dk);
+    A.ball(2, -.1, 1.4, 1.2, A.reg(petR7(P.E)), dk);  // o olho dourado
+    A.line([[1.4, .2], [2.6, .2]], A.em(P.E[0]));  // a pupila deitada
+    if (o.ph !== 2) A.line([[.8, -1], [3.2, -1]], A.em(C[3]));  // a pálpebra pesada
+    A.dot(-2.6, -3.4, A.em(P.B[2])); A.dot(-3.4, -2.4, A.em(P.B[1]));  // as cracas
+  },
+  ent(A, k, dk, o) {
+    const E = PET_ENT, L = A.reg(o.ph === 3 ? E.A : E.L), B = A.reg(E.B);
+    A.ball(-4, -1.4, 2.2, 2.4, L, dk + 1); A.ball(-1.8, -3.6, 3.2, 2.3, L, dk);  // a copa velha, atrás
+    A.tube([[-.4, -5, .55], [-1.6, -7.6, .35]], A.reg(petR7(E.D)), dk);  // o galho seco
+    A.ball(0, 0, 3.3, 3.8, B, dk);  // a cabeça de casca
+    A.ball(1.6, -.9, 1.9, 1.2, B, dk);  // a sobrancelha
+    A.tube([[.6, 2.8, 1.5], [.2, 5, 1], [-.6, 6.6, .45]], L, dk + 1);  // a barba de musgo
+    A.ball(1.6, -3.8, 1.7, 1.2, L, dk);
+    for (const v of [-1.6, -.4, .8, 2]) A.dot(-1.4, v, A.tone(1));  // os sulcos
+    const e = o.ph === 2 ? E.H : E.E;
+    A.dot(2.3, -.3, A.em(e[2]), 1.2); A.dot(.5, -.5, A.em(e[1]));  // os olhos de seiva
+  },
+  avetrovao(A, k, dk, o) {
+    const V = PET_AVE, B = A.reg(V.B);
+    A.poly([[-.6, -2.6], [-3.2, -4.6], [-2.6, -3.4], [-5.8, -5.6], [-4.6, -3.1], [-6.6, -2.8], [-3.8, -1.7], [-1.6, -1.3]], A.reg(petR7(V.Y)), (u, v) => v < -4 ? 5 : 3);  // a crista de raio
+    A.ball(0, 0, 3.4, 3, B, dk);
+    A.ball(.6, 1.3, 2.4, 1.5, A.reg(petR7(V.C)), dk);  // a garganta clara
+    A.poly([[2.3, -1.5], [5, -1.2], [6.5, 0], [6.3, 1.8], [5.5, .7], [2.6, 1.2]], A.reg(petR7(V.K)), (u, v) => v < -.5 ? 5 : v > .9 ? 2 : 4);  // o bico curvo
+    A.line([[.8, -1.8], [2.6, -1.3]], A.em(V.B[0]));  // a sobrancelha de rapina
+    A.dot(1.8, -.7, A.em(o.ph === 2 ? '#ffffff' : V.Y[3]), 1.2);
+  },
+  sombra(A, k, dk, o) {
+    const S0 = PET_SOMBRA, K = A.reg(S0.K, S0.RIM[1]);
+    A.poly([[-1.5, -3.2], [-5.5, -2.6], [-8, -.6], [-6, -.4], [-7.6, 2.2], [-4.6, 1.4], [-5, 3.8], [-2, 2.4]], K, 2);  // o véu que escorre para trás
+    A.ball(0, 0, 3.8, 3.6, K, dk);
+    A.poly([[.4, .7], [4.2, .1], [4.9, 1.5], [3.8, 2.9], [.8, 2.6]], A.reg(petR7(S0.M)), 1);  // a boca
+    for (const u of [1.2, 2.4, 3.6]) { A.dot(u, .6, A.em(S0.T[1])); A.dot(u + .6, 2.5, A.em(S0.T[0])); }  // os dentes
+    const e = o.ph === 2 ? S0.R : S0.E;
+    A.dot(1.6, -1.3, A.em(e[2]), 1.3); A.dot(3.3, -1.1, A.em(e[2]), 1.3);  // os olhos: os brilhos que ela comeu
+  },
+  saporei(A, k, dk, o) {
+    const R = A.reg(petR7(['#10301a', '#2a6a34', '#4a9a4a', '#7cc66e', '#c0f0a0'])), F = A.reg(['#0e2a12', '#1e5a2a', '#2a7a3a', '#4ab05a', '#7cc66e', '#a8e890', '#d8ffc0']);
+    for (const [a, t, b] of [[[-1.9, -3.4], [-2.7, -6], [-.5, -3.6]], [[-.3, -3.4], [.6, -6.6], [1.5, -3.4]], [[1.4, -3.4], [2.8, -5.8], [3.2, -3.1]]]) A.poly([a, t, b], F, (u, v) => v < -4.6 ? 5 : 3);  // a coroa de folhas
+    A.ball(0, .4, 4.8, 3, R, dk);
+    A.ball(.8, 1.9, 3.6, 1.5, A.reg(petR7(['#5a6a2a', '#c8d890', '#e8f0b8', '#fffbe0'])), dk);  // o papo
+    A.ball(-1, -2.3, 1.6, 1.5, R, dk); A.ball(2.2, -2.1, 1.7, 1.6, R, dk);  // os olhos em cima
+    A.line([[-1.4, .9], [4.6, .7]], A.em('#1a0a10'));  // a boca larga
+    A.dot(2.2, -2.3, A.em('#ffffff'), 1.6); A.dot(2.6, -2.1, A.em(o.ph > 1 ? '#c0101a' : '#141414'));
+    A.dot(-1, -2.4, A.em('#d8e8d0'));
+  },
+  mamute(A, k, dk, o) {
+    const M = PET_MAMUTE, F = A.reg(M.F);
+    A.ball(-2.4, .4, 1.9, 2.6, F, dk + 1);  // a orelha
+    A.ball(0, 0, 3.8, 3.6, F, dk);
+    A.ball(-.6, -2.7, 3, 1.3, A.reg(M.I), dk);  // a casca de gelo
+    A.tube([[2.6, .4, 1.5], [3.9, 3.2, 1.1], [3.7, 5.8, .8], [2.7, 6.8, .55]], F, dk);  // a tromba
+    A.tube([[2, 1.9, 1], [4.8, 4, .85], [6.8, 2.6, .65], [6.9, .8, .4]], A.reg(petR7(M.T)), dk);  // a presa
+    A.dot(1.5, -.5, A.em(o.ph === 2 ? M.R[1] : M.E[0]), 1.1);
+    for (const [u, v] of [[-1.4, 2.6], [0, 3.2], [-2.6, 2.4]]) A.dot(u, v, A.tone(2));  // o pelo
+  },
+  escorpiao(A, k, dk, o) {
+    const E = PET_ESCORPIAO, K = A.reg(E.K), G = A.reg(petR7(E.G)), K2 = A.reg(E.K);
+    A.tube([[1.6, 2, .9], [4.6, 3.2, .8]], K, dk + 1);  // o braço da pinça
+    A.ball(5.6, 3.1, 1.5, 1.1, K, dk + 1);  // a mão da pinça
+    A.tube([[6.4, 2.7, .55], [8.2, 1.6, .4]], K, dk + 1); A.tube([[6.6, 3.6, .5], [8.4, 3.6, .35]], K, dk + 1);  // os dois dedos, abertos
+    A.ball(0, 0, 4, 2.8, K2, dk, .15);  // a carapaça
+    A.ball(3.2, .5, 1.6, 1.3, K2, dk);  // a frente da cabeça
+    A.line([[-1.6, -2], [-2.2, 2.2]], A.tone(2)); A.line([[.6, -2.6], [.2, 2.4]], A.tone(2));  // as placas
+    A.poly([[-2.4, -2.1], [-2.8, -4.8], [-1.6, -3.4], [-.6, -5.6], [.4, -3.4], [1.4, -4.8], [1.6, -2]], G, (u, v) => v < -3.8 ? 5 : 3);  // a coroa da tumba
+    A.dot(-.6, -2.9, A.em(E.L[1]), 1.2); A.dot(-.9, -3.2, A.em(E.L[2]));  // o lápis-lazúli
+    const e = o.ph === 2 ? E.R : E.V;
+    A.dot(3.2, -.5, A.em(e[3])); A.dot(4, -.2, A.em(e[2])); A.dot(2.5, -.9, A.em(e[2]));  // os olhos pequenos, em fila
+  },
+
+  grifo(A, k, dk, o) {
+    const G = PET_GRIFO, H = A.reg(G.H);
+    A.poly([[-1.2, -2.8], [-5.4, -2.2], [-7.4, .4], [-5.2, .6], [-6.6, 3], [-3.6, 2.2], [-3.4, 4.2], [-1, 2.8]], A.reg(G.W), (u, v) => v < -1 ? 4 : 3);  // a juba de penas da tempestade
+    A.poly([[-1.6, -1.8], [-3.8, -4.8], [-3, -4.2], [-2.6, -5.2], [-1.6, -3.6], [-.2, -2.6]], H, (u, v) => v < -3.8 ? 6 : 4);  // a orelha de pena
+    A.ball(0, 0, 3.5, 3.2, H, dk);
+    A.ball(1.4, -1.8, 2, .9, H, dk);  // a sobrancelha de águia
+    A.poly([[2.3, -1.4], [5, -1.2], [6.6, .1], [6.3, 1.9], [5.4, .8], [2.6, 1.2]], A.reg(petR7(G.G)), (u, v) => v < -.5 ? 5 : v > .9 ? 2 : 4);  // o bico de ouro
+    A.line([[.8, -1.4], [2.6, -1.1]], A.em(G.H[0]));
+    A.dot(1.8, -.6, A.em(o.ph === 2 ? G.R[1] : G.E[1]), 1.2);
+  },
+
+  devoradorrei(A, k, dk, o) {
+    const D = PET_DEVORADOR, K = A.reg(D.K), L = o.ph === 2 ? D.H : D.A;
+    A.tube([[-.6, -2.8, .5], [1.2, -6, .42], [3.8, -7, .36], [5.6, -5.6, .32]], K, dk);  // a vara da lanterna
+    A.ball(-.4, -.6, 3.8, 3, K, dk);
+    A.poly([[.4, .3], [5.6, -.2], [5.8, 1.8], [.8, 2]], A.reg(petR7(D.M)), 1);  // a boca
+    A.poly([[-2.6, 1.6], [5, 1], [6.8, .1], [7.1, 2.2], [5.6, 3.6], [0, 4.2], [-2.4, 3]], A.reg(D.P), (u, v) => v < 1.8 ? 4 : v > 3.2 ? 1 : 3);  // a mandíbula de baixo, pálida, para a frente
+    for (const u of [1.2, 2.8, 4.4, 6]) { A.dot(u, .7, A.em(D.T[3])); A.dot(u, .1, A.em(D.T[2])); }  // os dentes de baixo, para cima
+    for (const u of [2, 3.6, 5.2]) A.dot(u, .3, A.em(D.T[1]));
+    A.dot(.9, -1.5, A.em(o.ph === 2 ? D.R[1] : D.P[5]));
+    if (!o.tired) A.ball(5.8, -4.2, 1.3, 1.3, A.reg(petR7(L)), 0);  // a lanterna de âmbar (apagada na cabeça cansada)
+    A.dot(5.6, -4.5, A.em(L[4]));
+  },
+
+  golem(A, k, dk, o) {
+    const G = PET_GOLEM, S = A.reg(G.ST), J = A.reg(G.ST);
+    const face = (u, v) => v < -2.6 ? 6 : u < .2 ? 4 : 3;  // o topo claro, o lado da luz e a frente no meio-tom
+    A.poly([[-3, 1], [3.6, .8], [3.8, 3.2], [3, 3.8], [-2.2, 4], [-2.8, 3.2]], J, (u, v) => u < .2 ? 3 : 2);  // o queixo, um bloco embaixo
+    A.poly([[-3, -3.2], [2.4, -3.6], [4.2, -2.8], [4.4, 1.4], [-3.2, 1.6], [-3.6, -2.2]], S, face);  // o bloco da cabeça, de cantos cortados
+    A.line([[.2, -2.6], [.2, 1.4]], A.tone(2));  // a quina entre o lado e a frente
+    A.line([[-1.6, -3.2], [-2.2, -1.6]], A.tone(1));  // a rachadura
+    const R = o.ph === 2 ? G.HOT : o.ph === 3 ? G.DIM : G.RU;
+    A.line([[.8, -1.6], [4.2, -1.6]], A.tone(1));  // a sombra da testa
+    A.dot(1.8, -.8, A.em(R[1]), 1.5); A.dot(3.6, -.8, A.em(R[1]), 1.2); A.dot(1.6, -1, A.em(R[2]));  // os olhos acesos
+    A.dot(-1.6, .2, A.em(R[1])); A.dot(-1.6, -.4, A.em(R[2])); A.dot(-1.6, -1, A.em(R[1]));  // a runa da guarda
+    for (const [u, v, c] of [[-2.4, -3.3, 1], [-1.4, -3.5, 2], [-.4, -3.6, 1], [.8, -3.7, 2], [1.8, -3.7, 1], [-3.2, -2.8, 0]]) A.dot(u, v, A.em(G.MO[c]));  // o musgo
+  },
+
+
+
+};
+function petQueen(c, x, y, z, f, o) {  // `o.front` é a cabeça da frente e `o.back` as duas de trás ([chave, cansada]); `o.phase` 1 a 3
+  const d = o.dir || 1, ph = Math.min(3, o.phase || 1), s = z, L = PET_AVE_LIGHT, Q = PET_QUEEN, tiny = z < .8;
+  const S = petQueenShape(f, ph);
+  const shade = (nx, ny, nz, dk) => {
+    const lam = nx * L[0] * .8 + ny * L[1] * .8 + nz * L[2];
+    const t = lam > .9 ? 6 : lam > .7 ? 5 : lam > .42 ? 4 : lam > .1 ? 3 : lam > -.25 ? 2 : 1;
+    return Math.max(1, t - dk);
+  };
+  const Sc = petSculpt(c, x, y, z, d, { W: Math.ceil(68 * s) + 6, H: Math.ceil(33 * s) + 6, cx: x - d * PET_QUEEN_CX * s, cy: y, shade });
+  const { put, ball, tube, scan, X, Yp } = Sc;
+  const R = [], RIM = [], EM = [];  // a rampa de cada peça (pela ordem em que é pintada), o contorno aceso dela e as cores acesas (tom 20 em diante)
+  const reg = (ramp, rim) => { R.push(ramp); RIM.push(rim || null); return R.length - 1; };
+  const em = col => { let i = EM.indexOf(col); if (i < 0) { EM.push(col); i = EM.length - 1; } return 20 + i; };
+  // as cabeças de trás e os pescoços delas (mais escuros); a cansada cai e fecha o olho
+  (o.back || []).forEach(([key, tired], i) => {
+    const pts = S.neckB[i].map(([u, v, r], j) => [u, v + (tired ? j * 1.8 : 0), r]);
+    tube(pts, reg(Q.Q, Q.Q[4]), 1);
+    const [hu, hv] = S.back[i];
+    petQueenHead(Sc, reg, em, key, hu - (tired ? .6 : 0), hv + (tired ? 4.8 : 0), S.kB, 1, { ph: 1, tired, d });
+  });
+  // o corpo de serpente enrolado no chão, em duas voltas (a de baixo maior), com a ponta da cauda saindo para trás
+  const ring = (cu, cv, rx, ry, r, a0, a1, n = 9) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cu + Math.cos(a) * rx, cv + Math.sin(a) * ry, r]; });
+  const bodyB = reg(Q.Q, Q.Q[4]);
+  tube([[-14.5, -3.2, 2.6], [-20, -2.2, 1.8], [-24.5, -1.6, 1.1], [-27.5, -2.6, .5]], bodyB, 1);  // a ponta da cauda
+  tube(ring(-3, -3.6, 12, 2.6, 3.4, Math.PI, Math.PI * 2), bodyB, 1);  // a metade de trás da volta de baixo
+  tube(ring(-2.5, -8.6, 8.5, 2, 3, Math.PI, Math.PI * 2), bodyB, 1);  // e da de cima
+  const far = reg(Q.Q);
+  tube([[3, -13, 2.2], [8, -7.5, 2], [8.5, -1.8, 1.7]], far, 1);  // o braço de lá
+  const clawF = reg(Q.C);
+  for (let i = 0; i < 3; i++) tube([[8.6 + i * .8, -1, .6], [9.6 + i * 1, -.2, .35]], clawF, 1);
+  const front = reg(Q.Q, Q.Q[5]);
+  tube(ring(-2.5, -8.6, 8.5, 2, 3, 0, Math.PI), front);  // a frente da volta de cima
+  ball(2.5, -12.5, 5.4, 6, front);  // o peito, que sobe da volta de cima
+  tube(S.neckM, front);  // o pescoço dela
+  tube(S.neckF, front);  // o pescoço da cabeça da frente
+  const belly = reg(Q.N);
+  ball(5.3, -12.6, 2.4, 5.4, belly, 2, -.25);  // as escamas de nácar no peito (a Escama)
+  const coil = reg(Q.Q, Q.Q[5]);
+  tube(ring(-3, -3.6, 12, 2.6, 3.4, 0, Math.PI), coil);  // a frente da volta de baixo
+  const arm = reg(Q.Q, Q.Q[5]);
+  tube([[6.5, -10.5, 2.4], [11.5, -7, 2.1], [13, -2.2, 1.9]], arm);  // o braço de cá
+  const claw = reg(Q.C);
+  for (let i = 0; i < 3; i++) tube([[13.2 + i * .9, -1.2, .75], [14.6 + i * 1.1, -.2, .4]], claw);  // as garras (a Garra)
+  // os aros de ouro no pé de cada pescoço: a rainha, e as cabeças que são dela
+  const gold = reg(Q.G);
+  const collar = (pts, t, ids) => {
+    const n = pts.length - 1, i = Math.min(n - 1, Math.floor(t * n)), e = t * n - i, [ua, va, ra] = pts[i], [ub, vb, rb] = pts[i + 1];
+    const u = ua + (ub - ua) * e, v = va + (vb - va) * e, r = ra + (rb - ra) * e, L = Math.hypot(ub - ua, vb - va) || 1, du = (ub - ua) / L, dv = (vb - va) / L;
+    for (let j = 0; j < Sc.H; j++) for (let ii = 0; ii < Sc.W; ii++) {
+      const q = j * Sc.W + ii;
+      if (!ids.includes(Sc.P[q])) continue;
+      const pu = (ii + Sc.ox + .5 - X(0)) / (X(1) - X(0)), pv = (j + Sc.oy + .5 - Yp(0)) / (Yp(1) - Yp(0)), a = (pu - u) * du + (pv - v) * dv, b = Math.abs((pu - u) * -dv + (pv - v) * du);
+      if (Math.abs(a) < .8 && b < r + .3) { Sc.P[q] = gold; Sc.T[q] = Math.min(6, Sc.T[q] + 1); }
+    }
+  };
+  // a cabeça dela: o focinho comprido, a coroa de doze pontas (uma joia de cada filho) e o terceiro olho
+  const [mu, mv] = S.mother, km = S.kM, head = reg(Q.Q, Q.Q[5]);
+  ball(mu, mv, 3.1 * km, 2.4 * km, head);
+  tube([[mu + 1.2 * km, mv + .5 * km, 2 * km], [mu + 4.6 * km, mv + 1 * km, 1.3 * km]], head);
+  const gems = Object.values(Q.GEM);
+  scan([[mu - 2.8 * km, mv - 1.4 * km], [mu + 2.1 * km, mv - 1.8 * km], [mu + 2.2 * km, mv - 3 * km], [mu - 3 * km, mv - 2.6 * km]], (px, py) => put(px, py, (py + .5 - Yp(mv - 2.7 * km)) < 0 ? 5 : 3, gold));  // o aro
+  const tips = [];
+  for (let i = 0; i < 7; i++) {
+    const u = mu + (-2.7 + i * .8) * km, h = (i % 2 ? 4.4 : 5.4 + (i === 3 ? .8 : 0)) * km, base = mv - (2.7 + i * .05) * km;
+    scan([[u - .45 * km, base], [u, mv - h], [u + .45 * km, base]], (px, py) => put(px, py, (px + .5 - X(u)) * d < 0 ? 5 : 3, gold));
+    tips.push([u, mv - h, gems[(i * 5) % gems.length]]);
+  }
+  collar(S.neckF, .45, [front]); collar(S.neckM, .55, [front]);
+  // a cabeça da frente, a da forma de agora
+  petQueenHead(Sc, reg, em, o.front || 'dragao', ...S.front, S.kF, 0, { ph, d });
+  // as escamas: meias-luas esparsas no corpo (a borda de baixo de cada uma mais escura), só no meio-tom
+  if (!tiny) {
+    const cw = Math.max(4, Math.round(2.6 * z)), chh = Math.max(3, Math.round(2 * z));
+    for (let j = 0; j < Sc.H; j++) for (let i = 0; i < Sc.W; i++) {
+      const q = j * Sc.W + i, id = Sc.P[q];
+      if (id === belly && j % chh === 0) { Sc.T[q] = Math.max(1, Sc.T[q] - 2); continue; }  // as placas da barriga
+      if (id !== front && id !== coil && id !== arm && id !== bodyB) continue;
+      const row = Math.floor(j / chh), cx0 = (i + (row % 2) * (cw >> 1)) % cw, cy0 = j % chh;
+      const arc = (cy0 === chh - 1 && cx0 >= 1 && cx0 <= cw - 3) || (cy0 === chh - 2 && (cx0 === 0 || cx0 === cw - 2));
+      if (arc && Sc.T[q] >= 3 && Sc.T[q] <= 5) Sc.T[q] -= 1;
+    }
+  }
+  Sc.render(v => v, (id, t, fl, outer, behind, lit, top) => {
+    if (t >= 20) return EM[t - 20];
+    const C = R[id] || Q.Q;
+    if (outer || behind) return lit && top ? (RIM[id] || C[3]) : lit ? C[2] : C[0];
+    return C[t];
+  }, !tiny);
+  // o que fica por cima do contorno: as joias da coroa, o terceiro olho e o olho dela (calma, fechado; furiosa, aberto; ferida, meio fechado)
+  const px = (u, v, col, w = 1, h = 1) => petPx(c, col, Math.round(X(u)) - (d < 0 ? w - 1 : 0), Math.round(Yp(v)), w, h);
+  const g = Math.max(1, Math.round(z * .6));
+  for (const [u, v, col] of tips) px(u, v, col, g, g);
+  px(mu - .3 * km, mv - 2.3 * km, Q.O[1], g + 1, g); px(mu - .3 * km + (d > 0 ? .5 : 0), mv - 2.3 * km, Q.O[2], g, g);  // o Olho, no meio do aro
+  if (ph === 1) px(mu + 1.4 * km, mv - .5 * km, Q.Q[0], Math.max(2, Math.round(z * 1.4)), 1);
+  else { px(mu + 1.4 * km, mv - .7 * km, Q.O[ph === 2 ? 2 : 1], Math.max(2, Math.round(z * 1.2)), Math.max(1, Math.round(z * (ph === 2 ? .9 : .5)))); }
+  c.globalAlpha = .25; petDisc(c, '#000000', x - d * Math.round(2 * z), y, Math.round(20 * z), Math.max(1, Math.round(1.6 * z))); c.globalAlpha = 1;
+}
+function petQueenHead(Sc, reg, em, key, hu, hv, k, dk, o) {  // pinta a cabeça de um filho com as peças da Rainha
+  const { put, ball, tube, scan, X, Yp } = Sc;
+  const idOf = h => h.id ?? (h.id = reg(h.ramp, h.rim));  // a peça ganha o número na primeira vez que é pintada: quem vem depois fica na frente
+  const A = {
+    reg: (ramp, rim) => ({ ramp, rim, id: null }),
+    em, tone: t => t,
+    ball: (u, v, rx, ry, h, dkk = 0, rot = 0) => ball(hu + u * k, hv + v * k, rx * k, ry * k, idOf(h), dkk + dk, rot),
+    tube: (pts, h, dkk = 0) => tube(pts.map(([u, v, r]) => [hu + u * k, hv + v * k, r * k]), idOf(h), dkk + dk),
+    poly: (pts, h, tone, id = idOf(h)) => scan(pts.map(([u, v]) => [hu + u * k, hv + v * k]), (px, py) => {
+      const U = (px + .5 - X(hu)) / (k * (X(1) - X(0))), V = (py + .5 - Yp(hv)) / (k * (Yp(1) - Yp(0)));
+      put(px, py, typeof tone === 'function' ? Math.max(1, tone(U, V) - dk) : Math.max(1, tone - dk), id);
+    }),
+    line: (pts, tone) => {  // um risco de pixel de um ponto a outro, no tom ou na cor acesa, sobre o que já está pintado
+      const [[u0, v0], [u1, v1]] = pts, ax = X(hu + u0 * k), ay = Yp(hv + v0 * k), bx = X(hu + u1 * k), by = Yp(hv + v1 * k), n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))));
+      for (let i = 0; i <= n; i++) mark(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, tone);
+    },
+    dot: (u, v, tone, r = 0) => {  // o olho, a joia, o rebite: um pixel (ou um bloquinho de r unidades)
+      const w = Math.max(1, Math.round(r * k * (Yp(1) - Yp(0)) * .7)), px0 = X(hu + u * k), py0 = Yp(hv + v * k);
+      for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) mark(px0 + i * o.d - (w > 1 ? o.d * (w >> 1) : 0), py0 + j - (w >> 1), tone);
+    },
+  };
+  const mark = (px, py, tone) => {  // só pinta onde a cabeça já tem peça (o olho não escapa para o ar)
+    const i = Math.round(px) - Sc.ox, j = Math.round(py) - Sc.oy;
+    if (i < 0 || j < 0 || i >= Sc.W || j >= Sc.H) return;
+    const q = j * Sc.W + i;
+    if (Sc.P[q] < 0) return;
+    if (o.tired && tone >= 20) { Sc.T[q] = 1; return; }  // a cabeça cansada: o olho fechado e o fogo apagado
+    Sc.T[q] = tone < 20 ? Math.max(1, tone - dk) : tone;
+  };
+  PET_QUEEN_HEADS[key]?.(A, k, dk, o);
+}
+const PET_QUEEN_CV = new Map();
+function petQueenCv(front, back, z, f, phase, dir, flash) {  // a Rainha pintada numa tela própria (o pé embaixo, no meio), como `petBossCv`
+  const W = Math.ceil(68 * z) + 6, H = Math.ceil(33 * z) + 6, id = `${front}:${back.map(b => b.join('.')).join(',')}:${z}:${f}:${phase}:${dir}`;
+  let cv = PET_QUEEN_CV.get(id);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    petQueen(cv.getContext('2d'), W >> 1, H - 2, z, f, { dir, phase, front, back });
+    if (PET_QUEEN_CV.size > 80) PET_QUEEN_CV.clear();
+    PET_QUEEN_CV.set(id, cv);
+  }
+  if (!flash) return cv;
+  const fid = id + ':branco';
+  if (!PET_QUEEN_CV.has(fid)) {
+    const w = document.createElement('canvas'); w.width = W; w.height = H;
+    const c = w.getContext('2d'); c.drawImage(cv, 0, 0);
+    const img = c.getImageData(0, 0, W, H), d = img.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) d[i] = d[i + 1] = d[i + 2] = 255;
+    c.putImageData(img, 0, 0);
+    PET_QUEEN_CV.set(fid, w);
+  }
+  return PET_QUEEN_CV.get(fid);
+}
+function petQueenHeads(q, front) {  // as cabeças do chamado: [a da frente, [[chave, cansada], ...]]; sem a lista do servidor, as duas seguintes da roda
+  const n = Math.min(3, Math.max(1, q?.phase || 1));
+  let heads = q?.heads?.length === 3 ? q.heads : null;
+  if (!heads) { const i = Math.max(0, PET_QUEEN_FORMS.indexOf(front)), rest = [PET_QUEEN_FORMS[(i + 1) % 11], PET_QUEEN_FORMS[(i + 2) % 11]]; heads = [0, 1, 2].map(j => j === n - 1 ? front : rest.shift()); }
+  return [heads[n - 1] || front, heads.map((k, i) => [k, i < n - 1 ? 1 : 0]).filter((_, i) => i !== n - 1)];  // a que já lutou fica cansada
+}
+function petQueenEventDraw(c, W, t, boss, D, hurt) {  // a Rainha das Doze no campo: ela grande no fundo, a cabeça da fase na frente, a bolha da imunidade e a troca de cabeça
+  const z = W >= 240 ? 2 : 1.7, q = boss.queen, phase = Math.min(3, q.phase || boss.phase || 1), dir = 1, f = (t >> 2) % 2;
+  const [front, back] = petQueenHeads(q, boss.key);
+  const seen = PET.evQueen;  // a troca de cabeça na frente de quem olha
+  if (seen && seen.at === boss.starts_at && phase > seen.phase && !calmMotion()) PET.evQueenSwap = { t0: t };
+  PET.evQueen = { at: boss.starts_at, phase };
+  const swap = PET.evQueenSwap && t - PET.evQueenSwap.t0 < 14 ? t - PET.evQueenSwap.t0 : -1;
+  const cv = petQueenCv(front, back, z, f, phase, dir, hurt || (swap >= 0 && swap < 2));
+  const x = Math.round(W / 2 - cv.width / 2) + (hurt && !calmMotion() ? (t % 2 ? 2 : -2) : 0), y = 64 - cv.height + Math.round(Math.sin(t / 6) * 1.5);
+  if (phase >= 2 && !calmMotion()) { c.globalAlpha = .1 + .08 * ((t >> 2) % 2); petDisc(c, phase === 3 ? '#ff3a2a' : '#ff8a3a', W / 2, 48, 30 * z, 9 * z); c.globalAlpha = 1; }  // a fúria
+  c.drawImage(cv, x, y);
+  const fx = x + (cv.width >> 1), fy = y + cv.height - 2, [hx, hy] = petQueenPoint(z, dir, f, phase), k = PET_EL[boss.element] || PET_EL.rocha;
+  PET.queenAt = { x: fx, y: fy, z, dir, f, phase, head: [fx + hx + Math.round(z), fy + hy] };
+  if (q.immune) petQueenShield(c, fx + hx + Math.round(z), fy + hy, z, k, t);
+  if (swap >= 0) {  // a cabeça nova chega: o anel do elemento abre em volta dela e as faíscas saem
+    const r = Math.round((4 + swap * 1.6) * z), [cx, cy] = [fx + hx, fy + hy];
+    c.globalAlpha = Math.max(0, 1 - swap / 14);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; petPx(c, i % 3 ? k[2] : k[3], Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * .8), Math.max(1, Math.round(z * .6)), Math.max(1, Math.round(z * .6))); }
+    c.globalAlpha = 1;
+  }
+}
+function petQueenShield(c, x, y, z, k, t) {  // a imunidade: a bolha na cor do elemento em volta da cabeça nova (o golpe desse elemento bate nela)
+  const rx = Math.round(9.5 * z), ry = Math.round(8 * z), n = (rx + ry) * 4, seen = new Set(), pulse = calmMotion() ? 0 : (t >> 2) % 2;
+  c.globalAlpha = .14 + .05 * pulse; petDisc(c, k[3], x, y, rx - 1, ry - 1); c.globalAlpha = .9;
+  for (let i = 0; i < n; i++) {  // o anel em degraus: a luz em cima à esquerda, o tom do elemento, a sombra embaixo à direita
+    const a = i / n * 2 * Math.PI, ux = Math.cos(a), uy = Math.sin(a), px = x + Math.round(ux * rx), py = y + Math.round(uy * ry);
+    if (seen.has(px * 999 + py)) continue;
+    seen.add(px * 999 + py);
+    const sun = -ux * .6 - uy * .8;
+    petPx(c, sun > .55 ? k[3] : sun < -.45 ? k[1] : k[2], px, py);
+    if (sun < -.1) petPx(c, k[0], px + Math.sign(Math.round(ux * 1.4)), py + Math.sign(Math.round(uy * 1.4)));
+  }
+  c.globalAlpha = 1;
+  if (!calmMotion() && t % 24 < 8) { const a = Math.PI * (1.1 + (t % 24) * .09); petPx(c, '#ffffff', x + Math.round(Math.cos(a) * rx), y + Math.round(Math.sin(a) * ry), 2, 1); }  // o brilho que corre pelo alto
+  else { petPx(c, '#ffffff', x - Math.round(rx * .55), y - Math.round(ry * .7), 2, 1); }
+}
+function petQueenShieldAt(sx, sy) {  // o ponto da bolha virado para quem bateu, e o ângulo (o golpe do elemento dela bate ali)
+  const Q = PET.queenAt;
+  if (!Q) return null;
+  const [x, y] = Q.head, rx = Math.round(9.5 * Q.z), ry = Math.round(8 * Q.z), a = Math.atan2(sy - y, sx - x);
+  return [x + Math.round(Math.cos(a) * rx), y + Math.round(Math.sin(a) * ry), a];
+}
+function petQueenArcane(c, el, mouth, target, others, q, tick) {  // o poder dela (q de -0,6 a 1,3; 0 é quando pega): a bola junta na boca, o raio vai ao tanque, o poder do elemento estoura nele e a onda fraca nos outros
+  const k = PET_EL[el] || PET_EL.rocha, [mx, my] = mouth;
+  if (q < 0) {  // a antecipação: a bola do elemento cresce na boca da cabeça da frente e as faíscas correm para ela
+    const p = (q + .6) / .6, r = Math.max(1, Math.round(1 + p * 3));
+    if (!calmMotion()) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + tick * .5, d = (1 - p) * 14 + r + 1; petPx(c, k[3], Math.round(mx + Math.cos(a) * d), Math.round(my + Math.sin(a) * d * .7)); }
+    petDisc(c, k[1], mx, my, r + 1, r + 1); petDisc(c, k[2], mx, my, r, r); petDisc(c, k[3], mx - 1, my - 1, Math.max(1, r - 2), Math.max(1, r - 2)); petPx(c, '#ffffff', mx - 1, my - 1);
+    return;
+  }
+  if (q < .2 && target) {  // o raio da boca até o tanque (menos de dois quadros)
+    const [tx, ty] = target, n = Math.max(1, Math.ceil(Math.hypot(tx - mx, ty - 10 - my) / 2));
+    for (let i = 0; i <= n; i++) { const x = Math.round(mx + (tx - mx) * i / n), y = Math.round(my + (ty - 10 - my) * i / n); petPx(c, k[0], x - 1, y - 1, 3, 3); petPx(c, i % 2 ? k[2] : k[3], x, y, 1 + (i % 2), 1); }
+  }
+  if (target && q < 1.3) petPowerFx(el)(c, target[0], target[1], q / 1.3, tick, .55);
+  if (q < .5) for (const [ox, oy] of others) {  // a sobra: a onda fraca no chão de cada um dos outros
+    const r = Math.round(3 + q * 18); c.globalAlpha = 1 - q * 2;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; petPx(c, i % 2 ? k[2] : k[3], Math.round(ox + Math.cos(a) * r), Math.round(oy + Math.sin(a) * r * .35)); }
+    c.globalAlpha = 1;
+  }
+}
+const petQueenUrls = new Map();
+function petQueenImg(front = 'dragao', q = null, w = 96, h = 48) {  // o retrato dela (o covil, o cartão do chefão): numa tela pequena, com o pé embaixo e no meio
+  const key = `${front}:${q?.phase || 0}:${(q?.heads || []).join()}:${w}`;
+  if (!petQueenUrls.has(key)) {
+    const [f0, back] = petQueenHeads(q || { phase: 1 }, front);
+    const z = Math.min(w / 62, h / 33), src = petQueenCv(f0, back, z, 0, q?.phase || 1, 1, false), cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(src, Math.round(w / 2 - src.width / 2), h - src.height + 1);
+    petQueenUrls.set(key, cv.toDataURL());
+  }
+  return petQueenUrls.get(key);
+}
+function petQueenMouth() {  // a boca da cabeça da frente, na cena (de onde sai o poder dela)
+  const Q = PET.queenAt, [mx, my] = petQueenPoint(Q.z, Q.dir, Q.f, Q.phase, 'mouth');
+  return [Q.x + mx, Q.y + my];
+}
 const PET_BOSS_CV = new Map();
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
   const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? el || '' : ''}`;
@@ -8526,9 +8925,9 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   // os ataques dos chefões nos postos: o do lugar sai dele; o do evento, do fundo do lugar
   const byIdB = new Map(rp.tracks.map(m => [m.id, m]));
   for (const [bt, skill, bid, hit, bx] of rp.boss_log || []) {
-    const own = PET_BOSS_SKILL[`${bid ? byIdB.get(bid)?.kind : S.pet?.pet?.scene?.boss?.key}:${skill}`];  // o ataque desenhado do chefão (o sopro do dragão, a tinta do Kraken) começa antes, com a antecipação
+    const qa = !bid && S.pet?.pet?.scene?.boss?.queen && PET.queenAt, own = qa ? null : PET_BOSS_SKILL[`${bid ? byIdB.get(bid)?.kind : S.pet?.pet?.scene?.boss?.key}:${skill}`];  // a Rainha: o desenho de cada chefão sai do corpo dele; nela, o genérico sai da boca da cabeça  // o ataque desenhado do chefão (o sopro do dragão, a tinta do Kraken) começa antes, com a antecipação
     if (time < bt - (skill === 'divide' ? .4 : own?.early || 0) || time > bt + 1) continue;  // as crias do evento saem antes, para pousar quando nascem
-    const q = time - bt, src = bid ? (() => { const m = byIdB.get(bid); return m ? petAlong(way(m), Math.min(petTrack(m, bt), 100)) : null; })() : [Math.round(W / 2), 40];
+    const q = time - bt, src = bid ? (() => { const m = byIdB.get(bid); return m ? petAlong(way(m), Math.min(petTrack(m, bt), 100)) : null; })() : qa ? petQueenMouth() : [Math.round(W / 2), 40];
     if (!src) continue;
     const [sx, sy] = [Math.round(src[0]), Math.round(src[1]) - (bid ? 18 : 0)];
     things.push({ y: 996, draw: () => {
@@ -8550,6 +8949,21 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         else if (a && q >= 0) PET_BOSS_FX[skill]?.(c, sx, sy, Math.round(a.x) + 12, Math.round(a.y) + 10, q, tick);
       }
     } });
+  }
+  // a Rainha das Doze: a cada 6 s, o poder do elemento da cabeça da frente, cheio em quem provoca e a onda fraca nos outros
+  //    (as mordidas do monstrinho -1 na reprise, todas na mesma hora)
+  const qel = S.pet?.pet?.scene?.boss?.queen && PET.queenAt ? S.pet.pet.scene.boss.element : null;
+  if (qel) {
+    const waves = new Map();
+    for (const b of rp.bites || []) if (b[1] === -1 && b[3] > 0 && time >= b[0] - .6 && time < b[0] + 1.3) (waves.get(b[0]) || waves.set(b[0], []).get(b[0])).push(b);
+    for (const [bt, list] of waves) {
+      const main = list.reduce((a, b) => b[3] > a[3] ? b : a), at = slot => { const a = actorOf(slot); return a ? [Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1] : null; };
+      const target = at(main[2]), others = list.filter(b => b !== main).map(b => at(b[2])).filter(Boolean), q = time - bt;
+      things.push({ y: 996, draw: () => {
+        petQueenArcane(c, qel, petQueenMouth(), target, others, q, tick);
+        if (target && q >= 0 && q < .8 && !road.survival) petText(c, `-${nint(main[3]).replace(/\D/g, '')}`, target[0] + 6, target[1] - 30 - Math.round(q * 8), '#ff6a5a');
+      } });
+    }
   }
   // o bichinho atordoado (as estrelas girando) ou cego de tinta (as gotas roxas), no posto
   for (const [p0, p1, kind, slot] of rp.post_fx || []) {
@@ -8575,7 +8989,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   }
   // os golpes de todo dia: o do elemento voa do posto até o monstrinho em 0,25 s e acerta em 0,15 s (o fogo, a gota, a
   //    folha girando, o raio, a bola de sombra, a pedra em arco); o erro é um sopro. O poder e o combo têm o desenho grande
-  const byId = new Map(rp.tracks.map(m => [m.id, m])), evAt = [Math.round(W / 2), 52];  // onde o golpe acerta o chefão de evento
+  const queen = S.pet?.pet?.scene?.boss?.queen && PET.queenAt;  // a Rainha das Doze: o golpe vai na cabeça da frente
+  const byId = new Map(rp.tracks.map(m => [m.id, m])), evAt = queen ? [PET.queenAt.head[0], PET.queenAt.head[1] + 8] : [Math.round(W / 2), 52];  // onde o golpe acerta o chefão de evento
   for (let i = D.shot - 1; i >= 0 && rp.shots[i][0] > time - .6; i--) {
     const [st, slot, id, , flag, held] = rp.shots[i], m = byId.get(id), f = d.team[slot];
     if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7 || (flag !== 10 && time - st > .4)) continue;  // só o golpe que bate na bolha dura mais
@@ -8587,6 +9002,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       if (time - st > fly0 + .3) continue;
       things.push({ y: 998, draw: () => {
         if (fly0 && fly < 1) { PET_SHOT_FX[el](c, sx, sy, mx, my - 8, fly, tick, held === 1); return; }
+        if (m.event && queen) { const at = petQueenShieldAt(sx, sy); if (at) petSealTink(c, at[0], at[1], at[2] + Math.PI, q, PET_EL[S.pet.pet.scene.boss.element] || PET_EL.rocha); return; }  // a bolha da imunidade dela
         const [tx, ty, td] = petAlong(way(m), Math.min(petTrack(m, time), 100)), S0 = petSeal(m.kind, m.immune || m.element, m.mod, m.species, td < 0, 0);
         const ang = Math.atan2(sy - (ty - 29 + S0.cy), sx - (tx - 18 + S0.cx));  // o lado da bolha virado para quem bateu
         petSealTink(c, Math.round(tx) - 18 + S0.cx + Math.round(Math.cos(ang) * S0.rx), Math.round(ty) - 29 + S0.cy + Math.round(Math.sin(ang) * S0.ry), ang, q, PET_EL[m.immune] || PET_EL.rocha);
@@ -8945,6 +9361,7 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
   const evId = rp?.tracks?.find(m => m.event)?.id;
   const hurt = !!rp && ((rp.combos_log || []).some(cb => time >= cb[0] && time < cb[0] + .18)
     || (evId != null && D.hitAt?.has(evId) && time - D.hitAt.get(evId) < .1));
+  if (boss.queen) { petQueenEventDraw(c, W, t, boss, D, hurt); return; }  // a Rainha das Doze: o desenho dela, com a cabeça da forma na frente
   const dir = PET_EVENT_DIR[boss.key] || 1, cv = petBossCv(boss.key || 'reigosma', z, (t >> 2) % 2, phase, dir, atk, hurt, t, boss.element);
   const x = Math.round(W / 2 - cv.width / 2) + (hurt && !calmMotion() ? (t % 2 ? 2 : -2) : 0), y = 62 - cv.height + Math.round(Math.sin(t / 6) * 2);
   if (phase >= 2 && !calmMotion()) { c.globalAlpha = .1 + .08 * ((t >> 2) % 2); petDisc(c, phase === 3 ? '#ff3a2a' : '#ff8a3a', W / 2, 46, 34 * z / 2.2, 24 * z / 2.2); c.globalAlpha = 1; }  // a fúria

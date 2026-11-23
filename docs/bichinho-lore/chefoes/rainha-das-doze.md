@@ -51,13 +51,18 @@ sem lugar no vale, que nasce lendário.
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 
-| Da identidade | No desenho |
+| Da identidade | No desenho (`petQueen`, 23/11/2026) |
 |---|---|
-| a mãe coroada, maior que qualquer chefão | o corpo de quimera, a coroa, e o tamanho acima dos chefões de evento no campo |
-| uma cabeça de cada filho | em cada fase, a cabeça do chefão da forma na frente, com as cores e os traços dele; as outras, menores, atrás |
-| a cabeça nova, imune | o brilho do elemento em volta da cabeça da frente nos 20 minutos dela; o golpe desse elemento bate na bolha |
-| o poder arcano | o estouro do elemento saindo da cabeça da frente: cheio no tanque, uma onda fraca nos outros |
-| a escama, a garra e o olho | os ícones das três relíquias lendárias |
+| a mãe coroada, maior que qualquer chefão | a serpente enrolada no chão em duas voltas, o tronco em pé e o leque de pescoços; o pescoço mais alto é o dela, com a coroa de doze pontas. A mais larga dos chefões de evento no campo (52 unidades) |
+| enrolada no fundo do vale, dormindo | o corpo de serpente enrolado, e não em pé: ela acordou, mas não saiu do lugar onde dormia |
+| a mãe de todos, de nenhum elemento | o vinho-escuro com a luz coral, que não é a cor de nenhum elemento nem de nenhum filho |
+| os doze pedaços que voltam | uma joia de cada filho nas pontas da coroa, e os aros de ouro nos pescoços |
+| uma cabeça de cada filho | em cada fase, a cabeça do chefão da forma na frente, 1,45 vez maior, com as cores e os traços dele (o chifre do Dragão, o olho do Kraken, a copa do Ent...); as outras duas do chamado atrás, menores e mais escuras |
+| a cabeça que se cansa | a que já lutou fica caída atrás, de olho fechado; a que espera fica em pé |
+| ela testa como testaria um filho | o olho dela fechado na calma, aberto em ouro quando furiosa, meio fechado quando ferida |
+| a cabeça nova, imune | a bolha na cor do elemento em volta da cabeça da frente nos 20 minutos dela; o golpe desse elemento bate na bolha |
+| o poder arcano | a bola do elemento que cresce na boca da cabeça da frente, o raio até o tanque e o poder do elemento estourando nele; uma onda fraca no chão dos outros |
+| a escama, a garra e o olho | no corpo dela: o peito de nácar, as garras dos braços e o terceiro olho no meio da coroa; e os ícones das três relíquias lendárias |
 
 ## As âncoras (o que não pode mudar sem o dono)
 

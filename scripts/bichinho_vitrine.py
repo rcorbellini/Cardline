@@ -13,7 +13,7 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
 As partes que andam, poderes (o poder de cada elemento) e combos (os 28 pares), saem em folha (um quadro por coluna) e em
 GIF, a 24 quadros por segundo, como a camada dos efeitos.
 
-As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
+As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, rainha (a Rainha das Doze com cada uma das 11 cabeças na frente, nas três fases), coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
 feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
 leitura.
@@ -34,7 +34,7 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra",
+PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra",
          "poderes", "combos")
 ANIM = {"poderes": 32, "combos": 39}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
@@ -63,6 +63,10 @@ PAINT = r"""
   if (part === 'monstros') for (const kind of Object.keys(PET_MON)) for (const el of els) add(`${kind} ${el}`, () => petMonster(kind, el, '', 0));
   if (part === 'especies') for (const [place, kinds] of Object.entries(PET_SKINS)) for (const kind of Object.keys(kinds)) add(`${place}.${kind}`, () => petMonster(kind, 'rocha', '', 0, `${place}.${kind}`));
   if (part === 'chefoes') for (const key of Object.keys(PET_BOSS_ART)) add(key, () => petBossCv(key, 1, 0, 1, 1, false, false, 0));
+  if (part === 'rainha') PET_QUEEN_FORMS.forEach((key, i) => {  // a Rainha das Doze com cada cabeça na frente, nas três fases (a de trás cansada a partir da 2), no tamanho do evento
+    const next = [PET_QUEEN_FORMS[(i + 1) % 11], PET_QUEEN_FORMS[(i + 2) % 11]];
+    for (const ph of [1, 2, 3]) add(`${key} ${ph}`, () => petQueenCv(key, next.map((k, j) => [k, j < ph - 1 ? 1 : 0]), 2, 0, ph, 1, false));
+  });
   if (part === 'coisas') for (const kind of Object.keys(PET_PROPS)) add(kind, () => {
     const c = mk(64, 64); PET_PROPS[kind](c.getContext('2d'), 32, 60, PET_SCENES.rancho, .35, 0); return c; });
   if (part === 'rancho') for (const key of Object.keys(PET_DECOR_ART)) add(key, () => {
@@ -157,8 +161,8 @@ async def run(a) -> None:
             if part in ANIM:  # a folha com cada quadro na linha, e o GIF com todos andando juntos
                 save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)
                 continue
-            scale = a.escala or (2 if part in BIG else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
-            cols = 3 if part == "salas" else 1 if part in BIG else 10 if part in STALLS else 6
+            scale = a.escala or (2 if part in BIG else 3 if part == "rainha" else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
+            cols = 3 if part in ("salas", "rainha") else 1 if part in BIG else 10 if part in STALLS else 6
             ground = GROUNDS["feira" if part in STALLS and a.fundo == "neutro" else a.fundo]
             path = out / f"vitrine-{part}.png"
             compose(items, scale, cols, ground).save(path)
