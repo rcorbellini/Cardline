@@ -735,9 +735,27 @@ marcada como **proposta**.
   primeiros quadros: o clarão (`petFlare`: o miolo branco, a borda do elemento e a cruz de luz, nunca menos que um quadro
   inteiro, senão some entre um quadro e o outro) e a onda de choque no chão (`petShock`), que abre rápido, assenta,
   afina e esfria do branco ao escuro do elemento. O corpo do poder vem depois, e a dissipação ocupa os últimos 25% a 30%.
-- **O efeito some em pontilhado, nunca em transparência** (`petFade`, o Bayer de 4×4 em 16 níveis): antes, todo poder
-  sumia com o `globalAlpha`, o degradê que a regra de baixo já proibia. A transparência fica só para o que ela já valia
-  (a sombra no chão, o calor embaixo do Vapor, a sombra do Eclipse).
+- **A forma some em pontilhado** (`petFade`, o Bayer de 4×4 em 16 níveis): a coluna, a onda, os ramos, as pedras.
+- **A luz, a fumaça e a sombra são translúcidas** (24/11/2026, o dono, vendo a segunda versão: "ainda longe da referência
+  enviada, no número de riqueza de partícula, movimento, luz / translúcidez e sombra"). Isto muda a regra de antes (o
+  efeito sem transparência): a luz do efeito é um brilho suave somado ao que está embaixo (`petHalo`, o degradê radial em
+  `lighter`), a fumaça e a poeira são discos translúcidos com volume (a sombra embaixo à direita, o corpo e a luz em cima
+  à esquerda) e o que está no ar deixa a sombra no chão (`petShade`: a pedrinha, o olho da Maldição, a bola do Plasma).
+  O pixel continua inteiro: nada de desfoque nem de escala quebrada.
+- **As partículas** (`petParts`, 24/11/2026): cada poder solta de 100 a 250, em emissores (`PET_POWER_PARTS`,
+  `PET_COMBO_PARTS`), e o caminho de cada uma é conta (o arrasto, o peso e o chão, sorteados pela semente), não
+  simulação: a reprise, a vitrine e o quadro pulado dão sempre o mesmo desenho. Os tipos (`PET_PART`): a faísca (o risco
+  na direção em que voa, que para no chão), a brasa (pisca subindo), a labareda solta (encolhe e esfria pela rampa), a
+  fumaça e a poeira (translúcidas, crescem), o ponto de luz (com o rastro e o brilhinho), a estrelinha, a pedrinha (com a
+  face da luz e a sombra no chão), a gota (e o pinguinho no chão), a folha (vira caindo) e o que é puxado para o meio
+  (`inward`, a força que se junta no começo do combo e o redemoinho do Abismo). A referência é o pilar de fogo do pixelfx:
+  70 faíscas, 60 grãos e 14 fumaças só no estouro.
+- **O movimento: a camada dos efeitos a 30 quadros por segundo** (`petLive`, `#pet-fxl`, 24/11/2026). A cena anda a 8
+  quadros por segundo, que é o ritmo do sprite e da vida à toa (`petStep` anda a cada desenho, então a cena não pode
+  desenhar mais vezes). O poder e o combo da defesa e da vida à toa se pintam numa tela transparente por cima dela, do
+  mesmo tamanho, a uns 30 quadros por segundo e só enquanto há um na tela; com "reduzir movimento", nada vai para a
+  camada e o efeito se pinta na cena, como antes. A arena da luta já andava com o relógio contínuo. A vitrine dos poderes e
+  dos combos sai a 24 quadros por segundo, a camada de verdade.
 - **A cor esfria com a vida** (a rampa `petHot`: o branco, o claro, a cor e a sombra do elemento): as faíscas
   (`petSparks`, que saem do ponto, caem com o peso ou sobem, com `g` negativo, e deixam um rastro um tom mais frio), o
   chão queimado da Labareda (do amarelo ao marrom) e a própria coluna de fogo, que começa branca no miolo e termina
@@ -746,8 +764,8 @@ marcada como **proposta**.
   ainda parece o que tínhamos antes"). Os efeitos que se leem como magia não têm elipse perfeita nem coluna reta: a borda
   ondula com o ruído (`petNoise`), cada linha tem a largura dela de cada lado (`petPool` nas poças e manchas, e a coluna
   da Labareda pixel a pixel), o anel de choque se quebra em pedaços e é mais grosso na metade de cá (`petRing` com
-  `brk`), a faísca é um risco na direção em que anda, não um ponto, e o efeito acende o que está em volta (`petLight`:
-  seis elipses fracas somadas, que se leem como luz e não como alvo; com quatro fortes, viravam anéis). O fogo é feito
+  `brk`), a faísca é um risco na direção em que anda, não um ponto, e o efeito acende o que está em volta (`petHalo`:
+  o brilho suave; a primeira versão, em degraus, virava um alvo de anéis). O fogo é feito
   como no pilar de fogo da referência: oito tons do miolo para fora pela distância ao meio, os fios mais quentes torcendo
   por dentro, os pulsos que sobem, a borda rasgada (o tom mais de fora cai em metade dos pixels), o meio que balança com
   a altura, as línguas da coroa e as rachaduras acesas no chão, que esfriam em fuligem.
@@ -819,7 +837,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte poderes` e `--parte combos`: cada poder e os 28 combos, quadro a quadro na folha e andando juntos num GIF, a 8 quadros por segundo; `--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
+| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte poderes` e `--parte combos`: cada poder e os 28 combos, um quadro em cada três na folha e andando juntos num GIF a 24 quadros por segundo, com `--fundo escuro` para a noite; `--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
 | A aba como a pessoa vê (com outra sessão usando a porta 8765: `--port 8770` no servidor de teste e `CARDLINE_QA_PORT=8770` nos scripts) | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -1056,8 +1074,10 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   desaceleração cúbica, afinando e esfriando do branco para a cor), o círculo de runas achatado no chão com as de lá mais
   apagadas, a rampa de cor pela vida da partícula (o fogo esfria subindo e vira fumaça), o chão queimado que esfria do
   branco ao fuligem, as faíscas com peso e o rastro mais frio, e "linhas e luz, não preenchimento", com o miolo branco e a
-  borda de 1 px. O que não serve aqui: o clarão de 0,06 s (a 8 quadros por segundo some; o nosso dura um quadro
-  inteiro) e a fumaça em transparência suave (a nossa é pontilhada).
+  borda de 1 px. Em 24/11/2026, olhando os efeitos rodando (o `montage.gif` e o pilar de fogo), mais: a coluna de fogo
+  linha a linha (a largura de cada lado com ruído, oito tons pela distância ao meio, os fios mais quentes, os pulsos que
+  sobem, a borda rasgada e a coroa de línguas), as rachaduras acesas no chão, o tanto de partículas de cada estouro, a
+  fumaça translúcida com luz em cima e a luz somada em volta de tudo.
 - **As paletas:** [Slynyrd, Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (a rampa
   com até 20° de giro por passo, a saturação no meio, nunca 0% nem 100%) e a
   [lista de paletas da Lospec](https://lospec.com/palette-list).

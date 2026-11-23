@@ -2219,6 +2219,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* a cena amplia por um número inteiro (petFit: 2 ou 3 vezes), senão os pixels saem de tamanhos diferentes */
 .petscene { position: relative; border-radius: 16px; overflow: hidden; line-height: 0; background: #6cbf5a; min-width: 0; }
 #pet-scene { display: block; margin: 0 auto; image-rendering: pixelated; touch-action: manipulation; }
+.petfxl { position: absolute; top: 0; left: 50%; transform: translateX(-50%); pointer-events: none; image-rendering: pixelated; }  /* a camada dos efeitos (`petLive`), por cima da cena, do mesmo tamanho */
 /* por cima da cena, como a legenda de um vídeo: pílulas escuras com texto branco, nos dois temas */
 .pethud { position: absolute; inset: 8px 8px auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 6px;
   pointer-events: none; line-height: 1; }
