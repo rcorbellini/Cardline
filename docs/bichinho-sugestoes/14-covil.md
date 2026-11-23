@@ -86,6 +86,12 @@ O conserto do lugar do chefão e a luta desenhada entram em qualquer opção.
 | Quem começa (nível 30 a 40) | o I a V, como hoje | perde os graus baixos (o I sobe) | parelha |
 | Risco | o cristal (até 12 por semana) e as 4 estrelas da relíquia, que a proposta já mede | o teto volta, e o começo fica sem graus | é a liga nivelada que o dono recusou: o esforço do farm some |
 
+**Quanto dura a escada de A para o mais forte** (o #12, nível 231, com os itens de hoje): ele vence até o nível 2.800 em
+todos os doze covis, com ou sem as mecânicas da semana, e perde no 2.850. Com um grau a cada 100 níveis, vence até o XXXI
+e perde no XXXII: são 21 graus além do X. Como cada grau abre o seguinte e são 3 tentativas por dia, um covil leva uma
+semana; os doze juntos pedem 252 tentativas (5.040 de energia), umas três a quatro semanas sem o guaraná. Nesse tempo ele
+sobe de nível e troca de item, então a beira anda junto: a escada não acaba, só fica mais lenta.
+
 **Por que A:** é a única em que todo mundo tem um grau de beira com luta de verdade, e ela não acaba. B volta ao problema em
 semanas (o teto do item sobe 12 níveis da defesa por nível do bichinho). C bate na trava "sem liga nivelada".
 
@@ -118,7 +124,7 @@ semanas (o teto do item sobe 12 níveis da defesa por nível do bichinho). C bat
 
 1. **O chefão colado no time:** o caminho do chefão e das curandeiras em `petlair.setup`; o teste em `tests/test_pet.py`
    (um bichinho de alcance curto acerta o chefão do covil sozinho); a régua antes e depois (`scripts/bichinho_covil.py`).
-2. **A luta desenhada:** a rota do covil devolve a rodada (`replay`), e a página a reprisa no campo antes de mostrar o
+2. **A luta desenhada (opcional):** a rota do covil devolve a rodada (`replay`), e a página a reprisa no campo antes de mostrar o
    resultado. A parte visual vai ao `bichinho-arte`: mostrar o chefão grande colado no time, a barra de vida dele, o
    golpe que derruba, as curandeiras chegando e o Furioso acendendo aos 45 s, porque hoje a pessoa não vê por que venceu
    nem por que perdeu.
