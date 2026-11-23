@@ -688,7 +688,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
 # só a medida (a rede não aprende, a energia não cai)
 # --- os pontos da arena contínua (23/11/2026, a sugestão #11 da caixa, a ideia do dono: "matou um é ponto, ajudou é ponto,
 # tava no time de quem matou é ponto (não a mesma quantia), foi o último a ficar vivo mais ponto") -----------------------
-# O abate é o último golpe antes da queda; a ajuda, ter batido nele nos `HELP` segundos antes; o time, estar na aliança de
+# O abate é o último golpe antes da queda; a ajuda, ter batido nele nos `HELP` segundos antes (e, desde 23/11, ter soltado
+# junto um combo que o acertou nesse tempo: o estouro fica no nome de quem soltou primeiro); o time, estar na aliança de
 # quem derrubou; o último, o último em pé quando a areia fecha. Medidos em `scripts/bichinho_arena.py --pontos`
 POINTS = {"abate": 3, "ajuda": 2, "time": 1, "ultimo": 3}
 HELP = 10.0
@@ -707,7 +708,11 @@ def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, in
             continue
         killer = got[-1][1]
         out[killer]["abate"] += 1
-        for who in {s[1] for s in got if s[0] >= t - HELP and s[1] != killer}:
+        helped = {s[1] for s in got if s[0] >= t - HELP}
+        for c in replay.get("combos", []):  # o combo fica no nome de quem soltou primeiro: quem soltou junto também ajudou
+            if t - HELP <= c[0] <= t and down in c[7]:
+                helped.update(c[1])
+        for who in helped - {killer, down}:
             out[who]["ajuda"] += 1
         if side.count(side[killer]) > 1:
             for j, sd in enumerate(side):

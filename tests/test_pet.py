@@ -4188,6 +4188,17 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     assert board["mine"]["ciclos"] == 2 and board["fighter"]["name"] == "Gota" and {r["pet"] for r in board["table"]} == {"Gota", "Brasa"}
 
 
+def test_who_released_a_combo_together_gets_the_assist_even_without_a_hit_of_its_own():
+    """O combo fica no nome de quem soltou primeiro: se ele derruba, o abate é desse, e quem soltou junto leva a ajuda."""
+    side = [0, 0, 1, 1]  # 0 e 1 juntos; 2 cai; 3 está na aliança de quem cai
+    replay = {"shots": [[5.0, 0, 2, 40.0, 5]], "downs": [[5.0, 2]], "combos": [[5.0, [0, 1], 0.0, 0.0, "x", 0, 40, [2]]]}
+    acts = petarena.score(replay, side, None)
+    assert acts[0]["abate"] == 1 and acts[1]["ajuda"] == 1 and acts[1]["time"] == 1
+    assert acts[3]["ajuda"] == 0 and acts[2]["ajuda"] == 0
+    old = petarena.score({"shots": replay["shots"], "downs": replay["downs"]}, side, None)  # a reprise sem combos ainda conta
+    assert old[0]["abate"] == 1 and old[1]["ajuda"] == 0
+
+
 def test_old_cycles_lose_the_replay_keep_the_score_and_go_after_a_week(settings, people):
     """O ciclo sai a cada poucos minutos: só os dois mais novos guardam a reprise (o placar fica, para a liga), e os de mais
     de `ROUND_KEEP` saem do banco. O que a rede aprende por ciclo é pequeno, para a arena não reescrever a personalidade."""
