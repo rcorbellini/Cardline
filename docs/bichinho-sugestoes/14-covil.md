@@ -332,10 +332,10 @@ de cada fase (...) No restante pode seguir".
 - **O chefão das doze relíquias** ganhou a ideia do dono: em cada fase (de 20 minutos), ele fica imune ao elemento daquela
   fase, e depois troca. Entra na etapa dele.
 
-## 14. A Carta Primeira: o que entrou (23/11/2026)
+## 14. A Rainha das Doze: o que entrou (23/11/2026)
 
 O dono: "Pode seguir". A regra, os números e a lore estão em `docs/decisoes.md` e em
-`docs/bichinho-lore/chefoes/carta-primeira.md`. A medida da vida, nas formas e imunidades dela (9 formas de 20 minutos, 12
+`docs/bichinho-lore/chefoes/rainha-das-doze.md`. A medida da vida, nas formas e imunidades dela (9 formas de 20 minutos, 12
 rodadas cada), com o #12 levado ao teto (item no nível 2.772, lendário, o conjunto do Vulcão fechado: muro 3.273):
 
 | Time | Quanto da vida em três horas |
@@ -345,9 +345,9 @@ rodadas cada), com o #12 levado ao teto (item no nível 2.772, lendário, o conj
 | Dois dos sonhos (raio e brasa) | 150% (cai perto de duas horas) |
 | Três dos sonhos (raio, brasa e maré) | 228% |
 
-Fica para o dono: o nome (a proposta é "Carta Primeira") e o desenho próprio, com o `bichinho-arte` (a moldura de pedra em
-volta da forma e a troca de forma como a carta virando). As relíquias lendárias ficam dentro dos efeitos que as de chefão já
-têm na 5ª estrela (a Moldura junta a Presa do Mamute com o Núcleo do Golem; a Janela, o Véu da Sombra com o Ferrão; a Caixa,
+O nome ficou Rainha das Doze, escolha do dono (o "Carta Primeira" foi recusado), com a lore da mãe dos doze chefões; a
+arte única de cada forma vai ao `bichinho-arte`. As relíquias lendárias ficam dentro dos efeitos que as de chefão já
+têm na 5ª estrela (a Escama junta a Presa do Mamute com o Núcleo do Golem; a Garra, o Véu da Sombra com o Ferrão; o Olho,
 a Pluma do Grifo com a Boca do Devorador), então a arena não ganha um número novo: ganha a soma de duas no mesmo lugar.
 
 **A bateria da arena** (`scripts/arena_balance.py reliquia --lutas 60`: nível 60, o arquétipo de cada estilo, itens 280
@@ -355,13 +355,19 @@ a Pluma do Grifo com a Boca do Devorador), então a arena não ganha um número 
 
 | Lendária | contra a de chefão na 5ª | com 1★ | com 5★ | a de chefão contra nenhuma |
 |---|---|---|---|---|
-| Moldura (tanque) | Núcleo do Golem | 72% | 85% | 45% (o Núcleo é fraco na arena) |
-| Moldura (tanque) | Presa do Mamute | 28% | 45% | 80% |
-| Janela (golpe) | Véu da Sombra | 55% | 63% | 62% |
-| Janela (golpe) | Ferrão do Escorpião | 48% | 55% | 70% |
-| Caixa (arcano) | Pluma do Grifo | 50% | 63% | 60% |
-| Caixa (arcano) | Boca do Devorador | 53% | 62% | 63% |
+| Escama (tanque) | Núcleo do Golem | 72% | 85% | 45% (o Núcleo é fraco na arena) |
+| Escama (tanque) | Presa do Mamute | 28% | 45% | 80% |
+| Garra (golpe) | Véu da Sombra | 55% | 63% | 62% |
+| Garra (golpe) | Ferrão do Escorpião | 48% | 55% | 70% |
+| Olho (arcano) | Pluma do Grifo | 50% | 63% | 60% |
+| Olho (arcano) | Boca do Devorador | 53% | 62% | 63% |
 
 Na 5ª estrela, a lendária fica de 5 a 15 pontos acima da melhor de chefão do estilo, dentro da faixa de uma escolha (35 a
 65%). A exceção é contra o Núcleo do Golem, que perde até para nenhuma relíquia na arena (45%): é ele que está fraco, não a
-Moldura. A Presa do Mamute segura a Moldura (45%): a lendária de tanque não domina.
+Escama. A Presa do Mamute segura a Escama (45%): a lendária de tanque não domina.
+
+**As fases, pela regra do dono (23/11/2026):** a Rainha das Doze tem três fases pela vida (de terço em terço), cada uma na
+forma de um chefão; nos primeiros 20 minutos de cada fase ela é imune ao elemento da forma, e depois fica sem imunidade
+até perder mais um terço. Ela revida: derruba quem mais bate nela, que fica 10 segundos fora (o time que depende de um só
+bichinho perde o ritmo). A relíquia lendária: 10% para quem chamou e 5% para cada um que ajudou. O dono pediu também um
+nome melhor ("ele é tipo uma quimera com partes de vários chefões") e uma arte única para cada forma.

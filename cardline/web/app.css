@@ -3585,5 +3585,5 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .pettripwholist { margin-top: 4px; }
 @media (max-width: 359px) { .pettripbar .petmini { display: none; } }  /* no celular estreito, o nome cabe ao lado do Voltar */
 
-/* a Carta Primeira no covil: a barra das relíquias prontas, com ar antes dos prêmios */
-.petlair .petcardbar { margin: 10px 0 12px; }
+/* a Rainha das Doze no covil: a barra das relíquias prontas, com ar antes dos prêmios */
+.petlair .petqueenbar { margin: 10px 0 12px; }

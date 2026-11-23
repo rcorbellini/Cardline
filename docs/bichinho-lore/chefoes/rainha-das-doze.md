@@ -1,0 +1,68 @@
+# A Rainha das Doze, a mãe dos chefões
+
+A lore e a identidade dela, para quem for mexer no desenho, no texto ou na regra. O modelo destes arquivos está em
+`docs/bichinho-lore/README.md`. No código: `petlair.summon_queen`, `settle_queen` e `QUEEN_*` (a regra),
+`petdefense.queen_spec` e `queen_form` (as fases), `petgear.RELICS` (`escama`, `garra` e `olho`, as relíquias lendárias) e,
+na página, `petQueenHtml` e o cartão do chefão (`petEventHtml`).
+
+## O ponto inicial (23/11/2026)
+
+| O quê | O que já existia |
+|---|---|
+| A ideia do dono | "um boss especial que pra invocar ele precisa consumir todas as relíquias e todas precisam estar lvl 5 (...) um boss late game e inviável de se derrotar se não tiver um time quase todos itens lendários set fechados e lvl considerável" |
+| A regra das fases (o dono) | três fases pela vida; nos primeiros 20 minutos de cada uma, imune ao elemento novo; ela revida e derruba quem mais bate por 10 s |
+| O nome (o dono) | "Carta Primeira" (a primeira proposta) foi recusado: "ele é tipo uma quimera com partes de vários chefões, precisa ser algo mais" grandioso, a mãe de monstros de várias cabeças. Ficou **Rainha das Doze**, escolhido pelo dono entre três |
+| As relíquias | pedaços dos doze chefões (a Geleia da Gosmatriz, o Coração do Dragão, a Presa do Mamute...), uma por chefão, que só caem no covil |
+
+## A identidade
+
+A mãe de todos os chefões do vale. Uma quimera enorme e coroada, com uma cabeça de cada filho no pescoço: o dragão, o
+kraken, a ave-trovão, o mamute, o escorpião... Não odeia ninguém. Dorme porque os filhos levaram embora os pedaços dela, e
+acorda quando alguém os devolve, todos, e cuidados até o fim. Acordada, ela testa quem a acordou como testaria um filho.
+
+## A lore
+
+Cada chefão do vale nasceu de uma cabeça da Rainha. Quando os doze saíram para tomar um lugar cada um, levaram um pedaço
+dela: a geleia, o coração, o tentáculo, a raiz, a pena, o véu, a língua, a presa, o ferrão, a pluma, a boca e o núcleo. Sem
+eles, ela dormiu, enrolada no fundo do vale, e ninguém mais a viu.
+
+As relíquias que os bichinhos tiram dos chefões são esses pedaços. Quem junta os doze, cada um com todas as estrelas, e os
+devolve, acorda a Rainha. Ela vem até onde o bichinho está, e as relíquias voltam para o corpo dela: foram o preço.
+
+Na luta, uma cabeça de cada vez toma a frente. Enquanto a cabeça é nova, o elemento dela não fere a Rainha. Quando a
+cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não aceita quem bate demais: dá
+um golpe de volta, e quem mais bateu fica fora um tempo.
+
+Quando cai, às vezes ela deixa uma parte de si: a escama, a garra ou o olho. E sempre deixa um ovo, um filho novo, ainda
+sem lugar no vale, que nasce lendário.
+
+## A regra contada pela lore
+
+| A regra | Na lore |
+|---|---|
+| Pede as doze relíquias de chefão, cada uma com 5 estrelas, e consome todas | os pedaços dela que os filhos levaram; voltam para o corpo |
+| Fica três horas no lugar de quem chamou, como o chefão de evento, e quem estiver lá bate junto | ela vem até quem a acordou; acordar a mãe é coisa de time |
+| Três fases pela vida, cada uma na forma de um chefão (o ataque, o elemento e a fraqueza dele) | a cabeça de um filho toma a frente |
+| Imune ao elemento da forma nos primeiros 20 minutos da fase | a cabeça nova ainda está inteira; depois, cansa e fica exposta |
+| Revida: derruba quem mais bate, por 10 s | ela não aceita quem bate demais |
+| A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
+| 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
+| O ovo lendário garantido | um filho novo, que ainda não escolheu lugar |
+
+## De onde sai cada parte do desenho (para o `bichinho-arte`)
+
+| Da identidade | No desenho |
+|---|---|
+| a mãe coroada, maior que qualquer chefão | o corpo de quimera, a coroa, e o tamanho acima dos chefões de evento no campo |
+| uma cabeça de cada filho | em cada fase, a cabeça do chefão da forma na frente, com as cores e os traços dele; as outras, menores, atrás |
+| a cabeça nova, imune | o brilho do elemento em volta da cabeça da frente nos 20 minutos dela; o golpe desse elemento bate na bolha |
+| o revide | o golpe de volta em quem mais bateu |
+| a escama, a garra e o olho | os ícones das três relíquias lendárias |
+
+## As âncoras (o que não pode mudar sem o dono)
+
+- O nome, Rainha das Doze, e o papel: a mãe dos doze chefões.
+- O preço: as doze relíquias com todas as estrelas, consumidas inteiras.
+- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e o revide.
+- É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
+- O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.

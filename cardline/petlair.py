@@ -157,7 +157,7 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
                     "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t)} | prize(t) for t in range(max(1, top - 5), top + 1)]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX,
-            "stay": STAY, "first": FIRST, "step": STEP, "card": card_view(con, user_id, here, now)}
+            "stay": STAY, "first": FIRST, "step": STEP, "queen": queen_view(con, user_id, here, now)}
 
 
 def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
@@ -256,27 +256,28 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
                f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
 
 
-# a Carta Primeira (23/11/2026, ideia do dono): o chefão das doze relíquias. Postas no portal das Ruínas, elas acordam a
-# carta de pedra mais antiga do vale (docs/bichinho-lore/chefoes/carta-primeira.md), que desce até o lugar onde o bichinho
-# está. É a luta do chefão chamado, por três horas, e a cada 20 minutos ela veste a forma de um dos chefões (o ataque, o
-# elemento e a fraqueza dele) e fica imune ao elemento dessa forma (`petdefense.card_spec`). A vida: a de CARD_ROUNDS rodadas
+# a Rainha das Doze (23/11/2026, ideia do dono): o chefão das doze relíquias, a mãe dos doze chefões, uma quimera com uma
+# cabeça de cada filho (docs/bichinho-lore/chefoes/rainha-das-doze.md). As relíquias são os pedaços dela; devolvidas, ela
+# acorda e vem até o lugar onde o bichinho está. É a luta do chefão chamado, por três horas, em três fases pela vida (de terço em terço): em cada uma ela veste a
+# forma de um dos chefões (o ataque, o elemento e a fraqueza dele), é imune ao elemento dessa forma nos primeiros 20 minutos
+# da fase e revida, derrubando por 10 s quem mais bate nela (`petdefense.queen_spec`). A vida: a de QUEEN_ROUNDS rodadas
 # de um bichinho com o item no teto, lendário e o conjunto fechado (o #12 assim tem muro 3.273 e tira 5 × 10¹⁰⁴ por rodada,
 # 23/11/2026). Medido nas formas e imunidades dela: um desses sozinho tira 32% em três horas; dois de elementos diferentes
 # (o combo entra inteiro), 150%, perto de duas horas; o mais forte de hoje, nada que apareça
-CARD_LEVEL, CARD_ROUNDS = 3270, 270
-CARD_STAY = 3 * 3600.0
-CARD_RELIC = .5  # a chance de uma das três relíquias lendárias (a repetida vira fragmentos)
-CARD_FRAGS = 750  # os fragmentos dela para quem chamou (a 5ª estrela pede 3.000: umas quatro vitórias)
-CARD_HELP = 150  # os de quem ajudou, pela parte do dano
-CARD_CRYSTALS, CARD_PO = 10, 200
+QUEEN_LEVEL, QUEEN_ROUNDS = 3270, 270
+QUEEN_STAY = 3 * 3600.0
+QUEEN_RELIC, QUEEN_HELP_RELIC = .10, .05  # a chance de uma das três relíquias lendárias: de quem chamou e de cada um que ajudou (a repetida vira fragmentos)
+QUEEN_FRAGS = 750  # os fragmentos dela para quem chamou (a 5ª estrela pede 3.000: umas quatro vitórias)
+QUEEN_HELP = 150  # os de quem ajudou, pela parte do dano
+QUEEN_CRYSTALS, QUEEN_PO = 10, 200
 
 
-def card_hp() -> float:
-    return CARD_ROUNDS * SIEGE_K * petdefense.hp_at(CARD_LEVEL)
+def queen_hp() -> float:
+    return QUEEN_ROUNDS * SIEGE_K * petdefense.hp_at(QUEEN_LEVEL)
 
 
-def card_relics(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
-    """As relíquias de chefão da conta com todas as estrelas (uma de cada chefão): o preço da Carta Primeira."""
+def queen_relics(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
+    """As relíquias de chefão da conta com todas as estrelas (uma de cada chefão): o preço da Rainha das Doze."""
     rows = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = ? ORDER BY refine DESC, id", (user_id, petgear.RELIC)).fetchall()
     out: dict[str, sqlite3.Row] = {}
     for r in rows:
@@ -285,89 +286,94 @@ def card_relics(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
     return list(out.values())
 
 
-def card_view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
-    """A Carta Primeira para a página: quantas relíquias já estão prontas, se ela está no campo e o que ela dá."""
+def queen_view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
+    """A Rainha das Doze para a página: quantas relíquias já estão prontas, se ela está no campo e o que ela dá."""
     up = petdefense.called_at(con, here, now) if here else None
-    return {"ready": len(card_relics(con, user_id)), "need": len(petgear.SET_BOSS), "stay": CARD_STAY, "phase": petdefense.CARD_PHASE,
-            "relic": CARD_RELIC, "frags": CARD_FRAGS, "crystals": CARD_CRYSTALS, "po": CARD_PO, "have_frags": petgear.mats(con, user_id).get("frag:carta", 0),
+    return {"ready": len(queen_relics(con, user_id)), "need": len(petgear.SET_BOSS), "stay": QUEEN_STAY, "immune": petdefense.QUEEN_IMMUNE, "down": petdefense.QUEEN_DOWN,
+            "relic": QUEEN_RELIC, "frags": QUEEN_FRAGS, "crystals": QUEEN_CRYSTALS, "po": QUEEN_PO, "have_frags": petgear.mats(con, user_id).get("frag:rainha", 0),
             "legend": [{"key": k, "label": petgear.RELICS[k]["label"], "build": petgear.RELICS[k]["build"], "text": petgear.RELICS[k]["text"]}
                        for k in petgear.LEGEND_RELICS],
             "up": up is not None and up["tier"] == 0}
 
 
-def summon_card(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
-    """Chama a Carta Primeira ao lugar onde o seu está: consome as doze relíquias de chefão com todas as estrelas."""
+def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+    """Chama a Rainha das Doze ao lugar onde o seu está: consome as doze relíquias de chefão com todas as estrelas."""
     found = pet._living(con, user.id, now)
     if found is None:
         raise LookupError("Choque um ovo antes.")
     row, state = found
     place = state["place"]
     if place not in bosses():
-        raise pet.Limit("A Carta Primeira desce num lugar de defesa com chefão: vá até um deles pelo mapa.")
+        raise pet.Limit("A Rainha das Doze desce num lugar de defesa com chefão: vá até um deles pelo mapa.")
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
     if state["energy"] < ENERGY:
-        raise pet.Limit(f"{row['name']} está sem energia para chamar a Carta Primeira (pede {ENERGY}).")
-    relics = card_relics(con, user.id)
+        raise pet.Limit(f"{row['name']} está sem energia para chamar a Rainha das Doze (pede {ENERGY}).")
+    relics = queen_relics(con, user.id)
     if len(relics) < len(petgear.SET_BOSS):
-        raise pet.Limit(f"A Carta Primeira pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {len(relics)}.")
+        raise pet.Limit(f"A Rainha das Doze pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {len(relics)}.")
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit("Já tem um chefão chamado aqui: ajude a derrubar antes.")
-    for at in (now, now + CARD_STAY / 2, now + CARD_STAY):
+    for at in (now, now + QUEEN_STAY / 2, now + QUEEN_STAY):
         ev = petdefense.boss_at(at)
         if ev is not None and ev["place"] == place:
-            raise pet.Limit(f"O chefão de evento vem {petdefense.IN[place]} nestas horas: chame a Carta Primeira em outro lugar ou depois.")
-    hp = card_hp()
+            raise pet.Limit(f"O chefão de evento vem {petdefense.IN[place]} nestas horas: chame a Rainha das Doze em outro lugar ou depois.")
+    hp = queen_hp()
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
     state["energy"] = pet._clamp(state["energy"] - ENERGY)
-    text = (f"{row['name']} pôs as doze relíquias no portal das Ruínas, e a Carta Primeira acordou! Ela desce {petdefense.IN[place]} por três "
-            f"horas e troca de forma a cada 20 minutos, imune ao elemento de cada uma: quem estiver lá bate junto.")
+    text = (f"{row['name']} devolveu as doze relíquias, e a Rainha das Doze acordou! Ela desce {petdefense.IN[place]} por três "
+            f"horas, em três formas: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. "
+            f"Quem estiver lá bate junto.")
     with con:
         con.executemany("DELETE FROM pet_gear WHERE id = ?", [(r["id"],) for r in relics])
-        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
-                    (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + CARD_STAY), user.id, now, now + CARD_STAY))
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)",
+                    (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + QUEEN_STAY), user.id, now, now + QUEEN_STAY, now))
         con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))
         pet._event(con, row, "boss", text, now)
         pet._save(con, row, state, now)
-    return {"text": text, "hp": hp, "ends_at": petdefense._iso(now + CARD_STAY), "place": place}
+    return {"text": text, "hp": hp, "ends_at": petdefense._iso(now + QUEEN_STAY), "place": place}
 
 
-def settle_card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, share: float, now: float) -> None:
-    """A Carta Primeira caiu: o prêmio de quem a chamou (dentro da transação de quem paga, `collect_boss`)."""
+def queen_relic(con: sqlite3.Connection, user_id: int, rng: random.Random, now: float) -> str:
+    """Uma das três relíquias lendárias, sorteada; a que a conta já tem vira fragmentos dela."""
+    key = rng.choice(petgear.LEGEND_RELICS)
+    if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = ? AND effect = ?", (user_id, petgear.RELIC, key)).fetchone():
+        petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)
+        return f"a {petgear.RELICS[key]['label']} de novo (virou {QUEEN_FRAGS} fragmentos)"
+    con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, refine)"
+                " VALUES (?, ?, 0, 'lendario', ?, NULL, ?, ?, 'rainha', ?, 1)",
+                (user_id, petgear.RELIC, QUEEN_LEVEL, zlib.crc32(key.encode()), petgear._iso(now), key))
+    return f"a relíquia lendária {petgear.RELICS[key]['label']}"
+
+
+def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, share: float, now: float) -> None:
+    """A Rainha das Doze caiu: o prêmio de quem a chamou (dentro da transação de quem paga, `collect_boss`)."""
     user_id = row["user_id"]
-    rng = random.Random(zlib.crc32(f"carta:{user_id}:{now}".encode()))
+    rng = random.Random(zlib.crc32(f"rainha:{user_id}:{now}".encode()))
     got: list[str] = []
     item = petgear.make(rng, petgear.cap(pet.level_of(state["xp"]), now) or 1, 1, None, None, None)
     item.pop("effect", None)
     item["rarity"] = "lendario"
     item = petgear.uniquify(item)
-    if petgear.add(con, user_id, item, "carta", now):
+    if petgear.add(con, user_id, item, "rainha", now):
         got.append(f"{petgear.name(item)} (lendário)")
     else:
         got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
-    if rng.random() < CARD_RELIC:
-        key = rng.choice(petgear.LEGEND_RELICS)
-        if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = ? AND effect = ?", (user_id, petgear.RELIC, key)).fetchone():
-            petgear.give(con, user_id, "frag:carta", CARD_FRAGS)
-            got.append(f"a {petgear.RELICS[key]['label']} de novo (virou {CARD_FRAGS} fragmentos)")
-        else:
-            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, refine)"
-                        " VALUES (?, ?, 0, 'lendario', ?, NULL, ?, ?, 'carta', ?, 1)",
-                        (user_id, petgear.RELIC, CARD_LEVEL, zlib.crc32(key.encode()), petgear._iso(now), key))
-            got.append(f"a relíquia lendária {petgear.RELICS[key]['label']}")
-    petgear.give(con, user_id, "frag:carta", CARD_FRAGS)
-    got.append(f"{CARD_FRAGS} fragmentos da Carta Primeira")
-    petgear.give(con, user_id, "cristal", CARD_CRYSTALS, "carta")
-    got.append(f"{CARD_CRYSTALS} cristais de memória")
-    petgear.give(con, user_id, "po", CARD_PO, "carta")
+    if rng.random() < QUEEN_RELIC:
+        got.append(queen_relic(con, user_id, rng, now))
+    petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)
+    got.append(f"{QUEEN_FRAGS} fragmentos da Rainha das Doze")
+    petgear.give(con, user_id, "cristal", QUEEN_CRYSTALS, "rainha")
+    got.append(f"{QUEEN_CRYSTALS} cristais de memória")
+    petgear.give(con, user_id, "po", QUEEN_PO, "rainha")
     petgear.give(con, user_id, "pedra", 1)
-    got += [f"{CARD_PO} de pó de forja", "uma pedra de proteção"]
-    seed = zlib.crc32(f"ovo-carta:{user_id}:{now}".encode())
+    got += [f"{QUEEN_PO} de pó de forja", "uma pedra de proteção"]
+    seed = zlib.crc32(f"ovo-rainha:{user_id}:{now}".encode())
     egg = pet.derive(con, user_id, None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity="lendario",
-                     origin_label="de um ovo da Carta Primeira")
+                     origin_label="de um ovo da Rainha das Doze")
     got.append(f"um ovo lendário ({egg['name']}, na reserva)")
-    pet._event(con, row, "boss", f"A Carta Primeira caiu {petdefense.IN[place]}! {row['name']} fez {round(share * 100)}% do dano e ganhou "
+    pet._event(con, row, "boss", f"A Rainha das Doze caiu {petdefense.IN[place]}! {row['name']} fez {round(share * 100)}% do dano e ganhou "
                f"{pet._names(got)}.", now)
 
 
@@ -394,7 +400,7 @@ def star(con: sqlite3.Connection, user_id: int, item_id: int) -> str:
         raise ValueError("Essa relíquia já tem todas as estrelas.")
     cost = star_cost(stars)
     if not petgear.take(con, user_id, petgear.relic_frag(item["effect"]), cost):
-        raise ValueError(f"Faltam fragmentos: a próxima estrela pede {cost} {'da Carta Primeira' if petgear.RELICS[item['effect']].get('legend') else 'do chefão dela'}.")
+        raise ValueError(f"Faltam fragmentos: a próxima estrela pede {cost} {'da Rainha das Doze' if petgear.RELICS[item['effect']].get('legend') else 'do chefão dela'}.")
     con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (stars + 1, item_id))
     return f"{petgear.RELICS[item['effect']]['label']} subiu para {stars + 1} estrelas."
 

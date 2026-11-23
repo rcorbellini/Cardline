@@ -103,21 +103,21 @@ RELICS = {
     "grifo": {"label": "Pluma do Grifo", "build": "arcano", "text": "O poder estoura 25% mais longe e 10% mais forte.", "mod": {"radius": 1.25, "splash": 1.1}},
     "devoradorrei": {"label": "Boca do Devorador", "build": "arcano", "text": "Cura 8% do dano que faz.", "mod": {"lifesteal": .08}},
     "golem": {"label": "Núcleo do Golem", "build": "tanque", "text": "Segura 10% do dano e devolve 12% a quem bateu.", "mod": {"guard": .1, "thorns": .12}},
-    # as relíquias lendárias (23/11/2026, ideia do dono): as três partes da Carta Primeira (`petlair.summon_card`), uma por
+    # as relíquias lendárias (23/11/2026, ideia do dono): as três partes da Rainha das Doze (`petlair.summon_queen`), uma por
     # estilo, que só caem dela. Juntam os efeitos de duas relíquias do mesmo estilo (na 5ª estrela, um pouco acima das duas
     # de chefão); sobem de estrela com os fragmentos dela (`frag`), não com os de um chefão
-    "moldura": {"label": "Moldura da Carta Primeira", "build": "tanque", "frag": "carta", "legend": True,
+    "escama": {"label": "Escama da Rainha das Doze", "build": "tanque", "frag": "rainha", "legend": True,
                 "text": "25% mais vida, segura 8% do dano e devolve 10% a quem bateu.", "mod": {"hp": 1.25, "guard": .08, "thorns": .1}},
-    "janela": {"label": "Janela da Carta Primeira", "build": "golpe", "frag": "carta", "legend": True,
+    "garra": {"label": "Garra da Rainha das Doze", "build": "golpe", "frag": "rainha", "legend": True,
                "text": "Oito pontos a mais de crítico, o crítico bate 30% mais e o golpe sangra 15%.", "mod": {"crit": .08, "critdmg": .3, "bleed": .15}},
-    "caixa": {"label": "Caixa de texto da Carta Primeira", "build": "arcano", "frag": "carta", "legend": True,
+    "olho": {"label": "Olho da Rainha das Doze", "build": "arcano", "frag": "rainha", "legend": True,
               "text": "O poder estoura 30% mais longe e 15% mais forte, e cura 5% do dano feito.", "mod": {"radius": 1.3, "splash": 1.15, "lifesteal": .05}},
 }
 LEGEND_RELICS = tuple(k for k, r in RELICS.items() if r.get("legend"))
 
 
 def relic_frag(effect: str) -> str:
-    """Os fragmentos que sobem a relíquia: os do chefão dela, ou os da Carta Primeira nas lendárias."""
+    """Os fragmentos que sobem a relíquia: os do chefão dela, ou os da Rainha das Doze nas lendárias."""
     return f"frag:{RELICS.get(effect, {}).get('frag', effect)}"
 RELIC_COLORS = ["#3a1a52", "#9a58d6", "#f2c14e", "#fff1a6"]
 # os conjuntos (16/11/2026): o item que cai na defesa ou no covil de um lugar é do conjunto dele; 2, 4 e 6 peças vestidas do

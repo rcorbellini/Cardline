@@ -4464,10 +4464,11 @@ def test_the_economy_log_migrates(settings):
     assert con.execute("SELECT COUNT(*) FROM pet_flow").fetchone()[0] == 0
 
 
-def test_the_twelve_relics_wake_the_first_card_that_changes_form_and_pays_the_legend(settings, people, monkeypatch):
-    """A Carta Primeira (23/11/2026, ideia do dono): as doze relíquias de chefão com todas as estrelas a chamam, e somem. Ela é
-    o chefão chamado, por três horas; a cada 20 minutos veste um chefão e fica imune ao elemento dele. Quem chamou leva o
-    lendário, a chance da relíquia lendária, os fragmentos dela, os cristais e o ovo lendário; quem ajudou, os fragmentos."""
+def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(settings, people, monkeypatch):
+    """A Rainha das Doze (23/11/2026, ideia do dono): as doze relíquias de chefão com todas as estrelas a chamam, e somem. Ela é
+    o chefão chamado, por três horas, em três formas pela vida; nos primeiros 20 minutos de cada forma é imune ao elemento
+    dela. Quem chamou leva o lendário, a chance da relíquia lendária, os fragmentos dela, os cristais e o ovo lendário; quem
+    ajudou, os fragmentos e uma chance menor da relíquia."""
     from cardline import petlair
     con, boss, friend, _ = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
@@ -4481,23 +4482,28 @@ def test_the_twelve_relics_wake_the_first_card_that_changes_form_and_pays_the_le
             con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, ?, ?, 'covil', ?, 5)",
                         (boss.id, k, pet._iso(T0), key))
     with pytest.raises(pet.Limit, match="você tem 11"):  # falta uma
-        petlair.summon_card(con, boss, T0 + 10)
+        petlair.summon_queen(con, boss, T0 + 10)
     with con:
         con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, 99, ?, 'covil', ?, 4)",
                     (boss.id, pet._iso(T0), keys[-1]))
     with pytest.raises(pet.Limit, match="você tem 11"):  # com quatro estrelas não conta
-        petlair.summon_card(con, boss, T0 + 10)
+        petlair.summon_queen(con, boss, T0 + 10)
     with con:
         con.execute("UPDATE pet_gear SET refine = 5 WHERE user_id = ?", (boss.id,))
-    assert petlair.view(con, boss.id, "vulcao", T0 + 15)["card"]["ready"] == 12
-    petlair.summon_card(con, boss, T0 + 20)
+    assert petlair.view(con, boss.id, "vulcao", T0 + 15)["queen"]["ready"] == 12
+    petlair.summon_queen(con, boss, T0 + 20)
     assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()[0] == 0  # as doze somem
-    # a forma muda de 20 em 20 minutos, e com ela o elemento a que ela é imune
-    first, later = petdefense.called_at(con, "vulcao", T0 + 30), petdefense.called_at(con, "vulcao", T0 + 20 + petdefense.CARD_PHASE + 5)
-    assert first["card"] and first["immune"] == first["element"] and first["immune"] != later["immune"]
-    assert petdefense.event_for(con, "vulcao", T0 + 30)["immune"] == first["immune"]
+    # os primeiros 20 minutos da forma são imunes ao elemento dela; depois, a mesma forma sem a imunidade
+    first, later = petdefense.called_at(con, "vulcao", T0 + 30), petdefense.called_at(con, "vulcao", T0 + 20 + petdefense.QUEEN_IMMUNE + 5)
+    assert first["queen"] and first["immune"] == first["element"] and later["as"] == first["as"] and later["immune"] is None
+    ev = petdefense.event_for(con, "vulcao", T0 + 30)
+    assert ev["immune"] == first["immune"] and ev["revide"]
+    # o revide: quem mais bate fica dez segundos fora
+    f1 = petdefense.fighter(row_of(con, pid), state_of(con, pid), [], T0 + 30, True, "vulcao", "pvm")
+    rd = petdefense.simulate("vulcao", 1, [f1], record=True, event=ev, siege=True)
+    assert any(fx[2] == "stun" and fx[1] - fx[0] >= petdefense.QUEEN_DOWN - .1 for fx in rd["post_fx"])
     shown = petdefense.boss_view(con, T0 + 30, boss.id, place="vulcao")
-    assert shown["label"] == "Carta Primeira" and shown["card"]["as"] == first["as"] and shown["called"]["mine"]
+    assert shown["label"] == "Rainha das Doze" and shown["queen"]["as"] == first["as"] and shown["called"]["mine"]
     # o combo com o elemento dela não pega; o de outro elemento, sim
     el = first["immune"]
     other = next(e for e in pet.WHEEL if e != el and pet.edge(e, el) <= 0)
@@ -4505,26 +4511,45 @@ def test_the_twelve_relics_wake_the_first_card_that_changes_form_and_pays_the_le
     with con:
         petdefense._boss_hit(con, row_of(con, pid), "vulcao", 1e9, 1, T0 + 40, {f"{el}+{el}": 1e9})
     assert petdefense.boss_life(con, first)["hp"] == hp0
+    # um terço da vida a menos: a fase seguinte, com outra forma e a imunidade de novo por 20 minutos
     with con:
-        petdefense._boss_hit(con, row_of(con, fid), "vulcao", 1.0, 1, T0 + 50, {f"{other}+{other}": 1e100})
-        petdefense._boss_hit(con, row_of(con, pid), "vulcao", 1.0, 1, T0 + 60, {f"{other}+{other}": 1e110})
+        petdefense._boss_hit(con, row_of(con, fid), "vulcao", 1.0, 1, T0 + 2000, {f"{other}+{other}": hp0 * .4})
+    second = petdefense.called_at(con, "vulcao", T0 + 2010)
+    assert second["queen_phase"] == 2 and second["as"] != first["as"] and second["immune"] == second["form_element"]
+    assert petdefense.called_at(con, "vulcao", T0 + 2000 + petdefense.QUEEN_IMMUNE + 5)["immune"] is None
+    hit_el = next(e for e in pet.WHEEL if e != second["form_element"] and pet.edge(e, second["form_element"]) <= 0)
+    monkeypatch.setattr(petlair, "QUEEN_RELIC", 1.0)
+    monkeypatch.setattr(petlair, "QUEEN_HELP_RELIC", 1.0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, pid), "vulcao", 1.0, 1, T0 + 2020, {f"{hit_el}+{hit_el}": 1e110})
     assert petdefense.boss_life(con, first)["done"] is not None
-    monkeypatch.setattr(petlair, "CARD_RELIC", 1.0)
-    later_at = T0 + 60 + petdefense.BOSS_SETTLE + 10
+    later_at = T0 + 2020 + petdefense.BOSS_SETTLE + 10
     pet.view(con, boss.id, boss, now=later_at)
     pet.view(con, friend.id, friend, now=later_at)
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
     assert relic["effect"] in petgear.LEGEND_RELICS
     mats = petgear.mats(con, boss.id)
-    assert mats["frag:carta"] == petlair.CARD_FRAGS and mats["cristal"] >= petlair.CARD_CRYSTALS
-    assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind != 'reliquia' AND rarity = 'lendario' AND source = 'carta'", (boss.id,)).fetchone()
+    assert mats["frag:rainha"] == petlair.QUEEN_FRAGS and mats["cristal"] >= petlair.QUEEN_CRYSTALS
+    assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind != 'reliquia' AND rarity = 'lendario' AND source = 'rainha'", (boss.id,)).fetchone()
     egg = con.execute("SELECT state FROM pets WHERE user_id = ? AND stash IS NOT NULL", (boss.id,)).fetchone()
     assert json.loads(egg["state"])["rarity"] == "lendario"  # o ovo dela é sempre lendário
-    assert 0 < petgear.mats(con, friend.id).get("frag:carta", 0) < petlair.CARD_FRAGS  # quem ajudou: os fragmentos dela, pela parte
-    # a lendária sobe de estrela com os fragmentos da Carta Primeira
+    assert 0 < petgear.mats(con, friend.id).get("frag:rainha", 0) <= petlair.QUEEN_FRAGS  # quem ajudou: os fragmentos dela, pela parte
+    assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone()  # e a chance da relíquia
+    # a lendária sobe de estrela com os fragmentos da Rainha das Doze
     with con:
-        petgear.give(con, boss.id, "frag:carta", petgear.STAR_FRAG)
+        petgear.give(con, boss.id, "frag:rainha", petgear.STAR_FRAG)
     assert "2 estrelas" in petlair.star(con, boss.id, relic["id"])
+
+
+def test_the_queen_phases_migrate(settings):
+    con = db.connect(settings.db_path)
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN phase_n")
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN phase_at")
+    con.execute("PRAGMA user_version = 63")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert {"phase_n", "phase_at"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")}
 
 
 def test_the_lair_call_migrates_and_keeps_the_level_each_account_had_won(settings, people):

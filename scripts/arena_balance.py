@@ -196,9 +196,9 @@ def main() -> None:
             print(line("itens 90 lendários contra 90 raros", battery(pool, [{"gear": (90, "lendario")}, {"gear": (90, "raro")}], n)))
             print(line("nível 30 + itens 90 contra nível 45", battery(pool, [{"gear": (90, "raro")}, {"level": 45}], n)))
         if want("reliquia"):
-            print("== as relíquias (nível 60, o arquétipo de cada uma, itens 280 épicos): a lendária da Carta Primeira contra a melhor de chefão do estilo")
-            for build, legend, best in (("tanque", "moldura", "golem"), ("tanque", "moldura", "mamute"), ("golpe", "janela", "sombra"),
-                                        ("golpe", "janela", "escorpiao"), ("arcano", "caixa", "grifo"), ("arcano", "caixa", "devoradorrei")):
+            print("== as relíquias (nível 60, o arquétipo de cada uma, itens 280 épicos): a lendária da Rainha das Doze contra a melhor de chefão do estilo")
+            for build, legend, best in (("tanque", "escama", "golem"), ("tanque", "escama", "mamute"), ("golpe", "garra", "sombra"),
+                                        ("golpe", "garra", "escorpiao"), ("arcano", "olho", "grifo"), ("arcano", "olho", "devoradorrei")):
                 base = dict(level=60, gear=(280, "epico"), **BUILD_KITS[build])
                 for stars in (1, 5):
                     r = battery(pool, [dict(base, relic=(legend, stars)), dict(base, relic=(best, 5))], n)

@@ -2092,15 +2092,19 @@ bilhões) não diziam nada.
   dano. O pó e os fragmentos param de crescer no X. A mecânica da semana vale nos dois jeitos do chefão. Os graus vencidos
   foram convertidos pelo nível (o X de antes, o 650, virou o II), e a semana recomeçou. Medido (sozinho, sem a mecânica):
   a beira do #12 é o XLVI, a do #105 o X, a do #72 o XII e a do #90 o I, cada uma de 3 a 18 rodadas.
-  **A Carta Primeira (23/11/2026, ideia do dono):** o chefão das doze relíquias. Pede as doze relíquias de chefão com todas
-  as estrelas, consumidas inteiras, e desce no lugar de quem chamou como o chefão chamado, por três horas; a cada 20 minutos
-  veste a forma de um chefão (o ataque, o elemento e a fraqueza dele) e fica imune ao elemento dela (a ideia do dono). A vida
+  **A Rainha das Doze (23/11/2026, ideia do dono):** o chefão das doze relíquias. Pede as doze relíquias de chefão com todas
+  as estrelas, consumidas inteiras, e desce no lugar de quem chamou como o chefão chamado, por três horas. A regra das fases
+  (o dono, 23/11): três fases pela vida, de terço em terço; em cada uma ela veste a forma de um chefão (o ataque, o elemento e
+  a fraqueza dele) e, nos primeiros 20 minutos da fase, é imune ao elemento da forma; depois, fica sem imunidade até perder
+  mais um terço. Ela revida: derruba quem mais bate nela, que fica 10 segundos fora. A vida
   é a de 270 rodadas de um bichinho com tudo no teto, lendário e o conjunto fechado (o #12 assim): um desses sozinho tira 32%
   em três horas; dois de elementos diferentes, 150%; o mais forte de hoje, nada. O prêmio (o dono): um lendário no teto,
-  50% de uma das três relíquias lendárias que só caem dela (a Moldura, tanque; a Janela, golpe; a Caixa de texto, arcano:
+  10% de uma das três relíquias lendárias que só caem dela (5% para cada um que ajudou, o dono) (a Escama, tanque; a Garra, golpe; o Olho, arcano:
   cada uma junta os efeitos de duas de chefão do mesmo estilo), 750 fragmentos dela (a 5ª estrela pede 3.000), 10 cristais,
-  200 de pó, a pedra e o ovo lendário garantido. O nome e a lore (`docs/bichinho-lore/chefoes/carta-primeira.md`) são a
-  proposta desta sessão e esperam o dono; o desenho próprio espera o `bichinho-arte` (por ora ela usa o desenho de cada forma).
+  200 de pó, a pedra e o ovo lendário garantido. O nome, Rainha das Doze, é do dono (o primeiro,
+  "Carta Primeira", foi recusado: "ele é tipo uma quimera com partes de vários chefões"): a mãe dos doze chefões, com uma
+  cabeça de cada um, e as relíquias são os pedaços dela (`docs/bichinho-lore/chefoes/rainha-das-doze.md`). A arte única de
+  cada forma é do `bichinho-arte`; até ela chegar, cada fase usa o desenho do chefão da forma.
 - **Etapa 6, conjuntos por lugar — feita (17/11/2026).** O item que cai na defesa ou no covil de um lugar é do conjunto
   dele (pela origem gravada, então vale também para os itens de antes): duas, quatro e seis peças vestidas do mesmo lugar
   dão bônus somados, no estilo do lugar (`petgear.SETS`): tanque na Praia, no Bosque, na Pedreira, no Forte e na Geleira;

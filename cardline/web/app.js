@@ -9269,7 +9269,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
         ${worn.has(i.id) ? '<small class="petworn">vestido</small>' : holder(i.id) ? `<small class="petworn">com ${esc(holder(i.id).name)}</small>` : ''}
         ${open === i.id && i.kind === 'reliquia' ? `<div class="petchestmore"><p class="petforge"><b>${'★'.repeat(i.stars)}${'☆'.repeat(i.stars_max - i.stars)}</b>
-            <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos ${i.frag === 'frag:carta' ? 'da Carta Primeira' : 'do chefão dela'} (tem ${nint(data.mats[i.frag || `frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
+            <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos ${i.frag === 'frag:rainha' ? 'da Rainha das Doze' : 'do chefão dela'} (tem ${nint(data.mats[i.frag || `frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
           ${i.stars < i.stars_max ? `<button type="button" class="btn ghost small" data-gear="estrela" data-id="${i.id}"${(data.mats[i.frag || `frag:${i.relic}`] || 0) < i.star_cost ? ' disabled' : ''}>Subir uma estrela</button>` : ''}</div>`
         : open === i.id ? `<div class="petchestmore">${i.next ? `<p class="petforge"><b>Refinar para o +${nint(i.next.to)}</b>
             <span>${Math.round(i.next.chance * 100)}% de chance · ${nint(i.next.po)} de pó · ${plural(i.next.coins, 'moeda', 'moedas')} · ${esc(PET_RISK[i.next.risk])}</span></p>
@@ -10125,33 +10125,33 @@ async function petLairFight(tier, btn) {
   if (typeof loadDefense === 'function') loadDefense();  // ele chega no campo: a rodada de agora já é contra ele
   renderPet();
 }
-async function petCardCall(btn) {  // a Carta Primeira: as doze relíquias no portal (consome todas)
-  if (!confirm('As doze relíquias de chefão com todas as estrelas vão para o portal e somem. A Carta Primeira desce aqui por três horas. Chamar?')) return;
+async function petQueenCall(btn) {  // a Rainha das Doze: as doze relíquias devolvidas a acordam (consome todas)
+  if (!confirm('As doze relíquias de chefão com todas as estrelas voltam para ela e somem. A Rainha das Doze vem aqui por três horas. Chamar?')) return;
   btn.disabled = true;
   try {
-    const r = await api('/api/pet/lair/carta', json({}));
+    const r = await api('/api/pet/lair/rainha', json({}));
     S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
   if (typeof loadDefense === 'function') loadDefense();
   renderPet();
 }
-// a Carta Primeira de relance: as relíquias prontas, o que ela dá e o botão (só com as doze)
+// a Rainha das Doze de relance: as relíquias prontas, o que ela dá e o botão (só com as doze)
 const PET_OF_BOSS = label => esc(`d${/^(Ave|Sombra)/.test(label) ? 'a' : 'o'} ${label}`);  // "do Dragão de Brasa", "da Sombra Faminta"
-function petCardHtml(p, L) {
-  const K = L.card;
+function petQueenHtml(p, L) {
+  const K = L.queen;
   if (!K) return '';
   const ico = name => petIcon(name, PET_ICONS[name]);
   const ok = K.ready >= K.need && !K.up && !p.asleep && !p.trip && L.bosses.some(b => b.here);
   const legend = K.legend.map(x => `<li><span class="petoptname"><b>${esc(x.label)}</b><small>${esc(PET_BUILDS[x.build] || x.build)} · ${esc(x.text)}</small></span></li>`).join('');
-  return `<details class="petmore"><summary>A Carta Primeira · ${nint(K.ready)}/${nint(K.need)} relíquias</summary>
-    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, postas no portal das Ruínas acordam a carta de pedra mais antiga do vale. Ela desce no lugar onde o seu está por três horas e, a cada 20 minutos, veste a forma de um chefão e fica imune ao elemento dele: o time precisa de mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado. O ovo que ela deixa é sempre lendário.</p>
-    <span class="petstatbar petcardbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
+  return `<details class="petmore"><summary>A Rainha das Doze · ${nint(K.ready)}/${nint(K.need)} relíquias</summary>
+    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, devolvidas acordam a Rainha das Doze: a mãe dos chefões, uma quimera com uma cabeça de cada filho. Ela vem ao lugar onde o seu está por três horas, com uma cabeça de cada vez na frente: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. Ela revida, derrubando por 10 segundos quem mais bate. O time precisa de mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado. O ovo que ela deixa é sempre lendário, e quem ajudou também tem uma chance pequena da relíquia lendária.</p>
+    <span class="petstatbar petqueenbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
     <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
       .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
     <ul class="petshoplist">${legend}</ul>
-    <p class="kvnote">Fragmentos da Carta Primeira: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha.</p>
-    <div class="actions"><button type="button" class="btn small" data-pet-card${ok ? '' : ' disabled'}>${K.up ? 'Ela está no campo' : 'Chamar a Carta Primeira'}</button></div></details>`;
+    <p class="kvnote">Fragmentos da Rainha das Doze: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha.</p>
+    <div class="actions"><button type="button" class="btn small" data-pet-queen${ok ? '' : ' disabled'}>${K.up ? 'Ela está no campo' : 'Chamar a Rainha das Doze'}</button></div></details>`;
 }
 const PET_AFFIX_ICONS = { blindado: () => PET_SKILL_ICONS.casca, espelho: () => PET_ICONS.espelho, furioso: () => PET_SKILL_ICONS.furia,
   curandeiro: () => PET_ICONS.curandeiro, imune: () => PET_ICONS.imune };
@@ -10216,7 +10216,7 @@ function petLairHtml(p) {
   return `<section class="panel tradegroup petpane petlair"><div class="blockhead"><h3>Covil${here ? ` ${esc(PET_OF[here.place] || '')}` : ''}</h3></div>
     ${lead}${affs}${lair}
     <details class="petmore"><summary>Todos os covis</summary><ul class="petshoplist petlairlist">${list}</ul></details>
-    ${petCardHtml(p, L)}
+    ${petQueenHtml(p, L)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau, e a semana é da conta, não do bichinho: se outro já venceu, o novo só ganha fragmentos; depois, até segunda, só fragmentos. Quem ajudou ganha fragmentos pela parte do dano. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três; do X em diante, o pó e os fragmentos param de crescer.</p></details></section>`;
 }
@@ -10230,10 +10230,10 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   const share = d => { const k = Math.min(1, d / Math.max(1, e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% do dano` : 'menos de 0,1% do dano'; };
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(nint(Math.round(x.dmg)))} de dano">${share(x.dmg)}</span></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${e.card ? 'Covil' : e.called ? `Covil, grau ${e.called.roman}` : 'Evento'}: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${e.queen ? 'Covil' : e.called ? `Covil, grau ${e.called.roman}` : 'Evento'}: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
     <div class="petevent">${petMonImg(e.key || 'reigosma', e.element)}<p class="kvnote petcommon">${e.down ? `${fem ? 'A' : 'O'} ${esc(e.label)} caiu ${esc(e.where)}! ${wait ? `O prêmio de quem bateu chega às ${clock(e.prize_at)}, quando o dano de todo mundo estiver contado.` : 'O prêmio chega para quem bateu.'}`
       : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, ${e.called ? (e.called.mine ? 'chamado por você no covil' : 'chamado no covil por outra pessoa') : 'para todo mundo'}. Lá, as levas param e o time bate ${fem ? 'nela' : 'nele'}: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
-    ${e.card && !e.down ? `<p class="kvnote">Agora na forma ${PET_OF_BOSS(e.card.as)}: imune ${e.card.immune === 'Raio' ? 'ao' : 'à'} ${esc(e.card.immune)} até as ${clock(e.card.until)}. Depois, troca de forma e de elemento.</p>` : ''}
+    ${e.queen && !e.down ? `<p class="kvnote">Fase ${e.queen.phase} de 3, com a cabeça ${PET_OF_BOSS(e.queen.as)} na frente: ${e.queen.immune ? `imune ${e.queen.immune === 'Raio' ? 'ao' : 'à'} ${esc(e.queen.immune)} até as ${clock(e.queen.until)}` : 'sem imunidade agora'}. A cada terço da vida outra cabeça toma a frente, e ela fica imune ao elemento novo por 20 minutos. Ela revida: derruba quem mais bate nela, que fica 10 segundos fora.</p>` : ''}
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${e.down ? '' : `<ul class="petmaplines">
       <li>${esc(['', fem ? 'Inteira.' : 'Inteiro.', `${fem ? 'Furiosa' : 'Furioso'}: ataca mais vezes.`, `${fem ? 'Ferida' : 'Ferido'}: os combos machucam 25% mais.`][e.phase || 1])}</li>
@@ -14031,8 +14031,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (affBtn) { const i = +affBtn.dataset.petAff; PET.lairAff = PET.lairAff === i ? null : i; renderPet(); return; }
   const lairBtn = hit('[data-pet-lair]');
   if (lairBtn) { petLairFight(+lairBtn.dataset.petLair, lairBtn); return; }
-  const cardBtn = hit('[data-pet-card]');
-  if (cardBtn) { petCardCall(cardBtn); return; }
+  const queenBtn = hit('[data-pet-queen]');
+  if (queenBtn) { petQueenCall(queenBtn); return; }
   if (luta) { openFight(+luta.dataset.petLuta); return; }
   if (hit('[data-pet-all]')) { PET.all = !PET.all; renderPet(); return; }
   if (hit('[data-pet-rename]')) { petRename(); return; }
