@@ -138,3 +138,4 @@ entra em `docs/decisoes.md` com a data, citando "a sugestão #N da caixa".
 | 7 | "Chefes na expedição que ele precisa solar; as etapas finais com os melhores bônus" | Vamos fazer (23/11/2026): o guardião nas Ruínas e na Ilha | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
 | 8 | "Mais de uma expedição por vez; a de 2 h e a de 4 h trazendo moedas e pó" | Vamos fazer (23/11/2026): uma vaga por destino e o pó nas Ruínas | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
 | 16 | "Troquei de personagem e vi coisas quebradas: o poder cedo, sem a comida e o dinheiro da conta, e o covil sem experiência" | Vamos fazer (23/11/2026): o bolso é da conta (no ar); o poder cedo segue a medir | [`16-bichinho-novo.md`](16-bichinho-novo.md) |
+| 9 | "Cada relíquia ter a sua identidade visual própria, e contar como um elemento do set dele" | Em triagem (23/11/2026): a arte está feita (12 ícones, um por chefão); contar no conjunto é mecânica e vai ao `bichinho-design` | |

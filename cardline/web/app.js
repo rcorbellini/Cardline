@@ -1342,17 +1342,53 @@ const PET_GEAR_ART = {
     (c, k) => { petPx(c, G_O, 2, 0, 7, 10); petPx(c, k[1], 3, 0, 5, 9); for (const y of [1, 4]) petPx(c, k[2], 3, y, 5, 1); petPx(c, G_O, 2, 7, 10, 5); petPx(c, k[1], 3, 8, 8, 2); petPx(c, k[0], 3, 10, 8, 1); petPx(c, k[3], 5, 2, 2, 1); },
   ],
 };
+// as relíquias (23/11/2026, sugestão #9 da caixa): cada uma é o objeto que o chefão deixa no chão (a queda dele), 12×12,
+// com a paleta dele: [escura, cor, clara, brilho]. Letras: o contorno, d escura, b cor, l clara, s brilho, w branco
+const PET_RELIC_ART = {
+  reigosma: { pal: ['#1f6b4f', '#4fcf8f', '#a8f5cc', '#e8fff2'], rows: [
+    '............', '....oooo....', '...olllbo...', '..olwlbbbo..', '..olbbbbbo..', '.olbbsbbbdo.', '.obbbssbbdo.', '.obbbbbbddo.', '.oddbbbdddo.', '..oddddddo..', '...oooooo...', '............'] },
+  dragao: { pal: ['#7a1f12', '#e0551f', '#ffb347', '#fff1a6'], rows: [
+    '............', '...oo..oo...', '..odboodbo..', '.odlbbbbbdo.', '.odlwbbbsdo.', '.odbbssbbdo.', '..odbssbddo.', '...odbbddo..', '....odbdo...', '.....odo....', '......o.....', '............'] },
+  kraken: { pal: ['#3b2a6e', '#6a4fc2', '#a894ff', '#ffd6e8'], rows: [
+    '............', '.......ooo..', '......olllo.', '.....olbbbdo', '.....obbooo.', '....olbbo...', '...olbbso...', '...obbbo....', '..olbbso....', '..obbbdo....', '..olbbdo....', '...oooo.....'] },
+  ent: { pal: ['#4a2f1a', '#8a5a2f', '#c28a4a', '#7ad04a'], rows: [
+    '............', '.....ooo....', '....olssoo..', '....osssslo.', '.....osso...', '.....oblo...', '....oblbbo..', '...oblbbbdo.', '..oblbbdobdo', '.oblbddo.odo', '.obdo..o..o.', '.od.........'] },
+  avetrovao: { pal: ['#a8741a', '#f2c14e', '#fff1a6', '#5ab4ff'], rows: [
+    '.........ooo', '........olbo', '.......olbdo', '......olbbdo', '.....olsbdo.', '....olbsbdo.', '...olbbsdo..', '..olbbsdo...', '.olbbddo....', 'oddbdo......', 'oso.........', '............'] },
+  sombra: { pal: ['#3a2a5e', '#7a5cc0', '#c4aaf5', '#ffffff'], rows: [
+    '...oooooo...', '..olllllbo..', '.olllbbbbbo.', '.olbbbbbbdo.', '.olbbsbbbdo.', '..obbbbbddo.', '..obbbbbdo..', '.olbbbbbddo.', '.obbbbbdddo.', '.obdbbbdbdo.', '.od.obdo.do.', '..o..oo..o..'] },
+  saporei: { pal: ['#a03a5a', '#ef7fa0', '#ffc2d4', '#ffe8ee'], rows: [
+    '............', '....oooo....', '...olllbo...', '..olbbbbbo..', '..obbooobdo.', '..obo...obo.', '..obbo..obo.', '...obbo.obo.', '....obbooodo', '.....obbsbdo', '......obbddo', '.......oooo.'] },
+  mamute: { pal: ['#6a82a8', '#dfe8f0', '#ffffff', '#9fd8ff'], rows: [
+    '.oooooo.....', '.olllbbo....', '.olbsbbbo...', '.oblbbbbbo..', '..obbbbbbdo.', '...obbbbbdo.', '....obbbbdo.', '.....obbbdo.', '......obbdo.', '.......obdo.', '........odo.', '.........oo.'] },
+  escorpiao: { pal: ['#8a4b12', '#d98c2b', '#ffd27a', '#b6f04a'], rows: [
+    '............', '.oooooo.....', '.olllbbbo...', '.olbbbbbbo..', '.oblbbbbbdo.', '..obbbbbddo.', '...obbbbdo..', '....obbbo...', '.....obdo...', '.....obo....', '......oo....', '......s.....'] },
+  grifo: { pal: ['#2a2f7a', '#4f5fd0', '#9fb0ff', '#f2c14e'], rows: [
+    '.......w....', '.......oo...', '......olbo..', '.....olbbo..', '....olbbbdo.', '....obbbbdo.', '...olbbbbdo.', '...obbbbdo..', '..olbbbbdo..', '..obbbbdo...', '...obbdo....', '....oso.....'] },
+  devoradorrei: { pal: ['#8a7f6a', '#d8d0bc', '#f4efe0', '#ff8a3a'], rows: [
+    '............', '............', '.w.ww..ww.w.', '.owowoowowo.', '.olllbbbllo.', '.olbbbbbbdo.', '.olbbsbbbdo.', '..olbbbbddo.', '..ooobbdooo.', '....ooooo...', '............', '............'] },
+  golem: { pal: ['#4a4a58', '#8a8a9a', '#c8c8d6', '#ffb02e'], rows: [
+    '............', '...oooooo...', '..olllbbbo..', '.olbbbbbbdo.', '.olbssssbdo.', '.obbswwsbdo.', '.obbswwsbdo.', '.olbssssddo.', '.obbbbbdddo.', '..obbddddo..', '...oooooo...', '............'] },
+};
+const PET_RELIC_W = { golem: '#fff6c8' };
+function petRelicPaint(c, key) {  // pinta a relíquia da chave no canvas 12×12; false se a chave não tem desenho (cai no genérico)
+  const a = PET_RELIC_ART[key];
+  if (!a) return false;
+  const col = { o: G_O, d: a.pal[0], b: a.pal[1], l: a.pal[2], s: a.pal[3], w: PET_RELIC_W[key] || '#ffffff' };
+  a.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) petPx(c, col[ch], x, y); }));
+  return true;
+}
 const petGearUrls = new Map();
 // a marca do elemento no ícone do único (4×4, no canto de cima): a chama, a onda, a folha, o raio, a lua e a pedra
 const PET_UNIQ_MARK = { brasa: ['.#..', '.##.', '####', '.##.'], mare: ['....', '#..#', '####', '.##.'], folha: ['..##', '.###', '###.', '#...'],
   raio: ['..#.', '.##.', '.##.', '.#..'], sombra: ['.##.', '#...', '#...', '.##.'], rocha: ['.##.', '####', '####', '....'] };
 function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura do bichinho (o único ganha a marca do elemento e a moldura)
   const mark = g.unique ? PET_UNIQ_MARK[g.unique.element] : null;
-  const key = `${g.kind}:${g.shape}:${g.colors.join()}:${g.unique?.element || ''}`;
+  const key = `${g.kind}:${g.shape}:${g.colors.join()}:${g.unique?.element || ''}:${g.relic || ''}`;
   if (!petGearUrls.has(key)) {
     const cv = document.createElement('canvas'), c = cv.getContext('2d');
     cv.width = cv.height = 12;
-    (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(c, g.colors);
+    if (!(g.kind === 'reliquia' && g.relic && petRelicPaint(c, g.relic))) (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(c, g.colors);
     if (mark) mark.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') { petPx(c, g.colors[0], 8 + x - 1, y, 1, 1); petPx(c, g.colors[3], 8 + x, y, 1, 1); } }));
     petGearUrls.set(key, cv.toDataURL());
   }
