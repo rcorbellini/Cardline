@@ -45,7 +45,7 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
-         gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5):
+         gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
     dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida."""
     stats = {s: 14 + level for s in pet.STATS}
@@ -63,6 +63,9 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
         for k, kind in enumerate(petgear.KINDS):
             items.append({"id": seed * 10 + k, "kind": kind, "shape": 0, "rarity": rarity, "level": lvl, "element": None,
                           "seed": rng.randrange(2 ** 31), "pet_id": seed})
+    if relic:  # `relic`: (o efeito, as estrelas), no sétimo lugar
+        items.append({"id": seed * 10 + 9, "kind": petgear.RELIC, "shape": 0, "rarity": "lendario", "level": 650, "element": None,
+                      "seed": seed, "pet_id": seed, "effect": relic[0], "refine": relic[1], "source": "covil"})
     return row, st, items
 
 
@@ -192,6 +195,16 @@ def main() -> None:
                 print(line(f"itens {gear[0]} {gear[1]} contra nada", battery(pool, [{"gear": gear}, {}], n)))
             print(line("itens 90 lendários contra 90 raros", battery(pool, [{"gear": (90, "lendario")}, {"gear": (90, "raro")}], n)))
             print(line("nível 30 + itens 90 contra nível 45", battery(pool, [{"gear": (90, "raro")}, {"level": 45}], n)))
+        if want("reliquia"):
+            print("== as relíquias (nível 60, o arquétipo de cada uma, itens 280 épicos): a lendária da Carta Primeira contra a melhor de chefão do estilo")
+            for build, legend, best in (("tanque", "moldura", "golem"), ("tanque", "moldura", "mamute"), ("golpe", "janela", "sombra"),
+                                        ("golpe", "janela", "escorpiao"), ("arcano", "caixa", "grifo"), ("arcano", "caixa", "devoradorrei")):
+                base = dict(level=60, gear=(280, "epico"), **BUILD_KITS[build])
+                for stars in (1, 5):
+                    r = battery(pool, [dict(base, relic=(legend, stars)), dict(base, relic=(best, 5))], n)
+                    print(line(f"{legend} {stars}★ contra {best} 5★", r))
+                r = battery(pool, [dict(base, relic=(best, 5)), base], n)
+                print(line(f"{best} 5★ contra nenhuma", r))
         if want("build"):
             print("== os arquétipos (nível 60, as mesmas forças; talentos e escolhas de cada um)")
             for name, (x, y) in {"tanque contra golpe": ("tanque", "golpe"), "tanque contra arcano": ("tanque", "arcano"),

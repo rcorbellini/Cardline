@@ -331,3 +331,37 @@ de cada fase (...) No restante pode seguir".
 - **Quem já jogava:** o melhor grau virou o grau novo do mesmo nível (o X de antes virou o II), e a semana recomeçou.
 - **O chefão das doze relíquias** ganhou a ideia do dono: em cada fase (de 20 minutos), ele fica imune ao elemento daquela
   fase, e depois troca. Entra na etapa dele.
+
+## 14. A Carta Primeira: o que entrou (23/11/2026)
+
+O dono: "Pode seguir". A regra, os números e a lore estão em `docs/decisoes.md` e em
+`docs/bichinho-lore/chefoes/carta-primeira.md`. A medida da vida, nas formas e imunidades dela (9 formas de 20 minutos, 12
+rodadas cada), com o #12 levado ao teto (item no nível 2.772, lendário, o conjunto do Vulcão fechado: muro 3.273):
+
+| Time | Quanto da vida em três horas |
+|---|---|
+| O #12 de hoje, sozinho | 0,00% |
+| Um #12 dos sonhos (raio), sozinho | 32% |
+| Dois dos sonhos (raio e brasa) | 150% (cai perto de duas horas) |
+| Três dos sonhos (raio, brasa e maré) | 228% |
+
+Fica para o dono: o nome (a proposta é "Carta Primeira") e o desenho próprio, com o `bichinho-arte` (a moldura de pedra em
+volta da forma e a troca de forma como a carta virando). As relíquias lendárias ficam dentro dos efeitos que as de chefão já
+têm na 5ª estrela (a Moldura junta a Presa do Mamute com o Núcleo do Golem; a Janela, o Véu da Sombra com o Ferrão; a Caixa,
+a Pluma do Grifo com a Boca do Devorador), então a arena não ganha um número novo: ganha a soma de duas no mesmo lugar.
+
+**A bateria da arena** (`scripts/arena_balance.py reliquia --lutas 60`: nível 60, o arquétipo de cada estilo, itens 280
+épicos; quanto a primeira vence):
+
+| Lendária | contra a de chefão na 5ª | com 1★ | com 5★ | a de chefão contra nenhuma |
+|---|---|---|---|---|
+| Moldura (tanque) | Núcleo do Golem | 72% | 85% | 45% (o Núcleo é fraco na arena) |
+| Moldura (tanque) | Presa do Mamute | 28% | 45% | 80% |
+| Janela (golpe) | Véu da Sombra | 55% | 63% | 62% |
+| Janela (golpe) | Ferrão do Escorpião | 48% | 55% | 70% |
+| Caixa (arcano) | Pluma do Grifo | 50% | 63% | 60% |
+| Caixa (arcano) | Boca do Devorador | 53% | 62% | 63% |
+
+Na 5ª estrela, a lendária fica de 5 a 15 pontos acima da melhor de chefão do estilo, dentro da faixa de uma escolha (35 a
+65%). A exceção é contra o Núcleo do Golem, que perde até para nenhuma relíquia na arena (45%): é ele que está fraco, não a
+Moldura. A Presa do Mamute segura a Moldura (45%): a lendária de tanque não domina.

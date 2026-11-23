@@ -1626,6 +1626,13 @@ def create_app(settings: Settings) -> FastAPI:
         result = pet_call(pet_lair_mod.summon, c, viewer().user, body.place, body.tier, time.time())
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
+    @app.post("/api/pet/lair/carta")
+    def pet_lair_card():
+        """Chama a Carta Primeira ao lugar onde o seu está, com as doze relíquias de chefão com todas as estrelas."""
+        c = con()
+        result = pet_call(pet_lair_mod.summon_card, c, viewer().user, time.time())
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
     @app.get("/api/pet/gear")
     def pet_gear():
         """O baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`)."""

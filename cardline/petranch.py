@@ -439,7 +439,7 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
             petgear.give(con, row["user_id"], key, n, "oficio")
         elif key == "frag":
             for _ in range(n):
-                boss = random.Random(f"garimpo:{row['user_id']}:{now}:{_}").choice(sorted(petgear.RELICS))
+                boss = random.Random(f"garimpo:{row['user_id']}:{now}:{_}").choice(sorted(k for k in petgear.RELICS if k not in petgear.LEGEND_RELICS))
                 petgear.give(con, row["user_id"], f"frag:{boss}", 1)
         elif key == "moedas":
             state["coins"] += n

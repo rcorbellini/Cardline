@@ -590,6 +590,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         blocked = None  # o tipo do acerto que o protegido segurou (a página desenha o golpe que voa e bate na bolha)
         if kind != 5 and not through and shielded(m, i):  # o protegido: o golpe não pega (a página mostra o acerto sem dano)
             dmg, kind, blocked = 0.0, 10, kind
+        if m.get("event") and kind != 5 and (event or {}).get("immune") and 0 <= i < len(posts) and posts[i][1]["element"] == event["immune"]:
+            dmg, kind, blocked = 0.0, 10, kind  # a Carta Primeira: imune ao elemento da forma de agora
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
         if lair and 0 <= i < len(posts):
@@ -951,6 +953,24 @@ def boss_at(ts: float) -> dict | None:
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
 
 
+CARD_PHASE = 1200.0  # a Carta Primeira (`petlair.summon_card`) troca de forma a cada 20 minutos
+CARD_FORMS = tuple(p for p, b in BOSSES.items() if b.get("element"))  # as formas dela: os chefões que têm elemento
+
+
+def card_form(slot: int, t0: float, at: float) -> str:
+    """O lugar do chefão cuja forma a Carta Primeira veste nessa hora: uma ordem sorteada por chamado, de 20 em 20 minutos."""
+    order = random.Random(f"carta:{slot}").sample(CARD_FORMS, len(CARD_FORMS))
+    return order[min(len(order) - 1, int(max(0.0, at - t0) // CARD_PHASE))]
+
+
+def card_spec(slot: int, t0: float, at: float) -> dict:
+    """A Carta Primeira na forma de agora: o ataque, o elemento e o desenho do chefão que ela veste, imune ao elemento dele."""
+    form = BOSSES[card_form(slot, t0, at)]
+    k = int(max(0.0, at - t0) // CARD_PHASE)
+    return {**form, "label": "Carta Primeira", "art": "a", "card": True, "as": form["label"], "immune": form["element"],
+            "form_ends": t0 + (k + 1) * CARD_PHASE}
+
+
 def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão chamado no covil (`petlair.summon`) que está neste lugar nessa hora, ou None. É o mesmo chefão do evento,
     com a vida fixa pelo grau e uma hora no campo; quem estiver no lugar bate nele como no de evento."""
@@ -958,7 +978,8 @@ def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
                     " ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
     if r is None:
         return None
-    return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"], **BOSSES[place]}
+    spec = card_spec(r["slot"], r["t0"], at) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Carta Primeira
+    return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"], **spec}
 
 
 def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
@@ -1003,7 +1024,10 @@ def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     if life["done"] is not None and at >= life["done"]:
         return None
     fury = "furioso" in _week(at)["keys"] and at >= (boss["start"] + boss["end"]) / 2
-    return {"skill": boss["skill"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
+    out = {"skill": boss["skill"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
+    if boss.get("immune"):
+        out["immune"] = boss["immune"]
+    return out
 
 
 def _week(at: float) -> dict:
@@ -1036,6 +1060,8 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
     stage = phase(boss_life(con, boss))
     aff = _week(at)
     by, solo = affix_k(aff, by, solo)
+    if by and boss.get("immune"):  # a Carta Primeira: o combo com o elemento da forma de agora não pega
+        by = {key: (0.0 if boss["immune"] in key.split("+") else v) for key, v in by.items()}
     if by:
         dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
     elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
@@ -1083,7 +1109,15 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             if hit["owner"] is not None:  # o chamado no covil: quem chamou leva o prêmio do grau; quem ajudou, os fragmentos pela parte dele
                 from . import petlair
                 if hit["owner"] == row["user_id"]:
-                    petlair.settle(con, row, state, hit["place"], hit["tier"], share, now)
+                    if hit["tier"] == 0:
+                        petlair.settle_card(con, row, state, hit["place"], share, now)
+                    else:
+                        petlair.settle(con, row, state, hit["place"], hit["tier"], share, now)
+                elif hit["tier"] == 0:  # quem ajudou contra a Carta Primeira: os fragmentos dela, pela parte do dano
+                    frags = max(1, round(petlair.CARD_HELP * share))  # quem bateu ganha ao menos um
+                    petgear.give(con, row["user_id"], "frag:carta", frags)
+                    pet._event(con, row, "boss", f"A Carta Primeira caiu {where}! {row['name']} ajudou ({round(share * 100)}% do dano) e ganhou "
+                               f"{frags} fragmentos dela.", now)
                 else:
                     frags = 3 + round(12 * share)
                     petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
@@ -1110,7 +1144,9 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                        f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
-            if hit["owner"] is not None:
+            if hit["owner"] is not None and hit["tier"] == 0:
+                pet._event(con, row, "boss", f"A Carta Primeira voltou a ser pedra {there}, com {left}% da vida: o time não a derrubou nas três horas.", now)
+            elif hit["owner"] is not None:
                 from . import petlair
                 pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} foi embora {there} com {left}% da vida, no grau "
                            f"{petlair.roman(hit['tier'])}: o time não derrubou na hora dele.", now)
@@ -1159,7 +1195,8 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
             "prize_at": _iso(life["done"] + BOSS_SETTLE) if down else None, "settle": BOSS_SETTLE, "late": late,
             "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
             "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None,
-            "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]), "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None}
+            "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]) if boss["tier"] else None, "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None,
+            "card": {"as": boss["as"], "immune": pet.ELEMENTS[boss["immune"]]["label"], "until": _iso(boss["form_ends"])} if boss.get("card") else None}
 
 
 def _roman(n: int) -> str:
@@ -1236,7 +1273,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         for i in range(rounds):
             at = d["since"] + (i + 1) * LEVEL_TIME
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
-            sig_r = sig + (f"|evento:{ev['skill']}:{ev['phase']}" if ev else "")
+            sig_r = sig + (f"|evento:{ev['skill']}:{ev['phase']}:{ev.get('fury')}:{ev.get('immune')}" if ev else "")
             if ev:
                 if st.get("siege", {}).get("sig") != sig_r:  # o mesmo time contra a mesma fase dá a mesma rodada
                     siege_team = siege_team or team(con, row, state, now, "pvm")
