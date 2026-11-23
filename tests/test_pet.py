@@ -3494,7 +3494,7 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
     here = next(b for b in view["bosses"] if b["here"])
     assert here["best"] >= 1 and 1 in here["won"] and here["tries"] == 0 and here["relic"]["stars"] == 1 and len(view["affixes"]["keys"]) == 2
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
-    assert here["relic"]["need"] == 10 and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
+    assert here["relic"]["need"] == 50 and {"po": 60, "frags": 6, "coins": 150, "repeat": 3}.items() <= here["tiers"][2].items()
     assert all(b["relic"]["need"] is None for b in view["bosses"] if not b["relic"]["stars"])
     # o grau X continua impossível para quem vence o I
     team = petdefense.team(con, row_of(con, pid), state_of(con, pid), T0 + 70)
@@ -3506,7 +3506,7 @@ def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, peo
     kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0 + 80, "praca")
     assert kit["m"]["hp"] > 1 and kit["m"]["regen"] > 0 and "reliquia:reigosma:1" in kit["talents"]
     with con:
-        petgear.give(con, boss.id, "frag:reigosma", 10)
+        petgear.give(con, boss.id, "frag:reigosma", 50)
     assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 90)["text"]
     with pytest.raises(ValueError, match="não se forja"):
         pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 91)
@@ -3548,6 +3548,27 @@ def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(s
     assert sets[0]["n"] == 4 and [b["on"] for b in sets[0]["bonus"]] == [True, True, False] and "segurado" in sets[0]["bonus"][0]["text"]
     chest = pet.chest(con, boss.id)
     assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", None}
+
+
+def test_a_relic_counts_as_a_piece_of_the_set_of_its_boss_place(settings, people):
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    with con:
+        for k, kind in enumerate(list(petgear.KINDS)[:3]):  # três peças da Pedreira
+            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": k}, "defesa:pedreira:40", T0)
+            petgear.equip(con, boss.id, iid, pid)
+        # a relíquia do Golem (o chefão da Pedreira) é a quarta peça: acende o bônus de 4, e a de outro chefão não conta
+        rid = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, refine)"
+                          " VALUES (?, ?, 0, 'lendario', 40, NULL, 1, ?, 'covil:golem:8', 'golem', 3)", (boss.id, petgear.RELIC, petgear._iso(T0))).lastrowid
+        petgear.equip(con, boss.id, rid, pid)
+    worn = petgear.worn(con, pid)
+    assert petgear.sets_worn(worn) == {"pedreira": 4}
+    assert [b["on"] for b in petgear.sets_view(worn)[0]["bonus"]] == [True, True, False]
+    assert petgear.describe(worn[-1])["set"]["key"] == "pedreira"
+    assert petgear.set_of({"kind": petgear.RELIC, "effect": "dragao"}) == "vulcao"
+    # o texto mostra o efeito já multiplicado pelas estrelas (o Mamute com 5 estrelas dá o dobro)
+    assert "40% vida" in petgear.relic_text("mamute", 5) and petgear.relic_text("mamute", 1) == petgear.RELICS["mamute"]["text"]
 
 
 def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings, people, monkeypatch):

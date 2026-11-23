@@ -85,6 +85,7 @@ EFFECTS["muralha"]["build"] = "tanque"
 # dele; sobe de estrela (1 a 5, `refine`) com os fragmentos do mesmo chefão. Não se vende, não se forja, não soma força
 RELIC = "reliquia"
 STARS_MAX, STAR_K = 5, .25
+STAR_FRAG = 50  # os fragmentos da próxima estrela: 50 vezes as estrelas que ela já tem (100 para a 2ª, 200 para a 3ª...: 500 ao todo, uns 4 semanas)
 RELICS = {
     "reigosma": {"label": "Geleia da Gosmatriz", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
     "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},
@@ -124,8 +125,10 @@ SET_BOSS = {"reigosma": "praca", "dragao": "vulcao", "kraken": "praia", "ent": "
 
 def set_of(item) -> str | None:
     """O conjunto do item: o lugar da defesa ou do covil de onde ele veio (None nos que vieram de outro jeito)."""
+    if item["kind"] == RELIC:  # a relíquia conta como uma peça do conjunto do lugar do chefão dela (sugestão #9, 23/11/2026)
+        return SET_BOSS.get(_col(item, "effect"))
     src = _col(item, "source")
-    if src is _MISSING or not src or item["kind"] == RELIC:
+    if src is _MISSING or not src:
         return None
     head, _, rest = src.partition(":")
     key = rest.partition(":")[0]
@@ -136,7 +139,7 @@ def set_of(item) -> str | None:
 def sets_worn(item) -> dict[str, int]:
     """Quantas peças de cada conjunto ele veste."""
     out: dict[str, int] = {}
-    for i in _many(item):
+    for i in _many(item) + relics(item):
         k = set_of(i)
         if k:
             out[k] = out.get(k, 0) + 1
@@ -157,7 +160,7 @@ def mod_text(mod: dict) -> str:
         if k == "lives":
             out.append(f"+{v} vidas do cristal")
         elif k == "every":
-            out.append(f"o poder vem {-v} golpe antes" if v < 0 else f"o poder vem {v} golpe depois")
+            out.append(f"o poder vem {-v} golpe{'s' if v < -1 else ''} antes" if v < 0 else f"o poder vem {v} golpe depois")
         elif k == "taunt":
             out.append("puxa os monstrinhos para si")
         elif k == "chain":
@@ -369,6 +372,14 @@ def relic_mod(item) -> dict:
     k = 1 + STAR_K * (max(1, refine_of(item)) - 1)
     return {name: (1 + (v - 1) * k if name in ("hp", "rate", "reach", "splash", "dmg", "radius", "slow", "fx") else
                    round(v * k) if name in ("every", "chain", "lives") else v * k) for name, v in spec.get("mod", {}).items()}
+
+
+def relic_text(effect: str, stars: int) -> str:
+    """O que a relíquia faz com as estrelas que ela tem: a frase de origem na 1ª, e o efeito já multiplicado nas outras."""
+    spec = RELICS.get(effect, {})
+    if stars <= 1:
+        return spec.get("text", "")
+    return f"Com {stars} estrelas: {mod_text(relic_mod({'effect': effect, 'refine': stars}))}."
 
 
 def best(item, element: str | None = None):
@@ -635,10 +646,12 @@ def describe(item, element: str | None = None) -> dict:
         spec = RELICS.get(item["effect"], {})
         stars = max(1, refine_of(item))
         return {"id": item["id"], "kind": RELIC, "kind_label": "Relíquia", "part": "Relíquia", "shape": 0, "relic": item["effect"],
-                "effect": {"key": item["effect"], "label": spec.get("label", "Relíquia"), "text": spec.get("text", ""), "build": spec.get("build")},
+                "effect": {"key": item["effect"], "label": spec.get("label", "Relíquia"), "text": relic_text(item["effect"], stars), "build": spec.get("build")},
                 "name": name(item), "rarity": "lendario", "rarity_label": "Relíquia", "level": item["level"], "element": None, "stat": None,
                 "bonus": [], "power": 1.0, "rating": 0, "match": False, "colors": colors(item), "pet_id": item["pet_id"], "refine": 0,
-                "stars": stars, "stars_max": STARS_MAX, "next": None, "scrap": 0, "scrap_po": 0, "source": item["source"]}
+                "stars": stars, "stars_max": STARS_MAX, "star_cost": STAR_FRAG * stars if stars < STARS_MAX else None, "next": None, "scrap": 0, "scrap_po": 0, "source": item["source"],
+                "set": {"key": set_of(item), "label": f"Conjunto {SETS[set_of(item)]['label']}", "build": SETS[set_of(item)]["build"],
+                        "bonus": [{"need": need, "text": mod_text(b)} for need, b in SETS[set_of(item)]["bonus"].items()]} if set_of(item) else None}
     add = pct(item)
     fx = effect(item)
     uk = unique_of(item)

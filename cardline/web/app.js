@@ -8484,8 +8484,8 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
         ${worn.has(i.id) ? '<small class="petworn">vestido</small>' : ''}
         ${open === i.id && i.kind === 'reliquia' ? `<div class="petchestmore"><p class="petforge"><b>${'★'.repeat(i.stars)}${'☆'.repeat(i.stars_max - i.stars)}</b>
-            <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(10 * i.stars)} fragmentos do chefão dela (tem ${nint(data.mats[`frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
-          ${i.stars < i.stars_max ? `<button type="button" class="btn ghost small" data-gear="estrela" data-id="${i.id}"${(data.mats[`frag:${i.relic}`] || 0) < 10 * i.stars ? ' disabled' : ''}>Subir uma estrela</button>` : ''}</div>`
+            <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos do chefão dela (tem ${nint(data.mats[`frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
+          ${i.stars < i.stars_max ? `<button type="button" class="btn ghost small" data-gear="estrela" data-id="${i.id}"${(data.mats[`frag:${i.relic}`] || 0) < i.star_cost ? ' disabled' : ''}>Subir uma estrela</button>` : ''}</div>`
         : open === i.id ? `<div class="petchestmore">${i.next ? `<p class="petforge"><b>Refinar para o +${nint(i.next.to)}</b>
             <span>${Math.round(i.next.chance * 100)}% de chance · ${nint(i.next.po)} de pó · ${plural(i.next.coins, 'moeda', 'moedas')} · ${esc(PET_RISK[i.next.risk])}</span></p>
           ${i.next.risk === 'quebra' ? `<label class="switchrow petstone"><input type="checkbox" data-gear-stone${stone ? ' checked' : ''}${data.mats.pedra ? '' : ' disabled'}>

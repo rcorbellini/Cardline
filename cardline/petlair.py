@@ -134,7 +134,7 @@ def prize(tier: int) -> dict:
 
 def star_cost(stars: int | None) -> int | None:
     """Os fragmentos da próxima estrela da relíquia (`star`); sem a relíquia ou com todas as estrelas, nenhum."""
-    return 10 * max(1, stars) if stars and stars < petgear.STARS_MAX else None
+    return petgear.STAR_FRAG * max(1, stars) if stars and stars < petgear.STARS_MAX else None
 
 
 def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
@@ -150,7 +150,7 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
         out.append({"place": place, "key": spec["key"], "label": spec["label"], "here": place == here, "element": spec["element"],
                     "text": spec["text"], "best": r["best"], "open": min(TIERS, r["best"] + 1),
                     "won": r["won"] if r["week"] == wk else [], "tries": TRIES - (r["tries"] if r["day"] == day else 0),
-                    "relic": {"label": relic["label"], "text": relic["text"], "build": relic.get("build"), "stars": have.get(spec["key"]),
+                    "relic": {"label": relic["label"], "text": petgear.relic_text(spec["key"], have.get(spec["key"]) or 1), "build": relic.get("build"), "stars": have.get(spec["key"]),
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
                     "tiers": [{"tier": t, "roman": ROMAN[t], "relic": RELIC_CHANCE[t]} | prize(t) for t in range(1, TIERS + 1)]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX}
@@ -248,7 +248,7 @@ def _relic(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, now: fl
 
 
 def star(con: sqlite3.Connection, user_id: int, item_id: int) -> str:
-    """Sobe a relíquia de estrela com os fragmentos do chefão dela (10 por estrela que ela já tem)."""
+    """Sobe a relíquia de estrela com os fragmentos do chefão dela (50 por estrela que ela já tem)."""
     item = petgear.own(con, user_id, item_id)
     if item["kind"] != petgear.RELIC:
         raise ValueError("Só a relíquia sobe de estrela.")
