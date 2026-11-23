@@ -9313,7 +9313,7 @@ function ideasHtml() {
       <label>Resposta da equipe<textarea id="idea-reply-${x.id}" name="reply" rows="2" maxlength="${L.reply}" data-idea-reply="${x.id}">${esc(x.id in IDEA.replies ? IDEA.replies[x.id] : x.reply || '')}</textarea></label>
       <div class="actions"><button type="submit" class="btn ghost small">Salvar decisão</button></div></form>`;
     return `<li class="idea${x.mine ? ' mine' : ''}">
-      <div class="ideahead"><span class="ideawho">${avatar(x.user, 'small')}<span><b>${esc(who)}</b><small>${esc(ideaDay(x.created_at))}${x.mine ? ' · sua' : ''}</small></span></span>
+      <div class="ideahead"><span class="ideawho">${avatar(x.user, 'small')}<span><b>${esc(who)}</b><small>#${nint(x.id)} · ${esc(ideaDay(x.created_at))}${x.mine ? ' · sua' : ''}</small></span></span>
         <span class="kindchip">${esc(x.status_label)}</span></div>
       <p class="ideatext">${esc(x.text)}</p>
       ${x.reply ? `<div class="ideareply"><b>Decisão da equipe${x.replied_at ? ` · ${esc(ideaDay(x.replied_at))}` : ''}</b><p>${esc(x.reply)}</p></div>` : ''}
