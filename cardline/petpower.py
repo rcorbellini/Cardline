@@ -284,6 +284,29 @@ def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
     return out
 
 
+CRIT_BANDS = ((50, 1), (60, 10), (70, 30), (80, 50), (90, 70), (100, 100))  # o crítico do golpe (pedido do dono, 23/11/2026): até
+# quanto de efetivo vai cada faixa, em pontos, e quanto bruto custa cada ponto dela. Até 50% vale um por um; de 60% para cima
+# é para poucos (300% de bruto dão 65%), e 100% é praticamente impossível. A medida: docs/bichinho-sugestoes/critico-curva.md
+
+
+def crit(raw: float) -> float:
+    """O crítico que vale na luta (fração) a partir do bruto (a destreza, os talentos, os itens e o humor somados), pelas
+    faixas de `CRIT_BANDS`: no lugar do teto duro de 50%, cada ponto a mais custa mais."""
+    pts, left, low = 0.0, max(0.0, raw) * 100, 0
+    for top, cost in CRIT_BANDS:
+        span = (top - low) * cost
+        if left <= span:
+            return (pts + left / cost) / 100
+        pts, left, low = top, left - span, top
+    return pts / 100
+
+
+def crit_cost(raw: float) -> int:
+    """Quanto bruto custa o próximo ponto de crítico efetivo, para a Ficha dizer em que faixa ele está."""
+    eff = crit(raw) * 100
+    return next((cost for top, cost in CRIT_BANDS if eff < top - 1e-9), CRIT_BANDS[-1][1])
+
+
 def _pct(x: float) -> str:
     """Um número de porcentagem como a página lê: inteiro quando dá, uma casa quando não."""
     x = round(x, 1)

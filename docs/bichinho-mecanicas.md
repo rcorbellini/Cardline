@@ -166,6 +166,9 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **Antes de mexer na experiência ou no peso dos talentos,** vem a validação forte: a bateria da arena
   (`scripts/arena_balance.py`) e o muro do Katu, com as tabelas de antes e depois. Os pontos de estagnação preocupam o
   dono.
+- **O crítico do golpe não tem teto duro** (o dono, 23/11): até 50% vale um por um; acima, cada ponto custa mais bruto
+  (10 até 60%, 30 até 70%, 50 até 80%, 70 até 90%, 100 depois; `petpower.CRIT_BANDS`). 300% de bruto dão 65%. O poder não
+  tem crítico. A medida: `docs/bichinho-sugestoes/critico-curva.md` e `scripts/bichinho_critico.py`.
 - **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
 - **Os elementos e a raridade:**
   - a natureza (o elemento do nascimento) é fixa;

@@ -10159,15 +10159,15 @@ function petEffectHtml(t) {  // o que o nível dele rende (a sugestão #3 da cai
 function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da rodada com o treinador (`petarena.build`)
   const B = p.build;
   if (!B) return '';
-  const a = B.ataque, d = B.defesa, cap = a.raw_crit > a.crit + 1e-6;
+  const a = B.ataque, d = B.defesa, soft = a.raw_crit > .5 + 1e-6;  // acima de 50%, as faixas do crítico (petpower.CRIT_BANDS)
   const kv = rows => `<dl class="petmeterkv">${rows.map(([k, v, w]) => `<div><dt>${esc(k)}${w ? ` <small>${esc(w)}</small>` : ''}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
   return `${kvHead('Os números da build')}
     <p class="kvnote">O que ${esc(p.name)} é agora, com os talentos, os itens e as forças. Vale como na luta contra o treinador, no campo.</p>
     <p class="petbuildhead">Ataque</p>
     ${kv([['Dano por segundo', petDec(a.dps), 'golpe comum, com os críticos'], ['Golpes por segundo', petDec(a.rate, 2)],
-      ['Crítico', `${petShare(a.crit)}${cap ? ' (o teto)' : ''}`, 'só o golpe comum'], ['O crítico multiplica por', petDec(a.crit_k), 'só o golpe comum'],
+      ['Crítico', soft ? `${petDec(a.crit * 100)}%` : petShare(a.crit), soft ? `só o golpe comum; ${petShare(a.raw_crit)} de bruto` : 'só o golpe comum'], ['O crítico multiplica por', petDec(a.crit_k), 'só o golpe comum'],
       ['O poder sai a cada', `${nint(a.every)} golpes`, 'o poder não dá crítico'], ['Alcance', petDec(a.reach)]])}
-    ${cap ? `<p class="kvnote">Os talentos e a destreza passariam de ${petShare(a.raw_crit)} de crítico, mas na luta o teto é ${petShare(a.crit)}: o que passa disso não rende.</p>` : ''}
+    ${soft ? `<p class="kvnote">Acima de 50%, cada ponto de crítico custa mais pontos do bruto (a destreza, os talentos e os itens): 10 até 60%, 30 até 70%, 50 até 80%, 70 até 90% e 100 depois. O próximo de ${esc(p.name)} custa ${nint(a.crit_cost)}.</p>` : ''}
     <p class="petbuildhead">Defesa</p>
     ${kv([['Segura do golpe', petShare(d.hold)], ['Segura do poder', petShare(d.hold_power), 'o poder sente menos a defesa'], ['Esquiva', petShare(d.dodge)],
       ['Vida', nint(d.hp)], ...(d.thorns ? [['Devolve', petShare(d.thorns), 'do golpe que leva']] : []), ...(d.regen ? [['Cura', `${petDec(d.regen)} por segundo`]] : [])])}`;

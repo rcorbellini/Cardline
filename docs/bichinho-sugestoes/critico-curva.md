@@ -1,5 +1,9 @@
 # O crítico com rendimento decrescente no lugar do teto (análise, 23/11/2026)
 
+> **Decisão do dono (23/11/2026): a opção A.** As faixas valem só para o crítico do golpe (o poder continua sem crítico),
+> na arena, no treinador e na defesa (`petpower.crit`, `CRIT_BANDS`); o painel do Treino mostra o bruto e o custo do
+> próximo ponto. O tanque do fim fica para uma análise própria.
+>
 > **Pedido do dono (23/11/2026),** que veio da sugestão #3 da caixa: o painel "Os números da build" do Treino mostra o
 > crítico e avisa do teto de 50%. A ideia é trocar o teto duro por faixas no crítico efetivo, e ver o quanto isso favorece
 > uma build e o que compensa as outras. Não é uma sugestão da caixa: não tem status nem resposta. **Nada foi mudado no

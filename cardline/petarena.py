@@ -421,7 +421,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if rng.random() >= chance:
             shots.append([round(t, 1), i, j, 0, 3])
             return
-        crit = rng.random() < min(.5, f["crit"] + md(f, "crit"))
+        crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
         dmg = f["dmg"] * (1 + md(f, "dmg")) * edge(f, g) * mitigate(g, False, f) * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
         hurt(i, j, dmg, 1 if crit else 0)
         if f["disrupt"] and g["charge"] > 0 and rng.random() < f["disrupt"]:  # o Golpe firme quebra a concentração: tira garra (o poder atrasa)
@@ -737,7 +737,7 @@ def sheet(f: dict) -> dict:
     """A ficha de relance de quem vai lutar (a escolha do lutador da Arena, 23/11/2026): a vida, o golpe, o ritmo, o dano
     por segundo do golpe (com o crítico, antes da defesa de quem leva), o poder e de quantos em quantos golpes ele sai, o
     crítico, o alcance, as duas forças mais altas (com os itens) e o arquétipo. A mesma conta da luta (`fighter`)."""
-    rate, crit = min(RATE_MAX, f["rate"]), min(.5, f["crit"])
+    rate, crit = min(RATE_MAX, f["rate"]), petpower.crit(f["crit"])
     top = sorted(f["stats"].items(), key=lambda kv: (-kv[1], kv[0]))[:2]
     return {"hp": f["hp_max"], "dmg": round(f["dmg"], 1), "rate": round(rate, 2),
             "dps": round(f["dmg"] * rate * (1 + crit * (CRIT_K + f["critdmg"] - 1)), 1),
@@ -807,7 +807,7 @@ def spar_sheet(me: dict, them: dict, mode: str) -> dict:
                 "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
     aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador
     hit = min(.98, max(.5, HIT0 + (me["dex"] - them["vel"]) / HIT_D))
-    return {"crit": round(min(.5, me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
+    return {"crit": round(petpower.crit(me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
             "every": max(EVERY_MIN, me["every"]), "reach": round(min(REACH_MAX, me["reach"]), 1), "hit": round(hit, 3),
             "through": round(100 / (100 + ARMOR * them["armor"] * aim), 3)}
 
@@ -815,10 +815,10 @@ def spar_sheet(me: dict, them: dict, mode: str) -> dict:
 def build(row, state: dict, items, now: float, place: str = "campo") -> dict:
     """Os números da build para a Ficha (a sugestão #3 da caixa): o ataque e a defesa contra o treinador, sem gastar uma
     rodada. Sai da mesma conta de `spar` (`fighter` e `spar_sheet`), no mesmo lugar, então bate com o que a rodada mostra.
-    Em `raw_crit`, o crítico antes do teto, para a página avisar que passou."""
+    Em `raw_crit`, o crítico bruto, e em `crit_cost`, quanto bruto custa o próximo ponto (as faixas, `petpower.crit`)."""
     me, them = fighter(row, state, items, now, place, "pvp"), coach(state, now, place)
     atk = spar_sheet(me, them, "ataque")
-    return {"ataque": atk | {"raw_crit": round(me["crit"], 3), "dps": sheet(me)["dps"], "power": round(me["splash"]), "dmg": round(me["dmg"], 1),
+    return {"ataque": atk | {"raw_crit": round(me["crit"], 3), "crit_cost": petpower.crit_cost(me["crit"]), "dps": sheet(me)["dps"], "power": round(me["splash"]), "dmg": round(me["dmg"], 1),
                              "bleed": me["bleed"], "echo": me["echo"], "double": me["double"], "disrupt": me["disrupt"]},
             "defesa": spar_sheet(me, them, "defesa") | {"lifesteal": me["lifesteal"], "guard_cap": GUARD_MAX}}
 

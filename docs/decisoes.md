@@ -3079,3 +3079,13 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
   comprado direto, sem o de 80, e quem já tem o de 80 paga o de 100 inteiro (a escolha de esperar é de quem joga).
 - **O desenho do ateliê não cresce ainda:** a barraca segue no nível 1 na cena e no diálogo, e não toca a obra. Fica
   para a bíblia da arte (`docs/bichinho-arte.md`), se o dono quiser.
+
+## O crítico do golpe em faixas, no lugar do teto de 50% (23/11/2026)
+
+- **O que é:** pedido do dono, que veio da sugestão #3 da caixa. Até 50% o crítico vale um por um; acima, cada ponto
+  efetivo custa mais pontos do bruto (a destreza, os talentos, os itens e o humor): 10 até 60%, 30 até 70%, 50 até 80%,
+  70 até 90% e 100 depois. 300% de bruto dão 65%, e 100% é praticamente impossível (`petpower.crit`).
+- **Por quê:** o teto jogava fora até 4/5 do crítico de quem investiu em destreza. A medida (`docs/bichinho-sugestoes/critico-curva.md`)
+  mostrou que a curva dá ao golpe de 1 a 6 pontos no triângulo, sem quebrar a roda nem o muro.
+- **O que ficou de fora:** o crítico no poder (o arcano) e o compensador do arcano contra o tanque (as opções B e C). O
+  tanque do fim, que vence o golpe em 84% e o arcano em 72%, pede uma análise própria.

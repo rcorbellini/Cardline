@@ -4735,3 +4735,19 @@ def test_the_talent_text_says_what_the_level_yields_and_the_build_sheet_matches_
     atk, guard = pet.spar(con, boss.id, "ataque", now=T0 + 60)["sheet"], pet.spar(con, boss.id, "defesa", now=T0 + 60)["sheet"]
     assert all(mine["build"]["ataque"][k] == v for k, v in atk.items()) and all(mine["build"]["defesa"][k] == v for k, v in guard.items())
     assert pet.view(con, boss.id, friend, now=T0 + 60)["pet"]["build"] is None  # só o dono vê a build
+
+
+def test_the_crit_above_fifty_costs_more_by_band_instead_of_a_hard_cap(settings, people):
+    """O crítico do golpe (pedido do dono, 23/11/2026): até 50% vale um por um; acima, cada ponto efetivo custa mais bruto
+    (10 até 60%, 30 até 70%...). 300% de bruto dão 65%, e 100% é praticamente impossível."""
+    assert petpower.crit(.3) == pytest.approx(.3) and petpower.crit(.5) == pytest.approx(.5)
+    assert petpower.crit(1.5) == pytest.approx(.6) and petpower.crit(3.0) == pytest.approx(.65)
+    assert petpower.crit(100.0) == pytest.approx(1.0) and petpower.crit(20.0) < .95
+    assert all(petpower.crit(x) < petpower.crit(x + .1) for x in (.4, .9, 2.0, 6.0))  # sempre rende um pouco
+    assert petpower.crit_cost(.3) == 1 and petpower.crit_cost(1.0) == 10 and petpower.crit_cost(3.0) == 30
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Mira", now=T0)
+    patch_state(con, pid, **WELL, talents=["certeiro"] * 3, stats={"vida": 140, "forca": 220, "inteligencia": 160, "destreza": 2000, "velocidade": 150, "defesa": 100})
+    atk = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]["build"]["ataque"]
+    assert atk["raw_crit"] > .5 and .5 < atk["crit"] < atk["raw_crit"] and atk["crit"] == pytest.approx(petpower.crit(atk["raw_crit"]), abs=.001)
+    assert atk["crit_cost"] >= 10

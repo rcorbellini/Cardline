@@ -379,7 +379,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
             "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
-            "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),
+            "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
             "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
