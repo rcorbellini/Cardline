@@ -766,4 +766,9 @@ teto em uma hora, e o fraco só levava a presença. Isso volta atrás no "sem pr
   O intervalo de 80 s e a hora de 20 ciclos foram as recomendações do agente.
 - **Conferir em 01/12:** quem fica na Arena o dia inteiro, o pó que entrou na semana (a previsão era de +16% a +22%) e se
   alguém troca pelo principal no fim do dia. Se o pó pesar, o botão é o `ARENA_HOUR` (30 dá no máximo 16 por dia).
+- **Um pouco mais por ponto (24/11/2026, o dono: "sobe apenas um pouco... o resto vemos depois, num refactory exclusivo dos
+  itens do rancho"):** cada ponto da Arena paga 30 moedas e 1,5 de pó (`pet.ARENA_PAY`); os dos desafios seguem em 20 e 1.
+  Um morador o dia inteiro na Arena: de uns 42 a 108 de pó e de 840 a 2.160 moedas. A revisão dos itens do rancho (o
+  descanso em minutos, as estrelas até ★★★★★, os papéis novos e a Arena como ofício) foi proposta pelo `bichinho-design`
+  e ficou para uma rodada própria.
 

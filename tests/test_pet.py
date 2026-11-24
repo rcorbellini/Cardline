@@ -4309,8 +4309,9 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     pts = petleague.points(con, *day)
     assert pts[boss.id]["arena"] == 2 + paid and pts[boss.id]["arena_full"] == min(pet.ARENA_LEAGUE_MAX, 2 + paid)
     assert pts[boss.id]["points"] == 2 + paid and pts[boss.id]["losses"] == 0 and pts[boss.id]["held"] == 0
-    got = petleague.prize(0, 40, 5)  # 40 pontos da Arena passam do teto de 15, mas o dia cheio só conta 5 deles
-    assert got["coins"] == 40 * petleague.PER_POINT["coins"] and got["po"] == 40 and not got["full"]
+    got = petleague.prize(0, 40, 5)  # 40 pontos da Arena passam do teto de 15, pagam um pouco mais, e o dia cheio só conta 5
+    assert got["coins"] == 40 * pet.ARENA_PAY["coins"] and got["po"] == 60 and not got["full"]
+    assert petleague.prize(15, 3, 0) == {"coins": 15 * 20 + 90, "po": 15 + 4, "full": True}
     assert petleague.prize(10, 40, 5)["full"] and petleague.prize(30, 0, 0)["po"] == petleague.CAP
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]

@@ -11163,7 +11163,7 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
       <button type="button" class="btn ghost small" data-pet-arenaclose>Voltar para ${esc(p.name)}</button></div>
     <div class="pettriphead"><b>Hoje</b><small>${esc(`vale ${plural(B.league, 'ponto', 'pontos')} na liga`)}</small></div>
     <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, ...(B.trophies ? [plural(B.trophies, 'troféu da Arena', 'troféus da Arena')] : [])])}</p>
-    <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(B.league * R.pay.coins, 'moeda', 'moedas')}`, `${nint(B.league * R.pay.po)} de pó`])}</p>
+    <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(Math.floor(B.league * R.pay.coins), 'moeda', 'moedas')}`, `${nint(Math.floor(B.league * R.pay.po))} de pó`])}</p>
     ${race ? `<p class="kvnote">${esc(race)}</p>` : ''}
     ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, as rodadas da defesa deles e de quem defende junto vêm a cada ${R.trophy_round} segundos, não ${R.round}.`)}</p>` : ''}
     <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
@@ -11171,7 +11171,7 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">A luta não para: um ciclo a cada ${nint(R.every / 60)} minutos, e cada ciclo começa com todos vivos e a vida cheia. Quem cai volta em ${nint(R.respawn)} segundos.
       Nos últimos ${nint(R.close)} segundos a areia fecha e ninguém volta: o último em pé leva o bônus. Os pontos do placar: derrubar vale ${R.points.abate}, ajudar (ter batido em quem caiu pouco antes) vale ${R.points.ajuda},
       estar na aliança de quem derrubou vale ${R.points.time}, e ser o último em pé vale ${R.points.ultimo}.
-      Na liga, cada ${nint(R.hour)} ciclos lutados (uma hora) valem 1 ponto, e cada ${nint(R.per_point)} pontos do placar valem mais 1 (cada ciclo conta até ${nint(R.cycle_cap)}). Os pontos da Arena pagam por fora do teto da liga: ${plural(R.pay.coins, 'moeda', 'moedas')} e ${nint(R.pay.po)} de pó cada, no dia seguinte. No dia cheio, contam até ${nint(R.league_max)}.
+      Na liga, cada ${nint(R.hour)} ciclos lutados (uma hora) valem 1 ponto, e cada ${nint(R.per_point)} pontos do placar valem mais 1 (cada ciclo conta até ${nint(R.cycle_cap)}). Os pontos da Arena pagam por fora do teto da liga: ${plural(R.pay.coins, 'moeda', 'moedas')} e ${String(R.pay.po).replace('.', ',')} de pó cada, no dia seguinte. No dia cheio, contam até ${nint(R.league_max)}.
       Quem fizer mais pontos no dia, entre quem lutou junto e com ${nint(R.presence)} ciclos ou mais, leva o troféu da Arena: no dia seguinte, as rodadas da defesa vêm a cada ${R.trophy_round} segundos em vez de ${R.round}, para ele e para quem defende junto.
       Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
@@ -11239,7 +11239,7 @@ function petLeagueHtml(L) {
     <p class="kvnote">${esc(`${plural(L.days, 'dia cheio', 'dias cheios')} na conta: a próxima pedra de proteção em ${plural(L.stone_in, 'dia cheio', 'dias cheios')}, o próximo néctar dourado em ${plural(L.nectar_in, 'dia cheio', 'dias cheios')}.`)}</p>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou hoje ainda.</p>'}
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">Desafiar e vencer vale ${R.win} pontos; perder vale ${R.loss} (lutar conta);
-      segurar quem desafia vale ${R.held}. Cada ponto vale ${plural(R.per_point.coins, 'moeda', 'moedas')} e ${nint(R.per_point.po)} de pó: os dos desafios até ${nint(L.cap)} no dia, e os da Arena sem teto (veja na Arena).
+      segurar quem desafia vale ${R.held}. Cada ponto dos desafios vale ${plural(R.per_point.coins, 'moeda', 'moedas')} e ${nint(R.per_point.po)} de pó, até ${nint(L.cap)} no dia; os da Arena pagam um pouco mais e sem teto (veja na Arena).
       O dia com ${nint(L.full)} pontos é um dia cheio (a Arena conta até ${R.arena} para ele): a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
       O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver.</p></details></section>`;
 }

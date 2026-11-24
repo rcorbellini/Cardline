@@ -6,7 +6,8 @@ players." A análise está em docs/bichinho-sugestoes/11-arena.md.
   quem é desafiado ganha `HELD` se segura. A Arena soma os pontos dela (`pet.arena_points`). O dia vai da meia-noite à
   meia-noite.
 - **O prêmio do dia** sai dos pontos: os dos desafios até o teto `CAP` (cinco vitórias), e os da Arena por fora do teto
-  (24/11/2026, o dono: "a arena precisa ser melhor" que um posto do rancho). Cada ponto vale `PER_POINT`. Chega na primeira
+  (24/11/2026, o dono: "a arena precisa ser melhor" que um posto do rancho). Cada ponto dos desafios vale `PER_POINT`, e
+  cada um da Arena, `pet.ARENA_PAY` (um pouco mais). Chega na primeira
   vez que a pessoa abre o bichinho no dia seguinte (`settle`), uma vez por dia da conta, com uma linha no diário. O campeão
   da Arena do dia (`pet.arena_champions`) ganha ali o troféu da conta.
 - **O dia cheio** (`FULL` pontos ou mais, com a Arena contando até `pet.ARENA_LEAGUE_MAX`) soma no contador da conta, que nunca zera nem pede dias seguidos: a cada
@@ -74,9 +75,8 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
 def prize(n: int, arena: int = 0, arena_full: int | None = None) -> dict:
     """O prêmio de um dia com `n` pontos dos desafios (até o teto) e `arena` da Arena (por fora do teto). O dia cheio conta
     a Arena só até `arena_full`."""
-    n = min(CAP, max(0, n))
-    paid = n + max(0, arena)
-    return {"coins": PER_POINT["coins"] * paid, "po": PER_POINT["po"] * paid,
+    n, arena = min(CAP, max(0, n)), max(0, arena)
+    return {"coins": PER_POINT["coins"] * n + int(pet.ARENA_PAY["coins"] * arena), "po": PER_POINT["po"] * n + int(pet.ARENA_PAY["po"] * arena),
             "full": n + (min(arena, pet.ARENA_LEAGUE_MAX) if arena_full is None else arena_full) >= FULL}
 
 
