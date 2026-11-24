@@ -3115,3 +3115,24 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
 - **A medida:** em 23/11 o ouro e o pó sobravam (estoque de 512 mil de ouro e 16 mil de pó), então o efeito esperado é
   pequeno; o ajuste conserta a diferença entre os dois desmanches. A conferência é o fluxo por origem
   (`scripts/bichinho_fluxo.py --res moedas --conta 1`, as linhas `desmanche:muro` e `desmanche:chefao`).
+
+
+## A aliança sem teto e o rancor na arena (24/11/2026, pedido do dono)
+
+O dono: "a aliança não tem limites, é a rede e a relação que faz". A luta já tratava lados de qualquer tamanho; só o sorteio
+(`petarena.pacts`) limitava a uma dupla. Escada: parou no degrau 2 (ligar), sem recurso nem sistema novo.
+
+- **Quem se junta:** as duplas tiram a sorte como antes, e quem ficou de fora olha cada aliança e entra pela média da chance
+  com cada aliado. Só sempre sobram dois lados, e quem desafiou e quem foi desafiado nunca ficam juntos.
+- **O rancor usa o que já existia** (`state["rivals"]`, a revanche): a dívida é as derrotas a mais que as vitórias contra
+  alguém (`petarena.owed`, cheia em 5). Quem deve ao mesmo campeão tem mais chance de se aliar (`PACT_GRUDGE`, até 1,5
+  inimigos em comum), vai no rival com mais frequência a cada escolha (`GRUDGE_FOCUS`: antes era sempre) e a rede sente o
+  rival mais forte (`rival` de 0,6 a 1,0 pela dívida). A personalidade e a fase seguem mandando: o rancor só soma na chance.
+- **`pact`** guarda a lista de aliados da última luta (antes, um só; o código lê os dois).
+- **Medida** (`scripts/arena_balance.py rancor`, 100 lutas, um campeão contra cinco do nível 30, todos contra todos, sem
+  e com a dívida): o campeão do nível 45 vence 25% sem dívida e de 0 a 5% com ela; o do 60, 43% e de 6 a 10%; o do 90, 80% e
+  de 53% (dívida 1) a 32% (dívida 4). Os iguais não mudam (`royale`: 17 a 25 s, a vitória espalhada pelos lugares).
+  O que mais pesa não é a soma na chance de aliança (quase nada), e sim o rival fora das alianças do campeão (a regra
+  antiga `PACT_RIVAL`) e o foco de cinco nele. **Conferir:** com o rancor, o campeão de 2x de nível cai de 43% para 9%; se
+  isso pesar demais com dívidas de verdade, baixar `GRUDGE_FOCUS` ou subir `GRUDGE_FULL`.
+- **Não mexe:** o nível (o Dante de 177 ainda fecha a rodada em 1 s contra o 14: a luta curta é outra etapa).

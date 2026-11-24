@@ -4570,7 +4570,7 @@ def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int],
     se aliou (`pact`: na próxima, os dois quase nunca repetem a dupla)."""
     names = {f["row"]["id"]: f["row"]["name"] for f in fighters}
     for i, f in enumerate(fighters):
-        f["state"]["pact"] = next((fighters[j]["row"]["id"] for j in range(len(fighters)) if j != i and side[j] == side[i]), None)
+        f["state"]["pact"] = [fighters[j]["row"]["id"] for j in range(len(fighters)) if j != i and side[j] == side[i]] or None
         for mate, n in sorted(f["combos"].items()):
             tie = f["state"].setdefault("bonds", {}).setdefault(str(mate), {"name": names[mate], "combos": 0})
             before = bond_level(tie["combos"])

@@ -4234,18 +4234,41 @@ def test_arena_alliances_come_from_personality_and_change_from_fight_to_fight(mo
     assert petarena.pact_chance(_adult(0, xp=0), b) == 0  # o filhote luta sozinho
     assert petarena.pact_chance(_adult(0, pact=2), b) < petarena.pact_chance(a, b)  # a dupla da última luta
     assert petarena.pact_chance(_adult(0, rivals={"2": {"name": "?", "lost": 1, "won": 0}}), b) < petarena.pact_chance(a, b)
-    # o sorteio: no máximo uma aliança por cabeça, sempre alguém de fora, e a dupla muda de luta para luta
+    # o sorteio: uma aliança por cabeça, sempre dois lados, e a aliança muda de luta para luta
     trait.update(carinhoso=1.0)
     four = [_adult(i) for i in range(4)]
     seen = set()
     for salt in range(40):
         side = petarena.pacts(four, salt)
         groups = petarena.allies(side)
-        assert all(len(g) == 2 for g in groups) and len(groups) <= 1 and side[0] != side[1]
+        assert len(set(side)) >= 2 and side[0] != side[1]
         seen |= {tuple(g) for g in groups}
         assert petarena.pacts(four, salt) == side  # a mesma luta sai igual na reprise
     assert len(seen) >= 3
     assert len(set(petarena.pacts(four[:2], 3))) == 2  # dois na areia: nunca aliança
+
+
+def test_arena_alliance_has_no_size_limit_and_grudge_against_the_champion_pulls_the_weak_together(monkeypatch):
+    """A aliança não tem tamanho máximo (o dono, 24/11): quem perdeu mais do que ganhou do mesmo campeão se junta contra ele
+    (o inimigo em comum), e a rede e a personalidade seguem decidindo, porque o rancor só sobe a chance da dupla."""
+    real = pet.personality
+    monkeypatch.setattr(pet, "personality", lambda seed, state: {**real(seed, state), "carinhoso": 1.0, "valente": 0.0})
+    debt = {"1": {"name": "Campeão", "lost": 4, "won": 0}}
+    champ = _adult(0)
+    weak = [_adult(i, rivals=dict(debt)) for i in range(1, 6)]
+    plain = [_adult(i) for i in range(1, 6)]
+    assert petarena.common_foes(weak[0], weak[1], [champ, *weak]) > 0 == petarena.common_foes(plain[0], plain[1], [champ, *plain])
+    foes = petarena.common_foes(weak[0], weak[1], [champ, *weak])
+    assert petarena.pact_chance(weak[0], weak[1], foes) > petarena.pact_chance(plain[0], plain[1])
+    bigger = set()
+    for salt in range(60):
+        side = petarena.pacts([champ, *weak], salt, None)
+        assert len(set(side)) >= 2 and petarena.pacts([champ, *weak], salt, None) == side
+        bigger |= {len(g) for g in petarena.allies(side)}
+    assert max(bigger) >= 3  # mais de dois aliados na mesma areia
+    # quem já se aliou na última luta (a lista de aliados guardada) quase nunca repete
+    assert petarena.pact_chance(_adult(1, pact=[3, 4]), _adult(2)) <= petarena.pact_chance(_adult(1), _adult(2))
+    assert petarena.pact_chance(_adult(1, pact=3), _adult(2)) <= petarena.pact_chance(_adult(1), _adult(2))
 
 
 def test_arena_fight_goes_until_one_is_left_the_alliance_breaks_and_the_sand_closes():

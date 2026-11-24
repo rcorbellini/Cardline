@@ -106,6 +106,10 @@ PACT0 = .35  # a base
 PACT_CARE, PACT_BRAVE = .35, .35  # a média do carinhoso de cada um puxa para cima; a do valente, para baixo
 PACT_BOND = .12  # cada nível de laço
 PACT_RIVAL = .4  # um dos dois guarda o outro como rival
+PACT_GRUDGE = .15  # cada inimigo em comum (os dois perderam mais do que ganharam dele) puxa a dupla para o mesmo lado
+GRUDGE_MAX = 1.5  # o máximo de inimigos em comum que contam
+GRUDGE_FOCUS = .1  # a chance de ir no rival a cada escolha, sem dívida; a dívida cheia leva a 1 (o foco no rival era sempre: o campeão de nível 60 caía em 1%)
+GRUDGE_FULL = 5  # a dívida (derrotas a mais que vitórias) que vale o inimigo inteiro
 PACT_AGAIN = .45  # os dois se aliaram na última luta de algum deles: quase nunca repete
 CLOSE = 20.0  # depois do tempo, a areia fecha em tantos segundos
 CLOSE_HURT = .04  # e machuca tanto da vida de cada um por segundo, crescendo até o dobro
@@ -144,36 +148,71 @@ def edge(f: dict, g: dict) -> float:
     return k + (.05 if f.get("element2") and pet.edge(f["element2"], g["element"]) > 0 else 0.0)
 
 
-def pact_chance(f: dict, g: dict) -> float:
-    """A chance de `f` e `g` se aliarem nesta luta: a personalidade, o laço, os rivais e a última aliança de cada um,
-    vezes o quanto a personalidade age na fase dos dois (o filhote nunca se alia)."""
+def owed(state: dict, foe_id: int) -> float:
+    """O quanto `state` está devendo a `foe_id`, de 0 a 1: as derrotas a mais que as vitórias contra ele (a revanche,
+    `pet.revenge_open`), cheio com `GRUDGE_FULL`."""
+    g = (state.get("rivals") or {}).get(str(foe_id))
+    return pet._clamp(((g.get("lost", 0) - g.get("won", 0)) / GRUDGE_FULL) if g else 0.0, 0, 1)
+
+
+def common_foes(f: dict, g: dict, fighters: list[dict]) -> float:
+    """O inimigo em comum de `f` e `g` na areia: quem os dois perderam para (o campeão que ninguém aguenta sozinho)."""
+    ids = (f["row"]["id"], g["row"]["id"])
+    return min(GRUDGE_MAX, sum(min(owed(f["state"], h["row"]["id"]), owed(g["state"], h["row"]["id"]))
+                               for h in fighters if h["row"]["id"] not in ids))
+
+
+def _allied(state: dict, other_id: int) -> bool:
+    """Se `state` se aliou com `other_id` na última luta (o `pact` guarda os aliados; antes era um só)."""
+    last = state.get("pact")
+    return other_id in last if isinstance(last, list) else last == other_id
+
+
+def pact_chance(f: dict, g: dict, foes: float = 0.0) -> float:
+    """A chance de `f` e `g` se aliarem nesta luta: a personalidade, o laço, os rivais, a última aliança de cada um e o
+    inimigo em comum (`foes`, de `common_foes`), vezes o quanto a personalidade age na fase dos dois (o filhote nunca
+    se alia)."""
     a, b = f["state"], g["state"]
     pa, pb = pet.personality(f["row"]["seed"], a), pet.personality(g["row"]["seed"], b)
     tie = (a.get("bonds") or {}).get(str(g["row"]["id"])) or (b.get("bonds") or {}).get(str(f["row"]["id"])) or {}
     rival = str(g["row"]["id"]) in (a.get("rivals") or {}) or str(f["row"]["id"]) in (b.get("rivals") or {})
-    again = a.get("pact") == g["row"]["id"] or b.get("pact") == f["row"]["id"]
+    again = _allied(a, g["row"]["id"]) or _allied(b, f["row"]["id"])
     p = PACT0 + PACT_CARE * (pa["carinhoso"] + pb["carinhoso"]) / 2 - PACT_BRAVE * (pa["valente"] + pb["valente"]) / 2 \
-        + PACT_BOND * pet.bond_level(tie.get("combos", 0)) - PACT_RIVAL * rival - PACT_AGAIN * again
+        + PACT_BOND * pet.bond_level(tie.get("combos", 0)) - PACT_RIVAL * rival - PACT_AGAIN * again + PACT_GRUDGE * foes
     return round(pet._clamp(p, 0, 1) * min(pet.will(a), pet.will(b)), 3)
 
 
 def pacts(fighters: list[dict], salt: int, apart: tuple[int, int] | None = (0, 1)) -> list[int]:
-    """O lado de cada um nesta luta: cada um começa sozinho, e as duplas tiram a sorte numa ordem sorteada (`pact_chance`);
-    cada um entra em uma aliança só. Com menos de três não há aliança, e `apart` (quem desafiou e quem foi desafiado)
-    nunca fica junto. A sorte vem das sementes e do número da luta: a mesma luta sai igual na reprise."""
+    """O lado de cada um nesta luta: cada um começa sozinho, as duplas tiram a sorte numa ordem sorteada (`pact_chance`,
+    com o inimigo em comum) e quem ficou de fora pode entrar numa aliança que já existe (a média da chance com cada
+    aliado). A aliança não tem tamanho máximo (o dono, 24/11/2026: "é a rede e a relação que faz"): só sempre sobram dois
+    lados. Com menos de três não há aliança, e `apart` (quem desafiou e quem foi desafiado) nunca fica junto. A sorte vem
+    das sementes e do número da luta: a mesma luta sai igual na reprise."""
     n = len(fighters)
     side = list(range(n))
     if n < 3:
         return side
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:pacto")
+    foes = {(i, j): common_foes(fighters[i], fighters[j], fighters) for i in range(n) for j in range(i + 1, n)}
+    chance = lambda i, j: pact_chance(fighters[i], fighters[j], foes[(min(i, j), max(i, j))])  # noqa: E731
     pairs = [(i, j) for i in range(n) for j in range(i + 1, n) if (i, j) != apart]
     rng.shuffle(pairs)
     taken: set[int] = set()
     for i, j in pairs:
-        if len(taken) + 2 < n and i not in taken and j not in taken \
-                and rng.random() < pact_chance(fighters[i], fighters[j]):  # sempre sobra alguém fora da aliança
+        if len(set(side)) > 2 and i not in taken and j not in taken and rng.random() < chance(i, j):
             side[j] = i
             taken |= {i, j}
+    free = [i for i in range(n) if i not in taken]
+    rng.shuffle(free)
+    for i in free:  # quem ficou de fora olha cada aliança: entra se a sorte e o grupo deixarem
+        for lead in sorted({side[j] for j in taken}):
+            members = [j for j in range(n) if side[j] == lead]
+            if len(set(side)) <= 2 or (apart and i in apart and any(m in apart for m in members)):
+                continue
+            if rng.random() < sum(chance(i, m) for m in members) / len(members):
+                side[i] = lead
+                taken.add(i)
+                break
     return side
 
 
@@ -458,7 +497,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
         taunt = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH]  # a Provocação chama quem está perto
-        chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))] or [j for j in foes if str(fighters[j]["row"]["id"]) in rivals]
+        chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))]
+        if not chosen:  # o rancor: quanto mais ele deve ao rival, mais vezes vai nele (a dívida é a de `owed`)
+            chosen = [j for j in foes if str(fighters[j]["row"]["id"]) in rivals
+                      and rng.random() < GRUDGE_FOCUS + (1 - GRUDGE_FOCUS) * owed(me["state"], fighters[j]["row"]["id"])]
         if chosen:
             return min(chosen, key=lambda j: (dist(me, fighters[j]), j))
         return min(foes, key=lambda j: (dist(me, fighters[j]) + 30 * fighters[j]["hp"] / fighters[j]["hp_max"], j))
@@ -474,7 +516,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         foe = fighters[target]
         ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2 + .1 * pet.edge(me["element"], foe["element"])
         rivals = me["state"].get("rivals") or {}
-        rival = 1.0 if hunt and (i, target) in ((0, 1), (1, 0)) or str(foe["row"]["id"]) in rivals else .6
+        rival = 1.0 if hunt and (i, target) in ((0, 1), (1, 0)) else .6 + .4 * owed(me["state"], foe["row"]["id"]) if str(foe["row"]["id"]) in rivals else .6
         base = pet.senses(me["state"], now)
         mate = any(dist(me, fighters[j]) <= MATE_NEAR for j in alive() if j != i and side[j] == side[i])
         felt = pet.senses(me["state"], now, rival=rival, vantagem=pet._clamp(ahead, 0, 1),

@@ -45,7 +45,8 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
-         gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None):
+         gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None,
+         rivals: dict | None = None):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
     dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida."""
     stats = {s: 14 + level for s in pet.STATS}
@@ -55,7 +56,7 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     rng = random.Random(seed)
     learned = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
     st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
-              paths={str(10 * (i + 1)): p for i, p in enumerate(paths)}, learned=learned, bonds=bonds or {})
+              paths={str(10 * (i + 1)): p for i, p in enumerate(paths)}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
     row = {"id": seed, "user_id": seed, "name": f"P{seed}", "element": element, "seed": seed}
     items = []
     if gear:
@@ -226,6 +227,23 @@ def main() -> None:
             out = list(pool.map(_run, jobs))
             print(f"{'quatro, todos contra todos':<38} quem desafia vence {sum(0 in r['winners'] for r in out) / n:4.0%}"
                   f" · {statistics.median(r['time'] for r in out):5.1f}s · poderes {statistics.mean(sum(r['powers'].values()) / 4 for r in out):.1f}")
+        if want("rancor"):
+            print("== o rancor: um campeão contra cinco que perderam dele (a dívida em derrotas a mais), todos contra todos, aliança sem teto")
+            for level, top in ((30, 45), (30, 60), (30, 90)):
+                for debt in (0, 1, 2, 4):
+                    jobs = []
+                    for k in range(n):
+                        champ = 7000 + k
+                        owe = {str(champ): {"name": "Campeão", "lost": debt, "won": 0}} if debt else {}
+                        specs = [{"seed": champ, "level": top, "element": "brasa", "build": "forte"}]
+                        specs += [{"seed": 8000 + k * 10 + i, "level": level, "element": pet.WHEEL[(i + k) % len(pet.WHEEL)], "rivals": owe} for i in range(5)]
+                        jobs.append((specs, k, petarena.TIME, False))
+                    out = list(pool.map(_run, jobs))
+                    gang = sum(any(0 not in g and len(g) >= 3 for g in petarena.allies(r["side"])) for r in out) / n
+                    print(f"campeão nível {top} contra cinco do {level}, dívida {debt}".ljust(52)
+                          + f" · o campeão vence {sum(0 in r['winners'] for r in out) / n:4.0%}"
+                          + f" · {statistics.median(r['time'] for r in out):5.1f}s (máx {max(r['time'] for r in out):.0f})"
+                          + f" · bando de 3+ sem ele {gang:4.0%}")
         if want("royale"):
             print("== a rodada da arena: todos contra todos até sobrar um, sem desafio (adultos iguais; as alianças sorteadas)")
             for level in (30, 60):
@@ -257,8 +275,7 @@ def main() -> None:
                         pairs.update(now_pairs)
                         prev = now_pairs
                         for i, (r, st, _) in enumerate(people):
-                            mate = next((fs[j]["row"]["id"] for g in petarena.allies(side) if i in g for j in g if j != i), None)
-                            st["pact"] = mate
+                            st["pact"] = [fs[j]["row"]["id"] for g in petarena.allies(side) if i in g for j in g if j != i] or None
                     print(f"{size} na areia, {'todos carinhosos' if care else 'temperamento da semente'}".ljust(40)
                           + f" · com aliança {any_pact / rounds:4.0%} · a mesma da rodada de antes {same / max(1, any_pact):4.0%}"
                           + f" · duplas diferentes {len(pairs)} · a mais comum {max(pairs.values(), default=0) / max(1, any_pact):4.0%}")
