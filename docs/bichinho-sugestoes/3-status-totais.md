@@ -1,7 +1,8 @@
 # A sugestão #3: os status totais do bichinho (23/11/2026)
 
-> **Estado:** em análise. É **clareza**, não mecânica: o jogo já faz todas as contas, a página é que não mostra.
-> Nenhum número de equilíbrio muda. Falta o dono aprovar o lugar (seção 6).
+> **Decisão do dono (23/11/2026):** o lugar é o cartão do treinador (opção A) e "faz ae". Está feito: os talentos dizem o que
+> o nível rende (`petpower.rank_effect`) e o Treino mostra "Os números da build" (`petarena.build`). É **clareza**, não
+> mecânica: nenhum número de equilíbrio mudou. Conferir em 30/11 se a sugestão #2 deixa de aparecer.
 
 ## 1. O resumo
 

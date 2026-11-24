@@ -9856,12 +9856,33 @@ function petRoadHtml(p) {  // o caminho: os próximos marcos dele (a fase, o tal
       <span class="petoptname"><b>${esc(x.label)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></span>`).join('')}</span></li>`).join('')}</ol>${k ? '</details>' : ''}`).join('')}
     <p class="kvnote">O que vem pela frente, nível a nível. A experiência sobe com o treino, as pipelines, a defesa, as lutas e a brincadeira.</p></section>`;
 }
+function petEffectHtml(t) {  // o que o nível dele rende (a sugestão #3 da caixa): o texto do talento é o do nível I, e o II e o III rendem menos
+  const e = t.effect;
+  if (!e || !e.total) return '';
+  return `<small class="peteffect"><b>${t.rank > 1 ? `Com o nível ${esc(t.roman)}` : 'Rende'}:</b> ${esc(e.total)}${e.gain ? ` <span class="muted">(este nível: ${esc(e.gain)})</span>` : ''}</small>`;
+}
+function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da rodada com o treinador (`petarena.build`)
+  const B = p.build;
+  if (!B) return '';
+  const a = B.ataque, d = B.defesa, cap = a.raw_crit > a.crit + 1e-6;
+  const kv = rows => `<dl class="petmeterkv">${rows.map(([k, v, w]) => `<div><dt>${esc(k)}${w ? ` <small>${esc(w)}</small>` : ''}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
+  return `${kvHead('Os números da build')}
+    <p class="kvnote">O que ${esc(p.name)} é agora, com os talentos, os itens e as forças. Vale como na luta contra o treinador, no campo.</p>
+    <p class="petbuildhead">Ataque</p>
+    ${kv([['Dano por segundo', petDec(a.dps), 'golpe comum, com os críticos'], ['Golpes por segundo', petDec(a.rate, 2)],
+      ['Crítico', `${petShare(a.crit)}${cap ? ' (o teto)' : ''}`, 'só o golpe comum'], ['O crítico multiplica por', petDec(a.crit_k), 'só o golpe comum'],
+      ['O poder sai a cada', `${nint(a.every)} golpes`, 'o poder não dá crítico'], ['Alcance', petDec(a.reach)]])}
+    ${cap ? `<p class="kvnote">Os talentos e a destreza passariam de ${petShare(a.raw_crit)} de crítico, mas na luta o teto é ${petShare(a.crit)}: o que passa disso não rende.</p>` : ''}
+    <p class="petbuildhead">Defesa</p>
+    ${kv([['Segura do golpe', petShare(d.hold)], ['Segura do poder', petShare(d.hold_power), 'o poder sente menos a defesa'], ['Esquiva', petShare(d.dodge)],
+      ['Vida', nint(d.hp)], ...(d.thorns ? [['Devolve', petShare(d.thorns), 'do golpe que leva']] : []), ...(d.regen ? [['Cura', `${petDec(d.regen)} por segundo`]] : [])])}`;
+}
 function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e as escolhas únicas: a da vez, as feitas e as que ficaram para trás
   const T = p.talents;
   if (!T) return '';
   const tag = t => t.build ? ` <span class="petbuild">${esc(PET_BUILDS[t.build])}</span>` : '';  // o arquétipo que o talento puxa
   const row = (t, act, tier = t.tier, roman = t.rank > 1 ? t.roman : '') => `<li class="${petRar(tier === 'unico' ? 'lendario' : tier)}">${petSkillBadge(t.key, tier, roman)}
-    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}${tag(t)}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}${tag(t)}</b><small>${esc(t.text)}</small>${petEffectHtml(t)}</span>${act || ''}</li>`;
   const top = (T.builds || []).filter(b => b.n).sort((a, b) => b.n - a.n);
   const builds = top.length ? `<p class="petbuilds"><span>Jeito de lutar:</span> ${top.map((b, i) => i ? `${esc(b.label)} ${nint(b.n)}` : `<b>${esc(b.label)} ${nint(b.n)}</b>`).join(' · ')}</p>
     <p class="kvnote">O tanque aguenta e devolve o golpe (vence quem vive do golpe comum); o golpe quebra a concentração (vence o arcano); o arcano estoura pela guarda (vence o tanque).</p>` : '';
@@ -9949,6 +9970,7 @@ function petTrainHtml(p) {
     ${judge}${petStatsHtml(p, true)}
     <p class="kvnote">${PET.solo ? 'Sozinho ele treina sem você jogar, e rende menos.' : 'Cada força tem o mini jogo dela. A nota decide o quanto a força sobe, e completar deixa o próximo mais fácil.'}
       Ele pode teimar: o elogio depois de obedecer e a bronca depois de teimar ensinam.</p>
+    ${petBuildHtml(p)}
     ${kvHead('Com o treinador')}<p class="kvnote">Uma rodada de 30 s com o Professor Apito, o treinador do campo, para ver a build em números. No ataque, ele segura o saco: o dano por segundo, os críticos, o golpe e o arcano. Na defesa, ele joga as bolas: o que ${esc(p.name)} leva, esquiva e segura. Não gasta energia nem rende nada.</p>
     <div class="petspar"><button type="button" class="btn ghost" data-pet-spar="ataque"${p.asleep ? ' disabled' : ''}>Validar ataque</button><button type="button" class="btn ghost" data-pet-spar="defesa"${p.asleep ? ' disabled' : ''}>Validar defesa</button></div></section>${petBrainHtml(p)}`;
 }
@@ -10266,6 +10288,7 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
   c.drawImage(PET.map.cv, 0, 0);
   if (view === 'fronteira') {  // a fronteira tem o que mexe dela
     petMap2Draw(c, W, p, t);
+    petMapBossRings(c, W, p, t, PET_MAP2);
     if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
     return;
   }
@@ -10279,13 +10302,7 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
     const [lx, ly] = petMapAt(x.key, W);
     PET_MAP_SKY[x.weather.key](c, lx + 8, ly - 1, t);
   }
-  const e = p.event;
-  if (e && !e.down && PET_MAP[e.place]) {  // o chefão de evento: o anel vermelho pulsando
-    const [ex, ey] = petMapAt(e.place, W), r = 6 + (t >> 1) % 4;
-    c.globalAlpha = .9 - ((t >> 1) % 4) * .18;
-    for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; petPx(c, '#ff4a5a', ex + Math.round(Math.cos(ang) * r), ey + Math.round(Math.sin(ang) * r * .6)); }
-    c.globalAlpha = 1;
-  }
+  petMapBossRings(c, W, p, t, PET_MAP);  // o chefão de evento e os chamados: o anel pulsando (a miniatura vem no pino)
   for (const away of [...(p.trip ? [p.trip] : []), ...petExs(p)]) {  // a rota de cada expedição, de onde ele saiu (o morador, do rancho) até lá
     if (!PET_MAP[away.to]) continue;
     const [ax, ay] = petMapAt(away === p.trip ? p.scene.place : 'rancho', W), [bx2, by2] = petMapAt(away.to, W), n = Math.max(Math.abs(bx2 - ax), Math.abs(by2 - ay), 1);
@@ -10297,6 +10314,43 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
   }
   if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
 }
+// -- o chefão no mapa (23/11/2026, o dono: "a miniatura do boss aparecendo no mapa no lugar que ele está presente, semelhante
+//    à do jogador ou à da expedição"): o de evento e os chamados no covil (`places[].live_boss`), em cima do pino do lugar,
+//    ao lado do bichinho. O de evento tem o anel vermelho no chão; o chamado, o anel dourado e o grau do covil em romano
+const PET_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const petBossThe = label => /^(Ave|Sombra|Rainha|Gosmatriz)/.test(label || '') ? 'A' : 'O';  // "A Rainha das Doze", "O Dragão de Brasa"
+function petLiveBoss(p, x) {  // o chefão vivo no lugar: o `live_boss` do servidor ou, antes dele, o chefão de evento
+  if (x.live_boss) return x.live_boss;
+  const e = p.event;
+  return e && !e.down && e.place === x.key ? { key: e.key || 'reigosma', label: e.label, ends_at: e.ends_at, called: false, tier: null, queen: e.queen ? e.key : null, element: e.element } : null;
+}
+const petBossPinUrls = new Map();
+function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um pixel do desenho por pixel da tela (o bichinho tem 24: o chefão é maior)
+  const queen = !!b.queen, el = b.element || petPlaceEl(place) || null, key = `${queen ? `q:${b.queen}` : b.key}:${el}`;
+  if (!petBossPinUrls.has(key)) {
+    let url;
+    if (queen) url = petQueenImg(b.queen, null, 44, 26);  // a Rainha deitada: a serpente coroada, com a cabeça da forma de agora na frente
+    else {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 32;
+      (PET_BOSS_ART[b.key] || PET_BOSS_ART.reigosma)(cv.getContext('2d'), 16, 31, (PET_BOSS_MINI[b.key] || .62) * 4 / 3, 0, { dir: 1, phase: 1, tick: 0, el });
+      url = cv.toDataURL();
+    }
+    petBossPinUrls.set(key, url);
+  }
+  const [w, h] = queen ? [44, 26] : [32, 32];
+  return `<span class="petpinbossfig${b.called ? ' called' : ''}"><img src="${petBossPinUrls.get(key)}" alt="" width="${w}" height="${h}">${b.called && b.tier ? `<i>${PET_ROMAN[b.tier] || b.tier}</i>` : ''}</span>`;
+}
+function petMapBossRings(c, W, p, t, set) {  // o anel no chão de cada chefão vivo, pulsando: vermelho o de evento, dourado o chamado
+  for (const x of p.places) {
+    const b = set[x.key] && petLiveBoss(p, x);
+    if (!b) continue;
+    const ex = Math.round(set[x.key][0] * W), ey = set[x.key][1], r = 6 + (t >> 1) % 4;
+    c.globalAlpha = .9 - ((t >> 1) % 4) * .18;
+    for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; petPx(c, b.called ? '#ffd24a' : '#ff4a5a', ex + Math.round(Math.cos(ang) * r), ey + Math.round(Math.sin(ang) * r * .6)); }
+    c.globalAlpha = 1;
+  }
+}
 function petArenaResident(p) {  // o morador que luta na Arena, com o desenho (a miniatura no mapa, como a de quem viaja)
   const f = p.arena_board?.fighter;
   if (!f?.resident) return null;
@@ -10306,7 +10360,7 @@ function petArenaResident(p) {  // o morador que luta na Arena, com o desenho (a
 function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichinhos dos outros estão lá, o chefão; o seu fica em cima de onde está
   const pick = petMapPick(p);
   const set = petMapView(p) === 'fronteira' ? PET_MAP2 : PET_MAP;
-  const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: !!(p.event && !p.event.down && p.event.place === x.key),
+  const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: petLiveBoss(p, x),
     locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null })) : [];
@@ -10314,9 +10368,9 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
     const [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > .9 ? ' r' : '';
     const say = [q.label, ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
-      ...(q.boss ? [`chefão de evento: ${p.event.label}`] : []), ...(q.far ? ['expedição'] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
+      ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
     return `<button type="button" class="petpin${q.far ? ' far' : ''}${q.locked ? ' locked' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
-      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}<b>${q.locked ? petIcon('cadeado') : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss ? '<i class="petpinboss"></i>' : ''}</b></button>`;
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? `${petBossPinImg(q.boss, q.key)}</span>` : ''}<b>${q.locked ? petIcon('cadeado') : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}</b></button>`;
   }).join('');
 }
 function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)
@@ -10336,7 +10390,10 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.`);
   if (PET_OF[key]) chip('defesa', 'alvo', x.best ? `Nível ${nint(x.best)}` : 'Sem recorde',
     `${x.map_type ? `${PET_MAP_TYPES[x.map_type][0]}: ${PET_MAP_TYPES[x.map_type][1]} ` : ''}${x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.'}`);
-  if (boss) chip('chefao', 'coroa', `${Math.round(boss.hp / boss.hp_max * 100)}%`, `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.`, ' hot');
+  const live = x.live_boss;
+  if (boss) chip('chefao', 'coroa', `${Math.round(boss.hp / boss.hp_max * 100)}%`, `${petBossThe(boss.label)} ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.`, ' hot');
+  else if (live) chip('chefao', 'coroa', live.called && live.tier ? `Grau ${PET_ROMAN[live.tier] || live.tier}` : 'Chefão',
+    `${petBossThe(live.label)} ${live.label} está aqui${live.ends_at ? ` até ${petHour(live.ends_at)}` : ''}${live.called ? `, chamad${petBossThe(live.label) === 'A' ? 'a' : 'o'} no covil${live.tier ? ` (grau ${PET_ROMAN[live.tier] || live.tier})` : ''}` : ''}${live.phase ? `, na fase ${live.phase} de 3` : ''}.`, ' hot');
   if (stay) chip('estadia', stay.drills != null ? 'treino' : 'item', `${nint(stay.drills ?? stay.finds)}/${nint(stay.max)}`,
     stay.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
       : `Aqui ele acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)} nesta visita).`);

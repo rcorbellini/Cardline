@@ -284,6 +284,53 @@ def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
     return out
 
 
+def _pct(x: float) -> str:
+    """Um número de porcentagem como a página lê: inteiro quando dá, uma casa quando não."""
+    x = round(x, 1)
+    return str(int(x)) if x == int(x) else str(x).replace(".", ",")
+
+
+def _phrases(vals: dict[str, float]) -> list[str]:
+    """O efeito dito em palavras. `vals` traz, de cada coisa que mudou, a razão (as que multiplicam, `MULT`) ou o valor que
+    soma. As frases dizem o que o número muda, para o jogador ler o que o nível dele rende."""
+    out = []
+    for name, v in vals.items():
+        up = v - 1 if name in MULT else v
+        if abs(up) < 1e-9:
+            continue
+        pc = _pct(abs(up) * 100)
+        more = up > 0
+        out.append({
+            "reach": f"o alcance fica {pc}% {'maior' if more else 'menor'}", "rate": f"bate {pc}% {'mais rápido' if more else 'mais devagar'}",
+            "slow": f"a lentidão em volta fica {pc}% {'maior' if more else 'menor'}", "splash": f"o poder sai {pc}% {'mais forte' if more else 'mais fraco'}",
+            "fx": f"o efeito do elemento dura {pc}% {'mais' if more else 'menos'}", "dmg": f"o golpe comum sai {pc}% {'mais forte' if more else 'mais fraco'}",
+            "hp": f"{pc}% {'mais' if more else 'menos'} de vida", "radius": f"o poder estoura {pc}% {'mais longe' if more else 'mais perto'}",
+            "crit": f"{'+' if more else '-'}{pc} pontos de crítico", "critdmg": f"o crítico bate {pc}% {'a mais' if more else 'a menos'}",
+            "double": f"{pc}% dos golpes saem dobrados", "echo": f"{pc}% dos poderes se repetem", "guard": f"segura {pc}% do dano",
+            "thorns": f"devolve {pc}% do dano", "chill": f"quem bate fica {pc}% mais lento", "regen": f"cura {pc}% da vida por segundo",
+            "bleed": f"a ferida sangra {pc}% do golpe", "disrupt": f"{pc}% de chance de quebrar a concentração", "basic_chance": f"{pc}% de chance de enroscar",
+            "taunt": "chama os inimigos para ele",
+            "every": f"o poder sai {abs(round(v))} {'golpe' if abs(round(v)) == 1 else 'golpes'} {'antes' if v < 0 else 'depois'}",
+            "chain": f"o raio salta em mais {round(v)}",
+        }.get(name, ""))
+    return [x for x in out if x]
+
+
+def rank_effect(key: str, rank: int) -> dict:
+    """O que o talento `key` rende no nível `rank` (I, II, III), para a Ficha: o total (`total`) e o que o nível acrescentou
+    sobre o de antes (`gain`, só do II em diante). Sai de `mods`, a mesma conta da luta, então o texto nunca mente: o II rende
+    60% do I e o III, 40% (`RANK_K`)."""
+    spec = TALENTS.get(key, {}).get("mod") or {}
+    now = mods([key] * rank)
+    total = {n: now[n] for n in spec}
+    gain = None
+    if rank > 1:
+        was = mods([key] * (rank - 1))
+        gain = {n: (now[n] / was[n] if n in MULT else now[n] - was[n]) for n in spec}
+    return {"total": "; ".join(_phrases(total)), "gain": ("; ".join(_phrases(gain)) or "nada a mais") if gain is not None else None}
+
+
+
 def rank(talents: list[str], key: str) -> int:
     """Em que nível ele já tem o talento (0: ainda não tem)."""
     return min(TALENT_RANKS, talents.count(key))

@@ -795,6 +795,34 @@ def tally(replay: dict, mode: str, upto: float) -> dict:
     return out
 
 
+def spar_sheet(me: dict, them: dict, mode: str) -> dict:
+    """O que cada força vira contra o treinador, sem lutar: no ataque, o crítico, o ritmo, o alcance e quanto do golpe passa
+    pela defesa dele; na defesa, quanto ela segura do golpe e do poder, a esquiva, os espinhos, a cura e a vida. É o que
+    a rodada mostra no fim e o que a Ficha mostra antes (`build`): a mesma conta."""
+    if mode == "defesa":
+        aim = 1 - min(AIM_MAX, them["dex"] / AIM_D)
+        return {"hold": round(1 - 100 / (100 + ARMOR * me["armor"] * aim) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
+                "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR * aim) * (1 - me["guard"] * POWER_GUARD), 3),
+                "dodge": round(1 - min(.98, max(.5, HIT0 + (them["dex"] - me["vel"]) / HIT_D)), 3), "thorns": me["thorns"],
+                "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
+    aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador
+    hit = min(.98, max(.5, HIT0 + (me["dex"] - them["vel"]) / HIT_D))
+    return {"crit": round(min(.5, me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
+            "every": max(EVERY_MIN, me["every"]), "reach": round(min(REACH_MAX, me["reach"]), 1), "hit": round(hit, 3),
+            "through": round(100 / (100 + ARMOR * them["armor"] * aim), 3)}
+
+
+def build(row, state: dict, items, now: float, place: str = "campo") -> dict:
+    """Os números da build para a Ficha (a sugestão #3 da caixa): o ataque e a defesa contra o treinador, sem gastar uma
+    rodada. Sai da mesma conta de `spar` (`fighter` e `spar_sheet`), no mesmo lugar, então bate com o que a rodada mostra.
+    Em `raw_crit`, o crítico antes do teto, para a página avisar que passou."""
+    me, them = fighter(row, state, items, now, place, "pvp"), coach(state, now, place)
+    atk = spar_sheet(me, them, "ataque")
+    return {"ataque": atk | {"raw_crit": round(me["crit"], 3), "dps": sheet(me)["dps"], "power": round(me["splash"]), "dmg": round(me["dmg"], 1),
+                             "bleed": me["bleed"], "echo": me["echo"], "double": me["double"], "disrupt": me["disrupt"]},
+            "defesa": spar_sheet(me, them, "defesa") | {"lifesteal": me["lifesteal"], "guard_cap": GUARD_MAX}}
+
+
 def spar(row, state: dict, items, now: float, mode: str, salt: int, place: str = "campo") -> dict:
     """A rodada com o treinador: a reprise, a medida de segundo em segundo (`meter`, para a página contar junto com a
     luta), a medida do fim e a ficha (o que cada força vira contra ele: o crítico, o ritmo, o quanto a defesa segura)."""
@@ -809,16 +837,6 @@ def spar(row, state: dict, items, now: float, mode: str, salt: int, place: str =
     if not marks or marks[-1] < replay["time"]:
         marks.append(replay["time"])
     meter = [tally(replay, mode, s) for s in marks]
-    aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador
-    hit = min(.98, max(.5, HIT0 + (me["dex"] - them["vel"]) / HIT_D))
-    sheet = {"crit": round(min(.5, me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
-             "every": max(EVERY_MIN, me["every"]), "reach": round(min(REACH_MAX, me["reach"]), 1), "hit": round(hit, 3),
-             "through": round(100 / (100 + ARMOR * them["armor"] * aim), 3)}
-    if mode == "defesa":
-        aim = 1 - min(AIM_MAX, them["dex"] / AIM_D)
-        sheet = {"hold": round(1 - 100 / (100 + ARMOR * me["armor"] * aim) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
-                 "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR * aim) * (1 - me["guard"] * POWER_GUARD), 3),
-                 "dodge": round(1 - min(.98, max(.5, HIT0 + (them["dex"] - me["vel"]) / HIT_D)), 3), "thorns": me["thorns"],
-                 "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
+    sheet = spar_sheet(me, them, mode)
     return {"mode": mode, "limit": SPAR_TIME, "replay": replay, "meter": meter, "total": meter[-1], "sheet": sheet, "coach": coach_stat(state),
             "cond": round(petdefense.kit(row, state, items, now, place)["cond"], 2)}

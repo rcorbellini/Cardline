@@ -135,7 +135,7 @@ entra em `docs/decisoes.md` com a data, citando "a sugestão #N da caixa".
 | # | A sugestão | Status | A análise |
 |---|---|---|---|
 | 1 | "Arruma as expedições, não compensa hoje fazer elas" | Vamos fazer (20/11/2026): as expedições passam para os moradores | [`1-expedicoes.md`](1-expedicoes.md) |
-| 3 | "Um lugar na ficha com os status totais do bichinho (crítico, golpes até o poder, redução de dano); os talentos sempre mostram a mesma coisa" | Em análise (23/11/2026): é clareza; o lugar recomendado é o cartão do treinador, e cada talento passa a dizer o que o nível dele rende | [`3-status-totais.md`](3-status-totais.md) |
+| 3 | "Um lugar na ficha com os status totais do bichinho (crítico, golpes até o poder, redução de dano); os talentos sempre mostram a mesma coisa" | Feita (23/11/2026): o Treino mostra os números da build antes de lutar, e cada talento diz o que o nível dele rende. Conferir em 30/11 | [`3-status-totais.md`](3-status-totais.md) |
 | 7 | "Chefes na expedição que ele precisa solar; as etapas finais com os melhores bônus" | Vamos fazer (23/11/2026): o guardião nas Ruínas e na Ilha | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
 | 8 | "Mais de uma expedição por vez; a de 2 h e a de 4 h trazendo moedas e pó" | Vamos fazer (23/11/2026): uma vaga por destino e o pó nas Ruínas | [`7-8-expedicoes.md`](7-8-expedicoes.md) |
 | 10 | "Soltar dá moedas e aposentar dá cristais, e é a mesma consequência; toda a gestão dos bichinhos deveria ficar no rancho" | Feita (23/11/2026): o botão Despedir, os cristais pelo que viveu e o painel Bichinhos no Rancho. Conferir o estoque de cristal em 30/11 | [`10-gestao-rancho.md`](10-gestao-rancho.md) |

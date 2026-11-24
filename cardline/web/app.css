@@ -2587,7 +2587,13 @@ a.petround { text-decoration: none; }
 .petpin.locked > b .petico { width: 9px; margin-right: 1px; }
 .petpinnew { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
 .petmapview { margin: 0 0 8px; }
-.petpinboss { width: 8px; height: 8px; border-radius: 50%; background: #e0344d; box-shadow: 0 0 0 2px rgb(224 52 77 / .35); }
+/* o chefão vivo no pino (23/11/2026): a miniatura ao lado do bichinho, um pixel do desenho por pixel da tela; o chamado
+   no covil leva o grau em romano, na pílula dourada (o de evento se lê pelo anel vermelho no chão do mapa) */
+.petpinfigs { display: flex; align-items: flex-end; }
+.petpinbossfig { position: relative; margin-bottom: -2px; line-height: 0; }
+.petpinbossfig img { display: block; image-rendering: pixelated; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .45)); }
+.petpinbossfig i { position: absolute; top: -2px; right: -6px; padding: 1px 3px; border-radius: 6px; background: #f2c14e; color: #14161c;
+  font: 800 9px/1 system-ui, sans-serif; font-style: normal; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
 .petpinme { width: 24px; height: 24px; margin-bottom: -2px; image-rendering: pixelated; animation: petbob .8s steps(2) infinite; }
 @keyframes petbob { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .petpinme { animation: none; } }
@@ -2787,6 +2793,9 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petarenalivebox .petsay { margin: 0; font-size: 13px; }
 /* o treino com o treinador (19/11/2026): os dois botões na aba Treino e o painel de baixo da rodada, que conta junto com a
    luta. Os números são tabulares (`.num`): mudando de segundo em segundo, não podem fazer a linha dançar */
+.peteffect { display: block; margin-top: 2px; }
+.petbuildhead { margin: 10px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+.petmeterkv dt small { display: block; font-size: 11px; opacity: .8; }
 .petspar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .petmeter { display: grid; gap: 12px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .petmeterhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }

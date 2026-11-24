@@ -3533,6 +3533,9 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     # ele está no campo como o de evento: a defesa do lugar bate nele, e a página mostra de quem é o chamado
     ev = petdefense.event_for(con, "praca", T0 + 60)
     assert ev is not None and ev["skill"] == petdefense.BOSSES["praca"]["skill"]
+    # o mapa mostra a miniatura dele no lugar, para todo mundo (o amigo também vê)
+    spots = {p["key"]: p["live_boss"] for p in pet.view(con, friend.id, friend, now=T0 + 60)["pet"]["places"]}
+    assert spots["praca"]["key"] == "reigosma" and spots["praca"]["called"] and spots["vulcao"] is None
     shown = petdefense.boss_view(con, T0 + 60, boss.id, place="praca")
     assert shown["called"] == {"tier": 1, "roman": "I", "mine": True} and shown["hp_max"] == round(petlair.tier_hp("praca", 1))
     # quem mais está no lugar bate junto; o chefão cai, e o prêmio sai depois da conta de todo mundo
@@ -3541,6 +3544,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
         petdefense._boss_hit(con, row_of(con, pid), "praca", 1e40, 3, T0 + 200)
     life = petdefense.boss_life(con, petdefense.called_at(con, "praca", T0 + 200))
     assert life["done"] is not None
+    assert "praca" not in petdefense.on_map(con, T0 + 300)  # caído, sai do mapa
     pet.view(con, boss.id, boss, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     pet.view(con, friend.id, friend, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
@@ -4633,3 +4637,22 @@ def test_the_life_marks_count_for_who_never_was_active(settings, people):
     got = pet.release(con, boss.id, res, now=T0 + 40 * DAY)
     assert got == shown["leaves"] and petgear.mats(con, boss.id)["cristal"] == have + got
     assert state_of(con, res)["legacy"]["goals"] == shown["leaves_goals"]
+
+
+def test_the_talent_text_says_what_the_level_yields_and_the_build_sheet_matches_the_coach(settings, people):
+    """A sugestão #3 da caixa: o texto de cada talento diz o que o nível dele rende (o II rende menos que o I), e a Ficha mostra
+    os números da build antes de lutar, da mesma conta da rodada com o treinador."""
+    con, boss, friend, third = people
+    one, two, three = (petpower.rank_effect("certeiro", n) for n in (1, 2, 3))
+    assert one["total"] == "+10 pontos de crítico" and one["gain"] is None
+    assert two["total"] == "+16 pontos de crítico" and two["gain"] == "+6 pontos de crítico"
+    assert three["total"] == "+20 pontos de crítico" and three["gain"] == "+4 pontos de crítico"
+    assert petpower.rank_effect("foco", 3)["gain"] == "nada a mais"  # o poder só anda em golpes inteiros
+    pid = pet.hatch(con, boss.id, None, "Ficha", now=T0)
+    patch_state(con, pid, **WELL, talents=["certeiro", "certeiro"], stats={"vida": 140, "forca": 220, "inteligencia": 160, "destreza": 180, "velocidade": 150, "defesa": 100})
+    mine = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]
+    learned = {t["key"]: t for t in mine["talents"]["learned"]}
+    assert learned["certeiro"]["rank"] == 2 and learned["certeiro"]["effect"]["total"] == "+16 pontos de crítico"
+    atk, guard = pet.spar(con, boss.id, "ataque", now=T0 + 60)["sheet"], pet.spar(con, boss.id, "defesa", now=T0 + 60)["sheet"]
+    assert all(mine["build"]["ataque"][k] == v for k, v in atk.items()) and all(mine["build"]["defesa"][k] == v for k, v in guard.items())
+    assert pet.view(con, boss.id, friend, now=T0 + 60)["pet"]["build"] is None  # só o dono vê a build

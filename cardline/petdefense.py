@@ -1031,6 +1031,27 @@ def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     return called_at(con, place, at)
 
 
+def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
+    """Os chefões vivos no campo agora, por lugar, para a miniatura no mapa: o de evento e os chamados no covil (a Rainha
+    das Doze com a forma de agora). Quem já caiu sai do mapa."""
+    out: dict[str, dict] = {}
+    places = {r["place"] for r in con.execute("SELECT DISTINCT place FROM pet_bosses WHERE owner IS NOT NULL AND t0 <= ? AND t1 > ?", (at, at))}
+    ev = boss_at(at)
+    if ev is not None:
+        places.add(ev["place"])
+    for place in places:
+        boss = present(con, place, at)
+        if boss is None:
+            continue
+        life = boss_life(con, boss)
+        if life["done"] is not None and at >= life["done"]:
+            continue
+        out[place] = {"key": boss["key"], "label": boss["label"], "phase": phase(life), "ends_at": _iso(boss["end"]),
+                      "called": boss.get("owner") is not None, "tier": boss.get("tier"),
+                      "queen": BOSSES[queen_form(boss["slot"], boss["queen_phase"])]["key"] if boss.get("queen") else None}
+    return out
+
+
 def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
     """A vida que sobra do chefão (cheia, se ninguém bateu ainda) e se já caiu."""
     r = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
