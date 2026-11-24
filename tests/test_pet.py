@@ -4278,10 +4278,11 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     with pytest.raises(LookupError):
         pet.battle_json(con, out["round"], friend)
     champ, loser = ids[fight["winners"][0]], ids[1 - fight["winners"][0]]
-    assert state_of(con, champ)["trophies"] == before[champ]["trophies"] + 1 and state_of(con, champ)["arena"]["champ"]
+    # o último em pé de um ciclo ganha a alegria e a linha no diário; o troféu agora é do campeão do dia (24/11/2026)
+    assert state_of(con, champ)["trophies"] == before[champ]["trophies"] and state_of(con, champ)["arena"]["champ"]
     lost = state_of(con, loser)
     assert lost["health"] == pytest.approx(before[loser]["health"], abs=1)  # quem perde não perde nada
-    assert "campeão da arena" in diary(con, champ, "battle")[-1]
+    assert "último em pé na arena" in diary(con, champ, "battle")[-1]
     scores = fight["scores"]
     assert scores[str(row_of(con, champ)["user_id"])]["ultimo"] == 1 and all(c["pontos"] >= 0 for c in scores.values())
     # o próximo ciclo: só depois do intervalo, e o segundo título do dia não dá troféu de novo
@@ -4292,12 +4293,18 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     tally = pet.arena_tally(con, *day)
     assert tally[boss.id]["ciclos"] == 2 and tally[boss.id]["pontos"] == sum(
         json.loads(r["log"])["scores"][str(boss.id)].get("pontos", 0) for r in con.execute("SELECT log FROM pet_battles WHERE json_extract(log, '$.cycle') = 1"))
-    # a liga: um ponto a cada `ARENA_PER_POINT` do placar, até o teto, mais a presença
+    # a liga: a hora lutada e o placar (cada ciclo até o teto) pagam por fora do teto do dia; o dia cheio conta até 5
     monkeypatch.setattr(pet, "ARENA_PER_POINT", 1)
-    monkeypatch.setattr(pet, "ARENA_PRESENCE", 2)
+    monkeypatch.setattr(pet, "ARENA_HOUR", 1)
+    paid = sum(min(pet.ARENA_CYCLE_CAP, json.loads(r["log"])["scores"][str(boss.id)].get("pontos", 0))
+               for r in con.execute("SELECT log FROM pet_battles WHERE json_extract(log, '$.cycle') = 1"))
+    assert tally[boss.id]["pagos"] == paid
     pts = petleague.points(con, *day)
-    assert pts[boss.id]["arena"] <= pet.ARENA_LEAGUE_MAX and pts[boss.id]["losses"] == 0 and pts[boss.id]["held"] == 0
-    assert pet.arena_points(con, *day)[boss.id] == min(pet.ARENA_SCORE_MAX, tally[boss.id]["pontos"]) + 1
+    assert pts[boss.id]["arena"] == 2 + paid and pts[boss.id]["arena_full"] == min(pet.ARENA_LEAGUE_MAX, 2 + paid)
+    assert pts[boss.id]["points"] == 2 + paid and pts[boss.id]["losses"] == 0 and pts[boss.id]["held"] == 0
+    got = petleague.prize(0, 40, 5)  # 40 pontos da Arena passam do teto de 15, mas o dia cheio só conta 5 deles
+    assert got["coins"] == 40 * petleague.PER_POINT["coins"] and got["po"] == 40 and not got["full"]
+    assert petleague.prize(10, 40, 5)["full"] and petleague.prize(30, 0, 0)["po"] == petleague.CAP
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]
     board = view["pet"]["arena_board"]
@@ -4315,6 +4322,66 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     with con:
         con.execute("UPDATE pet_battles SET log = json_remove(log, '$.pets') WHERE id = (SELECT MIN(id) FROM pet_battles WHERE json_extract(log, '$.cycle') = 1)")
     assert {p["name"]: p["ciclos"] for p in pet.arena_tally(con, *day)[boss.id]["pets"]} == {"Gota": 2, "Rio": 1}
+
+
+def _cycles(con, at, scores, n=1):
+    """Ciclos da Arena feitos à mão (`scores`: os pontos de cada conta), `n` vezes, em `at`."""
+    users = sorted(scores)
+    log = {"cycle": 1, "round": 1, "users": users, "scores": {str(u): {"pontos": p} for u, p in scores.items()},
+           "who": {str(u): f"P{u}" for u in users}, "pets": {str(u): 1000 + u for u in users}}
+    with con:
+        con.executemany("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, 0, ?, ?, 'r', ?)",
+                        [(pet._iso(at + i), users[0], users[-1], json.dumps(log)) for i in range(n)])
+
+
+def test_the_arena_champion_of_the_day_takes_the_trophy_and_a_faster_defense(settings, people):
+    """O campeão da Arena (24/11/2026, o dono: "quem acumulou mais ponto no dia precisa levar algum prêmio diferencial"): o
+    1º do placar entre quem lutou junto, com `ARENA_PRESENCE` ciclos, leva o troféu da conta no acerto da liga, e no dia
+    seguinte a defesa dele e a de quem defende junto anda mais depressa. Quem perde o 1º lugar à noite recebe um aviso."""
+    from cardline import petleague
+    con, boss, friend, third = people
+    day = petleague.bounds(T0)
+    _cycles(con, day[0] + 10 * HOUR, {boss.id: 40, third.id: 10}, pet.ARENA_PRESENCE - 1)
+    assert pet.arena_champions(con, *day) == {}  # ninguém com a presença ainda
+    _cycles(con, day[0] + 11 * HOUR, {boss.id: 40, third.id: 10})
+    assert pet.arena_champions(con, *day) == {boss.id: {"pontos": 40 * pet.ARENA_PRESENCE, "beat": [third.id], "group": sorted([boss.id, third.id])}}
+    # o pagamento: a hora lutada e o placar com o teto de cada ciclo (40 vira 30)
+    pay = pet.arena_points(con, *day)
+    assert pay[boss.id]["pay"] == pet.ARENA_PRESENCE // pet.ARENA_HOUR + pet.ARENA_CYCLE_CAP * pet.ARENA_PRESENCE // pet.ARENA_PER_POINT
+    # no dia seguinte: o troféu vale para o campeão e para quem defende junto, não para os outros
+    nxt = day[1] + 9 * HOUR
+    assert pet.arena_holders(con, nxt) == {boss.id} and pet.arena_holders(con, T0) == set()
+    mine = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Brasa", now=T0)
+    for pid, u in ((mine, boss), (theirs, third)):
+        patch_state(con, pid, **WELL, xp=pet.xp_for(30))
+        pet.act(con, u.id, "ir", "praca", now=day[0] + 12 * HOUR)
+    together = petdefense.team(con, row_of(con, theirs), state_of(con, theirs), day[0] + 13 * HOUR)  # de dia: acordados
+    assert [f["user"] for f in together] == [third.id, boss.id]  # Gota defende junto com Brasa
+    assert petdefense.round_time(con, together[:1], nxt) == petdefense.LEVEL_TIME
+    assert petdefense.round_time(con, together, nxt) == petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND
+    assert petdefense.round_time(con, together, day[0] + 13 * HOUR) == petdefense.LEVEL_TIME  # o troféu é do dia seguinte
+    # o acerto da liga entrega o troféu da conta, com a linha no diário; o bichinho ativo mostra
+    row, st = row_of(con, mine), state_of(con, mine)
+    with con:
+        assert petleague.settle(con, row, st, nxt)
+    assert pet.arena_trophies(con, boss.id) == 1 and "campeã da Arena" in diary(con, mine, "battle")[-1]
+    assert pet._card(con, row_of(con, mine), state_of(con, mine), nxt, {})["arena"] == {"trophies": 1, "holder": True}
+    assert pet.arena_trophies(con, third.id) == 0
+    # o aviso: quem era o 1º e foi passado, depois das 18 h, uma vez por dia
+    users = [boss.id, third.id]
+    noon, night = day[1] + 12 * HOUR, day[1] + 19 * HOUR
+    _cycles(con, noon, {boss.id: 5, third.id: 20}, 2)
+    before = pet._arena_leader(con, users, noon)
+    _cycles(con, noon + 60, {boss.id: 50, third.id: 0}, 2)
+    with con:
+        pet._arena_warn(con, users, before, noon)  # de dia, sem aviso
+    assert not con.execute("SELECT 1 FROM notifications WHERE user_id = ?", (third.id,)).fetchone()
+    with con:
+        pet._arena_warn(con, users, before, night)
+        pet._arena_warn(con, users, before, night + 60)
+    sent = [r["text"] for r in con.execute("SELECT text FROM notifications WHERE user_id = ?", (third.id,))]
+    assert len(sent) == 1 and sent[0].startswith("@dono passou você no placar da Arena: faltam 70 pontos")
 
 
 def test_who_released_a_combo_together_gets_the_assist_even_without_a_hit_of_its_own():

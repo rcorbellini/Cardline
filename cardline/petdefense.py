@@ -71,6 +71,7 @@ def map_type(place: str) -> str:
 HELPERS = 3
 DT = .2  # o passo da simulação, em segundos
 LEVEL_TIME = 100.0  # o tempo de uma rodada
+TROPHY_ROUND = .8  # com o troféu da Arena no time (o campeão de ontem, `pet.arena_holders`), a rodada sai neste tanto do tempo (24/11/2026)
 CAP = 12 * 3600.0  # o máximo que a defesa anda sem ninguém
 FARM_EVERY = 30  # as rodadas sem passar que valem um pouco de moedas
 LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
@@ -1472,6 +1473,13 @@ def leave(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
         store(con, d, now)
 
 
+def round_time(con: sqlite3.Connection, fighters: list[dict], now: float) -> float:
+    """O tempo de uma rodada para este time: mais curto se alguém dele é de uma conta com o troféu da Arena (o campeão de
+    ontem, ele e quem defende junto, 24/11/2026, o dono). Não empilha."""
+    holders = pet.arena_holders(con, now)
+    return LEVEL_TIME * TROPHY_ROUND if holders and any(f["user"] in holders for f in fighters) else LEVEL_TIME
+
+
 def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> tuple[dict | None, bool]:
     """Leva a defesa do lugar onde ele está até `now`: as rodadas que couberam desde a última conta (até `CAP`). Muda o
     estado do bichinho (as moedas, a comida, a experiência), e quem chama grava. Devolve a defesa (None no rancho) e se
@@ -1487,17 +1495,20 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         store(con, d, now)
         return d, False
     d["since"] = max(d["since"], now - CAP)
-    rounds = int((now - d["since"]) // LEVEL_TIME)
-    if rounds <= 0:
+    if now - d["since"] < LEVEL_TIME * TROPHY_ROUND:  # nem a rodada mais curta coube
         return d, False
     fighters = team(con, row, state, now)
+    T = round_time(con, fighters, now)
+    rounds = int((now - d["since"]) // T)
+    if rounds <= 0:
+        return d, False
     siege_team = None  # o time contra o chefão de evento (os efeitos de chefão dos únicos), feito só se ele aparecer
     st = d["state"]
     changed = False
     if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
         sig = signature(fighters)
         for i in range(rounds):
-            at = d["since"] + (i + 1) * LEVEL_TIME
+            at = d["since"] + (i + 1) * T
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
             sig_r = sig + (f"|evento:{ev.get('key')}:{ev['skill']}:{ev['phase']}:{ev.get('fury')}:{ev.get('immune')}:{bool(ev.get('arcane'))}" if ev else "")
             if ev:
@@ -1509,8 +1520,8 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                                    "solo": res["solo_dmg"]}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],
                                    "solo": round(res["solo_dmg"])}] + st.get("log", []))[:LOG]
-                sg = st["siege"]
-                _boss_hit(con, row, place, sg["combo"], sg["combos"], at, sg["by"], sg["solo"])
+                sg, k = st["siege"], T / LEVEL_TIME  # a rodada mais curta não tira mais vida do chefão por hora
+                _boss_hit(con, row, place, sg["combo"] * k, sg["combos"], at, {a: v * k for a, v in sg["by"].items()} if sg["by"] else sg["by"], sg["solo"] * k)
                 changed = True
                 continue
             if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
@@ -1529,7 +1540,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 st["fail"] = [d["level"], sig]
                 _farm(con, row, state, d, 1, at)
             changed = True
-    d["since"] += rounds * LEVEL_TIME
+    d["since"] += rounds * T
     store(con, d, now)
     return d, changed
 
@@ -1726,6 +1737,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if d is None:
         return {"defense": None, "records": records(con, user.id, now)}
     fighters = team(con, row, state, now)
+    T = round_time(con, fighters, now)
+    holders = pet.arena_holders(con, now)
     ev = event_for(con, d["place"], now)
     replay = simulate(d["place"], d["level"], fighters, record=True, event=ev, siege=ev is not None)
     people: dict = {}
@@ -1733,7 +1746,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     return {"defense": {
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
-        "since": d["since"], "now": now, "round": LEVEL_TIME, "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
+        "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T,
+        "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K,
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
         "fort": d["place"] in FORTS, "survival": d["place"] in SURVIVAL, "map_type": map_type(d["place"]),

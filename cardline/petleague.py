@@ -3,14 +3,16 @@ O dono: "Como tá as recompensas da liga? Tem como colocar elas diária? Por hor
 players." A análise está em docs/bichinho-sugestoes/11-arena.md.
 
 - **Os pontos do dia:** quem desafia ganha `WIN` se vence (a revanche vencida, o dobro) e `LOSS` se perde (lutar conta);
-  quem é desafiado ganha `HELD` se segura. A Arena soma os pontos dela (`pet.arena_points`, até `pet.ARENA_LEAGUE_MAX` por
-  dia). O dia vai da meia-noite à meia-noite.
-- **O prêmio do dia** sai dos pontos, até o teto `CAP` (cinco vitórias): cada ponto vale `PER_POINT`. Chega na primeira vez
-  que a pessoa abre o bichinho no dia seguinte (`settle`), uma vez por dia da conta, com uma linha no diário.
-- **O dia cheio** (`FULL` pontos ou mais) soma no contador da conta, que nunca zera nem pede dias seguidos: a cada
+  quem é desafiado ganha `HELD` se segura. A Arena soma os pontos dela (`pet.arena_points`). O dia vai da meia-noite à
+  meia-noite.
+- **O prêmio do dia** sai dos pontos: os dos desafios até o teto `CAP` (cinco vitórias), e os da Arena por fora do teto
+  (24/11/2026, o dono: "a arena precisa ser melhor" que um posto do rancho). Cada ponto vale `PER_POINT`. Chega na primeira
+  vez que a pessoa abre o bichinho no dia seguinte (`settle`), uma vez por dia da conta, com uma linha no diário. O campeão
+  da Arena do dia (`pet.arena_champions`) ganha ali o troféu da conta.
+- **O dia cheio** (`FULL` pontos ou mais, com a Arena contando até `pet.ARENA_LEAGUE_MAX`) soma no contador da conta, que nunca zera nem pede dias seguidos: a cada
   `STONE_EVERY` dias cheios, uma pedra de proteção; a cada `NECTAR_EVERY`, um néctar dourado. A pedra e o néctar são raros
   e chegam inteiros.
-- **Sem divisões e sem prêmio por posição:** a tabela entre quem se vê (as contas que a pessoa pode ver, como na Turma)
+- **Sem divisões:** a tabela entre quem se vê (as contas que a pessoa pode ver, como na Turma)
   mostra os pontos de hoje de cada um, e ninguém perde nada porque o amigo jogou mais.
 - **A troca:** a liga semanal nunca pagou (ela pagaria a partir da semana de 23/11). A diária paga desde `START`, e quem
   guardava a semana no bichinho (`state["league"]`) não recebe a semana.
@@ -46,7 +48,7 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
     out: dict[int, dict] = {}
 
     def acc(uid: int) -> dict:
-        return out.setdefault(uid, {"points": 0, "wins": 0, "losses": 0, "held": 0, "arena": 0})
+        return out.setdefault(uid, {"points": 0, "duel": 0, "wins": 0, "losses": 0, "held": 0, "arena": 0, "arena_full": 0})
 
     for r in con.execute("SELECT a_user, b_user, winner, json_extract(log, '$.revenge') AS rev, json_extract(log, '$.paid') AS paid,"
                          " json_extract(log, '$.round') AS round FROM pet_battles WHERE at >= ? AND at < ?", (a, b)):
@@ -54,24 +56,28 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
             continue
         me = acc(r["a_user"])
         if r["winner"] == "a":
-            me["points"] += WIN * (2 if r["rev"] else 1)  # a revanche vencida vale o dobro (17/11/2026)
+            me["duel"] += WIN * (2 if r["rev"] else 1)  # a revanche vencida vale o dobro (17/11/2026)
             me["wins"] += 1
         else:
-            me["points"] += LOSS
+            me["duel"] += LOSS
             me["losses"] += 1
             them = acc(r["b_user"])
-            them["points"] += HELD
+            them["duel"] += HELD
             them["held"] += 1
     for uid, n in pet.arena_points(con, start, end).items():
-        acc(uid)["arena"] = n
-        out[uid]["points"] += n
+        acc(uid).update(arena=n["pay"], arena_full=n["full"])
+    for v in out.values():  # os pontos que pagam: os desafios até o teto, e a Arena inteira
+        v["points"] = min(CAP, v["duel"]) + v["arena"]
     return {k: v for k, v in out.items() if users is None or k in users}
 
 
-def prize(n: int) -> dict:
-    """O prêmio de um dia com `n` pontos (até o teto)."""
+def prize(n: int, arena: int = 0, arena_full: int | None = None) -> dict:
+    """O prêmio de um dia com `n` pontos dos desafios (até o teto) e `arena` da Arena (por fora do teto). O dia cheio conta
+    a Arena só até `arena_full`."""
     n = min(CAP, max(0, n))
-    return {"coins": PER_POINT["coins"] * n, "po": PER_POINT["po"] * n, "full": n >= FULL}
+    paid = n + max(0, arena)
+    return {"coins": PER_POINT["coins"] * paid, "po": PER_POINT["po"] * paid,
+            "full": n + (min(arena, pet.ARENA_LEAGUE_MAX) if arena_full is None else arena_full) >= FULL}
 
 
 def _mat(con: sqlite3.Connection, user_id: int, key: str) -> int:
@@ -94,7 +100,7 @@ def view(con: sqlite3.Connection, viewer: auth.User, now: float) -> dict:
     start, end = bounds(now)
     seen = feed.visible(con, viewer) | {viewer.id}
     pts = points(con, start, end, seen)
-    mine = pts.get(viewer.id, {"points": 0, "wins": 0, "losses": 0, "held": 0, "arena": 0})
+    mine = pts.get(viewer.id, {"points": 0, "duel": 0, "wins": 0, "losses": 0, "held": 0, "arena": 0, "arena_full": 0})
     people: dict = {}
     names = {r["user_id"]: r["name"] for r in con.execute(
         f"SELECT user_id, name FROM pets WHERE {pet.LIVE} AND user_id IN ({','.join('?' * len(pts))})", tuple(pts))} if pts else {}
@@ -102,10 +108,15 @@ def view(con: sqlite3.Connection, viewer: auth.User, now: float) -> dict:
              for uid, v in sorted(pts.items(), key=lambda kv: (-kv[1]["points"], -kv[1]["wins"], kv[0]))][:TABLE]
     days = full_days(con, viewer.id)
     return {"day": datetime.fromtimestamp(start).date().isoformat(), "ends": end, **mine, "cap": CAP, "full": FULL,
-            "prize": prize(mine["points"]), "days": days, "stone_in": STONE_EVERY - days % STONE_EVERY,
+            "prize": prize(mine["duel"], mine["arena"], mine["arena_full"]), "count": min(CAP, mine["duel"]) + mine["arena_full"], "days": days, "stone_in": STONE_EVERY - days % STONE_EVERY,
             "nectar_in": NECTAR_EVERY - days % NECTAR_EVERY, "table": table,
             "rules": {"win": WIN, "loss": LOSS, "held": HELD, "arena": pet.ARENA_LEAGUE_MAX, "per_point": PER_POINT,
                       "stone_every": STONE_EVERY, "nectar_every": NECTAR_EVERY}}
+
+
+def _who(con: sqlite3.Connection, uid: int, people: dict) -> str:
+    p = feed._person(con, uid, people)
+    return f"@{p['handle']}" if p.get("handle") else p.get("name") or "alguém"
 
 
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
@@ -120,18 +131,32 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
     state.pop("league", None)  # a semana guardada da liga de antes: a semanal nunca pagou, e não paga mais
     _set_mat(con, uid, PAID_KEY, (today - timedelta(days=1)).toordinal())
     coins = po = full = stones = nectar = 0
+    trophies: list = []
     days = full_days(con, uid)
     d = first
     while d < today:
         s = datetime.combine(d, datetime.min.time()).timestamp()
-        got = prize(points(con, s, s + 86400, {uid}).get(uid, {}).get("points", 0))
+        day = points(con, s, s + 86400, {uid}).get(uid, {})
+        got = prize(day.get("duel", 0), day.get("arena", 0), day.get("arena_full", 0))
         coins, po = coins + got["coins"], po + got["po"]
+        champ = pet.arena_champions(con, s, s + 86400).get(uid)
+        if champ:  # o campeão da Arena do dia: o troféu da conta
+            trophies.append((d, champ))
         if got["full"]:
             full += 1
             days += 1
             stones += days % STONE_EVERY == 0
             nectar += days % NECTAR_EVERY == 0
         d += timedelta(days=1)
+    if trophies:
+        total = pet.arena_trophies(con, uid) + len(trophies)
+        _set_mat(con, uid, pet.TROPHY_KEY, total)
+        people: dict = {}
+        for d_, c in trophies:
+            beat = pet._names([_who(con, u, people) for u in c["beat"]])
+            pet._event(con, row, "battle", f"A conta foi a campeã da Arena em {d_.strftime('%d/%m')}, com {c['pontos']} pontos, à frente de "
+                                           f"{beat}: mais um troféu (são {total}). No dia seguinte, a defesa anda mais depressa, para"
+                                           " {} e para quem defende junto.".format(row["name"]), now)
     if not coins:
         return True
     _set_mat(con, uid, DAYS_KEY, days)

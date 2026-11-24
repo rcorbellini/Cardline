@@ -2652,6 +2652,16 @@ def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
     return out
 
 
+def _arena_badge(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> dict | None:
+    """Os troféus da Arena da conta, que aparecem com o bichinho ativo dela (24/11/2026, o dono), e se ela é a campeã de
+    ontem (o troféu que vale hoje)."""
+    keys = row.keys()
+    if any(k in keys and row[k] is not None for k in ("retired_at", "stash")):
+        return None
+    n, holder = arena_trophies(con, row["user_id"]), row["user_id"] in arena_holders(con, now)
+    return {"trophies": n, "holder": holder} if n or holder else None
+
+
 def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict,
           poses: tuple[str, ...] = ("idle",)) -> dict:
     """O bichinho em poucas linhas (a cena de um lugar, a lista dos outros, o salão)."""
@@ -2662,6 +2672,7 @@ def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, pe
             "element_label": ELEMENTS[row["element"]]["label"], "element2": state["element2"],
             "element2_label": ELEMENTS[state["element2"]]["label"] if state["element2"] else None,
             "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
+            "arena": _arena_badge(con, row, now),
             "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now), "shiny": state["shiny"],
             "gear": petgear.name(item) if item else None, "sprite": _sprite(row, state, poses, item),
             "rarity": state.get("rarity", "comum"), "rarity_label": MON_RARITIES[state.get("rarity", "comum")]["label"],
@@ -4575,14 +4586,26 @@ ROUND_MIN_HEALTH = 30  # doente demais não entra (a mesma régua do desafio)
 # de quem matou é ponto, foi o último a ficar vivo mais ponto, e a batalha fica contínua: morre, dá um tempo de respawn e
 # volta"; e "importante no retorno voltar com todos vivos"). A rodada virou um ciclo de `ROUND_EVERY`: quem cai volta em
 # `RESPAWN` segundos, com a vida cheia; nos últimos `petarena.CLOSE` segundos a areia fecha, ninguém volta, e o último em pé
-# leva o bônus. Cada ciclo começa com todos vivos e inteiros. Os pontos (`petarena.score`) somam no placar do dia, que não dá
-# prêmio por posição: na liga do dia, a Arena vale um ponto a cada `ARENA_PER_POINT` do placar, até `ARENA_SCORE_MAX`, mais
-# a presença (`ARENA_PRESENCE` ciclos lutados no dia). Cada conta põe um lutador na Arena: o ativo ou um morador do rancho,
-# com os itens que veste (o morador deixa o ofício enquanto está lá). A rodada pede duas contas
+# leva o bônus. Cada ciclo começa com todos vivos e inteiros. Os pontos (`petarena.score`) somam no placar do dia. Cada
+# conta põe um lutador na Arena: o ativo ou um morador do rancho, com os itens que veste (o morador deixa o ofício enquanto
+# está lá). A rodada pede duas contas.
+# O dia na Arena paga mais que um posto do rancho (24/11/2026, o dono: "no rancho você tem 4, 5 lugares, a arena é um só.
+# A arena precisa ser melhor"; e "quem acumulou mais ponto no dia precisa levar algum prêmio diferencial"). Na liga, por fora
+# do teto do dia (`petleague.prize`): um ponto a cada `ARENA_HOUR` ciclos lutados e um a cada `ARENA_PER_POINT` do placar, em
+# que cada ciclo conta até `ARENA_CYCLE_CAP` (o forte rende o dia inteiro, não só a primeira hora). No dia cheio, a Arena
+# conta até `ARENA_LEAGUE_MAX`. O campeão do dia (`arena_champions`: o 1º do placar entre as contas que lutaram juntas, com
+# `ARENA_PRESENCE` ciclos ou mais) leva o troféu da Arena: no dia seguinte, a defesa dele e a de quem defende junto anda
+# mais depressa (`petdefense.TROPHY_ROUND`). Quem perde o 1º lugar depois das `ARENA_WARN_HOUR` recebe um aviso, um por dia.
+# A análise está em docs/bichinho-sugestoes/11-arena.md
 RESPAWN = 10.0
 ROUND_FIGHT = ROUND_EVERY - petarena.CLOSE  # o tempo com volta; depois, a areia fecha
-ARENA_PER_POINT, ARENA_SCORE_MAX, ARENA_PRESENCE = 300, 4, 20
-ARENA_LEAGUE_MAX = ARENA_SCORE_MAX + 1  # os pontos da Arena que contam na liga do dia
+ARENA_HOUR = 20  # ciclos lutados por ponto da liga (uma hora)
+ARENA_PER_POINT, ARENA_CYCLE_CAP = 300, 30  # o placar por ponto da liga, e o tanto de cada ciclo que conta
+ARENA_PRESENCE = 20  # os ciclos do dia para concorrer ao troféu (e para contar como vencido)
+ARENA_LEAGUE_MAX = 5  # os pontos da Arena que contam no dia cheio da liga
+ARENA_RULE_START = datetime(2026, 11, 24).timestamp()  # o primeiro dia da regra de agora (antes: até 4 pelo placar, mais 1 pela presença)
+ARENA_WARN_HOUR = 18  # o aviso de quem perdeu o 1º lugar só sai depois desta hora
+TROPHY_KEY, WARN_KEY = "arena_trofeus", "arena_aviso"  # na conta (`pet_mats`): os troféus e o último dia do aviso (o ordinal da data)
 
 
 def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict]:
@@ -4601,7 +4624,8 @@ def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, 
         who = json.loads(r["who"]) if r["who"] else {str(f["user"]): f["name"] for f in json.loads(r["f"] or "[]")}
         ids = json.loads(r["pets"]) if r["pets"] else {}
         for uid, c in json.loads(r["sc"] or "{}").items():
-            acc = out.setdefault(int(uid), blank() | {"pets": {}})
+            acc = out.setdefault(int(uid), blank() | {"pets": {}, "pagos": 0})
+            acc["pagos"] += min(ARENA_CYCLE_CAP, c.get("pontos", 0))  # o que paga na liga: cada ciclo, até o teto
             name = who.get(uid)
             one = acc["pets"].setdefault(f"id:{ids[uid]}" if ids.get(uid) else f"nome:{name}", blank() | {"name": name})
             for a in (acc, one):
@@ -4620,11 +4644,77 @@ def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, 
     return out
 
 
-def arena_points(con: sqlite3.Connection, start: float, end: float) -> dict[int, int]:
-    """Os pontos da Arena de cada conta para a liga (`petleague.points`): um a cada `ARENA_PER_POINT` do placar, até
-    `ARENA_SCORE_MAX`, mais um pela presença (`ARENA_PRESENCE` ciclos lutados)."""
-    return {uid: min(ARENA_SCORE_MAX, t["pontos"] // ARENA_PER_POINT) + (t["ciclos"] >= ARENA_PRESENCE)
-            for uid, t in arena_tally(con, start, end).items()}
+def arena_pay(t: dict, start: float) -> int:
+    """Os pontos da liga que um dia na Arena paga (`t`, o placar da conta no dia): a hora lutada e o placar, com o teto de
+    cada ciclo. Os dias antes de `ARENA_RULE_START` pagam pela regra de antes (até 4 pelo placar, mais 1 pela presença)."""
+    if start < ARENA_RULE_START:
+        return min(4, t["pontos"] // ARENA_PER_POINT) + (t["ciclos"] >= ARENA_PRESENCE)
+    return t["ciclos"] // ARENA_HOUR + t.get("pagos", 0) // ARENA_PER_POINT
+
+
+def arena_points(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict[str, int]]:
+    """Os pontos da Arena de cada conta para a liga (`petleague.points`): o que paga (`pay`, por fora do teto do dia) e o
+    que conta no dia cheio (`full`, até `ARENA_LEAGUE_MAX`)."""
+    out = {}
+    for uid, t in arena_tally(con, start, end).items():
+        n = arena_pay(t, start)
+        out[uid] = {"pay": n, "full": min(ARENA_LEAGUE_MAX, n)}
+    return out
+
+
+_CHAMPS: dict[tuple[str, float], dict] = {}  # os campeões dos dias que já acabaram (não mudam mais), por banco e dia
+
+
+def arena_champions(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict]:
+    """Os campeões da Arena do dia: as contas que lutaram juntas num ciclo formam um grupo (e quem lutou com alguém do
+    grupo também entra nele), e em cada grupo o 1º do placar entre quem lutou `ARENA_PRESENCE` ciclos é o campeão, se
+    venceu alguém com esse tanto. No empate, os dois. Devolve, de cada campeão, os pontos e quem ele venceu."""
+    key = (con.execute("PRAGMA database_list").fetchone()[2], start)
+    done = end <= time.time()
+    if done and key in _CHAMPS:
+        return _CHAMPS[key]
+    tally = arena_tally(con, start, end)
+    group = {uid: uid for uid in tally}
+
+    def top(u: int) -> int:
+        while group.setdefault(u, u) != u:
+            u = group[u]
+        return u
+
+    for (users,) in con.execute("SELECT json_extract(log, '$.users') FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1",
+                                (_iso(start), _iso(end))):
+        users = json.loads(users or "[]")
+        for u in users[1:]:
+            group[top(u)] = top(users[0])
+    groups: dict[int, list[int]] = {}
+    for uid in tally:
+        groups.setdefault(top(uid), []).append(uid)
+    out = {}
+    for members in groups.values():
+        able = [u for u in members if tally[u]["ciclos"] >= ARENA_PRESENCE]
+        if len(able) < 2:
+            continue
+        best = max(tally[u]["pontos"] for u in able)
+        champs = [u for u in able if tally[u]["pontos"] == best]
+        if len(champs) == len(able):  # todos empatados: ninguém venceu ninguém
+            continue
+        for u in champs:
+            out[u] = {"pontos": best, "beat": sorted(set(able) - set(champs), key=lambda v: -tally[v]["pontos"]), "group": sorted(able)}
+    if done:
+        _CHAMPS[key] = out
+    return out
+
+
+def arena_holders(con: sqlite3.Connection, now: float) -> set[int]:
+    """As contas com o troféu da Arena agora: os campeões de ontem (o troféu vale o dia seguinte inteiro)."""
+    start, _ = day_bounds(now)
+    y = day_bounds(start - 3600)[0]
+    return set(arena_champions(con, y, start)) if start - 3600 >= ARENA_RULE_START else set()
+
+
+def arena_trophies(con: sqlite3.Connection, user_id: int) -> int:
+    row = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = ?", (user_id, TROPHY_KEY)).fetchone()
+    return row["n"] if row else 0
 
 
 def _round_ready(st: dict, now: float) -> bool:
@@ -4693,8 +4783,10 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
     (crow, cst, _), (srow, _, _) = people[champ], people[second]
-    first = (cst.get("arena") or {}).get("day") != day  # o primeiro título do dia: o troféu
+    first = (cst.get("arena") or {}).get("day") != day  # o primeiro último em pé do dia: a linha no diário e a reprise guardada
     scores = {str(r["user_id"]): {k: v for k, v in acts[i].items() if v} for i, (r, _, _) in enumerate(people)}
+    users = sorted({r["user_id"] for r, _, _ in people})
+    leader = _arena_leader(con, users, now)
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), crow["id"], srow["id"], crow["user_id"], srow["user_id"], "r",
@@ -4709,11 +4801,10 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                            "points": acts[i]["pontos"]}
         cst["arena"]["day"] = day
         cst["joy"] = _clamp(cst.get("joy", 50) + 3)
-        if first:
-            cst["trophies"] = cst.get("trophies", 0) + 1
+        if first:  # o troféu é do campeão do dia (24/11/2026), não mais de quem ficou em pé por último num ciclo
             others = _names([r["name"] for j, (r, _, _) in enumerate(people) if j != champ])
-            _event(con, crow, "battle", f"{crow['name']} foi o último em pé na arena contra {others}: é o campeão da arena.", now,
-                   f"campeao:{day}", link=link)
+            _event(con, crow, "battle", f"{crow['name']} foi o último em pé na arena contra {others}.", now, f"campeao:{day}", link=link)
+        _arena_warn(con, users, leader, now)
         for r, st, resident in people:
             if resident:  # o morador não anda pelo `_save` (o lugar dele é o rancho)
                 con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
@@ -4725,6 +4816,37 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
             con.execute(f"UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE id IN ({','.join('?' * len(old))})", old)
         con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1", (_iso(now - ROUND_KEEP),))
     return cur.lastrowid
+
+
+def _arena_leader(con: sqlite3.Connection, users: list[int], now: float) -> tuple[int | None, dict]:
+    """O 1º do placar de hoje entre `users` (None no empate ou sem placar) e o placar de hoje."""
+    tally = arena_tally(con, *day_bounds(now))
+    pts = sorted(((tally[u]["pontos"], u) for u in users if u in tally), reverse=True)
+    if not pts or (len(pts) > 1 and pts[0][0] == pts[1][0]):
+        return None, tally
+    return pts[0][1], tally
+
+
+def _arena_warn(con: sqlite3.Connection, users: list[int], before: tuple[int | None, dict], now: float) -> None:
+    """Quem era o 1º do placar entre quem lutou e deixou de ser, depois das `ARENA_WARN_HOUR`, recebe um aviso (um por
+    dia): é o chamado para pôr o principal na Arena antes da meia-noite."""
+    lost = before[0]
+    if lost is None or datetime.fromtimestamp(now).hour < ARENA_WARN_HOUR:
+        return
+    now_lead, tally = _arena_leader(con, users, now)
+    if now_lead in (None, lost):
+        return
+    today = datetime.fromtimestamp(now).date().toordinal()
+    if (con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = ?", (lost, WARN_KEY)).fetchone() or [0])[0] == today:
+        return
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
+                (lost, WARN_KEY, today))
+    who = feed._person(con, now_lead, {})
+    name = f"@{who['handle']}" if who.get("handle") else who.get("name") or "Alguém"
+    gap = tally[now_lead]["pontos"] - tally.get(lost, {}).get("pontos", 0)
+    hours = max(1, round((day_bounds(now)[1] - now) / 3600))
+    notify.add(con, lost, "pet", f"{name} passou você no placar da Arena: faltam {gap} pontos e {hours} hora{'s' if hours > 1 else ''}"
+                                 " para a meia-noite. Quem fizer mais pontos hoje leva o troféu.", link="#/inicio/bichinho")
 
 
 def _arena_sheets(con: sqlite3.Connection, row: sqlite3.Row, state: dict, user_id: int, now: float) -> dict:
@@ -4751,10 +4873,23 @@ def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
     people: dict = {}
     rows = [{"owner": feed._person(con, uid, people), "me": uid == user_id, **t}
             for uid, t in sorted(tally.items(), key=lambda kv: (-kv[1]["pontos"], kv[0])) if uid in seen][:20]
-    mine = tally.get(user_id, {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0), "pets": []})
-    return {"table": rows, "mine": mine, "league": arena_points(con, start, end).get(user_id, 0),
-            "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY,
-                      "per_point": ARENA_PER_POINT, "score_max": ARENA_SCORE_MAX, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX}}
+    mine = tally.get(user_id, {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0), "pets": [], "pagos": 0})
+    # o 1º de agora entre quem lutou com a conta (o grupo do troféu), e quanto falta para ele
+    lead = arena_champions(con, start, end)
+    group = next((c["group"] for c in lead.values() if user_id in c["group"]), None)
+    first = max((uid for uid in (group or tally) if uid in tally and uid in seen), key=lambda uid: tally[uid]["pontos"], default=None)
+    y = day_bounds(start - 3600)[0]
+    held = arena_champions(con, y, start) if y >= ARENA_RULE_START else {}
+    for r in rows:
+        r["first"] = r["owner"]["id"] == first
+        r["trophy"] = r["owner"]["id"] in held  # o troféu de ontem, que vale hoje
+    return {"table": rows, "mine": mine, "league": arena_pay(mine, start), "ends": end, "trophies": arena_trophies(con, user_id),
+            "gap": max(0, tally[first]["pontos"] - mine["pontos"]) if first is not None and first != user_id else 0,
+            "leader": feed._person(con, first, people) if first is not None else None,
+            "holders": [feed._person(con, uid, people) for uid in held if uid in seen],
+            "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY, "hour": ARENA_HOUR,
+                      "per_point": ARENA_PER_POINT, "cycle_cap": ARENA_CYCLE_CAP, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX,
+                      "pay": petleague.PER_POINT, "trophy_round": round(petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND), "round": round(petdefense.LEVEL_TIME)}}
 
 
 def day_bounds(now: float) -> tuple[float, float]:

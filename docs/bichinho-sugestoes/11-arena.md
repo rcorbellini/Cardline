@@ -745,3 +745,25 @@ sem divisões. O esquema do banco não mudou.
   novos guardam a reprise (uns 25 KB cada); os outros, só o placar, por 8 dias. O esquema do banco não mudou.
 - **Conferir em 30/11:** quantas contas deixam alguém na Arena, os pontos de cada uma na liga e se o fraco chega à presença
   (`scripts/bichinho_arena.py`).
+
+## A Arena paga mais que o rancho, e o campeão do dia leva o troféu (24/11/2026)
+
+O dono: "eu queria que o jogador ficasse em dúvida entre ter que deixar o bicho dele farmando e ir lá na arena... quem
+acumulou mais ponto no dia precisa levar algum prêmio diferencial... no rancho você tem 4, 5 lugares, a arena é um só. A
+arena precisa ser melhor." A medida (o agente `bichinho-design`, com os dados de 23 e 24/11): um dia inteiro na Arena
+pagava no máximo 5 pontos da liga (100 moedas e 5 de pó), menos que um posto do rancho (de 5,5 a 14,8 pó); o forte batia o
+teto em uma hora, e o fraco só levava a presença. Isso volta atrás no "sem prêmio por posição" de 23/11, a pedido do dono.
+
+- **O pagamento, por fora do teto de 15 da liga:** um ponto a cada 20 ciclos lutados (`pet.ARENA_HOUR`) e um a cada 300
+  do placar, em que cada ciclo conta até 30 (`ARENA_CYCLE_CAP`): o forte rende o dia inteiro. Um morador o dia inteiro faz
+  uns 28 a 72 pontos (de 560 a 1.440 moedas e de 28 a 72 de pó). No dia cheio, a Arena conta até 5.
+- **O campeão do dia:** o 1º do placar entre as contas que lutaram juntas, com 20 ciclos ou mais, se venceu alguém com
+  esse tanto (`pet.arena_champions`; no empate, os dois). Leva o troféu da conta no acerto da liga, que aparece com o
+  bichinho ativo, e no dia seguinte a defesa dele e a de quem defende junto no mesmo lugar anda a cada 80 s, e não a cada
+  100 (`petdefense.TROPHY_ROUND`; não empilha; o chefão de evento não sente). O troféu do primeiro último em pé do dia saiu.
+- **O aviso:** quem era o 1º e foi passado, depois das 18 h, recebe um aviso no sino e no celular, um por dia.
+- **O que o dono escolheu:** o troféu com o bônus na defesa (no lugar de pontos e pedra), o troféu só do campeão e o aviso.
+  O intervalo de 80 s e a hora de 20 ciclos foram as recomendações do agente.
+- **Conferir em 01/12:** quem fica na Arena o dia inteiro, o pó que entrou na semana (a previsão era de +16% a +22%) e se
+  alguém troca pelo principal no fim do dia. Se o pó pesar, o botão é o `ARENA_HOUR` (30 dá no máximo 16 por dia).
+

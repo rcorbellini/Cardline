@@ -8825,7 +8825,7 @@ function petTrack(m, t) {  // onde o monstrinho está no tempo t: entre os ponto
 }
 function petDefTime() {  // o segundo da rodada que está passando agora
   const D = PET.def;
-  return D ? D.offset + (performance.now() - D.base) / 1000 : 0;
+  return D ? (D.offset + (performance.now() - D.base) / 1000) * (D.data.pace || 1) : 0;  // com o troféu da Arena, a rodada corre mais depressa
 }
 async function loadDefense() {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
@@ -8846,7 +8846,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const D = PET.def, d = D.data, rp = d.replay, road = petRoad(W, d.place), time = petDefTime(), tick = PET.tick;
   const way = m => road.lanes ? road.lanes[m.lane || 0] : road;  // o caminho de cada monstrinho (no Forte, o lado de onde ele veio)
   const actorOf = slot => { const f = d.team[slot]; return f && PET.actors.get(f.mine ? 'me' : f.pet); };
-  if (time >= d.round) { if (!PET.defBusy) loadDefense(); }
+  if (time >= d.round * (d.pace || 1)) { if (!PET.defBusy) loadDefense(); }
   const [hx, hy] = road.center ? [road.center[0] - 8, road.center[1] + 6] : (([x, y]) => [Math.round(x) - 8, Math.round(y) + 4])(petAlong(road, 94));
   if (!road.lanes) { const ey = Math.round(petAlong(road, 2)[1]); things.push({ y: ey - 4, draw: () => { petBlob(c, 4, ey - 4, 7, 8, ['#0a0a10', '#1a1a24', '#24242e', '#30303c']); petPx(c, '#000', 0, ey - 8, 6, 12); } }); }  // a toca de onde eles saem
   // a vida de cada um: os golpes até agora (andando para a frente; voltando, recomeça)
@@ -9794,6 +9794,7 @@ function petHeadHtml(d) {
   const p = d.pet;
   return `<div class="pethead"><div class="petname"><b>${esc(p.name)}</b>
     <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])} ${petRarChip(p.rarity, `${p.rarity_label} ${PET_STARS(p.stars)}`)}</small></div>
+    ${p.arena ? `<span class="kindchip" title="${esc(`${plural(p.arena.trophies, 'troféu', 'troféus')} da Arena da conta`)}">${p.arena.holder ? 'Campeão da Arena' : plural(p.arena.trophies, 'troféu da Arena', 'troféus da Arena')}</span>` : ''}
     ${p.trophies ? `<span class="kindchip">${plural(p.trophies, 'troféu', 'troféus')}</span>` : ''}</div>`;
 }
 function petHudHtml(d) {  // por cima da cena: o lugar, a hora e as moedas (que abrem a loja)
@@ -10799,18 +10800,26 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
   const acts = c => petSpans([plural(c.abate || 0, 'abate', 'abates'), plural(c.ajuda || 0, 'ajuda', 'ajudas'), ...(c.time ? [`${nint(c.time)} no time`] : []), ...(c.ultimo ? [plural(c.ultimo, 'vez o último em pé', 'vezes o último em pé')] : [])]);
   // a conta soma os pontos; os números são de cada bichinho que lutou por ela (24/11/2026, o dono)
   const pets = x => (x.pets || []).map(b => `<small><b>${esc(b.name || '—')}</b> · ${petSpans([plural(b.ciclos, 'ciclo', 'ciclos'), plural(b.pontos, 'ponto', 'pontos')])}</small><small>${acts(b)}</small>`).join('');
-  const rows = B.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(petOwner(x.owner))}</b>
+  const rows = B.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(petOwner(x.owner))}${x.trophy ? ' <span class="kindchip">troféu de ontem</span>' : ''}</b>
     ${pets(x)}</span><b class="num">${nint(x.pontos)}</b></li>`).join('');
+  const hours = Math.max(1, Math.round((B.ends - Date.now() / 1000) / 3600));
+  const race = !B.leader ? '' : B.leader.id === B.table.find(x => x.me)?.owner.id ? `Você é o 1º agora. O troféu é de quem estiver na frente à meia-noite (em ${plural(hours, 'hora', 'horas')}).`
+    : `${petOwner(B.leader)} é o 1º: faltam ${plural(B.gap, 'ponto', 'pontos')} e ${plural(hours, 'hora', 'horas')} para a meia-noite.`;
   return `<div class="petfocusbar pettripbar"><span>${fighter?.sprite ? petImg(fighter.sprite) : petPlaceImg('arena')}<span>${me ? `<b>${esc(me.name)}</b> na Arena` : 'Ninguém seu na Arena'}</span></span>
       <button type="button" class="btn ghost small" data-pet-arenaclose>Voltar para ${esc(p.name)}</button></div>
-    <div class="pettriphead"><b>Hoje</b><small>${esc(`vale ${nint(B.league)} de ${nint(R.league_max)} na liga`)}</small></div>
-    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`])}</p>
+    <div class="pettriphead"><b>Hoje</b><small>${esc(`vale ${plural(B.league, 'ponto', 'pontos')} na liga`)}</small></div>
+    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, ...(B.trophies ? [plural(B.trophies, 'troféu da Arena', 'troféus da Arena')] : [])])}</p>
+    <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(B.league * R.pay.coins, 'moeda', 'moedas')}`, `${nint(B.league * R.pay.po)} de pó`])}</p>
+    ${race ? `<p class="kvnote">${esc(race)}</p>` : ''}
+    ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, as rodadas da defesa deles e de quem defende junto vêm a cada ${R.trophy_round} segundos, não ${R.round}.`)}</p>` : ''}
     <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote petcommon">Ninguém lutou na Arena hoje.</p>'}
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">A luta não para: um ciclo a cada ${nint(R.every / 60)} minutos, e cada ciclo começa com todos vivos e a vida cheia. Quem cai volta em ${nint(R.respawn)} segundos.
       Nos últimos ${nint(R.close)} segundos a areia fecha e ninguém volta: o último em pé leva o bônus. Os pontos do placar: derrubar vale ${R.points.abate}, ajudar (ter batido em quem caiu pouco antes) vale ${R.points.ajuda},
-      estar na aliança de quem derrubou vale ${R.points.time}, e ser o último em pé vale ${R.points.ultimo}. O placar do dia não dá prêmio por posição: na liga de hoje, cada ${nint(R.per_point)} pontos valem 1, até ${nint(R.score_max)},
-      e lutar ${nint(R.presence)} ciclos no dia vale mais 1. Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. Ninguém perde nada.</p></details>
+      estar na aliança de quem derrubou vale ${R.points.time}, e ser o último em pé vale ${R.points.ultimo}.
+      Na liga, cada ${nint(R.hour)} ciclos lutados (uma hora) valem 1 ponto, e cada ${nint(R.per_point)} pontos do placar valem mais 1 (cada ciclo conta até ${nint(R.cycle_cap)}). Os pontos da Arena pagam por fora do teto da liga: ${plural(R.pay.coins, 'moeda', 'moedas')} e ${nint(R.pay.po)} de pó cada, no dia seguinte. No dia cheio, contam até ${nint(R.league_max)}.
+      Quem fizer mais pontos no dia, entre quem lutou junto e com ${nint(R.presence)} ciclos ou mais, leva o troféu da Arena: no dia seguinte, as rodadas da defesa vêm a cada ${R.trophy_round} segundos em vez de ${R.round}, para ele e para quem defende junto.
+      Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
@@ -10860,6 +10869,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       ${d.siege ? `<div><dt>Agora</dt><dd>As levas pararam<small>O chefão de evento está aqui: o time inteiro bate nele, e as levas voltam do nível ${nint(d.level)} quando ele for embora ou cair. Sozinho, o golpe chega com ${Math.round(d.solo_k * 100)}% da força; o combo, que pede amigos, chega inteiro.</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}. A cada 50 minutos segurando, rende moedas e, às vezes, um item desse nível (uns 3 por dia, até o teto do nível do bichinho). Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
       <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível. Juntos, eles fazem combos com os poderes.</small></dd></div>
+      ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está no time: as rodadas vêm a cada ${nint(d.round)} segundos até a meia-noite, para ele e para quem defende junto.`)}</small></dd></div>` : ''}
       ${log ? `<div><dt>Rodadas</dt><dd><span class="petlogs">${log}</span><small>As últimas, da mais nova para a mais velha; em vermelho, as que não passaram; o ponto marca as que tiveram combo.</small></dd></div>` : ''}
     </dl>
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul></details>
@@ -10872,20 +10882,20 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
 //    prêmio que eles valem, o dia cheio e a tabela de hoje entre quem se vê (sem prêmio por posição)
 function petLeagueHtml(L) {
   if (!L) return '';
-  const R = L.rules, paid = Math.min(L.points, L.cap);
+  const R = L.rules, full = L.prize.full;  // o dia cheio conta os desafios até o teto e a Arena até R.arena (`count`)
   const rows = L.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(x.pet || '—')}</b>
     <small>${petSpans([`de ${petOwner(x.owner)}`, `${plural(x.wins, 'vitória', 'vitórias')}`, ...(x.held ? [`${plural(x.held, 'defesa segurada', 'defesas seguradas')}`] : []),
       ...(x.arena ? [`${plural(x.arena, 'ponto', 'pontos')} da Arena`] : [])])}</small></span>
     <b class="num">${nint(x.points)}</b></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Liga de hoje</h3><span class="kindchip">${L.points >= L.full ? 'dia cheio' : `${nint(paid)} de ${nint(L.cap)}`}</span></div>
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Liga de hoje</h3><span class="kindchip">${full ? 'dia cheio' : `${nint(L.count)} de ${nint(L.full)}`}</span></div>
     <p class="kvnote petcommon">${petSpans([plural(L.points, 'ponto', 'pontos'), `amanhã: ${plural(L.prize.coins, 'moeda', 'moedas')} e ${nint(L.prize.po)} de pó`,
-      L.points >= L.full ? 'o dia já está cheio' : `faltam ${nint(L.full - L.points)} para o dia cheio`])}</p>
+      full ? 'o dia já está cheio' : `faltam ${nint(L.full - L.count)} para o dia cheio`])}</p>
     <p class="kvnote">${esc(`${plural(L.days, 'dia cheio', 'dias cheios')} na conta: a próxima pedra de proteção em ${plural(L.stone_in, 'dia cheio', 'dias cheios')}, o próximo néctar dourado em ${plural(L.nectar_in, 'dia cheio', 'dias cheios')}.`)}</p>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou hoje ainda.</p>'}
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">Desafiar e vencer vale ${R.win} pontos; perder vale ${R.loss} (lutar conta);
-      segurar quem desafia vale ${R.held}; a Arena vale até ${R.arena} por dia. Cada ponto vale ${plural(R.per_point.coins, 'moeda', 'moedas')} e ${nint(R.per_point.po)} de pó, até ${nint(L.cap)} pontos no dia.
-      O dia com ${nint(L.full)} pontos é um dia cheio: a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
-      O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver, sem prêmio por posição.</p></details></section>`;
+      segurar quem desafia vale ${R.held}. Cada ponto vale ${plural(R.per_point.coins, 'moeda', 'moedas')} e ${nint(R.per_point.po)} de pó: os dos desafios até ${nint(L.cap)} no dia, e os da Arena sem teto (veja na Arena).
+      O dia com ${nint(L.full)} pontos é um dia cheio (a Arena conta até ${R.arena} para ele): a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
+      O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver.</p></details></section>`;
 }
 // -- o covil dos chefões (petlair.py): o chefão do lugar em graus sem fim, chamado ao campo (23/11/2026, a sugestão #14: a
 //    luta é a do chefão de evento, coletiva, com a vida pelo grau), a mecânica da semana, os chamados do dia e a relíquia

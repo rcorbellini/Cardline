@@ -5,7 +5,8 @@ Lê o banco só para ler (`mode=ro`) e mede, sem mexer no jogo:
   desafios por dia e por conta, e os pontos de cada semana na liga, pela regra de hoje (`petleague`);
 - **a hora na arena contra a hora na defesa e no ofício:** o que uma hora de cada uma rende para cada conta (a subida da
   defesa no ritmo dos últimos dias, como em `bichinho_expedicoes.py`; o ofício do morador por `petranch.JOBS`; a arena,
-  pela regra de hoje: nada além do título, da alegria e de 1 ponto na liga por dia);
+  pela regra de antes de 24/11: nada além do título, da alegria e de 1 ponto na liga por dia; a regra de agora
+  paga a hora lutada e o placar, `pet.arena_pay`);
 - **quem venceria as rodadas:** as rodadas de verdade (`petarena.brawl`, sem alvo, até sobrar um, com as alianças) entre
   os bichinhos das contas, em cada cenário (`SCENES`): só os ativos, com o equipamento; os ativos e o melhor morador de
   cada conta; e só os moradores (sem equipamento, como na expedição). Mostra a parte dos títulos de cada um e quantos
