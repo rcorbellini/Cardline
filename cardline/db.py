@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 64
+SCHEMA_VERSION = 65
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -606,6 +606,18 @@ CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho d
     phase_at  REAL
 );
 
+CREATE TABLE IF NOT EXISTS pet_chests (  -- os baús do lugar (petchest.py): o que a defesa e cada chefão renderam, até a pessoa abrir
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    place   TEXT NOT NULL,
+    kind    TEXT NOT NULL,     -- defesa (o caixote, um por lugar) | chefao (o de evento) | covil (o chamado e a Rainha das Doze)
+    at      REAL NOT NULL,     -- quando começou a encher (a defesa) ou quando o chefão caiu
+    updated REAL NOT NULL,     -- a última coisa que entrou
+    opened  REAL,              -- quando a pessoa abriu (vazio: fechado, no chão do lugar)
+    data    TEXT NOT NULL DEFAULT '{}'  -- JSON: as moedas, as comidas, os materiais, os ids do equipamento e a história
+);
+CREATE INDEX IF NOT EXISTS pet_chests_open ON pet_chests(user_id, opened);
+
 CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão, com os combos, e se já recebeu o prêmio
     slot    INTEGER NOT NULL,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -801,6 +813,7 @@ MIGRATIONS = {
     62: lambda con: None,  # o fluxo da economia (pet_flow nasce pelo SCHEMA)
     63: lambda con: _lair_call(con),  # o covil vira o chamado do chefão (sugestão #14): os graus novos
     64: lambda con: (_add_column(con, "pet_bosses", "phase_n", "INTEGER"), _add_column(con, "pet_bosses", "phase_at", "REAL")),  # as fases da Carta Primeira
+    65: lambda con: None,  # os baús do lugar (pet_chests nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

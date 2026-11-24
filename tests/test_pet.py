@@ -4892,3 +4892,94 @@ def test_the_crit_above_fifty_costs_more_by_band_instead_of_a_hard_cap(settings,
     atk = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]["build"]["ataque"]
     assert atk["raw_crit"] > .5 and .5 < atk["crit"] < atk["raw_crit"] and atk["crit"] == pytest.approx(petpower.crit(atk["raw_crit"]), abs=.001)
     assert atk["crit_cost"] >= 10
+
+
+def test_the_defense_fills_the_crate_of_the_place_and_opening_only_shows(settings, people, monkeypatch):
+    """Os baús do lugar (24/11/2026, pedido do dono): o que a defesa rende vai para o bolso na hora, como sempre, e também
+    para o caixote do lugar, que junta tudo até a pessoa abrir. Abrir só mostra o que entrou e tira o caixote do chão."""
+    from cardline import petchest
+    con, boss, *_ = people
+    monkeypatch.setattr(petdefense, "BOOST_DROP", 1.0)
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    coins = state_of(con, pet_id)["coins"]
+    out = petdefense.view(con, boss, T0 + HOUR)["defense"]
+    view = pet.view(con, boss.id, boss, now=T0 + HOUR)
+    crate = view["chests"]["praca"]["defense"]
+    assert crate["fill"] == 0 and view["chests"]["praca"]["bosses"] == []
+    assert state_of(con, pet_id)["coins"] > coins  # o prêmio já está no bolso antes de abrir
+    got = petchest.open_place(con, boss.id, "praca", T0 + HOUR)
+    assert len(got) == 1 and got[0]["kind"] == "defesa"
+    assert got[0]["from"] == 1 and got[0]["to"] == out["best"] and got[0]["levels"] == out["best"] and got[0]["best0"] == 0
+    assert got[0]["row"][0] == {"icon": "moeda", "n": got[0]["row"][0]["n"], "label": "moedas"} and got[0]["row"][0]["n"] > 0
+    assert any(r.get("food") == "guarana" for r in got[0]["row"])
+    # aberto, sai do chão; a defesa que continua enche um caixote novo, a partir do nível em que parou
+    assert "praca" not in pet.view(con, boss.id, boss, now=T0 + HOUR)["chests"]
+    assert petchest.open_place(con, boss.id, "praca", T0 + HOUR) == []
+    petdefense.view(con, boss, T0 + 2 * HOUR)
+    again = petchest.open_place(con, boss.id, "praca", T0 + 2 * HOUR)
+    assert not again or again[0].get("from", out["best"] + 1) == out["best"] + 1
+    # o caixote enche pelo número de níveis, e brilha pelo melhor equipamento que tem dentro
+    assert petchest._fill({"levels": 9}) == 0 and petchest._fill({"levels": 10}) == 1 and petchest._fill({"levels": 40}) == 2
+    with con:
+        item = petgear.make(random.Random(1), 50, 1, None, None, None) | {"rarity": "epico"}
+        gid = petgear.add(con, boss.id, item, "teste", T0)
+        petchest.defense(con, boss.id, "vulcao", T0, level=50, best=40, coins=3, gear=[gid])
+    assert pet.view(con, boss.id, boss, now=T0 + 2 * HOUR)["chests"]["vulcao"]["defense"]["tier"] == "epico"
+    shown = petchest.open_place(con, boss.id, "vulcao", T0 + 2 * HOUR)[0]
+    assert shown["bosses"] == [50] and shown["gear"][0]["id"] == gid
+    # o aberto some do banco depois de uma semana
+    petchest.open_place(con, boss.id, "praca", T0 + 2 * HOUR + petchest.KEEP + 10)
+    assert not con.execute("SELECT 1 FROM pet_chests WHERE user_id = ? AND opened IS NOT NULL", (boss.id,)).fetchone()
+
+
+def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, people, monkeypatch):
+    """Cada chefão que cai deixa uma arca no lugar, com a parte do dano, a posição e o espólio; o do covil leva o grau, e a
+    relíquia faz a arca brilhar como o lendário. Quem ajudou no chamado de outra conta também ganha a arca dele."""
+    from cardline import petchest, petlair
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 4, T0 + 60)
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 300.0, 3, T0 + 120)
+    settled = T0 + 120 + petdefense.BOSS_SETTLE + 1
+    patch_state(con, mine, **WELL, at=settled)
+    view = pet.view(con, boss_user.id, boss_user, now=settled)
+    assert view["chests"]["praca"]["bosses"] == [{"kind": "chefao", "tier": "raro"}]  # o visual novo do chefão brilha como o raro
+    arca = petchest.open_place(con, boss_user.id, "praca", settled)[0]
+    assert arca["kind"] == "chefao" and arca["share"] == 0.7 and arca["place_rank"] == 1 and arca["of"] == 2 and arca["combos"] == 4
+    assert {"icon": "moeda", "n": 60 + round(240 * .7), "label": "moedas"} in arca["row"] and arca["looks"]
+    # o chamado no covil: a arca de quem chamou, com o grau e a relíquia; e a de quem ajudou
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
+    pid = mine
+    fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
+    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400))
+    pet.act(con, boss_user.id, "ir", "praca", now=T0 + 3 * HOUR)
+    t = T0 + 4 * HOUR
+    petlair.summon(con, boss_user, "praca", 1, t)
+    with con:
+        petdefense._boss_hit(con, row_of(con, fid), "praca", 1.0, 1, t + 100)
+        petdefense._boss_hit(con, row_of(con, pid), "praca", 1e40, 3, t + 200)
+    later = t + 200 + petdefense.BOSS_SETTLE + 10
+    assert pet.view(con, boss_user.id, boss_user, now=later)["chests"]["praca"]["bosses"] == [{"kind": "covil", "tier": "lendario"}]
+    pet.view(con, friend.id, friend, now=later)
+    called = next(c for c in petchest.open_place(con, boss_user.id, "praca", later) if c["kind"] == "covil")
+    assert called["grade"] == 1 and called["place_rank"] == 1 and any(g["kind"] == "reliquia" for g in called["gear"])
+    helped = next(c for c in petchest.open_place(con, friend.id, "praca", later) if c["kind"] == "covil")
+    assert helped["kind"] == "covil" and helped["helper"] and helped["row"][0]["icon"] == "frag"
+
+
+def test_the_place_chests_migrate(settings):
+    con = db.connect(settings.db_path)
+    con.execute("DROP TABLE pet_chests")
+    con.execute("PRAGMA user_version = 64")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert {"place", "kind", "opened", "data"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_chests)")}

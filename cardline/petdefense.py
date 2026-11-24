@@ -40,7 +40,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petgear, petlegacy, petlook, petpower
+from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petpower
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -1326,10 +1326,12 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             if hit["owner"] is not None:  # o chamado no covil: quem chamou leva o prêmio do grau; quem ajudou, os fragmentos pela parte dele
                 from . import petlair
                 if hit["owner"] == row["user_id"]:
+                    pos, of = petchest.rank(con, hit["slot"], row["user_id"])
+                    story = {"place_rank": pos, "of": of, "combos": hit["combos"]}
                     if hit["tier"] == 0:
-                        petlair.settle_queen(con, row, state, hit["place"], share, now)
+                        petlair.settle_queen(con, row, state, hit["place"], share, now, story)
                     else:
-                        petlair.settle(con, row, state, hit["place"], hit["tier"], share, now)
+                        petlair.settle(con, row, state, hit["place"], hit["tier"], share, now, story)
                 elif hit["tier"] == 0:  # quem ajudou contra a Rainha das Doze: os fragmentos dela, pela parte do dano
                     frags = max(1, round(petlair.QUEEN_HELP * share))  # quem bateu ganha ao menos um
                     petgear.give(con, row["user_id"], "frag:rainha", frags)
@@ -1337,11 +1339,19 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                     rng = random.Random(zlib.crc32(f"rainha-ajuda:{row['user_id']}:{hit['slot']}".encode()))
                     if rng.random() < petlair.QUEEN_HELP_RELIC:
                         got.append(petlair.queen_relic(con, row["user_id"], rng, now))
+                    pos, of = petchest.rank(con, hit["slot"], row["user_id"])
+                    petchest.boss(con, row["user_id"], hit["place"], "covil", now, {
+                        "boss": "rainha", "label": "Rainha das Doze", "queen": True, "helper": True, "share": round(share, 3), "place_rank": pos, "of": of,
+                        "combos": hit["combos"], "mats": {"frag:rainha": frags}, "relics": got[1:]})
                     pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% do dano) e ganhou "
                                f"{pet._names(got)}.", now)
                 else:
                     frags = 3 + round(12 * share)
                     petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
+                    pos, of = petchest.rank(con, hit["slot"], row["user_id"])
+                    petchest.boss(con, row["user_id"], hit["place"], "covil", now, {
+                        "boss": BOSSES[hit["place"]]["key"], "label": label, "grade": hit["tier"], "helper": True, "share": round(share, 3), "place_rank": pos,
+                        "of": of, "combos": hit["combos"], "mats": {f"frag:{BOSSES[hit['place']]['key']}": frags}})
                     pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} chamado caiu {where}! {row['name']} ajudou "
                                f"({round(share * 100)}% do dano) e ganhou {frags} fragmentos da relíquia dele.", now)
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
@@ -1359,8 +1369,14 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho", "uma pedra de proteção",
                    f"{frags} fragmentos da relíquia dele"]
             look = BOSS_LOOKS[hit["slot"] % len(BOSS_LOOKS)]
-            if petlook.give(con, row["user_id"], look, now):
+            fresh = petlook.give(con, row["user_id"], look, now)
+            if fresh:
                 got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}")
+            pos, of = petchest.rank(con, hit["slot"], row["user_id"])
+            petchest.boss(con, row["user_id"], hit["place"], "chefao", now, {
+                "boss": BOSSES[hit["place"]]["key"], "label": label, "share": round(share, 3), "place_rank": pos, "of": of, "combos": hit["combos"],
+                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1,
+                "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
                        f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
@@ -1584,6 +1600,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
     away["coins"] += coins
     away["levels"] += 1
+    chest: dict = {"coins": coins, "items": {}, "gear": [], "capsules": 0, "mats": {}}  # o que entra no caixote do lugar (petchest)
     deeds = state.setdefault("deeds", {})  # o recorde dele (a medalha no peito)
     deeds["defense"] = max(deeds.get("defense", 0), level)
     boss = level % 10 == 0
@@ -1598,6 +1615,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     for key, n in got.items():
         state["items"][key] = state["items"].get(key, 0) + n
         away["items"][key] = away["items"].get(key, 0) + n
+        chest["items"][key] = chest["items"].get(key, 0) + n
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
         item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), at),
@@ -1610,6 +1628,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                                          f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó de forja. Desmonte o que não usa para abrir lugar.", at)
         if item_id:
             away["gear"].append(item_id)
+            chest["gear"].append(item_id)
             if item["rarity"] in ("epico", "lendario"):
                 label = petgear.RARITIES[item["rarity"]]["label"].lower()
                 notify.add(con, row["user_id"], "pet", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)}.",
@@ -1619,15 +1638,20 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         key = "acai" if boss else "guarana"
         state["items"][key] = state["items"].get(key, 0) + 1
         away["items"][key] = away["items"].get(key, 0) + 1
+        chest["items"][key] = chest["items"].get(key, 0) + 1
     if boss and random.Random(zlib.crc32(f"capsula:{row['user_id']}:{place}:{level}".encode())).random() < CAPSULE_BOSS:
         state["capsules"] = state.get("capsules", 0) + 1  # uma cápsula da máquina do rancho
         away["capsules"] = away.get("capsules", 0) + 1
+        chest["capsules"] += 1
     if boss and level % NECTAR_EVERY == 0 and level > d["best"] and rng.random() < NECTAR_BOSS:  # o recorde da temporada
         petgear.give(con, row["user_id"], "nectar", 1)  # o néctar fica na conta
+        chest["mats"]["nectar"] = 1
         pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou um néctar dourado. Ele fica guardado na conta.", at)
     if boss and rng.random() < STONE_BOSS:  # a pedra de proteção da forja: rara, só nos chefões
         petgear.give(con, row["user_id"], "pedra", 1)
+        chest["mats"]["pedra"] = 1
         pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou uma pedra de proteção (segura o item na forja).", at)
+    petchest.defense(con, row["user_id"], place, at, level=level, best=d["best"], **chest)
     if boss:
         pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
     day = datetime.fromtimestamp(at).date().isoformat()
@@ -1650,6 +1674,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
         state["coins"] += coins
         petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
         _away(d)["coins"] += coins
+        petchest.defense(con, row["user_id"], d["place"], at, coins=coins, held=1)
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
         top = petgear.cap(pet.level_of(state["xp"]), at)
         if rng.random() < (FARM_GEAR_CAP if top else FARM_GEAR):
@@ -1660,6 +1685,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
                 petgear.pity(con, row["user_id"], item)
             if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}:muro", at, state)):
                 _away(d)["gear"].append(item_id)
+                petchest.defense(con, row["user_id"], d["place"], at, gear=[item_id])
         paid = True
     return paid
 

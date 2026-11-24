@@ -46,6 +46,7 @@ from . import ideas as ideas_mod
 from . import pet as pet_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
+from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
 from . import petlegacy
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
@@ -507,6 +508,10 @@ class PetPatch(BaseModel):
 
 class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
+
+
+class PetChest(BaseModel):
+    place: str  # o lugar dos baús a abrir
 
 
 class PetLair(BaseModel):
@@ -1611,6 +1616,12 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.post("/api/pet/chests/open")
+    def pet_chest_open(body: PetChest):
+        """Abre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já
+        estava no bolso; abrir só mostra e tira o baú do chão."""
+        return {"chests": pet_chest_mod.open_place(con(), me(), body.place, time.time())}
 
     @app.get("/api/pet/lair")
     def pet_lair():

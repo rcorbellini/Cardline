@@ -31,7 +31,7 @@ import sqlite3
 import zlib
 from datetime import datetime
 
-from . import auth, pet, petdefense, petgear, petgoals
+from . import auth, pet, petchest, petdefense, petgear, petgoals
 
 TIERS = 10  # o grau X: daqui em diante o pó e os fragmentos param de crescer (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
@@ -210,7 +210,8 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
             "ends_at": petdefense._iso(now + STAY), "tries": TRIES - r["tries"]}
 
 
-def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float) -> None:
+def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float,
+           story: dict | None = None) -> None:
     """O chefão chamado caiu: o prêmio do grau para quem chamou (dentro da transação de quem paga, `collect_boss`)."""
     spec = bosses()[place]
     user_id = row["user_id"]
@@ -219,6 +220,8 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     if r["week"] != wk:
         r.update(week=wk, won=[])
     got: list[str] = []
+    chest: dict = {"boss": spec["key"], "label": spec["label"], "grade": tier, "share": round(share, 3), **(story or {}),
+                   "gear": [], "mats": {}, "relics": []}  # a arca do chamado (petchest)
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
     frag = f"frag:{spec['key']}"
     pz = prize(tier)
@@ -231,18 +234,27 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
         worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
         item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
-        if petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state):
+        if (item_id := petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state)):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
+            chest["gear"].append(item_id)
         else:
             got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
+        chest["mats"]["po"] = pz["po"]
         if rng.random() < pz["stone"]:
             petgear.give(con, user_id, "pedra", 1)
             got.append("uma pedra de proteção")
+            chest["mats"]["pedra"] = 1
         if rng.random() < relic_chance(tier):
             got.append(_relic(con, user_id, spec, tier, now))
+            if " (id " in got[-1]:  # a relíquia nova entra no baú: na arca, ela aparece com o desenho dela
+                chest["gear"].append(int(got[-1].rsplit(" (id ", 1)[1].rstrip(")")))
+            else:
+                chest["relics"].append(got[-1])
         petgear.give(con, user_id, frag, pz["frags"])
+        chest["mats"][frag] = pz["frags"]
+        chest.update(coins=pz["coins"], xp=pz["xp"])
         got.append(f"{pz['frags']} fragmentos")
         state["coins"] += pz["coins"]
         petgear.flow(con, user_id, "moedas", pz["coins"], "covil")
@@ -251,6 +263,9 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     else:
         petgear.give(con, user_id, frag, pz["repeat"])
         got.append(f"{pz['repeat']} fragmentos (o prêmio grande deste grau já saiu nesta semana)")
+        chest["mats"][frag] = pz["repeat"]
+        chest["repeat"] = True
+    petchest.boss(con, user_id, place, "covil", now, chest)
     _save(con, user_id, spec["key"], r)
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu no grau {roman(tier)}, {petdefense.IN[place]}! {row['name']} "
                f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
@@ -347,7 +362,8 @@ def queen_relic(con: sqlite3.Connection, user_id: int, rng: random.Random, now: 
     return f"a relíquia lendária {petgear.RELICS[key]['label']}"
 
 
-def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, share: float, now: float) -> None:
+def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, share: float, now: float,
+                 story: dict | None = None) -> None:
     """A Rainha das Doze caiu: o prêmio de quem a chamou (dentro da transação de quem paga, `collect_boss`)."""
     user_id = row["user_id"]
     rng = random.Random(zlib.crc32(f"rainha:{user_id}:{now}".encode()))
@@ -356,12 +372,16 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     item.pop("effect", None)
     item["rarity"] = "lendario"
     item = petgear.uniquify(item)
-    if petgear.add(con, user_id, item, "rainha", now, state):
+    chest: dict = {"boss": "rainha", "label": "Rainha das Doze", "queen": True, "share": round(share, 3), **(story or {}), "gear": [], "relics": [],
+                   "mats": {"frag:rainha": QUEEN_FRAGS, "cristal": QUEEN_CRYSTALS, "po": QUEEN_PO, "pedra": 1}}  # a arca dela (petchest)
+    if (item_id := petgear.add(con, user_id, item, "rainha", now, state)):
         got.append(f"{petgear.name(item)} (lendário)")
+        chest["gear"].append(item_id)
     else:
         got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
     if rng.random() < QUEEN_RELIC:
         got.append(queen_relic(con, user_id, rng, now))
+        chest["relics"].append(got[-1])
     petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)
     got.append(f"{QUEEN_FRAGS} fragmentos da Rainha das Doze")
     petgear.give(con, user_id, "cristal", QUEEN_CRYSTALS, "rainha")
@@ -373,6 +393,8 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     egg = pet.derive(con, user_id, None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity="lendario",
                      origin_label="de um ovo da Rainha das Doze")
     got.append(f"um ovo lendário ({egg['name']}, na reserva)")
+    chest["egg"] = f"Um ovo lendário: {egg['name']}, na reserva"
+    petchest.boss(con, user_id, place, "covil", now, chest)
     pet._event(con, row, "boss", f"A Rainha das Doze caiu {petdefense.IN[place]}! {row['name']} fez {round(share * 100)}% do dano e ganhou "
                f"{pet._names(got)}.", now)
 

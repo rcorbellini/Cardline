@@ -2026,7 +2026,8 @@ aqui fica a história de cada tela.
 - **O painel da defesa** abre a aba Lugares (`petDefenseHtml`): o recorde (e, segurando, por que e como empurrar o muro),
   o time, as últimas rodadas em pílulas (a que não passou com `--down` de fundo leve: é o único vermelho, e diz
   "não passou" no `title`), os monstrinhos com o desenho (os que ainda não apareceram, apagados, com o nível em que
-  chegam) e as regras numa nota. "Enquanto você estava fora" aparece uma vez, no topo do painel e na frase da cena. Cada
+  chegam) e as regras numa nota. O que rendeu enquanto a pessoa estava fora não é mais uma frase: fica no caixote
+  do lugar, na cena (os baús do lugar, 24/11/2026, `docs/bichinho-arte.md` seção 7), e o toque nele abre a ficha. Cada
   lugar da lista diz o recorde de lá.
 - **O brilhante** é "Brilhante" na linha do nome (e nas listas) e as faíscas em volta dele na cena (uma cruzinha que
   acende e apaga, a cada cinco segundos). Fora da cena, nenhum brilho nem cor.

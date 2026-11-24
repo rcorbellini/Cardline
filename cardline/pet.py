@@ -47,7 +47,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -3048,6 +3048,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     }
     out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX, "powers": petpower.table()} | gacha
     if mine:
+        out["chests"] = petchest.pending(con, owner_id)  # os baús do lugar, depois de a defesa e os chefões andarem até agora
+    if mine:
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
@@ -4987,6 +4989,7 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     petgear.forget(con, user_id)
     petlair.forget(con, user_id)
     petdefense.forget(con, user_id)
+    petchest.forget(con, user_id)
     petlook.forget(con, user_id)
     petranch.forget(con, user_id)
     con.execute("DELETE FROM pet_pulls WHERE user_id = ?", (user_id,))

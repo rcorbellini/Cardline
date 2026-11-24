@@ -743,6 +743,42 @@ marcada como **proposta**.
   o que ele já pegou e cresce na reprise, quando a coisa chega voando. No cartão do destino, o que a viagem pode trazer
   são chips com o desenho e a chance em palavras ("às vezes", "com sorte", "muito raro"), sem o número cru; o número
   inteiro fica no toque.
+- **Os baús do lugar** (24/11/2026; o dono: "hoje preciso recorrer muito para o diário pra saber o que aconteceu... cada
+  lugar deve ter sua experiência"; e, da defesa e do chefão: "baú que se acumula no lugar, ao clicar ali ele vê o que
+  conseguiu naquele lugar... pode ficar reluzente se tiver algum épico"). O prêmio entra no bolso na hora, como antes
+  (`petchest.py`, tabela `pet_chests`); o baú só mostra, e o diário continua com a linha. A frase "Enquanto você estava
+  fora" saiu: o balão da cena aponta para o caixote.
+  - **Dois baús, duas silhuetas** (`PET_LOOT_ART`): o **caixote de tábuas** da defesa (baixo, de tampa reta, alças de
+    corda; um por lugar, junta tudo desde a última abertura) e a **arca escura** de cada chefão (tampa abaulada, cantos de
+    ferro, o selo de cera vermelho no chefão de evento; ferragem e selo de ouro com a coroa no chamado do covil e na
+    Rainha das Doze). O vermelho e o ouro são os mesmos dos anéis do chefão no mapa. Nenhum dos dois lembra o baú do
+    equipamento do rancho (o de cintas de ferro e fechadura de ouro, que fica lá).
+  - **O caixote enche em três estados** pelos níveis que juntou (`petchest.FULL`: até 9, fechado; até 39, as moedas
+    aparecendo; de 40 em diante, transbordando, com a tampa caída ao lado e uma maçã em cima).
+  - **A pilha cresce de verdade** (o dono, da primeira proposta, que era um "×3": "parece saída preguiçosa, deveria
+    visualmente eles irem acumulando"): uma arca; duas, uma em cima da outra; três, a pirâmide; de quatro em diante, o
+    monte de ouro atrás (que cresce até três tamanhos), a espada fincada, a taça e o ouro que transborda na frente
+    (`petLootPile`). Até três arcas à vista, e a de melhor prêmio vai no alto. Na cena estreita (o celular), onde a
+    pirâmide não cabe fora do caminho, a pilha vira a torre de duas arcas com o ouro no pé.
+  - **O brilho é o melhor que tem dentro** (`petLootShine`): comum e incomum, parado; raro, a fresta azul e uma
+    estrelinha; épico, os feixes roxos subindo da fresta, a luz em volta e duas estrelinhas; lendário (e a relíquia), os
+    feixes dourados, quatro estrelinhas e o pulinho a cada 2 s. Cada arca da pilha brilha pelo dela: a pilha diz de longe
+    se tem coisa boa e onde.
+  - **O lugar no chão** (`petLootSpots`): o caixote à esquerda e a pilha à direita, escolhidos pela conta, nesta ordem: o
+    chão todo livre; depois o que só pega a beira do caminho (o meio, onde os monstrinhos andam, nunca); e sempre fora
+    das pílulas de cima (o lugar, a hora, as moedas e os objetivos), contando o brilho. O cenário não nasce nesse chão
+    (`petLootKeepOff`, em `petLayout`).
+  - **A abertura** (`petLootOpening`, uns 3 s; um toque pula): os três tempos dos efeitos. A antecipação (0,5 s: treme e
+    a fresta acende); o impacto (o clarão branco e a estrela, a tampa do caixote voando e girando, as arcas abrindo para
+    trás com o ouro aceso); e a dissipação, com as moedas em leque e as coisas saindo uma a uma em arco, a comida antes,
+    o melhor item por último, depois de uma pausa, com o feixe na cor da raridade. Com "reduzir movimento", ou de longe
+    (o mapa), vai direto à ficha.
+  - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
+    equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
+    onde veio", uma linha curta por baú. A história da defesa é "do nível X ao Y", os chefões do nível e a coroa; a do
+    chefão, a parte do dano em barra, a posição e os combos. O "Guardar" fecha, e o baú sai do chão.
+  - **No mapa:** o pino do lugar leva o baú fechado em 1:1, com o contorno na cor do brilho, e o cartão do lugar, a
+    linha com o desenho e o Abrir (sem levar o bichinho até lá).
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 
@@ -1010,8 +1046,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
      sujo, e o comedouro do rancho fica vazio. O balão já faz um pouco disso (`app.js:4443`). As barras ficam, mais
      discretas, porque a cor e o desenho não podem ser a única pista e o leitor de tela não lê o canvas.
    - **As moedas:** o monstrinho que cai solta a moeda, que voa até a pílula do topo. Hoje só o número muda.
-   - **"Enquanto você estava fora…":** o que a defesa rendeu fica no chão da cena (moedas, cápsula, comida), para tocar
-     e recolher, com a frase mantida para o leitor de tela.
+   - **"Enquanto você estava fora…":** feito em 24/11/2026, com os baús do lugar (seção 7). A frase saiu da cena e do
+     painel da defesa; o caixote no chão é tocado e abre a ficha, que é texto (o leitor de tela lê).
    - **O talento novo e a escolha única:** um "!" no balão em cima dele, que abre a Ficha. Hoje é um link embaixo das
      barras.
    - **As vidas da defesa:** já estão em pixel em cima da casa (`app.js:4269`). Quando a casa mostrar o dano
@@ -1091,6 +1127,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     guarda-sol. O caminho é o mesmo do 26. Também: o peito de nácar (a Escama) lê como uma placa clara, e não como
     escamas; a cabeça do Golem ainda parece um capacete; e o retrato do cartão (64×32) deixa as cabeças de trás pequenas
     demais para reconhecer.
+
+- **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
+  Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
+  mexer no caminho; a saída barata é uma posição à mão para esses dois lugares, a cara é um caminho mais curto.
 
 ## 10. Como esta bíblia se mantém
 

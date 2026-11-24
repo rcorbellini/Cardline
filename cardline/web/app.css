@@ -2591,6 +2591,27 @@ a.petround { text-decoration: none; }
    contorno de 1 px na cor do anel no chão (vermelho o de evento, dourado o chamado no covil), que o separa da mata e da
    lava; o chamado leva o grau em romano na pílula do nome */
 .petpinfigs { display: flex; align-items: flex-end; }
+/* os baús do lugar (24/11/2026): no pino, o baú fechado em 1:1, com o contorno na cor do melhor que tem dentro; no
+   cartão do lugar, a linha com o desenho e o Abrir; na ficha, um bloco por baú com o desenho dele em 2:1 */
+.petpinloot { display: block; margin: 0 -3px -2px; image-rendering: pixelated; }
+.petpinloot[class*='glow-'] { filter: drop-shadow(1px 0 0 var(--petloot)) drop-shadow(-1px 0 0 var(--petloot)) drop-shadow(0 -1px 0 var(--petloot)); }
+.petpinloot.glow-raro { --petloot: #6aaaf0; }
+.petpinloot.glow-epico { --petloot: #c07af0; }
+.petpinloot.glow-lendario { --petloot: #f6c64a; }
+.petlootrow { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
+.petlootrow .petpinloot { margin: 0; flex: none; }
+.petlootrow .petoptname { flex: 1; min-width: 0; }
+.petlootcard .petloot { display: grid; gap: 8px; margin: 14px 0 0; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petloothead { display: flex; align-items: center; gap: 10px; }
+.petloothead .petoptname { min-width: 0; }
+.petlootimg { flex: none; width: 88px; height: 68px; image-rendering: pixelated; }
+.petlootfood { image-rendering: pixelated; }
+.petlootcard .petchestlist { margin: 0; }
+.petlootimg.small { width: 56px; height: 44px; }
+.petlootrowicons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.petlootcard > .petlairloot, .petlootcard > .petchestlist { margin: 12px 0 0; }
+.petlootfrom { margin: 18px 0 6px; font-size: 15px; }
+.petlootlist li { align-items: center; }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinbossfig.called { --petring: #ffd24a; }
