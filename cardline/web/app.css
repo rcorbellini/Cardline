@@ -2587,18 +2587,19 @@ a.petround { text-decoration: none; }
 .petpin.locked > b .petico { width: 9px; margin-right: 1px; }
 .petpinnew { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
 .petmapview { margin: 0 0 8px; }
-/* o chefão vivo no pino (23/11/2026): a miniatura ao lado do bichinho, um pixel do desenho por pixel da tela; o chamado
-   no covil leva o grau em romano, na pílula dourada (o de evento se lê pelo anel vermelho no chão do mapa) */
+/* o chefão vivo no pino (23/11/2026): a miniatura ao lado do bichinho, um pixel do desenho por pixel da tela, com o
+   contorno de 1 px na cor do anel no chão (vermelho o de evento, dourado o chamado no covil), que o separa da mata e da
+   lava; o chamado leva o grau em romano na pílula do nome */
 .petpinfigs { display: flex; align-items: flex-end; }
-.petpinbossfig { position: relative; margin-bottom: -2px; line-height: 0; }
-.petpinbossfig img { display: block; image-rendering: pixelated; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .45)); }
-.petpinbossfig i { position: absolute; top: -2px; right: -6px; padding: 1px 3px; border-radius: 6px; background: #f2c14e; color: #14161c;
-  font: 800 9px/1 system-ui, sans-serif; font-style: normal; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+.petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
+  filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
+.petpinbossfig.called { --petring: #ffd24a; }
+.petpintier { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
 .petpinme { width: 24px; height: 24px; margin-bottom: -2px; image-rendering: pixelated; animation: petbob .8s steps(2) infinite; }
 @keyframes petbob { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .petpinme { animation: none; } }
 .petpin small { font-size: inherit; font-weight: 400; }
-@media (max-width: 400px) { .petpin > b { padding: 1px 5px; font-size: 10px; } .petpin small { display: none; } }  /* no celular estreito, as horas ficam no cartão */
+@media (max-width: 400px) { .petpin > b { padding: 1px 5px; font-size: 10px; } .petpin small, .petpintier { display: none; } }  /* no celular estreito, as horas e o grau do chefão ficam no cartão (o contorno dourado já diz que foi chamado) */
 /* a feira: cada barraca é um botão do tamanho do desenho dela (`--petz` é a ampliação da cena), com o nome numa pílula no balcão */
 .petstalls { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--petw, 100%); transform: translateX(-50%); pointer-events: none; line-height: 1; }
 .petstall { position: absolute; width: calc(var(--petz, 2) * 32px); height: calc(var(--petz, 2) * 46px); transform: translateX(-50%); padding: 0;

@@ -725,6 +725,15 @@ marcada como **proposta**.
   ficam embaixo dos pinos). Os pontos soltos piscando de antes sumiam no mapa cheio. O pino do destino leva o desenho de
   quem está lá. No cartão do destino, o guardião é uma linha com o desenho dele (um pedaço da sala, `petTripGuardImg`), o
   nome e uma frase curta; a explicação inteira fica no toque.
+- **O chefão no mapa** (23/11/2026; o dono: "deixa a miniatura do boss aparecendo no mapa no lugar que ele está presente,
+  semelhante à do jogador ou à da expedição; isso vale tanto para o boss de tempo em tempo quanto para os invocados do
+  covil"): cada lugar com `live_boss` ganha no pino (`petPinsHtml`, `petBossPinImg`) o desenho do chefão em 32 px, um
+  pixel do desenho por pixel da tela, ao lado do bichinho (24 px: o chefão é maior). A Rainha das Doze é o retrato dela
+  deitado (`petQueenImg`, 44×26), com a cabeça da forma de agora na frente. O contorno de 1 px em volta da silhueta
+  (`drop-shadow` nos quatro lados) tem a cor do anel pulsando no chão do lugar (`petMapBossRings`, no vale e na
+  fronteira): vermelho o de evento, dourado o chamado no covil. Sem o contorno, o Ent sumia na mata e o Dragão na lava.
+  O chamado leva o grau do covil em romano na pílula do nome (escondido abaixo de 400 px, como as horas: fica no cartão);
+  no cartão do lugar, o chip da coroa diz o grau e, no toque, até que horas ele fica e a fase.
 - **A expedição na página** (20/11/2026): o painel de baixo da sala diz quem foi ("Viagem de Fagulha", com o Voltar
   para o seu), a frase da sala de agora, os gomos e a trouxinha. Os gomos são um por sala, com três formas: a passada
   cheia, a de agora com a borda e o quanto ele já andou nela, e as que faltam apagadas; o rótulo ("Sala 3 de 16") e a

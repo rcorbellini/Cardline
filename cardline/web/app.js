@@ -10316,7 +10316,8 @@ function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o
 }
 // -- o chefão no mapa (23/11/2026, o dono: "a miniatura do boss aparecendo no mapa no lugar que ele está presente, semelhante
 //    à do jogador ou à da expedição"): o de evento e os chamados no covil (`places[].live_boss`), em cima do pino do lugar,
-//    ao lado do bichinho. O de evento tem o anel vermelho no chão; o chamado, o anel dourado e o grau do covil em romano
+//    ao lado do bichinho, com o contorno de 1 px na cor do anel no chão: vermelho o de evento, dourado o chamado, que leva
+//    também o grau do covil em romano na pílula do nome
 const PET_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const petBossThe = label => /^(Ave|Sombra|Rainha|Gosmatriz)/.test(label || '') ? 'A' : 'O';  // "A Rainha das Doze", "O Dragão de Brasa"
 function petLiveBoss(p, x) {  // o chefão vivo no lugar: o `live_boss` do servidor ou, antes dele, o chefão de evento
@@ -10339,7 +10340,7 @@ function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um
     petBossPinUrls.set(key, url);
   }
   const [w, h] = queen ? [44, 26] : [32, 32];
-  return `<span class="petpinbossfig${b.called ? ' called' : ''}"><img src="${petBossPinUrls.get(key)}" alt="" width="${w}" height="${h}">${b.called && b.tier ? `<i>${PET_ROMAN[b.tier] || b.tier}</i>` : ''}</span>`;
+  return `<img class="petpinbossfig${b.called ? ' called' : ''}" src="${petBossPinUrls.get(key)}" alt="" width="${w}" height="${h}">`;
 }
 function petMapBossRings(c, W, p, t, set) {  // o anel no chão de cada chefão vivo, pulsando: vermelho o de evento, dourado o chamado
   for (const x of p.places) {
@@ -10370,7 +10371,7 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
       ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
     return `<button type="button" class="petpin${q.far ? ' far' : ''}${q.locked ? ' locked' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
-      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? `${petBossPinImg(q.boss, q.key)}</span>` : ''}<b>${q.locked ? petIcon('cadeado') : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}</b></button>`;
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? `${petBossPinImg(q.boss, q.key)}</span>` : ''}<b>${q.locked ? petIcon('cadeado') : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}</b></button>`;
   }).join('');
 }
 function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)
