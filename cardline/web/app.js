@@ -11579,11 +11579,18 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       ${odds ? `${kvHead('Aposta')}<p class="kvnote">Às cegas: paga ${plural(x.gamble_price, 'moeda', 'moedas')} e leva um item do tipo escolhido. ${Math.round(odds[1] * 100)}% de épico e ${(odds[0] * 100).toLocaleString('pt-BR')}% de lendário (um único). ${x.gamble_left} hoje.</p>
         <div class="petshopform">${kinds('data-gamble-kind')}<button type="button" class="btn ghost small" data-gamble${here && x.gamble_left > 0 && m.coins >= x.gamble_price ? '' : ' disabled'}>Apostar</button></div>` : ''}`;
   };
+  const sell = (st, here) => {  // a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
+    if (!st.sell_rate) return '';
+    return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra as comidas que vende por ${Math.round(st.sell_rate * 100)}% do preço${st.sell_rate < .7 ? ' (70% no nível 7)' : ''}. Uma por vez.</p>
+      ${st.sell.length ? `<ul class="petshoplist">${st.sell.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${petSpans([`tem ${nint(x.n)}`])}</small></span>
+        ${here ? `<button type="button" class="btn ghost small" data-sell="${x.key}">Vender por ${plural(x.price, 'moeda', 'moedas')}</button>` : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`
+        : `<p class="kvnote muted">${esc(S.pet.pet.name)} não tem comida que ela compre.</p>`}`;
+  };
   const body = (st, here) => {
     if (!m) return '<p class="kvnote">Carregando…</p>';
-    if (st.items) return `${level(st, here)}<ul class="petshoplist">${st.items.map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+    if (st.items) return `${level(st, here)}<ul class="petshoplist">${st.items.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
         <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : []), ...(x.daily ? ['uma por dia'] : [])])}</small></span>
-        ${x.sold ? '<small class="muted">amanhã tem</small>' : here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`;
+        ${x.sold ? '<small class="muted">amanhã tem</small>' : here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>${sell(st, here)}`;
     if (st.key === 'ferreiro') return `<ul class="petshoplist">${m.smith.map((g, i) => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}</b>
         <small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([`nível ${nint(g.level)}`, ...g.bonus.map(b => `+${nint(b.value)}% de ${b.label}`)])}</small>
         <small>${petSpans([`poder ${nint(g.rating ?? 0)} na defesa`, ...(g.match ? ['a pedra combina com o elemento'] : [])])}</small>${petGearEffect(g)}</span>
@@ -11627,7 +11634,8 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (ev.target.closest('[data-go]')) { $('#dlg').close(); petAct('ir', 'feira'); return; }
     const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), smith = ev.target.closest('[data-smith]');
     const invest = ev.target.closest('[data-invest]'), order = ev.target.closest('[data-order]'), stone = ev.target.closest('[data-stone]'), gamble = ev.target.closest('[data-gamble]');
-    const btn = buy || look || smith || invest || order || stone || gamble;
+    const sold = ev.target.closest('[data-sell]');
+    const btn = buy || look || smith || invest || order || stone || gamble || sold;
     if (!btn || btn.disabled || busy) return;
     let req = null;
     if (invest) {
@@ -11636,6 +11644,11 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       req = { action: 'investir', arg: invest.dataset.invest };
     } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}` };
     else if (stone) req = { action: 'pedra_ferreiro', arg: null };
+    else if (sold) {
+      const x = m.stalls.find(k => k.key === 'quitanda').sell.find(k => k.key === sold.dataset.sell);
+      if (x?.rarity !== 'comum' && !await ask(`Vender 1 ${x.label.toLowerCase()}?`, { text: `A quitanda paga ${plural(x.price, 'moeda', 'moedas')}.`, ok: 'Vender' })) return;
+      req = { action: 'vender', arg: sold.dataset.sell };
+    }
     else if (gamble) {
       if (!await ask('Apostar no ferreiro?', { text: `Custa ${plural(m.smith_more.gamble_price, 'moeda', 'moedas')}, e o item sai às cegas.`, ok: 'Apostar' })) return;
       req = { action: 'aposta', arg: $('[data-gamble-kind]').value };

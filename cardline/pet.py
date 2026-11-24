@@ -264,8 +264,9 @@ ITEMS = {
     "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 20, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
     "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 20, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
     # o dia de vida é raro de verdade (17/11/2026, o dono): a iguaria custa caríssimo na feira (era 150) e quase não
-    # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais)
-    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "gain": {"pull": 3}, "days": 1,
+    # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais). É épica (23/11/2026,
+    # o dono): o efeito é forte e a venda é controlada
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "rarity": "epica", "gain": {"pull": 3}, "days": 1,
                 "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 600, "text": "Amargo, mas devolve a saúde."},
     # os do boticário de nível alto (17/11/2026, `petshop`): não se compram antes do nível dele
@@ -3671,6 +3672,11 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
                                "sold": bool(today["n"].get(k)) if k in petshop.daily_items() else _boost_sold(con, user_id, state, k, now),
                                "taste": taste_label(taste(seed, el, k)) if k not in MEDS else None}
                               for k in [*st["items"], *[x for x in extra if x not in st["items"]]] if not ITEMS[k].get("shop") or k in extra]
+        if key == "quitanda":  # o que ela compra de volta (do nível 3), com quantos ele tem
+            offer = petshop.sell_offer(con, user_id)
+            stall["sell"] = [{"key": k, "label": ITEMS[k]["label"], "n": state["items"][k], "price": v, "rarity": ITEMS[k].get("rarity", "comum")}
+                             for k, v in offer.items() if state["items"].get(k, 0) > 0]
+            stall["sell_rate"] = petshop.sell_rate(petshop.level(con, user_id, "quitanda"))
         stalls.append(stall)
     smith = [petgear.describe({**item, "id": i, "pet_id": None, "source": "ferreiro"}, el) | {"price": petgear.price(item), "sold": i in sold}
              for i, item in enumerate(_smith_stock(con, row, state, now))]
@@ -3852,6 +3858,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
+    elif action == "vender":  # a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
+        _at_market(row, state)
+        label, got = petshop.sell(con, row, state, arg or "")
+        out.update(text=f"Vendido para a quitanda: 1 {label.lower()}, por {got} moedas.")
     elif action == "lembranca":  # a lembrança (19/11/2026): um talento do último que se foi, para nascer sabendo
         memory = state.get("memory") or {}
         if arg not in (memory.get("options") or []):

@@ -8,7 +8,8 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
 - **O ferreiro**: o estoque cresce (4 a 8), a raridade melhora (o épico de 2% a perto de 13%); a encomenda (nível 3,
   o tipo; nível 5, também a pedra); a pedra de proteção (nível 7, uma por semana); e **a aposta** (nível 8 a 10, como a
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
-- **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia.
+- **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia. E compra de volta
+  as comidas que ela vende (23/11/2026, o dono): por 30% do preço no nível 3 e por 70% no 7 (`SELL`).
 - **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
   açaí entra nos mesmos 3 energéticos do dia do guaraná (`pet.BOOST_DAY`): quem compra o açaí leva um guaraná a menos.
   É o pedido do dono (18/11/2026, "de forma controlada e só conforme for upando"): o máximo de energia da loja por dia
@@ -36,7 +37,8 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
-    "quitanda": {5: "a comida rara de cada elemento, uma por dia", 8: "o bolo de festa, um por dia"},
+    "quitanda": {3: "a compra das suas comidas, por 30% do preço", 5: "a comida rara de cada elemento, uma por dia",
+                 7: "a compra das suas comidas por 70% do preço", 8: "o bolo de festa, um por dia"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás)", 9: "dois açaís por dia"},
 }
@@ -46,6 +48,7 @@ RARE_PRICE, CAKE_PRICE = 2_500, 6_000
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
+SELL = {3: .3, 7: .7}  # quanto do preço a quitanda paga pela comida que ela compra de volta, pelo nível dela
 
 
 def level(con: sqlite3.Connection, user_id: int, shop: str) -> int:
@@ -241,6 +244,39 @@ def extra_items(con: sqlite3.Connection, user_id: int, shop: str) -> dict[str, i
 def acai_day(lvl: int) -> int:
     """Quantos açaís o boticário desse nível vende por dia (0 antes do nível 6)."""
     return max([n for need, n in ACAI_DAY.items() if lvl >= need], default=0)
+
+
+def sell_rate(lvl: int) -> float:
+    """Quanto do preço a quitanda desse nível paga pela comida que compra de volta (0 antes do nível 3)."""
+    return max([r for need, r in SELL.items() if lvl >= need], default=0.0)
+
+
+def food_prices() -> dict[str, int]:
+    """O preço de cada comida da quitanda, a de todo nível (a base da venda): as de todo dia, a rara de cada elemento e
+    o bolo. A ração (de graça), os remédios, os energéticos e o néctar (que nunca se vende) ficam de fora."""
+    return ({k: pet.ITEMS[k]["price"] for k in pet.STALLS["quitanda"]["items"] if pet.ITEMS[k]["price"]}
+            | {k: RARE_PRICE for k in pet.RARE_OF.values()} | {"bolo": CAKE_PRICE})
+
+
+def sell_offer(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    """O que a quitanda paga hoje por cada comida que compra (vazio antes do nível 3)."""
+    rate = sell_rate(level(con, user_id, "quitanda"))
+    return {k: max(1, int(p * rate)) for k, p in food_prices().items()} if rate else {}
+
+
+def sell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item: str) -> tuple[str, int]:
+    """Vende uma comida da sacola para a quitanda: some uma, entram as moedas. Devolve o nome e o quanto rendeu."""
+    offer = sell_offer(con, row["user_id"])
+    if not offer:
+        raise ValueError("A quitanda só compra comida a partir do nível 3.")
+    if item not in offer:
+        raise ValueError("A quitanda não compra isso: só as comidas que ela vende.")
+    if state["items"].get(item, 0) < 1:
+        raise ValueError(f"{row['name']} não tem {pet.ITEMS[item]['label'].lower()} para vender.")
+    state["items"][item] -= 1
+    state["coins"] += offer[item]
+    petgear.flow(con, row["user_id"], "moedas", offer[item], "feira_venda")
+    return pet.ITEMS[item]["label"], offer[item]
 
 
 def daily_items() -> set[str]:

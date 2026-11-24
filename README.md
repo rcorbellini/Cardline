@@ -500,7 +500,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
-  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (50 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
+  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 50 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e
   com a saúde abaixo de 20 tira um dia de vida; o boticário vende 3 por dia, cada um o dobro). A saúde abaixo de 70
   tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. **Carinho:** cafuné, elogio, cócegas
@@ -562,7 +562,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
 - **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
   bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
-  de todo dia e as de cada elemento), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo) e o **Ferreiro**
+  de todo dia e as de cada elemento; do nível 3, ela compra de volta as comidas que vende, por 30% do preço, e no 7 por
+  70%), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo) e o **Ferreiro**
   (equipamento novo todo dia, do nível dele, que vai para o baú; o lendário não se vende). As moedas no topo da cena
   abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá. A quitanda, o boticário e o
   ferreiro crescem com o nível de cada um (de 1 a 10), e a cena mostra: o toldo maior, as prateleiras, a placa nova, as
@@ -1224,7 +1225,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (o da oferta), `refazer` (refazer os talentos), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `vender` (uma comida para a quitanda, do nível 3 dela, só na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (o da oferta), `refazer` (refazer os talentos), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, o lugar no corpo, a raridade, o nível, os bônus, o poder, o efeito único (épico e lendário), as cores do ícone e os preços da forja, do elevar (`elevate`: o combustível, o nível de destino, o pó e as moedas) e do desmonte; `top` é o teto do item para o bichinho; `worn` são os vestidos (`tirar` leva o id do item em `arg`) |

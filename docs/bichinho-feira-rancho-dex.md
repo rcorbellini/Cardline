@@ -50,7 +50,8 @@ entrar juntas: cada uma alimenta outra. O dano no chefão que quebrava a linha j
   - **A pedra de proteção (nível 7):** uma por semana, caríssima. Vira uma fonte nova dela.
   - **A peça de conjunto (nível 10):** uma por semana, de um lugar escolhido.
 - **A quitanda:** mais comidas. A partir do nível 5, vende a comida rara do elemento (cara), e no 10, o bolo. A
-  iguaria segue a 50 mil, e o preço dela não cai com o nível.
+  iguaria segue a 50 mil, e o preço dela não cai com o nível. Do nível 3, ela compra de volta as comidas que vende, por
+  30% do preço; no 7, por 70% (23/11/2026).
 - **O boticário:**
   - **O remédio forte (nível 3):** +80 de saúde.
   - **O tônico (nível 5):** devolve a saúde e a alegria juntas.

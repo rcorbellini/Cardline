@@ -3031,3 +3031,17 @@ quarta rodadas).
   Medido na cópia do banco: a reserva de hoje, em todas as contas, deixaria 58 cristais em vez de 26 (32 dos marcos),
   uma vez só.
 
+
+## A quitanda compra de volta, e a iguaria é épica (23/11/2026, o dono)
+
+- **O pedido:** "na feira, a quitanda pelo nível 3 deveria dar para vender os itens de comida para ela, com 30% do
+  valor; nível 7 por 70%". E a iguaria vira épica: "ela já tem efeito forte e é controlada a sua venda".
+- **O que ela compra:** só as comidas que ela vende, em qualquer nível dela: as de todo dia, a iguaria, a rara de cada
+  elemento e o bolo. O valor é o preço da quitanda (a rara, 2.500; o bolo, 6.000; a iguaria, 50 mil), e a venda paga
+  30% (nível 3) ou 70% (nível 7) dele, uma por vez (`petshop.SELL`). A ração (de graça), os remédios e os energéticos
+  (do boticário) e o néctar (nunca se vende) ficam de fora. Comprar e vender de volta sempre perde, então não vira
+  máquina de moedas; a iguaria achada na pipeline vira 15 ou 35 mil, de propósito.
+- **Na tela:** a seção Vender na quitanda, com o que ele tem; a rara pede confirmação. A rara vendida também deixa de
+  servir para subir a quitanda (ela pede comidas raras), e é escolha de quem joga.
+- **A iguaria épica:** muda o chip e o brilho na sacola e no efeito de comer. O guloso já não a comia sozinho (dá dia de
+  vida), e o gosto dela já era o das melhores.

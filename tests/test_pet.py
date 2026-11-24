@@ -3874,9 +3874,25 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
+    # a quitanda compra de volta a comida dela: 30% do preço do nível 3 ao 6, 70% do 7 (23/11/2026). A iguaria é épica
+    assert pet.ITEMS["iguaria"]["rarity"] == "epica"
+    patch_state(con, pid, coins=1_000_000, items={"iguaria": 2, "biscoito": 1, "pimenta_dragao": 12, "remedio": 1})
+    quit = next(x for x in pet.market(con, boss.id, now=T0 + 51)["stalls"] if x["key"] == "quitanda")
+    assert quit["sell_rate"] == .3 and {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 15_000, "biscoito": 4, "pimenta_dragao": 750}
+    pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51)
+    assert state_of(con, pid)["coins"] == 1_015_000 and state_of(con, pid)["items"]["iguaria"] == 1
+    with pytest.raises(ValueError, match="não compra"):
+        pet.act(con, boss.id, "vender", "remedio", now=T0 + 51)
+    with pytest.raises(ValueError, match="não tem"):
+        pet.act(con, boss.id, "vender", "bolo", now=T0 + 51)
+    for n in (6, 7):
+        pet.act(con, boss.id, "investir", "quitanda", now=T0 + 51 + n / 10)
+    out = pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51.9)
+    assert "por 35000 moedas" in out["text"]
+    assert state_of(con, pid)["items"]["iguaria"] == 0
     # a cena da feira leva o nível de cada barraca (a página desenha cada uma pelo dela), também para quem só olha;
     # longe da feira, não leva
-    assert pet.view(con, boss.id, boss, now=T0 + 52)["pet"]["scene"]["stalls"] == {"quitanda": 5, "boticario": 3, "ferreiro": 10}
+    assert pet.view(con, boss.id, boss, now=T0 + 52)["pet"]["scene"]["stalls"] == {"quitanda": 7, "boticario": 3, "ferreiro": 10}
     assert pet.view(con, boss.id, friend, now=T0 + 52)["pet"]["scene"]["stalls"]["ferreiro"] == 10
     pet.act(con, boss.id, "ir", "rancho", now=T0 + 53)
     assert pet.view(con, boss.id, boss, now=T0 + 54)["pet"]["scene"]["stalls"] is None
