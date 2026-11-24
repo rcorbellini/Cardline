@@ -4301,7 +4301,16 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     view = pet.view(con, boss.id, boss, now=T0 + 180 + pet.ROUND_EVERY + 120)
     assert view["pet"]["battles_left"] == pet.BATTLES_DAY and view["pet"]["arena_round"]["battle"] == again[0]
     board = view["pet"]["arena_board"]
-    assert board["mine"]["ciclos"] == 2 and board["fighter"]["name"] == "Gota" and {r["pet"] for r in board["table"]} == {"Gota", "Brasa"}
+    assert board["mine"]["ciclos"] == 2 and board["fighter"]["name"] == "Gota"
+    assert [[p["name"] for p in r["pets"]] for r in board["table"]] in ([["Gota"], ["Brasa"]], [["Brasa"], ["Gota"]])
+    # a conta soma os pontos; os números são de cada bichinho: o morador que entra no lugar do ativo tem a linha dele
+    rid = _resident(con, boss.id, ids[0], "Rio", "mare", T0 + 180 + 2 * pet.ROUND_EVERY)
+    pet.act(con, boss.id, "ir", "rancho", now=T0 + 180 + 2 * pet.ROUND_EVERY)
+    pet.arena_post(con, boss.id, "ir", rid, T0 + 180 + 2 * pet.ROUND_EVERY)
+    assert pet.arena_round(con, T0 + 180 + 3 * pet.ROUND_EVERY)
+    mine = pet.arena_tally(con, *day)[boss.id]
+    assert {p["name"]: p["ciclos"] for p in mine["pets"]} == {"Gota": 2, "Rio": 1} and mine["ciclos"] == 3
+    assert mine["pontos"] == sum(p["pontos"] for p in mine["pets"]) and mine["abate"] == sum(p["abate"] for p in mine["pets"])
 
 
 def test_who_released_a_combo_together_gets_the_assist_even_without_a_hit_of_its_own():
@@ -4375,7 +4384,7 @@ def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settin
     assert any(f["name"] == "Lutador" for f in fight["fighters"])
     # o placar do dia mostra quem lutou (o morador), não o ativo da conta (o dono, 23/11/2026)
     board = pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["arena_board"]
-    assert next(x for x in board["table"] if x["me"])["pet"] == "Lutador" and board["fighter"]["name"] == "Lutador"
+    assert [p["name"] for p in next(x for x in board["table"] if x["me"])["pets"]] == ["Lutador"] and board["fighter"]["name"] == "Lutador"
     with pytest.raises(ValueError, match="Arena"):
         pet.act(con, boss.id, "expedicao", f"trilha:{res}", now=T0 + 20)
     job_at = state_of(con, res)["job"]["at"]

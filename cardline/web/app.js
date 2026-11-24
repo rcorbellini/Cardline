@@ -10797,8 +10797,10 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
   const p = d.pet, B = p.arena_board, R = B.rules, me = B.fighter, M = B.mine;
   const fighter = me && petArenaCands(p).find(x => x.id === me.id);
   const acts = c => petSpans([plural(c.abate || 0, 'abate', 'abates'), plural(c.ajuda || 0, 'ajuda', 'ajudas'), ...(c.time ? [`${nint(c.time)} no time`] : []), ...(c.ultimo ? [plural(c.ultimo, 'vez o último em pé', 'vezes o último em pé')] : [])]);
-  const rows = B.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(x.pet || '—')}</b>
-    <small>${petSpans([`de ${petOwner(x.owner)}`, plural(x.ciclos, 'ciclo', 'ciclos')])}</small><small>${acts(x)}</small></span><b class="num">${nint(x.pontos)}</b></li>`).join('');
+  // a conta soma os pontos; os números são de cada bichinho que lutou por ela (24/11/2026, o dono)
+  const pets = x => (x.pets || []).map(b => `<small><b>${esc(b.name || '—')}</b> · ${petSpans([plural(b.ciclos, 'ciclo', 'ciclos'), plural(b.pontos, 'ponto', 'pontos')])}</small><small>${acts(b)}</small>`).join('');
+  const rows = B.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(petOwner(x.owner))}</b>
+    ${pets(x)}</span><b class="num">${nint(x.pontos)}</b></li>`).join('');
   return `<div class="petfocusbar pettripbar"><span>${fighter?.sprite ? petImg(fighter.sprite) : petPlaceImg('arena')}<span>${me ? `<b>${esc(me.name)}</b> na Arena` : 'Ninguém seu na Arena'}</span></span>
       <button type="button" class="btn ghost small" data-pet-arenaclose>Voltar para ${esc(p.name)}</button></div>
     <div class="pettriphead"><b>Hoje</b><small>${esc(`vale ${nint(B.league)} de ${nint(R.league_max)} na liga`)}</small></div>

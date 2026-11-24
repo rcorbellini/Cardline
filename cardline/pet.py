@@ -4586,19 +4586,30 @@ ARENA_LEAGUE_MAX = ARENA_SCORE_MAX + 1  # os pontos da Arena que contam na liga 
 
 
 def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, dict]:
-    """O placar da Arena de cada conta entre `start` e `end`: os pontos, os ciclos lutados e cada ação."""
+    """O placar da Arena de cada conta entre `start` e `end`: os pontos, os ciclos lutados e cada ação, somados na conta
+    (a liga é da conta), e os mesmos números de cada bichinho que lutou por ela (`pets`, 24/11/2026, o dono: "a soma dos
+    pontos fica pro jogador, mas os números são por bichinhos"), do que fez mais pontos para o que fez menos."""
+    def blank() -> dict:
+        return {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)}
+
     out: dict[int, dict] = {}
-    for r in con.execute("SELECT json_extract(log, '$.scores') AS sc, json_extract(log, '$.who') AS who, json_extract(log, '$.fighters') AS f"
-                         " FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1 ORDER BY id", (_iso(start), _iso(end))):
-        # quem lutou por cada conta (o morador, quando foi ele): o nome guardado no ciclo; nos de antes, o da reprise, se ela ainda existe
+    for r in con.execute("SELECT json_extract(log, '$.scores') AS sc, json_extract(log, '$.who') AS who, json_extract(log, '$.pets') AS pets,"
+                         " json_extract(log, '$.fighters') AS f FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1"
+                         " ORDER BY id", (_iso(start), _iso(end))):
+        # quem lutou por cada conta (o morador, quando foi ele): o número e o nome guardados no ciclo; nos de antes de 24/11,
+        # só o nome, e nos de antes de 23/11, o da reprise, se ela ainda existe
         who = json.loads(r["who"]) if r["who"] else {str(f["user"]): f["name"] for f in json.loads(r["f"] or "[]")}
+        ids = json.loads(r["pets"]) if r["pets"] else {}
         for uid, c in json.loads(r["sc"] or "{}").items():
-            acc = out.setdefault(int(uid), {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)})
-            acc["ciclos"] += 1
-            if who.get(uid):
-                acc["pet"] = who[uid]  # o último que lutou no dia
-            for k, v in c.items():
-                acc[k] = acc.get(k, 0) + v
+            acc = out.setdefault(int(uid), blank() | {"pets": {}})
+            name = who.get(uid)
+            one = acc["pets"].setdefault(str(ids.get(uid) or name), blank() | {"name": name})
+            for a in (acc, one):
+                a["ciclos"] += 1
+                for k, v in c.items():
+                    a[k] = a.get(k, 0) + v
+    for acc in out.values():
+        acc["pets"] = sorted(acc["pets"].values(), key=lambda p: (-p["pontos"], -p["ciclos"]))
     return out
 
 
@@ -4682,7 +4693,8 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                           (_iso(now), crow["id"], srow["id"], crow["user_id"], srow["user_id"], "r",
                            json.dumps({"fighters": _snaps(fighters, stages, side), "place": ARENA, "replay": replay, "winners": [champ],
                                        "users": sorted({r["user_id"] for r, _, _ in people}), "round": 1, "cycle": 1, "paid": first,
-                                       "scores": scores, "who": {str(r["user_id"]): r["name"] for r, _, _ in people}})))
+                                       "scores": scores, "who": {str(r["user_id"]): r["name"] for r, _, _ in people},
+                                       "pets": {str(r["user_id"]): r["id"] for r, _, _ in people}})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _after_fight(con, fighters, side, link, now)
         for i, (r, st, _) in enumerate(people):
@@ -4730,10 +4742,9 @@ def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
     u = auth.get_user(con, user_id)
     seen = (feed.visible(con, u) if u else set()) | {user_id}
     people: dict = {}
-    names = {r["user_id"]: r["name"] for r in con.execute(f"SELECT user_id, name FROM pets WHERE {LIVE}")}
-    rows = [{"owner": feed._person(con, uid, people), "pet": names.get(uid), "me": uid == user_id, **t}
+    rows = [{"owner": feed._person(con, uid, people), "me": uid == user_id, **t}
             for uid, t in sorted(tally.items(), key=lambda kv: (-kv[1]["pontos"], kv[0])) if uid in seen][:20]
-    mine = tally.get(user_id, {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0)})
+    mine = tally.get(user_id, {"pontos": 0, "ciclos": 0, **dict.fromkeys(petarena.POINTS, 0), "pets": []})
     return {"table": rows, "mine": mine, "league": arena_points(con, start, end).get(user_id, 0),
             "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY,
                       "per_point": ARENA_PER_POINT, "score_max": ARENA_SCORE_MAX, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX}}

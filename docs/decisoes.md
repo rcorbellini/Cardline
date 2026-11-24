@@ -2801,6 +2801,19 @@ fixo... quero duelos dinâmicos". Ele escolheu a opção A (a rodada sozinha, co
 - **O que fica para depois:** a traição no meio da luta (o teimoso rompendo a aliança quando o parceiro fica fraco),
   depois de ver a primeira versão no ar; e o desenho da areia fechando e da aliança desfeita (hoje é a frase de baixo e a
   cor de cada um), com o agente `bichinho-arte`.
+- **Ninguém é saco de pancada (24/11/2026, o dono: "quando estão no range pra brigar precisam brigar indiferente da sua
+  personalidade... pode ficar fugindo, mas quando tomar a primeira porrada precisa revisar").** Nas reprises de 23 e 24/11,
+  Milubo, Cheddar e Leiteiro passavam 99 a 100% do ciclo recuando: a rede deles não disparava nenhum jeito de luta, e o
+  padrão da rede quieta era recuar (que não bate). Num ciclo de três, ninguém deu um golpe e todos caíram na areia
+  fechada. Agora a rede quieta vai para a briga, e quem recua por personalidade decide de novo no primeiro golpe que leva e
+  revida por `petarena.STUNG` (3,2 s). Na balança (`scripts/arena_balance.py`), o recuo caiu de uns 10% para 0 a 2% do
+  tempo, a areia fechada no duelo de 2 a 10% para 0%, e as metas ficaram (iguais de 52 a 70%, o elemento forte de 78 a
+  85%). Nos ciclos simulados com os bichinhos de verdade (`bichinho_arena.py --pontos`), Leiteiro foi de 0,3 para 11,6
+  abates por ciclo, e Milubo (morador) de 1,9 para 21,3.
+- **O placar é da conta, os números são de cada bichinho (24/11/2026, o dono).** O ciclo guarda o número de quem lutou por
+  cada conta (`log.pets`), e `pet.arena_tally` soma a conta (a liga é dela) e cada bichinho à parte; o placar mostra a
+  conta com a soma e, embaixo, uma linha por bichinho. Antes, os abates do ativo e do morador saíam somados com o nome do
+  ativo de agora.
 
 
 ## Os monstrinhos protegidos do nível 1000 (19/11/2026, ideia do dono)
