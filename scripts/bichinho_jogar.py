@@ -201,6 +201,13 @@ def collect(bot: dict) -> dict:
     out["objetivos"] = pet.get("goals")
     out["evento"] = slim(pet.get("event"))
     out["cena"] = slim(pet.get("scene"))
+    # o chefão no ar (de evento ou chamado no covil): a página o mostra na cena do lugar e no mapa (live_boss)
+    boss = (pet.get("scene") or {}).get("boss")
+    out["chefao"] = ({k: boss.get(k) for k in ("label", "place", "place_label", "where", "starts_at", "ends_at", "weak", "resist",
+                                               "moment", "hp", "hp_max", "down", "total", "top", "mine", "called", "queen")}
+                     if boss else None) or next(({"label": pl.get("live_boss", {}).get("label"), "place": pl.get("key"),
+                                                  "ends_at": pl["live_boss"].get("ends_at"), "called": pl["live_boss"].get("called")}
+                                                 for pl in pet.get("places") or [] if pl.get("live_boss")), None)
     out["lugares"] = [{k: p.get(k) for k in ("key", "label", "here", "min", "locked", "region", "found", "element", "pets", "boss", "live_boss",
                                              "best", "defense", "monsters", "set_build", "set_bonus")} for p in pet.get("places") or []]
     out["expedicoes"] = {"destinos": slim(pet.get("trips")), "em_andamento": slim(pet.get("expeditions")),
@@ -249,6 +256,8 @@ def alerts(p: dict) -> list[str]:
                 out.append(f"objetivo perto: {g['label']} ({g['n']}/{g['need']})")
     if b.get("lutas_restantes_hoje"):
         out.append(f"{b['lutas_restantes_hoje']} luta(s) de hoje ainda livres")
+    if p.get("chefao"):
+        out.append(f"chefão no ar: {p['chefao'].get('label')} ({p['chefao'].get('place')}); veja o painel antes de decidir ir")
     if p.get("sino") and isinstance(p["sino"], list):
         out.append(f"{len(p['sino'])} aviso(s) novo(s) no sino")
     return out
@@ -301,6 +310,12 @@ def text(p: dict) -> str:
     for scope, label in (("day", "Objetivos do dia"), ("week", "Da semana")):
         goals = (p.get("objetivos") or {}).get(scope) or []
         lines.append(f"{label}: " + "; ".join(f"{g['label']} {g['n']}/{g['need']}{' ✓' if g['done'] else ''}" for g in goals))
+    ch = p.get("chefao") or {}
+    if ch:
+        lines.append(f"CHEFÃO NO AR: {ch.get('label')} {ch.get('where') or ch.get('place')} (até {fmt_time(ch.get('ends_at'))}), "
+                     f"{'chamado no covil' if ch.get('called') else 'de evento'}; vida {ch.get('hp')}/{ch.get('hp_max')}, "
+                     f"dano do time {ch.get('total')}, o meu {ch.get('mine')}; fraco a {ch.get('weak')}, resiste a {ch.get('resist')}; "
+                     f"momento: {(ch.get('moment') or {}).get('label')} → {(ch.get('moment') or {}).get('answer_label')}")
     ev = p.get("evento") or {}
     if ev:
         lines.append(f"Evento: {ev.get('label')} {ev.get('where')} ({fmt_time(ev.get('starts_at'))} a {fmt_time(ev.get('ends_at'))}), "
