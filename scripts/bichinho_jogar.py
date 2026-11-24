@@ -258,6 +258,11 @@ def alerts(p: dict) -> list[str]:
         if it.get("vestido"):
             best[it.get("kind")] = max(best.get(it.get("kind"), 0), _score(it))
     better = [it for it in bau.get("itens_lista") or [] if not it.get("vestido") and _score(it) > best.get(it.get("kind"), 0)]
+    worn_kinds = {it.get("kind") for it in bau.get("itens_lista") or [] if it.get("vestido")}
+    have_kinds = {it.get("kind") for it in bau.get("itens_lista") or []}
+    empty = [k for k in ("elmo", "oculos", "lenco", "amuleto", "luvas", "botas") if k not in worn_kinds]
+    if empty and bau.get("itens_lista"):
+        out.append("espaço(s) de item vazio(s): " + ", ".join(f"{k}{' (tem no baú)' if k in have_kinds else ' (não tem)'}" for k in empty))
     if better:
         out.append(f"{len(better)} item(ns) no baú com mais bônus de forças que o vestido (ex.: id {better[0]['id']} {better[0]['name']})")
     if p.get("reserva_max") and len(p.get("reserva") or []) >= p["reserva_max"]:
