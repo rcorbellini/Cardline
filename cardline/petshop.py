@@ -10,6 +10,8 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
 - **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia. E compra de volta
   as comidas que ela vende (23/11/2026, o dono): por 30% do preço no nível 3 e por 70% no 7 (`SELL`).
+- **O ateliê** (23/11/2026, o dono): sobe só com moedas. No nível 3 vende o baú de 80 lugares; no 5, o de 100. Cada
+  baú é uma compra única da conta (`pet_mats`, chave `bau`: quantos lugares), e caro (`CHESTS`).
 - **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
   açaí entra nos mesmos 3 energéticos do dia do guaraná (`pet.BOOST_DAY`): quem compra o açaí leva um guaraná a menos.
   É o pedido do dono (18/11/2026, "de forma controlada e só conforme for upando"): o máximo de energia da loja por dia
@@ -24,7 +26,7 @@ from datetime import datetime
 
 from . import pet, petgear
 
-SHOPS = ("quitanda", "boticario", "ferreiro")
+SHOPS = ("quitanda", "boticario", "ferreiro", "atelie")
 TOP = 10
 CAP_EVERY = 15  # um nível de barraca a cada tantos níveis do bichinho
 COINS = {2: 5_000, 3: 12_000, 4: 25_000, 5: 45_000, 6: 75_000, 7: 120_000, 8: 180_000, 9: 260_000, 10: 360_000}  # as moedas de cada nível
@@ -32,6 +34,7 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
     "ferreiro": ("po", lambda n: 15 * n * n, "de pó de forja"),
     "quitanda": ("rara", lambda n: n - 1, "comidas raras (de qualquer elemento)"),
     "boticario": ("remedio", lambda n: 2 * n, "remédios"),
+    "atelie": None,  # só moedas
 }
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos",
@@ -39,6 +42,7 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das suas comidas, por 30% do preço", 5: "a comida rara de cada elemento, uma por dia",
                  7: "a compra das suas comidas por 70% do preço", 8: "o bolo de festa, um por dia"},
+    "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás)", 9: "dois açaís por dia"},
 }
@@ -48,6 +52,7 @@ RARE_PRICE, CAKE_PRICE = 2_500, 6_000
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
+CHESTS = {80: (3, 80_000), 100: (5, 200_000)}  # o baú maior do ateliê: os lugares -> (o nível que vende, o preço)
 SELL = {3: .3, 7: .7}  # quanto do preço a quitanda paga pela comida que ela compra de volta, pelo nível dela
 
 
@@ -71,7 +76,7 @@ def next_cost(shop: str, now_level: int) -> dict | None:
     n = now_level + 1
     if n > TOP:
         return None
-    key, qty, label = MATERIAL[shop]
+    key, qty, label = MATERIAL[shop] or (None, lambda _: 0, "")
     return {"to": n, "coins": COINS[n], "material": key, "qty": qty(n), "label": label, "opens": UNLOCKS[shop].get(n)}
 
 
@@ -90,7 +95,9 @@ def invest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, shop: str) ->
     if state["coins"] < cost["coins"]:
         raise ValueError(f"Faltam moedas: o nível {cost['to']} pede {cost['coins']}.")
     key, qty = cost["material"], cost["qty"]
-    if key == "po":
+    if key is None:
+        pass
+    elif key == "po":
         if not petgear.take(con, row["user_id"], "po", qty, "barracas"):
             raise ValueError(f"Falta pó de forja: o nível {cost['to']} pede {qty}. O pó vem de desmontar itens.")
     else:
@@ -282,6 +289,34 @@ def sell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item: str) -> t
 def daily_items() -> set[str]:
     """As comidas da quitanda de nível alto: uma de cada por dia."""
     return set(pet.RARE_OF.values()) | {"bolo"}
+
+
+# --- o ateliê -------------------------------------------------------------------------------------
+
+def chests(con: sqlite3.Connection, user_id: int) -> list[dict]:
+    """Os baús maiores do ateliê para a página: os lugares, o preço, o nível que vende e se já é seu (o de 100 cobre o
+    de 80)."""
+    have, lvl = petgear.chest(con, user_id), level(con, user_id, "atelie")
+    return [{"size": size, "price": price, "level": need, "open": lvl >= need, "owned": have >= size}
+            for size, (need, price) in CHESTS.items()]
+
+
+def buy_chest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, size: int) -> int:
+    """Compra um baú maior no ateliê, uma vez por conta. Devolve o preço."""
+    if size not in CHESTS:
+        raise ValueError("O ateliê não tem esse baú.")
+    need, price = CHESTS[size]
+    if level(con, row["user_id"], "atelie") < need:
+        raise ValueError(f"O baú de {size} lugares abre no nível {need} do ateliê.")
+    if petgear.chest(con, row["user_id"]) >= size:
+        raise ValueError(f"Seu baú já tem {petgear.chest(con, row['user_id'])} lugares.")
+    if state["coins"] < price:
+        raise ValueError(f"Faltam moedas: o baú de {size} lugares custa {price}.")
+    state["coins"] -= price
+    petgear.flow(con, row["user_id"], "moedas", -price, "bau")
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'bau', ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
+                (row["user_id"], size))
+    return price
 
 
 def view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:

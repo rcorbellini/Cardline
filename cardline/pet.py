@@ -3514,7 +3514,7 @@ def _scrap_many(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str
         ids = sorted({int(x) for x in arg.split(",") if x.strip()})
     except ValueError:
         raise ValueError("Escolha os itens do baú.") from None
-    if not ids or len(ids) > petgear.CHEST:
+    if not ids or len(ids) > petgear.chest(con, row["user_id"]):
         raise ValueError("Escolha os itens do baú.")
     items = [petgear.own(con, row["user_id"], i) for i in ids]
     if any(i["kind"] == petgear.RELIC for i in items):
@@ -3682,7 +3682,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
              for i, item in enumerate(_smith_stock(con, row, state, now))]
     item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
     return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
-            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.CHEST,
+            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.chest(con, user_id),
+            "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
                            "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
@@ -3858,6 +3859,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
+    elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100), uma vez por conta
+        _at_market(row, state)
+        try:
+            size = int(arg or 0)
+        except ValueError:
+            raise ValueError("Escolha o baú.") from None
+        cost = petshop.buy_chest(con, row, state, size)
+        out.update(pose="happy", text=f"Comprado no ateliê: o baú de {size} lugares, por {cost} moedas. Ele já guarda tudo.")
     elif action == "vender":  # a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
         _at_market(row, state)
         label, got = petshop.sell(con, row, state, arg or "")
@@ -4249,7 +4258,7 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     wearers = ([{"id": row["id"], "name": row["name"], "active": True, "worn": worn}] if row else []) + [
         {"id": r["id"], "name": r["name"], "active": False, "worn": [i["id"] for i in petgear.worn(con, r["id"])]}
         for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só)
-    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
+    return {"items": items, "cap": petgear.chest(con, user_id), "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},

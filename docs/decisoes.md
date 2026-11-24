@@ -3066,3 +3066,16 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
 - **A defesa de dez em dez fica como está:** lá o chefão anda no caminho, e o ataque dele já pesa.
 - **O chefão vivo aparece no mapa** (o mesmo pedido): a miniatura no lugar dele, o de evento e os chamados
   (`petdefense.on_map`, `places[].live_boss`).
+
+## O ateliê tem nível e vende o baú maior (23/11/2026, o dono)
+
+- **O pedido:** "baú maior para comprar (compra única por conta) no ateliê, mas ele vai precisar ter nível: o 3 libera o
+  baú de 80 lugares, o 5 o de 100; eles precisam ser de um valor considerável de moeda".
+- **O ateliê sobe como as outras barracas** (de 1 a 10, com o mesmo preço em moedas e o mesmo teto pelo nível do
+  bichinho: o 3 pede o bichinho no nível 30, o 5 no 60), mas **só com moedas**: não há material que combine com tinta e
+  chapéu, e o preço do baú já é o peso. Só os níveis 3 e 5 abrem algo por ora.
+- **Os baús** (`petshop.CHESTS`): o de 80 lugares por 80 mil, o de 100 por 200 mil. Chegar ao nível 5 custa mais 87 mil.
+  É uma compra só, da conta (`pet_mats`, chave `bau`): vale para todos os bichinhos e sobrevive à morte. O de 100 pode ser
+  comprado direto, sem o de 80, e quem já tem o de 80 paga o de 100 inteiro (a escolha de esperar é de quem joga).
+- **O desenho do ateliê não cresce ainda:** a barraca segue no nível 1 na cena e no diálogo, e não toca a obra. Fica
+  para a bíblia da arte (`docs/bichinho-arte.md`), se o dono quiser.

@@ -242,7 +242,7 @@ REFINE_REFUND = .5
 PO_COST = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 15}  # o pó que cada + pede (vezes o + de destino)
 MATS = {"po": "pó de forja", "pedra": "pedra de proteção", "nectar": "néctar dourado", "cristal": "cristal de memória"}  # o que a conta guarda (o néctar e o cristal desde 17/11/2026)
 MATCH = 1.15  # o item do mesmo elemento do bichinho
-CHEST = 60  # quantos itens cabem no baú
+CHEST = 60  # quantos itens cabem no baú (o ateliê vende o maior: `chest`, `petshop.CHESTS`)
 LEVEL_MAX = 9999
 # o teto (17/11/2026, a ideia do dono): o item nasce no máximo em CAP_K × o nível do bichinho, venha de onde vier. Com os
 # seis lugares, o item do nível N levava o time além de N, e o muro fugia; com o teto, o muro anda com o bichinho
@@ -709,7 +709,7 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
     """Põe um item no baú. Cheio, o baú desmonta o pior comum ou incomum que não está em uso para abrir lugar; sem
     nenhum assim, o item novo não entra (devolve None)."""
     count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
-    if count >= CHEST:  # cheio: o pior comum ou incomum fora de uso vira pó; sem nenhum assim, o item novo vira pó (nada some à toa)
+    if count >= chest(con, user_id):  # cheio: o pior comum ou incomum fora de uso vira pó; sem nenhum assim, o item novo vira pó (nada some à toa)
         spare = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
                             " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
         if spare is None:
@@ -747,8 +747,14 @@ def release(con: sqlite3.Connection, pet_id: int, item_id: int | None = None) ->
         con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ? AND id = ?", (pet_id, item_id))
 
 
+def chest(con: sqlite3.Connection, user_id: int) -> int:
+    """Quantos itens cabem no baú da conta: 60, ou o baú maior comprado no ateliê."""
+    got = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = 'bau'", (user_id,)).fetchone()
+    return max(CHEST, got["n"] if got else 0)
+
+
 def full(con: sqlite3.Connection, user_id: int) -> bool:
-    return con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0] >= CHEST
+    return con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0] >= chest(con, user_id)
 
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:

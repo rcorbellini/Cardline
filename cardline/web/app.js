@@ -1461,7 +1461,7 @@ function petTrunk(c, x, y, w, h, wood) {  // um tronco: o lado da luz claro, o o
   for (let k = 2; k < h - 1; k += 3) petPx(c, wood[1], x - (w >> 1) + 1, y - h + k, 1, 1);  // a casca
 }
 // -- a feira: cada barraca é uma coisa do cenário que se toca (`PET_STALLS`) e cresce com o nível dela (`petshop`, de 1 a 10;
-//    o servidor manda em `scene.stalls`, e o ateliê, que não tem nível, fica no 1). Cada nível acrescenta uma coisa que se vê,
+//    o servidor manda em `scene.stalls`; o ateliê tem nível desde 23/11/2026, o do baú maior, mas o desenho dele ainda fica no 1). Cada nível acrescenta uma coisa que se vê,
 //    e o que o nível abre aparece na barraca (a bíblia, `docs/bichinho-arte.md`, "A feira que cresce"). O que fica parado é
 //    pintado uma vez por barraca e nível, em três camadas (`petStallLayer`: o fundo, atrás de quem atende, a frente e a
 //    placa); quem atende, o fogo, a fumaça e os brilhos andam a cada quadro (`petStallLive`), e a obra de quando sobe vai
@@ -11562,7 +11562,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (!lv) return '';
     const n = lv.next;
     return `<div class="petshoplevel"><p class="kvnote"><b>Nível ${nint(lv.level)} de ${nint(lv.top)}.</b> ${esc(S.pet.pet.name)} deixa a barraca chegar ao nível ${nint(lv.cap)} (mais um a cada 15 níveis dele).
-        ${n ? `O nível ${nint(n.to)} pede ${plural(n.coins, 'moeda', 'moedas')} e ${nint(n.qty)} ${esc(n.label)}${n.opens ? `, e abre ${esc(n.opens)}` : ''}.` : 'Está no topo.'}</p>
+        ${n ? `O nível ${nint(n.to)} pede ${plural(n.coins, 'moeda', 'moedas')}${n.qty ? ` e ${nint(n.qty)} ${esc(n.label)}` : ''}${n.opens ? `, e abre ${esc(n.opens)}` : ''}.` : 'Está no topo.'}</p>
       ${n && here ? `<button type="button" class="btn ghost small" data-invest="${st.key}"${n.to > lv.cap || m.coins < n.coins ? ' disabled' : ''}>Investir no nível ${nint(n.to)}</button>` : ''}
       <details class="petmore"><summary>O que cada nível abre</summary><ul class="petfoodtext">${lv.unlocks.map(u => `<li${u.level <= lv.level ? '' : ' class="muted"'}><b>Nível ${nint(u.level)}:</b> ${esc(u.text)}</li>`).join('')}</ul></details></div>`;
   };
@@ -11598,9 +11598,13 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       <p class="kvnote">O estoque muda todo dia e acompanha o nível dele. O que você compra vai para o baú (${nint(m.chest)} de ${nint(m.cap)}). O lendário não se vende: só se acha, ou sai da aposta.</p>
       ${smithMore(here)}${level(st, here)}`;
     if (!looks) return '<p class="kvnote">Carregando…</p>';
+    const chests = `${kvHead('Baú maior')}<p class="kvnote">O baú guarda ${plural(m.cap, 'item', 'itens')} (${nint(m.chest)} ocupados). O maior é uma compra só, para a conta toda.</p>
+      <ul class="petshoplist">${m.chests.map(c => `<li><span class="petoptname"><b>Baú de ${nint(c.size)} lugares</b><small>${c.owned ? 'é seu' : c.open ? 'uma vez por conta' : `abre no nível ${nint(c.level)} do ateliê`}</small></span>
+        ${c.owned ? '<small class="muted">comprado</small>' : here && c.open ? price(c.price, `data-chest="${c.size}"${m.coins < c.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(c.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`;
     const groups = ['tinta', 'chapeu', 'rastro'].map(k => [k, looks.looks.filter(x => x.kind === k)]);
     return `<p class="kvnote">A tinta muda a cor do corpo, o chapéu fica na cabeça (o elmo, quando ele usa, fica no lugar) e o rastro aparece quando ele anda. Não muda as forças.</p>
-      ${groups.map(([k, list]) => `${kvHead({ tinta: 'Tintas', chapeu: 'Chapéus', rastro: 'Rastros' }[k])}<ul class="petshoplist petlooks">${list.map(x => lookRow(x, here)).join('')}</ul>`).join('')}`;
+      ${groups.map(([k, list]) => `${kvHead({ tinta: 'Tintas', chapeu: 'Chapéus', rastro: 'Rastros' }[k])}<ul class="petshoplist petlooks">${list.map(x => lookRow(x, here)).join('')}</ul>`).join('')}
+      ${chests}${level(st, here)}`;
   };
   const draw = () => {
     const p = S.pet.pet, here = m ? m.here : !!p.market?.here, st = m?.stalls.find(x => x.key === PET.stall) || { key: PET.stall, label: '', text: '' };
@@ -11610,7 +11614,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       <h2>Feira</h2>
       <div class="seg petstallseg" role="group" aria-label="As barracas">${keys.map(k => `<button type="button" data-stall="${k}" aria-pressed="${k === PET.stall}">${esc(m?.stalls.find(x => x.key === k)?.label || PET_STALL_NAME[k])}</button>`).join('')}</div>
       <div class="petstallhead">${PET.build?.head && PET.build.key === PET.stall && performance.now() - PET.build.head < PET_BUILD_LEN * 125
-        ? `<canvas class="petstallimg" data-stall-build="${PET.stall}" width="52" height="50" aria-hidden="true"></canvas>` : petStallImg(PET.stall, m?.shops?.[PET.stall]?.level || petStallLv(PET.stall))}<span class="petoptname"><b>${esc(st.who || PET_STALL_NAME[PET.stall])}</b><small>${esc(st.text || '')}</small></span></div>
+        ? `<canvas class="petstallimg" data-stall-build="${PET.stall}" width="52" height="50" aria-hidden="true"></canvas>` : petStallImg(PET.stall, PET.stall === 'atelie' ? 1 : m?.shops?.[PET.stall]?.level || petStallLv(PET.stall))}<span class="petoptname"><b>${esc(st.who || PET_STALL_NAME[PET.stall])}</b><small>${esc(st.text || '')}</small></span></div>
       ${here ? `<p class="kvnote">Você tem <b class="num">${plural(m ? m.coins : p.coins, 'moeda', 'moedas')}</b>. Elas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos bichinhos dos outros. Não valem dinheiro.</p>`
         : `<div class="petshopaway"><p>${esc(where)}. Para comprar, leve-o até a feira: ir não gasta energia.</p>${p.trip ? '' : `<button type="button" class="btn" data-go${p.asleep ? ' disabled' : ''}>Ir para a feira</button>`}</div>
           ${p.asleep && !p.trip ? `<p class="kvnote">${esc(p.name)} está dormindo: acorde-o para ir.</p>` : ''}`}
@@ -11634,17 +11638,21 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (ev.target.closest('[data-go]')) { $('#dlg').close(); petAct('ir', 'feira'); return; }
     const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), smith = ev.target.closest('[data-smith]');
     const invest = ev.target.closest('[data-invest]'), order = ev.target.closest('[data-order]'), stone = ev.target.closest('[data-stone]'), gamble = ev.target.closest('[data-gamble]');
-    const sold = ev.target.closest('[data-sell]');
-    const btn = buy || look || smith || invest || order || stone || gamble || sold;
+    const sold = ev.target.closest('[data-sell]'), chest = ev.target.closest('[data-chest]');
+    const btn = buy || look || smith || invest || order || stone || gamble || sold || chest;
     if (!btn || btn.disabled || busy) return;
     let req = null;
     if (invest) {
       const n = m.shops[invest.dataset.invest].next;
-      if (!await ask(`Investir no nível ${n.to}?`, { text: `Custa ${plural(n.coins, 'moeda', 'moedas')} e ${nint(n.qty)} ${n.label}.${n.opens ? ` Abre ${n.opens}.` : ''}`, ok: 'Investir' })) return;
+      if (!await ask(`Investir no nível ${n.to}?`, { text: `Custa ${plural(n.coins, 'moeda', 'moedas')}${n.qty ? ` e ${nint(n.qty)} ${n.label}` : ''}.${n.opens ? ` Abre ${n.opens}.` : ''}`, ok: 'Investir' })) return;
       req = { action: 'investir', arg: invest.dataset.invest };
     } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}` };
     else if (stone) req = { action: 'pedra_ferreiro', arg: null };
-    else if (sold) {
+    else if (chest) {
+      const c = m.chests.find(k => k.size === +chest.dataset.chest);
+      if (!await ask(`Comprar o baú de ${c.size} lugares?`, { text: `Custa ${plural(c.price, 'moeda', 'moedas')}. É uma compra só, para a conta toda.`, ok: 'Comprar' })) return;
+      req = { action: 'bau', arg: chest.dataset.chest };
+    } else if (sold) {
       const x = m.stalls.find(k => k.key === 'quitanda').sell.find(k => k.key === sold.dataset.sell);
       if (x?.rarity !== 'comum' && !await ask(`Vender 1 ${x.label.toLowerCase()}?`, { text: `A quitanda paga ${plural(x.price, 'moeda', 'moedas')}.`, ok: 'Vender' })) return;
       req = { action: 'vender', arg: sold.dataset.sell };
@@ -11659,7 +11667,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       S.pet = await api('/api/pet/act', json(req || (buy ? { action: 'comprar', arg: buy.dataset.buy } : smith ? { action: 'ferreiro', arg: smith.dataset.smith }
         : { action: 'estilo', arg: look.dataset.look })));
       petSay(S.pet.result); error = '';
-      if (invest && !calmMotion()) {  // a obra: toca agora no alto do diálogo e, quando ele fechar, na cena (de onde a barraca estava quando o diálogo abriu)
+      if (invest && invest.dataset.invest !== 'atelie' && !calmMotion()) {  // a obra: toca agora no alto do diálogo e, quando ele fechar, na cena (de onde a barraca estava quando o diálogo abriu)
         const key = invest.dataset.invest, b = PET.build;
         PET.build = { key, from: b?.key === key && b.t0 == null ? b.from : before, to: before + 1, head: performance.now(), t0: null };
       }

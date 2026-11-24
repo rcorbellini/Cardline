@@ -3937,9 +3937,25 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     out = pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51.9)
     assert "por 35000 moedas" in out["text"]
     assert state_of(con, pid)["items"]["iguaria"] == 0
+    # o ateliê sobe só com moedas e vende o baú maior (23/11/2026): o de 80 no nível 3, o de 100 no 5, uma vez por conta
+    assert petgear.chest(con, boss.id) == petgear.CHEST == 60
+    with pytest.raises(ValueError, match="nível 3 do ateliê"):
+        pet.act(con, boss.id, "bau", "80", now=T0 + 52)
+    for n in (2, 3):
+        pet.act(con, boss.id, "investir", "atelie", now=T0 + 52 + n / 10)
+    with pytest.raises(ValueError, match="nível 5 do ateliê"):
+        pet.act(con, boss.id, "bau", "100", now=T0 + 52.4)
+    coins = state_of(con, pid)["coins"]
+    pet.act(con, boss.id, "bau", "80", now=T0 + 52.5)
+    assert petgear.chest(con, boss.id) == 80 and state_of(con, pid)["coins"] == coins - petshop.CHESTS[80][1] >= 0
+    assert petgear.full(con, boss.id) is False and pet.market(con, boss.id, now=T0 + 52.5)["cap"] == 80
+    with pytest.raises(ValueError, match="já tem 80"):
+        pet.act(con, boss.id, "bau", "80", now=T0 + 52.6)
+    with pytest.raises(ValueError, match="não tem esse baú"):
+        pet.act(con, boss.id, "bau", "500", now=T0 + 52.6)
     # a cena da feira leva o nível de cada barraca (a página desenha cada uma pelo dela), também para quem só olha;
     # longe da feira, não leva
-    assert pet.view(con, boss.id, boss, now=T0 + 52)["pet"]["scene"]["stalls"] == {"quitanda": 7, "boticario": 3, "ferreiro": 10}
+    assert pet.view(con, boss.id, boss, now=T0 + 52)["pet"]["scene"]["stalls"] == {"quitanda": 7, "boticario": 3, "ferreiro": 10, "atelie": 3}
     assert pet.view(con, boss.id, friend, now=T0 + 52)["pet"]["scene"]["stalls"]["ferreiro"] == 10
     pet.act(con, boss.id, "ir", "rancho", now=T0 + 53)
     assert pet.view(con, boss.id, boss, now=T0 + 54)["pet"]["scene"]["stalls"] is None
