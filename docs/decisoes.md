@@ -3136,3 +3136,26 @@ O dono: "a aliança não tem limites, é a rede e a relação que faz". A luta j
   antiga `PACT_RIVAL`) e o foco de cinco nele. **Conferir:** com o rancor, o campeão de 2x de nível cai de 43% para 9%; se
   isso pesar demais com dívidas de verdade, baixar `GRUDGE_FOCUS` ou subir `GRUDGE_FULL`.
 - **Não mexe:** o nível (o Dante de 177 ainda fecha a rodada em 1 s contra o 14: a luta curta é outra etapa).
+
+
+## Chamar os amigos no chefão do evento (24/11/2026, a sugestão #18 da caixa, decisão do dono)
+
+O dono, contra o eco que a análise recomendava: "gosto de limite, mas não de forma preguiçosa: se tem limite, precisa de um
+item que vende na loja e com limite de venda, e com custo; gasta o item e vêm os jogadores amigos reais, nada de eco; se o
+jogador quiser tirar ele tira de lá, mas no fim do chefe eles voltam sozinhos; o loot segue igual, como se tivessem ido
+normalmente". E sobre a tela: quem usa precisa ver quem vem antes de gastar o item. Depois, ele fechou os detalhes:
+
+- **O Berrante**, do ferreiro (qualquer nível), 4.500 moedas o primeiro do dia e 12.000 o segundo; no máximo dois por dia por
+  conta, e **sem máximo guardado**. Ralo medido (`scripts/bichinho_chamar_amigos.py preco`, 2 dias de registro): no pior dia, as
+  7 contas que jogam gastam 115.500 moedas, 12% do que já sai por dia (975.000); as contas mais novas levam de 2 a 11 dias de
+  renda por um.
+- **Só os bichinhos de verdade dos amigos de laço** (Parceiros ou mais, no máximo 3, que se veem nos dois sentidos).
+- **Não é chamável quem está na Arena nem em expedição**, nem quem está num chefão (o de evento ou o chamado no covil): só
+  quem está parado num lugar, defendendo (decisão do dono, no lugar da recomendação de chamar também quem está na Arena). A
+  prévia mostra o motivo de cada um, e isso simplifica a volta: o que ele fazia é o que volta a fazer.
+- **A prévia é obrigatória e só de leitura**; o chamado é tudo ou nada, nunca gasta o Berrante sem pelo menos um amigo vir, e se
+  algo mudou entre a prévia e a confirmação a resposta é 409 com a prévia nova. "Fraco ajuda pouco ou nada" pede o "entendi".
+- **O dono do bichinho pode tirá-lo de lá a qualquer hora** (e ele não é chamado de novo naquele chefão); no fim do chefão,
+  cai ou vai embora, eles voltam sozinhos ao lugar de onde vieram. O prêmio e o dano são os do caminho normal, por conta.
+- O esquema do banco não muda. **Conferir em 7 dias:** os chamados por dia, os berrantes vendidos, as quedas, quem se tirou, o
+  `hp_max` dos chefões (o pico sobe com o grupo) e os prêmios por dia.

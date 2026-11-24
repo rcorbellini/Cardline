@@ -3086,6 +3086,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                                            key=lambda b: (-b["combos"], b["name"]))[:8],
                         "rivals": sorted(({"pet": int(k), **v} for k, v in (state.get("rivals") or {}).items()), key=lambda r: (-r["lost"], r["name"]))[:6],
                         "levels": [{"combos": n, "label": label} for n, label in BONDS]}
+        called = _called_view(state, now)
+        if called:
+            pet["called"] = called  # a faixa "Chamado por @fulano": volta quando o chefão acabar, e dá para tirar de lá
         pet["gear"] = [petgear.describe(i, row["element"]) for i in item]
         pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2), "rating": petgear.rating(petgear.power(item, row["element"])),
                           "bonus": [{"stat": k, "label": STAT_LABELS[k].lower(), "value": v} for k, v in extra.items()],
@@ -3723,6 +3726,15 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
                            "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
                            "kinds": [{"key": k, "label": g["label"]} for k, g in petgear.KINDS.items()],
                            "gems": [{"key": k, "label": ELEMENTS[k]["label"]} for k in petgear.GEMS]}}
+
+
+def _called_view(state: dict, now: float) -> dict | None:
+    """O chamado de um amigo em curso, para a faixa do bichinho: quem chamou, até quando e para onde ele volta."""
+    c = state.get("called")
+    if not c:
+        return None
+    return {"by": c["by_handle"], "place": c["place"], "from": c["from"], "from_label": PLACES.get(c["from"], PLACES["praca"])["label"],
+            "until": _iso(c["until"]), "slot": c["slot"]}
 
 
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:

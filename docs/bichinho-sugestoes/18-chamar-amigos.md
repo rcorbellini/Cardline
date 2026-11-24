@@ -595,3 +595,38 @@ as 2 mais novas (#112, #113) só têm amigos "nada" (9 × 10⁻⁵²% e 2 × 10�
 do nosso jeito: o Ferreiro vai vender o Berrante (limite por dia). Antes de usar, você vê quem vem (os amigos do laço, de verdade, com
 quanto cada um ajuda). Eles ficam até o chefão cair ou ir embora e voltam sozinhos; o prêmio é o de quem foi sozinho, e quem é
 chamado pode sair quando quiser. Obrigado pela ideia!"
+
+
+## 15. As alterações do dono e o que foi feito (24/11/2026)
+
+**Valem sobre a seção 14** (o resto da 14 segue):
+
+1. **Não é chamável quem está na Arena nem em expedição**, e nem quem está lutando num chefão (o de evento, o chamado do covil
+   ou já chamado por outro). Só os bichinhos em **defesa normal**, parados num lugar. Isso substitui a recomendação da 14.5 e
+   a decisão 1 da 14.15: a prévia mostra o motivo ("está na Arena", "está em expedição", "está em outro chefão") e **não custa
+   pontos de liga**. A volta é só a defesa do lugar de antes: nunca "volta para a Arena".
+2. **O Berrante não tem máximo guardado** (sai o `BERRANTE_HOLD`); o limite de venda é 2 por dia por conta. O primeiro do dia
+   custa **4.500** (não 6.000); o segundo, **12.000**. Medida (`bichinho_chamar_amigos.py preco`, 2 dias): no pior dia, as 7 contas
+   que jogam gastam 115.500 moedas, 12% das 975.000 que saem por dia (eram 13% com 6.000); as três contas mais novas levam de
+   2 a 11 dias de renda.
+3. Seguem: só os bichinhos reais dos amigos de laço (Parceiros ou mais, até 3), o `voltar_chamado` a qualquer hora, a volta no
+   fim do chefão (`petcall.home`, na varredura e ao abrir a página), o prêmio e o dano por conta, a prévia só de leitura, o
+   tudo ou nada com 409, o "entendi" e o sino e o diário. **O esquema não muda** (65).
+
+**Onde ficou no código:** `petshop.berrante`, `petcall` (prévia, chamado, volta, "Tirar de lá"), `petdefense.team` (os
+chamados nos primeiros postos), `petdefense.forecast` e `boss_felt` (a conta da prévia, a mesma da rodada), as rotas
+`/api/pet/chamado`, a ação `voltar_chamado`, `tests/test_petcall.py`, e a tela no cartão do evento (`petCallOpen`).
+
+**Desvios do desenho (e porquê):**
+
+- A prévia aceita `?pets=1,2` (os marcados): sem isso, "quem chama marca de 1 a 3" não teria como ver o veredito de cada
+  escolha. O `ver` é da seleção marcada.
+- O ganho de cada amigo é o que a conta dele tira sozinha da vida (`help`), não o marginal exato com os outros: cada conta
+  grava e tira a sua parte, então a soma do time é exata; a de cada um é a dele.
+- A prévia vale o chefão de agora (a fase e a imunidade dele não mudam na conta até o fim): no pior caso a fase furiosa ou
+  ferida muda um pouco o número, nunca o sentido.
+- "Voltar o berrante" grava no estado de quem chamou por comparação (se ele estiver sendo cuidado na hora, o reembolso
+  espera a próxima tentativa; o amigo já voltou).
+- A parte "o cartão do chefão mostra o dano real" (a etapa 1) ficou dentro da prévia, não no cartão de todos (o cartão é lido
+  a cada abertura da página e a conta custa uma simulação por conta).
+- A tela é funcional, sem arte: o que falta está em `docs/bichinho-arte.md`.

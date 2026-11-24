@@ -167,7 +167,8 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
         if why is None and fighter["dmg"] <= 0:
             why = "não pode lutar agora"
         friends.append({"pet": fr["id"], "name": fr["name"], "handle": other.handle if other else None, "user": fr["user_id"],
-                        "level": pet.level_of(st["xp"]), "element": fr["element"], "element2": st.get("element2"),
+                        "level": pet.level_of(st["xp"]), "element": fr["element"], "element_label": pet.ELEMENTS[fr["element"]]["label"],
+                        "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
                         "bond": {"level": level, "label": pet.bond_label(level), "combos": tie.get("combos", 0)},
                         "doing": _doing(con, fr, st, now), "can": why is None, "why_not": why,
                         "_row": fr, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})

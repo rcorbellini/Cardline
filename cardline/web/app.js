@@ -11426,7 +11426,73 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
+    ${p.called ? `<p class="kvnote petcalled">Chamado por ${esc(p.called.by)}: volta ${esc(PET_TO[p.called.from] ? `para ${PET_TO[p.called.from]}` : p.called.from_label)} às ${clock(p.called.until)}, quando o chefão cair ou for embora.
+      <button type="button" class="linkbtn" data-pet-act="voltar_chamado">Tirar de lá</button></p>` : ''}
+    ${!e.called && !e.down && !p.called ? `<div class="actions"><button type="button" class="btn ghost small" data-call-open>Chamar amigos</button></div>
+      <p class="kvnote">Com um Berrante (do ferreiro, na Feira), você chama os bichinhos dos amigos de laço para ${fem ? 'ela' : 'ele'}. Antes de gastar, você vê quem vem.</p>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${e.called ? 'Chamado no covil, ele fica uma hora. Quem chamou leva o prêmio do grau; quem ajudou ganha fragmentos pela parte do dano.' : 'Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu'} ${e.called ? '' : 'ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende.'} O prêmio sai uns ${Math.round((e.settle || 1200) / 60)} minutos depois da queda, quando o dano de todo mundo já foi contado.</p></details></section>`;
+}
+// -- chamar amigos no chefão do evento (a sugestão #18): a prévia de quem vem, só leitura, e a confirmação que gasta o Berrante
+const PET_VERDICT = { forte: 'forte', ajuda: 'ajuda', pouco: 'quase nada', nada: 'não muda nada' };
+async function petCallOpen(picks) {
+  const dlg = $('#dlg');
+  let pv, busy = false, ack = false, error = '';
+  const load = async list => { pv = await api(`/api/pet/chamado${list ? `?pets=${list.join(',')}` : ''}`); };
+  const pct = x => x >= 1000 ? 'mais de 1.000%' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: x < 1 ? 3 : 1 })}%`;
+  const hour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const draw = () => {
+    const b = pv.boss, t = pv.team, c = pv.cost;
+    const rows = pv.friends.map(f => `<li class="petcallrow${f.can ? '' : ' off'}"><label class="petcallpick">
+        <input type="checkbox" data-call-pick="${f.pet}"${f.comes ? ' checked' : ''}${f.can ? '' : ' disabled'} aria-label="Chamar ${esc(f.name)}">
+        <span class="petoptname"><b>${esc(f.name)}</b> <small>@${esc(f.handle || '')} · nível ${nint(f.level)} · ${esc(f.element_label)}${f.element2 ? ` e ${esc(f.element2_label)}` : ''} · ${esc(f.bond.label)}</small>
+          <small>${esc(f.doing)}</small>
+          ${f.can ? `<small>${esc(f.leaves)}</small>${f.help ? `<small class="petcallhelp ${f.help.verdict}"><b>${esc(PET_VERDICT[f.help.verdict])}</b>: tira ${pct(f.help.pct_of_remaining)} da vida que sobra, sozinho</small>` : ''}`
+            : `<small class="petcallwhy">Não vem: ${esc(f.why_not)}.</small>`}</span></label></li>`).join('');
+    const mins = m => m == null ? 'nunca' : m < 2 ? 'menos de 2 minutos' : `${nint(m)} minutos`;
+    const verdict = !t ? '' : t.without.falls ? `Seu time já derruba ${b.label} sozinho, em uns ${mins(t.without.minutes_to_fall)}; com eles, em uns ${mins(t.with.minutes_to_fall)}.`
+      : t.verdict === 'derruba' ? `Com eles, ${b.label} cai em uns ${mins(t.with.minutes_to_fall)}. Sozinho, o time tira ${pct(t.without.pct_of_remaining)} da vida que sobra até ele ir embora: não derruba.`
+      : `Sozinho, o time tira ${pct(t.without.pct_of_remaining)} da vida que sobra até ele ir embora; com eles, ${pct(t.with.pct_of_remaining)}. ${t.verdict === 'ajuda' ? 'Ajuda, mas não derruba.' : t.verdict === 'pouco' ? 'Eles quase não mudam nada.' : 'Eles não mudam nada.'}`;
+    const weak = pv.need_ack ? `<label class="switchrow petcallack"><input type="checkbox" role="switch" class="switch" data-call-ack${ack ? ' checked' : ''}><span>Entendi: eles quase não ajudam, e quero gastar o berrante assim mesmo.</span></label>` : '';
+    const ready = pv.can_call && (!pv.need_ack || ack);
+    $('#dlgbody').innerHTML = `<div class="petcall"><h3>Chamar amigos${b ? ` para ${esc(b.label)}` : ''}</h3>
+      ${b ? `<p class="kvnote">${esc(b.label)} ${esc(b.where)} até ${hour(b.ends_at)}, com ${pct(b.hp_pct)} da vida. Cada amigo vem com o bichinho de verdade, bate com a conta dele e fica até ${b.label.endsWith('a') ? 'ela' : 'ele'} cair ou ir embora; depois volta sozinho. O prêmio é o de quem foi sozinho, e quem é chamado pode sair quando quiser.</p>` : ''}
+      ${pv.friends.length ? `<ul class="petshoplist petcalllist">${rows}</ul>` : `<p class="kvnote">Você ainda não tem amigos de laço (parceiros ou mais) com bichinho vivo.</p>`}
+      ${t ? `<p class="petcallteam ${t.verdict}"><b>${esc((t.without.falls ? 'Já derruba' : { derruba: 'Derruba', ajuda: 'Ajuda', pouco: 'Quase nada', nada: 'Nada' }[t.verdict]))}.</b> ${esc(verdict)}</p>` : ''}
+      <p class="kvnote">Custa 1 berrante (você tem ${nint(c.have)}). ${esc(pv.refund_rule)}${c.have ? '' : ` Compre no ${esc(c.buy_hint)}${c.price_today ? `: ${plural(c.price_today, 'moeda', 'moedas')} o de agora` : ''}.`}</p>
+      ${pv.why_not.length ? `<p class="kvnote petcallwhy" role="status">${pv.why_not.map(esc).join(' ')}</p>` : ''}${weak}
+      ${error ? `<p class="kvnote petcallwhy" role="alert">${esc(error)}</p>` : ''}
+      <div class="actions">${pv.go_to ? `<button type="button" class="btn ghost" data-call-go>Ir para ${esc(PET_TO[b.place] || b.place_label)}</button>` : ''}<button type="button" class="btn" data-call-send${ready && !busy ? '' : ' disabled'}>Tocar o berrante</button>
+        <button type="button" class="btn ghost" data-close>Fechar</button></div></div>`;
+  };
+  try { await load(picks); } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); renderPet(); return; }
+  dlg.className = 'dlg narrow';
+  draw();
+  if (!dlg.open) dlg.showModal();
+  const marked = () => [...$('#dlgbody').querySelectorAll('[data-call-pick]:checked')].map(x => +x.dataset.callPick);
+  $('#dlgbody').onchange = async ev => {
+    if (ev.target.matches('[data-call-ack]')) { ack = ev.target.checked; draw(); return; }
+    if (!ev.target.matches('[data-call-pick]')) return;
+    const list = marked().slice(0, 3);
+    try { await load(list); } catch (e) { error = e.message; }
+    ack = false; draw();
+  };
+  $('#dlgbody').onclick = async ev => {
+    if (ev.target.closest('[data-call-go]')) { dlg.close(); petAct('ir', pv.boss.place); return; }
+    const send = ev.target.closest('[data-call-send]');
+    if (!send || send.disabled || busy) return;
+    busy = true; error = ''; draw();
+    try {
+      S.pet = await api('/api/pet/chamado', json({ pets: marked(), ver: pv.ver, understood: ack }));
+      petSay(S.pet.result);
+      dlg.close();
+      renderPet();
+      return;
+    } catch (e) {
+      if (e.detail?.preview) { pv = e.detail.preview; ack = false; error = e.detail.message; }  // mudou desde a prévia: nada foi gasto, e a pessoa vê de novo
+      else error = e.message;
+    }
+    busy = false; draw();
+  };
 }
 function petTripsHtml(p) {  // a viagem do ativo pela regra de antes de 20/11/2026 (quando as expedições passaram para os moradores): só quando ele volta
   if (!p.trip) return '';
@@ -12124,7 +12190,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     S.pet = d;
     petSay(d.result);
     PET.menu = null;
-    if (action === 'ir') petMoved();
+    if (action === 'ir' || action === 'voltar_chamado') petMoved();
     if (action === 'expedicao') { PET.tv = null; PET.tripWho = null; }  // mandou: a cena vira a primeira sala, com ele entrando
     if (action === 'rancho') { PET.slotPick = null; if (d.result.capsule) petCapsule(d.result.capsule); }
   } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }  // "está de barriga cheia": é ele respondendo
@@ -15167,6 +15233,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   const tab = hit('[data-pettab]'), menu = hit('[data-pet-menu]'), act = hit('[data-pet-act]'), train = hit('[data-pet-train]'), solo = hit('[data-pet-solo]'),
     disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
   const sub = hit('[data-petsub]');
+  if (hit('[data-call-open]')) { petCallOpen(); return; }
   const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order],[data-idea-show]');
   if (idea) { ideaClick(idea); return; }
   if (tab || sub) {

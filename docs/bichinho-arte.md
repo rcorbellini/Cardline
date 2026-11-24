@@ -1140,6 +1140,19 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
   mexer no caminho; a saída barata é uma posição à mão para esses dois lugares, a cara é um caminho mais curto.
 
+### Pendências de arte do chamado de amigos (24/11/2026, a sugestão #18)
+
+A tela do chamado saiu **funcional e sóbria**, com os padrões e o ícone que já existiam (a lista `.petshoplist`, o diálogo
+estreito, a lente de vidro). Falta pedir ao `bichinho-arte`:
+
+- **O ícone do Berrante** (item da feira, na linha do ferreiro e na mochila): hoje não tem desenho (a linha é só texto).
+- **O efeito de chegada** (o amigo chegando de longe ao posto do chefão) **e o de volta** (a saída do lugar quando o chefão cai
+  ou vai embora), e o selo no posto do chamado ("chamado, volta às 13:00").
+- **A faixa "Chamado por @fulano, volta às 13:00 [Tirar de lá]"**, hoje uma linha de texto no cartão do chefão.
+- **A prévia**: o retrato do bichinho de cada amigo, o veredito (forte, ajuda, pouco, nada) com forma além da cor, e o total do time.
+- **A lore de Mestre Bigorna** (ainda sem arquivo em `docs/bichinho-lore/personagens/`): o berrante vem da forja dele; o Professor
+  Apito tem o apito, e os dois não se confundem.
+
 ## 10. Como esta bíblia se mantém
 
 - Asset novo que cria um padrão (uma medida, uma rampa, um jeito de animar) entra aqui no mesmo commit.

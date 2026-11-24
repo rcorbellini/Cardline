@@ -1757,6 +1757,19 @@ no painel da fala.
 - **Conferido:** 390 e 320 px (sem rolagem lateral), com o bichinho de verdade (cópia local), e a cena nas larguras de
   150, 195 e 330.
 
+### Chamar amigos no chefão do evento (24/11/2026, a sugestão #18)
+
+Tela funcional, sem arte nova (a arte está pendente no `docs/bichinho-arte.md`). **O botão "Chamar amigos"** (`.btn.ghost`, a
+ação secundária do cartão do evento, ao lado do "Ir até lá") abre um **diálogo estreito** (`petCallOpen`, `.petcall`): o
+chefão e o que o chamado faz, a lista dos amigos (`.petshoplist`, uma caixa de marcar por amigo, até 3; quem não pode vir
+aparece apagado, com a razão em texto), o veredito do time e o custo. O veredito e o de cada amigo vêm **em texto antes de em
+cor** (forte, ajuda, quase nada, não muda nada; "Derruba", "Já derruba"): a cor só ajuda. A ação principal é "Tocar o
+berrante" (a única com o destaque); desabilitada, o motivo está no texto logo acima, e "Ir para o Bosque" aparece quando o
+bichinho não está lá. Se o time quase não ajuda, a chave "Entendi" (`.switchrow`) libera o botão. Se algo mudou, o servidor
+responde 409 com a prévia nova, e o diálogo mostra a mensagem e a lista de agora (nada foi gasto). **A faixa do amigo
+chamado** é uma linha do cartão do evento (`.petcalled`) com o "Tirar de lá" como `.linkbtn`. O dialog estreito não tem
+folga: `.petcall` põe a sua. Conferido em 390 e 1200 px, escuro e claro, sem rolagem lateral.
+
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 - **A Arena como a expedição** (23/11/2026, a sugestão #11 da caixa; refeita no mesmo dia, o dono: "A seleção de personagem

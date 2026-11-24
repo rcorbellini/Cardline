@@ -305,6 +305,8 @@ def test_taking_the_pet_back_works_asleep_marks_the_boss_and_returns_the_horn_on
     now = T0 + 20
     pv = petcall.preview(con, boss.id, now)
     petcall.call(con, boss.id, [p1, p2], pv["ver"], now=now)
+    shown = pet.view(con, u1.id, u1, now=now + 10)["pet"]["called"]  # a faixa "Chamado por @fulano" da página
+    assert shown["by"] == "@dono" and shown["from_label"] == "Praça"
     # dormindo e teimoso: o "ir" comum barra, o "tirar de lá" não
     patch_state(con, p1, sleep_until=T0 + 5 * HOUR)
     with pytest.raises(ValueError, match="dormindo"):

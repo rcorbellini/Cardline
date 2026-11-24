@@ -3642,3 +3642,20 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 
 /* a Rainha das Doze no covil: a barra das relíquias prontas, com ar antes dos prêmios */
 .petlair .petqueenbar { margin: 10px 0 12px; }
+
+/* chamar amigos no chefão do evento (sugestão #18): a prévia de quem vem. Só ícones e padrões que já existem; a arte vem do bichinho-arte */
+.petcall { padding: 6px 4px 2px; }  /* o diálogo estreito não tem folga: sem ela o título encosta na borda arredondada */
+.petcall h3 { margin: 0 0 8px; }
+.petcall .petoptname small { display: block; }
+.petcalllist li.petcallrow { align-items: flex-start; }
+.petcallpick { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
+.petcallpick input { flex: none; margin-top: 3px; }
+.petcallrow.off { opacity: .72; }
+.petcallhelp b::after, .petcallteam b::after { content: ''; }
+.petcallhelp.forte b, .petcallhelp.ajuda b, .petcallteam.derruba b, .petcallteam.ajuda b { color: var(--up); }
+.petcallhelp.pouco b, .petcallhelp.nada b, .petcallteam.pouco b, .petcallteam.nada b { color: var(--down); }  /* o texto diz o veredito: a cor só ajuda */
+.petcallteam { margin: 12px 0 6px; }
+.petcallwhy { color: var(--muted); }
+.petcall .petcallack { margin: 10px 0; }
+.petcall .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.petpane .petcalled { margin: 10px 0; }
