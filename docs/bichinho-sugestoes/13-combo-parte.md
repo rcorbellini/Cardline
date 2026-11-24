@@ -163,7 +163,8 @@ e fragmentos; quem ajudou continua levando o prêmio fixo inteiro. O chefão cai
 ## 11. O que o dono decide
 
 1. **A, B ou C.** A recomendação é a A.
-2. Se o tanque deve contar o que segurou como parte (estender; fica para depois, se ele quiser).
+2. Se o tanque deve contar o que segurou como parte. **O dono, 24/11/2026: "por hora não precisa"** (nem os espinhos
+   na Rainha, nem a parte pelo que ele segurou).
 3. Se o "chefão sente o time uma vez por conta" é de propósito (o grupo vale mais que a soma) ou se vira a B, com a
    medida própria.
 
