@@ -58,7 +58,8 @@ def test_the_three_accounts_are_born_once_open_and_out_of_the_rankings(game):
     assert len({b["element"] for b in bots.values()}) == 3
     for key, bot in bots.items():
         row = con.execute("SELECT handle, public, ranked, plan FROM users WHERE id = ?", (bot["user_id"],)).fetchone()
-        assert (row["handle"], row["public"], row["ranked"]) == (f"bot-{key}", 1, 0)
+        assert (row["handle"], row["public"], row["ranked"]) == (contas.BOTS[key]["handle"], 1, 0)
+        assert "bot" not in (row["handle"] + auth.get_user(con, bot["user_id"]).name).lower()  # não dá para ver que é sintética
         assert auth.session_user(con, bot["token"]).id == bot["user_id"]
     again = contas.create(con, False, "http://teste", bots)  # rodar de novo não cria outra conta nem troca a sessão
     assert {k: (b["user_id"], b["token"]) for k, b in again.items()} == {k: (b["user_id"], b["token"]) for k, b in bots.items()}

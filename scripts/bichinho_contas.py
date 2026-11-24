@@ -7,8 +7,8 @@ Quem joga com elas é o agente `bichinho-jogador` (`.claude/agents/`), só pelas
     uv run python scripts/bichinho_contas.py --banco PASTA/data/cardline.db --url http://127.0.0.1:8775  # num de teste
     uv run python scripts/bichinho_contas.py --nova-sessao   # troca a sessão (a antiga para de valer)
 
-As contas são do plano grátis, com perfil aberto (os outros as veem no rancho, como qualquer jogador) e fora dos
-rankings. O e-mail é de um domínio que não existe (`.invalid`): ninguém entra nelas pelo Google. A sessão de cada uma
+As contas são do plano grátis, com nome e endereço de gente (para quem joga, são jogadores como os outros), perfil
+aberto (os outros as veem no rancho) e fora dos rankings. O e-mail é de um domínio que não existe (`.invalid`): ninguém entra nelas pelo Google. A sessão de cada uma
 fica em `data/bots/contas.json`, fora do git (`data/` nunca entra). O script não migra o banco: se o esquema estiver
 atrás do código, ele para (publique antes).
 """
@@ -27,11 +27,11 @@ FILE = ROOT / "data" / "bots" / "contas.json"
 # a build de cada conta e o elemento que ela persegue (os que menos existem no rancho em 24/11/2026: folha, sombra e
 # maré, cada um casado com a força que ele puxa no treino)
 BOTS = {
-    "tanque": {"name": "Bot Tanque", "build": "tanque", "element": "folha",
+    "tanque": {"name": "Lucas Andrade", "handle": "lucasandrade", "build": "tanque", "element": "folha",
                "why": "Folha puxa a vida: aguenta mais, que é o que o tanque quer."},
-    "arcano": {"name": "Bot Arcano", "build": "arcano", "element": "mare",
+    "arcano": {"name": "Bianca Fontes", "handle": "biafontes", "build": "arcano", "element": "mare",
                "why": "Maré puxa a inteligência, a força do poder."},
-    "golpe": {"name": "Bot Golpe", "build": "golpe", "element": "sombra",
+    "golpe": {"name": "Caio Menezes", "handle": "caiomenezes", "build": "golpe", "element": "sombra",
               "why": "Sombra puxa a destreza, a do crítico."},
 }
 
@@ -46,8 +46,10 @@ def create(con: sqlite3.Connection, new_session: bool, url: str, saved: dict) ->
         user = auth.by_email(con, email_of(key))
         if user is None:
             user = auth.upsert_user(con, email_of(key), bot["name"])
-            auth.set_profile(con, user.id, handle=f"bot-{key}", public=True, ranked=False)
-            user = auth.get_user(con, user.id)
+            auth.set_profile(con, user.id, public=True, ranked=False)
+        if (user.name, user.handle) != (bot["name"], bot["handle"]):  # o nome e o endereço de gente (rodar de novo renomeia)
+            auth.set_profile(con, user.id, handle=bot["handle"], name=bot["name"])
+        user = auth.get_user(con, user.id)
         token = (saved.get(key) or {}).get("token")
         if new_session or not token or (u := auth.session_user(con, token)) is None or u.id != user.id:
             token = auth.new_session(con, user.id)
