@@ -29,6 +29,7 @@ import random
 import re
 import sys
 import time
+from datetime import datetime
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -268,6 +269,15 @@ def alerts(p: dict) -> list[str]:
                 out.append(f"objetivo perto: {g['label']} ({g['n']}/{g['need']})")
     if b.get("lutas_restantes_hoje"):
         out.append(f"{b['lutas_restantes_hoje']} luta(s) de hoje ainda livres")
+    df = (p.get("defesa") or {}).get("defense") or {}
+    log_ = df.get("log") or []
+    if df.get("place") and log_ and log_[0].get("at"):
+        try:
+            idle_min = (time.time() - datetime.fromisoformat(log_[0]["at"]).timestamp()) / 60
+            if idle_min > 12:
+                out.append(f"defesa parada há {idle_min:.0f} min no nível {df.get('level')} (melhor {df.get('best')}): é o muro; treinar ou trocar o equipamento")
+        except ValueError:
+            pass
     if p.get("chefao"):
         out.append(f"chefão no ar: {p['chefao'].get('label')} ({p['chefao'].get('place')}); veja o painel antes de decidir ir")
     if p.get("sino") and isinstance(p["sino"], list):
