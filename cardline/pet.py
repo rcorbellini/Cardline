@@ -4603,13 +4603,20 @@ def arena_tally(con: sqlite3.Connection, start: float, end: float) -> dict[int, 
         for uid, c in json.loads(r["sc"] or "{}").items():
             acc = out.setdefault(int(uid), blank() | {"pets": {}})
             name = who.get(uid)
-            one = acc["pets"].setdefault(str(ids.get(uid) or name), blank() | {"name": name})
+            one = acc["pets"].setdefault(f"id:{ids[uid]}" if ids.get(uid) else f"nome:{name}", blank() | {"name": name})
             for a in (acc, one):
                 a["ciclos"] += 1
                 for k, v in c.items():
                     a[k] = a.get(k, 0) + v
-    for acc in out.values():
-        acc["pets"] = sorted(acc["pets"].values(), key=lambda p: (-p["pontos"], -p["ciclos"]))
+    for acc in out.values():  # os ciclos de antes de 24/11 só guardam o nome: juntam no bichinho de mesmo nome que tem o número
+        pets = acc["pets"]
+        for key in [k for k in pets if k.startswith("nome:")]:
+            same = next((k for k in pets if k.startswith("id:") and pets[k]["name"] == pets[key]["name"]), None)
+            if same:
+                for k, v in pets.pop(key).items():
+                    if k != "name":
+                        pets[same][k] += v
+        acc["pets"] = sorted(pets.values(), key=lambda p: (-p["pontos"], -p["ciclos"]))
     return out
 
 

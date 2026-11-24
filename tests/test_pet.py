@@ -4311,6 +4311,10 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     mine = pet.arena_tally(con, *day)[boss.id]
     assert {p["name"]: p["ciclos"] for p in mine["pets"]} == {"Gota": 2, "Rio": 1} and mine["ciclos"] == 3
     assert mine["pontos"] == sum(p["pontos"] for p in mine["pets"]) and mine["abate"] == sum(p["abate"] for p in mine["pets"])
+    # o ciclo de antes de 24/11 só guardou o nome: junta no mesmo bichinho, sem uma linha repetida
+    with con:
+        con.execute("UPDATE pet_battles SET log = json_remove(log, '$.pets') WHERE id = (SELECT MIN(id) FROM pet_battles WHERE json_extract(log, '$.cycle') = 1)")
+    assert {p["name"]: p["ciclos"] for p in pet.arena_tally(con, *day)[boss.id]["pets"]} == {"Gota": 2, "Rio": 1}
 
 
 def test_who_released_a_combo_together_gets_the_assist_even_without_a_hit_of_its_own():
