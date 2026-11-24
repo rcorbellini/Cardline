@@ -276,7 +276,11 @@ def alerts(p: dict) -> list[str]:
         try:
             idle_min = (time.time() - datetime.fromisoformat(log_[0]["at"]).timestamp()) / 60
             if idle_min > 12:
-                out.append(f"defesa parada há {idle_min:.0f} min no nível {df.get('level')} (melhor {df.get('best')}): é o muro; treinar ou trocar o equipamento")
+                tracks = ((df.get("replay") or {}).get("tracks")) or []
+                hp = max((t.get("hp") or 0 for t in tracks), default=0)
+                dps = ((p["bichinho"].get("ficha_de_luta") or {}).get("ataque") or {}).get("dps") or 0
+                gap = f"; um monstro do nível tem {hp:,.0f} de vida e o dps é {dps}".replace(",", ".") if hp else ""
+                out.append(f"defesa parada há {idle_min:.0f} min no nível {df.get('level')} (melhor {df.get('best')}): é o muro{gap}")
         except ValueError:
             pass
     if p.get("chefao"):
