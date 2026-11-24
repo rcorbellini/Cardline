@@ -857,6 +857,33 @@ marcada como **proposta**.
   desenho, recortado na linha do chão e subindo ou descendo, nunca ampliado ou achatado (o que daria pixels de tamanhos
   diferentes).
 
+- **O momento de cada chefão** (23/11/2026; o dono: "hoje eles tão um saco de pancada"; a regra em
+  `docs/bichinho-chefoes-momentos.md` e `petdefense.MOMENTS`): de 30 em 30 s o chefão do campo faz a coisa dele, e os três
+  tempos são **os mesmos para os doze**, para a pessoa aprender uma vez: o **aviso** (1 s antes: o "!" amarelo com o
+  contorno escuro em cima da cabeça, nunca atrás da faixa da vida, e a pose de antecipação), o **momento** (o desenho de
+  cada um) e a **janela de cansado** (ele baixa 2 px, para de flutuar e sua: as gotas azuis caindo dos dois lados da
+  cabeça). O nome do momento ("Tempestade!") e o "Cansado: leva 50% a mais" saem na linha de baixo da cena (`petBanner`),
+  sem tremor: o suco fica no poder e no combo. O código: `petMomentAt` lê `replay.moments`, `PET_MOMENT_FX[chave]` tem o
+  `body` (o corpo no lugar do de sempre: sumir, afundar, apagar), o `over` (por cima dele), o `ground` (no chão, por cima
+  das coisas do pé dele) e o `scene` (a cena inteira, por cima dos bichinhos); `PET_MOMENT_STRIKE` é o golpe em cada
+  posto (`boss_log` com "momento"). As medidas saem do que está pintado na tela do chefão (`petOpaqueBox`), não da tela
+  com a folga em volta: a casca do Golem pela tela inteira cobria meia cena.
+  | Chefão | O momento na cena |
+  |---|---|
+  | Ave-trovão | sobe e some; a sombra dela (o corpo e as asas) corre no chão; o raio cai do alto da cena no posto, com o anel no chão antes e a fumaça depois; na janela, desce |
+  | Grifo | dois anéis de traços brancos com a sombra azul embaixo, girando em sentidos contrários; a rajada no posto (as linhas de vento nos olhos) |
+  | Escorpião-rei | afunda cortado no chão; o montinho de areia (com o contorno escuro) anda até quem ele vai picar; no tempo, o ferrão sai debaixo dele (e o veneno de sempre); na resposta, é arrancado depressa, com a areia voando |
+  | Dragão de Brasa | o peito aceso e as brasas subindo; a bola de fogo da boca no posto (o mesmo sopro) e o chamuscado; na janela, a fumaça cinza sem fôlego |
+  | Golem Colossal | a casca de pedra fecha de baixo para cima (três tons, a luz em cima e à esquerda, as juntas), uma rachadura com a brasa de dentro por combo, e o estouro em pedaços com o peso na resposta; no tempo, abre de cima para baixo |
+  | Mamute de gelo | a nevasca na cena inteira (o branco que embaça e os flocos de dois tamanhos); no posto lento, a geada no pé e o floco girando em cima |
+  | Kraken | some na nuvem de tinta (o corpo apagado embaixo); cada combo afina a nuvem, e ela se espalha no fim |
+  | Sapo-rei | a língua estica, gruda e volta com o bichinho na ponta; ele some do posto (`D.gulp`) até ser cuspido, e a papada rosa balança |
+  | Sombra Faminta | o apagão de uma vez (sem desvanecer) com os olhos dela acesos, e a luz volta devagar; no posto, a sombra nos olhos |
+  | Devorador | a boca aberta puxa as faíscas lilases para dentro e fecha um anel em cada combo que come |
+  | Ent Ancião | as raízes (claras, com a sombra embaixo e o broto na ponta) correm do pé pelo chão; cortadas, se partem em lascas; no tempo, voltam para o pé |
+  | Gosmatriz | a ninhada (as gosmas do caminho) e a bolha de gelatina em volta dela, que treme |
+  A Rainha das Doze usa o momento da forma que veste, só com o que vai por cima (o corpo dela não some nem afunda).
+
 ## 9. A conferência (QA de asset)
 
 ### As ferramentas
