@@ -249,6 +249,15 @@ def alerts(p: dict) -> list[str]:
     bau = p.get("bau") or {}
     if bau.get("maximo") and bau.get("itens", 0) >= .9 * bau["maximo"]:
         out.append(f"baú quase cheio ({bau['itens']}/{bau['maximo']})")
+    best: dict = {}
+    for it in bau.get("itens_lista") or []:
+        k = it.get("kind")
+        if it.get("vestido"):
+            best.setdefault(k, (0, None))
+            best[k] = (it.get("power") or 0, best[k][1])
+    better = [it for it in bau.get("itens_lista") or [] if not it.get("vestido") and (it.get("power") or 0) > best.get(it.get("kind"), (0, 0))[0]]
+    if better:
+        out.append(f"{len(better)} item(ns) no baú mais forte(s) que o vestido (ex.: id {better[0]['id']} {better[0]['name']})")
     if p.get("reserva_max") and len(p.get("reserva") or []) >= p["reserva_max"]:
         out.append("reserva cheia")
     if (p["recursos"].get("capsulas") or 0) > 0:
