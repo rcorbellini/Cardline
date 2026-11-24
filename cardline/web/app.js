@@ -10383,13 +10383,17 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
     $('#dlgbody').innerHTML = `<div class="editcard petchest">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
-      <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}. Você tem
-        <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>, <b class="num">${nint(data.mats.po)}</b> de pó de forja e
-        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção${data.mats.cristal ? ` e <b class="num">${plural(data.mats.cristal, 'cristal', 'cristais')}</b> de memória` : ''}.${data.top ? ` Para ${esc(data.pet)}, os itens caem até o nível <b class="num">${nint(data.top)}</b>: o teto sobe com o nível dele.` : ''}` : 'Carregando…'}
-        ${pick ? 'Marque os itens para desmontar de uma vez. O que está em uso e a relíquia ficam de fora.' : 'Toque num item para refinar, elevar ou desmontar.'}</p>
+      ${data ? `<div class="petlairloot petlootrowicons petchestwallet" role="list" aria-label="O que você tem">
+        ${[['item', `${nint(all.length)}/${nint(data.cap)}`, 'itens', `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}`, all.length >= data.cap],
+          ['moeda', nint(data.coins), 'moedas', plural(data.coins, 'moeda', 'moedas')], ['po', nint(data.mats.po), 'pó', `${nint(data.mats.po)} de pó de forja`],
+          ['pedra', nint(data.mats.pedra), 'pedras', `${plural(data.mats.pedra, 'pedra', 'pedras')} de proteção`],
+          ...(data.mats.cristal ? [['cristal', nint(data.mats.cristal), 'cristais', `${plural(data.mats.cristal, 'cristal', 'cristais')} de memória`]] : []),
+          ...(data.top ? [['feito', nint(data.top), 'nível máx.', `Os itens de ${data.pet} caem até o nível ${nint(data.top)}; o teto sobe com o nível dele`]] : [])]
+          .map(([icon, n, label, tip, warn]) => `<span role="listitem" title="${esc(tip)}" aria-label="${esc(tip)}">${petIcon(icon)}<b class="num${warn ? ' warn' : ''}">${n}</b><small>${label}</small></span>`).join('')}</div>` : '<p class="kvnote">Carregando…</p>'}
+      ${pick ? '<p class="kvnote">Marque os itens para desmontar de uma vez. O que está em uso e a relíquia ficam de fora.</p>' : ''}
       ${data ? `<div class="petchestpick">${pick ? `<button type="button" class="linkbtn" data-pick-low>Marcar comuns e incomuns</button>
         <button type="button" class="linkbtn" data-pick-none>Desmarcar</button><button type="button" class="linkbtn" data-pick-off>Cancelar</button>`
-        : `<button type="button" class="linkbtn" data-pick-on${data.pet && all.some(loose) ? '' : ' disabled'}>Desmontar vários</button>`}</div>` : ''}
+        : `<button type="button" class="linkbtn" data-pick-on${data.pet && all.some(loose) ? '' : ' disabled'}>Desmontar vários</button>`}${pick ? '' : `<span class="petchestview" role="group" aria-label="Como ver os itens"><button type="button" class="linkbtn" data-chest-view="lista" aria-pressed="${!blocks}">Lista</button><button type="button" class="linkbtn" data-chest-view="blocos" aria-pressed="${blocks}">Blocos</button></span>`}</div>` : ''}
       ${data?.wearers?.length > 1 && !pick ? `<div class="petfilter" role="group" aria-label="Quem veste">${data.wearers.map(w =>
         `<button type="button" data-gear-who="${w.id}" aria-pressed="${w.id === W.id}">${esc(w.name)}${w.active ? '' : ' <small>morador</small>'}</button>`).join('')}</div>
         ${W && !W.active ? `<p class="kvnote">${esc(W.name)} mora no rancho e vai à expedição e à Arena com o que vestir: com itens, o guardião segura ele menos e ele luta melhor.</p>` : ''}` : ''}
@@ -10398,12 +10402,11 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       ${data && sets.length ? `<div class="petfilter" role="group" aria-label="Os conjuntos"><button type="button" data-gear-set="" aria-pressed="${!setKey}">Todos os conjuntos</button>${sets.map(([k, label]) =>
         `<button type="button" data-gear-set="${k}" aria-pressed="${setKey === k}">${esc(label)} <small>${byKind.filter(i => i.set?.key === k).length}</small></button>`).join('')}${byKind.some(i => !i.set)
         ? `<button type="button" data-gear-set="sem" aria-pressed="${setKey === 'sem'}">Sem conjunto <small>${byKind.filter(i => !i.set).length}</small></button>` : ''}</div>` : ''}
-      ${data && !pick ? `<div class="petfilter petchestview" role="group" aria-label="Como ver os itens"><button type="button" data-chest-view="lista" aria-pressed="${!blocks}">Lista</button><button type="button" data-chest-view="blocos" aria-pressed="${blocks}">Blocos</button></div>` : ''}
       ${listHtml}
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
-      <p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
-        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p>
+      <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p></details>
       ${data && !items.length ? `<p class="kvnote">Nada para ${esc((part || '').toLowerCase())} no baú. O ferreiro da feira vende um pouco de tudo, todo dia.</p>` : data && !shown.length && setKey ? '<p class="kvnote">Nenhum item desse conjunto à vista. Escolha outro, ou "Todos os conjuntos".</p>' : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
   };

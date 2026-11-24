@@ -2760,7 +2760,17 @@ a.petround { text-decoration: none; }
 .petchesttile[aria-expanded="true"] { outline: 2px solid var(--text); outline-offset: -2px; }
 .petchesttile:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .petchestworn { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
-.petchestview { margin-top: -2px; }
+/* a carteira do baú: ícone, número e nome curto; o mouse por cima diz por extenso; o alternador lista/blocos fica na linha do "Desmontar vários" */
+.petchestwallet { margin: 6px 0 10px; }
+.petchestwallet .warn { color: var(--danger, #e5484d); }
+.petchestpick { align-items: center; }
+.petchestview { display: flex; gap: 14px; margin-left: auto; }
+.petchestview button { text-decoration: none; color: var(--muted); }
+.petchestview button[aria-pressed="true"] { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+/* os filtros do baú numa linha só, que rola de lado dentro do diálogo (cinco linhas de pílulas comiam a tela do celular) */
+.petchest .petfilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 8px; padding: 0 2px; }
+.petchest .petfilter::-webkit-scrollbar { display: none; }
+.petchest .petfilter button { flex: none; }
 .petfilter button small { opacity: .7; font-weight: 600; }
 .petchestpick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; }
 .petchestlist label.petchestitem { grid-column: 1 / -1; cursor: pointer; }

@@ -2012,7 +2012,7 @@ aqui fica a história de cada tela.
   junto dá (o poder e a soma das forças), os **efeitos únicos** dos épicos e lendários vestidos (uma linha na cor da
   raridade, com o nome e o que faz) e **Abrir o baú** (`ghost`). No corpo, todos os vestidos aparecem no material do mais
   forte (`pet._art`, `kinds`). O baú é um diálogo
-  (`.petchest`): o filtro dos lugares em pílulas (`.petfilter`: Todos, Cabeça, Olhos…), uma linha por item, os
+  (`.petchest`): a carteira em ícones no topo (itens, moedas, pó, pedras, cristais e o nível máximo, com o texto por extenso no `title`; sem parágrafo de explicação), "Desmontar vários" e o alternador Lista/Blocos na mesma linha, os filtros do lugar do corpo e do conjunto cada um numa linha que rola de lado (`.petfilter`, sem quebrar em cinco linhas no celular), a regra do refino num `<details>` no fim, uma linha por item (ou a grade de blocos, `.petchestgrid`), os
   vestidos primeiro ("vestido", com **Tirar**), e **Usar** à direita nos outros; o efeito único vem numa linha com ✦;
   tocar no item abre a forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
   confirmação. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
