@@ -39,7 +39,7 @@ lendário certo (o "set"), não a quantidade de item.
   ralo. O pó perde valor (o ralo é só o elevar).
 - **O começo (1 a 30):** é onde 0,1 mais ajuda, e é onde o item menos pesa (o item nasce no teto de 12 × o nível). Ganho
   pequeno, e o baú enche mais depressa (o excedente vira pó).
-- **O meio e o fim:** quem está parado no muro não recebe nada do 0,1; quem sobe passa a receber dez vezes mais item.
+- **O meio e o fim:** quem está parado no muro não recebe nada do 0,1; quem sobe passa a receber 1,9 vez o item.
 - **O jogo não se barateia (trava):** o item é o motor do muro (`docs/balanceamento-bichinho.md`). Quase o dobro de
   item comum pesa pouco, mas é um passo na direção de 16/11 (a bola de neve), e a medida do muro com a bateria fica
   para o dia em que o 0,1 for pedido de verdade.
