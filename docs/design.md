@@ -2063,7 +2063,27 @@ aqui fica a história de cada tela.
     (`PET_ABA`, com os nomes de antes).
   - **O que é longo e quase não muda fica dobrado** (`details.petmore`, o mesmo jeito do "Ver tabela"): os marcos do
     Caminho depois dos três próximos, os monstrinhos da defesa e as comidas depois da sexta.
-  Menu que flutua por cima da cena esconderia o bichinho reagindo.
+  Menu que flutua por cima da cena esconderia o bichinho reagindo. (Mudou em 24/11/2026: a tela de jogo, abaixo.)
+- **A tela de jogo** (24/11/2026; o dono: "Quero uma proposta pra jogo ocupar melhor a tela, hoje a área visível do
+  jogo é pouca e usamos muita interface do cardline pra resolver problemas, queria opção com mais ações dentro da
+  interface (exemplo o baús que subimos)"; da proposta com três caminhos, ele escolheu "B mas focando em fazer C"). Antes,
+  a cena era 24% da primeira tela do celular e 6% da página (205 px numa rolagem de 3.380). Agora:
+  - **A cena enche a tela:** a altura é o que cabe do alto dela até a barra de baixo (`petStageH`). A dica do topo só
+    aparece sem bichinho, e o nome e a linha dele foram para a gaveta (na Ficha).
+  - **Por cima da cena,** nas pílulas escuras: o retrato com o nome, o nível e as quatro barras (o toque abre a Ficha),
+    os avisos do talento e do evento, a resposta de um toque e os cinco botões redondos. As coisas do cantinho são as
+    ações dentro da cena (a tigela, a esteira, o boneco, a placa e o pombo do diário, `docs/bichinho-arte.md` seção 7).
+  - **A gaveta** (`.petdrawer`) tem o que cada botão abre (o mesmo conteúdo de antes). No celular, cobre a metade de
+    baixo da cena, com a alça (aumenta até a cena inteira) e o ✕; os botões sobem junto, e a cena sobe para o bichinho
+    ficar à vista. Tocar no botão aberto, no ✕ ou no chão vazio fecha. No computador (1000 px ou mais), a gaveta fica
+    sempre aberta ao lado da cena, com 380 px, e rola por dentro. Esta é a volta na regra de 16/11 do "menu que
+    flutua": a gaveta nunca cobre o bichinho, porque a cena sobe.
+  - **Ficam como antes, embaixo da cena:** a sala da expedição, a Arena, o perfil de outra pessoa e a tela sem
+    bichinho. O bichinho de outra pessoa tocado abre a gaveta, e o ✕ é o Voltar.
+  - **Armadilhas:** a classe `.petsheet` já era a lista de dados da Ficha; a gaveta é `.petdrawer`. A gaveta é opaca
+    (o painel por cima do `--bg`), senão o texto pega a cor do chão claro. A câmera fica num `transform`: a altura da
+    cena se mede no `.petscene`, nunca no `.petcam`. Conferido em 320, 390, 768 e 1200 px, nos dois temas, sem
+    rolagem lateral.
 - **O gosto é uma palavra** ("adora", "gosta", "torce o nariz", "detesta"), não um número nem uma cor: é o que a
   pessoa descobre e lembra.
 - **Tocar num bichinho da cena** (16/11/2026, o dono: "toda parte que mostra status e opção de ação em baixo precisa

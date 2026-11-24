@@ -1100,7 +1100,11 @@ S.pet = null; S.ranch = null;
 const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did: null, timer: null, tick: 0, all: false,
               disc: undefined, name: null, busy: false, wantFight: null, menu: null, solo: store.get('petsolo', false), pick: null,
               actors: new Map(), ground: null, layout: null };
-const PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes)
+let PET_H = 108;  // a altura da cena, em pixels do desenho: a largura acompanha a tela (o CSS amplia 2 ou 3 vezes), e a altura, o que cabe nela (`petSetH`)
+const PET_H0 = 108;  // a altura de antes da tela de jogo (24/11/2026): as posições fixas do cenário (as barracas, os itens do rancho) foram pensadas nela
+// uma altura do desenho de 108 na cena de agora: a faixa do fundo (até 44, onde ficam o céu, as casas e a mata) fica onde
+// está, e o chão embaixo dela estica junto com a cena, para as coisas se espalharem no chão maior em vez de juntar no alto
+const petFy = y => y <= 44 ? y : Math.round(44 + (y - 44) * (PET_H - 44) / (PET_H0 - 44));
 const PET_S = 24;  // o bichinho é um quadro de 24×24 (petart.py); o lendário, de 32×32, fica em pé no mesmo chão e no mesmo meio
 const petShadowR = frame => 7 + (frame[0].length - PET_S) / 4;  // a sombra do maior é maior
 const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
@@ -2125,12 +2129,12 @@ const petPlats = new Map();
 function petPlatformAt(key, W) {  // onde fica a plataforma do meio: nos lugares com caminho, dentro da curva dele
   const s = PET_SCENES[key];
   if (!s?.platform) return null;
-  if (!PET_ROADS[key] || PET_FORTS.has(key) || PET_SURVIVAL.has(key)) return { x: Math.round(W * .5), y: 66, rx: 18, ry: 9 };
+  if (!PET_ROADS[key] || PET_FORTS.has(key) || PET_SURVIVAL.has(key)) return { x: Math.round(W * .5), y: petFy(66), rx: 18, ry: 9 };
   const id = `${key}:${W}`;
   if (petPlats.has(id)) return petPlats.get(id);
   const road = petRoad(W, key);
   let best = null;  // o ponto do chão mais longe do caminho (a elipse é mais larga que alta)
-  for (let y = 56; y <= 80; y += 2) for (let x = Math.round(W * .18); x <= W * .82; x += 3) {
+  for (let y = petFy(56); y <= petFy(80); y += 2) for (let x = Math.round(W * .18); x <= W * .82; x += 3) {
     let m = 99;
     for (const [sx, sy] of road.samples) { const d = Math.hypot((sx - x) / 2, sy - y); if (d < m) m = d; }
     if (!best || m > best.m) best = { x, y, m };
@@ -3260,7 +3264,7 @@ function petLootSpots(key, W) {  // onde ficam o caixote e a pilha: no chão, lo
   };
   const pick = (size, side, other) => {  // o chão todo livre vale mais; depois, o que só pega a beira do caminho (o meio, onde os monstrinhos andam, nunca)
     let best = null;
-    for (let y = Math.max(46, size[1] + 10); y <= 84; y += 2) for (let x = Math.ceil(size[0] / 2) + 3; x <= W - size[0] / 2 - 3; x += 2) {
+    for (let y = Math.max(46, size[1] + 10); y <= petFy(84); y += 2) for (let x = Math.ceil(size[0] / 2) + 3; x <= W - size[0] / 2 - 3; x += 2) {
       const hard = clear(x, y, size, other, PET_HW + 3, PET_HW + 2), soft = clear(x, y, size, other, 5, 4);
       const hud = y - size[1] - 8 < 34 && (x - size[0] / 2 < 66 || x + size[0] / 2 > W - 70 || Math.abs(x - W / 2) < size[0] / 2 + 22);  // as pílulas do topo (o lugar, a hora, as moedas e os objetivos) ficam à vista, com o brilho
       const score = (hard >= 1 ? 20 : soft >= 1 ? 10 : soft * 8) + (side < 0 ? 1 - x / W : x / W) * 2 + y / PET_H - (hud ? 15 : 0);
@@ -3274,10 +3278,178 @@ function petLootSpots(key, W) {  // onde ficam o caixote e a pilha: no chão, lo
   petLootSpotMemo.set(id, out);
   return out;
 }
-function petLootKeepOff(key, W, x, y) {  // a coisa do cenário que cobriria o caixote ou a pilha não nasce ali (o chão deles fica livre)
+function petLootKeepOff(key, W, x, y, feat = false) {  // a coisa do cenário que cobriria o caixote, a pilha ou o cantinho não nasce ali (o chão deles fica livre)
   const L = petLootSpots(key, W);
-  return !!L && [L.crate, L.pile].some(q => Math.abs(x - q.x) < q.w / 2 + 8 && y > q.y - q.h && y < q.y + 26);
+  if (L && [L.crate, L.pile].some(q => Math.abs(x - q.x) < q.w / 2 + 8 && y > q.y - q.h && y < q.y + 26)) return true;
+  return !feat && petCampSpots(key, W).keep.some(q => Math.abs(x - q.x) < q.w / 2 + 6 && y > q.y - q.h - 4 && y < q.y + 22);  // as coisas fixas do lugar (as barracas, as estações) ficam: o cantinho é que desvia delas
 }
+// ---- o cantinho: as ações dentro da cena (a tela de jogo, 24/11/2026) ----
+// O dono, da proposta da tela de jogo: "B mas focando em fazer C" (as ações que moravam em cartões viram coisas na cena, como
+// os baús). A lore: docs/bichinho-lore/lugares/cantinho.md. Fora do rancho, ele arma o cantinho onde está: a esteira de palha
+// (o toque põe para dormir ou acorda), a tigela, que mostra a comida (cheia, pela metade ou vazia; o toque abre o Comer), e o
+// boneco de palha (o Treinar). A placa do caminho abre o mapa, com a bandeirinha vermelha quando há chefão de evento noutro
+// lugar, e o pombo-correio pousa nela com a carta quando o diário tem novidade. No rancho, a casinha é a cama, a tigela é a
+// dela e o pombo pousa na caixa de correio; lá ninguém luta, e por isso não há boneco
+const PET_CAMP_SIZE = { camp: [48, 26], sign: [12, 24] };  // o espaço no chão (largura e altura do sólido, do pé para cima)
+const petCampMemo = new Map();
+function petCampPick(key, W, size, others, prefer) {  // o chão livre, pelo jeito dos baús: longe do caminho, da plataforma, das outras coisas, das pílulas de cima e dos botões de baixo
+  const road = PET_ROADS[key] ? petRoad(W, key) : null, P = petPlatformAt(key, W), pts = road?.samples || [], [w, h] = size;
+  const clear = (x, y, mx, my) => {
+    const cy = y - h / 2;
+    let m = 9;
+    for (const [sx, sy] of pts) m = Math.min(m, Math.max(Math.abs(sx - x) / (w / 2 + mx), Math.abs(sy - cy) / (h / 2 + my)));
+    if (P) m = Math.min(m, Math.max(Math.abs(P.x - x) / (w / 2 + P.rx + 4), Math.abs(P.y - cy) / (h / 2 + P.ry + 4)));
+    if (road?.center) m = Math.min(m, Math.max(Math.abs(road.center[0] - x) / (w / 2 + 16), Math.abs(road.center[1] - cy) / (h / 2 + 14)));
+    for (const o of others) m = Math.min(m, Math.max(Math.abs(o.x - x) / ((w + o.w) / 2 + 4), Math.abs(o.y - o.h / 2 - cy) / ((h + o.h) / 2 + 6)));
+    return m;
+  };
+  let best = null;
+  for (let y = Math.max(52, h + 14); y <= PET_H - 48; y += 2) for (let x = Math.ceil(w / 2) + 3; x <= W - w / 2 - 3; x += 2) {  // embaixo, os botões redondos por cima da cena
+    const hard = clear(x, y, PET_HW + 3, PET_HW + 2), soft = clear(x, y, 5, 4);
+    const hud = y - h - 6 < 34 || (y - h < 60 && x - w / 2 < 76);  // as pílulas de cima e o retrato dele, no canto de cima à esquerda
+    const score = (hard >= 1 ? 20 : soft >= 1 ? 10 : soft * 8) + prefer(x, y) - (hud ? 15 : 0);
+    if (!best || score > best.score) best = { x, y, w, h, score };
+  }
+  return best;
+}
+function petCampSpots(key, W) {  // onde fica cada coisa do cantinho (o pé de cada uma) e o chão que o cenário deixa livre (`keep`)
+  const id = `${key}:${W}:${PET_H}`;
+  if (petCampMemo.has(id)) return petCampMemo.get(id);
+  const s = PET_SCENES[key] || PET_SCENES.rancho, box = (x, y, w, h) => ({ x: Math.round(x), y: Math.round(y), w, h });
+  const feats = (s.features || []).map(([k, fx, y]) => ({ k, ...box(fx * W, petFy(y), k.startsWith('banca_') ? 32 : 22, k.startsWith('banca_') ? 46 : 22) }));
+  const L = petLootSpots(key, W), others = [...feats, ...(L ? [L.crate, L.pile] : [])], feat = k => feats.find(q => q.k === k);
+  const signAt = more => petCampPick(key, W, PET_CAMP_SIZE.sign, [...others, ...more], (x, y) => x / W * 4 - Math.abs(y / PET_H - .45) * 2);
+  let out;
+  if (key === 'rancho') {
+    const house = feat('pethouse'), mail = feat('mailbox');
+    const sign = signAt([...PET_DECOR_SLOTS.map(([fx, y]) => box(fx * W, petFy(y), 26, 26)), box(W * PET_CHEST_AT[0], petFy(PET_CHEST_AT[1]), 20, 16)]);
+    out = { bed: { ...box(house.x, house.y, 26, 22), house: true }, bowl: { ...box(house.x + 10, house.y + 1, 12, 8), house: true },
+            mail: { ...box(mail.x, mail.y, 14, 22), perch: [mail.x - 1, mail.y - 21] }, sign: box(sign.x, sign.y, 12, 22), dummy: null };
+    out.keep = [out.sign];
+  } else {
+    const camp = petCampPick(key, W, PET_CAMP_SIZE.camp, others, (x, y) => y / PET_H * 3 - Math.abs(x / W - .4) * 2), sign = signAt([camp]);
+    const dummy = key === 'campo' ? feat('dummy') : box(camp.x + 15, camp.y, 14, 24);  // no campo, o boneco é o dele mesmo
+    out = { bed: box(camp.x - 13, camp.y - 2, 20, 9), bowl: box(camp.x + 2, camp.y, 12, 8), dummy: dummy && { ...dummy, own: key !== 'campo' },
+            sign: box(sign.x, sign.y, 12, 22), keep: [camp, box(sign.x, sign.y, 12, 22)] };
+    out.mail = { ...out.sign, perch: [sign.x, sign.y - 21] };
+  }
+  petCampMemo.set(id, out);
+  return out;
+}
+const PET_CAMP_ART = {
+  esteira: () => petRcSprite('esteira', 20, 11, S => {  // a esteira de palha trançada, com o travesseiro de pano enrolado na cabeceira (a cama que vai na trouxa)
+    const fy = S.fy; S.shadow(9, .25);
+    const St = S.part(PET_RC.straw, { rough: .12, tex: (x, y, v) => v + ((x + y) % 3 === 0 ? -.12 : .03) });
+    const Cl = S.part(PET_RC.cloth, { rough: .1 });
+    S.box(1, fy - 5, 18, 5, 4, St);
+    S.ball(4.5, fy - 5, 3.2, 2.2, Cl);
+    S.render();
+    petPx(S.c, PET_RC.straw[1], 8, fy - 3, 10, 1);  // o trançado que corre pela esteira
+  }),
+  tigela: (fill, red) => petRcSprite(`tigela${fill}${red ? 'r' : ''}`, 13, 9, S => {  // a tigela de barro: cheia (o monte de ração acima da borda), pela metade ou vazia (o fundo escuro)
+    const fy = S.fy; S.shadow(4, .3);
+    const Bw = S.part(red ? PET_RC.red : PET_RC.clay);
+    const In = S.part(['#1a0c08', '#2e1a10', '#3e2416', '#4e2e1c', '#5e3a24', '#6e4630'], { line: 'none', inner: false });
+    const Fo = S.part(['#3a1c0c', '#6e3a16', '#a85e22', '#d88a34', '#f2b456', '#ffd88a'], { line: 'none', inner: false, rough: .2 });
+    S.ball(6.5, fy - 2.6, 5.4, 3, Bw, { cut: fy + .5 });  // o bojo, com a luz de cima e da esquerda
+    S.ball(6.5, fy - 4.6, 4.2, 1.3, In, { flat: .6, base: .3 });  // a boca, por dentro
+    if (fill) S.ball(6.5, fy - (fill > 1 ? 5.6 : 4.7), 3.8, fill > 1 ? 2 : 1, Fo, { wob: .35, seed: 7 });  // a ração: o monte acima da borda, ou rente a ela
+    S.render();
+  }),
+  placa: () => petRcSprite('placa', 14, 23, S => {  // a placa do caminho: o mourão fincado e a tábua com a seta para fora (o mapa)
+    const fy = S.fy; S.shadow(4, .3);
+    const Wd = S.part(PET_RC.wood, { tex: petRcGrain(2, .14, 9), rough: .2 });
+    const Pl = S.part(PET_RC.plank, { rough: .15, tex: (x, y, v) => v + (y % 3 === 0 ? -.1 : 0) });
+    const G = S.part(PET_RC.leaf, { line: 'none', inner: false });
+    S.tube([[6.5, fy, 1.4], [6.5, fy - 15, 1.3]], Wd);
+    S.poly([[1, fy - 19], [10, fy - 19], [13, fy - 16.5], [10, fy - 14], [1, fy - 14]], Pl, (x, y) => .72 - x * .02);
+    S.tufts(3, 10, fy, G, 61, 2);
+    S.render();
+    petPx(S.c, PET_RC.plank[0], 3, fy - 17, 6, 1); petPx(S.c, PET_RC.plank[0], 8, fy - 18, 1, 3);  // a seta riscada na tábua
+  }),
+};
+const PET_POMBO = [  // o pombo-correio pousado, de lado para a esquerda, com a carta no bico (k contorno, w peito, g asa, d ponta da asa, o bico, e olho, l carta, r lacre, f pé)
+  '...kkk....',
+  '..kwwwk...',
+  'llowewk...',
+  'lr.kwwgkk.',
+  '...kwggddk',
+  '....kwgdk.',
+  '.....kkk..',
+  '.....f.f..'];
+const PET_POMBO_PAL = { k: '#2c2a3a', w: '#eef0f6', g: '#a8b0c2', d: '#6a7290', o: '#e0903a', e: '#141418', l: '#fbf6e8', r: '#c0302a', f: '#d06a4a' };
+function petPombo(c, x, y, t, flip) {  // o pombo com o pé em (x, y); `flip`, virado para a direita (chegando)
+  const rows = PET_POMBO, w = rows[0].length, x0 = Math.round(x - w / 2), y0 = Math.round(y - rows.length);
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') petPx(c, PET_POMBO_PAL[ch], flip ? x0 + w - 1 - i : x0 + i, y0 + j); }));
+}
+function petDiaryNews(d) {  // quantas linhas do diário chegaram depois da última vez que a pessoa abriu o diário (guardado neste aparelho)
+  const all = d.diary || [];
+  if (!all.length) return 0;
+  const seen = store.get('petdiary', null);
+  if (seen == null) { store.set('petdiary', all[0].at); return 0; }  // a primeira vez: o que já estava lá não é novidade
+  return all.filter(e => e.at > seen).length;
+}
+function petDiarySeen(d) { const at = d.diary?.[0]?.at; if (at && store.get('petdiary', null) !== at) store.set('petdiary', at); }
+function petCampThings(c, d, key, W, t) {  // o cantinho, na ordem da cena (pelo pé de cada coisa)
+  const p = d.pet;
+  if (!p || !d.mine || p.trip) return [];
+  const C = petCampSpots(key, W), s = PET_SCENES[key] || PET_SCENES.rancho, out = [], calm = calmMotion();
+  const fill = p.needs.food >= 60 ? 2 : p.needs.food >= 25 ? 1 : 0;
+  if (!C.bed.house) out.push({ y: C.bed.y, draw: () => petRcPut(c, PET_CAMP_ART.esteira(), C.bed.x, C.bed.y) });
+  out.push({ y: C.bowl.y + (C.bowl.house ? .5 : 0), draw: () => petRcPut(c, PET_CAMP_ART.tigela(fill, C.bowl.house), C.bowl.x, C.bowl.y) });
+  if (C.dummy?.own) out.push({ y: C.dummy.y, draw: () => c.drawImage(petPropCanvas('dummy', key, s, .3), C.dummy.x - 32, C.dummy.y - 60) });
+  const ev = p.event && !p.event.down && p.event.place !== p.scene.place;  // o chefão de evento noutro lugar: a bandeirinha na placa
+  out.push({ y: C.sign.y, draw: () => {
+    petRcPut(c, PET_CAMP_ART.placa(), C.sign.x, C.sign.y);
+    if (!ev) return;
+    const fx = C.sign.x - 1, fy = C.sign.y - 26, wave = calm ? 0 : (t >> 2) % 2;
+    petPx(c, '#3a2414', fx, fy, 1, 8); petPx(c, '#c0302a', fx + 1, fy, 4 - wave, 2); petPx(c, '#e8604a', fx + 1, fy, 3 - wave, 1); petPx(c, '#86181c', fx + 1, fy + 2, 2 + wave, 1);
+  } });
+  // o pombo-correio: pousado com a carta enquanto houver novidade; quando ela chega, ele vem voando da beira da cena
+  const news = petDiaryNews(d);
+  if (news > (PET.pomboN ?? news)) PET.pomboAt = t;
+  PET.pomboN = news;
+  if (news) out.push({ y: 997, draw: () => {
+    const [px, py] = C.mail.perch, k = PET.pomboAt != null && !calm ? t - PET.pomboAt : 99;
+    if (k < 16) { const q = k / 16, e = 1 - (1 - q) * (1 - q); petPombo(c, W + 8 + (px - W - 8) * e, py - Math.sin(q * Math.PI) * 14 - (1 - e) * 10, t, false); return; }
+    const bob = !calm && t % 32 < 3 ? 1 : 0;  // de vez em quando ele baixa a cabeça
+    petPombo(c, px, py + bob, t, false);
+  } });
+  if (p.asleep && !C.bed.house && !PET.campBed) {  // dormindo: ele está na esteira
+    const me = PET.actors.get('me');
+    if (me) { me.x = C.bed.x - 12; me.y = C.bed.y - PET_S + 3; me.plan = null; PET.campBed = true; }
+  }
+  if (!p.asleep) PET.campBed = false;
+  return out;
+}
+function petSpotsHtml(d, key, W) {  // os toques do cantinho: botões transparentes por cima de cada coisa (com o nome para o leitor de tela)
+  const p = d.pet;
+  if (!p || !d.mine || p.trip || PET.pick) return '';
+  const C = petCampSpots(key, W), news = petDiaryNews(d), name = p.name;
+  const spot = (k, q, label, pad = 6) => `<button type="button" class="petspot" data-pet-spot="${k}" aria-label="${esc(label)}"
+    style="left:${(q.x / W * 100).toFixed(2)}%;top:${((q.y - q.h / 2) / PET_H * 100).toFixed(2)}%;--w:${q.w + pad};--h:${q.h + pad}"></button>`;
+  return [spot('comer', C.bowl, `A tigela${p.needs.food < 25 ? ', vazia' : ''}: dar de comer a ${name}`, 10),
+    spot('cama', C.bed, p.asleep ? `Acordar ${name}` : `${C.bed.house ? 'A casinha' : 'A esteira'}: pôr ${name} para dormir`),
+    C.dummy ? spot('treino', C.dummy, `O boneco de palha: treinar ${name}`) : '',
+    spot('mapa', C.sign, 'A placa do caminho: o mapa'),
+    news || C.mail.perch && key === 'rancho' ? spot('diario', news ? { x: C.mail.perch[0], y: C.mail.perch[1] + 1, w: 12, h: 10 } : C.mail,
+      news ? `O pombo-correio: ${plural(news, 'novidade', 'novidades')} no diário` : 'A caixa de correio: o diário', 8) : ''].join('');
+}
+function petSpotsSync(d, key, W) { const box = $('#pet-spots'); if (box) patch(box, d ? petSpotsHtml(d, key, W) : ''); }
+function petSpot(k, btn) {  // o toque numa coisa do cantinho
+  const p = S.pet?.pet;
+  if (!p) return;
+  if (k === 'cama') { petAct(p.asleep ? 'acordar' : 'descansar', null, btn); return; }
+  const go = { comer: ['cuidar'], treino: ['treino'], mapa: ['lugares', 'mapa'], diario: ['mais', 'diario'] }[k];
+  if (!go) return;
+  if (k === 'comer') PET.menu = 'comer';
+  if (k === 'mapa') { PET.mapPick = null; PET.mapChip = null; }
+  petGo(...go);
+  PET.sheet = true;
+  renderPet();
+  if (petTab === 'lugares') loadRanch();
+}
+
 function petLootThings(c, d, key, W, t) {  // o caixote e a pilha de agora, na ordem da cena (pelo pé); abrindo, a abertura no lugar deles
   const L = petLootSpots(key, W), open = PET.loot?.place === key && PET.loot.t0 ? PET.loot : null, here = open ? open.was : d.mine && d.chests?.[key];
   if (!L || !here) return [];
@@ -3969,13 +4141,13 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
 function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, do fundo para a frente (no rancho, os itens postos nos lugares deles)
   const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W);
   const pick = list => list[Math.floor(rnd() * list.length)];
-  const slots = key === 'rancho' ? PET_DECOR_SLOTS.map(([fx, y]) => [fx * W, y]) : [];
-  const stalls = key === 'feira' ? Object.values(PET_STALL_AT).map(([fx, y]) => [fx * W, y]) : [];  // a frente das barracas fica livre
+  const slots = key === 'rancho' ? PET_DECOR_SLOTS.map(([fx, y]) => [fx * W, petFy(y)]) : [];
+  const stalls = key === 'feira' ? Object.values(PET_STALL_AT).map(([fx, y]) => [fx * W, petFy(y)]) : [];  // a frente das barracas fica livre
   const add = (kind, x, y, feat = false) => {
     const r = rnd();
     if ((key === 'rancho' && !feat && petDirtNear(W, x, y)) || (PET_ROADS[key] && petNearRoad(W, x, y, key)) || slots.some(([sx, sy]) => Math.abs(sx - x) < 14 && Math.abs(sy - y) < 12)) return;
     if (P && ((x - P.x) / (P.rx + 6)) ** 2 + ((y - P.y) / (P.ry + 8)) ** 2 < 1) return;  // a plataforma do meio fica livre
-    if (petLootKeepOff(key, W, x, y)) return;  // o chão do caixote e da pilha de arcas também
+    if (petLootKeepOff(key, W, x, y, feat)) return;  // o chão do caixote, da pilha de arcas e do cantinho também
     if (!kind.startsWith('banca_') && stalls.some(([sx, sy]) => Math.abs(sx - x) < 24 && y > sy - 40 && y < sy + 14)) return;
     props.push({ kind, x: Math.round(x), y: Math.round(y), r });
   };
@@ -3983,10 +4155,10 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   if (s.back.length) for (let x = 6 + rnd() * 8; x < W + 6; x += 18 + rnd() * 10) add(pick(s.back), x, backY + rnd() * 7);  // a fileira do fundo
   if (s.side.length) for (const side of [0, 1]) for (let y = backY + 26 + rnd() * 10; y < PET_H - 4; y += 22 + rnd() * 14) add(pick(s.side), side ? W - 5 - rnd() * 5 : 5 + rnd() * 5, y);
   for (let i = 0; i < W / 10; i++) add(pick(s.decor), 12 + rnd() * (W - 24), backY + 16 + rnd() * (PET_H - backY - 18));
-  for (const [kind, fx, y] of s.features || []) add(kind, fx * W, y, true);
+  for (const [kind, fx, y] of s.features || []) add(kind, fx * W, petFy(y), true);
   if (s.fence) for (let x = W * .5; x < W - 14; x += 12) add('fence', x, 44);
-  if (grave) add('grave', W * .5 - 22, 70);
-  if (key === 'rancho' && !grave) props.push({ kind: 'bau', x: Math.round(W * PET_CHEST_AT[0]), y: PET_CHEST_AT[1], r: 0, decor: true });  // o baú, no canto
+  if (grave) add('grave', W * .5 - 22, petFy(70));
+  if (key === 'rancho' && !grave) props.push({ kind: 'bau', x: Math.round(W * PET_CHEST_AT[0]), y: petFy(PET_CHEST_AT[1]), r: 0, decor: true });  // o baú, no canto
   for (const d of decor) {  // os itens do rancho
     const at = slots[d.slot - 1];
     if (at && PET_DECOR_ART[d.key]) props.push({ kind: d.key, x: Math.round(at[0]), y: at[1], r: 0, decor: true, use: d.use });
@@ -4471,7 +4643,9 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
   return cv;
 }
 function petFit(cv) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho
-  const box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2, W = Math.max(90, Math.floor(box / zoom));
+  // a sala da expedição foi desenhada na altura de antes: ela fica com 108 e amplia uma vez a mais (a câmera mais perto)
+  const room = cv.id === 'pet-scene' && !!petTripOn(), box = cv.parentElement.clientWidth, zoom = (box >= 640 ? 3 : 2) + (room ? 1 : 0), W = Math.max(90, Math.floor(box / zoom));
+  if (cv.id === 'pet-scene') petSetH(room ? PET_H0 : petStageH(cv.closest('.petscene'), zoom));
   for (const el of [cv, cv.id === 'pet-scene' ? $('#pet-fxl') : null]) {  // a camada dos efeitos (`petLive`) tem o mesmo tamanho, por cima
     if (!el) continue;
     if (el.width !== W || el.height !== PET_H) { el.width = W; el.height = PET_H; }
@@ -4484,6 +4658,23 @@ function petFit(cv) {  // a cena ocupa a largura da caixa, num número inteiro d
 }
 const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
 const PET_FLOOR = { top: 44, bottom: PET_H - 26 };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
+function petSetH(h) {  // a cena mudou de altura (a tela girou, a janela mudou): o que foi guardado pela largura se pinta de novo
+  if (h === PET_H) return;
+  PET_H = h; PET_FLOOR.bottom = h - 26 - Math.min(30, h - PET_H0);  // na cena alta, o pé não desce até os botões redondos (eles ficam por cima do chão de baixo)
+  PET.ground = PET.front = PET.layout = null;
+  for (const m of [petPlats, petRoads, petLootSpotMemo, petCampMemo, PET_TRIP_CV, petTripFindCvs]) m.clear();
+  for (const a of PET.actors.values()) { a.y = Math.min(a.y, PET_FLOOR.bottom); a.plan = null; }
+}
+const PET_HMAX = 300;  // a cena mais alta (no celular deitado ou numa janela comprida, o chão não vira um corredor)
+let petStageMemo = null;
+function petStageH(box, zoom) {  // a altura que cabe: do alto da cena até o pé da janela, menos a barra de baixo do celular (a folga do `#app`)
+  const top = Math.round(box.getBoundingClientRect().top + scrollY), id = `${innerWidth}x${innerHeight}:${top}:${zoom}`;
+  if (petStageMemo?.id === id) return petStageMemo.h;
+  const reserve = parseFloat(getComputedStyle($('#app')).paddingBottom) || 0, room = innerHeight - Math.min(top, innerHeight * .4) - reserve - 12;
+  const h = Math.max(PET_H0, Math.min(PET_HMAX, Math.floor(room / zoom / 4) * 4));  // em passos de 4, para o celular que esconde a barra do navegador não pintar tudo de novo a cada rolagem
+  petStageMemo = { id, h };
+  return h;
+}
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
   const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
@@ -9593,12 +9784,12 @@ function petCovers(o, key, s, hero) {  // a parte do seu que esta coisa do cená
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
-  if (cv.parentElement.hidden) return;  // a Arena à vista: a cena fica escondida
+  if (cv.closest('.petscene').hidden) return;  // a Arena à vista: a cena fica escondida
   const { W } = petFit(cv), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
   const trip = p && petTripOn(d);
-  if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
+  if (trip) { petTripDraw(c, W, trip); petSpotsSync(null); petCamera(cv); return; }  // a expedição à vista: a sala dela no lugar da cena (sem o cantinho, com a câmera no lugar)
   const key = p ? p.scene.place : 'rancho', s = PET_SCENES[key] || PET_SCENES.rancho, grave = !p && !!d.hall[0]?.dead;
-  cv.parentElement.style.background = s.ground[0];
+  cv.closest('.petscene').style.background = s.ground[0];
   const shake = PET.shake && performance.now() < PET.shake.until && !calmMotion() ? PET.shake.amp : 0;  // o tremor do poder
   if (shake) { c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H); c.save(); c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake)); }
   const decor = key === 'rancho' ? p?.scene?.decor || [] : [], decorKey = decor.map(x => `${x.slot}:${x.key}`).join();
@@ -9644,6 +9835,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     if (D) petDefenseDraw(c, W, t, things);
     else { const chip = $('#pet-hud2'), text = petBannerText() || ''; if (chip && chip.textContent !== text) chip.textContent = text; }  // no rancho, só o nome do combo (sem a linha da defesa)
     things.push(...petLootThings(c, d, key, W, t));  // os baús do lugar: o caixote da defesa e a pilha das arcas dos chefões
+    things.push(...petCampThings(c, d, key, W, t));  // o cantinho dele: a esteira, a tigela, o boneco, a placa e o pombo-correio
     for (const a of PET.actors.values()) {
       const post = posts.get(a.id);
       a.post = !!post;
@@ -9729,6 +9921,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   if (shake) c.restore();
   const fl = PET.flash, left = fl ? fl.until - performance.now() : 0;  // o clarão do poder
   if (left > 0 && !calmMotion()) { c.globalAlpha = fl.alpha * left / fl.ms; petPx(c, fl.color, 0, 0, W, PET_H); c.globalAlpha = 1; }
+  petSpotsSync(d, key, W);
+  petCamera(cv);
 }
 const PET_EVENT_DIR = { dragao: -1 };  // para onde o chefão de evento olha (1, a direita): o Dragão de Brasa olha para a esquerda, porque a tocha do Vulcão fica na frente da cabeça dele
 // -- o momento de cada chefão (23/11/2026, docs/bichinho-chefoes-momentos.md; o dono: "hoje eles tão um saco de pancada"):
@@ -10174,12 +10368,45 @@ function petMenuHtml(p, kind) {  // os tipos do cuidado escolhido: cada comida, 
   const list = p.cares[kind] || [], label = { carinho: 'Que carinho fazer', bronca: 'Que bronca dar', brincar: 'Do que brincar' }[kind];
   return `<div class="petmenu" role="group" aria-label="${label}">${list.map(x => row(kind, x.key, x.label, x.text, x.stat ? `<span>${esc(x.stat)}</span>` : '')).join('')}</div>`;
 }
-function petDockHtml(p) {  // os botões redondos do menu (Cuidar, Treinar, Lugares, Ficha e Mais)
+function petDockHtml(p, on = true) {  // os botões redondos do menu (Cuidar, Treinar, Lugares, Ficha e Mais); `on`: o escolhido aparece marcado (a gaveta aberta)
   const round = (attr, icon, label) => `<button type="button" class="petround" ${attr}><span class="petroundico">${petIcon(icon)}</span><small>${label}</small></button>`;
   return `<div class="petdock" role="group" aria-label="O que fazer com ${esc(p.name)}">${
-    Object.entries(PET_MODES).map(([k, t]) => round(`data-pettab="${k}" aria-pressed="${petTab === k}"`, k, t)).join('')}</div>`;
+    Object.entries(PET_MODES).map(([k, t]) => round(`data-pettab="${k}" aria-pressed="${on && petTab === k}"`, k, t)).join('')}</div>`;
 }
-function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
+function petMeHtml(p) {  // por cima da cena, no canto: o retrato, o nome, o nível com a experiência e as quatro barras; o toque abre a Ficha. Embaixo, o que pede atenção (o talento, o evento)
+  const N = p.needs, L = p.level, span = L ? Math.max(1, L.to - L.from) : 1, done = L ? Math.max(0, Math.min(span, p.xp - L.from)) : 0;
+  const bar = (icon, label, v) => `<span class="petmebar${v < 25 ? ' low' : ''}">${petIcon(icon)}<i style="--v:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></span>`;
+  const e = p.event && !p.event.down && p.event.place !== p.scene.place ? p.event : null;
+  const alerts = [p.talents?.path_offer ? `<button type="button" class="pethudchip" data-pettab="ficha" data-petsub="talentos">${petIcon('feito')}Escolha única</button>` : '',
+    p.talents?.offer ? `<button type="button" class="pethudchip" data-pettab="ficha" data-petsub="talentos">${petIcon('feito')}Talento novo</button>` : '',
+    e ? `<button type="button" class="pethudchip" data-pet-spot="mapa">${petIcon('desafiar')}${esc(e.label)} ${Math.round(e.hp / e.hp_max * 100)}%</button>` : ''].join('');
+  const said = `Comida ${Math.round(N.food)}, alegria ${Math.round(N.joy)}, energia ${Math.round(N.energy)} e saúde ${Math.round(N.health)}, de 100`;
+  return `<button type="button" class="petme" data-pet-me aria-label="${esc(`${p.name}${L ? `, nível ${L.n}` : ''}. ${said}. Ver a ficha`)}">${petImg(p.sprite)}
+    <span class="petmetext"><span class="petmename"><b>${esc(p.name)}</b>${L ? `<small class="num">Nv ${nint(L.n)}</small>` : ''}</span>
+      <span class="petmebars">${bar('comer', 'Comida', N.food)}${bar('carinho', 'Alegria', N.joy)}${bar('energia', 'Energia', N.energy)}${bar('curandeiro', 'Saúde', N.health)}</span>
+      ${L ? `<span class="petmexp" title="${nint(done)} de ${nint(span)} XP"><i style="--v:${(done / span * 100).toFixed(1)}%"></i></span>` : ''}</span></button>
+    ${alerts ? `<span class="petmealerts">${alerts}</span>` : ''}`;
+}
+function petToast(own) {  // a resposta dele a um toque (o "está de barriga cheia"), por cima da cena por uns segundos; a frase de sempre fica na gaveta
+  const el = $('#pet-toast');
+  if (!el) return;
+  const fresh = own && PET.say && Date.now() - PET.sayAt < 4500 ? PET.say : '';
+  if (el.textContent !== fresh) el.textContent = fresh;
+  clearTimeout(PET.toastT);
+  if (fresh) PET.toastT = setTimeout(() => petToast(true), 4600 - (Date.now() - PET.sayAt));
+}
+function petCamera(cv) {  // a gaveta aberta no celular cobre a metade de baixo: a cena sobe para ele ficar no meio do que sobra à vista
+  const cam = cv.parentElement, stage = cv.closest('.petstage'), me = PET.actors.get('me');
+  if (!cam || !stage) return;
+  let off = 0;
+  if (stage.classList.contains('own') && stage.classList.contains('open') && !petWide() && me) {
+    const zoom = +cam.style.getPropertyValue('--petz') || 2, H = cam.offsetHeight, sheet = $('#pet-sheet').offsetHeight, seen = H - sheet;
+    off = Math.max(0, Math.min(sheet, Math.round((me.y + 14) * zoom - seen / 2)));
+    if (Math.abs(off - (PET.camOff || 0)) < 24) off = PET.camOff || 0;  // não persegue cada passo: só quando ele sai do meio
+  }
+  if (off !== (PET.camOff || 0) || !cam.style.transform !== !off) { PET.camOff = off; cam.style.transform = off ? `translateY(${-off}px)` : ''; }
+}
+function petUnderHtml(d, own = false) {  // embaixo da cena: a frase, as barras e os cuidados (no seu, na gaveta: a frase, a saúde e os cuidados)
   const p = d.pet, pick = p.scene.others.find(o => o.id === PET.pick);
   const picked = pick ? `<div class="petpick"><span class="petpickname"><b>${esc(pick.name)}</b><small>${petSpans([`de ${petOwner(pick.owner)}`, ...petLine(pick)])}</small></span>
     <span class="rowacts">${d.mine ? `<button type="button" class="btn ghost small" data-pet-cheer="${pick.id}"${pick.can_cheer ? '' : ' disabled'}>${pick.can_cheer ? 'Carinho' : 'Carinho feito'}</button>
@@ -10194,7 +10421,9 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
   const cares = !d.mine || petTab !== 'cuidar' ? '' : `<div class="petfilter petcares" role="group" aria-label="Que cuidado">${chip('comer', 'Comer')}${chip('carinho', 'Carinho')}${chip('brincar', 'Brincar')}${chip('bronca', 'Bronca')}${
       p.asleep ? '<button type="button" data-pet-act="acordar" aria-pressed="false">Acordar</button>' : `<button type="button" data-pet-act="descansar" aria-pressed="false"${p.trip ? ' disabled' : ''}>Dormir</button>`}</div>
     ${p.asleep ? `<p class="kvnote petcommon">${esc(p.name)} está dormindo: acorde-o para cuidar.</p>` : p.trip ? '' : petMenuHtml(p, care)}`;
-  const dock = d.mine ? `${petDockHtml(p)}${cares}` : '';
+  const dock = d.mine ? `${own ? '' : petDockHtml(p)}${cares}` : '';
+  const health = p.health_band?.text ? `<p class="kvnote petcommon"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}. O energético tira saúde; comida, alegria e remédio devolvem.</p>` : '';
+  if (own) return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}${petTab === 'cuidar' ? health : ''}${dock}`;
   return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
     ${p.health_band?.text ? `<p class="kvnote petcommon"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}. O energético tira saúde; comida, alegria e remédio devolvem.</p>` : ''}
@@ -11982,10 +12211,20 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
       <p class="error" id="pet-error" role="alert" hidden></p></form>
     ${d.hall.length || d.hall_eggs || d.legacy?.crystals ? petBichosHtml(d, { derive: false }) : ''}`;
 }
-const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
-  <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div>
-    <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div></div>
-  <div id="pet-arenaview" hidden></div><div id="pet-under"></div></section>`;
+// a tela de jogo (24/11/2026; o dono: "B mas focando em fazer C"): a cena enche a tela e as ações ficam por cima dela (o
+// retrato com as barras, os botões redondos e as coisas do cantinho); o que cada botão abre vem numa gaveta que cobre a
+// metade de baixo (no celular) ou fica sempre aberta ao lado (no computador). A câmera (`.petcam`) sobe com a gaveta aberta
+// para ele continuar à vista. O `pet-head` e o `pet-under` moram na gaveta
+const PET_CARD = `<section class="panel petcard"><div class="petstage" id="pet-stage">
+  <div class="petscene"><div class="petcam" id="pet-cam"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="petspots" id="pet-spots"></div></div>
+    <div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div><div class="petmebox" id="pet-me"></div>
+    <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div>
+    <p class="pettoast" id="pet-toast" role="status"></p><div class="petdockbox" id="pet-dock"></div></div>
+  <div id="pet-arenaview" hidden></div>
+  <div class="petdrawer" id="pet-sheet"><div class="petdrawertop"><button type="button" class="petgrab" data-pet-grab aria-label="Aumentar ou diminuir a gaveta"></button>
+    <button type="button" class="iconbtn petsheetx" data-pet-sheetx aria-label="Fechar">✕</button></div>
+    <div id="pet-head"></div><div id="pet-under"></div><div id="pet-sbar"></div><div id="pet-spane"></div></div></div></section>`;
+const petWide = () => matchMedia('(min-width: 1000px)').matches;  // no computador, a gaveta fica aberta ao lado da cena
 function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
   const p = d?.mine && d.pet;
   if (!p?.level) return;
@@ -12000,11 +12239,13 @@ function renderPet() {
   petXpWatch(d);
   if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
   if (!$('#pet-top')) box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-bar"></div><div id="pet-pane"></div>';
-  const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
+  const top = $('#pet-top');
+  let bar = $('#pet-bar'), pane = $('#pet-pane');
   if (!d || d.error) { patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
-  patch($('#pet-tip'), d.mine ? tipGroup(tipCard('inicio-bichinho', 'Bichinho', 'Ele nasce de uma pipeline sua, come, brinca, treina em mini jogos, viaja e encontra os bichinhos dos outros.',
-    'Uma rede pequena de neurônios decide o que ele faz, e cada cuidado a molda. Sem comida e sem carinho ele adoece e morre.'))
-    + (d.pet ? petMemoryHtml(d.pet) : '') : '');  // a lembrança fica em cima da cena: é a escolha do nascimento, uma vez só
+  // a dica só para quem ainda não tem bichinho (na tela de jogo, a cena começa logo embaixo das abas)
+  patch($('#pet-tip'), (d.mine && !d.pet ? tipGroup(tipCard('inicio-bichinho', 'Bichinho', 'Ele nasce de uma pipeline sua, come, brinca, treina em mini jogos, viaja e encontra os bichinhos dos outros.',
+    'Uma rede pequena de neurônios decide o que ele faz, e cada cuidado a molda. Sem comida e sem carinho ele adoece e morre.')) : '')
+    + (d.mine && d.pet ? petMemoryHtml(d.pet) : ''));  // a lembrança fica em cima da cena: é a escolha do nascimento, uma vez só
   PET.stale = true;
   if (!d.pet) {
     PET.actors = new Map(); PET.menu = PET.pick = null;
@@ -12012,6 +12253,8 @@ function renderPet() {
     if (!d.mine && !d.hall.length) { patch(top, `<p class="empty">@${esc(S.viewAs?.handle)} ainda não tem um bichinho.</p>`); patch(pane, ''); return; }
     const gone = d.hall[0]?.dead ? d.hall[0] : null;
     patch(top, PET_CARD);
+    top.querySelector('.petstage').classList.add('open', 'nopet');  // sem bichinho, nada flutua: a gaveta fica embaixo da cena, como um card
+    patch($('#pet-dock'), ''); patch($('#pet-me'), ''); patch($('#pet-spots'), '');
     patch($('#pet-head'), `<div class="pethead"><div class="petname"><b>${d.mine ? 'Choque um ovo' : 'Sem bichinho agora'}</b>
       <small>${d.mine ? 'O bichinho nasce de uma pipeline sua.' : `@${esc(S.viewAs?.handle)} ainda não chocou o próximo ovo.`}</small></div></div>`);
     patch($('#pet-hud'), petHudHtml(d));
@@ -12028,6 +12271,7 @@ function renderPet() {
   if (PET.pick && !p.scene.others.some(o => o.id === PET.pick)) PET.pick = null;
   petTripWatch(d);
   patch(top, PET_CARD);
+  top.querySelector('.petstage').classList.remove('nopet');
   const trip = petTripOn(d);  // a expedição à vista: a cena vira a sala, e o card é de quem viajou
   const arena = !trip && petArenaOn(d);  // a Arena à vista: o ciclo de agora no lugar da cena, e o placar embaixo
   const card = top.querySelector('.petcard'), rar = (trip && trip.pet.sprite?.rarity) || (PET.pick && p.scene.others.find(o => o.id === PET.pick)?.rarity) || p.rarity || 'comum';
@@ -12037,19 +12281,31 @@ function renderPet() {
   card.querySelector('.petscene').hidden = arena;
   $('#pet-arenaview').hidden = !arena;
   patch($('#pet-arenaview'), arena ? petArenaViewHtml(p) : '');
-  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
+  const own = d.mine && !focus && !trip && !arena;  // o seu, à vista: as ações ficam por cima da cena, e a gaveta abre pelos botões
+  const open = !own || PET.sheet || petWide(), stage = top.querySelector('.petstage');
+  stage.classList.toggle('open', open); stage.classList.toggle('own', own); stage.classList.toggle('float', !!d.mine && !trip && !arena);  // a sala da viagem, a Arena e o perfil de outra pessoa: a gaveta fica embaixo, como um card (o que se vê é a cena inteira) stage.classList.toggle('full', open && !!PET.sheetFull);
+  $('#pet-sheet').setAttribute('aria-label', own ? PET_MODES[petTab] : 'Detalhes');
+  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p)
+    : own && petTab !== 'ficha' ? `<h3 class="petdrawertitle">${esc(PET_MODES[petTab])}</h3>` : petHeadHtml(d));
+  patch($('#pet-me'), own ? petMeHtml(p) : '');
+  patch($('#pet-dock'), own ? petDockHtml(p, open) : '');
   patch($('#pet-hud'), trip ? petTripHudHtml(trip) : petHudHtml(d));
   patch($('#pet-bossbar'), trip ? '' : petBossBarHtml(p));
   patch($('#pet-stalls'), trip ? '' : petStallsHtml(d));
-  patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
+  patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d, own));
+  petToast(own);
   $('#pet-scene').setAttribute('aria-label', trip ? petTripLabel(trip) : `${p.scene.label}: ${p.mood.text}${p.scene.others.length ? ` Com ${petAnd(p.scene.others.map(o => o.name))}.` : ''}`);
+  patch(bar, ''); patch(pane, '');  // o que ficava embaixo do card agora fica na gaveta
+  bar = $('#pet-sbar'); pane = $('#pet-spane');
   const subs = d.mine && !focus ? PET_SUBS[petTab] : null, sub = subs ? petSub[petTab] : null;  // as sub-abas do botão escolhido (Lugares, Ficha, Mais)
+  if (own && open && petTab === 'mais' && sub === 'diario') petDiarySeen(d);  // o diário aberto: o pombo leva as cartas
   patch(bar, subs ? `<div class="toolbar feedbar"><div class="seg" role="group" aria-label="${esc(PET_MODES[petTab])}">${
     Object.entries(subs).map(([k, t]) => `<button type="button" data-petsub="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? '' : (petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
     : petTab === 'mais' ? (sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.')) : petDiaryHtml(d))
     : petGoalsHtml(p) + petDiaryHtml(d, 6)));
+  if (own && !open) patch(pane, '');  // a gaveta fechada: nada pintado escondido
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petMapDraw();
   petAnimate();
@@ -12193,7 +12449,7 @@ const PET_TRAIL_ICON = { estrelas: ['plus', '#d8b830'], coracoes: ['heart', '#e0
 function petStallsHtml(d) {  // na feira, cada barraca é um botão por cima do desenho dela (o nome fica no balcão); tocar abre o que ela vende
   const p = d.pet;
   if (!p || !d.mine || p.scene.place !== 'feira' || !p.market) return '';
-  return p.market.stalls.map(st => { const [fx, y] = PET_STALL_AT[st.key] || [.5, 60];
+  return p.market.stalls.map(st => { const [fx, y0] = PET_STALL_AT[st.key] || [.5, 60], y = petFy(y0);
     return `<button type="button" class="petstall" data-pet-stall="${st.key}" style="left:${(fx * 100).toFixed(2)}%;top:${((y - 44) / PET_H * 100).toFixed(2)}%"
       aria-label="${esc(`${st.label}${p.scene.stalls?.[st.key] ? `, nível ${p.scene.stalls[st.key]}` : ''}: ver o que vende`)}"><b>${esc(st.label)}</b></button>`; }).join('');
 }
@@ -15113,15 +15369,26 @@ $('#home-bichinho').addEventListener('click', ev => {
   const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order],[data-idea-show]');
   if (idea) { ideaClick(idea); return; }
   if (tab || sub) {
+    const again = tab && !sub && tab.closest('#pet-dock') && PET.sheet && tab.dataset.pettab === petTab;  // o botão do que já está aberto fecha a gaveta
     petGo(tab ? tab.dataset.pettab : petTab, sub?.dataset.petsub);
+    PET.sheet = !again;
     if (PET.pick) { PET.pick = null; PET.gmenu = false; petDraw(); }  // o menu é o do seu: o card volta para ele
     renderPet();
     if (petTab === 'lugares') loadRanch();
     if (petTab === 'lugares' && petSub.lugares === 'chefao') loadLair();
-    if (sub && !tab) return;
-    $('#pet-bar').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });  // o que mudou embaixo fica à vista
     return;
   }
+  const spot = hit('[data-pet-spot]');
+  if (spot) { petSpot(spot.dataset.petSpot, spot); return; }
+  if (hit('[data-pet-me]')) { petGo('ficha', 'resumo'); PET.sheet = true; renderPet(); return; }
+  if (hit('[data-pet-sheetx]')) {  // o ✕ da gaveta: no bichinho de outra pessoa, na viagem e na Arena, é o Voltar para o seu
+    if (PET.pick) { PET.pick = null; PET.gmenu = false; petDraw(); }
+    else if (petTripOn()) PET.mapPick = null;
+    else if (PET.arenaView) PET.arenaView = false;
+    else { PET.sheet = false; PET.sheetFull = false; }
+    renderPet(); return;
+  }
+  if (hit('[data-pet-grab]')) { PET.sheetFull = !PET.sheetFull; renderPet(); return; }
   const pin = hit('[data-pet-pin]'), slot = hit('[data-pet-slot]');
   if (pin) { PET.mapPick = pin.dataset.petPin; PET.mapChip = null; PET.slotPick = null; PET.arenaView = false; renderPet(); return; }
   const arenaWho = hit('[data-pet-arenawho]');
@@ -15218,12 +15485,13 @@ $('#home-bichinho').addEventListener('click', ev => {
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;
     // o caminho dos monstrinhos e o cristal do Forte, a defesa; o baú do rancho abre o baú
     const p = S.pet.pet, W = ev.target.width, boss = p.scene.boss && !p.scene.boss.down;
-    if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (PET_CHEST_AT[1] - 5)) < 12) { petChest(); return; }
+    if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (petFy(PET_CHEST_AT[1]) - 5)) < 12) { petChest(); return; }
     if (petLootHit(p.scene.place, W, x, y)) { petLootOpen(p.scene.place); return; }  // o caixote ou a pilha: abre os baús daqui
     if (p.scene.place === 'forte' && Math.hypot(x - W * PET_FORT_C[0], y - PET_H * PET_FORT_C[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
     const go = me ? ['cuidar'] : boss && y < 62 && Math.abs(x - W / 2) < 40 ? ['lugares', 'mapa']
       : PET_OF[p.scene.place] && PET_ROADS[p.scene.place] && petNearRoad(W, x, y, p.scene.place) ? ['lugares', 'defesa'] : null;
-    if (go && (go[0] !== petTab || (go[1] && go[1] !== petSub[go[0]]))) { petGo(...go); renderPet(); if (petTab === 'lugares') loadRanch(); }
+    if (go && (go[0] !== petTab || (go[1] && go[1] !== petSub[go[0]]) || !PET.sheet)) { petGo(...go); PET.sheet = true; renderPet(); if (petTab === 'lugares') loadRanch(); }
+    else if (!go && PET.sheet && !petWide()) { PET.sheet = false; PET.sheetFull = false; renderPet(); }  // o chão vazio fecha a gaveta
   }
 });
 $('#home-bichinho').addEventListener('input', ev => { if (ev.target.id === 'pet-name') PET.name = ev.target.value; });

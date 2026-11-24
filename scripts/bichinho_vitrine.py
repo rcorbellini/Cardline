@@ -8,6 +8,7 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
     uv run python scripts/qa_server.py "$SCRATCH/qa" > "$SCRATCH/qa.log" 2>&1 &
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte monstros
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
+    uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195 --altura 260
     uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
 
 As partes que andam, poderes (o poder de cada elemento) e combos (os 28 pares), saem em folha (um quadro por coluna) e em
@@ -39,7 +40,8 @@ PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas"
 ANIM = {"poderes": 32, "combos": 39}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
-([part, W, fundo]) => {
+([part, W, fundo, H]) => {
+  if (H && typeof petSetH === 'function') petSetH(H);  // a cena mais alta da tela de jogo (o chão estica, o fundo fica)
   const ANIM_JS = { poderes: 32, combos: 39 };
   const out = [], els = ['brasa', 'mare', 'folha', 'raio', 'sombra', 'rocha'];
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -148,7 +150,7 @@ async def run(a) -> None:
         await page.goto(url + "/")
         await page.wait_for_function("typeof PET_SCENES !== 'undefined'")
         for part in parts:
-            got = await page.evaluate(PAINT, [part, a.largura, a.fundo])
+            got = await page.evaluate(PAINT, [part, a.largura, a.fundo, a.altura])
             items = []
             for it in got:
                 if "error" in it:
@@ -175,6 +177,7 @@ def main() -> None:
     p.add_argument("root", type=Path, help="pasta do servidor de teste ou da cópia")
     p.add_argument("--parte", default="monstros", choices=PARTS + ("todas",))
     p.add_argument("--largura", type=int, default=195, help="a largura da cena e do mapa, em pixels do desenho (390 px de tela ÷ 2)")
+    p.add_argument("--altura", type=int, help="a altura da cena e das salas, em pixels do desenho (o padrão: 108; a tela de jogo do celular dá uns 260)")
     p.add_argument("--escala", type=int, help="quantas vezes ampliar (o padrão depende da parte)")
     p.add_argument("--fundo", default="neutro", choices=tuple(GROUNDS))
     p.add_argument("--conta", default="boss")

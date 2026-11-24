@@ -3622,3 +3622,86 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 
 /* a Rainha das Doze no covil: a barra das relíquias prontas, com ar antes dos prêmios */
 .petlair .petqueenbar { margin: 10px 0 12px; }
+
+/* ---- a tela de jogo do bichinho (24/11/2026; o dono: "B mas focando em fazer C") ----
+   A cena enche a tela (a altura vem do app.js, `petStageH`) e as ações ficam por cima dela: o retrato com as barras no
+   canto, os botões redondos embaixo e os toques do cantinho (`.petspot`). O que cada botão abre vem na gaveta: no
+   celular, por cima da metade de baixo (a câmera, `.petcam`, sobe para ele continuar à vista); no computador, sempre
+   aberta ao lado. Tudo por cima da cena segue a regra das pílulas: escuras, com texto branco, nos dois temas. */
+.petcard { padding: 6px; }
+.petstage { position: relative; display: grid; min-width: 0; gap: 10px; }
+.petcam { position: relative; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.petdrawer { min-width: 0; }
+.petdrawertop { display: none; }
+.petstage:not(.float) .petdrawer { padding: 4px 10px 8px; }
+.petstage.float .petdrawer { position: absolute; left: 0; right: 0; bottom: 0; height: 56%; z-index: 4; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 14px 16px; border-radius: 20px 20px 16px 16px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 28px rgb(0 0 0 / .28); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+.petstage.float:not(.open) .petdrawer { display: none; }
+.petstage.float.full .petdrawer { height: 100%; border-radius: 16px; }
+.petstage.float .petdrawertop { display: flex; position: sticky; top: 0; z-index: 2; justify-content: center; align-items: center; height: 30px;
+  margin: 0 -14px 2px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); }  /* opaca: por cima da cena, o texto não pode pegar a cor do chão */
+.petgrab { width: 64px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
+.petgrab::before { content: ""; display: block; width: 38px; height: 5px; margin: 0 auto; border-radius: 5px; background: color-mix(in srgb, var(--text) 28%, transparent); }
+.petdrawertop .petsheetx { position: absolute; right: 0; top: 2px; left: auto; }
+.petdrawertitle { margin: 0 0 2px; font-size: 16px; }
+.petdrawer .petsay { min-height: 0; margin: 2px 0 8px; font-size: 13.5px; color: var(--muted); }
+.petdrawer .petpane { margin: 12px 0 0; }
+
+/* o que fica por cima da cena */
+.petmebox { position: absolute; left: 8px; top: 38px; z-index: 2; display: grid; justify-items: start; gap: 4px; line-height: 1; }
+.petme { display: flex; align-items: center; gap: 7px; padding: 4px 9px 4px 4px; border: 0; border-radius: 14px; background: rgb(12 14 24 / .62); color: #fff;
+  font: 650 12px/1.1 system-ui, sans-serif; cursor: pointer; text-align: left; }
+.petme .petmini { width: 36px; height: 36px; border-radius: 10px; }
+.petmetext { display: grid; gap: 4px; min-width: 0; }
+.petmename { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.petmename small { font-size: 11px; opacity: .82; font-weight: 600; }
+.petmebars { display: grid; grid-template-columns: repeat(2, auto); gap: 3px 8px; }
+.petmebar { display: flex; align-items: center; gap: 3px; color: #fff; }
+.petmebar .petico { width: 9px; opacity: .85; }
+.petmebar > i, .petmexp > i { position: relative; display: block; width: 30px; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / .22); }
+.petmebar > i::before, .petmexp > i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); background: #fff; border-radius: 2px; }
+.petmebar.low { color: #ffa394; }
+.petmebar.low > i::before { background: #ff7a68; }
+.petmexp > i { width: 100%; height: 2px; }
+.petmexp > i::before { background: #ffd866; }
+.petmealerts { display: grid; justify-items: start; gap: 4px; }
+.petmealerts .pethudchip { pointer-events: auto; }
+.petmealerts .petico { width: 11px; }
+.petstage.own .petbossbar { top: 96px; }
+.petdockbox { position: absolute; left: 6px; right: 6px; bottom: 8px; z-index: 3; transition: bottom .3s ease; }
+.petdockbox .petdock { margin: 0; }
+.petdockbox .petroundico { background: rgb(12 14 24 / .62); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.petdockbox .petround small { padding: 2px 7px; border-radius: 999px; background: rgb(12 14 24 / .62); color: #fff; font-weight: 650; line-height: 1.2; }
+.petdockbox .petround:hover .petroundico { background: rgb(12 14 24 / .78); }
+.petdockbox .petround[aria-pressed="true"] .petroundico { background: rgb(255 255 255 / .94); color: #14161c; }
+.petdockbox .petround[aria-pressed="true"] small { background: rgb(255 255 255 / .94); color: #14161c; }
+.petstage.own .pethudlow { bottom: 84px; }
+.pettoast { position: absolute; left: 50%; bottom: 88px; z-index: 3; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0;
+  padding: 6px 12px; border-radius: 14px; background: rgb(12 14 24 / .74); color: #fff; font: 600 13px/1.35 system-ui, sans-serif; text-align: center; pointer-events: none; }
+.pettoast:empty { display: none; }
+.petstage.own .pethudlow:has(.pethudchip:not(:empty)) ~ .pettoast { bottom: 118px; }
+/* a gaveta aberta no celular: os botões sobem com ela, e a frase e a linha da defesa ficam em cima deles */
+@media (max-width: 999px) {
+  .petstage.float.open .petdockbox { bottom: calc(56% + 8px); }
+  .petstage.float.open .pettoast { bottom: calc(56% + 88px); }
+  .petstage.float.open .pethudlow { display: none; }
+  .petstage.float.full .petdockbox, .petstage.float.full .pettoast { display: none; }
+}
+/* os toques do cantinho: botões sem desenho por cima de cada coisa (o desenho é o da cena); com o foco, o contorno branco */
+.petspots { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--petw, 100%); transform: translateX(-50%); pointer-events: none; }
+.petspot { position: absolute; transform: translate(-50%, -50%); width: max(40px, calc(var(--petz, 2) * var(--w) * 1px)); height: max(40px, calc(var(--petz, 2) * var(--h) * 1px));
+  padding: 0; border: 0; border-radius: 12px; background: none; pointer-events: auto; cursor: pointer; }
+.petspot:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (hover: hover) { .petspot:hover { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .55); } }
+/* no computador, a gaveta mora ao lado da cena, da altura dela, e rola por dentro */
+@media (min-width: 1000px) {
+  #home-bichinho:has(.petstage.float) { max-width: 1180px; }
+  .petstage.float { grid-template-columns: minmax(0, 1fr) 380px; align-items: stretch; }
+  .petstage.float .petdrawer, .petstage.float:not(.open) .petdrawer { display: block; position: relative; height: 0; min-height: 100%; border-radius: 16px;
+    border: 1px solid var(--line); box-shadow: none; padding: 0 16px 16px; }
+  .petstage.float .petdrawertop { justify-content: flex-end; }
+  .petstage.float .petgrab, .petstage.own .petsheetx { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .petcam, .petdockbox { transition: none; } }
