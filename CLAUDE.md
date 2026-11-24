@@ -49,6 +49,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
 | Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
 | Jogo do bichinho: o que já existe, o muro, a arena, a economia | `uv run python scripts/bichinho_alavancas.py --busca TERMO`, `scripts/bichinho_muro.py`, `scripts/arena_balance.py`, `scripts/economia_bichinho.py` (o muro e a economia leem o banco só para ler) |
+| As contas sintéticas do bichinho (tanque, arcano, golpe) | `uv run python scripts/bichinho_contas.py` (cria; as sessões ficam em `data/bots/`) e `uv run python scripts/bichinho_jogar.py painel tanque` (o painel e as ações, só pelas rotas do jogo); quem joga é o agente `bichinho-jogador` |
 | Arte do bichinho em PNG | `uv run python scripts/bichinho_folha.py PASTA --modo corpos` (os sprites) e `uv run -q --with playwright python scripts/bichinho_vitrine.py PASTA_DO_QA --parte todas` (os desenhos da página, com o servidor de teste no ar) |
 
 - Não existe ffmpeg no sistema: use `from cardline.video import ffmpeg_exe`.
