@@ -223,6 +223,7 @@ Para não repetir:
 | As expedições dos moradores: o destino de cada volta, a força de cada morador, as salas que o guardião seguraria e o dia com uma vaga por destino (as sugestões #7 e #8) | `uv run python scripts/bichinho_expedicoes.py --moradores` |
 | O saque no muro (a sugestão #17): quem está parado no muro, se o muro caiu num chefão, o teto e o nível do saque; o dia no muro (itens, épicos, pó e experiência) hoje, com o chefão que volta e subindo | `uv run python scripts/bichinho_saque.py [--volta 8]` |
 | O covil chamado (a sugestão #14): o dano de cada bichinho por rodada no chefão, a beira (o grau mais alto que ele derruba sozinho dentro da hora) e as rodadas nela; com `--calibrar`, o muro e a razão que dá o `petlair.SIEGE_K` (`scripts/bichinho_chefoes.py`, da luta de 90 s, saiu junto com ela) | `uv run python scripts/bichinho_covil.py [--lugar pico] [--calibrar]` |
+| O chefão do lugar como saco de pancada: o quanto o ataque de cada chefão tira do dano do time (fase 1 e 3) e a parte do combo | `uv run python scripts/bichinho_chefao_luta.py [--time 1]` |
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
 | Quem vai para o salão e por onde (solto, aposentado, morto, fundido; as rajadas de soltar), a reserva e os moradores de hoje e o que cada um deixaria ao sair, hoje e pelo que viveu (a sugestão #10) | `uv run python scripts/bichinho_salao.py [--niveis 1,10,20,50]` |
@@ -296,6 +297,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   parado no muro, 3,5 itens por dia, 0,06 épico e nenhuma experiência, contra 86 itens e 5,3 épicos subindo. O texto do
   cartão (que dizia "a cada dez rodadas") foi corrigido. A proposta, o chefão que volta no muro, espera o dono; o covil
   segue na proposta dos graus além do X.
+- **Os chefões são saco de pancada** (23/11/2026, o pedido do dono, `docs/bichinho-chefoes-momentos.md`): no chefão de
+  evento e no chamado, o ataque tira de 0% a 18% do dano do time (o Ent e a Gosmatriz, nada), e cinco pares de chefões
+  têm o mesmo ataque (`scripts/bichinho_chefao_luta.py`). A proposta, um momento por chefão com as peças que a defesa já
+  tem (sumir, casca, ataque de longe, a janela do `vuln`) e uma resposta de time (o tanque, o elemento, o grupo), espera
+  o dono.
 - **O covil tinha o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): a luta de
   90 s no meio saiu no mesmo dia. O covil chama o chefão de evento, que bate de longe e cai nas rodadas da defesa.
 
