@@ -391,9 +391,10 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"]}
 
 
-def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None) -> list[dict]:
+def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = ()) -> list[dict]:
     """Quem defende: o bichinho do dono no primeiro posto e, nos outros, os bichinhos acordados das contas que ele pode
-    ver e que estão no mesmo lugar (primeiro os de quem ele segue, depois os mais fortes)."""
+    ver e que estão no mesmo lugar (primeiro os que ele chamou com o Berrante, depois os de quem ele segue, depois os mais
+    fortes). `extra` são bichinhos que ainda não estão lá, como se estivessem (a prévia do chamado: pares de linha e estado)."""
     place = state["place"]
     out = [fighter(row, state, petgear.worn(con, row["id"]), now, True, place, ctx)]
     user = auth.get_user(con, row["user_id"])
@@ -403,14 +404,15 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
     close = feed.following(con, row["user_id"])
     rows = con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
                        (place, *ids)).fetchall()
+    pool = [(other, pet._open(other, now)) for other in rows] + [(o, s) for o, s in extra if o["user_id"] in ids]
     helpers = []
-    for other in rows:
-        theirs = pet._open(other, now)
+    for other, theirs in pool:
         if theirs["dead"] or pet.asleep(theirs, now) or theirs.get("trip"):  # quem está na expedição não ajuda
             continue
-        helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx))
-    helpers.sort(key=lambda f: (f["user"] not in close, -f["dmg"] * f["rate"], f["pet"]))
-    return out + helpers[:HELPERS]
+        mine = (theirs.get("called") or {}).get("by") == row["user_id"] and (theirs["called"].get("until") or 0) > now  # o que ele chamou
+        helpers.append((not mine, fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx)))
+    helpers.sort(key=lambda h: (h[0], h[1]["user"] not in close, -h[1]["dmg"] * h[1]["rate"], h[1]["pet"]))
+    return out + [f for _, f in helpers[:HELPERS]]
 
 
 def signature(fighters: list[dict]) -> str:
@@ -1274,6 +1276,34 @@ def affix_k(aff: dict, by: dict | None, solo: float, element: str | None = None)
     return by, solo * k * heal
 
 
+def boss_felt(boss: dict, stage: int, aff: dict, dmg: float, by: dict | None, solo: float) -> float:
+    """O quanto o chefão sente uma rodada: o estouro de cada par pela fraqueza, o golpe e o poder pelo `SOLO_K`, com as
+    mecânicas da semana (`aff`) e a imunidade da Rainha."""
+    by, solo = affix_k(aff, by, solo)
+    if by and boss.get("immune"):  # a Rainha das Doze: o combo com o elemento da forma de agora não pega
+        by = {key: (0.0 if boss["immune"] in key.split("+") else v) for key, v in by.items()}
+    if by:
+        dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
+    elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
+        dmg *= .75
+    return dmg + solo * SOLO_K * (1.25 if stage == 3 else 1.0)
+
+
+def forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, extra: tuple = ()) -> float:
+    """O quanto a vida do chefão de evento cai por rodada (`LEVEL_TIME`) com o time desta conta no lugar do estado: a conta da
+    rodada de `advance` sem gravar nada (a prévia do chamado). `extra` são os bichinhos que ainda não estão lá. Zero se não
+    há chefão vivo no lugar ou ninguém acordado."""
+    place = state["place"]
+    boss, ev = present(con, place, now), event_for(con, place, now)
+    if boss is None or ev is None:
+        return 0.0
+    fighters = team(con, row, state, now, "pvm", extra)
+    if not any(f["awake"] for f in fighters):
+        return 0.0
+    res = simulate(place, load(con, row["user_id"], place, now)["level"], fighters, event=ev, siege=True)
+    return boss_felt(boss, phase(boss_life(con, boss)), _week(now), res["combo_dmg"], res["combo_by"], res["solo_dmg"])
+
+
 def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float, combos: int, at: float, by: dict | None = None,
               solo: float = 0.0, own: dict | None = None) -> None:
     """Uma rodada no chefão do lugar, se ele estava lá nessa hora: os combos e, com o redutor `SOLO_K`, os golpes e os
@@ -1290,15 +1320,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
     aff = _week(at)
 
     def felt(dmg: float, by: dict | None, solo: float) -> float:
-        """O quanto o chefão sente: o estouro de cada par pela fraqueza, o golpe e o poder pelo `SOLO_K`."""
-        by, solo = affix_k(aff, by, solo)
-        if by and boss.get("immune"):  # a Rainha das Doze: o combo com o elemento da forma de agora não pega
-            by = {key: (0.0 if boss["immune"] in key.split("+") else v) for key, v in by.items()}
-        if by:
-            dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
-        elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
-            dmg *= .75
-        return dmg + solo * SOLO_K * (1.25 if stage == 3 else 1.0)
+        return boss_felt(boss, stage, aff, dmg, by, solo)
 
     team = dmg = felt(dmg, by, solo)
     if own is not None:

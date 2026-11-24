@@ -6,7 +6,7 @@ import json
 import pytest
 
 from cardline import pet, petgear, petshop
-from tests.test_pet import HOUR, T0, WELL, people, patch_state, settings, state_of  # noqa: F401  (os fixtures vêm de lá)
+from tests.test_pet import HOUR, T0, WELL, diary, notes, people, patch_state, settings, state_of  # noqa: F401  (os fixtures vêm de lá)
 from tests.test_pet import _no_daily_goals  # noqa: F401
 
 pytestmark = pytest.mark.contas
@@ -43,3 +43,377 @@ def test_the_horn_costs_4500_then_12000_two_a_day_sells_only_at_the_fair_and_sur
     spent = con.execute("SELECT SUM(spend) FROM pet_flow WHERE user_id = ? AND res = 'moedas' AND src = 'berrante'", (boss.id,)).fetchone()[0]
     assert spent == 4_500 + 12_000 + 4_500
     assert petshop.BERRANTE_PRICES == (4_500, 12_000)
+
+
+# --- o mundo do teste: o Ent no Bosque por três horas, quem chama e três amigos de laço ------------------------
+
+from cardline import auth, petcall, petdefense  # noqa: E402
+
+BOSS_END = T0 + 3 * HOUR
+
+
+def _world(settings, people, monkeypatch, friends=2, bond=12):
+    """O dono (quem chama, na Praça, já com o berrante) e `friends` amigos de laço (contas públicas, cada um num bichinho forte
+    parado na Praça). O chefão do evento é o Ent, no Bosque, de T0 a T0 + 3 h. Devolve o dono, o bichinho dele, os amigos
+    (usuário, bichinho) e o chefão."""
+    con, boss, _, third = people
+    fixed = {"slot": 3, "place": "bosque", "start": T0, "end": BOSS_END, **petdefense.BOSSES["bosque"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < BOSS_END else None)
+    users = [third] + [auth.upsert_user(con, f"amigo{n}@teste.dev", f"Amigo{n} Teste") for n in range(friends - 1)]
+    mine = pet.hatch(con, boss.id, None, "Dono", now=T0 - 2 * HOUR)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(40), coins=50_000)
+    pet.act(con, boss.id, "ir", "praca", now=T0 - 2 * HOUR + 1)
+    theirs = []
+    for n, user in enumerate(users[:friends]):
+        pid = pet.hatch(con, user.id, None, f"Amigo{n}", now=T0 - 2 * HOUR)
+        patch_state(con, pid, **WELL, xp=pet.xp_for(60 + 10 * n), stats=dict.fromkeys(pet.STATS, 200 + 40 * n))
+        pet.act(con, user.id, "ir", "praca", now=T0 - 2 * HOUR + 2)
+        theirs.append((user, pid))
+    tie = {str(pid): {"name": f"Amigo{n}", "combos": bond} for n, (_, pid) in enumerate(theirs)}
+    patch_state(con, mine, bonds=tie)
+    petgear.give(con, boss.id, "berrante", 2)
+    return boss, mine, theirs, fixed
+
+
+def test_the_preview_lists_the_friends_with_why_not_and_says_what_the_team_does_without_writing_anything(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=3)
+    (u1, p1), (u2, p2), (u3, p3) = theirs
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)  # dorme
+    now = T0 + 10
+    # antes: o dono está na Praça, longe do chefão
+    far = petcall.preview(con, boss.id, now)
+    assert far["go_to"] == "bosque" and not far["can_call"] and "leve Dono até lá" in far["why_not"][0]
+    pet.act(con, boss.id, "ir", "bosque", now=now)
+    snap = [tuple(r) for r in con.execute("SELECT * FROM pets ORDER BY id")] + [tuple(r) for r in con.execute("SELECT * FROM pet_boss_hits")]
+    pv = petcall.preview(con, boss.id, now + 5)
+    assert [tuple(r) for r in con.execute("SELECT * FROM pets ORDER BY id")] + [tuple(r) for r in con.execute("SELECT * FROM pet_boss_hits")] == snap
+    assert pv["boss"]["place"] == "bosque" and pv["boss"]["time_left_min"] == 180 and pv["cost"]["have"] == 2 and pv["cost"]["can_pay"]
+    by = {f["pet"]: f for f in pv["friends"]}
+    assert by[p2]["why_not"].startswith("dorme até") and not by[p2]["can"] and not by[p2]["comes"]
+    assert by[p1]["can"] and by[p1]["comes"] and by[p3]["can"] and by[p3]["comes"]
+    assert by[p1]["bond"]["label"] == "Parceiros" and by[p1]["handle"] and "defende a praça" in by[p1]["doing"]
+    assert pv["selected"] == [p3, p1] or pv["selected"] == [p1, p3]
+    assert [f["pet"] for f in pv["friends"]][-1] == p2  # quem não pode vir fica por último
+    assert pv["team"]["with"]["pct_of_remaining"] >= pv["team"]["without"]["pct_of_remaining"] and pv["ver"] and pv["can_call"]
+    assert all(by[p]["help"]["verdict"] in ("forte", "ajuda", "pouco", "nada") for p in (p1, p3))
+
+
+def _snapshot(con):
+    """O banco do bichinho inteiro, para provar que nada mudou (ou o que mudou)."""
+    return ([tuple(r) for r in con.execute("SELECT id, state, place FROM pets ORDER BY id")], [tuple(r) for r in con.execute("SELECT * FROM pet_mats ORDER BY user_id, key")],
+            [tuple(r) for r in con.execute("SELECT * FROM pet_defense ORDER BY user_id, place")], [tuple(r) for r in con.execute("SELECT * FROM pet_boss_hits")],
+            [tuple(r) for r in con.execute("SELECT user_id, text FROM notifications ORDER BY id")])
+
+
+def _at_boss(con, boss, now=T0 + 10):
+    pet.act(con, boss.id, "ir", "bosque", now=now)
+
+
+def test_zero_callable_or_no_horn_refuses_before_touching_the_horn_and_nobody_moves(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    # os dois amigos dormem: ninguém pode vir
+    patch_state(con, p1, sleep_until=T0 + 5 * HOUR)
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)
+    pv = petcall.preview(con, boss.id, now)
+    assert not pv["can_call"] and pv["selected"] == [] and "Nenhum amigo seu pode vir agora." in pv["why_not"] and pv["ver"] is None
+    assert all(not f["can"] and f["why_not"].startswith("dorme") for f in pv["friends"])
+    before = _snapshot(con)
+    with pytest.raises(ValueError, match="pelo menos um amigo"):
+        petcall.call(con, boss.id, [], None, now=now)
+    with pytest.raises(petcall.Stale):  # marcou quem não pode vir: recusa e devolve a prévia
+        petcall.call(con, boss.id, [p1, p2], "x", now=now)
+    assert _snapshot(con) == before and petgear.mats(con, boss.id)["berrante"] == 2
+    # sem berrante, recusa sem mexer em ninguém
+    patch_state(con, p1, sleep_until=0.0)
+    petgear.take(con, boss.id, "berrante", 2)
+    before = _snapshot(con)
+    pv = petcall.preview(con, boss.id, now)
+    assert not pv["can_call"] and any("não tem berrante" in w for w in pv["why_not"]) and pv["selected"] == [p1]
+    with pytest.raises(ValueError, match="não tem berrante"):
+        petcall.call(con, boss.id, [p1], pv["ver"], now=now)
+    assert _snapshot(con) == before
+
+
+def test_the_call_is_all_or_nothing_what_changed_since_the_preview_refuses_it_all_and_a_failure_undoes_the_horn(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    pv = petcall.preview(con, boss.id, now)
+    assert sorted(pv["selected"]) == sorted([p1, p2])
+    # um dos marcados dormiu entre a prévia e a confirmação: recusa tudo, com a prévia nova, sem gastar nada
+    before = _snapshot(con)
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)
+    after_sleep = _snapshot(con)
+    with pytest.raises(petcall.Stale) as stale:
+        petcall.call(con, boss.id, [p1, p2], pv["ver"], now=now)
+    assert _snapshot(con) == after_sleep and petgear.mats(con, boss.id)["berrante"] == 2
+    assert stale.value.preview["selected"] == [p1] and not next(f for f in stale.value.preview["friends"] if f["pet"] == p2)["can"]
+    # a marca da prévia não bate (o chefão ou o time mudou de classe): o mesmo
+    patch_state(con, p2, sleep_until=0.0)
+    with pytest.raises(petcall.Stale):
+        petcall.call(con, boss.id, [p1, p2], "marca-velha", now=now)
+    assert state_of(con, p1)["place"] == "praca" and petgear.mats(con, boss.id)["berrante"] == 2
+    # uma falha no meio desfaz tudo: o amigo já movido volta e o berrante também
+    real = petcall._bring
+    seen = []
+
+    def flaky(con_, pid, me, boss_, now_):
+        seen.append(pid)
+        if len(seen) == 2:
+            raise RuntimeError("caiu no meio")
+        return real(con_, pid, me, boss_, now_)
+
+    monkeypatch.setattr(petcall, "_bring", flaky)
+    pv = petcall.preview(con, boss.id, now)
+    ref = _snapshot(con)
+    with pytest.raises(RuntimeError):
+        petcall.call(con, boss.id, [p1, p2], pv["ver"], now=now)
+    assert len(seen) == 2 and _snapshot(con) == ref and petgear.mats(con, boss.id)["berrante"] == 2
+
+
+def test_calling_moves_the_real_pets_pays_the_defense_before_warns_the_friend_and_the_called_come_first_in_the_team(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=3)
+    (u1, p1), (u2, p2), (u3, p3) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    # já tem um amigo no Bosque: ajuda sem berrante (e o chamado não perde o posto para ele)
+    pet.act(con, u3.id, "ir", "bosque", now=T0 + 11)
+    pv = petcall.preview(con, boss.id, now)
+    assert next(f for f in pv["friends"] if f["pet"] == p3)["why_not"] == "já está lá" and sorted(pv["selected"]) == sorted([p1, p2])
+    coins = state_of(con, p1)["coins"]
+    out = petcall.call(con, boss.id, pv["selected"], pv["ver"], now=now)
+    assert sorted(out["called"]) == ["Amigo0", "Amigo1"] or len(out["called"]) == 2
+    assert petgear.mats(con, boss.id)["berrante"] == 1
+    for uid, pid in ((u1.id, p1), (u2.id, p2)):
+        st = state_of(con, pid)
+        assert st["place"] == "bosque" and st["called"] == {"by": boss.id, "by_handle": "@dono", "slot": 3, "place": "bosque", "from": "praca", "at": now,
+                                                              "until": BOSS_END}
+        assert con.execute("SELECT place FROM pets WHERE id = ?", (pid,)).fetchone()[0] == "bosque"  # a coluna vai junto
+        assert any("chamou" in n and "Ele fica até o chefão cair ou ir embora" in n and "volta sozinho para a praça" in n for n in notes(con, uid))
+        assert any("chamou" in t for t in diary(con, pid, "call"))
+    assert state_of(con, mine)["call"] == {"slot": 3, "at": now, "pets": pv["selected"], "berrante": 1}
+    assert any("tocou o berrante" in t for t in diary(con, mine, "call"))
+    # a defesa da Praça dos amigos foi paga até agora e parou; a do Bosque começa na chegada
+    assert con.execute("SELECT since FROM pet_defense WHERE user_id = ? AND place = 'praca'", (u1.id,)).fetchone()[0] is None
+    assert con.execute("SELECT since FROM pet_defense WHERE user_id = ? AND place = 'bosque'", (u1.id,)).fetchone()[0] == now
+    # o time de quem chamou traz os chamados nos primeiros postos, antes de quem já estava lá
+    row = con.execute("SELECT * FROM pets WHERE id = ?", (mine,)).fetchone()
+    names = [f["pet"] for f in petdefense.team(con, row, pet._open(row, now + 1), now + 1)]
+    assert names[0] == mine and set(names[1:3]) == {p1, p2} and names[3] == p3
+    # um chamado por chefão
+    again = petcall.preview(con, boss.id, now + 5)
+    assert not again["can_call"] and any("um chamado por chefão" in w for w in again["why_not"])
+    # os berrantes se compram dois por dia, mas o servidor de pé não tem relógio na memória: reabrir a conexão não muda nada
+    assert state_of(con, p1)["coins"] >= coins
+
+
+def test_each_account_records_its_own_hit_and_the_prize_is_the_same_as_the_one_who_went_alone(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    # o segundo amigo vai sozinho; o primeiro é chamado, com os mesmos números
+    patch_state(con, p2, stats=state_of(con, p1)["stats"], xp=state_of(con, p1)["xp"])
+    _at_boss(con, boss)
+    pet.act(con, u2.id, "ir", "bosque", now=T0 + 10)
+    now = T0 + 10
+    petcall.call(con, boss.id, [p1], petcall.preview(con, boss.id, now, [p1])["ver"], now=now)
+    later = T0 + 6 * petdefense.LEVEL_TIME + 1
+    for user in (boss, u1, u2):
+        pet.view(con, user.id, user, now=later)
+    hits = {r["user_id"]: r for r in con.execute("SELECT * FROM pet_boss_hits WHERE slot = 3")}
+    assert set(hits) == {boss.id, u1.id, u2.id}  # quem chamou não grava nada pelo amigo: são três contas, uma linha cada
+    assert hits[u1.id]["pet_id"] == p1 and hits[u1.id]["dmg"] > 0
+    assert hits[u1.id]["dmg"] == pytest.approx(hits[u2.id]["dmg"], rel=.25)  # o chamado bate como quem foi sozinho (a semente e o humor de cada um é que mudam)
+    # o chefão cai (a vida que sobra é pouca) e o prêmio sai igual para os dois, pela mesma varredura
+    with con:
+        con.execute("UPDATE pet_bosses SET hp = 1 WHERE slot = 3")
+    pet.sweep(con, T0 + 8 * petdefense.LEVEL_TIME)
+    done = con.execute("SELECT done FROM pet_bosses WHERE slot = 3").fetchone()[0]
+    assert done is not None
+    before = {p: (state_of(con, p)["coins"], state_of(con, p)["xp"]) for p in (p1, p2)}
+    pet.sweep(con, done + petdefense.BOSS_SETTLE + 5)
+    paid = {p: (state_of(con, p)["coins"] - before[p][0], state_of(con, p)["xp"] - before[p][1]) for p in (p1, p2)}
+    assert paid[p1][1] >= 60 and paid[p2][1] >= 60 and paid[p1][0] > 0 and paid[p2][0] > 0  # os 60 de experiência do chefão e as moedas, pelo mesmo caminho
+    assert con.execute("SELECT COUNT(*) FROM pet_boss_hits WHERE slot = 3 AND paid = 1").fetchone()[0] == 3
+
+
+def test_the_called_pets_go_home_alone_when_the_boss_falls_or_leaves_and_again_is_a_no_op(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    petcall.call(con, boss.id, [p1, p2], petcall.preview(con, boss.id, now)["ver"], now=now)
+    # o chefão cai: na varredura seguinte os dois voltam à Praça (de onde vieram) e o diário diz por quê
+    for _ in range(2):
+        pet.sweep(con, T0 + 5 * petdefense.LEVEL_TIME)
+    done = con.execute("SELECT done FROM pet_bosses WHERE slot = 3").fetchone()[0]
+    assert done is not None  # com os dois, o time derruba o Ent
+    pet.sweep(con, done + 60)
+    for uid, pid in ((u1.id, p1), (u2.id, p2)):
+        st = state_of(con, pid)
+        assert st["place"] == "praca" and "called" not in st and con.execute("SELECT place FROM pets WHERE id = ?", (pid,)).fetchone()[0] == "praca"
+        assert "voltou para a praça: o Ent Ancião caiu" in diary(con, pid, "call")[-1]
+    # idempotente: outra varredura e a abertura da página não mudam nada
+    snap = [state_of(con, p1), state_of(con, p2)]
+    pet.sweep(con, done + 120)
+    pet.view(con, u1.id, u1, now=done + 130)
+    assert [state_of(con, p1)["place"], state_of(con, p2)["place"]] == ["praca", "praca"] and len(diary(con, p1, "call")) == 2 and snap
+    # o dano de antes da queda entrou na conta deles, e o prêmio sai pelo caminho de sempre
+    assert {r["user_id"] for r in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = 3")} >= {u1.id, u2.id}
+
+
+def test_a_boss_that_leaves_without_falling_sends_them_back_and_a_restart_in_the_middle_loses_nothing(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=1)
+    (u1, p1), = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    # o amigo chega, mas o chefão é grande demais: ele fica até o fim
+    with con:  # um Ent com a vida de quem nasceu de um time enorme: ninguém daqui o derruba
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (3, 'bosque', 1e30, 1e30, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(BOSS_END)))
+    pv = petcall.preview(con, boss.id, now)
+    assert pv["team"]["with"]["falls"] is False and pv["team"]["verdict"] in ("ajuda", "pouco", "nada")
+    petcall.call(con, boss.id, [p1], pv["ver"], understood=True, now=now)
+    con.close()  # o servidor reiniciou: nada vive na memória
+    con2 = db.connect(settings.db_path)
+    pet.sweep(con2, T0 + HOUR)
+    assert state_of(con2, p1)["place"] == "bosque" and state_of(con2, p1)["called"]["slot"] == 3  # ainda no chefão
+    pet.sweep(con2, BOSS_END + 30)  # passou do fim sem cair
+    st = state_of(con2, p1)
+    assert st["place"] == "praca" and "called" not in st and "foi embora" in diary(con2, p1, "call")[-1]
+    assert con2.execute("SELECT done FROM pet_bosses WHERE slot = 3").fetchone()[0] is None
+
+
+from cardline import db  # noqa: E402
+
+
+def test_taking_the_pet_back_works_asleep_marks_the_boss_and_returns_the_horn_only_before_the_first_round(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    pv = petcall.preview(con, boss.id, now)
+    petcall.call(con, boss.id, [p1, p2], pv["ver"], now=now)
+    # dormindo e teimoso: o "ir" comum barra, o "tirar de lá" não
+    patch_state(con, p1, sleep_until=T0 + 5 * HOUR)
+    with pytest.raises(ValueError, match="dormindo"):
+        pet.act(con, u1.id, "ir", "praca", now=now + 30)
+    out = pet.act(con, u1.id, "voltar_chamado", now=now + 30)
+    assert "Neste chefão ele não é chamado de novo" in out["text"] and "berrante de volta" not in out["text"]
+    st = state_of(con, p1)
+    assert st["place"] == "praca" and "called" not in st and st["called_off"] == 3
+    assert petgear.mats(con, boss.id)["berrante"] == 1  # um ainda está lá: o chamado serviu
+    # o último sai antes da primeira rodada (100 s): o berrante volta, uma vez só
+    out2 = pet.act(con, u2.id, "voltar_chamado", now=now + 60)
+    assert "berrante de volta" in out2["text"] and petgear.mats(con, boss.id)["berrante"] == 2
+    assert any("o berrante voltou para você" in t for t in diary(con, mine, "call")) and state_of(con, mine)["call"]["refunded"]
+    with pytest.raises(ValueError, match="não foi chamado"):
+        pet.act(con, u2.id, "voltar_chamado", now=now + 61)
+    # quem se tirou não é chamado de novo neste chefão (a prévia diz por quê)
+    back = {f["pet"]: f for f in petcall.preview(con, boss.id, now + 70)["friends"]}
+    assert back[p1]["why_not"] == "se tirou deste chefão" and back[p2]["why_not"] == "se tirou deste chefão"
+
+
+def test_after_the_first_round_taking_a_pet_back_does_not_return_the_horn(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=1)
+    (u1, p1), = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    petcall.call(con, boss.id, [p1], petcall.preview(con, boss.id, now)["ver"], now=now)
+    out = pet.act(con, u1.id, "voltar_chamado", now=now + petdefense.LEVEL_TIME + 5)
+    assert "berrante de volta" not in out["text"] and petgear.mats(con, boss.id)["berrante"] == 1
+
+
+def test_who_is_in_the_arena_in_an_expedition_in_another_boss_or_unseen_is_not_callable_and_the_preview_says_why(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=3)
+    (u1, p1), (u2, p2), (u3, p3) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+
+    def move(pid, **changes):
+        patch_state(con, pid, **changes)
+        if "place" in changes:
+            with con:
+                con.execute("UPDATE pets SET place = ? WHERE id = ?", (changes["place"], pid))
+
+    move(p1, place=pet.ARENA)
+    move(p2, trip={"to": "ruinas", "start": T0 - HOUR, "end": T0 + 4 * HOUR})
+    # o terceiro está num chefão chamado no covil, no Pico
+    move(p3, place="pico")
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-5, 'pico', 100, 100, '', '', ?, 1, ?, ?)",
+                    (u3.id, T0 - HOUR, T0 + 2 * HOUR))
+    why = {f["pet"]: f["why_not"] for f in petcall.preview(con, boss.id, now)["friends"]}
+    assert why == {p1: "está na Arena", p2: "está em expedição", p3: "está em outro chefão"}
+    # e no rancho: não está defendendo um lugar
+    move(p3, place="rancho")
+    assert next(f for f in petcall.preview(con, boss.id, now)["friends"] if f["pet"] == p3)["why_not"] == "não está defendendo um lugar (está no rancho)"
+    # laço mais baixo que Parceiros não aparece; e quem não se vê não vem
+    with con:
+        con.execute("UPDATE users SET public = 0 WHERE id = ?", (u3.id,))
+    move(p3, place="praca")
+    listed = {f["pet"]: f["why_not"] for f in petcall.preview(con, boss.id, now)["friends"]}
+    assert listed[p3].startswith("vocês não se veem")
+    patch_state(con, mine, bonds={str(p1): {"name": "A", "combos": 11}})  # 11 combos: ainda Conhecidos
+    assert petcall.preview(con, boss.id, now)["friends"] == []
+
+
+def test_the_pet_that_goes_elsewhere_or_swaps_out_leaves_the_call_and_two_cannot_call_the_same_one(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    now = T0 + 20
+    petcall.call(con, boss.id, [p1, p2], petcall.preview(con, boss.id, now)["ver"], now=now)
+    assert {f["why_not"] for f in petcall.preview(con, boss.id, now + 5)["friends"]} == {"já foi chamado e já está lá"}  # dois chamando o mesmo: um berrante só
+    # quem foi chamado e vai para outro lugar por conta própria está onde decidiu (sem "se tirou")
+    pet.act(con, u1.id, "ir", "praia", now=now + 30)
+    st = state_of(con, p1)
+    assert st["place"] == "praia" and "called" not in st and "called_off" not in st
+    # trocar o ativo limpa o chamado (o outro ovo vem da reserva)
+    egg = pet.derive(con, u2.id, None, None, "Reserva", now=now + 40, wild=1)["pet"]
+    assert state_of(con, p2)["called"]
+    pet.swap(con, u2.id, egg, now=now + 50)
+    assert "called" not in state_of(con, p2)
+    assert pet.active(con, u2.id)["id"] == egg and con.execute("SELECT stash FROM pets WHERE id = ?", (p2,)).fetchone()[0] is not None
+
+
+def test_the_routes_preview_without_writing_confirm_with_409_on_change_and_the_schema_stays(settings, people, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cardline.server import create_app
+    con, *_ = people
+    assert db.SCHEMA_VERSION == 65  # o chamado não muda o esquema
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
+    (u1, p1), (u2, p2) = theirs
+    _at_boss(con, boss)
+    monkeypatch.setattr(petcall.pet, "_ts", lambda now=None: T0 + 20 if now is None else float(now))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        got = client.get("/api/pet/chamado")
+        assert got.status_code == 200 and got.json()["can_call"] and len(got.json()["friends"]) == 2
+        sub = client.get(f"/api/pet/chamado?pets={p1}").json()
+        assert sub["selected"] == [p1] and sub["ver"] != got.json()["ver"]
+        assert client.get("/api/pet/chamado?pets=abc").status_code == 400
+        # a marca velha: 409 com a prévia nova, e o berrante intacto
+        stale = client.post("/api/pet/chamado", json={"pets": [p1], "ver": "velha"})
+        assert stale.status_code == 409 and stale.json()["detail"]["preview"]["selected"] == [p1] and petgear.mats(con, boss.id)["berrante"] == 2
+        ok = client.post("/api/pet/chamado", json={"pets": [p1], "ver": sub["ver"]})
+        assert ok.status_code == 200 and ok.json()["result"]["called"] == ["Amigo0"] and petgear.mats(con, boss.id)["berrante"] == 1
+        # uma conta sem bichinho não tem prévia
+        lone = auth.upsert_user(con, "sozinho@teste.dev", "Sozinho Pereira")
+        client.cookies.set(auth.COOKIE, auth.new_session(con, lone.id))
+        assert client.get("/api/pet/chamado").status_code == 404

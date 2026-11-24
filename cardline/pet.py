@@ -47,7 +47,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1879,6 +1879,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
                 if _trips_back(con, row, state, now):  # a volta do morador avisa o dono mesmo sem ele abrir
                     sent += 1
+                petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
@@ -2282,6 +2283,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
         if living:
             cur, state = living
             petdefense.leave(con, cur, state, now)
+            state.pop("called", None)  # quem sai do ativo deixa o chamado
             state["frozen_at"] = now
             purse_stow(con, user_id, state)
             _save(con, cur, state, now)
@@ -2390,6 +2392,7 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
     herda parte das forças dele."""
     now = _ts(now)
     row, state = _mine(con, user_id, now)
+    state.pop("called", None)
     with con:
         _event(con, row, "retire", f"{row['name']} se despediu e foi para o salão." + petlegacy.farewell(con, row, state), now)
         purse_stow(con, user_id, state)
@@ -2983,6 +2986,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
                 moved = True
             before = stage_of(state["xp"])[0]
+            moved |= petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
@@ -3725,6 +3729,7 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa."""
     petdefense.leave(con, row, state, now)
+    state.pop("called", None)  # quem foi chamado para o chefão e sai por conta dele está onde decidiu: ninguém o puxa de volta
     state["place"], state["stay"] = dest, {"at": now, "finds": 0}
     petdefense.arrive(con, row["user_id"], dest, now)
     _stim(state, "novidade", .6, now)
@@ -3796,6 +3801,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
+    if action == "voltar_chamado":  # tirar o bichinho do chamado de um amigo, quando quiser (dormindo e teimoso também)
+        with con:
+            out.update(petcall.take_back(con, row, state, now))
+            _save(con, row, state, now)
+        return out
     if action == "caminho":  # a escolha única (dormindo também)
         _choose_path(con, row, state, arg, out)
         _event(con, row, "talent", out["text"], now)

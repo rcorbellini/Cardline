@@ -44,6 +44,7 @@ from pydantic import BaseModel
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import ideas as ideas_mod
 from . import pet as pet_mod
+from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
 from . import petchest as pet_chest_mod
@@ -517,6 +518,12 @@ class PetChest(BaseModel):
 class PetLair(BaseModel):
     place: str  # o lugar do chefão (o seu precisa estar lá)
     tier: int  # o grau, de 1 a 10
+
+
+class PetCall(BaseModel):
+    pets: list[int]  # os bichinhos dos amigos marcados
+    ver: str | None = None  # a marca da prévia que a pessoa viu
+    understood: bool = False  # o "entendi": eles quase não ajudam
 
 
 class PetAct(BaseModel):
@@ -1653,6 +1660,28 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_looks():
         """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""
         return pet_call(pet_mod.wardrobe, con(), me())
+
+    @app.get("/api/pet/chamado")
+    def pet_call_preview(pets: str = ""):
+        """A prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto
+        ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores)."""
+        try:
+            picks = [int(x) for x in pets.split(",") if x.strip()] if pets else None
+        except ValueError:
+            raise HTTPException(400, "Os amigos marcados vêm pelo número do bichinho.") from None
+        return pet_call(petcall_mod.preview, con(), me(), None, picks)
+
+    @app.post("/api/pet/chamado")
+    def pet_call_go(body: PetCall):
+        """Toca o Berrante: chama os amigos marcados, tudo ou nada. Se o que a pessoa viu mudou, responde 409 com a prévia nova e
+        não gasta nada."""
+        c = con()
+        try:
+            result = pet_call(petcall_mod.call, c, me(), body.pets, body.ver, body.understood)
+        except petcall_mod.Stale as e:
+            raise HTTPException(409, {"message": str(e), "preview": e.preview}) from e
+        push_job.wake()  # o aviso dos amigos chamados vai para o celular deles
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/feira")
     def pet_market():

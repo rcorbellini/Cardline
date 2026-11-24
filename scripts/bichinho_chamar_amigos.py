@@ -10,6 +10,7 @@ do bichinho do amigo, com o equipamento dele, nos postos que sobram (`petdefense
     uv run python scripts/bichinho_chamar_amigos.py luta --lugar vulcao --laco-min 2 --max-amigos 2
     uv run python scripts/bichinho_chamar_amigos.py luta --moradores   # os moradores do rancho da conta no lugar dos amigos
     uv run python scripts/bichinho_chamar_amigos.py premio           # os prêmios de chefão por dia, hoje e com os chamados
+    uv run python scripts/bichinho_chamar_amigos.py previa --conta 1 # a prévia do chamado (a do jogo: `petcall.preview`), com o chefão de agora
     uv run python scripts/bichinho_chamar_amigos.py preco            # o Berrante: o preço contra a renda de cada conta e o ralo no dia
 
 A luta é a fase 1, sem as mecânicas da semana, de uma rodada de 100 s (`petdefense.LEVEL_TIME`). A vida do chefão é a de um
@@ -210,6 +211,28 @@ def premio(a: argparse.Namespace) -> None:
               f"({(paid / days + extra) / max(paid / days, 1e-9):.1f}x o de hoje, se todos chamarem todo dia)")
 
 
+def previa(a: argparse.Namespace) -> None:
+    """A prévia que o jogo mostra (`petcall.preview`, a mesma conta do time e da rodada), de uma conta, com o chefão do evento de
+    agora. Só lê: o banco abre com `mode=ro`. Os bichinhos e as contas aparecem pelo número."""
+    from cardline import petcall
+    con = connect(a.banco)
+    try:
+        pv = petcall.preview(con, a.conta, time.time())
+    except LookupError as e:
+        sys.exit(str(e))
+    boss = pv["boss"]
+    print(f"o chefão: {boss['label'] + ' ' + boss['where'] + ', ' + str(boss['hp_pct']) + '% da vida, ' + str(boss['time_left_min']) + ' min' if boss else 'nenhum no ar'}")
+    print(f"o berrante: tem {pv['cost']['have']}; hoje custa {pv['cost']['price_today']}; pode chamar: {pv['can_call']} {pv['why_not']}")
+    for f in pv["friends"]:
+        help_ = f"{f['help']['verdict']} ({f['help']['pct_of_remaining']}%)" if f.get("help") else "-"
+        print(f"  bichinho {f['pet']:>4} conta {f['user']:>3} nível {f['level']:>4} laço {f['bond']['level']} {'VEM  ' if f['comes'] else 'pode ' if f['can'] else 'não  '}"
+              f" ajuda: {help_:<22} {f['why_not'] or f['doing']}")
+    t = pv["team"]
+    if t:
+        print(f"o time: sem eles {t['without']['pct_of_remaining']}% da vida que sobra{' (cai)' if t['without']['falls'] else ''}; com os marcados "
+              f"{t['with']['pct_of_remaining']}%{' (cai em ' + str(t['with']['minutes_to_fall']) + ' min)' if t['with']['falls'] else ''}; veredito: {t['verdict']}")
+
+
 def preco(a: argparse.Namespace) -> None:
     """O Berrante (`petshop.BERRANTE_PRICES`): as moedas de cada conta, o que entra por dia (a tabela `pet_flow`), quantos dias
     de renda custa o primeiro e o segundo do dia, e o ralo no pior dia (todas as contas com laço comprando os dois) contra
@@ -238,16 +261,17 @@ def preco(a: argparse.Namespace) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("uso", "luta", "premio", "preco"))
+    ap.add_argument("cmd", choices=("uso", "luta", "premio", "preco", "previa"))
     ap.add_argument("--banco", default="data/cardline.db")
     ap.add_argument("--dias", type=int, default=2, help="os dias de registro do fluxo que contam na renda e no ralo")
     ap.add_argument("--lugar", default="bosque")
+    ap.add_argument("--conta", type=int, default=1, help="a conta da prévia do chamado")
     ap.add_argument("--nivel-min", type=int, default=10)
     ap.add_argument("--laco-min", type=int, default=1, help="o laço mínimo do amigo que vem (1 Conhecidos, 2 Parceiros, 3 Inseparáveis)")
     ap.add_argument("--moradores", action="store_true", help="no lugar dos amigos do laço, os moradores do rancho da própria conta")
     ap.add_argument("--max-amigos", type=int, default=petdefense.HELPERS)
     a = ap.parse_args()
-    {"uso": uso, "luta": luta, "premio": premio, "preco": preco}[a.cmd](a)
+    {"uso": uso, "luta": luta, "premio": premio, "preco": preco, "previa": previa}[a.cmd](a)
 
 
 if __name__ == "__main__":
