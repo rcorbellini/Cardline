@@ -610,7 +610,7 @@ CREATE TABLE IF NOT EXISTS pet_chests (  -- os baús do lugar (petchest.py): o q
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     place   TEXT NOT NULL,
-    kind    TEXT NOT NULL,     -- defesa (o caixote, um por lugar) | chefao (o de evento) | covil (o chamado e a Rainha das Doze)
+    kind    TEXT NOT NULL,     -- defesa (o caixote, um por lugar) | chefao (o de evento) | covil (o chamado e a Rainha das Doze) | trouxa (a volta de uma expedição, no destino)
     at      REAL NOT NULL,     -- quando começou a encher (a defesa) ou quando o chefão caiu
     updated REAL NOT NULL,     -- a última coisa que entrou
     opened  REAL,              -- quando a pessoa abriu (vazio: fechado, no chão do lugar)

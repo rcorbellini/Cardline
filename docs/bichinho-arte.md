@@ -773,6 +773,14 @@ marcada como **proposta**.
     trás com o ouro aceso); e a dissipação, com as moedas em leque e as coisas saindo uma a uma em arco, a comida antes,
     o melhor item por último, depois de uma pausa, com o feixe na cor da raridade. Com "reduzir movimento", ou de longe
     (o mapa), vai direto à ficha.
+  - **A trouxinha da volta** (24/11/2026, a sugestão #21 da caixa: "como sabemos o que o bichinho pegou numa expedição?";
+    o dono pediu a trouxinha fechada no mapa, parecida com os baús do lugar). Uma terceira silhueta (`PET_LOOT_ART.trouxa`,
+    24×22): o saco de aniagem com o nó, as duas pontas e a corda vermelha, o mesmo saco do ícone `trouxa`, com um remendo; não
+    lembra o caixote nem a arca. Uma só arte, no pino e na ficha (sem fresta: no brilho entram só o halo e as estrelinhas, e
+    o feixe do épico sai do nó). Fica no pino da expedição (`petPinsHtml`, só com `chests[destino].bags`) e numa linha igual
+    à dos baús no cartão do destino (`petTripLootRow`); o brilho é o do `tier` (ovo e cristal dão épico, visual dá raro). A
+    ficha (`petLootSheet`, `kind === 'trouxa'`) mostra "Trouxinha de <morador> · <destino>", a fileira, as notas, as frases
+    do caminho e o guardião. Sem cena e sem abertura: o destino não é um lugar onde ele pode estar.
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
     onde veio", uma linha curta por baú. A história da defesa é "do nível X ao Y", os chefões do nível e a coroa; a do

@@ -1670,24 +1670,35 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         state["coins"] += trip["coins"]
         petgear.flow(con, row["user_id"], "moedas", trip["coins"], "expedicao")
         got = [f"{trip['coins']} moedas"] + ([f"+{gained} de experiência para ele"] if gained else [])
+        bag: dict = {"coins": trip["coins"], "xp": gained, "trip": TRIPS[trip["to"]]["label"], "pet": r["name"], "lines": lines}
         for f in trip["finds"]:
             kind = f["kind"]
             if kind in ("comida", "rara"):
                 state["items"][f["key"]] = state["items"].get(f["key"], 0) + f["n"]
+                bag.setdefault("items", {})[f["key"]] = bag.get("items", {}).get(f["key"], 0) + f["n"]
             elif kind == "capsula":
                 state["capsules"] = state.get("capsules", 0) + 1
+                bag["capsules"] = bag.get("capsules", 0) + 1
             elif kind == "visual":
                 petlook.give(con, row["user_id"], f["key"], now)
+                bag.setdefault("looks", []).append(f["key"])
             elif kind == "cristal":
                 petgear.give(con, row["user_id"], "cristal", 1, "expedicao")
+                bag.setdefault("mats", {})["cristal"] = 1
             elif kind == "po":
                 petgear.give(con, row["user_id"], "po", f["n"], "expedicao")
+                bag.setdefault("mats", {})["po"] = bag.get("mats", {}).get("po", 0) + f["n"]
             elif kind == "moedas":  # o prêmio do fim, de quem passou o guardião
                 state["coins"] += f["n"]
                 petgear.flow(con, row["user_id"], "moedas", f["n"], "expedicao")
+                bag["coins"] += f["n"]
             elif kind == "ovo":
                 derive(con, row["user_id"], None, None, suggest(trip["seed"]), now, wild=trip["seed"], tx=False)
+                bag["egg"] = "Um ovo selvagem, na reserva"
             got.append(_find_label(f))
+        if trip.get("guard"):
+            bag["guard"] = bool(trip["guard"]["passed"])
+        petchest.bag(con, row["user_id"], trip["to"], trip["end"], bag)  # a trouxinha fica no destino, até a pessoa abrir
         text = (f"{r['name']} voltou de {TRIPS[trip['to']]['label'].lower()}: {_names(got)}."
                 + "".join(f" {line[0].upper()}{line[1:]}." for line in lines))
         _event(con, row, "trip", text, now)

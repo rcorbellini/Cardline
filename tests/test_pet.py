@@ -2746,6 +2746,15 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
             assert after["items"][f["key"]] == before["items"].get(f["key"], 0) + f["n"]
     assert diary(con, main, "trip")[-1].startswith("Faísca voltou de ruínas antigas") and notes(con, boss.id)[-1] == "Faísca voltou da expedição."
     assert view and pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["pet"]["expeditions"] == []
+    # a trouxinha: o que veio fica fechada no destino, até a pessoa abrir (a sugestão #21 da caixa), e o bolso já tinha tudo
+    from cardline import petchest
+    shown = pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["chests"]["ruinas"]
+    assert shown["bags"] == [{"tier": None}] and shown["defense"] is None and shown["bosses"] == []
+    bag = petchest.open_place(con, boss.id, "ruinas", T0 + 5 * HOUR)
+    assert [b["kind"] for b in bag] == ["trouxa"] and bag[0]["pet"] == "Faísca" and bag[0]["trip"] == pet.TRIPS["ruinas"]["label"]
+    assert any(r.get("icon") == "moeda" and r["n"] == trip["coins"] for r in bag[0]["row"])
+    assert any(r.get("icon") == "po" and r["n"] == dust for r in bag[0]["row"])
+    assert "ruinas" not in pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["chests"]
     # quem viajava pela regra de antes (o ativo) volta normalmente, e sem equipamento
     gear = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (boss.id,)).fetchone()[0]
     patch_state(con, main, trip={"to": "trilha", "start": T0 + 5 * HOUR, "end": T0 + 7 * HOUR, "why": None, "seed": 5})

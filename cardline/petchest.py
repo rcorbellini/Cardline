@@ -2,7 +2,8 @@
 lugar, até a pessoa abrir. O baú só mostra: o prêmio entra no bolso na hora, como sempre (o diário continua com a linha).
 
 A defesa enche um caixote por lugar, que junta tudo desde a última vez que a pessoa abriu. Cada chefão que cai (o de
-evento, o chamado no covil e a Rainha das Doze) deixa uma arca dele. O desenho, a pilha e a abertura estão em
+evento, o chamado no covil e a Rainha das Doze) deixa uma arca dele. Cada expedição que volta deixa a trouxinha no
+destino (a sugestão #21 da caixa, 24/11/2026): o que ele trouxe, até a pessoa abrir. O desenho, a pilha e a abertura estão em
 `docs/bichinho-arte.md`, seção 7 ("Os baús do lugar")."""
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-KINDS = ("defesa", "chefao", "covil")
+KINDS = ("defesa", "chefao", "covil", "trouxa")
 KEEP = 7 * 86400  # o baú aberto fica guardado uma semana, depois sai do banco
 FULL = (10, 40)  # quantos níveis enchem o caixote: até 9, pouco; até 39, a meio; de 40 em diante, cheio
 TIERS = ("raro", "epico", "lendario")  # o brilho do baú, pelo melhor que tem dentro (comum e incomum não brilham)
@@ -64,6 +65,13 @@ def boss(con: sqlite3.Connection, user_id: int, place: str, kind: str, at: float
                 (user_id, place, kind, at, at, json.dumps(data)))
 
 
+def bag(con: sqlite3.Connection, user_id: int, place: str, at: float, data: dict) -> None:
+    """A trouxinha de uma expedição que voltou, no destino (`place`: trilha, ruinas ou ilha): uma por volta. Guarda o que
+    ele trouxe e a história da viagem (o morador, o destino, o que aconteceu no caminho e o guardião)."""
+    con.execute("INSERT INTO pet_chests(user_id, place, kind, at, updated, data) VALUES (?, ?, 'trouxa', ?, ?, ?)",
+                (user_id, place, at, at, json.dumps(data)))
+
+
 def rank(con: sqlite3.Connection, slot: int, user_id: int) -> tuple[int, int]:
     """A posição da conta no dano do chefão e quantos bateram."""
     hits = [r["user_id"] for r in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ? ORDER BY dmg DESC", (slot,))]
@@ -84,6 +92,8 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
                 best = r["rarity"]
     if best is None and data.get("looks"):
         return "raro"
+    if data.get("trip") and (data.get("egg") or (data.get("mats") or {}).get("cristal")):
+        return "epico"  # a trouxinha brilha pelo ovo selvagem e pelo cristal de memória
     return best
 
 
@@ -97,8 +107,10 @@ def pending(con: sqlite3.Connection, user_id: int) -> dict:
     out: dict = {}
     for r in con.execute("SELECT * FROM pet_chests WHERE user_id = ? AND opened IS NULL ORDER BY at", (user_id,)):
         data = json.loads(r["data"])
-        here = out.setdefault(r["place"], {"defense": None, "bosses": []})
-        if r["kind"] == "defesa":
+        here = out.setdefault(r["place"], {"defense": None, "bosses": [], "bags": []})
+        if r["kind"] == "trouxa":
+            here["bags"].append({"tier": _tier(con, user_id, data)})
+        elif r["kind"] == "defesa":
             here["defense"] = {"fill": _fill(data), "tier": _tier(con, user_id, data)}
         else:
             here["bosses"].append({"kind": r["kind"], "tier": _tier(con, user_id, data)})
@@ -146,9 +158,9 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
         tier = _tier(con, user_id, data)
         out.append({"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
-                                            "of", "combos", "helper", "repeat", "queen") if k in data}})
+                                            "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard") if k in data}})
     rank_t = {None: 0, **{t: i + 1 for i, t in enumerate(TIERS)}}
-    out.sort(key=lambda c: (c["kind"] != "defesa", rank_t.get(c["tier"], 0)))
+    out.sort(key=lambda c: (c["kind"] != "defesa", c["kind"] == "trouxa", rank_t.get(c["tier"], 0)))
     with con:
         if rows:
             con.execute(f"UPDATE pet_chests SET opened = ? WHERE id IN ({','.join('?' * len(rows))})", (now, *[r["id"] for r in rows]))
