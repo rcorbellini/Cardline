@@ -34,7 +34,6 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `lugares/trilha-da-mata.md`: a Trilha da mata, a expedição de perto.
 - `lugares/ruinas-antigas.md`: as Ruínas antigas, a expedição do platô (as cartas entalhadas na pedra).
 - `lugares/ilha-distante.md`: a Ilha distante e o mar até ela, a expedição da noite.
-- `lugares/cantinho.md`: o cantinho dele em qualquer lugar (a esteira, a tigela, o boneco, a placa do caminho e o pombo-correio), as ações dentro da cena.
 
 ## O modelo
 

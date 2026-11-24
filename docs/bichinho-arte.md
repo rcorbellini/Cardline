@@ -124,10 +124,9 @@ marcada como **proposta**.
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
-| Cena | o que cabe na tela, de 108 a 300 de altura (`petStageH`, em passos de 4), a largura da caixa | o fundo até 44 fica onde está; o chão estica (`petFy` leva uma altura pensada em 108 para a de agora) | `PET_H`, `PET_H0`, `petFy`, `PET_FLOOR` |
-| Cantinho | a esteira 20×11, a tigela 13×9, a placa 14×23, o pombo 10×8; o cantinho inteiro ocupa 48×26 do chão | o pé de cada um; o chão livre vem de `petCampPick` | `PET_CAMP_ART`, `PET_POMBO`, `petCampSpots` |
+| Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
-| Sala da expedição | 108 de altura, a largura da cena (na tela de jogo, ampliada uma vez a mais que a cena) | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
+| Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
 
 ### As paletas
@@ -780,27 +779,6 @@ marcada como **proposta**.
     chefão, a parte do dano em barra, a posição e os combos. O "Guardar" fecha, e o baú sai do chão.
   - **No mapa:** o pino do lugar leva o baú fechado em 1:1, com o contorno na cor do brilho, e o cartão do lugar, a
     linha com o desenho e o Abrir (sem levar o bichinho até lá).
-- **A tela de jogo e o cantinho** (24/11/2026; o dono pediu "jogo ocupar melhor a tela [...] com mais ações dentro da
-  interface (exemplo o baús que subimos)" e escolheu "B mas focando em fazer C"). A cena enche a tela: a altura é o que
-  cabe entre o alto dela e a barra de baixo do celular (`petStageH`, de 108 a 300), e o chão estica sem mexer no fundo
-  (`petFy` leva as posições fixas pensadas em 108, como as barracas, os itens do rancho, o baú e a plataforma). Por cima
-  da cena, na regra das pílulas: o retrato no canto (`petMeHtml`: o desenho, o nome, o nível com a experiência em
-  dourado e as quatro barras com o ícone de cada uma; a baixa fica vermelha), os avisos embaixo dele (o talento novo, o
-  evento), a resposta de um toque por 4,5 s (`.pettoast`) e os cinco botões redondos embaixo (escuros; o aberto,
-  branco). O que cada botão abre vem na gaveta (`.petdrawer`): no celular, por cima da metade de baixo, e a câmera
-  (`.petcam`) sobe para ele ficar no meio do que sobra; no computador, sempre aberta ao lado. A sala da expedição e a
-  Arena deixam a gaveta embaixo, como antes, e a sala fica com 108 de altura, ampliada uma vez a mais.
-  - **O cantinho** (a lore em `docs/bichinho-lore/lugares/cantinho.md`): fora do rancho, a esteira de palha com o
-    travesseiro (dormir e acordar; dormindo, ele fica nela), a tigela de barro em três estados (a ração acima da borda,
-    rente ou o fundo escuro), o boneco de palha (o Treinar; no campo, o do campo) e a placa do caminho com a seta (o
-    mapa; a bandeirinha vermelha quando há chefão de evento noutro lugar). O pombo-correio pousa na placa com a carta no
-    bico quando o diário tem novidade, chegando voando da beira da cena, e no rancho pousa na caixa de correio. No
-    rancho, a casinha é a cama e a tigela dela mostra a comida. Tudo no material do rancho (`PET_RC`), pelo escultor.
-  - **O lugar no chão** (`petCampPick`): o jeito dos baús, com os baús, as coisas fixas do lugar (as barracas, as
-    estações) e o rancho na conta, e longe do retrato (no alto à esquerda) e dos botões (os 48 de baixo). O cenário
-    não nasce no chão do cantinho (`petLootKeepOff`), mas as coisas fixas ficam: o cantinho é que desvia delas.
-  - **Os toques** são botões sem desenho por cima de cada coisa (`.petspot`, no mínimo 40 px, com o nome para o leitor
-    de tela e o contorno branco com o foco), na mesma camada da câmera.
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 
@@ -982,12 +960,6 @@ servidor manda (`fx` no `pet.py`) contra os que a página desenha (`PET_FX`). A 
 barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele com o antes e o depois.
 
 **Prioridade 1: o que quem joga sente agora**
-
-- **A tela de jogo (24/11/2026):** a sala da expedição foi desenhada na altura de 108 (o rio, o caminho e as coisas em
-  alturas fixas) e não estica: na viagem a cena volta a 108 e amplia uma vez a mais. Correção mais cara, se o dono
-  quiser a sala da altura da tela: passar as alturas da sala por `petFy`. A chuva clareia a cena inteira e, na cena
-  alta, a deixa lavada demais (o véu do `PET_WEATHER_FX.chuva`). O pombo-correio tem 10 pixels: lê como pássaro, mas
-  a carta só se vê de perto.
 
 2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`)
    lembra o cogumelo de um jogo famoso de plataforma. Correção barata: trocar o padrão do chapéu (listras, escamas ou o
@@ -1177,13 +1149,6 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 ## As fontes
 
 Lidas em 18/11/2026, para montar esta bíblia e o agente.
-
-- **O mundo que reage (24/11/2026, dois reels que o dono mandou, lidos pela legenda):** a SpriteCook mostra o vento
-  passando pelas copas (a copa cortada em grupos de folhas, cada grupo andando 1 pixel num laço pequeno, com atraso pela
-  distância a favor do vento, e a rajada aumentando o laço), e o NOSTRA (RPG Maker MZ), a grama que se curva para longe
-  dos pés de quem anda. O que se tirou: o mundo pode avisar sem texto (a rajada antes do chefão; a grama que abre por
-  onde a fila passa) com 1 pixel de movimento, pintando cada grupo parado uma vez. Ainda não feito: fica para depois da
-  tela de jogo. Nenhum desenho nem código veio deles.
 
 - **A bíblia de arte e o guia de estilo:** o guia do [Liberated Pixel Cup](https://lpc.opengameart.org/static/LPC-Style-Guide/build/styleguide.html)
   (feito para gente de fora desenhar no mesmo estilo: a câmera de cima, uns 60°, ortográfica; a luz de cima, e de lado
