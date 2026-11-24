@@ -128,6 +128,12 @@ fica para quando o dono quiser, com a medida própria.
 - **As builds:** o tanque (quem provoca) leva menos da parte variável que hoje, porque não bate. É o risco do Throne and
   Liberty. Ele continua com o fixo, e o chefão de momento "tanque" continua pedindo ele. Se o dono quiser, a provocação
   pode contar como parte (o dano que ele segurou); isso já é estender, e fica fora desta etapa.
+  **Medido em 24/11 (a pergunta do dono): os espinhos tiram zero do chefão de evento e do chamado.** O chefão bate de
+  longe (atordoa, cega, a Rainha solta o poder) e nunca morde, e os espinhos só devolvem a mordida
+  (`petdefense.bite`). O #12 com 50% de espinhos e provocando, na Praça, no Bosque, no Vulcão e no Pico: 0 de dano
+  devolvido, com e sem o poder da Rainha (8 acertos nele). Os espinhos valem na arena (o golpe comum) e nas mordidas do
+  Bosque e do Abismo; no covil antigo (a luta de 90 s) valiam, e deixaram de valer quando o covil passou a chamar o
+  chefão de evento (23/11). Então, com a A, a parte do tanque é só o golpe e o poder dele.
 - **O idle:** não compete com nada novo.
 - **A personalidade e o social:** quem ajuda nunca perde: o fixo é inteiro, e a parte variável é o que ele de fato tirou.
 - **Quem já joga:** sem conversão. O chefão que estiver no ar na hora da troca mistura as duas contas até cair (uma vez).
