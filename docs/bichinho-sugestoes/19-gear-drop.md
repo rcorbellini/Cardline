@@ -75,3 +75,23 @@ farm no muro vem da #17".
 
 Em 7 dias de `pet_flow` (hoje só há 2), a saída ÷ entrada do pó. Se continuar abaixo de 0,3, o problema é o ralo do
 pó, não a torneira, e um ralo novo vai no refino (que já existe), não numa moeda nova.
+
+## 9. O ouro e o pó de ontem (23/11/2026, `bichinho_fluxo.py`, o primeiro dia do registro)
+
+Só há 2 dias de registro, e o de 24/11 é parcial. As contas 68 a 70 são as de teste e ficam fora dos números.
+
+| | Ouro | Pó |
+|---|---|---|
+| Entrou / saiu ontem | 170.706 / 6.746 (0,04) | 1.951 / 484 (0,25) |
+| Estoque das 4 contas | 512 mil (144 dias de gasto) | 16 mil (66 dias) |
+| De onde entra | desmanche 52%, defesa 29%, máquina 7% | covil 44%, desmanche 41%, expedição 7% |
+| Por onde sai | só o elevar (94%, uma conta) e a feira de comida | só o elevar (uma conta) |
+| Ferreiro (estoque), barracas, aposta | **nenhuma compra** | **nenhum gasto** |
+
+A conta 37 (a única parada no muro): entrou 64.651 de ouro (44 mil de desmanche, 10 mil da defesa, 1,6 mil do covil) e
+933 de pó (640 do covil). Tem 103 mil de ouro e 6,3 mil de pó, e o ferreiro no 6.
+
+O que sai disso: **ouro e pó sobram, e os ralos que existem ninguém usa.** O ferreiro vende, todo dia, itens no teto do
+bichinho (um épico custa uns 64 mil no nível 1.760; no ferreiro 6 são 6 itens por dia, 8% de épico). A aposta pede o
+ferreiro 8 (mais 300 mil de ouro e 1.695 de pó). O baú nenhuma vez recebeu item de "ferreiro". Aumentar a chance de
+item no muro não resolve falta de ouro, porque não há falta.
