@@ -2752,6 +2752,16 @@ a.petround { text-decoration: none; }
   font: inherit; font-size: 13px; cursor: pointer; }
 .petfilter button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 650; }
 .peteffect { color: color-mix(in srgb, var(--rar, var(--accent)) 75%, var(--text)); font-weight: 600; }
+/* o baú em blocos (sugestão #22): uma grade de quadradinhos com o nível; o mouse por cima mostra os atributos (title), o toque abre o item embaixo */
+.petchestgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; margin: 4px 0 10px; padding: 0; list-style: none; }
+.petchestgrid li { padding: 0; margin: 0; border-radius: 14px; min-width: 0; }
+.petchesttile { position: relative; display: grid; justify-items: center; gap: 2px; width: 100%; padding: 8px 2px 4px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.petchesttile small { font-size: 11px; font-weight: 650; color: var(--muted); }
+.petchesttile[aria-expanded="true"] { outline: 2px solid var(--text); outline-offset: -2px; }
+.petchesttile:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.petchestworn { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.petchestview { margin-top: -2px; }
+.petfilter button small { opacity: .7; font-weight: 600; }
 .petchestpick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; }
 .petchestlist label.petchestitem { grid-column: 1 / -1; cursor: pointer; }
 .petchestlist label.petchestitem .petoptname { flex: 1; min-width: 0; }
