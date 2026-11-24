@@ -172,7 +172,7 @@ def collect(bot: dict) -> dict:
         "forma2": pet.get("form2_label"), "forma_rara": pet.get("rare_form"), "dias": pet.get("days"), "velho": pet.get("old"),
         "lugar": pet.get("place"), "lugar_nome": pet.get("place_label"), "dormindo": pet.get("asleep"),
         "acorda": fmt_time(pet.get("sleep_until")), "expedicao": slim(pet.get("trip")),
-        "barras": pet.get("needs"), "saude": pet.get("health_band"), "vinculo": pet.get("bond"),
+        "barras": pet.get("needs"), "saude": pet.get("health_band"), "limite_de_vida": (pet.get("health_band") or {}).get("life"), "vinculo": pet.get("bond"),
         "humor": (pet.get("mood") or {}).get("text"), "mente": pet.get("mind"), "vontade": pet.get("will"),
         "temperamento": {t["key"]: t["value"] for t in pet.get("temper") or []},
         "personalidade": slim(pet.get("persona")),
@@ -233,6 +233,9 @@ def alerts(p: dict) -> list[str]:
     """O que pede atenção agora: as barras baixas, as escolhas que esperam e os limites perto do fim."""
     b, out = p["bichinho"], []
     bars = b.get("barras") or {}
+    life = b.get("limite_de_vida")
+    if life and (bars.get("health") or 0) < life + 15:
+        out.append(f"saúde {bars.get('health')} perto do limite {life}: abaixo dele o guaraná/açaí custa um dia de vida")
     for key, label, low in (("food", "comida", 35), ("joy", "alegria", 35), ("energy", "energia", 25), ("health", "saúde", 60)):
         if (bars.get(key) or 0) < low:
             out.append(f"{label} baixa ({bars.get(key)})")
