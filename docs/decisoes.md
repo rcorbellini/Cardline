@@ -3102,3 +3102,16 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
   mostrou que a curva dá ao golpe de 1 a 6 pontos no triângulo, sem quebrar a roda nem o muro.
 - **O que ficou de fora:** o crítico no poder (o arcano) e o compensador do arcano contra o tanque (as opções B e C). O
   tanque do fim, que vence o golpe em 84% e o arcano em 72%, pede uma análise própria.
+
+## O baú cheio paga moedas e pó (24/11/2026, a sugestão #19 da caixa)
+
+- **O defeito:** o desmanche automático do baú cheio pagava só o pó, e o manual pagava moedas e pó. Para quem não abre o
+  baú, o item da defesa valia 1 a 3 de pó em vez de umas 2 mil moedas (no nível 1.760).
+- **O que mudou:** o item novo comum ou incomum, com o baú cheio, é desmontado na hora e paga as moedas e o pó do manual.
+  O raro ou melhor continua entrando no lugar do pior comum ou incomum fora de uso, que agora também paga as moedas.
+  Sem acesso ao bichinho (o que não é da defesa nem do covil), só o pó, como antes.
+- **O que não mudou:** a chance de item no muro, a raridade e o `GEAR_DROP`. O dono (24/11): sem linha de farm, sem
+  aumentar o lendário, e o jogador parado precisa ganhar item para ter ouro e pó e ir ao ferreiro.
+- **A medida:** em 23/11 o ouro e o pó sobravam (estoque de 512 mil de ouro e 16 mil de pó), então o efeito esperado é
+  pequeno; o ajuste conserta a diferença entre os dois desmanches. A conferência é o fluxo por origem
+  (`scripts/bichinho_fluxo.py --res moedas --conta 1`, as linhas `desmanche:muro` e `desmanche:chefao`).

@@ -4558,6 +4558,33 @@ def test_the_flow_says_where_each_item_came_from_and_where_it_went(settings, peo
     assert coins["desmanche:chefao"][0] > 0 and coins["desmanche:muro"][0] > 0 and "desmanche" not in coins
 
 
+def test_a_full_chest_scraps_by_itself_and_pays_coins_and_dust_like_the_manual_scrap(settings, people, monkeypatch):
+    """O baú cheio (24/11/2026, a sugestão #19): o desmanche automático paga as moedas e o pó, como o manual. O comum ou
+    incomum novo é desmontado na hora; o raro ou melhor desmonta o pior comum fora de uso e entra. Sem o estado, só o pó."""
+    con, boss, friend, _ = people
+    pet.hatch(con, boss.id, None, "Gota", now=T0)
+    monkeypatch.setattr(petgear, "CHEST", 3)
+    with con:
+        con.execute("DELETE FROM pet_gear WHERE user_id = ?", (boss.id,))
+        for n in range(3):
+            petgear.add(con, boss.id, petgear.make(random.Random(n), 40) | {"rarity": "comum"}, "teste", T0)
+        assert petgear.chest(con, boss.id) == 3
+        state = {"coins": 0}
+        common = petgear.make(random.Random(9), 900) | {"rarity": "comum"}
+        assert petgear.add(con, boss.id, common, "defesa:vulcao:30:muro", T0, state) is None  # não entrou: virou moedas e pó
+        assert state["coins"] == petgear.scrap_value(common) > 0
+        assert len(petgear.items(con, boss.id)) == 3
+        po = petgear.mats(con, boss.id).get("po", 0)
+        rare = petgear.make(random.Random(8), 900) | {"rarity": "raro"}
+        spare_value = min(petgear.scrap_value(i) for i in petgear.items(con, boss.id))
+        assert petgear.add(con, boss.id, rare, "defesa:vulcao:30:chefao", T0, state)  # entrou, no lugar do pior comum
+        assert state["coins"] == petgear.scrap_value(common) + spare_value and petgear.mats(con, boss.id)["po"] > po
+        before = petgear.mats(con, boss.id)["po"]
+        assert petgear.add(con, boss.id, common, "defesa:vulcao:30:muro", T0) is None  # sem estado, só o pó
+        assert petgear.mats(con, boss.id)["po"] == before + petgear.scrap_po(common) and state["coins"] == petgear.scrap_value(common) + spare_value
+    assert _flow(con, boss.id, "moedas")["desmanche:muro"][0] == petgear.scrap_value(common)
+
+
 def test_the_economy_logs_what_comes_in_and_goes_out(settings, people):
     """Os três ponteiros (23/11/2026): cada moeda, pó e cristal que entra ou sai fica somado por dia, conta e origem."""
     con, boss, friend, _ = people

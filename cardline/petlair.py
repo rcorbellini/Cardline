@@ -231,10 +231,10 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
         worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
         item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
-        if petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now):
+        if petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
         else:
-            got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
+            got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
         if rng.random() < pz["stone"]:
@@ -356,10 +356,10 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     item.pop("effect", None)
     item["rarity"] = "lendario"
     item = petgear.uniquify(item)
-    if petgear.add(con, user_id, item, "rainha", now):
+    if petgear.add(con, user_id, item, "rainha", now, state):
         got.append(f"{petgear.name(item)} (lendário)")
     else:
-        got.append(f"{petgear.scrap_po(item)} de pó (o baú estava cheio)")
+        got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
     if rng.random() < QUEEN_RELIC:
         got.append(queen_relic(con, user_id, rng, now))
     petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)

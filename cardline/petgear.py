@@ -731,18 +731,28 @@ def gone(con: sqlite3.Connection, user_id: int, source: str | None, why: str) ->
     flow(con, user_id, "itens", -1, f"{why}:{origin(source)}")
 
 
-def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float) -> int | None:
-    """Põe um item no baú. Cheio, o baú desmonta o pior comum ou incomum que não está em uso para abrir lugar; sem
-    nenhum assim, o item novo não entra (devolve None)."""
+def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float, state: dict | None = None) -> int | None:
+    """Põe um item no baú. Cheio, o desmanche é automático e paga o mesmo que o manual (as moedas e o pó; as moedas vão
+    para o `state` do bichinho, e sem ele só o pó): o item novo comum ou incomum é desmontado na hora (o baú não mexe), e
+    o raro ou melhor desmonta o pior comum ou incomum que não está em uso para abrir lugar. Sem nenhum assim, o item novo é
+    desmontado. Devolve None quando o item novo não entrou."""
     flow(con, user_id, "itens", 1, origin(source))
+
+    def scrap(src: str | None, thing) -> None:
+        coins = scrap_value(thing) if state is not None else 0
+        scrapped(con, user_id, src, coins, scrap_po(thing))
+        if state is not None:
+            state["coins"] += coins
+
     count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
-    if count >= chest(con, user_id):  # cheio: o pior comum ou incomum fora de uso vira pó; sem nenhum assim, o item novo vira pó (nada some à toa)
-        spare = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
-                            " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
+    if count >= chest(con, user_id):
+        spare = None if item["rarity"] in ("comum", "incomum") else con.execute(
+            "SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
+            " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
         if spare is None:
-            scrapped(con, user_id, source, 0, scrap_po(item))
+            scrap(source, item)
             return None
-        scrapped(con, user_id, spare["source"], 0, scrap_po(spare))
+        scrap(spare["source"], spare)
         con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

@@ -1593,10 +1593,10 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                             petgear.favored(home))
         if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
             petgear.pity(con, row["user_id"], item)
-        item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}:{'chefao' if boss else 'subida'}", at)
+        item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}:{'chefao' if boss else 'subida'}", at, state)
         if item_id is None and item["rarity"] not in ("comum", "incomum"):  # o baú cheio: o item virou pó (avisa, não some à toa)
             pet._event(con, row, "gear", f"O baú estava cheio: {petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}) virou "
-                                         f"{petgear.scrap_po(item)} de pó de forja. Desmonte o que não usa para abrir lugar.", at)
+                                         f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó de forja. Desmonte o que não usa para abrir lugar.", at)
         if item_id:
             away["gear"].append(item_id)
             if item["rarity"] in ("epico", "lendario"):
@@ -1647,7 +1647,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
             item = petgear.make(rng, worth, 0, home if rng.random() < .5 else None, top, petgear.favored(home))
             if top:
                 petgear.pity(con, row["user_id"], item)
-            if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}:muro", at)):
+            if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}:muro", at, state)):
                 _away(d)["gear"].append(item_id)
         paid = True
     return paid
