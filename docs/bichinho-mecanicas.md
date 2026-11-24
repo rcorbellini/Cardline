@@ -227,6 +227,7 @@ Para não repetir:
 | O saque no muro (a sugestão #17): quem está parado no muro, se o muro caiu num chefão, o teto e o nível do saque; o dia no muro (itens, épicos, pó e experiência) hoje, com o chefão que volta e subindo | `uv run python scripts/bichinho_saque.py [--volta 8]` |
 | O covil chamado (a sugestão #14): o dano de cada bichinho por rodada no chefão, a beira (o grau mais alto que ele derruba sozinho dentro da hora) e as rodadas nela; com `--calibrar`, o muro e a razão que dá o `petlair.SIEGE_K` (`scripts/bichinho_chefoes.py`, da luta de 90 s, saiu junto com ela) | `uv run python scripts/bichinho_covil.py [--lugar pico] [--calibrar]` |
 | O crítico e os tetos de cada build (o pedido do dono de 23/11): o crítico bruto de quem joga e os tetos em que encosta, a curva por faixas (`soft`), o triângulo em cada regra (o crítico do golpe, o do poder, a guarda e os espinhos, o piso do poder, o quanto o poder passa pelo tanque), os ativos de verdade um contra o outro, o muro e o covil | `uv run python scripts/bichinho_critico.py uso curva arena reais muro [--regras teto,dono,dono+arc_10]` |
+| A parte de cada conta no chefão de evento (a sugestão #13): a parte que cada uma grava hoje (a do time) contra a que saiu do posto dela (o golpe, o poder e a fatia do combo pelo `splash`), e quantas vezes o chefão sente o time | `uv run python scripts/bichinho_combo_parte.py [--lugar vulcao] [--nivel-min 1]` |
 | O momento de cada chefão: o quanto ele tira do dano do time, sem a resposta e com ela (o elemento, o tanque, o grupo); `--antes`, sem os momentos | `uv run python scripts/bichinho_chefao_luta.py [--antes]` |
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
@@ -307,6 +308,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   sem cair por chefão, e se alguma resposta ninguém tem (a régua: `scripts/bichinho_chefao_luta.py`).
 - **O covil tinha o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): a luta de
   90 s no meio saiu no mesmo dia. O covil chama o chefão de evento, que bate de longe e cai nas rodadas da defesa.
+- **A parte no chefão é a do time** (24/11/2026, a sugestão #13, `docs/bichinho-sugestoes/13-combo-parte.md`): cada conta
+  grava no chefão de evento o dano do time inteiro (o dela e o de até três vizinhos), então as partes saem iguais (50% / 50%
+  contra 97% / 3% de verdade) e o chefão sente o time uma vez por conta (2,9× com três). A proposta, a parte de cada um
+  sem mexer na vida, espera o dono.
 
 ## 10. Como este mapa se mantém
 
