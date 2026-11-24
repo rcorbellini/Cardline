@@ -1617,7 +1617,7 @@ def _travelers_view(con: sqlite3.Connection, user_id: int, now: float) -> list[d
         worn = petgear.worn(con, r["id"])
         lengths = {k: trip_length(r, st, k) for k in TRIPS}
         guard = {k: guard_rooms(r, st, k, now, worn) for k in TRIP_GUARD}
-        out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.job_text(r["element"]),
+        out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.resident_job(con, user_id, r, st),
                     "gear": len(worn), "passes": {k: guard_passes(k, lengths[k][0], n) for k, n in guard.items()},
                     "stars": MON_RARITIES[st.get("rarity", "comum")]["stars"],
                     "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()},
@@ -2807,7 +2807,7 @@ def _residents_scene(con: sqlite3.Connection, user_id: int, now: float) -> list[
         if st.get("trip"):  # longe, na expedição: não está em casa
             continue
         card = _card(con, r, st, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry"))
-        out.append({k: card[k] for k in ("id", "name", "element", "sprite", "habits")} | {"job": petranch.job_text(r["element"])})
+        out.append({k: card[k] for k in ("id", "name", "element", "sprite", "habits")} | {"job": petranch.resident_job(con, user_id, r, st)})
     return out
 
 

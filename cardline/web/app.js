@@ -14266,7 +14266,7 @@ function petTripBagHtml(ex) {  // a trouxinha: o que ele achou até agora (o mes
   return chips.length ? `<div class="petlairaffs pettripbag" role="list" aria-label="Na trouxinha">${chips.join('')}</div>` : '<p class="kvnote petcommon">Nada ainda: o que ele achar entra aqui.</p>';
 }
 function petTripJob(ex, r) {  // o que ele deixa de fazer: o ofício para enquanto ele viaja
-  const [job, what] = (r?.job || '').split(': ');
+  const [job, what] = (r?.job || '').split(' (')[0].split(': ');  // sem a base entre parênteses
   return job && what ? `Enquanto ${ex.pet.name} viaja, ${/^(Garimpo|Faz-tudo)/.test(job) ? 'o' : 'a'} ${job} dele para (${what}).` : `Enquanto ${ex.pet.name} viaja, o ofício dele para.`;
 }
 function petTripUnderHtml(d, ex) {  // embaixo da sala: quem foi (e a volta para o seu), a frase da sala, os gomos, a trouxinha, a volta e o ofício que parou
@@ -14345,7 +14345,7 @@ function petTripCardHtml(p, t) {  // o destino da expedição no mapa
   const opts = list.map(x => {
     const r = petTripResident(p, x.id), why = x.why?.[t.key];
     return `<button type="button" class="petopt pettripwho" data-pet-tripwho="${x.id}" aria-pressed="${x.id === who.id}">${r ? petImg(r.sprite) : ''}<span class="petoptname"><b>${esc(x.name)}${x.stars > 1 ? ` <span class="pettripstars">${PET_STARS(x.stars)}</span>` : ''}</b>
-      <small>${esc(x.job.split(',')[0])}</small>${why ? `<small>${esc(PET_TRIP_WHY[why] || '')}</small>` : ''}${petTripGuardSay(t, x) ? `<small>${esc(petTripGuardSay(t, x))}</small>` : ''}</span>
+      <small>${esc(x.job.split(/, às vezes| \(/)[0])}</small>${why ? `<small>${esc(PET_TRIP_WHY[why] || '')}</small>` : ''}${petTripGuardSay(t, x) ? `<small>${esc(petTripGuardSay(t, x))}</small>` : ''}</span>
       <span class="petoptside"><b class="num">${petTripHours(x.hours[t.key])}</b>${x.id === who.id ? petIcon('feito') : ''}</span></button>`;
   }).join('');
   return `<div class="petmapcard">${head}${gives}<div class="pettriphead"><b>Quem vai</b><small>${esc(`${p.name} fica`)}</small></div><div class="petmenu pettripwholist" role="group" aria-label="Quem vai">${opts}</div>

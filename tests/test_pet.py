@@ -4017,6 +4017,13 @@ def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(setti
     assert state_of(con, forja)["xp"] == pet.xp_for(30)
     # o item do elemento faz o morador dele render mais
     assert petranch.effects([["braseiro", 1]], None)["res"]["el"]["brasa"] == 1.5
+    # o texto do ofício diz o que ele rende de verdade: a raridade e os itens da máquina entram (24/11/2026, o dono)
+    fx = petranch.effects([["braseiro", 1], ["cama", 3]], None)["res"]
+    assert petranch.job_rate("brasa", "raro", fx) == pytest.approx(6 * 1.5 * 1.2 * 1.5)
+    assert petranch.job_text("brasa", petranch.job_rate("brasa", "raro", fx)).startswith("Forja: 16 de pó de forja por dia (6 na base")
+    assert petranch.job_text("brasa", 6.0) == petranch.job_text("brasa") == "Forja: 6 de pó de forja por dia"
+    assert "Os moradores trabalham 20% mais depressa." in petranch.summary([["braseiro", 1], ["cama", 3]], None)
+    assert "A Forja (os moradores de Brasa) rende 50% a mais." in petranch.summary([["braseiro", 1], ["cama", 3]], None)
     # tirar do rancho: volta a só esperar
     pet.act(con, boss.id, "morador", f"tirar:{forja}", now=T0 + 10 * DAY)
     assert [r["id"] for r in petranch.residents(con, boss.id)] == [pesca]
