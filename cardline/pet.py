@@ -3712,6 +3712,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.chest(con, user_id),
             "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
+            "berrante": {"price": petshop.berrante_price(state, _day(now)), "left": petshop.BERRANTE_DAY - today["n"].get("berrante", 0),
+                         "day": petshop.BERRANTE_DAY, "prices": list(petshop.BERRANTE_PRICES), "have": petgear.mats(con, user_id).get("berrante", 0)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
                            "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
                            "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
@@ -3832,6 +3834,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state)
         _smith_buy(con, row, state, arg, now, out)
+    elif action == "berrante":  # o Berrante do ferreiro (a sugestão #18): chama os amigos de laço no chefão do evento
+        _at_market(row, state)
+        cost = petshop.berrante(con, row, state, now)
+        out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do evento.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state)
         item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])

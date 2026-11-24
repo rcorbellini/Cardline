@@ -12265,6 +12265,12 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       ${n && here ? `<button type="button" class="btn ghost small" data-invest="${st.key}"${n.to > lv.cap || m.coins < n.coins ? ' disabled' : ''}>Investir no nível ${nint(n.to)}</button>` : ''}
       <details class="petmore"><summary>O que cada nível abre</summary><ul class="petfoodtext">${lv.unlocks.map(u => `<li${u.level <= lv.level ? '' : ' class="muted"'}><b>Nível ${nint(u.level)}:</b> ${esc(u.text)}</li>`).join('')}</ul></details></div>`;
   };
+  const horn = here => {  // o Berrante (a sugestão #18): de todo mundo, no ferreiro de qualquer nível; dois por dia, sem teto de guardados
+    const b = m?.berrante;
+    if (!b) return '';
+    return `${kvHead('Berrante')}<p class="kvnote">Chama os bichinhos dos amigos de laço (parceiros ou mais) para o chefão do evento, até o chefão cair ou ir embora. Você vê quem vem antes de gastar. ${b.left ? `Hoje saem ${plural(b.left, 'berrante', 'berrantes')}` : 'Os de hoje acabaram'} (${b.prices.map(nint).join(' e ')} moedas). Você tem ${nint(b.have)}.</p>
+      <button type="button" class="btn ghost small" data-horn${here && b.price && m.coins >= b.price ? '' : ' disabled'}>${b.price ? `Comprar por ${plural(b.price, 'moeda', 'moedas')}` : 'Amanhã tem mais'}</button>`;
+  };
   const smithMore = here => {  // o ferreiro de nível alto: a encomenda, a pedra e a aposta
     const lv = m?.shops?.ferreiro?.level || 1, x = m?.smith_more;
     if (!x || lv < 3) return '';
@@ -12295,7 +12301,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
         <small>${petSpans([`poder ${nint(g.rating ?? 0)} na defesa`, ...(g.match ? ['a pedra combina com o elemento'] : [])])}</small>${petGearEffect(g)}</span>
         ${g.sold ? '<small class="muted">vendido</small>' : here ? price(g.price, `data-smith="${i}"${m.coins < g.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(g.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>
       <p class="kvnote">O estoque muda todo dia e acompanha o nível dele. O que você compra vai para o baú (${nint(m.chest)} de ${nint(m.cap)}). O lendário não se vende: só se acha, ou sai da aposta.</p>
-      ${smithMore(here)}${level(st, here)}`;
+      ${horn(here)}${smithMore(here)}${level(st, here)}`;
     if (!looks) return '<p class="kvnote">Carregando…</p>';
     const chests = `${kvHead('Baú maior')}<p class="kvnote">O baú guarda ${plural(m.cap, 'item', 'itens')} (${nint(m.chest)} ocupados). O maior é uma compra só, para a conta toda.</p>
       <ul class="petshoplist">${m.chests.map(c => `<li><span class="petoptname"><b>Baú de ${nint(c.size)} lugares</b><small>${c.owned ? 'é seu' : c.open ? 'uma vez por conta' : `abre no nível ${nint(c.level)} do ateliê`}</small></span>
@@ -12336,9 +12342,9 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (tab) { PET.stall = tab.dataset.stall; error = ''; draw(); if (PET.stall === 'atelie' && !looks) load(); return; }
     if (ev.target.closest('[data-go]')) { $('#dlg').close(); petAct('ir', 'feira'); return; }
     const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), smith = ev.target.closest('[data-smith]');
-    const invest = ev.target.closest('[data-invest]'), order = ev.target.closest('[data-order]'), stone = ev.target.closest('[data-stone]'), gamble = ev.target.closest('[data-gamble]');
+    const invest = ev.target.closest('[data-invest]'), order = ev.target.closest('[data-order]'), stone = ev.target.closest('[data-stone]'), gamble = ev.target.closest('[data-gamble]'), horn = ev.target.closest('[data-horn]');
     const sold = ev.target.closest('[data-sell]'), chest = ev.target.closest('[data-chest]');
-    const btn = buy || look || smith || invest || order || stone || gamble || sold || chest;
+    const btn = buy || look || smith || invest || order || stone || gamble || horn || sold || chest;
     if (!btn || btn.disabled || busy) return;
     let req = null;
     if (invest) {
@@ -12347,6 +12353,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       req = { action: 'investir', arg: invest.dataset.invest };
     } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}` };
     else if (stone) req = { action: 'pedra_ferreiro', arg: null };
+    else if (horn) req = { action: 'berrante', arg: null };
     else if (chest) {
       const c = m.chests.find(k => k.size === +chest.dataset.chest);
       if (!await ask(`Comprar o baú de ${c.size} lugares?`, { text: `Custa ${plural(c.price, 'moeda', 'moedas')}. É uma compra só, para a conta toda.`, ok: 'Comprar' })) return;

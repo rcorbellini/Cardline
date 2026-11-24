@@ -240,7 +240,8 @@ PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó
 # desmontar rendia pó (o dono: "refinar um item faz valer mais a pena que vender sem refinar")
 REFINE_REFUND = .5
 PO_COST = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 15}  # o pó que cada + pede (vezes o + de destino)
-MATS = {"po": "pó de forja", "pedra": "pedra de proteção", "nectar": "néctar dourado", "cristal": "cristal de memória"}  # o que a conta guarda (o néctar e o cristal desde 17/11/2026)
+MATS = {"po": "pó de forja", "pedra": "pedra de proteção", "nectar": "néctar dourado", "cristal": "cristal de memória",
+        "berrante": "berrante"}  # o que a conta guarda (o néctar e o cristal desde 17/11/2026)
 MATCH = 1.15  # o item do mesmo elemento do bichinho
 CHEST = 60  # quantos itens cabem no baú (o ateliê vende o maior: `chest`, `petshop.CHESTS`)
 LEVEL_MAX = 9999

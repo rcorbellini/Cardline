@@ -10,6 +10,7 @@ do bichinho do amigo, com o equipamento dele, nos postos que sobram (`petdefense
     uv run python scripts/bichinho_chamar_amigos.py luta --lugar vulcao --laco-min 2 --max-amigos 2
     uv run python scripts/bichinho_chamar_amigos.py luta --moradores   # os moradores do rancho da conta no lugar dos amigos
     uv run python scripts/bichinho_chamar_amigos.py premio           # os prêmios de chefão por dia, hoje e com os chamados
+    uv run python scripts/bichinho_chamar_amigos.py preco            # o Berrante: o preço contra a renda de cada conta e o ralo no dia
 
 A luta é a fase 1, sem as mecânicas da semana, de uma rodada de 100 s (`petdefense.LEVEL_TIME`). A vida do chefão é a de um
 chefão novo hoje: `BOSS_ROUNDS` vezes o maior `peak` dos últimos 8 chefões. Abre o banco só para ler (`mode=ro`). Os bichinhos
@@ -24,12 +25,13 @@ import json
 import sqlite3
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petdefense, petgear  # noqa: E402
+from cardline import pet, petdefense, petgear, petshop  # noqa: E402
 
 STAY_ROUNDS = int(petdefense.BOSS_STAY // petdefense.LEVEL_TIME)  # as rodadas de uma estada inteira (108)
 CALL_ROUNDS = 54  # as de uma hora e meia de chamado (a proposta: metade da estada; com 36, a de uma hora, só um time cai)
@@ -208,17 +210,44 @@ def premio(a: argparse.Namespace) -> None:
               f"({(paid / days + extra) / max(paid / days, 1e-9):.1f}x o de hoje, se todos chamarem todo dia)")
 
 
+def preco(a: argparse.Namespace) -> None:
+    """O Berrante (`petshop.BERRANTE_PRICES`): as moedas de cada conta, o que entra por dia (a tabela `pet_flow`), quantos dias
+    de renda custa o primeiro e o segundo do dia, e o ralo no pior dia (todas as contas com laço comprando os dois) contra
+    o que já sai de moedas por dia. As contas aparecem pelo número."""
+    con = connect(a.banco)
+    first, second = petshop.BERRANTE_PRICES
+    since = (date.today() - timedelta(days=a.dias)).isoformat()
+    coins: dict[int, int] = defaultdict(int)
+    for r in con.execute(f"SELECT user_id, state FROM pets WHERE {pet.LIVE}"):
+        coins[r["user_id"]] += int(json.loads(r["state"]).get("coins") or 0)
+    for r in con.execute("SELECT user_id, coins FROM pet_purse"):
+        coins[r["user_id"]] += r["coins"]
+    gain = {r[0]: r[1] / a.dias for r in con.execute("SELECT user_id, SUM(gain) FROM pet_flow WHERE res = 'moedas' AND day >= ? GROUP BY user_id", (since,))}
+    spend = (con.execute("SELECT SUM(spend) FROM pet_flow WHERE res = 'moedas' AND src != 'berrante' AND day >= ?", (since,)).fetchone()[0] or 0) / a.dias
+    print(f"o berrante: {first} moedas o primeiro do dia e {second} o segundo (dois por dia por conta); renda dos últimos {a.dias} dias\n")
+    print(f"{'conta':>6} {'moedas hoje':>12} {'entra por dia':>14} {'1o: dias de renda':>18} {'2o: dias de renda':>18}")
+    for uid in sorted(coins, key=lambda u: -coins[u]):
+        per = gain.get(uid, 0.0)
+        d = lambda price: ("não compra" if coins[uid] < price else f"{price / per:.1f}") if per else "sem renda"  # noqa: E731
+        print(f"{uid:>6} {coins[uid]:>12,} {per:>14,.0f} {d(first):>18} {d(second):>18}".replace(",", "."))
+    live = sum(1 for u in coins if gain.get(u))  # só as contas que jogam (com renda no período)
+    worst = live * (first + second)
+    print(f"\nno pior dia ({live} contas que jogam comprando os dois) saem {worst:,} moedas contra {spend:,.0f} que saem por dia hoje: "
+          f"{worst / max(spend, 1):.0%} a mais".replace(",", "."))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("uso", "luta", "premio"))
+    ap.add_argument("cmd", choices=("uso", "luta", "premio", "preco"))
     ap.add_argument("--banco", default="data/cardline.db")
+    ap.add_argument("--dias", type=int, default=2, help="os dias de registro do fluxo que contam na renda e no ralo")
     ap.add_argument("--lugar", default="bosque")
     ap.add_argument("--nivel-min", type=int, default=10)
     ap.add_argument("--laco-min", type=int, default=1, help="o laço mínimo do amigo que vem (1 Conhecidos, 2 Parceiros, 3 Inseparáveis)")
     ap.add_argument("--moradores", action="store_true", help="no lugar dos amigos do laço, os moradores do rancho da própria conta")
     ap.add_argument("--max-amigos", type=int, default=petdefense.HELPERS)
     a = ap.parse_args()
-    {"uso": uso, "luta": luta, "premio": premio}[a.cmd](a)
+    {"uso": uso, "luta": luta, "premio": premio, "preco": preco}[a.cmd](a)
 
 
 if __name__ == "__main__":
