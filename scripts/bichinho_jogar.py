@@ -315,6 +315,7 @@ def text(p: dict) -> str:
         f"Comida {bars.get('food')} · alegria {bars.get('joy')} · energia {bars.get('energy')} · saúde {bars.get('health')} "
         f"({(b['saude'] or {}).get('label')}) · vínculo {b['vinculo']} · vontade {b['vontade']}",
         f"Humor: {b['humor']}",
+        f"Mente: {(b.get('mente') or {}).get('label')} ({'; '.join((b.get('mente') or {}).get('text') or [])})",
         "Recursos: " + " · ".join(f"{k} {v}" for k, v in p["recursos"].items() if v is not None),
         "Forças: " + " · ".join(f"{k} {v['value']}{'+' + str(v['bonus']) if v['bonus'] else ''}"
                                 f"{' (puxa)' if v['pull'] else ''}{' (segura)' if v['damp'] else ''} [{v['talent']}, prática {v['skill']}]"
