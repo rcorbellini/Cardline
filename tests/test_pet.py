@@ -2426,7 +2426,7 @@ def test_the_arena_is_everyone_against_everyone_in_real_time_until_one_is_left(s
     assert petarena.pacts(pair, 1)[0] != petarena.pacts(pair, 1)[1]
 
 
-def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_chooses():
+def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_chooses(monkeypatch):
     """A ligação: o que está no bichinho (talento, escolha única, item, o que a rede aprendeu) chega na luta."""
     base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
@@ -2443,7 +2443,8 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     assert "item:gemeo" in geared["talents"]
     # o doente bate mais fraco
     assert petarena.fighter(row, base | {"health": 20.0}, [], T0)["dmg"] < plain["dmg"]
-    # a rede escolhe o jeito: quem aprendeu a recuar foge e não bate; quem aprendeu a atacar vai para cima
+    # a rede escolhe o jeito: quem aprendeu a recuar foge e não bate até apanhar; aí revida (24/11/2026, o dono: "não pode
+    # ficar parado como saco de pancada"); quem aprendeu a atacar vai para cima
     shy = base | {"learned": {"rival>hesita": 1.2, "alerta>ataca": -1.2, "vantagem>ataca": -1.2, "frustrado>ataca": -1.2, "rival>defende": -1.2}}
     brave = base | {"learned": {"alerta>ataca": 1.2, "rival>hesita": -1.2}}
     duel = [petarena.fighter(row | {"id": 1, "seed": 7}, brave, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, shy, [], T0)]
@@ -2453,8 +2454,19 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
         mine = [s for s in rp["stances"] if s[1] == who]
         for a, b in zip(mine, mine[1:] + [[rp["time"], who, None]]):
             time_in[who][a[2]] += b[0] - a[0]
-    assert time_in[1]["hesita"] > time_in[1]["ataca"] and time_in[0]["ataca"] > time_in[0]["hesita"]
-    assert winners == [0]
+    assert rp["stances"][[s[1] for s in rp["stances"]].index(1)][2] == "hesita"  # o tímido começa fugindo
+    first_hit = min(s[0] for s in rp["shots"] if s[1] == 0 and s[2] == 1 and s[3] > 0)
+    assert any(s[1] == 1 and s[2] == "ataca" and first_hit < s[0] <= first_hit + petarena.DT * 2 for s in rp["stances"])  # e revida já
+    assert any(s[1] == 1 and s[2] == 0 and s[4] in (0, 1, 3) for s in rp["shots"])  # bate de volta
+    assert time_in[0]["ataca"] > time_in[0]["hesita"]
+    # a rede quieta (nenhum jeito disparou) não é medo: ele vai para a briga
+    class Quiet:
+        rates = dict.fromkeys(petbrain.POPS, 0.0)
+        def winner(self, group, floor=2.0): return None  # noqa: E301,E704
+        def level(self, pop, top=60.0): return 0.0  # noqa: E301,E704
+    monkeypatch.setattr(pet, "_brain", lambda *a, **k: Quiet())
+    _, rp = petarena.brawl([petarena.fighter(row | {"id": 1, "seed": 7}, base, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, base, [], T0)], [0, 1], T0, 1)
+    assert {s[2] for s in rp["stances"]} == {"ataca"} and {0, 1} <= {s[1] for s in rp["shots"] if s[4] in (0, 1)}
 
 
 def test_an_arena_fight_from_before_the_real_time_still_opens_turn_by_turn(settings, people):

@@ -14,7 +14,9 @@
   vantagem, a dor das feridas e o parceiro por perto. Avançar: chega perto e bate. Guardar: o escudo segura metade do
   golpe (o poder passa), ele cola no parceiro ou recua devagar, bate na metade do ritmo e junta garra; a guarda cansa.
   Cercar: fica na ponta do alcance e solta o poder um golpe antes. Recuar (a hesitação): foge do mais perto, não bate e
-  recupera o fôlego, juntando garra devagar. O humor que dispara mexe nas forças daquele trecho, como na defesa
+  recupera o fôlego, juntando garra devagar. Ninguém é saco de pancada (24/11/2026, o dono): a rede quieta não é medo,
+  ele vai para a briga; e quem recua, no primeiro golpe que leva, decide de novo na hora e revida por `STUNG` segundos.
+  O humor que dispara mexe nas forças daquele trecho, como na defesa
   (`petbrain.drive`): foco dá crítico, alerta dá ritmo, curioso dá alcance, frustrado bate mais forte e erra mais...
 - **As forças são as da defesa** (`petdefense.kit`): o equipamento soma nas forças, os talentos, as escolhas únicas e o
   efeito único dos itens mudam o golpe, o ritmo, o alcance, o crítico, o poder e o efeito do elemento, e as vidas a mais
@@ -48,6 +50,7 @@ DT = .2  # o passo da luta, em segundos
 TIME = 60.0  # o tempo máximo
 DECIDE = 1.6  # de quanto em quanto tempo a rede escolhe o jeito (um múltiplo do passo)
 BRAIN_MS = 100  # quanto a rede roda em cada escolha
+STUNG = 2 * DECIDE  # depois de levar um golpe de alguém, tanto tempo sem recuar: ele revida (24/11/2026, o dono: "não pode ficar parado como saco de pancada")
 STANCES = ("ataca", "defende", "especial", "hesita")  # avançar, guardar, cercar e recuar (os motores da luta, `petbrain.FIGHT`)
 # as forças na arena (medidas em `scripts/arena_balance.py`)
 HP0, HP_VIDA, HP_DEF = 150.0, 2.0, .5  # a vida: a base, a vida e a defesa
@@ -202,7 +205,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     for i, f in enumerate(fighters):
         x, y = f.get("spot") or spots[i % len(spots)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
-                 next=DT * i, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
+                 next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
     shots: list[list] = []
     powers: list[list] = []
     combos: list[list] = []
@@ -273,6 +276,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         dmg = max(1.0, dmg * (1 - g["guard"] * (POWER_GUARD if kind in (2, 5) else 1.0)))  # a Casca, a Guarda, a Égide: segura uma parte do dano (do poder, menos)
         g["hp"] = max(0.0, g["hp"] - dmg)
         g["pain"] += dmg / g["hp_max"]
+        if 0 <= i != j and side[i] != side[j]:  # apanhou de alguém: quem estava recuando decide de novo já no próximo passo
+            g["hit_at"] = t
+            if g["stance"] == "hesita":
+                g["next"] = min(g["next"], t + DT)
         if 0 <= i != j and kind != 9:
             f = fighters[i]
             if g["thorns"] and f["hp"] > 0 and kind in (0, 1, 6, 8):  # os Espinhos: devolve uma parte do golpe comum a quem bateu (o poder vem de longe)
@@ -477,6 +484,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         move = activity.winner(petbrain.FIGHT) or "hesita"
         me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
         me["mood"] = petbrain.drive(activity)["mods"]
+        if activity.winner(petbrain.FIGHT) is None:  # a rede quieta não é medo: na arena, quem não escolheu nada vai para a briga
+            move = "ataca"
+        if move == "hesita" and t - me["hit_at"] <= STUNG:  # pode fugir, mas apanhou agora há pouco: revida
+            move = "ataca"
         if move == "especial" and me["charge"] < every(me) // 2:  # ainda sem garra para cercar: avança
             move = "ataca"
         if move == "defende" and me["guards"] >= GUARD_TIRES:  # a guarda cansa: ninguém passa a luta atrás do escudo
