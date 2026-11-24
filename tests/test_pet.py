@@ -2982,6 +2982,35 @@ def test_each_place_has_its_weather_and_each_element_likes_some(settings, people
     assert fire["esconder"] > water["esconder"] and water["brincar"] > fire["brincar"]
 
 
+def test_each_account_records_only_the_part_its_own_pet_took_from_the_event_boss(settings, people, monkeypatch):
+    """A sugestão #13 da caixa (24/11/2026): a vida do chefão perde o dano do time, mas cada conta grava o que o bichinho
+    dela tirou (o golpe, o poder e a fatia dele em cada combo), e não o do time inteiro."""
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "praca"}
+    fire = petdefense.fighter({"id": 1, "user_id": 1, "name": "Fogo", "element": "brasa", "seed": 1}, state, None, T0, True, "praca")
+    bolt = dict(petdefense.fighter({"id": 2, "user_id": 2, "name": "Raio", "element": "raio", "seed": 2}, state, None, T0, False, "praca"),
+                owner=False, lives=0)
+    best = max((petdefense.simulate("praca", lv, [fire, bolt]) for lv in (20, 30, 40)), key=lambda r: r["combo_dmg"])
+    assert 0 < best["own"]["combo"] < best["combo_dmg"] and best["own"]["combos"] == sum(best["combos"].values())
+    assert best["own"]["solo"] <= best["solo_dmg"]
+    # a rodada contra o chefão: a vida perde o time; a conta grava só a parte dela
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 7, T0 + 60, own={"combo": 600.0, "by": {}, "solo": 0.0, "combos": 5})
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 700.0, 7, T0 + 120, own={"combo": 100.0, "by": {}, "solo": 0.0, "combos": 2})
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 7").fetchall())
+    assert hits[boss_user.id] == 600 and hits[third.id] == 100  # as partes, e não 700 e 700
+    assert petdefense.boss_life(con, fixed)["done"] == T0 + 120  # a vida perdeu o time duas vezes (1400 de 1000), como antes
+    # quem só segurou (parte zero) continua na lista de quem bateu e leva o prêmio fixo
+    with con:
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 50.0, 1, T0 + 130, own={"combo": 0.0, "by": {}, "solo": 0.0, "combos": 0})
+    assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (third.id,)).fetchone()[0] == 100
+
+
 def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people, monkeypatch):
     from cardline import petlook
     # o chefão: um lugar a cada seis horas, por três, o mesmo para todo mundo (nunca no rancho)

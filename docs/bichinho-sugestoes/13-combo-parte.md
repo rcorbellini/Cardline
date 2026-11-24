@@ -174,3 +174,15 @@ bichinho tirou, e o combo dividido pela força de quem soltou, sem deixar o chef
 
 **Conferir em 30/11** (se feita): as partes nos chefões de duas e três contas (`scripts/bichinho_combo_parte.py` e o
 `pet_boss_hits`) e se algum tanque ficou só com o fixo.
+
+## 12. A entrega (24/11/2026)
+
+O dono mandou fazer antes do chamado de amigos (#18), pela opção A. `simulate` devolve `own` (o golpe e o poder do posto 0 e a
+fatia dele em cada combo, `splash` de quem soltou sobre o total do combo, com a fraqueza e o momento do chefão); o `advance`
+guarda no `siege`; o `_boss_hit` tira da vida o dano do time (e guarda o `peak` do time, então a vida do próximo chefão não
+muda) e grava na conta só a parte do bichinho dela. Quem só segurou (parte zero) continua na lista e leva o prêmio fixo.
+A rodada guardada antes da troca não tem `own`: grava o time uma vez. Teste:
+`test_each_account_records_only_the_part_its_own_pet_took_from_the_event_boss`.
+
+**Conferir em 01/12:** as partes nos chefões de duas e três contas (`scripts/bichinho_combo_parte.py` e o `pet_boss_hits`),
+e se algum tanque ficou só com o fixo.

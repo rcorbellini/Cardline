@@ -495,6 +495,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     burst = [0.0]  # a soma dos estouros dos combos (o que o chefão de evento sente)
     solo = [0.0]  # o que os golpes e os poderes tiraram do chefão de evento (sente só `SOLO_K` disso)
     burst_by: Counter = Counter()  # o estouro de cada par de elementos (o chefão de evento tem fraqueza)
+    # a parte do dono (o posto 0) no chefão de evento: o que saiu dos golpes e dos poderes dele e a fatia dele em cada combo,
+    # pelo estouro (`splash`) de quem soltou (sugestão #13 da caixa: cada conta grava o que o bichinho dela tirou)
+    solo_own, burst_own, burst_own_by, combos_own = [0.0], [0.0], Counter(), [0]
     first: dict[str, list[int]] = {}
     stun, blind = [0.0] * len(posts), [0.0] * len(posts)  # até quando cada posto fica sem bater e quando erra metade
     boss_log: list[list] = []
@@ -771,6 +774,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if mo is not None and 0 <= i < len(posts):  # o momento dele: a casca, a janela
                 dmg *= mo_k("hit" if kind in (0, 1) else "power", [posts[i][1]["element"]])
             solo[0] += dmg
+            if i == 0:
+                solo_own[0] += dmg
         if record:
             shots.append([round(t, 1), i, m["id"], round(dmg, 1), kind] + ([blocked] if blocked is not None else []))
         if m.get("skill") == "divide" and m["hp"] > 0:  # a Gosmatriz se divide com dois terços e com um terço da vida
@@ -872,6 +877,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             boom *= mo_k("combo", els)
         burst[0] += boom
         burst_by[c["key"]] += boom
+        if 0 in group and total > 0:  # a fatia do dono neste combo
+            mine = boom * posts[0][1]["splash"] / total
+            burst_own[0] += mine
+            burst_own_by[c["key"]] += mine
+            combos_own[0] += 1
         first.setdefault(c["key"], [posts[j][1]["pet"] for j in group])
         if record:
             combos.append([round(t, 1), group, -1.0 if target.get("event") else round(target["x"], 1), c["key"], hops, tie, round(boom)])
@@ -1059,7 +1069,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
-           "solo_dmg": round(solo[0], 1), "moments": moments, "siege": siege, "fort": fort, "survival": surv,
+           "solo_dmg": round(solo[0], 1),
+           "own": {"solo": round(solo_own[0], 1), "combo": round(burst_own[0], 1), "by": {k: round(v, 1) for k, v in burst_own_by.items()}, "combos": combos_own[0]},
+           "moments": moments, "siege": siege, "fort": fort, "survival": surv,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
@@ -1263,24 +1275,36 @@ def affix_k(aff: dict, by: dict | None, solo: float, element: str | None = None)
 
 
 def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float, combos: int, at: float, by: dict | None = None,
-              solo: float = 0.0) -> None:
+              solo: float = 0.0, own: dict | None = None) -> None:
     """Uma rodada no chefão do lugar, se ele estava lá nessa hora: os combos e, com o redutor `SOLO_K`, os golpes e os
     poderes (`solo`) tiram a vida (que é de todo mundo) e contam para a conta. Com `by` (o estouro de cada par de
-    elementos), a fraqueza dele pesa. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois."""
+    elementos), a fraqueza dele pesa. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois.
+
+    A vida do chefão perde o dano do time (`dmg`, `by`, `solo`); a conta grava só a parte do bichinho dela (`own`: o `solo`, o
+    `combo`, o `by` e os `combos` dele, o que a rodada guardou em `simulate`). Sem `own` (a rodada guardada antes da #13), a
+    conta grava o do time, como antes."""
     boss = present(con, place, at)
     if boss is None:
         return
     stage = phase(boss_life(con, boss))
     aff = _week(at)
-    by, solo = affix_k(aff, by, solo)
-    if by and boss.get("immune"):  # a Rainha das Doze: o combo com o elemento da forma de agora não pega
-        by = {key: (0.0 if boss["immune"] in key.split("+") else v) for key, v in by.items()}
-    if by:
-        dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
-    elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
-        dmg *= .75
-    dmg += solo * SOLO_K * (1.25 if stage == 3 else 1.0)
-    if dmg <= 0:
+
+    def felt(dmg: float, by: dict | None, solo: float) -> float:
+        """O quanto o chefão sente: o estouro de cada par pela fraqueza, o golpe e o poder pelo `SOLO_K`."""
+        by, solo = affix_k(aff, by, solo)
+        if by and boss.get("immune"):  # a Rainha das Doze: o combo com o elemento da forma de agora não pega
+            by = {key: (0.0 if boss["immune"] in key.split("+") else v) for key, v in by.items()}
+        if by:
+            dmg = sum(v * weakness(boss.get("element"), key, stage) for key, v in by.items())
+        elif "curandeiro" in aff["keys"]:  # sem o estouro de cada par, o combo inteiro sente a cura
+            dmg *= .75
+        return dmg + solo * SOLO_K * (1.25 if stage == 3 else 1.0)
+
+    team = dmg = felt(dmg, by, solo)
+    if own is not None:
+        dmg = felt(own["combo"], own["by"] or None, own["solo"])
+        combos = own["combos"]
+    if team <= 0:
         return
     called = boss.get("owner") is not None
     if not called and con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone() is None:
@@ -1290,7 +1314,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
                     (boss["slot"], place, hp, hp, _iso(boss["start"]), _iso(boss["end"])))
     if not called:  # o chamado tem a vida pelo grau: o dano nele não mexe na vida do próximo de evento
-        con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (dmg, boss["slot"]))
+        con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (team, boss["slot"]))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
     if done is not None and at >= done:
         return
@@ -1298,7 +1322,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
                 " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
                 (boss["slot"], row["user_id"], row["id"], dmg, combos))
     if done is None:
-        con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (dmg, boss["slot"]))
+        con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (team, boss["slot"]))
         if boss.get("queen"):  # a Rainha das Doze: perdeu um terço, entra na fase seguinte (outra forma, a imunidade de novo)
             n = phase(boss_life(con, boss))
             if n > boss["queen_phase"]:
@@ -1533,11 +1557,13 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                     res = simulate(place, d["level"], siege_team, event=ev, siege=True)
                     _combos(con, row, state, siege_team, res, place, at)
                     st["siege"] = {"sig": sig_r, "combo": res["combo_dmg"], "combos": sum(res["combos"].values()), "by": res["combo_by"],
-                                   "solo": res["solo_dmg"]}
+                                   "solo": res["solo_dmg"], "own": res["own"]}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],
                                    "solo": round(res["solo_dmg"])}] + st.get("log", []))[:LOG]
                 sg, k = st["siege"], T / LEVEL_TIME  # a rodada mais curta não tira mais vida do chefão por hora
-                _boss_hit(con, row, place, sg["combo"] * k, sg["combos"], at, {a: v * k for a, v in sg["by"].items()} if sg["by"] else sg["by"], sg["solo"] * k)
+                mine = sg.get("own")  # a parte do bichinho dela (a rodada guardada antes da #13 não tem: grava o time, uma vez)
+                _boss_hit(con, row, place, sg["combo"] * k, sg["combos"], at, {a: v * k for a, v in sg["by"].items()} if sg["by"] else sg["by"], sg["solo"] * k,
+                          own={"combo": mine["combo"] * k, "by": {a: v * k for a, v in mine["by"].items()}, "solo": mine["solo"] * k, "combos": mine["combos"]} if mine else None)
                 changed = True
                 continue
             if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
