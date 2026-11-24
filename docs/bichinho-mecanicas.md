@@ -215,6 +215,7 @@ Para não repetir:
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
+| O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20) | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao]` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os três ponteiros da economia** (moedas, pó e cristal, desde 23/11/2026): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res po] [--contas] [--diario]` |
