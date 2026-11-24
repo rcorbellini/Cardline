@@ -2231,7 +2231,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "vulcao", 0.0, 2, T0 + 60, {"mare+raio": 100.0, "brasa+brasa": 100.0})
     assert petdefense.boss_life(con, fixed)["hp"] == 1000 - 150 - 50
-    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1, "element": "brasa", "fury": False} and petdefense.event_for(con, "praia", T0 + 60) is None
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
 
@@ -2248,6 +2248,52 @@ def test_each_boss_name_takes_its_own_article(settings, people, monkeypatch):
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["label"], seen["art"], seen["element"], seen["weak"]) == ("Gosmatriz", "a", None, [])
+
+
+def test_each_place_boss_has_its_own_moment_and_the_right_answer_gets_through_it():
+    """O momento de cada chefão do lugar (o pedido do dono, 23/11/2026): de tempos em tempos ele faz a coisa dele, e a
+    resposta certa (o tanque, o elemento, o grupo, o golpe, o arcano) passa; sem ela, o time bate bem menos."""
+    state = pet._fresh(dict.fromkeys(pet.STATS, 400), T0, 1)  # forte o bastante para o combo sair de três em três segundos
+
+    def team(place: str, *els: str) -> list[dict]:
+        return [petdefense.fighter({"id": i, "user_id": i, "name": "X", "element": el, "seed": i}, state | {"place": place}, None, T0, i == 1, place)
+                for i, el in enumerate(els, 1)]
+
+    def fight(place: str, posts: list[dict], moment: bool = True) -> dict:
+        spec = petdefense.BOSSES[place]
+        ev = {"skill": spec["skill"], "key": spec["key"] if moment else None, "phase": 1, "element": spec.get("element")}
+        return petdefense.simulate(place, 30, posts, record=True, event=ev, siege=True)
+
+    felt = lambda r: r["combo_dmg"] + r["solo_dmg"] * petdefense.SOLO_K  # noqa: E731
+    # todo chefão do lugar tem um momento, com a resposta e o texto para a página
+    assert {b["key"] for b in petdefense.BOSSES.values()} == set(petdefense.MOMENTS)
+    assert all(m["answer"] in petdefense.ANSWERS and m["text"] for m in petdefense.MOMENTS.values())
+    # a casca do Golem: sozinho, o golpe e o poder não entram e ela vai até o fim; em grupo, o combo a quebra antes
+    alone = fight("pedreira", team("pedreira", "folha"))
+    assert alone["moments"] and all(m[2] == "tempo" for m in alone["moments"])
+    assert felt(alone) < .85 * felt(fight("pedreira", team("pedreira", "folha"), moment=False))
+    group = fight("pedreira", team("pedreira", "folha", "raio", "mare"))
+    assert any(m[2] == "resposta" for m in group["moments"])
+    # o Escorpião enterrado: só quem vence a Brasa o acha (e arranca); quem não acha leva o ferrão no fim
+    lost = fight("dunas", team("dunas", "brasa"))
+    assert all(m[2] == "tempo" for m in lost["moments"]) and any(fx[2] == "stun" for fx in lost["post_fx"])
+    found = fight("dunas", team("dunas", "mare"))
+    assert all(m[2] == "resposta" for m in found["moments"])
+    # o fogo do Dragão vai no que mais bate; quem provoca toma o fogo no lugar
+    two = team("vulcao", "folha", "folha")
+    fired = lambda r: {i for b in r["boss_log"] if b[1] == "momento" for i in b[3]}  # noqa: E731 (o ataque de longe de sempre fica de fora)
+    hot = fight("vulcao", [dict(two[0], dmg=two[0]["dmg"] * 3), two[1]])
+    assert fired(hot) == {0}
+    tanked = fight("vulcao", [dict(two[0], dmg=two[0]["dmg"] * 3), dict(two[1], taunt=1.0)])
+    assert fired(tanked) == {1}
+    # a nevasca do Mamute pega o time todo, menos quem vence a Maré
+    cold = fight("geleira", team("geleira", "mare", "raio"))
+    assert {fx[3] for fx in cold["post_fx"] if fx[2] == "slow"} == {0}
+    # a ninhada da Gosmatriz: as gosmas aparecem no campo e, enquanto há uma, nada chega nela
+    brood = fight("praca", team("praca", "folha"))
+    assert any(tr["kind"] == "gosma" for tr in brood["tracks"]) and brood["moments"]
+    # depois do momento, a janela: ele leva mais (o fim da janela vem na reprise)
+    assert all(m[3] > m[1] for m in group["moments"])
 
 
 def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little(settings, people, monkeypatch):
@@ -3537,6 +3583,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     spots = {p["key"]: p["live_boss"] for p in pet.view(con, friend.id, friend, now=T0 + 60)["pet"]["places"]}
     assert spots["praca"]["key"] == "reigosma" and spots["praca"]["called"] and spots["vulcao"] is None
     shown = petdefense.boss_view(con, T0 + 60, boss.id, place="praca")
+    assert shown["moment"]["label"] == petdefense.MOMENTS["reigosma"]["label"] and shown["moment"]["answer_label"]  # a página explica o momento
     assert shown["called"] == {"tier": 1, "roman": "I", "mine": True} and shown["hp_max"] == round(petlair.tier_hp("praca", 1))
     # quem mais está no lugar bate junto; o chefão cai, e o prêmio sai depois da conta de todo mundo
     with con:

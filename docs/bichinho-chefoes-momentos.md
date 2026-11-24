@@ -1,4 +1,8 @@
-# O momento de cada chefão (proposta, 23/11/2026)
+# O momento de cada chefão (23/11/2026)
+
+**Decidido pelo dono em 23/11/2026: a opção B, os doze.** Pode ficar mais difícil, e num chefão uma build valer mais que
+outra é de propósito (o jokenpô). Os momentos que entraram, com a medida, estão em "O que entrou", no fim; a tabela dos três
+abaixo é a da proposta.
 
 O pedido do dono: "os chefes cada um deveria ter alguma mecânica diferente, exemplo a ave some da tela e fica soltando raio
 e depois volta [...] o escorpião poderia se enterrar e fazer algo, o de pedra podia ficar imune a todos os golpes por um
@@ -130,3 +134,29 @@ calibragem da Ave, do Escorpião e do Golem serve aos outros.
 2. Se o covil pode ficar até um grau mais difícil para quem não tem a resposta (a meta acima), ou se a vida do grau
    compensa a perda média.
 3. A resposta de cada um: o tanque na Ave, a Maré no Escorpião, o grupo no Golem (a proposta), ou outra.
+
+## O que entrou (23/11/2026)
+
+Os doze, em `petdefense.MOMENTS` (o momento de 30 em 30 s, a primeira vez aos 12 s da rodada). A medida
+(`uv run python scripts/bichinho_chefao_luta.py`, os três ativos mais fortes e o #12 sozinho; "sem" com o elemento do
+próprio chefão; o quanto o chefão tira do dano de uma rodada, contra ele parado):
+
+| Chefão | Momento | Resposta | Só, sem | Só, com o elemento | Trio, sem | Trio, com tanque |
+|---|---|---|---|---|---|---|
+| Gosmatriz | A ninhada (4 gosmas a protegem) | arcano | 33% | 33% | 15% | 15% |
+| Dragão de Brasa | Fôlego de fogo (no que mais bate) | tanque | 38% | 37% | 41% | **12%** |
+| Kraken | Nuvem de tinta (2 combos limpam) | grupo | 34% | 30% | **8%** | 8% |
+| Ent Ancião | Raiz funda (só quem vence a Folha corta) | elemento | 24% | **−6%** | 24% | 24% |
+| Ave-trovão | Tempestade (some; raios) | tanque | 43% | 41% | 32% | **18%** |
+| Sombra Faminta | Apagão (o golpe não acha) | arcano | 22% | 27% | 17% | 17% |
+| Sapo-rei | A língua (engole o que mais bate) | tanque | 35% | 36% | 35% | **5%** |
+| Mamute de gelo | Nevasca (um terço do ritmo) | elemento | 18% | **4%** | 13% | 13% |
+| Escorpião-rei | Enterrado (3 acertos arrancam; o ferrão) | elemento | 49% | **11%** | 47% | 47% |
+| Grifo | Escudo de vento (o poder e o combo desviam) | golpe | 20% | 21% | 2% | 2% |
+| Devorador | A fome (come o combo e o poder) | golpe | 8% | 7% | 7% | 7% |
+| Golem | Casca de pedra (2 combos quebram) | grupo | 29% | 28% | **2%** | 2% |
+
+Antes: de 0% a 18%. O que ficou de fora: o golpe e o arcano não dá para medir com builds de verdade, porque os três
+ativos do topo são do mesmo jeito (o Grifo e o Devorador perdem pouco para eles, e a Sombra e a Gosmatriz mais). O combo
+de dois para quebrar a casca sai de 3 em 3 s num time forte e de 8 em 8 s num fraco (`tests`: forças 400 contra 60). O
+covil: a beira não mudou para nenhum ativo (`scripts/bichinho_covil.py` e `--sem-momento`).

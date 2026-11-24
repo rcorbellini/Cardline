@@ -1,11 +1,16 @@
-"""O quanto cada chefão do lugar (o de evento e o chamado no covil, a mesma luta) muda a luta: o dano de uma rodada do time
-com o ataque dele e sem ataque nenhum, e quanto do dano veio do combo e quanto do golpe e do poder (que chegam a `SOLO_K`).
+"""O quanto cada chefão do lugar (o de evento e o chamado no covil, a mesma luta) muda a luta: o dano de uma rodada com o
+ataque e o momento dele (`petdefense.MOMENTS`), contra o mesmo chefão parado, e o mesmo com a resposta do momento.
 
-    uv run python scripts/bichinho_chefao_luta.py            # os três bichinhos ativos mais fortes, juntos
-    uv run python scripts/bichinho_chefao_luta.py --time 1   # o mais forte sozinho
+    uv run python scripts/bichinho_chefao_luta.py            # os três bichinhos ativos mais fortes, juntos, e o mais forte sozinho
+    uv run python scripts/bichinho_chefao_luta.py --antes    # sem os momentos (o saco de pancada de 23/11/2026)
 
-Se o ataque tira pouco, o chefão é um saco de pancada: nada que o time faz ou escolhe muda o resultado. A fase 1 e a 3
-(ferido, ataque mais depressa), sem as mecânicas da semana. Abre o banco só para ler; o bichinho aparece pelo número.
+As colunas dizem quanto o chefão tira do dano (negativo: o time bate mais que no parado, pela janela):
+- **só, sem**: o mais forte sozinho, com o elemento do chefão (que não vence o dele);
+- **só, com**: o mesmo, com o elemento que vence o do chefão (a resposta "elemento");
+- **trio, sem**: os três juntos, com o elemento do chefão, sem quem provoca;
+- **trio, tanque**: o mesmo, com o mais fraco provocando (a resposta "tanque").
+O grupo é a diferença entre o só e o trio; o golpe e o arcano aparecem nos bichinhos de cada build (este time é o que há).
+A fase 1, sem as mecânicas da semana. Abre o banco só para ler; o bichinho aparece pelo número.
 """
 
 from __future__ import annotations
@@ -22,21 +27,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cardline import pet, petdefense, petgear  # noqa: E402
 
 
-def round_dmg(place: str, team: list[dict], skill: str | None, stage: int) -> tuple[float, float]:
-    """(o dano no chefão numa rodada, a parte do combo)."""
+LEVEL = [1]  # o nível da defesa do mais forte (a vida das gosmas da ninhada sai dele)
+
+
+def round_dmg(place: str, team: list[dict], live: bool, stage: int = 1) -> float:
+    """O dano no chefão numa rodada; `live` falso é o chefão parado (sem ataque e sem momento)."""
     spec = petdefense.BOSSES[place]
-    ev = {"skill": skill or "nada", "phase": stage, "element": spec.get("element")}
-    res = petdefense.simulate(place, 1, team, event=ev, siege=True)
+    ev = {"skill": spec["skill"] if live else "nada", "key": spec["key"] if live else None, "phase": stage, "element": spec.get("element")}
+    res = petdefense.simulate(place, LEVEL[0], team, event=ev, siege=True)
     combo = sum(v * petdefense.weakness(spec.get("element"), k, stage) for k, v in res["combo_by"].items()) if res["combo_by"] else res["combo_dmg"]
-    solo = res["solo_dmg"] * petdefense.SOLO_K * (1.25 if stage == 3 else 1.0)
-    return combo + solo, combo
+    return combo + res["solo_dmg"] * petdefense.SOLO_K * (1.25 if stage == 3 else 1.0)
+
+
+def loss(place: str, team: list[dict]) -> float:
+    base = round_dmg(place, team, False)
+    return 1 - round_dmg(place, team, True) / base if base else 0.0
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--banco", default="data/cardline.db")
-    ap.add_argument("--time", type=int, default=3, help="quantos bichinhos (os mais fortes) batem juntos")
+    ap.add_argument("--antes", action="store_true", help="sem os momentos")
     a = ap.parse_args()
+    if a.antes:
+        petdefense.MOMENTS.clear()
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now = time.time()
@@ -50,18 +64,23 @@ def main() -> None:
         state.pop("trip", None)
         pool.append((pet.level_of(state.get("xp", 0)), row, state, petgear.worn(con, row["id"])))
     pool.sort(key=lambda p: -p[0])
-    pool = pool[:a.time]
-    print("time:", ", ".join(f"#{r['id']} (nível {lv}, {s.get('element') or 'neutro'})" for lv, r, s, _ in pool))
-    head = f"{'chefão':<24} {'ataque':<10} {'f1 tira':>8} {'f3 tira':>8} {'combo':>6}"
+    pool = pool[:3]
+    LEVEL[0] = max((r["level"] for r in petdefense.records(con, pool[0][1]["user_id"]).values()), default=1)
+    print(f"nível da defesa: {LEVEL[0]}")
+    print("time:", ", ".join(f"#{r['id']} (nível {lv})" for lv, r, s, _ in pool))
+    head = f"{'chefão':<22} {'momento':<17} {'resposta':<9} {'só, sem':>8} {'só, com':>8} {'trio, sem':>9} {'trio, tanque':>12}"
     print(head + "\n" + "-" * len(head))
     for place, spec in petdefense.BOSSES.items():
         team = [petdefense.fighter(r, s, it, now, True, place, "pvm") for _, r, s, it in pool]
-        out = []
-        for stage in (1, 3):
-            base, _ = round_dmg(place, team, None, stage)
-            hit, combo = round_dmg(place, team, spec["skill"], stage)
-            out.append((1 - hit / base if base else 0.0, combo / hit if hit else 0.0))
-        print(f"{spec['label']:<24} {spec['skill']:<10} {out[0][0]:>7.0%} {out[1][0]:>8.0%} {out[0][1]:>6.0%}")
+        el = spec.get("element")
+        weak = next((e for e in pet.WHEEL if el in pet.WHEEL and pet.edge(e, el) > 0), None)
+        solo = [dict(team[0], element=el if el in pet.WHEEL else team[0]["element"])]  # sem a resposta: o elemento do próprio chefão
+        solo_ans = [dict(team[0], element=weak)] if weak else solo
+        trio = [dict(f, taunt=0.0, element=el if el in pet.WHEEL else f["element"]) for f in team]
+        tank = trio[:-1] + [dict(trio[-1], taunt=1.0)]
+        mo = petdefense.MOMENTS.get(spec["key"], {})
+        print(f"{spec['label']:<22} {mo.get('label', '-'):<17} {mo.get('answer', '-'):<9} {loss(place, solo):>7.0%} {loss(place, solo_ans):>8.0%} "
+              f"{loss(place, trio):>9.0%} {loss(place, tank):>12.0%}")
 
 
 if __name__ == "__main__":

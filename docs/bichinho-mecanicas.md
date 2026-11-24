@@ -78,7 +78,7 @@ lugar para o próximo problema aparecer.
 | O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
 | Os tipos de mapa | — | — | o caminho, o Forte (quatro lados), a sobrevivência | `petdefense.map_type` |
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
-| O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at`, `petdefense.present` (o de evento ou o chamado no covil: a mesma luta) |
+| O chefão de evento | vai ao lugar e faz combos; de 30 em 30 s o chefão faz o momento dele, e a resposta certa (o tanque, o elemento, o grupo, o golpe ou o arcano) passa, com a janela de castigo depois (desde 23/11); a miniatura dele aparece no mapa | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at`, `petdefense.present` (o de evento ou o chamado no covil: a mesma luta), `petdefense.MOMENTS`, `petdefense.on_map` |
 | O covil (graus sem fim, desde 23/11) | chama o chefão do lugar num grau: ele chega no campo como o de evento e fica uma hora, e quem está no lugar bate junto (a vida é fixa pelo grau: 18 rodadas de quem segura o muro no nível dele; o I no 600, de 50 em 50) | energia, 3 chamados por dia em cada chefão | quem chamou: item do grau, pó, pedra, relíquia e fragmentos (o pó e os fragmentos param no X); quem ajudou: fragmentos pela parte do dano (a estrela da relíquia, o ralo deles: 300 por estrela que ela tem, 3.000 de 1 a 5, desde 23/11) | `petlair`, `petdefense.called_at` |
 | A Rainha das Doze (desde 23/11, o chefão das doze relíquias, ideia do dono) | chama com as doze relíquias de chefão na 5ª estrela (somem); ela é o chefão chamado, por três horas, em três fases pela vida: cada uma na forma de um chefão, imune ao elemento dela nos primeiros 20 minutos; a cada 6 s solta o poder do elemento da cabeça, cheio em quem provoca (o tanque vale aqui) | as doze relíquias (o ralo dos fragmentos e da sorte da relíquia), 20 de energia | quem chamou: um lendário no teto, 10% de uma das três relíquias lendárias (tanque, golpe, arcano: só dela), 750 fragmentos dela, 10 cristais, 200 de pó, a pedra e um ovo lendário garantido; quem ajudou: fragmentos dela pela parte e 5% da relíquia lendária | `petlair.summon_card`, `petdefense.card_spec` |
 | A arena e a liga | desafia (5 por dia) ou deixa um lutador na Arena: o ativo ou um morador do rancho, com os itens que veste (desde 23/11, a sugestão #11); a Arena é contínua: um ciclo a cada 3 min, quem cai volta em 10 s, nos últimos 20 s a areia fecha e o último em pé leva o bônus; cada ciclo começa com todos vivos | — (o ativo: o que a defesa daria; o morador: o ofício) | o desafio: experiência, moedas; o ciclo: o placar do dia (abate 3, ajuda 2, time 1, último 3, `petarena.POINTS`; o abate é o último golpe, e quem soltou junto o combo que derrubou leva a ajuda), sem prêmio por posição, que vale na liga um ponto a cada 300, até 4, mais 1 pela presença (20 ciclos); o primeiro título do dia, o troféu; a liga (diária, sem divisões, desde 23/11): 20 moedas e 1 de pó por ponto, até 15 no dia; o dia cheio (10) soma no contador da conta, que nunca zera: a pedra a cada 3, o néctar a cada 10 | `petarena`, `pet.arena_round`, `pet.arena_post`, `petleague` |
@@ -108,7 +108,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 
 | Família | Quantos | Quais | Alavancas de variar sem criar |
 |---|---|---|---|
-| Chefões | 3 | o de dez em dez da defesa, o de cem em cem, e o do lugar (o de evento e o chamado no covil, a mesma luta desde 23/11) | a mecânica da semana (`petlair.AFFIXES`, nos dois jeitos do chefão do lugar), o ataque de cada chefão (`petdefense.BOSSES`), os graus |
+| Chefões | 3 | o de dez em dez da defesa, o de cem em cem, e o do lugar (o de evento e o chamado no covil, a mesma luta desde 23/11) | a mecânica da semana (`petlair.AFFIXES`, nos dois jeitos do chefão do lugar), o ataque de cada chefão (`petdefense.BOSSES`), o momento de cada um e a resposta dele (`petdefense.MOMENTS`, desde 23/11), os graus |
 | Sorteios | 5 | o ovo da pipeline, a cápsula do rancho, o estoque e a aposta do ferreiro, o item que cai | `petgear.RARITIES`, `petranch.ODDS`, a sorte (`luck`), o teto pelo nível |
 | Melhorar o item | 7 | o refino da forja, o elevar, o cubo, trocar o efeito, as estrelas da relíquia, os conjuntos, a encomenda | o custo em pó, pedra e cristal; o risco; o teto pelo nível |
 | Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
@@ -223,7 +223,7 @@ Para não repetir:
 | As expedições dos moradores: o destino de cada volta, a força de cada morador, as salas que o guardião seguraria e o dia com uma vaga por destino (as sugestões #7 e #8) | `uv run python scripts/bichinho_expedicoes.py --moradores` |
 | O saque no muro (a sugestão #17): quem está parado no muro, se o muro caiu num chefão, o teto e o nível do saque; o dia no muro (itens, épicos, pó e experiência) hoje, com o chefão que volta e subindo | `uv run python scripts/bichinho_saque.py [--volta 8]` |
 | O covil chamado (a sugestão #14): o dano de cada bichinho por rodada no chefão, a beira (o grau mais alto que ele derruba sozinho dentro da hora) e as rodadas nela; com `--calibrar`, o muro e a razão que dá o `petlair.SIEGE_K` (`scripts/bichinho_chefoes.py`, da luta de 90 s, saiu junto com ela) | `uv run python scripts/bichinho_covil.py [--lugar pico] [--calibrar]` |
-| O chefão do lugar como saco de pancada: o quanto o ataque de cada chefão tira do dano do time (fase 1 e 3) e a parte do combo | `uv run python scripts/bichinho_chefao_luta.py [--time 1]` |
+| O momento de cada chefão: o quanto ele tira do dano do time, sem a resposta e com ela (o elemento, o tanque, o grupo); `--antes`, sem os momentos | `uv run python scripts/bichinho_chefao_luta.py [--antes]` |
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
 | Quem vai para o salão e por onde (solto, aposentado, morto, fundido; as rajadas de soltar), a reserva e os moradores de hoje e o que cada um deixaria ao sair, hoje e pelo que viveu (a sugestão #10) | `uv run python scripts/bichinho_salao.py [--niveis 1,10,20,50]` |
@@ -297,11 +297,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   parado no muro, 3,5 itens por dia, 0,06 épico e nenhuma experiência, contra 86 itens e 5,3 épicos subindo. O texto do
   cartão (que dizia "a cada dez rodadas") foi corrigido. A proposta, o chefão que volta no muro, espera o dono; o covil
   segue na proposta dos graus além do X.
-- **Os chefões são saco de pancada** (23/11/2026, o pedido do dono, `docs/bichinho-chefoes-momentos.md`): no chefão de
-  evento e no chamado, o ataque tira de 0% a 18% do dano do time (o Ent e a Gosmatriz, nada), e cinco pares de chefões
-  têm o mesmo ataque (`scripts/bichinho_chefao_luta.py`). A proposta, um momento por chefão com as peças que a defesa já
-  tem (sumir, casca, ataque de longe, a janela do `vuln`) e uma resposta de time (o tanque, o elemento, o grupo), espera
-  o dono.
+- **Os chefões eram saco de pancada** (23/11/2026, o pedido do dono, `docs/bichinho-chefoes-momentos.md`): o ataque tirava
+  de 0% a 18% do dano do time. Desde 23/11 cada chefão do lugar tem um momento (`petdefense.MOMENTS`) com a resposta dele
+  (o jokenpô das builds, de propósito): sem ela, de 20% a 49% a menos. **Conferir em 30/11:** os chamados que foram embora
+  sem cair por chefão, e se alguma resposta ninguém tem (a régua: `scripts/bichinho_chefao_luta.py`).
 - **O covil tinha o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): a luta de
   90 s no meio saiu no mesmo dia. O covil chama o chefão de evento, que bate de longe e cai nas rodadas da defesa.
 

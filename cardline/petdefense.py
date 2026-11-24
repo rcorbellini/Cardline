@@ -198,6 +198,57 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "tinta": "cobre o time de tinta (erram metade dos golpes)", "raiz": "cura os monstrinhos do caminho",
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
+# o momento de cada chefão do lugar (23/11/2026, o pedido do dono: "hoje eles tão um saco de pancada"; a proposta em
+# docs/bichinho-chefoes-momentos.md). Só no chefão de evento e no chamado (o `siege`): de `MOMENT_EVERY` em
+# `MOMENT_EVERY` segundos ele faz a coisa dele por `len` segundos, e a resposta certa passa por ela (o jokenpô das builds,
+# a regra do dono: num chefão um jeito vale mais que outro). As peças são as da defesa:
+# - `block`: o quanto do golpe (`hit`), do poder (`power`) e do combo (`combo`) entra durante o momento;
+# - `pass`: "weak" deixa passar inteiro quem tem o elemento que vence o dele (a fraqueza de sempre);
+# - `end`: acaba antes com tantos combos (`combo`), acertos de quem passa (`pass`) ou quando os filhotes caem (`brood`);
+# - `strike`: o ataque durante o momento (de `each` em `each` segundos; `stun` sem bater, `blind` erra metade, `slow` bate
+#   na metade do ritmo; o alvo: `taunt` vai em quem provoca, `strong` no que mais bate, `rand` num sorteado, `all` em todos);
+# - `sting`: o ataque no fim, se ninguém achou a resposta;
+# - `window`: depois, tantos segundos levando a mais (a janela de castigo).
+# A resposta (`answer`) diz qual build ou jeito de time passa melhor: o tanque, o elemento, o grupo, o golpe ou o arcano.
+MOMENT_FIRST, MOMENT_EVERY = 12.0, 30.0
+MOMENTS = {
+    "avetrovao": {"label": "Tempestade", "answer": "tanque", "len": 10.0, "block": {"hit": 0.0},
+                  "strike": {"each": 1.0, "kind": "stun", "secs": 2.5, "target": "rand", "taunt": True}, "window": (4.0, .5),
+                  "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Volta cansada."},
+    "grifo": {"label": "Escudo de vento", "answer": "golpe", "len": 10.0, "block": {"power": .2, "combo": .2},
+              "strike": {"each": 2.5, "kind": "blind", "secs": 2.0, "target": "rand"}, "window": (4.0, .5),
+              "text": "O vento desvia o poder e o combo (só um quinto entra); o golpe de perto passa inteiro."},
+    "escorpiao": {"label": "Enterrado", "answer": "elemento", "len": 10.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "pass": "weak",
+                  "end": {"pass": 3}, "sting": {"kind": "stun", "secs": 3.0, "target": "strong", "splash": True}, "window": (4.0, .5),
+                  "text": "Se enterra: só quem vence a Brasa o acha na areia, e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão."},
+    "dragao": {"label": "Fôlego de fogo", "answer": "tanque", "len": 8.0,
+               "strike": {"each": 2.0, "kind": "stun", "secs": 2.5, "target": "strong", "taunt": True}, "window": (3.0, .5),
+               "text": "Cospe fogo de dois em dois segundos no bichinho que mais bate (quem provoca toma o fogo no lugar). Depois, fica sem fôlego."},
+    "golem": {"label": "Casca de pedra", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": 0.0}, "end": {"combo": 2},
+              "window": (5.0, .5), "text": "Fecha a casca: o golpe e o poder não entram. O combo atravessa, e dois combos a quebram."},
+    "mamute": {"label": "Nevasca", "answer": "elemento", "len": 12.0,
+               "strike": {"each": 12.0, "kind": "slow", "secs": 12.0, "target": "all", "spare_weak": True, "k": 3.0}, "window": (4.0, .5),
+               "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré."},
+    "kraken": {"label": "Nuvem de tinta", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": 0.0}, "end": {"combo": 2},
+               "strike": {"each": 10.0, "kind": "blind", "secs": 10.0, "target": "all"}, "window": (4.0, .5),
+               "text": "Some na tinta: o golpe e o poder se perdem, e o time erra metade. Dois combos limpam a água."},
+    "saporei": {"label": "A língua", "answer": "tanque", "len": 8.0,
+                "strike": {"each": 8.0, "kind": "stun", "secs": 8.0, "target": "strong", "taunt": True}, "window": (3.0, .5),
+                "text": "Engole o bichinho que mais bate por oito segundos (quem provoca se oferece no lugar). Depois, fica de boca cheia."},
+    "sombra": {"label": "Apagão", "answer": "arcano", "len": 8.0, "block": {"hit": 0.0}, "window": (4.0, .5),
+               "strike": {"each": 8.0, "kind": "blind", "secs": 8.0, "target": "all"},
+               "text": "Apaga a luz: o golpe não acha ela, só o poder e o combo."},
+    "devoradorrei": {"label": "A fome", "answer": "golpe", "len": 12.0, "block": {"power": .25, "combo": 0.0}, "window": (4.0, .5),
+                     "text": "Abre a boca e come o combo inteiro e três quartos do poder; o golpe de perto passa."},
+    "ent": {"label": "Raiz funda", "answer": "elemento", "len": 10.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "pass": "weak",
+            "end": {"pass": 3}, "window": (4.0, .5),
+            "text": "Crava as raízes e fecha cada ferida; só quem vence a Folha corta, e três acertos arrancam a raiz."},
+    "reigosma": {"label": "A ninhada", "answer": "arcano", "len": 12.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "end": {"brood": 4},
+                 "window": (4.0, .5), "text": "Solta quatro gosmas grandes que a protegem: enquanto houver uma, nada chega nela. O poder em área limpa a ninhada."},
+}
+MOMENT_BROOD_HP = 3.0  # a vida de cada gosma da ninhada: tantos segundos dos golpes do time inteiro num alvo só (o poder em área limpa as quatro juntas)
+ANSWERS = {"tanque": "o tanque (quem provoca)", "elemento": "o elemento que vence o dele", "grupo": "o grupo (o combo)",
+           "golpe": "o golpe (a build de golpe)", "arcano": "o poder (a build de arcano)"}
 SPROUT = {"label": "Cogumelinho", "hp": .3, "speed": 9.0}
 MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que mudam
     "veloz": {"label": "veloz", "from": 50, "speed": 1.3},
@@ -461,6 +512,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             tracks.append(one)
 
+    mo = MOMENTS.get((event or {}).get("key")) if siege else None  # o momento do chefão (só no de evento e no chamado)
+    mo_at = [None]  # quando o momento de agora começou (None: fora dele)
+    mo_next, mo_win, mo_count, mo_strike = [MOMENT_FIRST], [0.0], [0], [0.0]
+    slowp = [0.0] * len(posts)  # até quando cada posto bate na metade do ritmo (a nevasca)
+    brood: list[dict] = []  # as gosmas da ninhada
+    moments: list[list] = []  # [início, fim, como acabou ("tempo", "resposta"), fim da janela]
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
         spawn({"t": 0.0, "kind": "evento", "element": (event or {}).get("element") or "rocha", "mod": None, "hp": SIEGE_HP, "speed": 0.0,
                "armor": 0.0, "dodge": 0.0, "regen": 0.0, "fly": False, "split": 0, "lives": 0, "heals": 0.0, "guards": 0.0,
@@ -541,6 +598,91 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             return
         if record and (hit or skill in ("arrancada", "some")):
             boss_log.append([round(t, 1), skill, m["id"], hit, round(m["x"], 1)])
+
+    def beats(e: str | None) -> bool:
+        return pet.edge(e, (event or {}).get("element")) > 0
+
+    def mo_k(kind: str, els: list) -> float:
+        """O quanto do golpe (`hit`), do poder (`power`) ou do combo (`combo`) de quem tem os elementos `els` entra no
+        chefão agora: na janela, a mais; no momento, o que a casca deixa (quem vence o elemento dele passa, se o momento
+        deixa, e conta para acabar antes)."""
+        if mo is None:
+            return 1.0
+        if mo_at[0] is None:
+            return 1 + mo["window"][1] if t < mo_win[0] else 1.0
+        if mo.get("pass") == "weak" and any(beats(e) for e in els):
+            if mo.get("end", {}).get("pass"):
+                mo_count[0] += 1
+            return 1.0
+        if kind == "combo" and mo.get("end", {}).get("combo"):
+            mo_count[0] += 1
+        return mo.get("block", {}).get(kind, 1.0)
+
+    def mo_aim(sp: dict) -> list[int]:
+        live = [i for i in standing() if posts[i][1]["awake"]]
+        if not live:
+            return []
+        taunt = [i for i in live if posts[i][1].get("taunt")]
+        if sp.get("taunt") and taunt:
+            return [min(taunt)]
+        if sp["target"] == "all":
+            return [i for i in live if not (sp.get("spare_weak") and beats(posts[i][1]["element"]))]
+        if sp["target"] == "strong":
+            main = max(live, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j))
+        else:
+            main = live[int(t * 7) % len(live)]
+        if sp.get("splash"):  # o ferrão pega quem está perto do mais forte (o vizinho de posto)
+            return [j for j in live if abs(j - main) <= 1]
+        return [main]
+
+    def mo_hit(sp: dict) -> list[int]:
+        hit = mo_aim(sp)
+        for i in hit:
+            if sp["kind"] == "slow":
+                slowp[i] = max(slowp[i], t + sp["secs"])
+                if record:
+                    post_fx.append([round(t, 1), round(t + sp["secs"], 1), "slow", i])
+            else:
+                hold(i, sp["kind"], sp["secs"])
+        return hit
+
+    def mo_end(how: str) -> None:
+        if how == "tempo" and mo.get("sting"):
+            mo_hit(mo["sting"])
+        mo_win[0] = t + mo["window"][0]
+        moments.append([round(mo_at[0], 1), round(t, 1), how, round(mo_win[0], 1)])
+        mo_at[0] = None
+        for g in brood:
+            g["hp"] = 0.0
+        brood.clear()
+
+    def mo_turn() -> None:
+        """O momento do chefão: começa de tantos em tantos segundos, ataca enquanto dura e acaba no tempo ou na resposta."""
+        if mo_at[0] is None:
+            if t < mo_next[0]:
+                return
+            mo_at[0], mo_count[0], mo_strike[0] = t, 0, 0.0
+            mo_next[0] = t + MOMENT_EVERY
+            if mo.get("end", {}).get("brood"):
+                hp = MOMENT_BROOD_HP * sum(f["dmg"] * f["rate"] for _, f in posts if f["awake"]) or roster_gosma["hp"]
+                for k in range(mo["end"]["brood"]):
+                    spawn(dict(roster_gosma, hp=hp, armor=0.0, speed=0.0), PATH / 2 - 4 + 3 * k, t)
+                    brood.append(active[-1])
+        end = mo.get("end", {})
+        if end.get("brood") and not any(g["hp"] > 0 for g in brood):
+            return mo_end("resposta")
+        if (end.get("pass") and mo_count[0] >= end["pass"]) or (end.get("combo") and mo_count[0] >= end["combo"]):
+            return mo_end("resposta")
+        if t >= mo_at[0] + mo["len"]:
+            return mo_end("tempo")
+        sp = mo.get("strike")
+        if sp:
+            mo_strike[0] -= DT
+            if mo_strike[0] <= 0:
+                mo_strike[0] = sp["each"]
+                hit = mo_hit(sp)
+                if record:
+                    boss_log.append([round(t, 1), "momento", 0, hit, -1.0])
 
     def event_turn() -> None:
         """O chefão de evento ataca o time de longe, do fundo do lugar."""
@@ -625,6 +767,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if surv and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
             php[i] = min(php_max[i], php[i] + dmg * posts[i][1]["lifesteal"])
         if m.get("event") and kind != 5:  # no chefão de evento, o combo conta à parte (`burst`)
+            if mo is not None and 0 <= i < len(posts):  # o momento dele: a casca, a janela
+                dmg *= mo_k("hit" if kind in (0, 1) else "power", [posts[i][1]["element"]])
             solo[0] += dmg
         if record:
             shots.append([round(t, 1), i, m["id"], round(dmg, 1), kind] + ([blocked] if blocked is not None else []))
@@ -723,6 +867,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         hops = chain(fx.pop("chain", 0), target, total * CHAIN_K * .5, group[0], True)
         effects(fx, target, petpower.COMBO_RADIUS, total * .5, group[0])
         made[c["key"]] += 1
+        if target.get("event") and mo is not None:  # o momento dele: o combo atravessa a casca, ou não
+            boom *= mo_k("combo", els)
         burst[0] += boom
         burst_by[c["key"]] += boom
         first.setdefault(c["key"], [posts[j][1]["pet"] for j in group])
@@ -825,6 +971,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for i, d in enumerate(pdown):
                 if d is not None and t >= d + QUEEN_DOWN:
                     pdown[i], php[i] = None, php_max[i]
+        if mo is not None:
+            mo_turn()
         if event:
             ev_cd -= DT
             if ev_cd <= 0:
@@ -838,7 +986,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if not near:
                 continue
             target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))  # o monstrinho do caminho vem antes do chefão
-            cool[i] = 1 / f["rate"]
+            cool[i] = (mo["strike"].get("k", 2.0) if t < slowp[i] else 1.0) / f["rate"]  # na nevasca, mais devagar
             hits[i] += 1
             if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
                 group = [i]
@@ -910,7 +1058,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
-           "solo_dmg": round(solo[0], 1), "siege": siege, "fort": fort, "survival": surv,
+           "solo_dmg": round(solo[0], 1), "moments": moments, "siege": siege, "fort": fort, "survival": surv,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
@@ -1086,7 +1234,7 @@ def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     if life["done"] is not None and at >= life["done"]:
         return None
     fury = "furioso" in _week(at)["keys"] and at >= (boss["start"] + boss["end"]) / 2
-    out = {"skill": boss["skill"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
+    out = {"skill": boss["skill"], "key": boss["key"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
     if boss.get("immune"):
         out["immune"] = boss["immune"]
     if boss.get("arcane"):
@@ -1258,7 +1406,10 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     if down and mine is None and here and here[0] == boss["place"] and here[1] + LEVEL_TIME >= life["done"]:
         late = {"arrived": _iso(here[1]), "first": _iso(here[1] + LEVEL_TIME), "fell": _iso(life["done"])}
     el = boss.get("element")
+    mo = MOMENTS.get(boss["key"])
     return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
+            "moment": {"label": mo["label"], "text": mo["text"], "answer": mo["answer"], "answer_label": ANSWERS[mo["answer"]],
+                       "every": MOMENT_EVERY, "len": mo["len"]} if mo else None,
             "weak": [pet.ELEMENTS[k]["label"] for k in pet.WHEEL if el in pet.WHEEL and pet.edge(k, el) > 0],
             "resist": pet.ELEMENTS[el]["label"] if el in pet.WHEEL else None,
             "label": boss["label"], "art": boss.get("art", "o"), "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
@@ -1348,7 +1499,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         for i in range(rounds):
             at = d["since"] + (i + 1) * LEVEL_TIME
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
-            sig_r = sig + (f"|evento:{ev['skill']}:{ev['phase']}:{ev.get('fury')}:{ev.get('immune')}:{bool(ev.get('arcane'))}" if ev else "")
+            sig_r = sig + (f"|evento:{ev.get('key')}:{ev['skill']}:{ev['phase']}:{ev.get('fury')}:{ev.get('immune')}:{bool(ev.get('arcane'))}" if ev else "")
             if ev:
                 if st.get("siege", {}).get("sig") != sig_r:  # o mesmo time contra a mesma fase dá a mesma rodada
                     siege_team = siege_team or team(con, row, state, now, "pvm")

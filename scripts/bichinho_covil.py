@@ -37,7 +37,7 @@ from cardline import pet, petdefense, petgear, petlair  # noqa: E402
 def round_dmg(place: str, f: dict) -> float:
     """O dano de uma rodada no chefão chamado deste lugar (a fase 1, sem as mecânicas da semana)."""
     spec = petdefense.BOSSES[place]
-    ev = {"skill": spec["skill"], "phase": 1, "element": spec.get("element")}
+    ev = {"skill": spec["skill"], "key": spec["key"], "phase": 1, "element": spec.get("element")}  # com o momento dele (`petdefense.MOMENTS`)
     res = petdefense.simulate(place, 1, [f], event=ev, siege=True)
     weak = sum(v * petdefense.weakness(spec.get("element"), k) for k, v in res["combo_by"].items()) if res["combo_by"] else res["combo_dmg"]
     return res["solo_dmg"] * petdefense.SOLO_K + weak
@@ -59,7 +59,10 @@ def main() -> None:
     ap.add_argument("--nivel-min", type=int, default=30)
     ap.add_argument("--todos", action="store_true", help="também os do rancho e da reserva (vivos)")
     ap.add_argument("--calibrar", action="store_true", help="mede o muro de cada um e a razão do SIEGE_K")
+    ap.add_argument("--sem-momento", action="store_true", help="sem o momento dos chefões (como era antes de 23/11/2026)")
     a = ap.parse_args()
+    if a.sem_momento:
+        petdefense.MOMENTS.clear()
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now = time.time()

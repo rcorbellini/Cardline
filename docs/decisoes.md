@@ -3045,3 +3045,24 @@ quarta rodadas).
   servir para subir a quitanda (ela pede comidas raras), e é escolha de quem joga.
 - **A iguaria épica:** muda o chip e o brilho na sacola e no efeito de comer. O guloso já não a comia sozinho (dá dia de
   vida), e o gosto dela já era o das melhores.
+
+## O momento de cada chefão (23/11/2026, pedido do dono)
+
+O dono: "os chefes cada um deveria ter alguma mecânica diferente [...] hoje eles tão um saco de pancada que ficam lá
+apanhando até acabar". Medido (`scripts/bichinho_chefao_luta.py --antes`): o ataque do chefão tirava de 0% a 18% do dano do
+time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada no evento.
+
+- **A decisão (a opção B de `docs/bichinho-chefoes-momentos.md`):** os doze ganham um momento (`petdefense.MOMENTS`), só no
+  chefão de evento e no chamado do covil (a Rainha das Doze herda o da forma que veste). De 30 em 30 s ele faz a coisa dele
+  por 8 a 12 s; depois, uma janela de 3 a 5 s levando 50% a mais. As peças são as da defesa: a casca (o quanto do golpe,
+  do poder e do combo entra), a fraqueza da roda, o atordoar, a tinta, a lentidão e as gosmas.
+- **O jokenpô das builds é de propósito** (o dono: "não tem problema em determinado boss um tipo de build ser mais
+  eficiente que outra"): cada momento tem a resposta dele. O tanque: a Ave-trovão, o Dragão, o Sapo-rei. O elemento que
+  vence o dele: o Escorpião, o Ent, o Mamute. O grupo (o combo): o Golem, o Kraken. O golpe: o Grifo, o Devorador. O
+  arcano: a Sombra, a Gosmatriz.
+- **Pode ficar mais difícil** (o dono). Sem a resposta, o time perde de 20% a 49% do dano; com ela, de −7% a 18%. No covil,
+  a beira (o grau mais alto que cada um derruba sozinho) não mudou para nenhum dos ativos medidos: o grau cresce no
+  exponencial, e o dano a menos só faz a luta durar mais (o #12 vai de 13 a 21 rodadas no grau dele).
+- **A defesa de dez em dez fica como está:** lá o chefão anda no caminho, e o ataque dele já pesa.
+- **O chefão vivo aparece no mapa** (o mesmo pedido): a miniatura no lugar dele, o de evento e os chamados
+  (`petdefense.on_map`, `places[].live_boss`).
