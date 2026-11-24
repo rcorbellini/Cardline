@@ -250,15 +250,16 @@ def alerts(p: dict) -> list[str]:
     bau = p.get("bau") or {}
     if bau.get("maximo") and bau.get("itens", 0) >= .9 * bau["maximo"]:
         out.append(f"baú quase cheio ({bau['itens']}/{bau['maximo']})")
+    # o que a luta sente é o bônus de forças do item (raridade e escolha), não o nível nem o "poder"
+    def _score(it):
+        return sum(x.get("value") or 0 for x in it.get("bonus") or [])
     best: dict = {}
     for it in bau.get("itens_lista") or []:
-        k = it.get("kind")
         if it.get("vestido"):
-            best.setdefault(k, (0, None))
-            best[k] = (it.get("power") or 0, best[k][1])
-    better = [it for it in bau.get("itens_lista") or [] if not it.get("vestido") and (it.get("power") or 0) > best.get(it.get("kind"), (0, 0))[0]]
+            best[it.get("kind")] = max(best.get(it.get("kind"), 0), _score(it))
+    better = [it for it in bau.get("itens_lista") or [] if not it.get("vestido") and _score(it) > best.get(it.get("kind"), 0)]
     if better:
-        out.append(f"{len(better)} item(ns) no baú mais forte(s) que o vestido (ex.: id {better[0]['id']} {better[0]['name']})")
+        out.append(f"{len(better)} item(ns) no baú com mais bônus de forças que o vestido (ex.: id {better[0]['id']} {better[0]['name']})")
     if p.get("reserva_max") and len(p.get("reserva") or []) >= p["reserva_max"]:
         out.append("reserva cheia")
     if (p["recursos"].get("capsulas") or 0) > 0:
