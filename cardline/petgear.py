@@ -629,7 +629,20 @@ def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
 # Os três ponteiros da economia (pedido do dono, 23/11/2026): o que entra e o que sai de moedas, pó e cristal, somado por
 # dia, conta e origem (`pet_flow`). Só mede, não muda regra: a leitura é o `scripts/bichinho_fluxo.py`. A origem que
 # ninguém anotou aparece como "outro", e é sinal de torneira ou ralo novo sem nome.
-FLOW = {"moedas": "moedas", "po": "pó", "cristal": "cristal"}
+FLOW = {"moedas": "moedas", "po": "pó", "cristal": "cristal", "itens": "itens"}  # os itens: entram pela origem, saem no desmanche
+
+
+def origin(source: str | None) -> str:
+    """De onde veio o item, para o fluxo (a `source` do item, sem o lugar e o nível): "chefao", "subida" e "muro" na defesa
+    (andando num nível de chefão, andando num nível comum e parado no muro), "covil", "rainha", "pipeline", "ferreiro",
+    "aposta", "encomenda" e "presente". A defesa de antes de 24/11/2026 não dizia como: fica "defesa"."""
+    head, _, rest = (source or "").partition(":")
+    if head == "defesa":
+        how = rest.rpartition(":")[2]
+        return how if how in ("chefao", "subida", "muro") else "defesa"
+    if head == "ferreiro":
+        return rest or "ferreiro"
+    return head or "outro"
 
 
 def flow(con: sqlite3.Connection, user_id: int, res: str, n: int, src: str = "outro") -> None:
@@ -705,17 +718,31 @@ def worn(con: sqlite3.Connection, pet_id: int) -> list[sqlite3.Row]:
     return sorted(rows, key=lambda r: order.index(r["kind"]) if r["kind"] in order else 99)
 
 
+def scrapped(con: sqlite3.Connection, user_id: int, source: str | None, coins: int, po: int) -> None:
+    """Anota o desmanche de um item no fluxo, pela origem dele: o item que sai, as moedas e o pó que ele deu."""
+    src = f"desmanche:{origin(source)}"
+    flow(con, user_id, "itens", -1, src)
+    flow(con, user_id, "moedas", coins, src)
+    give(con, user_id, "po", po, src)
+
+
+def gone(con: sqlite3.Connection, user_id: int, source: str | None, why: str) -> None:
+    """Anota no fluxo um item que saiu sem virar moedas nem pó (combustível do elevar, o cubo, a forja que quebra)."""
+    flow(con, user_id, "itens", -1, f"{why}:{origin(source)}")
+
+
 def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float) -> int | None:
     """Põe um item no baú. Cheio, o baú desmonta o pior comum ou incomum que não está em uso para abrir lugar; sem
     nenhum assim, o item novo não entra (devolve None)."""
+    flow(con, user_id, "itens", 1, origin(source))
     count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
     if count >= chest(con, user_id):  # cheio: o pior comum ou incomum fora de uso vira pó; sem nenhum assim, o item novo vira pó (nada some à toa)
         spare = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
                             " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
         if spare is None:
-            give(con, user_id, "po", scrap_po(item), "desmanche")
+            scrapped(con, user_id, source, 0, scrap_po(item))
             return None
-        give(con, user_id, "po", scrap_po(spare), "desmanche")
+        scrapped(con, user_id, spare["source"], 0, scrap_po(spare))
         con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

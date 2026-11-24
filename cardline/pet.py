@@ -3418,6 +3418,8 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         if not petgear.take(con, row["user_id"], "cristal", info["cost"], "cubo"):
             raise ValueError(f"O cubo pede {info['cost']} {'cristais' if info['cost'] != 1 else 'cristal'} de memória. "
                              "Eles vêm dos bichinhos que vão para o salão.")
+        for mate in con.execute(f"SELECT source FROM pet_gear WHERE id IN ({','.join('?' * len(info['mates']))})", info["mates"]):
+            petgear.gone(con, row["user_id"], mate["source"], "cubo")
         con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(info['mates']))})", info["mates"])
         effect, shape = None, item["shape"]
         if info["to"] == "epico":  # o épico ganha um efeito geral da raridade dele, pela semente do item
@@ -3467,6 +3469,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         state["coins"] -= info["coins"]
         petgear.flow(con, row["user_id"], "moedas", -info["coins"], "elevar")
         con.execute("DELETE FROM pet_gear WHERE id = ?", (fuel["id"],))
+        petgear.gone(con, row["user_id"], fuel["source"], "combustivel")
         con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (info["to"], item["id"]))
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"{label} subiu do nível {item['level']} para o {info['to']}, com o refino e o efeito de antes. {info['fuel_name']} foi o combustível.")
@@ -3492,6 +3495,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         elif info["risk"] == "quebra" and not (protected := flag == "pedra" and petgear.take(con, row["user_id"], "pedra", 1)) \
                 and petgear.ROLL() < petgear.BREAK:
             con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+            petgear.gone(con, row["user_id"], item["source"], "partiu")
             out.update(pose="sad", text=f"A forja falhou, e {label} se partiu.")
             _event(con, row, "gear", f"Na forja, o {label} se partiu tentando o +{n}.", state.get("at") or 0)
         else:
@@ -3501,9 +3505,8 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     else:
         value, po = petgear.scrap_value(item), petgear.scrap_po(item)
         con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
-        petgear.give(con, row["user_id"], "po", po, "desmanche")
         state["coins"] += value
-        petgear.flow(con, row["user_id"], "moedas", value, "desmanche")
+        petgear.scrapped(con, row["user_id"], item["source"], value, po)
         out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
 
 
@@ -3523,9 +3526,9 @@ def _scrap_many(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str
         raise ValueError(f"{worn[0]} está em uso: tire do bichinho ou da seleção para desmontar.")
     value, po = sum(petgear.scrap_value(i) for i in items), sum(petgear.scrap_po(i) for i in items)
     con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(ids))})", ids)
-    petgear.give(con, row["user_id"], "po", po, "desmanche")
     state["coins"] += value
-    petgear.flow(con, row["user_id"], "moedas", value, "desmanche")
+    for i in items:
+        petgear.scrapped(con, row["user_id"], i["source"], petgear.scrap_value(i), petgear.scrap_po(i))
     out["text"] = f"{len(items)} itens viraram {value} moedas e {po} de pó de forja." if len(items) > 1 else \
         f"{petgear.name(items[0])} virou {value} moedas e {po} de pó de forja."
 

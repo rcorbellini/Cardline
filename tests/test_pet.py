@@ -3398,7 +3398,7 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
     d = {"user_id": boss.id, "place": "pantano", "level": 31, "best": 30, "state": {}}
     with con:
         assert petdefense._farm(con, row, state, d, 2 * petdefense.FARM_EVERY, T0 + 5)
-    farmed = [i for i in petgear.items(con, boss.id) if i["source"] == "defesa:pantano:30"]
+    farmed = [i for i in petgear.items(con, boss.id) if i["source"] == "defesa:pantano:30:muro"]
     assert len(farmed) == 2 and {i["level"] for i in farmed} == {30 + petdefense.REGIONS["pantano"]["start"]}
 
 
@@ -4513,6 +4513,28 @@ def test_the_pocket_migration_adds_every_pet_of_the_account_once(tmp_path):
 def _flow(con, user_id, res) -> dict:
     return {r["src"]: (r["gain"], r["spend"]) for r in
             con.execute("SELECT src, SUM(gain) gain, SUM(spend) spend FROM pet_flow WHERE user_id = ? AND res = ? GROUP BY src", (user_id, res))}
+
+
+def test_the_flow_says_where_each_item_came_from_and_where_it_went(settings, people):
+    """A origem do item (24/11/2026): a defesa diz se foi o chefão, a subida ou o muro, e o desmanche paga na origem do
+    item, para saber de onde vêm as moedas e o pó que sobram."""
+    con, boss, friend, _ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, coins=0)
+    assert [petgear.origin(x) for x in ("defesa:vulcao:30:chefao", "defesa:vulcao:31:subida", "defesa:vulcao:30:muro", "defesa:vulcao:30",
+                                        "covil:golem:2", "pipeline:12", "ferreiro:aposta", "ferreiro", None)] == \
+        ["chefao", "subida", "muro", "defesa", "covil", "pipeline", "aposta", "ferreiro", "outro"]
+    before = _flow(con, boss.id, "itens")
+    with con:
+        ids = [petgear.add(con, boss.id, petgear.make(random.Random(n), 50 + n) | {"rarity": "comum"}, src, T0)
+               for n, src in enumerate(("defesa:vulcao:30:chefao", "defesa:vulcao:30:muro", "defesa:vulcao:30:muro"))]
+    now = _flow(con, boss.id, "itens")
+    assert now["chefao"][0] - before.get("chefao", (0, 0))[0] == 1 and now["muro"][0] - before.get("muro", (0, 0))[0] == 2
+    pet.act(con, boss.id, "desmontar", f"{ids[0]},{ids[1]}", now=T0 + 1)
+    out = _flow(con, boss.id, "itens")
+    assert out["desmanche:chefao"] == (0, 1) and out["desmanche:muro"] == (0, 1)
+    coins = _flow(con, boss.id, "moedas")
+    assert coins["desmanche:chefao"][0] > 0 and coins["desmanche:muro"][0] > 0 and "desmanche" not in coins
 
 
 def test_the_economy_logs_what_comes_in_and_goes_out(settings, people):

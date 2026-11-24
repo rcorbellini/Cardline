@@ -40,6 +40,8 @@ def stock(con: sqlite3.Connection) -> dict[str, dict[int, int]]:
         out["moedas"][r["user_id"]] += r["coins"]
     for r in con.execute("SELECT user_id, key, n FROM pet_mats WHERE key IN ('po', 'cristal')"):
         out[r["key"]][r["user_id"]] += r["n"]
+    for r in con.execute("SELECT user_id, COUNT(*) AS n FROM pet_gear GROUP BY user_id"):
+        out["itens"][r["user_id"]] += r["n"]
     return out
 
 
@@ -51,8 +53,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("db", nargs="?", default="data/cardline.db")
     ap.add_argument("--dias", type=int, default=7, help="a janela, em dias até hoje (padrão 7)")
-    ap.add_argument("--res", choices=sorted(petgear.FLOW), help="só um dos três")
+    ap.add_argument("--res", choices=sorted(petgear.FLOW), help="só um recurso")
     ap.add_argument("--contas", action="store_true", help="a entrada, a saída e o saldo de cada conta")
+    ap.add_argument("--conta", type=int, help="só uma conta, pelo número (a do administrador é a 1)")
+    ap.add_argument("--dia", help="só um dia (AAAA-MM-DD), em vez da janela")
     ap.add_argument("--diario", action="store_true", help="a série dia a dia")
     a = ap.parse_args()
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
@@ -61,9 +65,15 @@ def main() -> None:
         sys.exit("Este banco ainda não tem o registro do fluxo (pet_flow, esquema 62).")
     since = (date.today() - timedelta(days=a.dias - 1)).isoformat()
     rows = con.execute("SELECT * FROM pet_flow WHERE day >= ?", (since,)).fetchall()
+    if a.dia:
+        rows, since, a.dias = [r for r in rows if r["day"] == a.dia] or con.execute("SELECT * FROM pet_flow WHERE day = ?", (a.dia,)).fetchall(), a.dia, 1
+    if a.conta:
+        rows = [r for r in rows if r["user_id"] == a.conta]
     first = con.execute("SELECT MIN(day) FROM pet_flow").fetchone()[0]
     days = max(1, min(a.dias, (date.today() - date.fromisoformat(first)).days + 1)) if first else a.dias
     saldo = stock(con)
+    if a.conta:
+        saldo = {res: defaultdict(int, {u: v for u, v in by.items() if u == a.conta}) for res, by in saldo.items()}
     print(f"Janela: {days} dia(s) com registro, de {max(since, first or since)} a {date.today().isoformat()}. "
           f"Contas com fluxo: {len({r['user_id'] for r in rows})}.")
     for res in ([a.res] if a.res else list(petgear.FLOW)):
