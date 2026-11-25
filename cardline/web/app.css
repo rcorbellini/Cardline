@@ -2768,6 +2768,7 @@ a.petround { text-decoration: none; }
 .petchesttile[aria-expanded="true"] { outline: 2px solid var(--text); outline-offset: -2px; }
 .petchesttile:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .petchestworn { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.petchestup { position: absolute; top: 3px; left: 5px; color: var(--up); font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; }  /* a seta do bloco: o item melhora o que o escolhido veste */
 /* a carteira do baú: ícone, número e nome curto; o mouse por cima diz por extenso; o alternador lista/blocos fica na linha do "Desmontar vários" */
 .petchestwallet { margin: 6px 0 10px; }
 .petchestwallet .warn { color: var(--danger, #e5484d); }

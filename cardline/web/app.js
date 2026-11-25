@@ -3528,11 +3528,14 @@ function petLootWhen(ts) {  // "hoje, 14:20", "ontem, 21:40" ou "22/11, 09:10"
   return gap === 0 ? `hoje, ${hm}` : gap === 1 ? `ontem, ${hm}` : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hm}`;
 }
 const petLootSpan = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h${Math.round(s % 3600 / 60) ? ` ${Math.round(s % 3600 / 60)} min` : ''}`;
+function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta)
+  return `<i class="petup" role="img" title="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido (nível ${nint(wornLevel)})` : 'O lugar está vazio: é melhora')}" aria-label="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido, de nível ${nint(wornLevel)}` : `Melhora o ${part.toLowerCase()}, que está vazio`)}">▲</i>`;
+}
 function petLootSheet(place, got) {  // a ficha do que entrou: um bloco por baú (o caixote primeiro, a arca de melhor prêmio por último)
   const where = (S.pet?.pet?.places || []).find(x => x.key === place)?.label || place, bags = got.length > 0 && got.every(c0 => c0.kind === 'trouxa');
   const league = got.length > 0 && got.every(c0 => c0.kind === 'liga'), cup = got.some(c0 => c0.trophies?.length);
   const row = ch => ch.row.length ? `<div class="petlairloot petlootrowicons">${ch.row.map(r => `<span>${r.food ? `<img class="petico petlootfood" src="${petFoodCanvas(r.food).toDataURL()}" alt="" width="18" height="18">` : petIcon(r.icon)}<b class="num">${r.plus ? '+' : ''}${nint(r.n)}</b><small>${esc(r.label.toLowerCase())}</small></span>`).join('')}</div>` : '';
-  const upMark = g => !g.upgrade ? '' : `<i class="petup" role="img" title="${esc(g.worn_level ? `Melhor que o ${g.part.toLowerCase()} vestido (nível ${nint(g.worn_level)})` : 'O lugar está vazio: é melhora')}" aria-label="${esc(g.worn_level ? `Melhor que o ${g.part.toLowerCase()} vestido, de nível ${nint(g.worn_level)}` : `Melhora o ${g.part.toLowerCase()}, que está vazio`)}">▲</i>`;  // a seta: o nível passa o do item vestido no mesmo lugar
+  const upMark = g => !g.upgrade ? '' : petUpMark(g.part, g.worn_level);  // a seta: o nível passa o do item vestido no mesmo lugar
   const gear = ch => ch.gear.length ? `<ul class="petshoplist petchestlist">${ch.gear.map(g => `<li class="${petRar(g.rarity)}"><span class="petchestitem">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}${upMark(g)}</b><small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([g.kind_label.toLowerCase(), ...(g.level ? [`nível ${nint(g.level)}`] : [])])}</small></span></span></li>`).join('')}</ul>` : '';
   const notes = ch => [...ch.relics.map(r => `Relíquia: ${r}.`), ...ch.looks.map(l => `O visual ${l.toLowerCase()} entrou no guarda-roupa.`), ...(ch.egg ? [`${ch.egg}.`] : []),
     ...(ch.gone ? [`${plural(ch.gone, 'item que veio já foi desmontado', 'itens que vieram já foram desmontados')}.`] : [])].map(t => `<p class="kvnote">${esc(t)}</p>`).join('');
@@ -10566,13 +10569,16 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
   const loose = i => i.kind !== 'reliquia' && !holder(i.id);  // o que pode entrar no lote: fora de uso, sem a relíquia
   const draw = () => {
     const W = wearer(), all = data?.items || [], worn = new Set(W ? W.worn : data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
+    const equipped = new Map((W ? W.worn : []).map(id => { const g = all.find(x => x.id === id); return g ? [g.kind, g] : null; }).filter(Boolean));  // o item vestido de cada lugar por quem veste
+    const up = i => !worn.has(i.id) && i.level > (equipped.get(i.kind)?.level || 0);  // a seta: o nível passa o do vestido no mesmo lugar (indiferente da raridade)
+    const upMark = i => up(i) ? petUpMark(i.part, equipped.get(i.kind)?.level) : '';
     const picked = pick ? all.filter(i => pick.has(i.id)) : [];
     const part = data?.slots.find(x => x.kind === kind)?.part;
     const rowHtml = i => pick ? `<li class="${petRar(i.rarity)}">
-        <label class="petchestitem">${petGearImg(i)}<span class="petoptname"><b>${esc(i.name)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `+${nint(i.scrap_po)} de pó`])}</small></span>
+        <label class="petchestitem">${petGearImg(i)}<span class="petoptname"><b>${esc(i.name)}${upMark(i)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `+${nint(i.scrap_po)} de pó`])}</small></span>
           <input type="checkbox" data-pick="${i.id}"${pick.has(i.id) ? ' checked' : ''} aria-label="Desmontar ${esc(i.name)}"></label></li>` : `<li class="${petRar(i.rarity)}">
         <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${open === i.id}">${petGearImg(i)}
-          <span class="petoptname"><b>${esc(i.name)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
+          <span class="petoptname"><b>${esc(i.name)}${upMark(i)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
           <small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>${petGearEffect(i)}</span></button>
         ${worn.has(i.id) ? `<button type="button" class="btn ghost small" data-gear="tirar" data-id="${i.id}">Tirar</button>`
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
@@ -10603,9 +10609,9 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
     const shown = (setKey ? items.filter(i => setOf(i) === setKey) : items).filter(i => !pick || loose(i));
     const grid = blocks && !pick;
     const tip = i => [i.name, `${i.rarity_label} · ${i.part.toLowerCase()} · nível ${nint(i.level)} · poder ${nint(i.rating)}`, ...i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`),
-      ...(i.effect ? [`${i.effect.label}: ${i.effect.text}`] : []), ...(i.set ? [i.set.label] : [])].join('\n');  // o mouse por cima mostra os atributos (no toque, o clique abre o item embaixo)
+      ...(i.effect ? [`${i.effect.label}: ${i.effect.text}`] : []), ...(i.set ? [i.set.label] : []), ...(up(i) ? [`Melhora o ${i.part.toLowerCase()} vestido`] : [])].join('\n');  // o mouse por cima mostra os atributos (no toque, o clique abre o item embaixo)
     const tile = i => `<li class="${petRar(i.rarity)}${open === i.id ? ' open' : ''}"><button type="button" class="petchesttile" data-gear-open="${i.id}" aria-expanded="${open === i.id}" title="${esc(tip(i))}"
-      aria-label="${esc(`${i.name}, ${i.rarity_label.toLowerCase()}, nível ${i.level}${worn.has(i.id) ? ', vestido' : holder(i.id) ? `, com ${holder(i.id).name}` : ''}`)}">${petGearImg(i)}<small class="num">${nint(i.level)}</small>${worn.has(i.id) || holder(i.id) ? '<i class="petchestworn" aria-hidden="true"></i>' : ''}</button></li>`;
+      aria-label="${esc(`${i.name}, ${i.rarity_label.toLowerCase()}, nível ${i.level}${worn.has(i.id) ? ', vestido' : holder(i.id) ? `, com ${holder(i.id).name}` : ''}${up(i) ? ', melhora o item vestido' : ''}`)}">${petGearImg(i)}${up(i) ? '<i class="petchestup" aria-hidden="true">▲</i>' : ''}<small class="num">${nint(i.level)}</small>${worn.has(i.id) || holder(i.id) ? '<i class="petchestworn" aria-hidden="true"></i>' : ''}</button></li>`;
     const picked1 = grid ? shown.find(i => i.id === open) : null;
     const listHtml = grid ? `<ul class="petchestgrid" aria-label="Os itens do baú">${shown.map(tile).join('')}</ul>${picked1 ? `<ul class="petshoplist petchestlist">${rowHtml(picked1)}</ul>` : shown.length ? '<p class="kvnote">Passe o mouse ou toque num bloco para ver os atributos e usar.</p>' : ''}`
       : `<ul class="petshoplist petchestlist">${shown.map(rowHtml).join('')}</ul>`;

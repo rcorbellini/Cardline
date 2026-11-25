@@ -2028,7 +2028,8 @@ aqui fica a história de cada tela.
   (`.petchest`): a carteira em ícones no topo (itens, moedas, pó, pedras, cristais e o nível máximo, com o texto por extenso no `title`; sem parágrafo de explicação), "Desmontar vários" e o alternador Lista/Blocos na mesma linha, os filtros do lugar do corpo e do conjunto cada um numa linha que rola de lado (`.petfilter`, sem quebrar em cinco linhas no celular), a regra do refino num `<details>` no fim, uma linha por item (ou a grade de blocos, `.petchestgrid`), os
   vestidos primeiro ("vestido", com **Tirar**), e **Usar** à direita nos outros; o efeito único vem numa linha com ✦;
   tocar no item abre a forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
-  confirmação. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
+  confirmação. O item que passa o nível do que o bichinho escolhido veste no mesmo lugar ganha a seta verde ▲ (`.petup` na
+  lista, `.petchestup` no bloco), indiferente da raridade; o lugar vazio também conta. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
   casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time
