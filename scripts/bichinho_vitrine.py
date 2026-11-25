@@ -80,9 +80,9 @@ PAINT = r"""
   }
   if (part === 'mapas') { add('o vale', () => petMapPaint(W)); add('a fronteira', () => petMap2Paint(W)); }
   const stall = (draw) => { const c = mk(64, 60); draw(c.getContext('2d')); return c; };
-  if (part === 'barracas') for (const key of ['quitanda', 'boticario', 'ferreiro', 'atelie']) for (let lv = 1; lv <= (key === 'atelie' ? 1 : 10); lv++)
+  if (part === 'barracas') for (const key of ['quitanda', 'boticario', 'ferreiro', 'atelie']) for (let lv = 1; lv <= 10; lv++)
     add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
-  if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
+  if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2], ['atelie', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
     add(`${key} ${from}>${from + 1} q${k}`, () => stall(c => petStallBuild(c, 32, 56, key, k, { from, to: from + 1, k })));
   if (part in ANIM_JS) {  // cada quadro do efeito, a 8 por segundo, num chão de grama com dois monstrinhos de escala
     const F = ANIM_JS[part], rows = part === 'poderes' ? ['neutro', ...els].map(e => [e, e]) : [];

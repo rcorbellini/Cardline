@@ -30,6 +30,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/grifo-da-tempestade.md`: o Grifo da tempestade, o chefão da Cidadela do céu.
 - `chefoes/devorador-do-abismo.md`: o Devorador do abismo, o chefão do Abismo.
 - `chefoes/rainha-das-doze.md`: a Rainha das Doze, a mãe dos doze chefões (o chefão das doze relíquias).
+- `personagens/mestra-agulha.md`: a Mestra Agulha, do ateliê da feira (a barraca que cresce do 1 ao 10).
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 - `lugares/trilha-da-mata.md`: a Trilha da mata, a expedição de perto.
 - `lugares/ruinas-antigas.md`: as Ruínas antigas, a expedição do platô (as cartas entalhadas na pedra).

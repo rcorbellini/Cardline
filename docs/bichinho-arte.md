@@ -519,9 +519,10 @@ marcada como **proposta**.
     seguem no desenho de antes, porque servem a outros lugares; a janela da cabana não acende de noite; e os itens não
     têm a sombra comprida do fim de tarde.
 - **A feira que cresce** (18/11/2026, o dono: "fazer uma versão mais elaborada da loja da feira pra cada lvl, pra ela
-  ir evoluindo visualmente conforme sobe lvl"). A quitanda, o boticário e o ferreiro têm um desenho por nível (de 1 a
-  10, `petshop`; o servidor manda em `scene.stalls`), e o nível 10 é outra barraca perto do 1. O ateliê não tem nível e
-  fica no desenho do 1. As regras:
+  ir evoluindo visualmente conforme sobe lvl"). As quatro barracas têm um desenho por nível (de 1 a 10,
+  `petshop`; o servidor manda em `scene.stalls`), e o nível 10 é outra barraca perto do 1. O ateliê entrou em
+  24/11/2026 (o dono: "O ateliê tá com arte diferente pra lvl mais altos? Semelhante as outras lojas?" e, na proposta
+  do desenho, "Sim"); a lore dele e dela está em `docs/bichinho-lore/personagens/mestra-agulha.md`. As regras:
   - **Cada nível acrescenta uma coisa que se vê, e o que o nível abre aparece na barraca.** A parte comum sobe em
     degraus: o caixote ou o cesto do lado (2), o toldo maior, mais largo e mais alto, com a sanefa na segunda cor (3), o
     fundo de tábuas com a prateleira dos dois lados de quem atende (4), a placa nova, maior e com moldura na cor da
@@ -533,12 +534,14 @@ marcada como **proposta**.
     |---|---|
     | quitanda | os caixotes de maçã (2), de laranja (3) e de folhas (4), a vitrine de vidro com as seis comidas raras, uma de cada elemento (5), os tomates (6), o bolo de festa com a vela acesa (8) e a abóbora no alto da pilha (9) |
     | boticário | o cesto de ervas (2), o vidro grande do remédio forte, com a cruz (3), o frasco redondo do tônico, com a bolha que sobe (5), o açaí na tigela (6, e a segunda no 9) e o alambique de cobre do lado (7) |
+    | ateliê | o cesto de novelos de lã, de bolas rosa, azul e amarela (2), o baú de 80 lugares, de cintas de ferro e fita rosa (3), as caixas de chapéu empilhadas sobre o cesto e, nas prateleiras, os carretéis de linha e os potes de tinta (4), a cartola debaixo da redoma de vidro e o baú de 100 lugares, maior, de tampa redonda e fechadura de ouro (5), o manequim de costura, de vestido rosa e cinto azul (6), o espelho de moldura dourada pendurado no poste, com o brilho que passa (7), o manequim de chapéu e com a renda na barra, e as rosas nos vasos (8), o pó de estrela do rastro (9; de ouro no 10, com o manequim e o baú dourados) |
     | ferreiro | o escudo encostado (2), a fornalha de pedra com a chaminé que solta fumaça e a bigorna de verdade no toco (3, a encomenda), as espadas de lâmina roxa na parede (4 e 6, mais épicos), a bandeja das pedras de cada elemento (5, a encomenda com a pedra), o fole (6), a pedra de proteção lapidada na almofada, que pisca (7), e o baú da aposta no pano verde, com o "?" de ouro (8; a tampa de ouro no 9 e o brilho em volta no 10, a chance de lendário) |
   - **O que a cena deixa ver:** em 320 px sobram 30 px entre uma barraca e a outra, a pílula do nome cobre a frente do
     balcão (nada de desenho ali), as pílulas do topo cobrem as 16 primeiras linhas e a moldura de mato esconde uns 7 px
     de cada beira. Por isso o crescimento vai para dentro (o fundo, as prateleiras, o balcão) e para cima até o pé
-    menos 44, e o ferreiro, que cresce para o lado (a fornalha), fica no meio da fileira da frente; o ateliê, sem
-    nível, foi para a beira (`PET_STALL_AT`). As barracas de trás desceram 4 px (58 e 66) para a placa sair de baixo
+    menos 44, e o ferreiro, que cresce para o lado (a fornalha), fica no meio da fileira da frente (em 24/11/2026 foi de .62 para .58, para a fornalha não cobrir o cesto e as
+    caixas do ateliê em 320 px); o ateliê foi para a beira (`PET_STALL_AT`) e o desenho dele não passa de x + 21, por
+    causa do mato. As barracas de trás desceram 4 px (58 e 66) para a placa sair de baixo
     das pílulas.
   - **O que não deu certo:** as listras do toldo abrindo em leque (como as tendas do fundo) viraram diagonais tortas
     em 3 vezes; ficaram em pé, de 3 px (a do nível 1 é de 2). As telhas desencontradas a cada linha viraram xadrez;
@@ -555,8 +558,8 @@ marcada como **proposta**.
     investir (`petStallHead`) e na cena quando o diálogo fecha (até lá, a barraca espera no nível de antes); quem está
     parado na feira vira para a barraca e comemora junto na festa (`petStallLook`). Com "reduzir movimento", a barraca
     nova aparece direto.
-  - **No diálogo,** a barraca do nível dela em 2 vezes (`petStallImg`, 52×50 em 104×100). Antes era 48×46 em 72×69, uma
-    escala quebrada (1,5 vez).
+  - **No diálogo,** a barraca do nível dela em 2 vezes (`petStallImg`, 56×50 em 112×100; eram 52×50 até o manequim do
+    ateliê, que sai 26 px para a esquerda). Antes era 48×46 em 72×69, uma escala quebrada (1,5 vez).
 - **O herói se lê em todo lugar** (18/11/2026; a conferência achou que o bichinho sumia no escuro e atrás das coisas).
   O seu é o ponto da cena que o olho acha primeiro, em todo lugar, de dia e de noite, sem mudar a cara do lugar:
   - **A luz dele no escuro:** cada bichinho leva uma luz quente (`petLamp`): o chão em volta dele clareia, atrás dele,
@@ -948,7 +951,7 @@ marcada como **proposta**.
 | Para | Comando |
 |---|---|
 | Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
-| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte poderes` e `--parte combos`: cada poder e os 28 combos, um quadro em cada três na folha e andando juntos num GIF a 24 quadros por segundo, com `--fundo escuro` para a noite; `--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as três barracas do 1 ao 10 lado a lado, e o ateliê; `--parte obra`: os quadros da obra) |
+| Os desenhos da página (cenas, salas das expedições, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas, as barracas de cada nível e a obra) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` (`--parte poderes` e `--parte combos`: cada poder e os 28 combos, um quadro em cada três na folha e andando juntos num GIF a 24 quadros por segundo, com `--fundo escuro` para a noite; `--parte salas`: as 29 salas das expedições, cada uma nas três variantes, sem ele, na largura de `--largura`; `--parte barracas`: as quatro barracas do 1 ao 10 lado a lado (em outra porta que não a 8765, exporte `CARDLINE_QA_PORT`); `--parte obra`: os quadros da obra) |
 | A aba como a pessoa vê (com outra sessão usando a porta 8765: `--port 8770` no servidor de teste e `CARDLINE_QA_PORT=8770` nos scripts) | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
 | A leitura do bichinho na cena (a borda contra o fundo, o quanto fica coberto e o ruído em volta, em cada lugar e elemento, de dia e de noite) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_leitura.py "$SCRATCH/qa" --noite` (`--tempo` com o tempo de cada lugar; `--marcar` pinta de magenta a borda que se funde; `--ajuste "JS"` compara uma afinação sem mexer no app.js) |
 | As réguas das silhuetas e da beira (a forma em 8×8, de relance em 6×6, os quadros que encostam na beira) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo regua` |
@@ -1124,9 +1127,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     misturam com o corpo; a carta e o leque, na cor da joia, ainda se leem. A correção barata é o contorno de dentro
     mais escuro nas peças de ouro quando o corpo é quente; a cara, a peça na cor da joia no lugar do ouro.
 19. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
-23. **O ateliê não cresce** (18/11/2026, junto com a feira que cresce): ele não tem nível no `petshop`, e o desenho do 1
-    fica pequeno ao lado das outras no 10. Caminho, a decidir com o dono (é regra, passa pelo `bichinho-design`): o
-    ateliê crescer com os estilos que a conta já comprou (a vitrine mais cheia, o manequim, o espelho), sem nível novo.
+23. ~~**O ateliê não cresce**~~ **Feito em 24/11/2026:** o ateliê ganhou nível no `petshop` (23/11) e o desenho dele cresce
+    do 1 ao 10 como o das outras barracas (seção 4, "A feira que cresce"; a lore em `personagens/mestra-agulha.md`).
 25. **As crias da Gosmatriz nascem cinzentas.** A regra dá às gosmas da divisão o elemento do lugar, e a Praça não tem
     (`roster_gosma`, `petdefense.py`): elas saem de rocha, de uma mãe de qualquer cor. A cena contorna: as crias aparecem
     escuras dentro da bolsa e voam na cor delas, e não na da mãe. Caminho, a decidir com o `bichinho-design` (é regra:
@@ -1148,6 +1150,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     guarda-sol. O caminho é o mesmo do 26. Também: o peito de nácar (a Escama) lê como uma placa clara, e não como
     escamas; a cabeça do Golem ainda parece um capacete; e o retrato do cartão (64×32) deixa as cabeças de trás pequenas
     demais para reconhecer.
+29. **O manequim do ateliê atrás da fornalha em 320 px** (24/11/2026): a fornalha do ferreiro (nível 3 em diante) cobre
+    parte do manequim (6 em diante), que sai 26 px para a esquerda, em celulares de 320 px; a 390 px aparece inteiro. O
+    ferreiro já foi de .62 para .58 para liberar o cesto e as caixas. Caminho se incomodar: o manequim vira para dentro
+    (em cima do balcão) ou o ferreiro vai mais para a esquerda.
 
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem

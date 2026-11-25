@@ -2635,7 +2635,7 @@ a.petround { text-decoration: none; }
 .petstallseg button { flex: 1; min-width: 0; padding-inline: 6px; }
 .petstallhead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .petstallhead .petoptname { flex: 1; min-width: 0; }
-.petstallimg { width: 104px; height: 100px; flex: none; image-rendering: pixelated; border-radius: 12px; background: #cdb68a; }  /* a barraca em 2 vezes (52×50), no nível dela */
+.petstallimg { width: 112px; height: 100px; flex: none; image-rendering: pixelated; border-radius: 12px; background: #cdb68a; }  /* a barraca em 2 vezes (56×50), no nível dela */
 .petshopaway { display: grid; gap: 10px; justify-items: start; margin: 0 0 8px; padding: 12px; border-radius: 14px;
   background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 14px; }
 .petshopaway p { margin: 0; }
