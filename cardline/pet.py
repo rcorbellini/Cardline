@@ -2959,7 +2959,7 @@ def _avesso(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
     text = (f"{row['name']} bebeu o Elixir do avesso: agora {_the(first)} lidera e {_the(then)} fica em segundo."
             if state["swap"] else f"{row['name']} bebeu o Elixir do avesso e voltou ao normal: {_the(first)} lidera de novo.")
     _event(con, row, "element", text, now)
-    out.update(pose="happy", fx={"kind": "vestir"}, text=text)
+    out.update(pose="happy", fx={"kind": "comer", "arg": "elixir"}, text=text)  # ele toma o frasco na cena (`PET_FOODS.elixir`)
 
 
 def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:

@@ -121,6 +121,7 @@ marcada como **proposta**.
 | Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
+| Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
@@ -792,6 +793,20 @@ marcada como **proposta**.
     linha com o desenho e o Abrir (sem levar o bichinho até lá).
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
+- **O Elixir do avesso** (24/11/2026, a sugestão #20; o dono: "Precisa de ícone, sem isso perde total sentido"). O frasco
+  redondo de gargalo comprido e rolha, com dois líquidos em redemoinho, um entrando no outro: o laranja quente e o azul
+  frio, em S (`PET_FOODS.elixir`). A ideia é o par que troca de lugar, sem seta nem texto. Testados e descartados: o S de
+  yin-yang com uma gota de cada cor na outra (em 12×12 a gota vira sujeira), as metades trocadas em quatro quadrantes
+  (lê como xadrez ou bandeira), a faixa na diagonal (lê como o sinal de proibido) e as setas em volta do frasco (em 12×12
+  viram duas espadas; em 16×16 sairia de outra escala de pixel que o resto da lista). **As duas cores são fixas, nunca as
+  do par do bichinho:** o elemento é palavra fora da cena (seção 1, as paletas), e na ficha o par vem escrito ("Raio
+  lidera, Sombra em segundo"). Aparece em 48 px (4 vezes, como o equipamento) na linha do boticário e na ficha, no bloco
+  "Os dois elementos", e na cena ele toma o frasco inteiro (o `comer` com `sip`, como o guaraná). Na mesma conferência:
+  o remédio forte e o tônico saíam com o desenho do biscoito (o `PET_FOODS` não tinha os dois, e o `petFoodCanvas` cai no
+  biscoito). Agora são os da barraca: o vidro grande e vermelho com a cruz, e o tônico, com silhueta própria (baixo, de
+  ombro reto, rosa e com bolhas), para os dois frascos do boticário não se confundirem.
+  Fica de fora por ora: a barraca do boticário (o nível 6 já leva o açaí, e o balcão não tem vão) e a mochila (`RESOURCES`,
+  que ainda é só texto: quando ganhar desenhos, o elixir entra com este).
 
 ## 8. Efeitos (VFX)
 
