@@ -3,6 +3,7 @@ jogo, os lugares, as pipelines e as lutas."""
 
 import math
 import json
+import colorsys
 import random
 from collections import Counter
 import sqlite3
@@ -2852,6 +2853,34 @@ def test_the_strongest_in_the_game_barely_passes_the_island_and_items_count(sett
         pet.act(con, boss.id, "vestir", f"{iid}@999999", now=T0 + 3)
     pet.act(con, boss.id, "tirar", f"{iid}@{res}", now=T0 + 3)
     assert petgear.worn(con, res) == []
+
+
+def test_the_chest_dot_takes_the_color_of_who_wears_it(settings, people):
+    """A sugestão #23 da caixa: no baú, a bolinha do item na grade é da cor do bichinho que o veste, e o nome dele na
+    escolha de quem veste leva a mesma bolinha. A cor é o tom do corpo, com a luz presa na faixa legível (a tinta noite
+    clareia na bolinha, senão ela some no tema escuro)."""
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
+    res = _resident(con, boss.id, main, "Morador", "folha", T0 + 1, seed=3)
+    patch_state(con, res, look={"tinta": "tinta_noite"})  # a tinta mais escura da loja
+    item = petgear.make(random.Random(7), 500)
+    item.update(rarity="raro", element=None, kind="luvas")
+    iid = petgear.add(con, boss.id, item, "teste", T0)
+    pet.act(con, boss.id, "vestir", f"{iid}@{res}", now=T0 + 2)
+    wearers = {w["id"]: w for w in pet.chest(con, boss.id, T0 + 3)["wearers"]}
+    assert set(wearers) == {main, res}
+    light = lambda c: colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))[1]
+    body = {}
+    for pid in (main, res):
+        row = row_of(con, pid)
+        body[pid] = pet._sprite(row, pet._open(row, T0 + 3), ("idle",))["palette"][3]
+        assert wearers[pid]["color"][0] == "#" and len(wearers[pid]["color"]) == 7
+        assert .41 <= light(wearers[pid]["color"]) <= .69
+    if .42 <= light(body[main]) <= .68:
+        assert wearers[main]["color"] == body[main]  # conserva a cor quando já é legível
+    assert light(body[res]) < .42 and light(wearers[res]["color"]) >= .41  # a noite clareia até a faixa
+    assert iid in wearers[res]["worn"] and iid not in wearers[main]["worn"]
 
 
 def test_the_guardian_counts_the_residents_hit_and_element(settings, people, monkeypatch):

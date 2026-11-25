@@ -2029,7 +2029,7 @@ aqui fica a história de cada tela.
   vestidos primeiro ("vestido", com **Tirar**), e **Usar** à direita nos outros; o efeito único vem numa linha com ✦;
   tocar no item abre a forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
   confirmação. O item que passa o nível do que o bichinho escolhido veste no mesmo lugar ganha a seta verde ▲ (`.petup` na
-  lista, `.petchestup` no bloco), indiferente da raridade; o lugar vazio também conta. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
+  lista, `.petchestup` no bloco), indiferente da raridade; o lugar vazio também conta. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade. O item em uso leva a bolinha da cor do corpo de quem o veste (a sugestão #23, 25/11/2026: `.petchestworn` com `--c`, do `color` de cada um no `pet.chest`), a mesma bolinha antes do nome no filtro "Quem veste" (`.petwhos`, `.petwhodot`) e no "vestido"/"com …" da lista; o `title` do bloco e o `aria-label` dizem "Vestido por …". A cor é a do bichinho, não a do elemento (a bíblia de arte, seção 1), e nunca é o único sinal.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
   casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time

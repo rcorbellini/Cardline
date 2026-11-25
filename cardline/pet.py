@@ -2668,6 +2668,17 @@ def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES
                          RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **petlook.sprite_args(state))
 
 
+def _color(row: sqlite3.Row, state: dict) -> str:
+    """A cor do corpo dele para a bolinha de quem veste no baú (a sugestão #23 da caixa): o tom do corpo, com a luz
+    presa numa faixa legível nos dois temas (a tinta noite e a tinta neve saem escuras ou claras demais para uma
+    bolinha de 8 px)."""
+    base = petart.palette(row["seed"], row["element"], shiny=state["shiny"], paint=petlook.sprite_args(state).get("paint"))[3]
+    r, g, b = (int(base[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, light, s = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(h, min(.68, max(.42, light)), s)
+    return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
+
+
 def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
     """As marcas dos talentos no corpo (o emblema leva o elemento dele)."""
     out = []
@@ -4361,7 +4372,8 @@ def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float) 
 
 def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
     """O baú de equipamentos da conta: primeiro o que o bichinho usa, depois os mais fortes para ele."""
-    found = _living(con, user_id, _ts(now))
+    stamp = _ts(now)
+    found = _living(con, user_id, stamp)
     row, state = found if found else (None, None)
     worn = [i["id"] for i in petgear.worn(con, row["id"])] if row else []
     element = row["element"] if row else None
@@ -4371,11 +4383,12 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None,
                                                      "cube": petgear.cube_info(con, user_id, i)})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
-    wearers = ([{"id": row["id"], "name": row["name"], "active": True, "worn": worn}] if row else []) + [
-        {"id": r["id"], "name": r["name"], "active": False, "worn": [i["id"] for i in petgear.worn(con, r["id"])]}
-        for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só)
+    wearers = ([{"id": row["id"], "name": row["name"], "active": True, "worn": worn, "color": _color(row, state)}] if row else []) + [
+        {"id": r["id"], "name": r["name"], "active": False, "worn": [i["id"] for i in petgear.worn(con, r["id"])],
+         "color": _color(r, _stored(r, stamp))}
+        for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só), cada um com a cor dele
     return {"items": items, "cap": petgear.chest(con, user_id), "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
-            "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
+            "top": petgear.cap(level_of(state["xp"]), stamp) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
             "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
