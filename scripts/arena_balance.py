@@ -74,7 +74,10 @@ def fight(specs: list[dict], k: int, limit: float = petarena.TIME, hunt: bool = 
     """Uma luta como a do jogo, até sobrar um: o primeiro desafia o segundo (com `hunt`) ou a rodada da arena, sem desafio
     (sem `hunt`). O tempo anda de três em três horas, para o tempo do lugar variar."""
     now = NOW + k * 3 * 3600
-    fighters = [petarena.fighter(*make(**s), now) for s in specs]
+    fighters = [petarena.fighter(*make(**{x: v for x, v in s.items() if x != "spice"}), now) for s in specs]
+    for f, s in zip(fighters, specs):  # `spice`: outra fração do tempero do arcano (só para quem pende para o arcano)
+        if "spice" in s and f["spice"]:
+            f["spice"] = s["spice"] if s["spice"] is not None else f["spice"]
     side = petarena.pacts(fighters, k, (0, 1) if hunt else None)
     winners, rp = petarena.brawl(fighters, side, now, k, limit, last=True, hunt=hunt)
     stances: Counter = Counter()  # o tempo em cada jeito, somado de todos
@@ -213,6 +216,22 @@ def main() -> None:
                                  "golpe contra nada": ("golpe", None), "arcano contra nada": ("arcano", None)}.items():
                 r = battery(pool, [dict(level=60, **BUILD_KITS[x]), dict(level=60, **(BUILD_KITS[y] if y else {}))], n)
                 print(line(name, r))
+        if want("tempero"):
+            print("== o tempero do arcano na arena (nível 60, o arcano da maré com cada segundo elemento; a vitória do arcano)")
+            print("   o triângulo: o arcano vence o tanque e perde do golpe; sem segundo elemento é a linha de base")
+            for spice in (0.0, None, .5):  # None: a regra de hoje (`petarena.SPICE`, com o peso de cada elemento)
+                cells = []
+                for foe in ("tanque", "golpe", "arcano"):
+                    wins = []
+                    for second in ("brasa", "folha", "raio", "sombra", "rocha"):
+                        me = dict(level=60, element="mare", element2=second, spice=spice, **BUILD_KITS["arcano"])
+                        wins.append(battery(pool, [me, dict(level=60, element="mare", **BUILD_KITS[foe])], n)["win"])
+                    cells.append(f"{foe} {statistics.mean(wins):4.0%} ({min(wins):.0%} a {max(wins):.0%})")
+                print(("o de hoje" if spice is None else f"tempero {spice:4.0%}").ljust(14) + " · contra " + " · ".join(cells))
+            for second in ("brasa", "folha", "raio", "sombra", "rocha"):
+                me = dict(level=60, element="mare", element2=second, **BUILD_KITS["arcano"])
+                r = [battery(pool, [me, dict(level=60, element="mare", **BUILD_KITS[foe])], n)["win"] for foe in ("tanque", "golpe")]
+                print(f"   o de hoje ({petarena.SPICE_EL.get(second, petarena.SPICE):.0%}), segundo {second}".ljust(36) + f" · contra o tanque {r[0]:4.0%} · contra o golpe {r[1]:4.0%}")
         if want("grupo"):
             print("== em grupo (nível 30)")
             pair = {"1": {"name": "?", "combos": 40}}
