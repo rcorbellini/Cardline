@@ -2610,6 +2610,7 @@ a.petround { text-decoration: none; }
 .petlootimg.small { width: 56px; height: 44px; }
 .petlootrowicons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .petlootcard > .petlairloot, .petlootcard > .petchestlist { margin: 12px 0 0; }
+.petlootcard .actions { margin-top: 14px; flex-wrap: wrap; }  /* "Desmontar os itens" e "Ver o baú do equipamento" não cabem lado a lado em 390 px: quebra */
 .petlootfrom { margin: 18px 0 6px; font-size: 15px; }
 .petlootlist li { align-items: center; }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
@@ -3646,6 +3647,11 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 /* chamar amigos no chefão do evento (sugestão #18): a prévia de quem vem. Só ícones e padrões que já existem; a arte vem do bichinho-arte */
 .petcall { padding: 6px 4px 2px; }  /* o diálogo estreito não tem folga: sem ela o título encosta na borda arredondada */
 .petcall h3 { margin: 0 0 8px; }
+.pethorn { display: flex; align-items: center; gap: 8px; }  /* o ícone do berrante junto do texto */
+.pethorn .petico { width: 18px; flex: none; }
+.kvhead .pethorn { display: inline-flex; }
+p.pethorn { align-items: flex-start; }  /* o texto tem várias linhas: o ícone fica no alto */
+p.pethorn .petico { margin-top: 2px; }
 .petcall .petoptname small { display: block; }
 .petcalllist li.petcallrow { align-items: flex-start; }
 .petcallpick { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }

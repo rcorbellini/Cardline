@@ -3536,7 +3536,7 @@ function petLootSheet(place, got) {  // a ficha do que entrou: um bloco por baú
     <p class="kvnote">${bags ? 'Já está no seu bolso desde a volta. A trouxinha só guarda para você ver.' : 'Já está no seu bolso desde que entrou. O baú só guarda para você ver.'}</p>
     ${got.length > 1 ? total() : got.map(block).join('') || '<p class="kvnote">O baú já estava vazio.</p>'}
     ${loose.length ? `<p class="kvnote petlootscrapnote" role="alert" hidden></p>` : ''}
-    <div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap>Desmontar ${loose.length > 1 ? `os ${loose.length} itens` : 'o item'}</button>` : ''}${got.some(c => c.gear.length) ? '<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button>' : ''}<button type="button" class="btn" data-close>Guardar</button></div></div>`;
+    ${loose.length || got.some(c => c.gear.length) ? `<div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap>Desmontar ${loose.length > 1 ? `os ${loose.length} itens` : 'o item'}</button>` : ''}${got.some(c => c.gear.length) ? '<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button>' : ''}</div>` : ''}</div>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   $('#dlg').addEventListener('close', () => loadPet(true), { once: true });
