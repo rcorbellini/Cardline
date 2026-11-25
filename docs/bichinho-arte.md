@@ -799,6 +799,23 @@ marcada como **proposta**.
     chefão, a parte do dano em barra, a posição e os combos. O "Guardar" fecha, e o baú sai do chão.
   - **No mapa:** o pino do lugar leva o baú fechado em 1:1, com o contorno na cor do brilho, e o cartão do lugar, a
     linha com o desenho e o Abrir (sem levar o bichinho até lá).
+- **O troféu da Arena: onde está e com quem** (25/11/2026; o dono: "tem algum identificador visual do local que o campeão
+  da arena está atualmente? ... no mapa saber que o campeão está no vulcão e ao ir pro vulcão seria legal saber com quem tá
+  o troféu (uma aura ao redor do bichinho talvez?)"). A conta campeã de ontem tem o troféu o dia inteiro, e a defesa do
+  lugar onde o bichinho dela está anda mais depressa. Duas marcas, uma para cada pergunta:
+  - **No mapa, onde:** a tacinha de ouro (o ícone `taca` de `PET_ICONS`, 9×8: o bojo, as alças, a haste e o pé) antes do
+    nome, dentro da pílula do pino (`.petpincup`, só com `q.cup`). É o ícone solto, sem pílula própria, de propósito: o
+    baú do prêmio (`PET_LOOT_ART.premio`) é o desenho fora da pílula e é para abrir; o "!" e o grau do chefão são pílulas
+    de texto. Ouro `#f6c64a` com a sombra de 1 px no pino escuro; no pino marcado (branco), o ouro escuro `#a4701e`. Fica
+    também no celular estreito (é o que responde "onde").
+  - **Na cena, com quem:** o bichinho do time com `trophy` (`D.data.team`) ganha o contorno de ouro de 1 px em volta do
+    desenho (o quadro pintado todo em ouro, `PET_TROPHY_GOLD`, posto 1 px para cada lado atrás dele), que respira devagar
+    (de 55% a 90%, uns 5 s por volta), e o anel de ouro no chão, aceso do lado da luz (`petRing`, raio 10), atrás; na
+    frente, a cada 3 s, a estrela de quatro pontas (`petStar4`, raio até 3) acende num ombro, um de cada vez
+    (`petTrophyBack`, `petTrophyFront`). O contorno segue o tranco do ataque, e o anel fica no pé. Não briga com o
+    lendário (os pontinhos que sobem, que continuam), nem com o anel grande do chefão chamado, nem com o combate (não pisca
+    no ritmo dos tiros e não tem cor de elemento). Caído na sobrevivência ou escondido, sai. Com "reduzir movimento", o
+    contorno e o anel ficam parados e a estrela sai.
 - **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
   número inteiro de vezes.
 - **O Elixir do avesso** (24/11/2026, a sugestão #20; o dono: "Precisa de ícone, sem isso perde total sentido"). O frasco

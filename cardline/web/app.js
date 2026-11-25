@@ -1150,6 +1150,7 @@ const PET_ICONS = {  // os botões redondos, em pixels
   imune: ['..#####..', '.#....##.', '#....##.#', '#...##..#', '#..##...#', '#.##....#', '###.....#', '.#.....#.', '..#####..'],
   alvo: ['..#####..', '.#.....#.', '#..###..#', '#.#...#.#', '#.#.#.#.#', '#.#...#.#', '#..###..#', '.#.....#.', '..#####..'],  // os objetivos
   cristal: ['..#####..', '.##.#.##.', '#########', '.#######.', '..#####..', '...###...', '....#....'],  // o cristal de memória
+  taca: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '....#....', '...###...', '..#####..'],  // o troféu da Arena: a taça com as alças, no pino do lugar de quem é campeã
   trouxa: ['...#.#...', '....#....', '...###...', '..#####..', '.#######.', '#########', '#########', '.#######.'],  // a trouxinha da expedição: o saco com o nó
   berrante: ['......###', '.....#..#', '....###.#', '...#####.', '.#####...', '###......', '##.......'],  // o berrante: o bocal embaixo, a boca larga em cima
 };
@@ -9880,6 +9881,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
       if (atPost && D?.gulp?.has(a.id)) continue;  // engolido pelo Sapo-rei: some do posto até ele cuspir
       const fallen = !!D?.fallen?.has(a.id);  // caiu na sobrevivência: fica deitado até a próxima rodada
+      const cup = !!D?.data.team.some(m => m.trophy && (m.mine ? 'me' : m.pet) === a.id);  // o campeão da Arena de ontem: o contorno e o anel de ouro
       const look = petStallLook(key, a, W, mod);  // a obra de uma barraca: vira para ela e, na festa, comemora
       const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
       const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
@@ -9894,16 +9896,18 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
+        const bx = x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0);  // o tranco do ataque
+        if (cup && !mod.hide && !fallen) petTrophyBack(c, frames[fi], bx, y, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, flip, ph);
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
-        if (!mod.hide) petBlit(c, frames[fi], petGlowPal(a.sprite, ph),
-                               x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0), y, flip, mod.clip || 0);
+        if (!mod.hide) petBlit(c, frames[fi], petGlowPal(a.sprite, ph), bx, y, flip, mod.clip || 0);
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
+        if (cup && !mod.hide && !fallen) petTrophyFront(c, x, top, ph);
         if (a.sprite.trail && !mod.hide) petTrail(c, a, x, y, t);
         if (wl && !mod.over && !calmMotion() && wt % 90 < 8) petGlyph(c, PET_GLYPHS[wl > 0 ? 'note' : 'sweat'], x + 20, top - 4, wl > 0 ? '#2a7de1' : '#4aa3df');  // o que ele acha do tempo
         const me = !a.me && (a.card?.bond >= 2 || a.card?.rival) && PET.actors.get('me');
@@ -10295,6 +10299,28 @@ function petGlowPal(sprite, k) {  // os olhos acesos do épico e do lendário pi
   if (!['epico', 'lendario'].includes(sprite.rarity) || k % 28 > 3 || calmMotion()) return sprite.palette;
   if (!PET_GLOW_PALS.has(sprite.palette)) { const p = sprite.palette.slice(); p[20] = p[21]; p[21] = '#ffffff'; PET_GLOW_PALS.set(sprite.palette, p); }
   return PET_GLOW_PALS.get(sprite.palette);
+}
+// o troféu da Arena no corpo (25/11/2026, o dono: "ao ir pro vulcão seria legal saber com quem tá o troféu (uma aura ao
+// redor do bichinho talvez?)"): quem foi campeã ontem ganha o contorno de ouro de 1 px em volta do desenho, que respira
+// devagar, e o anel de ouro no chão, aceso do lado da luz. É diferente do lendário (os pontinhos que sobem) e do chefão
+// chamado (o anel grande dele): o contorno abraça a silhueta, não sobe nem pisca no ritmo do combate. A cada 3 s, um brilho
+// de quatro pontas (`petStar4`) acende num ombro. Com "reduzir movimento", o contorno e o anel ficam parados e o brilho sai.
+let PET_TROPHY_GOLD = null;  // a paleta toda em ouro (os 36 índices), para o desenho virar a silhueta
+function petTrophyBack(c, rows, x, y, cx, foot, flip, t) {  // atrás dele: o anel no chão e o contorno (o desenho em ouro, 1 px para cada lado)
+  const calm = calmMotion(), k = calm ? .5 : .5 + .5 * Math.sin(t / 6), G = PET_RC.gold;
+  petRing(c, cx, foot, 10, .32, G[3], G[5]);
+  c.globalAlpha = .45; petRing(c, cx, foot, 11, .32, G[2]); c.globalAlpha = 1;
+  PET_TROPHY_GOLD ||= Array(36).fill(G[4]);
+  c.globalAlpha = .55 + .35 * k;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petBlit(c, rows, PET_TROPHY_GOLD, x + dx, y + dy, flip);
+  c.globalAlpha = 1;
+}
+function petTrophyFront(c, x, top, t) {  // na frente: o brilho que acende num ombro, um de cada vez
+  if (calmMotion()) return;
+  const n = t % 24;
+  if (n > 5) return;
+  const [sx, sy] = [[3, 6], [20, 4], [21, 13], [2, 14]][Math.floor(t / 24) % 4];
+  petStar4(c, x + sx, top + sy, n < 3 ? n + 1 : 6 - n, ['', '', PET_RC.gold[4], '#fff4c4'], n);
 }
 function petShine(c, x, y, k) {  // as faíscas do brilhante: uma cruzinha que acende e apaga em volta dele
   for (const [dx, dy, d] of [[2, 3, 0], [20, 6, 2], [6, 18, 4]]) {
@@ -11262,16 +11288,16 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
   const pick = petMapPick(p);
   const set = petMapView(p) === 'fronteira' ? PET_MAP2 : PET_MAP;
   const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: petLiveBoss(p, x),
-    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key] }));
+    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key], cup: x.trophy?.length ? x.trophy : null }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null, loot: S.pet?.chests?.[t.key]?.bags?.length ? S.pet.chests[t.key] : null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
     const [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > .9 ? ' r' : '';
     const say = [q.label, ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
-      ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.loot ? [petLootSay(q.loot)] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
+      ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.loot ? [petLootSay(q.loot)] : []), ...(q.cup ? [`o troféu da Arena está aqui, com ${petAnd(q.cup)}`] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
     return `<button type="button" class="petpin${q.far ? ' far' : ''}${q.locked ? ' locked' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
-      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}</b></button>`;
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${q.cup ? `<i class="petpincup">${petIcon('taca')}</i>` : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}</b></button>`;
   }).join('');
 }
 function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)
@@ -11316,6 +11342,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const loot = S.pet?.chests?.[key];  // os baús fechados do lugar: abrem daqui também, sem ir até lá
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
+    ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
     ${arena ? petArenaPickHtml(p)
       : x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>'

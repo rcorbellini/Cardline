@@ -4461,6 +4461,13 @@ def test_the_arena_champion_of_the_day_takes_the_trophy_and_a_faster_defense(set
     assert petdefense.round_time(con, together[:1], nxt) == petdefense.LEVEL_TIME
     assert petdefense.round_time(con, together, nxt) == petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND
     assert petdefense.round_time(con, together, day[0] + 13 * HOUR) == petdefense.LEVEL_TIME  # o troféu é do dia seguinte
+    # onde o troféu está (25/11/2026, o dono: "no mapa saber que o campeão está no vulcão"): o lugar mostra o bichinho do
+    # campeão, e no time da defesa ele vem marcado, para a cena pôr a aura nele
+    places = {x["key"]: x for x in pet.view(con, third.id, third, now=nxt)["pet"]["places"]}
+    assert places["praca"]["trophy"] == ["Gota"] and places["vulcao"]["trophy"] == []
+    team = petdefense.view(con, third, nxt)["defense"]["team"]
+    assert {t["name"]: t["trophy"] for t in team} == {"Brasa": False, "Gota": True}
+    con.execute("DELETE FROM notifications WHERE user_id = ?", (third.id,))  # olhar rodou a defesa, que avisa do item: não é do troféu
     # o acerto da liga entrega o troféu da conta, com a linha no diário; o bichinho ativo mostra
     row, st = row_of(con, mine), state_of(con, mine)
     with con:

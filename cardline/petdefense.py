@@ -1832,7 +1832,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                   "at": list(SURV_SLOTS[i]) if d["place"] in SURVIVAL else list(FORT_SLOTS[i]) if d["place"] in FORTS else SLOTS[i],
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
-                  "mood": f.get("mood")}
+                  "mood": f.get("mood"), "trophy": f["user"] in holders}
                  for i, f in enumerate(fighters)],
         "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id, place=d["place"]),
         "away": {"levels": away["levels"], "coins": away["coins"],

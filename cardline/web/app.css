@@ -2617,6 +2617,11 @@ a.petround { text-decoration: none; }
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinbossfig.called { --petring: #ffd24a; }
 .petpintier { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
+/* o troféu da Arena (25/11/2026): a tacinha de ouro antes do nome, no lugar onde está a campeã de ontem. É o ícone solto,
+   sem pílula, para não se confundir com o baú do prêmio (o desenho de abrir, fora da pílula) nem com o "!" e o grau */
+.petpincup { display: inline-flex; font-style: normal; color: #f6c64a; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .5)); }
+.petpincup .petico { width: 10px; }
+.petpin[aria-pressed="true"] .petpincup { color: #a4701e; filter: none; }
 .petpinme { width: 24px; height: 24px; margin-bottom: -2px; image-rendering: pixelated; animation: petbob .8s steps(2) infinite; }
 @keyframes petbob { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .petpinme { animation: none; } }

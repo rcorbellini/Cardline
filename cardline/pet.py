@@ -3168,12 +3168,17 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
         records = petdefense.records(con, owner_id, now)
         live = petdefense.on_map(con, now)  # a miniatura do chefão no lugar onde ele está (o de evento e os chamados)
+        champs: dict = {}  # onde está o troféu da Arena: o bichinho de cada campeão de ontem, no lugar dele (25/11/2026, o dono)
+        if holders := arena_holders(con, now):
+            for r in con.execute(f"SELECT name, place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(holders))}) ORDER BY id",
+                                 tuple(holders)):
+                champs.setdefault(r["place"], []).append(r["name"])
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
                           "min": p.get("min"), "locked": locked_for(state, k), "region": bool(p.get("region")), "found": k in state.get("found", []),
                           "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "live_boss": live.get(k),
-                          "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
+                          "pets": counts[k] if k != "rancho" else 0, "trophy": champs.get(k, []), "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
                           "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,
