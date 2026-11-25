@@ -5085,7 +5085,9 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
     people: dict = {}
     poses = ("idle", "walk", "attack", "guard", "hurt", "happy", "sad")
     if "fighters" in data:  # a luta da arena: todos os que entraram
+        holders = arena_holders(con, datetime.fromisoformat(row["at"]).timestamp())  # quem tinha o troféu no dia da luta: a aura de ouro na reprise também
         for f in data["fighters"]:
+            f["trophy"] = f["user"] in holders
             f["owner"] = feed._person(con, f.pop("user"), people)
             f["element_label"] = ELEMENTS[f["element"]]["label"]
             f["power_label"] = petpower.power(f["element"])["label"]

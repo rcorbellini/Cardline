@@ -9881,7 +9881,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
       if (atPost && D?.gulp?.has(a.id)) continue;  // engolido pelo Sapo-rei: some do posto até ele cuspir
       const fallen = !!D?.fallen?.has(a.id);  // caiu na sobrevivência: fica deitado até a próxima rodada
-      const cup = !!D?.data.team.some(m => m.trophy && (m.mine ? 'me' : m.pet) === a.id);  // o campeão da Arena de ontem: o contorno e o anel de ouro
+      const cup = !!D?.data.team.some(m => m.trophy && (m.mine ? 'me' : m.pet) === a.id)  // o campeão da Arena de ontem: o contorno e o anel de ouro,
+        || !!(a.me ? p.arena?.holder : a.card?.arena?.holder);  // em qualquer cena onde ele estiver (25/11/2026, o dono: "sempre onde ele estiver")
       const look = petStallLook(key, a, W, mod);  // a obra de uma barraca: vira para ela e, na festa, comemora
       const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
       const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
@@ -15136,9 +15137,12 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       things.push({ y: fy, draw: () => {
         c.globalAlpha = down ? .25 : .6; petDisc(c, color(i, time), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, figure ? figure.shadow : petShadowR(frame), 1);
         c.globalAlpha = down && !over ? .45 : 1;
+        const cup = x.trophy && !figure && !(down && !over);  // o campeão da Arena: a aura de ouro também na luta
+        if (cup) petTrophyBack(c, frame, sx, sy, fx, fy - 1, flip, tick);
         if (figure) figure.draw(c, fx, fy + hop, pose, tick, flip, opt.mode, time - hurtAt[i]);
         else petBlit(c, frame, x.sprite.palette, sx, sy, flip);
         c.globalAlpha = 1;
+        if (cup) petTrophyFront(c, sx, top, tick);
         if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
         if (!down && !over && !x.endless) {  // a vida, em cima da cabeça
           const k = hp[i] / R.hp_max[i], bw = 14, by = top - 4;
