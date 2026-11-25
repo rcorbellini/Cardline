@@ -3528,16 +3528,35 @@ function petLootSheet(place, got) {  // a ficha do que entrou: um bloco por baú
     }).join('');
     return `${row(all)}${gear(all)}${notes(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
   };
+  const loose = got.flatMap(c0 => c0.gear).filter(g => g.kind !== 'reliquia' && g.pet_id == null);  // o que dá para desmontar: sem a relíquia e sem o que está vestido
   $('#dlgbody').innerHTML = `<div class="editcard petlootcard">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>${esc(bags ? `${got.length > 1 ? 'As trouxinhas' : 'A trouxinha'}` : `${got.length > 1 ? 'Os baús' : got[0]?.kind === 'defesa' ? 'O caixote' : 'O espólio'} ${PET_OF[place] || ''}`.trim())}</h2>
     <p class="kvnote">${bags ? 'Já está no seu bolso desde a volta. A trouxinha só guarda para você ver.' : 'Já está no seu bolso desde que entrou. O baú só guarda para você ver.'}</p>
     ${got.length > 1 ? total() : got.map(block).join('') || '<p class="kvnote">O baú já estava vazio.</p>'}
-    <div class="actions">${got.some(c => c.gear.length) ? '<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button>' : ''}<button type="button" class="btn" data-close>Guardar</button></div></div>`;
+    ${loose.length ? `<p class="kvnote petlootscrapnote" role="alert" hidden></p>` : ''}
+    <div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap>Desmontar ${loose.length > 1 ? `os ${loose.length} itens` : 'o item'}</button>` : ''}${got.some(c => c.gear.length) ? '<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button>' : ''}<button type="button" class="btn" data-close>Guardar</button></div></div>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   $('#dlg').addEventListener('close', () => loadPet(true), { once: true });
-  $('#dlgbody').onclick = ev => { if (ev.target.closest('[data-pet-loot-gear]')) { $('#dlg').close(); petChest(); } };
+  $('#dlgbody').onclick = async ev => {
+    if (ev.target.closest('[data-pet-loot-gear]')) { $('#dlg').close(); petChest(); return; }
+    const go = ev.target.closest('[data-pet-loot-scrap]');
+    if (!go || go.disabled) return;
+    const po = loose.reduce((a, g) => a + g.scrap_po, 0), coins = loose.reduce((a, g) => a + g.scrap, 0), best = loose.filter(g => ['epico', 'lendario'].includes(g.rarity)).length;
+    if (!await ask(`Desmontar ${plural(loose.length, 'item', 'itens')}?`, { text: `${loose.length > 1 ? 'Eles viram' : 'Ele vira'} ${plural(coins, 'moeda', 'moedas')} e ${nint(po)} de pó de forja, e ${loose.length > 1 ? 'somem' : 'some'} do baú.${best ? ` ${best === 1 ? 'Um é épico ou lendário.' : `${best} são épicos ou lendários.`}` : ''}`, ok: 'Desmontar', danger: true })) return;
+    go.disabled = true;
+    try {
+      const ids = loose.map(g => g.id);
+      S.pet = await api('/api/pet/act', json({ action: 'desmontar', arg: ids.join(',') + (ids.length === 1 ? ',' : '') }));
+      petSay(S.pet.result);
+      for (const ch of got) { const n = ch.gear.length; ch.gear = ch.gear.filter(g => !ids.includes(g.id)); ch.gone = (ch.gone || 0) + n - ch.gear.length; }
+      petLootSheet(place, got);
+    } catch (e) {
+      go.disabled = false;
+      const note = $('.petlootscrapnote'); if (note) { note.textContent = e.message; note.hidden = false; }
+    }
+  };
 }
 const PET_DECOR_ART = {
   bau(c, x, y) {  // o baú do equipamento (17/11/2026), no canto do rancho: tocar nele abre o baú. A tampa curva, as tábuas, as cintas de ferro com rebite e a fechadura de ouro
