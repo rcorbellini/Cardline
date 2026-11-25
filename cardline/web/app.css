@@ -2741,6 +2741,8 @@ a.petround { text-decoration: none; }
 .petshoplist.petchestlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }  /* dois seletores: .petshoplist li vem depois */
 .petchestitem { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .petchestitem[aria-expanded="true"] .petoptname b { text-decoration: underline; text-underline-offset: 3px; }
+/* a seta do item do espólio que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta) */
+.petup { margin-left: 5px; color: var(--up); font-style: normal; font-weight: 700; vertical-align: 1px; }
 .petchestmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 60px; }
 /* o equipamento em seis lugares: a grade dos lugares do corpo (três por linha no celular, seis no computador), cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */

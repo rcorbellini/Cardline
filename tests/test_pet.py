@@ -5088,6 +5088,25 @@ def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, peop
     assert helped["kind"] == "covil" and helped["helper"] and helped["row"][0]["icon"] == "frag"
 
 
+def test_the_loot_marks_the_item_that_beats_what_the_pet_wears(settings, people):
+    """A seta do espólio (25/11/2026, pedido do dono): o item que passa o nível do que o bichinho ativo veste no mesmo
+    lugar ganha a seta, indiferente da raridade; o de nível igual ou menor não, e o lugar vazio conta como melhora."""
+    from cardline import petchest
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    worn = petgear.worn(con, pet_id)[0]  # o presente, já vestido (comum, nível 1)
+    empty_kind = next(k for k in petgear.KINDS if k != worn["kind"])
+    rng = random.Random(5)
+    with con:
+        up = petgear.add(con, boss.id, petgear.make(rng, 900) | {"kind": worn["kind"], "rarity": "comum"}, "teste", T0)
+        same = petgear.add(con, boss.id, petgear.make(rng, worn["level"]) | {"kind": worn["kind"], "rarity": "lendario"}, "teste", T0)
+        empty = petgear.add(con, boss.id, petgear.make(rng, 1) | {"kind": empty_kind, "rarity": "comum"}, "teste", T0)
+        petchest.defense(con, boss.id, "praca", T0, level=1, gear=[up, same, empty])
+    got = petchest.open_place(con, boss.id, "praca", T0 + 1)[0]
+    marks = {g["id"]: (g["upgrade"], g["worn_level"]) for g in got["gear"]}
+    assert marks[up] == (True, worn["level"]) and marks[same] == (False, worn["level"]) and marks[empty] == (True, None)
+
+
 def test_the_place_chests_migrate(settings):
     con = db.connect(settings.db_path)
     con.execute("DROP TABLE pet_chests")

@@ -132,9 +132,10 @@ def pending(con: sqlite3.Connection, user_id: int) -> dict:
     return out
 
 
-def _things(con: sqlite3.Connection, user_id: int, data: dict) -> dict:
+def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> dict:
     """O conteúdo para a ficha: a fileira (moedas, experiência, comidas, cápsulas, materiais e fragmentos), o equipamento
-    que ainda está no baú da conta e as relíquias e os visuais por nome."""
+    que ainda está no baú da conta (com a seta do que passa o nível do item que o bichinho ativo veste no mesmo lugar) e as
+    relíquias e os visuais por nome."""
     from . import pet, petgear, petlook
     row: list[dict] = []
     if data.get("coins"):
@@ -157,6 +158,11 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict) -> dict:
         found = {r["id"]: r for r in con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND id IN ({','.join('?' * len(ids))})", (user_id, *ids))}
         order = list(petgear.RARITIES)
         gear = sorted((petgear.describe(found[i]) for i in ids if i in found), key=lambda g: order.index(g["rarity"]) if g["rarity"] in order else 0)
+        pet_row = pet.active(con, user_id)
+        worn = {i["kind"]: i["level"] for i in petgear.worn(con, pet_row["id"])} if pet_row else {}  # o que o bichinho ativo veste
+        for g in gear:  # a seta: o nível passa o do item vestido no mesmo lugar (indiferente da raridade); lugar vazio conta
+            g["worn_level"] = worn.get(g["kind"])
+            g["upgrade"] = g["level"] > (g["worn_level"] or 0)
     return {"row": row, "gear": gear, "gone": len([i for i in ids if i not in {g["id"] for g in gear}]),
             "relics": data.get("relics") or [], "looks": [petlook.LOOKS.get(k, {}).get("label", k) for k in data.get("looks") or []],
             "egg": data.get("egg")}
@@ -171,7 +177,7 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
     for r in rows:
         data = json.loads(r["data"])
         tier = _tier(con, user_id, data)
-        out.append({"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data),
+        out.append({"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data, now),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
                                             "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
                                             "streak") if k in data}})

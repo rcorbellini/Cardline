@@ -795,7 +795,9 @@ marcada como **proposta**.
     trouxinha. Uma só arte no pino (1:1) e na ficha (2×), e na linha pequena de "De onde veio".
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
-    onde veio", uma linha curta por baú. A história da defesa é "do nível X ao Y", os chefões do nível e a coroa; a do
+    onde veio", uma linha curta por baú. O equipamento leva uma seta verde (`.petup`, ▲) quando o nível do item passa o
+    do que o bichinho ativo veste no mesmo lugar (o lugar vazio também conta, e a raridade não importa); o `title` e o
+    `aria-label` dizem o nível do item vestido. A história da defesa é "do nível X ao Y", os chefões do nível e a coroa; a do
     chefão, a parte do dano em barra, a posição e os combos. O "Guardar" fecha, e o baú sai do chão.
   - **No mapa:** o pino do lugar leva o baú fechado em 1:1, com o contorno na cor do brilho, e o cartão do lugar, a
     linha com o desenho e o Abrir (sem levar o bichinho até lá).
