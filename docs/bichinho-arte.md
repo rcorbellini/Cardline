@@ -807,6 +807,15 @@ marcada como **proposta**.
   ombro reto, rosa e com bolhas), para os dois frascos do boticário não se confundirem.
   Fica de fora por ora: a barraca do boticário (o nível 6 já leva o açaí, e o balcão não tem vão) e a mochila (`RESOURCES`,
   que ainda é só texto: quando ganhar desenhos, o elixir entra com este).
+- **O Elixir do avesso é lendário** (o dono, 25/11/2026: "Esse elixir do avesso precisa ficar com aspecto de lendário").
+  Nenhum brilho novo: ele usa o tratamento de raridade que já existe, como o néctar dourado. No desenho, a rolha e o anel
+  do gargalo em ouro (a rampa do lendário, `#fff2b0`, `#f6c64a`, `#c0801a`) e as três faíscas brancas da comida rara
+  (`rare: 3`); o redemoinho fica igual. Na linha do boticário e na ficha, a linha `prar prar-lendario` (o fundo dourado
+  que pulsa, o reflexo, as faíscas, o nome em degradê e a moldura acesa no ícone) e a pílula "Lendário" (`petRarChip`).
+  Na ficha, o título da linha passou a ser o nome do item, e o par ("Raio lidera, Sombra em segundo") foi para a frase de
+  cima: com o degradê dourado no par, o lendário parecia ser o elemento. No gole, as dez faíscas da comida lendária,
+  pelo `tier: 'lendaria'` do desenho (`PET_FX.comer` usa `fx.rare || spec.tier`), sem mexer no servidor. A raridade aqui
+  é só visual: o preço e a regra não mudam.
 
 ## 8. Efeitos (VFX)
 

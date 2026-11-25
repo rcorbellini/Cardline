@@ -1297,8 +1297,9 @@ const PET_FOODS = {
   remedio_forte: { crumb: '#e0344d', c: { o: '#2a0f16', x: '#e0344d', X: '#9c1c2c', z: '#f07060', W: '#f4f1e6', k: '#c98f55', K: '#8a5a2b' }, rows: ['............', '...oooooo...', '...okkkKo...', '..oooooooo..', '..ozxxxxXo..', '..ozxxWxXo..', '..ozxWWWXo..', '..ozxxWxXo..', '..oxxxxxXo..', '..oXXXXXXo..', '...oooooo...', '............'] },  // o vidro grande com a cruz, o mesmo da barraca no nível 3
   tonico: { crumb: '#e8798c', c: { o: '#3a1420', p: '#e8798c', P: '#b04a62', q: '#f6a8b8', W: '#fff4f6', h: '#ffffff', G: '#8fb4c4', k: '#c98f55', K: '#8a5a2b' }, rows: ['............', '....oooo....', '....okKo....', '....ohGo....', '..oooooooo..', '.ohqppppWpo.', '.ohpppppppo.', '.oqppWpppPo.', '.opppppPPPo.', '..oPPPPPPo..', '...oooooo...', '............'] },  // o frasco baixo e rosa, com as bolhas, o da barraca no nível 5
   // o Elixir do avesso (a sugestão #20): o frasco redondo de gargalo comprido com o quente e o frio em redemoinho, um entrando no
-  // outro (o par que troca de lugar). As duas cores não são as do elemento: ele é palavra fora da cena (a bíblia de arte, 7)
-  elixir: { crumb: '#3fb6ee', sip: 1, c: { o: '#2a1838', h: '#ffffff', G: '#8fb4c4', k: '#c98f55', K: '#8a5a2b', l: '#ffb08a', r: '#ff6a3d', R: '#b8341c', c: '#a8e4ff', b: '#3fb6ee', B: '#1f6fb0' }, rows: ['....oooo....', '....okKo....', '....ohGo....', '...oohGoo...', '..ollrrbbo..', '.ohlrrbbbBo.', '.obbrrbbBBo.', '.ocbbrrbbRo.', '.obbBrrrRRo.', '..oBBrrRRo..', '...oooooo...', '............'] },
+  // outro (o par que troca de lugar). As duas cores não são as do elemento: ele é palavra fora da cena (a bíblia de arte, 7).
+  // É lendário (o dono, 25/11/2026): a rolha e o anel do gargalo em ouro, as três faíscas do néctar e o brilho dourado ao beber (`tier`)
+  elixir: { crumb: '#3fb6ee', sip: 1, rare: 3, tier: 'lendaria', c: { o: '#2a1838', h: '#ffffff', G: '#8fb4c4', k: '#f6c64a', K: '#c0801a', w: '#fff2b0', y: '#f6c64a', Y: '#c0801a', l: '#ffb08a', r: '#ff6a3d', R: '#b8341c', c: '#a8e4ff', b: '#3fb6ee', B: '#1f6fb0' }, rows: ['....oooo....', '....owKo....', '....ohGo....', '...owyyYo...', '..ollrrbbo..', '.ohlrrbbbBo.', '.obbrrbbBBo.', '.ocbbrrbbRo.', '.obbBrrrRRo.', '..oBBrrRRo..', '...oooooo...', '............'] },
 };
 const petFoodUrls = new Map();
 function petFoodCanvas(key) {
@@ -5918,7 +5919,8 @@ const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/fr
         else petPx(c, col, sx, sy, 1, 1);
       }
       else if (!spec.sip && k > 6 && k < 24 && k % 7 < 3) for (let i = 0; i < 3; i++) petPx(c, crumb, fx0 + 2 + i * 4, my + 12 + (k % 7) * 2 + (i % 2));
-      if (fx.rare && k < 24) for (let i = 0; i < { rara: 4, epica: 7, lendaria: 10 }[fx.rare]; i++) { const g = (k + i * 4) % 10; petPx(c, i % 3 ? '#fff6b0' : '#ffffff', fx0 - 3 + (i * 5) % 18, my - g, 1, 1); }
+      const rare = fx.rare || spec.tier;  // o Elixir do avesso é lendário pelo desenho, não pela regra
+      if (rare && k < 24) for (let i = 0; i < { rara: 4, epica: 7, lendaria: 10 }[rare]; i++) { const g = (k + i * 4) % 10; petPx(c, i % 3 ? '#fff6b0' : '#ffffff', fx0 - 3 + (i * 5) % 18, my - g, 1, 1); }
     };
     out.over = (c, x, y, W, top) => k >= 20 && (fx.energy ? petBalloon(c, 'bolt', x + 12, top, W, '#e0a020')
       : petBalloon(c, { adora: 'heart', gosta: 'note', 'torce o nariz': 'sweat', detesta: 'vein' }[fx.taste] || (fx.arg === 'remedio' ? 'plus' : 'note'),
@@ -10641,8 +10643,10 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
     ${w.spice ? `<p class="kvnote">${w.spice.on
       ? `Tempero: como arcano, o poder leva o efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}): ${nint(w.spice.share)}% na defesa e ${nint(w.spice.arena)}% na arena.`
       : `Tempero: se ele pender para o arcano (mais talentos de arcano que de tanque ou de golpe), o poder leva o efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}): ${nint(w.spice.share)}% na defesa e ${nint(w.spice.arena)}% na arena.`}</p>` : ''}
-    ${p.avesso ? `${kvHead('Os dois elementos')}<ul class="petshoplist"><li>${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>${esc(p.avesso.lead)} lidera, ${esc(p.avesso.second)} em segundo</b>
-        <small>${petSpans([p.avesso.on ? 'com o Elixir do avesso' : 'o de nascimento na frente', `tem ${nint(p.avesso.have)} ${p.avesso.have === 1 ? 'elixir' : 'elixires'}`])}</small></span></li></ul>
+    ${p.avesso ? `${kvHead('Os dois elementos')}<p class="kvnote">${p.avesso.on ? `Com o Elixir do avesso: ${esc(p.avesso.lead)} lidera e ${esc(p.avesso.second)}, o de nascimento, fica em segundo.`
+        : `${esc(p.avesso.lead)}, o de nascimento, lidera e ${esc(p.avesso.second)} fica em segundo.`}</p>
+      <ul class="petshoplist"><li class="${petRar('lendario')}">${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>Elixir do avesso</b>
+        <small>${petRarChip('lendario', 'Lendário')} ${petSpans([`tem ${nint(p.avesso.have)}`, ...(p.avesso.on ? ['em uso'] : [])])}</small></span></li></ul>
       <p class="kvnote">O Elixir do avesso troca os dois de lugar no golpe, na roda, no poder, no lugar e no tempo; outro gole volta ao normal. Se outra afinidade passar a de agora, ela entra no lugar dela, e o de nascimento nunca sai. O boticário vende um por semana, a partir do nível ${nint(p.avesso.level)}.</p>
       <button type="button" class="btn ghost small" data-pet-act="avesso" data-write${p.avesso.have ? '' : ' disabled'}>${p.avesso.on ? 'Beber e voltar ao normal' : `Beber: ${esc(p.avesso.second)} na frente`}</button>` : ''}
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
@@ -12524,8 +12528,8 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (st.key !== 'boticario' || !x) return '';
     const lv = m.shops?.boticario?.level || 1;
     const open = lv >= x.level;  // a linha de item, como as outras da loja: o frasco, o nome, o que tem e o preço
-    return `${kvHead('Elixir do avesso')}<ul class="petshoplist"><li>${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>Elixir do avesso</b>
-        <small>${petSpans([`tem ${nint(x.have)}`, open ? 'um por semana' : `abre no nível ${nint(x.level)} do boticário`])}</small>
+    return `${kvHead('Elixir do avesso')}<ul class="petshoplist"><li class="${petRar('lendario')}">${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>Elixir do avesso</b>
+        <small>${petRarChip('lendario', 'Lendário')} ${petSpans([`tem ${nint(x.have)}`, open ? 'um por semana' : `abre no nível ${nint(x.level)} do boticário`])}</small>
         <small>Troca a ordem dos dois elementos: o segundo passa a liderar e o de nascimento fica em segundo. Outro gole desfaz. A cor e a espécie não mudam.</small></span>
         ${!open ? `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>` : !x.week ? '<small class="muted">na segunda tem outro</small>'
           : here ? price(x.price, `data-elixir${m.coins >= x.price ? '' : ' disabled'}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li></ul>`;
