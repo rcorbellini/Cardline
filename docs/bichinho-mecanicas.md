@@ -225,6 +225,7 @@ Para não repetir:
 | O ritmo da arena contínua simulado (níveis iguais e misturados), com a vida vezes 1, 1,5, 2 e 3 | `uv run python scripts/arena_balance.py ritmo` |
 | O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20); `--inverte`: o par invertido do Elixir do avesso nos treze lugares | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao] [--inverte]` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos) | `uv run python scripts/arena_balance.py [royale]` |
+| Os talentos que acabam: quantos de cada build ele tem por nível (os forçados), a distância entre os arquétipos e o triângulo no 60, 120 e 240; `--regra aprofundar`, a build passando do III | `uv run python scripts/bichinho_talentos.py [--arena]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os ponteiros da economia** (moedas, pó e cristal desde 23/11/2026; os itens desde 24/11): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta. **O item tem origem** (24/11): entra por `chefao`, `subida` e `muro` (a defesa andando num nível de chefão, num comum, e parada no muro), `covil`, `pipeline`, `ferreiro`, `aposta`; sai por `desmanche:<origem>` (que paga as moedas e o pó com a origem do item), `combustivel`, `cubo` e `partiu`. Os itens de antes de 24/11 ficam como `defesa`. **O baú cheio paga moedas e pó** (24/11, a sugestão #19): o desmanche automático rende o mesmo que o manual; o comum ou incomum novo é desmontado na hora, e o raro ou melhor desmonta o pior comum fora de uso e entra (`petgear.add`, com o `state` de quem recebe) | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res itens] [--conta 1] [--dia 2026-11-23] [--contas] [--diario]` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
@@ -322,6 +323,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   grava no chefão de evento o dano do time inteiro (o dela e o de até três vizinhos), então as partes saem iguais (50% / 50%
   contra 97% / 3% de verdade) e o chefão sente o time uma vez por conta (2,9× com três). A proposta, a parte de cada um
   sem mexer na vida, espera o dono.
+
+- **Os talentos acabam e as builds ficam iguais** (25/11/2026, o dono; `docs/bichinho-talentos.md`): a build se esgota
+  do 90 ao 120, e no 285 todos têm os 57 níveis de talento. A mistura forçada é a mais forte (vence a build pura em 85% a
+  100% no 240), e a build pura quebra o triângulo. A proposta, o eco das escolhas únicas do 70 ao 180, espera o dono.
 
 ## 10. Como este mapa se mantém
 
