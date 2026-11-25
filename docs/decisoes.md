@@ -3184,3 +3184,30 @@ triângulo. Escada: degrau 3 (recontextualizar o tempero na arena), com o peso d
   do golpe. **Conferir:** o arcano contra o tanque subiu 9 pontos; se o tanque reclamar, baixar `SPICE`.
 - **O desenho:** a reprise guarda o segundo elemento de cada poder que levou o tempero (na arena, o 7º campo de `powers`; na
   defesa, o 6º de `powers_log`), para o desenho mostrar o que entrou de verdade. A ficha diz as duas frações.
+
+## O Elixir do avesso: o par de elementos se inverte (24/11/2026, a sugestão #20 da caixa, decisão do dono)
+
+- **O pedido:** trocar o primário e o secundário sem perder o elemento de nascimento. O dono, ao decidir: "troca tudo,
+  como se o elemento principal dele passasse a ser o outro". No exemplo dele, um raio com afinidade maré 20 e brasa 5
+  bebe e fica maré e raio. A brasa a 15 não muda nada, porque o nascimento vence a afinidade. A brasa passando a maré
+  (com a folga de sempre, `AFF_SWAP`) fica brasa e raio, até o próximo gole voltar ao normal.
+- **A regra:** `pet.lead(row, state)` dá o par que vale. Com `state["swap"]`, a afinidade lidera e a natureza vai para
+  segundo. Isso vale para o golpe, a roda, o poder e o combo, o tempero do arcano, o bônus do lugar e do tempo, o item que
+  combina, o guardião da expedição, o desgaste do lugar e o treino. **Ficam com a natureza** a cor e o corpo (o dono:
+  "mantém a do personagem"), a espécie do Monstrodex, as formas raras, as ofertas de talento e o ofício no rancho. O
+  ofício ficou de fora de propósito: trocar decidiria qual material o rancho produz, e isso é economia, não luta.
+- **O custo (decisão do dono):** um item novo, o Elixir do avesso, no boticário de nível 6. A barraca é a das poções e
+  das transformações, e o ateliê só faz visual. É um por semana **por conta** (`pet_mats`, `elixir_semana`), por 20 mil
+  moedas. O limite é o custo de verdade, porque as moedas sobram. O elixir fica guardado na conta sem teto, e cada gole
+  gasta um (inverter e voltar).
+- **A medida, antes:**
+  - **O muro** (`bichinho_troca_elemento.py --inverte`, os 4 bichinhos vivos com segundo elemento, nos 13 lugares):
+    inverter muda de −3% a +2%. A exceção é o #105 no Forte (−48%), cujo protegido é imune ao elemento que passou a
+    liderar. Na defesa, a troca não é a melhor escolha em lugar nenhum: é gosto.
+  - **A arena** (`arena_balance.py inverte`, nível 60, o mesmo arquétipo dos dois lados, contra os seis elementos, 240
+    lutas por casa): o par invertido luta igual a quem nasceu com aquele elemento, então a troca não cria nada que já não
+    exista. O que ela faz é deixar escolher. A média de quem lidera: no arcano, de 52% (raio) a 66% (brasa); no golpe,
+    de 48% a 63% (folha); no tanque, de 41% (raio) a **84% (brasa)**.
+  - **O que ficou à mostra:** o tanque de brasa vence 84% contra os seis elementos. É anterior ao elixir (quem nasce
+    brasa já tem isso), mas agora todo tanque com afinidade de brasa pode chegar nele. Fica como a próxima medida da
+    arena, para o dono decidir.

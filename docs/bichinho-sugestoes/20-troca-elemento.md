@@ -1,5 +1,13 @@
 # Trocar o elemento do poder arcano: a sugestão #20 (24/11/2026)
 
+## 0. A decisão do dono (24/11/2026, depois desta análise)
+
+O dono escolheu a troca inteira, não o ajuste do tempero: "troca tudo, como se o elemento principal dele passasse a ser
+o outro". O custo é um item, o **Elixir do avesso**, no boticário de nível 6, um por semana por conta. A cor fica com a
+natureza. A regra, a medida nova (o muro nos 13 lugares e a arena com o par invertido) e o que ficou à mostra (o tanque
+de brasa vence 84%) estão em `docs/decisoes.md`, "O Elixir do avesso". O texto abaixo é a análise de antes, que
+recomendava não trocar.
+
 ## 1. O resumo
 
 A sugestão: "Dar a opção de trocar o elemento do golpe arcano sem perder o de nascimento: nasceu choque, tem afinidade

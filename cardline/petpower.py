@@ -79,8 +79,8 @@ def power(element: str | None) -> dict:
     return POWERS.get(element or "neutro", POWERS["neutro"])
 
 
-# o tempero do arcano: o efeito do segundo elemento entra no poder com esta fração. Vale só na defesa: na arena, até 15%
-# já desequilibra o pedra-papel-tesoura dos arquétipos (a Maldição e a Corrente pesam demais na luta de dois)
+# o tempero do arcano: o efeito do segundo elemento entra no poder com esta fração, na defesa. Na arena vale menos
+# (`petarena.SPICE` e `SPICE_EL`, desde 24/11/2026), porque o pedra-papel-tesoura dos arquétipos é mais sensível
 SPICE = .5
 
 

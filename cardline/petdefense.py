@@ -350,11 +350,12 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
     if k != 1:
         stats = {s: round(v * k) for s, v in stats.items()}
     sick = state["health"] < 30
-    home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
-    like = pet.weather_like(row["element"], pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
+    el = pet.lead(row, state)[0]  # quem lidera o par (com o Elixir do avesso, a afinidade)
+    home = 1.1 if el == pet.PLACES.get(place, {}).get("element") else 1.0
+    like = pet.weather_like(el, pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
     home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
     talents = sorted((state.get("talents") or []) + list((state.get("paths") or {}).values()))  # os talentos e as escolhas únicas
-    return {"stats": stats, "power": petgear.power(item, row["element"]) if item else 1.0,
+    return {"stats": stats, "power": petgear.power(item, el) if item else 1.0,
             "traits": pet.personality(row["seed"], state), "will": pet.will(state),
             "cond": pet.health_band(state)[2] * (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0),
             "home": home,
@@ -363,7 +364,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
-            "m": petpower.mods(talents, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), row["element"])),
+            "m": petpower.mods(talents, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
             "spice": petpower.SPICE if petpower.lean(talents) == "arcano" else 0.0,  # o arcano tempera o poder com o segundo elemento
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
@@ -375,7 +376,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
     mood = mind["mods"]
     md = lambda k: mood.get(k, 0.0)  # noqa: E731
-    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
+    first, second = pet.lead(row, state)
+    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),

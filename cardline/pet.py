@@ -1120,11 +1120,23 @@ def _stored(row: sqlite3.Row, now: float) -> dict:
 
 
 def _open(row: sqlite3.Row, now: float) -> dict:
-    return advance(_stored(row, now), now, row["element"])
+    stored = _stored(row, now)
+    return advance(stored, now, lead(row, stored)[0])
 
 
 def _the(element: str) -> str:
     return f"{'o' if element == 'raio' else 'a'} {ELEMENTS[element]['label']}"
+
+
+def lead(row, state: dict) -> tuple[str, str | None]:
+    """O par que vale no jogo: quem lidera e o segundo. Normalmente, a natureza e a afinidade (`element2`). Com o Elixir do
+    avesso (`state["swap"]`, a sugestão #20, 24/11/2026), a afinidade lidera e a natureza vai para segundo: o golpe, a
+    roda, o poder, o tempero, o lugar, o tempo e o treino seguem o par invertido. A natureza nunca sai do par (a afinidade
+    não a tira) e continua sendo a identidade: o corpo, a cor, a espécie do Monstrodex, as formas e o ofício no rancho."""
+    nature, second = row["element"], state.get("element2")
+    if state.get("swap") and second and second != nature and nature in WHEEL:
+        return second, nature
+    return nature, second
 
 
 def _element(row: sqlite3.Row, state: dict) -> str:
@@ -1383,7 +1395,7 @@ def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float, items=()) -
     if not g:
         return None
     f = petarena.fighter(row, {"element2": None, **state}, list(items), now)
-    hit = f["dmg"] * f["rate"] * GUARD_EDGE[edge(row["element"], g["element"])]
+    hit = f["dmg"] * f["rate"] * GUARD_EDGE[edge(f["element"], g["element"])]
     return max(1, min(GUARD_MAX, math.ceil(g["hold"] / max(hit, 1e-6))))
 
 
@@ -2613,7 +2625,7 @@ def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
         cause = None
     text = SAY.get((express, cause)) or SAY[(express, None)]
     w = weather(state["place"], now)
-    like = weather_like(row["element"], w)
+    like = weather_like(lead(row, state)[0], w)
     if cause is None and like and express in ("passeia", "festeja", "murcha", None):  # nada mais forte: o que ele acha do tempo
         art = "a" if w in ("chuva", "tempestade", "neve", "nevoa") else "o"
         text = f"{{n}} adora {art} {WEATHERS[w].lower()}." if like > 0 else f"{{n}} não gosta d{art} {WEATHERS[w].lower()}."
@@ -2922,11 +2934,39 @@ def _road(state: dict) -> list[dict]:
     return out
 
 
+def _avesso_view(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> dict | None:
+    """O Elixir do avesso na ficha: o par de agora, o invertido, quantos a conta guarda e se dá para usar. Sem segundo
+    elemento (ou sem natureza), nada a inverter."""
+    nature, second = row["element"], state.get("element2")
+    if nature not in WHEEL or not second or second == nature:
+        return None
+    first, then = lead(row, state)
+    return {"on": bool(state.get("swap")), "lead": ELEMENTS[first]["label"], "second": ELEMENTS[then]["label"],
+            "nature": ELEMENTS[nature]["label"], "have": petgear.mats(con, row["user_id"]).get(petshop.ELIXIR, 0),
+            "level": petshop.ELIXIR_LEVEL, "price": petshop.ELIXIR_PRICE}
+
+
+def _avesso(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, out: dict) -> None:
+    """Bebe o Elixir do avesso (a sugestão #20): o par se inverte, ou volta ao normal. Gasta um da conta. A natureza fica no
+    par dos dois jeitos, e a afinidade continua escolhendo o outro elemento com a folga de sempre (`AFF_SWAP`)."""
+    nature, second = row["element"], state.get("element2")
+    if nature not in WHEEL or not second or second == nature:
+        raise ValueError(f"{row['name']} ainda não tem um segundo elemento para trocar de lugar. Ele vem da afinidade.")
+    if not petgear.take(con, row["user_id"], petshop.ELIXIR, 1, "avesso"):
+        raise ValueError(f"Você não tem Elixir do avesso. O boticário vende um por semana, a partir do nível {petshop.ELIXIR_LEVEL}.")
+    state["swap"] = not state.get("swap")
+    first, then = lead(row, state)
+    text = (f"{row['name']} bebeu o Elixir do avesso: agora {_the(first)} lidera e {_the(then)} fica em segundo."
+            if state["swap"] else f"{row['name']} bebeu o Elixir do avesso e voltou ao normal: {_the(first)} lidera de novo.")
+    _event(con, row, "element", text, now)
+    out.update(pose="happy", fx={"kind": "vestir"}, text=text)
+
+
 def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:
     """O tempero do arcano na ficha: o efeito do segundo elemento que entra no poder, e se ele já vale (quem pende para o
     arcano). Sem segundo elemento, nada."""
-    second = state.get("element2")
-    if not second or second == row["element"] or row["element"] == "neutro":
+    first, second = lead(row, state)
+    if not second or second == first or first == "neutro":
         return None
     talents = (state.get("talents") or []) + list((state.get("paths") or {}).values())
     return {"element": ELEMENTS[second]["label"], "power": petpower.power(second)["label"], "share": round(petpower.SPICE * 100),
@@ -3006,7 +3046,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     event = petdefense.boss_view(con, now, owner_id if mine else None,  # o chefão de evento de agora, onde estiver
                                  (state["place"], stay_at) if mine and stay_at and not state.get("trip") else None,
                                  place=state["place"] if mine and not state.get("trip") else None)
-    element = ELEMENTS[row["element"]]
+    first = lead(row, state)[0]  # quem lidera o par: com o Elixir do avesso, a afinidade
+    element = ELEMENTS[first]
     apt = aptitude(row["seed"], state.get("rarity", "comum"))
     place = state["place"] if state["place"] in PLACES else "rancho"
     people: dict = {}
@@ -3029,7 +3070,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
                    "game": GAMES[s]["label"]} for s in STATS],
         "rarity_info": {k: MON_RARITIES[state.get("rarity", "comum")][k] for k in ("talent", "level", "days")},
-        "element_info": _element_info(row["element"]),
+        "element_info": _element_info(first),
+        "avesso": _avesso_view(con, row, state) if mine else None,
         "affinity": [{"key": k, "label": ELEMENTS[k]["label"], "value": round(v)} for k, v in aff],
         "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
@@ -3044,13 +3086,13 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                       if state.get("rare_form") in RARE_FORMS else None),
         "talents": _talents_view(state, now),
         "build": petarena.build(row, state, petgear.worn(con, row["id"]), now, TRAIN_PLACE) if mine else None,
-        "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
+        "power": {**{k: v for k, v in petpower.power(first).items() if k != "fx"}, "partners": petpower.partners(first),
                   "spice": _spice_view(row, state),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "short": PLACES[place].get("short", PLACES[place]["label"]),
                   "element": PLACES[place].get("element"),
-                  "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(row["element"], weather(place, now)),
+                  "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(first, weather(place, now)),
                               "until": _iso((int(now // WEATHER_STEP) + 1) * WEATHER_STEP)},
                   "boss": event if event and event["place"] == place else None,
                   "decor": [{"slot": r["slot"], "key": r["key"], "use": petranch.ITEMS[r["key"]]["use"]} for r in con.execute(
@@ -3723,6 +3765,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "berrante": {"price": petshop.berrante_price(state, _day(now), smith_lv), "left": len(petshop.berrante_prices(smith_lv)) - today["n"].get("berrante", 0),
                          "day": len(petshop.berrante_prices(smith_lv)), "prices": list(petshop.berrante_prices(smith_lv)), "have": petgear.mats(con, user_id).get("berrante", 0),
                          "high_level": petshop.BERRANTE_HIGH_LEVEL, "high_prices": list(petshop.BERRANTE_HIGH)},
+            "elixir": {"week": petshop.elixir_open(con, user_id, now), "price": petshop.ELIXIR_PRICE, "level": petshop.ELIXIR_LEVEL,
+                       "have": petgear.mats(con, user_id).get(petshop.ELIXIR, 0)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
                            "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
                            "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
@@ -3826,6 +3870,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
+    if action == "avesso":  # beber o Elixir do avesso: o par de elementos se inverte (dormindo também)
+        with con:
+            _avesso(con, row, state, now, out)
+            _save(con, row, state, now)
+        return out
     if action == "refazer":  # refazer os talentos (dormindo também)
         _respec(con, row, state, now, out)
         _event(con, row, "talent", out["text"], now)
@@ -3916,6 +3965,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
+    elif action == "elixir":  # o Elixir do avesso do boticário (nível 6, um por semana por conta): a sugestão #20
+        _at_market(row, state)
+        cost = petshop.elixir(con, row, state, now)
+        out.update(pose="happy", fx={"kind": "comprar"},
+                   text=f"Comprado no boticário: um Elixir do avesso, por {cost} moedas. Ele troca de lugar os dois elementos do bichinho.")
     elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100), uma vez por conta
         _at_market(row, state)
         try:
@@ -4248,8 +4302,8 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     except (TypeError, ValueError):
         raise ValueError("A nota do treino não veio.") from None
     stat, done, before = game["stat"], score >= GAME_DONE, stage_of(state["xp"])[0]
-    element = ELEMENTS[row["element"]]
-    second = ELEMENTS[state["element2"]] if state["element2"] else None
+    first, second = lead(row, state)
+    element, second = ELEMENTS[first], (ELEMENTS[second] if second else None)
     pull = PULL if element["pull"] == stat else DAMP if element["damp"] == stat else PULL2 if second and second["pull"] == stat else 1.0
     rng = _rng(row, state)
     mates = [m["name"] for m in company(con, row, state, now)][:TOGETHER_MAX] if state["place"] == TRAIN_PLACE else []

@@ -127,15 +127,16 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     s, m, traits, will = k["stats"], k["m"], k["traits"], k["will"]
     gear = 1 + GEAR_K * math.log10(max(1.0, k["power"]))
     heart = k["cond"] * k["home"]
-    return {"row": row, "state": state, "item": items, "element": row["element"], "element2": state["element2"],
+    first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
+    return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3),
-            "spice": SPICE_EL.get(state["element2"], SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
+            "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT),
             "dmg": (DMG0 + DMG_F * s["forca"]) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
             "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * heart * m["splash"] ** SOFT_POWER,
             "rate": RATE0 * (1 + s["velocidade"] / RATE_V) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT,
             "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
-            "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(row["element"])["fx"] else 0.0),
+            "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
             "every": EVERY0 - int(s["inteligencia"] // EVERY_I) + m["every"], "slow": (AURA0 + s["defesa"] / AURA_D) * m["slow"],
             "speed": min(SPEED_MAX, SPEED0 + s["velocidade"] / SPEED_V), "armor": s["defesa"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],

@@ -73,7 +73,7 @@ lugar para o próximo problema aparecer.
 | Treinar | o mini jogo no campo | energia | forças, prática, experiência | `pet.train`, `pet.GAMES` |
 | A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |
 | Crescer | — | experiência | as forças, a fase, a forma, os talentos, as escolhas únicas, o caminho | `pet`, `petpower.TALENTS` |
-| O elemento | — | afinidade | o segundo elemento, a roda (forte e fraco), o tempero do arcano (50% na defesa, 25% na arena, com o peso de cada elemento) | `pet.ELEMENTS`, `pet.WHEEL`, `petpower`, `petarena.SPICE` |
+| O elemento | bebe o Elixir do avesso (desde 24/11, a sugestão #20): o par se inverte, e outro gole volta | afinidade; o elixir (20 mil moedas, um por semana por conta, no boticário 6) | o segundo elemento, a roda (forte e fraco), o tempero do arcano (50% na defesa, 25% na arena, com o peso de cada elemento); com o elixir, a afinidade lidera e a natureza vai para segundo (o golpe, a roda, o poder, o lugar, o tempo e o treino), e a cor, a espécie, as formas e o ofício no rancho ficam com a natureza | `pet.ELEMENTS`, `pet.WHEEL`, `pet.lead`, `petpower`, `petarena.SPICE`, `petshop.elixir` |
 | A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto (cada lugar com elemento é a fonte de um tipo: 79%), pedra, néctar, fragmentos | `petdefense`, `petgear.favored` |
 | O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
 | Os tipos de mapa | — | — | o caminho, o Forte (quatro lados), a sobrevivência | `petdefense.map_type` |
@@ -87,7 +87,7 @@ lugar para o próximo problema aparecer.
 | O equipamento | veste (o ativo e os moradores, desde a sugestão #11: cada item num bichinho só), refina, desmonta (um ou vários de uma vez), eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
 
 Os conjuntos seguem o estilo (tanque, golpe ou arcano) do lugar, nunca o elemento: assim qualquer bichinho usa o conjunto de qualquer lugar, e o mapa tem todas as combinações. O "gelo" do tanque (`chill`) é a lentidão em quem bate, não dano de gelo; desde 19/11 o texto diz "lentidão em quem bate". O chip do conjunto no mapa mostra os bônus de 2, 4 e 6 peças (`places[].set_bonus`).
-| A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
+| A feira | compra e sobe as barracas | moedas e um material | comida, remédios (2 por dia, caros), energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), o Elixir do avesso (boticário 6, um por semana), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina (2.000 moedas, desde 19/11; eram 80), põe os itens, escolhe os moradores (que andam pela cena da casa) | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch`, `pet._residents_scene` |
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal (e os dos marcos da vida), a linhagem, a volta rápida (pelo nível do último que se foi), a lembrança (um talento dele), o ovo da fusão | `petlegacy` |
@@ -171,7 +171,10 @@ Nada aqui se propõe desfazer sem o dono pedir.
   tem crítico. A medida: `docs/bichinho-sugestoes/critico-curva.md` e `scripts/bichinho_critico.py`.
 - **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
 - **Os elementos e a raridade:**
-  - a natureza (o elemento do nascimento) é fixa;
+  - a natureza (o elemento do nascimento) é fixa e nunca sai do par. Desde 24/11 (o dono, na sugestão #20: "troca tudo,
+    como se o elemento principal dele passasse a ser o outro"), o Elixir do avesso deixa a afinidade liderar; a natureza
+    fica em segundo, segue sendo a identidade (a cor, a espécie, as formas) e volta à frente com outro gole. A folga da
+    afinidade (`AFF_SWAP`) segue a de sempre. O custo é o limite: um elixir por semana por conta;
   - o lugar não dá afinidade (só achados);
   - a raridade vale a vida toda;
   - o brilhante é só visual;
@@ -201,7 +204,8 @@ Para não repetir:
   - o marco "Vestir as seis peças" saiu da vida (23/11, sugestão do administrador): o equipamento é da conta, não do
     bichinho, e o marco lia a roupa dele. No lugar, "Girar a máquina no rancho 250 vezes" (o dono, 23/11: 10 era fácil demais) (o contador da vida, sem sistema novo);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
-  - o elemento mudava, e a natureza ficou fixa (17/11);
+  - o elemento mudava, e a natureza ficou fixa (17/11); em 24/11, o dono abriu uma porta controlada: o Elixir do avesso
+    inverte o par, sem tirar a natureza dele;
   - o épico com efeito único virou "só o lendário é único" (17/11);
   - o açaí em 35% das pipelines com carta rara caiu para 10%, e o guaraná sem limite virou 3 por dia, dobrando de preço;
   - os lados da arena vinham do laço (os mesmos sempre juntos) e a luta parava no lado que sobrava: desde 19/11, a
@@ -217,8 +221,8 @@ Para não repetir:
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
-| O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20) | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao]` |
-| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento) | `uv run python scripts/arena_balance.py [royale]` |
+| O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20); `--inverte`: o par invertido do Elixir do avesso nos treze lugares | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao] [--inverte]` |
+| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os ponteiros da economia** (moedas, pó e cristal desde 23/11/2026; os itens desde 24/11): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta. **O item tem origem** (24/11): entra por `chefao`, `subida` e `muro` (a defesa andando num nível de chefão, num comum, e parada no muro), `covil`, `pipeline`, `ferreiro`, `aposta`; sai por `desmanche:<origem>` (que paga as moedas e o pó com a origem do item), `combustivel`, `cubo` e `partiu`. Os itens de antes de 24/11 ficam como `defesa`. **O baú cheio paga moedas e pó** (24/11, a sugestão #19): o desmanche automático rende o mesmo que o manual; o comum ou incomum novo é desmontado na hora, e o raro ou melhor desmonta o pior comum fora de uso e entra (`petgear.add`, com o `state` de quem recebe) | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res itens] [--conta 1] [--dia 2026-11-23] [--contas] [--diario]` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |

@@ -5,6 +5,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py                 # todos os cenários
     uv run python scripts/arena_balance.py nivel elemento  # só esses
     uv run python scripts/arena_balance.py --lutas 60 --procs 8
+    uv run python scripts/arena_balance.py inverte         # o par invertido: a+b contra b+a, em cada arquétipo
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
@@ -232,6 +233,20 @@ def main() -> None:
                 me = dict(level=60, element="mare", element2=second, **BUILD_KITS["arcano"])
                 r = [battery(pool, [me, dict(level=60, element="mare", **BUILD_KITS[foe])], n)["win"] for foe in ("tanque", "golpe")]
                 print(f"   o de hoje ({petarena.SPICE_EL.get(second, petarena.SPICE):.0%}), segundo {second}".ljust(36) + f" · contra o tanque {r[0]:4.0%} · contra o golpe {r[1]:4.0%}")
+        if want("inverte"):
+            print("== o par invertido (o Elixir do avesso, 24/11/2026): a vitória de a+b e de b+a contra os seis elementos,")
+            print("   nível 60, o mesmo arquétipo dos dois lados (o rival sem segundo elemento); a diferença é o que a troca rende")
+            for build in ("arcano", "golpe", "tanque"):
+                lead: dict = {}
+                for i, e1 in enumerate(pet.WHEEL):
+                    for e2 in pet.WHEEL[i + 1:]:
+                        wr = {}
+                        for x, y in ((e1, e2), (e2, e1)):
+                            me = dict(level=60, element=x, element2=y, **BUILD_KITS[build])
+                            wr[x] = statistics.mean(battery(pool, [me, dict(level=60, element=foe, **BUILD_KITS[build])], n)["win"] for foe in pet.WHEEL)
+                            lead.setdefault(x, []).append(wr[x])
+                        print(f"   {build:7} {e1}+{e2} {wr[e1]:4.0%} · {e2}+{e1} {wr[e2]:4.0%} · a diferença {abs(wr[e1] - wr[e2]):4.0%}")
+                print(f"   {build:7} a média de quem lidera: " + " · ".join(f"{e} {statistics.mean(v):.0%}" for e, v in lead.items()))
         if want("grupo"):
             print("== em grupo (nível 30)")
             pair = {"1": {"name": "?", "combos": 40}}
