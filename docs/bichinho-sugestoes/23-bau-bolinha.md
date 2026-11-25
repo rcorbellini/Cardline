@@ -1,6 +1,6 @@
 # Sugestão #23: a bolinha do baú e a cor de quem veste (análise, 25/11/2026)
 
-**Status na caixa:** Na fila; implementação local em 25/11/2026. Chegou com 1 gostei e nenhum não gostei.
+**Status na caixa:** Feita (25/11/2026), publicada em versão isolada. Chegou com 1 gostei e nenhum não gostei.
 
 ## Resumo
 
