@@ -5287,8 +5287,8 @@ const petPowerFx = (el, el2 = null, spice = 0) => {  // o poder do elemento: o d
 //    para o arcano solta o poder com uma parte do efeito do segundo elemento (`petpower.spiced`), e a reprise diz qual entrou.
 //    O segundo entra na borda do estouro, nunca no miolo (o poder continua sendo o do elemento dele), e na medida do que
 //    entra de verdade: f é a fração (`PET_SPICE`), e a quantidade de formas, de partículas e de luz cresce com ela
-const PET_SPICE = { defesa: .5, arena: .25, arenaEl: { brasa: .05 } };  // o espelho de `petpower.SPICE`, `petarena.SPICE` e `petarena.SPICE_EL`
-const petSpiceK = (where, el2) => !el2 ? 0 : where === 'arena' ? PET_SPICE.arenaEl[el2] ?? PET_SPICE.arena : PET_SPICE.defesa;
+const PET_SPICE = { defesa: .5, arena: .25, arenaEl: { brasa: .05 } };  // só para reprises guardadas antes da fração vir junto (24/11/2026)
+const petSpiceK = (where, el2, k) => !el2 ? 0 : k != null ? k : where === 'arena' ? PET_SPICE.arenaEl[el2] ?? PET_SPICE.arena : PET_SPICE.defesa;  // k: a fração que o servidor usou
 function petSprout(c, x, y, h, k, sd) {  // o broto do tempero da folha: o caule que curva, as folhas dos dois lados e a ponta clara
   for (let j = 0; j < h; j++) {
     const dx = Math.round(Math.sin(j * .5 + sd) * j / h * 1.5);
@@ -9544,8 +9544,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const spot = (id, at) => { const m = byId.get(id); return m ? petAlong(way(m), Math.min(petTrack(m, at), 100)) : null; };
   const aim = (px, hops, at) => px < 0 ? evAt : road.lanes ? spot(hops?.[0], at) || road.center : petAlong(road, Math.min(px, 100));  // onde o poder estoura
   D.shook = D.shook || new Set();
-  for (const [pt, slot, px, el, hops, el2] of rp.powers_log || []) {
-    const a = actorOf(slot), sp = petSpiceK('defesa', el2);  // el2: o segundo elemento que entrou no poder (o tempero do arcano), ou null
+  for (const [pt, slot, px, el, hops, el2, k2] of rp.powers_log || []) {
+    const a = actorOf(slot), sp = petSpiceK('defesa', el2, k2);  // el2: o segundo elemento que entrou no poder (o tempero do arcano), ou null
     if (a && time >= pt - .35 && time < pt) {  // o bichinho junta a força antes de soltar
       things.push({ y: Math.round(a.y) + PET_S + 1, draw: () => petCharge(c, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, el, (time - pt + .35) / .35, tick, el2, sp) });
       continue;
@@ -15072,8 +15072,8 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       } });
     }
     // os poderes: ele junta a força (0,35 s antes) e o desenho do elemento estoura no alvo; a Corrente salta de um em um
-    for (const [pt, who, gx0, gy0, el, hit, el2] of R.powers) {
-      const [ax, ay] = at(who, pt), [gx, gy] = px([gx0, gy0]), sp = petSpiceK('arena', el2);  // el2: o segundo elemento que entrou (o tempero do arcano), ou null
+    for (const [pt, who, gx0, gy0, el, hit, el2, k2] of R.powers) {
+      const [ax, ay] = at(who, pt), [gx, gy] = px([gx0, gy0]), sp = petSpiceK('arena', el2, k2);  // el2: o segundo elemento que entrou (o tempero do arcano), ou null
       if (time >= pt - .35 && time < pt) { things.push({ y: ay + 1, draw: () => petCharge(c, ax, ay, el, (time - pt + .35) / .35, tick, el2, sp) }); continue; }
       if (time < pt || time >= pt + 1.3) continue;
       const pp = (time - pt) / 1.3, key = `p${pt}:${who}`;

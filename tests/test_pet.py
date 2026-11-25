@@ -1114,7 +1114,7 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     assert petarena.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar"]}, None, T0)["spice"] == petarena.SPICE  # na arena também (24/11)
     log = lambda f: petdefense.simulate("praca", 20, [f], record=True)["powers_log"]  # noqa: E731
     assert sum(len(p[4]) for p in log(dict(mage, every=2))) > sum(len(p[4]) for p in log(dict(mage, every=2, spice=0.0)))
-    assert {p[5] for p in log(dict(mage, every=2))} == {"raio"} and {p[5] for p in log(dict(brute, every=2))} == {None}  # o desenho sabe
+    assert {(p[5], p[6]) for p in log(dict(mage, every=2))} == {("raio", petpower.SPICE)} and {p[5] for p in log(dict(brute, every=2))} == {None}  # o desenho sabe
     shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["power"]
     assert shown["label"] == "Labareda" and (shown["spice"] is None or (shown["spice"]["share"], shown["spice"]["arena"]) == (50, 25))
     # o teimoso crescido escolhe sozinho, pelo gosto dele, e o dono fica sabendo
@@ -5064,7 +5064,7 @@ def test_arcane_spice_counts_in_the_arena_too_and_the_replay_says_which_second_e
     assert _adult(0, **dict(arc, element2="brasa"))["spice"] == petarena.SPICE_EL["brasa"] < petarena.SPICE
     _, rp = petarena.brawl([me, _adult(1, "folha")], [0, 1], T0, 5)
     mine = [p for p in rp["powers"] if p[1] == 0]
-    assert mine and all(p[6] == "sombra" for p in mine)
+    assert mine and all(p[6] == "sombra" and p[7] == petarena.SPICE for p in mine)  # o desenho recebe a fração que valeu
     assert any(m[2] == "vuln" and m[3] == 1 for m in rp["fx"])  # a Maldição do segundo elemento marcou de verdade
     _, rp = petarena.brawl([plain, _adult(1, "folha")], [0, 1], T0, 5)
     assert all(p[6] is None for p in rp["powers"] if p[1] == 0)

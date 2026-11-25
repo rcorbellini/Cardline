@@ -413,7 +413,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             hit = chain(i, target, hops + (f["chain_add"] if own else 0), f["splash"] * CHAIN_K * (1 if own else SPICE_CHAIN), list(hit))
         for j in hit:
             affect(i, j, fx, f["splash"], edge(f, fighters[j]) * petpower.POWER_LONG * f["fx_k"], f["fx_k"] ** FX_DEEP)
-        powers.append([round(t, 1), i, round(tx, 1), round(ty, 1), f["element"] or "neutro", hit, second])
+        powers.append([round(t, 1), i, round(tx, 1), round(ty, 1), f["element"] or "neutro", hit, second, f["spice"] if second else 0.0])
         return hit
 
     def together(group: list[int], target: int) -> None:
