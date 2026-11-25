@@ -24,7 +24,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from . import auth, feed, pet, petgear
+from . import auth, feed, notify, pet, petchest, petgear
 
 WIN, LOSS, HELD = 3, 1, 1
 CAP = 15  # os pontos do dia que pagam
@@ -132,6 +132,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
     _set_mat(con, uid, PAID_KEY, (today - timedelta(days=1)).toordinal())
     coins = po = full = stones = nectar = 0
     trophies: list = []
+    shown: list = []  # cada dia, para o prêmio na Arena (`petchest.league`)
     days = full_days(con, uid)
     d = first
     while d < today:
@@ -147,16 +148,28 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             days += 1
             stones += days % STONE_EVERY == 0
             nectar += days % NECTAR_EVERY == 0
+        if got["coins"] or champ:
+            shown.append({"day": d.strftime("%d/%m"), "coins": got["coins"], "arena": day.get("arena", 0),
+                          "duel": min(CAP, day.get("duel", 0)), "full": bool(got["full"])})
         d += timedelta(days=1)
+    titles: list = []
     if trophies:
         total = pet.arena_trophies(con, uid) + len(trophies)
         _set_mat(con, uid, pet.TROPHY_KEY, total)
         people: dict = {}
         for d_, c in trophies:
-            beat = pet._names([_who(con, u, people) for u in c["beat"]])
+            names = [_who(con, u, people) for u in c["beat"]]
+            beat = pet._names(names)
+            titles.append({"day": d_.strftime("%d/%m"), "pontos": c["pontos"], "beat": names})
             pet._event(con, row, "battle", f"A conta foi a campeã da Arena em {d_.strftime('%d/%m')}, com {c['pontos']} pontos, à frente de "
                                            f"{beat}: mais um troféu (são {total}). No dia seguinte, a defesa anda mais depressa, para"
                                            " {} e para quem defende junto.".format(row["name"]), now)
+        last = titles[-1]  # o título é raro e chega de madrugada: o aviso no sino, para a pessoa saber que tem a taça para abrir
+        notify.add(con, uid, "pet", f"Sua conta foi a campeã da Arena em {last['day']}, com {last['pontos']} pontos: a taça e o prêmio da liga"
+                                    " estão na Arena, para abrir.", link="#/inicio/bichinho")
+    if coins or titles:  # o prêmio fica na Arena até a pessoa abrir: o que entrou e por quê (o bolso já recebeu)
+        petchest.league(con, uid, now, {"coins": coins, "mats": {k: v for k, v in (("po", po), ("pedra", stones), ("nectar", nectar)) if v},
+                                        "days": shown, "trophies": titles, "streak": days if full else 0})
     if not coins:
         return True
     _set_mat(con, uid, DAYS_KEY, days)

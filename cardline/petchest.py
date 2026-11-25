@@ -3,7 +3,9 @@ lugar, até a pessoa abrir. O baú só mostra: o prêmio entra no bolso na hora,
 
 A defesa enche um caixote por lugar, que junta tudo desde a última vez que a pessoa abriu. Cada chefão que cai (o de
 evento, o chamado no covil e a Rainha das Doze) deixa uma arca dele. Cada expedição que volta deixa a trouxinha no
-destino (a sugestão #21 da caixa, 24/11/2026): o que ele trouxe, até a pessoa abrir. O desenho, a pilha e a abertura estão em
+destino (a sugestão #21 da caixa, 24/11/2026): o que ele trouxe, até a pessoa abrir. O prêmio da liga de cada acerto
+deixa o dele na Arena (25/11/2026, o dono: "ganhei a arena... e nem sei o que ganhei, não vi"): a taça, no dia do título,
+ou a medalha, com o que cada dia pagou. O desenho, a pilha e a abertura estão em
 `docs/bichinho-arte.md`, seção 7 ("Os baús do lugar")."""
 
 from __future__ import annotations
@@ -11,7 +13,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
-KINDS = ("defesa", "chefao", "covil", "trouxa")
+KINDS = ("defesa", "chefao", "covil", "trouxa", "liga")
+LEAGUE_PLACE = "arena"  # onde o prêmio da liga fica: a Arena, onde a liga se vê
 KEEP = 7 * 86400  # o baú aberto fica guardado uma semana, depois sai do banco
 FULL = (10, 40)  # quantos níveis enchem o caixote: até 9, pouco; até 39, a meio; de 40 em diante, cheio
 TIERS = ("raro", "epico", "lendario")  # o brilho do baú, pelo melhor que tem dentro (comum e incomum não brilham)
@@ -72,6 +75,13 @@ def bag(con: sqlite3.Connection, user_id: int, place: str, at: float, data: dict
                 (user_id, place, at, at, json.dumps(data)))
 
 
+def league(con: sqlite3.Connection, user_id: int, at: float, data: dict) -> None:
+    """O prêmio da liga de um acerto (um ou mais dias que passaram), na Arena: as moedas, os materiais, cada dia e os
+    títulos da Arena (`trophies`), para a pessoa ver o que ganhou e por quê."""
+    con.execute("INSERT INTO pet_chests(user_id, place, kind, at, updated, data) VALUES (?, ?, 'liga', ?, ?, ?)",
+                (user_id, LEAGUE_PLACE, at, at, json.dumps(data)))
+
+
 def rank(con: sqlite3.Connection, slot: int, user_id: int) -> tuple[int, int]:
     """A posição da conta no dano do chefão e quantos bateram."""
     hits = [r["user_id"] for r in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ? ORDER BY dmg DESC", (slot,))]
@@ -80,8 +90,8 @@ def rank(con: sqlite3.Connection, slot: int, user_id: int) -> tuple[int, int]:
 
 def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
     """O brilho: a raridade do melhor equipamento que ainda está no baú da conta; a relíquia brilha como o lendário."""
-    if data.get("relics"):
-        return "lendario"
+    if data.get("relics") or data.get("trophies"):
+        return "lendario"  # o título da Arena brilha como o lendário: é o maior prêmio do dia
     ids = data.get("gear") or []
     best = None
     if ids:
@@ -94,6 +104,9 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
         return "raro"
     if data.get("trip") and (data.get("egg") or (data.get("mats") or {}).get("cristal")):
         return "epico"  # a trouxinha brilha pelo ovo selvagem e pelo cristal de memória
+    if data.get("days"):  # a liga: o néctar e a pedra dão brilho, como na trouxinha
+        mats = data.get("mats") or {}
+        return "epico" if mats.get("nectar") else "raro" if mats.get("pedra") else best
     return best
 
 
@@ -107,8 +120,10 @@ def pending(con: sqlite3.Connection, user_id: int) -> dict:
     out: dict = {}
     for r in con.execute("SELECT * FROM pet_chests WHERE user_id = ? AND opened IS NULL ORDER BY at", (user_id,)):
         data = json.loads(r["data"])
-        here = out.setdefault(r["place"], {"defense": None, "bosses": [], "bags": []})
-        if r["kind"] == "trouxa":
+        here = out.setdefault(r["place"], {"defense": None, "bosses": [], "bags": [], "prizes": []})
+        if r["kind"] == "liga":
+            here["prizes"].append({"tier": _tier(con, user_id, data), "cup": bool(data.get("trophies"))})
+        elif r["kind"] == "trouxa":
             here["bags"].append({"tier": _tier(con, user_id, data)})
         elif r["kind"] == "defesa":
             here["defense"] = {"fill": _fill(data), "tier": _tier(con, user_id, data)}
@@ -158,9 +173,10 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
         tier = _tier(con, user_id, data)
         out.append({"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
-                                            "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard") if k in data}})
+                                            "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
+                                            "streak") if k in data}})
     rank_t = {None: 0, **{t: i + 1 for i, t in enumerate(TIERS)}}
-    out.sort(key=lambda c: (c["kind"] != "defesa", c["kind"] == "trouxa", rank_t.get(c["tier"], 0)))
+    out.sort(key=lambda c: (c["kind"] != "defesa", c["kind"] == "trouxa", c["kind"] == "liga", rank_t.get(c["tier"], 0)))
     with con:
         if rows:
             con.execute(f"UPDATE pet_chests SET opened = ? WHERE id IN ({','.join('?' * len(rows))})", (now, *[r["id"] for r in rows]))

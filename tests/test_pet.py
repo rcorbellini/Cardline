@@ -3789,6 +3789,12 @@ def test_the_daily_league_pays_each_day_by_points_up_to_the_cap_and_once(setting
     assert paid["coins"] == coins + 20 * expect and petgear.mats(con, boss.id)["po"] == po + expect and "league" not in paid
     assert petleague.full_days(con, boss.id) == 2 and petgear.mats(con, boss.id).get("pedra", 0) == 0
     assert "A liga pagou o dia" in diary(con, pid, "fight")[-1]
+    # o prêmio fica na Arena até a pessoa abrir (25/11/2026: "nem sei o que ganhei"): a medalha, com cada dia
+    from cardline import petchest
+    assert petchest.pending(con, boss.id)["arena"]["prizes"] == [{"tier": None, "cup": False}]
+    (medal,) = petchest.open_place(con, boss.id, "arena", T0 + 150)
+    assert medal["kind"] == "liga" and [d["coins"] for d in medal["days"]] == [20 * min(petleague.CAP, v) for v in (36, 6, 13)]
+    assert medal["row"][0] == {"icon": "moeda", "n": 20 * expect, "label": "moedas"} and medal["trophies"] == []
     pet.view(con, boss.id, boss, now=T0 + 180)
     assert state_of(con, pid)["coins"] == paid["coins"]  # uma vez só
     # amanhã, o terceiro dia cheio: a pedra
@@ -4460,6 +4466,12 @@ def test_the_arena_champion_of_the_day_takes_the_trophy_and_a_faster_defense(set
     with con:
         assert petleague.settle(con, row, st, nxt)
     assert pet.arena_trophies(con, boss.id) == 1 and "campeã da Arena" in diary(con, mine, "battle")[-1]
+    # a taça fica na Arena, brilhando como o lendário, e o sino avisa (25/11/2026: "nem sei o que ganhei, não vi")
+    from cardline import petchest
+    assert petchest.pending(con, boss.id)["arena"]["prizes"] == [{"tier": "lendario", "cup": True}]
+    assert "a taça e o prêmio da liga estão na Arena" in con.execute("SELECT text FROM notifications WHERE user_id = ?", (boss.id,)).fetchone()[0]
+    (cup,) = petchest.open_place(con, boss.id, "arena", nxt)
+    assert cup["trophies"][0]["pontos"] == 40 * pet.ARENA_PRESENCE and len(cup["trophies"][0]["beat"]) == 1
     assert pet._card(con, row_of(con, mine), state_of(con, mine), nxt, {})["arena"] == {"trophies": 1, "holder": True}
     assert pet.arena_trophies(con, third.id) == 0
     # o aviso: quem era o 1º e foi passado, depois das 18 h, uma vez por dia

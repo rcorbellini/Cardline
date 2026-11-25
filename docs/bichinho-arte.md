@@ -785,6 +785,14 @@ marcada como **proposta**.
     à dos baús no cartão do destino (`petTripLootRow`); o brilho é o do `tier` (ovo e cristal dão épico, visual dá raro). A
     ficha (`petLootSheet`, `kind === 'trouxa'`) mostra "Trouxinha de <morador> · <destino>", a fileira, as notas, as frases
     do caminho e o guardião. Sem cena e sem abertura: o destino não é um lugar onde ele pode estar.
+  - **O prêmio da liga** (25/11/2026; o dono: "ganhei a arena... e nem sei o que ganhei, não vi"). O pagamento da liga
+    diária fica na Arena como um baú (`petchest`, `kind 'liga'`) até a pessoa abrir, como a trouxinha. Duas silhuetas
+    novas em `PET_LOOT_ART.premio(cup)`, que não lembram as três de antes: a **taça de campeã** (22×22: o pedestal de
+    madeira escura com a plaquinha, a haste com o nó, o bojo de ouro de boca aberta, as duas alças em C e o rubi na
+    frente; o brilho é o lendário, e na ficha os feixes saem da boca) e a **medalha do dia** (18×22: o disco de bronze
+    com a borda em relevo e as espadas cruzadas gravadas, pendurado na fita azul em V com a listra branca; mais modesta,
+    sem ouro, para a taça continuar sendo a maior honra). O azul da fita separa a medalha da corda vermelha da
+    trouxinha. Uma só arte no pino (1:1) e na ficha (2×), e na linha pequena de "De onde veio".
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
     onde veio", uma linha curta por baú. A história da defesa é "do nível X ao Y", os chefões do nível e a coroa; a do
