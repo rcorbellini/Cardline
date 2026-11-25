@@ -225,12 +225,14 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
     frag = f"frag:{spec['key']}"
     pz = prize(tier)
+    top = tier == r["best"]  # o grau mais alto que já passou dá o prêmio cheio sempre (24/11/2026, o dono): não fica sem loot no muro
     r["best"] = max(r["best"], tier)
-    if tier not in r["won"]:
-        r["won"].append(tier)
-        petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
-        if tier >= TIERS:
-            petgoals.tick(con, row, state, "covil_x", now)
+    if tier not in r["won"] or top:
+        if tier not in r["won"]:  # o objetivo e a semana contam só a primeira vez do grau
+            r["won"].append(tier)
+            petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
+            if tier >= TIERS:
+                petgoals.tick(con, row, state, "covil_x", now)
         worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
         item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))

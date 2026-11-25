@@ -13,7 +13,7 @@ produção, com a simulação real da defesa (`petdefense.simulate`). Os bichinh
 
 - **Sim, o item só cai quando o nível anda.** Na defesa, o item vem do chefão de dez em dez níveis
   (`GEAR_DROP = 0`). Segurando o muro, a chance é de 0,4% a cada 50 minutos (`FARM_GEAR`): um item a cada uns nove
-  dias por lugar. Fora da defesa, chegam o covil (uma vez por semana em cada grau), o ferreiro (o nível do bichinho)
+  dias por lugar. Fora da defesa, chegam o covil (uma vez por semana em cada grau, e sempre no melhor grau), o ferreiro (o nível do bichinho)
   e as pipelines (nível baixo).
 - **O risco já aconteceu.** Em 14 e 15/11, com um item só no corpo, todas as defesas pararam no muro, entre os níveis
   195 e 275. Em 16/11 entraram os seis lugares e o jogo foi para o outro extremo: a bola de neve. As duas coisas

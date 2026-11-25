@@ -3676,6 +3676,25 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
         pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 3291)
 
 
+def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(settings, people):
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+
+    def fall(tier, at):  # o chefão do grau cai, e a arca diz se foi o prêmio cheio ou a repetição
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), "praca", tier, 1.0, at)
+        last = con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC", (boss.id,)).fetchone()
+        return json.loads(last["data"])
+
+    assert not fall(1, T0 + 10).get("repeat") and not fall(2, T0 + 20).get("repeat")  # a primeira vez de cada grau é cheia
+    assert fall(2, T0 + 30).get("repeat") is None  # o 2 é o melhor grau: cheio de novo, para não ficar sem loot no muro
+    assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
+
+
 def test_the_event_boss_comes_with_the_life_of_the_strongest_teams(settings, people, monkeypatch):
     con, boss_user, friend, third = people
     mine = pet.hatch(con, boss_user.id, None, "Gota", now=T0)
@@ -5069,3 +5088,50 @@ def test_arcane_spice_counts_in_the_arena_too_and_the_replay_says_which_second_e
     _, rp = petarena.brawl([plain, _adult(1, "folha")], [0, 1], T0, 5)
     assert all(p[6] is None for p in rp["powers"] if p[1] == 0)
     assert not any(m[2] == "vuln" for m in rp["fx"])
+
+
+def test_the_elixir_of_avesso_swaps_the_pair_and_the_nature_never_leaves_it(settings, people):
+    """O Elixir do avesso (a sugestão #20, 24/11/2026): o boticário de nível 6 vende um por semana por conta, e beber
+    inverte o par (a afinidade lidera; a natureza vai para segundo). Tudo que luta segue o par invertido, a cor e a
+    espécie ficam com a natureza, outra afinidade só toma o lugar da de agora (com a folga de sempre) e outro gole volta."""
+    from cardline import petshop
+    con, boss, _, _ = people
+    pid = pet.hatch(con, boss.id, None, "Faísca", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (pid,))
+    patch_state(con, pid, **WELL, place="feira", coins=100_000, aff={"raio": 10.0, "mare": 20.0, "brasa": 5.0}, element2="mare")
+    # antes do nível 6 do boticário, não vende
+    with pytest.raises(ValueError, match="nível 6 do boticário"):
+        pet.act(con, boss.id, "elixir", None, now=T0 + 1)
+    with con:
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'loja:boticario', 6)", (boss.id,))
+    pet.act(con, boss.id, "elixir", None, now=T0 + 2)
+    with pytest.raises(pet.Limit, match="um Elixir do avesso por semana"):  # um por semana, da conta
+        pet.act(con, boss.id, "elixir", None, now=T0 + 3)
+    assert petgear.mats(con, boss.id)[petshop.ELIXIR] == 1 and state_of(con, pid)["coins"] == 100_000 - petshop.ELIXIR_PRICE
+    with con:  # na outra semana, outro (a semana que vendeu fica na conta)
+        con.execute("UPDATE pet_mats SET n = n - 1 WHERE user_id = ? AND key = 'elixir_semana'", (boss.id,))
+    pet.act(con, boss.id, "elixir", None, now=T0 + 4)
+    # beber inverte o par: a defesa e a arena lutam com a maré na frente, e o raio em segundo
+    pet.act(con, boss.id, "avesso", None, now=T0 + 10 + 1)
+    row, st = row_of(con, pid), state_of(con, pid)
+    assert row["element"] == "raio" and st["swap"] and pet.lead(row, st) == ("mare", "raio")
+    f = petdefense.fighter(row, st, None, T0, True, "praca")
+    assert (f["element"], f["element2"]) == ("mare", "raio")
+    assert (petarena.fighter(row, st, None, T0)["element"], petarena.fighter(row, st, None, T0)["element2"]) == ("mare", "raio")
+    assert any("Elixir do avesso" in x for x in diary(con, pid, "element"))
+    view = pet.view(con, boss.id, boss, now=T0 + 10 + 2)["pet"]
+    assert view["element"] == "raio" and view["avesso"]["on"] and view["avesso"]["lead"] == pet.ELEMENTS["mare"]["label"]
+    assert view["element_info"]["key"] == "mare" and view["power"]["label"] == petpower.power("mare")["label"]
+    # outra afinidade que passa a de agora (com a folga) entra no lugar dela; o raio nunca sai do par
+    patch_state(con, pid, aff={"raio": 10.0, "mare": 20.0, "brasa": 15.0})
+    pet.view(con, boss.id, boss, now=T0 + 10 + 3)
+    assert pet.lead(row_of(con, pid), state_of(con, pid)) == ("mare", "raio")  # 15 não passa os 20 da maré
+    patch_state(con, pid, aff={"raio": 10.0, "mare": 20.0, "brasa": 30.0})
+    pet._element(row_of(con, pid), (st := state_of(con, pid)))
+    assert pet.lead(row_of(con, pid), st) == ("brasa", "raio")
+    # outro gole volta ao normal; sem elixir, não bebe
+    pet.act(con, boss.id, "avesso", None, now=T0 + 10 + 4)
+    assert not state_of(con, pid)["swap"] and pet.lead(row_of(con, pid), state_of(con, pid))[0] == "raio"
+    with pytest.raises(ValueError, match="não tem Elixir do avesso"):
+        pet.act(con, boss.id, "avesso", None, now=T0 + 10 + 5)
