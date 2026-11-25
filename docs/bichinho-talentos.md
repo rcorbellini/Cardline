@@ -151,6 +151,52 @@ bateria da arena, o muro e a tabela).
 propuseram. É um efeito pequeno por talento da build, somado pelo `lean`. Ele cabe no `mods` como uma linha, e eu só o
 mediria depois da A.
 
+### D. A teia (na linha do Path of Exile 2, pedida pelo dono em 25/11/2026)
+
+**O que o PoE2 faz** ([Maxroll](https://maxroll.gg/poe2/resources/poe-2-passive-tree-and-dual-specialization) ·
+[Mobalytics](https://mobalytics.gg/poe-2/guides/passive-skill-tree) · [poe2wiki](https://poe2wiki.net/wiki/Passive_tree)):
+- Uma teia só, com a mesma árvore para todos, e a identidade vem de onde se começa e de para onde se anda.
+- Três tamanhos de nó: o pequeno (um atributo ou um número), o notável (o efeito com nome) e o keystone (a regra que muda o
+  jogo, quase sempre com um custo).
+- **Ninguém pega tudo:** os pontos da vida inteira cobrem uma fração pequena da árvore. Misturar é andar, e andar custa os
+  pontos dos nós do caminho.
+- Os pontos do conjunto de arma: um segundo jogo de pontos, que troca junto com a arma.
+
+**A peça de lá que já existe aqui:**
+
+| No PoE2 | No bichinho hoje |
+|---|---|
+| O keystone (a regra com custo) | A escolha única (a Fúria bate mais e alcança menos; o Arcano solta antes e bate menos) |
+| O notável | O talento (I, II, III) |
+| O nó pequeno, de atributo | "O nível vira treino" (`pet._settle`, +2 em todas as forças quando não há o que aprender) |
+| O ponto de partida da classe | O arquétipo para onde ele pende (`petpower.lean`) |
+
+**A teia, no degrau "recontextualizar":**
+- Os 18 talentos e o do elemento ficam numa roda de três regiões (tanque, golpe e arcano), sem nenhum talento novo.
+- Entre os talentos ficam as pontes: nós pequenos com as forças da região (vida e defesa; força e destreza; inteligência).
+  É o treino que o `_settle` já dá, só que posto no mapa.
+- As escolhas únicas viram os keystones no fundo de cada região. A ponte entre duas regiões custa pontos que não rendem
+  nada da build.
+- **O que se cria:** a lista de quem liga com quem (um dicionário no `petpower`) e uma tela (a teia, do `bichinho-arte`).
+
+**A crítica, com a medida que já temos:**
+1. **No PoE, a teia funciona porque ninguém pega tudo.** Aqui são 60 pontos no 300 para 57 níveis de talento: 105% do que
+   existe. Com as pontes, a soma passa de 110 nós, e a conta fica perto de metade. Mesmo assim, quem vive até o 600 pega
+   tudo de novo. O ponto passa a vir só até um nível, ou mais devagar, ou os nós pequenos não acabam nunca (o treino).
+2. **A mistura é o mais forte** (85% a 100% no 240). A ponte cara só atrasa a convergência e não a impede, a não ser que o
+   nó pequeno da própria região (a força da build) valha tanto quanto o talento de fora. Esse número decide tudo, e só a
+   bateria acha o valor dele.
+3. **O PoE2 cobra pouco para desfazer** (ouro por nó): errar é barato e experimentar faz parte do jogo. Aqui o refazer caro
+   é decisão do dono. Uma teia com o refazer caro pune quem ainda está aprendendo o mapa.
+4. **O segundo conjunto de pontos** (um para a defesa, outro para a arena) não vale: o item já tem o efeito por contexto
+   (`petunique`, PvE, PvM e PvP).
+5. **O que ela tem de bom e as outras não têm:** a mistura vira caminho e escolha visível ("vou buscar a Sangria do outro
+   lado"), e isso resolve o "obrigado" de verdade, melhor que a opção B.
+
+**Onde ela fica na recomendação:** é a B (o treino da build como opção) desenhada no espaço, com o custo de andar. Ela
+pede uma tela nova e a calibragem do nó pequeno. Se for o caminho, a ordem é a A (o eco, que dá a identidade) e depois a
+teia no lugar da B. A régua precisa de `--regra teia` antes de qualquer código.
+
 ## As etapas (se a A for aprovada)
 
 1. **A régua no repositório** (`scripts/bichinho_talentos.py`, feita) e a medida com o eco em pesos menores, até o
