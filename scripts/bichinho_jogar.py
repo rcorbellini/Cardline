@@ -252,7 +252,8 @@ def alerts(p: dict) -> list[str]:
         out.append(f"baú quase cheio ({bau['itens']}/{bau['maximo']})")
     # o que a luta sente é o bônus de forças do item (raridade e escolha), não o nível nem o "poder"
     def _score(it):
-        return sum(x.get("value") or 0 for x in it.get("bonus") or [])
+        # o épico traz um efeito (fio afiado, passo leve...) que pesa mais que o bônus de forças
+        return sum(x.get("value") or 0 for x in it.get("bonus") or []) + (100 if it.get("effect") else 0)
     best: dict = {}
     for it in bau.get("itens_lista") or []:
         if it.get("vestido"):
