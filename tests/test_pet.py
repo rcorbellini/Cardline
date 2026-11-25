@@ -4373,6 +4373,11 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     assert "último em pé na arena" in diary(con, champ, "battle")[-1]
     scores = fight["scores"]
     assert scores[str(row_of(con, champ)["user_id"])]["ultimo"] == 1 and all(c["pontos"] >= 0 for c in scores.values())
+    # o ciclo grava a ficha de quem lutou e o ritmo, para medir quem ganha (scripts/bichinho_arena_dia.py): ficam no banco
+    # mesmo quando a reprise sai
+    log = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (out["round"],)).fetchone()[0])
+    assert sorted(s["pet"] for s in log["sheets"]) == sorted(f["pet"] for f in fight["fighters"]) and all({"level", "element", "stats", "gear", "side", "hp", "dps"} <= set(s) for s in log["sheets"])
+    assert log["pace"]["downs"] == len(R["downs"]) and (log["pace"]["life"] is None) == (not R["downs"])
     # o próximo ciclo: só depois do intervalo, e o segundo título do dia não dá troféu de novo
     assert pet.arena_round(con, T0 + 180 + 60) == []
     again = pet.arena_round(con, T0 + 180 + pet.ROUND_EVERY + 60)

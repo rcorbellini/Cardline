@@ -221,6 +221,8 @@ Para não repetir:
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
+| Quem ganha na Arena de verdade, dia a dia: o placar de cada bichinho (os pontos por ciclo, o último em pé contra o esperado, os abates), a ficha (o nível, o par, o arquétipo, as forças com os itens, os itens), as médias por elemento, arquétipo, nível e raridade, as alianças e o ritmo (quanto dura uma vida). Cada ciclo grava a ficha (`sheets`) e o ritmo (`pace`) desde 25/11 | `uv run python scripts/bichinho_arena_dia.py [--dias 7] [--dia AAAA-MM-DD]` |
+| O ritmo da arena contínua simulado (níveis iguais e misturados), com a vida vezes 1, 1,5, 2 e 3 | `uv run python scripts/arena_balance.py ritmo` |
 | O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20); `--inverte`: o par invertido do Elixir do avesso nos treze lugares | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao] [--inverte]` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |

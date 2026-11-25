@@ -4891,7 +4891,8 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                            json.dumps({"fighters": _snaps(fighters, stages, side), "place": ARENA, "replay": replay, "winners": [champ],
                                        "users": sorted({r["user_id"] for r, _, _ in people}), "round": 1, "cycle": 1, "paid": first,
                                        "scores": scores, "who": {str(r["user_id"]): r["name"] for r, _, _ in people},
-                                       "pets": {str(r["user_id"]): r["id"] for r, _, _ in people}})))
+                                       "pets": {str(r["user_id"]): r["id"] for r, _, _ in people},
+                                       "sheets": _round_sheets(fighters, people, side), "pace": arena_pace(replay, len(people))})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _after_fight(con, fighters, side, link, now)
         for i, (r, st, _) in enumerate(people):
@@ -4914,6 +4915,34 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
             con.execute(f"UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE id IN ({','.join('?' * len(old))})", old)
         con.execute("DELETE FROM pet_battles WHERE at < ? AND json_extract(log, '$.round') = 1", (_iso(now - ROUND_KEEP),))
     return cur.lastrowid
+
+
+def _round_sheets(fighters: list[dict], people: list, side: list[int]) -> list[dict]:
+    """A ficha de cada um no ciclo, para medir quem ganha na arena (`scripts/bichinho_arena_dia.py`, 25/11/2026, o dono):
+    o nível, o par de elementos, o arquétipo, as forças com os itens, os itens, a aliança e o que a luta fez dele (a vida, o
+    golpe, o poder). Fica no placar mesmo quando a reprise sai."""
+    return [petarena.sheet(f) | {"pet": r["id"], "user": r["user_id"], "level": level_of(st.get("xp", 0)), "element": f["element"],
+                                 "element2": f["element2"], "swap": bool(st.get("swap")), "side": side[i], "resident": resident,
+                                 "stats": {k: round(v) for k, v in f["stats"].items()},
+                                 "gear": [[g["kind"], g["rarity"], g["level"]] for g in (f["item"] or []) if g["kind"] in petgear.KINDS],
+                                 "relics": len([g for g in (f["item"] or []) if g["kind"] == petgear.RELIC])}
+            for i, (f, (r, st, resident)) in enumerate(zip(fighters, people))]
+
+
+def arena_pace(replay: dict, n: int) -> dict:
+    """O ritmo de um ciclo: quantas quedas, quanto dura cada vida (de entrar ou voltar até cair) e quando cai o primeiro.
+    É a régua de "as lutas estão rápidas" (25/11/2026, o dono)."""
+    alive, lives = dict.fromkeys(range(n), 0.0), []
+    events = sorted([(t, 1, i) for t, i in replay.get("downs", [])] + [(t, 0, i) for t, i in replay.get("ups", [])])
+    for t, down, i in events:
+        if down and alive.get(i) is not None:
+            lives.append(t - alive[i])
+            alive[i] = None
+        elif not down:
+            alive[i] = t
+    downs = replay.get("downs", [])
+    return {"time": round(replay.get("time", 0.0), 1), "downs": len(downs), "first": round(min((t for t, _ in downs), default=0.0), 1),
+            "life": round(sum(lives) / len(lives), 1) if lives else None}
 
 
 def _arena_leader(con: sqlite3.Connection, users: list[int], now: float) -> tuple[int | None, dict]:

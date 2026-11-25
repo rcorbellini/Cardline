@@ -6,6 +6,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py nivel elemento  # só esses
     uv run python scripts/arena_balance.py --lutas 60 --procs 8
     uv run python scripts/arena_balance.py inverte         # o par invertido: a+b contra b+a, em cada arquétipo
+    uv run python scripts/arena_balance.py ritmo           # o ritmo da arena contínua: a vida e a primeira queda, com mais vida
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
@@ -103,6 +104,18 @@ def pacts_with(fighters: list[dict], k: int, care: float) -> list[int]:
         return petarena.pacts(fighters, k, None)
     finally:
         pet.personality = real
+
+
+def _pace(job):
+    """Um ciclo da arena contínua, como `pet._round`, com a vida de todos vezes `hp`; devolve o ritmo (`pet.arena_pace`)."""
+    specs, k, hp = job
+    now = NOW + k * 3 * 3600
+    fighters = [petarena.fighter(*make(**dict(s, seed=1000 + 7 * k + i)), now) for i, s in enumerate(specs)]
+    for f in fighters:
+        f["hp_max"] = round(f["hp_max"] * hp)
+    side = petarena.pacts(fighters, k, None)
+    _, rp = petarena.brawl(fighters, side, now, k, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+    return pet.arena_pace(rp, len(fighters))
 
 
 def _run(job):
@@ -247,6 +260,23 @@ def main() -> None:
                             lead.setdefault(x, []).append(wr[x])
                         print(f"   {build:7} {e1}+{e2} {wr[e1]:4.0%} · {e2}+{e1} {wr[e2]:4.0%} · a diferença {abs(wr[e1] - wr[e2]):4.0%}")
                 print(f"   {build:7} a média de quem lidera: " + " · ".join(f"{e} {statistics.mean(v):.0%}" for e, v in lead.items()))
+        if want("ritmo"):
+            print("== o ritmo da arena contínua (o ciclo de verdade: volta em 10 s, a areia fecha no fim; a régua de")
+            print("   scripts/bichinho_arena_dia.py): quanto dura uma vida e quando cai o primeiro, com a vida de hoje e com mais")
+            groups = {
+                "4 do nível 30": [dict(level=30, element=e, **BUILD_KITS[b]) for e, b in (("brasa", "tanque"), ("mare", "golpe"), ("raio", "arcano"), ("folha", "golpe"))],
+                "4 do nível 60, itens 280 épicos": [dict(level=60, element=e, gear=(280, "epico"), **BUILD_KITS[b]) for e, b in (("brasa", "tanque"), ("mare", "golpe"), ("raio", "arcano"), ("folha", "golpe"))],
+                "4 do nível 120, itens 900 épicos": [dict(level=120, element=e, gear=(900, "epico"), **BUILD_KITS[b]) for e, b in (("brasa", "tanque"), ("mare", "golpe"), ("raio", "arcano"), ("folha", "golpe"))],
+                "como a produção: 20, 90, 125 e 238": [dict(level=20, element="brasa", gear=(240, "raro")), dict(level=90, element="brasa", gear=(300, "epico"), **BUILD_KITS["golpe"]),
+                                                       dict(level=125, element="rocha", gear=(780, "epico"), **BUILD_KITS["tanque"]), dict(level=238, element="raio", gear=(1960, "lendario"), **BUILD_KITS["golpe"])],
+            }
+            for hp in (1.0, 1.5, 2.0, 3.0):
+                for label, specs in groups.items():
+                    out = list(pool.map(_pace, [(specs, k, hp) for k in range(max(8, n // 4))]))
+                    lives = [x["life"] for x in out if x["life"]]
+                    firsts = [x["first"] for x in out if x["downs"]]
+                    print(f"   vida x{hp:<3} {label:36} uma vida {statistics.median(lives) if lives else 0:5.1f} s · o primeiro cai em "
+                          f"{statistics.median(firsts) if firsts else 0:5.1f} s · {statistics.median(x['downs'] for x in out):3.0f} quedas por ciclo")
         if want("grupo"):
             print("== em grupo (nível 30)")
             pair = {"1": {"name": "?", "combos": 40}}

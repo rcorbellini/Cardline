@@ -3211,3 +3211,27 @@ triângulo. Escada: degrau 3 (recontextualizar o tempero na arena), com o peso d
   - **O que ficou à mostra:** o tanque de brasa vence 84% contra os seis elementos. É anterior ao elixir (quem nasce
     brasa já tem isso), mas agora todo tanque com afinidade de brasa pode chegar nele. Fica como a próxima medida da
     arena, para o dono decidir.
+
+## As métricas da Arena e o ritmo da luta (25/11/2026, pedido do dono)
+
+- **O pedido:** "montar métricas em cima da arena: quem está ganhando mais, os status totais de cada um, quais elementos,
+  quais níveis, quais itens, como estavam as alianças". E: "as batalhas estão muito rápidas".
+- **O que entrou:** cada ciclo da arena contínua grava a ficha de quem lutou (`sheets`: o nível, o par de elementos, o
+  arquétipo, as forças com os itens, os itens, o lado e a vida, o golpe e o poder) e o ritmo (`pace`: as quedas, quanto
+  dura uma vida e quando cai o primeiro). Isso fica no banco mesmo quando a reprise é apagada. A leitura é
+  `scripts/bichinho_arena_dia.py`. Os ciclos de antes usam a ficha de hoje, marcada com *.
+- **A primeira leitura (23 a 25/11, 823 ciclos, 10 bichinhos):** o golpe de item lendário domina. O #90 (nível 90) foi o
+  último em pé em 79% dos ciclos, contra 25% esperados; o #12 (238), em 63%. O tanque #14 ficou com 57%, e os de nível 20
+  com 1 a 3%. As alianças quase não aparecem nos ciclos antigos, porque o lado não era gravado.
+- **O ritmo, medido:** na produção, uma vida dura 11,5 s e o primeiro cai em 1,6 s (15 reprises). Simulado
+  (`arena_balance.py ritmo`): entre quatro de nível igual, uma vida dura 14,9 s no nível 30, 11,4 s no 60 e 8,9 s no 120.
+  O 1 contra 1 entre iguais (`espelho`) dura 25 s no nível 30 e 14,5 s no 70 com itens épicos, abaixo da meta de 20 a
+  30 s. **O dano cresce mais que a vida** com o nível e os itens. Com os níveis misturados, como os da produção (20, 90,
+  125 e 238), o mais fraco cai em menos de 1 s, e nada que mexe só na vida muda isso: com 3× a vida, ainda 1,0 s.
+- **Medido e descartado:** um teto por golpe (nenhum golpe tira mais que 15% ou 25% da vida) não alonga a luta
+  misturada (o primeiro cai em 1,0 a 1,7 s), porque o forte bate várias vezes por segundo. Saiu do código.
+- **Medido, promissor:** a vida crescer junto com o bônus dos itens (a vida vezes o multiplicador dos itens) segura o
+  ritmo: uma vida dura 15,6 s no nível 30, 12,6 s no 60, 11,9 s no 120 e 11,3 s no 200 com lendários (sem isso, 8,4 s).
+  Com a vida 1,5× por cima, 18,9 a 13,6 s. O primeiro a cair, num grupo misturado, continua rápido: aí o problema é a
+  diferença de força, não a duração.
+- **Em aberto, para o dono:** se a vida passa a crescer com os itens, e se ganha 1,5× por cima. Sem liga nivelada, que é trava.
