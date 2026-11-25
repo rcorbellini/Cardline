@@ -73,7 +73,7 @@ lugar para o próximo problema aparecer.
 | Treinar | o mini jogo no campo | energia | forças, prática, experiência | `pet.train`, `pet.GAMES` |
 | A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |
 | Crescer | — | experiência | as forças, a fase, a forma, os talentos, as escolhas únicas, o caminho | `pet`, `petpower.TALENTS` |
-| O elemento | — | afinidade | o segundo elemento, a roda (forte e fraco), o tempero do arcano | `pet.ELEMENTS`, `pet.WHEEL`, `petpower` |
+| O elemento | — | afinidade | o segundo elemento, a roda (forte e fraco), o tempero do arcano (50% na defesa, 25% na arena, com o peso de cada elemento) | `pet.ELEMENTS`, `pet.WHEEL`, `petpower`, `petarena.SPICE` |
 | A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto (cada lugar com elemento é a fonte de um tipo: 79%), pedra, néctar, fragmentos | `petdefense`, `petgear.favored` |
 | O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
 | Os tipos de mapa | — | — | o caminho, o Forte (quatro lados), a sobrevivência | `petdefense.map_type` |
@@ -175,7 +175,9 @@ Nada aqui se propõe desfazer sem o dono pedir.
   - o lugar não dá afinidade (só achados);
   - a raridade vale a vida toda;
   - o brilhante é só visual;
-  - o arcano tempera o poder só na defesa (na arena, até 15% quebrava a roda).
+  - o arcano tempera o poder na defesa e na arena (desde 24/11, o dono: "nada deve ser só visual"; "temos elemento pra
+    balancear caso o arcano quebrar"): na arena com 25%, e o segundo elemento que pesa demais entra com menos
+    (`petarena.SPICE_EL`, `SPICE_CHAIN`). O desenho mostra o segundo elemento só quando ele entra de verdade.
 - **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 50 mil.
 - **O jogo está fácil:** não baratear.
 - **Sem temporada, nada zera** (18 e 19/11/2026): "início de temporadas costumam ser danosas"; "não precisamos de
@@ -216,7 +218,7 @@ Para não repetir:
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20) | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao]` |
-| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele) | `uv run python scripts/arena_balance.py [royale]` |
+| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento) | `uv run python scripts/arena_balance.py [royale]` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os ponteiros da economia** (moedas, pó e cristal desde 23/11/2026; os itens desde 24/11): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta. **O item tem origem** (24/11): entra por `chefao`, `subida` e `muro` (a defesa andando num nível de chefão, num comum, e parada no muro), `covil`, `pipeline`, `ferreiro`, `aposta`; sai por `desmanche:<origem>` (que paga as moedas e o pó com a origem do item), `combustivel`, `cubo` e `partiu`. Os itens de antes de 24/11 ficam como `defesa`. **O baú cheio paga moedas e pó** (24/11, a sugestão #19): o desmanche automático rende o mesmo que o manual; o comum ou incomum novo é desmontado na hora, e o raro ou melhor desmonta o pior comum fora de uso e entra (`petgear.add`, com o `state` de quem recebe) | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res itens] [--conta 1] [--dia 2026-11-23] [--contas] [--diario]` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |

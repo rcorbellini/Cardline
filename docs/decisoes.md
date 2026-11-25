@@ -3159,3 +3159,28 @@ normalmente". E sobre a tela: quem usa precisa ver quem vem antes de gastar o it
   cai ou vai embora, eles voltam sozinhos ao lugar de onde vieram. O prêmio e o dano são os do caminho normal, por conta.
 - O esquema do banco não muda. **Conferir em 7 dias:** os chamados por dia, os berrantes vendidos, as quedas, quem se tirou, o
   `hp_max` dos chefões (o pico sobe com o grupo) e os prêmios por dia.
+
+## O tempero do arcano também na arena (24/11/2026, pedido do dono)
+
+O dono: "nada deve ser só visual, o visual deve refletir o real, temos elemento pra balancear caso o arcano quebrar". Antes,
+o segundo elemento entrava no poder do arcano só na defesa: na arena, com 15%, a Maldição e a Corrente quebravam o
+triângulo. Escada: degrau 3 (recontextualizar o tempero na arena), com o peso de cada elemento no lugar de desligar.
+
+- **A regra:** na arena, o arcano leva 25% do efeito do segundo elemento (`petarena.SPICE`; na defesa segue 50%). A brasa
+  de segundo entra com 5% (`SPICE_EL`), e o salto da Corrente que veio do tempero bate com 25% do salto de quem é do raio
+  (`SPICE_CHAIN`). A Corrente a mais dos talentos só vale para quem é do raio, como na defesa.
+- **Medida** (`scripts/arena_balance.py tempero`, nível 60, o arcano da maré com cada segundo, 120 lutas): a vitória do
+  arcano contra o tanque, o golpe e outro arcano.
+
+  | Regra | Contra o tanque | Contra o golpe | Contra o arcano |
+  |---|---|---|---|
+  | Sem tempero (antes) | 62% (57 a 68) | 42% (39 a 45) | 51% |
+  | 25% igual para todos | 78% (69 a 96) | 49% (41 a 61) | 60% |
+  | **A de hoje** | **71% (68 a 74)** | **45% (42 a 49)** | **54%** |
+  | 50% (o da defesa) | 88% (74 a 99) | 56% (49 a 64) | 68% |
+
+  Com 25% igual para todos, a brasa vencia o tanque em 96% e o raio vencia o golpe em 61% (o triângulo virava). Com o peso
+  por elemento, cada segundo fica entre 68% e 74% contra o tanque e entre 42% e 49% contra o golpe: o arcano segue perdendo
+  do golpe. **Conferir:** o arcano contra o tanque subiu 9 pontos; se o tanque reclamar, baixar `SPICE`.
+- **O desenho:** a reprise guarda o segundo elemento de cada poder que levou o tempero (na arena, o 7º campo de `powers`; na
+  defesa, o 6º de `powers_log`), para o desenho mostrar o que entrou de verdade. A ficha diz as duas frações.

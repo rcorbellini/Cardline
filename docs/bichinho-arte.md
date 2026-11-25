@@ -875,6 +875,19 @@ marcada como **proposta**.
   O tremor e o clarão da cena também vêm do par quando ele pede (`PET_COMBO_SCREEN`: o Eclipse escurece, o Plasma
   clareia, a Muralha treme mais); os outros usam os do elemento, mais fortes. Os feixes de quem soltou junto e o nome
   embaixo da cena (`petBanner`) continuam.
+- **O tempero do arcano no poder** (24/11/2026, o dono: "nada deve ser só visual, o visual deve refletir o real"). Quem
+  pende para o arcano solta o poder com uma parte do efeito do segundo elemento (`petpower.spiced`), e a reprise diz qual
+  entrou (o `segundo` de `powers_log` na defesa e de `R.powers` na arena; null quando não entrou). O desenho mostra só
+  isso, e na medida do que entra: o segundo vai **na beira do estouro, nunca no miolo** (o poder continua lendo como o do
+  elemento dele) e cresce com a fração (`PET_SPICE`, o espelho de `petpower.SPICE` e `petarena.SPICE`/`SPICE_EL`: 50% na
+  defesa, 25% na arena, 5% com a brasa de segundo na arena). Com A = fração / 0,5: as formas na beira são 4 × A (4, 2 ou
+  nenhuma), as partículas e a luz vão na mesma conta, e o anel de choque na cor do segundo só aparece de 25% para cima.
+  Na carga (`petCharge`), uma parte dos dez riscos é do segundo (5, 2 ou nenhum). A assinatura de cada um
+  (`PET_SPICE_FX`): a brasa, as línguas de fogo e as brasas subindo; a maré, as poças molhadas e a coroa de gotas; a
+  folha, os brotos que furam o chão (`petSprout`) e as folhas soltas; o raio, os estalos na beira e o salto da Corrente
+  até quem levou; a sombra, as mãos de fumaça roxa e as almas; a rocha, as lascas que pulam do chão (`petShard`) e as
+  pedrinhas; a luz, o pó de estrela. As formas somem no pontilhado (`petFade`); as partículas e a luz, sozinhas. Sem o
+  tempero, o poder sai igual, pixel a pixel. O efeito de estado no alvo já vinha das marcas reais (`PET_STATUS_FX`).
 - **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino (o sumiço é o pontilhado do `petFade`). A transparência vale para a sombra de
   contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
   (inteira, de uma vez).

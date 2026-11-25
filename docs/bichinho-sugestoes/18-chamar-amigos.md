@@ -630,3 +630,16 @@ chamados nos primeiros postos), `petdefense.forecast` e `boss_felt` (a conta da 
 - A parte "o cartão do chefão mostra o dano real" (a etapa 1) ficou dentro da prévia, não no cartão de todos (o cartão é lido
   a cada abertura da página e a conta custa uma simulação por conta).
 - A tela é funcional, sem arte: o que falta está em `docs/bichinho-arte.md`.
+
+## 16. Ajustes depois do uso (24/11/2026)
+
+O dono usou e achou duas faltas:
+1. **O chamado só valia para o chefão de evento**, e quem chamou um chefão no covil não via o botão. Agora a prévia e o chamado
+   valem para o chefão do lugar de quem chama (`petcall._boss_for`): o de evento ou o chamado no covil, por qualquer conta.
+   A previsão, o dano por conta, o prêmio e a volta sozinha já eram os mesmos nos dois.
+2. **O preço pelo nível do ferreiro** (pedido do dono): no nível 4 da barraca, o segundo berrante do dia sai pelo preço do
+   primeiro (4.500) e entra um terceiro pelo preço caro (12.000): `petshop.BERRANTE_HIGH`. No pior dia, uma conta gasta 21.000
+   em vez de 16.500; as 7 contas que jogam, 147.000 (15% das 975.000 que já saem por dia, contra 12% antes). A página diz onde
+   se compra ("barraca do Ferreiro, na Feira") e o que o nível 4 abre.
+
+**Conferir em 01/12:** quantos berrantes foram comprados por dia e por nível do ferreiro (`pet_flow`, src `berrante`).

@@ -845,6 +845,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         nonlocal fired
         f = posts[j][1]
         fx = petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0))
+        second = f["element2"] if f.get("spice") and fx != petpower.power(f["element"])["fx"] else None  # o tempero, para o desenho
         radius = petpower.POWER_RADIUS * f.get("radius", 1.0)  # a Vastidão estoura mais longe
         echo = 1.5 if f.get("echo") and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
         for m in active:
@@ -854,7 +855,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         effects(fx, target, radius, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
         fired += 1
         if record:
-            powers.append([round(t, 1), j, -1.0 if target.get("event") else round(target["x"], 1), f["element"] or "neutro", hops])
+            powers.append([round(t, 1), j, -1.0 if target.get("event") else round(target["x"], 1), f["element"] or "neutro", hops, second])
 
     def together(group: list[int], target: dict) -> None:
         """O combo: o estouro maior, com a soma de quem soltou, e o efeito do par de elementos."""

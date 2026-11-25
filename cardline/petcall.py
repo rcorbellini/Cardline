@@ -50,6 +50,13 @@ def _verdict(share: float) -> str:
     return "forte" if share >= HELP_STRONG else "ajuda" if share >= HELP_SOME else "pouco" if share >= HELP_LITTLE else "nada"
 
 
+def _boss_for(con: sqlite3.Connection, state: dict, now: float) -> dict | None:
+    """O chefão do chamado: o que está no lugar de quem chama (o de evento ou o chamado no covil, por qualquer conta), e,
+    se ele não está num lugar com chefão, o de evento do ar (a prévia manda ele até lá)."""
+    here = petdefense.present(con, state["place"], now) if state["place"] in petdefense.OF else None
+    return here if here is not None else petdefense.boss_at(now)
+
+
 def _called_now(state: dict, now: float) -> dict | None:
     c = state.get("called")
     return c if c and (c.get("until") or 0) > now else None
@@ -112,13 +119,14 @@ def _world(con: sqlite3.Connection, place: str, now: float, row: sqlite3.Row, st
 
 def _cost(con: sqlite3.Connection, user_id: int, state: dict, now: float) -> dict:
     have = petgear.mats(con, user_id).get("berrante", 0)
-    price = petshop.berrante_price(state, pet._day(now))
-    return {"item": "berrante", "have": have, "price_today": price, "sold_left_today": petshop.BERRANTE_DAY - petshop.daily(state, pet._day(now))["n"].get("berrante", 0),
-            "can_pay": have >= 1, "buy_hint": "Ferreiro, na Feira"}
+    lvl = petshop.level(con, user_id, "ferreiro")
+    price = petshop.berrante_price(state, pet._day(now), lvl)
+    return {"item": "berrante", "have": have, "price_today": price, "sold_left_today": len(petshop.berrante_prices(lvl)) - petshop.daily(state, pet._day(now))["n"].get("berrante", 0),
+            "can_pay": have >= 1, "buy_hint": "barraca do Ferreiro, na Feira"}
 
 
 def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, picks: list[int] | None = None) -> dict:
-    """A prévia do chamado: o chefão do evento, o custo, cada amigo de laço (quem vem, quem não pode e por quê, o que cada um
+    """A prévia do chamado: o chefão do lugar (o de evento ou o chamado no covil), o custo, cada amigo de laço (quem vem, quem não pode e por quê, o que cada um
     larga e quanto ajuda), o time com eles e sem eles, e `ver`, a marca do que foi visto (o `POST` a confere). Só lê.
     `picks` são os amigos marcados (sem ele, os três melhores que podem vir)."""
     now = pet._ts(now)
@@ -127,9 +135,9 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     out = {"boss": None, "cost": _cost(con, user_id, state, now), "friends": [], "team": None, "can_call": False, "why_not": [],
            "refund_rule": REFUND_RULE, "ver": None, "go_to": None, "selected": [], "need_ack": False}
     caller_ok = True  # o lado de quem chama (o chefão, o lugar, o sono, um chamado por chefão); o resto é o dos amigos e do berrante
-    boss = petdefense.boss_at(now)
+    boss = _boss_for(con, state, now)
     if boss is None:
-        out["why_not"].append("Não há chefão do evento no ar agora.")
+        out["why_not"].append("Não há chefão no ar agora.")
         out["caller_ok"] = False
         return out
     life = petdefense.boss_life(con, boss)
@@ -198,7 +206,8 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     elif not chosen:
         out["why_not"].append("Marque pelo menos um amigo.")
     if not out["cost"]["can_pay"]:
-        out["why_not"].append(f"Você não tem berrante. O ferreiro vende ({'/'.join(f'{p:,}'.replace(',', '.') for p in petshop.BERRANTE_PRICES)} moedas, {petshop.BERRANTE_DAY} por dia).")
+        prices = petshop.berrante_prices(petshop.level(con, user_id, "ferreiro"))
+        out["why_not"].append(f"Você não tem berrante. A barraca do Ferreiro, na Feira, vende ({'/'.join(f'{p:,}'.replace(',', '.') for p in prices)} moedas, {len(prices)} por dia).")
     out["can_call"] = not out["why_not"]
     out["caller_ok"] = caller_ok
     out["need_ack"] = bool(out["team"] and out["team"]["verdict"] in ("pouco", "nada"))
@@ -291,7 +300,7 @@ def call(con: sqlite3.Connection, user_id: int, picks: list[int], ver: str | Non
     if pv["need_ack"] and not understood:
         raise ValueError("Esses amigos quase não ajudam. Marque que você entendeu para gastar o berrante assim mesmo.")
     row, state = pet._mine(con, user_id, now)
-    boss = petdefense.boss_at(now)
+    boss = _boss_for(con, state, now)
     me = auth.get_user(con, user_id)
     names = []
     with con:

@@ -37,7 +37,7 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
     "atelie": None,  # só moedas
 }
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
-    "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos",
+    "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das suas comidas, por 30% do preço", 5: "a comida rara de cada elemento, uma por dia",
@@ -53,7 +53,14 @@ STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
 BERRANTE_PRICES = (4_500, 12_000)  # o Berrante (sugestão #18, 24/11/2026): o primeiro do dia e o segundo, e são só dois por dia por conta
-BERRANTE_DAY = len(BERRANTE_PRICES)
+BERRANTE_HIGH = (4_500, 4_500, 12_000)  # com o ferreiro no nível `BERRANTE_HIGH_LEVEL`: o segundo sai pelo preço do primeiro e o terceiro, pelo caro
+BERRANTE_HIGH_LEVEL = 4
+BERRANTE_DAY = len(BERRANTE_PRICES)  # os do nível baixo; `berrante_prices(lvl)` diz os de cada nível
+
+
+def berrante_prices(lvl: int) -> tuple[int, ...]:
+    """Os preços do Berrante do dia, na ordem, pelo nível do ferreiro: o limite de venda é o tamanho da lista."""
+    return BERRANTE_HIGH if lvl >= BERRANTE_HIGH_LEVEL else BERRANTE_PRICES
 CHESTS = {80: (3, 80_000), 100: (5, 200_000)}  # o baú maior do ateliê: os lugares -> (o nível que vende, o preço)
 SELL = {3: .3, 7: .7}  # quanto do preço a quitanda paga pela comida que ela compra de volta, pelo nível dela
 
@@ -216,18 +223,19 @@ def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, it
     return item | {"price": price}
 
 
-def berrante_price(state: dict, day: str) -> int | None:
-    """O que o Berrante custa agora (o primeiro do dia, o segundo mais caro), ou None se os do dia já acabaram."""
-    n = daily(state, day)["n"].get("berrante", 0)
-    return BERRANTE_PRICES[n] if n < BERRANTE_DAY else None
+def berrante_price(state: dict, day: str, lvl: int = 1) -> int | None:
+    """O que o Berrante custa agora (pela fila de preços do nível do ferreiro), ou None se os do dia já acabaram."""
+    n, prices = daily(state, day)["n"].get("berrante", 0), berrante_prices(lvl)
+    return prices[n] if n < len(prices) else None
 
 
 def berrante(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
-    """Compra o Berrante do ferreiro (sem nível de barraca: é de todo mundo): gasta as moedas e põe um na conta, que o
-    guarda sem teto. O limite é o de venda, dois por dia por conta. Devolve o preço."""
-    price = berrante_price(state, pet._day(now))
+    """Compra o Berrante do ferreiro (a venda é de todo mundo; o nível dele só barateia o segundo e abre um terceiro): gasta as
+    moedas e põe um na conta, que o guarda sem teto. O limite é o de venda por dia por conta. Devolve o preço."""
+    lvl = level(con, row["user_id"], "ferreiro")
+    price = berrante_price(state, pet._day(now), lvl)
     if price is None:
-        raise pet.Limit(f"O ferreiro só vende {BERRANTE_DAY} berrantes por dia. Amanhã tem mais.")
+        raise pet.Limit(f"O ferreiro só vende {len(berrante_prices(lvl))} berrantes por dia. Amanhã tem mais.")
     if state["coins"] < price:
         raise ValueError(f"Faltam moedas: o berrante custa {price}.")
     state["coins"] -= price

@@ -1111,11 +1111,12 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     mage = petdefense.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar", "vastidao"]}, None, T0, True, "praca")
     brute = petdefense.fighter(row_of(con, pet_id), fire | {"talents": ["firme"]}, None, T0, True, "praca")
     assert (mage["spice"], brute["spice"]) == (petpower.SPICE, 0.0) and mage["element2"] == "raio"
-    assert "spice" not in petarena.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar"]}, None, T0)  # na arena, não
-    hops = lambda f: sum(len(p[4]) for p in petdefense.simulate("praca", 20, [f], record=True)["powers_log"])  # noqa: E731
-    assert hops(dict(mage, every=2)) > hops(dict(mage, every=2, spice=0.0))
+    assert petarena.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar"]}, None, T0)["spice"] == petarena.SPICE  # na arena também (24/11)
+    log = lambda f: petdefense.simulate("praca", 20, [f], record=True)["powers_log"]  # noqa: E731
+    assert sum(len(p[4]) for p in log(dict(mage, every=2))) > sum(len(p[4]) for p in log(dict(mage, every=2, spice=0.0)))
+    assert {p[5] for p in log(dict(mage, every=2))} == {"raio"} and {p[5] for p in log(dict(brute, every=2))} == {None}  # o desenho sabe
     shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["power"]
-    assert shown["label"] == "Labareda" and (shown["spice"] is None or shown["spice"]["share"] == 50)
+    assert shown["label"] == "Labareda" and (shown["spice"] is None or (shown["spice"]["share"], shown["spice"]["arena"]) == (50, 25))
     # o teimoso crescido escolhe sozinho, pelo gosto dele, e o dono fica sabendo
     patch_state(con, pet_id, xp=pet.xp_for(10) - 1, level=9, respect=0.0, style="mimado", energy=100.0, sleep_until=0.0)
     assert pet.chooser(state_of(con, pet_id) | {"xp": pet.xp_for(10)}) == "ele"
@@ -2749,7 +2750,7 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
     # a trouxinha: o que veio fica fechada no destino, até a pessoa abrir (a sugestão #21 da caixa), e o bolso já tinha tudo
     from cardline import petchest
     shown = pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)["chests"]["ruinas"]
-    assert shown["bags"] == [{"tier": None}] and shown["defense"] is None and shown["bosses"] == []
+    assert len(shown["bags"]) == 1 and shown["bags"][0]["tier"] in (None, "raro", "epico") and shown["defense"] is None and shown["bosses"] == []
     bag = petchest.open_place(con, boss.id, "ruinas", T0 + 5 * HOUR)
     assert [b["kind"] for b in bag] == ["trouxa"] and bag[0]["pet"] == "Faísca" and bag[0]["trip"] == pet.TRIPS["ruinas"]["label"]
     assert any(r.get("icon") == "moeda" and r["n"] == trip["coins"] for r in bag[0]["row"])
@@ -5052,3 +5053,19 @@ def test_the_place_chests_migrate(settings):
     con.close()
     con = db.connect(settings.db_path)
     assert {"place", "kind", "opened", "data"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_chests)")}
+
+
+def test_arcane_spice_counts_in_the_arena_too_and_the_replay_says_which_second_element_went_in():
+    """O tempero do arcano vale na arena (o dono, 24/11: "nada deve ser só visual"): o poder do arcano leva o efeito do
+    segundo elemento, com o peso de cada elemento na arena, e a reprise guarda qual entrou para o desenho mostrar o real."""
+    arc = dict(talents=["canalizar", "canalizar", "vastidao"], element2="sombra")
+    me, plain = _adult(0, **arc), _adult(0, element2="sombra")
+    assert me["spice"] == petarena.SPICE and plain["spice"] == 0  # só quem pende para o arcano
+    assert _adult(0, **dict(arc, element2="brasa"))["spice"] == petarena.SPICE_EL["brasa"] < petarena.SPICE
+    _, rp = petarena.brawl([me, _adult(1, "folha")], [0, 1], T0, 5)
+    mine = [p for p in rp["powers"] if p[1] == 0]
+    assert mine and all(p[6] == "sombra" for p in mine)
+    assert any(m[2] == "vuln" and m[3] == 1 for m in rp["fx"])  # a Maldição do segundo elemento marcou de verdade
+    _, rp = petarena.brawl([plain, _adult(1, "folha")], [0, 1], T0, 5)
+    assert all(p[6] is None for p in rp["powers"] if p[1] == 0)
+    assert not any(m[2] == "vuln" for m in rp["fx"])

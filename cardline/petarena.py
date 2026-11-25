@@ -77,6 +77,9 @@ REACH_SOFT = .5  # o alcance a mais dos talentos e das escolhas vale menos que n
 AURA0, AURA_D = .05, 1500.0  # a lentidão em volta dele: a base e a defesa (os talentos multiplicam)
 PAIN_CHARGE = .12  # cada tanto da vida perdido vira um ponto de garra
 EDGE = {1: 1.08, -1: .93, 0: 1.0}  # o elemento na arena: forte e fraco pesam menos que contra os monstrinhos (entre bichinhos, o resto também conta)
+SPICE = .25  # o tempero do arcano na arena: a fração do efeito do segundo elemento no poder (na defesa, `petpower.SPICE`)
+SPICE_EL = {"brasa": .05}  # o segundo elemento que pesa demais na luta de dois entra com menos (medido em `arena_balance.py tempero`)
+SPICE_CHAIN = .25  # o salto que veio do tempero (o raio de segundo) bate com tanto do salto de quem é do raio
 BURN_K = .4  # o fogo entre bichinhos queima menos que nos monstrinhos
 STUN_K = .5  # e atordoa por menos tempo
 ROOT_RATE = .3  # preso, bate mais devagar
@@ -126,6 +129,7 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     heart = k["cond"] * k["home"]
     return {"row": row, "state": state, "item": items, "element": row["element"], "element2": state["element2"],
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3),
+            "spice": SPICE_EL.get(state["element2"], SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT),
             "dmg": (DMG0 + DMG_F * s["forca"]) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
             "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * heart * m["splash"] ** SOFT_POWER,
@@ -395,7 +399,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         """O poder de `i` no ponto do alvo: o estouro em volta (passa pela guarda), o efeito grande do elemento e a
         Corrente que salta. Devolve quem levou."""
         f, tx, ty = fighters[i], fighters[target]["x"], fighters[target]["y"]
-        fx = dict(petpower.power(f["element"])["fx"])
+        fx = petpower.spiced(f["element"], f["element2"], f["spice"])  # o tempero do arcano: o efeito do segundo elemento junto
+        second = f["element2"] if f["spice"] and fx != petpower.power(f["element"])["fx"] else None
         hit = [j for j in foes_of(i) if math.hypot(fighters[j]["x"] - tx, fighters[j]["y"] - ty) <= petpower.POWER_RADIUS * f["radius"]]
         star = STAR_K if not petpower.power(f["element"])["fx"] else 1.0
         echo = 1.5 if f["echo"] and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
@@ -403,11 +408,12 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             g = fighters[j]
             hurt(i, j, f["splash"] * petpower.POWER_K * star * echo * edge(f, g) * mitigate(g, True), 2)
         hops = fx.pop("chain", 0)
-        if hops:
-            hit = chain(i, target, hops + f["chain_add"], f["splash"] * CHAIN_K, list(hit))
+        if hops:  # a Corrente a mais dos talentos só vale para quem é do raio (como na defesa)
+            own = "chain" in petpower.power(f["element"])["fx"]
+            hit = chain(i, target, hops + (f["chain_add"] if own else 0), f["splash"] * CHAIN_K * (1 if own else SPICE_CHAIN), list(hit))
         for j in hit:
             affect(i, j, fx, f["splash"], edge(f, fighters[j]) * petpower.POWER_LONG * f["fx_k"], f["fx_k"] ** FX_DEEP)
-        powers.append([round(t, 1), i, round(tx, 1), round(ty, 1), f["element"] or "neutro", hit])
+        powers.append([round(t, 1), i, round(tx, 1), round(ty, 1), f["element"] or "neutro", hit, second])
         return hit
 
     def together(group: list[int], target: int) -> None:

@@ -19,7 +19,8 @@ def test_the_horn_costs_4500_then_12000_two_a_day_sells_only_at_the_fair_and_sur
     with pytest.raises(ValueError, match="A loja fica na Feira"):
         pet.act(con, boss.id, "berrante", now=T0 + 1)
     pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
-    assert pet.market(con, boss.id, now=T0 + 3)["berrante"] == {"price": 4_500, "left": 2, "day": 2, "prices": [4_500, 12_000], "have": 0}
+    assert pet.market(con, boss.id, now=T0 + 3)["berrante"] == {"price": 4_500, "left": 2, "day": 2, "prices": [4_500, 12_000], "have": 0,
+                                                              "high_level": 4, "high_prices": [4_500, 4_500, 12_000]}
     out = pet.act(con, boss.id, "berrante", now=T0 + 4)
     assert "4500" in out["text"] and state_of(con, first)["coins"] == 95_500 and petgear.mats(con, boss.id)["berrante"] == 1
     assert pet.market(con, boss.id, now=T0 + 5)["berrante"]["price"] == 12_000
@@ -43,6 +44,23 @@ def test_the_horn_costs_4500_then_12000_two_a_day_sells_only_at_the_fair_and_sur
     spent = con.execute("SELECT SUM(spend) FROM pet_flow WHERE user_id = ? AND res = 'moedas' AND src = 'berrante'", (boss.id,)).fetchone()[0]
     assert spent == 4_500 + 12_000 + 4_500
     assert petshop.BERRANTE_PRICES == (4_500, 12_000)
+
+
+def test_a_high_level_blacksmith_sells_the_second_horn_at_the_first_price_and_offers_a_third_at_the_dear_one(settings, people):
+    """A sugestão do dono (24/11/2026): no nível 4 do ferreiro, o segundo berrante do dia sai pelo preço do primeiro e entra um
+    terceiro pelo preço caro."""
+    con, boss, *_ = people
+    first = pet.hatch(con, boss.id, None, "Corneteiro", now=T0)
+    patch_state(con, first, coins=100_000)
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
+    assert petshop.berrante_prices(3) == (4_500, 12_000) and petshop.berrante_prices(4) == (4_500, 4_500, 12_000)
+    petgear.give(con, boss.id, "loja:ferreiro", 4)  # o nível 4 (o nível da barraca é o valor guardado)
+    assert pet.market(con, boss.id, now=T0 + 3)["berrante"]["prices"] == [4_500, 4_500, 12_000]
+    for n in range(3):
+        pet.act(con, boss.id, "berrante", now=T0 + 4 + n)
+    assert state_of(con, first)["coins"] == 100_000 - 4_500 - 4_500 - 12_000 and petgear.mats(con, boss.id)["berrante"] == 3
+    with pytest.raises(pet.Limit, match="só vende 3 berrantes por dia"):
+        pet.act(con, boss.id, "berrante", now=T0 + 8)
 
 
 # --- o mundo do teste: o Ent no Bosque por três horas, quem chama e três amigos de laço ------------------------
@@ -419,3 +437,27 @@ def test_the_routes_preview_without_writing_confirm_with_409_on_change_and_the_s
         lone = auth.upsert_user(con, "sozinho@teste.dev", "Sozinho Pereira")
         client.cookies.set(auth.COOKIE, auth.new_session(con, lone.id))
         assert client.get("/api/pet/chamado").status_code == 404
+
+
+def test_the_call_also_works_for_the_boss_called_in_the_lair(settings, people, monkeypatch):
+    """O chefão chamado no covil (a pessoa estava no lugar dele e não achou o botão): a prévia e o chamado valem para o chefão
+    do lugar de quem chama, o de evento ou o do covil, e a volta sozinha acontece quando ele cai ou vai embora."""
+    from cardline import petlair
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=1)
+    (u1, p1), = theirs
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # só o chamado no covil, na Praça
+    patch_state(con, p1, place="bosque")
+    with con:
+        con.execute("UPDATE pets SET place = 'bosque' WHERE id = ?", (p1,))
+    monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
+    petlair.summon(con, boss, "praca", 1, T0 + 20)
+    pv = petcall.preview(con, boss.id, T0 + 30)
+    assert pv["boss"] and pv["boss"]["place"] == "praca" and pv["caller_ok"] and [f["pet"] for f in pv["friends"] if f["can"]] == [p1]
+    out = petcall.call(con, boss.id, [p1], pv["ver"], understood=True, now=T0 + 30)
+    assert out["called"] == ["Amigo0"] and state_of(con, p1)["place"] == "praca" and petgear.mats(con, boss.id).get("berrante", 0) == 1
+    called = state_of(con, p1)["called"]
+    assert called["slot"] == pv["boss"]["slot"]
+    with con:
+        row = con.execute("SELECT * FROM pets WHERE id = ?", (p1,)).fetchone()
+        assert petcall.home(con, row, state_of(con, p1), called["until"] + 1)

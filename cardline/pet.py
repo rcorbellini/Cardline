@@ -2930,7 +2930,7 @@ def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:
         return None
     talents = (state.get("talents") or []) + list((state.get("paths") or {}).values())
     return {"element": ELEMENTS[second]["label"], "power": petpower.power(second)["label"], "share": round(petpower.SPICE * 100),
-            "on": petpower.lean(talents) == "arcano"}
+            "arena": round(petarena.SPICE_EL.get(second, petarena.SPICE) * 100), "on": petpower.lean(talents) == "arcano"}
 
 
 def _talent(value: float) -> str:
@@ -3715,12 +3715,14 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
     smith = [petgear.describe({**item, "id": i, "pet_id": None, "source": "ferreiro"}, el) | {"price": petgear.price(item), "sold": i in sold}
              for i, item in enumerate(_smith_stock(con, row, state, now))]
     item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
+    smith_lv = petshop.level(con, user_id, "ferreiro")
     return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
             "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.chest(con, user_id),
             "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
-            "berrante": {"price": petshop.berrante_price(state, _day(now)), "left": petshop.BERRANTE_DAY - today["n"].get("berrante", 0),
-                         "day": petshop.BERRANTE_DAY, "prices": list(petshop.BERRANTE_PRICES), "have": petgear.mats(con, user_id).get("berrante", 0)},
+            "berrante": {"price": petshop.berrante_price(state, _day(now), smith_lv), "left": len(petshop.berrante_prices(smith_lv)) - today["n"].get("berrante", 0),
+                         "day": len(petshop.berrante_prices(smith_lv)), "prices": list(petshop.berrante_prices(smith_lv)), "have": petgear.mats(con, user_id).get("berrante", 0),
+                         "high_level": petshop.BERRANTE_HIGH_LEVEL, "high_prices": list(petshop.BERRANTE_HIGH)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
                            "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
                            "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
@@ -3859,7 +3861,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     elif action == "berrante":  # o Berrante do ferreiro (a sugestão #18): chama os amigos de laço no chefão do evento
         _at_market(row, state)
         cost = petshop.berrante(con, row, state, now)
-        out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do evento.")
+        out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state)
         item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
