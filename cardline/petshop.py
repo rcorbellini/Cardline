@@ -24,7 +24,7 @@ import random
 import sqlite3
 from datetime import datetime
 
-from . import pet, petgear
+from . import pet, petgear, petmetrics
 
 SHOPS = ("quitanda", "boticario", "ferreiro", "atelie")
 TOP = 10
@@ -128,6 +128,9 @@ def invest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, shop: str) ->
     petgear.flow(con, row["user_id"], "moedas", -cost["coins"], "barracas")
     con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
                 (row["user_id"], f"loja:{shop}", cost["to"]))
+    petmetrics.count(con, row["user_id"], "feira", f"barraca:{shop}:{cost['to']}", v=pet.level_of(state["xp"]))
+    if key is not None:
+        petmetrics.count(con, row["user_id"], "feira", f"material:{shop}:{key}", n=qty)
     return f"{pet.STALLS[shop]['label']} subiu para o nível {cost['to']}" + (f": agora tem {cost['opens']}." if cost["opens"] else ".")
 
 

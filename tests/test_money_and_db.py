@@ -73,3 +73,16 @@ def test_open_boss_keeps_its_damage_scale_after_migration(tmp_path):
     con = db.connect(path)
     assert tuple(con.execute("SELECT hp, hp_max, sync_v FROM pet_bosses").fetchone()) == (2e80, 3e80, 0)
     con.close()
+
+
+def test_pet_metrics_migrate_from_schema_67(tmp_path):
+    path = tmp_path / "pet-metrics.db"
+    con = db.connect(path)
+    con.executescript("DROP TABLE pet_stats; DROP TABLE pet_fights; PRAGMA user_version = 67;")
+    con.close()
+
+    con = db.connect(path)
+    tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"pet_flow", "pet_stats", "pet_fights"} <= tables
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    con.close()

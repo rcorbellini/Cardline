@@ -2358,9 +2358,11 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
 def test_the_fort_has_a_crystal_in_the_middle_attacked_from_four_sides(settings, people):
     con, boss_user, friend, third = people
     state = pet._fresh(dict.fromkeys(pet.STATS, 150), T0, 1)
+    fourth = auth.upsert_user(con, "quarta@teste.dev", "Quarta")
+    accounts = [boss_user, friend, third, fourth]
     els = ["brasa", "mare", "raio", "folha"]
     def team(n):
-        return [petdefense.fighter({"id": i + 1, "user_id": i + 1, "name": "X", "element": els[i], "seed": i + 1}, state | {"place": "forte"}, None, T0, i == 0, "forte")
+        return [petdefense.fighter({"id": i + 1, "user_id": accounts[i].id, "name": "X", "element": els[i], "seed": i + 1}, state | {"place": "forte"}, None, T0, i == 0, "forte")
                 for i in range(n)]
     def wall(n):
         f = team(n)
@@ -4023,6 +4025,13 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     assert petshop.level(con, boss.id, "ferreiro") == 10
     assert petgear.mats(con, boss.id)["po"] == 10_000 - sum(15 * n * n for n in range(2, 11))
     assert state_of(con, pid)["coins"] == 2_000_000 - sum(petshop.COINS.values())
+    upgrades = con.execute("SELECT SUM(n) FROM pet_stats WHERE user_id = ? AND area = 'feira' AND key LIKE 'barraca:ferreiro:%'",
+                           (boss.id,)).fetchone()[0]
+    assert upgrades == 9
+    powder = con.execute("SELECT SUM(n) FROM pet_stats WHERE user_id = ? AND area = 'feira' AND key = 'material:ferreiro:po'",
+                         (boss.id,)).fetchone()[0]
+    assert powder == sum(15 * n * n for n in range(2, 11))
+    assert _flow(con, boss.id, "po")["barracas"] == (0, powder)
     with pytest.raises(ValueError, match="o máximo"):
         pet.act(con, boss.id, "investir", "ferreiro", now=T0 + 20)
     # o estoque cresce e melhora

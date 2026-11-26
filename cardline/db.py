@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 67
+SCHEMA_VERSION = 68
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -542,6 +542,34 @@ CREATE TABLE IF NOT EXISTS pet_flow (  -- o fluxo dos três ponteiros da economi
     PRIMARY KEY (day, user_id, res, src)
 );
 
+CREATE TABLE IF NOT EXISTS pet_stats (  -- os contadores do bichinho para calibrar (petmetrics.count): a feira e a rede, por dia, conta, área e chave
+    day      TEXT NOT NULL,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    area     TEXT NOT NULL,              -- feira | rede
+    key      TEXT NOT NULL,              -- "compra:maca", "barraca:ferreiro:5", "roda:arena", "decide:treino:teima"...
+    n        INTEGER NOT NULL DEFAULT 0, -- quantas vezes
+    v        REAL NOT NULL DEFAULT 0,    -- a soma que vai junto: as moedas na feira, os milissegundos e o quanto aprendeu na rede
+    PRIMARY KEY (day, user_id, area, key)
+);
+
+CREATE TABLE IF NOT EXISTS pet_fights (  -- as lutas de chefão, para calibrar (petmetrics.fight): o dano dado e recebido, o tempo vivo, os alvos
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    at       REAL NOT NULL,
+    day      TEXT NOT NULL,
+    ctx      TEXT NOT NULL,     -- defesa | evento | chamado | rainha (a rodada) | evento_fim | chamado_fim | rainha_fim (a vida inteira)
+    place    TEXT NOT NULL,
+    boss     TEXT NOT NULL,     -- a chave do chefão (petdefense.BOSSES) ou "rainha"
+    level    INTEGER,           -- o nível da defesa ou o grau do chamado
+    user_id  INTEGER REFERENCES users(id) ON DELETE CASCADE,  -- de quem é a defesa (no resumo do chamado, quem chamou)
+    pet_id   INTEGER,
+    won      INTEGER,           -- o time passou (a defesa) ou o chefão caiu (o resumo); vazio na rodada do evento
+    secs     REAL,              -- quanto ele ficou vivo
+    hp       REAL,              -- a vida cheia
+    ref      TEXT UNIQUE,       -- "fim:<slot>": o resumo entra uma vez só
+    data     TEXT NOT NULL      -- JSON (petmetrics.BossTally.summary e o time)
+);
+CREATE INDEX IF NOT EXISTS pet_fights_day ON pet_fights(day, ctx);
+
 CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     place      TEXT NOT NULL,
@@ -817,6 +845,7 @@ MIGRATIONS = {
     65: lambda con: None,  # os baús do lugar (pet_chests nasce pelo SCHEMA)
     67: lambda con: _add_column(con, "pet_bosses", "sync_v", "INTEGER NOT NULL DEFAULT 0"),
     66: lambda con: None,  # versão reservada para as métricas do bichinho
+    68: lambda con: None,  # as métricas do bichinho (pet_stats, pet_fights nascem pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

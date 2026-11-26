@@ -47,7 +47,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1166,6 +1166,7 @@ def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
         _event(con, row, "element", f"{row['name']} despertou para {_the(element)}: é a natureza dele, para sempre.", now)
     con.execute("UPDATE pets SET state = ?, updated_at = ?, element = ?, place = ? WHERE id = ?",
                 (json.dumps(state), _iso(now), element, state["place"], row["id"]))
+    petmetrics.flush(con)  # o que a rede fez até aqui (petmetrics.brain) entra junto
     return element
 
 
@@ -1358,7 +1359,7 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
                     "Cada nível alcançado volta como escolha.")
 
 
-def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
+def _learn_talent(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
     """O dono ensina o talento escolhido na oferta mais antiga."""
     offers = state.get("offers") or []
     if not offers:
@@ -1907,6 +1908,9 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         except _Raced:
             continue
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
+    with con:  # as métricas: o resumo de cada chefão que acabou e o que a rede fez desde a última gravação
+        petmetrics.summarize_bosses(con, now)
+        petmetrics.flush(con)
     return sent
 
 
@@ -2432,7 +2436,7 @@ def react(row: sqlite3.Row, state: dict, run_id: int, n_cards: int, find: bool, 
     """O que a rede faz com a pipeline que terminou: a expressão que vence (`EXPRESS`), com a mesma pipeline dando sempre
     a mesma reação para o mesmo estado."""
     felt = senses(state, now, novidade=.25 if find else _clamp(.2 + n_cards / 60, 0, .7), raridade=1.0 if find else 0.0)
-    return _brain(row, state, felt, run_id * 13 + 5, ms=200).winner(petbrain.EXPRESS)
+    return _brain(row, state, felt, run_id * 13 + 5, ms=200, where="reacao").winner(petbrain.EXPRESS)
 
 
 def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
@@ -2594,15 +2598,31 @@ SAY = {  # o que a linha de baixo da tela diz: por expressão e pelo sentido mai
 }
 
 
-def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms: int = 260) -> petbrain.Activity:
-    return petbrain.run(row["seed"], petbrain.temperament(row["seed"]), state["learned"], felt, ms=ms, salt=salt,
-                        tune=ELEMENTS[row["element"]]["tune"])
+def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms: int = 260, where: str = "humor",
+           group: tuple[str, ...] | None = petbrain.EXPRESS) -> petbrain.Activity:
+    """Roda a rede. `where` é o uso (o humor da tela, a reação à pipeline, a defesa, o treino, a arena) e `group` os motores
+    que ela decide ali (None: só o humor): os dois vão para as métricas (petmetrics.brain), com o tempo que levou."""
+    t0 = time.perf_counter()
+    out = petbrain.run(row["seed"], petbrain.temperament(row["seed"]), state["learned"], felt, ms=ms, salt=salt,
+                       tune=ELEMENTS[row["element"]]["tune"])
+    petmetrics.brain(row["user_id"], where, time.perf_counter() - t0, out.winner(group) if group else False)
+    return out
+
+
+def _learn(row: sqlite3.Row, state: dict, where: str, trace: dict[str, float], reward: float) -> None:
+    """O aprendizado da rede (o elogio, a bronca, o mini jogo, a luta), com a conta nas métricas."""
+    before = state["learned"]
+    state["learned"] = petbrain.learn(before, trace, reward)
+    petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
 
 
 def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
     """O humor da hora em jogo (`petbrain.drive`): o que a rede, com o que ele sente agora, dá no posto da defesa. Vale
     por hora, para a defesa não mudar de rodada em rodada."""
-    out = petbrain.drive(_brain(row, state, senses(state, now), int(now // 3600) * 7 + 3, ms=160))
+    out = petbrain.drive(_brain(row, state, senses(state, now), int(now // 3600) * 7 + 3, ms=160, where="defesa", group=None))
+    petmetrics.note(row["user_id"], "rede", f"humor:defesa:{out['top'] or 'nenhum'}")
+    for k, v in out["mods"].items():  # o quanto o humor mexeu no posto (a soma; a média é v / n do humor)
+        petmetrics.note(row["user_id"], "rede", f"efeito:defesa:{k}", 1, v)
     out["label"] = petbrain.LABELS[out["top"]] if out["top"] else None
     out["text"] = petbrain.drive_text(out["mods"])
     return out
@@ -3384,7 +3404,7 @@ def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> Non
                f"{name} não ligou muito para {'as' if kind == 'cocegas' else 'o'} {label}.")
     last = _pending(state, now)
     if last:  # o elogio: o que ele acabou de fazer fica mais provável
-        state["learned"] = petbrain.learn(state["learned"], last["trace"], spec["praise"])
+        _learn(row, state, "elogio", last["trace"], spec["praise"])
         last["judged"] = True
         if last["did"] == "obedece":
             state["respect"] = _clamp(state["respect"] + 2)
@@ -3408,7 +3428,7 @@ def _scold(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> N
     harsh = felt > SCOLD_HARSH
     _stim(state, "bronca", min(1.0, felt), now)
     if last:
-        state["learned"] = petbrain.learn(state["learned"], last["trace"], -min(1.0, felt / .6))
+        _learn(row, state, "bronca", last["trace"], -min(1.0, felt / .6))
         last["judged"] = True
     if last and last["did"] == "teima":  # a bronca justa: teimar fica menos provável, e o respeito sobe
         state["respect"] = _clamp(state["respect"] + 5)
@@ -3743,6 +3763,7 @@ def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str 
     petgear.add(con, row["user_id"], item, "ferreiro", now)
     state["coins"] -= cost
     petgear.flow(con, row["user_id"], "moedas", -cost, "ferreiro")
+    petmetrics.count(con, row["user_id"], "feira", f"ferreiro:{item['rarity']}", 1, cost)
     state["smith"] = {"day": day, "sold": sold + [i]}
     out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: {petgear.name(item)}. Está no baú.")
 
@@ -3902,7 +3923,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     if action == "talento":  # ensinar o talento da oferta (dormindo também)
-        _learn(row, state, arg, out)
+        _learn_talent(row, state, arg, out)
         _event(con, row, "talent", out["text"], now)
         with con:
             _save(con, row, state, now)
@@ -3911,7 +3932,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         if (arg or "").startswith("comprar:"):
             _at_market(row, state)
         with con:
+            coins = state["coins"]
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
+            if (arg or "").startswith("comprar:"):
+                petmetrics.count(con, row["user_id"], "feira", f"visual:{arg.partition(':')[2]}", 1, coins - state["coins"])
             _save(con, row, state, now)
         return out
     if action in ("salvar_equipamento", "usar_equipamento", "apagar_equipamento"):  # os equipamentos salvos (dormindo também)
@@ -3930,6 +3954,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     elif action == "berrante":  # o Berrante do ferreiro (a sugestão #18): chama os amigos de laço no chefão do evento
         _at_market(row, state)
         cost = petshop.berrante(con, row, state, now)
+        petmetrics.count(con, row["user_id"], "feira", "berrante", 1, cost)
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state)
@@ -3938,6 +3963,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(pose="happy", text=petshop.invest(con, row, state, arg or ""))
         elif action == "pedra_ferreiro":
             cost = petshop.stone(con, row, state, now)
+            petmetrics.count(con, row["user_id"], "feira", "pedra", 1, cost)
             out.update(pose="happy", text=f"Comprada no ferreiro: uma pedra de proteção, por {cost} moedas.")
         else:
             kind, _, options = (arg or "").partition(":")
@@ -3945,6 +3971,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             got = (petshop.order(con, row, state, kind, gem or None, item_level, now, set_key or "praca") if action == "encomenda"
                    else petshop.gamble(con, row, state, kind, item_level, now))
             label = petgear.RARITIES[got["rarity"]]["label"].lower()
+            petmetrics.count(con, row["user_id"], "feira", f"{action}:{got['rarity']}", 1, got["price"])
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
@@ -3987,10 +4014,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         state["coins"] -= cost
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
+        petmetrics.count(con, row["user_id"], "feira", f"compra:{arg}", 1, cost)
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "elixir":  # o Elixir do avesso do boticário (nível 6, um por semana por conta): a sugestão #20
         _at_market(row, state)
         cost = petshop.elixir(con, row, state, now)
+        petmetrics.count(con, row["user_id"], "feira", "elixir", 1, cost)
         out.update(pose="happy", fx={"kind": "comprar"},
                    text=f"Comprado no boticário: um Elixir do avesso, por {cost} moedas. Ele troca de lugar os dois elementos do bichinho.")
     elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100), uma vez por conta
@@ -4000,10 +4029,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         except ValueError:
             raise ValueError("Escolha o baú.") from None
         cost = petshop.buy_chest(con, row, state, size)
+        petmetrics.count(con, row["user_id"], "feira", f"bau:{size}", 1, cost)
         out.update(pose="happy", text=f"Comprado no ateliê: o baú de {size} lugares, por {cost} moedas. Ele já guarda tudo.")
     elif action == "vender":  # a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
         _at_market(row, state)
         label, got = petshop.sell(con, row, state, arg or "")
+        petmetrics.count(con, row["user_id"], "feira", f"venda:{arg}", 1, got)
         out.update(text=f"Vendido para a quitanda: 1 {label.lower()}, por {got} moedas.")
     elif action == "lembranca":  # a lembrança (19/11/2026): um talento do último que se foi, para nascer sabendo
         memory = state.get("memory") or {}
@@ -4236,7 +4267,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
     if state["place"] != TRAIN_PLACE:  # o treino é no campo: ele vai até lá (ir não gasta energia), e a defesa de onde estava para
         _travel(con, row, state, TRAIN_PLACE, now)
         went = f"{name} foi para o {PLACES[TRAIN_PLACE]['label']}. "
-    activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1)
+    activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1, where="treino", group=petbrain.DECIDE)
     did = activity.winner(petbrain.DECIDE) or "teima"
     rng = _rng(row, state)
     trace = petbrain.trace(activity, did)
@@ -4347,12 +4378,12 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
         petgear.flow(con, user_id, "moedas", coins, "treino")
         state["joy"] = _clamp(state["joy"] + 4)
         state["respect"] = _clamp(state["respect"] + 1)
-        state["learned"] = petbrain.learn(state["learned"], game["trace"], .35 * score)
+        _learn(row, state, "minijogo", game["trace"], .35 * score)
         out.update(pose="happy", coins=coins,
                    text=f"{name} completou o treino: +{gain} de {what} e {coins} moedas. Um elogio agora ensina.")
     elif score < GAME_FAIL:
         state["joy"] = _clamp(state["joy"] - 4)
-        state["learned"] = petbrain.learn(state["learned"], game["trace"], -.25)
+        _learn(row, state, "minijogo", game["trace"], -.25)
         _stim(state, "falha", .5, now)
         out.update(pose="sad", text=f"O treino não deu certo: só +{gain} de {what}, e {name} ficou frustrado.")
     else:
@@ -4614,7 +4645,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     winners, replay = petarena.brawl(fighters, side, now, salt, last=True)
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
-        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i in winners else -.3)
+        _learn(f["row"], f["state"], "desafio", f["trace"], .3 if i in winners else -.3)
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
@@ -4644,7 +4675,9 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
                            json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
-                                       "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why})))
+                                       "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why,
+                                       "sheets": _round_sheets(fighters, [(r, st, False) for r, st in people], side),
+                                       "combat": petarena.combat(replay, len(people))})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         also = f", com {names} na arena" if crowd else ""
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
@@ -4904,7 +4937,7 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
     second = next((d[1] for d in fell if d[1] != champ), next(i for i in range(len(people)) if i != champ))
     day = _day(now)
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
-        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
+        _learn(f["row"], f["state"], "arena", f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
     (crow, cst, _), (srow, _, _) = people[champ], people[second]
     first = (cst.get("arena") or {}).get("day") != day  # o primeiro último em pé do dia: a linha no diário e a reprise guardada
     scores = {str(r["user_id"]): {k: v for k, v in acts[i].items() if v} for i, (r, _, _) in enumerate(people)}
@@ -4917,7 +4950,8 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                                        "users": sorted({r["user_id"] for r, _, _ in people}), "round": 1, "cycle": 1, "paid": first,
                                        "scores": scores, "who": {str(r["user_id"]): r["name"] for r, _, _ in people},
                                        "pets": {str(r["user_id"]): r["id"] for r, _, _ in people},
-                                       "sheets": _round_sheets(fighters, people, side), "pace": arena_pace(replay, len(people))})))
+                                       "sheets": _round_sheets(fighters, people, side), "pace": arena_pace(replay, len(people)),
+                                       "combat": petarena.combat(replay, len(people))})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _after_fight(con, fighters, side, link, now)
         for i, (r, st, _) in enumerate(people):

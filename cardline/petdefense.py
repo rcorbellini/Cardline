@@ -40,7 +40,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petpower
+from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -529,11 +529,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     ev_every = (QUEEN_EVERY if (event or {}).get("arcane") else EVENT_EVERY.get((event or {}).get("phase", 1), 12.0)) * ev_k  # a Rainha ataca no ritmo dela
     ev_cd = ev_every if event else 0.0
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
+    tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
 
     def spawn(m: dict, x: float, at: float, lane: int | None = None) -> None:
         nonlocal uid
         uid += 1
         one = dict(m, lane=lane if lane is not None else m.get("lane", (uid * 3) % len(LANES) if fort else rng.randrange(len(SURV_LANES))) if ring else 0, id=uid, x=x, max=m["hp"], f=None, keys=[[round(at, 1), round(x, 1)]], t0=round(at, 1), st={}, fx=[], burned=0.0, healed=0.0)
+        if m.get("boss") or m.get("event"):  # o chefão: a conta para calibrar (petmetrics), sempre, mesmo sem a reprise
+            one["bs"] = petmetrics.BossTally(m.get("key") or m["kind"], m["element"], m["hp"], at)
+            tallies.append(one["bs"])
         active.append(one)
         if record:
             tracks.append(one)
@@ -547,7 +551,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
         spawn({"t": 0.0, "kind": "evento", "element": (event or {}).get("element") or "rocha", "mod": None, "hp": SIEGE_HP, "speed": 0.0,
                "armor": 0.0, "dodge": 0.0, "regen": 0.0, "fly": False, "split": 0, "lives": 0, "heals": 0.0, "guards": 0.0,
-               "event": True}, PATH / 2, 0.0)
+               "event": True, "key": (event or {}).get("key")}, PATH / 2, 0.0)
+    ev_m = active[0] if siege else None  # o chefão de evento (a conta dele: o que o time sentiu e o que ele fez)
+    ev_bs = ev_m["bs"] if ev_m else petmetrics.BossTally("", None, 0.0, 0.0)
 
     def slow_at(m: dict) -> float:
         return max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
@@ -569,6 +575,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             bulk *= 2
         dmg = bulk * ATK_K * (1 - f.get("guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
         php[i] -= dmg
+        if "bs" in m:
+            m["bs"].dealt[i] += dmg
         if record:
             bites.append([round(t, 1), m["id"], i, round(dmg, 1)])
         if f.get("thorns"):
@@ -583,10 +591,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         before = m["hp"]
         m["hp"] = min(m["max"], m["hp"] + amount)
         m["healed"] += m["hp"] - before
+        if "bs" in m:
+            m["bs"].healed += m["hp"] - before
 
-    def hold(i: int, kind: str, secs: float) -> None:
-        """Um posto atordoado (`stun`, sem bater) ou cego de tinta (`blind`, erra metade dos golpes) até t + secs."""
+    def hold(i: int, kind: str, secs: float, by: dict | None = None) -> None:
+        """Um posto atordoado (`stun`, sem bater) ou cego de tinta (`blind`, erra metade dos golpes) até t + secs. `by` é o
+        chefão que fez (a conta dele)."""
         table = stun if kind == "stun" else blind
+        if by is not None and "bs" in by:
+            by["bs"].held(kind, i, max(0.0, t + secs - max(table[i], t)))  # só o tempo novo (o que já valia não conta duas vezes)
         table[i] = max(table[i], t + secs)
         if record:
             post_fx.append([round(t, 1), round(t + secs, 1), kind, i])
@@ -605,16 +618,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if skill == "sopro":
             close = sorted(near_posts(m, 22.0), key=lambda i: pdist(i, m))[:1]
             for i in close:
-                hold(i, "stun", 2.0)
+                hold(i, "stun", 2.0, m)
             hit = close
         elif skill == "tinta":
             hit = near_posts(m, 25.0)
             for i in hit:
-                hold(i, "blind", 3.0)
+                hold(i, "blind", 3.0, m)
         elif skill == "pisao":
             hit = near_posts(m, 20.0)
             for i in hit:
-                hold(i, "stun", 1.2)
+                hold(i, "stun", 1.2, m)
         elif skill == "arrancada":
             jump(m, min(PATH - 2, m["x"] + 10.0))
         elif skill == "some":
@@ -622,6 +635,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             m.setdefault("hides", []).append([round(t, 1), round(t + 2.0, 1)])
         else:
             return
+        if "bs" in m:
+            m["bs"].skill(skill, hit)
         if record and (hit or skill in ("arrancada", "some")):
             boss_log.append([round(t, 1), skill, m["id"], hit, round(m["x"], 1)])
 
@@ -665,11 +680,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         hit = mo_aim(sp)
         for i in hit:
             if sp["kind"] == "slow":
+                ev_bs.held("slow", i, max(0.0, t + sp["secs"] - max(slowp[i], t)))
                 slowp[i] = max(slowp[i], t + sp["secs"])
                 if record:
                     post_fx.append([round(t, 1), round(t + sp["secs"], 1), "slow", i])
             else:
-                hold(i, sp["kind"], sp["secs"])
+                hold(i, sp["kind"], sp["secs"], ev_m)
         return hit
 
     def mo_end(how: str) -> None:
@@ -677,6 +693,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             mo_hit(mo["sting"])
         mo_win[0] = t + mo["window"][0]
         moments.append([round(mo_at[0], 1), round(t, 1), how, round(mo_win[0], 1)])
+        ev_bs.skills[f"momento_{how}"] += 1  # como o momento acabou: no tempo (o time não respondeu) ou na resposta
         mo_at[0] = None
         for g in brood:
             g["hp"] = 0.0
@@ -707,6 +724,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if mo_strike[0] <= 0:
                 mo_strike[0] = sp["each"]
                 hit = mo_hit(sp)
+                ev_bs.skill("momento", hit)
                 if record:
                     boss_log.append([round(t, 1), "momento", 0, hit, -1.0])
 
@@ -724,6 +742,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     wheel = 1.5 if pet.edge(event["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], event["element"]) > 0 else 1.0
                     dmg = event["arcane"] * (1.0 if i == main else QUEEN_SPLASH) * wheel * (1 - f.get("guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
                     php[i] -= dmg
+                    ev_bs.dealt[i] += dmg
                     if record:
                         bites.append([round(t, 1), -1, i, round(dmg, 1)])
                     if php[i] <= 0:
@@ -733,16 +752,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             alive = [i for i, (p, f) in enumerate(posts) if f["awake"]]
             if alive:
                 i = max(alive, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j)) if skill == "sopro" else alive[int(t * 7) % len(alive)]
-                hold(i, "stun", 2.0 if skill == "sopro" else 1.5)
+                hold(i, "stun", 2.0 if skill == "sopro" else 1.5, ev_m)
                 hit = [i]
         elif skill in ("tinta", "some"):
             hit = near_posts(None, PATH)
             for i in hit:
-                hold(i, "blind", 3.0 if event.get("phase", 1) == 3 else 2.5)
+                hold(i, "blind", 3.0 if event.get("phase", 1) == 3 else 2.5, ev_m)
         elif skill == "pisao":
             hit = near_posts(None, PATH)
             for i in hit:
-                hold(i, "stun", 1.0)
+                hold(i, "stun", 1.0, ev_m)
         elif skill == "raiz":
             for m in active:
                 if m["hp"] > 0:
@@ -751,6 +770,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for k in range(2):
                 spawn(dict(roster_gosma, hp=roster_gosma["hp"]), 0.0, t + DT * k)
         hit = sorted(set(hit) | set(down))
+        ev_bs.skill(skill, hit)
         if record:
             boss_log.append([round(t, 1), skill, 0, hit, -1.0])
 
@@ -785,11 +805,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 dmg *= .25
             if lair.get("mirror") and kind == 1 and m.get("boss") and pdown[i] is None:  # o Espelho: o crítico volta em quem bateu
                 php[i] -= dmg * lair["mirror"]
+                m["bs"].dealt[i] += dmg * lair["mirror"]
                 if record:
                     bites.append([round(t, 1), m["id"], i, round(dmg * lair["mirror"], 1)])
                 if php[i] <= 0:
                     pdown[i] = round(t, 1)
         m["hp"] -= dmg
+        if "bs" in m:
+            m["bs"].hurt(dmg, kind, i, posts[i][1]["element"] if 0 <= i < len(posts) else None)
         if surv and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
             php[i] = min(php_max[i], php[i] + dmg * posts[i][1]["lifesteal"])
         if m.get("event") and kind != 5:  # no chefão de evento, o combo conta à parte (`burst`)
@@ -808,6 +831,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     m["cuts"].append(cut)
                     for k in range(3):
                         spawn(dict(roster_gosma, hp=m["minion"]), max(0.0, m["x"] - 3 * k), t + DT, m["lane"])
+                    if "bs" in m:
+                        m["bs"].skill("divide", [])
                     if record:
                         boss_log.append([round(t, 1), "divide", m["id"], [], round(m["x"], 1)])
 
@@ -953,10 +978,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 burn = fire_[1] * DT * (1 + (vuln[1] if vuln else 0.0))
                 m["hp"] -= burn
                 m["burned"] += burn
+                if "bs" in m:
+                    m["bs"].dot(burn, "fogo")
             blood = on(m, "bleed")  # a ferida da Sangria (o fogo não apaga, e a casca não segura)
             if blood and m["hp"] > 0:
                 m["hp"] -= blood[1] * DT
                 m["burned"] += blood[1] * DT
+                if "bs" in m:
+                    m["bs"].dot(blood[1] * DT, "sangria")
                 fire_ = fire_ or blood
             if record and m["burned"] and (round(t / DT) % 5 == 0 or m["hp"] <= 0):
                 shots.append([round(t, 1), (fire_ or [0, 0, 0])[2], m["id"], round(m["burned"], 1), 4])
@@ -1025,6 +1054,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         m["bite"] = CORE_BITE
                         bite = 2 if m.get("boss") else 1  # a mordida: o chefão tira duas vidas do cristal
                         lives -= bite
+                        if "bs" in m:
+                            m["bs"].lives += bite
                         if record:
                             core_log.append([round(t, 1), m["id"], bite])
         else:
@@ -1032,6 +1063,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 lives -= m["lives"]
                 leaks += 1
                 m.update(end=round(t + DT, 1), fate="casa")
+                if "bs" in m:
+                    m["bs"].lives += m["lives"]
+                    m["bs"].end, m["bs"].fate = t + DT, "casa"
                 m["keys"].append([m["end"], PATH])
             active = [m for m in active if m["x"] < PATH]
         if event and event.get("arcane"):  # quem a Rainha derrubou volta QUEEN_DOWN segundos depois, com a vida cheia
@@ -1104,9 +1138,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for b in active:  # a sombra faminta come quem cai perto dela
                 if b.get("skill") == "some" and b["hp"] > 0 and b is not m and mdist(b, m) <= 15.0:
                     mend(b, b["max"] * .08)
+                    if "bs" in b:
+                        b["bs"].skill("come", [])
                     if record:
                         boss_log.append([round(t, 1), "come", b["id"], [], round(b["x"], 1)])
             m.update(end=round(t + DT, 1), fate="caiu")
+            if "bs" in m:
+                m["bs"].end, m["bs"].fate = t + DT, "caiu"
             m["keys"].append([m["end"], round(m["x"], 1)])
             for k in range(m["split"]):
                 child = dict(m, kind="cogumelinho", species=species(place, "cogumelinho"), hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
@@ -1116,6 +1154,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     for m in active:  # o tempo acabou: os que ainda andam chegam na casa (no Forte, quem está no cristal já cobrou mordendo)
         if not surv and (not fort or "bite" not in m):
             lives -= m["lives"]
+            if "bs" in m:
+                m["bs"].lives += m["lives"]
+                m["bs"].fate = "casa"
         leaks += 1
         m.update(end=round(t, 1), fate="casa")
         m["keys"].append([m["end"], round(m["x"], 1)])
@@ -1131,7 +1172,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "solo_dmg": round(solo[0], 1),
            "own": {"solo": round(solo_own[0], 1), "combo": round(burst_own[0], 1), "by": {k: round(v, 1) for k, v in burst_own_by.items()}, "combos": combos_own[0]},
            "moments": moments, "siege": siege, "fort": fort, "survival": surv,
-           "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None}
+           "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None,
+           "bosses": [b.summary(t) for b in tallies]}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
                           "hp": round(m["max"], 1), "immune": m.get("immune"),
@@ -1667,6 +1709,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 if st.get("siege", {}).get("sig") != sig_r:
                     res = simulate(place, level, siege_team, event=ev, siege=True)
                     _combos(con, row, state, siege_team, res, place, at)
+                    _measure(con, row, place, level, siege_team, res, at, ev)
                     st["siege"] = {"sig": sig_r, "combo": res["combo_dmg"], "combos": sum(res["combos"].values()), "by": res["combo_by"],
                                    "solo": res["solo_dmg"], "own": res["own"]}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],
@@ -1680,6 +1723,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 continue
             res = simulate(place, d["level"], fighters)
             _combos(con, row, state, fighters, res, place, at)
+            _measure(con, row, place, d["level"], fighters, res, at)
             st["log"] = ([{"level": res["level"], "passed": res["passed"], "lives": res["lives"], "lives_max": res["lives_max"],
                            "at": _iso(at), "combos": sum(res["combos"].values())}] + st.get("log", []))[:LOG]
             if res["passed"]:
@@ -1694,6 +1738,25 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     d["since"] += rounds * T
     store(con, d, now)
     return d, changed
+
+
+def _measure(con: sqlite3.Connection, row: sqlite3.Row, place: str, level: int, fighters: list[dict], res: dict, at: float,
+             ev: dict | None = None) -> None:
+    """A rodada com chefão vira uma linha de `pet_fights` (petmetrics), para calibrar: o chefão do lugar na defesa, ou a
+    rodada do time contra o chefão de evento, o chamado e a Rainha (o que ele fez e o que o time tirou, com o redutor)."""
+    for b in res.get("bosses") or []:
+        team = petmetrics.team_of(fighters)
+        if ev is None:
+            petmetrics.fight(con, "defesa", place, b["kind"], level, row["user_id"], row["id"], res["passed"], b["alive"], b["hp"],
+                             b | {"team": team, "lives": res["lives"], "lives_max": res["lives_max"], "survival": res["survival"], "fort": res["fort"]}, at)
+            continue
+        boss = present(con, place, at) or {}
+        ctx = "rainha" if ev.get("arcane") else "chamado" if boss.get("owner") is not None else "evento"
+        petmetrics.fight(con, ctx, place, "rainha" if ctx == "rainha" else ev.get("key") or b["kind"], boss["tier"] if boss.get("tier") is not None else level, row["user_id"], row["id"],
+                         None, b["alive"], None, b | {"team": team, "phase": ev.get("phase"), "fury": bool(ev.get("fury")), "immune": ev.get("immune"),
+                                                     "solo": res["solo_dmg"], "combo": res["combo_dmg"], "combo_by": res["combo_by"],
+                                                     "combos": sum(res["combos"].values()), "moments": len(res["moments"]),
+                                                     "slot": boss.get("slot")}, at)
 
 
 def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: list[dict], res: dict, place: str, at: float) -> None:

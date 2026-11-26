@@ -21,3 +21,10 @@ def logged_in(request, monkeypatch):
         return user
 
     monkeypatch.setattr(auth, "request_user", as_admin)
+
+
+@pytest.fixture(autouse=True)
+def isolate_pet_metrics():
+    # Cada teste usa seu próprio banco e suas próprias contas.
+    from cardline import petmetrics
+    petmetrics.drop_pending()

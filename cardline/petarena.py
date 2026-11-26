@@ -40,8 +40,9 @@ from __future__ import annotations
 
 import math
 import random
+from collections import Counter
 
-from . import pet, petbrain, petdefense, petpower
+from . import pet, petbrain, petdefense, petmetrics, petpower
 
 ARENA = "arena"
 MAX = 6  # quantos lutam juntos
@@ -512,6 +513,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             return min(chosen, key=lambda j: (dist(me, fighters[j]), j))
         return min(foes, key=lambda j: (dist(me, fighters[j]) + 30 * fighters[j]["hp"] / fighters[j]["hp_max"], j))
 
+    context = "arena" if last else "desafio" if hunt else "treino_luta"
+    if any(f.get("puppet") for f in fighters):
+        context = "treino_luta"
+
     def decide(i: int) -> None:
         """A rede escolhe o jeito para o próximo trecho, com o que ele sente agora; o humor que dispara mexe nas forças."""
         nonlocal decision
@@ -529,7 +534,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         felt = pet.senses(me["state"], now, rival=rival, vantagem=pet._clamp(ahead, 0, 1),
                           dor=max(base["dor"], (1 - me["hp"] / me["hp_max"]) * PAIN), vinculo=1.0 if mate else base["vinculo"])
         decision += 1
-        activity = pet._brain(me["row"], me["state"], felt, (salt * 4096 + decision * 8 + i) & 0x7FFFFFFF, ms=BRAIN_MS)
+        activity = pet._brain(me["row"], me["state"], felt, (salt * 4096 + decision * 8 + i) & 0x7FFFFFFF, ms=BRAIN_MS, where=context, group=petbrain.FIGHT)
         move = activity.winner(petbrain.FIGHT) or "hesita"
         me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
         me["mood"] = petbrain.drive(activity)["mods"]
@@ -544,6 +549,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         me["guards"] = me["guards"] + 1 if move == "defende" else 0
         if move != me["stance"] or not stance_log or not any(s[1] == i for s in stance_log):
             stance_log.append([round(t, 1), i, move])
+        petmetrics.note(me["row"]["user_id"], "rede", f"aplica:{context}:{move}")
         me["stance"] = move
         me["strafe"] = 1 if rng.random() < .5 else -1  # para que lado ele rodeia nesse trecho
 
@@ -738,6 +744,60 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     best = max(score.values())
     win = min((s for s, v in score.items() if v == best), key=lambda s: (s != side[1], s))  # no empate, vence o lado de quem foi desafiado
     return [i for i in range(n) if side[i] == win], replay
+
+
+COMBAT_HIT = {0: "golpe", 1: "critico", 2: "poder", 4: "fogo", 5: "combo", 6: "salto", 8: "guardado", 9: "espinhos", 10: "areia"}
+
+
+def combat(replay: dict, n: int) -> list[dict]:
+    """O que cada um fez e sofreu numa luta, para calibrar (25/11/2026, o dono): o dano dado e recebido por tipo de golpe, a
+    cura, os erros, os poderes e os combos soltos, o tempo de cada efeito sofrido, o tempo vivo, as quedas e quanto
+    tempo a rede o deixou em cada jeito (`STANCES`). Sai da reprise, então fica no placar mesmo quando ela sai."""
+    out = [{"dealt": Counter(), "taken": Counter(), "healed": 0.0, "miss": 0, "powers": 0, "combos": 0,
+            "cc_taken": Counter(), "stance": Counter(), "alive": 0.0, "downs": 0} for _ in range(n)]
+    for t, i, j, dmg, kind, *_ in replay.get("shots", []):
+        if kind == 3:
+            if 0 <= i < n:
+                out[i]["miss"] += 1
+        elif kind == 7:
+            if 0 <= j < n:
+                out[j]["healed"] -= dmg  # a cura vem como dano negativo
+        elif 0 <= j < n:
+            label = COMBAT_HIT.get(kind, str(kind))
+            out[j]["taken"][label] += dmg
+            if 0 <= i < n and i != j:
+                out[i]["dealt"][label] += dmg
+    for p in replay.get("powers", []):
+        if 0 <= p[1] < n:
+            out[p[1]]["powers"] += 1
+    for c in replay.get("combos", []):
+        for i in c[1]:
+            if 0 <= i < n:
+                out[i]["combos"] += 1
+    for start, end, kind, target in replay.get("fx", []):
+        if 0 <= target < n:
+            out[target]["cc_taken"][kind] += max(0.0, min(end, replay["time"]) - start)
+    end = replay.get("time", 0.0)
+    stances = sorted(replay.get("stances", []), key=lambda s: s[0])
+    for i in range(n):
+        mine = [s for s in stances if s[1] == i]
+        for a, b in zip(mine, mine[1:] + [[end, i, None]]):
+            out[i]["stance"][a[2]] += max(0.0, b[0] - a[0])
+        life = sorted([(t, 1) for t, j in replay.get("downs", []) if j == i] + [(t, 0) for t, j in replay.get("ups", []) if j == i])
+        since, alive = 0.0, 0.0
+        for t, down in life:
+            if down and since is not None:
+                alive += t - since
+                since = None
+                out[i]["downs"] += 1
+            elif not down:
+                since = t
+        out[i]["alive"] = alive + (end - since if since is not None else 0.0)
+    r = lambda c: {k: round(v, 1) for k, v in sorted(c.items()) if v}  # noqa: E731
+    return [{"dealt": r(o["dealt"]), "dealt_total": round(sum(o["dealt"].values()), 1), "taken": r(o["taken"]),
+             "taken_total": round(sum(o["taken"].values()), 1), "healed": round(o["healed"], 1), "miss": o["miss"], "powers": o["powers"],
+             "combos": o["combos"], "cc_taken": r(o["cc_taken"]), "stance": r(o["stance"]),
+             "alive": round(o["alive"], 1), "downs": o["downs"]} for o in out]
 
 
 # --- o treino com o treinador (19/11/2026, pedido do dono): validar o ataque ou a defesa ------------------------------
