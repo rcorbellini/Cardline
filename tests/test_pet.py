@@ -2319,6 +2319,8 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     alone = petdefense.simulate("vulcao", 30, one, record=True, event=ev, siege=True)
     assert alone["siege"] and [tr["kind"] for tr in alone["tracks"]] == ["evento"] and alone["tracks"][0]["event"]
     assert alone["solo_dmg"] > 0 and alone["combo_dmg"] == 0 and alone["lives"] == alone["lives_max"]
+    assert len({at for at, _, _ in alone["impacts"]}) > 1
+    assert sum(amount for _, _, amount in alone["impacts"]) == pytest.approx(alone["solo_dmg"], abs=.05)
     assert any(p[2] == -1 for p in alone["powers_log"])  # o poder sai no chefão (a página desenha nele)
     # por mais forte que o time seja (o item de nível alto multiplica o golpe aos bilhões), a rodada inteira é de golpes
     strong = [dict(one[0], dmg=one[0]["dmg"] * 1e12, splash=one[0]["splash"] * 1e12)]

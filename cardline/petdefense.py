@@ -508,6 +508,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     # a parte do dono (o posto 0) no chefão de evento: o que saiu dos golpes e dos poderes dele e a fatia dele em cada combo,
     # pelo estouro (`splash`) de quem soltou (sugestão #13 da caixa: cada conta grava o que o bichinho dela tirou)
     solo_own, burst_own, burst_own_by, combos_own = [0.0], [0.0], Counter(), [0]
+    impacts = []
     first: dict[str, list[int]] = {}
     stun, blind = [0.0] * len(posts), [0.0] * len(posts)  # até quando cada posto fica sem bater e quando erra metade
     boss_log: list[list] = []
@@ -784,6 +785,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if mo is not None and 0 <= i < len(posts):  # o momento dele: a casca, a janela
                 dmg *= mo_k("hit" if kind in (0, 1) else "power", [posts[i][1]["element"]])
             solo[0] += dmg
+            if record and dmg > 0 and (not event.get("synced") or i == 0):
+                impacts.append((round(t, 1), None, dmg))
             if i == 0:
                 solo_own[0] += dmg
         if record:
@@ -894,6 +897,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             burst_own_by[c["key"]] += mine
             combos_own[0] += 1
         first.setdefault(c["key"], [posts[j][1]["pet"] for j in group])
+        if record and siege:
+            part = mine if 0 in group and total > 0 else 0.0
+            impacts.append((round(t, 1), c["key"], part if event.get("synced") else boom))
         if record:
             combos.append([round(t, 1), group, -1.0 if target.get("event") else round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
@@ -1098,6 +1104,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         out["core_log"] = core_log
         out["post_fx"] = post_fx
         out["shots"] = shots
+        if siege:
+            out["impacts"] = impacts
         out["powers_log"] = powers
         out["combos_log"] = combos
     return out
@@ -1852,6 +1860,19 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if ev:
         fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm")
     replay = simulate(d["place"], EVENT_LEVEL if ev and ev["synced"] else d["level"], fighters, record=True, event=ev, siege=ev is not None)
+    meter = None
+    if ev:
+        boss = present(con, d["place"], now)
+        life = boss_life(con, boss)
+        aff = _boss_affixes(boss, life, now)
+        steps, total = [], 0.0
+        for at, pair, amount in replay.pop("impacts"):
+            felt = boss_felt(boss, ev["phase"], aff, 0, {pair: amount} if pair else None, 0 if pair else amount)
+            if felt > 0 and (not ev["synced"] or fighters[0]["awake"]):
+                total += felt
+                steps.append([at, total])
+        scale = (event_points(total) / total if ev["synced"] and total else 1) * T / LEVEL_TIME
+        meter = {"starts_at": _iso(boss["start"]), "steps": [[t, value * scale] for t, value in steps]}
     people: dict = {}
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
@@ -1859,7 +1880,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
-        "solo_k": SOLO_K,
+        "solo_k": SOLO_K, "boss_meter": meter,
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
         "fort": d["place"] in FORTS, "survival": d["place"] in SURVIVAL, "map_type": map_type(d["place"]),
         "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i,

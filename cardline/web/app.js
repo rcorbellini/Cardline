@@ -9441,6 +9441,7 @@ async function loadDefense() {  // a rodada de agora (e o que rendeu); a página
 }
 function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a casa, os monstrinhos, os golpes e as vidas
   const D = PET.def, d = D.data, rp = d.replay, road = petRoad(W, d.place), time = petDefTime(), tick = PET.tick;
+  if (d.boss_meter) patch($('#pet-bossbar'), petBossBarHtml(S.pet?.pet));
   const way = m => road.lanes ? road.lanes[m.lane || 0] : road;  // o caminho de cada monstrinho (no Forte, o lado de onde ele veio)
   const actorOf = slot => { const f = d.team[slot]; return f && PET.actors.get(f.mine ? 'me' : f.pet); };
   if (time >= d.round * (d.pace || 1)) { if (!PET.defBusy) loadDefense(); }
@@ -10299,9 +10300,17 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
 function petBossBarHtml(p) {  // a faixa do chefão de evento em cima da cena (o nome, a fase e a vida, com as marcas das fases)
   const b = p?.scene?.boss;
   if (!b || b.down) return '';
-  const fem = b.art === 'a', k = Math.max(0, Math.min(1, b.hp / b.hp_max)), phase = ['', '', fem ? ' · furiosa' : ' · furioso', fem ? ' · ferida' : ' · ferido'][b.phase || 1];
+  const d = PET.def?.data, meter = d?.boss_meter;
+  let hp = b.hp;
+  if (meter && meter.starts_at === b.starts_at && d.place === b.place) {
+    const time = petDefTime();
+    const hit = meter.steps.findLast(step => step[0] <= time);
+    hp = Math.min(hp, Math.max(0, d.boss.hp - (hit?.[1] || 0)));
+  }
+  const fem = b.art === 'a', k = Math.max(0, Math.min(1, hp / b.hp_max)), stage = petBossPhase(k);
+  const phase = ['', '', fem ? ' · furiosa' : ' · furioso', fem ? ' · ferida' : ' · ferido'][stage];
   return `<div class="petbossbar" role="meter" aria-label="A vida ${fem ? 'da' : 'do'} ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(k * 100)}">
-    <b>${esc(b.label)}${phase}</b><span class="petbossline p${b.phase || 1}"><i style="width:${(k * 100).toFixed(1)}%"></i></span></div>`;
+    <b>${esc(b.label)}${phase} · ${Math.ceil(k * 100)}%</b><span class="petbossline p${stage}"><i style="width:${(k * 100).toFixed(1)}%"></i></span></div>`;
 }
 function petAura(c, x, top, color, t) {  // o item épico ou lendário: pontinhos na cor da pedra subindo em volta dele
   for (let i = 0; i < 4; i++) {
