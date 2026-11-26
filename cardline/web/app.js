@@ -9523,7 +9523,12 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       if (left < 1 || boss) {  // a vida que falta: a barrinha em cima (a do chefão, maior e sempre à vista)
         const by = Math.round(y) - (boss ? 34 : 19), bx = Math.round(x - bw / 2);
         c.globalAlpha = .55; petPx(c, '#000000', bx - (boss ? 1 : 0), by - (boss ? 1 : 0), bw + (boss ? 2 : 0), boss ? 4 : 2); c.globalAlpha = 1;
-        petPx(c, left > .5 ? '#6ad06a' : left > .25 ? '#f2c14e' : '#e04a3a', bx, by, Math.max(1, Math.round(bw * left)), 2);
+        if (boss) {
+          const layer = petBossLayer(left);
+          petPx(c, layer.back, bx, by, bw, 2);
+          if (layer.count) petPx(c, layer.color, bx, by, Math.max(1, Math.round(bw * layer.fill)), 2);
+          petText(c, `X${layer.count}`, bx + bw + 5, by - 2, '#ffffff');
+        } else petPx(c, left > .5 ? '#6ad06a' : left > .25 ? '#f2c14e' : '#e04a3a', bx, by, Math.max(1, Math.round(bw * left)), 2);
       }
       const mtop = Math.round(y) - (boss ? 30 : 17);  // o que o poder deixou nele: o fogo, a água, o cipó, as estrelas, a marca, a rachadura
       for (const [a0, a1, kind] of m.fx || []) if (time >= a0 && time < a1) PET_STATUS_FX[kind]?.(c, Math.round(x), Math.round(y), mtop, tick);
@@ -10297,20 +10302,42 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
   }
   if (phase === 3 && !calmMotion()) for (let i = 0; i < 3; i++) { const k = (t + i * 6) % 18; c.globalAlpha = 1 - k / 18; petDisc(c, '#5a5050', W / 2 - 14 + i * 14, 30 - k, 2 + (k >> 3), 1 + (k >> 3)); c.globalAlpha = 1; }  // ferido, solta fumaça
 }
-function petBossBarHtml(p) {  // a faixa do chefão de evento em cima da cena (o nome, a fase e a vida, com as marcas das fases)
+// A cor que aparece por baixo já é a barra seguinte. Zero fica só com o fundo escuro.
+const PET_BOSS_LAYERS = ['#24232c', '#ff6157', '#d59a3b', '#ed7198', '#8966cb', '#f3ce55', '#4c83ce', '#79d9bc', '#5285b7', '#a8e28c'];
+function petBossLayer(left) {
+  const units = Math.min(1, Math.max(0, left)) * 9, count = Math.ceil(units);
+  return { count, fill: count ? units - count + 1 : 0, color: PET_BOSS_LAYERS[count], back: PET_BOSS_LAYERS[Math.max(0, count - 1)] };
+}
+function petBossLayerLine(layer, trail = layer.fill) {
+  return `<span class="petbossline" style="background:${layer.back}"><i class="petbosstrail" style="width:${trail * 100}%"></i><i style="width:${layer.fill * 100}%;background:${layer.color}"></i></span>`;
+}
+function petBossBarHtml(p) {
   const b = p?.scene?.boss;
-  if (!b || b.down) return '';
+  if (!b) return '';
+  if (b.down) {
+    const seen = PET.bossSeen;
+    if (!seen || seen.start !== b.starts_at || seen.place !== b.place) return '';
+    if (!seen.until) {
+      seen.until = performance.now() + 2200;
+      setTimeout(() => { if (PET.bossSeen === seen) renderPet(); }, 2250);
+    }
+    return performance.now() < seen.until ? `<div class="petbossbar"><b>${esc(b.label)} ${b.art === 'a' ? 'derrotada' : 'derrotado'}</b>${petBossLayerLine(petBossLayer(0))}</div>` : '';
+  }
+  if (PET.bossSeen?.start !== b.starts_at || PET.bossSeen.place !== b.place) PET.bossSeen = { start: b.starts_at, place: b.place };
   const d = PET.def?.data, meter = d?.boss_meter;
-  let hp = b.hp;
+  let hp = b.hp, prior = hp;
   if (meter && meter.starts_at === b.starts_at && d.place === b.place) {
     const time = petDefTime();
-    const hit = meter.steps.findLast(step => step[0] <= time);
+    const i = meter.steps.findLastIndex(step => step[0] <= time), hit = meter.steps[i];
     hp = Math.min(hp, Math.max(0, d.boss.hp - (hit?.[1] || 0)));
+    prior = hit && time - hit[0] < .35 && !calmMotion() ? Math.min(b.hp, d.boss.hp - (meter.steps[i - 1]?.[1] || 0)) : hp;
   }
   const fem = b.art === 'a', k = Math.max(0, Math.min(1, hp / b.hp_max)), stage = petBossPhase(k);
   const phase = ['', '', fem ? ' · furiosa' : ' · furioso', fem ? ' · ferida' : ' · ferido'][stage];
-  return `<div class="petbossbar" role="meter" aria-label="A vida ${fem ? 'da' : 'do'} ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(k * 100)}">
-    <b>${esc(b.label)}${phase} · ${Math.ceil(k * 100)}%</b><span class="petbossline p${stage}"><i style="width:${(k * 100).toFixed(1)}%"></i></span></div>`;
+  const layer = petBossLayer(k), trail = Math.min(1, layer.fill + 9 * (prior - hp) / b.hp_max);
+  const label = layer.count === 1 ? 'Última barra' : `×${layer.count}`;
+  return `<div class="petbossbar" role="meter" aria-label="Vida de ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(k * 100)}" aria-valuetext="${layer.count} de 9 barras restantes">
+    <b>${esc(b.label)}${phase} · ${label}</b>${petBossLayerLine(layer, layer.count ? trail : 0)}</div>`;
 }
 function petAura(c, x, top, color, t) {  // o item épico ou lendário: pontinhos na cor da pedra subindo em volta dele
   for (let i = 0; i < 4; i++) {
@@ -11701,7 +11728,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
       <li>${esc(e.weak?.length ? `${fem ? 'Fraca' : 'Fraco'} contra ${petAnd(e.weak)}: o combo com um deles machuca 50% mais${e.resist ? `; dois da ${e.resist}, a metade` : ''}.` : 'Sem fraqueza: qualquer combo serve.')}</li>
       ${e.moment ? `<li>${esc(`${e.moment.label}, a cada ${nint(e.moment.every)} s: ${e.moment.text.charAt(0).toLowerCase()}${e.moment.text.slice(1)} Passa ${e.moment.answer_label}.`)}</li>` : ''}
       ${e.event_text ? `<li>${esc(`Na defesa de lá, ${fem ? 'ela' : 'ele'} ${e.event_text}.`)}</li>` : ''}</ul>`}
-    <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
+    <div role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><small>${petBossLayer(e.hp / e.hp_max).count} de 9 barras</small>${petBossLayerLine(petBossLayer(e.hp / e.hp_max))}</div>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
     ${p.called ? `<p class="kvnote petcalled">Chamado por ${esc(p.called.by)}: volta ${esc(PET_TO[p.called.from] ? `para ${PET_TO[p.called.from]}` : p.called.from_label)} às ${clock(p.called.until)}, quando o chefão cair ou for embora.

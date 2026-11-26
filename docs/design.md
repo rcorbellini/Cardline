@@ -1990,6 +1990,8 @@ aqui fica a história de cada tela.
   com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
   vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais
   bateu e **Ir até lá** (`ghost`). Quando ele está em outro lugar, um link embaixo da barra de nível leva ao painel.
+  A vida dos chefões usa nove camadas, inclusive na defesa e na Rainha das Doze. A cor por baixo é a próxima barra.
+  A contagem inclui a barra em uso. Na Rainha ela atravessa as trocas de cabeça. A fase continua seguindo os terços da vida total.
 - **O clima** (12/11/2026): o tempo do lugar é desenhado por cima da cena (`PET_WEATHER_FX`: a chuva em riscos, a
   tempestade escura com relâmpago, os flocos de neve, as faixas de névoa, o calor que ondula, os riscos do vento, as
   sombras das nuvens, os raios de sol) e aparece na pílula do lugar ("Praça · Chuva"). Quem não gosta do tempo treme
