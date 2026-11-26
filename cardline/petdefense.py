@@ -371,6 +371,12 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
 
 def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
     """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
+    if ctx == "evento":
+        stats = state["stats"]
+        total = sum(stats.values()) or 1
+        state = state | {"stats": {k: round(EVENT_STATS * v / total) for k, v in stats.items()}}
+        item = [dict(i, level=EVENT_LEVEL) for i in (item or ())]
+        ctx = "pvm"
     k = kit(row, state, item, now, place, ctx)
     stats, power, traits, will, cond, home, awake, m = (k[x] for x in ("stats", "power", "traits", "will", "cond", "home", "awake", "m"))
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
@@ -1122,8 +1128,10 @@ NECTAR_EVERY, NECTAR_BOSS = 100, .1
 
 
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
-BOSS_HP = 25000.0  # a vida mínima do chefão, dividida por todo mundo
-BOSS_ROUNDS = 40  # desde 16/11/2026: a vida é a de tantas rodadas do time mais forte (o de antes caía na primeira rodada de quem chegava)
+BOSS_HP = 195.8  # pontos por aparição, calibrados em scripts/bichinho_evento_dificuldade.py
+EVENT_LEVEL, EVENT_STATS = 30, 360  # equipamento, campo e orçamento de forças no evento
+EVENT_REFERENCE, EVENT_EXPONENT = 94_498, .23
+
 BOSS_SETTLE = 1200.0  # o prêmio sai tanto tempo depois da queda: a varredura (a cada 10 min) já andou todo mundo, e o dano de cada um já entrou na conta
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
@@ -1220,8 +1228,9 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
 
 def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
     """A vida que sobra do chefão (cheia, se ninguém bateu ainda) e se já caiu."""
-    r = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
-    return {"hp": r["hp"] if r else BOSS_HP, "hp_max": r["hp_max"] if r else BOSS_HP, "done": r["done"] if r else None}
+    r = con.execute("SELECT hp, hp_max, done, sync_v FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
+    return {"hp": r["hp"] if r else BOSS_HP, "hp_max": r["hp_max"] if r else BOSS_HP, "done": r["done"] if r else None,
+            "synced": boss.get("owner") is None and (not r or bool(r["sync_v"]))}
 
 
 def phase(life: dict) -> int:
@@ -1251,13 +1260,25 @@ def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     life = boss_life(con, boss)
     if life["done"] is not None and at >= life["done"]:
         return None
-    fury = "furioso" in _week(at)["keys"] and at >= (boss["start"] + boss["end"]) / 2
-    out = {"skill": boss["skill"], "key": boss["key"], "phase": phase(life), "element": boss.get("element"), "fury": fury}
+    aff = _boss_affixes(boss, life, at)
+    fury = "furioso" in aff["keys"] and at >= (boss["start"] + boss["end"]) / 2
+    out = {"skill": boss["skill"], "key": boss["key"], "phase": phase(life), "element": boss.get("element"), "fury": fury, "synced": life["synced"], "slot": boss["slot"]}
     if boss.get("immune"):
         out["immune"] = boss["immune"]
     if boss.get("arcane"):
         out["arcane"] = boss["arcane"]
     return out
+
+
+def _boss_affixes(boss: dict, life: dict, at: float) -> dict:
+    from . import petlair
+    if life["synced"]:
+        return petlair.roll_affixes(f"evento:{boss['slot']}")
+    return _week(at)
+
+
+def event_points(damage: float) -> float:
+    return (damage / EVENT_REFERENCE) ** EVENT_EXPONENT
 
 
 def _week(at: float) -> dict:
@@ -1300,46 +1321,52 @@ def forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     boss, ev = present(con, place, now), event_for(con, place, now)
     if boss is None or ev is None:
         return 0.0
-    fighters = team(con, row, state, now, "pvm", extra)
+    fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm", extra)
     if not any(f["awake"] for f in fighters):
         return 0.0
-    res = simulate(place, load(con, row["user_id"], place, now)["level"], fighters, event=ev, siege=True)
-    return boss_felt(boss, phase(boss_life(con, boss)), _week(now), res["combo_dmg"], res["combo_by"], res["solo_dmg"])
+    level = EVENT_LEVEL if ev["synced"] else load(con, row["user_id"], place, now)["level"]
+    res = simulate(place, level, fighters, event=ev, siege=True)
+    life = boss_life(con, boss)
+    aff = _boss_affixes(boss, life, now)
+    if ev["synced"]:
+        own = res["own"]
+        return event_points(boss_felt(boss, ev["phase"], aff, own["combo"], own["by"], own["solo"]))
+    return boss_felt(boss, ev["phase"], aff, res["combo_dmg"], res["combo_by"], res["solo_dmg"])
 
 
 def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float, combos: int, at: float, by: dict | None = None,
-              solo: float = 0.0, own: dict | None = None) -> None:
+              solo: float = 0.0, own: dict | None = None, pace: float = 1.0) -> None:
     """Uma rodada no chefão do lugar, se ele estava lá nessa hora: os combos e, com o redutor `SOLO_K`, os golpes e os
     poderes (`solo`) tiram a vida (que é de todo mundo) e contam para a conta. Com `by` (o estouro de cada par de
     elementos), a fraqueza dele pesa. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois.
 
-    A vida do chefão perde o dano do time (`dmg`, `by`, `solo`); a conta grava só a parte do bichinho dela (`own`: o `solo`, o
-    `combo`, o `by` e os `combos` dele, o que a rodada guardou em `simulate`). Sem `own` (a rodada guardada antes da #13), a
-    conta grava o do time, como antes."""
+    No periódico sincronizado, a parte individual vira pontos e desconta a mesma quantia da vida. No chamado e nos
+    eventos legados a vida perde o dano do time inteiro. O ritmo da rodada ajusta o resultado final."""
     boss = present(con, place, at)
     if boss is None:
         return
-    stage = phase(boss_life(con, boss))
-    aff = _week(at)
+    life = boss_life(con, boss)
+    stage = phase(life)
+    aff = _boss_affixes(boss, life, at)
 
     def felt(dmg: float, by: dict | None, solo: float) -> float:
         return boss_felt(boss, stage, aff, dmg, by, solo)
 
     team = dmg = felt(dmg, by, solo)
+    if team <= 0:
+        return
     if own is not None:
         dmg = felt(own["combo"], own["by"] or None, own["solo"])
         combos = own["combos"]
-    if team <= 0:
-        return
+    if life["synced"]:
+        team = dmg = event_points(dmg)
+    team *= pace
+    dmg *= pace
     called = boss.get("owner") is not None
-    if not called and con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone() is None:
-        # a vida pela força de quem joga: tantas rodadas do maior dano de uma rodada nos chefões de antes (nunca menos que BOSS_HP)
-        peak = con.execute("SELECT MAX(peak) FROM pet_bosses WHERE slot >= ?", (boss["slot"] - 8,)).fetchone()[0] or 0.0
-        hp = max(BOSS_HP, BOSS_ROUNDS * peak)
-        con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    (boss["slot"], place, hp, hp, _iso(boss["start"]), _iso(boss["end"])))
-    if not called:  # o chamado tem a vida pelo grau: o dano nele não mexe na vida do próximo de evento
-        con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (team, boss["slot"]))
+    if not called:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"
+                    " ON CONFLICT(slot) DO UPDATE SET peak = MAX(COALESCE(peak, 0), excluded.peak)",
+                    (boss["slot"], place, BOSS_HP, BOSS_HP, _iso(boss["start"]), _iso(boss["end"]), team))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
     if done is not None and at >= done:
         return
@@ -1474,16 +1501,17 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     el = boss.get("element")
     mo = MOMENTS.get(boss["key"])
     return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
+            "event_affixes": _boss_affixes(boss, life, now) if life["synced"] else None,
             "moment": {"label": mo["label"], "text": mo["text"], "answer": mo["answer"], "answer_label": ANSWERS[mo["answer"]],
                        "every": MOMENT_EVERY, "len": mo["len"]} if mo else None,
             "weak": [pet.ELEMENTS[k]["label"] for k in pet.WHEEL if el in pet.WHEEL and pet.edge(k, el) > 0],
             "resist": pet.ELEMENTS[el]["label"] if el in pet.WHEEL else None,
             "label": boss["label"], "art": boss.get("art", "o"), "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
-            "where": IN[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
-            "hp_max": round(life["hp_max"]), "down": down, "total": total,  # a parte de cada um é do total: o excesso do golpe que derrubou também conta
+            "where": IN[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": life["hp"],
+            "hp_max": life["hp_max"], "down": down, "total": total,  # a parte de cada um é do total: o excesso do golpe que derrubou também conta
             "prize_at": _iso(life["done"] + BOSS_SETTLE) if down else None, "settle": BOSS_SETTLE, "late": late,
-            "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
-            "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None,
+            "top": [{"name": r["name"] or "?", "dmg": r["dmg"], "combos": r["combos"]} for r in top],
+            "mine": {"dmg": mine["dmg"], "combos": mine["combos"]} if mine else None,
             "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]) if boss["tier"] else None, "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None,
             "queen": {"as": boss["as"], "phase": boss["queen_phase"], "element": pet.ELEMENTS[boss["form_element"]]["label"],
                      "immune": pet.ELEMENTS[boss["immune"]]["label"] if boss["immune"] else None,
@@ -1567,7 +1595,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     rounds = int((now - d["since"]) // T)
     if rounds <= 0:
         return d, False
-    siege_team = None  # o time contra o chefão de evento (os efeitos de chefão dos únicos), feito só se ele aparecer
+    siege_teams = {}  # o time contra o chefão de evento (os efeitos de chefão dos únicos), feito só se ele aparecer
     st = d["state"]
     changed = False
     if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
@@ -1575,20 +1603,24 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         for i in range(rounds):
             at = d["since"] + (i + 1) * T
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
-            sig_r = sig + (f"|evento:{ev.get('key')}:{ev['skill']}:{ev['phase']}:{ev.get('fury')}:{ev.get('immune')}:{bool(ev.get('arcane'))}" if ev else "")
             if ev:
-                if st.get("siege", {}).get("sig") != sig_r:  # o mesmo time contra a mesma fase dá a mesma rodada
-                    siege_team = siege_team or team(con, row, state, now, "pvm")
-                    res = simulate(place, d["level"], siege_team, event=ev, siege=True)
+                ctx = "evento" if ev["synced"] else "pvm"
+                if ctx not in siege_teams:
+                    siege_teams[ctx] = team(con, row, state, now, ctx)
+                siege_team = siege_teams[ctx]
+                if ev["synced"] and not siege_team[0]["awake"]:
+                    continue  # a participação dos vizinhos conta nas rodadas das contas deles
+                level = EVENT_LEVEL if ev["synced"] else d["level"]
+                sig_r = f"{ctx}:{ev['slot']}:{level}:{ev['key']}:{ev['phase']}:{ev['fury']}:{ev.get('immune')}:{bool(ev.get('arcane'))}:" + signature(siege_team)
+                if st.get("siege", {}).get("sig") != sig_r:
+                    res = simulate(place, level, siege_team, event=ev, siege=True)
                     _combos(con, row, state, siege_team, res, place, at)
                     st["siege"] = {"sig": sig_r, "combo": res["combo_dmg"], "combos": sum(res["combos"].values()), "by": res["combo_by"],
                                    "solo": res["solo_dmg"], "own": res["own"]}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],
                                    "solo": round(res["solo_dmg"])}] + st.get("log", []))[:LOG]
                 sg, k = st["siege"], T / LEVEL_TIME  # a rodada mais curta não tira mais vida do chefão por hora
-                mine = sg.get("own")  # a parte do bichinho dela (a rodada guardada antes da #13 não tem: grava o time, uma vez)
-                _boss_hit(con, row, place, sg["combo"] * k, sg["combos"], at, {a: v * k for a, v in sg["by"].items()} if sg["by"] else sg["by"], sg["solo"] * k,
-                          own={"combo": mine["combo"] * k, "by": {a: v * k for a, v in mine["by"].items()}, "solo": mine["solo"] * k, "combos": mine["combos"]} if mine else None)
+                _boss_hit(con, row, place, sg["combo"], sg["combos"], at, sg["by"], sg["solo"], own=sg["own"], pace=k)
                 changed = True
                 continue
             if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
@@ -1817,7 +1849,9 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     T = round_time(con, fighters, now)
     holders = pet.arena_holders(con, now)
     ev = event_for(con, d["place"], now)
-    replay = simulate(d["place"], d["level"], fighters, record=True, event=ev, siege=ev is not None)
+    if ev:
+        fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm")
+    replay = simulate(d["place"], EVENT_LEVEL if ev and ev["synced"] else d["level"], fighters, record=True, event=ev, siege=ev is not None)
     people: dict = {}
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []

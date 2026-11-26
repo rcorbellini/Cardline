@@ -3235,3 +3235,7 @@ triângulo. Escada: degrau 3 (recontextualizar o tempero na arena), com o peso d
   Com a vida 1,5× por cima, 18,9 a 13,6 s. O primeiro a cair, num grupo misturado, continua rápido: aí o problema é a
   diferença de força, não a duração.
 - **Em aberto, para o dono:** se a vida passa a crescer com os itens, e se ganha 1,5× por cima. Sem liga nivelada, que é trava.
+
+## A escala do chefão periódico (25/11/2026)
+
+O dono pediu que um forte consiga solar às vezes, que um fraco precise de companhia e que a dificuldade varie entre aparições. O evento usa 360 pontos distribuídos conforme o treino e nível 30 nas peças vestidas. Talentos, raridade, refino, relíquias e afins continuam a distinguir os bichinhos. Cada conta desconta sua parte do golpe, poder e combo, com a conversão `(dano / 94_498) ** 0.23` por rodada de 100 segundos. A vida inicial é 195,8. Dois modificadores do repertório do covil são sorteados pelo trecho de seis horas. O covil e a Rainha usam a força real e a regra semanal. A régua é `scripts/bichinho_evento_dificuldade.py`.

@@ -2241,8 +2241,11 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "vulcao", 0.0, 2, T0 + 60, {"mare+raio": 100.0, "brasa+brasa": 100.0})
-    assert petdefense.boss_life(con, fixed)["hp"] == 1000 - 150 - 50
-    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False} and petdefense.event_for(con, "praia", T0 + 60) is None
+    life = petdefense.boss_life(con, fixed)
+    aff = petdefense._boss_affixes(fixed, life, T0 + 60)
+    damage = petdefense.boss_felt(fixed, 1, aff, 0, {"mare+raio": 100, "brasa+brasa": 100}, 0)
+    assert life["hp"] == pytest.approx(1000 - petdefense.event_points(damage))
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False, "synced": True, "slot": 9} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
 
@@ -3042,12 +3045,17 @@ def test_each_account_records_only_the_part_its_own_pet_took_from_the_event_boss
         petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 7, T0 + 60, own={"combo": 600.0, "by": {}, "solo": 0.0, "combos": 5})
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 700.0, 7, T0 + 120, own={"combo": 100.0, "by": {}, "solo": 0.0, "combos": 2})
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 7").fetchall())
-    assert hits[boss_user.id] == 600 and hits[third.id] == 100  # as partes, e não 700 e 700
-    assert petdefense.boss_life(con, fixed)["done"] == T0 + 120  # a vida perdeu o time duas vezes (1400 de 1000), como antes
-    # quem só segurou (parte zero) continua na lista de quem bateu e leva o prêmio fixo
+    assert 0 < hits[third.id] < hits[boss_user.id]
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()))
     with con:
-        petdefense._boss_hit(con, row_of(con, theirs), "praca", 50.0, 1, T0 + 130, own={"combo": 0.0, "by": {}, "solo": 0.0, "combos": 0})
-    assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (third.id,)).fetchone()[0] == 100
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 700, 7, T0 + 130, own={"combo": 100, "by": {}, "solo": 0, "combos": 2}, pace=.5)
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()) - hits[third.id] / 2)
+    # O posto acordado que só ajudou mantém o prêmio de presença, sem tirar vida por conta do vizinho.
+    supporter = pet.hatch(con, friend.id, None, "Escudo", now=T0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, supporter), "praca", 700, 7, T0 + 140, own={"combo": 0, "by": {}, "solo": 0, "combos": 0})
+    assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (friend.id,)).fetchone()[0] == 0
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()) - hits[third.id] / 2)
 
 
 def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people, monkeypatch):
@@ -3071,7 +3079,9 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
     fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
-    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    # Um evento aberto antes da escala comum ainda paga na unidade antiga.
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 1000, 1000, ?, ?)",
+                (fixed["slot"], fixed["place"], petdefense._iso(fixed["start"]), petdefense._iso(fixed["end"])))
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 7, T0 + 60)
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 200.0, 2, T0 + 120)
@@ -3121,7 +3131,9 @@ def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(set
     theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
     fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
-    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    # Um evento aberto antes da escala comum ainda paga na unidade antiga.
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 1000, 1000, ?, ?)",
+                (fixed["slot"], fixed["place"], petdefense._iso(fixed["start"]), petdefense._iso(fixed["end"])))
     fall = T0 + 600
     with con:
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 500.0, 3, fall - 100)  # vivo ainda: ninguém chega tarde
@@ -3733,18 +3745,18 @@ def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(s
     assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
 
 
-def test_the_event_boss_comes_with_the_life_of_the_strongest_teams(settings, people, monkeypatch):
+def test_the_next_event_ignores_a_previous_damage_peak(settings, people, monkeypatch):
     con, boss_user, friend, third = people
     mine = pet.hatch(con, boss_user.id, None, "Gota", now=T0)
     first = {"slot": 3, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
     later = {"slot": 4, "place": "praia", "start": T0 + 6 * HOUR, "end": T0 + 9 * HOUR, **petdefense.BOSSES["praia"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: first if ts < T0 + 6 * HOUR else later)
     with con:
-        petdefense._boss_hit(con, row_of(con, mine), "vulcao", 1e9, 1, T0 + 60)  # uma rodada fortíssima: o chefão cai, e o pico fica
+        petdefense._boss_hit(con, row_of(con, mine), "vulcao", 1e40, 1, T0 + 60)  # uma rodada fortíssima: o chefão cai, e o pico fica
     assert petdefense.boss_life(con, first)["done"] is not None
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praia", 10.0, 1, T0 + 6 * HOUR + 60)
-    assert petdefense.boss_life(con, later)["hp_max"] == petdefense.BOSS_ROUNDS * 1e9  # o próximo chega com a vida de 40 rodadas daquela
+    assert petdefense.boss_life(con, later)["hp_max"] == petdefense.BOSS_HP
 
 
 def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(settings, people):
@@ -5094,7 +5106,9 @@ def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, peop
     theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
     fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
-    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    # Um evento aberto antes da escala comum ainda paga na unidade antiga.
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 1000, 1000, ?, ?)",
+                (fixed["slot"], fixed["place"], petdefense._iso(fixed["start"]), petdefense._iso(fixed["end"])))
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 4, T0 + 60)
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 300.0, 3, T0 + 120)
@@ -5216,3 +5230,60 @@ def test_the_elixir_of_avesso_swaps_the_pair_and_the_nature_never_leaves_it(sett
     assert not state_of(con, pid)["swap"] and pet.lead(row_of(con, pid), state_of(con, pid))[0] == "raio"
     with pytest.raises(ValueError, match="não tem Elixir do avesso"):
         pet.act(con, boss.id, "avesso", None, now=T0 + 10 + 5)
+
+
+def test_event_projection_preserves_the_build_and_the_real_equipment():
+    from copy import deepcopy
+    row = {"id": 1, "user_id": 1, "name": "Luz", "element": "raio", "seed": 1}
+    state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1)
+    state["stats"]["forca"] = 180
+    item = dict(petgear.make(random.Random(1), 30), kind="luvas", rarity="raro")
+    high = dict(item, level=2000)
+    original = deepcopy(state)
+    def kit(st, it, ctx):
+        return petdefense.fighter(row, st, [it], T0, True, "pico", ctx)
+    assert kit(state, high, "evento")["dmg"] == kit(state, item, "evento")["dmg"]
+    assert kit(state, high, "pvm")["dmg"] > kit(state, item, "pvm")["dmg"]
+    assert kit(state, item, "evento")["dmg"] > kit(state, dict(item, rarity="comum"), "evento")["dmg"]
+    assert state == original and high["level"] == 2000
+
+
+def test_forecast_matches_points_debited_for_a_full_event_round(settings, people, monkeypatch):
+    con, user, _, _ = people
+    pid = pet.hatch(con, user.id, None, "Luz", now=T0)
+    patch_state(con, pid, **WELL)
+    boss = dict(petdefense.BOSSES["praca"], slot=7, start=T0, end=T0+3*HOUR, place="praca")
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss)
+    pet.act(con, user.id, "ir", "praca", now=T0)
+    row, st = row_of(con, pid), state_of(con, pid)
+    at = T0 + petdefense.LEVEL_TIME
+    forecast = petdefense.forecast(con, row, st, at)
+    with con:
+        petdefense.advance(con, row, st, at)
+    assert forecast > 0
+    assert petdefense.boss_life(con, boss)["hp"] == pytest.approx(petdefense.BOSS_HP - forecast)
+    first = petdefense.boss_view(con, at)["event_affixes"]
+    assert first == petdefense.boss_view(con, at + HOUR)["event_affixes"]
+    assert len(set(first["keys"])) == 2
+
+
+def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_the_lair(people, monkeypatch):
+    con, user, _, _ = people
+    pid = pet.hatch(con, user.id, None, "Luz", now=T0)
+    patch_state(con, pid, **WELL)
+    dt = petdefense.LEVEL_TIME
+    boss = dict(petdefense.BOSSES["praca"], slot=7, start=T0, end=T0+2*dt, place="praca")
+    monkeypatch.setattr(petdefense, "boss_at", lambda t: boss if T0 <= t < boss["end"] else None)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1)"
+                    " VALUES (-99, 'praca', 1e8, 1e8, ?, ?, ?, 1, ?, ?)",
+                    (petdefense._iso(boss["end"]), petdefense._iso(T0+HOUR), user.id, boss["end"], T0+HOUR))
+    pet.act(con, user.id, "ir", "praca", now=T0)
+    row, st = row_of(con, pid), state_of(con, pid)
+    called_damage = petdefense.forecast(con, row, st, T0 + 2*dt)
+    with con:
+        petdefense.advance(con, row, st, T0 + 2*dt)
+    hits = dict(con.execute("SELECT slot, dmg FROM pet_boss_hits"))
+    assert 0 < hits[7] < petdefense.BOSS_HP
+    assert hits[-99] == pytest.approx(called_damage)
+    assert hits[-99] > hits[7]

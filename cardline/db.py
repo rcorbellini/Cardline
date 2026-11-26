@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 65
+SCHEMA_VERSION = 67
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -597,7 +597,8 @@ CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho d
     starts_at TEXT NOT NULL,
     ends_at   TEXT NOT NULL,
     done      REAL,  -- o instante em que caiu (segundos desde 1970); vazio enquanto está de pé
-    peak      REAL,  -- o maior dano de uma rodada nele (o próximo chega com a vida de tantas rodadas disso)
+    peak      REAL,  -- o maior dano de uma rodada nele
+    sync_v    INTEGER NOT NULL DEFAULT 0,  -- 0 nos chamados e nos eventos iniciados antes da escala comum
     owner     INTEGER,  -- o chamado no covil (petlair.summon): a conta que chamou; vazio no de evento
     tier      INTEGER,  -- o grau do chamado
     t0        REAL,  -- quando o chamado chegou e quando vai embora (segundos desde 1970)
@@ -814,6 +815,8 @@ MIGRATIONS = {
     63: lambda con: _lair_call(con),  # o covil vira o chamado do chefão (sugestão #14): os graus novos
     64: lambda con: (_add_column(con, "pet_bosses", "phase_n", "INTEGER"), _add_column(con, "pet_bosses", "phase_at", "REAL")),  # as fases da Carta Primeira
     65: lambda con: None,  # os baús do lugar (pet_chests nasce pelo SCHEMA)
+    67: lambda con: _add_column(con, "pet_bosses", "sync_v", "INTEGER NOT NULL DEFAULT 0"),
+    66: lambda con: None,  # versão reservada para as métricas do bichinho
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

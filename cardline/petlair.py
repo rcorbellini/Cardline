@@ -12,7 +12,7 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
 - **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 50 em 50, sem fim). A vida dele é a de
   `ROUNDS` rodadas do dano de um bichinho sozinho que segura o muro nesse nível (`SIEGE_K` vidas de monstrinho por rodada,
   medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.
-- **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo, no chefão de evento e no chamado:
+- **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo no chamado:
   `petdefense.affix_k`): blindado, espelho, furioso, curandeiro, imune a um elemento.
 - **Os chamados:** `TRIES` por dia em cada chefão, e cada um gasta energia; um chefão por vez em cada lugar.
 - **O prêmio**, quando ele cai (`settle`, pago com o do evento, `petdefense.collect_boss`): a primeira vitória da semana em
@@ -75,7 +75,12 @@ def week(now: float) -> str:
 
 def affixes(now: float) -> dict:
     """As duas mecânicas da semana (as mesmas para todo mundo) e, com a imunidade, o elemento."""
-    rng = random.Random(f"covil:{week(now)}")
+    return roll_affixes(f"covil:{week(now)}")
+
+
+def roll_affixes(seed: str) -> dict:
+    """Duas mecânicas e, se vier o Imune, o elemento protegido."""
+    rng = random.Random(seed)
     keys = rng.sample(sorted(AFFIXES), 2)
     out = {"keys": keys, "element": rng.choice(pet.WHEEL) if "imune" in keys else None}
     out["labels"] = [AFFIXES[k]["label"] + (f" {WHEEL_LABELS[out['element']]}" if k == "imune" else "") for k in keys]

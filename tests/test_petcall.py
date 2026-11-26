@@ -270,6 +270,9 @@ def test_the_called_pets_go_home_alone_when_the_boss_falls_or_leaves_and_again_i
     _at_boss(con, boss)
     now = T0 + 20
     petcall.call(con, boss.id, [p1, p2], petcall.preview(con, boss.id, now)["ver"], now=now)
+    pet.sweep(con, T0 + 2 * petdefense.LEVEL_TIME)  # os três chegam a completar uma rodada
+    with con:
+        con.execute("UPDATE pet_bosses SET hp = 0.01 WHERE slot = 3")
     # o chefão cai: na varredura seguinte os dois voltam à Praça (de onde vieram) e o diário diz por quê
     for _ in range(2):
         pet.sweep(con, T0 + 5 * petdefense.LEVEL_TIME)
@@ -416,7 +419,6 @@ def test_the_routes_preview_without_writing_confirm_with_409_on_change_and_the_s
 
     from cardline.server import create_app
     con, *_ = people
-    assert db.SCHEMA_VERSION == 65  # o chamado não muda o esquema
     boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=2)
     (u1, p1), (u2, p2) = theirs
     _at_boss(con, boss)

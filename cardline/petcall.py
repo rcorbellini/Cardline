@@ -171,7 +171,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
         why = "está na reserva" if fr["stash"] is not None else _why_not(con, caller, fr, st, boss, now)
         other = auth.get_user(con, fr["user_id"])
         item = petgear.worn(con, fr["id"])
-        fighter = petdefense.fighter(fr, _fresh(fr, st, place), item, now, False, place, "pvm")
+        fighter = petdefense.fighter(fr, _fresh(fr, st, place), item, now, False, place, "evento" if life["synced"] else "pvm")
         if why is None and fighter["dmg"] <= 0:
             why = "não pode lutar agora"
         friends.append({"pet": fr["id"], "name": fr["name"], "handle": other.handle if other else None, "user": fr["user_id"],
@@ -231,7 +231,7 @@ def _forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float
     """O que o time tira do chefão até ele ir embora, sem os amigos e com os marcados, e quanto cada um que pode vir tiraria
     sozinho. É a conta da rodada (`petdefense.forecast`, o time de cada conta e o redutor do chefão): a vida do chefão perde a
     de cada conta que bate nele, por rodada. Cada fração é da vida que sobra agora."""
-    place, hp = boss["place"], max(1.0, life["hp"])
+    place, hp = boss["place"], life["hp"]
     world = _world(con, place, now, row, state)
 
     def extra_of(f: dict) -> tuple:

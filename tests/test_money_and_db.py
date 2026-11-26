@@ -61,3 +61,15 @@ def test_schema_33_adds_the_crop_of_each_copy(tmp_path):
     old.close()
     con = db.connect(path)
     assert "crop" in {r[1] for r in con.execute("PRAGMA table_info(collection)")}
+
+
+def test_open_boss_keeps_its_damage_scale_after_migration(tmp_path):
+    import sqlite3
+    path = tmp_path / "antigo.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pet_bosses (slot INTEGER PRIMARY KEY, hp REAL, hp_max REAL)")
+        old.execute("INSERT INTO pet_bosses VALUES (3, 2e80, 3e80)")
+        old.execute("PRAGMA user_version = 66")
+    con = db.connect(path)
+    assert tuple(con.execute("SELECT hp, hp_max, sync_v FROM pet_bosses").fetchone()) == (2e80, 3e80, 0)
+    con.close()

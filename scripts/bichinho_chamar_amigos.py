@@ -1,6 +1,6 @@
 """Chamar os amigos do laço no chefão de evento (a sugestão #18 da caixa, docs/bichinho-sugestoes/18-chamar-amigos.md).
 
-Hoje o chefão de evento tem a vida de `BOSS_ROUNDS` rodadas do maior dano recente (o mais forte de 48 h) e o golpe e o poder
+Modelo histórico, anterior à escala comum. O chefão de evento tem a vida de `BOSS_ROUNDS` rodadas do maior dano recente (o mais forte de 48 h) e o golpe e o poder
 de quem bate chegam a `SOLO_K`. Quem está muito abaixo do mais forte e sem ninguém forte no lugar bate num chefão que não sente.
 Aqui se mede isso, e o que mudaria se o bichinho chamasse os amigos do laço (`state["bonds"]`, `pet.BONDS`) como ecos: cópias
 do bichinho do amigo, com o equipamento dele, nos postos que sobram (`petdefense.HELPERS`), sem tirá-lo do lugar dele.
@@ -49,10 +49,10 @@ def lvl(state: dict) -> int:
 
 
 def fresh_hp(con: sqlite3.Connection, now: float) -> float:
-    """A vida de um chefão de evento novo hoje (a regra de `petdefense._boss_hit`)."""
+    """Reconstitui a regra anterior à escala comum para comparar a proposta original do Berrante."""
     slot = int(now // petdefense.BOSS_EVERY)
     peak = con.execute("SELECT MAX(peak) FROM pet_bosses WHERE slot >= ?", (slot - 8,)).fetchone()[0] or 0.0
-    return max(petdefense.BOSS_HP, petdefense.BOSS_ROUNDS * peak)
+    return max(25_000., 40 * peak)
 
 
 def fighter_of(con: sqlite3.Connection, row: sqlite3.Row, now: float, place: str, owner: bool) -> tuple[dict, dict]:
@@ -139,7 +139,7 @@ def luta(a: argparse.Namespace) -> None:
     hp = fresh_hp(con, now)
     rows = {r["id"]: r for r in con.execute("SELECT * FROM pets")}
     live = [r for r in rows.values() if r["retired_at"] is None and r["stash"] is None]
-    print(f"o chefão {petdefense.BOSSES[a.lugar]['label']} {petdefense.IN[a.lugar]}, vida de um chefão novo hoje: {hp:.1e}"
+    print(f"o chefão {petdefense.BOSSES[a.lugar]['label']} {petdefense.IN[a.lugar]}, vida pelo modelo histórico: {hp:.1e}"
           f" (BOSS_ROUNDS x o maior peak dos últimos 8)")
     print(f"a estada tem {STAY_ROUNDS} rodadas de {petdefense.LEVEL_TIME:.0f} s; o chamado de 90 min, {CALL_ROUNDS}; "
           f"laço mínimo {a.laco_min}, até {a.max_amigos} amigos\n")
