@@ -12569,7 +12569,7 @@ function petStallsHtml(d) {  // na feira, cada barraca é um botão por cima do 
       aria-label="${esc(`${st.label}${p.scene.stalls?.[st.key] ? `, nível ${p.scene.stalls[st.key]}` : ''}: ver o que vende`)}"><b>${esc(st.label)}</b></button>`; }).join('');
 }
 function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o que cada uma vende. Longe da feira, dá para ver, mas comprar pede ir até lá
-  let m = null, looks = null, error = '', busy = false;
+  let m = null, looks = null, orderItem = null, error = '', busy = false;
   const keys = ['quitanda', 'boticario', 'atelie', 'ferreiro'];
   PET.stall = keys.includes(stall) ? stall : PET.stall || 'quitanda';
   const price = (n, off) => `<button type="button" class="btn ghost small" ${off}>${plural(n, 'moeda', 'moedas')}</button>`;
@@ -12605,9 +12605,12 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (!x || lv < 3) return '';
     const kinds = sel => `<select ${sel}>${x.kinds.map(k => `<option value="${k.key}">${esc(k.label)}</option>`).join('')}</select>`;
     const odds = x.gamble[lv];
-    return `${kvHead('Encomenda')}<p class="kvnote">Um item por dia do tipo que você escolher${lv >= 5 ? ' e da pedra que quiser' : ''}, pelo dobro do preço.</p>
-      <div class="petshopform">${kinds('data-order-kind')}${lv >= 5 ? `<select data-order-gem><option value="">qualquer pedra</option>${x.gems.map(g => `<option value="${g.key}">${esc(g.label)}</option>`).join('')}</select>` : ''}
-        <button type="button" class="btn ghost small" data-order${here && x.order ? '' : ' disabled'}>${x.order ? 'Encomendar' : 'Amanhã tem outra'}</button></div>
+    return `${kvHead('Encomenda')}<p class="kvnote">Uma peça por dia do tipo e do conjunto que você escolher${lv >= 5 ? ' e da pedra que quiser' : ''}. Custa ${plural(x.order_price, 'moeda', 'moedas')}.</p>
+      <p class="kvnote">${x.order_odds.map(o => `${esc(o.label)} ${o.percent.toLocaleString('pt-BR')}%`).join(' · ')}</p>
+      <div class="petshopform">${kinds('data-order-kind aria-label="Tipo da encomenda"')}<select data-order-set aria-label="Conjunto da encomenda">${x.sets.map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('')}</select>${lv >= 5 ? `<select data-order-gem aria-label="Pedra da encomenda"><option value="">qualquer pedra</option>${x.gems.map(g => `<option value="${g.key}">${esc(g.label)}</option>`).join('')}</select>` : ''}
+        <button type="button" class="btn ghost small" data-order${here && x.order && m.coins >= x.order_price ? '' : ' disabled'}>${x.order ? 'Encomendar' : 'Amanhã tem outra'}</button></div>
+      ${orderItem ? `<ul class="petshoplist" role="status" data-order-result><li class="${petRar(orderItem.rarity)}">${petGearImg(orderItem)}<span class="petoptname"><small>Encomenda entregue no baú</small><b>${esc(orderItem.name)}</b>
+        <small>${petRarChip(orderItem.rarity, orderItem.rarity_label)} ${petSpans([`nível ${nint(orderItem.level)}`, orderItem.set.label])}</small></span></li></ul>` : ''}
       ${lv >= 7 ? `${kvHead('Pedra de proteção')}<p class="kvnote">Uma por semana, por ${plural(x.stone_price, 'moeda', 'moedas')}. Você tem ${plural(m.mats.pedra || 0, 'pedra', 'pedras')}.</p>
         <button type="button" class="btn ghost small" data-stone${here && x.stone && m.coins >= x.stone_price ? '' : ' disabled'}>${x.stone ? 'Comprar a pedra' : 'Na segunda tem outra'}</button>` : ''}
       ${odds ? `${kvHead('Aposta')}<p class="kvnote">Às cegas: paga ${plural(x.gamble_price, 'moeda', 'moedas')} e leva um item do tipo escolhido. ${Math.round(odds[1] * 100)}% de épico e ${(odds[0] * 100).toLocaleString('pt-BR')}% de lendário (um único). ${x.gamble_left} hoje.</p>
@@ -12691,7 +12694,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       const n = m.shops[invest.dataset.invest].next;
       if (!await ask(`Investir no nível ${n.to}?`, { text: `Custa ${plural(n.coins, 'moeda', 'moedas')}${n.qty ? ` e ${nint(n.qty)} ${n.label}` : ''}.${n.opens ? ` Abre ${n.opens}.` : ''}`, ok: 'Investir' })) return;
       req = { action: 'investir', arg: invest.dataset.invest };
-    } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}` };
+    } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}:${$('[data-order-set]').value}` };
     else if (stone) req = { action: 'pedra_ferreiro', arg: null };
     else if (horn) req = { action: 'berrante', arg: null };
     else if (elixir) req = { action: 'elixir', arg: null };
@@ -12714,6 +12717,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       S.pet = await api('/api/pet/act', json(req || (buy ? { action: 'comprar', arg: buy.dataset.buy } : smith ? { action: 'ferreiro', arg: smith.dataset.smith }
         : { action: 'estilo', arg: look.dataset.look })));
       petSay(S.pet.result); error = '';
+      if (order) orderItem = S.pet.result.order_item;
       if (invest && !calmMotion()) {  // a obra: toca agora no alto do diálogo e, quando ele fechar, na cena (de onde a barraca estava quando o diálogo abriu)
         const key = invest.dataset.invest, b = PET.build;
         PET.build = { key, from: b?.key === key && b.t0 == null ? b.from : before, to: before + 1, head: performance.now(), t0: null };
@@ -12724,6 +12728,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     busy = false;
     draw();
     $('#dlg').scrollTop = keep;
+    if (order && orderItem) $('[data-order-result]')?.scrollIntoView({ block: 'nearest' });
     renderPet();
   };
 }

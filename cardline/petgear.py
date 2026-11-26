@@ -149,6 +149,9 @@ def set_of(item) -> str | None:
     if src is _MISSING or not src:
         return None
     head, _, rest = src.partition(":")
+    if head == "ferreiro" and rest.startswith("encomenda:"):
+        place = rest.partition(":")[2]
+        return place if place in SETS else None
     key = rest.partition(":")[0]
     place = key if head == "defesa" else SET_BOSS.get(key) if head == "covil" else None
     return place if place in SETS else None
@@ -642,7 +645,7 @@ def origin(source: str | None) -> str:
         how = rest.rpartition(":")[2]
         return how if how in ("chefao", "subida", "muro") else "defesa"
     if head == "ferreiro":
-        return rest or "ferreiro"
+        return rest.partition(":")[0] or "ferreiro"
     return head or "outro"
 
 

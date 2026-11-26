@@ -4010,8 +4010,17 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     market = pet.market(con, boss.id, now=T0 + 21)
     assert len(market["smith"]) == petshop.stock_size(10) and market["shops"]["ferreiro"]["level"] == 10
     # a encomenda (o tipo e a pedra), uma por dia
-    out = pet.act(con, boss.id, "encomenda", "luvas:brasa", now=T0 + 22)
-    got = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND source = 'ferreiro:encomenda'", (boss.id,)).fetchone()
+    offer = market["smith_more"]
+    assert sum(o["percent"] for o in offer["order_odds"]) == pytest.approx(100)
+    assert offer["order_price"] < offer["gamble_price"]
+    with pytest.raises(ValueError, match="conjunto"):
+        pet.act(con, boss.id, "encomenda", "luvas:brasa:invalido", now=T0 + 22)
+    out = pet.act(con, boss.id, "encomenda", "luvas:brasa:bosque", now=T0 + 22)
+    assert state_of(con, pid)["coins"] == market["coins"] - offer["order_price"]
+    assert out["order_item"]["set"]["key"] == "bosque"
+    got = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND source = 'ferreiro:encomenda:bosque'", (boss.id,)).fetchone()
+    assert petgear.set_of(got) == "bosque" and got["id"] == out["order_item"]["id"]
+    assert petgear.origin(got["source"]) == "encomenda"
     assert got["kind"] == "luvas" and got["element"] == "brasa" and "encomenda chegou" in out["text"]
     with pytest.raises(pet.Limit, match="Uma encomenda por dia"):
         pet.act(con, boss.id, "encomenda", "elmo:", now=T0 + 23)

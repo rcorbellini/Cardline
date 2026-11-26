@@ -37,7 +37,7 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
     "atelie": None,  # só moedas
 }
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
-    "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo escolhido", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
+    "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das suas comidas, por 30% do preço", 5: "a comida rara de cada elemento, uma por dia",
@@ -166,13 +166,21 @@ def daily(state: dict, day: str) -> dict:
     return d
 
 
-def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, element: str | None, item_level: int, now: float) -> dict:
-    """A encomenda (ferreiro no nível 3): um item por dia do tipo escolhido (e, no 5, da pedra escolhida), pelo dobro."""
+def order_price(item_level: int) -> int:
+    level = max(1, min(petgear.LEVEL_MAX, item_level))
+    return 3 * petgear.price({"level": level, "rarity": "comum"}) // 2
+
+
+def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, element: str | None,
+          item_level: int, now: float, set_key: str = "praca") -> dict:
+    """Um item por dia do tipo e conjunto escolhidos. No nível 5 também se pode escolher a pedra."""
     lvl = level(con, row["user_id"], "ferreiro")
     if lvl < 3:
         raise ValueError("A encomenda abre no nível 3 do ferreiro.")
     if kind not in petgear.KINDS:
         raise ValueError("Escolha o tipo do item.")
+    if set_key not in petgear.SETS:
+        raise ValueError("Escolha o conjunto do item.")
     if element and lvl < 5:
         raise ValueError("Escolher a pedra abre no nível 5 do ferreiro.")
     day = pet._day(now)
@@ -183,8 +191,8 @@ def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, ele
     o = odds(lvl)
     item = petgear.make(rng, item_level, 0, element if element in petgear.GEMS else None)
     item.update(kind=kind, rarity=rng.choices(list(o), list(o.values()))[0])
-    item = petgear.uniquify(item)
-    price = 2 * petgear.price(item)
+    item.pop("effect", None)  # a raridade final da encomenda vai só até épico
+    price = order_price(item_level)
     if state["coins"] < price:
         raise ValueError(f"Faltam moedas: a encomenda sai por {price}.")
     if petgear.full(con, row["user_id"]):
@@ -192,8 +200,9 @@ def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, ele
     state["coins"] -= price
     petgear.flow(con, row["user_id"], "moedas", -price, "encomenda")
     d["n"]["encomenda"] = 1
-    petgear.add(con, row["user_id"], item, "ferreiro:encomenda", now)
-    return item | {"price": price}
+    source = f"ferreiro:encomenda:{set_key}"
+    item_id = petgear.add(con, row["user_id"], item, source, now)
+    return item | {"id": item_id, "pet_id": None, "source": source, "price": price}
 
 
 def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, item_level: int, now: float, roll=None) -> dict:
