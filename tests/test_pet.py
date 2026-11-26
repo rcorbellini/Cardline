@@ -387,12 +387,12 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     with pytest.raises(LookupError):
         petlegacy.fuse(con, boss.id, old, 999_999, "Ninguém", now=T0 + 7)
     with con:
-        petgear.give(con, boss.id, "frag:reigosma", 20)
-        petgear.give(con, boss.id, "frag:rainha", 10)
-    assert petlegacy.view(con, boss.id)["fragments"] == 30
+        petgear.give(con, boss.id, "frag:reigosma", 25)
+        petgear.give(con, boss.id, "frag:rainha", 15)
+    assert petlegacy.view(con, boss.id)["fragments"] == 40
     res = petlegacy.fuse(con, boss.id, old, heir, "Fusão", now=T0 + 7)
     mats = petgear.mats(con, boss.id)
-    assert res["cost"] == 5 * (4 + 1) and mats["cristal"] == have and res["plus"] == 1
+    assert res["cost"] == 7 * (4 + 1) and mats["cristal"] == have and res["plus"] == 1
     assert mats["frag:reigosma"] == 0 and mats["frag:rainha"] == 5
     child = state_of(con, res["pet"])
     assert child["talents"].count("firme") == 2 and child["plus"] == 1 and child["rarity"] in ("epico", "lendario")

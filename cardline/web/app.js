@@ -1152,7 +1152,6 @@ const PET_ICONS = {  // os botões redondos, em pixels
   cristal: ['..#####..', '.##.#.##.', '#########', '.#######.', '..#####..', '...###...', '....#....'],  // o cristal de memória
   taca: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '....#....', '...###...', '..#####..'],  // o troféu da Arena: a taça com as alças, no pino do lugar de quem é campeã
   trouxa: ['...#.#...', '....#....', '...###...', '..#####..', '.#######.', '#########', '#########', '.#######.'],  // a trouxinha da expedição: o saco com o nó
-  berrante: ['......###', '.....#..#', '....###.#', '...#####.', '.#####...', '###......', '##.......'],  // o berrante: o bocal embaixo, a boca larga em cima
 };
 const petIcon = (name, rows = PET_ICONS[name]) => {  // o ícone como SVG, na cor do texto: um retângulo por trecho de pixels
   const w = rows[0].length;
@@ -1301,6 +1300,18 @@ const PET_FOODS = {
   // outro (o par que troca de lugar). As duas cores não são as do elemento: ele é palavra fora da cena (a bíblia de arte, 7).
   // É lendário (o dono, 25/11/2026): a rolha e o anel do gargalo em ouro, as três faíscas do néctar e o brilho dourado ao beber (`tier`)
   elixir: { crumb: '#3fb6ee', sip: 1, rare: 3, tier: 'lendaria', c: { o: '#2a1838', h: '#ffffff', G: '#8fb4c4', k: '#f6c64a', K: '#c0801a', w: '#fff2b0', y: '#f6c64a', Y: '#c0801a', l: '#ffb08a', r: '#ff6a3d', R: '#b8341c', c: '#a8e4ff', b: '#3fb6ee', B: '#1f6fb0' }, rows: ['....oooo....', '....owKo....', '....ohGo....', '...owyyYo...', '..ollrrbbo..', '.ohlrrbbbBo.', '.obbrrbbBBo.', '.ocbbrrbbRo.', '.obbBrrrRRo.', '..oBBrrRRo..', '...oooooo...', '............'] },
+};
+// -- os itens que não são comida nem equipamento, desenhados como os do inventário (12×12 coloridos, com contorno)
+const PET_ITEM_ART = {
+  berrante: { c: { o: '#4a2a1a', h: '#fffbe8', k: '#f3e3b8', K: '#c9a870', D: '#7a4a22', g: '#ffd54f' }, sparks: [[1, 1], [11, 6], [9, 10]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },  // o chifre curvo: o bocal dourado, a boca larga
+};
+const petItemImg = (key, cls = 'petfood', size = 24) => {
+  const f = PET_ITEM_ART[key];
+  if (!f.url) { const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 12;
+    f.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (f.c[ch]) { c.fillStyle = f.c[ch]; c.fillRect(x, y, 1, 1); } }));
+    for (const [x, y] of f.sparks || []) { c.fillStyle = '#ffffff'; c.fillRect(x, y, 1, 1); }  // as faíscas do lendário, como a da comida rara
+    f.url = cv.toDataURL(); }
+  return `<img class="${cls}" src="${f.url}" alt="" width="${size}" height="${size}">`;
 };
 const petFoodUrls = new Map();
 function petFoodCanvas(key) {
@@ -11672,8 +11683,8 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
     ${p.called ? `<p class="kvnote petcalled">Chamado por ${esc(p.called.by)}: volta ${esc(PET_TO[p.called.from] ? `para ${PET_TO[p.called.from]}` : p.called.from_label)} às ${clock(p.called.until)}, quando o chefão cair ou for embora.
       <button type="button" class="linkbtn" data-pet-act="voltar_chamado">Tirar de lá</button></p>` : ''}
-    ${!e.down && !p.called ? `<div class="actions"><button type="button" class="btn ghost small" data-call-open>Chamar amigos</button></div>
-      <p class="kvnote pethorn">${petIcon('berrante')}<span>Com um berrante (o Ferreiro vende, na Feira), você chama os bichinhos dos seus amigos para ajudar contra ${fem ? 'ela' : 'ele'}. Antes de gastar, você vê quem vem e se ajuda.</span></p>` : ''}
+    ${!e.down && !p.called ? `<div class="pethornrow${petRar('lendaria')}"><button type="button" class="petround pethornbtn" data-call-open aria-label="Chamar amigos com o berrante"><span class="petroundico">${petItemImg('berrante', 'pethornimg')}</span><small>Chamar amigos</small></button>
+      <p class="kvnote">Com um berrante (o Ferreiro vende, na Feira), você chama os bichinhos dos seus amigos para ajudar contra ${fem ? 'ela' : 'ele'}. Antes de gastar, você vê quem vem e se ajuda.</p></div>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${e.called ? 'Chamado no covil, ele fica uma hora. Quem chamou leva o prêmio do grau; quem ajudou ganha fragmentos pela parte do dano.' : 'Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu'} ${e.called ? '' : 'ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende.'} O prêmio sai uns ${Math.round((e.settle || 1200) / 60)} minutos depois da queda, quando o dano de todo mundo já foi contado.</p></details></section>`;
 }
 // -- chamar amigos no chefão do lugar, o de evento ou o chamado no covil (a sugestão #18): a prévia de quem vem, só leitura, e a confirmação que gasta o Berrante
@@ -11699,14 +11710,14 @@ async function petCallOpen(picks) {
       : `Sem os amigos, seu time tira ${pct(t.without.pct_of_remaining)} da vida que ${b.label} ainda tem; com eles, ${pct(t.with.pct_of_remaining)}. ${t.verdict === 'ajuda' ? `Ajuda, mas ${gen} ainda escapa.` : t.verdict === 'pouco' ? 'Quase não muda nada.' : 'Não muda nada.'}`;
     const weak = pv.need_ack ? `<label class="switchrow petcallack"><input type="checkbox" role="switch" class="switch" data-call-ack${ack ? ' checked' : ''}><span>Entendi: eles quase não ajudam, e quero gastar o berrante assim mesmo.</span></label>` : '';
     const ready = pv.can_call && (!pv.need_ack || ack);
-    $('#dlgbody').innerHTML = `<div class="petcall"><h3 class="pethorn">${petIcon('berrante')}<span>Chamar amigos${b ? ` para ${esc(b.label)}` : ''}</span></h3>
+    $('#dlgbody').innerHTML = `<div class="petcall"><h3 class="pethorn">${petItemImg('berrante', 'pethornimg')}<span>Chamar amigos${b ? ` para ${esc(b.label)}` : ''}</span></h3>
       ${b ? `<p class="kvnote">${esc(b.label)} ${esc(b.where)} até ${hour(b.ends_at)}, com ${pct(b.hp_pct)} da vida. Cada amigo vem com o bichinho de verdade, bate com a conta dele e fica até ${b.label.endsWith('a') ? 'ela' : 'ele'} cair ou ir embora; depois volta sozinho. O prêmio é o de quem foi sozinho, e quem é chamado pode sair quando quiser.</p>` : ''}
       ${pv.friends.length ? `<ul class="petshoplist petcalllist">${rows}</ul>` : `<p class="kvnote">Você ainda não tem amigos de laço (parceiros ou mais) com bichinho vivo.</p>`}
       ${t ? `<p class="petcallteam ${t.verdict}"><b>${esc((t.without.falls ? 'Já derruba' : { derruba: 'Os amigos fazem ele cair', ajuda: 'Ajuda um pouco', pouco: 'Quase não ajuda', nada: 'Não ajuda' }[t.verdict]))}.</b> ${esc(verdict)}</p>` : ''}
-      <p class="kvnote pethorn">${petIcon('berrante')}<span>Custa 1 berrante (você tem ${nint(c.have)}). ${esc(pv.refund_rule)}${c.have ? '' : ` Compre no ${esc(c.buy_hint)}${c.price_today ? `: ${plural(c.price_today, 'moeda', 'moedas')} o de agora` : ''}.`}</span></p>
+      <p class="kvnote pethorn">${petItemImg('berrante', 'pethornimg')}<span>Custa 1 berrante (você tem ${nint(c.have)}). ${esc(pv.refund_rule)}${c.have ? '' : ` Compre no ${esc(c.buy_hint)}${c.price_today ? `: ${plural(c.price_today, 'moeda', 'moedas')} o de agora` : ''}.`}</span></p>
       ${pv.why_not.length ? `<p class="kvnote petcallwhy" role="status">${pv.why_not.map(esc).join(' ')}</p>` : ''}${weak}
       ${error ? `<p class="kvnote petcallwhy" role="alert">${esc(error)}</p>` : ''}
-      <div class="actions">${pv.go_to ? `<button type="button" class="btn ghost" data-call-go>Ir para ${esc(PET_TO[b.place] || b.place_label)}</button>` : ''}<button type="button" class="btn" data-call-send${ready && !busy ? '' : ' disabled'}>Tocar o berrante</button>
+      <div class="actions">${pv.go_to ? `<button type="button" class="btn ghost" data-call-go>Ir para ${esc(PET_TO[b.place] || b.place_label)}</button>` : ''}<button type="button" class="btn pethornsend" data-call-send${ready && !busy ? '' : ' disabled'}>${petItemImg('berrante', 'pethornimg')}Tocar o berrante</button>
         <button type="button" class="btn ghost" data-close>Fechar</button></div></div>`;
   };
   try { await load(picks); } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); renderPet(); return; }
@@ -12580,8 +12591,11 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   const horn = here => {  // o Berrante (a sugestão #18): de todo mundo, no ferreiro de qualquer nível; dois por dia, sem teto de guardados
     const b = m?.berrante;
     if (!b) return '';
-    return `${kvHead(`<span class="pethorn">${petIcon('berrante')}Berrante</span>`)}<p class="kvnote">Chama os bichinhos dos amigos de laço (parceiros ou mais) para o chefão do lugar onde você está (o de evento ou o chamado no covil), até ele cair ou ir embora. Você vê quem vem antes de gastar. ${b.left ? `Hoje saem ${plural(b.left, 'berrante', 'berrantes')}` : 'Os de hoje acabaram'} (${b.prices.map(nint).join(' e ')} moedas). Você tem ${nint(b.have)}.${(m.shops?.ferreiro?.level || 1) < b.high_level ? ` No nível ${b.high_level} da barraca, o segundo sai por ${nint(b.high_prices[1])} e entra um terceiro por ${nint(b.high_prices[2])}.` : ''}</p>
-      <button type="button" class="btn ghost small" data-horn${here && b.price && m.coins >= b.price ? '' : ' disabled'}>${b.price ? `Comprar por ${plural(b.price, 'moeda', 'moedas')}` : 'Amanhã tem mais'}</button>`;
+    const lvl = m.shops?.ferreiro?.level || 1;
+    return `${kvHead('Berrante')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>Berrante</b>
+        <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.left ? `${nint(b.left)} à venda hoje` : 'os de hoje acabaram'])}</small>
+        <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.${lvl < b.high_level ? ` No nível ${b.high_level} da barraca, o segundo sai por ${nint(b.high_prices[1])} e entra um terceiro por ${nint(b.high_prices[2])}.` : ''}</small></span>
+        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`) : `<span class="petprice num">${plural(b.price, 'moeda', 'moedas')}</span>`) : '<small class="muted">amanhã tem</small>'}</li></ul>`;
   };
   const smithMore = here => {  // o ferreiro de nível alto: a encomenda, a pedra e a aposta
     const lv = m?.shops?.ferreiro?.level || 1, x = m?.smith_more;

@@ -3660,10 +3660,20 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .petcall { padding: 6px 4px 2px; }  /* o diálogo estreito não tem folga: sem ela o título encosta na borda arredondada */
 .petcall h3 { margin: 0 0 8px; }
 .pethorn { display: flex; align-items: center; gap: 8px; }  /* o ícone do berrante junto do texto */
-.pethorn .petico { width: 18px; flex: none; }
+.pethornimg { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 .kvhead .pethorn { display: inline-flex; }
+/* o berrante é o botão: o redondo grande ao lado da nota, e o desenho dentro do "Tocar" */
+.pethornrow { display: flex; align-items: center; gap: 14px; margin: 10px 0 4px; padding: 10px; border-radius: 14px; }  /* lendário: a moldura, o brilho e as faíscas vêm do .prar */
+.pethornrow .pethornbtn .petroundico { box-shadow: 0 0 0 2px var(--rar), 0 0 14px var(--rar); }
+.pethornrow .kvnote { margin: 0; min-width: 0; }
+.pethornbtn { flex: none; width: 84px; text-align: center; }
+.pethornbtn small { line-height: 1.2; }
+.pethornbtn .petroundico { flex: none; width: 64px; height: 64px; background: color-mix(in srgb, var(--rar-lendario) 22%, transparent); }
+.pethornbtn .pethornimg { width: 40px; height: 40px; }
+.pethornsend { display: inline-flex; align-items: center; gap: 8px; }
+.pethornsend .pethornimg { width: 20px; height: 20px; }
 p.pethorn { align-items: flex-start; }  /* o texto tem várias linhas: o ícone fica no alto */
-p.pethorn .petico { margin-top: 2px; }
+p.pethorn .pethornimg { margin-top: -2px; }
 .petcall .petoptname small { display: block; }
 .petcalllist li.petcallrow { align-items: flex-start; }
 .petcallpick { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
