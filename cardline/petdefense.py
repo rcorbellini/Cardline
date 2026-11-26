@@ -60,6 +60,7 @@ SURVIVAL = ("bosque", "abismo")
 SURV_LANES = tuple((math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)) for k in range(16))  # de onde cada um vem
 SURV_SLOTS = ((-4.0, -3.0), (4.0, -3.0), (-4.0, 4.0), (4.0, 4.0))  # o time, juntinho no meio
 SURV_STOP = 9.0  # a distância do meio em que o monstrinho chega no time e morde
+HUNT_SPEED = 18.0  # distância por segundo na caça
 SURV_BITE, ATK_K, BOSS_BITE = 1.5, .08, 15.0  # de quanto em quanto tempo morde, a fração da vida dele que a mordida tira, e o chefão
 SURV_HP0, SURV_VIDA, SURV_DEF = 40.0, 3.0, 1.0  # a vida do bichinho na sobrevivência (vezes o poder dos itens, como o golpe)
 SURV_HP = 1.0  # a vida dos monstrinhos da sobrevivência, perto da dos outros lugares
@@ -400,9 +401,9 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = ()) -> list[dict]:
-    """Quem defende: o bichinho do dono no primeiro posto e, nos outros, os bichinhos acordados das contas que ele pode
+    """Quem defende: o bichinho do dono e os bichinhos acordados das contas que ele pode
     ver e que estão no mesmo lugar (primeiro os que ele chamou com o Berrante, depois os de quem ele segue, depois os mais
-    fortes). `extra` são bichinhos que ainda não estão lá, como se estivessem (a prévia do chamado: pares de linha e estado)."""
+    fortes). Na caça todos entram. `extra` traz os bichinhos da prévia do chamado, como se já estivessem no lugar."""
     place = state["place"]
     out = [fighter(row, state, petgear.worn(con, row["id"]), now, True, place, ctx)]
     user = auth.get_user(con, row["user_id"])
@@ -420,7 +421,15 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
         mine = (theirs.get("called") or {}).get("by") == row["user_id"] and (theirs["called"].get("until") or 0) > now  # o que ele chamou
         helpers.append((not mine, fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx)))
     helpers.sort(key=lambda h: (h[0], h[1]["user"] not in close, -h[1]["dmg"] * h[1]["rate"], h[1]["pet"]))
-    return out + [f for _, f in helpers[:HELPERS]]
+    return out + [f for _, f in (helpers if place in SURVIVAL and ctx is None else helpers[:HELPERS])]
+
+
+def survival_start(slot: int) -> tuple[float, float]:
+    """Espalha o grupo perto do meio antes de aparecer a primeira leva."""
+    if slot < len(SURV_SLOTS):
+        return SURV_SLOTS[slot]
+    dx, dy = SURV_LANES[(slot - len(SURV_SLOTS)) % len(SURV_LANES)]
+    return dx * SURV_STOP, dy * SURV_STOP
 
 
 def signature(fighters: list[dict]) -> str:
@@ -464,8 +473,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     fort = place in FORTS and not lair
     ring = fort or surv  # os dois em que os monstrinhos vêm de vários lados para o meio
     lanes, stop = (SURV_LANES, SURV_STOP) if surv else (LANES, CORE_R)
-    posts = [(SLOTS[i], f) for i, f in enumerate(fighters[:len(SLOTS)])]
-    spots = [SURV_SLOTS[i] if surv else FORT_SLOTS[i] if fort else (SLOTS[i], 0.0) for i in range(len(posts))]  # onde fica cada posto, no plano
+    hunt = place in SURVIVAL and lair is None and not siege
+    posts = [(SLOTS[i % len(SLOTS)], f) for i, f in enumerate(fighters if hunt else fighters[:len(SLOTS)])]
+    spots = [survival_start(i) if surv else FORT_SLOTS[i] if fort else (SLOTS[i], 0.0) for i in range(len(posts))]
+    paths = [[[0.0, *spot]] for spot in spots] if hunt and record else []
     php = [f.get("hp", 0.0) if surv or (event or {}).get("arcane") else 0.0 for _, f in posts]  # a vida de cada um (na sobrevivência e contra a Rainha)
     php_max = list(php)
     pdown: list[float | None] = [None] * len(posts)  # quando caiu (na sobrevivência)
@@ -544,10 +555,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     def standing() -> list[int]:
         return [i for i, (p, f) in enumerate(posts) if f["awake"] and pdown[i] is None]
 
-    def bite(m: dict) -> None:
+    def bite(m: dict, live: list[int] | None = None) -> None:
         """A mordida na sobrevivência: no que provoca, se alguém provoca; senão no mais perto. A guarda e a defesa seguram,
         os espinhos devolvem e o gelo deixa o monstrinho lento (e a próxima mordida demora mais)."""
-        live = standing()
+        live = standing() if live is None else live
         if not live:
             return
         taunt = [i for i in live if posts[i][1].get("taunt")]
@@ -923,6 +934,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["keys"].append([round(t, 1), round(m["x"], 1)])
             m["f"] = f
             m["x"] += m["speed"] * f * DT
+            if hunt and m["x"] >= PATH - stop:
+                if record and not m.get("at_center"):
+                    m["keys"].append([round(t, 1), PATH - stop])
+                m["at_center"] = True
+                m["x"] = PATH - stop
             fire_ = on(m, "burn")  # o fogo que ainda queima
             if m["regen"] and m["hp"] > 0 and not fire_:  # a ferida só fecha sem fogo
                 mend(m, m["max"] * m["regen"] * DT)
@@ -948,19 +964,42 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if record and m["healed"] >= .05 and round(t / DT) % 5 == 0:  # a cura, de segundo em segundo: o dano negativo
                 shots.append([round(t, 1), -1, m["id"], -round(m["healed"], 1), 7])
                 m["healed"] = 0.0
-        if surv:  # na sobrevivência, quem chega no time para ali e morde
+        if hunt:
+            quarry = [m for m in active if m["hp"] > 0 and not m.get("event") and m.get("hide", 0) <= t]
+            for i in standing():
+                if not quarry or t < stun[i]:
+                    continue
+                target = min(quarry, key=lambda m: (pdist(i, m), m["id"]))
+                distance = pdist(i, target)
+                reach = posts[i][1]["reach"]
+                step = min(HUNT_SPEED * DT, distance - min(SURV_STOP, reach * .8))
+                if step <= 0:
+                    continue
+                px, py = spots[i]
+                mx, my = pos(target)
+                spots[i] = (px + (mx - px) * step / distance, py + (my - py) * step / distance)
+                if paths:
+                    path = paths[i]
+                    if path[-1][0] < round(t - DT, 1):
+                        path.append([round(t - DT, 1), round(px, 2), round(py, 2)])
+                    path.append([round(t, 1), *(round(v, 2) for v in spots[i])])
+        if surv:
             for m in active:
-                if m["hp"] > 0 and m["x"] >= PATH - stop:
+                if m["hp"] <= 0 or m.get("event"):
+                    continue
+                close = [i for i in standing() if pdist(i, m) <= SURV_STOP + 1e-6] if hunt else None
+                if m["x"] >= PATH - stop or close:
                     if "bite" not in m:
                         m["bite"] = SURV_BITE / 2
-                        if record:
+                        if record and not hunt:
                             m["keys"].append([round(t, 1), PATH - stop])
-                    m["x"] = PATH - stop
+                    if not hunt:
+                        m["x"] = PATH - stop
                     m["bite"] -= DT
-                    if m["bite"] <= 0 and not on(m, "stun"):
+                    if m["bite"] <= 0 and not on(m, "stun") and (not hunt or close):
                         cold = on(m, "slow")
                         m["bite"] = SURV_BITE * (1 + (cold[1] if cold else 0.0)) * (.5 if lair and m.get("boss") and t >= lair.get("fury_at", 1e9) else 1.0)
-                        bite(m)
+                        bite(m, close)
             for i in standing():
                 f = posts[i][1]
                 if f.get("regen"):  # o Vigor, o Colosso: as feridas fecham devagar
@@ -1013,7 +1052,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             near = [m for m in active if m["hp"] > 0 and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
             if not near:
                 continue
-            target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))  # o monstrinho do caminho vem antes do chefão
+            if hunt:
+                target = min(near, key=lambda m: (pdist(i, m), m["id"]))
+            else:
+                target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
             cool[i] = (mo["strike"].get("k", 2.0) if t < slowp[i] else 1.0) / f["rate"]  # na nevasca, mais devagar
             hits[i] += 1
             if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
@@ -1021,7 +1063,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 for j, (pj, g) in enumerate(posts):
                     # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
                     # ficava fora dos combos com alcance menor que 26
-                    if j != i and g["awake"] and g["dmg"] > 0 and hits[j] % g["every"] >= max(1, g["every"] // 2) \
+                    if j != i and g["awake"] and g["dmg"] > 0 and (not hunt or (pdown[j] is None and t >= stun[j])) and hits[j] % g["every"] >= max(1, g["every"] // 2) \
                             and (target.get("event") or pdist(j, target) <= g["reach"] + petpower.JOIN_REACH):
                         group.append(j)
                         hits[j] = 0
@@ -1103,6 +1145,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         out["post_downs"] = pdown if surv else []
         out["core_log"] = core_log
         out["post_fx"] = post_fx
+        if paths:
+            out["hunter_paths"] = paths
         out["shots"] = shots
         if siege:
             out["impacts"] = impacts
@@ -1607,7 +1651,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     st = d["state"]
     changed = False
     if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
-        sig = signature(fighters)
+        sig = ("caca:" if place in SURVIVAL else "") + signature(fighters)
         for i in range(rounds):
             at = d["since"] + (i + 1) * T
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
@@ -1884,7 +1928,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
         "fort": d["place"] in FORTS, "survival": d["place"] in SURVIVAL, "map_type": map_type(d["place"]),
         "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i,
-                  "at": list(SURV_SLOTS[i]) if d["place"] in SURVIVAL else list(FORT_SLOTS[i]) if d["place"] in FORTS else SLOTS[i],
+                  "at": list(survival_start(i)) if d["place"] in SURVIVAL else list(FORT_SLOTS[i]) if d["place"] in FORTS else SLOTS[i],
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
                   "mood": f.get("mood"), "trophy": f["user"] in holders}

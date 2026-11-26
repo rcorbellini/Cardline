@@ -3065,6 +3065,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
     item = petgear.worn(con, row["id"])
     extra = petgear.bonus(item, state["stats"]) if item else {}
+    neighbors = _others(con, viewer, now, place, row["id"])
     pet = _card(con, row, state, now, people, petart.POSES) | {
         "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
         "old": now - state["born"] > WARN_AGE * state["span"],
@@ -3110,7 +3111,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                       "SELECT key, slot FROM pet_decor WHERE user_id = ? AND slot IS NOT NULL ORDER BY slot", (row["user_id"],))
                       if r["key"] in petranch.ITEMS] if place == "rancho" else [],
                   "stalls": petshop.levels(con, row["user_id"]) if place == SHOP else None,  # a feira desenha cada barraca pelo nível dela
-                  "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
+                  "others": neighbors if place in petdefense.SURVIVAL else neighbors[:NEIGHBORS],
                   "residents": _residents_scene(con, row["user_id"], now) if place == "rancho" else [],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }

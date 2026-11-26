@@ -9708,7 +9708,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até a casa; quem passa tira vidas. O poder em área (o arcano) limpa as levas.'],
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o cristal, que eles mordem até cair. É o lugar de ir em grupo.'],
-  sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados e mordem os bichinhos; passa quem chega ao fim da rodada com alguém de pé. O tanque vale aqui: aguenta, devolve e chama as mordidas.'],
+  sobrevivencia: ['Sobrevivência', 'Os bichinhos acordados saem juntos atrás dos monstrinhos. As levas vêm de todos os lados e mordem de perto. Passa quem chega ao fim com alguém de pé.'],
 };
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
   const hp = (rp.post_hp || []).slice();
@@ -9882,7 +9882,24 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W, key) : null, posts = new Map();
     const duty = D && petDefTime() < D.data.replay.time + .5;  // com monstrinhos no caminho, cada um no seu posto; depois, à toa
+    const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
+      if (hunting) {
+        if (!f.awake) continue;
+        const id = f.mine ? 'me' : f.pet, a = PET.actors.get(id);
+        const [x, y] = petArenaAt(hunting[f.slot], petDefTime());
+        // Uma folga no desenho deixa ver o grupo quando vários chegam ao mesmo alvo.
+        const angle = f.slot * 2.4, spread = Math.min(21, 8 * Math.sqrt(f.slot));
+        const px = Math.max(0, Math.min(W - PET_S, road.center[0] + x * (W / 2 - 4) / D.data.path - 12 + Math.cos(angle) * spread));
+        const py = road.center[1] + y * 26 / D.data.path - PET_S + 1 + Math.sin(angle) * spread * .65;
+        if (a) {
+          a.moving = Math.hypot(px - a.x, py - a.y) > .15;
+          if (Math.abs(px - a.x) > .15) a.flip = px < a.x;
+          a.x = px; a.y = py; a.plan = null;
+        }
+        posts.set(id, [px, py]);
+        continue;
+      }
       if (road.center) {  // no Forte, em volta do cristal (o dono, logo na frente dele; os amigos, nas diagonais)
         const [cx, cy] = road.center, [sx, sy] = f.at;
         posts.set(f.mine ? 'me' : f.pet, [cx - 12 + Math.round(sx * 2.6), cy - 22 + Math.round(sy * 1.3) + (f.mine ? 12 : 0)]);
@@ -9900,7 +9917,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const post = posts.get(a.id);
       a.post = !!post;
       let atPost = false;
-      if (post) {  // a rodada começou: larga o que estava fazendo e corre para o posto
+      if (post && hunting) atPost = true;
+      else if (post) {  // a rodada começou: larga o que estava fazendo e corre para o posto
         if (a.plan) petStep(a, W, false);
         a.moving = false;
         atPost = petMove(a, post[0], post[1], 3);

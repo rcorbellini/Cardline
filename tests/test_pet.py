@@ -3377,8 +3377,26 @@ def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds
     duo = petdefense.simulate("bosque", 12, [plain, tank], record=True)
     bitten = Counter(b[2] for b in duo["bites"] if b[1] >= 0)
     assert bitten[1] > bitten[0] and any(s[4] == 9 and s[1] == 1 for s in duo["shots"])  # as mordidas vão nele, e os espinhos voltam
-    # na passagem ninguém morde
     assert not petdefense.simulate("praca", 12, [plain], record=True)["bites"]
+
+
+@pytest.mark.parametrize("place", ["bosque", "abismo"])
+def test_survival_hunters_leave_the_center_and_keep_every_fighter(place):
+    base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL | {"place": place}
+    fighters = [
+        petdefense.fighter({"id": i + 1, "user_id": i + 1, "name": "A", "element": "mare", "seed": i},
+                          base, None, T0, i == 0, place)
+        for i in range(8)
+    ]
+    fighters[-1]["reach"] = 100
+    res = petdefense.simulate(place, 12, fighters, record=True)
+    assert res["lives_max"] == len(fighters)
+    assert len(res["hunter_paths"]) == len(fighters)
+    assert all(path[0][1:] != path[1][1:] for path in res["hunter_paths"])
+    assert any(shot[1] >= 4 and shot[3] > 0 for shot in res["shots"])
+    silent = petdefense.simulate(place, 12, fighters)
+    for key in ("kills", "lives", "passed", "combos"):
+        assert silent[key] == res[key]
 
 
 def test_the_forge_refines_up_to_15_and_from_the_tenth_a_failure_can_break_the_item(settings, people, monkeypatch):
