@@ -1117,6 +1117,7 @@ const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   d3: ['###', '..#', '.##', '..#', '###'], d4: ['#.#', '#.#', '###', '..#', '..#'], d5: ['###', '#..', '###', '..#', '###'],
   d6: ['###', '#..', '###', '#.#', '###'], d7: ['###', '..#', '.#.', '.#.', '.#.'], d8: ['###', '#.#', '###', '#.#', '###'],
   d9: ['###', '#.#', '###', '..#', '###'], 'd+': ['...', '.#.', '###', '.#.', '...'], dX: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  'd.': ['...', '...', '...', '.#.', '.#.'], dB: ['##.', '#.#', '##.', '#.#', '##.'], dE: ['###', '#..', '##.', '#..', '###'], dK: ['#.#', '#.#', '##.', '#.#', '#.#'], dM: ['#...#', '##.##', '#.#.#', '#...#', '#...#'], dT: ['###', '.#.', '.#.', '.#.', '.#.'],
   dP: ['###', '#.#', '###', '#..', '#..'], 'd-': ['...', '...', '###', '...', '...'], dN: ['#..#', '##.#', '#.##', '#..#', '#..#'], dV: ['#.#', '#.#', '#.#', '#.#', '.#.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
 };
 const PET_ICONS = {  // os botões redondos, em pixels
@@ -1199,6 +1200,16 @@ function petText(c, text, x, y, color) {  // uma palavra curta em letras de pixe
     petGlyph(c, g, cx, y, color);
     cx += g[0].length + 1;
   }
+}
+function petDamage(n) {  // cabe no desenho sem esconder o golpe: 17B, 30T; acima, notação científica curta
+  const a = Math.abs(n);
+  if (a < 1e3) return String(Math.round(a));
+  for (const [v, unit] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+    if (a < v || a >= v * 1e3) continue;
+    const q = a / v;
+    return `${q < 10 ? q.toFixed(1) : Math.round(q)}${unit}`;
+  }
+  return `${Math.round(a / 10 ** Math.floor(Math.log10(a)))}E${Math.floor(Math.log10(a))}`;
 }
 function petBalloon(c, glyph, cx, top, W, color = '#1d2027') {  // o balão branco com o desenho dentro; a ponta aponta para baixo, no meio
   const rows = PET_GLYPHS[glyph], w = rows[0].length + 4, h = rows.length + 4, bx = Math.min(Math.max(Math.round(cx - w / 2), 1), W - w - 1), by = Math.max(1, Math.round(top - h - 2));
@@ -9557,7 +9568,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       const target = at(main[2]), others = list.filter(b => b !== main).map(b => at(b[2])).filter(Boolean), q = time - bt;
       things.push({ y: 996, draw: () => {
         petQueenArcane(c, qel, petQueenMouth(), target, others, q, tick);
-        if (target && q >= 0 && q < .8 && !road.survival) petText(c, `-${nint(main[3]).replace(/\D/g, '')}`, target[0] + 6, target[1] - 30 - Math.round(q * 8), '#ff6a5a');
+        if (target && q >= 0 && q < .8 && !road.survival) petText(c, `-${petDamage(main[3])}`, target[0] + 6, target[1] - 30 - Math.round(q * 8), '#ff6a5a');
       } });
     }
   }
@@ -9665,7 +9676,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         const tx = Math.round(W / 2), ty = 44;
         for (const d2 of [-1, 0, 1]) petRay(c, Math.round(gx) + d2, Math.round(gy) - 6, tx + d2, ty, d2 ? (PET_EL[e1] || ['', '', '#fff6c0'])[2] : '#ffffff');
         c.globalAlpha = 1 - pp; petDisc(c, '#ffffff', tx, ty, 6, 4); c.globalAlpha = 1;
-        if (boom) petText(c, `-${nint(boom).replace(/\D/g, '')}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
+        if (boom) petText(c, `-${petDamage(boom)}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
       }
       if (chain.length) petPowerFx('raio')(c, Math.round(gx), Math.round(gy), pp, tick, 1, [Math.round(gx), Math.round(gy) - 30], chain);
     } });
@@ -9703,7 +9714,7 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
     const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
     things.push({ y: 998, draw: () => {
       if (dmg > 0 && q < .25) for (let i = 0; i < 3; i++) petPx(c, '#ffffff', ax - 5 + i * 3 + Math.round(q * 8), top + 4 + i * 2, 2, 1);  // o risco da mordida
-      petText(c, dmg > 0 ? `-${nint(dmg).replace(/\D/g, '')}` : `+${nint(-dmg).replace(/\D/g, '')}`, ax + 6, top - 6 - Math.round(q * 8), dmg > 0 ? '#ff6a5a' : '#7cf09a');
+      petText(c, dmg > 0 ? `-${petDamage(dmg)}` : `+${petDamage(-dmg)}`, ax + 6, top - 6 - Math.round(q * 8), dmg > 0 ? '#ff6a5a' : '#7cf09a');
     } });
   }
   D.fallen = new Set();
@@ -15196,7 +15207,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     for (const [st, from, to, dmg, kind] of R.shots) {
       if (kind === 7 && st <= time && time - st < .8) {  // a vida que volta: o número verde subindo
         const [tx, ty] = at(to, st);
-        things.push({ y: 998, draw: () => petText(c, `+${Math.round(-dmg)}`, tx + 4, ty - 30 - Math.round((time - st) * 10), '#7cf09a') });
+        things.push({ y: 998, draw: () => petText(c, `+${petDamage(-dmg)}`, tx + 4, ty - 30 - Math.round((time - st) * 10), '#7cf09a') });
       }
       if (kind === 9 && st <= time && time - st < .5) {  // os Espinhos: a farpa volta em quem bateu
         const [ax, ay] = at(from, st), [tx, ty] = at(to, st), q = (time - st) / .5;
@@ -15218,7 +15229,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
         const hit = st + shotDelay(kind), k = time - hit;
         if (dmg > 0 && k >= 0 && k < .7) {  // o dano, subindo em cima de quem levou
           const col = kind === 1 ? '#ffe066' : kind === 4 ? '#ff9a4a' : kind === 8 ? '#c8ccd4' : kind === 5 ? '#ffb0ff' : kind === 9 ? '#c88cf5' : '#ff8a8a';
-          petText(c, `-${Math.round(dmg)}`, tx + ((st * 10) % 7) - 3, ty - 30 - Math.round(k * 8), col);
+          petText(c, `-${petDamage(dmg)}`, tx + ((st * 10) % 7) - 3, ty - 30 - Math.round(k * 8), col);
         }
       } });
     }
@@ -15396,10 +15407,10 @@ function openArenaTurns(f) {  // a luta da arena de antes (até 16/11/2026), jog
       if (turn.combo) { const [e1, e2] = turn.combo.split('+'); petComboFx(ctx, tx + 12, ty + 22, prog, tick, e1, e2, .7); }
       else if (turn.move === 'especial') petPowerFx(me.element || 'neutro')(ctx, tx + 12, ty + 22, prog, tick, .7, [ax + 12, ay + 12], chain);
       else if (PET_HIT_FX[me.element]) PET_HIT_FX[me.element](ctx, tx + 12, ty + 12, prog, tick, false);
-      if (prog > .3) petText(ctx, `-${turn.dmg}`, tx + 12, ty - 2 - Math.round(prog * 4), '#ff8a8a');
-      for (const [j, d] of turn.extra || []) if (prog > .4) petText(ctx, `-${d}`, at[j][0] + 12, at[j][1] - 2, '#ffb08a');
+      if (prog > .3) petText(ctx, `-${petDamage(turn.dmg)}`, tx + 12, ty - 2 - Math.round(prog * 4), '#ff8a8a');
+      for (const [j, d] of turn.extra || []) if (prog > .4) petText(ctx, `-${petDamage(d)}`, at[j][0] + 12, at[j][1] - 2, '#ffb08a');
     }
-    if (live && turn.burn && prog < .8) petText(ctx, `-${turn.burn}`, at[turn.who][0] + 12, at[turn.who][1] - 2, '#ff9a4a');
+    if (live && turn.burn && prog < .8) petText(ctx, `-${petDamage(turn.burn)}`, at[turn.who][0] + 12, at[turn.who][1] - 2, '#ff9a4a');
     let line = '';
     if (over) line = `${names(f.winners)} ${f.winners.length > 1 ? 'venceram' : 'venceu'}${f.winners.includes(f.mine) ? '!' : '.'}`;
     else if (step < 0) line = F.length > 2 ? `Começou! ${F.length} na arena.` : 'Começou!';
@@ -24959,6 +24970,7 @@ let timer = null, prevActive = new Set();
 async function refresh(collectionToo = false) {
   clearTimeout(timer);
   const gen = ++refreshGen;
+  let bossOnScene = false;
   if (foreignCard) {  // o detalhe aberto com a coleção de outra pessoa: só ela (o "Tenho interesse" muda o exemplar), sem redesenhar a página
     try {
       if (collectionToo) { S.col = await api('/api/collection'); buildEntries(); }
