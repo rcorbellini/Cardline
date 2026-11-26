@@ -585,7 +585,7 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     # comida rara da cor que mais apareceu e, com carta rara, a iguaria (rara: dá dia de vida), o açaí, o bolo ou o néctar
     luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity") or k == "iguaria"}
     assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "guarana": 1}
-    assert pet.IGUARIA_FIND <= .05 and pet.ITEMS["iguaria"]["price"] >= 50_000  # o dia de vida é raro (17/11/2026)
+    assert pet.IGUARIA_FIND <= .05 and pet.ITEMS["iguaria"]["price"] == 25_000  # o dia de vida é raro (17/11/2026)
     assert set(luck) <= {"pimenta_dragao", "iguaria", "acai", "bolo", "nectar"}
     # a rede sentiu a carta rara e festejou: metade a mais das 12 moedas, e a carta rara ensina a festejar (a rede muda)
     assert (state["coins"], state["xp"]) == (pet.START_COINS + 18, pet.XP["pipeline"]) and "festejou as cartas" in view["diary"][0]["text"]
@@ -4057,12 +4057,15 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
     # a quitanda compra de volta a comida dela: 30% do preço do nível 3 ao 6, 70% do 7 (23/11/2026). A iguaria é épica
+    coins = state_of(con, pid)["coins"]
     assert pet.ITEMS["iguaria"]["rarity"] == "epica"
+    assert state_of(con, pid)["coins"] == coins - 1_250
     patch_state(con, pid, coins=1_000_000, items={"iguaria": 2, "biscoito": 1, "pimenta_dragao": 12, "remedio": 1})
     quit = next(x for x in pet.market(con, boss.id, now=T0 + 51)["stalls"] if x["key"] == "quitanda")
-    assert quit["sell_rate"] == .3 and {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 15_000, "biscoito": 4, "pimenta_dragao": 750}
+    assert quit["sell_rate"] == .3 and {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 7_500, "biscoito": 4, "pimenta_dragao": 375}
     pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51)
-    assert state_of(con, pid)["coins"] == 1_015_000 and state_of(con, pid)["items"]["iguaria"] == 1
+    assert petshop.food_prices()["bolo"] == 3_000
+    assert state_of(con, pid)["coins"] == 1_007_500 and state_of(con, pid)["items"]["iguaria"] == 1
     with pytest.raises(ValueError, match="não compra"):
         pet.act(con, boss.id, "vender", "remedio", now=T0 + 51)
     with pytest.raises(ValueError, match="não tem"):
@@ -4070,7 +4073,7 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     for n in (6, 7):
         pet.act(con, boss.id, "investir", "quitanda", now=T0 + 51 + n / 10)
     out = pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51.9)
-    assert "por 35000 moedas" in out["text"]
+    assert "por 17500 moedas" in out["text"]
     assert state_of(con, pid)["items"]["iguaria"] == 0
     # o ateliê sobe só com moedas e vende o baú maior (23/11/2026): o de 80 no nível 3, o de 100 no 5, uma vez por conta
     assert petgear.chest(con, boss.id) == petgear.CHEST == 60

@@ -500,7 +500,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
-  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 50 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
+  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 25 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e
   com a saúde abaixo de 20 tira um dia de vida; o boticário vende 3 por dia, cada um o dobro). A saúde abaixo de 70
   tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. **Carinho:** cafuné, elogio, cócegas

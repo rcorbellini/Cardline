@@ -27,7 +27,7 @@ fica para depois.
 | A volta rápida | o dobro de experiência até 70% do maior nível da conta | `petlegacy.catchup_of` |
 | A fusão | dois do salão viram um ovo, com o talento mais forte de cada um e o "+" | `petlegacy` |
 | Os ovos | um por pipeline (abertura ou cadastro); a reserva guarda até 12 | `pet.derive`, `pet.RESERVE` |
-| O dia de vida | a iguaria (50 mil moedas) | `pet.ITEMS` |
+| O dia de vida | a iguaria (25 mil moedas) | `pet.ITEMS` |
 
 **Os números** (19/11, banco só leitura): 83 bichinhos no salão (67 do administrador); todas as contas fizeram 144
 pipelines com ovo possível, umas 2 por dia somadas.

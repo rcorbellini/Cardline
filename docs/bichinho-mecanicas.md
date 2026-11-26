@@ -181,7 +181,7 @@ Nada aqui se propõe desfazer sem o dono pedir.
   - o arcano tempera o poder na defesa e na arena (desde 24/11, o dono: "nada deve ser só visual"; "temos elemento pra
     balancear caso o arcano quebrar"): na arena com 25%, e o segundo elemento que pesa demais entra com menos
     (`petarena.SPICE_EL`, `SPICE_CHAIN`). O desenho mostra o segundo elemento só quando ele entra de verdade.
-- **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 50 mil.
+- **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 25 mil.
 - **O jogo está fácil:** não baratear.
 - **Sem temporada, nada zera** (18 e 19/11/2026): "início de temporadas costumam ser danosas"; "não precisamos de
   sistema de temporada, precisamos de sistema de objetivo; os bichos já morrem, o jogador já vai resetar sozinho, cada um

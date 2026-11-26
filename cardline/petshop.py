@@ -49,7 +49,7 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
 }
 ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
 ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
-RARE_PRICE, CAKE_PRICE = 2_500, 6_000
+RARE_PRICE, CAKE_PRICE = 1_250, 3_000
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3

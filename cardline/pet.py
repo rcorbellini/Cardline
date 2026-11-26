@@ -266,7 +266,7 @@ ITEMS = {
     # o dia de vida é raro de verdade (17/11/2026, o dono): a iguaria custa caríssimo na feira (era 150) e quase não
     # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais). É épica (23/11/2026,
     # o dono): o efeito é forte e a venda é controlada
-    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "rarity": "epica", "gain": {"pull": 3}, "days": 1,
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 25_000, "rarity": "epica", "gain": {"pull": 3}, "days": 1,
                 "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 600, "text": "Amargo, mas devolve a saúde."},
     # os do boticário de nível alto (17/11/2026, `petshop`): não se compram antes do nível dele
