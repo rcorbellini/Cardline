@@ -4053,18 +4053,18 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     # a quitanda no nível 5 vende a comida rara, uma por dia
     for n in range(2, 6):
         pet.act(con, boss.id, "investir", "quitanda", now=T0 + 42 + n)
+    coins = state_of(con, pid)["coins"]
     pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
+    assert state_of(con, pid)["coins"] == coins - 1_250
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
     # a quitanda compra de volta a comida dela: 30% do preço do nível 3 ao 6, 70% do 7 (23/11/2026). A iguaria é épica
-    coins = state_of(con, pid)["coins"]
     assert pet.ITEMS["iguaria"]["rarity"] == "epica"
-    assert state_of(con, pid)["coins"] == coins - 1_250
+    assert petshop.food_prices()["bolo"] == 3_000
     patch_state(con, pid, coins=1_000_000, items={"iguaria": 2, "biscoito": 1, "pimenta_dragao": 12, "remedio": 1})
     quit = next(x for x in pet.market(con, boss.id, now=T0 + 51)["stalls"] if x["key"] == "quitanda")
     assert quit["sell_rate"] == .3 and {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 7_500, "biscoito": 4, "pimenta_dragao": 375}
     pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51)
-    assert petshop.food_prices()["bolo"] == 3_000
     assert state_of(con, pid)["coins"] == 1_007_500 and state_of(con, pid)["items"]["iguaria"] == 1
     with pytest.raises(ValueError, match="não compra"):
         pet.act(con, boss.id, "vender", "remedio", now=T0 + 51)

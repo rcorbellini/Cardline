@@ -3784,6 +3784,9 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "elixir": {"week": petshop.elixir_open(con, user_id, now), "price": petshop.ELIXIR_PRICE, "level": petshop.ELIXIR_LEVEL,
                        "have": petgear.mats(con, user_id).get(petshop.ELIXIR, 0)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
+                           "order_price": petshop.order_price(item_level),
+                           "order_odds": [{"label": petgear.RARITIES[k]["label"], "percent": round(v, 1)} for k, v in petshop.odds(smith_lv).items()],
+                           "sets": [{"key": k, "label": f"Conjunto {s['label']}"} for k, s in petgear.SETS.items()],
                            "gamble_price": petshop.gamble_price(item_level), "gamble": petshop.GAMBLE,
                            "stone": today.get("stone") != datetime.fromtimestamp(now).strftime("%G-%V"), "stone_price": petshop.STONE_PRICE,
                            "kinds": [{"key": k, "label": g["label"]} for k, g in petgear.KINDS.items()],
@@ -3805,9 +3808,6 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     petdefense.leave(con, row, state, now)
     state.pop("called", None)  # quem foi chamado para o chefão e sai por conta dele está onde decidiu: ninguém o puxa de volta
     state["place"], state["stay"] = dest, {"at": now, "finds": 0}
-                           "order_price": petshop.order_price(item_level),
-                           "order_odds": [{"label": petgear.RARITIES[k]["label"], "percent": round(v, 1)} for k, v in petshop.odds(smith_lv).items()],
-                           "sets": [{"key": k, "label": f"Conjunto {s['label']}"} for k, s in petgear.SETS.items()],
     petdefense.arrive(con, row["user_id"], dest, now)
     _stim(state, "novidade", .6, now)
 
@@ -3947,6 +3947,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
+            if action == "encomenda":
+                out["order_item"] = petgear.describe(got, _element(row, state))
             if got["rarity"] == "lendario":
                 _event(con, row, "gear", f"A aposta no ferreiro deu um lendário: {petgear.name(got)}!", now)
     elif action == "comprar":
@@ -3975,8 +3977,6 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             if meds["n"] >= MED_DAY:
                 raise Limit(f"O boticário só vende {MED_DAY} remédios por dia (o remédio, o forte e o tônico juntos). Amanhã tem mais.")
             cost = (extra.get(arg) or spec["price"]) * 2 ** meds["n"]
-            if action == "encomenda":
-                out["order_item"] = petgear.describe(got, _element(row, state))
         if state["coins"] < cost:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
         if arg in MEDS:
