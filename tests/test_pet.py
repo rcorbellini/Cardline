@@ -386,22 +386,31 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     have = petgear.mats(con, boss.id)["cristal"]
     with pytest.raises(LookupError):
         petlegacy.fuse(con, boss.id, old, 999_999, "Ninguém", now=T0 + 7)
+    with con:
+        petgear.give(con, boss.id, "frag:reigosma", 20)
+        petgear.give(con, boss.id, "frag:rainha", 10)
+    assert petlegacy.view(con, boss.id)["fragments"] == 30
     res = petlegacy.fuse(con, boss.id, old, heir, "Fusão", now=T0 + 7)
-    assert res["cost"] == 2 * (4 + 1) and petgear.mats(con, boss.id)["cristal"] == have - 10 and res["plus"] == 1
+    mats = petgear.mats(con, boss.id)
+    assert res["cost"] == 5 * (4 + 1) and mats["cristal"] == have and res["plus"] == 1
+    assert mats["frag:reigosma"] == 0 and mats["frag:rainha"] == 5
     child = state_of(con, res["pet"])
     assert child["talents"].count("firme") == 2 and child["plus"] == 1 and child["rarity"] in ("epico", "lendario")
+    info = pet.MON_RARITIES[child["rarity"]]
+    parents = [state_of(con, old), state_of(con, heir)]
+    assert all(child["stats"][k] >= round(petlegacy.FUSE_BASE * info["boost"] + petlegacy.FUSE_STATS * sum(p["stats"][k] for p in parents)) for k in pet.STATS)
     assert all(state_of(con, p).get("fused_into") == res["pet"] for p in (old, heir))
     assert {x["id"] for x in petlegacy.view(con, boss.id)["pool"]}.isdisjoint({old, heir})  # não entram de novo
     with pytest.raises(LookupError):
         petlegacy.fuse(con, boss.id, old, heir, "De novo", now=T0 + 8)
-    # sem cristais, a fusão diz o que falta (o filho, que nasceu no rancho, e mais um, no salão)
+    # sem fragmentos, a fusão diz o que falta (o filho, que nasceu no rancho, e mais um, no salão)
     pet.retire(con, boss.id, now=T0 + 9)
     pet.hatch(con, boss.id, None, "Ovo", now=T0 + 10)
     pet.retire(con, boss.id, now=T0 + 20)
     with con:
-        con.execute("UPDATE pet_mats SET n = 0 WHERE user_id = ? AND key = 'cristal'", (boss.id,))
+        con.execute("UPDATE pet_mats SET n = 0 WHERE user_id = ? AND key LIKE 'frag:%'", (boss.id,))
     others = [x["id"] for x in petlegacy.view(con, boss.id)["pool"]]
-    with pytest.raises(ValueError, match="cristais de memória"):
+    with pytest.raises(ValueError, match="fragmentos de chefões"):
         petlegacy.fuse(con, boss.id, others[0], others[1], "Pobre", now=T0 + 21)
 
 

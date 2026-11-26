@@ -4,7 +4,7 @@ como os Stones of Jordan do Diablo 2). A análise está em `docs/bichinho-longo-
 
 - **O cristal de memória** (`pet_mats`, chave `cristal`): o bichinho que vai para o salão (de velhice, de doença ou
   aposentado) deixa cristais pela raridade e pelo quanto viveu (`crystals_of`). Quem sai da reserva deixa do raro para
-  cima e o que o nível somou (`leaves`). A fonte é lenta e não se farma: o bichinho vive semanas. O cristal é gasto na fusão, em trocar o
+  cima e o que o nível somou (`leaves`). A fonte é lenta e não se farma: o bichinho vive semanas. O cristal é gasto em trocar o
   efeito único de um item e vai de presente para os amigos (um por dia, como a comida).
 - **A linhagem**: quem chega a adulto deixa 1 ponto; veterano, 2; e o nível 100, mais 1 (`lineage_of`). Os pontos são
   da conta e dão 1% nas forças de cada bichinho que nasce depois (até `LINEAGE_MAX`), e a herança das forças do último
@@ -13,7 +13,7 @@ como os Stones of Jordan do Diablo 2). A análise está em `docs/bichinho-longo-
   (`catchup_of`, aplicado em `pet._grow`).
 - **A fusão** (como a síntese do Dragon Quest Monsters): dois bichinhos do salão (ou da reserva) viram um ovo. O filho
   herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um); cada "+" dá 3%
-  nas forças e mais chance de a raridade subir. Os dois somem (viram o filho), e a fusão gasta cristais.
+  nas forças e mais chance de a raridade subir. Os dois somem (viram o filho), e a fusão gasta fragmentos de chefões.
 """
 
 from __future__ import annotations
@@ -36,8 +36,9 @@ CATCHUP = .7  # o dobro de experiência até 70% do nível do último que se foi
 CATCHUP_FULL = .85  # e até 85%, se ele cumpriu todos os marcos da vida (19/11/2026, a despedida como estratégia)
 MEMORY = 3  # quantos talentos do último que se foi o próximo pode escolher para nascer sabendo (a lembrança)
 PLUS_K = .03  # cada "+" da fusão: 3% nas forças
-FUSE_K = 2  # os cristais da fusão: tantos por estrela dos dois
+FUSE_K = 5  # fragmentos de chefões por estrela dos dois
 FUSE_UP, FUSE_UP_PLUS = .10, .05  # a chance de a raridade subir na fusão, mais tanto por "+"
+FUSE_BASE = 11  # mínimo sorteado para cada força; o ovo novo começa em 6
 FUSE_STATS = .15  # o filho começa com 15% das forças de cada um
 EFFECT_COST = 3  # os cristais para trocar o efeito único de um item
 ORDER = tuple(CRYSTAL)
@@ -173,7 +174,7 @@ def _top_talent(state: dict) -> tuple[str, int] | None:
 
 def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str, now: float | None = None) -> dict:
     """Funde dois bichinhos do salão (ou da reserva) num ovo: o filho nasce no rancho (ou na reserva, se já houver um
-    bichinho), e os dois viram ele. Gasta cristais."""
+    bichinho), e os dois viram ele. Gasta fragmentos de chefões."""
     now = pet._ts(now)
     name = pet._name(name)
     if a_id == b_id:
@@ -192,10 +193,11 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     stashed -= sum(1 for r in (ra, rb) if r["stash"] is not None)  # os da reserva que entram saem dela
     if living and stashed >= pet.RESERVE:
         raise ValueError(f"A reserva está cheia ({pet.RESERVE}). Solte um monstrinho para fundir.")
-    if not petgear.take(con, user_id, "cristal", cost, "fusao"):
-        have = petgear.mats(con, user_id).get("cristal", 0)
-        raise ValueError(f"A fusão de {ra['name']} e {rb['name']} pede {cost} cristais de memória (você tem {have}). "
-                         "Os cristais vêm dos bichinhos que vão para o salão.")
+    fragments = {k: n for k, n in petgear.mats(con, user_id).items() if k.startswith("frag:") and n > 0}
+    have = sum(fragments.values())
+    if have < cost:
+        raise ValueError(f"A fusão de {ra['name']} e {rb['name']} pede {cost} fragmentos de chefões (você tem {have}). "
+                         "Enfrente chefões para conseguir mais.")
     seed = zlib.crc32(f"fusao:{ra['seed']}:{rb['seed']}".encode())
     rng = random.Random(seed)
     elder, other = (ra, rb) if sa.get("xp", 0) >= sb.get("xp", 0) else (rb, ra)
@@ -206,7 +208,7 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     if up:
         rarity = ORDER[ORDER.index(rarity) + 1]
     info = pet.MON_RARITIES[rarity]
-    stats = {k: round((6 + rng.randrange(17)) * info["boost"] + FUSE_STATS * (sa["stats"].get(k, 0) + sb["stats"].get(k, 0))) for k in pet.STATS}
+    stats = {k: round((FUSE_BASE + rng.randrange(23 - FUSE_BASE)) * info["boost"] + FUSE_STATS * (sa["stats"].get(k, 0) + sb["stats"].get(k, 0))) for k in pet.STATS}
     state = pet._fresh(stats, now, seed, {}, petart.body_of(seed, element))
     state.update(rarity=rarity, shiny=bool(sa.get("shiny") or sb.get("shiny")) and rng.random() < .5, cards=[], plus=plus,
                  quirks=pet.roll_quirks(rng), origin=pet.origin_hues(con, []), origin_v=pet.ORIGIN_V, parents=[ra["id"], rb["id"]])
@@ -216,6 +218,15 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     state["talents"] = [key for key, n in talents for _ in range(n)]
     birth(con, user_id, state)
     with con:
+        # Usa primeiro o maior saldo, preservando os saldos menores para as relíquias.
+        remaining = cost
+        for key, n in sorted(fragments.items(), key=lambda item: (-item[1], item[0])):
+            spend = min(n, remaining)
+            if spend and not petgear.take(con, user_id, key, spend, "fusao"):
+                raise ValueError("Os fragmentos mudaram. Abra a fusão novamente.")
+            remaining -= spend
+            if not remaining:
+                break
         state["coins"], state["items"] = 0, {}  # o bolso é da conta: o filho recebe o dela, se for o ativo
         if not living:
             pet.purse_take(con, user_id, state)
@@ -253,5 +264,5 @@ def view(con: sqlite3.Connection, user_id: int) -> dict:
     points = lineage(con, user_id)
     return {"crystals": petgear.mats(con, user_id).get("cristal", 0), "lineage": points, "lineage_max": LINEAGE_MAX,
             "lineage_k": LINEAGE_K, "heir": heir_share(points), "record": record(con, user_id), "catchup": catchup_of(con, user_id),
-            "fuse_k": FUSE_K, "effect_cost": EFFECT_COST, "pool": pool,
+            "fuse_k": FUSE_K, "fuse_up": FUSE_UP, "fuse_up_plus": FUSE_UP_PLUS, "fragments": sum(n for k, n in petgear.mats(con, user_id).items() if k.startswith("frag:") and n > 0), "effect_cost": EFFECT_COST, "pool": pool,
             "crystal_table": CRYSTAL}

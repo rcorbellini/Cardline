@@ -2543,10 +2543,10 @@ RESOURCES = (  # a mochila (17/11/2026): o que a conta e o bichinho guardam, de 
     ("pedra", "Pedra de proteção", "O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (uma a cada 3 dias cheios).",
      "Segurar o item na forja do +10 em diante e refazer os talentos."),
     ("cristal", "Cristal de memória", "Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião).",
-     "A fusão, trocar o efeito de um item, o cubo e o presente aos amigos."),
+     "Trocar o efeito de um item, o cubo e o presente aos amigos."),
     ("nectar", "Néctar dourado", "A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga (um a cada 10 dias cheios).",
      "Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho)."),
-    ("frag", "Fragmentos de relíquia", "O chefão de evento e o covil, de cada chefão.", "Subir as estrelas da relíquia do mesmo chefão."),
+    ("frag", "Fragmentos de relíquia", "O chefão de evento e o covil, de cada chefão.", "Subir as estrelas da relíquia do mesmo chefão e fundir bichinhos."),
     ("capsulas", "Cápsulas", "Os chefões e as expedições de longe.", "Uma volta grátis na máquina do rancho."),
 )
 

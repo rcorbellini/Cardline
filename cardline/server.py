@@ -1570,7 +1570,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/pet/fuse", status_code=201)
     def pet_fuse(body: PetFuse):
-        """A fusão: dois do salão (ou da reserva) viram um ovo, por cristais de memória."""
+        """A fusão: dois do salão (ou da reserva) viram um ovo, por fragmentos de chefões."""
         c = con()
         res = pet_call(petlegacy.fuse, c, me(), body.a, body.b, body.name)
         return pet_mod.view(c, me(), viewer().user) | {"result": res}
