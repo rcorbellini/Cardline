@@ -2115,12 +2115,17 @@ aqui fica a história de cada tela.
   bichinho no verde de visor (`--lcd-bg`), aumentado um número inteiro de vezes com `image-rendering: pixelated` (nunca
   borrado), com o nome embaixo; no computador (720 px ou mais), ao lado do hexágono das forças (`.petsheethead`). A
   escala vem do app.js em variáveis (`--z1`, `--z2`, `--z3`), porque o CSS não arredonda para baixo em todo navegador.
-- **A ficha** (`.petsheet`) é uma lista de definições: a fase, a forma, a criação, a idade, o elemento (com o que ele
-  muda e contra quem é forte e fraco) e as afinidades. Embaixo de cada valor, uma linha diz de onde ele vem ("pelo que
-  mais treinou"): o jogo tem muitas regras, e a ficha é onde elas se explicam, sem um manual à parte.
+- **A ficha** (`.petsheet`) é uma lista de definições: fase, forma, criação, idade, elemento, vantagens e afinidades.
+  Os ganhos de experiência e raridade e a origem dos elementos ficam em **Como evolui**.
 - **O treino:** uma linha por força, com o nome do mini jogo, a prática e o botão. A chave "Sozinho" treina sem o
   jogo: é a alternativa para quem não pode ou não quer jogar (tempo de reação, toque fino), e a escolha fica guardada.
   Depois do treino, a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca**.
+- **Os painéis compactos** usam o cabeçalho de grupo do Cardline. O atalho do baú fica no cabeçalho de Equipamento, os
+  testes de Ataque e Defesa ficam no cartão do treinador e os Recursos usam `.slist.listrows` com ícone, nome e saldo
+  à direita. Toque num recurso para ler a origem e o uso. A Feira agrupa Comprar e Vender com `kvHead()` e mostra
+  preços com o ícone da moeda e o valor. A máquina do rancho usa o mesmo padrão e guarda as chances em **Como funciona**.
+  Na Turma e na reserva, as ações ficam alinhadas à direita também no celular. Os ícones têm nome acessível, e a
+  ação Despedir fica por extenso.
 - **O mini jogo é um diálogo** (`.petgame`): o nome, como se joga numa frase, a tela (`.petlcd`, o verde de visor:
   `--lcd-bg`, `--lcd-ink`), uma linha de estado (`role="status"`) e **Começar**. Nada começa sozinho. Cada jogo dura
   poucos segundos, joga-se com um toque (ou dois lados) e também pelo teclado (espaço, setas, 1 a 4). A tela tem

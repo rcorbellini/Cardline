@@ -2256,8 +2256,10 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petpullico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 700; }
 .petrevealcv { width: 192px; height: 144px; image-rendering: pixelated; }
 @media (min-width: 440px) { .petrevealcv { width: 256px; height: 192px; } }
-.petreserve .rowacts { flex-wrap: wrap; justify-content: flex-end; }
+.petreserve .rowacts { gap: 4px 6px; }
+.petbichos .slist.listrows { margin-bottom: 0; }
 .petreserve .rinfo > small > span { white-space: normal; }  /* o ofício é uma frase longa: quebra (o `nowrap` do .rinfo a estendia para fora) */
+.petranch .rtitle b, .petreserve .rtitle b { white-space: normal; overflow-wrap: anywhere; }
 /* o painel Bichinhos do rancho (sugestão #10, 23/11/2026): o que cada um deixa ao se despedir, de relance, com o cristal */
 .petleaves { display: inline-flex; align-items: center; gap: 5px; }
 .petleaves .petico { width: 10px; flex: none; }
@@ -2267,6 +2269,17 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petbichos .petmarksbtn { display: inline-flex; align-items: center; gap: 4px; }
 .petmarksbtn .petico { width: 10px; flex: none; }
 .petbichos .petrowlinks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.petrename { display: inline-flex; align-items: center; }
+.petrename svg { width: 14px; height: 14px; }
+.btn.small.peticonbtn { width: 34px; padding-inline: 0; }
+.peticonbtn .petico, .petspar .petico { width: 15px; height: 15px; }
+.petcoinamount { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.petcoinamount .petico { width: 13px; height: 13px; flex: none; }
+.petshoptitle .petcoinamount { margin-left: 8px; font-size: 13px; color: var(--muted); vertical-align: middle; }
+.petresources > li > details { width: 100%; min-width: 0; }
+.petresources details.petmore summary { display: grid; grid-template-columns: 8px 16px minmax(0, 1fr) auto; width: auto; gap: 8px; padding: 9px 16px; margin: 0; color: var(--text); }
+.petresources summary .petico { width: 14px; height: 14px; }
+.petresources details .kvnote { margin: 0; padding: 0 16px 10px 48px; }
 .petmarklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
 .petmarklist li { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .petmarklist li:last-child { border-bottom: 0; }
@@ -2638,7 +2651,7 @@ a.petround { text-decoration: none; }
 .petstall:focus-visible { outline: none; }
 .petstall:focus-visible > b { outline: 2px solid #fff; outline-offset: 2px; }
 .petstallseg { display: flex; width: 100%; margin: 4px 0 12px; }
-.petstallseg button { flex: 1; min-width: 0; padding-inline: 6px; }
+.petstallseg button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; font-size: 13px; }
 .petstallhead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .petstallhead .petoptname { flex: 1; min-width: 0; }
 .petstallimg { width: 112px; height: 100px; flex: none; image-rendering: pixelated; border-radius: 12px; background: #cdb68a; }  /* a barraca em 2 vezes (56×50), no nível dela */
@@ -2680,7 +2693,7 @@ a.petround { text-decoration: none; }
 .petslotinfo { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
 .petslotinfo .petoptname { flex: 1; min-width: 0; }
 .petmachine { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }
-.petmachine .petoptname { flex: 1; min-width: 0; }
+.petmachineacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .petstored li { display: flex; align-items: center; gap: 10px; }
 .petstored .petoptname { flex: 1; min-width: 0; }
 
@@ -2733,7 +2746,6 @@ a.petround { text-decoration: none; }
 /* o equipamento: o ícone de 12×12 em 4 vezes, no quadradinho da miniatura */
 .petgearimg { flex: none; }
 .petgearrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.petgearacts { margin: 12px 0 0; }
 .petshoplist.petchestlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }  /* dois seletores: .petshoplist li vem depois */
 .petchestitem { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .petchestitem[aria-expanded="true"] .petoptname b { text-decoration: underline; text-underline-offset: 3px; }
@@ -2892,17 +2904,18 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 @media (max-width: 560px) {
   .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
-  /* no rancho, os dois botões descem para baixo do nome: ao lado, espremiam o texto */
-  .petranch > li, .petreserve > li { flex-wrap: wrap; }
-  .petranch > li > .runrow, .petreserve > li > .runrow { flex-basis: 100%; }
-  .petranch .rowacts, .petreserve .rowacts { margin: -2px 16px 12px 74px; }
-  /* o ativo do painel Bichinhos não quebra a linha: o Despedir fica à direita, longe do Mudar o nome (embaixo do nome) */
-  .petwho > li { flex-wrap: nowrap; }
-  .petwho > li > .runrow { flex-basis: auto; }
-  .petwho .rowacts { margin: 0 14px 0 0; }
+  .petranch > li > .petrow, .petreserve > li > .petrow { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding-right: 4px; }
+  .petranch .petrow > .petmini, .petreserve .petrow > .petmini { width: 24px; height: 24px; border-radius: 6px; }
+  .petranch .rowacts, .petreserve .rowacts { margin: 0 10px 0 4px; gap: 4px 6px; }
+  .petreserve .rowacts { flex-direction: column; align-items: flex-end; }
+  .petreserve .rowacts .btn.small:not(.peticonbtn) { padding-inline: 7px; }
+  .petslots { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .petslot.empty, .petslot.locked { min-height: 68px; }
+  .petmachine > .petdecorimg { width: 32px; height: 32px; }
   .petsheet > div { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
 }
 @media (max-width: 359px) {
+  .petstallseg button { font-size: 12px; }
   .petroundico { width: 44px; height: 44px; }
   .petround small { font-size: 11px; }
   .petoptside { max-width: 36%; }

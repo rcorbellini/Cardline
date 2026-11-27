@@ -1159,6 +1159,9 @@ const petIcon = (name, rows = PET_ICONS[name]) => {  // o ícone como SVG, na co
   const rects = rows.map((row, y) => [...row.matchAll(/#+/g)].map(m => `<rect x="${m.index}" y="${y}" width="${m[0].length}" height="1"/>`).join('')).join('');
   return `<svg class="petico" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">${rects}</svg>`;
 };
+const petIconButton = (icon, label, attrs) => `<button type="button" class="btn ghost small peticonbtn" ${attrs}
+  aria-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
+const petCoinAmount = n => `<span class="petcoinamount num" role="img" aria-label="${plural(n, 'moeda', 'moedas')}">${petIcon('moeda')}${nint(n)}</span>`;
 const petInk = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-ink').trim() || '#2b3424';
 const petLcd = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-bg').trim() || '#cdd6b4';
 const PET_IDX = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [(i + 1).toString(36), i]));  // '1' é a primeira cor, 'a' a décima
@@ -1441,9 +1444,12 @@ function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura 
 }
 function petResourcesHtml(p) {  // a mochila: o que a conta e o bichinho guardam, de onde vem e para que serve
   if (!p.resources) return '';
+  const icons = { moedas: 'moeda', capsulas: 'presente', nectar: 'curandeiro' };
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Recursos</h3></div>
-    <ul class="petshoplist">${p.resources.map(r => `<li><span class="petoptname"><b>${esc(r.label)}</b><small>Vem de: ${esc(r.from)}</small><small>Serve para: ${esc(r.use)}</small></span>
-      <span class="num">${nbig(r.n)}</span></li>`).join('')}</ul></section>`;
+    <ul class="slist listrows petresources">${p.resources.map(r => `<li><details class="petmore">
+      <summary>${petIcon(icons[r.key] || r.key, PET_ICONS[icons[r.key] || r.key] || PET_ICONS.item)}
+        <span>${esc(r.label)}</span><b class="num">${nbig(r.n)}</b></summary>
+      <p class="kvnote"><b>Origem.</b> ${esc(r.from)}<br><b>Uso.</b> ${esc(r.use)}</p></details></li>`).join('')}</ul></section>`;
 }
 function petUniqueHtml(u) {  // o único: o nome, a história, o efeito de sempre, o de cada contexto e a ressonância
   return `<span class="petuniq"><small class="uniqname">✦ ${esc(u.label)} · ${esc(PET_BUILDS[u.build] || u.build)}</small>
@@ -10606,7 +10612,7 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
     ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : [])];
   return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}</span>
     <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
-    ${mine ? `<button type="button" class="btn ghost small" data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}>Treinar</button>` : ''}</li>`).join('')}</ul>`;
+    ${mine ? petIconButton(petIcon('treino'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}</ul>`;
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
 const petGearEffect = g => (g.unique ? petUniqueHtml(g.unique) : g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '')
@@ -10623,7 +10629,8 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
       <span class="rowacts">${x.on ? '<small class="petworn">vestido</small>' : `<button type="button" class="btn ghost small" data-pet-loaduse="${i}">Vestir</button>`}
       <button type="button" class="linkbtn danger" data-pet-loaddel="${i}" data-name="${esc(x.name)}">Apagar</button></span></li>`).join('')}</ul>`
       : `<p class="kvnote">Salve o que ${esc(p.name)} veste agora (até ${nint(p.loadouts_max)}) para trocar tudo de uma vez: um de tanque para segurar, um de golpe para a arena. Trocar de item é de graça; trocar de talento custa caro.</p>`}`;
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item no baú', 'itens no baú')}</span></div>
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item', 'itens')}</span>
+    <button type="button" class="btn ghost small" data-pet-chest>Abrir baú</button></div>
     <div class="petgearslots" role="group" aria-label="Os sete lugares do equipamento (o sétimo é a relíquia)">${cells}</div>
     <p class="kvnote petcommon">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
     ${(L.sets || []).length ? `${kvHead('Conjuntos')}<ul class="petshoplist petsets">${L.sets.map(c => `<li><span class="petoptname"><b>${esc(c.label)} <span class="num">${c.n}/6</span></b>
@@ -10631,7 +10638,6 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname">${g.unique ? petUniqueHtml(g.unique) : `<b>${esc(g.effect.label)}</b>
       <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small>`}</span></li>`).join('')}</ul>` : ''}
     ${loads}
-    <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. Cada item amplia o treino: soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%, lendário 60%; as outras forças sorteadas, a metade), e o refino soma um pouco. O nível do item vale na defesa: o item mais forte multiplica o golpe, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O cubo junta três do mesmo tipo e raridade, mais cristais de memória, e o primeiro sobe de raridade. A defesa e o covil de um lugar com elemento puxam o tipo da força dele: o Vulcão, as luvas; a Praia, os óculos. O baú fica quando o bichinho se vai.</p></details></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
@@ -10938,25 +10944,25 @@ function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e o
 function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu; `part` é a sub-aba
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
-    ['Fase', `${esc(p.stage_label)} · nível ${nint(p.level?.n || 1)} · ${nint(p.xp)} XP${p.next ? ` <small>vira ${esc(p.next.label)} no nível ${nint(p.next.level)}</small>` : ''}${p.level ? `
-      <small>A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
-        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</small>` : ''}`],
+    ['Fase', `${esc(p.stage_label)} · nível ${nint(p.level?.n || 1)} · ${nint(p.xp)} XP${p.next ? ` <small>vira ${esc(p.next.label)} no nível ${nint(p.next.level)}</small>` : ''}`],
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
     ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
     ...(p.rare_form ? [['Forma rara', `${esc(p.rare_form.label)} <small>${esc(p.rare_form.text)}</small>`]] : []),
-    ...(p.rarity_info ? [['Raridade', `${esc(p.rarity_label)} ${PET_STARS(p.stars)} <small>${p.rarity_info.talent
-      ? `+${nint(p.rarity_info.talent)} de talento em cada força (o treino rende mais), +${nint(p.rarity_info.level)} em todas as forças a cada nível (o comum ganha +1) e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.`
-      : 'Cada nível dá +1 em todas as forças; os mais raros ganham mais a cada nível e treinam melhor.'}</small>`]] : []),
+    ...(p.rarity_info ? [['Raridade', `${esc(p.rarity_label)} ${PET_STARS(p.stars)}`]] : []),
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
     ...(!d.mine && p.gear ? [['Usa', esc(p.gear)]] : []),
-    ['Elemento', `${esc(petElement(p))} <small>${esc(e.text)}</small>${e.strong.length ? ` <small>Forte contra ${esc(petAnd(e.strong))}; fraco contra ${esc(petAnd(e.weak))}.</small>` : ''}`],
+    ['Elemento', `${esc(petElement(p))}${e.strong.length ? ` <small>Forte contra ${esc(petAnd(e.strong))} · fraco contra ${esc(petAnd(e.weak))}</small>` : ''}`],
     ...(p.affinity.length ? [['Afinidade', p.affinity.map(a => `${esc(a.label)} <span class="num">${nint(a.value)}</span>`).join(' · ')]] : []),
     ...(p.wins + p.losses ? [['Lutas', `${plural(p.wins, 'vitória', 'vitórias')} e ${plural(p.losses, 'derrota', 'derrotas')}`]] : []),
   ];
   const sheet = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
       <div class="petsheethead">${petPortraitHtml(p)}${petRadarHtml(p)}</div>
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <p class="kvnote">O primeiro elemento é a natureza dele: vem das cartas de que nasceu e não muda (o poder, a força que ele puxa, as formas raras). O segundo vem da afinidade, com o que ele come, as cartas das pipelines e o rancho: dá a cor e o tempero do poder. A forma muda a cada fase.</p></section>`;
+      <details class="petmore pethow"><summary>Como evolui</summary>
+      ${p.level ? `<p class="kvnote">A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
+        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</p>` : ''}
+      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
+      <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
@@ -10977,14 +10983,18 @@ function petTrainHtml(p) {
       : 'Com amigos acordados aqui, o treino rende mais.'}${p.stay?.drills != null ? ` Parado aqui, ele repete sozinho o treino de ${esc(p.stay.stat.toLowerCase())} a cada ${nint(p.stay.every)} horas (${nint(p.stay.drills)} de ${nint(p.stay.max)} nesta visita).` : ''}</p>`
     : `<p class="kvnote petcommon">O treino é no ${esc(camp.label)}: tocar em Treinar leva ${esc(p.name)} até lá, sem gastar energia${PET_OF[p.scene.place] ? `, e a defesa ${esc(PET_OF[p.scene.place])} para enquanto ele estiver fora` : ''}.</p>`;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Treino</h3><span class="kindchip">${esc(p.stage_label)} · ${nint(p.xp)} XP</span></div>
-    ${where}
     <div class="seg pettrainmode" role="group" aria-label="Como treinar"><button type="button" data-pet-solo="0" aria-pressed="false">Mini jogo</button><button type="button" data-pet-solo="1" aria-pressed="false">Sozinho</button></div>
     ${judge}${petStatsHtml(p, true)}
-    <p class="kvnote">${PET.solo ? 'Sozinho ele treina sem você jogar, e rende menos.' : 'Cada força tem o mini jogo dela. A nota decide o quanto a força sobe, e completar deixa o próximo mais fácil.'}
-      Ele pode teimar: o elogio depois de obedecer e a bronca depois de teimar ensinam.</p>
-    ${petBuildHtml(p)}
-    ${kvHead('Com o treinador')}<p class="kvnote">Uma rodada de 30 s com o Professor Apito, o treinador do campo, para ver a build em números. No ataque, ele segura o saco: o dano por segundo, os críticos, o golpe e o arcano. Na defesa, ele joga as bolas: o que ${esc(p.name)} leva, esquiva e segura. Não gasta energia nem rende nada.</p>
-    <div class="petspar"><button type="button" class="btn ghost" data-pet-spar="ataque"${p.asleep ? ' disabled' : ''}>Validar ataque</button><button type="button" class="btn ghost" data-pet-spar="defesa"${p.asleep ? ' disabled' : ''}>Validar defesa</button></div></section>${petBrainHtml(p)}`;
+    ${!camp?.here ? where : ''}
+    <details class="petmore pethow"><summary>Como funciona o treino</summary>
+      ${camp?.here ? where : ''}
+      <p class="kvnote">Treinar sozinho dispensa o mini jogo e rende menos. No mini jogo, a nota define o ganho e completar facilita o próximo.
+      O elogio depois de obedecer e a bronca depois de teimar ensinam.</p></details></section>
+    <section class="panel tradegroup petpane"><div class="blockhead"><h3>Com o treinador</h3></div>
+      ${petBuildHtml(p)}
+      <div class="petspar"><button type="button" class="btn ghost small" data-pet-spar="ataque"${p.asleep ? ' disabled' : ''}>${petIcon('desafiar')} Ataque</button>
+      <button type="button" class="btn ghost small" data-pet-spar="defesa"${p.asleep ? ' disabled' : ''}>${petIcon('imune')} Defesa</button></div>
+      <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">São 30 s com o Professor Apito. No ataque, você mede dano por segundo, críticos, golpe e arcano. Na defesa, mede o dano recebido, as esquivas e os bloqueios. Sem custo nem recompensa.</p></details></section>${petBrainHtml(p)}`;
 }
 function petMindHtml(p) {  // o humor da hora em jogo: o que a rede está dando na defesa
   const m = p.mind;
@@ -11946,7 +11956,13 @@ const petLeftWhy = (n, marks, goals) => !n ? '' : !marks ? ` (pela raridade e pe
   : `: ${nint(n - marks)} pela raridade e pelo nível, ${nint(marks)} pelos ${plural(goals, 'marco', 'marcos')} da vida`;
 // os marcos da vida de cada um (o dono, 23/11/2026: "mostrar os marcos de vida deles aí na lista, como tá cada um"): o
 // número na linha, e o toque abre a lista com o caminho dos que faltam
-const petMarksBtn = (life, id) => life?.length ? `<button type="button" class="linkbtn petmarksbtn" data-pet-marks="${id}">${petIcon(null, PET_ICONS.alvo)}marcos ${nint(life.filter(m => m.done).length)}/${nint(life.length)}${(n => n ? ` · ${plural(n, 'cristal', 'cristais')}` : '')(life.filter(m => m.done).length * (S.pet?.pet?.goals?.life_crystals || 2))}</button>` : '';
+const petMarksBtn = (life, id) => {
+  if (!life?.length) return '';
+  const done = life.filter(m => m.done).length, progress = `${nint(done)}/${nint(life.length)}`;
+  const crystals = done * (S.pet?.pet?.goals?.life_crystals || 2);
+  const label = `Marcos da vida, ${progress}${crystals ? ` · ${plural(crystals, 'cristal', 'cristais')}` : ''}`;
+  return `<button type="button" class="linkbtn petmarksbtn" data-pet-marks="${id}" aria-label="${esc(label)}" title="${esc(label)}">${petIcon('alvo')}${progress}${crystals ? ` ${petIcon('cristal')}${nint(crystals)}` : ''}</button>`;
+};
 function petMarks(id) {  // o diálogo dos marcos de um bichinho do painel (o ativo ou um da reserva)
   const p = S.pet?.pet, x = id === 'ativo' ? { name: p?.name, life: p?.goals?.life } : (S.pet?.reserve || []).find(r => String(r.id) === id);
   if (!x?.life) return;
@@ -11965,12 +11981,12 @@ const petAway = x => x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${
 function petBichosHtml(d, { derive = true } = {}) {
   const p = d.pet, R = p?.residents, reserve = d.reserve || [], pulls = d.pulls || [], L = d.legacy;
   const byId = new Map(reserve.map(r => [r.id, r])), free = new Set(R && R.list.length < R.room ? R.free.map(x => x.id) : []);
-  const row = (x, body, acts) => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo">${body}</span></span><span class="rowacts">${acts}</span></li>`;
+  const row = (x, body, acts) => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo">${body}</span></span>${acts ? `<span class="rowacts">${acts}</span>` : ''}</li>`;
   const title = x => `<span class="rtitle"><b>${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}</b>${x.stars ? petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`) : ''}</span>`;
   // o ativo: o Mudar o nome embaixo do nome, o Despedir no fim da linha (a ação mais cara do jogo, separada)
   const active = p ? `${kvHead('Ativo')}<ul class="slist listrows petreserve petwho">${row(p, `${title(p)}
       <small>${petSpans([`nível ${nint(p.level?.n || 1)}`, p.stage_label, petElement(p)])}</small>
-      <small class="petrowlinks"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button>${petMarksBtn(p.goals?.life, 'ativo')}</small>`,
+      <small class="petrowlinks"><button type="button" class="linkbtn petrename" data-pet-rename aria-label="Mudar o nome" title="Mudar o nome">${PENCIL}</button>${petMarksBtn(p.goals?.life, 'ativo')}</small>`,
     '<button type="button" class="linkbtn danger" data-pet-retire>Despedir</button>')}</ul>` : '';
   // quem trabalha: os moradores (com o ativo, a lista do servidor; sem ele, os da reserva que têm ofício)
   const workers = R ? R.list.map(x => ({ ...byId.get(x.id), ...x })) : reserve.filter(r => r.job);
@@ -11978,8 +11994,8 @@ function petBichosHtml(d, { derive = true } = {}) {
       ${petAway(x) || `<small>${petSpans([x.job === true ? 'morador' : x.job || 'morador'])}</small>`}
       <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [petLeft(x.leaves)])])}</small>
       ${x.life ? `<small>${petMarksBtn(x.life, x.id)}</small>` : ''}`,
-    x.trip ? `<button type="button" class="btn ghost small" data-pet-tripopen="${esc(x.trip.to)}">Ver a viagem</button>`
-      : x.arena ? '<button type="button" class="btn ghost small" data-pet-arenaopen>Ver a arena</button>'  // o "Trazer de volta" fica no cartão da Arena
+    x.trip ? petIconButton(petIcon('trouxa'), 'Ver a viagem', `data-pet-tripopen="${esc(x.trip.to)}"`)
+      : x.arena ? petIconButton(petIcon('desafiar'), 'Ver a arena', 'data-pet-arenaopen')  // o "Trazer de volta" fica no cartão da Arena
       : x.away ? '' : `${R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}${x.leaves != null ? petBye(x) : ''}`)).join('');
   // quem descansa na reserva: trazer (vira o ativo), pôr para morar ou despedir; com muitos, os de baixo dobram
   const resting = reserve.filter(r => !r.job), FEW = 4;
@@ -11987,7 +12003,7 @@ function petBichosHtml(d, { derive = true } = {}) {
       <small>${petSpans([`nível ${nint(r.level || 1)}`, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
       <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>
       <small>${petMarksBtn(r.life, r.id)}</small>`,
-    r.away ? '' : `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Pôr para morar</button>` : ''}${petBye(r)}`));
+    r.away ? '' : `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Morar</button>` : ''}${petBye(r)}`));
   const full = reserve.length >= d.reserve_max;
   const eggs = d.hall_eggs || 0, lived = Math.max(d.hall.length, (d.hall_total || 0) - eggs), gone = lived + eggs;
   const left = h => h.fused ? 'virou fusão' : h.legacy?.crystals ? `deixou ${plural(h.legacy.crystals, 'cristal', 'cristais')}` : '';
@@ -12042,14 +12058,14 @@ function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto)
     <div class="petslots" role="group" aria-label="Os lugares do rancho">${cells}</div>${info}
     ${r.effects.length ? `${kvHead(home ? 'O que o rancho faz por ele agora' : 'O que o rancho faz por ele em casa')}<ul class="petmaplines">${r.effects.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${!home && r.effects.length ? `<p class="kvnote">Os itens só valem com ${esc(p.name)} em casa.</p>` : ''}
-    <div class="petmachine">${petMachineImg()}<span class="petoptname"><b>Máquina de cápsulas</b>
-      <small>Sai um dos ${nint(r.total)} itens; o que você ainda não tem sai mais. O repetido sobe de nível (${stars(2)} com 2 cópias, ${stars(3)} com 4).</small>
-      <small>${esc(r.odds.map(o => `${o.label.toLowerCase()} ${petPct(o.chance)}`).join(' · '))}</small></span></div>
-    <div class="actions">${r.capsules ? `<button type="button" class="btn" data-pet-act="rancho" data-arg="capsula">Abrir a cápsula grátis${r.capsules > 1 ? ` (${nint(r.capsules)})` : ''}</button>` : ''}
-      <button type="button" class="btn${r.capsules ? ' ghost' : ''}" data-pet-act="rancho" data-arg="girar"${p.coins < r.price ? ' disabled' : ''}>Girar: ${nint(r.price)} moedas</button></div>
+    ${kvHead('Máquina de cápsulas')}
+    <div class="petmachine">${petMachineImg()}<div class="petmachineacts">${r.capsules ? `<button type="button" class="btn small" data-pet-act="rancho" data-arg="capsula" aria-label="Abrir uma cápsula grátis, ${plural(r.capsules, 'disponível', 'disponíveis')}">Grátis${r.capsules > 1 ? ` (${nint(r.capsules)})` : ''}</button>` : ''}
+      <button type="button" class="btn small${r.capsules ? ' ghost' : ''}" data-pet-act="rancho" data-arg="girar"${p.coins < r.price ? ' disabled' : ''}>Girar ${petCoinAmount(r.price)}</button></div></div>
     ${p.coins < r.price && !r.capsules ? `<p class="kvnote">Faltam moedas. A cápsula grátis vem dos chefões e das expedições de longe.</p>` : ''}
     ${stored ? `${kvHead('Guardados')}<ul class="petshoplist petstored">${stored}</ul>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada item faz alguma coisa com ele em casa (descansa mais, a fome ou a alegria caem menos, ele colhe comida, puxa um elemento), e muitos mudam a cabeça dele com o tempo. Só o que está posto vale.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Só os itens postos no rancho fazem efeito. Eles ajudam no descanso, na fome e na alegria, rendem comida ou puxam um elemento.</p>
+      <p class="kvnote">A máquina sorteia um dos ${nint(r.total)} itens e favorece os que faltam. Os repetidos sobem para ${stars(2)} com 2 cópias e ${stars(3)} com 4.</p>
+      <p class="kvnote">${esc(r.odds.map(o => `${o.label.toLowerCase()} ${petPct(o.chance)}`).join(' · '))}</p></details></section>`;
 }
 const petMachineCv = (c, x, y, turn = 0, glow = null) => {  // a máquina de cápsulas: o globo de vidro com as cápsulas, a base vermelha e a manivela
   petPx(c, '#5a1020', x - 9, y - 12, 18, 12); petPx(c, '#d0303a', x - 8, y - 11, 16, 10); petPx(c, '#ff7a80', x - 8, y - 11, 16, 1);
@@ -12125,8 +12141,8 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
   const rows = r.pets.map(x => `<li class="${petRar(x.rarity)}"><a class="runrow petrow" href="${esc(userHref(x.owner, '#/inicio/bichinho'))}">${petImg(x.sprite)}<span class="rinfo">
       <span class="rtitle"><b>${esc(x.name)}</b><span class="kindchip">${esc(x.place_label)}</span></span>
       <small>${petSpans([`de ${petOwner(x.owner)}`, ...petLine(x)])}</small>${!common && x.fight_block ? `<small class="petblock">${esc(x.fight_block)}</small>` : ''}</span></a>
-    <span class="rowacts"><button type="button" class="btn ghost small" data-pet-cheer="${x.id}"${x.can_cheer ? '' : ' disabled'}>${x.can_cheer ? 'Carinho' : 'Carinho feito'}</button>
-      <button type="button" class="btn ghost small" data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}>Desafiar</button></span></li>`).join('');
+    <span class="rowacts">${petIconButton(petIcon(x.can_cheer ? 'carinho' : 'feito'), x.can_cheer ? `Fazer carinho em ${x.name}` : `Carinho feito em ${x.name}`, `data-pet-cheer="${x.id}"${x.can_cheer ? '' : ' disabled'}`)}
+      ${petIconButton(petIcon('desafiar'), `Desafiar ${x.name}`, `data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}`)}</span></li>`).join('');
   return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
@@ -12637,13 +12653,17 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   let m = null, looks = null, orderItem = null, error = '', busy = false;
   const keys = ['quitanda', 'boticario', 'atelie', 'ferreiro'];
   PET.stall = keys.includes(stall) ? stall : PET.stall || 'quitanda';
-  const price = (n, off) => `<button type="button" class="btn ghost small" ${off}>${plural(n, 'moeda', 'moedas')}</button>`;
+  const price = (n, attrs, label, verb = 'Comprar') => {
+    const title = `${verb} ${label} por ${plural(n, 'moeda', 'moedas')}`;
+    return `<button type="button" class="btn ghost small" ${attrs} aria-label="${esc(title)}" title="${esc(title)}">${petCoinAmount(n)}</button>`;
+  };
+  const cost = n => `<span class="petprice">${petCoinAmount(n)}</span>`;
   const lookRow = (x, here) => {
     const ico = PET_TRAIL_ICON[x.key] || ['star', 'currentColor'];
     const pic = x.kind === 'rastro' ? `<span class="petlookico" style="color:${ico[1]}">${petIcon(null, PET_GLYPHS[ico[0]])}</span>` : petImg(x.sprite);
     const act = x.worn ? `<button type="button" class="btn ghost small" data-look="tirar:${x.kind}">Tirar</button>`
       : x.owned ? `<button type="button" class="btn ghost small" data-look="usar:${x.key}">Usar</button>`
-      : x.price ? (here ? price(x.price, `data-look="comprar:${x.key}"${looks.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`)
+      : x.price ? (here ? price(x.price, `data-look="comprar:${x.key}"${looks.coins < x.price ? ' disabled' : ''}`, x.label) : cost(x.price))
       : '<small class="muted">não se vende</small>';
     return `<li>${pic}<span class="petoptname"><b>${esc(x.label)}</b><small>${x.worn ? 'em uso' : x.owned ? 'é seu' : x.price ? x.kind_label : 'vem das expedições e dos chefões'}</small></span>${act}</li>`;
   };
@@ -12663,7 +12683,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     return `${kvHead('Berrante')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>Berrante</b>
         <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.left ? `${nint(b.left)} à venda hoje` : 'os de hoje acabaram'])}</small>
         <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.${lvl < b.high_level ? ` No nível ${b.high_level} da barraca, o segundo sai por ${nint(b.high_prices[1])} e entra um terceiro por ${nint(b.high_prices[2])}.` : ''}</small></span>
-        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`) : `<span class="petprice num">${plural(b.price, 'moeda', 'moedas')}</span>`) : '<small class="muted">amanhã tem</small>'}</li></ul>`;
+        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, 'Berrante') : cost(b.price)) : '<small class="muted">amanhã tem</small>'}</li></ul>`;
   };
   const smithMore = here => {  // o ferreiro de nível alto: a encomenda, a pedra e a aposta
     const lv = m?.shops?.ferreiro?.level || 1, x = m?.smith_more;
@@ -12685,7 +12705,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     if (!st.sell_rate) return '';
     return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra as comidas que vende por ${Math.round(st.sell_rate * 100)}% do preço${st.sell_rate < .7 ? ' (70% no nível 7)' : ''}. Uma por vez.</p>
       ${st.sell.length ? `<ul class="petshoplist">${st.sell.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${petSpans([`tem ${nint(x.n)}`])}</small></span>
-        ${here ? `<button type="button" class="btn ghost small" data-sell="${x.key}">Vender por ${plural(x.price, 'moeda', 'moedas')}</button>` : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`
+        ${here ? price(x.price, `data-sell="${x.key}"`, x.label, 'Vender') : cost(x.price)}</li>`).join('')}</ul>`
         : `<p class="kvnote muted">${esc(S.pet.pet.name)} não tem comida que ela compre.</p>`}`;
   };
   const elixir = (st, here) => {  // o Elixir do avesso (a sugestão #20): no boticário de nível 6, um por semana por conta
@@ -12696,24 +12716,24 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     return `${kvHead('Elixir do avesso')}<ul class="petshoplist"><li class="${petRar('lendario')}">${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>Elixir do avesso</b>
         <small>${petRarChip('lendario', 'Lendário')} ${petSpans([`tem ${nint(x.have)}`, open ? 'um por semana' : `abre no nível ${nint(x.level)} do boticário`])}</small>
         <small>Troca a ordem dos dois elementos: o segundo passa a liderar e o de nascimento fica em segundo. Outro gole desfaz. A cor e a espécie não mudam.</small></span>
-        ${!open ? `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>` : !x.week ? '<small class="muted">na segunda tem outro</small>'
-          : here ? price(x.price, `data-elixir${m.coins >= x.price ? '' : ' disabled'}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li></ul>`;
+        ${!open ? cost(x.price) : !x.week ? '<small class="muted">na segunda tem outro</small>'
+          : here ? price(x.price, `data-elixir${m.coins >= x.price ? '' : ' disabled'}`, 'Elixir do avesso') : cost(x.price)}</li></ul>`;
   };
   const body = (st, here) => {
     if (!m) return '<p class="kvnote">Carregando…</p>';
-    if (st.items) return `${level(st, here)}<ul class="petshoplist">${st.items.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+    if (st.items) return `${kvHead('Comprar')}<ul class="petshoplist">${st.items.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
         <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : []), ...(x.daily ? ['uma por dia'] : [])])}</small></span>
-        ${x.sold ? '<small class="muted">amanhã tem</small>' : here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(x.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>${sell(st, here)}${elixir(st, here)}`;
-    if (st.key === 'ferreiro') return `<ul class="petshoplist">${m.smith.map((g, i) => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}</b>
+        ${x.sold ? '<small class="muted">amanhã tem</small>' : here ? price(x.price, `data-buy="${x.key}"${m.coins < x.price ? ' disabled' : ''}`, x.label) : cost(x.price)}</li>`).join('')}</ul>${sell(st, here)}${elixir(st, here)}${level(st, here)}`;
+    if (st.key === 'ferreiro') return `${kvHead('Comprar')}<ul class="petshoplist">${m.smith.map((g, i) => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}</b>
         <small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([`nível ${nint(g.level)}`, ...g.bonus.map(b => `+${nint(b.value)}% de ${b.label}`)])}</small>
         <small>${petSpans([`poder ${nint(g.rating ?? 0)} na defesa`, ...(g.match ? ['a pedra combina com o elemento'] : [])])}</small>${petGearEffect(g)}</span>
-        ${g.sold ? '<small class="muted">vendido</small>' : here ? price(g.price, `data-smith="${i}"${m.coins < g.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(g.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>
+        ${g.sold ? '<small class="muted">vendido</small>' : here ? price(g.price, `data-smith="${i}"${m.coins < g.price ? ' disabled' : ''}`, g.name) : cost(g.price)}</li>`).join('')}</ul>
       <p class="kvnote">O estoque muda todo dia e acompanha o nível dele. O que você compra vai para o baú (${nint(m.chest)} de ${nint(m.cap)}). O lendário não se vende: só se acha, ou sai da aposta.</p>
       ${horn(here)}${smithMore(here)}${level(st, here)}`;
     if (!looks) return '<p class="kvnote">Carregando…</p>';
     const chests = `${kvHead('Baú maior')}<p class="kvnote">O baú guarda ${plural(m.cap, 'item', 'itens')} (${nint(m.chest)} ocupados). O maior é uma compra só, para a conta toda.</p>
       <ul class="petshoplist">${m.chests.map(c => `<li><span class="petoptname"><b>Baú de ${nint(c.size)} lugares</b><small>${c.owned ? 'é seu' : c.open ? 'uma vez por conta' : `abre no nível ${nint(c.level)} do ateliê`}</small></span>
-        ${c.owned ? '<small class="muted">comprado</small>' : here && c.open ? price(c.price, `data-chest="${c.size}"${m.coins < c.price ? ' disabled' : ''}`) : `<span class="petprice num">${plural(c.price, 'moeda', 'moedas')}</span>`}</li>`).join('')}</ul>`;
+        ${c.owned ? '<small class="muted">comprado</small>' : here && c.open ? price(c.price, `data-chest="${c.size}"${m.coins < c.price ? ' disabled' : ''}`, `baú de ${nint(c.size)} lugares`) : cost(c.price)}</li>`).join('')}</ul>`;
     const groups = ['tinta', 'chapeu', 'rastro'].map(k => [k, looks.looks.filter(x => x.kind === k)]);
     return `<p class="kvnote">A tinta muda a cor do corpo, o chapéu fica na cabeça (o elmo, quando ele usa, fica no lugar) e o rastro aparece quando ele anda. Não muda as forças.</p>
       ${groups.map(([k, list]) => `${kvHead({ tinta: 'Tintas', chapeu: 'Chapéus', rastro: 'Rastros' }[k])}<ul class="petshoplist petlooks">${list.map(x => lookRow(x, here)).join('')}</ul>`).join('')}
@@ -12724,11 +12744,11 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     const where = p.trip ? `${p.name} está na expedição` : `${p.name} está ${PET_TO[p.scene.place] ? `n${PET_TO[p.scene.place]}` : `em ${p.scene.label}`}`;
     $('#dlgbody').innerHTML = `<div class="editcard petshop">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Feira</h2>
+      <h2 class="petshoptitle">Feira ${petCoinAmount(m ? m.coins : p.coins)}</h2>
       <div class="seg petstallseg" role="group" aria-label="As barracas">${keys.map(k => `<button type="button" data-stall="${k}" aria-pressed="${k === PET.stall}">${esc(m?.stalls.find(x => x.key === k)?.label || PET_STALL_NAME[k])}</button>`).join('')}</div>
       <div class="petstallhead">${PET.build?.head && PET.build.key === PET.stall && performance.now() - PET.build.head < PET_BUILD_LEN * 125
         ? `<canvas class="petstallimg" data-stall-build="${PET.stall}" width="56" height="50" aria-hidden="true"></canvas>` : petStallImg(PET.stall, m?.shops?.[PET.stall]?.level || petStallLv(PET.stall))}<span class="petoptname"><b>${esc(st.who || PET_STALL_NAME[PET.stall])}</b><small>${esc(st.text || '')}</small></span></div>
-      ${here ? `<p class="kvnote">Você tem <b class="num">${plural(m ? m.coins : p.coins, 'moeda', 'moedas')}</b>. Elas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos bichinhos dos outros. Não valem dinheiro.</p>`
+      ${here ? ''
         : `<div class="petshopaway"><p>${esc(where)}. Para comprar, leve-o até a feira: ir não gasta energia.</p>${p.trip ? '' : `<button type="button" class="btn" data-go${p.asleep ? ' disabled' : ''}>Ir para a feira</button>`}</div>
           ${p.asleep && !p.trip ? `<p class="kvnote">${esc(p.name)} está dormindo: acorde-o para ir.</p>` : ''}`}
       ${body(st, here)}
