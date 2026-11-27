@@ -2047,6 +2047,9 @@ aqui fica a história de cada tela.
   chegam) e as regras numa nota. O que rendeu enquanto a pessoa estava fora não é mais uma frase: fica no caixote
   do lugar, na cena (os baús do lugar, 24/11/2026, `docs/bichinho-arte.md` seção 7), e o toque nele abre a ficha. Cada
   lugar da lista diz o recorde de lá.
+- **Na ficha de recompensa**, a linha de cada equipamento que pode ser desmanchado tem uma caixa já marcada, à
+  direita. Tocar na linha muda a marcação. **Desmanchar selecionados** habilita com pelo menos um item marcado,
+  e a confirmação soma as moedas e o pó desses itens. As peças desmarcadas continuam no baú e na ficha.
 - **O brilhante** é "Brilhante" na linha do nome (e nas listas) e as faíscas em volta dele na cena (uma cruzinha que
   acende e apaga, a cada cinco segundos). Fora da cena, nenhum brilho nem cor.
 - **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)

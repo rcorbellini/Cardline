@@ -2652,7 +2652,7 @@ a.petround { text-decoration: none; }
 .petlootimg.small { width: 56px; height: 44px; }
 .petlootrowicons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .petlootcard > .petlairloot, .petlootcard > .petchestlist { margin: 12px 0 0; }
-.petlootcard .actions { margin-top: 14px; flex-wrap: wrap; }  /* "Desmontar os itens" e "Ver o baú do equipamento" não cabem lado a lado em 390 px: quebra */
+.petlootcard .actions { margin-top: 14px; flex-wrap: wrap; }  /* os botões do baú podem quebrar a linha no celular */
 .petlootfrom { margin: 18px 0 6px; font-size: 15px; }
 .petlootlist li { align-items: center; }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
@@ -2837,6 +2837,7 @@ a.petround { text-decoration: none; }
 .petchestlist label.petchestitem { grid-column: 1 / -1; cursor: pointer; }
 .petchestlist label.petchestitem .petoptname { flex: 1; min-width: 0; }
 .petchestlist label.petchestitem input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
+.petlootcard .petchestlist label.petchestitem input { accent-color: var(--text); }
 .petchestbar { position: sticky; bottom: 8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px; border-radius: 16px; background: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
 .petchestbar .kvnote { margin: 0; min-width: 0; }
 .petworn { grid-column: 2; justify-self: center; font-size: 11px; color: var(--muted); margin-top: -4px; }

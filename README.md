@@ -380,7 +380,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   raridade, mais cristais de memória, e o primeiro sobe de raridade, no nível do mais alto; desmontar vira moedas e pó.
   A defesa e o covil de um lugar com elemento puxam o tipo da força dele (metade das vezes): o Vulcão, as luvas; a
   Praia, os óculos. O ferreiro vende do teto do item, e a moeda por nível da defesa para de crescer no nível 300. O baú é da conta
-  (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de presente.
+  (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de presente. Na ficha de recompensa, desmarque as
+  peças que quer guardar e use **Desmanchar selecionados** para trocar as demais por moedas e pó.
 - **O golpe de todo dia é do elemento:** a Brasa atira bolas de fogo que chamuscam, a Maré gotas que molham (mais
   devagar), a Folha folhas que às vezes enroscam, o Raio um raio que solta faísca no vizinho, a Sombra bolas de sombra
   que marcam de leve e a Rocha pedras em arco que lascam a casca; cada uma com o seu acerto.

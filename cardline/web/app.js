@@ -3560,12 +3560,20 @@ const petLootSpan = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `
 function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta)
   return `<i class="petup" role="img" title="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido (nível ${nint(wornLevel)})` : 'O lugar está vazio: é melhora')}" aria-label="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido, de nível ${nint(wornLevel)}` : `Melhora o ${part.toLowerCase()}, que está vazio`)}">▲</i>`;
 }
-function petLootSheet(place, got) {  // a ficha do que entrou: um bloco por baú (o caixote primeiro, a arca de melhor prêmio por último)
+function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: um bloco por baú (o caixote primeiro, a arca de melhor prêmio por último)
+  const canScrap = g => g.kind !== 'reliquia' && g.pet_id == null;
+  const loose = got.flatMap(ch => ch.gear).filter(canScrap);
+  selected ??= new Set(loose.map(g => g.id));
   const where = (S.pet?.pet?.places || []).find(x => x.key === place)?.label || place, bags = got.length > 0 && got.every(c0 => c0.kind === 'trouxa');
   const league = got.length > 0 && got.every(c0 => c0.kind === 'liga'), cup = got.some(c0 => c0.trophies?.length);
   const row = ch => ch.row.length ? `<div class="petlairloot petlootrowicons">${ch.row.map(r => `<span>${r.food ? `<img class="petico petlootfood" src="${petFoodCanvas(r.food).toDataURL()}" alt="" width="18" height="18">` : petIcon(r.icon)}<b class="num">${r.plus ? '+' : ''}${nint(r.n)}</b><small>${esc(r.label.toLowerCase())}</small></span>`).join('')}</div>` : '';
   const upMark = g => !g.upgrade ? '' : petUpMark(g.part, g.worn_level);  // a seta: o nível passa o do item vestido no mesmo lugar
-  const gear = ch => ch.gear.length ? `<ul class="petshoplist petchestlist">${ch.gear.map(g => `<li class="${petRar(g.rarity)}"><span class="petchestitem">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}${upMark(g)}</b><small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([g.kind_label.toLowerCase(), ...(g.level ? [`nível ${nint(g.level)}`] : [])])}</small></span></span></li>`).join('')}</ul>` : '';
+  const gear = ch => ch.gear.length ? `<ul class="petshoplist petchestlist">${ch.gear.map(g => {
+    const item = `${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}${upMark(g)}</b><small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([g.kind_label.toLowerCase(), ...(g.level ? [`nível ${nint(g.level)}`] : [])])}</small></span>`;
+    return `<li class="${petRar(g.rarity)}">${canScrap(g) ? `<label class="petchestitem">${item}
+      <input type="checkbox" data-pet-loot-pick="${g.id}"${selected.has(g.id) ? ' checked' : ''} aria-label="Desmanchar ${esc(g.name)}"></label>`
+      : `<span class="petchestitem">${item}</span>`}</li>`;
+  }).join('')}</ul>` : '';
   const notes = ch => [...ch.relics.map(r => `Relíquia: ${r}.`), ...ch.looks.map(l => `O visual ${l.toLowerCase()} entrou no guarda-roupa.`), ...(ch.egg ? [`${ch.egg}.`] : []),
     ...(ch.gone ? [`${plural(ch.gone, 'item que veio já foi desmontado', 'itens que vieram já foram desmontados')}.`] : [])].map(t => `<p class="kvnote">${esc(t)}</p>`).join('');
   const block = ch => {
@@ -3611,33 +3619,48 @@ function petLootSheet(place, got) {  // a ficha do que entrou: um bloco por baú
     }).join('');
     return `${row(all)}${gear(all)}${notes(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
   };
-  const loose = got.flatMap(c0 => c0.gear).filter(g => g.kind !== 'reliquia' && g.pet_id == null);  // o que dá para desmontar: sem a relíquia e sem o que está vestido
-  $('#dlgbody').innerHTML = `<div class="editcard petlootcard">
+  const dlg = $('#dlg'), body = $('#dlgbody');
+  body.innerHTML = `<div class="editcard petlootcard">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>${esc(league ? (cup ? 'A taça da Arena' : got.length > 1 ? 'As medalhas da liga' : 'A medalha da liga') : bags ? `${got.length > 1 ? 'As trouxinhas' : 'A trouxinha'}` : `${got.length > 1 ? 'Os baús' : got[0]?.kind === 'defesa' ? 'O caixote' : 'O espólio'} ${PET_OF[place] || ''}`.trim())}</h2>
     <p class="kvnote">${league ? `A liga paga os pontos de cada dia (a Arena e os duelos) na manhã seguinte. Já está no seu bolso: ${cup ? 'a taça' : 'a medalha'} só guarda para você ver.` : bags ? 'Já está no seu bolso desde a volta. A trouxinha só guarda para você ver.' : 'Já está no seu bolso desde que entrou. O baú só guarda para você ver.'}</p>
     ${got.length > 1 ? total() : got.map(block).join('') || '<p class="kvnote">O baú já estava vazio.</p>'}
     ${loose.length ? `<p class="kvnote petlootscrapnote" role="alert" hidden></p>` : ''}
-    ${loose.length || got.some(c => c.gear.length) ? `<div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap>Desmontar ${loose.length > 1 ? `os ${loose.length} itens` : 'o item'}</button>` : ''}${got.some(c => c.gear.length) ? '<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button>' : ''}</div>` : ''}</div>`;
-  $('#dlg').className = 'dlg narrow';
-  if (!$('#dlg').open) $('#dlg').showModal();
-  $('#dlg').addEventListener('close', () => loadPet(true), { once: true });
-  $('#dlgbody').onclick = async ev => {
-    if (ev.target.closest('[data-pet-loot-gear]')) { $('#dlg').close(); petChest(); return; }
-    const go = ev.target.closest('[data-pet-loot-scrap]');
-    if (!go || go.disabled) return;
-    const po = loose.reduce((a, g) => a + g.scrap_po, 0), coins = loose.reduce((a, g) => a + g.scrap, 0), best = loose.filter(g => ['epico', 'lendario'].includes(g.rarity)).length;
-    if (!await ask(`Desmontar ${plural(loose.length, 'item', 'itens')}?`, { text: `${loose.length > 1 ? 'Eles viram' : 'Ele vira'} ${plural(coins, 'moeda', 'moedas')} e ${nint(po)} de pó de forja, e ${loose.length > 1 ? 'somem' : 'some'} do baú.${best ? ` ${best === 1 ? 'Um é épico ou lendário.' : `${best} são épicos ou lendários.`}` : ''}`, ok: 'Desmontar', danger: true })) return;
+    ${got.some(c => c.gear.length) ? `<div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap${selected.size ? '' : ' disabled'}>Desmanchar selecionados</button>` : ''}<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button></div>` : ''}</div>`;
+  dlg.className = 'dlg narrow';
+  if (!dlg.open) {
+    dlg.showModal();
+    dlg.addEventListener('close', () => loadPet(true), { once: true });
+  }
+  const go = body.querySelector('[data-pet-loot-scrap]'), picks = [...body.querySelectorAll('[data-pet-loot-pick]')];
+  const note = body.querySelector('.petlootscrapnote');
+  for (const box of picks) box.addEventListener('change', () => {
+    const id = +box.dataset.petLootPick;
+    if (box.checked) selected.add(id); else selected.delete(id);
+    go.disabled = !selected.size;
+  });
+  body.onclick = async ev => {
+    if (ev.target.closest('[data-pet-loot-gear]')) { dlg.close(); petChest(); return; }
+    if (!go || go.disabled || !ev.target.closest('[data-pet-loot-scrap]')) return;
+    const picked = loose.filter(g => selected.has(g.id));
+    const po = picked.reduce((a, g) => a + g.scrap_po, 0), coins = picked.reduce((a, g) => a + g.scrap, 0), best = picked.filter(g => ['epico', 'lendario'].includes(g.rarity)).length;
+    if (!await ask(`Desmanchar ${plural(picked.length, 'item', 'itens')}?`, { text: `${picked.length > 1 ? 'Eles viram' : 'Ele vira'} ${plural(coins, 'moeda', 'moedas')} e ${nint(po)} de pó de forja, e ${picked.length > 1 ? 'somem' : 'some'} do baú.${best ? ` ${best === 1 ? 'Um é épico ou lendário.' : `${best} são épicos ou lendários.`}` : ''}`, ok: 'Desmanchar', danger: true })) return;
+    if (!dlg.open || !go.isConnected) return;
     go.disabled = true;
+    note.hidden = true;
+    for (const box of picks) box.disabled = true;
     try {
-      const ids = loose.map(g => g.id);
+      const ids = picked.map(g => g.id);
       S.pet = await api('/api/pet/act', json({ action: 'desmontar', arg: ids.join(',') + (ids.length === 1 ? ',' : '') }));
       petSay(S.pet.result);
       for (const ch of got) { const n = ch.gear.length; ch.gear = ch.gear.filter(g => !ids.includes(g.id)); ch.gone = (ch.gone || 0) + n - ch.gear.length; }
-      petLootSheet(place, got);
+      for (const id of ids) selected.delete(id);
+      if (dlg.open && go.isConnected) petLootSheet(place, got, selected);
     } catch (e) {
       go.disabled = false;
-      const note = $('.petlootscrapnote'); if (note) { note.textContent = e.message; note.hidden = false; }
+      for (const box of picks) box.disabled = false;
+      note.textContent = e.message;
+      note.hidden = false;
     }
   };
 }
