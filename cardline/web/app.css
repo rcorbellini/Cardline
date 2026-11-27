@@ -2206,6 +2206,39 @@ p.center { text-align: center; margin: -32px 0 40px; }
    PET_SCENES). As cores do cenário e do bichinho (petart.py) são conteúdo, como uma carta, e não mudam com o tema. Os
    mini jogos e a luta antiga ficam no verde claro de um visor (--lcd-bg), para o contorno escuro aparecer. */
 #home-bichinho { max-width: 680px; margin: 0 auto; }
+#pet-content, #pet-top, #pet-bar, #pet-pane { min-width: 0; }
+#pet-tip:empty { display: none; }
+#pet-head { display: flex; align-items: center; gap: 8px; }
+#pet-head > .pethead { flex: 1; }
+.petcard { grid-template-columns: minmax(0, 1fr); }
+.petscenetoggle { flex: none; }
+.petcarepane .petcares { margin-top: 0; }
+.petmapalert { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 10px; padding: 8px 12px; text-align: left;
+  border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: inherit; cursor: pointer; }
+.petmapalert > .petico { flex: none; width: 18px; height: 18px; }
+.petmapalert > span:first-of-type { display: grid; min-width: 0; font-size: 14px; }
+.petmapalert small { color: var(--muted); }
+.petmapalert .chev { margin-left: auto; }
+.petalbumgroup { border-bottom: 1px solid var(--line); }
+.petalbumgroup.petmore > summary { display: flex; width: auto; padding: 8px 0; margin: 0; color: var(--text); }
+.petalbumgroup summary .petaldot { margin: 0 2px; }
+.petalbumgroup summary .kindchip { margin-left: auto; }
+.petfilter button[data-pet-ranch-panel][aria-expanded="true"] { background: var(--text); color: var(--bg); }
+@media (min-width: 960px) {
+  #home-bichinho.petwide { display: grid; max-width: 1220px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 18px; align-items: start; }
+  .petwide #pet-tip { grid-column: 1 / -1; }
+  .petwide #pet-top { grid-column: 1; }
+  .petwide #pet-content { grid-column: 2; }
+  .petwide #pet-bar .toolbar { margin-top: 0; }
+  .petscenetoggle.btn { display: none; }
+  .petwide .petstats:not(.ro) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+}
+@media (max-width: 959px) {
+  .petscenefold .petscene, .petscenefold #pet-under > .petsay:not(.response), .petscenefold .petxp { display: none; }
+  .petscenefold .petcard { gap: 4px; }
+  .petscenefold .petneeds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .petscenefold .petdock { margin-top: 8px; }
+}
 #home-bichinho .tipgroup { margin: 0 0 12px; }
 .petcard { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; margin: 0 0 12px; }
 .petpane { margin: 0 0 12px; }
@@ -2416,10 +2449,7 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petlairtier.next:disabled { opacity: .55; }
 .petlairbest { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 20px; height: 16px; border-radius: 6px; background: var(--text); color: var(--bg); }
 .petlairbest .petico { width: 12px; }
-.petlairlegend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 10px; font-size: 11px; color: var(--muted); }
-.petlairlegend span { display: inline-flex; align-items: center; gap: 4px; }
-.petlairlegend .petico { width: 10px; }
-.petlairprize { max-width: 540px; display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petlairprize { margin-top: 8px; max-width: 540px; display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petlairprizehead, .petlairagain { color: var(--muted); font-size: 12px; }
 .petlairagain { display: inline-flex; align-items: center; gap: 4px; }
 .petlairloot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
@@ -2666,6 +2696,17 @@ a.petround { text-decoration: none; }
 .petmapcard .actions { margin: 2px 0 0; flex-wrap: wrap; }  /* "Trazer Brasinha de volta" e "Ver a arena" não cabem lado a lado em 390 px: quebra */
 .petmaplines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
 .petevent { display: flex; align-items: center; gap: 10px; }
+.petevent .blockhead { gap: 2px 4px; margin: 0; }
+.petevent .blockhead h3 { min-width: 0; overflow-wrap: anywhere; }
+.petencounter { scroll-margin-top: 16px; }
+.petencounterhp { display: grid; gap: 4px; margin-top: 12px; }
+.petencounterhp > div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.petencounterhp > div > span { color: var(--muted); }
+.petencounterhp .petbossline { height: 8px; }
+.petencounteracts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.petencounteracts .pethornimg { width: 18px; height: 18px; }
+.petlairfield { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petlairfield .petoptname { flex: 1 1 130px; }
 /* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases */
 .petbossbar { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(260px, 70%); display: grid; gap: 3px; pointer-events: none;
   color: #fff; font-size: 11px; line-height: 1.3; font-weight: 600; text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
@@ -2673,9 +2714,9 @@ a.petround { text-decoration: none; }
 .petbossline { position: relative; display: block; height: 6px; border-radius: 3px; background: rgb(12 14 24 / .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); overflow: hidden; }
 .petbossline i { position: absolute; inset: 0 auto 0 0; }
 .petbosstrail { background: #fff1cc; }
-.petevent .kvnote { flex: 1; min-width: 0; margin: 0; }
 /* a Rainha das Doze: a miniatura no cartão do chefão (64×32 em 2 vezes) e o retrato no covil (96×44 em 3 vezes), no pixel inteiro */
 .petevent .petqueenimg { width: 128px; height: 64px; flex: none; }
+@media (max-width: 359px) { .petevent .petqueenimg { width: 64px; height: 32px; } }
 .petqueenportrait { display: block; width: 288px; height: 132px; margin: 6px auto 8px; border-radius: 12px; background: var(--lcd-bg); image-rendering: pixelated; }
 @media (max-width: 359px) { .petqueenportrait { width: 192px; height: 88px; } }  /* em 320 px, 2 vezes: 288 não cabe no painel */
 /* os itens do rancho: os lugares numa grade (o item com o nome e as estrelas), o que está escolhido, a máquina e os guardados */
@@ -2860,7 +2901,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petbuildhead { margin: 10px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
 .petmeterkv dt small { display: block; font-size: 11px; opacity: .8; }
 .petspar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.petmeter { display: grid; gap: 12px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+#pet-meter { display: grid; gap: 12px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .petmeterhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
 .petmeterhead b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .petmeterhead small { flex: none; color: var(--muted); font-size: 12px; }

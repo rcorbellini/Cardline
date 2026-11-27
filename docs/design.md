@@ -1978,8 +1978,9 @@ aqui fica a história de cada tela.
   a água da fonte, o balanço, a nota da caixa de música, as faíscas do para-raios e da árvore encantada, as estrelas do
   observatório). Na cena do rancho, os postos ficam em lugares fixos (`PET_DECOR_SLOTS`, longe da casa, do poço, da horta
   e do laguinho; as coisas soltas do cenário não ficam em cima), e à toa ele usa o item da atividade (`use`: dorme na
-  cama, brinca com a bola, come no comedouro, se molha na fonte). **O painel** (`petHomeHtml`) aparece com o Rancho
-  escolhido no mapa: os lugares numa grade de cartões (`.petslot`: o desenho, o nome e as estrelas; o vazio tracejado;
+  cama, brinca com a bola, come no comedouro, se molha na fonte). No mapa, o Rancho tem os atalhos **Bichinhos**,
+  **Itens** e **Sugestões**. Cada atalho abre um painel por vez. Em **Itens** (`petHomeHtml`), os lugares ficam numa
+  grade de cartões (`.petslot`: o desenho, o nome e as estrelas; o vazio tracejado;
   o que ainda não abriu diz com quantos itens abre), tocar num lugar escolhe (`aria-pressed`) e mostra o item com
   **Guardar**, o que tudo junto faz por ele, a máquina (o desenho dela, as chances e os botões: **Abrir a cápsula
   grátis** como ação principal quando há, senão **Girar: 80 moedas**) e os guardados com **Pôr** (ou **Pôr aqui**, com um
@@ -1987,9 +1988,10 @@ aqui fica a história de cada tela.
   no clarão da cor da raridade (as mesmas de `PET_RARITY_GLOW`) e o item aparece em uma vez e meia, com o que ele faz;
   com lugar livre, **Pôr no rancho**.
 - **O chefão de evento** (12/11/2026): ele fica grande no fundo do lugar (o monstrinho chefão em dobro, balançando),
-  com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
-  vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais
-  bateu e **Ir até lá** (`ghost`). Quando ele está em outro lugar, um link embaixo da barra de nível leva ao painel.
+  com a barra de vida em cima. Cada combo manda um raio grosso até ele, com o dano em letras de pixel. O Mapa mostra o
+  terreno e uma chamada curta para o encontro. Selecionar o lugar do chefão abre o cartão (`petEventHtml`) com o retrato,
+  a hora de saída, a vida, a sua contribuição e as ações disponíveis. O **i** do título explica o evento. Os chips de fase, fraqueza e mecânicas usam os ícones do jogo e mostram o efeito ao toque.
+  O placar completo e as regras abrem ao toque. Os atalhos da cena, do nível e do Covil selecionam o lugar no mapa.
   A vida dos chefões usa nove camadas, inclusive na defesa e na Rainha das Doze. A cor por baixo é a próxima barra.
   A contagem inclui a barra em uso. Na Rainha ela atravessa as trocas de cabeça. A fase continua seguindo os terços da vida total.
 - **O clima** (12/11/2026): o tempo do lugar é desenhado por cima da cena (`PET_WEATHER_FX`: a chuva em riscos, a
@@ -2067,14 +2069,16 @@ aqui fica a história de cada tela.
   etc. precisam absorver as principais opções e juntar as menos úteis, e devem trabalhar com a tela principal: ao
   selecionar algo lá, algo embaixo molda"; antes eram os cinco cuidados, e o resto ficava numa linha de abas e numa
   rolagem de até 6.600 px no celular). Todos do mesmo peso, sem cor; o escolhido fica mais escuro (`aria-pressed`). O que
-  aparece embaixo é o do botão escolhido (`petTab`, `PET_MODES`):
+  aparece no painel é o do botão escolhido (`petTab`, `PET_MODES`). A partir de 960 px, cena e menu ocupam a coluna
+  esquerda e o painel abre ao lado. No celular, os cuidados, a visita e as reprises usam a cena aberta. Nas consultas,
+  ela recolhe e **Ver cena** permite abri-la sem perder o painel.
   - **Cuidar** junta os cinco cuidados em pílulas logo abaixo do menu (`.petfilter.petcares`: Comer, Carinho, Brincar,
     Bronca e Dormir, ou Acordar), com a lista do escolhido (`.petmenu`; a comida, de começo): cada opção é uma linha com
     o nome, uma frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira
     exercita). A comida mostra seis e dobra o resto em "Mais N comidas". Embaixo do card, as últimas linhas do diário.
   - **Lugares, Ficha e Mais** têm sub-abas (`PET_SUBS`, a linha `.seg` embaixo do card): Mapa, Defesa e Turma; Resumo,
     Talentos, Itens e Laços; Diário e Álbum (a Reserva e o Salão foram para o painel Bichinhos do Rancho). Cada uma mostra só o seu pedaço.
-  - **O toque na cena** também escolhe: no seu bichinho, Cuidar; no chefão de evento, o Mapa (com ele em cima); no
+  - **O toque na cena** também escolhe: no seu bichinho, Cuidar; no chefão de evento, o cartão do encontro no Mapa; no
     caminho dos monstrinhos, a Defesa; em outro bichinho, o card dele (abaixo). O `?aba=` dos avisos abre o pedaço certo
     (`PET_ABA`, com os nomes de antes).
   - **O que é longo e quase não muda fica dobrado** (`details.petmore`, o mesmo jeito do "Ver tabela"): os marcos do
@@ -2117,7 +2121,9 @@ aqui fica a história de cada tela.
   escala vem do app.js em variáveis (`--z1`, `--z2`, `--z3`), porque o CSS não arredonda para baixo em todo navegador.
 - **A ficha** (`.petsheet`) é uma lista de definições: fase, forma, criação, idade, elemento, vantagens e afinidades.
   Os ganhos de experiência e raridade e a origem dos elementos ficam em **Como evolui**.
-- **O treino:** uma linha por força, com o nome do mini jogo, a prática e o botão. A chave "Sozinho" treina sem o
+- **O treino:** uma linha por força, com o nome do mini jogo, a prática e um botão de duas setas para cima, com o
+  nome acessível “Treinar” seguido do atributo. No painel largo, as seis forças ficam em duas colunas. O **i** explica o
+  treino, e os números da build e o monitor de neurônios abrem ao toque. A chave "Sozinho" treina sem o
   jogo: é a alternativa para quem não pode ou não quer jogar (tempo de reação, toque fino), e a escolha fica guardada.
   Depois do treino, a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca**.
 - **Os painéis compactos** usam o cabeçalho de grupo do Cardline. O atalho do baú fica no cabeçalho de Equipamento, os
@@ -2125,7 +2131,8 @@ aqui fica a história de cada tela.
   à direita. Toque num recurso para ler a origem e o uso. A Feira agrupa Comprar e Vender com `kvHead()` e mostra
   preços com o ícone da moeda e o valor. A máquina do rancho usa o mesmo padrão e guarda as chances em **Como funciona**.
   Na Turma e na reserva, as ações ficam alinhadas à direita também no celular. Os ícones têm nome acessível, e a
-  ação Despedir fica por extenso.
+  ação Despedir fica por extenso. No Álbum, o progresso do Monstrodex e o próximo prêmio aparecem antes da grade.
+  As espécies, os outros marcos e as combinações de cada elemento abrem ao toque.
 - **O mini jogo é um diálogo** (`.petgame`): o nome, como se joga numa frase, a tela (`.petlcd`, o verde de visor:
   `--lcd-bg`, `--lcd-ink`), uma linha de estado (`role="status"`) e **Começar**. Nada começa sozinho. Cada jogo dura
   poucos segundos, joga-se com um toque (ou dois lados) e também pelo teclado (espaço, setas, 1 a 4). A tela tem
@@ -2305,12 +2312,12 @@ aqui fica a história de cada tela.
   "Sobre", só aparece ao tocar o chip (`PET.mapChip`, que zera ao trocar de lugar). Reusa `.petlairaff`.
 - **O covil (Lugares → Covil, 18/11/2026).** O dono: "tem uma porrada de texto e nada muito visual prático, exemplo
   tentativas e riscada as feitas até o lvl dos chefe do covil mal dá para ver o que passei e não passei". A sub-aba
-  passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam) e abre com uma linha só ("Lute quando
-  quiser, 3 vezes por dia: vencer um grau abre o próximo."). As mecânicas da semana são chips com ícone (o texto aparece
-  no toque, `aria-expanded`); as tentativas do dia são três marcas ao lado do retrato, as gastas riscadas, com o raio e
+  passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam). Abre com o chefão do lugar, o grau
+  disponível e o prêmio. O **i** do cabeçalho explica os chamados. As mecânicas da semana ficam depois do prêmio,
+  em chips com ícone e descrição ao toque. As tentativas do dia são três marcas ao lado do retrato, as gastas riscadas, com o raio e
   o custo de energia. Os dez graus têm três formas: o vencido na semana cheio com o visto, o próximo na cor do destaque
   (é a ação da tela: "lutar", ou "amanhã" sem tentativa), o fechado tracejado e apagado com o cadeado, e a coroa no
-  melhor de sempre, com a legenda embaixo. O prêmio do grau aberto é uma fileira de ícones com o número (o item, o pó, a
+  melhor de sempre. O **i** de **Graus** explica essas marcas. O prêmio do grau aberto é uma fileira de ícones com o número (o item, o pó, a
   chance da pedra e da relíquia, os fragmentos, as moedas) e o repetido até segunda; a relíquia tem as estrelas e a barra
   dos fragmentos até a próxima. Em "Todos os covis", cada chefão tem a régua de I a X acesa até o melhor e as estrelas.
   Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
