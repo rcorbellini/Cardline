@@ -2070,8 +2070,9 @@ aqui fica a história de cada tela.
   selecionar algo lá, algo embaixo molda"; antes eram os cinco cuidados, e o resto ficava numa linha de abas e numa
   rolagem de até 6.600 px no celular). Todos do mesmo peso, sem cor; o escolhido fica mais escuro (`aria-pressed`). O que
   aparece no painel é o do botão escolhido (`petTab`, `PET_MODES`). A partir de 960 px, cena e menu ocupam a coluna
-  esquerda e o painel abre ao lado. No celular, os cuidados, a visita e as reprises usam a cena aberta. Nas consultas,
-  ela recolhe e **Ver cena** permite abri-la sem perder o painel.
+  esquerda com três quintos da largura e o painel abre ao lado. A cena é a tela principal do jogo e fica aberta em todas
+  as abas. Trocar a aba pelo menu mantém a posição da página. No celular, o cenário chega perto das bordas e só os textos
+  e controles têm recuo interno. Na Arena, a luta ocupa o espaço da cena. Na expedição, esse espaço mostra a sala da viagem.
   - **Cuidar** junta os cinco cuidados em pílulas logo abaixo do menu (`.petfilter.petcares`: Comer, Carinho, Brincar,
     Bronca e Dormir, ou Acordar), com a lista do escolhido (`.petmenu`; a comida, de começo): cada opção é uma linha com
     o nome, uma frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira

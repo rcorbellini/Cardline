@@ -1086,7 +1086,6 @@ if (!(petTab in PET_MODES)) petTab = 'cuidar';
 for (const m in PET_SUBS) if (!PET_SUBS[m][petSub[m]]) petSub[m] = Object.keys(PET_SUBS[m])[0];  // a sub-aba guardada que não existe mais (a Reserva, o Salão)
 const PET_RANCH_ABA = new Set(['reserva', 'salao', 'bichinhos']);
 function petGo(mode, sub) {  // escolhe o que aparece embaixo da cena (e a sub-aba dele)
-  if (mode !== petTab) PET.sceneExpanded = false;
   petTab = mode;
   if (sub && PET_SUBS[mode]?.[sub]) petSub[mode] = sub;
   store.set('pettab', petTab); store.set('petsub', petSub);
@@ -9853,7 +9852,7 @@ function petCovers(o, key, s, hero) {  // a parte do seu que esta coisa do cená
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
-  if (!cv.parentElement.clientWidth) return;  // a Arena ou o painel compacto ocupam o lugar da cena
+  if (!cv.parentElement.clientWidth) return;  // a Arena desenha a luta em outro canvas
   const { W } = petFit(cv), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
   const trip = p && petTripOn(d);
   if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
@@ -11505,15 +11504,16 @@ function petArenaHeadHtml(p) {  // o alto do card com a Arena à vista
 const petArenaViewHtml = p => petArenaLiveId(p) ? `<div class="petarenalive" id="pet-arenalive" data-battle="${p.arena_round.battle}"></div>` : '<div class="petarenalive" id="pet-arenastill"></div>';
 function petArenaStill() {  // sem ciclo para ver: a areia vazia, com a frase do porquê (desenhada uma vez)
   const host = $('#pet-arenastill'), p = S.pet?.pet;
-  if (!host || host.childElementCount || !p) return;
+  if (!host || !p) return;
   const me = p.arena_board.fighter;
-  host.innerHTML = `<div class="editcard petfight petarenalivebox"><div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas class="petarenacv" role="img" aria-label="A areia da Arena, vazia"></canvas></div>
+  const changed = patch(host, `<div class="editcard petfight petarenalivebox"><div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas class="petarenacv" role="img" aria-label="A areia da Arena, vazia"></canvas></div>
     <p class="petsay">${esc(me ? `${me.name} espera o próximo ciclo: ele sai em até ${nint(p.arena_board.rules.every / 60)} minutos, quando outra conta que você vê tiver alguém na Arena.`
-      : 'Ninguém da sua conta está na Arena. Escolha quem luta no cartão da Arena, embaixo do mapa.')}</p></div>`;
-  const cv = host.querySelector('canvas'), c = cv.getContext('2d'), box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2;
-  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES.arena;
-  cv.width = W; cv.height = H; cv.style.width = `${W * zoom}px`; cv.style.height = `${H * zoom}px`;
-  c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, H);
+      : 'Ninguém da sua conta está na Arena. Escolha quem luta no cartão da Arena, embaixo do mapa.')}</p></div>`);
+  const cv = host.querySelector('canvas'), previous = cv.width;
+  const { W } = petFit(cv);
+  if (!changed && previous === W) return;
+  const c = cv.getContext('2d'), s = PET_SCENES.arena;
+  c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H);
   c.drawImage(petGround('arena', W), 0, 0);
   for (const o of [...petLayout('arena', W)].sort((a, b) => a.y - b.y)) {
     if (PET_LIVE.has(o.kind)) PET_PROPS[o.kind](c, o.x, o.y, s, o.r, 0);
@@ -12495,9 +12495,12 @@ function renderPet() {
   const box = $('#home-bichinho'), d = S.pet;
   petXpWatch(d);
   if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
-  if (!$('#pet-top')) box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-bar"></div><div id="pet-pane"></div></div>';
+  if (!$('#pet-top')) {
+    box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-bar"></div><div id="pet-pane"></div></div>';
+    watchWidth($('#pet-top'), () => { petDraw(); petArenaStill(); });  // também ao girar o celular com movimento reduzido
+  }
   const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
-  if (!d?.pet || d.error) box.classList.remove('petwide', 'petscenefold');
+  if (!d?.pet || d.error) box.classList.remove('petwide');
   if (!d || d.error) { patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
   patch($('#pet-tip'), d.mine && d.pet ? petMemoryHtml(d.pet) : '');
   PET.stale = true;
@@ -12526,9 +12529,6 @@ function renderPet() {
   patch(top, PET_CARD);
   const trip = petTripOn(d);  // a expedição à vista: a cena vira a sala, e o card é de quem viajou
   const arena = !trip && petArenaOn(d);  // a Arena à vista: o ciclo de agora no lugar da cena, e o placar embaixo
-  const foldable = d.mine && !PET.pick && !trip && !arena && petTab !== 'cuidar';
-  box.classList.toggle('petscenefold', foldable && !PET.sceneExpanded);
-  const toggleScene = foldable ? `<button type="button" class="btn ghost small petscenetoggle" data-pet-scene-toggle aria-expanded="${!!PET.sceneExpanded}" aria-controls="pet-scene">${PET.sceneExpanded ? 'Recolher cena' : 'Ver cena'}</button>` : '';
   const card = top.querySelector('.petcard'), rar = (trip && trip.pet.sprite?.rarity) || (PET.pick && p.scene.others.find(o => o.id === PET.pick)?.rarity) || p.rarity || 'comum';
   if (card.dataset.rar !== rar) card.dataset.rar = rar;  // a moldura do épico e do lendário (do bichinho tocado, quando há um)
   card.classList.toggle('petfocus', !!PET.pick || !!trip || arena);
@@ -12536,7 +12536,7 @@ function renderPet() {
   card.querySelector('.petscene').hidden = arena;
   $('#pet-arenaview').hidden = !arena;
   patch($('#pet-arenaview'), arena ? petArenaViewHtml(p) : '');
-  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d) + toggleScene);
+  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
   patch($('#pet-hud'), trip ? petTripHudHtml(trip) : petHudHtml(d));
   patch($('#pet-bossbar'), trip ? '' : petBossBarHtml(p));
   patch($('#pet-stalls'), trip ? '' : petStallsHtml(d));
@@ -15233,13 +15233,21 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     $('#dlgbody').onclick = null;
     if (!$('#dlg').open) $('#dlg').showModal();
   }
-  const cv = $r('#pet-arena'), c = cv.getContext('2d'), box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2;
-  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES[place];
-  cv.width = W; cv.height = H; cv.style.width = `${W * zoom}px`; cv.style.height = `${H * zoom}px`;
+  const cv = $r('#pet-arena'), c = cv.getContext('2d'), H = PET_H, s = PET_SCENES[place];
   const copy = src => { const k = document.createElement('canvas'); k.width = src.width; k.height = src.height; k.getContext('2d').drawImage(src, 0, 0); return k; };
-  const ground = copy(petGround(place, W)), front = copy(petFront(place, W)), props = opt.props ? opt.props(petLayout(place, W), W) : petLayout(place, W);  // uma cópia: a cena de trás guarda a dela
-  const X0 = 18, X1 = W - 18, Y0 = 50, Y1 = H - 28;  // onde ficam os pés: a areia entre a arquibancada e a moldura da frente
-  const px = ([x, y]) => [Math.round(X0 + (X1 - X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
+  let W, ground, front, props;
+  const fit = () => {
+    const width = petFit(cv).W;
+    if (width === W) return false;
+    W = width;
+    ground = copy(petGround(place, W)); front = copy(petFront(place, W));  // a cena de trás guarda a cópia dela
+    props = petLayout(place, W);
+    if (opt.props) props = opt.props(props, W);
+    return true;
+  };
+  fit();
+  const X0 = 18, Y0 = 50, Y1 = H - 28;  // onde ficam os pés: a areia entre a arquibancada e a moldura da frente
+  const px = ([x, y]) => [Math.round(X0 + (W - 2 * X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
   const at = (i, t) => px(petArenaAt(R.tracks[i], Math.min(t, downSince(i, t))));
   const shotDelay = kind => [0, 1, 3, 8].includes(kind) ? .25 : 0;  // o golpe comum voa antes de acertar
   const A = { base: performance.now(), speed: 1, raf: 0, shake: null, flash: null, said: '', seen: new Set() };
@@ -15402,7 +15410,15 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     else if (opt.onEnd && !A.ended) { A.ended = true; opt.onEnd(); }  // o ciclo acabou: o lugar busca o próximo
   };
   const play = from => { cancelAnimationFrame(A.raf); A.base = performance.now() - from * 1000 / A.speed; A.seen.clear(); loop(); };
-  if (opt.host) { play(Math.min(opt.at || 0, end)); return; }  // no lugar: do segundo de agora, sem os botões
+  if (opt.host) {  // a luta continua no mesmo instante quando o palco muda de largura
+    const observer = new ResizeObserver(() => {
+      if (!cv.isConnected) observer.disconnect();
+      else if (cv.parentElement.clientWidth && fit()) draw();
+    });
+    observer.observe(cv.parentElement);
+    play(Math.min(opt.at || 0, end));
+    return;
+  }
   $('#pet-fightskip').onclick = () => play(clock() >= end ? 0 : end + .01);
   if (opt.again) $('#pet-fightagain').onclick = e => opt.again(e.currentTarget);
   $('#pet-fightfast').onclick = e => {  // o dobro da velocidade, sem pular o que já passou
@@ -15650,12 +15666,6 @@ $('#home-bichinho').addEventListener('click', ev => {
   const tab = hit('[data-pettab]'), menu = hit('[data-pet-menu]'), act = hit('[data-pet-act]'), train = hit('[data-pet-train]'), solo = hit('[data-pet-solo]'),
     disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
   const sub = hit('[data-petsub]');
-  if (hit('[data-pet-scene-toggle]')) {
-    PET.sceneExpanded = !PET.sceneExpanded;
-    renderPet();
-    $('[data-pet-scene-toggle]')?.focus({ preventScroll: true });
-    return;
-  }
   const encounter = hit('[data-pet-event-map]');
   if (encounter) { petEncounterOpen(encounter.dataset.petEventMap); return; }
   const ranch = hit('[data-pet-ranch-panel]');
@@ -15674,8 +15684,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     renderPet();
     if (petTab === 'lugares') loadRanch();
     if (petTab === 'lugares' && petSub.lugares === 'chefao') loadLair();
-    if (sub && !tab) return;
-    $('#pet-bar').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });  // o que mudou embaixo fica à vista
+    if (tab && !tab.closest('.petdock')) $('#pet-content').scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
     return;
   }
   const pin = hit('[data-pet-pin]'), slot = hit('[data-pet-slot]');

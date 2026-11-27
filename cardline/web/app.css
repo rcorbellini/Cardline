@@ -2206,12 +2206,10 @@ p.center { text-align: center; margin: -32px 0 40px; }
    PET_SCENES). As cores do cenário e do bichinho (petart.py) são conteúdo, como uma carta, e não mudam com o tema. Os
    mini jogos e a luta antiga ficam no verde claro de um visor (--lcd-bg), para o contorno escuro aparecer. */
 #home-bichinho { max-width: 680px; margin: 0 auto; }
+#home-bichinho.petwide { max-width: 1220px; }
 #pet-content, #pet-top, #pet-bar, #pet-pane { min-width: 0; }
 #pet-tip:empty { display: none; }
-#pet-head { display: flex; align-items: center; gap: 8px; }
-#pet-head > .pethead { flex: 1; }
-.petcard { grid-template-columns: minmax(0, 1fr); }
-.petscenetoggle { flex: none; }
+#pet-head, #pet-under { padding-inline: 12px; min-width: 0; }
 .petcarepane .petcares { margin-top: 0; }
 .petmapalert { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 10px; padding: 8px 12px; text-align: left;
   border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: inherit; cursor: pointer; }
@@ -2225,22 +2223,23 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petalbumgroup summary .kindchip { margin-left: auto; }
 .petfilter button[data-pet-ranch-panel][aria-expanded="true"] { background: var(--text); color: var(--bg); }
 @media (min-width: 960px) {
-  #home-bichinho.petwide { display: grid; max-width: 1220px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 18px; align-items: start; }
+  #home-bichinho.petwide { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 16px; align-items: start; }
   .petwide #pet-tip { grid-column: 1 / -1; }
   .petwide #pet-top { grid-column: 1; }
   .petwide #pet-content { grid-column: 2; }
   .petwide #pet-bar .toolbar { margin-top: 0; }
-  .petscenetoggle.btn { display: none; }
-  .petwide .petstats:not(.ro) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+  .petwide .petstats:not(.ro) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px 16px; }
 }
-@media (max-width: 959px) {
-  .petscenefold .petscene, .petscenefold #pet-under > .petsay:not(.response), .petscenefold .petxp { display: none; }
-  .petscenefold .petcard { gap: 4px; }
-  .petscenefold .petneeds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .petscenefold .petdock { margin-top: 8px; }
+@media (min-width: 960px) and (min-height: 740px) {
+  .petwide #pet-top:not(:has(.petfocus)) { position: sticky; top: 12px; }
+}
+@media (max-width: 700px) {
+  /* O cenário chega perto da borda da tela. Os textos e os controles mantêm seu próprio recuo. */
+  #pet-top { margin-inline: -10px; }
+  #pet-under .petneeds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 }
 #home-bichinho .tipgroup { margin: 0 0 12px; }
-.petcard { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; margin: 0 0 12px; }
+.petcard { padding: 10px 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; margin: 0 0 12px; }
 .petpane { margin: 0 0 12px; }
 .pethead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .petname { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
@@ -2891,6 +2890,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 #pet-arenaview { min-width: 0; }
 #pet-arenaview .petarenalivebox { gap: 8px; }
 #pet-arenaview .petsay { margin: 0; }
+#pet-arenaview .petarenalivebox > :not(.petarenabox) { margin-inline: 12px; }
 .petarenalivebox.editcard { padding: 0; gap: 6px; }
 .petarenalivebox h2 { font-size: 14px; padding-right: 0; }
 .petarenalivebox .petarenahps { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
