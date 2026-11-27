@@ -3760,7 +3760,7 @@ def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str 
         raise ValueError(f"Faltam moedas: {petgear.name(item)} custa {cost}.")
     if petgear.full(con, row["user_id"]):
         raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
-    petgear.add(con, row["user_id"], item, "ferreiro", now)
+    petgear.add(con, row["user_id"], item, item["source"], now)
     state["coins"] -= cost
     petgear.flow(con, row["user_id"], "moedas", -cost, "ferreiro")
     petmetrics.count(con, row["user_id"], "feira", f"ferreiro:{item['rarity']}", 1, cost)
@@ -3792,7 +3792,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
                              for k, v in offer.items() if state["items"].get(k, 0) > 0]
             stall["sell_rate"] = petshop.sell_rate(petshop.level(con, user_id, "quitanda"))
         stalls.append(stall)
-    smith = [petgear.describe({**item, "id": i, "pet_id": None, "source": "ferreiro"}, el) | {"price": petgear.price(item), "sold": i in sold}
+    smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold}
              for i, item in enumerate(_smith_stock(con, row, state, now))]
     item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
     smith_lv = petshop.level(con, user_id, "ferreiro")
@@ -3975,8 +3975,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
-            if action == "encomenda":
-                out["order_item"] = petgear.describe(got, _element(row, state))
+            out["order_item" if action == "encomenda" else "gamble_item"] = petgear.describe(got, _element(row, state))
             if got["rarity"] == "lendario":
                 _event(con, row, "gear", f"A aposta no ferreiro deu um lendário: {petgear.name(got)}!", now)
     elif action == "comprar":

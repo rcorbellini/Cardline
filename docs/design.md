@@ -2170,7 +2170,8 @@ aqui fica a história de cada tela.
   vezes, 104×100, e o nome; logo depois de investir, a obra toca ali) e o que ela vende,
   com o preço no botão. Longe da feira o diálogo abre igual (as moedas no topo da cena levam a ele), mas o preço vira
   texto e o topo diz onde ele está, com **Ir para a feira** (a ação principal; fecha o diálogo e ele vai). O ferreiro
-  mostra o estoque do dia com o ícone, os bônus e o poder de cada item, e "vendido" no que já saiu. Cabe em 320 px.
+  mostra o conjunto ao lado do nível de cada peça da vitrine. A encomenda e a aposta mostram o nome da peça e o conjunto
+  logo abaixo do botão depois da entrega no baú. A vitrine também mostra os bônus, o poder e "vendido" no que já saiu.
 - **A cabeça** (`petBrainHtml`, na aba Treino): uma linha por grupo de neurônios, com o nome, os disparos no tempo
   (`.petraster`) e a taxa em Hz. Quem venceu a disputa fica em negrito, sem cor. Por padrão só aparece o que está ativo;
   "Ver a rede inteira" mostra todos os grupos. "O que aprendeu" é uma lista de frases ("Foco → Obedecer", "mais forte"

@@ -139,15 +139,19 @@ SETS = {
 }
 SET_BOSS = {"reigosma": "praca", "dragao": "vulcao", "kraken": "praia", "ent": "bosque", "avetrovao": "pico", "sombra": "gruta",
             "saporei": "pantano", "mamute": "geleira", "escorpiao": "dunas", "grifo": "cidadela", "devoradorrei": "abismo", "golem": "pedreira"}
+# A semente da peça sorteia o conjunto. Esta lista é fixa para que ampliar SETS preserve as peças já vendidas.
+SMITH_SETS = ("praca", "vulcao", "praia", "bosque", "pico", "gruta", "pedreira", "forte", "pantano", "geleira", "dunas", "cidadela", "abismo")
 
 
 def set_of(item) -> str | None:
-    """O conjunto do item: o lugar da defesa ou do covil de onde ele veio (None nos que vieram de outro jeito)."""
+    """O conjunto pelo lugar de origem, pela escolha da encomenda ou pela semente da peça do ferreiro."""
     if item["kind"] == RELIC:  # a relíquia conta como uma peça do conjunto do lugar do chefão dela (sugestão #9, 23/11/2026)
         return SET_BOSS.get(_col(item, "effect"))
     src = _col(item, "source")
     if src is _MISSING or not src:
         return None
+    if src in ("ferreiro", "ferreiro:aposta", "ferreiro:encomenda"):  # a encomenda antiga ainda não guardava a escolha
+        return SMITH_SETS[item["seed"] % len(SMITH_SETS)]
     head, _, rest = src.partition(":")
     if head == "ferreiro" and rest.startswith("encomenda:"):
         place = rest.partition(":")[2]
@@ -527,7 +531,7 @@ def stock(user_id: int, day: str, level: int) -> list[dict]:
     for _ in range(STOCK):
         item = make(rng, max(1, level + rng.randint(-2, 3)))
         item["rarity"] = rng.choices(list(STOCK_ODDS), list(STOCK_ODDS.values()))[0]
-        out.append(item)
+        out.append(item | {"source": "ferreiro"})
     return out
 
 

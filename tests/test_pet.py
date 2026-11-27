@@ -1932,8 +1932,8 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     stall = {s["key"]: s for s in far["stalls"]}
     assert {i["key"] for i in stall["quitanda"]["items"]} >= {"biscoito", "iguaria"} and all(i["price"] for i in stall["boticario"]["items"])
     # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do teto do item (5 × o nível dele: o 12 dá 60), e o lendário não se vende
-    same = lambda m: [(i["kind"], i["rarity"], i["level"], i["element"]) for i in m["smith"]]
-    assert same(far) == same(pet.market(con, boss.id, now=T0 + 60)) and len(far["smith"]) == petgear.STOCK
+    assert far["smith"] == pet.market(con, boss.id, now=T0 + 60)["smith"] and len(far["smith"]) == petgear.STOCK
+    assert all(i["set"]["key"] in petgear.SETS for i in far["smith"])
     assert all(petgear.CAP_K * 12 - 2 <= i["level"] <= petgear.CAP_K * 12 + 3 for i in far["smith"])  # do teto do nível 12
     days = [i for d in range(30) for i in petgear.stock(boss.id, f"2027-01-{d + 1:02d}", 20)]
     assert len({(i["kind"], i["level"]) for i in days}) > 20 and not any(i["rarity"] == "lendario" for i in days)
@@ -1947,6 +1947,7 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     out = pet.act(con, boss.id, "ferreiro", "1", now=T0 + 4)
     assert offer["name"] in out["text"] and state_of(con, pet_id)["coins"] == 50_000 - offer["price"]
     assert len(petgear.items(con, boss.id)) == chest + 1 and petgear.items(con, boss.id)[-1]["source"] == "ferreiro"
+    assert pet.chest(con, boss.id, now=T0 + 5)["items"][-1]["set"] == offer["set"]
     assert pet.market(con, boss.id, now=T0 + 5)["smith"][1]["sold"]
     with pytest.raises(ValueError, match="já foi vendido"):
         pet.act(con, boss.id, "ferreiro", "1", now=T0 + 6)
@@ -3787,22 +3788,22 @@ def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(s
     patch_state(con, pid, **WELL)
     kinds = list(petgear.KINDS)
     with con:
-        for k, kind in enumerate(kinds[:4]):  # quatro peças da Pedreira (da defesa e do covil do Golem) e duas de fora
-            src = "defesa:pedreira:40" if k < 3 else "covil:golem:2"
-            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": k}, src, T0)
+        # As peças antigas do ferreiro também completam o conjunto que veio da defesa e do covil.
+        for kind, src in zip(kinds[:4], ("defesa:pedreira:40", "covil:golem:2", "ferreiro:aposta", "ferreiro:encomenda"), strict=True):
+            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 6}, src, T0)
             petgear.equip(con, boss.id, iid, pid)
-        for k, kind in enumerate(kinds[4:]):
-            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 9 + k}, "ferreiro", T0)
+        for kind, src in zip(kinds[4:], ("ferreiro", "pipeline:12"), strict=True):
+            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 9}, src, T0)
             petgear.equip(con, boss.id, iid, pid)
     worn = petgear.worn(con, pid)
-    assert petgear.sets_worn(worn) == {"pedreira": 4}
+    assert petgear.sets_worn(worn) == {"pedreira": 4, "geleira": 1}
     kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0, "praca")
     assert kit["m"]["guard"] == pytest.approx(.04) and kit["m"]["thorns"] == pytest.approx(.08) and "conjunto:pedreira:4" in kit["talents"]
     view = pet.view(con, boss.id, boss, now=T0)
     sets = view["pet"]["loadout"]["sets"]
     assert sets[0]["n"] == 4 and [b["on"] for b in sets[0]["bonus"]] == [True, True, False] and "segurado" in sets[0]["bonus"][0]["text"]
     chest = pet.chest(con, boss.id)
-    assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", None}
+    assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", "geleira", None}
 
 
 def test_a_relic_counts_as_a_piece_of_the_set_of_its_boss_place(settings, people):
@@ -4060,13 +4061,16 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     with pytest.raises(pet.Limit, match="Uma pedra por semana"):
         pet.act(con, boss.id, "pedra_ferreiro", now=T0 + 25)
     # a aposta: com a sorte no menor número, sai o lendário (um único); três por dia
+    prize = pet.act(con, boss.id, "aposta", "botas", now=T0 + 26)["gamble_item"]
+    assert prize["set"]["key"] in petgear.SETS
+    assert petgear.set_of(petgear.own(con, boss.id, prize["id"])) == prize["set"]["key"]
     row, state = row_of(con, pid), state_of(con, pid)
     with con:
-        item = petshop.gamble(con, row, state, "botas", 300, T0 + 26, roll=lambda: 0.0)
+        item = petshop.gamble(con, row, state, "botas", 300, T0 + 27, roll=lambda: 0.0)
     assert item["rarity"] == "lendario" and petgear.unique_of(item) and item["kind"] == "botas"
+    assert petgear.set_of(item) in petgear.SETS
     with con:
-        assert petshop.gamble(con, row, state, "botas", 300, T0 + 27, roll=lambda: .99)["rarity"] == "incomum"
-        petshop.gamble(con, row, state, "botas", 300, T0 + 28, roll=lambda: .99)
+        assert petshop.gamble(con, row, state, "botas", 300, T0 + 28, roll=lambda: .99)["rarity"] == "incomum"
     with pytest.raises(pet.Limit, match="3 apostas por dia"):
         petshop.gamble(con, row, state, "botas", 300, T0 + 29, roll=lambda: .99)
     # o boticário no nível 3 abre o remédio forte; antes, não se vende

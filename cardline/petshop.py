@@ -156,7 +156,7 @@ def stock(user_id: int, day: str, item_level: int, lvl: int) -> list[dict]:
     for _ in range(stock_size(lvl)):
         item = petgear.make(rng, max(1, item_level + rng.randint(-2, 3)))
         item["rarity"] = rng.choices(list(o), list(o.values()))[0]
-        out.append(petgear.uniquify(item))
+        out.append(petgear.uniquify(item) | {"source": "ferreiro"})
     return out
 
 
@@ -235,8 +235,9 @@ def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, it
     state["coins"] -= price
     petgear.flow(con, row["user_id"], "moedas", -price, "aposta")
     d["n"]["aposta"] = d["n"].get("aposta", 0) + 1
-    petgear.add(con, row["user_id"], item, "ferreiro:aposta", now)
-    return item | {"price": price}
+    source = "ferreiro:aposta"
+    item_id = petgear.add(con, row["user_id"], item, source, now)
+    return item | {"id": item_id, "pet_id": None, "source": source, "price": price}
 
 
 def berrante_price(state: dict, day: str, lvl: int = 1) -> int | None:

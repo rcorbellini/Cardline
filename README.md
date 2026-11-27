@@ -565,7 +565,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   de todo dia e as de cada elemento; do nível 3, ela compra de volta as comidas que vende, por 30% do preço, e no 7 por
   70%), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo; sobe de nível só com moedas, e no nível 3 vende o baú de 80 lugares e no 5 o de 100, cada
   um uma vez por conta) e o **Ferreiro**
-  (equipamento novo todo dia, do nível dele, que vai para o baú; o lendário não se vende). As moedas no topo da cena
+  (equipamento novo todo dia, do nível dele, que vai para o baú). Toda peça do ferreiro tem conjunto. A vitrine mostra
+  qual é antes da compra, a encomenda permite escolher e a aposta revela o conjunto no resultado. No ferreiro, o
+  lendário só sai na aposta. As moedas no topo da cena
   abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá. A quitanda, o boticário e o
   ferreiro crescem com o nível de cada um (de 1 a 10), e a cena mostra: o toldo maior, as prateleiras, a placa nova, as
   lanternas, o telhado e o ouro, e o que o nível abre (a vitrine das comidas raras e o bolo; o remédio forte, o tônico,
