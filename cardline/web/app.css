@@ -2312,6 +2312,11 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petresources details.petmore summary { display: grid; grid-template-columns: 8px 16px minmax(0, 1fr) auto; width: auto; gap: 8px; padding: 9px 16px; margin: 0; color: var(--text); }
 .petresources summary .petico { width: 14px; height: 14px; }
 .petresources details .kvnote { margin: 0; padding: 0 16px 10px 48px; }
+details.petresourcefold > summary { width: 100%; margin: 0; padding: 7px 8px; border-radius: 12px; color: var(--text); }
+.petresourcefold > summary > span { display: grid; gap: 4px; min-width: 0; }
+.petresourcefold > summary b { font-size: 16px; }
+.petresourcefold > summary small { font-size: 13px; line-height: 1.4; }
+.petresourcefold > summary::before { flex: none; }
 .petmarklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
 .petmarklist li { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .petmarklist li:last-child { border-bottom: 0; }
@@ -2349,7 +2354,7 @@ details.petmore summary {
 details.petmore summary::-webkit-details-marker { display: none; }
 details.petmore summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0;
   transform: rotate(-45deg); transition: transform .2s ease; margin-right: 2px; }
-details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px, -1px); }
+details.petmore[open] > summary::before { transform: rotate(45deg) translate(-2px, -1px); }
 /* o jeito de lutar (16/11/2026): o arquétipo que mais puxa em negrito, e a etiqueta em cada talento (sem cor: é uma palavra) */
 .petbuilds { margin: 0 0 4px; font-size: 14px; }
 .petbuilds span { color: var(--muted); }
@@ -2792,7 +2797,7 @@ a.petround { text-decoration: none; }
 /* a seta do item do espólio que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta) */
 .petup { margin-left: 5px; color: var(--up); font-style: normal; font-weight: 700; vertical-align: 1px; }
 .petchestmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 60px; }
-/* o equipamento em seis lugares: a grade dos lugares do corpo (três por linha no celular, seis no computador), cada um com o
+/* os sete lugares do equipamento, cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
 .petgearslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
 @media (min-width: 640px) { .petgearslots { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
@@ -2803,6 +2808,18 @@ a.petround { text-decoration: none; }
 .petgearslot.empty { background: none; outline: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); outline-offset: -4px; }
 .petgearslot.empty .petgearimg { opacity: .35; }
 .petgearslot:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.petpane .petgearstats { color: var(--text); }
+.petloads .petloadgone { color: var(--text); font-weight: 700; }
+.petgeareffects li > details, .petgeareffectrow { width: 100%; min-width: 0; }
+.petgeareffects .petgearimg { width: 36px; height: 36px; border-radius: 8px; }
+.petgeareffects details.petmore > summary, .petgeareffectrow { display: flex; align-items: center; width: 100%; justify-content: flex-start; gap: 10px; }
+.petgeareffects details.petmore > summary { border-radius: 12px; margin: 0; padding: 0; color: var(--text); }
+.petgeareffects details.petmore > summary::before { flex: none; order: 1; margin: 0 4px 0 auto; }
+.petgeareffects .petoptname { overflow-wrap: anywhere; }
+.petgeareffects .petoptname small, .petgeareffectmore small { color: var(--text); }
+.petgeareffecttitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.petgeareffects .petoptname .petgeareffectitem { color: var(--muted); font-size: 11px; }
+.petgeareffectmore { padding: 8px 0 0 46px; }
 .petfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .petfilter button { height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text);
   font: inherit; font-size: 13px; cursor: pointer; }
@@ -2813,6 +2830,7 @@ a.petround { text-decoration: none; }
 .petchestgrid li { padding: 0; margin: 0; border-radius: 14px; min-width: 0; }
 .petchesttile { position: relative; display: grid; justify-items: center; gap: 2px; width: 100%; padding: 8px 2px 4px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .petchesttile small { font-size: 11px; font-weight: 650; color: var(--muted); }
+.petchesttile small b { color: var(--text); }
 .petchesttile[aria-expanded="true"] { outline: 2px solid var(--text); outline-offset: -2px; }
 .petchesttile:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .petchestworn { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 2px var(--bg); }  /* a bolinha é da cor de quem veste (a sugestão #23) */
@@ -2824,13 +2842,34 @@ a.petround { text-decoration: none; }
 .petchestview { display: flex; gap: 14px; margin-left: auto; }
 .petchestview button { text-decoration: none; color: var(--muted); }
 .petchestview button[aria-pressed="true"] { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-/* os filtros do baú numa linha só, que rola de lado dentro do diálogo (cinco linhas de pílulas comiam a tela do celular) */
-.petchest .petfilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 8px; padding: 0 2px; }
-.petchest .petfilter::-webkit-scrollbar { display: none; }
-.petchest .petfilter button { flex: none; }
+/* os slots cabem inteiros no diálogo; os nomes longos dos seletores ficam por extenso no menu vertical */
+.petchestslots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+@media (max-width: 420px) { .petchest.editcard { padding-inline: 16px; } }
+@media (max-width: 383px) { .petchestslots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.petchestslots button { display: grid; place-items: center; min-height: 40px; padding: 0; border-radius: 10px; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); cursor: pointer; }
+.petchestslots button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 13%, transparent); }
+.petchestslots button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.petchestslots button .petgearimg, .petchestslots button .petico { width: 24px; height: 24px; }
+.petchestslots button .petgearimg { background: none; border-radius: 0; }
+.petchestfilters { display: flex; flex-wrap: wrap; gap: 8px; }
+.petchestfilter { display: grid; align-content: start; gap: 4px; flex: 1 1 110px; min-width: 0; }
+.petchestfilter > span { color: var(--muted); font-size: 12px; }
+.petchestfilter > b { padding: 9px 0; font-size: 14px; overflow-wrap: anywhere; }
+.petchestfilter .fieldbtn { width: 100%; height: auto; min-height: 38px; padding-block: 6px; font-size: 13px; }
+.petchestfilter .fieldbtn > span { white-space: normal; overflow-wrap: anywhere; }
+.petchestfilter.chosen .fieldbtn { outline: 1px solid var(--text); outline-offset: -1px; font-weight: 700; }
+.petchestfilter .fieldbtn:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+#dlg:has(.petchest) > .menupop .menuitem { overflow-wrap: anywhere; }
+.petchestselect { display: flex; align-items: center; gap: 2px; }
+.petchestselect .fieldbtn { flex: 1; }
+.petchestselect .iconbtn { flex: none; width: 32px; height: 36px; font-size: 18px; }
+.petchest h3 { margin: 0; font-size: 15px; }
+.petchestcurrent .petchestlist { margin-bottom: 0; }
+.petchestcurrentacts { display: grid; justify-items: center; gap: 6px; }
+.petchestcurrentacts .linkbtn { font-size: 12px; }
 .petfilter button small { opacity: .7; font-weight: 600; }
-/* quem veste: a bolinha da cor do bichinho ao lado do nome, a mesma do item na grade e na lista (a sugestão #23) */
-.petwhos button { display: inline-flex; align-items: center; }
+/* quem veste: a mesma bolinha de cor no seletor, no bloco e na lista (a sugestão #23) */
 .petwhodot { flex: none; width: 9px; height: 9px; margin-right: 6px; vertical-align: 0; }
 .petworn .petwhodot { margin-right: 5px; }
 .petchestpick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; }

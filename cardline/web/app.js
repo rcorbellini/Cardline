@@ -1446,16 +1446,18 @@ function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura 
 function petResourcesHtml(p) {  // a mochila: o que a conta e o bichinho guardam, de onde vem e para que serve
   if (!p.resources) return '';
   const icons = { moedas: 'moeda', capsulas: 'presente', nectar: 'curandeiro' };
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Recursos</h3></div>
+  const balances = p.resources.filter(r => ['moedas', 'po', 'cristal'].includes(r.key));
+  return `<section class="panel tradegroup petpane"><details class="petmore petresourcefold" data-pet-fold="recursos">
+    <summary><span><b>Recursos</b><small>${petSpans(balances.map(r => `${nbig(r.n)} ${r.label.toLowerCase()}`))}</small></span></summary>
     <ul class="slist listrows petresources">${p.resources.map(r => `<li><details class="petmore">
       <summary>${petIcon(icons[r.key] || r.key, PET_ICONS[icons[r.key] || r.key] || PET_ICONS.item)}
         <span>${esc(r.label)}</span><b class="num">${nbig(r.n)}</b></summary>
-      <p class="kvnote"><b>Origem.</b> ${esc(r.from)}<br><b>Uso.</b> ${esc(r.use)}</p></details></li>`).join('')}</ul></section>`;
+      <p class="kvnote"><b>Origem.</b> ${esc(r.from)}<br><b>Uso.</b> ${esc(r.use)}</p></details></li>`).join('')}</ul></details></section>`;
 }
-function petUniqueHtml(u) {  // o único: o nome, a história, o efeito de sempre, o de cada contexto e a ressonância
-  return `<span class="petuniq"><small class="uniqname">✦ ${esc(u.label)} · ${esc(PET_BUILDS[u.build] || u.build)}</small>
+function petUniqueHtml(u, summarized = false) {  // história, efeito de sempre, contextos e ressonância
+  return `<span class="petuniq">${summarized ? '' : `<small class="uniqname">✦ ${esc(u.label)} · ${esc(PET_BUILDS[u.build] || u.build)}</small>`}
     <small class="uniqlore">${esc(u.lore)}</small>
-    <small>Sempre: ${esc(u.always)}</small>
+    ${summarized ? '' : `<small>Sempre: ${esc(u.always)}</small>`}
     ${u.contexts.map(c => `<small class="uniqctx"><b>${esc(c.label)}:</b> ${esc(c.text)}</small>`).join('')}
     <small class="uniqctx"><b>Num bichinho ${esc(u.of)}:</b> ${esc(u.res)}</small></span>`;
 }
@@ -3558,7 +3560,8 @@ function petLootWhen(ts) {  // "hoje, 14:20", "ontem, 21:40" ou "22/11, 09:10"
 }
 const petLootSpan = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h${Math.round(s % 3600 / 60) ? ` ${Math.round(s % 3600 / 60)} min` : ''}`;
 function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta)
-  return `<i class="petup" role="img" title="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido (nível ${nint(wornLevel)})` : 'O lugar está vazio: é melhora')}" aria-label="${esc(wornLevel ? `Melhor que o ${part.toLowerCase()} vestido, de nível ${nint(wornLevel)}` : `Melhora o ${part.toLowerCase()}, que está vazio`)}">▲</i>`;
+  const text = wornLevel ? `Nível acima da peça equipada (nível ${nint(wornLevel)})` : `Lugar vazio: ${part.toLowerCase()}`;
+  return `<i class="petup" role="img" title="${esc(text)}" aria-label="${esc(text)}">▲</i>`;
 }
 function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: um bloco por baú (o caixote primeiro, a arca de melhor prêmio por último)
   const canScrap = g => g.kind !== 'reliquia' && g.pet_id == null;
@@ -10642,7 +10645,7 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
 const petGearEffect = g => g.unique ? petUniqueHtml(g.unique) : g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '';
 const petGearDetails = g => petGearEffect(g) + (g.set ? `<small class="petsetline">◆ ${esc(g.set.label)} (${PET_BUILDS[g.set.build] || g.set.build}): ${g.set.bonus.map(b => `${b.need} peças, ${esc(b.text)}`).join('; ')}</small>` : '');
-function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), o que tudo junto soma e os efeitos únicos; tocar num lugar abre o baú nele
+function petGearHtml(p) {  // os lugares do equipamento, o que tudo junto soma e os efeitos únicos
   const by = Object.fromEntries((p.gear || []).map(g => [g.kind, g])), L = p.loadout;
   const cells = L.slots.map(x => { const g = by[x.kind];
     return `<button type="button" class="petgearslot${g ? petRar(g.rarity) : ' empty'}" data-pet-chest="${x.kind}"
@@ -10650,19 +10653,26 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
       <small>${esc(x.part)}</small><i class="num">${g ? (g.kind === 'reliquia' ? '★'.repeat(g.stars || 1) : `nível ${nint(g.level)}`) : x.kind === 'reliquia' ? 'dos chefões' : 'vazio'}</i></button>`; }).join('');
   const fx = (p.gear || []).filter(g => g.effect), saved = p.loadouts || [];
   const loads = `${kvHead('Equipamentos salvos', saved.length < p.loadouts_max && p.gear.length ? '<button type="button" class="linkbtn" data-pet-loadsave>Salvar o de agora</button>' : '')}
-    ${saved.length ? `<ul class="petshoplist">${saved.map((x, i) => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${esc(x.items.join(', ') || 'nenhum item no baú')}${x.gone ? ` · ${plural(x.gone, 'item saiu', 'itens saíram')} do baú` : ''}</small></span>
+    ${saved.length ? `<ul class="petshoplist petloads">${saved.map((x, i) => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${esc(x.items.join(', ') || 'nenhum item no baú')}</small>
+      ${x.gone ? `<small class="petloadgone">${plural(x.gone, 'item saiu', 'itens saíram')} do baú</small>` : ''}</span>
       <span class="rowacts">${x.on ? '<small class="petworn">vestido</small>' : `<button type="button" class="btn ghost small" data-pet-loaduse="${i}">Vestir</button>`}
       <button type="button" class="linkbtn danger" data-pet-loaddel="${i}" data-name="${esc(x.name)}">Apagar</button></span></li>`).join('')}</ul>`
       : `<p class="kvnote">Salve o que ${esc(p.name)} veste agora (até ${nint(p.loadouts_max)}) para trocar tudo de uma vez: um de tanque para segurar, um de golpe para a arena. Trocar de item é de graça; trocar de talento custa caro.</p>`}`;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item', 'itens')}</span>
     <button type="button" class="btn ghost small" data-pet-chest>Abrir baú</button></div>
     <div class="petgearslots" role="group" aria-label="Os sete lugares do equipamento (o sétimo é a relíquia)">${cells}</div>
-    <p class="kvnote petcommon">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
+    <p class="kvnote petcommon petgearstats">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
+    ${loads}
     ${(L.sets || []).length ? `${kvHead('Conjuntos')}<ul class="petshoplist petsets">${L.sets.map(c => `<li><span class="petoptname"><b>${esc(c.label)} <span class="num">${c.n}/6</span></b>
       ${c.bonus.map(b => `<small class="${b.on ? 'on' : 'off'}">${b.need} peças: ${esc(b.text)}</small>`).join('')}</span></li>`).join('')}</ul>` : ''}
-    ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname">${g.unique ? petUniqueHtml(g.unique) : `<b>${esc(g.effect.label)}</b>
-      <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small>`}</span></li>`).join('')}</ul>` : ''}
-    ${loads}
+    ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist petgeareffects">${fx.map(g => {
+      const effect = `${petGearImg(g)}<span class="petoptname"><span class="petgeareffecttitle"><b>${esc(g.effect.label)}</b>
+        ${g.name === g.effect.label ? '' : `<small class="petgeareffectitem">${esc(g.name)}</small>`}</span>
+        <small>${esc(g.unique?.always || g.effect.text)}</small></span>`;
+      return `<li class="${petRar(g.rarity)}">${g.unique ? `<details class="petmore" data-pet-fold="efeito-${g.id}"><summary>${effect}</summary>
+        <div class="petgeareffectmore"><small>${esc(PET_BUILDS[g.unique.build] || g.unique.build)}</small>${petUniqueHtml(g.unique, true)}</div></details>`
+        : `<div class="petgeareffectrow">${effect}</div>`}</li>`;
+    }).join('')}</ul>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. Cada item amplia o treino: soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%, lendário 60%; as outras forças sorteadas, a metade), e o refino soma um pouco. O nível do item vale na defesa: o item mais forte multiplica o golpe, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O cubo junta três do mesmo tipo e raridade, mais cristais de memória, e o primeiro sobe de raridade. A defesa e o covil de um lugar com elemento puxam o tipo da força dele: o Vulcão, as luvas; a Praia, os óculos. O baú fica quando o bichinho se vai.</p></details></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
@@ -10675,22 +10685,25 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
   const loose = i => i.kind !== 'reliquia' && !holder(i.id);  // o que pode entrar no lote: fora de uso, sem a relíquia
-  const draw = () => {
+  const draw = (focus = '') => {
     const W = wearer(), all = data?.items || [], worn = new Set(W ? W.worn : data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
     const equipped = new Map((W ? W.worn : []).map(id => { const g = all.find(x => x.id === id); return g ? [g.kind, g] : null; }).filter(Boolean));  // o item vestido de cada lugar por quem veste
+    const current = !pick && kind ? equipped.get(kind) : null;
     const up = i => !worn.has(i.id) && i.level > (equipped.get(i.kind)?.level || 0);  // a seta: o nível passa o do vestido no mesmo lugar (indiferente da raridade)
     const upMark = i => up(i) ? petUpMark(i.part, equipped.get(i.kind)?.level) : '';
     const picked = pick ? all.filter(i => pick.has(i.id)) : [];
     const part = data?.slots.find(x => x.kind === kind)?.part;
-    const rowHtml = i => pick ? `<li class="${petRar(i.rarity)}">
+    const rowHtml = (i, isCurrent = false) => pick ? `<li class="${petRar(i.rarity)}">
         <label class="petchestitem">${petGearImg(i)}<span class="petoptname"><b>${esc(i.name)}${upMark(i)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `+${nint(i.scrap_po)} de pó`])}</small></span>
           <input type="checkbox" data-pick="${i.id}"${pick.has(i.id) ? ' checked' : ''} aria-label="Desmontar ${esc(i.name)}"></label></li>` : `<li class="${petRar(i.rarity)}">
         <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${open === i.id}">${petGearImg(i)}
-          <span class="petoptname"><b>${esc(i.name)}${upMark(i)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([i.part.toLowerCase(), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
-          <small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>${petGearDetails(i)}</span></button>
-        ${worn.has(i.id) ? `<button type="button" class="btn ghost small" data-gear="tirar" data-id="${i.id}">Tirar</button>`
+          <span class="petoptname"><b>${esc(i.name)}${upMark(i)}</b><small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([...(isCurrent ? [] : [i.part.toLowerCase()]), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
+          ${!isCurrent || open === i.id ? `<small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>${petGearDetails(i)}` : ''}</span></button>
+        ${isCurrent ? `<div class="petchestcurrentacts"><button type="button" class="btn ghost small" data-gear-refine="${i.id}" aria-expanded="${open === i.id}">${i.kind === 'reliquia' ? 'Estrelas' : 'Refino'}</button>
+          <button type="button" class="linkbtn" data-gear="tirar" data-id="${i.id}">Tirar</button></div>`
+          : worn.has(i.id) ? `<button type="button" class="btn ghost small" data-gear="tirar" data-id="${i.id}">Tirar</button>`
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
-        ${worn.has(i.id) ? `<small class="petworn">${whoDot(W)}vestido</small>` : holder(i.id) ? `<small class="petworn">${whoDot(holder(i.id))}com ${esc(holder(i.id).name)}</small>` : ''}
+        ${isCurrent ? '' : worn.has(i.id) ? `<small class="petworn">${whoDot(W)}vestido</small>` : holder(i.id) ? `<small class="petworn">${whoDot(holder(i.id))}com ${esc(holder(i.id).name)}</small>` : ''}
         ${open === i.id && i.kind === 'reliquia' ? `<div class="petchestmore"><p class="petforge"><b>${'★'.repeat(i.stars)}${'☆'.repeat(i.stars_max - i.stars)}</b>
             <span>${i.stars < i.stars_max ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos ${i.frag === 'frag:rainha' ? 'da Rainha das Doze' : 'do chefão dela'} (tem ${nint(data.mats[i.frag || `frag:${i.relic}`] || 0)}).` : 'Todas as estrelas.'}</span></p>
           ${i.stars < i.stars_max ? `<button type="button" class="btn ghost small" data-gear="estrela" data-id="${i.id}"${(data.mats[i.frag || `frag:${i.relic}`] || 0) < i.star_cost ? ' disabled' : ''}>Subir uma estrela</button>` : ''}</div>`
@@ -10711,20 +10724,26 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           ${i.effect ? `<button type="button" class="btn ghost small" data-gear="efeito" data-id="${i.id}"${(data.mats.cristal || 0) < data.effect_cost || !data.pet ? ' disabled' : ''}>Trocar o efeito · ${nint(data.effect_cost)} cristais</button>` : ''}
           <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap_po)} de pó</button></div>` : ''}</li>`;
     const setOf = i => i.set?.key || 'sem';
-    const byKind = kind ? all.filter(i => i.kind === kind) : all;  // os conjuntos que existem no que está à vista (os números de cada botão)
-    const sets = [...new Map(byKind.filter(i => i.set).map(i => [i.set.key, i.set.label.replace(/^Conjunto /, '')])).entries()].sort((x, y) => x[1].localeCompare(y[1], 'pt-BR'));
-    if (setKey && setKey !== 'sem' && !sets.some(x => x[0] === setKey) || setKey === 'sem' && !byKind.some(i => !i.set)) setKey = null;  // o conjunto sumiu do que está à vista
-    const shown = (setKey ? items.filter(i => setOf(i) === setKey) : items).filter(i => !pick || loose(i));
+    const sets = [...new Map(items.filter(i => i.set).map(i => [i.set.key, i.set.label.replace(/^Conjunto /, '')])).entries()].sort((x, y) => x[1].localeCompare(y[1], 'pt-BR'));
+    const setCount = key => items.filter(i => setOf(i) === key && i.id !== current?.id && (!pick || loose(i))).length;
+    const noSet = items.some(i => !i.set);
+    if (setKey && (!sets.length || (setKey === 'sem' ? !noSet : !sets.some(([key]) => key === setKey)))) setKey = null;
+    const shown = items.filter(i => i.id !== current?.id && (!setKey || setOf(i) === setKey) && (!pick || loose(i)));
     const grid = blocks && !pick;
     const tip = i => [i.name, `${i.rarity_label} · ${i.part.toLowerCase()} · nível ${nint(i.level)} · poder ${nint(i.rating)}`, ...i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`),
-      ...(i.effect ? [`${i.effect.label}: ${i.effect.text}`] : []), ...(i.set ? [i.set.label] : []), ...(up(i) ? [`Melhora o ${i.part.toLowerCase()} vestido`] : []),
+      ...(i.effect ? [`${i.effect.label}: ${i.effect.text}`] : []), ...(i.set ? [i.set.label] : []), ...(up(i) ? [equipped.has(i.kind) ? 'Nível acima da peça equipada' : 'Lugar vazio para quem veste'] : []),
       ...(worn.has(i.id) && W ? [`Vestido por ${W.name}`] : holder(i.id) ? [`Vestido por ${holder(i.id).name}`] : [])].join('\n');  // o mouse por cima mostra os atributos (no toque, o clique abre o item embaixo)
-    const tile = i => { const h = holder(i.id); return `<li class="${petRar(i.rarity)}${open === i.id ? ' open' : ''}"><button type="button" class="petchesttile" data-gear-open="${i.id}" aria-expanded="${open === i.id}" title="${esc(tip(i))}"
-      aria-label="${esc(`${i.name}, ${i.rarity_label.toLowerCase()}, nível ${i.level}${h ? (worn.has(i.id) ? ', vestido' : `, com ${h.name}`) : ''}${up(i) ? ', melhora o item vestido' : ''}`)}">${petGearImg(i)}${up(i) ? '<i class="petchestup" aria-hidden="true">▲</i>' : ''}<small class="num">${nint(i.level)}</small>${h ? `<i class="petchestworn" style="--c:${esc(h.color || '')}" aria-hidden="true"></i>` : ''}</button></li>`; };
+    const tile = i => {
+      const h = holder(i.id), refine = i.kind === 'reliquia' ? '★'.repeat(i.stars) : i.refine ? `+${nint(i.refine)}` : '';
+      return `<li class="${petRar(i.rarity)}"><button type="button" class="petchesttile" data-gear-open="${i.id}" aria-expanded="${open === i.id}" title="${esc(tip(i))}"
+      aria-label="${esc(`${i.name}, ${i.rarity_label.toLowerCase()}, nível ${i.level}${h ? (worn.has(i.id) ? ', vestido' : `, com ${h.name}`) : ''}${up(i) ? (equipped.has(i.kind) ? ', nível acima da peça equipada' : ', lugar vazio para quem veste') : ''}`)}">${petGearImg(i)}${up(i) ? '<i class="petchestup" aria-hidden="true">▲</i>' : ''}
+      <small class="num">${nint(i.level)}${refine ? ` <b>${refine}</b>` : ''}</small>${h ? `<i class="petchestworn" style="--c:${esc(h.color || '')}" aria-hidden="true"></i>` : ''}</button></li>`;
+    };
     const picked1 = grid ? shown.find(i => i.id === open) : null;
     const listHtml = grid ? `<ul class="petchestgrid" aria-label="Os itens do baú">${shown.map(tile).join('')}</ul>${picked1 ? `<ul class="petshoplist petchestlist">${rowHtml(picked1)}</ul>` : shown.length ? '<p class="kvnote">Passe o mouse ou toque num bloco para ver os atributos e usar.</p>' : ''}`
-      : `<ul class="petshoplist petchestlist">${shown.map(rowHtml).join('')}</ul>`;
-    $('#dlgbody').innerHTML = `<div class="editcard petchest">
+      : `<ul class="petshoplist petchestlist">${shown.map(i => rowHtml(i)).join('')}</ul>`;
+    const body = $('#dlgbody');
+    body.innerHTML = `<div class="editcard petchest">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
       ${data ? `<div class="petlairloot petlootrowicons petchestwallet" role="list" aria-label="O que você tem">
@@ -10738,21 +10757,40 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       ${data ? `<div class="petchestpick">${pick ? `<button type="button" class="linkbtn" data-pick-low>Marcar comuns e incomuns</button>
         <button type="button" class="linkbtn" data-pick-none>Desmarcar</button><button type="button" class="linkbtn" data-pick-off>Cancelar</button>`
         : `<button type="button" class="linkbtn" data-pick-on${data.pet && all.some(loose) ? '' : ' disabled'}>Desmontar vários</button>`}${pick ? '' : `<span class="petchestview" role="group" aria-label="Como ver os itens"><button type="button" class="linkbtn" data-chest-view="lista" aria-pressed="${!blocks}">Lista</button><button type="button" class="linkbtn" data-chest-view="blocos" aria-pressed="${blocks}">Blocos</button></span>`}</div>` : ''}
-      ${data?.wearers?.length > 1 && !pick ? `<div class="petfilter petwhos" role="group" aria-label="Quem veste">${data.wearers.map(w =>
-        `<button type="button" data-gear-who="${w.id}" aria-pressed="${w.id === W.id}">${whoDot(w)}${esc(w.name)}${w.active ? '' : ' <small>morador</small>'}</button>`).join('')}</div>
-        ${W && !W.active ? `<p class="kvnote">${esc(W.name)} mora no rancho e vai à expedição e à Arena com o que vestir: com itens, o guardião segura ele menos e ele luta melhor.</p>` : ''}` : ''}
-      ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
-        `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
-      ${data && sets.length ? `<div class="petfilter" role="group" aria-label="Os conjuntos"><button type="button" data-gear-set="" aria-pressed="${!setKey}">Todos os conjuntos</button>${sets.map(([k, label]) =>
-        `<button type="button" data-gear-set="${k}" aria-pressed="${setKey === k}">${esc(label)} <small>${byKind.filter(i => i.set?.key === k).length}</small></button>`).join('')}${byKind.some(i => !i.set)
-        ? `<button type="button" data-gear-set="sem" aria-pressed="${setKey === 'sem'}">Sem conjunto <small>${byKind.filter(i => !i.set).length}</small></button>` : ''}</div>` : ''}
+      ${data ? `<div class="petchestslots" role="group" aria-label="Filtrar por lugar do equipamento">
+        <button type="button" data-gear-kind="" aria-pressed="${!kind}" aria-label="Todos" title="Todos">${petIcon('item')}</button>
+        ${data.slots.map(x => `<button type="button" data-gear-kind="${esc(x.kind)}" aria-pressed="${kind === x.kind}" aria-label="${esc(x.part)}" title="${esc(x.part)}">${petGearImg({ kind: x.kind, shape: 0, colors: PET_GEAR_GHOST })}</button>`).join('')}</div>` : ''}
+      ${sets.length || (W && !pick) ? `<div class="petchestfilters">
+        ${W && !pick ? `<div class="petchestfilter${W.active ? '' : ' chosen'}">
+          <span>${whoDot(W)}Quem veste</span>
+          ${data.wearers.length > 1 ? `<select id="chest-who" aria-label="${esc(`Quem veste: ${W.name}`)}">${data.wearers.map(w =>
+            `<option value="${w.id}" data-text="${w.active ? 'Bichinho ativo' : 'Morador do rancho'}"${w.id === W.id ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select>`
+            : `<b>${esc(W.name)}</b>`}</div>` : ''}
+        ${sets.length ? `<div class="petchestfilter${setKey ? ' chosen' : ''}"><span>Conjunto</span>
+          <div class="petchestselect"><select id="chest-set" aria-label="${esc(`Conjunto: ${setKey === 'sem' ? 'Sem conjunto' : sets.find(([key]) => key === setKey)?.[1] || 'Todos'}`)}">
+            <option value="">Todos</option>${[...sets, ...(noSet ? [['sem', 'Sem conjunto']] : [])].map(([key, label]) =>
+              `<option value="${esc(key)}" data-text="${plural(setCount(key), 'item', 'itens')}"${setKey === key ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
+            ${setKey ? '<button type="button" class="iconbtn" data-chest-clear aria-label="Limpar filtro de conjunto">×</button>' : ''}</div></div>` : ''}
+      </div>` : ''}
+      ${current ? `<section class="petchestcurrent"><h3>Item equipado</h3><ul class="petshoplist petchestlist">${rowHtml(current, true)}</ul></section>` : ''}
+      ${current && shown.length ? '<h3>Outros itens deste lugar</h3>' : ''}
       ${listHtml}
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
         +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p></details>
-      ${data && !items.length ? `<p class="kvnote">Nada para ${esc((part || '').toLowerCase())} no baú. O ferreiro da feira vende um pouco de tudo, todo dia.</p>` : data && !shown.length && setKey ? '<p class="kvnote">Nenhum item desse conjunto à vista. Escolha outro, ou "Todos os conjuntos".</p>' : ''}
+      ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
+    for (const select of body.querySelectorAll('.petchestfilter select')) {
+      menuSelect(select);
+      select.onchange = () => {
+        if (select.id === 'chest-who') who = Number(select.value);
+        else setKey = select.value || null;
+        open = null;
+        draw(`#${select.id}-menu`);
+      };
+    }
+    if (focus) body.querySelector(focus)?.focus({ preventScroll: true });
   };
   draw();
   $('#dlg').className = 'dlg narrow';
@@ -10780,13 +10818,18 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       catch (e) { error = e.message; }
       draw(); renderPet(); return;
     }
-    const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]'), pickWho = ev.target.closest('[data-gear-who]');
-    if (pickWho) { who = +pickWho.dataset.gearWho; open = null; draw(); return; }
-    const bySet = ev.target.closest('[data-gear-set]'), byView = ev.target.closest('[data-chest-view]');
-    if (bySet) { setKey = bySet.dataset.gearSet || null; open = null; draw(); return; }
-    if (byView) { blocks = byView.dataset.chestView === 'blocos'; try { localStorage.setItem('cardline.petchest.blocks', blocks ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ } draw(); return; }
-    if (filter) { kind = filter.dataset.gearKind || null; open = null; draw(); return; }
-    if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
+    const toggle = ev.target.closest('[data-gear-open], [data-gear-refine]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]');
+    if (ev.target.closest('[data-chest-clear]')) { setKey = null; open = null; draw('#chest-set-menu'); return; }
+    const byView = ev.target.closest('[data-chest-view]');
+    if (byView) { blocks = byView.dataset.chestView === 'blocos'; try { localStorage.setItem('cardline.petchest.blocks', blocks ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ } draw('[data-chest-view][aria-pressed="true"]'); return; }
+    if (filter) { kind = filter.dataset.gearKind || null; open = null; draw('[data-gear-kind][aria-pressed="true"]'); return; }
+    if (toggle) {
+      const key = toggle.hasAttribute('data-gear-refine') ? 'data-gear-refine' : 'data-gear-open';
+      const id = Number(toggle.getAttribute(key));
+      open = open === id ? null : id;
+      draw(`[${key}="${id}"]`);
+      return;
+    }
     if (!act || act.disabled) return;
     const item = data.items.find(i => i.id === +act.dataset.id);
     if (act.dataset.gear === 'cubo' && !await ask(`Subir ${item.name} para ${item.cube.to_label.toLowerCase()}?`, { text: `Os outros dois do mesmo tipo e raridade somem do baú. Custa ${plural(item.cube.cost, 'cristal', 'cristais')} de memória.`, ok: 'Subir' })) return;

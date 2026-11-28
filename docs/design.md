@@ -2022,18 +2022,22 @@ aqui fica a história de cada tela.
   combinações dos que cresceram, com quem e se deu forma rara. O elemento do bichinho de agora vem primeiro.
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
-- **O equipamento** fica na ficha (`petGearHtml`). Desde 16/11/2026 são seis lugares no corpo, numa grade
-  (`.petgearslots`: três por linha no celular, seis no computador): cada lugar é um botão com o ícone do item (12×12,
-  em 4 vezes) na moldura da raridade, o nome do lugar (Cabeça, Olhos…) e o nível; o vazio mostra o desenho do tipo
-  apagado, com a borda tracejada. Tocar num lugar abre o baú já filtrado nele (`petChest(kind)`). Embaixo, o que tudo
-  junto dá (o poder e a soma das forças), os **efeitos únicos** dos épicos e lendários vestidos (uma linha na cor da
-  raridade, com o nome e o que faz) e **Abrir o baú** (`ghost`). No corpo, todos os vestidos aparecem no material do mais
-  forte (`pet._art`, `kinds`). O baú é um diálogo
-  (`.petchest`): a carteira em ícones no topo (itens, moedas, pó, pedras, cristais e o nível máximo, com o texto por extenso no `title`; sem parágrafo de explicação), "Desmontar vários" e o alternador Lista/Blocos na mesma linha, os filtros do lugar do corpo e do conjunto cada um numa linha que rola de lado (`.petfilter`, sem quebrar em cinco linhas no celular), a regra do refino num `<details>` no fim, uma linha por item (ou a grade de blocos, `.petchestgrid`), os
-  vestidos primeiro ("vestido", com **Tirar**), e **Usar** à direita nos outros; o efeito único vem numa linha com ✦;
-  tocar no item abre a forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
-  confirmação. O item que passa o nível do que o bichinho escolhido veste no mesmo lugar ganha a seta verde ▲ (`.petup` na
-  lista, `.petchestup` no bloco), indiferente da raridade; o lugar vazio também conta. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade. O item em uso leva a bolinha da cor do corpo de quem o veste (a sugestão #23, 25/11/2026: `.petchestworn` com `--c`, do `color` de cada um no `pet.chest`), a mesma bolinha antes do nome no filtro "Quem veste" (`.petwhos`, `.petwhodot`) e no "vestido"/"com …" da lista; o `title` do bloco e o `aria-label` dizem "Vestido por …". A cor é a do bichinho, não a do elemento (a bíblia de arte, seção 1), e nunca é o único sinal.
+- **O equipamento** fica na aba Itens (`petGearHtml`). A grade tem seis lugares do corpo e a Relíquia. Cada botão
+  mostra o ícone na moldura da raridade, o nome do lugar e o nível ou as estrelas. O lugar vazio tem o desenho
+  apagado e a borda tracejada. A soma do poder e das forças vem abaixo da grade, seguida dos **Equipamentos salvos**,
+  com destaque para peças que saíram do baú. Os efeitos únicos mostram o efeito principal e o nome da peça.
+  Abra o efeito para ver o contexto, a ressonância e a história. **Recursos** abre a lista completa e mostra
+  moedas, pó e cristais mesmo recolhido. No corpo, as peças vestidas aparecem no material da mais forte (`pet._art`, `kinds`).
+- **O baú** abre em um diálogo (`.petchest`). A carteira em ícones fica no topo. "Desmontar vários" divide a linha
+  com Lista/Blocos. Os oito botões de lugar usam ícones, nome acessível e título ao passar o mouse. Cabem em duas
+  fileiras em telas estreitas. **Quem veste** escolhe o destinatário de **Usar** entre o ativo e os moradores.
+  **Conjunto** filtra as peças, mostra o número de opções por conjunto e tem um botão para limpar a escolha.
+  Os dois reaproveitam o menu vertical do cardline (`.fieldbtn.menusel`). Ao abrir por um lugar, o item vestido aparece
+  antes dos outros com acesso ao refino ou às estrelas. Tocar no item abre as ações (`aria-expanded`). Desmontar pede
+  confirmação. Os blocos exibem nível e refino em valores separados ou as estrelas da relíquia. A regra do refino
+  fica no fim. A seta verde ▲ (`.petup` e `.petchestup`) compara o nível no mesmo lugar para quem foi escolhido,
+  contando também lugar vazio. A bolinha da cor do corpo indica quem veste a peça (`.petchestworn`, `.petwhodot`)
+  e acompanha o nome no seletor e na lista. O bloco também informa quem veste no `title` e no `aria-label`.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
   casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time
