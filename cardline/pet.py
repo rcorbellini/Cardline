@@ -150,7 +150,7 @@ TRIPS = {
     "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .15, "look": 0.0,
                "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara.",
                "end": {"coins": (800, 1200), "po": 20}},
-    "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 30,
+    "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 90,
                "food": ("amora", "castanha", "mel"), "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende.",
                "end": {"po": 60, "capsule": .5, "crystal": .05}},
     "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .5, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,

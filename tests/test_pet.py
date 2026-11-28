@@ -2834,6 +2834,12 @@ def test_the_guardian_holds_the_resident_and_the_end_prize_waits_after_him():
         assert late[pet.GUARD_MAX] == 0  # não passou: nada do fim
         shy = pet.trip_plan(3, key, calm, 1, hours * .6, "sensivel", fight=1)
         assert shy["guard"] is None and not any(f.get("end") for f in shy["finds"])
+    def dust(plan):
+        return sum(f["n"] for f in plan["finds"] if f["kind"] == "po")
+
+    assert dust(pet.trip_plan(1, "ruinas", calm, 1, 4, None, fight=pet.GUARD_MAX)) == 90
+    assert dust(pet.trip_plan(1, "ruinas", calm, 1, 4, None, fight=1)) == 150
+    assert dust(pet.trip_plan(1, "ruinas", calm, 1, 2.4, "sensivel")) == 54
     # o cristal continua mais comum que o ovo, no começo e no fim
     for key, t in pet.TRIPS.items():
         for part in (t, t.get("end") or {}):
