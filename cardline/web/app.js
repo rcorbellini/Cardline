@@ -9655,7 +9655,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7 || (flag !== 10 && time - st > .4)) continue;  // só o golpe que bate na bolha dura mais
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
-    const [mx, my] = m.event ? evAt : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100)), sx = a.x + 12 + (a.flip ? -5 : 5), sy = a.y + 11;
+    const [mx, my] = m.event ? evAt : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
+    const flip = rp.hunter_paths ? mx < a.x + 12 : a.flip, sx = a.x + 12 + (flip ? -5 : 5), sy = a.y + 11;
     if (flag === 10) {  // o protegido segurou: o golpe comum voa e bate na bolha; o poder, a faísca e o espinho só batem
       const fly0 = (held ?? 0) <= 1 ? .25 : 0, q = (time - st - fly0) / .3;
       if (time - st > fly0 + .3) continue;
@@ -9741,7 +9742,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até a casa; quem passa tira vidas. O poder em área (o arcano) limpa as levas.'],
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o cristal, que eles mordem até cair. É o lugar de ir em grupo.'],
-  sobrevivencia: ['Sobrevivência', 'Os bichinhos acordados saem juntos atrás dos monstrinhos. As levas vêm de todos os lados e mordem de perto. Passa quem chega ao fim com alguém de pé.'],
+  sobrevivencia: ['Sobrevivência', 'Cada bichinho acordado persegue os monstrinhos no próprio ritmo. As levas vêm de todos os lados e mordem de perto. Passa quem chega ao fim com alguém de pé.'],
 };
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
   const hp = (rp.post_hp || []).slice();
@@ -9851,7 +9852,9 @@ function petMask(cv) {  // a máscara de uma tela (1 onde ela pinta forte), guar
   return PET_MASKS.get(cv);
 }
 function petMaskCovers(cv, ox, oy, hero) {  // a parte do seu que a tela `cv`, posta em (ox, oy), cobre (de 0 a 1)
-  const m = petMask(cv), w = cv.width, h = cv.height;
+  const w = cv.width, h = cv.height;
+  if (hero.x >= ox + w || hero.x + hero.rows[0].length <= ox || hero.y >= oy + h || hero.y + hero.rows.length <= oy) return 0;
+  const m = petMask(cv);
   let all = 0, hid = 0;
   hero.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
     if (row[hero.flip ? row.length - 1 - i : i] === '.') continue;
@@ -9902,7 +9905,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const wk = p?.scene?.weather?.key, wdark = PET_WEATHER_DARK[wk] || 0;
   const dark = (petNight() ? .34 : 0) + (s.dark || 0) + wdark, lamps = [];  // o escuro da cena (a noite, o lugar e o tempo) e a luz de cada bichinho
   const lamp = Math.min(1, (petNight() ? 1 : 0) + ((s.dark || 0) + wdark) * PET_LAMP_DAY) * petLampFloor(s);  // a força da luz dele: de noite e no lugar escuro, menos no chão claro
-  let hero = null;  // o seu, como foi pintado: para a coisa que passa na frente dele ficar translúcida
+  const visibleActors = [];  // o seu e quem está caçando: a copa fica translúcida se passar na frente deles
   const clock = $('#pet-clock'), now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (clock && clock.textContent !== now) clock.textContent = now;
   if (!p) {  // o ovo, balançando no rancho
@@ -9914,13 +9917,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W, key) : null, posts = new Map();
-    const duty = D && petDefTime() < D.data.replay.time + .5;  // com monstrinhos no caminho, cada um no seu posto; depois, à toa
+    const now = D ? petDefTime() : 0, duty = D && now < D.data.replay.time + .5;  // na rodada, caça ou posto; depois, à toa
     const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
       if (hunting) {
         if (!f.awake) continue;
         const id = f.mine ? 'me' : f.pet, a = PET.actors.get(id);
-        const [x, y] = petArenaAt(hunting[f.slot], petDefTime());
+        const [x, y] = petArenaAt(hunting[f.slot], now);
         // Uma folga no desenho deixa ver o grupo quando vários chegam ao mesmo alvo.
         const angle = f.slot * 2.4, spread = Math.min(21, 8 * Math.sqrt(f.slot));
         const px = Math.max(0, Math.min(W - PET_S, road.center[0] + x * (W / 2 - 4) / D.data.path - 12 + Math.cos(angle) * spread));
@@ -9960,27 +9963,32 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
       const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
       const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
-      const now = D ? petDefTime() : 0, firing = atPost && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
+      const shot = atPost && D.data.replay.shots.find(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
       if (atPost && D?.gulp?.has(a.id)) continue;  // engolido pelo Sapo-rei: some do posto até ele cuspir
       const fallen = !!D?.fallen?.has(a.id);  // caiu na sobrevivência: fica deitado até a próxima rodada
       const cup = !!D?.data.team.some(m => m.trophy && (m.mine ? 'me' : m.pet) === a.id)  // o campeão da Arena de ontem: o contorno e o anel de ouro,
         || !!(a.me ? p.arena?.holder : a.card?.arena?.holder);  // em qualquer cena onde ele estiver (25/11/2026, o dono: "sempre onde ele estiver")
       const look = petStallLook(key, a, W, mod);  // a obra de uma barraca: vira para ela e, na festa, comemora
-      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
-      const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
+      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (shot ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
+      const stride = hunting && atPost ? (calmMotion() ? 0 : Math.floor(ph * (rh.pace || 1) / 2)) : t >> 1;
+      const hop = a.moving && rh.hop && !mod.dy ? -(stride % 2) * rh.hop : 0;
       const wl = a.habits?.weather || 0, wk = p.scene.weather?.key, wt = t + (a.me ? 0 : a.id * 5);
       const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
+      if (hunting && shot) {
+        const foe = D.data.replay.tracks.find(m => m.id === shot[2]);
+        if (foe) a.flip = petAlong(road.lanes[foe.lane], petTrack(foe, shot[0]))[0] < a.x + 12;
+      }
       const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
-      const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : t >> 1;
+      const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : stride;
       const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
       const ly = y + PET_LAMP_Y;
       if (!mod.hide && !fallen) lamps.push([x + 12, ly, a.me]);
-      if (a.me && !mod.hide) hero = { x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip };
+      if (!mod.hide && (a.me || (hunting && atPost && !fallen))) visibleActors.push({ x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip });
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
-        const bx = x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0);  // o tranco do ataque
+        const bx = x + (name === 'attack' && !fx && !life && stride % 2 ? (hunting && flip ? -2 : 2) : 0);  // o tranco do ataque
         if (cup && !mod.hide && !fallen) petTrophyBack(c, frames[fi], bx, y, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, flip, ph);
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
@@ -10018,16 +10026,16 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       if (glyph) things.push({ y: 999, draw: () => petBalloon(c, glyph, x + 12, top - (t >> 2) % 2, W, glyph === 'heart' ? '#e0344d' : glyph === 'plus' ? '#2e9b4f' : '#1d2027') });
     }
   }
-  if (hero) for (const o of things) if (o.prop && o.y > hero.foot && petCovers(o.prop, key, s, hero) > PET_SEE_THROUGH) o.fade = true;
+  for (const o of things) if (o.prop && visibleActors.some(a => o.y > a.foot && petCovers(o.prop, key, s, a) > PET_SEE_THROUGH)) o.fade = true;
   things.sort((a, b) => a.y - b.y).forEach(o => {
     if (!o.fade) { o.draw(c); return; }
-    const k = petScratch(W);  // a coisa na frente do seu: pintada à parte e posta translúcida, para ele continuar à vista
+    const k = petScratch(W);  // a coisa na frente do bichinho fica translúcida para ele continuar à vista
     o.draw(k);
     c.globalAlpha = PET_SEE_ALPHA; c.drawImage(k.canvas, 0, 0); c.globalAlpha = 1;
   });
   if (s.life && !calmMotion()) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
   const front = petFront(key, W);  // a moldura da frente (v2): translúcida quando cobre o seu (o pé na lava, na água rasa)
-  if (hero && petMaskCovers(front, 0, 0, hero) > PET_SEE_THROUGH) { c.globalAlpha = PET_SEE_ALPHA; c.drawImage(front, 0, 0); c.globalAlpha = 1; }
+  if (visibleActors.some(a => petMaskCovers(front, 0, 0, a) > PET_SEE_THROUGH)) { c.globalAlpha = PET_SEE_ALPHA; c.drawImage(front, 0, 0); c.globalAlpha = 1; }
   else c.drawImage(front, 0, 0);
   if (wk && PET_WEATHER_FX[wk] && (!calmMotion() || ['nublado', 'calor', 'tempestade'].includes(wk))) PET_WEATHER_FX[wk](c, W, calmMotion() ? 0 : t, PET_H);
   if (dark) petDark(c, W, dark, lamps, lamp);

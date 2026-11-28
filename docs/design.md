@@ -2129,7 +2129,9 @@ aqui fica a história de cada tela.
   arquétipo (`.petbuild`): uma palavra numa pílula cinza, sem cor (o arquétipo é texto, não tinta).
 - **A sobrevivência na cena** (`petSurvivalDraw`, o Bosque e o Abismo): sem caminho pintado; os monstrinhos chegam em linha
   reta de 16 direções. Os bichinhos acordados perseguem os alvos sem postos nem limite de equipe nas levas.
-  A cena interpola as posições calculadas pelo servidor. A mordida é um risco branco e o número vermelho
+  A cena interpola as posições calculadas pelo servidor. Cada caçador alterna a passada no próprio ritmo e olha para
+  quem está atacando. A folhagem fica translúcida quando cobre um bichinho em combate, inclusive os aliados.
+  A mordida é um risco branco e o número vermelho
   em quem levou (a cura, verde), cada bichinho tem a barrinha de vida em cima, e quem cai fica deitado e apagado até a
   próxima rodada. A linha de baixo diz "Nível N · X de pé"; o painel da defesa e o cartão do lugar dizem o tipo do mapa.
 - **A linha de sub-abas** (um `.seg` com `aria-pressed`) fica embaixo do card do bichinho, que não sai da tela ao trocar.

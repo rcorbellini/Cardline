@@ -386,6 +386,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     first, second = pet.lead(row, state)
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
+            "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
             "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
             "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
@@ -430,6 +431,20 @@ def survival_start(slot: int) -> tuple[float, float]:
         return SURV_SLOTS[slot]
     dx, dy = SURV_LANES[(slot - len(SURV_SLOTS)) % len(SURV_LANES)]
     return dx * SURV_STOP, dy * SURV_STOP
+
+
+def _hunt_step(fighter: dict) -> tuple[float, float, float, float]:
+    """O passo, a distância de combate e o ângulo de aproximação de cada caçador."""
+    pet_id = fighter["pet"]
+    # O mesmo bichinho conserva o desvio quando muda de posto. Quem provoca chega mais direto para segurar a leva.
+    angle = (pet_id * .61803398875 % 1 - .5) * math.pi / 4
+    reach = min(SURV_STOP - .2, fighter["reach"] * .8)
+    pace = max(.98, min(1.1, 1 + .5 * (fighter.get("hunt_pace", 1.0) - 1)))
+    if fighter.get("taunt"):
+        angle *= .5
+        reach *= .65
+        pace = max(1.08, pace)
+    return HUNT_SPEED * DT * pace, reach, math.cos(angle), math.sin(angle)
 
 
 def signature(fighters: list[dict]) -> str:
@@ -477,6 +492,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     posts = [(SLOTS[i % len(SLOTS)], f) for i, f in enumerate(fighters if hunt else fighters[:len(SLOTS)])]
     spots = [survival_start(i) if surv else FORT_SLOTS[i] if fort else (SLOTS[i], 0.0) for i in range(len(posts))]
     paths = [[[0.0, *spot]] for spot in spots] if hunt and record else []
+    hunt_steps = [_hunt_step(f) for _, f in posts] if hunt else []
+    quarry_ids = [None] * len(posts)
     php = [f.get("hp", 0.0) if surv or (event or {}).get("arcane") else 0.0 for _, f in posts]  # a vida de cada um (na sobrevivência e contra a Rainha)
     php_max = list(php)
     pdown: list[float | None] = [None] * len(posts)  # quando caiu (na sobrevivência)
@@ -995,23 +1012,39 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["healed"] = 0.0
         if hunt:
             quarry = [m for m in active if m["hp"] > 0 and not m.get("event") and m.get("hide", 0) <= t]
-            for i in standing():
-                if not quarry or t < stun[i]:
-                    continue
-                target = min(quarry, key=lambda m: (pdist(i, m), m["id"]))
-                distance = pdist(i, target)
-                reach = posts[i][1]["reach"]
-                step = min(HUNT_SPEED * DT, distance - min(SURV_STOP, reach * .8))
-                if step <= 0:
-                    continue
-                px, py = spots[i]
-                mx, my = pos(target)
-                spots[i] = (px + (mx - px) * step / distance, py + (my - py) * step / distance)
-                if paths:
-                    path = paths[i]
-                    if path[-1][0] < round(t - DT, 1):
-                        path.append([round(t - DT, 1), round(px, 2), round(py, 2)])
-                    path.append([round(t, 1), *(round(v, 2) for v in spots[i])])
+            if quarry:
+                hunters = [i for i in standing() if t >= stun[i]]
+                claims = Counter(quarry_ids[i] for i in hunters)
+                for i in hunters:
+                    previous = quarry_ids[i]
+                    claims[previous] -= 1
+                    f = posts[i][1]
+
+                    def chase_score(m: dict) -> tuple[float, int]:
+                        # Divide alvos próximos que caem rápido. Os mais resistentes ainda pedem ajuda do time.
+                        crowd = 1.5 * min(2, claims[m["id"]]) if not f.get("taunt") and m["hp"] <= 2 * f["dmg"] else 0
+                        return pdist(i, m) + crowd - (m["id"] == previous), m["id"]
+
+                    target = min(quarry, key=chase_score)
+                    quarry_ids[i] = target["id"]
+                    claims[target["id"]] += 1
+                    px, py = spots[i]
+                    mx, my = pos(target)
+                    vx, vy = mx - px, my - py
+                    distance = math.hypot(vx, vy)
+                    pace, reach, turn_x, turn_y = hunt_steps[i]
+                    left = distance - reach
+                    if left < 1e-6:
+                        continue
+                    if left > pace:  # abre o passo pelo lado; ao chegar, fecha a distância em linha reta
+                        vx, vy = vx * turn_x - vy * turn_y, vy * turn_x + vx * turn_y
+                    k = min(left, pace) / distance
+                    spots[i] = (px + vx * k, py + vy * k)
+                    if paths:
+                        path = paths[i]
+                        if path[-1][0] < round(t - DT, 1):
+                            path.append([round(t - DT, 1), round(px, 2), round(py, 2)])
+                        path.append([round(t, 1), *(round(v, 2) for v in spots[i])])
         if surv:
             for m in active:
                 if m["hp"] <= 0 or m.get("event"):
@@ -1087,7 +1120,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if not near:
                 continue
             if hunt:
-                target = min(near, key=lambda m: (pdist(i, m), m["id"]))
+                # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
+                target = min(near, key=lambda m: (m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
             else:
                 target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
             cool[i] = (mo["strike"].get("k", 2.0) if t < slowp[i] else 1.0) / f["rate"]  # na nevasca, mais devagar
@@ -1694,7 +1728,9 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     st = d["state"]
     changed = False
     if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
-        sig = ("caca:" if place in SURVIVAL else "") + signature(fighters)
+        sig = signature(fighters)
+        if place in SURVIVAL:
+            sig = "caca2:" + sig + ":" + ",".join(str(f["hunt_pace"]) for f in fighters)
         for i in range(rounds):
             at = d["since"] + (i + 1) * T
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele

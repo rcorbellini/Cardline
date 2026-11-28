@@ -3408,6 +3408,27 @@ def test_survival_hunters_leave_the_center_and_keep_every_fighter(place):
         assert silent[key] == res[key]
 
 
+def test_survival_hunters_take_different_routes_even_with_one_target(monkeypatch):
+    place = "bosque"
+    state = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL | {"place": place}
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    first = petdefense.fighter(row, state, None, T0, True, place)
+    other = first | {"pet": 2, "owner": False}
+    monster = petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 300, 0.0, "folha", None)
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [monster | {"lane": 0}])
+    monkeypatch.setattr(petdefense, "survival_start", lambda _: (0.0, 0.0))
+    res = petdefense.simulate(place, 1, [first, other], record=True)
+    a, b = res["hunter_paths"]
+    assert a[0] == b[0] and a[1][2] > 0 > b[1][2]  # saem juntos e escolhem lados diferentes
+    assert {shot[1] for shot in res["shots"] if shot[3] > 0} == {0, 1}
+    assert res["passed"] and res["kills"] == 1
+
+    # Mesmo podendo acertar desde a largada, um caçador frágil continua avançando e pode cair.
+    fragile = first | {"reach": 100, "hp": 10, "dmg": 1}
+    lost = petdefense.simulate(place, 1, [fragile], record=True)
+    assert lost["shots"] and lost["bites"] and not lost["passed"]
+
+
 def test_the_forge_refines_up_to_15_and_from_the_tenth_a_failure_can_break_the_item(settings, people, monkeypatch):
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
