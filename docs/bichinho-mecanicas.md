@@ -188,6 +188,10 @@ Nada aqui se propõe desfazer sem o dono pedir.
   no seu tempo". O teto de nível é o que ele alcança na vida, e o item segue esse teto (12 × o nível, desde 19/11; era 5).
 - **O bichinho novo pode vir mais forte** pelos itens que o anterior deixou no baú (19/11/2026): o dono não vê problema.
   Se o nível passar a crescer sem fim por isso, a resposta pensada é um teto de nível pelo anterior (o nível dele + X).
+- **Os prêmios dos marcos da defesa** são uma exceção ao teto do bichinho (pedido do dono, 27/11/2026). Vencer os níveis
+  2.000, 4.000 e 6.000 libera um resgate por conta em cada lugar. A peça é lendária, sorteada do conjunto do lugar
+  e tem o nível do marco, mesmo que seja resgatada mais tarde. O recorde já registrado vale. Com o baú cheio, o
+  prêmio continua disponível para resgate.
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
 - **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
   (o Diablo, o Monster Rancher), porque é análise.

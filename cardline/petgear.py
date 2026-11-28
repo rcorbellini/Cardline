@@ -642,12 +642,13 @@ FLOW = {"moedas": "moedas", "po": "pó", "cristal": "cristal", "itens": "itens"}
 
 def origin(source: str | None) -> str:
     """De onde veio o item, para o fluxo (a `source` do item, sem o lugar e o nível): "chefao", "subida" e "muro" na defesa
-    (andando num nível de chefão, andando num nível comum e parado no muro), "covil", "rainha", "pipeline", "ferreiro",
+    (andando num nível de chefão, andando num nível comum e parado no muro), "marco" (prêmio resgatado),
+    "covil", "rainha", "pipeline", "ferreiro",
     "aposta", "encomenda" e "presente". A defesa de antes de 24/11/2026 não dizia como: fica "defesa"."""
     head, _, rest = (source or "").partition(":")
     if head == "defesa":
         how = rest.rpartition(":")[2]
-        return how if how in ("chefao", "subida", "muro") else "defesa"
+        return how if how in ("chefao", "subida", "muro", "marco") else "defesa"
     if head == "ferreiro":
         return rest.partition(":")[0] or "ferreiro"
     return head or "outro"

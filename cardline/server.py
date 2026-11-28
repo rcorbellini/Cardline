@@ -515,6 +515,11 @@ class PetChest(BaseModel):
     place: str  # o lugar dos baús a abrir
 
 
+class PetMilestone(BaseModel):
+    place: str
+    level: int
+
+
 class PetLair(BaseModel):
     place: str  # o lugar do chefão (o seu precisa estar lá)
     tier: int  # o grau, de 1 a 10
@@ -1623,6 +1628,11 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.post("/api/pet/defense/claim")
+    def pet_defense_claim(body: PetMilestone):
+        """Resgata a peça lendária de um nível vencido na defesa da conta."""
+        return pet_call(pet_defense_mod.claim_milestone, con(), me(), body.place, body.level, time.time())
 
     @app.post("/api/pet/chests/open")
     def pet_chest_open(body: PetChest):

@@ -86,3 +86,17 @@ def test_pet_metrics_migrate_from_schema_67(tmp_path):
     assert {"pet_flow", "pet_stats", "pet_fights"} <= tables
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     con.close()
+
+
+def test_defense_milestones_migrate_from_schema_68(tmp_path):
+    import sqlite3
+    path = tmp_path / "defesa.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pet_defense (user_id INTEGER, place TEXT, level INTEGER, best INTEGER,"
+                    " since REAL, state TEXT, updated_at TEXT, season INTEGER, PRIMARY KEY (user_id, place))")
+        old.execute("INSERT INTO pet_defense VALUES (1, 'pico', 2267, 2266, NULL, '{}', '', 0)")
+        old.execute("PRAGMA user_version = 68")
+
+    with db.connect(path) as con:
+        assert tuple(con.execute("SELECT level, best, milestones FROM pet_defense").fetchone()) == (2267, 2266, "[]")
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION

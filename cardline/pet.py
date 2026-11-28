@@ -3211,6 +3211,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "live_boss": live.get(k),
                           "pets": counts[k] if k != "rancho" else 0, "trophy": champs.get(k, []), "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
+                          "milestones": records[k]["milestones"] if k in records else petdefense.milestones(k),
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
                           "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,

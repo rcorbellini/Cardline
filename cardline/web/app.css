@@ -2820,6 +2820,10 @@ a.petround { text-decoration: none; }
 .petgeareffecttitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .petgeareffects .petoptname .petgeareffectitem { color: var(--muted); font-size: 11px; }
 .petgeareffectmore { padding: 8px 0 0 46px; }
+.petgearslots.petdefenseprizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.petdefenseprizes .petgearslot > .petico { width: 18px; height: 18px; }
+.petdefenseprizes .petgearslot { text-align: center; }
+.petdefenseprizes div.petgearslot { cursor: default; }
 .petfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .petfilter button { height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text);
   font: inherit; font-size: 13px; cursor: pointer; }

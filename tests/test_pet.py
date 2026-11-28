@@ -4257,7 +4257,11 @@ def test_the_defense_never_resets_and_the_item_follows_the_pet_level(settings, p
         con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, 'pico', 500, 600, NULL, '{}', ?)",
                     (boss.id, T0))
     d = petdefense.load(con, boss.id, "pico", T0 + 400 * DAY)
-    assert (d["level"], d["best"]) == (500, 600) and petdefense.records(con, boss.id)["pico"] == {"best": 600, "level": 500}
+    assert (d["level"], d["best"]) == (500, 600)
+    record = petdefense.records(con, boss.id)["pico"]
+    assert (record["level"], record["best"]) == (500, 600)
+    assert [s["level"] for s in record["milestones"]] == [2000, 4000, 6000]
+    assert not any(s["unlocked"] or s["claimed"] for s in record["milestones"])
     assert petgear.cap(20, T0 + 400 * DAY) == petgear.CAP_K * 20
 
 
@@ -5332,3 +5336,45 @@ def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_th
     assert 0 < hits[7] < petdefense.BOSS_HP
     assert hits[-99] == pytest.approx(called_damage)
     assert hits[-99] > hits[7]
+
+
+def test_defense_milestones_are_claimed_once_per_place_and_account(settings, people, monkeypatch):
+    con, boss, friend, _ = people
+    pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    with con:
+        petdefense.store(con, petdefense.load(con, boss.id, "pico") | {"level": 2000, "best": 1999}, T0)
+        petdefense.store(con, petdefense.load(con, boss.id, "geleira") | {"level": 7001, "best": 7000}, T0)
+
+    def claim(place, level):
+        return client.post("/api/pet/defense/claim", json={"place": place, "level": level})
+
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert claim("pico", 2000).status_code == 400  # estar na rodada 2.000 ainda não é vencer
+        assert claim("rancho", 2000).status_code == 400
+        assert claim("geleira", 7000).status_code == 400
+        view = pet.view(con, boss.id, boss, now=T0)
+        spots = {p["key"]: p["milestones"] for p in view["pet"]["places"]}
+        assert not any(s["unlocked"] for s in spots["pico"])
+        assert [s["level"] for s in spots["geleira"] if s["unlocked"]] == [2000, 4000, 6000]
+        assert spots["rancho"] == []
+
+        with monkeypatch.context() as patch:
+            patch.setattr(petgear, "CHEST", 0)
+            assert "baú está cheio" in claim("geleira", 2000).json()["detail"]
+        stale = petdefense.load(con, boss.id, "geleira")
+        for level in (2000, 4000, 6000):
+            res = claim("geleira", level)
+            assert res.status_code == 200, res.text
+            item = res.json()["gear"]
+            assert (item["rarity"], item["level"], item["set"]["key"]) == ("lendario", level, "geleira")
+            assert item["unique"]
+        with con:
+            petdefense.store(con, stale, T0)  # uma rodada iniciada antes do resgate preserva os prêmios recolhidos
+            con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+        assert claim("geleira", 6000).status_code == 400
+        assert all(s["claimed"] for s in petdefense.records(con, boss.id)["geleira"]["milestones"])
+
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert claim("geleira", 2000).status_code == 400
+        assert not petgear.items(con, friend.id)

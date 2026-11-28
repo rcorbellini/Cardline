@@ -11503,6 +11503,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     ${chipsHtml}
     ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
+    ${petDefensePrizesHtml(key, x.milestones)}
     ${arena ? petArenaPickHtml(p)
       : x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>'
       : key === 'feira' ? '<div class="actions"><button type="button" class="btn ghost" data-pet-shop>Ver as barracas</button></div>' : '')
@@ -11635,6 +11636,41 @@ async function petArenaLive() {  // o ciclo de agora tocando no cartão da Arena
   openArena(f, { host, at: from, onEnd: () => setTimeout(next, 4e3) });
 }
 const PET_OF = { praca: 'da Praça', vulcao: 'do Vulcão', praia: 'da Praia', bosque: 'do Bosque', pico: 'do Pico', gruta: 'da Gruta', pedreira: 'da Pedreira', forte: 'do Forte' };
+function petDefensePrizesHtml(place, slots) {
+  if (!slots?.length) return '';
+  const cells = slots.map(({ level, unlocked, claimed }) => {
+    const content = `${petIcon(claimed ? 'feito' : unlocked ? 'presente' : 'cadeado')}
+      <small>Nível ${nint(level)}</small><i>${claimed ? 'Resgatado' : unlocked ? 'Resgatar' : 'Bloqueado'}</i>`;
+    return unlocked && !claimed
+      ? `<button type="button" class="petgearslot" data-pet-milestone="${level}" data-place="${esc(place)}"
+          aria-label="Resgatar prêmio da defesa do nível ${nint(level)}">${content}</button>`
+      : `<div class="petgearslot${claimed ? '' : ' empty'}">${content}</div>`;
+  }).join('');
+  return `<div>${kvHead('Recompensas da defesa', infoBtn('Vença cada nível marcado para resgatar um equipamento lendário sorteado do conjunto daqui. A peça vem no nível do prêmio.', 'Sobre as recompensas da defesa'))}
+    <div class="petgearslots petdefenseprizes">${cells}</div></div>`;
+}
+
+async function petClaimMilestone(btn) {
+  if (PET.milestoneBusy) return;
+  PET.milestoneBusy = true;
+  btn.disabled = true;
+  const place = btn.dataset.place, level = +btn.dataset.petMilestone;
+  try {
+    const { gear, milestones } = await api('/api/pet/defense/claim', json({ place, level }));
+    const spot = S.pet?.pet?.places.find(x => x.key === place), record = S.def?.records?.[place];
+    if (spot) spot.milestones = milestones;
+    if (record) record.milestones = milestones;
+    renderPet();
+    loadPet(true);
+    notice(gear.name, `${gear.rarity_label} de nível ${nint(gear.level)} · ${gear.set.label}. A peça já está no baú.`);
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    btn.disabled = false;
+    PET.milestoneBusy = false;
+  }
+}
+
 function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o recorde, o time, as últimas rodadas e o que vem
   if (!PET_OF[p.scene.place]) return '';  // o rancho e o campo não têm defesa
   const r = S.def, d = r?.defense, of = PET_OF[p.scene.place] || '';
@@ -11658,6 +11694,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está no time: as rodadas vêm a cada ${nint(d.round)} segundos até a meia-noite, para ele e para quem defende junto.`)}</small></dd></div>` : ''}
       ${log ? `<div><dt>Rodadas ${infoBtn('Da mais nova para a mais velha. Vermelho indica derrota. O ponto marca um combo.', 'Como ler as rodadas')}</dt><dd><span class="petlogs">${log}</span></dd></div>` : ''}
     </dl>
+    ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p></details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
@@ -15838,6 +15875,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-rename]')) { petRename(); return; }
   if (hit('[data-pet-retire]')) { petRetire(); return; }
   if (hit('[data-pet-marks]')) { petMarks(hit('[data-pet-marks]').dataset.petMarks); return; }
+  const milestone = hit('[data-pet-milestone]');
+  if (milestone) { petClaimMilestone(milestone); return; }
   if (hit('[data-pet-loot]')) { petLootOpen(hit('[data-pet-loot]').dataset.petLoot); return; }
   if (ev.target.id === 'pet-scene' && petTripOn()) return;  // a sala da expedição: os bichinhos de lá não são estes
   if (ev.target.id === 'pet-scene' && PET.loot?.t0) { petLootDone(); return; }  // abrindo os baús: o toque pula para a ficha

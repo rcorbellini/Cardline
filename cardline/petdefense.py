@@ -1202,6 +1202,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
       "pedreira": "da Pedreira", "forte": "do Forte", "pantano": "do Pântano", "geleira": "da Geleira", "dunas": "das Dunas",
       "cidadela": "da Cidadela", "abismo": "do Abismo"}
+MILESTONES = (2000, 4000, 6000)
 GEAR_DROP = 0.0  # a chance de equipamento num nível novo: desde 16/11/2026, só o chefão (de dez em dez) dá
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .01, .10  # o guaraná num nível novo e o açaí no chefão (17/11/2026: eram 5% e 35%, energia demais)
@@ -1914,9 +1915,44 @@ def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
 # --- a tela ---------------------------------------------------------------------------------------
 
 def records(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict[str, dict]:
-    """O nível e o recorde de cada lugar."""
-    return {r["place"]: {"best": r["best"], "level": r["level"]}
-            for r in con.execute("SELECT place, best, level FROM pet_defense WHERE user_id = ?", (user_id,))}
+    """O nível, o recorde e os resgates de cada lugar."""
+    return {r["place"]: {"best": r["best"], "level": r["level"], "milestones": milestones(r["place"], r)}
+            for r in con.execute("SELECT place, best, level, milestones FROM pet_defense WHERE user_id = ?", (user_id,))}
+
+
+def milestones(place: str, record: sqlite3.Row | None = None) -> list[dict]:
+    """Os três espaços de recompensa. O recorde conta os níveis vencidos, inclusive os de antes dos resgates."""
+    if place not in OF or place not in petgear.SETS:
+        return []
+    claimed = json.loads(record["milestones"]) if record else []
+    best = record["best"] if record else 0
+    return [{"level": level, "claimed": level in claimed, "unlocked": best >= level} for level in MILESTONES]
+
+
+def claim_milestone(con: sqlite3.Connection, user_id: int, place: str, level: int, now: float) -> dict:
+    """Sorteia a peça do conjunto no nível do marco e grava o resgate junto com a entrega."""
+    if place not in OF or place not in petgear.SETS or level not in MILESTONES:
+        raise ValueError("Escolha um dos três prêmios da defesa de um lugar.")
+    with con:
+        con.execute("BEGIN IMMEDIATE")  # trava a escrita antes de conferir o baú e o resgate
+        record = con.execute("SELECT best, milestones FROM pet_defense WHERE user_id = ? AND place = ?",
+                             (user_id, place)).fetchone()
+        slots = milestones(place, record)
+        slot = next(s for s in slots if s["level"] == level)
+        if not slot["unlocked"]:
+            raise ValueError(f"Vença o nível {level} da defesa para liberar este prêmio.")
+        if slot["claimed"]:
+            raise ValueError("Você já resgatou este prêmio da defesa.")
+        if petgear.full(con, user_id):
+            raise ValueError("O baú está cheio. Libere um espaço para resgatar o prêmio da defesa.")
+        rng = random.Random(f"marco:{user_id}:{place}:{level}")
+        item = petgear.uniquify(petgear.make(rng, level) | {"rarity": "lendario"})
+        item_id = petgear.add(con, user_id, item, f"defesa:{place}:{level}:marco", now)
+        gear = petgear.describe(petgear.own(con, user_id, item_id))
+        slot["claimed"] = True
+        con.execute("UPDATE pet_defense SET milestones = ? WHERE user_id = ? AND place = ?",
+                    (json.dumps([s["level"] for s in slots if s["claimed"]]), user_id, place))
+    return {"gear": gear, "milestones": slots}
 
 
 def bestiary(level: int, place: str = "praca") -> list[dict]:

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 68
+SCHEMA_VERSION = 69
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -579,6 +579,7 @@ CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (
     state      TEXT NOT NULL DEFAULT '{}',  -- JSON: a última falha (nível e time), as rodadas segurando, as últimas rodadas e o que rendeu
     updated_at TEXT NOT NULL,
     season     INTEGER NOT NULL DEFAULT 0,  -- a temporada do nível e do recorde (petdefense.season; 0: a pré-temporada)
+    milestones TEXT NOT NULL DEFAULT '[]',  -- JSON: os níveis cujos prêmios já foram resgatados
     PRIMARY KEY (user_id, place)
 );
 
@@ -846,6 +847,7 @@ MIGRATIONS = {
     67: lambda con: _add_column(con, "pet_bosses", "sync_v", "INTEGER NOT NULL DEFAULT 0"),
     66: lambda con: None,  # versão reservada para as métricas do bichinho
     68: lambda con: None,  # as métricas do bichinho (pet_stats, pet_fights nascem pelo SCHEMA)
+    69: lambda con: _add_column(con, "pet_defense", "milestones", "TEXT NOT NULL DEFAULT '[]'"),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 
