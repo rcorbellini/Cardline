@@ -1759,16 +1759,17 @@ no painel da fala.
 
 ### Chamar amigos no chefão do evento (24/11/2026, a sugestão #18)
 
-Tela funcional, sem arte nova (a arte está pendente no `docs/bichinho-arte.md`). **O botão "Chamar amigos"** (`.btn.ghost`, a
-ação secundária do cartão do evento, ao lado do "Ir até lá") abre um **diálogo estreito** (`petCallOpen`, `.petcall`): o
-chefão e o que o chamado faz, a lista dos amigos (`.petshoplist`, uma caixa de marcar por amigo, até 3; quem não pode vir
-aparece apagado, com a razão em texto), o veredito do time e o custo. O veredito e o de cada amigo vêm **em texto antes de em
-cor** (forte, ajuda, quase nada, não muda nada; "Derruba", "Já derruba"): a cor só ajuda. A ação principal é "Tocar o
-berrante" (a única com o destaque); desabilitada, o motivo está no texto logo acima, e "Ir para o Bosque" aparece quando o
-bichinho não está lá. Se o time quase não ajuda, a chave "Entendi" (`.switchrow`) libera o botão. Se algo mudou, o servidor
-responde 409 com a prévia nova, e o diálogo mostra a mensagem e a lista de agora (nada foi gasto). **A faixa do amigo
-chamado** é uma linha do cartão do evento (`.petcalled`) com o "Tirar de lá" como `.linkbtn`. O dialog estreito não tem
-folga: `.petcall` põe a sua. Conferido em 390 e 1200 px, escuro e claro, sem rolagem lateral.
+**Chamar amigos** no cartão do chefão abre o diálogo do Berrante (`petCallOpen`, `.petcall`). O cabeçalho mostra o
+encontro e o ✕. O rodapé mostra quanto custa, quantos berrantes há e **Tocar o berrante**. Os dois ficam à vista
+enquanto a lista e a prévia rolam no meio. **Ir para o lugar** acompanha a ação principal quando o bichinho está longe.
+A lista de disponíveis vem com a contagem de selecionados e aceita até três. Os indisponíveis ficam em "Indisponíveis",
+com a razão em texto. "Como funciona o chamado" guarda as regras e a devolução do Berrante.
+
+A prévia põe **Sem amigos** e **Com amigos** lado a lado. Mostra o tempo até derrubar o chefão ou a fração da vida
+restante que o time tira. O texto diz quanto cada amigo ajuda. Se a ajuda for pequena, a confirmação fica junto do
+botão. Enquanto a seleção recalcula a prévia, o botão fica desabilitado. Se a luta mudou, o servidor devolve 409 com a
+prévia nova e a mensagem aparece no rodapé. **A faixa do amigo chamado** fica no cartão do encontro (`.petcalled`),
+com **Tirar de lá** como `.linkbtn`.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 

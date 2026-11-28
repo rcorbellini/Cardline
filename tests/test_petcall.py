@@ -429,6 +429,9 @@ def test_the_routes_preview_without_writing_confirm_with_409_on_change_and_the_s
         assert got.status_code == 200 and got.json()["can_call"] and len(got.json()["friends"]) == 2
         sub = client.get(f"/api/pet/chamado?pets={p1}").json()
         assert sub["selected"] == [p1] and sub["ver"] != got.json()["ver"]
+        empty = client.get("/api/pet/chamado?pets=").json()
+        assert empty["selected"] == [] and not empty["can_call"]
+        assert "Marque pelo menos um amigo." in empty["why_not"]
         assert client.get("/api/pet/chamado?pets=abc").status_code == 400
         # a marca velha: 409 com a prévia nova, e o berrante intacto
         stale = client.post("/api/pet/chamado", json={"pets": [p1], "ver": "velha"})

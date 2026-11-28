@@ -3781,9 +3781,51 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 /* a Rainha das Doze no covil: a barra das relíquias prontas, com ar antes dos prêmios */
 .petlair .petqueenbar { margin: 10px 0 12px; }
 
-/* chamar amigos no chefão do evento (sugestão #18): a prévia de quem vem. Só ícones e padrões que já existem; a arte vem do bichinho-arte */
-.petcall { padding: 6px 4px 2px; }  /* o diálogo estreito não tem folga: sem ela o título encosta na borda arredondada */
-.petcall h3 { margin: 0 0 8px; }
+/* chamar amigos no chefão: o cabeçalho e o gasto ficam à vista, e a lista rola por dentro */
+dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
+.petcalldlg #dlgbody { display: flex; flex-direction: column; overflow: hidden; }
+.petcall { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.petcallhead, .petcallbody, .petcallfoot { padding-inline: 20px; }
+.petcallhead { padding-block: 18px 12px; }
+.petcallhead h2 { padding-right: 38px; }
+.petcalltarget:not(:empty) { display: grid; gap: 2px; margin-top: 8px; }
+.petcalltarget b, .petcalllist .petoptname > b { overflow-wrap: anywhere; }
+.petcalltarget small, .petcallcount { color: var(--muted); font-size: 13px; }
+.petcallbody { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-block: 2px 12px; }
+.petcallbody:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.petcallbody > * + * { margin-top: 12px; }
+.petcallbody > .petmore > summary { margin-top: 0; min-height: 36px; color: var(--text); }
+.petcallbody .kvnote { overflow-wrap: anywhere; }
+.petcallteam { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; font-size: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petcallteam dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.petcallteam dl > div + div { border-left: 1px solid var(--line); padding-left: 10px; }
+.petcallteam dt, .petcallteam dd small { color: var(--muted); font-size: 12px; }
+.petcallteam dd { display: grid; gap: 2px; margin: 3px 0 0; }
+.petcallteam > b, .petcallteam dd b { overflow-wrap: anywhere; }
+.petcallteam.derruba > b, .petcallteam.ajuda > b, .petcallhelp.forte b, .petcallhelp.ajuda b { color: var(--up); }
+.petcallissues { border-left: 2px solid var(--line); padding-left: 10px; font-size: 13px; }
+.petcallissues p { margin: 0; }
+.petcallissues p + p { margin-top: 5px; }
+.petcalllisthead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+.petcalllisthead h3 { margin: 0; font-size: 15px; }
+.petcalllist { list-style: none; display: grid; gap: 4px; margin: 6px 0 0; padding: 0; }
+.petcallpick, .petcallothers .petcalllist li { display: grid; gap: 10px; min-width: 0; padding: 9px 10px; border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); }
+.petcallpick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; cursor: pointer; }
+.petcallpick:has(input:checked) { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.petcallpick:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: -2px; }
+.petcallpick:has(input:disabled) { cursor: default; }
+.petcallpick input { width: 20px; height: 20px; margin: 0; accent-color: var(--text); }
+.petcallpick .petcallhelp, .petcallothers .petoptname > small:last-child { color: var(--text); }
+.petcallfoot { padding-block: 10px 16px; border-top: 1px solid var(--line); }
+.petcallcost { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin: 0 0 8px; font-size: 13px; }
+.petcallcost span { color: var(--muted); }
+.petcallfoot .petcallack { margin: 0 0 8px; padding: 4px 0; font-size: 13px; }
+.petcallfoot .error { margin: 0 0 8px; font-size: 13px; }
+.petcallfoot .actions { flex-wrap: wrap; }
+.petcallfoot .actions > .btn { min-width: 0; height: auto; min-height: 44px; flex-basis: 150px; padding: 6px 10px; text-wrap: balance; }
+@media (max-width: 380px) { .petcallhead, .petcallbody, .petcallfoot { padding-inline: 14px; } }
 .pethorn { display: flex; align-items: center; gap: 8px; }  /* o ícone do berrante junto do texto */
 .pethornimg { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 .kvhead .pethorn { display: inline-flex; }
@@ -3797,18 +3839,4 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .pethornbtn .pethornimg { width: 40px; height: 40px; }
 .pethornsend { display: inline-flex; align-items: center; gap: 8px; }
 .pethornsend .pethornimg { width: 20px; height: 20px; }
-p.pethorn { align-items: flex-start; }  /* o texto tem várias linhas: o ícone fica no alto */
-p.pethorn .pethornimg { margin-top: -2px; }
-.petcall .petoptname small { display: block; }
-.petcalllist li.petcallrow { align-items: flex-start; }
-.petcallpick { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
-.petcallpick input { flex: none; margin-top: 3px; }
-.petcallrow.off { opacity: .72; }
-.petcallhelp b::after, .petcallteam b::after { content: ''; }
-.petcallhelp.forte b, .petcallhelp.ajuda b, .petcallteam.derruba b, .petcallteam.ajuda b { color: var(--up); }
-.petcallhelp.pouco b, .petcallhelp.nada b, .petcallteam.pouco b, .petcallteam.nada b { color: var(--down); }  /* o texto diz o veredito: a cor só ajuda */
-.petcallteam { margin: 12px 0 6px; }
-.petcallwhy { color: var(--muted); }
-.petcall .petcallack { margin: 10px 0; }
-.petcall .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .petpane .petcalled { margin: 10px 0; }

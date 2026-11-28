@@ -1672,11 +1672,11 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_call(pet_mod.wardrobe, con(), me())
 
     @app.get("/api/pet/chamado")
-    def pet_call_preview(pets: str = ""):
+    def pet_call_preview(pets: str | None = None):
         """A prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto
         ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores)."""
         try:
-            picks = [int(x) for x in pets.split(",") if x.strip()] if pets else None
+            picks = [int(x) for x in pets.split(",") if x.strip()] if pets is not None else None
         except ValueError:
             raise HTTPException(400, "Os amigos marcados vêm pelo número do bichinho.") from None
         return pet_call(petcall_mod.preview, con(), me(), None, picks)
