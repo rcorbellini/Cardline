@@ -3791,7 +3791,9 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             offer = petshop.sell_offer(con, user_id)
             stall["sell"] = [{"key": k, "label": ITEMS[k]["label"], "n": state["items"][k], "price": v, "rarity": ITEMS[k].get("rarity", "comum")}
                              for k, v in offer.items() if state["items"].get(k, 0) > 0]
-            stall["sell_rate"] = petshop.sell_rate(petshop.level(con, user_id, "quitanda"))
+            shop_level = petshop.level(con, user_id, "quitanda")
+            stall["sell_rate"] = petshop.sell_rate(shop_level)
+            stall["sell_rare_rate"] = petshop.sell_rate(shop_level, rare=True)
         stalls.append(stall)
     smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold}
              for i, item in enumerate(_smith_stock(con, row, state, now))]
@@ -4031,7 +4033,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         cost = petshop.buy_chest(con, row, state, size)
         petmetrics.count(con, row["user_id"], "feira", f"bau:{size}", 1, cost)
         out.update(pose="happy", text=f"Comprado no ateliê: o baú de {size} lugares, por {cost} moedas. Ele já guarda tudo.")
-    elif action == "vender":  # a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
+    elif action == "vender":  # a quitanda compra de volta a comida dela, pelo preço mostrado na feira
         _at_market(row, state)
         label, got = petshop.sell(con, row, state, arg or "")
         petmetrics.count(con, row["user_id"], "feira", f"venda:{arg}", 1, got)

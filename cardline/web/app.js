@@ -13022,9 +13022,9 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
         <div class="petshopform">${kinds('data-gamble-kind aria-label="Tipo da aposta"')}<button type="button" class="btn ghost small" data-gamble${here && x.gamble_left > 0 && m.coins >= x.gamble_price ? '' : ' disabled'}>Apostar</button></div>
         ${receipt(gambleItem, 'Peça da aposta entregue no baú', 'data-gamble-result')}` : ''}`;
   };
-  const sell = (st, here) => {  // a quitanda compra de volta a comida dela (nível 3: 30% do preço; 7: 70%)
+  const sell = (st, here) => {
     if (!st.sell_rate) return '';
-    return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra as comidas que vende por ${Math.round(st.sell_rate * 100)}% do preço${st.sell_rate < .7 ? ' (70% no nível 7)' : ''}. Uma por vez.</p>
+    return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra uma por vez. Paga ${Math.round(st.sell_rate * 100)}% do preço nas comuns e ${Math.round((st.sell_rare_rate ?? st.sell_rate) * 100)}% nas raras e épicas.</p>
       ${st.sell.length ? `<ul class="petshoplist">${st.sell.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${petSpans([`tem ${nint(x.n)}`])}</small></span>
         ${here ? price(x.price, `data-sell="${x.key}"`, x.label, 'Vender') : cost(x.price)}</li>`).join('')}</ul>`
         : `<p class="kvnote muted">${esc(S.pet.pet.name)} não tem comida que ela compre.</p>`}`;

@@ -51,7 +51,7 @@ entrar juntas: cada uma alimenta outra. O dano no chefão que quebrava a linha j
   - **A peça de conjunto (nível 10):** uma por semana, de um lugar escolhido.
 - **A quitanda:** mais comidas. A partir do nível 5, vende a comida rara do elemento (cara), e no 10, o bolo. A
   iguaria custa 25 mil, e o preço dela não cai com o nível. Do nível 3, ela compra de volta as comidas que vende, por
-  30% do preço; no 7, por 70% (23/11/2026).
+  30% do preço nas comuns e 15% nas raras e épicas. No nível 7, paga 70% nas comuns e 30% nas raras e épicas.
 - **O boticário:**
   - **O remédio forte (nível 3):** +80 de saúde.
   - **O tônico (nível 5):** devolve a saúde e a alegria juntas.
