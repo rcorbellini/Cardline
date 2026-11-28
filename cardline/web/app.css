@@ -2825,6 +2825,36 @@ a.petround { text-decoration: none; }
 .petdefenseprizes .prar-lendario > .petico { color: color-mix(in srgb, var(--rar) 72%, var(--text)); }
 .petdefenseprizes .petgearslot { text-align: center; }
 .petdefenseprizes div.petgearslot { cursor: default; }
+.petmilestonereveal > header p { margin-top: 4px; color: var(--muted); }
+.petmilestonestage { display: grid; place-items: center; height: clamp(132px, 24vh, 176px); border-radius: 16px; }
+.petmilestonegift, .petmilestonepiece { display: grid; place-items: center; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--rar) 38%, transparent), transparent 68%); }
+.petmilestonegift > .petico { width: 64px; height: 64px; color: color-mix(in srgb, var(--rar) 72%, var(--text));
+  filter: drop-shadow(0 0 9px var(--rar)); animation: petmilestonegift 800ms ease-in both; }
+.petmilestonestage .petmilestonepiece > .petgearimg { width: 96px; height: 96px; background: none; box-shadow: none; animation: petmilestonepiece 440ms ease-out both;
+  filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--text) 24%, transparent)) drop-shadow(0 0 12px var(--rar)); }
+@keyframes petmilestonegift {
+  0% { transform: scale(.82) translateY(7px); }
+  38% { transform: scale(1.08) rotate(-8deg); }
+  62% { transform: scale(1.13) rotate(7deg); }
+  81% { transform: scale(1.27) translateY(-6px); opacity: 1; }
+  100% { transform: scale(1.58) translateY(-10px); opacity: 0; }
+}
+@keyframes petmilestonepiece {
+  0% { transform: translateY(12px) scale(.78); filter: drop-shadow(0 0 24px var(--rar)) brightness(1.65); }
+  64% { transform: translateY(-3px) scale(1.04); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .petmilestonegift > .petico, .petmilestonestage .petmilestonepiece > .petgearimg { animation: none; }
+}
+.petmilestoneresult { display: grid; gap: 12px; min-width: 0; }
+.petmilestonename, .petmilestonebonus { text-align: center; }
+.petmilestonename h3 { margin: 4px 0; font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+.petmilestonename h3:focus { outline: none; }
+.petmilestonename p { color: var(--muted); }
+.petmilestoneresult .petsetline { display: block; margin-top: 6px; }
+.petmilestoneresult .actions, .petmilestoneskip { margin: 0; }
 .petfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .petfilter button { height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text);
   font: inherit; font-size: 13px; cursor: pointer; }

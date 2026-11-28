@@ -2092,7 +2092,9 @@ aqui fica a história de cada tela.
   - As recompensas da defesa aparecem em três espaços no cartão do lugar no Mapa e abaixo do recorde na Defesa.
     Reaproveitam o visual dos espaços de Equipamento. Cada marco mostra o nível e se está bloqueado, disponível
     para resgate ou resgatado. O presente disponível usa o dourado e o brilho dos equipamentos lendários.
-    O resgate abre o aviso com a peça sorteada.
+    Ao resgatar, o presente dá lugar ao desenho ampliado da peça no brilho dourado. A abertura pode ser pulada e
+    quem reduz movimento vê a peça na hora. A ficha mostra o nome, o nível, o conjunto e os atributos, com o efeito
+    e os bônus do conjunto ao toque. **Ver no baú** abre a peça que acabou de sair.
   - **O que é longo e quase não muda fica dobrado** (`details.petmore`, o mesmo jeito do "Ver tabela"): os marcos do
     Caminho depois dos três próximos, os monstrinhos da defesa e as comidas depois da sexta.
   Menu que flutua por cima da cena esconderia o bichinho reagindo.

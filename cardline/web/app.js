@@ -10679,8 +10679,8 @@ const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: '
 function petChestBlocks() {  // a visão em blocos do baú, lembrada neste aparelho (a lista é a de antes)
   try { return localStorage.getItem('cardline.petchest.blocks') === '1'; } catch { return false; }
 }
-async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = null, error = '', stone = false, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+async function petChest(kind = null, itemId = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
+  let data = null, open = itemId, error = '', stone = false, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
   const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
@@ -10796,7 +10796,9 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   try { data = await api('/api/pet/gear'); } catch (e) { error = e.message; }
-  draw();
+  const entry = itemId == null ? '' : `.petchestlist [data-gear-open="${itemId}"]`;
+  draw(entry);
+  if (entry && $('#dlg').open) $(entry)?.scrollIntoView({ block: 'nearest' });
   $('#dlgbody').onclick = async ev => {
     if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
     const box = ev.target.closest('[data-pick]');
@@ -11662,13 +11664,62 @@ async function petClaimMilestone(btn) {
     if (record) record.milestones = milestones;
     renderPet();
     loadPet(true);
-    notice(gear.name, `${gear.rarity_label} de nível ${nint(gear.level)} · ${gear.set.label}. A peça já está no baú.`);
+    petMilestoneReveal(gear, spot?.label || place);
   } catch (e) {
     notice(e.message);
   } finally {
     btn.disabled = false;
     PET.milestoneBusy = false;
   }
+}
+
+function petMilestoneReveal(gear, where) {
+  const dlg = $('#dlg'), body = $('#dlgbody'), calm = calmMotion(), title = 'pet-milestone-title';
+  body.onclick = null;
+  body.innerHTML = `<div class="editcard petreveal petmilestonereveal">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <header><h2 id="${title}">Prêmio da defesa</h2><p>${esc(where)} · Nível ${nint(gear.level)}</p></header>
+    <div class="petmilestonestage${petRar(gear.rarity)}">
+      <div class="petmilestonegift" aria-hidden="true"${calm ? ' hidden' : ''}>${petIcon('presente')}</div>
+      <div class="petmilestonepiece"${calm ? '' : ' hidden'}>${petGearImg(gear)}</div>
+    </div>
+    <div class="actions petmilestoneskip"${calm ? ' hidden' : ''}>
+      <button type="button" class="btn ghost" data-pet-skip-opening${calm ? '' : ' autofocus'}>Pular abertura</button>
+    </div>
+    <div class="petmilestoneresult"${calm ? '' : ' hidden'}>
+      <div class="petmilestonename">
+        ${petRarChip(gear.rarity, gear.rarity_label)}
+        <h3 tabindex="-1">${esc(gear.name)}</h3>
+        <p>${esc(gear.set.label)}</p>
+      </div>
+      <p class="petmilestonebonus">${petSpans(gear.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</p>
+      <details class="petmore"><summary>Efeito e bônus do conjunto</summary>${petGearDetails(gear)}</details>
+      <div class="actions"><button type="button" class="btn" data-pet-prize-chest>Ver no baú</button></div>
+    </div></div>`;
+  const card = body.firstElementChild, q = selector => card.querySelector(selector), skip = q('[data-pet-skip-opening]');
+  const reveal = () => {
+    clearTimeout(timer);
+    if (!dlg.open || !card.isConnected) return;
+    const hadFocus = document.activeElement === skip;
+    q('.petmilestonegift').hidden = q('.petmilestoneskip').hidden = true;
+    q('.petmilestonepiece').hidden = q('.petmilestoneresult').hidden = false;
+    if (hadFocus) q('h3').focus({ preventScroll: true });
+  };
+  const timer = calm ? null : setTimeout(reveal, 800);
+  skip.addEventListener('click', reveal);
+  q('[data-pet-prize-chest]').addEventListener('click', () => {
+    dlg.removeAttribute('aria-labelledby');
+    petChest(gear.kind, gear.id);
+  });
+  dlg.addEventListener('close', () => {
+    clearTimeout(timer);
+    if (dlg.getAttribute('aria-labelledby') === title) dlg.removeAttribute('aria-labelledby');
+  }, { once: true });
+  dlg.className = 'dlg narrow';
+  dlg.setAttribute('aria-labelledby', title);
+  body.scrollTop = 0;
+  if (!dlg.open) dlg.showModal();
+  if (calm) q('h3').focus({ preventScroll: true });
 }
 
 function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o recorde, o time, as últimas rodadas e o que vem
