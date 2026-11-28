@@ -2199,13 +2199,14 @@ aqui fica a história de cada tela.
   fome, de doença e de velhice chega antes pelo sino.
 - **A luta** é um diálogo (`.petfight`). A da arena (16/11/2026, em tempo real, `openArena`) é a rodada da defesa na
   areia: a cena da Arena (o chão, os objetos e a moldura do lugar, copiados para não brigar com a cena de trás) na
-  largura do diálogo, em 2 ou 3 vezes; cada um anda pelo caminho guardado, com o anel da cor do lado embaixo (quem tem
-  laço divide a cor), a vida em cima da cabeça e o sinal do jeito que a rede acabou de escolher (a veia vermelha avança,
+  largura do diálogo, em 2 ou 3 vezes; quem está no mesmo lado divide a cor do anel embaixo. Cada um anda pelo caminho
+  guardado, com a vida em cima da cabeça e o sinal do jeito que a rede acabou de escolher (a veia vermelha avança,
   a estrela cerca, a gota recua; a guarda é a pose). O golpe voa como na defesa, o poder e o combo usam o mesmo desenho,
   os efeitos ficam em cima de quem levou e o dano sobe em números (amarelo o crítico, cinza o que a guarda segurou). Em
   cima, a lista com a vida de cada um; embaixo, uma frase só com o que é grande (o poder, o combo, quem caiu, o fim),
   para o leitor de tela não receber uma linha por golpe. "2×" e "Pular"/"Ver de novo". As lutas de antes (por vezes)
-  e as de dois de antes da arena abrem como eram. Cabe em 320 px.
+  e as de dois de antes da arena abrem como eram. Cabe em 320 px. Quando só dois aliados ficam de pé num ciclo, a
+  separação aparece no anel e na bolinha da lista no mesmo instante, com um aviso na frase da luta.
 - **O treino com o treinador** (19/11/2026, o dono: "dois botões validar ataque e validar defesa… um personagem fake que
   é seu treinador… e os dados coletados vão aparecer na parte inferior"): na aba Treino, embaixo das forças, o grupo
   **Com o treinador** (`kvHead`) com a frase do que cada um mede e os dois botões lado a lado (`.petspar`, `ghost`: a

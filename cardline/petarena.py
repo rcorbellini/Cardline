@@ -239,7 +239,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     rodada da arena), ninguém tem alvo marcado e cada um começa num ponto sorteado. O treino (`spar`) marca o lutador que
     faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still` (não sai do lugar) e `passive` (não bate).
     Com `respawn` (a arena contínua, 23/11/2026), quem cai antes do tempo volta depois de tantos segundos, com a vida cheia,
-    num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta."""
+    num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta. Quando só dois
+    aliados ficam em pé, eles se separam pelo resto do ciclo, mesmo enquanto os outros ainda podem voltar."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
     n = len(fighters)
     W, H = FIELD
@@ -713,7 +714,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 downs.append([round(t, 1), i])
         t += DT
         live = alive()
-        if respawn is not None and t < limit:  # na arena contínua, a luta segue até o tempo: quem caiu ainda volta
+        can_return = respawn is not None and t < limit
+        if can_return and (not last or len(live) != 2):  # só o par aliado se separa antes de a areia fechar
             continue
         if len({side[i] for i in live}) <= 1:
             if not last or len(live) <= 1:
@@ -822,7 +824,14 @@ def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, in
     for s in replay["shots"]:
         if s[1] >= 0 and s[1] != s[2] and s[3] > 0:
             hits.setdefault(s[2], []).append(s)
+    sides = list(side)
+    breaks = iter(replay.get("breaks", ()))
+    split = next(breaks, None)
     for t, down in replay["downs"]:
+        while split is not None and split[0] <= t:
+            for i in split[1]:
+                sides[i] = len(side) + i
+            split = next(breaks, None)
         got = [s for s in hits.get(down, []) if s[0] <= t]
         if not got:
             continue
@@ -834,10 +843,9 @@ def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, in
                 helped.update(c[1])
         for who in helped - {killer, down}:
             out[who]["ajuda"] += 1
-        if side.count(side[killer]) > 1:
-            for j, sd in enumerate(side):
-                if j not in (killer, down) and sd == side[killer]:
-                    out[j]["time"] += 1
+        for j, sd in enumerate(sides):
+            if j not in (killer, down) and sd == sides[killer]:
+                out[j]["time"] += 1
     if champ is not None:
         out[champ]["ultimo"] += 1
     for c in out:

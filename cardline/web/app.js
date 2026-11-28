@@ -15473,12 +15473,15 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   // conta junto com a luta (`meter`), o texto de como funciona e a outra rodada (`again`)
   if (!f.replay) { openArenaTurns(f); return; }
   const F = f.fighters, R = f.replay, sides = F.map(x => x.side), n = F.length, end = R.time, place = opt.place || 'arena';
-  // as alianças da luta (19/11/2026): sorteadas no começo; quando só sobram aliados, elas se desfazem (`breaks`) e cada um
-  // ganha a própria cor. Depois do tempo, a areia fecha (`close`) até sobrar um
-  const broke = R.breaks?.[0]?.[0] ?? Infinity;
-  const sideAt = (i, t) => t >= broke ? n + i : sides[i];
+  // A quebra muda o lado só dos lutadores listados. Reserve as cores dos outros, inclusive de quem ainda vai voltar.
+  const teams = [{ at: 0, sides, colors: sides.map(j => PET_ARENA_COLORS[j % PET_ARENA_COLORS.length]) }];
+  for (const [at, split] of R.breaks || []) {
+    const previous = teams.at(-1), next = [...previous.sides], colors = [...previous.colors];
+    const free = PET_ARENA_COLORS.filter(c => !colors.some((color, i) => color === c && !split.includes(i)));
+    split.forEach((i, j) => { next[i] = n + i; colors[i] = free[j]; });
+    teams.push({ at, sides: next, colors, split });
+  }
   const pacts = Object.values(F.reduce((g, _, i) => ((g[sides[i]] ||= []).push(i), g), {})).filter(g => g.length > 1);
-  const color = (i, t = 0) => PET_ARENA_COLORS[sideAt(i, t) % PET_ARENA_COLORS.length];
   const names = list => { const x = list.map(i => F[i].name); return x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : x[0] || ''; };
   // a arena contínua (23/11/2026): quem cai volta (`ups`), inteiro; caído é de uma queda até a volta seguinte
   const ups = R.ups || [];
@@ -15492,7 +15495,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   root.innerHTML = `<div class="editcard petfight${opt.host ? ' petarenalivebox' : ''}">
     ${opt.host ? '' : '<button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>'}
     <h2>${opt.title ? esc(opt.title) : opt.host ? `O ciclo de agora <small class="muted">${n} na areia</small>` : f.round ? `Rodada da arena <small class="muted">${n} na areia</small>` : `Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${n > 2 ? ` <small class="muted">e mais ${n - 2}</small>` : ''}`}</h2>
-    ${opt.hps === false ? '' : `<div class="pethps petarenahps">${F.map((x, i) => x.endless ? '' : `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${color(i)}"></i> ${esc(x.name)}</b><small class="num"></small></span>
+    ${opt.hps === false ? '' : `<div class="pethps petarenahps">${F.map((x, i) => x.endless ? '' : `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${teams[0].colors[i]}"></i> ${esc(x.name)}</b><small class="num"></small></span>
       <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`}
     <div class="petlcd petarenabox" style="background:${PET_SCENES[place].ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="${esc(opt.label || `A luta na arena entre ${names(F.map((_, i) => i))}`)}"></canvas></div>
     <p class="petsay" id="pet-fightline" role="status"></p>
@@ -15532,7 +15535,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     if (k.shake) A.shake = { amp: k.shake[0] + (big ? 1 : 0), until: now + k.shake[1] * (big ? 1.4 : 1) };
     if (k.flash) A.flash = { color: k.flash[0], alpha: Math.min(.7, k.flash[1] * (big ? 1.5 : 1)), ms: k.flash[2], until: now + k.flash[2] };
   };
-  const line = time => {  // a frase de baixo: o último acontecimento grande (o poder, o combo, quem caiu, o fim)
+  const line = (time, team) => {  // a frase de baixo: o último acontecimento grande (o poder, o combo, quem caiu, o fim)
     const own = opt.line?.(time);
     if (own != null) return own;
     if (time >= end) {
@@ -15540,7 +15543,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       if (R.close != null) return `${names(won)} é ${f.round ? 'o campeão da arena' : 'o último em pé'}${won.includes(f.mine) ? '!' : '.'}${end > R.close ? ' A areia fechou até sobrar um.' : ''}`;
       return `${names(won)} ${won.length > 1 ? 'venceram' : 'venceu'}${won.includes(f.mine) ? '!' : '.'}${timeout ? ' O tempo acabou, e o lado com mais vida levou.' : ''}`;
     }
-    if (time >= broke && time - broke < 2.6) return `Só sobraram aliados: ${names(R.breaks[0][1])} agora lutam cada um por si!`;
+    if (team.split && time - team.at < 2.6) return `${names(team.split)} se separaram. Agora é cada um por si!`;
     if (R.close != null && time >= R.close && time - R.close < 2.6) return 'O tempo acabou: a areia está fechando!';
     let best = null;
     for (const p of R.powers) if (p[0] <= time && time - p[0] < 2.2) best = { t: p[0], text: `${F[p[1]].name} soltou ${F[p[1]].power_label || 'o poder'}${p[5].length ? ` em ${names(p[5])}` : ''}.` };
@@ -15554,6 +15557,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   };
   const draw = () => {
     const time = clock(), tick = Math.floor(time * 8), over = time >= end, now = performance.now();
+    const team = teams.findLast(t => t.at <= time) || teams[0];
     const hp = F.map((x, i) => R.hp_max[i]), hurtAt = F.map(() => -9), shotAt = F.map(() => -9), back = F.map((_, i) => lastUp(i, time));
     for (const [st, from, to, dmg, kind] of R.shots) {
       const hit = st + shotDelay(kind);
@@ -15576,14 +15580,14 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       const stance = R.stances.filter(st => st[1] === i && st[0] <= time).at(-1)?.[2] || 'ataca';
       const pose = over ? (won ? 'happy' : 'sad') : down ? 'sad' : time - hurtAt[i] < .2 ? 'hurt' : time - shotAt[i] < .25 ? 'attack'
         : stance === 'defende' ? 'guard' : moving ? 'walk' : 'idle';
-      const foes = F.map((_, j) => j).filter(j => sideAt(j, time) !== sideAt(i, time) && downSince(j, time) === Infinity);
+      const foes = F.map((_, j) => j).filter(j => team.sides[j] !== team.sides[i] && downSince(j, time) === Infinity);
       const near = foes.sort((a, b) => Math.hypot(spot[a][0] - fx, spot[a][1] - fy) - Math.hypot(spot[b][0] - fx, spot[b][1] - fy))[0];
       const flip = near != null ? spot[near][0] < fx : fx > W / 2;
       const figure = x.figure && PET_FIGURES[x.figure];  // quem não é bichinho (o treinador) se desenha sozinho, a partir do pé
       const frames = figure ? [null] : x.sprite.frames[pose] || x.sprite.frames.idle, frame = frames[(tick >> 1) % frames.length];
       const hop = won && !calmMotion() ? -((tick >> 1) % 2) * 2 : 0, sx = fx - 12, sy = fy - PET_S + hop, top = figure ? fy - figure.top + hop : sy + petTopRow(x.sprite);
       things.push({ y: fy, draw: () => {
-        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i, time), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, figure ? figure.shadow : petShadowR(frame), 1);
+        c.globalAlpha = down ? .25 : .6; petDisc(c, team.colors[i], fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, figure ? figure.shadow : petShadowR(frame), 1);
         c.globalAlpha = down && !over ? .45 : 1;
         const cup = x.trophy && !figure && !(down && !over);  // o campeão da Arena: a aura de ouro também na luta
         if (cup) petTrophyBack(c, frame, sx, sy, fx, fy - 1, flip, tick);
@@ -15671,8 +15675,10 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       if (num.textContent !== text) num.textContent = text;
       el.querySelector('.petstatbar i').style.width = `${hp[i] / R.hp_max[i] * 100}%`;
       el.classList.toggle('down', downSince(i, time) <= time);
+      const dot = el.querySelector('.petside');
+      if (dot.style.getPropertyValue('--c') !== team.colors[i]) dot.style.setProperty('--c', team.colors[i]);
     });
-    const say = line(time);
+    const say = line(time, team);
     if (say !== A.said) { A.said = say; $r('#pet-fightline').textContent = say; }
     if ($r('#pet-fightskip')) $r('#pet-fightskip').textContent = over ? 'Ver de novo' : 'Pular';
     return time;

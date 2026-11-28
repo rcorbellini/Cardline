@@ -4453,6 +4453,26 @@ def test_arena_fight_goes_until_one_is_left_the_alliance_breaks_and_the_sand_clo
     assert all(abs(k[1] - half) <= petarena.CLOSE_MIN + .1 for track in rp["tracks"] for k in track if k[0] >= rp["time"] - .2)
 
 
+def test_two_allies_split_before_the_arena_closes_and_stay_apart_after_respawn():
+    weak = _adult(2, "folha", stats=dict.fromkeys(pet.STATS, 20))
+    trio = [_adult(0), _adult(1, "brasa"), weak]
+    side = [0, 0, 2]
+    _, replay = petarena.brawl(trio, side, T0, 4, limit=60, last=True, hunt=False, respawn=10)
+    broke, separated = replay["breaks"][0]
+    assert separated == [0, 1] and broke < replay["close"]
+    returned = next(t for t, i in replay["ups"] if i == 2)
+    assert broke < returned
+    exchanges = [t for t, a, b, *_ in replay["shots"] if {a, b} == {0, 1}]
+    assert any(broke <= t < returned for t in exchanges)
+    assert any(t >= returned for t in exchanges)
+    assert side == [0, 0, 2]
+    # O ex-aliado recebe ponto de time só nas quedas anteriores à separação.
+    events = {"shots": [[1, 0, 2, 10, 0], [13, 0, 2, 10, 0]],
+              "downs": [[1, 2], [13, 2]], "breaks": [[1.2, [0, 1]]]}
+    acts = petarena.score(events, side, None)
+    assert acts[0]["abate"] == 2 and acts[1]["time"] == 1
+
+
 def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(settings, people, monkeypatch):
     """A arena contínua (23/11/2026, a sugestão #11 da caixa e a ideia do dono): quem está na Arena luta sozinho, num ciclo
     de `ROUND_EVERY`. Quem cai volta em `RESPAWN` segundos, inteiro, até a areia fechar; o último em pé leva o bônus, e o
