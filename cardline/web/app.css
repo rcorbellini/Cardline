@@ -2362,10 +2362,7 @@ details.petmore[open] > summary::before { transform: rotate(45deg) translate(-2p
   background: color-mix(in srgb, var(--text) 8%, transparent); vertical-align: 1px; }
 /* a forja no baú (16/11/2026): a linha do próximo refino (o + de destino em negrito; a chance, o custo e o risco embaixo) e a
    chave da pedra de proteção, só quando o refino pode partir o item */
-.petforge { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; }
-.petforge span { color: var(--muted); font-size: 12px; }
 .petstone { margin: 0 0 8px; font-size: 13px; }
-.petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
 /* a comida em grade (17/11/2026): três por linha, o ícone em cima, o nome e quanto tem; a rara com a borda da raridade */
 .petfoodgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
 @media (min-width: 640px) { .petfoodgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
@@ -2796,7 +2793,25 @@ a.petround { text-decoration: none; }
 .petchestitem[aria-expanded="true"] .petoptname b { text-decoration: underline; text-underline-offset: 3px; }
 /* a seta do item do espólio que passa o nível do que o bichinho veste no mesmo lugar (o lugar vazio conta) */
 .petup { margin-left: 5px; color: var(--up); font-style: normal; font-weight: 700; vertical-align: 1px; }
-.petchestmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 60px; }
+.petshoplist.petchestlist li.petchestrow { align-items: start; }
+.petchestrow .petchestitem { align-items: start; }
+.petchestrow .petchestitem b { overflow-wrap: anywhere; }
+.petchestrow .petchestitem .chev { display: inline-block; width: 12px; height: 12px; margin-left: 5px; vertical-align: middle;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.petchestrow .petchestitem[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.petchestrow .petchestitem[aria-expanded="true"] .petoptname b { text-decoration: none; }
+.petchestrow .petworn { justify-self: start; margin: 1px 0 0; }
+.petchestfacts, .petchestmore { grid-column: 1 / -1; display: grid; gap: 4px; min-width: 0; }
+.petchestfacts small { font-size: 12px; overflow-wrap: anywhere; }
+.petchestmore { gap: 0; border-top: 1px solid var(--line); }
+.petchestop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(86px, 29%); gap: 6px 10px; align-items: start; padding-block: 9px; }
+.petchestop + .petchestop { border-top: 1px solid var(--line); }
+.petchestoptext { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; }
+.petchestoptext > .petico { width: 15px; height: 15px; margin-top: 2px; color: var(--muted); }
+.petchestoptext p { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.petchestoptext small { color: var(--muted); }
+.petchestop > .btn.small { height: auto; min-height: 34px; justify-content: center; text-align: center; white-space: normal; padding: 4px 6px; }
+.petchestop .petstone { grid-column: 1 / -1; margin: 0; padding: 3px 0 0 24px; }
 /* os sete lugares do equipamento, cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
 .petgearslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
@@ -2901,8 +2916,10 @@ a.petround { text-decoration: none; }
 .petchestselect .iconbtn { flex: none; width: 32px; height: 36px; font-size: 18px; }
 .petchest h3 { margin: 0; font-size: 15px; }
 .petchestcurrent .petchestlist { margin-bottom: 0; }
-.petchestcurrentacts { display: grid; justify-items: center; gap: 6px; }
-.petchestcurrentacts .linkbtn { font-size: 12px; }
+.petchestcurrentacts { display: grid; gap: 6px; }
+.petchestcurrentacts .btn { display: inline-flex; justify-content: center; gap: 4px; }
+.petchestcurrentacts .petico { flex: none; width: 12px; height: 12px; }
+.petchestresult { color: var(--text); }
 .petfilter button small { opacity: .7; font-weight: 600; }
 /* quem veste: a mesma bolinha de cor no seletor, no bloco e na lista (a sugestão #23) */
 .petwhodot { flex: none; width: 9px; height: 9px; margin-right: 6px; vertical-align: 0; }

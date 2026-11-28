@@ -2034,8 +2034,10 @@ aqui fica a história de cada tela.
   fileiras em telas estreitas. **Quem veste** escolhe o destinatário de **Usar** entre o ativo e os moradores.
   **Conjunto** filtra as peças, mostra o número de opções por conjunto e tem um botão para limpar a escolha.
   Os dois reaproveitam o menu vertical do cardline (`.fieldbtn.menusel`). Ao abrir por um lugar, o item vestido aparece
-  antes dos outros com acesso ao refino ou às estrelas. Tocar no item abre as ações (`aria-expanded`). Desmontar pede
-  confirmação. Os blocos exibem nível e refino em valores separados ou as estrelas da relíquia. A regra do refino
+  antes dos outros. **Refinar** na peça equipada faz a ação. Se houver risco, confirma a chance, o custo e a proteção.
+  Tocar no nome ou na seta abre as ações (`aria-expanded`), com ícones à esquerda e botões alinhados à direita.
+  **Elevar** fica visível nas peças comuns a lendárias mesmo quando falta combustível. A linha explica o que serve.
+  Desmontar pede confirmação. Os blocos exibem nível e refino em valores separados ou as estrelas da relíquia. A regra do refino
   fica no fim. A seta verde ▲ (`.petup` e `.petchestup`) compara o nível no mesmo lugar para quem foi escolhido,
   contando também lugar vazio. A bolinha da cor do corpo indica quem veste a peça (`.petchestworn`, `.petwhodot`)
   e acompanha o nome no seletor e na lista. O bloco também informa quem veste no `title` e no `aria-label`.
