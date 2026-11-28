@@ -3793,7 +3793,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
                              for k, v in offer.items() if state["items"].get(k, 0) > 0]
             shop_level = petshop.level(con, user_id, "quitanda")
             stall["sell_rate"] = petshop.sell_rate(shop_level)
-            stall["sell_rare_rate"] = petshop.sell_rate(shop_level, rare=True)
+            stall["sell_epic_rate"] = petshop.sell_rate(shop_level, epic=True)
         stalls.append(stall)
     smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold}
              for i, item in enumerate(_smith_stock(con, row, state, now))]

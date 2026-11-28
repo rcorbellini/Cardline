@@ -13024,7 +13024,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   };
   const sell = (st, here) => {
     if (!st.sell_rate) return '';
-    return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra uma por vez. Paga ${Math.round(st.sell_rate * 100)}% do preço nas comuns e ${Math.round((st.sell_rare_rate ?? st.sell_rate) * 100)}% nas raras e épicas.</p>
+    return `${kvHead('Vender')}<p class="kvnote">${esc(st.who)} compra uma por vez. Paga ${Math.round(st.sell_rate * 100)}% do preço nas comuns e raras, e ${Math.round((st.sell_epic_rate ?? st.sell_rate) * 100)}% nas épicas.</p>
       ${st.sell.length ? `<ul class="petshoplist">${st.sell.map(x => `<li class="${petRar(x.rarity)}">${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${petSpans([`tem ${nint(x.n)}`])}</small></span>
         ${here ? price(x.price, `data-sell="${x.key}"`, x.label, 'Vender') : cost(x.price)}</li>`).join('')}</ul>`
         : `<p class="kvnote muted">${esc(S.pet.pet.name)} não tem comida que ela compre.</p>`}`;

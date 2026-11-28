@@ -4094,16 +4094,16 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
         pet.act(con, boss.id, "investir", "quitanda", now=T0 + 42 + n)
     coins = state_of(con, pid)["coins"]
     pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
-    assert state_of(con, pid)["coins"] == coins - 1_250
+    assert state_of(con, pid)["coins"] == coins - 500
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
-    # a quitanda recompra a comida dela; raras e épicas têm taxas próprias
+    # a rara usa o preço novo na compra e na recompra; as épicas têm outra taxa
     assert pet.ITEMS["iguaria"]["rarity"] == "epica"
     assert petshop.food_prices()["bolo"] == 3_000
     patch_state(con, pid, coins=1_000_000, items={"iguaria": 2, "biscoito": 1, "pimenta_dragao": 12, "remedio": 1})
     quit = next(x for x in pet.market(con, boss.id, now=T0 + 51)["stalls"] if x["key"] == "quitanda")
-    assert quit["sell_rate"] == .3 and quit["sell_rare_rate"] == .15
-    assert {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 3_750, "biscoito": 4, "pimenta_dragao": 187}
+    assert quit["sell_rate"] == .3 and quit["sell_epic_rate"] == .15
+    assert {x["key"]: x["price"] for x in quit["sell"]} == {"iguaria": 3_750, "biscoito": 4, "pimenta_dragao": 150}
     pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51)
     assert state_of(con, pid)["coins"] == 1_003_750 and state_of(con, pid)["items"]["iguaria"] == 1
     with pytest.raises(ValueError, match="não compra"):
@@ -4115,6 +4115,9 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     out = pet.act(con, boss.id, "vender", "iguaria", now=T0 + 51.9)
     assert "por 7500 moedas" in out["text"]
     assert petshop.sell_offer(con, boss.id)["bolo"] == 900
+    coins = state_of(con, pid)["coins"]
+    pet.act(con, boss.id, "vender", "pimenta_dragao", now=T0 + 51.95)
+    assert state_of(con, pid)["coins"] == coins + 350
     assert state_of(con, pid)["items"]["iguaria"] == 0
     # o ateliê sobe só com moedas e vende o baú maior (23/11/2026): o de 80 no nível 3, o de 100 no 5, uma vez por conta
     assert petgear.chest(con, boss.id) == petgear.CHEST == 60

@@ -9,7 +9,7 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
   o tipo; nível 5, também a pedra); a pedra de proteção (nível 7, uma por semana); e **a aposta** (nível 8 a 10, como a
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
 - **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia. E compra de volta
-  as comidas que ela vende. No nível 3, paga 30% do preço nas comuns e 15% nas raras e épicas. No 7, 70% e 30%.
+  as comidas que ela vende. No nível 3, paga 30% do preço nas comuns e raras e 15% nas épicas. No 7, 70% e 30%.
 - **O ateliê** (23/11/2026, o dono): sobe só com moedas. No nível 3 vende o baú de 80 lugares; no 5, o de 100. Cada
   baú é uma compra única da conta (`pet_mats`, chave `bau`: quantos lugares), e caro (`CHESTS`).
 - **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
@@ -40,8 +40,8 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
-    "quitanda": {3: "a compra das comuns por 30% do preço e das raras e épicas por 15%", 5: "a comida rara de cada elemento, uma por dia",
-                 7: "a compra das comuns por 70% do preço e das raras e épicas por 30%", 8: "o bolo de festa, um por dia"},
+    "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, uma por dia",
+                 7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia"},
     "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho)",
@@ -49,7 +49,7 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
 }
 ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
 ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
-RARE_PRICE, CAKE_PRICE = 1_250, 3_000
+RARE_PRICE, CAKE_PRICE = 500, 3_000
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
@@ -67,7 +67,7 @@ ELIXIR_LEVEL = 6  # o nível do boticário que vende
 ELIXIR_PRICE = 20_000  # um por semana por conta: o limite é o custo de verdade, porque as moedas sobram
 CHESTS = {80: (3, 80_000), 100: (5, 200_000)}  # o baú maior do ateliê: os lugares -> (o nível que vende, o preço)
 SELL = {3: .3, 7: .7}
-SELL_RARE = {3: .15, 7: .3}  # a revenda de raras e épicas rende menos para preservar o valor de usar a comida
+SELL_EPIC = {3: .15, 7: .3}  # as épicas têm preço alto e são um prêmio para usar no bichinho
 
 
 def level(con: sqlite3.Connection, user_id: int, shop: str) -> int:
@@ -302,9 +302,9 @@ def acai_day(lvl: int) -> int:
     return max([n for need, n in ACAI_DAY.items() if lvl >= need], default=0)
 
 
-def sell_rate(lvl: int, *, rare: bool = False) -> float:
+def sell_rate(lvl: int, *, epic: bool = False) -> float:
     """Quanto do preço a quitanda desse nível paga pela comida que compra de volta (0 antes do nível 3)."""
-    rates = SELL_RARE if rare else SELL
+    rates = SELL_EPIC if epic else SELL
     return max((r for need, r in rates.items() if lvl >= need), default=0.0)
 
 
@@ -319,8 +319,8 @@ def sell_offer(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
     """O que a quitanda paga hoje por cada comida que compra (vazio antes do nível 3)."""
     lvl = level(con, user_id, "quitanda")
     rate = sell_rate(lvl)
-    rare_rate = sell_rate(lvl, rare=True)
-    return {k: max(1, int(p * (rare_rate if pet.ITEMS[k].get("rarity") in ("rara", "epica") else rate)))
+    epic_rate = sell_rate(lvl, epic=True)
+    return {k: max(1, int(p * (epic_rate if pet.ITEMS[k].get("rarity") == "epica" else rate)))
             for k, p in food_prices().items()} if rate else {}
 
 

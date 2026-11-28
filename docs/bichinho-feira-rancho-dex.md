@@ -49,9 +49,9 @@ entrar juntas: cada uma alimenta outra. O dano no chefão que quebrava a linha j
   - **Encomenda com pedra (nível 5):** escolhe também o elemento da pedra.
   - **A pedra de proteção (nível 7):** uma por semana, caríssima. Vira uma fonte nova dela.
   - **A peça de conjunto (nível 10):** uma por semana, de um lugar escolhido.
-- **A quitanda:** mais comidas. A partir do nível 5, vende a comida rara do elemento (cara), e no 10, o bolo. A
-  iguaria custa 25 mil, e o preço dela não cai com o nível. Do nível 3, ela compra de volta as comidas que vende, por
-  30% do preço nas comuns e 15% nas raras e épicas. No nível 7, paga 70% nas comuns e 30% nas raras e épicas.
+- **A quitanda:** a partir do nível 5, vende uma comida rara de cada elemento por dia, por 500 moedas. No nível 8 abre
+  o bolo, e a iguaria custa 25 mil. Na recompra, paga 30% do preço nas comuns e raras e 15% nas épicas a partir do
+  nível 3. A partir do 7, paga 70% nas comuns e raras e 30% nas épicas.
 - **O boticário:**
   - **O remédio forte (nível 3):** +80 de saúde.
   - **O tônico (nível 5):** devolve a saúde e a alegria juntas.
