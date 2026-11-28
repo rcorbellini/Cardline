@@ -10644,7 +10644,16 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
 const petGearEffect = g => g.unique ? petUniqueHtml(g.unique) : g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '';
-const petGearDetails = g => petGearEffect(g) + (g.set ? `<small class="petsetline">◆ ${esc(g.set.label)} (${PET_BUILDS[g.set.build] || g.set.build}): ${g.set.bonus.map(b => `${b.need} peças, ${esc(b.text)}`).join('; ')}</small>` : '');
+function petGearSetHtml(set, equipped = null, compact = false) {
+  if (!set) return '';
+  const separator = '<span class="petsetsep" aria-hidden="true">·</span>';
+  const count = equipped == null ? '' : ` ${separator} <strong class="petsetcount">${plural(equipped, 'peça equipada', 'peças equipadas')}</strong>`;
+  const build = compact ? '' : ` (${esc(PET_BUILDS[set.build] || set.build)})`;
+  const bonuses = compact ? '' : set.bonus.map(b => ` <span class="petsetstep${equipped != null && equipped >= b.need ? ' on' : ''}">
+    <b>${separator} ${nint(b.need)} peças</b> ${esc(b.text)}</span>`).join('');
+  return `<small class="petsetline"><span aria-hidden="true">◆</span> ${esc(set.label)}${build}${count}${bonuses}</small>`;
+}
+const petGearDetails = (g, equipped = null) => petGearEffect(g) + petGearSetHtml(g.set, equipped);
 function petGearHtml(p) {  // os lugares do equipamento, o que tudo junto soma e os efeitos únicos
   const by = Object.fromEntries((p.gear || []).map(g => [g.kind, g])), L = p.loadout;
   const cells = L.slots.map(x => { const g = by[x.kind];
@@ -10688,6 +10697,11 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
   const draw = (focus = '') => {
     const W = wearer(), all = data?.items || [], worn = new Set(W ? W.worn : data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
     const equipped = new Map((W ? W.worn : []).map(id => { const g = all.find(x => x.id === id); return g ? [g.kind, g] : null; }).filter(Boolean));  // o item vestido de cada lugar por quem veste
+    const wornSets = new Map();
+    for (const item of equipped.values()) {
+      const key = item.set?.key;
+      if (key) wornSets.set(key, (wornSets.get(key) || 0) + 1);
+    }
     const current = !pick && kind ? equipped.get(kind) : null;
     const up = i => !worn.has(i.id) && i.level > (equipped.get(i.kind)?.level || 0);  // a seta: o nível passa o do vestido no mesmo lugar (indiferente da raridade)
     const upMark = i => up(i) ? petUpMark(i.part, equipped.get(i.kind)?.level) : '';
@@ -10730,6 +10744,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       const expanded = open === i.id, h = holder(i.id), wearing = worn.has(i.id), next = i.next;
       const quick = isCurrent && !expanded && next ? action(i, 'forjar', `${petIcon('po')}Refinar`, canSpend(next),
         ` data-gear-quick title="${esc(`Vai para +${nint(next.to)} · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')}`)}"`) : '';
+      const setPieces = W ? (wornSets.get(i.set?.key) || 0) : null;
       const ownership = !isCurrent && h ? `<small class="petworn">${whoDot(h)}${wearing ? 'vestido' : `com ${esc(h.name)}`}</small>` : '';
       return `<li class="petchestrow${petRar(i.rarity)}">
         <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${expanded}" aria-label="${esc(`${expanded ? 'Recolher' : 'Ver'} detalhes de ${i.name}`)}">
@@ -10737,7 +10752,8 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
           <small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([...(isCurrent ? [] : [i.part.toLowerCase()]), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
           ${ownership}</span></button>
         <div class="petchestcurrentacts">${quick}${wearing ? action(i, 'tirar', 'Tirar') : action(i, 'vestir', 'Usar', data.pet)}</div>
-        ${!isCurrent || expanded ? `<div class="petchestfacts">${i.bonus.length ? `<small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>` : ''}${petGearDetails(i)}</div>` : ''}
+        ${!isCurrent || expanded ? `<div class="petchestfacts">${i.bonus.length ? `<small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>` : ''}${petGearDetails(i, setPieces)}</div>`
+          : i.set ? `<div class="petchestfacts">${petGearSetHtml(i.set, setPieces, true)}</div>` : ''}
         ${expanded ? `<div class="petchestmore">${forgeHtml(i)}</div>` : ''}</li>`;
     };
     const setOf = i => i.set?.key || 'sem';

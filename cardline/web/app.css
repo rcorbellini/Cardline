@@ -2409,6 +2409,9 @@ details.petmore[open] > summary::before { transform: rotate(45deg) translate(-2p
 .petleague .petoptname small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* os conjuntos (16/11/2026): a linha do conjunto no item e, no equipamento, os bônus acesos e os que faltam (apagados) */
 .petsetline { color: var(--muted); }
+.petsetline .petsetcount, .petsetstep.on b { color: var(--text); }
+.petsetcount, .petsetstep b { white-space: nowrap; }
+.petsetsep { color: var(--muted); margin-inline: 2px; }
 .petsets small.off { opacity: .5; }
 /* o covil (16/11/2026; de relance em 18/11/2026): o chefão com o retrato e as tentativas em marcas (as gastas riscadas), os dez
    graus em três estados que se distinguem sem ler (o vencido na semana com o visto, o próximo na cor da ação, o fechado
