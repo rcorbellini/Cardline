@@ -2091,7 +2091,8 @@ aqui fica a história de cada tela.
     (`PET_ABA`, com os nomes de antes).
   - As recompensas da defesa aparecem em três espaços no cartão do lugar no Mapa e abaixo do recorde na Defesa.
     Reaproveitam o visual dos espaços de Equipamento. Cada marco mostra o nível e se está bloqueado, disponível
-    para resgate ou resgatado. O resgate abre o aviso com a peça sorteada.
+    para resgate ou resgatado. O presente disponível usa o dourado e o brilho dos equipamentos lendários.
+    O resgate abre o aviso com a peça sorteada.
   - **O que é longo e quase não muda fica dobrado** (`details.petmore`, o mesmo jeito do "Ver tabela"): os marcos do
     Caminho depois dos três próximos, os monstrinhos da defesa e as comidas depois da sexta.
   Menu que flutua por cima da cena esconderia o bichinho reagindo.

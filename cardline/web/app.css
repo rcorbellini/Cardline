@@ -2822,6 +2822,7 @@ a.petround { text-decoration: none; }
 .petgeareffectmore { padding: 8px 0 0 46px; }
 .petgearslots.petdefenseprizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .petdefenseprizes .petgearslot > .petico { width: 18px; height: 18px; }
+.petdefenseprizes .prar-lendario > .petico { color: color-mix(in srgb, var(--rar) 72%, var(--text)); }
 .petdefenseprizes .petgearslot { text-align: center; }
 .petdefenseprizes div.petgearslot { cursor: default; }
 .petfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }

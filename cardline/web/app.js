@@ -11642,7 +11642,7 @@ function petDefensePrizesHtml(place, slots) {
     const content = `${petIcon(claimed ? 'feito' : unlocked ? 'presente' : 'cadeado')}
       <small>Nível ${nint(level)}</small><i>${claimed ? 'Resgatado' : unlocked ? 'Resgatar' : 'Bloqueado'}</i>`;
     return unlocked && !claimed
-      ? `<button type="button" class="petgearslot" data-pet-milestone="${level}" data-place="${esc(place)}"
+      ? `<button type="button" class="petgearslot${petRar('lendario')}" data-pet-milestone="${level}" data-place="${esc(place)}"
           aria-label="Resgatar prêmio da defesa do nível ${nint(level)}">${content}</button>`
       : `<div class="petgearslot${claimed ? '' : ' empty'}">${content}</div>`;
   }).join('');
