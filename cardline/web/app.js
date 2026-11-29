@@ -9543,11 +9543,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (hidden && !sunk && !dune) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
         const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
-        const seal = m.immune && rise >= 1 ? petSeal(m.kind, m.immune, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;
+        const shield = m.shield_hits && m.shield_hits.filter(at => at <= time).length < 2;
+        const seal = (m.immune || shield) && rise >= 1 ? petSeal(m.kind, m.immune || m.element, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;
         if (seal) c.drawImage(seal.back, sx0, sy0);  // o protegido: o miolo da bolha atrás dele
         if (rise < 1) petGosmaBirth(c, cv, Math.round(x), Math.round(y), dir, PET_EL[m.element] || PET_EL.rocha, rise);
         else { c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, -14, Math.round(y) - 25); c.restore(); }
         if (seal) { c.drawImage(seal.front, sx0, sy0); petSealGlint(c, seal, sx0, sy0, tick + m.id * 5); }  // e o anel na frente
+        if (shield) for (let i = 0; i < 2 - m.shield_hits.filter(at => at <= time).length; i++) petPx(c, '#ffffff', Math.round(x) - 2 + i * 3, Math.round(y) - 22, 2, 2);
       }
       c.globalAlpha = 1;
       if (m.mod === 'veloz') { petPx(c, '#ffffff', x - 12 * (dir || 1), y - 8, 4, 1); petPx(c, '#ffffff', x - 14 * (dir || 1), y - 5, 3, 1); }
@@ -11800,6 +11802,8 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
       ${d.siege ? `<div><dt>Agora</dt><dd>Time contra o chefão ${infoBtn(`As levas voltam no nível ${nint(d.level)} quando ele sair. O golpe sozinho tem ${Math.round(d.solo_k * 100)}% da força. O combo chega inteiro.`, 'Sobre a luta com o chefão')}</dd></div>` : ''}
+      ${d.special ? `<div><dt>Desafio</dt><dd>${esc(d.special.label)}<small>${esc(d.special.text)}</small></dd></div>` : ''}
+      ${d.next_special ? `<div><dt>Próximo desafio</dt><dd>Nível ${nint(d.next_special.level)} · ${esc(d.next_special.label)}<small>${esc(d.next_special.text)}</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}
         ${infoBtn(d.holding ? 'A cada 50 minutos segurando o nível, o time recebe moedas e pode ganhar um item. Treino, equipamento e amigos ajudam a avançar.' : 'Cada rodada vencida abre o próximo nível.', 'Sobre o recorde')}</dd></div>
       <div><dt>Time ${infoBtn(`Bichinhos acordados no mesmo lugar ajudam${d.survival ? '' : ', até três'}. Quem ajuda ganha uma moeda por nível e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>

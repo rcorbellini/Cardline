@@ -2056,6 +2056,9 @@ aqui fica a história de cada tela.
   chegam) e as regras numa nota. O que rendeu enquanto a pessoa estava fora não é mais uma frase: fica no caixote
   do lugar, na cena (os baús do lugar, 24/11/2026, `docs/bichinho-arte.md` seção 7), e o toque nele abre a ficha. Cada
   lugar da lista diz o recorde de lá.
+  A rodada especial e a próxima aparecem na ficha pelo nome, com o efeito e a estratégia em texto. Na reprise, a bolha
+  dos escudos dura até o segundo acerto e os pontos mostram quantos faltam. No protegido, a bolha de imunidade permanece;
+  a barra mostra a recuperação do chefão regenerativo.
 - **Na ficha de recompensa**, a linha de cada equipamento que pode ser desmanchado tem uma caixa já marcada, à
   direita. Tocar na linha muda a marcação. **Desmanchar selecionados** habilita com pelo menos um item marcado,
   e a confirmação soma as moedas e o pó desses itens. As peças desmarcadas continuam no baú e na ficha.

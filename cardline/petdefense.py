@@ -266,6 +266,26 @@ MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que m
 # morderia até o fim). A medida: scripts/bichinho_imunes.py e docs/bichinho-imunes.md
 PROTECTED = ((2000, 2), (1500, 3), (1000, 4))  # a partir de que nível (o que a pessoa vê), um a cada quantos da leva
 
+# A partir do nível 100, cada chefão traz um desafio; a sequência se repete a cada 50 níveis.
+SPECIALS = (
+    {"key": "horda", "label": "Horda numerosa", "text": "Mais inimigos, com menos vida. Dano em área ajuda a conter o grupo."},
+    {"key": "rapidos", "label": "Investida rápida", "text": "Os inimigos terrestres chegam mais depressa. Lentidão e controle ajudam a segurá-los."},
+    {"key": "regeneracao", "label": "Chefão regenerativo", "text": "O chefão recupera mais vida. Concentre o dano nele; o fogo interrompe a cura se ele puder queimar."},
+    {"key": "longa", "label": "Onda prolongada", "text": "Os inimigos chegam por mais tempo. Mantenha o ataque e, na sobrevivência, cuide da vida do time."},
+    {"key": "escudos", "label": "Inimigos com escudos", "text": "Os pontos mostram os dois acertos que cada escudo segura; efeitos ainda passam. Ataques frequentes quebram a proteção mais depressa."},
+)
+
+
+def special(level: int) -> dict | None:
+    """O desafio do nível exibido, igual para todas as pessoas e lugares."""
+    return SPECIALS[(level // 10 - 10) % len(SPECIALS)] if level >= 100 and level % 10 == 0 else None
+
+
+def next_special(level: int, siege: bool = False) -> dict:
+    """O próximo desafio, inclusive o que está pausado pelo chefão de evento."""
+    level = level if siege and special(level) else max(100, (level // 10 + 1) * 10)
+    return {"level": level, **special(level)}
+
 
 def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
@@ -285,6 +305,9 @@ def roster(place: str, level: int) -> list[dict]:
     if region:  # as levas de lá: os dois de lá, dobrados, e os três mais novos do vale
         kinds = [k for k, m in MONSTERS.items() if m.get("region") == place] * 2 + kinds[-3:]
     mods = [k for k, m in MODS.items() if level >= m["from"]]
+    if (special(shown) or {}).get("key") == "rapidos":
+        kinds = [k for k in kinds if not MONSTERS[k].get("fly")]
+        mods = [k for k in mods if k != "furioso"]
     waves = 3 + (level >= 60) + (level >= 180)
     per = 4 + min(9, level // 12)  # mais monstrinhos por leva, e mais juntos, conforme o nível sobe
     gap = max(.7, 1.6 - level / 250)
@@ -315,6 +338,38 @@ def roster(place: str, level: int) -> list[dict]:
         boss.update(boss=True, skill=spec["skill"], every=spec.get("every", 0.0), fireproof=bool(spec.get("fireproof")),
                     swim=bool(spec.get("swim")), minion=base * MONSTERS["gosma"]["hp"])
         out.append(boss)
+    challenge = special(shown)
+    if challenge:
+        key = challenge["key"]
+        if key == "horda":
+            crowd = []
+            for i, m in enumerate(out):
+                if m.get("boss"):
+                    crowd.append(m)
+                    continue
+                m["hp"] *= .65
+                crowd.append(m)
+                if i % 2 == 0:
+                    crowd.append(dict(m, t=round(m["t"] + .2, 2)))
+            out = sorted(crowd, key=lambda m: m["t"])
+        elif key == "rapidos":
+            for m in out:
+                if not m.get("boss"):
+                    m.update(speed=m["speed"] * 1.55, fly=False)
+        elif key == "regeneracao":
+            for m in out:
+                if m.get("boss"):
+                    m["regen"] += .02
+        elif key == "longa":
+            for m in out:
+                m["t"] = round(min(75.0, m["t"] * 1.3), 2)
+            # Há pressão por mais tempo; na sobrevivência, a cura e a guarda também seguram as mordidas.
+            extra = [dict(m, t=round(min(75.0, m["t"] + 6.0), 2)) for i, m in enumerate(out) if not m.get("boss") and i % 4 == 0]
+            out = sorted(out + extra, key=lambda m: m["t"])
+        elif key == "escudos":
+            for m in out:
+                if not m.get("boss"):
+                    m["shield"] = 2
     return out
 
 
@@ -552,6 +607,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         nonlocal uid
         uid += 1
         one = dict(m, lane=lane if lane is not None else m.get("lane", (uid * 3) % len(LANES) if fort else rng.randrange(len(SURV_LANES))) if ring else 0, id=uid, x=x, max=m["hp"], f=None, keys=[[round(at, 1), round(x, 1)]], t0=round(at, 1), st={}, fx=[], burned=0.0, healed=0.0)
+        if one.get("shield"):
+            one["shield_hits"] = []
+            one["shield_initial"] = one["shield"]
+        else:
+            one["shield_initial"] = 0
         if m.get("boss") or m.get("event"):  # o chefão: a conta para calibrar (petmetrics), sempre, mesmo sem a reprise
             one["bs"] = petmetrics.BossTally(m.get("key") or m["kind"], m["element"], m["hp"], at)
             tallies.append(one["bs"])
@@ -815,6 +875,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             dmg, kind, blocked = 0.0, 10, kind
         if m.get("event") and kind != 5 and (event or {}).get("immune") and 0 <= i < len(posts) and posts[i][1]["element"] == event["immune"]:
             dmg, kind, blocked = 0.0, 10, kind  # a Rainha das Doze: imune ao elemento da forma de agora
+        if dmg > 0 and kind in (0, 1, 2, 5, 6) and m.get("shield", 0):
+            m["shield"] -= 1
+            m.setdefault("shield_hits", []).append(round(t + (.25 if kind in (0, 1) else 0), 2))
+            dmg, kind, blocked = 0.0, 10, kind
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
         if lair and 0 <= i < len(posts):
@@ -1181,7 +1245,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["bs"].end, m["bs"].fate = t + DT, "caiu"
             m["keys"].append([m["end"], round(m["x"], 1)])
             for k in range(m["split"]):
-                child = dict(m, kind="cogumelinho", species=species(place, "cogumelinho"), hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
+                child = dict(m, kind="cogumelinho", species=species(place, "cogumelinho"), hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0, shield=0, shield_hits=[])
                 spawn(child, max(0.0, m["x"] - 2 * k), t + DT, m["lane"])
         active = [m for m in active if m["hp"] > 0]
         t += DT
@@ -1210,7 +1274,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "bosses": [b.summary(t) for b in tallies]}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
-                          "hp": round(m["max"], 1), "immune": m.get("immune"),
+                          "hp": round(m["max"], 1), "immune": m.get("immune"), "shield_hits": m.get("shield_hits") if m.get("shield_initial") else None,
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"],
                           "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")),
                           "lane": m["lane"]}
@@ -2057,6 +2121,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     return {"defense": {
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
+        "special": None if ev else special(d["level"]), "next_special": next_special(d["level"], bool(ev)),
         "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K, "boss_meter": meter,
