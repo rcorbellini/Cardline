@@ -126,6 +126,7 @@ na altura em que começam os penachos. A lore e as fases estão em `bichinhos/ta
 | O quê | Tela | Onde fica o pé | Mora em |
 |---|---|---|---|
 | Bichinho | 24×24 | linha 22 (a 23 é do contorno) | `petart.py` (`SIZE`, `FLOOR`) |
+| Bolota de Raio e Rabo-de-Cuia | 48×48 nativos numa caixa de 24×24 na cena | alinhado ao mesmo chão | `pettaku_art/`, `petcuia_art/` e `petFrameScale` |
 | Fases do bichinho | filhote 0,62 · jovem 0,76 · adulto 0,9 · veterano 1,0 | | `petart.STAGE_SCALE` |
 | Monstrinho | 28×28 | (14, 26) | `PET_MON`, `petMonster` |
 | Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |

@@ -1101,8 +1101,15 @@ const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did
               disc: undefined, name: null, busy: false, wantFight: null, menu: null, solo: store.get('petsolo', false), pick: null,
               actors: new Map(), ground: null, layout: null };
 const PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes)
-const PET_S = 24;  // o bichinho é um quadro de 24×24 (petart.py); o lendário, de 32×32, fica em pé no mesmo chão e no mesmo meio
-const petShadowR = frame => 7 + (frame[0].length - PET_S) / 4;  // a sombra do maior é maior
+const PET_S = 24;  // o alto, o meio e o chão dos bichinhos usam a caixa de 24 da cena
+const PET_SCENE_CANVASES = new WeakSet();
+const petSceneDensity = canvas => PET_SCENE_CANVASES.has(canvas) ? 2 : 1;
+const petFrameScale = (frame, native = false) => frame.length === 48 && !native ? .5 : 1;
+const petShadowR = (frame, native = false) => 7 + (frame[0].length * petFrameScale(frame, native) - PET_S) / 4;
+function petFrameBox(frame, x, y, native = false) {
+  const zoom = petFrameScale(frame, native), w = frame[0].length * zoom, h = frame.length * zoom;
+  return { x: Math.round(x - (w - PET_S) / 2), y: Math.round(y - (h - PET_S)), w, h, zoom };
+}
 const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   z: ['####', '..#.', '.#..', '####'], zs: ['###', '.#.', '###'],
   heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
@@ -1187,12 +1194,12 @@ function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0, native = fal
     petPaint(cv.getContext('2d'), frame, palette, 0, 0);
     byPal.set(key, cv);
   }
-  const zoom = cv.width === 48 && !native && ctx.canvas.height < 80 ? .5 : 1;
-  x = Math.round(x - (cv.width * zoom - PET_S) / 2); y = Math.round(y - (cv.height * zoom - PET_S));  // (x, y) é o alto do quadro de 24
-  const w = cv.width * zoom, h = rows ? Math.min(cv.height, Math.round((rows + cv.height * zoom - PET_S) / zoom)) : cv.height;
+  const box = petFrameBox(frame, x, y, native), { w, zoom } = box;
+  const h = rows ? Math.min(cv.height, Math.round((rows + box.h - PET_S) / zoom)) : cv.height;
+  if (h <= 0) return;
   if (zoom !== 1) ctx.imageSmoothingEnabled = false;
-  if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, x, y, w, h * zoom); return; }
-  ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, w, h * zoom); ctx.restore();
+  if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, box.x, box.y, w, h * zoom); return; }
+  ctx.save(); ctx.translate(box.x + w, box.y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, w, h * zoom); ctx.restore();
 }
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
@@ -1253,13 +1260,13 @@ function petPortraitUrl(sprite) {
   if (!petUrls.has(key)) {
     const extra = Math.max(0, frames[0].length - 32);
     const { pad } = PET_PORT, W = PET_PORT.w + extra, H = PET_PORT.h + extra;
-    const x0 = PET_PORT.x + extra / 2, y = PET_PORT.y + extra, top = y + petTopRow(sprite);
+    const x0 = PET_PORT.x + extra / 2, y = PET_PORT.y + extra, top = y + petTopRow(sprite, true);
     const cv = document.createElement('canvas');
     cv.width = W * n; cv.height = H;
     const c = cv.getContext('2d');
     frames.forEach((f, i) => {
       const x = x0 + i * W, k = i * 8 + 2;
-      c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, petShadowR(f), 1); c.globalAlpha = 1;
+      c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, petShadowR(f, true), 1); c.globalAlpha = 1;
       const trail = PET_TRAIL_FX[sprite.trail];
       if (trail) [[10, -3], [6, 1], [2, 5]].forEach(([age, dx]) => { c.globalAlpha = Math.max(.25, 1 - age / 14); trail(c, x + dx, y + 20, age + i); c.globalAlpha = 1; });
       petPaint(c, f, sprite.palette, x - (f[0].length - PET_S) / 2, y - (f.length - PET_S));
@@ -2495,7 +2502,7 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
     }
   },
   lava(c, x, y, s, r, t) {  // v2: a poça com a crosta em placas, as ilhotas e a beira acesa; o brilho anda pelas placas
-    const W = c.canvas.width, w = Math.min(30 + Math.floor(r * 12), Math.floor(W * .13)), h = Math.max(7, Math.min(11 + Math.floor(r * 4), Math.round(w * .38)));
+    const W = c.canvas.width / petSceneDensity(c.canvas), w = Math.min(30 + Math.floor(r * 12), Math.floor(W * .13)), h = Math.max(7, Math.min(11 + Math.floor(r * 4), Math.round(w * .38)));
     const cv = petLavaCv(1 + Math.floor(r * 50), w, h);
     c.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y - 4 - cv.height / 2));
     if (t != null) for (let i = 0; i < 3; i++) { const k = (t + i * 11 + Math.floor(r * 30)) % 30; if (k < 12) petPx(c, k < 4 ? PET_LAVA[6] : PET_LAVA[5], x - w / 3 + i * w / 3 + (k >> 2), y - 5 + (i % 2), 1, 1); }
@@ -4683,9 +4690,19 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
 }
 function petFit(cv) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho
   const box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2, W = Math.max(90, Math.floor(box / zoom));
-  for (const el of [cv, cv.id === 'pet-scene' ? $('#pet-fxl') : null]) {  // a camada dos efeitos (`petLive`) tem o mesmo tamanho, por cima
+  // A cena reserva dois pixels físicos por unidade para os bichinhos de 48 px. Os cenários e efeitos
+  // continuam desenhados nas mesmas coordenadas, e cada pixel antigo ocupa um bloco inteiro.
+  PET_SCENE_CANVASES.add(cv);
+  for (const el of [cv, cv.id === 'pet-scene' ? $('#pet-fxl') : null]) {
     if (!el) continue;
-    if (el.width !== W || el.height !== PET_H) { el.width = W; el.height = PET_H; }
+    const density = petSceneDensity(el);
+    if (el.width !== W * density || el.height !== PET_H * density) {
+      el.width = W * density;
+      el.height = PET_H * density;
+      const c = el.getContext('2d');
+      c.setTransform(density, 0, 0, density, 0, 0);
+      c.imageSmoothingEnabled = false;
+    }
     el.style.width = `${W * zoom}px`; el.style.height = `${PET_H * zoom}px`;
   }
   const box2 = cv.parentElement.style;  // as barracas da feira (botões por cima) acompanham o tamanho do desenho
@@ -5985,10 +6002,10 @@ const petBannerText = () => PET.banner && performance.now() < PET.banner.until ?
 const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 34, visita: 20, vestir: 16, teima: 22, talento: 24 };
 const petArc = (k, n, h) => -Math.round(Math.abs(Math.sin(k / n * Math.PI)) * h);  // o pulo: sobe e desce em n quadros
 const PET_TOPS = new WeakMap();
-function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
+function petTopRow(sprite, native = false) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
   const f = sprite.frames.idle?.[0] || Object.values(sprite.frames)[0][0];
-  if (!PET_TOPS.has(f)) PET_TOPS.set(f, Math.max(0, f.findIndex(row => /[^.]/.test(row))) - (f.length - PET_S));  // contado do alto do quadro de 24
-  return PET_TOPS.get(f);
+  if (!PET_TOPS.has(f)) PET_TOPS.set(f, Math.max(0, f.findIndex(row => /[^.]/.test(row))));
+  return PET_S + Math.floor((PET_TOPS.get(f) - f.length) * petFrameScale(f, native));  // contado do alto do quadro de 24
 }
 const PET_DRILL_FX = {  // o exercício de cada força no canto dela do campo: (x, y) é o alto do quadro dele; f, para onde ele olha
   forca(c, x, y, top, k, f) { for (let i = 0; i < 4; i++) { const u = (k * 2 + i * 5) % 12; petPx(c, i % 2 ? '#b9b3a6' : '#8b867b', x + 12 + f * (12 + u), y + 14 - u + ((u * u) >> 3), 2, 2); } },
@@ -9859,13 +9876,14 @@ function petMask(cv) {  // a máscara de uma tela (1 onde ela pinta forte), guar
 }
 function petMaskCovers(cv, ox, oy, hero) {  // a parte do seu que a tela `cv`, posta em (ox, oy), cobre (de 0 a 1)
   const w = cv.width, h = cv.height;
-  if (hero.x >= ox + w || hero.x + hero.rows[0].length <= ox || hero.y >= oy + h || hero.y + hero.rows.length <= oy) return 0;
+  const box = petFrameBox(hero.rows, hero.x, hero.y);
+  if (box.x >= ox + w || box.x + box.w <= ox || box.y >= oy + h || box.y + box.h <= oy) return 0;
   const m = petMask(cv);
   let all = 0, hid = 0;
   hero.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
     if (row[hero.flip ? row.length - 1 - i : i] === '.') continue;
     all++;
-    const px = hero.x + i - ox, py = hero.y + j - oy;
+    const px = box.x + Math.floor(i * box.zoom) - ox, py = box.y + Math.floor(j * box.zoom) - oy;
     if (px >= 0 && py >= 0 && px < w && py < h && m[py * w + px]) hid++;
   } });
   return all ? hid / all : 0;
@@ -11808,7 +11826,7 @@ function petArenaStill() {  // sem ciclo para ver: a areia vazia, com a frase do
       : 'Ninguém da sua conta está na Arena. Escolha quem luta no cartão da Arena, embaixo do mapa.')}</p></div>`);
   const cv = host.querySelector('canvas'), previous = cv.width;
   const { W } = petFit(cv);
-  if (!changed && previous === W) return;
+  if (!changed && previous === W * petSceneDensity(cv)) return;
   const c = cv.getContext('2d'), s = PET_SCENES.arena;
   c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H);
   c.drawImage(petGround('arena', W), 0, 0);
@@ -16283,7 +16301,9 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (ev.target.id === 'pet-scene' && petTripOn()) return;  // a sala da expedição: os bichinhos de lá não são estes
   if (ev.target.id === 'pet-scene' && PET.loot?.t0) { petLootDone(); return; }  // abrindo os baús: o toque pula para a ficha
   if (ev.target.id === 'pet-scene' && S.pet?.pet) {  // o toque num bichinho da cena mostra de quem ele é (e o carinho, o desafio)
-    const r = ev.target.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * ev.target.width, y = (ev.clientY - r.top) / r.height * ev.target.height;
+    const r = ev.target.getBoundingClientRect(), density = petSceneDensity(ev.target);
+    const W = ev.target.width / density, H = ev.target.height / density;
+    const x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
     let best = null, near = 18, me = false;
     for (const a of PET.actors.values()) {
       const dist = Math.hypot(a.x + 12 - x, a.y + 14 - y);
@@ -16295,7 +16315,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     if (best || !S.pet.mine) return;
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;
     // o caminho dos monstrinhos e o cristal do Forte, a defesa; o baú do rancho abre o baú
-    const p = S.pet.pet, W = ev.target.width, boss = p.scene.boss && !p.scene.boss.down;
+    const p = S.pet.pet, boss = p.scene.boss && !p.scene.boss.down;
     if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (PET_CHEST_AT[1] - 5)) < 12) { petChest(); return; }
     if (petLootHit(p.scene.place, W, x, y)) { petLootOpen(p.scene.place); return; }  // o caixote ou a pilha: abre os baús daqui
     if (p.scene.place === 'forte' && Math.hypot(x - W * PET_FORT_C[0], y - PET_H * PET_FORT_C[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
