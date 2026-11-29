@@ -62,7 +62,7 @@ def _cell(rows: list[str], pal: list[str], scale: int, ground: str, silhouette: 
         for c, ch in enumerate(row):
             if ch == ".":
                 continue
-            color = (0, 0, 0) if silhouette else _rgb(pal[int(ch, 36) - 1])
+            color = (0, 0, 0) if silhouette else _rgb(pal[petart.petcuia.INDEX.index(ch)])
             px.rectangle((c * scale, r * scale, (c + 1) * scale - 1, (r + 1) * scale - 1), fill=color)
     return img
 
@@ -172,9 +172,9 @@ def raridade(seeds: int = 24, stage: str = "adulto") -> dict:
     ainda cai no molde do próprio corpo pela massa; e os pixels diferentes entre dois do mesmo corpo e elemento."""
     def look(n: int, el: str, body: str, rar: str) -> tuple[np.ndarray, np.ndarray]:
         sp = petart.sprite(n * 7 + 3, el, stage, poses=("idle",), body=body, rarity=rar)
-        rows, pal = _stand(sp["frames"]["idle"][0]), sp["palette"]
+        rows, pal = _stand(sp["frames"]["idle"][0], petart.petcuia.SIZE), sp["palette"]
         m = np.array([[ch != "." for ch in r] for r in rows])
-        rgb = np.array([[_rgb(pal[int(ch, 36) - 1]) if ch != "." else (0, 0, 0) for ch in r] for r in rows], dtype=float)
+        rgb = np.array([[_rgb(pal[petart.petcuia.INDEX.index(ch)]) if ch != "." else (0, 0, 0) for ch in r] for r in rows], dtype=float)
         return m, rgb
     def changed(a, b) -> float:
         u = a[0] | b[0]
@@ -307,8 +307,8 @@ def main() -> None:
     a = p.parse_args()
 
     items, cols = build(a)
-    if any(len(rows) > petart.SIZE for _, rows, _ in items):  # com o lendário (32×32), todos no quadro dele, no mesmo chão
-        items = [(name, _stand(rows), pal) for name, rows, pal in items]
+    size = max(len(rows) for _, rows, _ in items)
+    items = [(name, _stand(rows, size), pal) for name, rows, pal in items]
     silhouette = a.modo in ("silhuetas", "regua")
     cells = [(name, _cell(rows, pal, a.escala, "#f4f4f4" if silhouette else GROUNDS[a.fundo], silhouette)) for name, rows, pal in items]
     a.saida.mkdir(parents=True, exist_ok=True)

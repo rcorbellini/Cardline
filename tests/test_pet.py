@@ -5592,3 +5592,51 @@ def test_rabo_de_cuia_draws_each_phase_and_its_secondary_element():
                      gear={"kinds": [[kind, 1, "lendario"] for kind in petart.GEAR_KINDS]})
     assert veteran["frames"]["idle"][0] != veteran["frames"]["sleep"][0]
     assert image(veteran) != adult
+
+
+def test_the_new_thunder_blob_art_applies_to_old_pets_and_eggs(settings, people, monkeypatch):
+    con, boss, friend, _ = people
+    old = pet.hatch(con, boss.id, None, "Bolota antiga", now=T0)
+    patch_state(con, old, body="bolota", xp=pet.xp_for(36), aff={"raio": 10, "sombra": 8})
+    with con:
+        con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (old,))
+        con.execute("UPDATE cards SET ink = 'Amber' WHERE id = 'sap_1'")
+    before = state_of(con, old)
+    legacy = pet._sprite(row_of(con, old), before | {"element2": "sombra"}, ("idle",))
+    assert legacy["body"] == "bolota" and len(legacy["frames"]["idle"][0]) == 48
+    dex = pet.view(con, boss.id, boss, now=T0)["dex"]
+    species = next(row for row in dex["species"] if row["key"] == "bolota:raio")
+    assert species["rank"] == 4 and len(species["sprite"]["frames"]["idle"][0]) == 48
+
+    run_id = done_run(settings, con, friend.id, [("sap_1", .1)])
+    monkeypatch.setattr(petart, "body_of", lambda seed, element: "bolota")
+    born = pet.derive(con, friend.id, run_id, ["sap_1"], "Faísca", now=T0)
+    assert born["element"] == "raio" and state_of(con, born["pet"])["body"] == "bolota"
+    assert len(born["sprite"]["frames"]["idle"][0]) == 48
+    assert born["sprite"]["frames"]["idle"][0] != legacy["frames"]["idle"][0]
+    assert len(petart.sprite(2, "folha", "adulto", body="bolota", poses=("idle",))["frames"]["idle"][0]) == 24
+    assert len(petart.sprite(2, "raio", "adulto", body="ave", poses=("idle",))["frames"]["idle"][0]) == 24
+
+
+def test_thunder_blob_affinities_and_equipment_keep_the_native_frame():
+    from cardline import petlook
+
+    gear = {"kinds": [("elmo", 2, "epico"), ("oculos", 2, "lendario")],
+            "rarity": "epico", "colors": ["#22336a", "#6a8ae8", "#c6d6ff", "#5adc5a"]}
+    look = petlook.sprite_args({"look": {"tinta": "tinta_noite", "chapeu": "cartola"}})
+
+    def art(stage="veterano", second=None, **kwargs):
+        return petart.sprite(4, "raio", stage, body="bolota", poses=("idle",), element2=second, **kwargs)
+
+    def colors(sprite):
+        return tuple(None if ch == "." else sprite["palette"][petart.petcuia.INDEX.index(ch)]
+                     for row in sprite["frames"]["idle"][0] for ch in row)
+
+    base = colors(art())
+    shadow = colors(art(second="sombra"))
+    assert sum(a != b for a, b in zip(base, shadow)) > 250
+    assert len({colors(art(second=el)) for el in ("folha", "brasa", "mare", "rocha", "sombra")}) == 5
+    dressed = colors(art(second="sombra", gear=gear, talents=["monoculo", "pulseira", "riscos"], **look))
+    assert dressed != shadow and "#5adc5a" in dressed
+    assert all(color in dressed for color in ("#65466a", "#986f95", "#786087"))
+    assert len({colors(art(stage)) for stage in ("filhote", "jovem", "adulto", "veterano")}) == 4

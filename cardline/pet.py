@@ -2216,7 +2216,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     if run_id is not None and sp["element"] == "mare" and body == "anfibio":
         body = petart.petcuia.BODY
     state = _fresh(stats, now, sp["seed"], sp["aff"], body)
-    if body == petart.petcuia.BODY:
+    if petart.uses_native_sprite(body, sp["element"]):
         _element({"element": sp["element"]}, state)
     state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()), talent_tree=pettalents.new_tree(),
                  origin=origin_hues(con, [c["id"] for c in sp["cards"]]), origin_v=ORIGIN_V)

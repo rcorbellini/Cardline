@@ -48,7 +48,7 @@ import math
 import random
 from collections import deque
 
-from cardline import petcuia
+from cardline import petcuia, pettaku
 
 SIZE = globals().get("_SIZE", 24)  # o quadro: 24×24; o do lendário, 32×32, é este módulo carregado de novo (`_grand`)
 CX = SIZE // 2  # o eixo do espelho: entre as colunas 11 e 12 (no quadro de 24)
@@ -2427,6 +2427,10 @@ def _gear_key(gear) -> tuple[tuple[str, int, int], ...]:
     return tuple((k, int(sh) % 3, _gear_tier(rest[0] if rest else None)) for k, sh, *rest in gear if k in GEAR_KINDS)
 
 
+def uses_native_sprite(body: str, element: str) -> bool:
+    return body == petcuia.BODY or (body == pettaku.BODY and element == pettaku.ELEMENT)
+
+
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
            shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
@@ -2435,14 +2439,15 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
            trail: str | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem.
-    O lendário vem no quadro de 32×32 (`_grand`); a página põe todos em pé no mesmo chão e no mesmo meio."""
-    if body == petcuia.BODY:
+    O lendário procedural vem em 32×32. A Bolota de Raio e o Rabo-de-Cuia usam quadros nativos de 48×48."""
+    if body != petcuia.BODY:
+        body = body if body in BODIES else body_of(seed, element)
+    if uses_native_sprite(body, element):
         return petcuia.sprite(_canvas(petcuia.SIZE), seed, stage, poses, element2, shiny, gear, rarity, quirks, marks,
-                              talents, rare, paint, hat, hat_colors, trail)
+                              talents, rare, paint, hat, hat_colors, trail, body=body, element=element)
     if rarity == "lendario" and not GRAND:
         return _grand().sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity, quirks,
                                marks, origin, talents, rare, paint, hat, hat_colors, trail)
-    body = body if body in BODIES else body_of(seed, element)
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
     colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None

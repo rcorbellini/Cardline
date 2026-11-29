@@ -114,6 +114,13 @@ O segundo elemento aparece em faixas largas e muda a borda da cuia, com a abertu
 o olho dourado ligam as fases à natureza de Maré. A ficha amplia o quadro inteiro e os visores baixos usam meia
 escala. A origem e as cinco variações aprovadas estão na lore de `bichinhos/rabo-de-cuia.md`.
 
+### A Bolota de Raio
+
+A Bolota de Raio usa quadros nativos de 48×48 em `cardline/pettaku_art/`. A crista em V desigual, o corpo
+arredondado e os punhos apoiados vêm do Taku. Os braços se formam à medida que cresce, e as mechas surgem no
+veterano. O segundo elemento colore os rajados nas laterais. Chapéus e equipamentos se apoiam acima dos olhos,
+na altura em que começam os penachos. A lore e as fases estão em `bichinhos/taku.md`.
+
 ### As medidas
 
 | O quê | Tela | Onde fica o pé | Mora em |
