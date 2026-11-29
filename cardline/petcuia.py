@@ -1,0 +1,161 @@
+"""O Rabo-de-Cuia: quadros de 48 px, com anatomia própria em cada fase."""
+
+from __future__ import annotations
+
+import functools
+from pathlib import Path
+from string import ascii_letters, digits, punctuation
+
+from PIL import Image
+
+BODY = "rabo_de_cuia"
+LABEL = "Rabo-de-Cuia"
+SIZE = 48
+INDEX = "123456789abcdefghijklmnopqrstuvwxyz"
+INDEX += "".join(ch for ch in digits + ascii_letters + punctuation if ch not in INDEX and ch != ".")
+SPRITES = Path(__file__).with_name("petcuia_art")
+ACCENTS = {
+    "folha": ("#618845", "#acc84f", "#e3ed96"),
+    "brasa": ("#984b3d", "#e37c46", "#ffc17a"),
+    "raio": ("#9b7641", "#e6b44e", "#fff0ab"),
+    "sombra": ("#574373", "#9868b5", "#ddbcf0"),
+    "rocha": ("#74685d", "#baa482", "#ead5a9"),
+}
+# As âncoras são (linha, coluna). A cabeça tem (linha, meia largura, coluna).
+ANCHORS = {
+    "filhote": ((16, 8, 34), (26, 5), 31, 35, (), (), ((26, 34),)),
+    "jovem": ((19, 8, 35), (26, 5), 32, 36, ((43, 37),), ((44, 19), (44, 37)), ((26, 32), (26, 41))),
+    "adulto": ((14, 9, 36), (21, 5), 29, 33, ((41, 36),), ((44, 18), (44, 37)), ((21, 34), (20, 43))),
+}
+
+
+@functools.lru_cache(maxsize=12)
+def _base(stage: str, second: str | None) -> tuple[tuple[str | None, ...], ...]:
+    name = second if stage == "adulto" and second in ACCENTS else stage
+    with Image.open(SPRITES / f"{name}.png") as source:
+        pixels = tuple(source.convert("RGBA").get_flattened_data())
+    colors = tuple(f"#{r:02x}{g:02x}{b:02x}" if a else None for r, g, b, a in pixels)
+    if stage != "adulto" and second in ACCENTS:
+        dark, mid, light = ACCENTS[second]
+        # A afinidade já aparece nas faixas da nadadeira; a cabeça continua de Maré.
+        colors = tuple(
+            (dark, mid, light)[min(2, sum(bytes.fromhex(color[1:])) // 190)]
+            if color and pos % SIZE < 24 and color not in ("#182837", "#172837")
+            and (pos // SIZE + (pos % SIZE) // 2) % 9 < 4 else color
+            for pos, color in enumerate(colors)
+        )
+    return tuple(colors[start:start + SIZE] for start in range(0, len(colors), SIZE))
+
+
+def _motion(pose: str, index: int) -> tuple[int, int]:
+    if pose == "attack":
+        return 1, -1
+    if pose == "hurt":
+        return -1, 0
+    if pose in ("happy", "walk") and index:
+        return 0, -2
+    if pose in ("idle", "watch", "eat", "sleep") and index:
+        return 0, -1
+    return 0, 0
+
+
+def _overlay(art, sheet, at: dict, stage: str, pose: str, index: int, seed: int, gear: tuple,
+             tier: int, quirks: tuple, marks: tuple, talents: tuple, rare: str, hat: str) -> None:
+    if stage == "veterano":
+        art._elder(sheet, at, pose)
+    temperament, life = art._parse(quirks), art._parse(marks)
+    if life.get("scar"):
+        art._scars(sheet, min(3, int(life["scar"])), int(temperament.get("side", 0) == 0), at)
+    if life.get("medal"):
+        art._medal(sheet, at)
+    if stage != "filhote":
+        art._talents(sheet, talents, at, pose)
+    if stage in ("adulto", "veterano") and rare:
+        art._rare(sheet, rare if rare != "cauda_peixe" else "barbatanas", at, index)
+        art._rare_face(sheet, rare, at, pose)
+    if tier in (1, 2):
+        art._marks(sheet, at, seed % 3)
+    if tier == 4:
+        art._legend_card(sheet, at, index, 1.0)
+    if hat and not any(item[0] == "elmo" and item[2] >= 2 for item in gear):
+        art._hat(sheet, hat, at)
+    for item in gear:
+        if stage != "filhote" or item[0] not in ("luvas", "botas"):
+            art._gear(sheet, item, at, "anfibio", 1.0, index)
+
+
+@functools.lru_cache(maxsize=384)
+def _paint(art, stage: str, second: str | None, pose: str, index: int, seed: int,
+           gear: tuple, tier: int, quirks: tuple, marks: tuple, talents: tuple, rare: str, hat: str,
+           base_colors: tuple[str, ...], tinted: bool) -> tuple[tuple[str | None, ...], ...]:
+    source_stage = "adulto" if stage == "veterano" else stage
+    source = _base(source_stage, second)
+    sheet = art._Sheet()
+    for r, row in enumerate(source):
+        for c, color in enumerate(row):
+            if color is not None:
+                sheet.set(r, c, "B")
+    head, eye, mouth, chest, hands, feet, eyes = ANCHORS[source_stage]
+    at = {"head": head, "eye": eye, "cx": head[2], "mouth": mouth, "neck": mouth + 1, "chest": chest,
+          "hands": list(hands), "feet": list(feet), "tail": (31, 13), "side": (chest, 15), "tail_dir": -1,
+          "top": head[0], "bottom": 45, "turn": True}
+    for i, (row, col) in enumerate(eyes):
+        if pose in ("blink", "sleep"):
+            for dr in (-2, -1, 0, 1):
+                for dc in range(-2, 3):
+                    sheet.mark(row + dr, col + dc, art.LINE if dr == 0 else art.BASE)
+        elif tier >= 3:
+            sheet.mark(row, col, art.GLOW)
+            sheet.mark(row - 1, col - 1, art.GLOW_L)
+        elif i == 1 and "odd" in quirks:
+            sheet.mark(row, col, art.ODD)
+    if pose in ("eat", "attack", "happy"):
+        for dc in range(4):
+            sheet.mark(mouth, head[2] + dc, art.LINE)
+            if pose == "attack" or index:
+                sheet.mark(mouth + 1, head[2] + dc, art.CHEEK)
+    _overlay(art, sheet, at, stage, pose, index, seed, gear, tier, quirks, marks, talents, rare, hat)
+    drawing = art._render(sheet)
+    colors = dict(zip(INDEX, base_colors))
+    recolor = dict(zip(("#254957", "#36706c", "#4e9876", "#81bc82", "#b2d38f"), base_colors[1:6])) if tinted else {}
+    dx, dy = _motion(pose, index)
+    if source_stage == "filhote":
+        dy += 6  # aproxima o girino do chão e da sombra nos lugares secos
+    out: list[list[str | None]] = [[None] * SIZE for _ in range(SIZE)]
+    for r, row in enumerate(source):
+        for c, color in enumerate(row):
+            if not (0 < r + dy < SIZE - 1 and 0 < c + dx < SIZE - 1):
+                continue
+            if sheet.ink[r][c] or sheet.ramp[r][c] not in (None, "B") or (color is None and sheet.filled(r, c)):
+                color = colors.get(drawing[r][c], color)
+            out[r + dy][c + dx] = recolor.get(color, color)
+    return tuple(tuple(row) for row in out)
+
+
+def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, talents, rare, paint, hat, hat_colors, trail):
+    """Monta as poses no mesmo formato dos demais bichinhos, conservando as cores dos efeitos."""
+    stage = stage if stage in art.STAGE_SCALE else "filhote"
+    if second not in ACCENTS:
+        second = None
+    gear_colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
+    palette = art.palette(seed, "mare", second, shiny, gear_colors, rarity, (),
+                          (marks or {}).get("medal"), tuple(paint) if paint else None,
+                          tuple(hat_colors) if hat_colors else None)
+    indexes = {color: INDEX[i] for i, color in enumerate(palette)}
+    indexes[None] = "."
+    key = art._gear_key(gear), art.RARITY_TIER.get(rarity, 0), art._key(quirks), art._key(marks)
+    styling = tuple(sorted(set(talents or ()))), rare or "", hat or "", tuple(palette), bool(paint or shiny)
+    frames = {}
+    for pose in poses:
+        frames[pose] = []
+        for index in range(2 if pose in art.TWO else 1):
+            pixels = _paint(art, stage, second, pose, index, seed, *key, *styling)
+            for row in pixels:
+                for color in row:
+                    if color not in indexes:
+                        indexes[color] = INDEX[len(palette)]
+                        palette.append(color)
+            frames[pose].append(["".join(indexes[color] for color in row) for row in pixels])
+    return {"body": BODY, "palette": palette, "frames": frames, "shiny": bool(shiny),
+            "rarity": rarity, "trail": trail,
+            "aura": gear_colors[3] if gear_colors and gear.get("rarity") in ("epico", "lendario") else None}

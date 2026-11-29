@@ -48,6 +48,8 @@ import math
 import random
 from collections import deque
 
+from cardline import petcuia
+
 SIZE = globals().get("_SIZE", 24)  # o quadro: 24×24; o do lendário, 32×32, é este módulo carregado de novo (`_grand`)
 CX = SIZE // 2  # o eixo do espelho: entre as colunas 11 e 12 (no quadro de 24)
 FLOOR = SIZE - 2  # a última linha do corpo (os pés); a de baixo fica para o contorno
@@ -2388,6 +2390,9 @@ def frame(seed: int, element: str, stage: str, form: str | None, pose: str, inde
           form2: str | None = None, body: str | None = None, gear: tuple | None = None, rarity: str = "comum",
           quirks: dict | None = None, marks: dict | None = None) -> list[str]:
     """Um quadro do bichinho: 24 linhas de 24 caracteres (o lendário, 32 de 32)."""
+    if body == petcuia.BODY:
+        frames = sprite(seed, element, stage, poses=(pose,), body=body, gear=gear, rarity=rarity, quirks=quirks, marks=marks)["frames"][pose]
+        return frames[index % len(frames)]
     if rarity == "lendario" and not GRAND:
         return _grand().frame(seed, element, stage, form, pose, index, style, form2, body, gear, rarity, quirks, marks)
     stage = stage if stage in STAGE_SCALE else "filhote"
@@ -2431,6 +2436,9 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem.
     O lendário vem no quadro de 32×32 (`_grand`); a página põe todos em pé no mesmo chão e no mesmo meio."""
+    if body == petcuia.BODY:
+        return petcuia.sprite(_canvas(petcuia.SIZE), seed, stage, poses, element2, shiny, gear, rarity, quirks, marks,
+                              talents, rare, paint, hat, hat_colors, trail)
     if rarity == "lendario" and not GRAND:
         return _grand().sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity, quirks,
                                marks, origin, talents, rare, paint, hat, hat_colors, trail)
@@ -2448,14 +2456,18 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 
 
-@functools.cache
 def _grand():
     """Este módulo no quadro do lendário (32×32): o mesmo desenho, carregado de novo com o quadro maior (`_SIZE`), o
     meio, o chão e o ZOOM dele. Cada um guarda as suas medidas, então os dois desenham juntos sem se atrapalhar."""
+    return _canvas(GRAND_SIZE)
+
+
+@functools.cache
+def _canvas(size: int):
     import importlib.util
-    spec = importlib.util.spec_from_file_location(f"{__name__}_{GRAND_SIZE}", __file__)
+    spec = importlib.util.spec_from_file_location(f"{__name__}_{size}", __file__)
     mod = importlib.util.module_from_spec(spec)
-    mod._SIZE = GRAND_SIZE
+    mod._SIZE = size
     spec.loader.exec_module(mod)
     return mod
 

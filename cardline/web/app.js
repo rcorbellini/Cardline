@@ -1165,7 +1165,7 @@ const petIconButton = (icon, label, attrs) => `<button type="button" class="btn 
 const petCoinAmount = n => `<span class="petcoinamount num" role="img" aria-label="${plural(n, 'moeda', 'moedas')}">${petIcon('moeda')}${nint(n)}</span>`;
 const petInk = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-ink').trim() || '#2b3424';
 const petLcd = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-bg').trim() || '#cdd6b4';
-const PET_IDX = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [(i + 1).toString(36), i]));  // '1' é a primeira cor, 'a' a décima
+const PET_IDX = Object.fromEntries([..."123456789abcdefghijklmnopqrstuvwxyz0ABCDEFGHIJKLMNOPQRSTUVWXYZ!\"#$%&'()*+,-/:;<=>?@[\\]^_`{|}~"].map((ch, i) => [ch, i]));  // '1' é a primeira cor, 'a' a décima
 function petPaint(ctx, frame, palette, x, y, flip = false) {  // um quadro: '.' é vazio, o resto é o índice da cor (base 36)
   frame.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) {
@@ -1176,7 +1176,7 @@ function petPaint(ctx, frame, palette, x, y, flip = false) {  // um quadro: '.' 
   });
 }
 const PET_FRAMES = new WeakMap();  // cada quadro pintado uma vez numa tela pequena, por paleta: desenhar vira um drawImage
-function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0) {
+function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0, native = false) {
   let byPal = PET_FRAMES.get(frame);
   if (!byPal) PET_FRAMES.set(frame, byPal = new Map());
   const key = palette.join();
@@ -1187,10 +1187,12 @@ function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0) {
     petPaint(cv.getContext('2d'), frame, palette, 0, 0);
     byPal.set(key, cv);
   }
-  x = Math.round(x) - (cv.width - PET_S) / 2; y = Math.round(y) - (cv.height - PET_S);  // (x, y) é o alto do quadro de 24
-  const h = rows ? rows + cv.height - PET_S : cv.height;
-  if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, x, y, cv.width, h); return; }
-  ctx.save(); ctx.translate(x + cv.width, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, cv.width, h); ctx.restore();
+  const zoom = cv.width === 48 && !native && ctx.canvas.height < 80 ? .5 : 1;
+  x = Math.round(x - (cv.width * zoom - PET_S) / 2); y = Math.round(y - (cv.height * zoom - PET_S));  // (x, y) é o alto do quadro de 24
+  const w = cv.width * zoom, h = rows ? Math.min(cv.height, Math.round((rows + cv.height * zoom - PET_S) / zoom)) : cv.height;
+  if (zoom !== 1) ctx.imageSmoothingEnabled = false;
+  if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, x, y, w, h * zoom); return; }
+  ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, w, h * zoom); ctx.restore();
 }
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
@@ -1249,7 +1251,9 @@ function petPortraitUrl(sprite) {
   const frames = (Array.isArray(sprite.frames) ? sprite.frames : sprite.frames.idle).slice(0, 2), n = frames.length;
   const key = 'port' + sprite.palette.join() + frames.flat().join('') + sprite.rarity + sprite.shiny + sprite.aura + sprite.trail;
   if (!petUrls.has(key)) {
-    const { w: W, h: H, x: x0, y, pad } = PET_PORT, top = y + petTopRow(sprite);
+    const extra = Math.max(0, frames[0].length - 32);
+    const { pad } = PET_PORT, W = PET_PORT.w + extra, H = PET_PORT.h + extra;
+    const x0 = PET_PORT.x + extra / 2, y = PET_PORT.y + extra, top = y + petTopRow(sprite);
     const cv = document.createElement('canvas');
     cv.width = W * n; cv.height = H;
     const c = cv.getContext('2d');
@@ -10434,7 +10438,7 @@ function petTrophyBack(c, rows, x, y, cx, foot, flip, t) {  // atrás dele: o an
   const calm = calmMotion(), k = calm ? .5 : .5 + .5 * Math.sin(t / 6), G = PET_RC.gold;
   petRing(c, cx, foot, 10, .32, G[3], G[5]);
   c.globalAlpha = .45; petRing(c, cx, foot, 11, .32, G[2]); c.globalAlpha = 1;
-  PET_TROPHY_GOLD ||= Array(36).fill(G[4]);
+  PET_TROPHY_GOLD ||= Array(Object.keys(PET_IDX).length).fill(G[4]);
   c.globalAlpha = .55 + .35 * k;
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petBlit(c, rows, PET_TROPHY_GOLD, x + dx, y + dy, flip);
   c.globalAlpha = 1;
@@ -10514,7 +10518,7 @@ const petHour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digi
 function petHeadHtml(d) {
   const p = d.pet;
   return `<div class="pethead"><div class="petname"><b>${esc(p.name)} ${infoBtn('Cuide, treine e explore com o seu bichinho. A rede dele aprende com cada cuidado. Comida e carinho ajudam a manter a saúde.', 'Sobre o Bichinho')}</b>
-    <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])} ${petRarChip(p.rarity, `${p.rarity_label} ${PET_STARS(p.stars)}`)}</small></div>
+    <small>${petSpans([p.stage_label, ...(p.species_label ? [p.species_label] : []), ...(p.kind ? [p.kind] : []), petElement(p), ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])} ${petRarChip(p.rarity, `${p.rarity_label} ${PET_STARS(p.stars)}`)}</small></div>
     ${p.arena ? `<span class="kindchip" title="${esc(`${plural(p.arena.trophies, 'troféu', 'troféus')} da Arena da conta`)}">${p.arena.holder ? 'Campeão da Arena' : plural(p.arena.trophies, 'troféu da Arena', 'troféus da Arena')}</span>` : ''}
     ${p.trophies ? `<span class="kindchip">${plural(p.trophies, 'troféu', 'troféus')}</span>` : ''}</div>`;
 }
@@ -12797,12 +12801,12 @@ function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e
     } else {  // ele, com as faíscas da raridade
       const f = res.sprite.frames[k % 16 < 8 ? 'idle' : 'happy'] || res.sprite.frames.idle;
       c.globalAlpha = .35; petDisc(c, glow, 32, 40, 14, 3); c.globalAlpha = 1;
-      petBlit(c, f[(k >> 2) % f.length], res.sprite.palette, 20, 14);
+      petBlit(c, f[(k >> 2) % f.length], res.sprite.palette, 20, 14, false, 0, true);
       for (let i = 0; i < res.stars + (res.shiny ? 3 : 0); i++) { const a = i / (res.stars + 3) * Math.PI * 2 + k / 8; petPx(c, i < res.stars ? glow : '#ffffff', 32 + Math.cos(a) * 20, 26 + Math.sin(a) * 14); }
     }
     if (k === 42 || (calm && k === 60)) {
       $('#pet-revtitle').textContent = `${res.name}: ${res.rarity_label} ${PET_STARS(res.stars)}`;
-      $('#pet-revline').textContent = `${res.shiny ? 'Brilhante! ' : ''}Nasceu de ${petAnd(res.cards)}. Elemento ${res.element_label}. ${res.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
+      $('#pet-revline').textContent = `${res.shiny ? 'Brilhante! ' : ''}${res.species_label ? res.species_label + '. ' : ''}Nasceu de ${petAnd(res.cards)}. Elemento ${res.element_label}. ${res.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
       $('#pet-revacts').innerHTML = res.reserve ? `<button type="button" class="btn" data-pet-swap="${res.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-close>Deixar na reserva</button>`
         : '<button type="button" class="btn" data-close>Ver</button>';
     }

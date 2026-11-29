@@ -2147,6 +2147,9 @@ aqui fica a história de cada tela.
   bichinho no verde de visor (`--lcd-bg`), aumentado um número inteiro de vezes com `image-rendering: pixelated` (nunca
   borrado), com o nome embaixo; no computador (720 px ou mais), ao lado do hexágono das forças (`.petsheethead`). A
   escala vem do app.js em variáveis (`--z1`, `--z2`, `--z3`), porque o CSS não arredonda para baixo em todo navegador.
+- **O Rabo-de-Cuia** usa desenho nativo de 48×48. A cena ancora a cauda e as patas no mesmo chão dos outros,
+  o retrato dá espaço para a cuia inteira e os visores de treino mais baixos pintam em meia escala. A afinidade
+  aparece nos rajados e na borda da cuia. A casa de Anfíbio de Maré no Monstrodex apresenta a variação descoberta.
 - **A ficha** (`.petsheet`) é uma lista de definições: fase, forma, criação, idade, elemento, vantagens e afinidades.
   Os ganhos de experiência e raridade e a origem dos elementos ficam em **Como evolui**.
 - **O treino:** uma linha por força, com o nome do mini jogo, a prática e um botão de duas setas para cima, com o

@@ -106,6 +106,14 @@ marcada como **proposta**.
   Trocar a identidade (o nome, o papel, o bicho, o clima de um lugar) é decisão do dono, com a proposta antes do
   desenho. A regra nasceu da Gosmatriz (seção 2), que trocou a identidade em vez de só trocar a coroa.
 
+### O Rabo-de-Cuia
+
+O Rabo-de-Cuia tem quadros de 48×48 nativos em `cardline/petcuia_art/`. A cabeça redonda e a cauda nadadora
+do filhote dão lugar às patas curtas e à cuia rasa do jovem. O adulto ganha o corpo erguido e a cuia cheia.
+O segundo elemento aparece em faixas largas e muda a borda da cuia, com a abertura e a água visíveis. O rosto e
+o olho dourado ligam as fases à natureza de Maré. A ficha amplia o quadro inteiro e os visores baixos usam meia
+escala. A origem e as cinco variações aprovadas estão na lore de `bichinhos/rabo-de-cuia.md`.
+
 ### As medidas
 
 | O quê | Tela | Onde fica o pé | Mora em |

@@ -25,7 +25,9 @@ MILESTONES = ((25, "cristal", 10, "10 cristais de memória"), (50, "capsulas", 5
 STAGE_RANK = {"filhote": 1, "jovem": 2, "adulto": 3, "veterano": 4}
 
 
-def species_key(body: str, element: str) -> str:
+def species_key(body: str, element: str, variants: bool = False) -> str:
+    if body == petart.petcuia.BODY and not variants:
+        body = "anfibio"
     return f"{body}:{element}"
 
 
@@ -33,12 +35,12 @@ def total() -> int:
     return len(petart.BODIES) * len(ELEMENTS)
 
 
-def research(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
+def _research(con: sqlite3.Connection, user_id: int, variants: bool) -> dict[str, int]:
     """O nível de pesquisa de cada espécie que a conta já criou (1 a 5)."""
     out: dict[str, int] = {}
     for r in con.execute("SELECT element, state FROM pets WHERE user_id = ?", (user_id,)):
         st = json.loads(r["state"])
-        key = species_key(st.get("body") or "bolota", r["element"] if r["element"] in ELEMENTS else "neutro")
+        key = species_key(st.get("body") or "bolota", r["element"] if r["element"] in ELEMENTS else "neutro", variants)
         rank = STAGE_RANK.get(pet.stage_of(st.get("xp", 0))[0], 1)
         if st.get("rare_form") or st.get("shiny"):
             rank = 5
@@ -46,7 +48,11 @@ def research(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
     return out
 
 
-def seen(con: sqlite3.Connection, viewer) -> set[str]:
+def research(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    return _research(con, user_id, variants=False)
+
+
+def seen(con: sqlite3.Connection, viewer, *, variants: bool = False) -> set[str]:
     """As espécies vistas: as dos bichinhos vivos das contas que a pessoa pode ver."""
     ids = feed.visible(con, viewer) - {viewer.id}
     if not ids:
@@ -54,7 +60,7 @@ def seen(con: sqlite3.Connection, viewer) -> set[str]:
     out = set()
     for r in con.execute(f"SELECT element, state FROM pets WHERE {pet.LIVE} AND user_id IN ({','.join('?' * len(ids))})", tuple(ids)):
         st = json.loads(r["state"])
-        out.add(species_key(st.get("body") or "bolota", r["element"] if r["element"] in ELEMENTS else "neutro"))
+        out.add(species_key(st.get("body") or "bolota", r["element"] if r["element"] in ELEMENTS else "neutro", variants))
     return out
 
 
@@ -80,19 +86,25 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
 
 def view(con: sqlite3.Connection, viewer) -> dict:
     """O Monstrodex para a página: cada espécie (vista, criada, a pesquisa e o desenho das criadas), o total e os marcos."""
-    mine = research(con, viewer.id)
-    looked = seen(con, viewer)
+    mine = _research(con, viewer.id, variants=True)
+    looked = seen(con, viewer, variants=True)
+    variant = species_key(petart.petcuia.BODY, "mare", variants=True)
+    cuia = mine.get(variant, 0)
+    saw_cuia = variant in looked
     rows = []
     for body, body_label in petart.BODIES.items():
         for el in ELEMENTS:
             key = species_key(body, el)
-            rank = mine.get(key, 0)
-            item = {"key": key, "body": body_label, "element": el, "of": petgear.OF_ELEMENT.get(el, "sem elemento"), "rank": rank,
-                    "seen": rank > 0 or key in looked}
+            has_cuia = key == "anfibio:mare" and bool(cuia or saw_cuia)
+            rank = max(mine.get(key, 0), cuia if has_cuia else 0)
+            label = petart.petcuia.LABEL if has_cuia else body_label
+            item = {"key": key, "body": label, "element": el, "of": petgear.OF_ELEMENT.get(el, "sem elemento"), "rank": rank,
+                    "seen": rank > 0 or key in looked or has_cuia}
             if rank:  # o desenho só das criadas
-                item["sprite"] = petart.sprite(zlib.crc32(key.encode()), el, "adulto", poses=("idle",), body=body)
+                item["sprite"] = petart.sprite(zlib.crc32(key.encode()), el, "adulto", poses=("idle",),
+                                               body=petart.petcuia.BODY if cuia and has_cuia else body)
             rows.append(item)
-    made = len(mine)
+    made = sum(row["rank"] > 0 for row in rows)
     return {"species": rows, "made": made, "seen": sum(r["seen"] for r in rows), "total": total(),
             "pct": round(100 * made / total()), "max_rank": 5,
             "milestones": [{"need": need, "text": text, "done": has(con, viewer.id, reward)} for need, reward, _, text in MILESTONES]}

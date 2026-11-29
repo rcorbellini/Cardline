@@ -5481,3 +5481,50 @@ def test_defense_milestones_are_claimed_once_per_place_and_account(settings, peo
         client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
         assert claim("geleira", 2000).status_code == 400
         assert not petgear.items(con, friend.id)
+
+
+def test_a_new_tide_amphibian_hatches_as_the_rabo_de_cuia(settings, people, monkeypatch):
+    from cardline import petcuia, petdex
+
+    con, boss, friend, _ = people
+    run_id = done_run(settings, con, boss.id, [("sap_1", .1)])
+    monkeypatch.setattr(petart, "body_of", lambda seed, element: "anfibio")
+    older = pet.hatch(con, boss.id, None, "Mais velho", now=T0)
+    patch_state(con, older, xp=pet.xp_for(35))
+    with con:
+        con.execute("UPDATE pets SET element = 'mare' WHERE id = ?", (older,))
+
+    out = pet.derive(con, boss.id, run_id, ["sap_1"], "Cuia", now=T0 + 1)
+    assert out["reserve"] and out["element"] == "mare"
+    assert out["rarity"] == "comum" and out["species_label"] == "Rabo-de-Cuia"
+    assert state_of(con, out["pet"])["body"] == petcuia.BODY
+    assert state_of(con, older)["body"] == "anfibio"
+    assert all(len(row) == 48 for row in out["sprite"]["frames"]["idle"][0])
+    assert petdex.research(con, boss.id).keys() == {"anfibio:mare"}
+    dex = petdex.view(con, boss)
+    assert dex["made"] == 1 and dex["total"] == 63
+    cuia = next(row for row in dex["species"] if row["key"] == "anfibio:mare")
+    assert cuia["body"] == "Rabo-de-Cuia" and cuia["sprite"]["body"] == petcuia.BODY
+    assert petdex.view(con, friend)["made"] == 0
+
+
+def test_rabo_de_cuia_draws_each_phase_and_its_secondary_element():
+    from cardline.petcuia import BODY, INDEX
+
+    def sprite(stage, element2=None, **kwargs):
+        return petart.sprite(5, "mare", stage, body=BODY, element2=element2, poses=("idle", "sleep"), **kwargs)
+
+    def image(value):
+        return [[None if c == "." else value["palette"][INDEX.index(c)] for c in row]
+                for row in value["frames"]["idle"][0]]
+
+    baby, young, adult = [image(sprite(stage)) for stage in ("filhote", "jovem", "adulto")]
+    assert all(len(grid) == 48 and all(len(row) == 48 for row in grid) for grid in (baby, young, adult))
+    assert len({tuple(tuple(row) for row in grid) for grid in (baby, young, adult)}) == 3
+    for el in ("folha", "brasa", "raio", "sombra", "rocha"):
+        changed = image(sprite("adulto", el))
+        assert sum(a != b for ra, rb in zip(adult, changed) for a, b in zip(ra, rb)) > 100
+    veteran = sprite("veterano", "raio", rarity="lendario",
+                     gear={"kinds": [[kind, 1, "lendario"] for kind in petart.GEAR_KINDS]})
+    assert veteran["frames"]["idle"][0] != veteran["frames"]["sleep"][0]
+    assert image(veteran) != adult

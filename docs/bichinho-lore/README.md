@@ -17,6 +17,8 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 
 ## O que já tem
 
+- `bichinhos/rabo-de-cuia.md`: o Rabo-de-Cuia, um anfíbio de Maré.
+
 - `lugares/rancho.md`: o Rancho, a casa do bichinho (o cenário e os itens).
 - `chefoes/gosmatriz.md`: a Gosmatriz, o chefão da Praça (antes, o Rei Gosma).
 - `chefoes/ave-trovao.md`: a Ave-trovão Gigante, a chefona do Pico.
