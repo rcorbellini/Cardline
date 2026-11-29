@@ -44,7 +44,7 @@ lugar para o próximo problema aparecer.
    a rede.
 3. **Treinar:** gasta energia. A rede decide se ele obedece, o mini jogo dá a nota, e a nota dá forças, prática e
    experiência.
-4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, até 80 pontos na árvore e as escolhas
+4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, até 80 pontos na árvore. Os caminhos completos liberam as escolhas
    únicas a cada dez.
 5. **Defender:** o idle. A defesa dos lugares rende experiência, moedas, itens do conjunto do lugar, pó, pedra e néctar.
 6. **Equipar:** o item multiplica o golpe e amplia as forças treinadas. A forja, o elevar, o cubo e o resto empurram o

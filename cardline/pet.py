@@ -1233,7 +1233,6 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         for n in pettalents.MILESTONES:
             if had < n <= level:
                 _event(con, row, "level", f"{row['name']} chegou ao nível {n} e liberou um ponto de talento.", now)
-        _paths_due(con, row, state, now)
     key, label, _, _ = stage_of(state["xp"])
     missing = (key != "filhote" and not state["form"]) or (key in ("adulto", "veterano") and not state["style"]) \
         or (key == "veterano" and not state["form2"])
@@ -1257,27 +1256,29 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
 
 # --- morrer ---------------------------------------------------------------------------------------
 
+def _pending_paths(state: dict) -> list[int]:
+    chosen = state.get("paths") or {}
+    return [n for n in pettalents.unlocked_paths(state) if str(n) not in chosen]
+
+
 def _paths_due(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
-    """As escolhas únicas que ele alcançou (a cada dez níveis) e ainda esperam o dono. Quem já tinha passado dos
-    níveis ganha as escolhas de uma vez, quando o dono olha. Devolve se apareceu alguma nova."""
-    chosen = state.setdefault("paths", {})
-    due = petpower.due_paths(level_of(state["xp"]), chosen)
-    if due == state.get("path_due", []):
+    """As escolhas desbloqueadas pelos caminhos completos que ainda esperam o dono."""
+    due = _pending_paths(state)
+    before = state.get("path_due") or []
+    if due == before:
         return False
-    new = [n for n in due if n not in state.get("path_due", [])]
     state["path_due"] = due
-    for n in new:
-        _event(con, row, "talent", f"{row['name']} chegou ao nível {n}: escolha única ({petpower.PATHS[n]['label'].lower()}). "
-                                   "Das três, uma fica; as outras só voltam se refizer os talentos.", now)
+    for n in due:
+        if n not in before:
+            _event(con, row, "talent", f"{row['name']} completou um talento e liberou a escolha única {petpower.PATHS[n]['label'].lower()}.", now)
     return True
 
 
 def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
-    """O dono faz a escolha única mais antiga que espera: ela fica, e as outras duas daquele nível só voltam se ele
-    refizer os talentos (caro, `respec_cost`)."""
-    due = state.get("path_due") or []
+    """O dono faz a escolha mais antiga liberada pelos talentos completos."""
+    due = _pending_paths(state)
     if not due:
-        raise ValueError(f"{row['name']} não tem escolha única agora: a próxima vem a cada dez níveis.")
+        raise ValueError("Complete mais um talento na Ficha para liberar uma escolha única.")
     level = due[0]
     options = petpower.PATHS[level]["options"]
     if key not in options:
@@ -1349,12 +1350,19 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             out["text"] = f"{name} aprendeu {label} {pettalents.ROMAN[rank]}{suffix}."
             out["fx"]["arg"] = key
         elif action == "atributo_talento":
-            label, attr, amount, opens = pettalents.buy_gate(state, level, row["element"], arg)
-            out["text"] = f"{name} ganhou +{amount} de {attr} em combate no caminho de {label}. Liberou {opens.lower()}."
-        elif action == "maestria_talento":
-            label = pettalents.buy_mastery(state, level, row["element"], arg)
-            out["text"] = f"{name} chegou ao grau único de {label}."
-            out["fx"]["arg"] = arg
+            label, attr, amount, stage = pettalents.buy_gate(state, level, row["element"], arg)
+            text = f"{name} ganhou +{amount} de {attr} em combate no caminho de {label}."
+            if stage == "4":
+                text += f" Completou o talento {label}."
+                finished = pettalents.completions(state)
+                if finished <= len(pettalents.PATH_SLOTS):
+                    group = pettalents.PATH_SLOTS[finished - 1]
+                    restored = petpower.PATH_OF.get((state.get("paths") or {}).get(str(group)))
+                    text += f" {restored[1]['label']} voltou a valer." if restored else f" Liberou {petpower.PATHS[group]['label']} em Escolhas únicas."
+                _paths_due(con, row, state, now)
+            else:
+                text += f" Liberou {pettalents.GATES[stage][2].lower()}."
+            out["text"] = text
         elif action == "caminho":
             _paths_due(con, row, state, now)
             _choose_path(con, row, state, arg, out)
@@ -2909,25 +2917,38 @@ def _element_info(element: str) -> dict:
 
 def _paths_view(state: dict) -> list[dict]:
     chosen = state.get("paths") or {}
-    return [{"level": n, "label": m["label"], "key": chosen[str(n)], "build": petpower.PATH_OF[chosen[str(n)]][1].get("build"),
-              **{f: petpower.PATH_OF[chosen[str(n)]][1][f] for f in ("label", "text")},
-              "title": m["label"], "lost": [{"key": k, "label": o["label"]} for k, o in m["options"].items() if k != chosen[str(n)]]}
-             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in petpower.PATH_OF]
+    active = set(pettalents.active_paths(state))
+    paths = []
+    for slot, (n, group) in enumerate(petpower.PATHS.items(), 1):
+        key = chosen.get(str(n))
+        if key in petpower.PATH_OF:
+            spec = petpower.PATH_OF[key][1]
+            paths.append({"slot": slot, "key": key, "label": spec["label"], "build": spec["build"], "text": spec["text"],
+                          "active": key in active, "title": group["label"],
+                          "lost": [{"key": k, "label": o["label"]} for k, o in group["options"].items() if k != key]})
+    return paths
 
 
 def _talents_view(state: dict, nature: str) -> dict:
-    """Os pontos e as escolhas únicas da Ficha."""
-    lvl = level_of(state["xp"])
-    due = state.get("path_due") or []
-    tree = pettalents.view(state, lvl, nature)
+    """Os caminhos na árvore e os seis conjuntos já existentes de escolhas únicas."""
+    due = _pending_paths(state)
+    tree = pettalents.view(state, level_of(state["xp"]), nature)
+    paths = _paths_view(state)
+    saved = {p["slot"]: p for p in paths}
+    milestones = []
+    for slot, group in enumerate(petpower.PATHS.values(), 1):
+        pick = saved.get(slot)
+        unlocked = slot <= tree["completed"]
+        status = ("ativa" if pick else "disponivel") if unlocked else ("guardada" if pick else "bloqueada")
+        milestones.append({"slot": slot, "title": group["label"], "key": pick["key"] if pick else None,
+                           "label": pick["label"] if pick else None, "status": status})
     return {"tree": tree,
             "builds": [{"key": b["key"], "label": b["label"], "n": b["spent"]} for b in tree["branches"]],
             "learned": [t for b in tree["branches"] for t in b["talents"] if t["rank"]],
-            "respec": respec_cost(state), "paths": _paths_view(state),
-            "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
+            "respec": respec_cost(state), "paths": paths, "path_milestones": milestones,
+            "path_offer": ({"slot": pettalents.PATH_SLOTS.index(due[0]) + 1, "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
                             "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
-                           if due else None),
-            "path_next": next((n for n in petpower.PATHS if n > lvl), None)}
+                           if due else None)}
 
 
 ROAD = 6  # quantos marcos o caminho mostra
@@ -2942,10 +2963,6 @@ def _road(state: dict) -> list[dict]:
         items = []
         if n in stage_at:
             items.append({"kind": "fase", "label": f"Vira {stage_at[n].lower()}", "text": "A fase nova traz uma forma."})
-        if n in petpower.PATHS:
-            items.append({"kind": "unica", "label": f"Escolha única: {petpower.PATHS[n]['label'].lower()}",
-                          "text": " · ".join(o["label"] for o in petpower.PATHS[n]["options"].values()),
-                          "icon": next(iter(petpower.PATHS[n]["options"]))})
         if n in pettalents.MILESTONES:
             items.append({"kind": "talento", "label": "Um ponto de talento", "text": "Gaste na árvore ou guarde para depois."})
         for key, place in PLACES.items():
@@ -3023,7 +3040,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             raw = json.loads(row["state"])
-            fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != 2
+            fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != pettalents.TREE_VERSION
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
@@ -3835,7 +3852,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na feira (lá, com ele). Devolve o que aconteceu: a frase e a pose."""
     now = _ts(now)
-    if action in ("caminho", "talento", "atributo_talento", "maestria_talento", "refazer", "lembranca"):
+    if action in ("caminho", "talento", "atributo_talento", "refazer", "lembranca"):
         return _talent_action(con, user_id, action, arg, now)
     row, state = _mine(con, user_id, now)
     name = row["name"]
@@ -4507,7 +4524,7 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "gear": [petgear.describe(i, row["element"]) for i in item],
         "talents": [{"key": k, "rank": min((state.get("talents") or []).count(k), 5), "tier": petpower.TALENTS[k].get("tier", "comum"),
                      **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
-        "paths": _paths_view(state),
+        "paths": [p for p in _paths_view(state) if p["active"]],
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
         "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),

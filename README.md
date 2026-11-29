@@ -421,15 +421,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   novo da defesa (+1). Cada nível dá +1 em todas as forças. A barra fica embaixo das outras quatro, com o nível, o que
   falta e quando vem a próxima fase; o "+3 XP" sobe do bichinho na cena, e o nível novo solta estrelas.
 - **Talentos:** um ponto a cada cinco níveis até o 400, num total de 80. Na Ficha, Golpe, Tanque e Arcano
-  dividem o saldo. Cada talento tem cinco graus, quatro atributos com ganhos fixos em combate e um grau único.
-  Golpe Firme, Espinhos e Vastidão têm duas especializações no grau V. O grau único tem um reforço quando o
-  bichinho já tem uma escolha única da mesma trilha. Dá para completar oito talentos com os 80 pontos.
-  Cada bichinho pode refazer a árvore uma vez de graça. O refazer pago também reabre as escolhas únicas.
-- **Escolhas únicas:** a cada dez níveis (10, 20 até 60), três caminhos, e só um fica: os outros dois só voltam se
-  você refizer os talentos dele, que custa caro. O jeito de lutar (Fúria, Guarda, Arcano), o despertar do poder (Estouro, Eco do elemento,
-  Cadência), o instinto (Caçador, Sentinela, Colosso), a lenda (Fênix, Ampulheta, Titã), a ascensão (Sol, Lua,
-  Estrela-guia) e o mito (Dragão, Oráculo, Montanha). Quem escolhe é sempre você, com confirmação; a ficha guarda as
-  escolhidas, num medalhão dourado, e as que ficaram para trás, riscadas.
+  dividem o saldo. Cada talento tem cinco graus e quatro atributos com ganhos fixos em combate. Golpe Firme,
+  Espinhos e Vastidão têm duas especializações no grau V. Dá para completar oito talentos e sobram oito pontos.
+- **Escolhas únicas:** complete o grau V e os dois atributos depois dele para liberar a próxima das seis escolhas,
+  com três opções por vez. A Ficha mostra as escolhas ativas e as guardadas. Refazer a árvore de graça guarda as
+  decisões e elas voltam a valer conforme você recompõe os caminhos. O refazer pago também libera escolher de novo
+  conforme você completa os caminhos.
 - **O caminho:** na ficha, os próximos marcos nível a nível (a fase nova, o talento, a escolha única, o lugar que abre),
   para ter sempre um objetivo à vista.
 - **O humor na defesa:** o humor que a rede tira do que ele sente, na hora, muda o posto dele (foco: crítico; alerta:
@@ -1226,7 +1223,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `vender` (uma comida para a quitanda, do nível 3 dela, só na feira), `bau` (o baú maior do ateliê, `80` ou `100`, só na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (`chave:grau`, com `:variante` quando o V tem escolha), `atributo_talento` (`chave:nó:atributo`), `maestria_talento` (chave do talento), `refazer` (`livre` ou `pago`), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `vender` (uma comida para a quitanda, do nível 3 dela, só na feira), `bau` (o baú maior do ateliê, `80` ou `100`, só na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (`chave:grau`, com `:variante` quando o V tem escolha), `atributo_talento` (`chave:nó:atributo`), `refazer` (`livre` ou `pago`), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, o lugar no corpo, a raridade, o nível, os bônus, o poder, o efeito único (épico e lendário), as cores do ícone e os preços da forja, do elevar (`elevate`: o combustível, o nível de destino, o pó e as moedas) e do desmonte; `top` é o teto do item para o bichinho; `worn` são os vestidos (`tirar` leva o id do item em `arg`) |

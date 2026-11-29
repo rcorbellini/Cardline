@@ -1126,44 +1126,55 @@ def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):
     assert {(p[5], p[6]) for p in log(dict(mage, every=2))} == {("raio", petpower.SPICE)} and {p[5] for p in log(dict(brute, every=2))} == {None}  # o desenho sabe
     shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["power"]
     assert shown["label"] == "Labareda" and (shown["spice"] is None or (shown["spice"]["share"], shown["spice"]["arena"]) == (50, 25))
-    # O teimoso deixa o ponto para o dono, e as escolhas únicas continuam como marcos.
+    # A passagem de nível dá um ponto, mesmo ao teimoso, e não libera uma escolha única.
     patch_state(con, pet_id, xp=pet.xp_for(10) - 1, level=9, respect=0.0, style="mimado", energy=100.0, sleep_until=0.0)
     pet.act(con, boss.id, "brincar", "cabo", now=T0 + 6)
     state = state_of(con, pet_id)
-    assert state["talents"] == [pick] and pettalents.available(state, 10) == 1 and state["path_due"] == [10]
+    assert state["talents"] == [pick] and pettalents.available(state, 10) == 1 and not state.get("path_due")
 
 
-def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_only_comes_back_by_respec(settings, people):
+def test_a_completed_talent_unlocks_the_original_unique_choice(settings, people):
+    from cardline import pettalents
+
     con, boss, *_ = people
-    pet_id = pet.hatch(con, boss.id, None, "Escolhido", now=T0)
-    # o talento que ele já tem volta na oferta para subir de nível, e o nível a mais rende menos
-    assert any("aguia" in petpower.offer(n, None, 15, ["aguia"]) for n in range(20))
-    assert "aguia" not in petpower.offer(3, None, 15, ["aguia"] * 3) and "aguia" not in petpower.offer(3, None, 15, [], ["aguia"])
-    one, two = petpower.mods(["aguia"])["reach"], petpower.mods(["aguia", "aguia"])["reach"]
-    assert one == pytest.approx(1.3) and one < two < one * 1.3 and petpower.rank(["aguia", "aguia"], "aguia") == 2
-    # quem passou do nível 30 ganha as três escolhas únicas de uma vez, quando o dono olha
-    patch_state(con, pet_id, **WELL, xp=pet.xp_for(31), level=31)
+    pid = pet.hatch(con, boss.id, None, "Escolhido", now=T0)
+    # A ficha de antes tem uma espera de nível no banco. A API só aceita caminhos completos.
+    patch_state(con, pid, **WELL, xp=pet.xp_for(60), level=60, path_due=[10, 20])
+    with pytest.raises(ValueError, match="Complete mais um talento"):
+        pet.act(con, boss.id, "caminho", "furia", now=T0)
     view = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["talents"]
-    assert state_of(con, pet_id)["path_due"] == [10, 20, 30] and view["path_offer"]["level"] == 10 and view["path_offer"]["more"] == 2
-    assert [o["key"] for o in view["path_offer"]["options"]] == list(petpower.PATHS[10]["options"]) and view["path_next"] == 40
-    with pytest.raises(ValueError, match="não está entre"):
-        pet.act(con, boss.id, "caminho", "estouro", now=T0 + 2)  # é do nível 20: a de agora é a do 10
-    out = pet.act(con, boss.id, "caminho", "furia", now=T0 + 3)
-    assert "Guarda e Arcano só voltam se refizer" in out["text"] and state_of(con, pet_id)["paths"] == {"10": "furia"}
+    assert view["path_offer"] is None
+    assert all(slot["status"] == "bloqueada" for slot in view["path_milestones"])
+    assert all(t["kind"] != "unica" for milestone in pet._road(state_of(con, pid)) for t in milestone["items"])
+
+    steps = (("talento", "aguia:1"), ("talento", "aguia:2"), ("atributo_talento", "aguia:1:forca"),
+             ("talento", "aguia:3"), ("atributo_talento", "aguia:2:forca"), ("talento", "aguia:4"), ("talento", "aguia:5"),
+             ("atributo_talento", "aguia:3:forca"), ("atributo_talento", "aguia:4:forca"))
+    patch_state(con, pid, xp=pet.xp_for(44), level=44)
+    for action, arg in steps[:-1]:
+        pet.act(con, boss.id, action, arg, now=T0 + 2)
+    with pytest.raises(ValueError, match="mais um ponto"):
+        pet.act(con, boss.id, *steps[-1], now=T0 + 3)
+    patch_state(con, pid, xp=pet.xp_for(45), level=45)
+    out = pet.act(con, boss.id, *steps[-1], now=T0 + 4)
+    assert "Liberou O jeito de lutar" in out["text"]
+    state = state_of(con, pid)
+    assert pettalents.spent(state) == 9 and state["path_due"] == [10]
     view = pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["talents"]
-    assert view["paths"][0]["key"] == "furia" and [x["key"] for x in view["paths"][0]["lost"]] == ["guarda", "arcano"]
-    assert view["path_offer"]["level"] == 20  # a escolhida não volta, e a próxima espera
-    # a escolha muda a defesa: a Fúria bate mais forte e alcança menos
-    row, state = row_of(con, pet_id), state_of(con, pet_id)
+    assert view["tree"]["completed"] == 1 and view["path_offer"]["slot"] == 1
+    assert [opt["key"] for opt in view["path_offer"]["options"]] == ["furia", "guarda", "arcano"]
+    with pytest.raises(ValueError, match="não está entre"):
+        pet.act(con, boss.id, "caminho", "estouro", now=T0 + 5)
+    pet.act(con, boss.id, "caminho", "furia", now=T0 + 6)
+    state = state_of(con, pid)
+    assert state["paths"] == {"10": "furia"} and state["path_due"] == []
+    row = row_of(con, pid)
     plain = petdefense.fighter(row, state | {"paths": {}}, None, T0, True, "praca")
     fury = petdefense.fighter(row, state, None, T0, True, "praca")
-    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25, rel=.01) and fury["reach"] < plain["reach"] and "furia" in fury["talents"]
-    for key in ("eco", "colosso"):
-        pet.act(con, boss.id, "caminho", key, now=T0 + 5)
-    assert state_of(con, pet_id)["path_due"] == []
-    with pytest.raises(ValueError, match="não tem escolha única"):
-        pet.act(con, boss.id, "caminho", "fenix", now=T0 + 6)
-    assert petdefense.fighter(row_of(con, pet_id), state_of(con, pet_id), None, T0, True, "praca")["lives"] >= 6
+    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25, rel=.01)
+    assert fury["reach"] < plain["reach"] and "furia" in fury["talents"]
+    with pytest.raises(ValueError, match="Complete mais um talento"):
+        pet.act(con, boss.id, "caminho", "estouro", now=T0 + 7)
 
 
 def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(settings, people):
@@ -3673,7 +3684,7 @@ def test_the_free_reset_is_separate_from_the_paid_reset(settings, people):
         petgear.give(con, boss.id, "pedra", 5)
     pet.act(con, boss.id, "refazer", "pago", now=T0 + 2)
     state = state_of(con, pid)
-    assert state["talents"] == [] and state["paths"] == {} and state["path_due"] == [10, 20]
+    assert state["talents"] == [] and state["paths"] == {} and not state.get("path_due")
     assert state["coins"] == 100_000 - first["coins"] and petgear.mats(con, boss.id)["po"] == 500 - first["po"]
     assert petgear.mats(con, boss.id)["pedra"] == 5
     assert pet.respec_cost(state) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
@@ -3725,11 +3736,13 @@ def test_each_talent_has_its_own_attributes_and_branches_at_rank_five(settings, 
     assert next(s for s in view["stats"] if s["key"] == "forca")["tree_bonus"] == 3
 
 
-def test_mastery_needs_the_two_extra_gates_and_attunes_an_existing_choice(settings, people):
+def test_saved_unique_choices_activate_in_order_and_survive_the_free_reset(settings, people):
     from cardline import pettalents
+
     con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Vigia", now=T0)
-    patch_state(con, pid, **WELL, xp=pet.xp_for(55), level=55, paths={"10": "guarda"})
+    saved = {"10": "guarda", "20": "estouro"}
+    patch_state(con, pid, **WELL, xp=pet.xp_for(90), level=90, paths=saved)
 
     def act(action, arg):
         return pet.act(con, boss.id, action, arg, now=T0)
@@ -3737,30 +3750,27 @@ def test_mastery_needs_the_two_extra_gates_and_attunes_an_existing_choice(settin
     for action, arg in (("talento", "casca:1"), ("talento", "casca:2"), ("atributo_talento", "casca:1:defesa"),
                         ("talento", "casca:3"), ("atributo_talento", "casca:2:defesa"), ("talento", "casca:4"), ("talento", "casca:5")):
         act(action, arg)
-    with pytest.raises(ValueError, match="dois atributos seguintes"):
-        act("maestria_talento", "casca")
     with pytest.raises(ValueError, match="atributo anterior"):
         act("atributo_talento", "casca:4:defesa")
-    for stage in (3, 4):
-        act("atributo_talento", f"casca:{stage}:defesa")
-    act("maestria_talento", "casca")
-    with pytest.raises(ValueError, match="já chegou ao grau único"):
-        act("maestria_talento", "casca")
+    act("atributo_talento", "casca:3:defesa")
     state = state_of(con, pid)
-    assert pettalents.spent(state) == 10
+    assert pettalents.active_paths(state) == []
+    before = pettalents.learned_mods(state, [])
+    assert "Guarda voltou a valer" in act("atributo_talento", "casca:4:defesa")["text"]
+    state = state_of(con, pid)
+    assert pettalents.spent(state) == 9 and pettalents.active_paths(state) == ["guarda"]
     assert pettalents.stats(state)["defesa"] == state["stats"]["defesa"] + 24
-    before = pettalents.learned_mods(state | {"talent_tree": {**state["talent_tree"], "masteries": []}}, [])
     after = pettalents.learned_mods(state, [])
-    assert after["guard"] - before["guard"] == pytest.approx(.025)
-    assert after["lives"] == before["lives"]  # O grau único não reaprende a Guarda.
-    tree = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]["tree"]
-    casca = next(t for b in tree["branches"] for t in b["talents"] if t["key"] == "casca")
-    assert casca["mastery"]["learned"] and casca["mastery"]["attuned"] == "Guarda"
+    assert after["guard"] - before["guard"] == pytest.approx(.05)
+    assert after["lives"] - before["lives"] == 3
+    talents = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]
+    assert talents["path_offer"] is None and talents["tree"]["completed"] == 1
+    assert [slot["status"] for slot in talents["path_milestones"][:3]] == ["ativa", "guardada", "bloqueada"]
+    assert [choice["active"] for choice in talents["paths"]] == [True, False]
     act("refazer", "livre")
     state = state_of(con, pid)
-    assert pettalents.available(state, 55) == 11 and state["paths"] == {"10": "guarda"}
-    assert state["talent_tree"]["masteries"] == []
-    assert pettalents.stats(state) == state["stats"]
+    assert pettalents.available(state, 90) == 18 and state["paths"] == saved
+    assert pettalents.active_paths(state) == [] and pettalents.stats(state) == state["stats"]
 
 
 def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch():
@@ -3777,10 +3787,14 @@ def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch():
             pettalents.buy_talent(st, 400, "neutro", f"{key}:{rank}{suffix}")
         for stage in (3, 4):
             pettalents.buy_gate(st, 400, "neutro", f"{key}:{stage}:velocidade")
-        pettalents.buy_mastery(st, 400, "neutro", key)
-    assert pettalents.spent(st) == 80 and pettalents.next_level(400) is None
+    assert pettalents.spent(st) == 72 and pettalents.next_level(400) is None
+    assert pettalents.available(st, 400) == 8 and pettalents.completions(st) == 8
+    assert pettalents.unlocked_paths(st) == tuple(petpower.PATHS)
+    for key in ("firme", "letal", "aguia", "certeiro"):
+        for rank in (1, 2):
+            pettalents.buy_talent(st, 400, "neutro", f"{key}:{rank}")
     with pytest.raises(ValueError, match="mais um ponto"):
-        pettalents.buy_talent(st, 400, "neutro", "firme:1")
+        pettalents.buy_talent(st, 400, "neutro", "sangria:1")
 
 
 def test_competing_tree_purchases_cannot_spend_the_same_point(settings, people):

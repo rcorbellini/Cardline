@@ -14,10 +14,10 @@ GATES = {
     "1": (2, 3, "Grau III"),
     "2": (3, 5, "Graus IV e V"),
     "3": (5, 7, "Último atributo"),
-    "4": (5, 9, "Grau único"),
+    "4": (5, 9, "Escolha única"),
 }
-MASTERY_WEIGHT = 2.35
-ATTUNED_WEIGHT = 2.45
+TREE_VERSION = 3
+PATH_SLOTS = tuple(petpower.PATHS)
 BRANCHES = ("golpe", "tanque", "arcano")
 ATTRIBUTES = {"golpe": (("forca", "Força"), ("destreza", "Destreza")),
               "tanque": (("vida", "Vida"), ("defesa", "Defesa")),
@@ -63,7 +63,7 @@ def description(key: str) -> str:
 
 
 def new_tree(migrated: bool = False) -> dict:
-    return {"version": 2, "free_reset": True, "migrated": migrated, "gates": {}, "variants": {}, "heritage": [], "masteries": []}
+    return {"version": TREE_VERSION, "free_reset": True, "migrated": migrated, "gates": {}, "variants": {}, "heritage": []}
 
 
 def migrate(state: dict) -> None:
@@ -74,9 +74,17 @@ def migrate(state: dict) -> None:
         state["talents"] = []
         state.pop("offers", None)
         state["talent_tree"] = new_tree(migrated=True)
+        state.pop("path_due", None)
         return
-    if tree["version"] != 1:
-        return
+    if tree["version"] == 1:
+        _migrate_gates(state, tree)
+    if tree["version"] < TREE_VERSION:
+        tree["version"] = TREE_VERSION
+        tree.pop("masteries", None)
+        state.pop("path_due", None)
+
+
+def _migrate_gates(state: dict, tree: dict) -> None:
     ranks = Counter(state["talents"])
     gates = {}
     for branch, old_gates in tree["gates"].items():
@@ -92,7 +100,7 @@ def migrate(state: dict) -> None:
                 gates.setdefault(key, {})[stage] = attr
                 if stage == "2":
                     gates[key].setdefault("1", old_gates["1"])
-    tree.update(version=2, gates=gates, masteries=[])
+    tree["gates"] = gates
 
 
 def earned(level: int) -> int:
@@ -101,7 +109,7 @@ def earned(level: int) -> int:
 
 def spent(state: dict) -> int:
     tree = state["talent_tree"]
-    return len(state.get("talents") or ()) + sum(len(gates) for gates in tree["gates"].values()) + len(tree["masteries"])
+    return len(state.get("talents") or ()) + sum(len(gates) for gates in tree["gates"].values())
 
 
 def available(state: dict, level: int) -> int:
@@ -124,7 +132,8 @@ def inherit(state: dict, keys, nature: str) -> None:
 
 def reset(state: dict) -> None:
     state["talents"] = []
-    state["talent_tree"].update(gates={}, variants={}, heritage=[], masteries=[])
+    state["talent_tree"].update(gates={}, variants={}, heritage=[])
+    state.pop("path_due", None)
 
 
 def gate_reason(state: dict, key: str, rank: int, stage: str, points: int) -> str | None:
@@ -148,20 +157,22 @@ def talent_reason(state: dict, key: str, rank: int, points: int) -> str | None:
     return None if points else "Ganhe mais um ponto de talento."
 
 
-def mastery_reason(state: dict, key: str, points: int) -> str | None:
-    tree = state["talent_tree"]
-    if key in tree["masteries"]:
-        return "Este talento já chegou ao grau único."
-    if "4" not in tree["gates"].get(key, {}):
-        return "Aprenda o grau V e os dois atributos seguintes deste talento."
-    return None if points else "Ganhe mais um ponto de talento."
+def completions(state: dict) -> int:
+    gates = (state.get("talent_tree") or {}).get("gates", {})
+    return sum("4" in nodes for nodes in gates.values())
 
 
-def attunement(state: dict, build: str) -> str | None:
-    paths = (state.get("paths") or {}).values()
-    matches = [petpower.PATH_OF[key] for key in paths
-               if key in petpower.PATH_OF and petpower.PATH_OF[key][1]["build"] == build]
-    return max(matches, key=lambda path: path[0])[1]["label"] if matches else None
+def unlocked_paths(state: dict) -> tuple[int, ...]:
+    return PATH_SLOTS[:completions(state)]
+
+
+def active_paths(state: dict) -> list[str]:
+    """Os efeitos antigos voltam na mesma ordem, um por caminho concluído."""
+    chosen = state.get("paths") or {}
+    tree = state.get("talent_tree") or {}
+    if tree.get("version", 0) < TREE_VERSION:
+        return list(chosen.values())  # as fichas históricas do salão e a bancada antiga
+    return [chosen[str(n)] for n in unlocked_paths(state) if str(n) in chosen]
 
 
 def _talent(key: str, nature: str) -> dict:
@@ -203,45 +214,31 @@ def buy_gate(state: dict, level: int, nature: str, arg: str | None) -> tuple[str
     if reason := gate_reason(state, key, state["talents"].count(key), stage, available(state, level)):
         raise ValueError(reason)
     state["talent_tree"]["gates"].setdefault(key, {})[stage] = attr
-    _, points, opens = GATES[stage]
-    return spec["label"], labels[attr], points, opens
-
-
-def buy_mastery(state: dict, level: int, nature: str, arg: str | None) -> str:
-    key = arg or ""
-    spec = _talent(key, nature)
-    if reason := mastery_reason(state, key, available(state, level)):
-        raise ValueError(reason)
-    state["talent_tree"]["masteries"].append(key)
-    return spec["label"]
+    return spec["label"], labels[attr], GATES[stage][1], stage
 
 
 def stats(state: dict) -> dict:
     """Os nós somam pontos fixos à base de combate, como treino que volta ao refazer."""
     values = dict(state["stats"])
     tree = state.get("talent_tree")
-    if tree and tree["version"] == 2:
+    if tree and tree["version"] >= 2:
         for gates in tree["gates"].values():
             for stage, attr in gates.items():
                 values[attr] += GATES[stage][1]
     return values
 
 
-def spec_at(key: str, rank: int, variant: str | None = None, mastery: float = 0.0) -> dict:
+def spec_at(key: str, rank: int, variant: str | None = None) -> dict:
     """Efeito acumulado do grau. Cada inteiro tem marcos próprios para o ponto sempre render."""
     raw = petpower.TALENTS[key]["mod"]
     if not rank:
         return {name: petpower.NO_MOD[name] for name in raw}
-    weight = mastery or WEIGHTS[rank]
+    weight = WEIGHTS[rank]
     out = {name: value ** weight if name in petpower.MULT else value * weight for name, value in raw.items()}
     if key == "foco":
         out.update(every=(0, -1, -1, -2, -2)[rank - 1], splash=(1.02, 1.04, 1.06, 1.08, 1.10)[rank - 1])
-        if mastery:
-            out["splash"] += .12 * (mastery - WEIGHTS[5])
     elif key == "corrente_longa":
         out.update(chain=(1, 2, 3, 4, 4)[rank - 1], splash=(1.0, 1.0, 1.0, 1.0, 1.06)[rank - 1])
-        if mastery:
-            out["splash"] += .12 * (mastery - WEIGHTS[5])
     elif key == "raiz_funda":
         out["basic_chance"] = .2 + .1 * weight
     elif key == "provocar":
@@ -259,26 +256,20 @@ def spec_at(key: str, rank: int, variant: str | None = None, mastery: float = 0.
 
 
 def learned_mods(state: dict, gear: list[dict]) -> dict:
-    paths = sorted((state.get("paths") or {}).values())
+    paths = sorted(active_paths(state))
     ranks = state.get("talents") or []
     tree = state.get("talent_tree")
     if not tree:  # a régua histórica e as fichas antigas do salão mantêm os efeitos da regra de três graus
         return petpower.mods(ranks + paths, gear)
-    effects = []
-    masteries = tree.get("masteries", ())
-    attuned = {build for build in BRANCHES if attunement(state, build)} if masteries else set()
-    for key, rank in sorted(Counter(ranks).items()):
-        if key in petpower.TALENTS:
-            build = petpower.TALENTS[key]["build"]
-            weight = (ATTUNED_WEIGHT if build in attuned else MASTERY_WEIGHT) if key in masteries else 0.0
-            effects.append(spec_at(key, min(rank, 5), tree["variants"].get(key), weight))
+    effects = [spec_at(key, min(rank, 5), tree["variants"].get(key))
+               for key, rank in sorted(Counter(ranks).items()) if key in petpower.TALENTS]
     return petpower.mods(paths, gear + effects)
 
 
 def lean(state: dict) -> str | None:
     """O investimento em talentos define a trilha. As escolhas únicas resolvem empates."""
     talents = state.get("talents") or []
-    paths = list((state.get("paths") or {}).values())
+    paths = active_paths(state)
     if not state.get("talent_tree"):
         return petpower.lean(talents + paths)
     scores = Counter(petpower.TALENTS[key]["build"] for key in talents if key in petpower.TALENTS)
@@ -288,9 +279,9 @@ def lean(state: dict) -> str | None:
     return petpower.lean([key for key in paths if key in petpower.PATH_OF and petpower.PATH_OF[key][1]["build"] in best])
 
 
-def effect(key: str, rank: int, variant: str | None = None, mastery: float = 0.0) -> dict:
-    current = spec_at(key, rank, variant, mastery)
-    before = spec_at(key, rank if mastery else rank - 1, variant)
+def effect(key: str, rank: int, variant: str | None = None) -> dict:
+    current = spec_at(key, rank, variant)
+    before = spec_at(key, rank - 1, variant)
     gain = {k: v / before.get(k, 1) if k in petpower.MULT else v - before.get(k, 0) for k, v in current.items()}
     return {"total": ", ".join(petpower._phrases(current)), "gain": ", ".join(petpower._phrases(gain)) if rank > 1 else None}
 
@@ -306,7 +297,6 @@ def view(state: dict, level: int, nature: str) -> dict:
     points = available(state, level)
     branches = []
     for build in BRANCHES:
-        attuned = attunement(state, build)
         talents = []
         spent_here = 0
         for key, spec in petpower.TALENTS.items():
@@ -328,21 +318,15 @@ def view(state: dict, level: int, nature: str) -> dict:
                 reason = talent_reason(state, key, rank + 1, points)
                 next_rank = {"rank": rank + 1, "roman": ROMAN[rank + 1], "effect": effect(key, rank + 1, picked),
                              "variants": variants if rank == 4 else [], "reason": reason, "can_buy": not reason}
-            mastered = key in tree["masteries"]
-            mastery_block = mastery_reason(state, key, points)
-            weight = ATTUNED_WEIGHT if attuned else MASTERY_WEIGHT
-            mastery = {"learned": mastered, "can_buy": not mastery_block, "reason": mastery_block, "label": "Grau único",
-                       "text": "Aprofunda o efeito deste talento. Uma escolha única da mesma trilha reforça o bônus.",
-                       "attuned": attuned, "effect": effect(key, 5, picked, weight)}
             talents.append({"key": key, "rank": rank, "roman": ROMAN[rank], "build": build, "tier": spec["tier"], "label": spec["label"],
-                            "text": description(key), "effect": effect(key, rank, variant, weight if mastered else 0.0) if rank else None,
+                            "text": description(key), "effect": effect(key, rank, variant) if rank else None,
                             "next": next_rank, "variants": variants, "variant": variant_view(key, variant) if variant else None,
-                            "gates": gates, "mastery": mastery, "inherited": tree["heritage"].count(key)})
-            spent_here += rank + len(chosen) + mastered
+                            "gates": gates, "complete": "4" in chosen, "inherited": tree["heritage"].count(key)})
+            spent_here += rank + len(chosen)
         branches.append({"key": build, "label": petpower.BUILDS[build], "spent": spent_here, "talents": talents})
     used = spent(state)
     return {"cap": CAP, "earned": earned(level), "available": points, "spent": used, "next": next_level(level, used),
-            "migrated": tree.get("migrated", False), "free_reset": tree["free_reset"], "can_reset": bool(used), "branches": branches}
+            "completed": completions(state), "migrated": tree.get("migrated", False), "free_reset": tree["free_reset"], "can_reset": bool(used), "branches": branches}
 
 
 def ranged(multiplier: float, distance: float, reach: float) -> float:

@@ -195,13 +195,11 @@ def tree_kit(level: int, build: str, nature: str, hybrid: bool = False) -> dict:
         fifth = f"{key}:5:{variants[key]}" if key in variants else f"{key}:5"
         order.extend((("talent", f"{key}:1"), ("talent", f"{key}:2"), ("gate", f"{key}:1:{attr}"),
                       ("talent", f"{key}:3"), ("gate", f"{key}:2:{attr}"), ("talent", f"{key}:4"), ("talent", fifth),
-                      ("gate", f"{key}:3:{attr}"), ("gate", f"{key}:4:{attr}"), ("mastery", key)))
+                      ("gate", f"{key}:3:{attr}"), ("gate", f"{key}:4:{attr}")))
     state = {"talents": [], "talent_tree": pettalents.new_tree()}
     for action, arg in order[:pettalents.earned(level)]:
         if action == "gate":
             pettalents.buy_gate(state, level, nature, arg)
-        elif action == "mastery":
-            pettalents.buy_mastery(state, level, nature, arg)
         else:
             pettalents.buy_talent(state, level, nature, arg)
     return state

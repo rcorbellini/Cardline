@@ -420,7 +420,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
     home = 1.1 if el == pet.PLACES.get(place, {}).get("element") else 1.0
     like = pet.weather_like(el, pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
     home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
-    talents = sorted((state.get("talents") or []) + list((state.get("paths") or {}).values()))  # os talentos e as escolhas únicas
+    talents = sorted((state.get("talents") or []) + pettalents.active_paths(state))  # os talentos e as escolhas únicas
     return {"stats": stats, "power": petgear.power(item, el) if item else 1.0,
             "traits": pet.personality(row["seed"], state), "will": pet.will(state),
             "cond": pet.health_band(state)[2] * (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0),
@@ -431,7 +431,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
             "m": pettalents.learned_mods(state, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
-            "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"], sorted(tree.get("masteries", ()))), sort_keys=True) if tree and talents else "",
+            "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"]), sort_keys=True) if tree and talents else "",
             "spice": petpower.SPICE if pettalents.lean(state) == "arcano" else 0.0,
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 

@@ -259,11 +259,6 @@ for _tier, _keys in {"golpe": ("furia", "cadencia", "cacador", "fenix", "sol", "
 PATH_OF = {k: (level, spec) for level, m in PATHS.items() for k, spec in (m["options"] | LEGACY_PATHS.get(level, {})).items()}  # a escolha e o nível dela
 
 
-def due_paths(level: int, chosen: dict) -> list[int]:
-    """Os níveis de escolha única que ele já alcançou e ainda não escolheu."""
-    return [n for n in sorted(PATHS) if n <= level and str(n) not in chosen]
-
-
 NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0,
           "dmg": 1.0, "lives": 0,
           # os de 16/11/2026: o tanque (a guarda, os espinhos, o gelo em quem bate, a vida, a regeneração, a provocação), o golpe

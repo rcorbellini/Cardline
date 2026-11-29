@@ -2537,20 +2537,29 @@ a.petround { text-decoration: none; }
 .petuniqueopt:focus-visible { outline: 2px solid var(--rar-lendario); outline-offset: 2px; }
 .petuniqueopt .petoptname { min-width: 0; }
 .petlost s { color: var(--muted); }
-/* Um orçamento para as três trilhas. Os medalhões mostram a raridade, e as formas mostram a progressão. */
-.pettalentmilestones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 8px 0 14px; padding: 0; list-style: none; }
+/* A estrela aponta para as mesmas ofertas. O estado usa forma e texto junto do medalhão. */
+.pettalentmilestones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px;
+  margin: 0 0 2px; padding: 0; list-style: none; }
 .pettalentmilestones li { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0;
   text-align: center; color: var(--muted); }
 .pettalentmilestones li + li::before { content: ""; position: absolute; left: calc(-50% - 4px); right: 50%; top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--rar-lendario) 28%, transparent); }
+  border-top: 1px solid var(--line); }
 .pettalentmilestones .petskill { z-index: 1; width: 28px; height: 28px; }
 .pettalentmilestones .petskill .petico { width: 15px; }
-.pettalentmilestones li:not(.on) .petskill { background: var(--panel); color: var(--muted);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar-lendario) 42%, transparent); }
+.pettalentmilestones li:not(.on) .petskill { background: var(--panel); color: var(--muted); box-shadow: none; border: 1px dashed var(--muted); }
+.pettalentmilestones li[data-choice-state="disponivel"] .petskill { border: 2px solid var(--rar-lendario); color: var(--text); }
 .pettalentmilestones b { font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
-.pettalentpaths { display: grid; gap: 8px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pettalentmilestones small { font-size: 10px; }
+.pettalentpaths { display: grid; gap: 8px; margin-top: 20px; padding-top: 14px; scroll-margin-top: 14px; border-top: 1px solid var(--line); }
+.pettalentpathshead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; }
 .pettalentpaths h4 { margin: 0; font-size: 15px; }
-.pettalentpaths .pettalentmilestones { margin: 0 0 2px; }
+.pettalentpaths > p, .pettalentpathshead small { margin: 0; color: var(--muted); font-size: 12px; }
+.pettalentpane [data-choice-state="guardada"] .petskill { filter: grayscale(1); }
+@media (max-width: 520px) {
+  .pettalentmilestones { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; }
+  .pettalentmilestones li:nth-child(4)::before { display: none; }
+}
+/* Um orçamento para as três trilhas. Os medalhões mostram a raridade, e as formas mostram a progressão. */
 .pettalenttree { display: grid; gap: 12px; min-width: 0; container: pet-talents / inline-size; }
 .pettalenttree [data-track], .pettalenttree[data-track] { --track: var(--text); }
 .pettalenttree [data-track="golpe"], .pettalenttree[data-track="golpe"] { --track: light-dark(#824637, #e2a48a); }
@@ -2594,10 +2603,10 @@ a.petround { text-decoration: none; }
 .pettalentmini i { box-sizing: border-box; flex: 0 1 9px; min-width: 0; height: 4px; background: color-mix(in srgb, var(--text) 17%, transparent); }
 .pettalentmini i.gate { flex-basis: 5px; width: 5px; height: 5px; margin: 0 2px; transform: rotate(45deg); }
 .pettalentmini i:nth-child(8) { margin-inline-start: 6px; }
-.pettalentmini i.mastery { flex-basis: 9px; height: auto; background: none; color: var(--muted); font: 9px/1 system-ui, sans-serif; opacity: .55; }
+.pettalentmini i.unique { flex-basis: 9px; height: auto; background: none; color: var(--muted); font: 9px/1 system-ui, sans-serif; opacity: .55; }
 .pettalentmini i.on { background: var(--text); }
 .pettalentmini i.available { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
-.pettalentmini i.mastery:is(.on, .available) { background: none; box-shadow: none; color: var(--text); opacity: 1; }
+.pettalentmini i.unique:is(.on, .available) { background: none; box-shadow: none; color: var(--text); opacity: 1; }
 .pettalentdetail { display: grid; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 17px;
   background: color-mix(in srgb, var(--text) 4%, transparent); scroll-margin-top: 14px; }
 .pettalentdetailhead { display: flex; gap: 10px; align-items: center; min-width: 0; }
@@ -2620,12 +2629,16 @@ a.petround { text-decoration: none; }
 .pettalentstepmark { position: relative; display: inline-grid; place-items: center; width: 25px; height: 25px;
   border: 1px solid var(--muted); border-radius: 50%; background: var(--bg); font-size: 11px; font-weight: 750; }
 .pettalentstep.gate .pettalentstepmark { width: 16px; height: 16px; border-radius: 3px; transform: rotate(45deg); }
-.pettalentstep.mastery { align-content: start; padding-top: 11px; }
-.pettalentstep.mastery .pettalentstepmark { border-radius: 5px; }
-.pettalentstep.mastery .petico { width: 14px; height: 14px; }
-.pettalentstep.mastery small { position: relative; color: var(--muted); font-size: 9px; font-weight: 600; }
+.pettalentstep.unique { align-content: start; padding-top: 11px; }
+.pettalentstep.unique .pettalentstepmark { border-radius: 5px; }
+.pettalentstep.unique .petico { width: 14px; height: 14px; }
+.pettalentstep.unique small { position: relative; color: var(--muted); font-size: 9px; font-weight: 600; }
 .pettalentstep[data-state="bloqueado"] .pettalentstepmark { border-style: dashed; color: var(--muted); }
 .pettalentstep[data-state="aprendido"] .pettalentstepmark { border-color: var(--text); background: var(--text); color: var(--bg); }
+.pettalentstep.unique[data-state="liberada"] .pettalentstepmark {
+  border-color: var(--rar-lendario); background: var(--panel); color: var(--text);
+}
+.pettalentjump { justify-self: start; min-height: 44px; }
 .pettalentstep[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .pettalentstep[aria-pressed="true"] .pettalentstepmark { outline: 1px solid var(--muted); outline-offset: 2px; }
 .pettalentextension { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 43%); align-items: center; padding-top: 1px; }

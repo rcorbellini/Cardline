@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 71
+SCHEMA_VERSION = 72
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -778,7 +778,7 @@ def _pet_talent_tree(con: sqlite3.Connection) -> None:
     from . import pettalents
 
     rows = con.execute("SELECT id, state FROM pets WHERE retired_at IS NULL"
-                       " AND COALESCE(json_extract(state, '$.talent_tree.version'), 0) < 2").fetchall()
+                       " AND COALESCE(json_extract(state, '$.talent_tree.version'), 0) < ?", (pettalents.TREE_VERSION,)).fetchall()
     for row in rows:
         state = json.loads(row["state"])
         pettalents.migrate(state)
@@ -862,6 +862,7 @@ MIGRATIONS = {
     69: lambda con: _add_column(con, "pet_defense", "milestones", "TEXT NOT NULL DEFAULT '[]'"),
     70: _pet_talent_tree,
     71: _pet_talent_tree,
+    72: _pet_talent_tree,
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

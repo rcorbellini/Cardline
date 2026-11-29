@@ -1,30 +1,28 @@
 # A árvore de talentos
 
 Golpe, Tanque e Arcano usam o mesmo saldo. O bichinho ganha um ponto a cada cinco níveis, do 5 ao 400.
-No nível 180, tem 36 pontos. No 268, tem 53. No 400, chega a 80 e consegue completar oito talentos.
-
-Cada talento tem um caminho de dez nós. Cada nó custa um ponto de talento.
+Com 80 pontos, dá para completar oito talentos de nove pontos e ainda gastar oito em outros caminhos.
 
 | Sequência | O que o nó faz |
 |---|---|
 | I → II | Os dois primeiros graus |
 | Atributo I → III | +3 pontos no atributo escolhido. Abre o III desse talento. |
 | Atributo II → IV → V | +5 pontos. Abre o IV e o V desse talento. |
-| Atributo III → Atributo IV → Grau único | +7 e +9 pontos, em sequência. O grau único aprofunda o efeito desse talento. |
+| Atributo III → Atributo IV | +7 e +9 pontos. Ao fechar o caminho, libera a próxima Escolha Única. |
 
 - **Atributos.** Golpe usa Força ou Destreza, Tanque usa Vida ou Defesa e Arcano usa Inteligência ou Velocidade.
-  Os bônus somam valores fixos à base usada em combate, como os pontos do treino. A Ficha discrimina os dois.
-  O equipamento usa a base com esses pontos. Refazer a árvore remove os pontos dos seus nós.
+  Os bônus somam valores fixos à base de combate. A Ficha discrimina treino e pontos da árvore. Refazer a árvore
+  devolve os pontos que foram gastos nos atributos.
 - **Graus e variantes.** A curva acumulada dos efeitos contínuos é 0,7 / 1,2 / 1,6 / 1,9 / 2,2 do efeito-base.
   A bifurcação fica no V. Golpe Firme escolhe Impacto Imediato ou Corte Profundo. Espinhos escolhe Contra-ataque ou
-  Guarda Espinhosa. Vastidão escolhe Poder em Área ou Poder Concentrado. Foco, Corrente Longa, Raiz Funda e
-  Provocação têm marcos próprios para que cada ponto traga algo.
-- **Grau único.** O grau final eleva o peso de 2,2 para 2,35. Com uma Escolha Única da mesma trilha, chega a 2,45.
-  A Ficha mostra qual escolha dos níveis 10 a 60 dá esse reforço. A escolha continua com o efeito próprio.
-- **Refazer e migração.** A versão 71 conserva os graus, as escolhas únicas e o refazer grátis de cada bichinho.
-  Os atributos compartilhados passam aos talentos que já dependiam deles. Variantes compradas antes passam a
-  valer ao chegar ao V. Se a migração adiantar um nó, os próximos pontos cobrem esse custo. O refazer grátis
-  devolve os pontos da árvore. O refazer pago também reabre as escolhas únicas e dobra de preço a cada uso.
+  Guarda Espinhosa. Vastidão escolhe Poder em Área ou Poder Concentrado.
+- **Escolhas únicas.** Os seis conjuntos de sempre, com três opções cada, seguem na ordem de O jeito de lutar até
+  O mito. Cada talento completo libera o próximo conjunto. A escolha usa a árvore como requisito e tem o efeito
+  integral quando ativa. A primeira pode sair no nível 45 e a sexta no 270 ao concentrar os pontos.
+- **Refazer e migração.** A versão 72 preserva os graus, atributos, variantes e escolhas feitas. O ponto que foi
+  gasto na antiga maestria volta ao saldo. As escolhas ficam guardadas e voltam a valer em ordem, uma por caminho
+  completo. O refazer grátis guarda as decisões. O refazer pago apaga as decisões para poder escolher de novo
+  conforme os caminhos forem montados.
 - **Lembrança e fusão.** Cada herança adianta um dos primeiros pontos. A fusão pode adiantar até dois, um de cada pai.
   Os pontos herdados entram no orçamento e obedecem ao elemento do bichinho.
 
@@ -55,6 +53,12 @@ do golpe crítico mede a cadência, a interação com Golpe Letal e o custo de a
 e talentos desta árvore usam eventos do combate, então dá para decidir quais eventos cada item dispara ao prototipá-lo.
 
 ## Balanço da árvore
+
+### Escolhas únicas pelos caminhos, versão 72
+
+Na comparação de duas fichas com os mesmos equipamentos, a suspensão temporária de escolhas reduziu o dano direto
+por rodada no Covil. O grau solo se manteve. Em 64 duelos por par com seis épicos no teto de equipamento, a taxa
+de vitória do Tanque contra Arcano no nível 400 passou de 23% para 38%. Sem itens, Golpe manteve vantagem sobre Arcano.
 
 ### Árvore por talento, versão 71
 

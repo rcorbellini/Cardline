@@ -331,7 +331,7 @@ def text(p: dict) -> str:
                                 f"{' (puxa)' if v['pull'] else ''}{' (segura)' if v['damp'] else ''} [{v['talent']}, prática {v['skill']}]"
                                 for k, v in b["forcas"].items()),
         f"Afinidade: {json.dumps(b['afinidade'], ensure_ascii=False)}",
-        f"Talentos: {json.dumps({k: (b['talentos'] or {}).get(k) for k in ('builds', 'learned', 'offer', 'next', 'paths', 'path_offer', 'path_next')}, ensure_ascii=False)}",
+        f"Talentos: {json.dumps({k: (b['talentos'] or {}).get(k) for k in ('builds', 'learned', 'paths', 'path_offer', 'path_milestones')}, ensure_ascii=False)}",
     ]
     atk, dfn = (b["ficha_de_luta"] or {}).get("ataque", {}), (b["ficha_de_luta"] or {}).get("defesa", {})
     lines.append(f"Luta: dps {atk.get('dps')} · dano {atk.get('dmg')} · poder {atk.get('power')} a cada {atk.get('every')} golpes · "
