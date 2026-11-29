@@ -269,8 +269,8 @@ PROTECTED = ((2000, 2), (1500, 3), (1000, 4))  # a partir de que nível (o que a
 # A partir do nível 100, cada chefão traz um desafio; a sequência se repete a cada 50 níveis.
 SPECIALS = (
     {"key": "horda", "label": "Horda numerosa", "text": "Mais inimigos, com menos vida. Dano em área ajuda a conter o grupo."},
-    {"key": "rapidos", "label": "Investida rápida", "text": "Os inimigos terrestres chegam mais depressa. Lentidão e controle ajudam a segurá-los."},
-    {"key": "regeneracao", "label": "Chefão regenerativo", "text": "O chefão recupera mais vida. Concentre o dano nele; o fogo interrompe a cura se ele puder queimar."},
+    {"key": "rapidos", "label": "Investida rápida", "text": "Os inimigos terrestres chegam mais depressa e causam mais estrago. A lentidão é mais eficaz contra eles."},
+    {"key": "regeneracao", "label": "Chefão regenerativo", "text": "O chefão se cura depressa e causa mais dano se chegar. Golpes fortes interrompem a cura por dois segundos."},
     {"key": "longa", "label": "Onda prolongada", "text": "Os inimigos chegam por mais tempo. Mantenha o ataque e, na sobrevivência, cuide da vida do time."},
     {"key": "escudos", "label": "Inimigos com escudos", "text": "Os pontos mostram os dois acertos que cada escudo segura; efeitos ainda passam. Ataques frequentes quebram a proteção mais depressa."},
 )
@@ -305,9 +305,6 @@ def roster(place: str, level: int) -> list[dict]:
     if region:  # as levas de lá: os dois de lá, dobrados, e os três mais novos do vale
         kinds = [k for k, m in MONSTERS.items() if m.get("region") == place] * 2 + kinds[-3:]
     mods = [k for k, m in MODS.items() if level >= m["from"]]
-    if (special(shown) or {}).get("key") == "rapidos":
-        kinds = [k for k in kinds if not MONSTERS[k].get("fly")]
-        mods = [k for k in mods if k != "furioso"]
     waves = 3 + (level >= 60) + (level >= 180)
     per = 4 + min(9, level // 12)  # mais monstrinhos por leva, e mais juntos, conforme o nível sobe
     gap = max(.7, 1.6 - level / 250)
@@ -354,17 +351,29 @@ def roster(place: str, level: int) -> list[dict]:
             out = sorted(crowd, key=lambda m: m["t"])
         elif key == "rapidos":
             for m in out:
-                if not m.get("boss"):
-                    m.update(speed=m["speed"] * 1.55, fly=False)
+                if not m.get("boss") and not m["fly"]:
+                    m["speed"] *= 1.5 if place in FORTS else 1.8
+                    m["rush"] = True
+                    m["lives"] *= 2
         elif key == "regeneracao":
             for m in out:
                 if m.get("boss"):
-                    m["regen"] += .02
+                    m["t"] = min(m["t"], 18.0)
+                    m["regen"] += .035
+                    m["hp"] *= 2 if place in SURVIVAL else 1.35
+                    m["regen_break"] = True
+                    m["lives"] = 12
+                    m["core_bite"] = 3
+                    if place in SURVIVAL:
+                        m["bite_k"] = 1.5
+            out.sort(key=lambda m: m["t"])
         elif key == "longa":
             for m in out:
-                m["t"] = round(min(75.0, m["t"] * 1.3), 2)
+                if not m.get("boss"):
+                    m["t"] = round(min(70.0, m["t"] * 1.15), 2)
             # Há pressão por mais tempo; na sobrevivência, a cura e a guarda também seguram as mordidas.
-            extra = [dict(m, t=round(min(75.0, m["t"] + 6.0), 2)) for i, m in enumerate(out) if not m.get("boss") and i % 4 == 0]
+            extra = [dict(m, t=round(min(70.0, m["t"] + 6.0), 2)) for i, m in enumerate(out)
+                     if not m.get("boss") and i % (2 if place in SURVIVAL else 4) == 0]
             out = sorted(out + extra, key=lambda m: m["t"])
         elif key == "escudos":
             for m in out:
@@ -640,7 +649,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     ev_bs = ev_m["bs"] if ev_m else petmetrics.BossTally("", None, 0.0, 0.0)
 
     def slow_at(m: dict) -> float:
-        return max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
+        slow = max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
+        return min(.75, slow * 1.5) if m.get("rush") else slow
 
     def standing() -> list[int]:
         return [i for i, (p, f) in enumerate(posts) if f["awake"] and pdown[i] is None]
@@ -654,7 +664,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         taunt = [i for i in live if posts[i][1].get("taunt")]
         i = min(taunt or live, key=lambda j: (pdist(j, m), j))
         f = posts[i][1]
-        bulk = m["minion"] * BOSS_BITE if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
+        bulk = m["minion"] * BOSS_BITE * m.get("bite_k", 1.0) if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
+        if m.get("rush"):
+            bulk *= 1.25
         if lair and m.get("boss") and t >= lair.get("fury_at", 1e9):  # o Furioso: dali em diante, o dobro
             bulk *= 2
         dmg = bulk * ATK_K * (1 - f.get("guard", 0.0) + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
@@ -899,6 +911,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             dmg, kind, blocked = 0.0, 10, kind
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
+        if m.get("regen_break") and kind in (0, 1) and dmg >= .05 * m["max"]:
+            m["recover_at"] = t + 2.0
         if lair and 0 <= i < len(posts):
             if lair.get("immune") and posts[i][1]["element"] == lair["immune"]:  # a mecânica da semana: imune a um elemento
                 dmg *= .25
@@ -1081,7 +1095,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["at_center"] = True
                 m["x"] = PATH - stop
             fire_ = on(m, "burn")  # o fogo que ainda queima
-            if m["regen"] and m["hp"] > 0 and not fire_:  # a ferida só fecha sem fogo
+            if m["regen"] and m["hp"] > 0 and not fire_ and t >= m.get("recover_at", 0):  # fogo e golpes fortes interrompem a cura
                 mend(m, m["max"] * m["regen"] * DT)
             if m["heals"] and m["hp"] > 0 and not fire_:  # a curandeira cura quem anda perto (queimando, não)
                 for o in active:
@@ -1184,7 +1198,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     m["bite"] -= DT
                     if m["bite"] <= 0 and lives > 0:
                         m["bite"] = CORE_BITE
-                        bite = 2 if m.get("boss") else 1  # a mordida: o chefão tira duas vidas do cristal
+                        bite = m.get("core_bite", 2) if m.get("boss") else m["lives"]
                         lives -= bite
                         if "bs" in m:
                             m["bs"].lives += bite
@@ -1228,7 +1242,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 continue
             if hunt:
                 # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
-                target = min(near, key=lambda m: (m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
+                target = min(near, key=lambda m: (not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
             else:
                 target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
             cool[i] = (mo["strike"].get("k", 2.0) if t < slowp[i] else 1.0) / f["rate"]  # na nevasca, mais devagar
@@ -1875,7 +1889,9 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 _boss_hit(con, row, place, sg["combo"], sg["combos"], at, sg["by"], sg["solo"], own=sg["own"], pace=k)
                 changed = True
                 continue
-            if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
+            challenge = special(d["level"])
+            round_sig = f"levas2:{sig}" if challenge and challenge["key"] in ("rapidos", "regeneracao", "longa") else sig
+            if st.get("fail") == [d["level"], round_sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
                 changed |= _farm(con, row, state, d, 1, at)
                 continue
             res = simulate(place, d["level"], fighters)
@@ -1889,7 +1905,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 d["level"] += 1
                 st.pop("fail", None)
             else:
-                st["fail"] = [d["level"], sig]
+                st["fail"] = [d["level"], round_sig]
                 _farm(con, row, state, d, 1, at)
             changed = True
     d["since"] += rounds * T

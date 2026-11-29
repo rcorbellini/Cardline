@@ -31,12 +31,22 @@ def test_specials_change_the_intended_enemies(monkeypatch):
         if level == 100:
             assert len(changed) > len(normal)
         elif level == 110:
-            assert all(not m["fly"] for m in changed if not m.get("boss"))
-            assert all(not petdefense.MONSTERS[m["kind"]].get("fly") and m["mod"] != "furioso" for m in changed if not m.get("boss"))
+            assert len(changed) == len(normal)
+            for monster, plain in zip(changed, normal):
+                assert (monster["kind"], monster["fly"]) == (plain["kind"], plain["fly"])
+                if not plain["fly"] and not plain.get("boss"):
+                    assert monster["speed"] == plain["speed"] * 1.8
+                    assert monster["rush"]
+                else:
+                    assert monster == plain
         elif level == 120:
-            assert changed[-1]["regen"] >= .01
+            boss = next(m for m in changed if m.get("boss"))
+            assert boss["regen"] >= .01
+            assert boss["t"] <= 18 and boss["lives"] == 12 and boss["core_bite"] == 3
         elif level == 130:
-            assert len(changed) > len(normal) and changed[-1]["t"] > normal[-1]["t"]
+            assert len(changed) > len(normal)
+            assert max(m["t"] for m in changed if not m.get("boss")) > max(m["t"] for m in normal if not m.get("boss"))
+            assert next(m for m in changed if m.get("boss"))["t"] == next(m for m in normal if m.get("boss"))["t"]
         else:
             assert all(m.get("shield") == 2 for m in changed if not m.get("boss"))
     assert petdefense.special is special
@@ -51,6 +61,26 @@ def test_shields_are_consumed_and_replay_records_them():
     assert any(len(m["shield_hits"]) == 2 for m in shields)
     assert all(len(m["shield_hits"]) <= 2 for m in shields)
     assert any(shot[4] == 10 for shot in replay["shots"])
+
+
+def test_regenerating_boss_threat_depends_on_map():
+    bosque = next(m for m in petdefense.roster("bosque", 120) if m.get("boss"))
+    forte = next(m for m in petdefense.roster("forte", 120) if m.get("boss"))
+    assert bosque["bite_k"] == 1.5
+    assert forte["core_bite"] == 3
+
+
+def test_strong_hits_interrupt_recovery(monkeypatch):
+    boss = next(m for m in petdefense.roster("praca", 120) if m.get("boss"))
+    boss.update(t=0, x0=16, speed=0, hp=1000, element="mare", armor=0, skill=None, every=0, regen=.035)
+    monkeypatch.setattr(petdefense, "roster", lambda place, level: [boss])
+    row, state, gear = make(17, element="mare", level=60)
+    fighter = petdefense.fighter(row, state, gear, NOW, True, "praca")
+    fighter.update(element2=None, crit=0, miss=0, every=10000)
+    heavy = petdefense.simulate("praca", 120, [dict(fighter, dmg=65, rate=1)])["bosses"][0]
+    light = petdefense.simulate("praca", 120, [dict(fighter, dmg=32.5, rate=2)])["bosses"][0]
+    assert heavy["fate"] == "caiu"
+    assert light["healed"] > heavy["healed"]
 
 
 def test_splinters_do_not_inherit_a_shield(monkeypatch):
