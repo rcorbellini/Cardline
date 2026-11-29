@@ -8,7 +8,7 @@ from string import ascii_letters, digits, punctuation
 
 from PIL import Image
 
-from . import pettaku
+from . import petleiteiro, pettaku
 
 BODY = "rabo_de_cuia"
 LABEL = "Rabo-de-Cuia"
@@ -16,6 +16,7 @@ SIZE = 48
 INDEX = "123456789abcdefghijklmnopqrstuvwxyz"
 INDEX += "".join(ch for ch in digits + ascii_letters + punctuation if ch not in INDEX and ch != ".")
 SPRITES = Path(__file__).with_name("petcuia_art")
+MODELS = {model.BODY: model for model in (pettaku, petleiteiro)}
 ACCENTS = {
     "folha": ("#618845", "#acc84f", "#e3ed96"),
     "brasa": ("#984b3d", "#e37c46", "#ffc17a"),
@@ -31,15 +32,20 @@ ANCHORS = {
 }
 
 
-@functools.lru_cache(maxsize=48)
+@functools.lru_cache(maxsize=80)
+def _image(path: Path) -> tuple[str | None, ...]:
+    with Image.open(path) as source:
+        pixels = source.convert("RGBA").get_flattened_data()
+    return tuple(f"#{r:02x}{g:02x}{b:02x}" if a else None for r, g, b, a in pixels)
+
+
+@functools.lru_cache(maxsize=72)
 def _base(body: str, stage: str, second: str | None) -> tuple[tuple[str | None, ...], ...]:
     name = second if stage == "adulto" and second in ACCENTS else stage
-    path = pettaku.frame_file(stage, second) if body == pettaku.BODY else SPRITES / f"{name}.png"
-    with Image.open(path) as source:
-        pixels = tuple(source.convert("RGBA").get_flattened_data())
-    colors = tuple(f"#{r:02x}{g:02x}{b:02x}" if a else None for r, g, b, a in pixels)
-    if body == pettaku.BODY and second in pettaku.AFFINITIES:
-        colors = tuple(pettaku.accents(color, pos // SIZE, pos % SIZE, stage, second) for pos, color in enumerate(colors))
+    model = MODELS.get(body)
+    colors = _image(model.frame_file(stage, second) if model else SPRITES / f"{name}.png")
+    if model and second in model.AFFINITIES:
+        colors = tuple(model.accents(color, pos // SIZE, pos % SIZE, stage, second) for pos, color in enumerate(colors))
     elif stage != "adulto" and second in ACCENTS:
         dark, mid, light = ACCENTS[second]
         # A afinidade já aparece nas faixas da nadadeira; a cabeça continua de Maré.
@@ -80,38 +86,51 @@ def _overlay(art, sheet, at: dict, stage: str, pose: str, index: int, seed: int,
         art._rare_face(sheet, rare, at, pose)
     if tier in (1, 2):
         art._marks(sheet, at, seed % 3)
-    if tier == 4:
+    if tier == 4 and (family != petleiteiro.BODY or stage != "veterano"):
         art._legend_card(sheet, at, index, 1.0)
     if hat and not any(item[0] == "elmo" and item[2] >= 2 for item in gear):
         art._hat(sheet, hat, at)
     for item in gear:
-        if stage != "filhote" or item[0] not in ("luvas", "botas"):
-            art._gear(sheet, item, at, family, 1.0, index)
+        if stage == "filhote" and family != petleiteiro.BODY and item[0] in ("luvas", "botas"):
+            continue
+        anchors = at
+        if family == petleiteiro.BODY and item == ("elmo", 1, 4):
+            top, _, center = at["head"]
+            anchors = at | {"head": (top, 3, center)}  # as pontas da joia ficam no vão entre os cristais
+        art._gear(sheet, item, anchors, family, 1.0, index)
+        if anchors is not at:
+            top, _, center = anchors["head"]
+            for col in range(center - 2, center + 3):
+                sheet.mark(top, col, art.GEAR_L, over=True)
+            sheet.mark(top - 1, center, art.GEM, over=True)
 
 
 @functools.lru_cache(maxsize=384)
 def _paint(art, body: str, stage: str, second: str | None, pose: str, index: int, seed: int,
            gear: tuple, tier: int, quirks: tuple, marks: tuple, talents: tuple, rare: str, hat: str,
            base_colors: tuple[str, ...], tinted: bool) -> tuple[tuple[str | None, ...], ...]:
-    bolota = body == pettaku.BODY
-    source_stage = "adulto" if stage == "veterano" and not bolota else stage
+    model = MODELS.get(body)
+    golem = body == petleiteiro.BODY
+    source_stage = "adulto" if stage == "veterano" and not model else stage
     source = _base(body, source_stage, second)
     sheet = art._Sheet()
     for r, row in enumerate(source):
         for c, color in enumerate(row):
             if color is not None:
                 sheet.set(r, c, "B")
-    head, eye, mouth, chest, hands, feet, eyes = (pettaku.ANCHORS if bolota else ANCHORS)[source_stage]
+    head, eye, mouth, chest, hands, feet, eyes = (model.ANCHORS if model else ANCHORS)[source_stage]
     at = {"head": head, "eye": eye, "cx": head[2], "mouth": mouth, "neck": mouth + 1, "chest": chest,
           "hands": list(hands), "feet": list(feet), "tail": (31, 13), "side": (chest, 15), "tail_dir": -1,
-          "top": head[0], "bottom": 46 if bolota else 45, "turn": True}
-    if bolota:
-        at.update(gap=eye[1], eye_w=5, eye_h=4, neck=mouth + 2, side=(chest, 9))
+          "top": head[0], "bottom": 46 if model else 45, "turn": True}
+    if model:
+        at.update(gap=eye[1], eye_w=3 if golem else 5, eye_h=2 if golem else 4, neck=mouth + 2, side=(chest, 9))
+        if golem and stage == "filhote":
+            at["side"] = (38, 13)  # a luva se prende à lateral do seixo
         if any(item[0] == "oculos" and item[2] >= 2 for item in gear):
             for row, col in eyes:
                 for r in range(row - 4, row + 4):
                     for c in range(col - 4, col + 4):
-                        if source[r][c] == "#fff3c9":
+                        if source[r][c] == ("#ffd163" if golem else "#fff3c9"):
                             sheet.mark(r, c, art.WHITE)
     for i, (row, col) in enumerate(eyes):
         if pose in ("blink", "sleep"):
@@ -128,13 +147,13 @@ def _paint(art, body: str, stage: str, second: str | None, pose: str, index: int
             sheet.mark(mouth, head[2] + dc, art.LINE)
             if pose == "attack" or index:
                 sheet.mark(mouth + 1, head[2] + dc, art.CHEEK)
-    _overlay(art, sheet, at, stage, pose, index, seed, gear, tier, quirks, marks, talents, rare, hat, "bolota" if bolota else "anfibio")
+    _overlay(art, sheet, at, stage, pose, index, seed, gear, tier, quirks, marks, talents, rare, hat, body if model else "anfibio")
     drawing = art._render(sheet)
     colors = dict(zip(INDEX, base_colors))
-    skin = pettaku.SKIN if bolota else ("#254957", "#36706c", "#4e9876", "#81bc82", "#b2d38f")
+    skin = model.SKIN if model else ("#254957", "#36706c", "#4e9876", "#81bc82", "#b2d38f")
     recolor = dict(zip(skin, base_colors[1:6])) if tinted else {}
     dx, dy = _motion(pose, index)
-    if source_stage == "filhote" and not bolota:
+    if source_stage == "filhote" and not model:
         dy += 6  # aproxima o girino do chão e da sombra nos lugares secos
     out: list[list[str | None]] = [[None] * SIZE for _ in range(SIZE)]
     for r, row in enumerate(source):
@@ -144,6 +163,13 @@ def _paint(art, body: str, stage: str, second: str | None, pose: str, index: int
             if sheet.ink[r][c] or sheet.ramp[r][c] not in (None, "B") or (color is None and sheet.filled(r, c)):
                 color = colors.get(drawing[r][c], color)
             out[r + dy][c + dx] = recolor.get(color, color)
+    if golem and stage == "veterano" and tier == 4:
+        # A carta da arte aprovada ocupa o vão entre as torres. O equipamento pode encobrir a base.
+        x, y = petleiteiro.CARD_AT
+        for pos, color in enumerate(_image(petleiteiro.SPRITES / "carta.png")):
+            r, c = y + pos // petleiteiro.CARD_WIDTH + dy, x + pos % petleiteiro.CARD_WIDTH + dx
+            if color and out[r][c] is None:
+                out[r][c] = color
     return tuple(tuple(row) for row in out)
 
 
@@ -151,7 +177,8 @@ def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, 
            *, body=BODY, element="mare"):
     """Monta as poses no mesmo formato dos demais bichinhos, conservando as cores dos efeitos."""
     stage = stage if stage in art.STAGE_SCALE else "filhote"
-    if second not in (pettaku.AFFINITIES if body == pettaku.BODY else ACCENTS):
+    model = MODELS.get(body)
+    if second not in (model.AFFINITIES if model else ACCENTS):
         second = None
     gear_colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
     palette = art.palette(seed, element, second, shiny, gear_colors, rarity, (),

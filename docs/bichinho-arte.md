@@ -121,12 +121,19 @@ arredondado e os punhos apoiados vêm do Taku. Os braços se formam à medida qu
 veterano. O segundo elemento colore os rajados nas laterais. Chapéus e equipamentos se apoiam acima dos olhos,
 na altura em que começam os penachos. A lore e as fases estão em `bichinhos/taku.md`.
 
+### O Golem de Brasa
+
+O Golem de Brasa tem quadros nativos de 48×48 em `cardline/petleiteiro_art/`. O desenho parte do Leiteiro.
+O filhote é um seixo com uma fenda em brasa. Os cristais crescem nos ombros, em duas alturas, e se separam do
+rosto à medida que o golem cresce. As faixas laterais mostram o segundo elemento. A carta do veterano lendário
+ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
+
 ### As medidas
 
 | O quê | Tela | Onde fica o pé | Mora em |
 |---|---|---|---|
 | Bichinho | 24×24 | linha 22 (a 23 é do contorno) | `petart.py` (`SIZE`, `FLOOR`) |
-| Bolota de Raio e Rabo-de-Cuia | 48×48 nativos numa caixa de 24×24 na cena | alinhado ao mesmo chão | `pettaku_art/`, `petcuia_art/` e `petFrameScale` |
+| Bolota de Raio, Rabo-de-Cuia e Golem de Brasa | 48×48 nativos numa caixa de 24×24 na cena | alinhado ao mesmo chão | `pettaku_art/`, `petcuia_art/`, `petleiteiro_art/` e `petFrameScale` |
 | Fases do bichinho | filhote 0,62 · jovem 0,76 · adulto 0,9 · veterano 1,0 | | `petart.STAGE_SCALE` |
 | Monstrinho | 28×28 | (14, 26) | `PET_MON`, `petMonster` |
 | Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |

@@ -2154,7 +2154,7 @@ aqui fica a história de cada tela.
   bichinho no verde de visor (`--lcd-bg`), aumentado um número inteiro de vezes com `image-rendering: pixelated` (nunca
   borrado), com o nome embaixo; no computador (720 px ou mais), ao lado do hexágono das forças (`.petsheethead`). A
   escala vem do app.js em variáveis (`--z1`, `--z2`, `--z3`), porque o CSS não arredonda para baixo em todo navegador.
-- **A escala dos bichinhos** separa a resolução da arte do porte na cena. A Bolota de Raio e o Rabo-de-Cuia
+- **A escala dos bichinhos** separa a resolução da arte do porte na cena. A Bolota de Raio, o Rabo-de-Cuia e o Golem de Brasa
   usam quadros nativos de 48×48 e ocupam uma caixa de 24×24 no mundo. A cena tem dois pixels internos por unidade
   para conservar o detalhe. Os quadros de 32×32 dos outros lendários conservam o porte deles. Sombra, balões,
   sobreposição do cenário e toques usam as coordenadas da cena. Ficha e nascimento mostram o quadro nativo.

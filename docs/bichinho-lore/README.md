@@ -17,6 +17,8 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 
 ## O que já tem
 
+- `bichinhos/leiteiro.md`: Leiteiro e o redesenho dos Golems de Brasa.
+
 - `bichinhos/taku.md`: Taku e o redesenho das Bolotas de Raio.
 
 - `bichinhos/rabo-de-cuia.md`: o Rabo-de-Cuia, um anfíbio de Maré.

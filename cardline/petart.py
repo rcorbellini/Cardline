@@ -48,7 +48,7 @@ import math
 import random
 from collections import deque
 
-from cardline import petcuia, pettaku
+from cardline import petcuia
 
 SIZE = globals().get("_SIZE", 24)  # o quadro: 24×24; o do lendário, 32×32, é este módulo carregado de novo (`_grand`)
 CX = SIZE // 2  # o eixo do espelho: entre as colunas 11 e 12 (no quadro de 24)
@@ -2428,7 +2428,8 @@ def _gear_key(gear) -> tuple[tuple[str, int, int], ...]:
 
 
 def uses_native_sprite(body: str, element: str) -> bool:
-    return body == petcuia.BODY or (body == pettaku.BODY and element == pettaku.ELEMENT)
+    model = petcuia.MODELS.get(body)
+    return body == petcuia.BODY or (model is not None and element == model.ELEMENT)
 
 
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
@@ -2439,7 +2440,7 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
            trail: str | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem.
-    O lendário procedural vem em 32×32. A Bolota de Raio e o Rabo-de-Cuia usam quadros nativos de 48×48."""
+    O lendário procedural vem em 32×32. Os bichinhos redesenhados usam quadros nativos de 48×48."""
     if body != petcuia.BODY:
         body = body if body in BODIES else body_of(seed, element)
     if uses_native_sprite(body, element):

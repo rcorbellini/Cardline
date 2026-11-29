@@ -5654,3 +5654,43 @@ def test_thunder_blob_affinities_and_equipment_keep_the_native_frame():
     assert dressed != shadow and "#5adc5a" in dressed
     assert all(color in dressed for color in ("#65466a", "#986f95", "#786087"))
     assert len({colors(art(stage)) for stage in ("filhote", "jovem", "adulto", "veterano")}) == 4
+
+
+def test_the_fire_golem_native_art_applies_to_old_pets_and_eggs(settings, people, monkeypatch):
+    con, boss, friend, _ = people
+    previous = pet.hatch(con, boss.id, None, "Golem antigo", now=T0)
+    patch_state(con, previous, body="golem", xp=pet.xp_for(36), rarity="lendario", aff={"brasa": 10.0, "folha": 8.0})
+    with con:
+        con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (previous,))
+    before = state_of(con, previous)
+    legacy = pet._sprite(row_of(con, previous), before | {"element2": "folha"}, ("idle",))
+    assert legacy["body"] == "golem" and len(legacy["frames"]["idle"][0]) == 48
+    dex = pet.view(con, boss.id, boss, now=T0)["dex"]
+    species = next(row for row in dex["species"] if row["key"] == "golem:brasa")
+    assert species["rank"] == 4 and len(species["sprite"]["frames"]["idle"][0]) == 48
+
+    run_id = done_run(settings, con, friend.id, [("ruby_1", .2)])
+    monkeypatch.setattr(petart, "body_of", lambda seed, element: "golem")
+    born = pet.derive(con, friend.id, run_id, ["ruby_1"], "Brasa", now=T0)
+    assert born["element"] == "brasa" and born["rarity"] == "comum"
+    assert state_of(con, born["pet"])["body"] == "golem"
+    assert len(born["sprite"]["frames"]["idle"][0]) == 48
+    assert len(petart.sprite(5, "folha", "adulto", body="golem", poses=("idle",))["frames"]["idle"][0]) == 24
+
+
+def test_fire_golem_affinities_and_the_legendary_card_are_independent():
+    def draw(stage="veterano", second="folha", **kwargs):
+        sprite = petart.sprite(4, "brasa", stage, body="golem", element2=second, poses=("idle",), **kwargs)
+        return tuple(None if c == "." else sprite["palette"][petart.petcuia.INDEX.index(c)]
+                     for row in sprite["frames"]["idle"][0] for c in row)
+
+    common = draw()
+    assert "#d5a256" not in common
+    assert "#d5a256" in draw(rarity="lendario")
+    assert "#71834b" in common
+    assert len({draw(second=el) for el in ("folha", "mare", "raio", "sombra", "rocha")}) == 5
+    assert len({draw(stage) for stage in ("filhote", "jovem", "adulto", "veterano")}) == 4
+    gear = {"kinds": [("elmo", 2, "epico"), ("oculos", 1, "epico"), ("luvas", 0, "epico"), ("botas", 0, "lendario")],
+            "rarity": "lendario", "colors": ["#22336a", "#6a8ae8", "#c6d6ff", "#5adc5a"]}
+    dressed = draw(rarity="lendario", gear=gear, talents=["monoculo", "riscos"])
+    assert "#d5a256" in dressed and "#71834b" in dressed and "#5adc5a" in dressed
