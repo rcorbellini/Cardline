@@ -2528,6 +2528,72 @@ a.petround { text-decoration: none; }
 .petuniqueopt:focus-visible { outline: 2px solid var(--rar-lendario); outline-offset: 2px; }
 .petuniqueopt .petoptname { min-width: 0; }
 .petlost s { color: var(--muted); }
+/* Um orçamento para as três trilhas. Os medalhões mostram a raridade, e as formas mostram a progressão. */
+.pettalentmilestones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.pettalentmilestones li { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0;
+  text-align: center; color: var(--muted); }
+.pettalentmilestones li + li::before { content: ""; position: absolute; left: calc(-50% - 4px); right: 50%; top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--rar-lendario) 28%, transparent); }
+.pettalentmilestones .petskill { z-index: 1; width: 28px; height: 28px; }
+.pettalentmilestones .petskill .petico { width: 15px; }
+.pettalentmilestones li:not(.on) .petskill { background: var(--panel); color: var(--muted);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar-lendario) 42%, transparent); }
+.pettalentmilestones b { font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
+.pettalenttree { display: grid; gap: 8px; }
+.pettalentbudget { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; font-size: 14px; }
+.pettalentbudget small, .pettalentbudgetnote { font-size: 12px; color: var(--muted); }
+.pettalentbudgetnote { margin: 0; }
+.pettalentpips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.pettalentpips i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.pettalentpips .on { background: var(--text); }
+.pettalentpips .available { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.pettalenttree .pettalentseg { display: none; }
+.pettalentbranches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pettalentbranch { min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 13px; }
+.pettalentbranch h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; margin: 3px 3px 5px; font-size: 13px; }
+.pettalentbranch h4 small, .pettalentnode small { color: var(--muted); font-weight: 400; }
+.pettalentbranch ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.pettalentbranch .pettalentgates { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--line); }
+.pettalentnode { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 5px; width: 100%;
+  min-height: 44px; padding: 4px; border: 1px solid transparent; border-radius: 9px; color: var(--text); background: transparent;
+  font: 600 12px/1.15 system-ui, sans-serif; text-align: left; cursor: pointer; }
+.pettalentnode small { display: block; margin-top: 3px; font-size: 10px; }
+.pettalentnode > span:last-child { overflow-wrap: anywhere; }
+.pettalentnode .petskill { width: 22px; height: 22px; }
+.pettalentnode .petskill .petico { width: 13px; }
+.pettalentnode[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: var(--line); }
+@media (hover: hover) { .pettalentnode:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.pettalentdetail { display: grid; gap: 7px; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 13px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); scroll-margin-top: 16px; }
+.pettalentdetailhead { display: flex; gap: 9px; align-items: center; min-width: 0; }
+.pettalentdetailhead .petskill { width: 36px; height: 36px; }
+.pettalentdetailhead .petskill .petico { width: 19px; }
+.pettalentdetail h4, .pettalentdetail p { margin: 0; }
+.pettalentdetail h4 { font-size: 15px; }
+.pettalentdetail p { font-size: 13px; }
+.pettalentsteps { display: flex; align-items: center; gap: 4px; }
+.pettalentstep { display: inline-grid; place-items: center; width: 29px; height: 26px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 11px; font-weight: 700; }
+.pettalentstep.on { background: var(--text); color: var(--bg); }
+.pettalentstep.next { border-color: var(--muted); color: var(--text); }
+.pettalentdiamond { display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--muted); font: 700 20px/1 system-ui, sans-serif; }
+.pettalentdiamond.on { color: var(--text); }
+.pettalentnext { display: grid; gap: 5px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 13px; }
+.pettalentnextline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.pettalentchoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pettalentchoices .pettalentchoice { display: grid; align-content: start; justify-items: start; gap: 3px; min-width: 0; min-height: 44px; height: auto;
+  padding: 7px 9px; border-radius: 10px; text-align: left; font-size: 13px; white-space: normal; }
+.pettalentchoice small { color: var(--muted); font-size: 12px; }
+.pettalentreset { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 10px; }
+.pettalentreset small { font-size: 12px; }
+@media (max-width: 639px) {
+  .pettalenttree .pettalentseg { display: flex; justify-self: start; max-width: 100%; }
+  .pettalentseg button { padding-inline: 8px; }
+  .pettalentbranches, .pettalentchoices { grid-template-columns: minmax(0, 1fr); }
+  .pettalentbranch:not(.on), .pettalentbranch h4 { display: none; }
+  .pettalentbranch ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pettalentnode { grid-template-columns: 26px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+}
 /* os objetivos (19/11/2026): o chip "2/3" por cima da cena e o painel no Cuidar (barras, o feito, o prêmio em ícone, as
    dez medalhas da vida). Estado se lê sem ler: o feito é o visto num quadrado cheio; o que falta, o quadrado vazio */
 .pethudside { display: grid; justify-items: end; gap: 4px; }

@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petdefense, petgear  # noqa: E402
+from cardline import pet, petdefense, petgear, pettalents  # noqa: E402
 
 TOP = 20_000  # acima disto, o muro é "mais que"
 
@@ -63,6 +63,8 @@ def variant(spec: str, state: dict, items: list) -> tuple[dict, list]:
         items = []
     elif spec == "sem_talentos":
         state["talents"], state["paths"] = [], {}
+        if state.get("talent_tree"):
+            pettalents.reset(state)
     elif spec.startswith("forcas:"):
         k = float(spec.split(":")[1])
         state["stats"] = {s: v * k for s, v in state["stats"].items()}

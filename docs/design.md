@@ -1927,7 +1927,7 @@ aqui fica a história de cada tela.
   tempos em tempos escolhas únicas, que não volta a opção; cada escolha precisa ter ícone ou alguma identidade
   visual"): cada talento e cada escolha única tem um desenho de 9×9 (`PET_SKILL_ICONS`) num medalhão redondo
   (`petSkillBadge`, `.petskill`): o desenho em branco sobre a cor da raridade (o comum cinza, o raro azul, o épico roxo,
-  a escolha única dourada com brilho) e o nível no canto (II, III). A linha do talento ganha o fundo da raridade. **A
+  a escolha única dourada com brilho) e o grau no canto da mini Ficha. **A
   escolha única** é um cartão dourado no topo do painel (`.petunique`): o nível, o nome dela ("O jeito de lutar"), a
   frase "uma fica para sempre; as outras não voltam" e as três opções como botões grandes (`.petuniqueopt`: lado a lado
   no computador, uma embaixo da outra no celular). Escolher pede confirmação (`ask`), que diz quais não voltam. As feitas
@@ -1935,10 +1935,14 @@ aqui fica a história de cada tela.
   "Escolha única: …" abre a ficha. **O caminho** (`petRoadHtml`, `.petroad`) fica no topo da ficha: uma linha do tempo
   com os próximos seis níveis que trazem alguma coisa (a pílula do nível à esquerda e, em cada um, o medalhão e o que
   vem), para haver sempre um objetivo à vista.
-- **Os talentos** (12/11/2026): o painel "Talentos" da ficha mostra a escolha da vez com **Ensinar** (`ghost`) em cada
-  uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
-  embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
-  é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **A árvore de talentos:** a Ficha mostra a régua dos pontos compartilhados. Cheio é gasto, contornado está disponível
+  e apagado vem com o nível. Os seis medalhões acima marcam as escolhas únicas do 10 ao 60. Golpe, Tanque e Arcano
+  ficam em três colunas no computador e em um seletor neutro no celular. O talento ou atributo selecionado abre o
+  detalhe em largura total. Círculos mostram os graus I a V, e os losangos mostram os dois atributos que abrem os graus
+  III e IV a V. Nas bifurcações do III, o mesmo detalhe compara as versões e confirma o gasto de um ponto. O link em
+ baixo da experiência leva à subaba Talentos quando há pontos disponíveis. O rodapé separa o refazer gratuito da
+  árvore do refazer pago, que também reabre as escolhas únicas. Aprender solta estrelas em volta dele (`PET_FX.talento`).
+  A marca no corpo usa tinta clara com contorno escuro (`TALENT`, `TALENT_D`).
 - **O campo de treino** (12/11/2026, o dono: "o local de treino precisa ser um lugar"): uma cena própria
   (`PET_SCENES.campo`), de terra batida, com a arquibancada de madeira, o placar e as flâmulas no fundo
   (`PET_BACKDROPS.arquibancada`), a pista com as raias de giz embaixo (`PET_FLOORS.lanes`) e um canto por força, que é

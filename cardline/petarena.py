@@ -42,7 +42,7 @@ import math
 import random
 from collections import Counter
 
-from . import pet, petbrain, petdefense, petmetrics, petpower
+from . import pet, petbrain, petdefense, petmetrics, petpower, pettalents
 
 ARENA = "arena"
 MAX = 6  # quantos lutam juntos
@@ -144,7 +144,8 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
             # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder
             "guard": min(GUARD_MAX, m["guard"]), "thorns": min(THORNS_MAX, m["thorns"]), "chill": m["chill"], "regen": m["regen"], "taunt": m["taunt"], "bleed": m["bleed"],
-            "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "lifesteal": m["lifesteal"], "disrupt": m["disrupt"]}
+            "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "lifesteal": m["lifesteal"], "disrupt": m["disrupt"],
+            **{key: m[key] for key in petpower.TREE_COMBAT_MODS}}
 
 
 def edge(f: dict, g: dict) -> float:
@@ -250,8 +251,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         rng.shuffle(spots)
     for i, f in enumerate(fighters):
         x, y = f.get("spot") or spots[i % len(spots)]
-        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
+        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(EVERY_MIN, f["every"]) // 2, cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
                  next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
+    talent_memory: list[dict] = [{} for _ in fighters]
     shots: list[list] = []
     powers: list[list] = []
     combos: list[list] = []
@@ -300,10 +302,15 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         secs = min(CAPS.get(kind, CAP), secs)
         old = f["st"].get(kind)
         until = max(t + secs, old[0] if old and t < old[0] else 0.0)
+        if kind == "bleed" and old and t < old[0] and old[1] > value:
+            src = old[2]
         f["st"][kind] = [until, max(value, old[1] if old and t < old[0] else 0.0), src]
         if kind == "stun":
             f["st"]["calm"] = [until + STUN_GUARD, 0.0, -1]
-        marks.append([round(t, 1), round(until, 1), kind, fighters.index(f)])
+        index = fighters.index(f)
+        if kind in ("root", "stun") and f["hp"] > 0:
+            pettalents.control_recovery(talent_memory[index], True, f["hp"], f.get("recover_control", 0.0))
+        marks.append([round(t, 1), round(until, 1), kind, index])
 
     def mitigate(f: dict, power: bool, by: dict | None = None) -> float:
         """O quanto do golpe passa pela defesa de `f` (rachada, vale menos; o poder sente menos; a mira de `by`, a
@@ -319,8 +326,15 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if kind in (0, 1, 6) and g["stance"] == "defende" and not on(g, "root") and not on(g, "stun"):
             dmg *= GUARD
             kind = 8 if kind != 6 else kind
-        dmg = max(1.0, dmg * (1 - g["guard"] * (POWER_GUARD if kind in (2, 5) else 1.0)))  # a Casca, a Guarda, a Égide: segura uma parte do dano (do poder, menos)
+        guard = g["guard"] * (POWER_GUARD if kind in (2, 5) else 1.0)
+        if kind == 2:
+            guard = min(GUARD_MAX, guard + g.get("spell_guard", 0.0))
+        elif kind in (0, 1, 6, 8):
+            guard -= .5 * g.get("spell_guard", 0.0)
+        dmg = max(1.0, dmg * (1 - guard))
         g["hp"] = max(0.0, g["hp"] - dmg)
+        if kind in (0, 1, 2, 6, 8) and g["hp"] > 0:
+            pettalents.ready_riposte(talent_memory[j], g, dmg, g["hp_max"])
         g["pain"] += dmg / g["hp_max"]
         if 0 <= i != j and side[i] != side[j]:  # apanhou de alguém: quem estava recuando decide de novo já no próximo passo
             g["hit_at"] = t
@@ -407,9 +421,24 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         hit = [j for j in foes_of(i) if math.hypot(fighters[j]["x"] - tx, fighters[j]["y"] - ty) <= petpower.POWER_RADIUS * f["radius"]]
         star = STAR_K if not petpower.power(f["element"])["fx"] else 1.0
         echo = 1.5 if f["echo"] and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
+        focus = pettalents.spell_multiplier(talent_memory[i], f, target)
+        restore = f.get("spell_heal", 0.0)
+        spill = 0.0
         for j in hit:
             g = fighters[j]
-            hurt(i, j, f["splash"] * petpower.POWER_K * star * echo * edge(f, g) * mitigate(g, True), 2)
+            dmg = f["splash"] * petpower.POWER_K * star * echo * edge(f, g) * mitigate(g, True)
+            if j == target:
+                before = g["hp"]
+                dealt = hurt(i, j, dmg * focus * (1 - restore), 2)
+                spill = max(0.0, dealt - before) * f.get("overflow_spell", 0.0)
+                if restore:
+                    heal(i, min(before, dealt) * restore / (1 - restore))
+            else:
+                hurt(i, j, dmg, 2)
+        if spill:
+            others = [j for j in hit if j != target and fighters[j]["hp"] > 0]
+            if others:
+                hurt(i, min(others, key=lambda j: (dist(fighters[j], fighters[target]), j)), spill, 2)
         hops = fx.pop("chain", 0)
         if hops:  # a Corrente a mais dos talentos só vale para quem é do raio (como na defesa)
             own = "chain" in petpower.power(f["element"])["fx"]
@@ -475,17 +504,28 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             chance = max(chance, .95)
         if rng.random() >= chance:
             shots.append([round(t, 1), i, j, 0, 3])
+            talent_memory[i].pop("streak", None)
             return
         crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
-        dmg = f["dmg"] * (1 + md(f, "dmg")) * edge(f, g) * mitigate(g, False, f) * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
-        hurt(i, j, dmg, 1 if crit else 0)
+        base = edge(f, g) * mitigate(g, False, f)
+        distance = pettalents.ranged(f.get("far_strike", 0.0), dist(f, g), reach(f))
+        dmg = f["dmg"] * (1 + md(f, "dmg")) * base * distance * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
+        hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)
         if f["disrupt"] and g["charge"] > 0 and rng.random() < f["disrupt"]:  # o Golpe firme quebra a concentração: tira garra (o poder atrasa)
             g["charge"] -= 1
             marks.append([round(t, 1), round(t + .4, 1), "disrupt", j])
-        if f["bleed"] and g["hp"] > 0:  # a Sangria: a ferida do golpe comum sangra em três segundos
-            mark(g, "bleed", BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
-        if f["double"] and g["hp"] > 0 and rng.random() < f["double"]:  # o Golpe duplo
+        if g["hp"] > 0:
+            cut = pettalents.bleed_cut(g["st"].get("bleed"), t, i, f.get("bleed_cashout", 0.0)) if crit else 0.0
+            if cut:
+                cut *= 1 + min(.6, on(g, "vuln"))
+                g["hp"] = max(0.0, g["hp"] - cut)
+                shots.append([round(t, 1), i, j, round(cut, 1), 4])
+            elif f["bleed"]:
+                mark(g, "bleed", BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
+        double = f["double"] + pettalents.streak(talent_memory[i], j, f.get("hunt_streak", 0.0))
+        if double and g["hp"] > 0 and rng.random() < double:
             hurt(i, j, dmg, 1 if crit else 0)
+            talent_memory[i].pop("streak", None)
         hit = petpower.basic(f["element"])
         chance = max(hit.get("chance", 1.0), f["basic_chance"])
         if hit["fx"] and (chance >= 1 or rng.random() < chance):
@@ -638,8 +678,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             for i, f in enumerate(fighters):
                 if f["hp"] <= 0 and f["down"] is not None and t >= f["down"] + respawn - 1e-6:
                     x, y = rng.choice(SPOTS)
-                    f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=max(1, f["every"] // 2), cd=rng.uniform(.3, .8), back=False,
+                    f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=max(EVERY_MIN, f["every"]) // 2, cd=rng.uniform(.3, .8), back=False,
                              stance="ataca", target=None, next=t, breath=0.0, pain=0.0)
+                    talent_memory[i].clear()
                     f["keys"].append([round(t, 1), round(x, 1), round(y, 1)])
                     ups.append([round(t, 1), i])
         for i in alive():  # o fogo queima e a guarda e a fuga juntam garra
@@ -662,6 +703,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 f["burned"] = 0.0
             if f["regen"] and f["hp"] > 0:  # o Vigor, o Colosso: as feridas fecham devagar
                 heal(i, f["hp_max"] * f["regen"] * DT)
+            if f["hp"] > 0 and f.get("recover_control"):
+                restored = pettalents.control_recovery(talent_memory[i], bool(on(f, "stun") or on(f, "root")), f["hp"], f["recover_control"])
+                if restored:
+                    heal(i, restored)
             if f.get("healed", 0.0) >= 1 and round(t / DT) % 5 == 0:
                 shots.append([round(t, 1), -1, i, -round(f["healed"], 1), 7])
                 f["healed"] = 0.0

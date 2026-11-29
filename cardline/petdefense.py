@@ -40,7 +40,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower
+from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -402,6 +402,9 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
     if item:
         for stat, n in petgear.bonus(item, state["stats"]).items():
             stats[stat] += n
+    if (tree := state.get("talent_tree")) and tree["gates"]:
+        for stat, value in pettalents.stats(state).items():
+            stats[stat] += value - state["stats"][stat]
     k = petlegacy.boost(state)  # a linhagem da conta e o "+" da fusão
     if k != 1:
         stats = {s: round(v * k) for s, v in stats.items()}
@@ -420,8 +423,9 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
-            "m": petpower.mods(talents, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
-            "spice": petpower.SPICE if petpower.lean(talents) == "arcano" else 0.0,  # o arcano tempera o poder com o segundo elemento
+            "m": pettalents.learned_mods(state, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
+            "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"]), sort_keys=True) if tree and talents else "",
+            "spice": petpower.SPICE if pettalents.lean(state) == "arcano" else 0.0,
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 
@@ -453,7 +457,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"] + SURV_DEF * stats["defesa"]) * power * cond * m["hp"], 3) if awake else 0.0,
             "defense": stats["defesa"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
             # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
-            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"]}
+            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"],
+            "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.TREE_COMBAT_MODS}}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = ()) -> list[dict]:
@@ -506,7 +511,8 @@ def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
     return "chefoes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:{f.get('miss', 0)}:"
                                   f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}:"
-                                  f"{','.join(f'{k}-{v}' for k, v in sorted(f.get('bonds', {}).items()))}" for f in fighters)
+                                  f"{','.join(f'{k}-{v}' for k, v in sorted(f.get('bonds', {}).items()))}"
+                                  + (f":{f['tree_sig']}" if f.get("tree_sig") else "") for f in fighters)
 
 
 def _edge(f: dict, m: dict) -> float:
@@ -552,6 +558,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     php = [f.get("hp", 0.0) if surv or (event or {}).get("arcane") else 0.0 for _, f in posts]  # a vida de cada um (na sobrevivência e contra a Rainha)
     php_max = list(php)
     pdown: list[float | None] = [None] * len(posts)  # quando caiu (na sobrevivência)
+    talent_memory: list[dict] = [{} for _ in posts]  # as sequências e os revides duram uma rodada
     bites: list[list] = []  # as mordidas: [t, monstrinho, posto, dano]
     gored = [0.0] * len(posts)  # a regeneração de cada um, para a reprise
 
@@ -650,8 +657,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         bulk = m["minion"] * BOSS_BITE if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
         if lair and m.get("boss") and t >= lair.get("fury_at", 1e9):  # o Furioso: dali em diante, o dobro
             bulk *= 2
-        dmg = bulk * ATK_K * (1 - f.get("guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
+        dmg = bulk * ATK_K * (1 - f.get("guard", 0.0) + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
         php[i] -= dmg
+        if php[i] > 0:
+            pettalents.ready_riposte(talent_memory[i], f, dmg, php_max[i])
         if "bs" in m:
             m["bs"].dealt[i] += dmg
         if record:
@@ -675,6 +684,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """Um posto atordoado (`stun`, sem bater) ou cego de tinta (`blind`, erra metade dos golpes) até t + secs. `by` é o
         chefão que fez (a conta dele)."""
         table = stun if kind == "stun" else blind
+        if kind == "stun" and php[i] > 0:
+            pettalents.control_recovery(talent_memory[i], True, php[i], posts[i][1].get("recover_control", 0.0))
         if by is not None and "bs" in by:
             by["bs"].held(kind, i, max(0.0, t + secs - max(table[i], t)))  # só o tempo novo (o que já valia não conta duas vezes)
         table[i] = max(table[i], t + secs)
@@ -817,8 +828,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 for i in live:
                     f = posts[i][1]
                     wheel = 1.5 if pet.edge(event["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], event["element"]) > 0 else 1.0
-                    dmg = event["arcane"] * (1.0 if i == main else QUEEN_SPLASH) * wheel * (1 - f.get("guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
+                    guard = min(.6, f.get("guard", 0.0) + (f.get("spell_guard", 0.0) if i == main else 0.0))
+                    dmg = event["arcane"] * (1.0 if i == main else QUEEN_SPLASH) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
                     php[i] -= dmg
+                    if i == main and php[i] > 0:
+                        pettalents.ready_riposte(talent_memory[i], f, dmg, php_max[i])
                     ev_bs.dealt[i] += dmg
                     if record:
                         bites.append([round(t, 1), -1, i, round(dmg, 1)])
@@ -860,6 +874,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         old = m["st"].get(kind)
         if kind in ("root", "stun"):
             m["st"][kind] = max(until, old or 0.0)
+        elif kind == "bleed":
+            if old and old[0] > t and old[1] > value:
+                value, src = old[1], old[2]
+            m["st"][kind] = [max(until, old[0] if old else 0.0), value, src]
         else:
             m["st"][kind] = [max(until, old[0] if old else 0.0), max(value, old[1] if old else 0.0), src]
         if record:
@@ -869,7 +887,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O protegido não sente quem tem o elemento dele (o combo passa: quem chama checa)."""
         return bool(m.get("immune")) and 0 <= i < len(posts) and posts[i][1]["element"] == m["immune"]
 
-    def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> None:
+    def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> float:
         blocked = None  # o tipo do acerto que o protegido segurou (a página desenha o golpe que voa e bate na bolha)
         if kind != 5 and not through and shielded(m, i):  # o protegido: o golpe não pega (a página mostra o acerto sem dano)
             dmg, kind, blocked = 0.0, 10, kind
@@ -916,6 +934,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         m["bs"].skill("divide", [])
                     if record:
                         boss_log.append([round(t, 1), "divide", m["id"], [], round(m["x"], 1)])
+        return dmg
 
     def jump(m: dict, x: float) -> None:
         """O empurrão e o puxão: o caminho guarda o salto (a página mostra num décimo de segundo)."""
@@ -976,9 +995,25 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         second = f["element2"] if f.get("spice") and fx != petpower.power(f["element"])["fx"] else None  # o tempero, para o desenho
         radius = petpower.POWER_RADIUS * f.get("radius", 1.0)  # a Vastidão estoura mais longe
         echo = 1.5 if f.get("echo") and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
+        focus = pettalents.spell_multiplier(talent_memory[j], f, target["id"])
+        restore = f.get("spell_heal", 0.0) if php_max[j] else 0.0
+        spill = 0.0
+        others = []
         for m in active:
             if m["hp"] > 0 and mdist(m, target) <= radius:
-                hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m) * echo, j, 2)
+                dmg = f["splash"] * petpower.POWER_K * _edge(f, m) * echo
+                if m is target:
+                    before = m["hp"]
+                    dealt = hurt(m, dmg * focus * (1 - restore), j, 2)
+                    spill = max(0.0, dealt - before) * f.get("overflow_spell", 0.0)
+                    if restore and pdown[j] is None:
+                        php[j] = min(php_max[j], php[j] + min(before, dealt) * restore / (1 - restore))
+                else:
+                    hurt(m, dmg, j, 2)
+                    if m["hp"] > 0:
+                        others.append(m)
+        if spill and others:
+            hurt(min(others, key=lambda m: (mdist(m, target), m["id"])), spill, j, 2)
         hops = chain(fx.pop("chain", 0) + (f.get("chain_add", 0) if "chain" in petpower.power(f["element"])["fx"] else 0), target, f["splash"] * CHAIN_K, j)
         effects(fx, target, radius, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
         fired += 1
@@ -1169,6 +1204,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for i, d in enumerate(pdown):
                 if d is not None and t >= d + QUEEN_DOWN:
                     pdown[i], php[i] = None, php_max[i]
+                    talent_memory[i].clear()
+        for i in standing():
+            if php[i] > 0 and t >= stun[i]:
+                restored = pettalents.control_recovery(talent_memory[i], False, php[i], posts[i][1].get("recover_control", 0.0))
+                if restored:
+                    php[i] = min(php_max[i], php[i] + restored)
+                    if record:
+                        bites.append([round(t, 1), -1, i, -round(restored, 1)])
         if mo is not None:
             mo_turn()
         if event:
@@ -1207,6 +1250,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 continue
             if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < .5) \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
+                talent_memory[i].pop("streak", None)
                 if record:
                     shots.append([round(t, 1), i, target["id"], 0, 3])
                 continue
@@ -1215,12 +1259,24 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
-            dmg = f["dmg"] * _edge(f, target) * (1 - armor * (CRIT_PIERCE if crit else 1)) * (2 + f.get("critdmg", 0.0) if crit else 1)  # o crítico acha a fresta e o Golpe letal bate mais
-            hurt(target, dmg, i, 1 if crit else 0)
-            if f.get("bleed") and target["hp"] > 0 and not shielded(target, i):  # a Sangria: a ferida do golpe comum sangra em três segundos (o fogo não precisa)
-                mark(target, "bleed", t + BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
-            if f.get("double") and target["hp"] > 0 and rng.random() < f["double"]:  # o Golpe duplo
+            base = _edge(f, target) * (1 - armor * (CRIT_PIERCE if crit else 1))
+            distance = 1.0 if target.get("event") else pettalents.ranged(f.get("far_strike", 0.0), pdist(i, target), f["reach"])
+            dmg = f["dmg"] * base * distance * (2 + f.get("critdmg", 0.0) if crit else 1)
+            hurt(target, dmg + talent_memory[i].pop("riposte", 0.0) * base, i, 1 if crit else 0)
+            if target["hp"] > 0 and not shielded(target, i):
+                cut = pettalents.bleed_cut(on(target, "bleed"), t, i, f.get("bleed_cashout", 0.0)) if crit else 0.0
+                if cut:
+                    target["hp"] -= cut  # a ferida já sofreu as reduções do golpe que a abriu
+                    if "bs" in target:
+                        target["bs"].dot(cut, "sangria")
+                    if record:
+                        shots.append([round(t, 1), i, target["id"], round(cut, 1), 4])
+                elif f.get("bleed"):
+                    mark(target, "bleed", t + BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
+            double = f.get("double", 0.0) + pettalents.streak(talent_memory[i], target["id"], f.get("hunt_streak", 0.0))
+            if double and target["hp"] > 0 and rng.random() < double:
                 hurt(target, dmg, i, 1 if crit else 0)
+                talent_memory[i].pop("streak", None)
             hit = petpower.basic(f["element"])  # o golpe do elemento: o efeito pequeno de cada acerto
             chance = max(hit.get("chance", 1.0), f.get("basic_chance", 0.0))
             if hit["fx"] and (chance >= 1 or rng.random() < chance):

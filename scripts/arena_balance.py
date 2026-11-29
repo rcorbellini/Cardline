@@ -48,7 +48,7 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
          gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None,
-         rivals: dict | None = None):
+         rivals: dict | None = None, talent_tree: dict | None = None):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
     dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida."""
     stats = {s: 14 + level for s in pet.STATS}
@@ -59,6 +59,8 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     learned = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
     st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
               paths={str(10 * (i + 1)): p for i, p in enumerate(paths)}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
+    if talent_tree is not None:
+        st["talent_tree"] = talent_tree
     row = {"id": seed, "user_id": seed, "name": f"P{seed}", "element": element, "seed": seed}
     items = []
     if gear:

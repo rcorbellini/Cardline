@@ -81,6 +81,38 @@ def test_pet_metrics_migrate_from_schema_67(tmp_path):
     con.executescript("DROP TABLE pet_stats; DROP TABLE pet_fights; PRAGMA user_version = 67;")
     con.close()
 
+
+def test_talent_tree_returns_the_level_points_once_for_active_and_stashed_pets(tmp_path):
+    import json
+    import sqlite3
+
+    from cardline import pettalents
+
+    path = tmp_path / "talentos-antigos.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, user_id INTEGER, state TEXT, retired_at TEXT, stash TEXT)")
+        old.execute("PRAGMA user_version = 69")
+        state = {"level": 180, "talents": ["firme", "espinhos"], "offers": [{"level": 180}], "paths": {"10": "furia"},
+                 "respec": {"count": 2}, "stats": {"forca": 210}}
+        old.executemany("INSERT INTO pets VALUES (?, 1, ?, ?, ?)", [(1, json.dumps(state), None, None),
+                        (2, json.dumps(state), None, "reserva"), (3, json.dumps(state), "salão", None)])
+    con = db.connect(path)
+    rows = [json.loads(row[0]) for row in con.execute("SELECT state FROM pets ORDER BY id")]
+    for migrated in rows[:2]:
+        assert migrated["talent_tree"]["migrated"] and migrated["talent_tree"]["free_reset"]
+        assert migrated["talents"] == [] and "offers" not in migrated
+        assert migrated["talents_before_tree"] == state["talents"]
+        assert migrated["paths"] == state["paths"] and migrated["respec"] == state["respec"] and migrated["stats"] == state["stats"]
+        assert pettalents.available(migrated, migrated["level"]) == 18
+    assert rows[2] == state
+    rows[0]["talent_tree"]["free_reset"] = False
+    rows[0]["talents"] = ["firme"]
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = 1", (json.dumps(rows[0]),))
+        db.MIGRATIONS[70](con)
+    assert json.loads(con.execute("SELECT state FROM pets WHERE id = 1").fetchone()[0]) == rows[0]
+    con.close()
+
     con = db.connect(path)
     tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"pet_flow", "pet_stats", "pet_fights"} <= tables

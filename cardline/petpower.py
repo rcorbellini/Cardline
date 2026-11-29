@@ -182,6 +182,24 @@ TALENTS = {
                  "mod": {"radius": 1.3}, "mark": "estrela"},
     "eco_arcano": {"tier": "raro", "build": "arcano", "label": "Eco arcano", "text": "Um poder em cada quatro se repete, com metade da força.",
                    "trait": "curioso", "mod": {"echo": .25}, "mark": "testa"},
+    "ponta_lanca": {"tier": "raro", "build": "golpe", "label": "Ponta da Lança", "text": "O golpe comum fica mais forte na ponta do alcance e mais fraco de perto.",
+                   "trait": "curioso", "mod": {"far_strike": .10}, "mark": "alvo", "tree_only": True},
+    "ritmo_caca": {"tier": "raro", "build": "golpe", "label": "Ritmo de Caça", "text": "Acertos seguidos no mesmo alvo acumulam chance de Golpe Duplo, até três vezes. O duplo ou a troca de alvo reiniciam a sequência.",
+                  "trait": "arisco", "mod": {"hunt_streak": .025}, "mark": "riscos", "tree_only": True},
+    "talho_rapido": {"tier": "raro", "build": "golpe", "label": "Talho Rápido", "text": "Um crítico adianta parte da sua Sangria e encurta a ferida na mesma proporção.",
+                     "trait": "disciplinado", "mod": {"bleed_cashout": .15}, "mark": "riscos", "tree_only": True},
+    "aparo": {"tier": "raro", "build": "tanque", "label": "Aparo", "text": "Sobreviver a uma pancada forte prepara o próximo golpe. O reforço tem um limite ligado ao dano do seu golpe.",
+              "trait": "valente", "mod": {"riposte": .15}, "mark": "ombreiras", "tree_only": True},
+    "guarda_arcana": {"tier": "raro", "build": "tanque", "label": "Guarda Arcana", "text": "Segura mais dano de poderes diretos, mas deixa passar mais dano nos golpes comuns.",
+                     "trait": "sereno", "mod": {"spell_guard": .06}, "mark": "ombreiras", "tree_only": True},
+    "retomada": {"tier": "raro", "build": "tanque", "label": "Retomada", "text": "Ao sair de um atordoamento ou raiz, recupera parte da vida perdida durante o controle.",
+                 "trait": "disciplinado", "mod": {"recover_control": .14}, "mark": "ombreiras", "tree_only": True},
+    "selo_arcano": {"tier": "raro", "build": "arcano", "label": "Selo Arcano", "text": "O segundo poder seguido no mesmo alvo principal tem um impacto mais forte. A marca se desfaz ao reforçar o acerto.",
+                    "trait": "disciplinado", "mod": {"spell_mark": .12}, "mark": "testa", "tree_only": True},
+    "transbordo": {"tier": "raro", "build": "arcano", "label": "Transbordo", "text": "Quando o poder derruba o alvo principal, parte do dano que sobrou passa para outro inimigo atingido pelo mesmo estouro.",
+                   "trait": "curioso", "mod": {"overflow_spell": .20}, "mark": "estrela", "tree_only": True},
+    "alento_arcano": {"tier": "raro", "build": "arcano", "label": "Alento Arcano", "text": "Converte parte do dano direto do poder no alvo principal em cura própria, nas lutas em que ele pode se ferir.",
+                      "trait": "sereno", "mod": {"spell_heal": .06}, "mark": "testa", "tree_only": True},
 }
 BUILDS = {"tanque": "Tanque", "golpe": "Golpe", "arcano": "Arcano"}  # os arquétipos: o que cada talento, escolha e efeito puxa
 for _k in ("duplo", "certeiro", "impeto"):
@@ -195,7 +213,7 @@ for _k, _t in TALENTS.items():  # os do elemento esticam o efeito do poder: arca
         _t["build"] = "arcano"
 TALENT_RANKS = 3  # um talento pode voltar na oferta e subir de nível (I, II, III)
 RANK_K = (1.0, .6, .4)  # o quanto cada nível a mais rende do efeito (o II rende 60% do I; o III, 40%)
-ROMAN = ("", "I", "II", "III")
+ROMAN = ("", "I", "II", "III", "IV", "V")
 
 # --- as escolhas únicas -----------------------------------------------------------------------------
 # A cada dez níveis, três caminhos para ele: o dono escolhe um, e os outros dois não voltam nunca mais (para esse
@@ -251,7 +269,11 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           # os de 16/11/2026: o tanque (a guarda, os espinhos, o gelo em quem bate, a vida, a regeneração, a provocação), o golpe
           # (a sangria, o crítico mais forte) e o arcano (o estouro maior, o eco), e o roubo de vida das relíquias
           "guard": 0.0, "thorns": 0.0, "chill": 0.0, "hp": 1.0, "regen": 0.0, "taunt": 0.0, "bleed": 0.0, "critdmg": 0.0, "radius": 1.0,
-          "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0}
+          "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0,
+          "far_strike": 0.0, "hunt_streak": 0.0, "bleed_cashout": 0.0, "riposte": 0.0, "spell_guard": 0.0,
+          "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0}
+TREE_COMBAT_MODS = ("far_strike", "hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
+                    "spell_mark", "overflow_spell", "spell_heal", "focused_spell")
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam; o resto soma
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 
@@ -333,6 +355,16 @@ def _phrases(vals: dict[str, float]) -> list[str]:
             "thorns": f"devolve {pc}% do dano", "chill": f"quem bate fica {pc}% mais lento", "regen": f"cura {pc}% da vida por segundo",
             "bleed": f"a ferida sangra {pc}% do golpe", "disrupt": f"{pc}% de chance de quebrar a concentração", "basic_chance": f"{pc}% de chance de enroscar",
             "taunt": "chama os inimigos para ele",
+            "far_strike": f"até {pc}% de variação no dano conforme a distância",
+            "hunt_streak": f"{pc} pontos de chance de duplo por acerto na sequência",
+            "bleed_cashout": f"antecipa {pc}% da ferida restante",
+            "riposte": f"reserva {pc}% da pancada para o revide",
+            "spell_guard": f"segura mais {pc}% do poder direto",
+            "recover_control": f"recupera {pc}% da vida perdida durante o controle",
+            "spell_mark": f"o segundo impacto bate {pc}% mais forte",
+            "overflow_spell": f"redireciona {pc}% do dano excedente",
+            "spell_heal": f"converte {pc}% do dano direto em cura",
+            "focused_spell": f"o alvo principal recebe {pc}% mais dano direto do poder",
             "every": f"o poder sai {abs(round(v))} {'golpe' if abs(round(v)) == 1 else 'golpes'} {'antes' if v < 0 else 'depois'}",
             "chain": f"o raio salta em mais {round(v)}",
         }.get(name, ""))
@@ -367,8 +399,8 @@ def offer(seed: int, element: str | None, level: int, learned: list[str], offere
     import random
     rng = random.Random(f"{seed}:talento:{level}" + (f":refazer{redo}" if redo else ""))
     open_ = lambda k: rank(list(learned), k) < TALENT_RANKS and k not in offered  # noqa: E731
-    mine = [k for k, t in TALENTS.items() if t.get("element") == element and open_(k)]
-    rest = [k for k, t in TALENTS.items() if not t.get("element") and open_(k)]
+    mine = [k for k, t in TALENTS.items() if t.get("element") == element and open_(k) and not t.get("tree_only")]
+    rest = [k for k, t in TALENTS.items() if not t.get("element") and open_(k) and not t.get("tree_only")]
     rng.shuffle(rest)
     return (mine[:1] + rest)[:3] if mine else rest[:3]
 

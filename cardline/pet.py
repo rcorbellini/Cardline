@@ -48,6 +48,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch
+from . import pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -730,7 +731,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0, "rarity_v": RARITY_V,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
-            "talents": [], "offers": []}
+            "talents": []}
 
 
 def _rescale(xp: float) -> int:
@@ -851,10 +852,8 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             for stat in STATS:
                 _gain(state, stat, extra)
             state["rarity_v"] = RARITY_V
-        if "talents" not in state:  # os talentos chegaram depois: os níveis que ele já passou viram ofertas
-            state["talents"] = []
-            state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [])}
-                               for n in range(petpower.TALENT_EVERY, (state.get("level") or 1) + 1, petpower.TALENT_EVERY)]
+        if "retired_at" in row.keys() and row["retired_at"] is None:
+            pettalents.migrate(state)
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -882,6 +881,15 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         base["style"] = _style(base)
     if stage == "veterano":
         base["form2"] = next(s for s in ranked if s != base["form"])
+    if "retired_at" in row.keys() and row["retired_at"] is None:
+        if state.get("talent_tree"):
+            base["talent_tree"] = state["talent_tree"]
+            base["talents_before_tree"] = state.get("talents_before_tree", [])
+        else:
+            pettalents.migrate(base)
+        for key in ("paths", "path_due", "respec"):
+            if key in state:
+                base[key] = state[key]
     return base
 
 
@@ -1209,17 +1217,14 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     state["xp_seen"] = state["xp"]
     level, had = level_of(state["xp"]), state.get("level") or 1
     changed = level > had
-    if level > had:  # cada nível novo dá força em tudo; a cada cinco, um talento para aprender
+    if level > had:  # cada nível novo dá força em tudo; os marcos da árvore dão pontos
         rarity = state.get("rarity", "comum")
         for stat in STATS:
             _gain(state, stat, level_gain(rarity, level) - level_gain(rarity, had))
         state["level"] = level
-        for n in range(had + 1, level + 1):
-            if n % petpower.TALENT_EVERY == 0:
-                state.setdefault("offers", []).append({"level": n, "options": petpower.offer(row["seed"], row["element"], n, state.get("talents") or [],
-                                                                                             _offered(state))})
-                _event(con, row, "level", f"{row['name']} chegou ao nível {n} e pode aprender um talento.", now)
-        _settle(con, row, state, now)
+        for n in pettalents.MILESTONES:
+            if had < n <= level:
+                _event(con, row, "level", f"{row['name']} chegou ao nível {n} e liberou um ponto de talento.", now)
         _paths_due(con, row, state, now)
     key, label, _, _ = stage_of(state["xp"])
     missing = (key != "filhote" and not state["form"]) or (key in ("adulto", "veterano") and not state["style"]) \
@@ -1243,11 +1248,6 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
 
 
 # --- morrer ---------------------------------------------------------------------------------------
-
-def _offered(state: dict) -> list[str]:
-    """Os talentos que já estão numa oferta esperando (para a próxima não repetir)."""
-    return [k for o in state.get("offers") or [] for k in o["options"]]
-
 
 def _paths_due(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """As escolhas únicas que ele alcançou (a cada dez níveis) e ainda esperam o dono. Quem já tinha passado dos
@@ -1282,60 +1282,31 @@ def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: st
                text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} só voltam se refizer os talentos.")
 
 
-def chooser(state: dict) -> str:
-    """Quem escolhe o talento: ele mesmo, quando é teimoso ou arisco e já cresceu; senão, o dono."""
-    return "ele" if will(state) > 0 and (stubborn(state) >= .5 or state.get("style") == "selvagem") else "voce"
-
-
-def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
-    """As ofertas que ele resolve sozinho: a que não tem mais o que ensinar vira força; e o teimoso (ou o arisco)
-    escolhe pelo gosto dele, e o diário conta."""
-    changed, keep = False, []
-    redo = (state.get("respec") or {}).get("count", 0)
-    for o in state.get("offers") or []:
-        options = [k for k in o["options"] if petpower.rank(state.get("talents") or [], k) < petpower.TALENT_RANKS]
-        if not options:  # já aprendeu tudo: o nível vira treino
-            for stat in STATS:
-                _gain(state, stat, 2)
-            changed = True
-            continue
-        if len(options) < 3:  # o talento que chegou ao III dá lugar a outro do mesmo sorteio: a oferta segue com três
-            extra = petpower.offer(row["seed"], row["element"], o["level"], state.get("talents") or [], options, redo)
-            options += extra[:3 - len(options)]
-        if chooser(state) == "ele":
-            key = petpower.preferred(options, personality(row["seed"], state), row["seed"])
-            state.setdefault("talents", []).append(key)
-            why = "é teimoso" if state.get("style") != "selvagem" else "é arisco"
-            text = f"{row['name']} escolheu sozinho o talento {petpower.TALENTS[key]['label']} (nível {o['level']}): ele {why}."
-            _event(con, row, "talent", text, now)
-            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=ficha")
-            changed = True
-            continue
-        keep.append(o | {"options": options})
-    if keep != (state.get("offers") or []):  # o talento que chegou ao III sai das ofertas, e isso também se grava
-        state["offers"] = keep
-        changed = True
-    return changed
-
-
-# refazer os talentos e as escolhas únicas (17/11/2026, o dono: "não pode ser simples de fazer, precisa consumir muito
-# recurso, muito mesmo"): moedas e pó de forja pelo nível, e o dobro a cada vez no mesmo bichinho. 18/11/2026, o dono
-# ("tá caro"): sem a pedra de proteção (era 1, dobrando), o pó de 3 para 2,5 por nível e as moedas de 500 para 650. No
-# nível 80, o primeiro custa 52 mil moedas e 200 de pó (era 40 mil, 240 de pó e uma pedra)
+# O primeiro refazer da árvore é livre. O próximo refaz também as escolhas únicas e tem o preço de antes.
 RESPEC = {"coins": 650, "po": 2.5}  # por nível
 
 
 def respec_cost(state: dict) -> dict:
-    """O preço de refazer agora: as moedas e o pó pelo nível, o dobro a cada refazer deste bichinho."""
+    """O preço do refazer pago, que dobra a cada vez que foi pago por este bichinho."""
     k, lvl = 2 ** (state.get("respec") or {}).get("count", 0), level_of(state["xp"])
     return {"coins": round(RESPEC["coins"] * lvl * k), "po": math.ceil(RESPEC["po"] * lvl * k)}
 
 
-def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, out: dict) -> None:
-    """Refazer os talentos e as escolhas únicas: ele esquece os dois, e cada nível já alcançado volta como escolha (os
-    talentos com um sorteio novo; as escolhas únicas, as mesmas três). Custa caro de propósito (`respec_cost`)."""
-    name, talents, paths = row["name"], state.get("talents") or [], state.get("paths") or {}
-    if not talents and not paths:
+def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, mode: str, now: float) -> str:
+    tree = state["talent_tree"]
+    points = pettalents.spent(state)
+    name = row["name"]
+    if mode == "livre":
+        if not tree["free_reset"]:
+            raise ValueError("O refazer gratuito deste bichinho já foi usado. Abra a ficha para ver o custo do próximo.")
+        if not points:
+            raise ValueError("Gaste pelo menos um ponto na árvore antes de usar o refazer gratuito.")
+        pettalents.reset(state)
+        tree["free_reset"] = False
+        return f"{name} refaz a árvore de graça. Os pontos liberados pelo nível voltaram para gastar."
+    if mode != "pago":
+        raise ValueError("Escolha o tipo de refazer na ficha.")
+    if not points and not state.get("paths"):
         raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
     cost = respec_cost(state)
     have = petgear.mats(con, row["user_id"])
@@ -1343,37 +1314,53 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, 
     short += [f"{cost['po'] - have['po']} de pó de forja"] if have["po"] < cost["po"] else []
     if short:
         raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens.")
-    petgear.take(con, row["user_id"], "po", cost["po"], "refazer")
+    if not petgear.take(con, row["user_id"], "po", cost["po"], "refazer"):
+        raise ValueError("O saldo de pó mudou. Abra a ficha e tente de novo.")
     state["coins"] -= cost["coins"]
     petgear.flow(con, row["user_id"], "moedas", -cost["coins"], "refazer")
     state["respec"] = {"count": (state.get("respec") or {}).get("count", 0) + 1}
-    state["talents"], state["paths"], state["path_due"] = [], {}, []
-    lvl = level_of(state["xp"])
-    state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [], (), state["respec"]["count"])}
-                       for n in range(petpower.TALENT_EVERY, lvl + 1, petpower.TALENT_EVERY)]
-    _settle(con, row, state, now)  # o teimoso escolhe os talentos de novo sozinho
+    pettalents.reset(state)
+    state["paths"], state["path_due"] = {}, []
     _paths_due(con, row, state, now)
-    out.update(pose="happy", fx={"kind": "talento"},
-               text=f"{name} esqueceu {len(talents)} talento{'s' if len(talents) != 1 else ''} e {len(paths)} escolha{'s' if len(paths) != 1 else ''} "
-                    f"única{'s' if len(paths) != 1 else ''}, por {cost['coins']} moedas e {cost['po']} de pó. "
-                    "Cada nível alcançado volta como escolha.")
+    return f"{name} refez a árvore e as escolhas únicas por {cost['coins']} moedas e {cost['po']} de pó."
 
 
-def _learn_talent(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
-    """O dono ensina o talento escolhido na oferta mais antiga."""
-    offers = state.get("offers") or []
-    if not offers:
-        raise ValueError(f"{row['name']} não tem talento para aprender agora: o próximo vem a cada cinco níveis.")
-    if key not in offers[0]["options"]:
-        raise ValueError("Esse talento não está entre os que ele pode aprender agora.")
-    if petpower.rank(state.get("talents") or [], key) >= petpower.TALENT_RANKS:
-        raise ValueError(f"{petpower.TALENTS[key]['label']} já está no nível III, o máximo. Escolha outro.")
-    state.setdefault("talents", []).append(key)
-    state["offers"] = offers[1:]
-    t, n = petpower.TALENTS[key], petpower.rank(state["talents"], key)
-    out.update(pose="happy", fx={"kind": "talento", "arg": key},
-               text=f"{row['name']} aprendeu {t['label']}{f' {petpower.ROMAN[n]}' if n > 1 else ''}: {t['text'][0].lower()}{t['text'][1:]}"
-                    + (" O efeito soma, um pouco menor." if n > 1 else ""))
+def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str | None, now: float) -> dict:
+    """O ponto, o refazer e o diário entram juntos. Dois pedidos não gastam o mesmo saldo."""
+    with con:
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")
+        row, state = _mine(con, user_id, now)
+        level = level_of(state["xp"])
+        name = row["name"]
+        out = {"pose": "happy", "brain": None, "fx": {"kind": "talento"}}
+        if action == "talento":
+            key, rank, variant = pettalents.buy_talent(state, level, row["element"], arg)
+            label = petpower.TALENTS[key]["label"]
+            suffix = f" · {variant}" if variant else ""
+            out["text"] = f"{name} aprendeu {label} {pettalents.ROMAN[rank]}{suffix}."
+            out["fx"]["arg"] = key
+        elif action == "atributo_talento":
+            label, attr, opens = pettalents.buy_gate(state, level, arg)
+            out["text"] = f"{name} ganha {attr} em combate no caminho de {label}. Graus liberados: {opens}."
+        elif action == "caminho":
+            _paths_due(con, row, state, now)
+            _choose_path(con, row, state, arg, out)
+        elif action == "lembranca":
+            memory = state.get("memory") or {}
+            if arg not in (memory.get("options") or []) or arg not in petpower.TALENTS or petpower.TALENTS[arg].get("element", row["element"]) != row["element"]:
+                raise ValueError("Essa lembrança não está entre as disponíveis para a natureza do seu bichinho.")
+            if pettalents.spent(state) >= max(1, pettalents.earned(level)) or state["talents"].count(arg) >= 2:
+                raise ValueError("Para aplicar a lembrança, deixe um ponto livre e escolha um talento abaixo do grau II.")
+            pettalents.inherit(state, (arg,), row["element"])
+            state["memory"] = None
+            out["text"] = f"{name} lembrou de {petpower.TALENTS[arg]['label']}, de {memory['from']}. O grau usa um ponto do nível."
+        else:
+            mode = arg or "livre"
+            out["text"] = _respec(con, row, state, mode, now)
+        _event(con, row, "talent", out["text"], now)
+        _save(con, row, state, now)
+    return out
 
 
 def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | None]:
@@ -2214,7 +2201,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     info = MON_RARITIES[rarity]
     stats = {k: round(v * info["boost"]) for k, v in sp["stats"].items()}
     state = _fresh(stats, now, sp["seed"], sp["aff"], petart.body_of(sp["seed"], sp["element"]))
-    state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()),
+    state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()), talent_tree=pettalents.new_tree(),
                  origin=origin_hues(con, [c["id"] for c in sp["cards"]]), origin_v=ORIGIN_V)
     state["span"] += info["days"] * DAY
     state["home"] = petranch.placed(con, user_id)  # o que está posto no rancho vale para ele quando estiver em casa
@@ -2776,7 +2763,7 @@ def _why(fighters: list[dict], winners: list[int]) -> dict | None:
     if (0 in winners) == (1 in winners):
         return None
     w, l = (fighters[0], fighters[1]) if 0 in winners else (fighters[1], fighters[0])
-    lean = lambda f: petpower.lean((f["state"].get("talents") or []) + list((f["state"].get("paths") or {}).values()))  # noqa: E731
+    lean = lambda f: pettalents.lean(f["state"])  # noqa: E731
     gear = lambda f: sum(petgear.bonus(f["item"], f["state"]["stats"]).values()) if f["item"] else 0  # noqa: E731
     trained = lambda f: sum(f["state"]["stats"].values())  # noqa: E731
     lw, ll = lean(w), lean(l)
@@ -2903,38 +2890,24 @@ def _element_info(element: str) -> dict:
             "weak": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) < 0]}
 
 
-def _talents_view(state: dict, now: float) -> dict:
-    """Os talentos para a página: os aprendidos com o nível (I, II, III) e a raridade, a oferta da vez (com o nível que
-    cada um vai ter) e as escolhas únicas: as feitas (com as que ficaram para trás) e a que espera."""
-    talents, lvl = state.get("talents") or [], level_of(state["xp"])
-    one = lambda k, n: {"key": k, "rank": n, "roman": petpower.ROMAN[n], "tier": petpower.TALENTS[k].get("tier", "comum"),  # noqa: E731
-                        "build": petpower.TALENTS[k].get("build"), **{f: petpower.TALENTS[k][f] for f in ("label", "text")},
-                        "effect": petpower.rank_effect(k, n)}  # o que o nível dele rende, da mesma conta da luta
+def _talents_view(state: dict, nature: str) -> dict:
+    """Os pontos e as escolhas únicas da Ficha."""
+    lvl = level_of(state["xp"])
     chosen = state.get("paths") or {}
     due = state.get("path_due") or []
     paths = [{"level": n, "label": m["label"], "key": chosen[str(n)], "build": petpower.PATH_OF[chosen[str(n)]][1].get("build"),
               **{f: petpower.PATH_OF[chosen[str(n)]][1][f] for f in ("label", "text")},
               "title": m["label"], "lost": [{"key": k, "label": o["label"]} for k, o in m["options"].items() if k != chosen[str(n)]]}
-             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in petpower.PATH_OF]  # a de antes (Sentinela) também
-    builds = dict.fromkeys(petpower.BUILDS, 0)  # para onde ele puxa: cada talento conta pelo nível dele, cada escolha única vale dois
-    for key in talents:
-        builds[petpower.TALENTS.get(key, {}).get("build")] = builds.get(petpower.TALENTS.get(key, {}).get("build"), 0) + 1
-    for key in chosen.values():
-        b = petpower.PATH_OF.get(key, (0, {}))[1].get("build")
-        builds[b] = builds.get(b, 0) + 2
-    return {"builds": [{"key": k, "label": petpower.BUILDS[k], "n": builds[k]} for k in petpower.BUILDS],
-            "learned": [one(k, petpower.rank(talents, k)) for k in dict.fromkeys(talents) if k in petpower.TALENTS],
-            "offer": ({"level": state["offers"][0]["level"],
-                       "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"]
-                                   if k in petpower.TALENTS and petpower.rank(talents, k) < petpower.TALENT_RANKS],
-                       "more": len(state["offers"]) - 1} if state.get("offers") else None),
-            "every": petpower.TALENT_EVERY, "chooser": chooser(state), "respec": respec_cost(state),
-            "next": (lvl // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY,
-            "paths": paths,
+             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in petpower.PATH_OF]
+    tree = pettalents.view(state, lvl, nature)
+    return {"tree": tree,
+            "builds": [{"key": b["key"], "label": b["label"], "n": b["spent"]} for b in tree["branches"]],
+            "learned": [t for b in tree["branches"] for t in b["talents"] if t["rank"]],
+            "respec": respec_cost(state), "paths": paths,
             "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
                             "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
                            if due else None),
-            "path_next": next((n for n in sorted(petpower.PATHS) if n > lvl), None)}
+            "path_next": next((n for n in petpower.PATHS if n > lvl), None)}
 
 
 ROAD = 6  # quantos marcos o caminho mostra
@@ -2953,8 +2926,8 @@ def _road(state: dict) -> list[dict]:
             items.append({"kind": "unica", "label": f"Escolha única: {petpower.PATHS[n]['label'].lower()}",
                           "text": " · ".join(o["label"] for o in petpower.PATHS[n]["options"].values()),
                           "icon": next(iter(petpower.PATHS[n]["options"]))})
-        if n % petpower.TALENT_EVERY == 0:
-            items.append({"kind": "talento", "label": "Um talento novo", "text": "Três para escolher; o que ele já tem pode subir de nível."})
+        if n in pettalents.MILESTONES:
+            items.append({"kind": "talento", "label": "Um ponto de talento", "text": "Gaste na árvore ou guarde para depois."})
         for key, place in PLACES.items():
             if place.get("min") == n:
                 items.append({"kind": "lugar", "label": f"Abre {_to(key)}", "text": place.get("teaser", place["text"])})
@@ -2999,9 +2972,8 @@ def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:
     first, second = lead(row, state)
     if not second or second == first or first == "neutro":
         return None
-    talents = (state.get("talents") or []) + list((state.get("paths") or {}).values())
     return {"element": ELEMENTS[second]["label"], "power": petpower.power(second)["label"], "share": round(petpower.SPICE * 100),
-            "arena": round(petarena.SPICE_EL.get(second, petarena.SPICE) * 100), "on": petpower.lean(talents) == "arcano"}
+            "arena": round(petarena.SPICE_EL.get(second, petarena.SPICE) * 100), "on": pettalents.lean(state) == "arcano"}
 
 
 def _talent(value: float) -> str:
@@ -3031,7 +3003,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             raw = json.loads(row["state"])
-            fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
+            fresh = raw.get("v") != 2 or "body" not in raw or "talent_tree" not in raw
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
@@ -3050,7 +3022,6 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["decor_gift"], moved = True, True
                 state["capsules"] = state.get("capsules", 0) + 1
             moved |= _trip_back(con, row, state, now)  # a volta da expedição, se já deu a hora
-            moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
             moved |= _paths_due(con, row, state, now)  # as escolhas únicas que ele já alcançou
             moved |= _awaken(con, row, state, now)  # a forma rara, se o elemento de agora completa a combinação
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
@@ -3116,7 +3087,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
                       if state.get("rare_form") in RARE_FORMS else None),
-        "talents": _talents_view(state, now),
+        "talents": _talents_view(state, row["element"]),
         "build": petarena.build(row, state, petgear.worn(con, row["id"]), now, TRAIN_PLACE) if mine else None,
         "power": {**{k: v for k, v in petpower.power(first).items() if k != "fx"}, "partners": petpower.partners(first),
                   "spice": _spice_view(row, state),
@@ -3178,9 +3149,10 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["loadouts_max"] = LOADOUTS
         pet["goals"] = petgoals.view(row, state, now, petgoals.can_travel(con, owner_id))  # os objetivos de hoje, da semana e da vida
         memory = state.get("memory") or {}
-        pet["memory"] = ({"from": memory["from"], "options": [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
-                                                               for k in memory.get("options") or [] if k in petpower.TALENTS]}
-                         if memory.get("options") else None)  # a lembrança: um talento do último que se foi, para escolher
+        memory_options = [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
+                          for k in memory.get("options") or [] if k in petpower.TALENTS
+                          and petpower.TALENTS[k].get("element", row["element"]) == row["element"]]
+        pet["memory"] = {"from": memory["from"], "options": memory_options} if memory_options else None
         pet["farewell"] = farewell_view(con, owner_id, state)  # a prévia da despedida: o que ele deixa se for agora
         pet["resources"] = resources(con, owner_id, state)
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
@@ -3841,6 +3813,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na feira (lá, com ele). Devolve o que aconteceu: a frase e a pose."""
     now = _ts(now)
+    if action in ("caminho", "talento", "atributo_talento", "refazer", "lembranca"):
+        return _talent_action(con, user_id, action, arg, now)
     row, state = _mine(con, user_id, now)
     name = row["name"]
     before = stage_of(state["xp"])[0]
@@ -3899,7 +3873,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("morador", "talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "refazer", "salvar_equipamento",
+    if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
@@ -3908,27 +3882,9 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(petcall.take_back(con, row, state, now))
             _save(con, row, state, now)
         return out
-    if action == "caminho":  # a escolha única (dormindo também)
-        _choose_path(con, row, state, arg, out)
-        _event(con, row, "talent", out["text"], now)
-        with con:
-            _save(con, row, state, now)
-        return out
     if action == "avesso":  # beber o Elixir do avesso: o par de elementos se inverte (dormindo também)
         with con:
             _avesso(con, row, state, now, out)
-            _save(con, row, state, now)
-        return out
-    if action == "refazer":  # refazer os talentos (dormindo também)
-        _respec(con, row, state, now, out)
-        _event(con, row, "talent", out["text"], now)
-        with con:
-            _save(con, row, state, now)
-        return out
-    if action == "talento":  # ensinar o talento da oferta (dormindo também)
-        _learn_talent(row, state, arg, out)
-        _event(con, row, "talent", out["text"], now)
-        with con:
             _save(con, row, state, now)
         return out
     if action == "estilo":  # o visual: comprar (só na feira), usar ou tirar (dormindo também)
@@ -4038,14 +3994,6 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         label, got = petshop.sell(con, row, state, arg or "")
         petmetrics.count(con, row["user_id"], "feira", f"venda:{arg}", 1, got)
         out.update(text=f"Vendido para a quitanda: 1 {label.lower()}, por {got} moedas.")
-    elif action == "lembranca":  # a lembrança (19/11/2026): um talento do último que se foi, para nascer sabendo
-        memory = state.get("memory") or {}
-        if arg not in (memory.get("options") or []):
-            raise ValueError("Essa lembrança não está entre as que ficaram.")
-        state["talents"] = [*(state.get("talents") or []), arg]
-        state["memory"] = None
-        _event(con, row, "talent", f"{name} lembrou de {petpower.TALENTS[arg]['label']}, de {memory['from']}.", now)
-        out.update(pose="happy", text=f"{name} nasceu lembrando de {petpower.TALENTS[arg]['label']}, o talento de {memory['from']}.")
     elif action == "acordar":
         if not asleep(state, now):
             raise ValueError(f"{name} já está acordado.")
@@ -4533,9 +4481,9 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0)} for s in STATS],
         "gear": [petgear.describe(i, row["element"]) for i in item],
-        "talents": [{"key": k, "rank": petpower.rank(state.get("talents") or [], k), "tier": petpower.TALENTS[k].get("tier", "comum"),
+        "talents": [{"key": k, "rank": min((state.get("talents") or []).count(k), 5), "tier": petpower.TALENTS[k].get("tier", "comum"),
                      **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
-        "paths": _talents_view(state, now)["paths"],
+        "paths": _talents_view(state, row["element"])["paths"],
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
         "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),

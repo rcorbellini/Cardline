@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 69
+SCHEMA_VERSION = 70
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -462,7 +462,7 @@ CREATE TABLE IF NOT EXISTS pets (  -- o bichinho de cada conta (pet.py): um ativ
     seed       INTEGER NOT NULL,  -- decide a aparência (petart.py) e o temperamento e as sinapses da rede (petbrain.py)
     born_at    TEXT NOT NULL,
     retired_at TEXT,              -- aposentado ou morto (a causa fica em `state.dead`): foi para o salão
-    state      TEXT NOT NULL,     -- JSON: as barras, a saúde, as forças, a comida, as moedas, o que a rede aprendeu (pet.py, `_fresh`)
+    state      TEXT NOT NULL,     -- JSON: as barras, o treino, a árvore de talentos e a rede (pet.py, `_fresh`)
     updated_at TEXT NOT NULL,
     place      TEXT NOT NULL DEFAULT 'rancho', -- onde ele está (pet.PLACES): fora do rancho, os outros o veem lá
     stash      TEXT               -- na reserva desde (o tempo dele não passa); vazio: o ativo ou um do salão
@@ -773,6 +773,16 @@ def _push(con: sqlite3.Connection) -> None:
     con.execute("UPDATE notifications SET pushed_at = created_at WHERE pushed_at IS NULL")
 
 
+def _pet_talent_tree(con: sqlite3.Connection) -> None:
+    """Os ativos e a reserva começam a árvore com os pontos do nível e um refazer livre."""
+    from . import pettalents
+
+    for row in con.execute("SELECT id, state FROM pets WHERE retired_at IS NULL AND json_extract(state, '$.talent_tree') IS NULL").fetchall():
+        state = json.loads(row["state"])
+        pettalents.migrate(state)
+        con.execute("UPDATE pets SET state = ? WHERE id = ? AND json_extract(state, '$.talent_tree') IS NULL", (json.dumps(state), row["id"]))
+
+
 MIGRATIONS = {
     3: lambda con: _add_column(con, "runs", "kind", "TEXT NOT NULL DEFAULT 'abertura'"),
     4: _set_icon_columns,
@@ -848,6 +858,7 @@ MIGRATIONS = {
     66: lambda con: None,  # versão reservada para as métricas do bichinho
     68: lambda con: None,  # as métricas do bichinho (pet_stats, pet_fights nascem pelo SCHEMA)
     69: lambda con: _add_column(con, "pet_defense", "milestones", "TEXT NOT NULL DEFAULT '[]'"),
+    70: _pet_talent_tree,
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

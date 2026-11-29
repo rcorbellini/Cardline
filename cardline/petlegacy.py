@@ -23,7 +23,7 @@ import random
 import sqlite3
 import zlib
 
-from . import pet, petart, petgear, petgoals, petpower, petranch
+from . import pet, petart, petgear, petgoals, petpower, petranch, pettalents
 
 CRYSTAL = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 16}  # pela raridade, vezes 1 + nível / 50
 RELEASE = {"raro": 1, "epico": 2, "lendario": 4}  # quem sai da reserva no nível 1: só do raro para cima
@@ -126,7 +126,7 @@ def memory_of(con: sqlite3.Connection, user_id: int) -> dict | None:
     if gone is None:
         return None
     seen: list[str] = []
-    for k in reversed(gone[1].get("talents") or []):  # os mais recentes primeiro
+    for k in reversed(gone[1].get("talents") or gone[1].get("talents_before_tree") or []):  # os mais recentes primeiro
         if k in petpower.TALENTS and k not in seen:
             seen.append(k)
     return {"from": gone[0]["name"], "options": seen[:MEMORY]} if seen else None
@@ -165,11 +165,11 @@ def fuse_cost(a: dict, b: dict) -> int:
 
 
 def _top_talent(state: dict) -> tuple[str, int] | None:
-    talents = [t for t in state.get("talents") or [] if t in petpower.TALENTS]
+    talents = [t for t in (state.get("talents") or state.get("talents_before_tree") or []) if t in petpower.TALENTS]
     if not talents:
         return None
-    key = max(dict.fromkeys(talents), key=lambda k: (petpower.rank(talents, k), -talents.index(k)))
-    return key, petpower.rank(talents, key)
+    key = max(dict.fromkeys(talents), key=lambda k: (talents.count(k), -talents.index(k)))
+    return key, min(talents.count(key), 5 if state.get("talent_tree") and state.get("talents") else 3)
 
 
 def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str, now: float | None = None) -> dict:
@@ -214,8 +214,9 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
                  quirks=pet.roll_quirks(rng), origin=pet.origin_hues(con, []), origin_v=pet.ORIGIN_V, parents=[ra["id"], rb["id"]])
     state["span"] += info["days"] * pet.DAY
     state["home"] = petranch.placed(con, user_id)
-    talents = [t for t in (_top_talent(sa), _top_talent(sb)) if t]
-    state["talents"] = [key for key, n in talents for _ in range(n)]
+    talents = [t[0] for t in (_top_talent(sa), _top_talent(sb)) if t]
+    state["talent_tree"] = pettalents.new_tree()
+    pettalents.inherit(state, talents, element)
     birth(con, user_id, state)
     with con:
         # Usa primeiro o maior saldo, preservando os saldos menores para as relíquias.
@@ -241,11 +242,11 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
             st["fused_into"] = row["id"]
             con.execute("UPDATE pets SET state = ?, stash = NULL, retired_at = COALESCE(retired_at, ?) WHERE id = ?",
                         (json.dumps(st), pet._iso(now), parent["id"]))
-        learned = " e ".join(f"{petpower.TALENTS[k]['label']}{f' {petpower.ROMAN[n]}' if n > 1 else ''}" for k, n in talents)
+        learned = " e ".join(petpower.TALENTS[k]["label"] for k in state["talents"])
         pet._event(con, row, "born", f"{name} nasceu da fusão de {ra['name']} e {rb['name']}: {info['label'].lower()} ({'★' * info['stars']}), +{plus}"
                    + (", e a raridade subiu!" if up else ".") + (f" Herdou {learned}." if learned else "") + (" Foi para a reserva." if living else ""), now)
     return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "plus": plus, "up": up,
-            "reserve": bool(living), "cost": cost, "talents": [petpower.TALENTS[k]["label"] for k, _ in talents],
+            "reserve": bool(living), "cost": cost, "talents": [petpower.TALENTS[k]["label"] for k in state["talents"]],
             "sprite": petart.sprite(seed, element, "filhote", poses=("idle", "happy"), body=state["body"], shiny=state["shiny"], rarity=rarity,
                                     quirks=state["quirks"], origin=state["origin"])}
 

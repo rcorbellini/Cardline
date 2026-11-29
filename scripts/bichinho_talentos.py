@@ -14,6 +14,7 @@ simula a oferta de verdade com quem escolhe sempre o melhor para a build dele e 
     uv run python scripts/bichinho_talentos.py                 # a convergência, de 30 em 30 níveis
     uv run python scripts/bichinho_talentos.py --arena --lutas 40
     uv run python scripts/bichinho_talentos.py --regra aprofundar --arena  # a regra candidata: a build passa do III
+    uv run python scripts/bichinho_talentos.py --regra arvore --arena --niveis 60,120,240 --equipamento 1920
 
 O modelo: as sementes variam (a média de 40), o elemento é a maré (o talento do elemento conta como arcano, como no jogo),
 a pessoa escolhe pela ordem da build dela, e nada de refazer. Os itens, o treino e a personalidade ficam de fora.
@@ -31,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import petpower  # noqa: E402
+from cardline import petpower, pettalents  # noqa: E402
 
 USES = {  # o que cada arquétipo usa: um talento à força que baixa um destes é a armadilha
     "golpe": ("dmg", "rate", "crit", "critdmg", "double", "bleed", "reach"),
@@ -73,8 +74,8 @@ def offer_deep(seed: int, element: str, level: int, learned: list[str], build: s
     cap = lambda k: 99 if petpower.TALENTS[k].get("build") == lean and not petpower.TALENTS[k].get("element") else petpower.TALENT_RANKS  # noqa: E731
     open_ = lambda k: learned.count(k) < cap(k)  # noqa: E731
     mine = [k for k, t in petpower.TALENTS.items() if t.get("element") == element and open_(k)]
-    own = [k for k, t in petpower.TALENTS.items() if not t.get("element") and lean and t.get("build") == lean and open_(k)]
-    rest = [k for k, t in petpower.TALENTS.items() if not t.get("element") and k not in own and open_(k)]
+    own = [k for k, t in petpower.TALENTS.items() if not t.get("element") and not t.get("tree_only") and lean and t.get("build") == lean and open_(k)]
+    rest = [k for k, t in petpower.TALENTS.items() if not t.get("element") and not t.get("tree_only") and k not in own and open_(k)]
     rng.shuffle(own)
     rng.shuffle(rest)
     pool = own[:2] + rest
@@ -171,28 +172,64 @@ def _deep_init() -> None:
     petpower.TALENT_RANKS = 39
 
 
-def arena(lutas: int, procs: int) -> None:
+TREE_KITS = {
+    "golpe": ("firme", "impacto", "sangria", "letal", "certeiro"),
+    "tanque": ("espinhos", "guarda", "casca", "vigor", "aparo"),
+    "arcano": ("vastidao", "concentrado", "brilho", "canalizar", "selo_arcano"),
+}
+
+
+def tree_kit(level: int, build: str, nature: str, hybrid: bool = False) -> dict:
+    """Monta a ficha pelas compras do jogo, incluindo os portões. A híbrida reserva quatro pontos para outra trilha."""
+    core, choice, second, third, fourth = TREE_KITS[build]
+    attr, _ = pettalents.ATTRIBUTES[build][0]
+    order = [("talent", f"{core}:1"), ("talent", f"{second}:1"), ("talent", f"{core}:2"), ("gate", f"{build}:1:{attr}"),
+             ("talent", f"{core}:3:{choice}"), ("talent", f"{second}:2"), ("talent", f"{third}:1"), ("talent", f"{fourth}:1"),
+             ("gate", f"{build}:2:{attr}"), ("talent", f"{core}:4"), ("talent", f"{core}:5"), ("talent", f"{second}:3"),
+             ("talent", f"{second}:4"), ("talent", f"{third}:2"), ("talent", f"{second}:5"), ("talent", f"{third}:3"),
+             ("talent", f"{third}:4"), ("talent", f"{third}:5")]
+    if hybrid:
+        other = "golpe" if build == "tanque" else "tanque"
+        other_attr, _ = pettalents.ATTRIBUTES[other][0]
+        other_key = TREE_KITS[other][2]
+        order[8:8] = [("talent", f"{other_key}:1"), ("talent", f"{other_key}:2"), ("gate", f"{other}:1:{other_attr}"),
+                      ("talent", f"{other_key}:3")]
+    state = {"talents": [], "talent_tree": pettalents.new_tree()}
+    for action, arg in order[:pettalents.earned(level)]:
+        if action == "gate":
+            pettalents.buy_gate(state, level, arg)
+        else:
+            pettalents.buy_talent(state, level, nature, arg)
+    return state
+
+
+def arena(lutas: int, procs: int, levels: tuple[int, ...], gear: tuple | None) -> None:
     import arena_balance as ab  # noqa: PLC0415
     builds = list(petpower.BUILDS)
     rule = RULE["name"]
     kits = {}
     for name in ("hoje", rule):
         RULE["name"] = name
-        kits[name] = {L: {b: {"talents": tuple(grow(7, b, L)[0]), "paths": tuple(paths_of(b))} for b in builds} for L in (60, 120, 240)}
+        kits[name] = {L: {b: (tree_kit(L, b, "mare") if name == "arvore" else {"talents": tuple(grow(7, b, L)[0])})
+                            | {"paths": tuple(paths_of(b))} for b in builds} for L in levels}
     RULE["name"] = rule
     init = _deep_init if rule == "aprofundar" else None
     with ProcessPoolExecutor(procs, initializer=init) as pool:
-        for L in (60, 120, 240):
+        for L in levels:
             kit = kits[rule][L]
-            print(f"== {rule}: o triângulo no nível {L} (os talentos da oferta, as escolhas únicas da build, sem itens)")
+            print(f"== {rule}: o triângulo no nível {L} ({'épicos ' + str(gear[0]) if gear else 'sem itens'})")
             for i, a in enumerate(builds):
                 for b in builds[i + 1:]:
-                    r = ab.battery(pool, [dict(level=L, **kit[a]), dict(level=L, **kit[b])], lutas)
+                    r = ab.battery(pool, [dict(level=L, gear=gear, **kit[a]), dict(level=L, gear=gear, **kit[b])], lutas)
                     print(f"   {a} contra {b}: {a} vence {r['win']:.0%}")
             if rule != "hoje":
                 for b in builds:  # o mesmo arquétipo, a regra nova contra a de hoje: o quanto a força cresce
-                    r = ab.battery(pool, [dict(level=L, **kit[b]), dict(level=L, **kits["hoje"][L][b])], lutas)
+                    r = ab.battery(pool, [dict(level=L, gear=gear, **kit[b]), dict(level=L, gear=gear, **kits["hoje"][L][b])], lutas)
                     print(f"   {b} ({rule}) contra {b} (hoje): vence {r['win']:.0%}")
+                    if rule == "arvore":
+                        other = tree_kit(L, b, "mare", hybrid=True) | {"paths": kit[b]["paths"]}
+                        r = ab.battery(pool, [dict(level=L, gear=gear, **kit[b]), dict(level=L, gear=gear, **other)], lutas)
+                        print(f"   {b} puro contra híbrido: vence {r['win']:.0%}")
 
 
 def main() -> None:
@@ -202,13 +239,19 @@ def main() -> None:
     ap.add_argument("--arena", action="store_true")
     ap.add_argument("--lutas", type=int, default=40)
     ap.add_argument("--procs", type=int, default=8)
-    ap.add_argument("--regra", default="hoje", choices=("hoje", "aprofundar"))
+    ap.add_argument("--regra", default="hoje", choices=("hoje", "aprofundar", "arvore"))
+    ap.add_argument("--equipamento", type=int, help="nível dos seis itens épicos de cada ficha")
     a = ap.parse_args()
     RULE["name"] = a.regra
-    convergence([int(x) for x in a.niveis.split(",")], a.sementes)
+    levels = tuple(int(x) for x in a.niveis.split(","))
+    if a.regra == "arvore":
+        for level in levels:
+            print(f"Nível {level}: {pettalents.earned(level)} ponto(s) entre talentos e atributos.")
+    else:
+        convergence(levels, a.sementes)
     if a.arena:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        arena(a.lutas, a.procs)
+        arena(a.lutas, a.procs, levels if a.regra == "arvore" else (60, 120, 240), (a.equipamento, "epico") if a.equipamento else None)
 
 
 if __name__ == "__main__":

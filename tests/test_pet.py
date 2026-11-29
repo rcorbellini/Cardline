@@ -381,7 +381,7 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     after = petgear.effect(petgear.own(con, boss.id, item_id))
     assert after != before and petgear.EFFECTS[after]["rarity"] == "epico" and "trocou" in out["text"]  # o épico sorteia outro efeito de épico
     assert petgear.mats(con, boss.id)["cristal"] == crystals - petlegacy.EFFECT_COST
-    # a fusão: o avô e o neto (os dois no salão) viram um ovo; o filho herda o talento mais forte de cada um e o "+"
+    # O ovo recebe um grau adiantado de cada pai que tinha talento, além do + da fusão.
     pet.retire(con, boss.id, now=T0 + 6)
     have = petgear.mats(con, boss.id)["cristal"]
     with pytest.raises(LookupError):
@@ -395,7 +395,8 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     assert res["cost"] == 7 * (4 + 1) and mats["cristal"] == have and res["plus"] == 1
     assert mats["frag:reigosma"] == 0 and mats["frag:rainha"] == 5
     child = state_of(con, res["pet"])
-    assert child["talents"].count("firme") == 2 and child["plus"] == 1 and child["rarity"] in ("epico", "lendario")
+    assert child["talents"] == child["talent_tree"]["heritage"] == ["firme"]
+    assert child["plus"] == 1 and child["rarity"] in ("epico", "lendario")
     info = pet.MON_RARITIES[child["rarity"]]
     parents = [state_of(con, old), state_of(con, heir)]
     assert all(child["stats"][k] >= round(petlegacy.FUSE_BASE * info["boost"] + petlegacy.FUSE_STATS * sum(p["stats"][k] for p in parents)) for k in pet.STATS)
@@ -1077,33 +1078,31 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
 
 
-def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, people):
-    from cardline import petpower
+def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):
+    from cardline import pettalents
     con, boss, friend, _ = people
     pet_id = pet.hatch(con, boss.id, None, "Aluno", now=T0)
     with con:
         con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (pet_id,))
-    # no nível 5 vem a oferta: o talento do elemento e dois dos outros; o dono escolhe e ensina
     patch_state(con, pet_id, **WELL, xp=pet.xp_for(5) - 1, level=4, aff={"raio": 20.0})
     pet.act(con, boss.id, "brincar", "bola", now=T0 + 1)
-    offer = state_of(con, pet_id)["offers"][0]
-    assert offer["level"] == 5 and len(offer["options"]) == 3 and offer["options"][0] == "corrente_longa"
-    assert "pode aprender um talento" in diary(con, pet_id, "level")[-1]
-    with pytest.raises(ValueError, match="não está entre"):
-        pet.act(con, boss.id, "talento", "fogo_vivo", now=T0 + 2)
-    pick = offer["options"][1]
-    out = pet.act(con, boss.id, "talento", pick, now=T0 + 3)
+    assert "liberou um ponto de talento" in diary(con, pet_id, "level")[-1]
+    with pytest.raises(ValueError, match="disponível"):
+        pet.act(con, boss.id, "talento", "fogo_vivo:1", now=T0 + 2)
+    pick = "aguia"
+    out = pet.act(con, boss.id, "talento", "aguia:1", now=T0 + 3)
     state = state_of(con, pet_id)
-    assert state["talents"] == [pick] and state["offers"] == [] and out["fx"]["kind"] == "talento"
-    with pytest.raises(ValueError, match="não tem talento"):
-        pet.act(con, boss.id, "talento", pick, now=T0 + 4)
-    # o talento muda a defesa e deixa a marca no corpo
+    assert state["talents"] == [pick] and out["fx"]["kind"] == "talento"
+    with pytest.raises(ValueError, match="mais um ponto"):
+        pet.act(con, boss.id, "talento", "duplo:1", now=T0 + 4)
     plain = petdefense.fighter(row_of(con, pet_id), state | {"talents": []}, None, T0, True, "praca")
     sharp = petdefense.fighter(row_of(con, pet_id), state | {"talents": ["aguia", "impeto", "duplo"]}, None, T0, True, "praca")
-    assert sharp["reach"] == pytest.approx(plain["reach"] * 1.3, abs=.02) and sharp["rate"] > plain["rate"] and sharp["double"] == .2
+    assert sharp["reach"] == pytest.approx(plain["reach"] * 1.3 ** .7, abs=.02)
+    assert sharp["rate"] > plain["rate"] and sharp["double"] == pytest.approx(.14)
     assert petdefense.signature([plain]) != petdefense.signature([sharp])
-    view = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]
-    assert [t["key"] for t in view["talents"]["learned"]] == [pick] and view["talents"]["next"] == 10
+    view = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["talents"]
+    assert [t["key"] for t in view["learned"]] == [pick] and view["tree"]["next"] == 10
+    assert {t["key"] for b in view["tree"]["branches"] for t in b["talents"] if t["key"] in ("corrente_longa", "fogo_vivo")} == {"corrente_longa"}
     bare = petart.sprite(5, "raio", "adulto", poses=("idle",))["frames"]["idle"][0]
     assert petart.sprite(5, "raio", "adulto", poses=("idle",), talents=["alvo"])["frames"]["idle"][0] != bare
     # o Golpe duplo aparece como dois golpes no mesmo instante
@@ -1127,22 +1126,11 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     assert {(p[5], p[6]) for p in log(dict(mage, every=2))} == {("raio", petpower.SPICE)} and {p[5] for p in log(dict(brute, every=2))} == {None}  # o desenho sabe
     shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["power"]
     assert shown["label"] == "Labareda" and (shown["spice"] is None or (shown["spice"]["share"], shown["spice"]["arena"]) == (50, 25))
-    # o teimoso crescido escolhe sozinho, pelo gosto dele, e o dono fica sabendo
+    # O teimoso deixa o ponto para o dono, e as escolhas únicas continuam como marcos.
     patch_state(con, pet_id, xp=pet.xp_for(10) - 1, level=9, respect=0.0, style="mimado", energy=100.0, sleep_until=0.0)
-    assert pet.chooser(state_of(con, pet_id) | {"xp": pet.xp_for(10)}) == "ele"
     pet.act(con, boss.id, "brincar", "cabo", now=T0 + 6)
     state = state_of(con, pet_id)
-    assert len(state["talents"]) == 2 and state["offers"] == [] and any("escolheu sozinho" in x for x in diary(con, pet_id, "talent"))
-    assert state["path_due"] == [10]  # a escolha única do nível 10 espera o dono, mesmo com o teimoso
-    assert "escolheu sozinho" in notes(con, boss.id)[-1]
-    # quem já existia ganha as ofertas dos níveis que já passou
-    old = pet.hatch(con, friend.id, None, "Antigo", now=T0)
-    raw = state_of(con, old) | {"xp": pet.xp_for(12), "level": 12}
-    raw.pop("talents"), raw.pop("offers")
-    with con:
-        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(raw), old))
-    assert [o["level"] for o in pet._stored(row_of(con, old), T0)["offers"]] == [5, 10]
-    assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS) * 3) == []
+    assert state["talents"] == [pick] and pettalents.available(state, 10) == 1 and state["path_due"] == [10]
 
 
 def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_only_comes_back_by_respec(settings, people):
@@ -3657,56 +3645,119 @@ def test_each_place_is_the_source_of_one_kind_of_gear():
     assert set(petgear.pulled_by("botas")) == {pet.PLACES["pico"]["label"], pet.PLACES["cidadela"]["label"]}
 
 
-def test_respec_redoes_talents_and_unique_choices_and_costs_a_lot_doubling(settings, people):
-    """Refazer (17/11/2026, o dono: "precisa consumir muito recurso, muito mesmo"): os talentos e as escolhas únicas voltam
-    como escolha, por moedas e pó pelo nível, e o dobro a cada vez no mesmo bichinho. Desde 18/11/2026 ("tá caro"),
-    sem a pedra de proteção."""
-    con, boss, friend, third = people
+def test_the_free_reset_is_separate_from_the_paid_reset(settings, people):
+    from cardline import pettalents
+    con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=100_000, talents=[], paths={}, offers=[])
-    with pytest.raises(ValueError, match="não aprendeu"):  # sem talento, não há o que refazer
-        pet.act(con, boss.id, "refazer", now=T0)
-    patch_state(con, pid, talents=["firme", "sangria", "letal", "firme"], paths={"10": "furia", "20": "estouro"})
+    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=100_000, paths={"10": "furia", "20": "estouro"})
+    with pytest.raises(ValueError, match="Gaste pelo menos"):
+        pet.act(con, boss.id, "refazer", "livre", now=T0)
+    for arg in ("firme:1", "firme:2"):
+        pet.act(con, boss.id, "talento", arg, now=T0)
+    pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
+    pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
     first = pet.respec_cost(state_of(con, pid))
-    assert first["coins"] > 0 and first["po"] > 0 and "pedra" not in first  # a pedra saiu do preço
-    with pytest.raises(ValueError, match=f"faltam {first['po']} de pó de forja"):  # sem o pó, nada muda
-        pet.act(con, boss.id, "refazer", now=T0)
-    assert state_of(con, pid)["coins"] == 100_000 and state_of(con, pid)["talents"]
+    with pytest.raises(ValueError, match="de pó de forja"):
+        pet.act(con, boss.id, "refazer", "pago", now=T0)
+    assert pettalents.spent(state_of(con, pid)) == 4
+    pet.act(con, boss.id, "refazer", "livre", now=T0 + 1)
+    state = state_of(con, pid)
+    assert pettalents.available(state, 20) == 4 and state["paths"] == {"10": "furia", "20": "estouro"}
+    assert state["talent_tree"]["gates"] == state["talent_tree"]["variants"] == {}
+    assert state["coins"] == 100_000 and pet.respec_cost(state) == first
+    with pytest.raises(ValueError, match="já foi usado"):
+        pet.act(con, boss.id, "refazer", "livre", now=T0)
+    pet.act(con, boss.id, "talento", "casca:1", now=T0)
     with con:
         petgear.give(con, boss.id, "po", 500)
-        petgear.give(con, boss.id, "pedra", 5)  # as pedras ficam: o refazer não as gasta
-    out = pet.act(con, boss.id, "refazer", now=T0 + 1)
-    st = state_of(con, pid)
-    assert st["talents"] == [] and st["paths"] == {} and [o["level"] for o in st["offers"]] == [5, 10, 15, 20]
-    assert st["path_due"] == [10, 20] and "esqueceu 4 talentos e 2 escolhas únicas" in out["text"]
-    assert st["coins"] == 100_000 - first["coins"] and petgear.mats(con, boss.id)["po"] == 500 - first["po"]
+        petgear.give(con, boss.id, "pedra", 5)
+    pet.act(con, boss.id, "refazer", "pago", now=T0 + 2)
+    state = state_of(con, pid)
+    assert state["talents"] == [] and state["paths"] == {} and state["path_due"] == [10, 20]
+    assert state["coins"] == 100_000 - first["coins"] and petgear.mats(con, boss.id)["po"] == 500 - first["po"]
     assert petgear.mats(con, boss.id)["pedra"] == 5
-    # a escolha única que ficou para trás volta; o próximo refazer custa o dobro
-    pet.act(con, boss.id, "caminho", "guarda", now=T0 + 2)
-    assert state_of(con, pid)["paths"]["10"] == "guarda"
-    assert pet.respec_cost(state_of(con, pid)) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
+    assert pet.respec_cost(state) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
 
 
-def test_after_a_respec_the_element_talent_stops_at_three_and_the_screen_still_opens(settings, people):
-    """Depois de refazer, as ofertas saem todas juntas e cada uma traz o talento do elemento. Em 19/11/2026 um
-    bichinho chegou a 4 cópias dele, e a aba não abria mais (o "IV" não existe). O III é o teto: a oferta perde o
-    talento cheio, ele não se aprende de novo, e a cópia de antes da trava não soma efeito."""
-    con, boss, friend, third = people
-    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    mine = next(k for k, t in petpower.TALENTS.items() if t.get("element"))
-    others = [k for k, t in petpower.TALENTS.items() if not t.get("element")][:4]
-    offers = [{"level": 5 * n, "options": [mine, others[n % 4], others[(n + 1) % 4]]} for n in range(1, 6)]
-    patch_state(con, pid, xp=pet.xp_for(25), level=25, talents=[mine] * 3, paths={}, offers=offers)
-    with pytest.raises(ValueError, match="nível III, o máximo"):  # o quarto não entra
-        pet.act(con, boss.id, "talento", mine, now=T0)
-    # o estado de antes da trava: quatro cópias e as ofertas com ele; a aba abre e a oferta fica sem ele
-    patch_state(con, pid, talents=[mine] * 4, offers=offers)
-    view = pet.view(con, boss.id, boss, now=T0 + 1)
-    shown = [o["key"] for o in view["pet"]["talents"]["offer"]["options"]]
-    assert len(shown) == 3 and mine not in shown  # outro talento entra no lugar dele: a oferta segue com três
-    kept = state_of(con, pid)["offers"]
-    assert all(mine not in o["options"] and len(set(o["options"])) == 3 for o in kept)  # a troca se grava
-    assert petpower.mods([mine] * 4) == petpower.mods([mine] * 3)
+def test_attribute_gates_and_variants_apply_to_both_combat_modes(settings, people):
+    from cardline import pettalents
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Faísca", now=T0)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(300), level=300)
+    base = state_of(con, pid)
+    with pytest.raises(ValueError, match="grau II"):
+        pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
+    for arg in ("firme:1", "firme:2"):
+        pet.act(con, boss.id, "talento", arg, now=T0)
+    with pytest.raises(ValueError, match="O grau"):
+        pet.act(con, boss.id, "talento", "firme:2", now=T0)
+    with pytest.raises(ValueError, match="primeiro nó"):
+        pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
+    pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
+    with pytest.raises(ValueError, match="grau III"):
+        pet.act(con, boss.id, "atributo_talento", "golpe:2:destreza", now=T0)
+    with pytest.raises(ValueError, match="versões"):
+        pet.act(con, boss.id, "talento", "firme:3", now=T0)
+    pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
+    with pytest.raises(ValueError, match="segundo nó"):
+        pet.act(con, boss.id, "talento", "firme:4", now=T0)
+    pet.act(con, boss.id, "atributo_talento", "golpe:2:destreza", now=T0)
+    for rank in (4, 5):
+        pet.act(con, boss.id, "talento", f"firme:{rank}", now=T0)
+    with pytest.raises(ValueError, match="grau V"):
+        pet.act(con, boss.id, "talento", "firme:6", now=T0)
+    state, row = state_of(con, pid), row_of(con, pid)
+    assert pettalents.spent(state) == 7 and state["stats"] == base["stats"]
+    assert pettalents.stats(state)["forca"] > base["stats"]["forca"]
+    assert petdefense.fighter(row, state, [], T0, True, "praca")["bleed"] > 0
+    assert petarena.fighter(row, state, [], T0)["bleed"] > 0
+    view = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]["tree"]
+    assert (view["cap"], view["available"], view["next"]) == (18, 11, None)
+    for key in ("casca", "vigor", "gelo", "provocar", "pedra"):
+        for rank in (1, 2):
+            pet.act(con, boss.id, "talento", f"{key}:{rank}", now=T0)
+    pet.act(con, boss.id, "talento", "brilho:1", now=T0)
+    with pytest.raises(ValueError, match="mais um ponto"):
+        pet.act(con, boss.id, "talento", "foco:1", now=T0)
+
+
+def test_competing_tree_purchases_cannot_spend_the_same_point(settings, people):
+    from concurrent.futures import ThreadPoolExecutor
+
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Ponto", now=T0)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(5), level=5)
+
+    def buy(key):
+        connection = db.connect(settings.db_path)
+        try:
+            pet.act(connection, boss.id, "talento", f"{key}:1", now=T0)
+            return key
+        except ValueError as exc:
+            assert "mais um ponto" in str(exc)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        bought = [key for key in pool.map(buy, ("casca", "firme")) if key]
+    assert len(bought) == 1 and state_of(con, pid)["talents"] == bought
+
+
+def test_tree_combat_effects_track_the_primary_action_and_the_original_bleed_source():
+    from cardline import pettalents
+
+    keys = [key for key, spec in petpower.TALENTS.items() if spec.get("tree_only")]
+    assert len(keys) == 9
+    assert all(pettalents.effect(key, n)["gain"] for key in keys for n in range(2, 6))
+    assert pettalents.effect("casca", 5)["total"] == "segura 22% do dano"
+    assert all(pettalents.effect("foco", n)["gain"] for n in range(2, 6))
+    cut = [5.0, 10.0, 1]
+    assert pettalents.bleed_cut(cut, 1.0, 2, .3) == 0 and cut[0] == 5.0
+    assert pettalents.bleed_cut(cut, 1.0, 1, .3) == 12.0 and cut[0] == 3.8
+    memo = {}
+    assert [pettalents.streak(memo, target, .04) for target in (1, 1, 1, 2)] == [0, .04, .08, 0]
+    memo = {}
+    assert [pettalents.spell_multiplier(memo, {"spell_mark": .2}, target) for target in (1, 1, 1, 2, 2)] == [1, 1.2, 1, 1, 1.2]
 
 
 def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(settings, people, monkeypatch):
@@ -5136,7 +5187,7 @@ def test_the_talent_text_says_what_the_level_yields_and_the_build_sheet_matches_
     patch_state(con, pid, **WELL, talents=["certeiro", "certeiro"], stats={"vida": 140, "forca": 220, "inteligencia": 160, "destreza": 180, "velocidade": 150, "defesa": 100})
     mine = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]
     learned = {t["key"]: t for t in mine["talents"]["learned"]}
-    assert learned["certeiro"]["rank"] == 2 and learned["certeiro"]["effect"]["total"] == "+16 pontos de crítico"
+    assert learned["certeiro"]["rank"] == 2 and learned["certeiro"]["effect"]["total"] == "+12 pontos de crítico"
     atk, guard = pet.spar(con, boss.id, "ataque", now=T0 + 60)["sheet"], pet.spar(con, boss.id, "defesa", now=T0 + 60)["sheet"]
     assert all(mine["build"]["ataque"][k] == v for k, v in atk.items()) and all(mine["build"]["defesa"][k] == v for k, v in guard.items())
     assert pet.view(con, boss.id, friend, now=T0 + 60)["pet"]["build"] is None  # só o dono vê a build

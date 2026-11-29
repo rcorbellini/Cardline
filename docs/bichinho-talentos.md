@@ -1,4 +1,67 @@
-# Os talentos que acabam: a build some com o nível (25/11/2026)
+# A árvore de talentos
+
+Um ponto a cada cinco níveis até o 60, mais um nos níveis 75, 90, 110, 130, 155 e 180. São 18 pontos para gastar entre
+Golpe, Tanque e Arcano. O dono pode guardar os pontos ou gastá-los na Ficha.
+
+- **Graus I a V.** A curva acumulada dos efeitos contínuos é 0,7 / 1,2 / 1,6 / 1,9 / 2,2 do efeito-base. Por
+  exemplo, Casca Grossa dá 7%, 12%, 16%, 19% e 22% de guarda antes dos tetos de combate. Foco, Corrente Longa,
+  Raiz Funda e Provocação têm marcos próprios para que cada ponto traga algo.
+- **Atributos.** Um talento no II abre o primeiro nó daquela trilha, que custa um ponto e libera todos os III. Um
+  talento no III abre o segundo nó, que custa um ponto e libera IV e V. Cada nó dá 4% do atributo escolhido (pelo
+  menos 1), calculado sobre a força do bichinho antes do equipamento e aplicado só no combate. Golpe escolhe Força ou
+  Destreza, Tanque escolhe Vida ou Defesa, Arcano escolhe Inteligência ou Velocidade.
+- **Variantes.** O III de Golpe Firme escolhe Impacto Imediato ou Corte Profundo. Espinhos escolhe Contra-ataque ou
+  Guarda Espinhosa. Vastidão escolhe Poder em Área ou Poder Concentrado. IV e V desenvolvem a mesma variante.
+- **Nove talentos.** Golpe ganha Ponta da Lança, Ritmo de Caça e Talho Rápido. Tanque ganha Aparo, Guarda Arcana e
+  Retomada. Arcano ganha Selo Arcano, Transbordo e Alento Arcano. Os efeitos partem de eventos que já existem no combate:
+  golpe comum, crítico, ferida, dano recebido, controle, impacto do poder e alvo principal.
+- **Escolhas únicas.** Os marcos dos níveis 10 a 60 têm efeito integral e usam a escolha do marco. A trilha com mais
+  graus de talento determina o tempero de Arcano e, no empate, valem as escolhas únicas. O talento elemental segue a
+  natureza, inclusive com o par invertido pelo Elixir do Avesso.
+- **Migração e refazer.** A versão 70 esvazia os talentos da árvore dos ativos e da reserva, conserva os antigos no
+  histórico para a linhagem e deixa livre o saldo que o nível conquistou. Cada bichinho pode refazer a árvore de graça
+  uma vez depois de gastar um ponto, devolvendo os pontos e limpando os atributos e as variantes. O refazer pago também devolve
+  as escolhas únicas. O preço segue pelo nível e dobra a cada refazer pago. O salão guarda as fichas históricas.
+- **Lembrança e fusão.** Cada herança adianta um dos próximos pontos. A fusão pode adiantar até dois, um de cada pai.
+  Os pontos herdados entram no orçamento e obedecem ao elemento e aos portões.
+
+## Próximas escolhas únicas e lendários
+
+As escolhas que já existem cobrem força bruta e cadência (Fúria, Sol, Cadência e Caçador), sobrevivência e retenção
+(Guarda, Colosso, Titã e Montanha) e frequência, alcance ou impacto do poder (Arcano, Estouro, Eco do elemento,
+Vidente, Lua e Oráculo). Fênix, Ampulheta, Estrela-guia e Dragão também abrem combinações entre trilhas. Sentinela
+continua dando alcance a quem escolheu antes. As propostas
+abaixo aproveitam a troca de alvo, as respostas dos chefões e os combos para criar decisões durante a luta.
+
+| Trilha | Escolha única em estudo | Foco e efeito |
+|---|---|---|
+| Golpe | Pressão | PvP e covil solo. Sustentar golpes no mesmo alvo prepara um golpe que atravessa parte da guarda. Esquiva ou troca de alvo quebra a sequência. |
+| Golpe | Abrir Caminho | Defesa e covil em equipe. O primeiro crítico deixa uma abertura que o próximo golpe de um aliado consome. Cada alvo tem um intervalo próprio para receber outra. |
+| Tanque | Último Bastião | Defesa solo e PvP. O primeiro golpe que tira uma grande parte da vida ativa guarda por uma janela curta, uma vez por onda ou luta. |
+| Tanque | Intercessor | Defesa e covil em equipe. Reforça a guarda de um aliado na próxima investida pesada, gastando a própria guarda temporária. Um ataque recebe uma intervenção. |
+| Arcano | Ritual | Covil solo. Diante do mesmo alvo, o próximo poder pode levar mais golpes para carregar e concentrar o impacto em um acerto. |
+| Arcano | Conduíte | Defesa e covil em equipe. Participar de um combo estende o efeito elemental no alvo principal, com um teto por combo. |
+
+Essas seis escolhas são propostas. A primeira rodada mede cada uma contra as escolhas existentes na Arena, no muro e
+no covil, com e sem aliados. No covil entram o dano por rodada, o grau alcançado e as respostas nas janelas do chefão.
+
+Para os lendários, vale testar Defesa como base do ataque, dividir o impacto do poder em pulsos, trocar a descarga por
+um golpe crítico e uma alternativa de suporte em que a descarga protege a casa ou um aliado em vez de causar dano.
+A régua de conversão mede o valor de empilhar Defesa. A de pulsos mede dano total, alcance e gatilhos por descarga. A
+do golpe crítico mede a cadência, a interação com Golpe Letal e o custo de abrir mão dos efeitos arcanos. As variantes
+e talentos desta árvore usam eventos do combate, então dá para decidir quais eventos cada item dispara ao prototipá-lo.
+
+## Balanço da árvore
+
+A árvore é testada com equipamentos atuais. A bancada `scripts/bichinho_talentos.py --regra arvore --arena --niveis
+60,120,240` compara puro, híbrido e a regra antiga. `--equipamento 1920` veste seis épicos nas duas fichas.
+
+No piloto de nível 240, em 80 duelos por par com as mesmas forças de base e seis épicos, Tanque venceu Golpe em 81%,
+Tanque venceu Arcano em 46% e Golpe venceu Arcano em 48%. A perda de uma garra inicial quando a ficha passava do piso
+de quatro golpes na Arena foi corrigida. No muro, uma ficha de Golpe de nível 266, com os mesmos itens, foi de
+2.913 a 2.896 no Pico e de 2.842 a 2.835 no Abismo. No covil solo, a mesma ficha fez de 68% a 76% do dano direto anterior por rodada em três chefões. O grau projetado continuou em 47.
+
+## Diagnóstico e propostas anteriores (25/11/2026)
 
 O dono: "conforme vai upando e pegando 3 lvl em talento da sua build, vai acabando as opções e te obrigando a pegar as
 outras; depois de bastante lvl todo mundo fica meio que igual. As escolhas únicas amenizam isso, mas ainda tem um

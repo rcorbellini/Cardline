@@ -44,7 +44,7 @@ lugar para o próximo problema aparecer.
    a rede.
 3. **Treinar:** gasta energia. A rede decide se ele obedece, o mini jogo dá a nota, e a nota dá forças, prática e
    experiência.
-4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, os talentos a cada cinco e as escolhas
+4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, até 18 pontos na árvore e as escolhas
    únicas a cada dez.
 5. **Defender:** o idle. A defesa dos lugares rende experiência, moedas, itens do conjunto do lugar, pó, pedra e néctar.
 6. **Equipar:** o item multiplica o golpe e amplia as forças treinadas. A forja, o elevar, o cubo e o resto empurram o
@@ -72,7 +72,7 @@ lugar para o próximo problema aparecer.
 | Cuidar | come, carinho, brinca, bronca, dorme | comida | as barras, o gosto, a rede (`mold`), a afinidade | `pet.act` |
 | Treinar | o mini jogo no campo | energia | forças, prática, experiência | `pet.train`, `pet.GAMES` |
 | A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |
-| Crescer | — | experiência | as forças, a fase, a forma, os talentos, as escolhas únicas, o caminho | `pet`, `petpower.TALENTS` |
+| Crescer | — | experiência | as forças, a fase, a forma, a árvore de talentos, as escolhas únicas, o caminho | `pet`, `pettalents`, `petpower.TALENTS` |
 | O elemento | bebe o Elixir do avesso (desde 24/11, a sugestão #20): o par se inverte, e outro gole volta | afinidade; o elixir (20 mil moedas, um por semana por conta, no boticário 6) | o segundo elemento, a roda (forte e fraco), o tempero do arcano (50% na defesa, 25% na arena, com o peso de cada elemento); com o elixir, a afinidade lidera e a natureza vai para segundo (o golpe, a roda, o poder, o lugar, o tempo e o treino), e a cor, a espécie, as formas e o ofício no rancho ficam com a natureza | `pet.ELEMENTS`, `pet.WHEEL`, `pet.lead`, `petpower`, `petarena.SPICE`, `petshop.elixir` |
 | A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto (cada lugar com elemento é a fonte de um tipo: 79%), pedra, néctar, fragmentos | `petdefense`, `petgear.favored` |
 | O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
@@ -161,7 +161,9 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **A energia é escassa** (17/11): "a energia é muito poderosa: deixa você treinar infinito". Fonte nova de energia, ou
   algo que a deixe mais fácil, passa pelo dono, com a auditoria de todas as fontes antes.
 - **O refazer é caro de verdade:** moeda sozinha não conta (sobra), e o pó é o gargalo. Em 18/11 o dono achou caro
-  demais ("tá caro") e tirou a pedra: ficaram moedas e pó, pelo nível, dobrando a cada vez (`pet.RESPEC`).
+  demais ("tá caro") e tirou a pedra: ficaram moedas e pó, pelo nível, dobrando a cada refazer pago (`pet.RESPEC`). Na
+  árvore, cada bichinho tem um refazer gratuito que devolve os pontos de talento. O refazer pago devolve também as
+  escolhas únicas.
 - **A arena não tem liga nivelada:** o esforço do farm (os itens, a build) tem de aparecer em algum lugar.
 - **Antes de mexer na experiência ou no peso dos talentos,** vem a validação forte: a bateria da arena
   (`scripts/arena_balance.py`) e o muro do Katu, com as tabelas de antes e depois. Os pontos de estagnação preocupam o
@@ -229,7 +231,7 @@ Para não repetir:
 | O ritmo da arena contínua simulado (níveis iguais e misturados), com a vida vezes 1, 1,5, 2 e 3 | `uv run python scripts/arena_balance.py ritmo` |
 | O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20); `--inverte`: o par invertido do Elixir do avesso nos treze lugares | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao] [--inverte]` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos) | `uv run python scripts/arena_balance.py [royale]` |
-| Os talentos que acabam: quantos de cada build ele tem por nível (os forçados), a distância entre os arquétipos e o triângulo no 60, 120 e 240; `--regra aprofundar`, a build passando do III | `uv run python scripts/bichinho_talentos.py [--arena]` |
+| A árvore de talentos: o saldo, o triângulo, a mistura e a diferença para a oferta antiga. `--equipamento 1920` repete a bateria com épicos | `uv run python scripts/bichinho_talentos.py --regra arvore --arena --niveis 60,120,240` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os ponteiros da economia** (moedas, pó e cristal desde 23/11/2026; os itens desde 24/11): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta. **O item tem origem** (24/11): entra por `chefao`, `subida` e `muro` (a defesa andando num nível de chefão, num comum, e parada no muro), `covil`, `pipeline`, `ferreiro`, `aposta`; sai por `desmanche:<origem>` (que paga as moedas e o pó com a origem do item), `combustivel`, `cubo` e `partiu`. Os itens de antes de 24/11 ficam como `defesa`. **O baú cheio paga moedas e pó** (24/11, a sugestão #19): o desmanche automático rende o mesmo que o manual; o comum ou incomum novo é desmontado na hora, e o raro ou melhor desmonta o pior comum fora de uso e entra (`petgear.add`, com o `state` de quem recebe) | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res itens] [--conta 1] [--dia 2026-11-23] [--contas] [--diario]` |
 | Os marcos da vida: quais saíram e em que dia da vida (para o ovo da despedida) | `uv run python scripts/bichinho_objetivos.py` |
@@ -328,9 +330,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   contra 97% / 3% de verdade) e o chefão sente o time uma vez por conta (2,9× com três). A proposta, a parte de cada um
   sem mexer na vida, espera o dono.
 
-- **Os talentos acabam e as builds ficam iguais** (25/11/2026, o dono; `docs/bichinho-talentos.md`): a build se esgota
-  do 90 ao 120, e no 285 todos têm os 57 níveis de talento. A mistura forçada é a mais forte (vence a build pura em 85% a
-  100% no 240), e a build pura quebra o triângulo. A proposta, o eco das escolhas únicas do 70 ao 180, espera o dono.
+- **Os talentos acabam e as builds ficam iguais** (25/11/2026, o dono; `docs/bichinho-talentos.md`): a oferta antiga
+  esgotava uma build do 90 ao 120 e fazia os três arquétipos convergirem no 285. A árvore limita o saldo a 18, deixa
+  investir em qualquer trilha e cobra dois nós de atributo para percorrer os cinco graus. A migração devolve o saldo
+  de quem já jogava, e o primeiro refazer da árvore é gratuito.
 
 ## 10. Como este mapa se mantém
 

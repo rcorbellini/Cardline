@@ -10960,6 +10960,15 @@ const PET_SKILL_ICONS = {
   canalizar: ['...###...', '..#...#..', '.#.###.#.', '#.#...#.#', '#.#.#.#.#', '#.#...#.#', '.#.###.#.', '..#...#..', '...###...'],
   vastidao: ['#...#...#', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '#...#...#'],
   eco_arcano: ['.........', '.##...##.', '#..#.#..#', '#..#.#..#', '.##...##.', '.........', '..#...#..', '.#.#.#.#.', '.........'],
+  ponta_lanca: ['.......##', '......###', '.....####', '....####.', '.....##..', '...##....', '..##.....', '.##......', '##.......'],
+  ritmo_caca: ['.....###.', '....#...#', '..#.#.#.#', '.#..#...#', '#....###.', '.#.......', '..#......', '...##....', '.....###.'],
+  talho_rapido: ['.........', '......###', '....###..', '..###....', '###....##', '.....###.', '...###...', '.###.....', '##.......'],
+  aparo: ['...##....', '..###.##.', '.###.###.', '.#..###..', '...###...', '..###..#.', '.###.###.', '.##.###..', '....##...'],
+  guarda_arcana: ['.#######.', '#########', '##..#..##', '##.###.##', '####.####', '.##.#.##.', '.###.###.', '..#####..', '...###...'],
+  retomada: ['....#....', '...###...', '..#####..', '....#....', '.##.#.##.', '##.###.##', '##.....##', '.##...##.', '...###...'],
+  selo_arcano: ['..#####..', '.##...##.', '##..#..##', '#..#.#..#', '#.#.#.#.#', '#..#.#..#', '##..#..##', '.##...##.', '..#####..'],
+  transbordo: ['..#......', '..#...#..', '####..#..', '.###.###.', '..#####..', '...###...', '..#####..', '.##...##.', '##.....##'],
+  alento_arcano: ['....#....', '...###...', '..#####..', '...###...', '....#....', '.##...##.', '#########', '..#####..', '....#....'],
   vidente: ['.........', '...###...', '.##...##.', '#..###..#', '#.#####.#', '#..###..#', '.##...##.', '...###...', '.........'],
   duplo: ['.........', '#...#....', '.#...#...', '..#...#..', '...#...#.', '..#...#..', '.#...#...', '#...#....', '.........'],
   aguia: ['.........', '..#####..', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '..#####..', '.........'],
@@ -11007,10 +11016,10 @@ function petRoadHtml(p) {  // o caminho: os próximos marcos dele (a fase, o tal
       <span class="petoptname"><b>${esc(x.label)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></span>`).join('')}</span></li>`).join('')}</ol>${k ? '</details>' : ''}`).join('')}
     <p class="kvnote">O que vem pela frente, nível a nível. A experiência sobe com o treino, as pipelines, a defesa, as lutas e a brincadeira.</p></section>`;
 }
-function petEffectHtml(t) {  // o que o nível dele rende (a sugestão #3 da caixa): o texto do talento é o do nível I, e o II e o III rendem menos
+function petEffectHtml(t) {  // o efeito total e o que a graduação acrescentou vêm da mesma conta da luta
   const e = t.effect;
   if (!e || !e.total) return '';
-  return `<small class="peteffect"><b>${t.rank > 1 ? `Com o nível ${esc(t.roman)}` : 'Rende'}:</b> ${esc(e.total)}${e.gain ? ` <span class="muted">(este nível: ${esc(e.gain)})</span>` : ''}</small>`;
+  return `<small class="peteffect"><b>${t.rank > 1 ? `No grau ${esc(t.roman)}` : 'Rende'}</b> ${esc(e.total)}${e.gain ? ` <span class="muted">(neste grau, ${esc(e.gain)})</span>` : ''}</small>`;
 }
 function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da rodada com o treinador (`petarena.build`)
   const B = p.build;
@@ -11028,36 +11037,107 @@ function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da
     ${kv([['Segura do golpe', petShare(d.hold)], ['Segura do poder', petShare(d.hold_power), 'o poder sente menos a defesa'], ['Esquiva', petShare(d.dodge)],
       ['Vida', nint(d.hp)], ...(d.thorns ? [['Devolve', petShare(d.thorns), 'do golpe que leva']] : []), ...(d.regen ? [['Cura', `${petDec(d.regen)} por segundo`]] : [])])}`;
 }
-function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e as escolhas únicas: a da vez, as feitas e as que ficaram para trás
+function petTalentDetailHtml(branch, talent, gate, mine) {
+  const option = (o, act, arg, canBuy) => {
+    const content = `<b>${esc(o.label)}</b><small>${esc(o.text)}</small>${o.effect?.gain ? `<small>${esc(o.effect.gain)}</small>` : ''}`;
+    return mine
+      ? `<button type="button" class="btn ghost pettalentchoice" data-pet-talent-choice="${act}" data-arg="${esc(arg)}"
+        data-label="${esc(o.label)}" data-effect="${esc(o.text)}"${canBuy ? '' : ' disabled'}>${content}</button>`
+      : `<div class="pettalentchoice">${content}</div>`;
+  };
+  if (gate) {
+    const chosen = gate.options.find(o => o.key === gate.chosen);
+    return `<section id="pet-talent-detail" class="pettalentdetail" aria-labelledby="pet-talent-detail-title">
+      <h4 id="pet-talent-detail-title">Atributo · ${esc(branch.label)}</h4>
+      <p>Abre os graus ${esc(gate.opens)} nesta trilha.</p>
+      ${chosen ? `<p><b>${esc(chosen.label)}</b> · ${esc(chosen.text)}</p>` : `
+        ${mine ? '<p class="muted">Escolha um atributo por 1 ponto.</p>' : ''}
+        <div class="pettalentchoices">${gate.options.map(o => option(o, 'atributo_talento', `${branch.key}:${gate.stage}:${o.key}`, gate.can_buy)).join('')}</div>
+        ${mine && gate.reason ? `<small class="muted">${esc(gate.reason)}</small>` : ''}`}</section>`;
+  }
+  if (!talent) return '';
+  const next = talent.next;
+  const rank = n => `<span class="pettalentstep${talent.rank >= n ? ' on' : next?.rank === n ? ' next' : ''}">${PET_ROMAN[n]}</span>`;
+  const diamond = n => `<span class="pettalentdiamond${branch.gates[n]?.chosen ? ' on' : ''}" title="Atributo que abre ${esc(branch.gates[n]?.opens)}">◇</span>`;
+  return `<section id="pet-talent-detail" class="pettalentdetail" aria-labelledby="pet-talent-detail-title">
+    <div class="pettalentdetailhead">${petSkillBadge(talent.key, talent.tier)}
+      <span class="petoptname"><h4 id="pet-talent-detail-title">${esc(talent.label)}${talent.rank ? ` · ${esc(talent.roman)}` : ''}</h4><small>${esc(branch.label)}</small></span></div>
+    <div class="pettalentsteps" aria-label="Graus de I a V com atributos antes do III e do IV">
+      ${rank(1)}${rank(2)}${diamond(0)}${rank(3)}${diamond(1)}${rank(4)}${rank(5)}</div>
+    <p>${esc(talent.text)}</p>
+    ${talent.inherited ? `<small class="muted">${plural(talent.inherited, 'grau herdado', 'graus herdados')}</small>` : ''}
+    ${petEffectHtml(talent)}
+    ${talent.variant ? `<p><b>${esc(talent.variant.label)}</b> · ${esc(talent.variant.text)}</p>` : ''}
+    ${mine && next ? `<div class="pettalentnext">
+      ${next.variants.length ? `<b>Grau ${esc(next.roman)} · escolha uma versão</b><small class="muted">1 ponto</small>
+        <div class="pettalentchoices">${next.variants.map(o => option(o, 'talento', `${talent.key}:${next.rank}:${o.key}`, next.can_buy)).join('')}</div>`
+        : `<div class="pettalentnextline">${petEffectHtml(next)}
+          <button type="button" class="btn small" data-pet-act="talento" data-arg="${esc(`${talent.key}:${next.rank}`)}"${next.can_buy ? '' : ' disabled'}>${talent.rank ? `Subir a ${esc(next.roman)}` : 'Aprender'} · 1 ponto</button></div>`}
+      ${next.reason ? `<small class="muted">${esc(next.reason)}</small>` : ''}</div>` : ''}</section>`;
+}
+function petTalentTreeHtml(p, tree, mine) {
+  const view = PET.talentView?.id === p.id ? PET.talentView : null;
+  const selected = tree.branches.find(b => b.key === view?.branch) || tree.branches.reduce((a, b) => a.spent >= b.spent ? a : b);
+  const gate = selected.gates.find(g => `atributo:${g.stage}` === view?.node);
+  const talent = gate ? null : selected.talents.find(t => t.key === view?.node) || selected.talents.find(t => t.rank) || selected.talents[0];
+  const button = (b, node, inside) => {
+    const active = b.key === selected.key && node === (gate ? `atributo:${gate.stage}` : talent?.key);
+    return `<button type="button" class="pettalentnode" data-pet-tree-node="${esc(node)}" data-branch="${esc(b.key)}"
+      aria-expanded="${active}" aria-controls="pet-talent-detail">${inside}</button>`;
+  };
+  const points = mine ? plural(tree.available, 'ponto disponível', 'pontos disponíveis') : 'Pontos de talento';
+  return `<div class="pettalenttree">
+    <div class="pettalentbudget"><b>${points}</b><small>${nint(tree.spent)} de ${nint(tree.cap)} usados</small></div>
+    <div class="pettalentpips" role="meter" aria-label="Pontos de talento usados" aria-valuemin="0" aria-valuemax="${tree.cap}"
+      aria-valuenow="${tree.spent}">${Array.from({ length: tree.cap }, (_, i) =>
+        `<i class="${i < tree.spent ? 'on' : i < tree.earned ? 'available' : 'later'}"></i>`).join('')}</div>
+    ${mine && tree.next ? `<p class="pettalentbudgetnote">Próximo ponto no nível ${nint(tree.next)}</p>` : ''}
+    ${mine && tree.free_reset ? `<p class="pettalentbudgetnote">${tree.migrated && !tree.spent ? 'Os pontos voltaram com a mudança. ' : ''}Você tem 1 refazer grátis.</p>` : ''}
+    <div class="seg pettalentseg" role="group" aria-label="Trilhas de talento">${tree.branches.map(b =>
+      `<button type="button" data-pet-tree-branch="${esc(b.key)}" aria-pressed="${b.key === selected.key}">${esc(b.label)} ${nint(b.spent)}</button>`).join('')}</div>
+    <div class="pettalentbranches">${tree.branches.map(b => `<section class="pettalentbranch${b.key === selected.key ? ' on' : ''}">
+      <h4>${esc(b.label)} <small>${nint(b.spent)}</small></h4>
+      <ul>${b.talents.map(t => `<li>${button(b, t.key, `${petSkillBadge(t.key, t.tier)}
+        <span>${esc(t.label)} <small>${t.rank ? `Grau ${esc(t.roman)}` : 'Sem grau'}</small></span>`)}</li>`).join('')}</ul>
+      <ul class="pettalentgates">${b.gates.map(g => {
+        const chosen = g.options.find(o => o.key === g.chosen);
+        return `<li>${button(b, `atributo:${g.stage}`, `<span class="pettalentdiamond${chosen ? ' on' : ''}" aria-hidden="true">◇</span>
+          <span>${esc(chosen?.label || 'Atributo')} <small>Abre ${esc(g.opens)}</small></span>`)}</li>`;
+      }).join('')}</ul></section>`).join('')}</div>
+    ${petTalentDetailHtml(selected, talent, gate, mine)}</div>`;
+}
+function petTalentsHtml(p, mine) {
   const T = p.talents;
   if (!T) return '';
   const tag = t => t.build ? ` <span class="petbuild">${esc(PET_BUILDS[t.build])}</span>` : '';  // o arquétipo que o talento puxa
-  const row = (t, act, tier = t.tier, roman = t.rank > 1 ? t.roman : '') => `<li class="${petRar(tier === 'unico' ? 'lendario' : tier)}">${petSkillBadge(t.key, tier, roman)}
-    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}${tag(t)}</b><small>${esc(t.text)}</small>${petEffectHtml(t)}</span>${act || ''}</li>`;
-  const top = (T.builds || []).filter(b => b.n).sort((a, b) => b.n - a.n);
-  const builds = top.length ? `<p class="petbuilds"><span>Jeito de lutar:</span> ${top.map((b, i) => i ? `${esc(b.label)} ${nint(b.n)}` : `<b>${esc(b.label)} ${nint(b.n)}</b>`).join(' · ')}</p>
-    <p class="kvnote">O tanque aguenta e devolve o golpe (vence quem vive do golpe comum); o golpe quebra a concentração (vence o arcano); o arcano estoura pela guarda (vence o tanque).</p>` : '';
+  const tree = T.tree;
   const PO = T.path_offer;
   const unique = mine && PO ? `<div class="petunique"><div class="petuniquehead"><b>Escolha única · nível ${nint(PO.level)}</b><span>${esc(PO.title)}</span></div>
-    <p class="kvnote">Uma das três fica; as outras duas só voltam se você refizer os talentos de ${esc(p.name)}, o que custa caro.</p>
+    <p class="kvnote">Escolha uma das três. O refazer pago permite escolher de novo.</p>
     <ul class="petuniquelist">${PO.options.map(o => `<li><button type="button" class="petuniqueopt" data-pet-path="${o.key}" data-label="${esc(o.label)}">
       ${petSkillBadge(o.key, 'unico')}<span class="petoptname"><b>${esc(o.label)}</b><small>${esc(o.text)}</small></span></button></li>`).join('')}</ul>
     ${PO.more ? `<p class="kvnote">Depois desta, ${PO.more === 1 ? 'mais uma espera' : `mais ${nint(PO.more)} esperam`}.</p>` : ''}</div>` : '';
-  const offer = mine && T.offer ? `${kvHead(`Nível ${nint(T.offer.level)}: escolha o que ensinar`)}
-    <ul class="petshoplist petpersona">${T.offer.options.map(o => row(o, `<button type="button" class="btn ghost small" data-pet-act="talento" data-arg="${o.key}">${o.rank > 1 ? `Subir a ${o.roman}` : 'Ensinar'}</button>`, o.tier, o.rank > 1 ? o.roman : '')).join('')}</ul>
-    ${T.offer.more ? `<p class="kvnote">Depois deste, ${T.offer.more === 1 ? 'mais um espera' : `mais ${nint(T.offer.more)} esperam`}.</p>` : ''}` : '';
+  const milestones = [10, 20, 30, 40, 50, 60].map(level => {
+    const path = T.paths.find(o => o.level === level);
+    return `<li class="${path ? 'on' : ''}">${petSkillBadge(path?.key || 'estrela', 'unico')}
+      <small>Nv. ${level}</small>${path ? `<b>${esc(path.label)}</b>` : ''}</li>`;
+  }).join('');
   const paths = T.paths.map(x => `<li class="prar prar-lendario">${petSkillBadge(x.key, 'unico')}<span class="petoptname"><b>${esc(x.label)}${tag(x)}</b><small>${esc(x.text)}</small>
     <small class="petlost">Nível ${nint(x.level)}, ${esc(x.title.toLowerCase())}. Ficaram para trás: ${x.lost.map(l => `<s>${esc(l.label)}</s>`).join(' e ')}</small></span></li>`).join('');
-  const learned = T.learned.map(t => row(t)).join('');
-  const who = T.chooser === 'ele' ? 'Ele é teimoso: escolhe os talentos sozinho, pelo gosto dele, e o diário conta (a escolha única é sempre sua).' : 'Você escolhe entre três; o que ele já tem pode voltar, para subir de nível.';
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3>${T.learned.length || T.paths.length ? `<span class="kindchip">${plural(T.learned.length + T.paths.length, 'escolha', 'escolhas')}</span>` : ''}</div>
-    ${builds}${unique}${offer}
-    ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
-    ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
-    ${mine && (T.learned.length || T.paths.length) ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-respec>Refazer os talentos · ${nint(T.respec.coins)} moedas e ${nint(T.respec.po)} de pó</button></div>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
-      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.
-      Refazer os talentos devolve cada nível como escolha, os talentos com um sorteio novo e as escolhas únicas com as mesmas três. Custa caro de propósito: moedas e pó de forja pelo nível dele, e o dobro a cada vez.</p></details></section>`;
+  const catalog = new Set(tree?.branches.flatMap(b => b.talents.map(t => t.key)));
+  const learned = T.learned.filter(t => !catalog.has(t.key)).map(t => `<li class="${petRar(t.tier)}">${petSkillBadge(t.key, t.tier, t.roman)}
+    <span class="petoptname"><b>${esc(t.label)}${tag(t)}</b><small>${esc(t.text)}</small>${petEffectHtml(t)}</span></li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3></div>
+    <ol class="pettalentmilestones" aria-label="Marcos das escolhas únicas">${milestones}</ol>${unique}
+    ${tree ? petTalentTreeHtml(p, tree, mine) : ''}
+    ${learned ? `${kvHead('Outros talentos aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
+    ${paths ? `<details class="petmore" data-pet-fold="escolhas-unicas"><summary>Escolhas únicas aprendidas</summary><ul class="petshoplist petpersona">${paths}</ul></details>` : ''}
+    ${mine && tree && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
+      ${tree.free_reset && tree.spent ? '<button type="button" class="btn ghost small" data-pet-respec="livre">Refazer árvore · grátis</button>' : ''}
+      <button type="button" class="btn ghost small" data-pet-respec="pago">Refazer árvore e escolhas únicas</button>
+      <small class="muted">${plural(T.respec.coins, 'moeda', 'moedas')} · ${nint(T.respec.po)} de pó de forja</small></div>` : ''}
+    <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As três trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos abrem os graus mais altos da trilha. Alguns talentos pedem que você escolha uma versão no grau III.</p>
+      <p class="kvnote">O refazer pago devolve os pontos e reabre as escolhas únicas. O preço dobra a cada vez.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -12359,7 +12439,7 @@ function petBichosHtml(d, { derive = true } = {}) {
       <p class="kvnote">O ativo é o que vive: come, treina, defende e envelhece. Na reserva o tempo não passa (não come, não cresce, não envelhece); trazer um de lá guarda o ativo no lugar dele.${R ? ` Até ${nint(R.room)} da reserva moram no rancho (o rancho com mais lugares abre mais, até ${nint(R.max)}) e trabalham no ofício do elemento (a Brasa forja pó, a Maré pesca, a Folha cuida da horta, o Raio faz moedas, a Sombra garimpa fragmentos, a Rocha tira pó e, às vezes, uma pedra de proteção), comendo uma comida da sacola por dia: sem comida, param. Eles não envelhecem e ganham ${nint(R.xp_day)} de experiência por dia, até o nível ${nint(R.cap)} (10 abaixo de ${esc(p.name)}). Os itens do rancho ajudam: a cama faz trabalhar mais depressa, o comedouro faz comer menos, o boneco de treino e os brinquedos dão mais experiência, e o item de um elemento faz o morador dele render mais.` : ''}</p>
       <p class="kvnote">Despedir manda para o salão, e ele não volta. O ativo deixa cristais de memória pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu, pontos de linhagem, a herança das forças e a volta rápida para o próximo. Quem sai da reserva ou do trabalho deixa só cristais: do raro para cima e o que o nível somou acima do 1.</p>
       ${L ? `<p class="kvnote">Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%). O bichinho novo ganha o dobro de experiência até 70% do nível do último que se foi, e até 85% se ele cumpriu todos os marcos da vida.</p>
-      <p class="kvnote">A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e o filho tem um piso maior no sorteio das forças iniciais. A fusão gasta ${nint(L.fuse_k)} fragmentos de chefões por estrela dos dois, usando primeiro os saldos maiores. Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p>` : ''}</details></section>`;
+      <p class="kvnote">A fusão junta dois do salão ou da reserva num ovo: o filho adianta um grau de talento de cada pai. Os graus herdados usam os primeiros pontos da árvore. Ele recebe o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e o filho tem um piso maior no sorteio das forças iniciais. A fusão gasta ${nint(L.fuse_k)} fragmentos de chefões por estrela dos dois, usando primeiro os saldos maiores. Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p>` : ''}</details></section>`;
 }
 function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto), o que tudo junto faz por ele, a máquina e os guardados
   const r = p.ranch;
@@ -12538,7 +12618,7 @@ function petLegacyHtml(d) {  // a herança da conta: os cristais de memória, a 
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem vai para o salão deixa cristais de memória, pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu; quem sai da reserva, do raro para cima e o que o nível somou acima do 1. A linhagem, a herança e a volta rápida são só do ativo.
       Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%).
       O bichinho novo ganha o dobro de experiência até 70% do nível do último que se foi, e até 85% se ele cumpriu todos os marcos da vida. Ele também pode nascer lembrando de um talento do último.
-      A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e o filho tem um piso maior no sorteio das forças iniciais. A fusão gasta ${nint(L.fuse_k)} fragmentos de chefões por estrela dos dois, usando primeiro os saldos maiores.
+      A fusão junta dois do salão ou da reserva num ovo: o filho adianta um grau de talento de cada pai. Os graus herdados usam os primeiros pontos da árvore. Ele recebe o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e o filho tem um piso maior no sorteio das forças iniciais. A fusão gasta ${nint(L.fuse_k)} fragmentos de chefões por estrela dos dois, usando primeiro os saldos maiores.
       Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p></details></section>`;
 }
 function petHallHtml(d) {  // o salão: os que morreram e os que se aposentaram (com a herança da conta em cima)
@@ -12564,7 +12644,7 @@ async function petFuse() {  // a fusão: escolher dois, ver o preço, dar o nome
       <p class="error" role="alert"${F.error ? '' : ' hidden'}>${esc(F.error)}</p>
       <div class="actions"><button type="button" class="btn" data-fuse-go${chosen.length === 2 && F.name.trim() && cost <= L.fragments && !F.busy ? '' : ' disabled'}>Fundir</button></div>
       <ul class="slist listrows petfuselist">${L.pool.map(x => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}</b>${petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`)}</span>
-        <small>${petSpans([`nível ${nint(x.level)}`, ...(x.talent ? [`${x.talent.label}${x.talent.rank > 1 ? ` ${'I'.repeat(x.talent.rank)}` : ''}`] : []), ...(x.reserve ? ['na reserva'] : [])])}</small></span></span>
+        <small>${petSpans([`nível ${nint(x.level)}`, ...(x.talent ? [`${x.talent.label}${x.talent.rank > 1 ? ` ${PET_ROMAN[x.talent.rank]}` : ''}`] : []), ...(x.reserve ? ['na reserva'] : [])])}</small></span></span>
         <span class="rowacts"><button type="button" class="btn ghost small" data-fuse-pick="${x.id}" aria-pressed="${F.pick.includes(x.id)}">${F.pick.includes(x.id) ? 'Escolhido' : 'Escolher'}</button></span></li>`).join('')}</ul></div>`}</div>`;
   };
   draw();
@@ -12906,13 +12986,20 @@ async function petCheer(id, btn) {
 }
 async function petPath(btn) {  // a escolha única: confirma (as outras não voltam) e escolhe
   const T = S.pet.pet.talents, lost = T.path_offer.options.filter(o => o.key !== btn.dataset.petPath).map(o => o.label);
-  if (!await ask(`${btn.dataset.label} para ${S.pet.pet.name}?`, { text: `${lost.join(' e ')} só voltam se você refizer os talentos, e refazer custa caro.`, ok: `Escolher ${btn.dataset.label}` })) return;
+  if (!await ask(`${btn.dataset.label} para ${S.pet.pet.name}?`, { text: `${lost.join(' e ')} ficam para trás. O refazer pago permite escolher de novo.`, ok: `Escolher ${btn.dataset.label}` })) return;
   petAct('caminho', btn.dataset.petPath, btn);
 }
+async function petTalentChoice(btn) {
+  if (!await ask(`Escolher ${btn.dataset.label}?`, { text: [btn.dataset.effect, 'Custa 1 ponto de talento. As outras opções deste nó ficam fechadas até refazer a árvore.'], ok: 'Gastar 1 ponto' })) return;
+  petAct(btn.dataset.petTalentChoice, btn.dataset.arg, btn);
+}
 async function petRespec(btn) {  // refazer os talentos: confirma (com o preço) e refaz
-  const T = S.pet.pet.talents, c = T.respec;
-  if (!await ask(`Refazer os talentos de ${S.pet.pet.name}?`, { text: `Ele esquece os ${plural(T.learned.length, 'talento', 'talentos')} e as ${plural(T.paths.length, 'escolha única', 'escolhas únicas')}, e cada nível alcançado volta como escolha (os talentos com um sorteio novo). Custa ${plural(c.coins, 'moeda', 'moedas')} e ${nint(c.po)} de pó de forja, e o próximo custa o dobro.`, ok: 'Refazer', danger: true })) return;
-  petAct('refazer', null, btn);
+  const p = S.pet.pet, c = p.talents.respec, mode = btn.dataset.petRespec, free = mode === 'livre';
+  const title = free ? `Refazer a árvore de ${p.name} de graça?` : `Refazer a árvore e as escolhas únicas de ${p.name}?`;
+  const text = free ? 'Os pontos da árvore voltam para você distribuir. As escolhas únicas continuam valendo. Você pode usar o refazer grátis uma vez.'
+    : `Você recupera os pontos da árvore e pode fazer as escolhas únicas de novo. Custa ${plural(c.coins, 'moeda', 'moedas')} e ${nint(c.po)} de pó de forja. O próximo refazer pago custa o dobro.`;
+  if (!await ask(title, { text, ok: free ? 'Refazer de graça' : 'Refazer', danger: !free })) return;
+  petAct('refazer', mode, btn);
 }
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele
   try { const g = await api(`/api/pet/${id}`); if (PET.pick === id) PET.glance = { id, data: g }; }
@@ -16032,6 +16119,16 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (play) { petWith(+play.dataset.petPlay, 'play', null, play); return; }
   const path = hit('[data-pet-path]');
   if (path) { petPath(path); return; }
+  const treeBranch = hit('[data-pet-tree-branch]'), treeNode = hit('[data-pet-tree-node]');
+  if (treeBranch || treeNode) {
+    PET.talentView = { id: S.pet.pet.id, branch: treeBranch ? treeBranch.dataset.petTreeBranch : treeNode.dataset.branch, node: treeNode?.dataset.petTreeNode };
+    renderPet();
+    $(treeBranch ? '[data-pet-tree-branch][aria-pressed="true"]' : '[data-pet-tree-node][aria-expanded="true"]')?.focus({ preventScroll: true });
+    if (treeNode) $('#pet-talent-detail')?.scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+  const talentChoice = hit('[data-pet-talent-choice]');
+  if (talentChoice) { petTalentChoice(talentChoice); return; }
   const respec = hit('[data-pet-respec]');
   if (respec) { petRespec(respec); return; }
   if (hit('[data-pet-loadsave]')) { petLoadSave(); return; }
