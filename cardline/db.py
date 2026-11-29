@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 70
+SCHEMA_VERSION = 71
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -774,13 +774,15 @@ def _push(con: sqlite3.Connection) -> None:
 
 
 def _pet_talent_tree(con: sqlite3.Connection) -> None:
-    """Os ativos e a reserva começam a árvore com os pontos do nível e um refazer livre."""
+    """Ajusta a árvore dos ativos e da reserva sem alterar as fichas do salão."""
     from . import pettalents
 
-    for row in con.execute("SELECT id, state FROM pets WHERE retired_at IS NULL AND json_extract(state, '$.talent_tree') IS NULL").fetchall():
+    rows = con.execute("SELECT id, state FROM pets WHERE retired_at IS NULL"
+                       " AND COALESCE(json_extract(state, '$.talent_tree.version'), 0) < 2").fetchall()
+    for row in rows:
         state = json.loads(row["state"])
         pettalents.migrate(state)
-        con.execute("UPDATE pets SET state = ? WHERE id = ? AND json_extract(state, '$.talent_tree') IS NULL", (json.dumps(state), row["id"]))
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
 
 
 MIGRATIONS = {
@@ -859,6 +861,7 @@ MIGRATIONS = {
     68: lambda con: None,  # as métricas do bichinho (pet_stats, pet_fights nascem pelo SCHEMA)
     69: lambda con: _add_column(con, "pet_defense", "milestones", "TEXT NOT NULL DEFAULT '[]'"),
     70: _pet_talent_tree,
+    71: _pet_talent_tree,
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

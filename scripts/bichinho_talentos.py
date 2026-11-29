@@ -180,24 +180,28 @@ TREE_KITS = {
 
 
 def tree_kit(level: int, build: str, nature: str, hybrid: bool = False) -> dict:
-    """Monta a ficha pelas compras do jogo, incluindo os portões. A híbrida reserva quatro pontos para outra trilha."""
-    core, choice, second, third, fourth = TREE_KITS[build]
-    attr, _ = pettalents.ATTRIBUTES[build][0]
-    order = [("talent", f"{core}:1"), ("talent", f"{second}:1"), ("talent", f"{core}:2"), ("gate", f"{build}:1:{attr}"),
-             ("talent", f"{core}:3:{choice}"), ("talent", f"{second}:2"), ("talent", f"{third}:1"), ("talent", f"{fourth}:1"),
-             ("gate", f"{build}:2:{attr}"), ("talent", f"{core}:4"), ("talent", f"{core}:5"), ("talent", f"{second}:3"),
-             ("talent", f"{second}:4"), ("talent", f"{third}:2"), ("talent", f"{second}:5"), ("talent", f"{third}:3"),
-             ("talent", f"{third}:4"), ("talent", f"{third}:5")]
+    """Compra pela mesma regra da Ficha, com uma segunda trilha nos kits híbridos."""
+    core, _, second, third, fourth = TREE_KITS[build]
+    chosen = [core, second, third, fourth]
     if hybrid:
         other = "golpe" if build == "tanque" else "tanque"
-        other_attr, _ = pettalents.ATTRIBUTES[other][0]
-        other_key = TREE_KITS[other][2]
-        order[8:8] = [("talent", f"{other_key}:1"), ("talent", f"{other_key}:2"), ("gate", f"{other}:1:{other_attr}"),
-                      ("talent", f"{other_key}:3")]
+        chosen.insert(1, TREE_KITS[other][2])
+    chosen.extend(key for key, spec in petpower.TALENTS.items()
+                  if spec["build"] == build and spec.get("element", nature) == nature and key not in chosen)
+    variants = {row[0]: row[1] for row in TREE_KITS.values()}
+    order = []
+    for key in chosen:
+        attr, _ = pettalents.ATTRIBUTES[petpower.TALENTS[key]["build"]][0]
+        fifth = f"{key}:5:{variants[key]}" if key in variants else f"{key}:5"
+        order.extend((("talent", f"{key}:1"), ("talent", f"{key}:2"), ("gate", f"{key}:1:{attr}"),
+                      ("talent", f"{key}:3"), ("gate", f"{key}:2:{attr}"), ("talent", f"{key}:4"), ("talent", fifth),
+                      ("gate", f"{key}:3:{attr}"), ("gate", f"{key}:4:{attr}"), ("mastery", key)))
     state = {"talents": [], "talent_tree": pettalents.new_tree()}
     for action, arg in order[:pettalents.earned(level)]:
         if action == "gate":
-            pettalents.buy_gate(state, level, arg)
+            pettalents.buy_gate(state, level, nature, arg)
+        elif action == "mastery":
+            pettalents.buy_mastery(state, level, nature, arg)
         else:
             pettalents.buy_talent(state, level, nature, arg)
     return state

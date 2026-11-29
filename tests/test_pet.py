@@ -3654,8 +3654,8 @@ def test_the_free_reset_is_separate_from_the_paid_reset(settings, people):
         pet.act(con, boss.id, "refazer", "livre", now=T0)
     for arg in ("firme:1", "firme:2"):
         pet.act(con, boss.id, "talento", arg, now=T0)
-    pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
-    pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
+    pet.act(con, boss.id, "atributo_talento", "firme:1:forca", now=T0)
+    pet.act(con, boss.id, "talento", "firme:3", now=T0)
     first = pet.respec_cost(state_of(con, pid))
     with pytest.raises(ValueError, match="de pó de forja"):
         pet.act(con, boss.id, "refazer", "pago", now=T0)
@@ -3679,46 +3679,108 @@ def test_the_free_reset_is_separate_from_the_paid_reset(settings, people):
     assert pet.respec_cost(state) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
 
 
-def test_attribute_gates_and_variants_apply_to_both_combat_modes(settings, people):
+def test_each_talent_has_its_own_attributes_and_branches_at_rank_five(settings, people):
     from cardline import pettalents
     con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Faísca", now=T0)
-    patch_state(con, pid, **WELL, xp=pet.xp_for(300), level=300)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(268), level=268)
     base = state_of(con, pid)
+
+    def act(action, arg):
+        return pet.act(con, boss.id, action, arg, now=T0)
+
     with pytest.raises(ValueError, match="grau II"):
-        pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
+        act("atributo_talento", "firme:1:forca")
     for arg in ("firme:1", "firme:2"):
-        pet.act(con, boss.id, "talento", arg, now=T0)
+        act("talento", arg)
     with pytest.raises(ValueError, match="O grau"):
-        pet.act(con, boss.id, "talento", "firme:2", now=T0)
+        act("talento", "firme:2")
     with pytest.raises(ValueError, match="primeiro nó"):
-        pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
-    pet.act(con, boss.id, "atributo_talento", "golpe:1:forca", now=T0)
+        act("talento", "firme:3")
+    act("atributo_talento", "firme:1:forca")
     with pytest.raises(ValueError, match="grau III"):
-        pet.act(con, boss.id, "atributo_talento", "golpe:2:destreza", now=T0)
-    with pytest.raises(ValueError, match="versões"):
-        pet.act(con, boss.id, "talento", "firme:3", now=T0)
-    pet.act(con, boss.id, "talento", "firme:3:corte", now=T0)
+        act("atributo_talento", "firme:2:destreza")
+    with pytest.raises(ValueError, match="só pode ser escolhida no grau V"):
+        act("talento", "firme:3:corte")
+    act("talento", "firme:3")
     with pytest.raises(ValueError, match="segundo nó"):
-        pet.act(con, boss.id, "talento", "firme:4", now=T0)
-    pet.act(con, boss.id, "atributo_talento", "golpe:2:destreza", now=T0)
-    for rank in (4, 5):
-        pet.act(con, boss.id, "talento", f"firme:{rank}", now=T0)
-    with pytest.raises(ValueError, match="grau V"):
-        pet.act(con, boss.id, "talento", "firme:6", now=T0)
+        act("talento", "firme:4")
+    act("atributo_talento", "firme:2:destreza")
+    act("talento", "firme:4")
+    with pytest.raises(ValueError, match="versões do grau V"):
+        act("talento", "firme:5")
+    for rank in (1, 2):
+        act("talento", f"letal:{rank}")
+    with pytest.raises(ValueError, match="primeiro nó de atributo deste talento"):
+        act("talento", "letal:3")
+    act("talento", "firme:5:corte")
     state, row = state_of(con, pid), row_of(con, pid)
-    assert pettalents.spent(state) == 7 and state["stats"] == base["stats"]
-    assert pettalents.stats(state)["forca"] > base["stats"]["forca"]
+    assert pettalents.spent(state) == 9 and state["stats"] == base["stats"]
+    assert pettalents.stats(state)["forca"] == base["stats"]["forca"] + 3
+    assert pettalents.stats(state)["destreza"] == base["stats"]["destreza"] + 5
     assert petdefense.fighter(row, state, [], T0, True, "praca")["bleed"] > 0
     assert petarena.fighter(row, state, [], T0)["bleed"] > 0
-    view = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]["tree"]
-    assert (view["cap"], view["available"], view["next"]) == (18, 11, None)
-    for key in ("casca", "vigor", "gelo", "provocar", "pedra"):
-        for rank in (1, 2):
-            pet.act(con, boss.id, "talento", f"{key}:{rank}", now=T0)
-    pet.act(con, boss.id, "talento", "brilho:1", now=T0)
+    view = pet.view(con, boss.id, boss, now=T0)["pet"]
+    assert (view["talents"]["tree"]["cap"], view["talents"]["tree"]["available"], view["talents"]["tree"]["next"]) == (80, 44, 270)
+    assert next(s for s in view["stats"] if s["key"] == "forca")["tree_bonus"] == 3
+
+
+def test_mastery_needs_the_two_extra_gates_and_attunes_an_existing_choice(settings, people):
+    from cardline import pettalents
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Vigia", now=T0)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(55), level=55, paths={"10": "guarda"})
+
+    def act(action, arg):
+        return pet.act(con, boss.id, action, arg, now=T0)
+
+    for action, arg in (("talento", "casca:1"), ("talento", "casca:2"), ("atributo_talento", "casca:1:defesa"),
+                        ("talento", "casca:3"), ("atributo_talento", "casca:2:defesa"), ("talento", "casca:4"), ("talento", "casca:5")):
+        act(action, arg)
+    with pytest.raises(ValueError, match="dois atributos seguintes"):
+        act("maestria_talento", "casca")
+    with pytest.raises(ValueError, match="atributo anterior"):
+        act("atributo_talento", "casca:4:defesa")
+    for stage in (3, 4):
+        act("atributo_talento", f"casca:{stage}:defesa")
+    act("maestria_talento", "casca")
+    with pytest.raises(ValueError, match="já chegou ao grau único"):
+        act("maestria_talento", "casca")
+    state = state_of(con, pid)
+    assert pettalents.spent(state) == 10
+    assert pettalents.stats(state)["defesa"] == state["stats"]["defesa"] + 24
+    before = pettalents.learned_mods(state | {"talent_tree": {**state["talent_tree"], "masteries": []}}, [])
+    after = pettalents.learned_mods(state, [])
+    assert after["guard"] - before["guard"] == pytest.approx(.025)
+    assert after["lives"] == before["lives"]  # O grau único não reaprende a Guarda.
+    tree = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]["tree"]
+    casca = next(t for b in tree["branches"] for t in b["talents"] if t["key"] == "casca")
+    assert casca["mastery"]["learned"] and casca["mastery"]["attuned"] == "Guarda"
+    act("refazer", "livre")
+    state = state_of(con, pid)
+    assert pettalents.available(state, 55) == 11 and state["paths"] == {"10": "guarda"}
+    assert state["talent_tree"]["masteries"] == []
+    assert pettalents.stats(state) == state["stats"]
+
+
+def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch():
+    from cardline import pettalents
+    st = {"talent_tree": pettalents.new_tree(), "talents": []}
+    assert [pettalents.earned(lvl) for lvl in (4, 268, 395, 400, 1000)] == [0, 53, 79, 80, 80]
+    arcano = [key for key, spec in petpower.TALENTS.items() if spec["build"] == "arcano" and not spec.get("element")]
+    assert len(arcano) == 8
+    for key in arcano:
+        for rank in (1, 2, 3, 4, 5):
+            if rank in (3, 4):
+                pettalents.buy_gate(st, 400, "neutro", f"{key}:{rank - 2}:inteligencia")
+            suffix = ":concentrado" if key == "vastidao" and rank == 5 else ""
+            pettalents.buy_talent(st, 400, "neutro", f"{key}:{rank}{suffix}")
+        for stage in (3, 4):
+            pettalents.buy_gate(st, 400, "neutro", f"{key}:{stage}:velocidade")
+        pettalents.buy_mastery(st, 400, "neutro", key)
+    assert pettalents.spent(st) == 80 and pettalents.next_level(400) is None
     with pytest.raises(ValueError, match="mais um ponto"):
-        pet.act(con, boss.id, "talento", "foco:1", now=T0)
+        pettalents.buy_talent(st, 400, "neutro", "firme:1")
 
 
 def test_competing_tree_purchases_cannot_spend_the_same_point(settings, people):
@@ -4726,8 +4788,10 @@ def test_old_cycles_lose_the_replay_keep_the_score_and_go_after_a_week(settings,
     assert len(made) == 4
     pet.battle_json(con, first, boss)  # o primeiro do dia (o do troféu) guarda a reprise
     kept = {r["id"] for r in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.replay') IS NOT NULL AND json_extract(log, '$.paid') IS NOT 1")}
-    assert kept <= set(made[-pet.ROUND_REPLAYS:]) and made[-1] in kept
-    gone = [m for m in made if m not in kept and not json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (m,)).fetchone()["log"]).get("paid")]
+    # A primeira vitória de cada lutador tem reprise guardada e fica fora desta lista.
+    common = [m for m in made if not json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (m,)).fetchone()["log"]).get("paid")]
+    assert common and kept <= set(common[-pet.ROUND_REPLAYS:]) and common[-1] in kept
+    gone = [m for m in common if m not in kept]
     for m in gone:
         with pytest.raises(LookupError, match="já saiu"):
             pet.battle_json(con, m, boss)

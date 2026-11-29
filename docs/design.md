@@ -1935,14 +1935,22 @@ aqui fica a história de cada tela.
   "Escolha única: …" abre a ficha. **O caminho** (`petRoadHtml`, `.petroad`) fica no topo da ficha: uma linha do tempo
   com os próximos seis níveis que trazem alguma coisa (a pílula do nível à esquerda e, em cada um, o medalhão e o que
   vem), para haver sempre um objetivo à vista.
-- **A árvore de talentos:** a Ficha mostra a régua dos pontos compartilhados. Cheio é gasto, contornado está disponível
-  e apagado vem com o nível. Os seis medalhões acima marcam as escolhas únicas do 10 ao 60. Golpe, Tanque e Arcano
-  ficam em três colunas no computador e em um seletor neutro no celular. O talento ou atributo selecionado abre o
-  detalhe em largura total. Círculos mostram os graus I a V, e os losangos mostram os dois atributos que abrem os graus
-  III e IV a V. Nas bifurcações do III, o mesmo detalhe compara as versões e confirma o gasto de um ponto. O link em
- baixo da experiência leva à subaba Talentos quando há pontos disponíveis. O rodapé separa o refazer gratuito da
-  árvore do refazer pago, que também reabre as escolhas únicas. Aprender solta estrelas em volta dele (`PET_FX.talento`).
-  A marca no corpo usa tinta clara com contorno escuro (`TALENT`, `TALENT_D`).
+- **A árvore de talentos:** a Ficha usa toda a largura da aba no computador e mantém a cena em um resumo acima da
+  árvore. Golpe, Tanque e Arcano têm um seletor com ícone de pixel e pontos investidos. A régua dos pontos
+  compartilhados agrupa os pontos. O tom do texto marca o gasto, o médio marca o disponível e o apagado vem com o
+  nível. Cada talento tem um medalhão da raridade e uma régua de dez marcas. Os graus são traços, os atributos são
+  losangos e o Único é uma estrela. As marcas completas ficam cheias. A próxima, quando pode ser comprada, fica contornada.
+- **O caminho de cada talento** fica ao lado da grade em tela larga e abaixo dela nas demais. O primeiro trecho conecta
+  I, II, atributo, III, atributo, IV e V. No V, Golpe firme, Espinhos e Vastidão bifurcam em duas versões. O segundo
+  trecho conecta os dois atributos finais ao grau único. Dá para abrir cada nó, inclusive os bloqueados, e ver o que
+  ele dá e o que falta. O custo aparece em pontos de talento. A recompensa dos atributos é um número na base de
+  combate. A lista das forças distingue esse número do treino permanente. O radar mostra a base e o total em combate.
+  Aprender avança o detalhe para o próximo nó e solta estrelas na cena (`PET_FX.talento`). A marca no corpo usa
+  tinta clara com contorno escuro (`TALENT`, `TALENT_D`).
+- **Escolhas únicas e refazer:** os seis medalhões das escolhas únicas dos níveis 10 a 60 ficam abaixo da árvore. A oferta
+  pendente continua com os botões dourados e confirma antes de gastar a escolha. O link abaixo da experiência abre
+  Talentos quando sobram pontos. O rodapé separa o refazer grátis da árvore do refazer pago, que também reabre as
+  escolhas únicas.
 - **O campo de treino** (12/11/2026, o dono: "o local de treino precisa ser um lugar"): uma cena própria
   (`PET_SCENES.campo`), de terra batida, com a arquibancada de madeira, o placar e as flâmulas no fundo
   (`PET_BACKDROPS.arquibancada`), a pista com as raias de giz embaixo (`PET_FLOORS.lanes`) e um canto por força, que é

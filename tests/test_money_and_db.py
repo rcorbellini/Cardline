@@ -103,7 +103,7 @@ def test_talent_tree_returns_the_level_points_once_for_active_and_stashed_pets(t
         assert migrated["talents"] == [] and "offers" not in migrated
         assert migrated["talents_before_tree"] == state["talents"]
         assert migrated["paths"] == state["paths"] and migrated["respec"] == state["respec"] and migrated["stats"] == state["stats"]
-        assert pettalents.available(migrated, migrated["level"]) == 18
+        assert pettalents.available(migrated, migrated["level"]) == 36
     assert rows[2] == state
     rows[0]["talent_tree"]["free_reset"] = False
     rows[0]["talents"] = ["firme"]
@@ -118,6 +118,33 @@ def test_talent_tree_returns_the_level_points_once_for_active_and_stashed_pets(t
     assert {"pet_flow", "pet_stats", "pet_fights"} <= tables
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     con.close()
+
+
+def test_personal_talent_paths_migrate_the_shared_attributes_once(tmp_path):
+    import json
+    import sqlite3
+
+    from cardline import pettalents
+
+    path = tmp_path / "atributos-compartilhados.db"
+    legacy = {"level": 50, "talents": ["firme"] * 5 + ["letal"] * 3, "paths": {"10": "furia"}, "respec": {"count": 2},
+              "talent_tree": {"version": 1, "free_reset": False, "migrated": True, "gates": {"golpe": {"1": "forca", "2": "destreza"}},
+                              "variants": {"firme": "corte"}, "heritage": []}}
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, user_id INTEGER, state TEXT, retired_at TEXT, stash TEXT)")
+        old.execute("PRAGMA user_version = 70")
+        old.executemany("INSERT INTO pets VALUES (?, 1, ?, ?, ?)", [(1, json.dumps(legacy), None, None), (2, json.dumps(legacy), "salão", None)])
+    with db.connect(path) as con:
+        migrated, archived = [json.loads(raw) for raw, in con.execute("SELECT state FROM pets ORDER BY id")]
+        tree = migrated["talent_tree"]
+        assert archived == legacy and con.execute("PRAGMA user_version").fetchone()[0] == 71
+        assert tree["version"] == 2 and not tree["free_reset"]
+        assert tree["gates"] == {"firme": {"1": "forca", "2": "destreza"}, "letal": {"1": "forca"}}
+        assert tree["variants"] == {"firme": "corte"}
+        assert migrated["talents"] == legacy["talents"] and migrated["paths"] == legacy["paths"] and migrated["respec"] == legacy["respec"]
+        assert pettalents.available(migrated, 50) == 0 and pettalents.next_level(50, pettalents.spent(migrated)) == 60
+        db.MIGRATIONS[71](con)
+        assert json.loads(con.execute("SELECT state FROM pets WHERE id = 1").fetchone()[0]) == migrated
 
 
 def test_defense_milestones_migrate_from_schema_68(tmp_path):

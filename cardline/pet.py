@@ -885,8 +885,7 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if state.get("talent_tree"):
             base["talent_tree"] = state["talent_tree"]
             base["talents_before_tree"] = state.get("talents_before_tree", [])
-        else:
-            pettalents.migrate(base)
+        pettalents.migrate(base)
         for key in ("paths", "path_due", "respec"):
             if key in state:
                 base[key] = state[key]
@@ -1350,8 +1349,12 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             out["text"] = f"{name} aprendeu {label} {pettalents.ROMAN[rank]}{suffix}."
             out["fx"]["arg"] = key
         elif action == "atributo_talento":
-            label, attr, opens = pettalents.buy_gate(state, level, arg)
-            out["text"] = f"{name} ganha {attr} em combate no caminho de {label}. Graus liberados: {opens}."
+            label, attr, amount, opens = pettalents.buy_gate(state, level, row["element"], arg)
+            out["text"] = f"{name} ganhou +{amount} de {attr} em combate no caminho de {label}. Liberou {opens.lower()}."
+        elif action == "maestria_talento":
+            label = pettalents.buy_mastery(state, level, row["element"], arg)
+            out["text"] = f"{name} chegou ao grau único de {label}."
+            out["fx"]["arg"] = arg
         elif action == "caminho":
             _paths_due(con, row, state, now)
             _choose_path(con, row, state, arg, out)
@@ -2904,20 +2907,23 @@ def _element_info(element: str) -> dict:
             "weak": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) < 0]}
 
 
-def _talents_view(state: dict, nature: str) -> dict:
-    """Os pontos e as escolhas únicas da Ficha."""
-    lvl = level_of(state["xp"])
+def _paths_view(state: dict) -> list[dict]:
     chosen = state.get("paths") or {}
-    due = state.get("path_due") or []
-    paths = [{"level": n, "label": m["label"], "key": chosen[str(n)], "build": petpower.PATH_OF[chosen[str(n)]][1].get("build"),
+    return [{"level": n, "label": m["label"], "key": chosen[str(n)], "build": petpower.PATH_OF[chosen[str(n)]][1].get("build"),
               **{f: petpower.PATH_OF[chosen[str(n)]][1][f] for f in ("label", "text")},
               "title": m["label"], "lost": [{"key": k, "label": o["label"]} for k, o in m["options"].items() if k != chosen[str(n)]]}
              for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in petpower.PATH_OF]
+
+
+def _talents_view(state: dict, nature: str) -> dict:
+    """Os pontos e as escolhas únicas da Ficha."""
+    lvl = level_of(state["xp"])
+    due = state.get("path_due") or []
     tree = pettalents.view(state, lvl, nature)
     return {"tree": tree,
             "builds": [{"key": b["key"], "label": b["label"], "n": b["spent"]} for b in tree["branches"]],
             "learned": [t for b in tree["branches"] for t in b["talents"] if t["rank"]],
-            "respec": respec_cost(state), "paths": paths,
+            "respec": respec_cost(state), "paths": _paths_view(state),
             "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
                             "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
                            if due else None),
@@ -3017,7 +3023,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             raw = json.loads(row["state"])
-            fresh = raw.get("v") != 2 or "body" not in raw or "talent_tree" not in raw
+            fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != 2
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
@@ -3069,7 +3075,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     people: dict = {}
     aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
     item = petgear.worn(con, row["id"])
-    extra = petgear.bonus(item, state["stats"]) if item else {}
+    combat_stats = pettalents.stats(state)
+    extra = petgear.bonus(item, combat_stats) if item else {}
     neighbors = _others(con, viewer, now, place, row["id"])
     pet = _card(con, row, state, now, people, petart.POSES) | {
         "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
@@ -3083,7 +3090,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
                   "gain": round(LEVEL_GAIN * MON_RARITIES[state.get("rarity", "comum")]["level"], 2), "xp": XP},
-        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0), "pull": element["pull"] == s,
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
+                   "tree_bonus": combat_stats[s] - state["stats"][s], "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
                    "game": GAMES[s]["label"]} for s in STATS],
         "rarity_info": {k: MON_RARITIES[state.get("rarity", "comum")][k] for k in ("talent", "level", "days")},
@@ -3827,7 +3835,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na feira (lá, com ele). Devolve o que aconteceu: a frase e a pose."""
     now = _ts(now)
-    if action in ("caminho", "talento", "atributo_talento", "refazer", "lembranca"):
+    if action in ("caminho", "talento", "atributo_talento", "maestria_talento", "refazer", "lembranca"):
         return _talent_action(con, user_id, action, arg, now)
     row, state = _mine(con, user_id, now)
     name = row["name"]
@@ -4482,7 +4490,8 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
     now = _ts(now)
     row, state = _visible(con, viewer, pet_id, now)
     item = petgear.worn(con, row["id"])
-    extra = petgear.bonus(item, state["stats"]) if item else {}
+    combat_stats = pettalents.stats(state)
+    extra = petgear.bonus(item, combat_stats) if item else {}
     lvl = level_of(state["xp"])
     found = _living(con, viewer.id, now)
     me, mine = found if found else (None, None)
@@ -4493,11 +4502,12 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "mood": mood(con, row, state, now)["text"], "days": age_days(state, now), "wins": state["wins"], "losses": state["losses"],
         "level": {"n": lvl, "from": xp_for(lvl), "to": xp_for(lvl + 1)}, "xp": state["xp"],
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
-        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0)} for s in STATS],
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
+                   "tree_bonus": combat_stats[s] - state["stats"][s]} for s in STATS],
         "gear": [petgear.describe(i, row["element"]) for i in item],
         "talents": [{"key": k, "rank": min((state.get("talents") or []).count(k), 5), "tier": petpower.TALENTS[k].get("tier", "comum"),
                      **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
-        "paths": _talents_view(state, row["element"])["paths"],
+        "paths": _paths_view(state),
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
         "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),

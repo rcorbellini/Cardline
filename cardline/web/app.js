@@ -10629,29 +10629,31 @@ function petXpHtml(p, mine = false) {  // a experiência: o nível, o quanto fal
     <span class="petxphead"><b>Nível ${nint(L.n)}</b><small class="num">${nint(done)} de ${nint(span)} XP${p.next ? ` · ${esc(p.next.label)} no nível ${nint(p.next.level)}` : ''}</small></span>
     <span class="petstatbar"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span>${learn}</div>`;
 }
-// o desenho das forças (a Ficha): as seis num hexágono, o treino cheio e o que os itens somam em volta, mais claro. A forma
+// o desenho das forças (a Ficha): as seis num hexágono, o treino cheio e os bônus de combate em volta, mais claro. A forma
 // diz o estilo de relance (o tanque puxa vida e defesa; o golpe, força e velocidade; o arcano, a inteligência)
 function petRadarHtml(p) {
   const S6 = p.stats, n = S6.length, R = 70, C = 100;
-  const top = Math.max(1, ...S6.map(s => s.value + (s.bonus || 0))) * 1.05;
+  const tot = s => s.value + (s.bonus || 0) + (s.tree_bonus || 0);
+  const top = Math.max(1, ...S6.map(tot)) * 1.05;
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * v / top; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
   const poly = vals => vals.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ');
   const rings = [.25, .5, .75, 1].map(k => `<polygon points="${poly(S6.map(() => top * k))}" class="petradargrid"/>`).join('');
   const spokes = S6.map((_, i) => { const [x, y] = pt(i, top); return `<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="petradargrid"/>`; }).join('');
   const labels = S6.map((s, i) => { const [x, y] = pt(i, top * 1.2), dx = x - C, anchor = dx > 20 ? 'start' : dx < -20 ? 'end' : 'middle';
-    return `<text x="${x.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="petradarlabel">${esc(s.label)}<tspan x="${x.toFixed(1)}" dy="13" class="num">${nint(s.value + (s.bonus || 0))}</tspan></text>`; }).join('');
-  const hasBonus = S6.some(s => s.bonus);
-  const tot = s => s.value + (s.bonus || 0), strong = [...S6].sort((a, b) => tot(b) - tot(a));
+    return `<text x="${x.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="petradarlabel">${esc(s.label)}<tspan x="${x.toFixed(1)}" dy="13" class="num">${nint(tot(s))}</tspan></text>`; }).join('');
+  const hasBonus = S6.some(s => s.bonus || s.tree_bonus);
+  const strong = [...S6].sort((a, b) => tot(b) - tot(a));
   const even = tot(strong[0]) - tot(strong[n - 1]) < tot(strong[0]) * .06;
-  return `<figure class="petradar"><svg viewBox="-34 -6 268 220" role="img" aria-label="${esc(S6.map(s => `${s.label} ${s.value + (s.bonus || 0)}`).join(', '))}">
-      ${rings}${spokes}${hasBonus ? `<polygon points="${poly(S6.map(s => s.value + (s.bonus || 0)))}" class="petradarbonus"/>` : ''}
+  return `<figure class="petradar"><svg viewBox="-34 -6 268 220" role="img" aria-label="${esc(S6.map(s => `${s.label} ${tot(s)}`).join(', '))}">
+      ${rings}${spokes}${hasBonus ? `<polygon points="${poly(S6.map(tot))}" class="petradarbonus"/>` : ''}
       <polygon points="${poly(S6.map(s => s.value))}" class="petradarbase"/>${labels}</svg>
-    <figcaption class="kvnote">${hasBonus ? '<span class="petradarkey base"></span>treino <span class="petradarkey bonus"></span>com os itens · ' : ''}${even ? 'As forças estão parelhas.' : `O forte: ${esc(strong[0].label.toLowerCase())} e ${esc(strong[1].label.toLowerCase())}; o fraco: ${esc(strong[n - 1].label.toLowerCase())}.`}</figcaption></figure>`;
+    <figcaption class="kvnote">${hasBonus ? '<span class="petradarkey base"></span>treino <span class="petradarkey bonus"></span>em combate · ' : ''}${even ? 'As forças estão parelhas.' : `O forte: ${esc(strong[0].label.toLowerCase())} e ${esc(strong[1].label.toLowerCase())}; o fraco: ${esc(strong[n - 1].label.toLowerCase())}.`}</figcaption></figure>`;
 }
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
-    ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : [])];
+    ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : []),
+    ...(s.tree_bonus ? [`+${nint(s.tree_bonus)} da árvore em combate`] : [])];
   return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}</span>
     <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
     ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}</ul>`;
@@ -11041,74 +11043,138 @@ function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da
     ${kv([['Segura do golpe', petShare(d.hold)], ['Segura do poder', petShare(d.hold_power), 'o poder sente menos a defesa'], ['Esquiva', petShare(d.dodge)],
       ['Vida', nint(d.hp)], ...(d.thorns ? [['Devolve', petShare(d.thorns), 'do golpe que leva']] : []), ...(d.regen ? [['Cura', `${petDec(d.regen)} por segundo`]] : [])])}`;
 }
-function petTalentDetailHtml(branch, talent, gate, mine) {
-  const option = (o, act, arg, canBuy) => {
-    const content = `<b>${esc(o.label)}</b><small>${esc(o.text)}</small>${o.effect?.gain ? `<small>${esc(o.effect.gain)}</small>` : ''}`;
-    return mine
-      ? `<button type="button" class="btn ghost pettalentchoice" data-pet-talent-choice="${act}" data-arg="${esc(arg)}"
-        data-label="${esc(o.label)}" data-effect="${esc(o.text)}"${canBuy ? '' : ' disabled'}>${content}</button>`
-      : `<div class="pettalentchoice">${content}</div>`;
+const PET_TALENT_TRACKS = { golpe: 'firme', tanque: 'casca', arcano: 'foco' };
+
+function petTalentRoute(t) {
+  const degree = n => ({ key: `grau-${n}`, name: `Grau ${PET_ROMAN[n]}`, mark: PET_ROMAN[n], kind: 'degree', n,
+    learned: t.rank >= n, available: t.next?.rank === n && t.next.can_buy });
+  const gate = (g, n) => ({ key: `atributo-${n}`, name: `Atributo ${PET_ROMAN[n]}`, kind: 'gate', gate: g,
+    learned: !!g?.chosen, available: !!g?.can_buy });
+  const final = { key: 'unico', name: 'Grau único', kind: 'mastery', learned: !!t.mastery?.learned, available: !!t.mastery?.can_buy };
+  const [first, second, third, fourth] = t.gates || [];
+  return [degree(1), degree(2), gate(first, 1), degree(3), gate(second, 2), degree(4), degree(5),
+    gate(third, 3), gate(fourth, 4), final];
+}
+
+function petTalentDetailHtml(branch, talent, route, view, mine) {
+  const goal = route.find(s => !s.learned) || route.at(-1);
+  const step = route.find(s => s.key === view?.step) || goal;
+  const variants = talent.variants || [];
+  const stepButton = s => {
+    const state = s.learned ? 'aprendido' : s.available ? 'disponível' : 'bloqueado';
+    const mark = s.kind === 'mastery' ? petIcon(null, PET_SKILL_ICONS.estrela) : s.mark || '';
+    const attr = s.gate?.options.find(o => o.key === s.gate.chosen);
+    const gateLabel = attr ? `${s.name}, ${attr.label}` : s.name;
+    return `<button type="button" id="pet-talent-${s.key}" class="pettalentstep ${s.kind}" data-pet-tree-step="${s.key}"
+      data-state="${state}" aria-controls="pet-talent-step-detail" aria-pressed="${s === step}" aria-label="${esc(`${gateLabel}, ${state}`)}"
+      title="${esc(gateLabel)}"><span class="pettalentstepmark">${mark}</span>
+      ${s.n === 5 && variants.length ? '<span class="pettalentforkmark"></span>' : ''}
+      ${s.kind === 'mastery' ? '<small>Único</small>' : ''}</button>`;
   };
-  if (gate) {
-    const chosen = gate.options.find(o => o.key === gate.chosen);
-    return `<section id="pet-talent-detail" class="pettalentdetail" aria-labelledby="pet-talent-detail-title">
-      <h4 id="pet-talent-detail-title">Atributo · ${esc(branch.label)}</h4>
-      <p>Abre os graus ${esc(gate.opens)} nesta trilha.</p>
-      ${chosen ? `<p><b>${esc(chosen.label)}</b> · ${esc(chosen.text)}</p>` : `
-        ${mine ? '<p class="muted">Escolha um atributo por 1 ponto.</p>' : ''}
-        <div class="pettalentchoices">${gate.options.map(o => option(o, 'atributo_talento', `${branch.key}:${gate.stage}:${o.key}`, gate.can_buy)).join('')}</div>
-        ${mine && gate.reason ? `<small class="muted">${esc(gate.reason)}</small>` : ''}`}</section>`;
+  const option = (o, act, arg, enabled, chosen = false, showGain = false) => {
+    const content = `<b>${esc(o.label)}${o.points ? ` <span class="pettalentgain num">+${nint(o.points)}</span>` : ''}</b>
+      <small>${o.points ? 'Pontos na base de combate' : esc(o.text)}</small>${showGain && o.effect?.gain ? `<small>${esc(o.effect.gain)}</small>` : ''}
+      ${chosen ? `<small class="pettalentchosen">${petIcon('feito')} Escolhida</small>` : ''}`;
+    return act && mine && enabled
+      ? `<button type="button" class="pettalentchoice" data-pet-talent-choice="${act}" data-arg="${esc(arg)}"
+        data-label="${esc(o.label)}" data-effect="${esc(o.text)}">${content}</button>`
+      : `<div class="pettalentchoice${chosen ? ' on' : ''}">${content}</div>`;
+  };
+  const cost = '<span class="pettalentcost">1 ponto de talento</span>';
+  let body;
+  if (step.kind === 'gate') {
+    const g = step.gate;
+    const chosen = g?.options.find(o => o.key === g.chosen);
+    body = g ? `<div class="pettalentstephead"><b>${esc(step.name)}</b>${!chosen && mine ? cost : ''}</div>
+      <p class="muted">Libera ${esc(g.opens.toLowerCase())}.</p>
+      <div class="pettalentchoices">${(chosen ? [chosen] : g.options).map(o =>
+        option(o, 'atributo_talento', `${talent.key}:${g.stage}:${o.key}`, g.can_buy && !chosen, !!chosen)).join('')}</div>
+      ${!chosen && mine && g.reason ? `<small class="pettalentlocked">${petIcon('cadeado')}${esc(g.reason)}</small>` : ''}` : '';
+  } else if (step.kind === 'mastery') {
+    const m = talent.mastery;
+    body = m ? `<div class="pettalentstephead"><b>${esc(m.label)}</b>${!m.learned && mine ? cost : ''}</div>
+      <p>${esc(m.text)}</p>${m.effect?.total ? `<small class="peteffect">${esc(m.effect.total)}</small>` : ''}
+      ${m.attuned ? `<small class="pettalentchosen">${petIcon('feito')}${esc(m.attuned)}</small>` : ''}
+      ${mine && m.can_buy ? `<button type="button" class="btn small" data-pet-act="maestria_talento" data-arg="${esc(talent.key)}">Aprender grau único</button>`
+        : mine && !m.learned && m.reason ? `<small class="pettalentlocked">${petIcon('cadeado')}${esc(m.reason)}</small>` : ''}` : '';
+  } else {
+    const n = step.n, next = talent.next?.rank === n ? talent.next : null;
+    const learn = mine && next?.can_buy;
+    const missing = !step.learned && !learn && mine;
+    const atFive = n === 5 && variants.length;
+    body = `<div class="pettalentstephead"><b>${esc(step.name)}${atFive ? ' · Especialização' : ''}</b>${!step.learned && mine ? cost : ''}</div>
+      ${atFive ? `<div class="pettalentchoices pettalentfork">${(next?.variants.length ? next.variants : variants).map(o =>
+        option(o, 'talento', `${talent.key}:${n}:${o.key}`, learn, talent.variant?.key === o.key, true)).join('')}</div>`
+        : next ? petEffectHtml(next) : step.learned && talent.rank === n ? petEffectHtml(talent) : ''}
+      ${learn && !atFive ? `<button type="button" class="btn small" data-pet-act="talento" data-arg="${esc(`${talent.key}:${n}`)}">${n === 1 ? 'Aprender talento' : `Subir a ${PET_ROMAN[n]}`}</button>` : ''}
+      ${missing ? `<small class="pettalentlocked">${petIcon('cadeado')}${esc(next?.reason || `Avance até ${goal.name.toLowerCase()} para abrir este grau.`)}</small>` : ''}`;
   }
-  if (!talent) return '';
-  const next = talent.next;
-  const rank = n => `<span class="pettalentstep${talent.rank >= n ? ' on' : next?.rank === n ? ' next' : ''}">${PET_ROMAN[n]}</span>`;
-  const diamond = n => `<span class="pettalentdiamond${branch.gates[n]?.chosen ? ' on' : ''}" title="Atributo que abre ${esc(branch.gates[n]?.opens)}">◇</span>`;
+  const rankLabel = talent.mastery?.learned ? 'Grau único' : talent.rank ? `Grau ${talent.roman}` : '';
   return `<section id="pet-talent-detail" class="pettalentdetail" aria-labelledby="pet-talent-detail-title">
     <div class="pettalentdetailhead">${petSkillBadge(talent.key, talent.tier)}
-      <span class="petoptname"><h4 id="pet-talent-detail-title">${esc(talent.label)}${talent.rank ? ` · ${esc(talent.roman)}` : ''}</h4><small>${esc(branch.label)}</small></span></div>
-    <div class="pettalentsteps" aria-label="Graus de I a V com atributos antes do III e do IV">
-      ${rank(1)}${rank(2)}${diamond(0)}${rank(3)}${diamond(1)}${rank(4)}${rank(5)}</div>
+      <div><h4 id="pet-talent-detail-title">${esc(talent.label)}</h4>
+        <small>${petSpans([branch.label, rankLabel, talent.variant?.label].filter(Boolean))}</small></div>
+      <button type="button" class="linkbtn pettalentback" data-pet-tree-back>Outros talentos</button>
+    </div>
     <p>${esc(talent.text)}</p>
+    ${talent.rank && !step.learned ? petEffectHtml(talent) : ''}
     ${talent.inherited ? `<small class="muted">${plural(talent.inherited, 'grau herdado', 'graus herdados')}</small>` : ''}
-    ${petEffectHtml(talent)}
-    ${talent.variant ? `<p><b>${esc(talent.variant.label)}</b> · ${esc(talent.variant.text)}</p>` : ''}
-    ${mine && next ? `<div class="pettalentnext">
-      ${next.variants.length ? `<b>Grau ${esc(next.roman)} · escolha uma versão</b><small class="muted">1 ponto</small>
-        <div class="pettalentchoices">${next.variants.map(o => option(o, 'talento', `${talent.key}:${next.rank}:${o.key}`, next.can_buy)).join('')}</div>`
-        : `<div class="pettalentnextline">${petEffectHtml(next)}
-          <button type="button" class="btn small" data-pet-act="talento" data-arg="${esc(`${talent.key}:${next.rank}`)}"${next.can_buy ? '' : ' disabled'}>${talent.rank ? `Subir a ${esc(next.roman)}` : 'Aprender'} · 1 ponto</button></div>`}
-      ${next.reason ? `<small class="muted">${esc(next.reason)}</small>` : ''}</div>` : ''}</section>`;
+    <div class="pettalentroute" role="group" aria-label="Caminho de ${esc(talent.label)}">
+      <div class="pettalentsteps">${route.slice(0, 7).map(stepButton).join('')}</div>
+      <div class="pettalentextension"><small>Após o grau V</small>
+        <div class="pettalentsteps">${route.slice(7).map(stepButton).join('')}</div></div>
+    </div>
+    <div id="pet-talent-step-detail" class="pettalentnext">${body}
+      ${view?.error ? `<p class="error" role="alert">${esc(view.error)}</p>` : ''}</div>
+    </section>`;
 }
+
 function petTalentTreeHtml(p, tree, mine) {
   const view = PET.talentView?.id === p.id ? PET.talentView : null;
-  const selected = tree.branches.find(b => b.key === view?.branch) || tree.branches.reduce((a, b) => a.spent >= b.spent ? a : b);
-  const gate = selected.gates.find(g => `atributo:${g.stage}` === view?.node);
-  const talent = gate ? null : selected.talents.find(t => t.key === view?.node) || selected.talents.find(t => t.rank) || selected.talents[0];
-  const button = (b, node, inside) => {
-    const active = b.key === selected.key && node === (gate ? `atributo:${gate.stage}` : talent?.key);
-    return `<button type="button" class="pettalentnode" data-pet-tree-node="${esc(node)}" data-branch="${esc(b.key)}"
-      aria-expanded="${active}" aria-controls="pet-talent-detail">${inside}</button>`;
+  const branch = tree.branches.find(b => b.key === view?.branch) || tree.branches.reduce((a, b) => a.spent >= b.spent ? a : b);
+  const talent = branch.talents.find(t => t.key === view?.node) || branch.talents.find(t => t.rank) || branch.talents[0];
+  const route = petTalentRoute(talent);
+  const card = t => {
+    const steps = t === talent ? route : petTalentRoute(t);
+    const progress = steps.filter(s => s.learned).length;
+    const rank = t.mastery?.learned ? 'Grau único' : t.rank ? `Grau ${t.roman}` : 'Sem grau';
+    return `<li><button type="button" id="pet-talent-card-${esc(t.key)}" class="pettalentnode" data-pet-tree-node="${esc(t.key)}"
+      data-branch="${esc(branch.key)}" aria-expanded="${t === talent}" aria-controls="pet-talent-detail"
+      aria-label="${esc(`${t.label}, ${rank}, ${progress} de ${steps.length} nós`)}">
+      ${petSkillBadge(t.key, t.tier)}<span class="pettalentnodename"><b>${esc(t.label)}</b><small>${esc(rank)}</small></span>
+      <span class="pettalentmini" aria-hidden="true">${steps.map(s => `<i class="${s.kind}${s.learned ? ' on' : s.available ? ' available' : ''}">${s.kind === 'mastery' ? '★' : ''}</i>`).join('')}</span></button></li>`;
   };
   const points = mine ? plural(tree.available, 'ponto disponível', 'pontos disponíveis') : 'Pontos de talento';
-  return `<div class="pettalenttree">
-    <div class="pettalentbudget"><b>${points}</b><small>${nint(tree.spent)} de ${nint(tree.cap)} usados</small></div>
-    <div class="pettalentpips" role="meter" aria-label="Pontos de talento usados" aria-valuemin="0" aria-valuemax="${tree.cap}"
-      aria-valuenow="${tree.spent}">${Array.from({ length: tree.cap }, (_, i) =>
-        `<i class="${i < tree.spent ? 'on' : i < tree.earned ? 'available' : 'later'}"></i>`).join('')}</div>
-    ${mine && tree.next ? `<p class="pettalentbudgetnote">Próximo ponto no nível ${nint(tree.next)}</p>` : ''}
-    ${mine && tree.free_reset ? `<p class="pettalentbudgetnote">${tree.migrated && !tree.spent ? 'Os pontos voltaram com a mudança. ' : ''}Você tem 1 refazer grátis.</p>` : ''}
-    <div class="seg pettalentseg" role="group" aria-label="Trilhas de talento">${tree.branches.map(b =>
-      `<button type="button" data-pet-tree-branch="${esc(b.key)}" aria-pressed="${b.key === selected.key}">${esc(b.label)} ${nint(b.spent)}</button>`).join('')}</div>
-    <div class="pettalentbranches">${tree.branches.map(b => `<section class="pettalentbranch${b.key === selected.key ? ' on' : ''}">
-      <h4>${esc(b.label)} <small>${nint(b.spent)}</small></h4>
-      <ul>${b.talents.map(t => `<li>${button(b, t.key, `${petSkillBadge(t.key, t.tier)}
-        <span>${esc(t.label)} <small>${t.rank ? `Grau ${esc(t.roman)}` : 'Sem grau'}</small></span>`)}</li>`).join('')}</ul>
-      <ul class="pettalentgates">${b.gates.map(g => {
-        const chosen = g.options.find(o => o.key === g.chosen);
-        return `<li>${button(b, `atributo:${g.stage}`, `<span class="pettalentdiamond${chosen ? ' on' : ''}" aria-hidden="true">◇</span>
-          <span>${esc(chosen?.label || 'Atributo')} <small>Abre ${esc(g.opens)}</small></span>`)}</li>`;
-      }).join('')}</ul></section>`).join('')}</div>
-    ${petTalentDetailHtml(selected, talent, gate, mine)}</div>`;
+  // Agrupa pontos na régua quando o teto é alto, mantendo a fração de cada estado.
+  const group = Math.max(1, Math.ceil(tree.cap / 18));
+  const pip = (_, i) => {
+    const first = i * group, length = Math.min(group, tree.cap - first);
+    const fill = n => 100 * Math.max(0, Math.min(length, n - first)) / length;
+    return `<i style="--used:${fill(tree.spent)}%;--earned:${fill(tree.earned)}%"></i>`;
+  };
+  return `<div class="pettalenttree" data-track="${esc(branch.key)}">
+    <div class="pettalenttop">
+      <div class="pettalenttitle"><h3>Talentos</h3><span>Nível ${nint(p.level.n)}</span></div>
+      <div class="pettalentledger">
+        <div class="pettalentbudget"><b>${points}</b><small>${nint(tree.spent)} de ${nint(tree.cap)} usados</small></div>
+        <div class="pettalentpips" role="meter" aria-label="Pontos de talento usados" aria-valuemin="0" aria-valuemax="${tree.cap}"
+          aria-valuenow="${Math.min(tree.spent, tree.cap)}" aria-valuetext="${esc(`${tree.spent} usados, ${tree.earned} conquistados`)}">
+          ${Array.from({ length: Math.ceil(tree.cap / group) }, pip).join('')}</div>
+        <div class="pettalentbudgetnotes">
+          ${mine && tree.next ? `<small>Próximo ponto no nível ${nint(tree.next)}</small>` : ''}
+          ${mine && tree.free_reset ? '<small>Você tem 1 refazer grátis.</small>' : ''}
+        </div>
+      </div>
+    </div>
+    <div class="pettalentseg" role="group" aria-label="Trilhas de talento">${tree.branches.map(b =>
+      `<button type="button" id="pet-talent-branch-${esc(b.key)}" data-track="${esc(b.key)}" data-pet-tree-branch="${esc(b.key)}" aria-pressed="${b === branch}"
+        aria-controls="pet-talent-work">${petIcon(null, PET_SKILL_ICONS[PET_TALENT_TRACKS[b.key]])}
+        <span><b>${esc(b.label)}</b><small>${plural(b.spent, 'ponto investido', 'pontos investidos')}</small></span></button>`).join('')}</div>
+    <div class="pettalentwork" id="pet-talent-work">
+      <section class="pettalentbranch" aria-label="${esc(branch.label)}"><ul>${branch.talents.map(card).join('')}</ul></section>
+      ${petTalentDetailHtml(branch, talent, route, view, mine)}
+    </div>
+  </div>`;
 }
 function petTalentsHtml(p, mine) {
   const T = p.talents;
@@ -11131,16 +11197,16 @@ function petTalentsHtml(p, mine) {
   const catalog = new Set(tree?.branches.flatMap(b => b.talents.map(t => t.key)));
   const learned = T.learned.filter(t => !catalog.has(t.key)).map(t => `<li class="${petRar(t.tier)}">${petSkillBadge(t.key, t.tier, t.roman)}
     <span class="petoptname"><b>${esc(t.label)}${tag(t)}</b><small>${esc(t.text)}</small>${petEffectHtml(t)}</span></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3></div>
-    <ol class="pettalentmilestones" aria-label="Marcos das escolhas únicas">${milestones}</ol>${unique}
-    ${tree ? petTalentTreeHtml(p, tree, mine) : ''}
+  return `<section class="panel tradegroup petpane pettalentpane">
+    ${tree ? petTalentTreeHtml(p, tree, mine) : '<div class="blockhead"><h3>Talentos</h3></div>'}
+    <div class="pettalentpaths"><h4>Escolhas únicas</h4><ol class="pettalentmilestones" aria-label="Marcos das escolhas únicas">${milestones}</ol>${unique}</div>
     ${learned ? `${kvHead('Outros talentos aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
     ${paths ? `<details class="petmore" data-pet-fold="escolhas-unicas"><summary>Escolhas únicas aprendidas</summary><ul class="petshoplist petpersona">${paths}</ul></details>` : ''}
     ${mine && tree && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
       ${tree.free_reset && tree.spent ? '<button type="button" class="btn ghost small" data-pet-respec="livre">Refazer árvore · grátis</button>' : ''}
       <button type="button" class="btn ghost small" data-pet-respec="pago">Refazer árvore e escolhas únicas</button>
       <small class="muted">${plural(T.respec.coins, 'moeda', 'moedas')} · ${nint(T.respec.po)} de pó de forja</small></div>` : ''}
-    <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As três trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos abrem os graus mais altos da trilha. Alguns talentos pedem que você escolha uma versão no grau III.</p>
+    <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As três trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos acrescentam pontos à base de combate e abrem os graus mais altos do talento. Alguns talentos têm versões no grau V. Depois do V, dois atributos abrem o grau único.</p>
       <p class="kvnote">O refazer pago devolve os pontos e reabre as escolhas únicas. O preço dobra a cada vez.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
@@ -12866,7 +12932,7 @@ function renderPet() {
     watchWidth($('#pet-top'), () => { petDraw(); petArenaStill(); });  // também ao girar o celular com movimento reduzido
   }
   const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
-  if (!d?.pet || d.error) box.classList.remove('petwide');
+  if (!d?.pet || d.error) box.classList.remove('petwide', 'pet-talent-open');
   if (!d || d.error) { patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
   patch($('#pet-tip'), d.mine && d.pet ? petMemoryHtml(d.pet) : '');
   PET.stale = true;
@@ -12909,13 +12975,16 @@ function renderPet() {
   patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
   $('#pet-scene').setAttribute('aria-label', trip ? petTripLabel(trip) : `${p.scene.label}: ${p.mood.text}${p.scene.others.length ? ` Com ${petAnd(p.scene.others.map(o => o.name))}.` : ''}`);
   const subs = d.mine && !focus ? PET_SUBS[petTab] : null, sub = subs ? petSub[petTab] : null;  // as sub-abas do botão escolhido (Lugares, Ficha, Mais)
+  box.classList.toggle('pet-talent-open', petTab === 'ficha' && sub === 'talentos');
   patch(bar, subs ? `<div class="toolbar feedbar"><div class="seg" role="group" aria-label="${esc(PET_MODES[petTab])}">${
     Object.entries(subs).map(([k, t]) => `<button type="button" data-petsub="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   const expanded = new Set(Array.from(pane.querySelectorAll('details[data-pet-fold][open]'), el => el.dataset.petFold));
+  const talentFocus = pane.querySelector('.pettalenttree button:focus')?.id;
   const changed = patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? '' : (petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
     : petTab === 'mais' ? (sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.')) : petDiaryHtml(d))
     : petCareHtml(p) + petGoalsHtml(p) + petDiaryHtml(d, 6)));
+  if (changed && talentFocus) document.getElementById(talentFocus)?.focus({ preventScroll: true });
   if (changed && expanded.size) pane.querySelectorAll('details[data-pet-fold]').forEach(el => { el.open = expanded.has(el.dataset.petFold); });
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petMapDraw();
@@ -12941,18 +13010,29 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
   if (PET.busy) return;
   PET.busy = true;
   if (btn) btn.disabled = true;
+  const talentAction = ['talento', 'atributo_talento', 'maestria_talento'].includes(action);
   try {
     const d = await api('/api/pet/act', json({ action, arg: arg || null }));
     S.pet = d;
     petSay(d.result);
     PET.menu = null;
+    if (talentAction || action === 'refazer') {
+      if (PET.talentView) { delete PET.talentView.step; delete PET.talentView.error; }
+    }
     if (action === 'ir' || action === 'voltar_chamado') petMoved();
     if (action === 'expedicao') { PET.tv = null; PET.tripWho = null; }  // mandou: a cena vira a primeira sala, com ele entrando
     if (action === 'rancho') { PET.slotPick = null; if (d.result.capsule) petCapsule(d.result.capsule); }
-  } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }  // "está de barriga cheia": é ele respondendo
+  } catch (e) {  // "está de barriga cheia": é ele respondendo
+    Object.assign(PET, { say: e.message, sayAt: Date.now() });
+    if (talentAction) {
+      if (PET.talentView?.id !== S.pet.pet.id) PET.talentView = { id: S.pet.pet.id };
+      PET.talentView.error = e.message;
+    }
+  }
   PET.busy = false;
   if (btn?.isConnected) btn.disabled = false;
   renderPet();
+  if (talentAction) $('[data-pet-tree-step][aria-pressed="true"]')?.focus({ preventScroll: true });
   if (action === 'ir' || (action === 'expedicao' && petTripOn())) $('#pet-top').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });  // a cena do lugar novo (ou a primeira sala) fica à vista
 }
 function petMoved() {  // mudou de lugar (a viagem, o treino que leva ao campo): a cena recomeça e ele entra pela borda
@@ -16123,12 +16203,27 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (play) { petWith(+play.dataset.petPlay, 'play', null, play); return; }
   const path = hit('[data-pet-path]');
   if (path) { petPath(path); return; }
-  const treeBranch = hit('[data-pet-tree-branch]'), treeNode = hit('[data-pet-tree-node]');
-  if (treeBranch || treeNode) {
-    PET.talentView = { id: S.pet.pet.id, branch: treeBranch ? treeBranch.dataset.petTreeBranch : treeNode.dataset.branch, node: treeNode?.dataset.petTreeNode };
+  if (hit('[data-pet-tree-back]')) {
+    const branch = $('[data-pet-tree-branch][aria-pressed="true"]');
+    branch?.focus({ preventScroll: true });
+    branch?.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+  const treeBranch = hit('[data-pet-tree-branch]'), treeNode = hit('[data-pet-tree-node]'), treeStep = hit('[data-pet-tree-step]');
+  if (treeBranch || treeNode || treeStep) {
+    if (treeStep) {
+      const node = $('[data-pet-tree-node][aria-expanded="true"]');
+      PET.talentView = { id: S.pet.pet.id, branch: node.dataset.branch, node: node.dataset.petTreeNode, step: treeStep.dataset.petTreeStep };
+    } else {
+      PET.talentView = { id: S.pet.pet.id, branch: treeBranch?.dataset.petTreeBranch || treeNode.dataset.branch, node: treeNode?.dataset.petTreeNode };
+    }
+    const control = treeStep || treeNode || treeBranch;
     renderPet();
-    $(treeBranch ? '[data-pet-tree-branch][aria-pressed="true"]' : '[data-pet-tree-node][aria-expanded="true"]')?.focus({ preventScroll: true });
-    if (treeNode) $('#pet-talent-detail')?.scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+    document.getElementById(control.id)?.focus({ preventScroll: true });
+    if (treeNode) {
+      const stacked = $('#pet-talent-work').clientWidth < 750;
+      $('#pet-talent-detail')?.scrollIntoView({ block: stacked ? 'start' : 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+    }
     return;
   }
   const talentChoice = hit('[data-pet-talent-choice]');

@@ -2241,6 +2241,15 @@ p.center { text-align: center; margin: -32px 0 40px; }
 #home-bichinho .tipgroup { margin: 0 0 12px; }
 .petcard { padding: 10px 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; margin: 0 0 12px; }
 .petpane { margin: 0 0 12px; }
+/* Na Ficha de talentos, a cena cabe num resumo e a árvore usa toda a largura do jogo. */
+@media (min-width: 960px) {
+  #home-bichinho.petwide.pet-talent-open #pet-top, #home-bichinho.petwide.pet-talent-open #pet-content { grid-column: 1 / -1; }
+  #home-bichinho.petwide.pet-talent-open #pet-top { position: static; }
+  .pet-talent-open .petcard { grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); align-items: start; }
+  .pet-talent-open .petcard > .petscene, .pet-talent-open .petcard > #pet-arenaview { grid-area: 1 / 1 / span 2; align-self: center; }
+  .pet-talent-open .petcard > #pet-head, .pet-talent-open .petcard > #pet-under { grid-column: 2; padding-inline: 0 12px; }
+}
+
 .pethead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .petname { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
 .petname b { font-size: 18px; overflow-wrap: anywhere; }
@@ -2539,60 +2548,140 @@ a.petround { text-decoration: none; }
 .pettalentmilestones li:not(.on) .petskill { background: var(--panel); color: var(--muted);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar-lendario) 42%, transparent); }
 .pettalentmilestones b { font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
-.pettalenttree { display: grid; gap: 8px; }
-.pettalentbudget { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; font-size: 14px; }
-.pettalentbudget small, .pettalentbudgetnote { font-size: 12px; color: var(--muted); }
-.pettalentbudgetnote { margin: 0; }
+.pettalentpaths { display: grid; gap: 8px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pettalentpaths h4 { margin: 0; font-size: 15px; }
+.pettalentpaths .pettalentmilestones { margin: 0 0 2px; }
+.pettalenttree { display: grid; gap: 12px; min-width: 0; container: pet-talents / inline-size; }
+.pettalenttree [data-track], .pettalenttree[data-track] { --track: var(--text); }
+.pettalenttree [data-track="golpe"], .pettalenttree[data-track="golpe"] { --track: light-dark(#824637, #e2a48a); }
+.pettalenttree [data-track="tanque"], .pettalenttree[data-track="tanque"] { --track: light-dark(#2b664f, #8ad2b0); }
+.pettalenttree [data-track="arcano"], .pettalenttree[data-track="arcano"] { --track: light-dark(#59459d, #bda8f5); }
+.pettalenttop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 28px; padding: 6px 0 1px; }
+.pettalenttitle h3 { margin: 0; font-size: clamp(24px, 5vw, 33px); line-height: 1.1; letter-spacing: -.035em; }
+.pettalenttitle > span, .pettalentbudget small, .pettalentbudgetnotes { color: var(--muted); font-size: 12px; }
+.pettalentledger { display: grid; gap: 6px; flex: 1 1 250px; max-width: 390px; min-width: 0; }
+.pettalentbudget, .pettalentbudgetnotes { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.pettalentbudget { font-size: 15px; }
+.pettalentbudgetnotes:empty { display: none; }
 .pettalentpips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
-.pettalentpips i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
-.pettalentpips .on { background: var(--text); }
-.pettalentpips .available { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
-.pettalenttree .pettalentseg { display: none; }
-.pettalentbranches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.pettalentbranch { min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 13px; }
-.pettalentbranch h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; margin: 3px 3px 5px; font-size: 13px; }
-.pettalentbranch h4 small, .pettalentnode small { color: var(--muted); font-weight: 400; }
-.pettalentbranch ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.pettalentbranch .pettalentgates { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--line); }
-.pettalentnode { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 5px; width: 100%;
-  min-height: 44px; padding: 4px; border: 1px solid transparent; border-radius: 9px; color: var(--text); background: transparent;
-  font: 600 12px/1.15 system-ui, sans-serif; text-align: left; cursor: pointer; }
-.pettalentnode small { display: block; margin-top: 3px; font-size: 10px; }
-.pettalentnode > span:last-child { overflow-wrap: anywhere; }
-.pettalentnode .petskill { width: 22px; height: 22px; }
-.pettalentnode .petskill .petico { width: 13px; }
-.pettalentnode[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: var(--line); }
-@media (hover: hover) { .pettalentnode:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
-.pettalentdetail { display: grid; gap: 7px; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 13px;
-  background: color-mix(in srgb, var(--text) 5%, transparent); scroll-margin-top: 16px; }
-.pettalentdetailhead { display: flex; gap: 9px; align-items: center; min-width: 0; }
-.pettalentdetailhead .petskill { width: 36px; height: 36px; }
-.pettalentdetailhead .petskill .petico { width: 19px; }
+.pettalentpips i { height: 6px; border-radius: 2px;
+  background: linear-gradient(to right, var(--text) 0 var(--used), var(--muted) var(--used) var(--earned),
+    color-mix(in srgb, var(--text) 13%, transparent) var(--earned)); }
+.pettalentseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pettalentseg button { scroll-margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 58px; padding: 7px 8px;
+  border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--text); cursor: pointer; font: inherit; text-align: start; }
+.pettalentseg button > .petico { flex: none; width: 24px; height: 24px; color: var(--track); }
+.pettalentseg button > span { display: grid; gap: 2px; min-width: 0; }
+.pettalentseg b { font-size: 15px; }
+.pettalentseg small { color: var(--muted); font-size: 11px; }
+.pettalentseg button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--track) 48%, var(--line));
+  background: color-mix(in srgb, var(--track) 11%, transparent); box-shadow: inset 0 -3px color-mix(in srgb, var(--track) 65%, transparent); }
+.pettalentwork { display: grid; align-items: start; gap: 12px; min-width: 0; }
+.pettalentbranch { min-width: 0; padding: 10px; border: 1px solid color-mix(in srgb, var(--track) 22%, var(--line)); border-radius: 17px;
+  background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--track) 15%, transparent) 1px, transparent 1.3px) 0 0 / 11px 11px,
+    linear-gradient(145deg, color-mix(in srgb, var(--track) 11%, transparent), transparent 65%); }
+.pettalentbranch ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pettalentnode { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; row-gap: 7px; column-gap: 8px;
+  width: 100%; height: 100%; min-height: 73px; padding: 8px; border: 1px solid var(--line); border-radius: 11px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg)); color: var(--text);
+  font: 600 13px/1.2 system-ui, sans-serif; text-align: start; cursor: pointer; }
+.pettalentnodename { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.pettalentnodename small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.pettalentnode .petskill { width: 34px; height: 34px; }
+.pettalentnode .petskill .petico { width: 18px; height: 18px; }
+.pettalentnode[aria-expanded="true"] { border-color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
+.pettalentmini { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; justify-content: flex-start; padding-left: 1px; }
+.pettalentmini i { box-sizing: border-box; flex: 0 1 9px; min-width: 0; height: 4px; background: color-mix(in srgb, var(--text) 17%, transparent); }
+.pettalentmini i.gate { flex-basis: 5px; width: 5px; height: 5px; margin: 0 2px; transform: rotate(45deg); }
+.pettalentmini i:nth-child(8) { margin-inline-start: 6px; }
+.pettalentmini i.mastery { flex-basis: 9px; height: auto; background: none; color: var(--muted); font: 9px/1 system-ui, sans-serif; opacity: .55; }
+.pettalentmini i.on { background: var(--text); }
+.pettalentmini i.available { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.pettalentmini i.mastery:is(.on, .available) { background: none; box-shadow: none; color: var(--text); opacity: 1; }
+.pettalentdetail { display: grid; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 17px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); scroll-margin-top: 14px; }
+.pettalentdetailhead { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.pettalentdetailhead .petskill { width: 40px; height: 40px; }
+.pettalentdetailhead .petskill .petico { width: 18px; height: 18px; }
+.pettalentdetailhead .pettalentback { min-height: 44px; margin-left: auto; font-size: 12px; flex: none; }
 .pettalentdetail h4, .pettalentdetail p { margin: 0; }
-.pettalentdetail h4 { font-size: 15px; }
+.pettalentdetail h4 { font-size: 17px; overflow-wrap: anywhere; }
 .pettalentdetail p { font-size: 13px; }
-.pettalentsteps { display: flex; align-items: center; gap: 4px; }
-.pettalentstep { display: inline-grid; place-items: center; width: 29px; height: 26px; border: 1px solid var(--line); border-radius: 999px;
-  color: var(--muted); font-size: 11px; font-weight: 700; }
-.pettalentstep.on { background: var(--text); color: var(--bg); }
-.pettalentstep.next { border-color: var(--muted); color: var(--text); }
-.pettalentdiamond { display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--muted); font: 700 20px/1 system-ui, sans-serif; }
-.pettalentdiamond.on { color: var(--text); }
-.pettalentnext { display: grid; gap: 5px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 13px; }
-.pettalentnextline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-.pettalentchoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.pettalentchoices .pettalentchoice { display: grid; align-content: start; justify-items: start; gap: 3px; min-width: 0; min-height: 44px; height: auto;
-  padding: 7px 9px; border-radius: 10px; text-align: left; font-size: 13px; white-space: normal; }
-.pettalentchoice small { color: var(--muted); font-size: 12px; }
+.pettalentdetailhead small, .pettalentextension > small { color: var(--muted); font-size: 12px; }
+.pettalentroute { border-block: 1px solid var(--line); padding: 3px 0; }
+.pettalentsteps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* O fio acompanha cada segmento. O intervalo do V identifica o começo da extensão. */
+.pettalentstep { position: relative; display: grid; place-items: center; align-content: center; gap: 1px;
+  min-width: 0; min-height: 47px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+.pettalentstep + .pettalentstep::before { content: ""; position: absolute; right: 50%; top: 23px; width: 100%; border-top: 1px solid var(--line); pointer-events: none; }
+.pettalentstep:has(.pettalentforkmark)::after { content: ""; position: absolute; top: 35px; left: calc(50% - 5px);
+  width: 10px; height: 4px; border: 1px solid var(--muted); border-bottom: 0; border-radius: 2px 2px 0 0; }
+.pettalentforkmark { position: absolute; left: 50%; top: 33px; height: 3px; border-left: 1px solid var(--muted); }
+.pettalentstepmark { position: relative; display: inline-grid; place-items: center; width: 25px; height: 25px;
+  border: 1px solid var(--muted); border-radius: 50%; background: var(--bg); font-size: 11px; font-weight: 750; }
+.pettalentstep.gate .pettalentstepmark { width: 16px; height: 16px; border-radius: 3px; transform: rotate(45deg); }
+.pettalentstep.mastery { align-content: start; padding-top: 11px; }
+.pettalentstep.mastery .pettalentstepmark { border-radius: 5px; }
+.pettalentstep.mastery .petico { width: 14px; height: 14px; }
+.pettalentstep.mastery small { position: relative; color: var(--muted); font-size: 9px; font-weight: 600; }
+.pettalentstep[data-state="bloqueado"] .pettalentstepmark { border-style: dashed; color: var(--muted); }
+.pettalentstep[data-state="aprendido"] .pettalentstepmark { border-color: var(--text); background: var(--text); color: var(--bg); }
+.pettalentstep[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pettalentstep[aria-pressed="true"] .pettalentstepmark { outline: 1px solid var(--muted); outline-offset: 2px; }
+.pettalentextension { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 43%); align-items: center; padding-top: 1px; }
+.pettalentextension > small { display: flex; align-items: center; gap: 6px; padding-left: 3px; line-height: 1.15; }
+.pettalentextension > small::after { content: ""; flex: 1 1 8px; border-top: 1px dashed var(--line); }
+.pettalentnext { display: grid; gap: 7px; align-content: start; min-width: 0; font-size: 13px; }
+.pettalentnext .btn { justify-self: start; min-height: 44px; height: auto; }
+.pettalentstephead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; }
+.pettalentstephead b { font-size: 14px; }
+.pettalentcost { color: var(--muted); font-size: 11px; }
+.pettalentchoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.pettalentfork { position: relative; padding-top: 12px; }
+.pettalentfork::before { content: ""; position: absolute; left: 25%; right: 25%; top: 5px; height: 8px; border: 1px solid var(--muted);
+  border-bottom: 0; border-radius: 4px 4px 0 0; }
+.pettalentfork::after { content: ""; position: absolute; left: 50%; top: 0; height: 5px; border-left: 1px solid var(--muted); }
+.pettalentchoice { display: grid; align-content: start; align-items: start; gap: 4px; min-width: 0; min-height: 44px;
+  padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--text); text-align: start;
+  font: 500 13px/1.25 system-ui, sans-serif; overflow-wrap: anywhere; }
+button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
+.pettalentchoice.on { border-color: var(--muted); }
+.pettalentchoice small, .pettalentlocked { color: var(--muted); font-size: 12px; }
+.pettalentgain { float: inline-end; margin-inline-start: 3px; color: var(--text); }
+.pettalentlocked, .pettalentchosen { display: flex; align-items: flex-start; gap: 6px; }
+.pettalentlocked .petico, .pettalentchosen .petico { width: 12px; height: 12px; flex: none; margin-top: 1px; }
 .pettalentreset { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 10px; }
 .pettalentreset small { font-size: 12px; }
-@media (max-width: 639px) {
-  .pettalenttree .pettalentseg { display: flex; justify-self: start; max-width: 100%; }
-  .pettalentseg button { padding-inline: 8px; }
-  .pettalentbranches, .pettalentchoices { grid-template-columns: minmax(0, 1fr); }
-  .pettalentbranch:not(.on), .pettalentbranch h4 { display: none; }
-  .pettalentbranch ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pettalentnode { grid-template-columns: 26px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+@media (hover: hover) {
+  .pettalentseg button:hover, .pettalentnode:hover, .pettalentstep:hover, button.pettalentchoice:hover {
+    box-shadow: inset 0 0 0 1px var(--muted);
+  }
+}
+@container pet-talents (min-width: 750px) {
+  .pettalentwork { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: stretch; }
+  .pettalentbranch { padding: 12px; }
+  .pettalentdetail { align-content: start; }
+  .pettalentdetailhead .pettalentback { display: none; }
+}
+@container pet-talents (min-width: 995px) {
+  .pettalentbranch ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container pet-talents (max-width: 420px) {
+  .pettalentseg button { flex-direction: column; gap: 4px; padding: 7px 3px 8px; text-align: center; }
+  .pettalentseg button > .petico { width: 18px; height: 18px; }
+  .pettalentseg b { font-size: 13px; }
+  .pettalentbranch { padding: 6px; }
+  .pettalentnode { grid-template-columns: 30px minmax(0, 1fr); gap: 5px; padding: 6px; }
+  .pettalentnode .petskill { width: 30px; height: 30px; }
+}
+@container pet-talents (max-width: 310px) {
+  .pettalentdetail { padding: 8px; }
+  .pettalentstepmark { width: 23px; height: 23px; font-size: 10px; }
+  .pettalentstep.gate .pettalentstepmark { width: 14px; height: 14px; }
+  .pettalentfork { grid-template-columns: minmax(0, 1fr); padding: 0 0 0 12px; }
+  .pettalentfork::before { left: 0; right: auto; top: 12px; bottom: 12px; width: 8px; height: auto;
+    border: 1px solid var(--muted); border-right: 0; border-radius: 4px 0 0 4px; }
+  .pettalentfork::after { display: none; }
 }
 /* os objetivos (19/11/2026): o chip "2/3" por cima da cena e o painel no Cuidar (barras, o feito, o prêmio em ícone, as
    dez medalhas da vida). Estado se lê sem ler: o feito é o visto num quadrado cheio; o que falta, o quadrado vazio */

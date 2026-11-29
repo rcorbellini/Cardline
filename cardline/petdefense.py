@@ -407,13 +407,11 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
     """O que vale num lugar, igual na defesa e na arena: as forças com o equipamento, o poder dele, os traços, a condição
     (doente, faminto, triste), o elemento e o tempo do lugar, se está acordado e o que os talentos, as escolhas únicas e
     os efeitos únicos do equipamento mudam (`petpower.mods`). Quem usa decide o que cada força vira."""
-    stats = dict(state["stats"])
+    stats = pettalents.stats(state)
+    tree = state.get("talent_tree")
     if item:
-        for stat, n in petgear.bonus(item, state["stats"]).items():
+        for stat, n in petgear.bonus(item, stats).items():
             stats[stat] += n
-    if (tree := state.get("talent_tree")) and tree["gates"]:
-        for stat, value in pettalents.stats(state).items():
-            stats[stat] += value - state["stats"][stat]
     k = petlegacy.boost(state)  # a linhagem da conta e o "+" da fusão
     if k != 1:
         stats = {s: round(v * k) for s, v in stats.items()}
@@ -433,7 +431,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
             "m": pettalents.learned_mods(state, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
-            "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"]), sort_keys=True) if tree and talents else "",
+            "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"], sorted(tree.get("masteries", ()))), sort_keys=True) if tree and talents else "",
             "spice": petpower.SPICE if pettalents.lean(state) == "arcano" else 0.0,
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 

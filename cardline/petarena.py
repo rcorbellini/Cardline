@@ -62,7 +62,7 @@ EVERY0, EVERY_I = 6, 120  # o poder sai a cada tantos golpes, um a menos a cada 
 RATE0, RATE_V, RATE_MAX = .8, 250.0, 3.0  # o ritmo (golpes por segundo): cresce com a velocidade, até o teto
 REACH0, REACH_D, REACH_MAX = 14.0, 22.0, 45.0  # o alcance: a base, a destreza e o teto
 SPEED0, SPEED_V, SPEED_MAX = 7.0, 30.0, 24.0  # os passos por segundo
-ARMOR, POWER_ARMOR = .45, .75  # o quanto da defesa segura o golpe (o poder sente menos)
+ARMOR, POWER_ARMOR = .45, .85  # o quanto da defesa segura o golpe (o poder sente menos)
 AIM_D, AIM_MAX = 500.0, .4  # a destreza acha a fresta: o golpe ignora tanto da defesa por ponto, até o máximo
 GEAR_K = .02  # o poder dos itens: tanto a mais por potência de dez
 HIT0, HIT_D = .85, 350.0  # a chance de acertar, mexida pela destreza de quem bate e pela velocidade de quem leva
@@ -94,7 +94,7 @@ TAUNT_REACH = 1.5  # a Provocação chama quem está até tanto do alcance dele
 # espinhos têm teto. O pedra-papel-tesoura: os espinhos devolvem só o golpe comum (o tanque vence o golpe), a guarda
 # segura menos do poder (o arcano vence o tanque) e o golpe mata o arcano antes de o poder girar
 SOFT, SOFT_POWER, EVERY_MIN = .7, .65, 4  # o poder tem mais de onde multiplicar (as escolhas de arcano): pesa menos cada um
-GUARD_MAX, THORNS_MAX, POWER_GUARD = .35, .25, .4
+GUARD_MAX, THORNS_MAX, POWER_GUARD = .35, .25, .55
 PAIN = .9  # o quanto as feridas viram dor na rede
 CAPS = {"stun": 2.0, "root": 3.0}  # o máximo de cada efeito na arena (o resto, `CAP`)
 CAP = 8.0
@@ -328,7 +328,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             kind = 8 if kind != 6 else kind
         guard = g["guard"] * (POWER_GUARD if kind in (2, 5) else 1.0)
         if kind == 2:
-            guard = min(GUARD_MAX, guard + g.get("spell_guard", 0.0))
+            guard = power_guard(g)
         elif kind in (0, 1, 6, 8):
             guard -= .5 * g.get("spell_guard", 0.0)
         dmg = max(1.0, dmg * (1 - guard))
@@ -968,6 +968,11 @@ def tally(replay: dict, mode: str, upto: float) -> dict:
     return out
 
 
+def power_guard(fighter: dict) -> float:
+    """A guarda que vale contra o poder direto, incluindo Guarda Arcana."""
+    return min(GUARD_MAX, fighter["guard"] * POWER_GUARD + fighter.get("spell_guard", 0.0))
+
+
 def spar_sheet(me: dict, them: dict, mode: str) -> dict:
     """O que cada força vira contra o treinador, sem lutar: no ataque, o crítico, o ritmo, o alcance e quanto do golpe passa
     pela defesa dele; na defesa, quanto ela segura do golpe e do poder, a esquiva, os espinhos, a cura e a vida. É o que
@@ -975,7 +980,7 @@ def spar_sheet(me: dict, them: dict, mode: str) -> dict:
     if mode == "defesa":
         aim = 1 - min(AIM_MAX, them["dex"] / AIM_D)
         return {"hold": round(1 - 100 / (100 + ARMOR * me["armor"] * aim) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
-                "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR * aim) * (1 - me["guard"] * POWER_GUARD), 3),
+                "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR) * (1 - power_guard(me)), 3),
                 "dodge": round(1 - min(.98, max(.5, HIT0 + (them["dex"] - me["vel"]) / HIT_D)), 3), "thorns": me["thorns"],
                 "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
     aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador

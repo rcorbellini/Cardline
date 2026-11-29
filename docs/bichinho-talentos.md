@@ -1,29 +1,32 @@
 # A árvore de talentos
 
-Um ponto a cada cinco níveis até o 60, mais um nos níveis 75, 90, 110, 130, 155 e 180. São 18 pontos para gastar entre
-Golpe, Tanque e Arcano. O dono pode guardar os pontos ou gastá-los na Ficha.
+Golpe, Tanque e Arcano usam o mesmo saldo. O bichinho ganha um ponto a cada cinco níveis, do 5 ao 400.
+No nível 180, tem 36 pontos. No 268, tem 53. No 400, chega a 80 e consegue completar oito talentos.
 
-- **Graus I a V.** A curva acumulada dos efeitos contínuos é 0,7 / 1,2 / 1,6 / 1,9 / 2,2 do efeito-base. Por
-  exemplo, Casca Grossa dá 7%, 12%, 16%, 19% e 22% de guarda antes dos tetos de combate. Foco, Corrente Longa,
-  Raiz Funda e Provocação têm marcos próprios para que cada ponto traga algo.
-- **Atributos.** Um talento no II abre o primeiro nó daquela trilha, que custa um ponto e libera todos os III. Um
-  talento no III abre o segundo nó, que custa um ponto e libera IV e V. Cada nó dá 4% do atributo escolhido (pelo
-  menos 1), calculado sobre a força do bichinho antes do equipamento e aplicado só no combate. Golpe escolhe Força ou
-  Destreza, Tanque escolhe Vida ou Defesa, Arcano escolhe Inteligência ou Velocidade.
-- **Variantes.** O III de Golpe Firme escolhe Impacto Imediato ou Corte Profundo. Espinhos escolhe Contra-ataque ou
-  Guarda Espinhosa. Vastidão escolhe Poder em Área ou Poder Concentrado. IV e V desenvolvem a mesma variante.
-- **Nove talentos.** Golpe ganha Ponta da Lança, Ritmo de Caça e Talho Rápido. Tanque ganha Aparo, Guarda Arcana e
-  Retomada. Arcano ganha Selo Arcano, Transbordo e Alento Arcano. Os efeitos partem de eventos que já existem no combate:
-  golpe comum, crítico, ferida, dano recebido, controle, impacto do poder e alvo principal.
-- **Escolhas únicas.** Os marcos dos níveis 10 a 60 têm efeito integral e usam a escolha do marco. A trilha com mais
-  graus de talento determina o tempero de Arcano e, no empate, valem as escolhas únicas. O talento elemental segue a
-  natureza, inclusive com o par invertido pelo Elixir do Avesso.
-- **Migração e refazer.** A versão 70 esvazia os talentos da árvore dos ativos e da reserva, conserva os antigos no
-  histórico para a linhagem e deixa livre o saldo que o nível conquistou. Cada bichinho pode refazer a árvore de graça
-  uma vez depois de gastar um ponto, devolvendo os pontos e limpando os atributos e as variantes. O refazer pago também devolve
-  as escolhas únicas. O preço segue pelo nível e dobra a cada refazer pago. O salão guarda as fichas históricas.
-- **Lembrança e fusão.** Cada herança adianta um dos próximos pontos. A fusão pode adiantar até dois, um de cada pai.
-  Os pontos herdados entram no orçamento e obedecem ao elemento e aos portões.
+Cada talento tem um caminho de dez nós. Cada nó custa um ponto de talento.
+
+| Sequência | O que o nó faz |
+|---|---|
+| I → II | Os dois primeiros graus |
+| Atributo I → III | +3 pontos no atributo escolhido. Abre o III desse talento. |
+| Atributo II → IV → V | +5 pontos. Abre o IV e o V desse talento. |
+| Atributo III → Atributo IV → Grau único | +7 e +9 pontos, em sequência. O grau único aprofunda o efeito desse talento. |
+
+- **Atributos.** Golpe usa Força ou Destreza, Tanque usa Vida ou Defesa e Arcano usa Inteligência ou Velocidade.
+  Os bônus somam valores fixos à base usada em combate, como os pontos do treino. A Ficha discrimina os dois.
+  O equipamento usa a base com esses pontos. Refazer a árvore remove os pontos dos seus nós.
+- **Graus e variantes.** A curva acumulada dos efeitos contínuos é 0,7 / 1,2 / 1,6 / 1,9 / 2,2 do efeito-base.
+  A bifurcação fica no V. Golpe Firme escolhe Impacto Imediato ou Corte Profundo. Espinhos escolhe Contra-ataque ou
+  Guarda Espinhosa. Vastidão escolhe Poder em Área ou Poder Concentrado. Foco, Corrente Longa, Raiz Funda e
+  Provocação têm marcos próprios para que cada ponto traga algo.
+- **Grau único.** O grau final eleva o peso de 2,2 para 2,35. Com uma Escolha Única da mesma trilha, chega a 2,45.
+  A Ficha mostra qual escolha dos níveis 10 a 60 dá esse reforço. A escolha continua com o efeito próprio.
+- **Refazer e migração.** A versão 71 conserva os graus, as escolhas únicas e o refazer grátis de cada bichinho.
+  Os atributos compartilhados passam aos talentos que já dependiam deles. Variantes compradas antes passam a
+  valer ao chegar ao V. Se a migração adiantar um nó, os próximos pontos cobrem esse custo. O refazer grátis
+  devolve os pontos da árvore. O refazer pago também reabre as escolhas únicas e dobra de preço a cada uso.
+- **Lembrança e fusão.** Cada herança adianta um dos primeiros pontos. A fusão pode adiantar até dois, um de cada pai.
+  Os pontos herdados entram no orçamento e obedecem ao elemento do bichinho.
 
 ## Próximas escolhas únicas e lendários
 
@@ -52,6 +55,15 @@ do golpe crítico mede a cadência, a interação com Golpe Letal e o custo de a
 e talentos desta árvore usam eventos do combate, então dá para decidir quais eventos cada item dispara ao prototipá-lo.
 
 ## Balanço da árvore
+
+### Árvore por talento, versão 71
+
+Com os atributos por talento e o grau único, o Arcano concentrado ganhou espaço no fim do jogo.
+A Arena passou a aproveitar 55% da guarda e 85% da defesa no cálculo do poder, com o teto de guarda de 35%.
+No piloto de 64 duelos por par com seis épicos no teto, no nível 400, Tanque venceu Arcano em 23% das lutas
+com nós de Vida e em 34% com nós de Defesa. Antes do ajuste, as taxas foram 6% e 14%. O ajuste é da Arena.
+
+### Primeira árvore, publicada na versão 70
 
 A árvore é testada com equipamentos atuais. A bancada `scripts/bichinho_talentos.py --regra arvore --arena --niveis
 60,120,240` compara puro, híbrido e a regra antiga. `--equipamento 1920` veste seis épicos nas duas fichas.
