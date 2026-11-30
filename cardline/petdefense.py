@@ -1650,8 +1650,9 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo e o visual do
     chefão (o néctar saiu daqui em 17/11/2026: com tantos chefões, ele deixava de ser raro). O que foi embora sem cair
     só deixa a linha no diário."""
+    # O grau seguinte pode cair antes de sair o prêmio anterior. Paga na ordem das quedas para o melhor grau subir na ordem certa.
     found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at, b.owner, b.tier FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
-                        " WHERE h.user_id = ? AND h.paid = 0", (row["user_id"],)).fetchall()
+                        " WHERE h.user_id = ? AND h.paid = 0 ORDER BY b.done, h.slot DESC", (row["user_id"],)).fetchall()
     changed = False
     for hit in found:
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
@@ -2149,7 +2150,7 @@ _MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.
 
 def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     """A defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time, o que rendeu enquanto a pessoa
-    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `since`)."""
+    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`)."""
     found = pet._living(con, user.id, now)
     if found is None:
         return {"defense": None, "records": records(con, user.id, now)}
@@ -2174,8 +2175,16 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm")
     replay = simulate(d["place"], EVENT_LEVEL if ev and ev["synced"] else d["level"], fighters, record=True, event=ev, siege=ev is not None)
     meter = None
+    replay_since, replay_pace = d["since"], LEVEL_TIME / T
     if ev:
         boss = present(con, d["place"], now)
+        if boss.get("owner") is not None and replay_since is not None and replay_since <= boss["start"] < replay_since + T:
+            # Deixa a chegada aparecer antes dos golpes (alguns saem no instante zero).
+            # A luta ainda termina junto com a rodada de defesa.
+            remaining = replay_since + T - boss["start"]
+            entrance = min(1.0, remaining / 2)
+            replay_pace = LEVEL_TIME / (remaining - entrance)
+            replay_since = boss["start"] + entrance
         life = boss_life(con, boss)
         aff = _boss_affixes(boss, life, now)
         steps, total = [], 0.0
@@ -2192,7 +2201,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     return {"defense": {
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "special": None if ev else special(d["level"]), "next_special": next_special(d["level"], bool(ev)),
-        "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T,
+        "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T, "replay_since": replay_since, "replay_pace": replay_pace,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K, "boss_meter": meter,
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),

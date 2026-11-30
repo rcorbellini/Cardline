@@ -3878,6 +3878,12 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     shown = petdefense.boss_view(con, T0 + 60, boss.id, place="praca")
     assert shown["moment"]["label"] == petdefense.MOMENTS["reigosma"]["label"] and shown["moment"]["answer_label"]  # a página explica o momento
     assert shown["called"] == {"tier": 1, "roman": "I", "mine": True} and shown["hp_max"] == round(petlair.tier_hp("praca", 1))
+    # O replay começa no chamado, mesmo quando a rodada de defesa já está em andamento.
+    d = petdefense.view(con, boss, T0 + 60)["defense"]
+    assert d["since"] == T0 and d["replay_since"] == T0 + 21
+    assert (d["since"] + d["round"] - d["replay_since"]) * d["replay_pace"] == pytest.approx(petdefense.LEVEL_TIME)
+    assert d["boss"]["hp"] == d["boss"]["hp_max"]
+    assert d["replay_since"] > T0 + 20  # até os golpes de tempo zero esperam a entrada
     # quem mais está no lugar bate junto; o chefão cai, e o prêmio sai depois da conta de todo mundo
     with con:
         petdefense._boss_hit(con, row_of(con, fid), "praca", 1.0, 1, T0 + 100)
@@ -3885,6 +3891,11 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     life = petdefense.boss_life(con, petdefense.called_at(con, "praca", T0 + 200))
     assert life["done"] is not None
     assert "praca" not in petdefense.on_map(con, T0 + 300)  # caído, sai do mapa
+    # A queda abre o grau II para quem chamou antes de entregar o prêmio.
+    for user, opened in ((boss, 2), (friend, 1)):
+        here = next(b for b in petlair.view(con, user.id, "praca", T0 + 201)["bosses"] if b["here"])
+        assert here["open"] == opened and here["called"]["down"] and here["won"] == []
+    petlair.summon(con, boss, "praca", 2, T0 + 202)
     pet.view(con, boss.id, boss, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     pet.view(con, friend.id, friend, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
@@ -3894,10 +3905,8 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
     view = petlair.view(con, boss.id, "praca", T0 + 3000)
     here = next(b for b in view["bosses"] if b["here"])
-    assert here["best"] == 1 and 1 in here["won"] and here["tries"] == petlair.TRIES - 1 and here["relic"]["stars"] == 1
+    assert here["best"] == 1 and 1 in here["won"] and here["tries"] == petlair.TRIES - 2 and here["relic"]["stars"] == 1
     assert here["open"] == 2 and here["tiers"][-1]["roman"] == "II" and len(view["affixes"]["keys"]) == 2
-    # caído, o lugar fica livre para o próximo chamado
-    petlair.summon(con, boss, "praca", 2, T0 + 3100)
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
     assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 20, "frags": 2, "coins": 50, "repeat": 1}.items() <= here["tiers"][0].items()
     # a relíquia vestida muda o bichinho (pelo efeito dela, sem somar força nem poder), e sobe de estrela com os fragmentos

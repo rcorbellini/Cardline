@@ -9473,9 +9473,10 @@ function petTrack(m, t) {  // onde o monstrinho está no tempo t: entre os ponto
 }
 function petDefTime() {  // o segundo da rodada que está passando agora
   const D = PET.def;
-  return D ? (D.offset + (performance.now() - D.base) / 1000) * (D.data.pace || 1) : 0;  // com o troféu da Arena, a rodada corre mais depressa
+  return D ? (D.offset + (performance.now() - D.base) / 1000) * D.data.replay_pace : 0;  // o chamado pode começar depois do início da rodada
 }
-async function loadDefense() {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+async function loadDefense(force = false) {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  if (force) PET.defAt = 0;  // o chamado troca a luta, mesmo com uma leitura da rodada anterior em curso
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
   PET.defBusy = true;
   PET.defAt = Date.now();
@@ -9483,14 +9484,18 @@ async function loadDefense() {  // a rodada de agora (e o que rendeu); a página
     const r = await api('/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
-    if (prev && d && (prev.best !== d.best || prev.level !== d.level)) loadPet(true);  // passou de nível: as moedas e a comida mudaram
-    PET.def = d ? { data: d, base: performance.now(), offset: d.now - d.since, hp: new Map(), shot: 0, place: d.place } : null;
+    PET.def = d ? { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place } : null;
+    const p = S.pet?.pet, boss = p?.scene?.boss;
+    const bossChanged = d && d.place === p?.scene.place
+      && (d.boss?.starts_at !== boss?.starts_at || d.boss?.down !== boss?.down);
+    if (bossChanged || (prev && d && (prev.best !== d.best || prev.level !== d.level))) loadPet(true);
     if (d?.away) {  // o que rendeu enquanto a pessoa estava fora está no caixote do lugar: o balão aponta para ele, e a página relê o bichinho para desenhá-lo
       Object.assign(PET, { say: 'A defesa juntou mais coisa no caixote. Toque nele para ver o que entrou.', sayAt: Date.now() });
       loadPet(true);
     }
   } catch (e) { S.def = { error: e.message }; PET.def = null; }
   PET.defBusy = false;
+  if (!PET.defAt) return loadDefense();
   if (petTab === 'lugares') renderPet();
 }
 function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a casa, os monstrinhos, os golpes e as vidas
@@ -10408,19 +10413,22 @@ function petBossBarHtml(p) {
   }
   if (PET.bossSeen?.start !== b.starts_at || PET.bossSeen.place !== b.place) PET.bossSeen = { start: b.starts_at, place: b.place };
   const d = PET.def?.data, meter = d?.boss_meter;
-  let hp = b.hp, prior = hp;
+  let hp = b.hp, prior = hp, trailLeft = 0;
   if (meter && meter.starts_at === b.starts_at && d.place === b.place) {
     const time = petDefTime();
     const i = meter.steps.findLastIndex(step => step[0] <= time), hit = meter.steps[i];
     hp = Math.min(hp, Math.max(0, d.boss.hp - (hit?.[1] || 0)));
-    prior = hit && time - hit[0] < .35 && !calmMotion() ? Math.min(b.hp, d.boss.hp - (meter.steps[i - 1]?.[1] || 0)) : hp;
+    if (hit && !calmMotion()) {
+      trailLeft = Math.max(0, 1 - (time - hit[0]) / (.35 * d.replay_pace));
+      prior = Math.max(hp, Math.min(b.hp, d.boss.hp - (meter.steps[i - 1]?.[1] || 0)));
+    }
   }
   const fem = b.art === 'a', k = Math.max(0, Math.min(1, hp / b.hp_max)), stage = petBossPhase(k);
   const phase = ['', '', fem ? ' · furiosa' : ' · furioso', fem ? ' · ferida' : ' · ferido'][stage];
-  const layer = petBossLayer(k), trail = Math.min(1, layer.fill + 9 * (prior - hp) / b.hp_max);
+  const layer = petBossLayer(k), trail = layer.fill + Math.min(1 - layer.fill, 9 * (prior - hp) / b.hp_max) * trailLeft;
   const label = layer.count === 1 ? 'Última barra' : `×${layer.count}`;
   return `<div class="petbossbar" role="meter" aria-label="Vida de ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(k * 100)}" aria-valuetext="${layer.count} de 9 barras restantes">
-    <b>${esc(b.label)}${phase} · ${label}</b>${petBossLayerLine(layer, layer.count ? trail : 0)}</div>`;
+    <b>${esc(b.label)}${phase} · ${label}</b>${petBossLayerLine(layer, trail)}</div>`;
 }
 function petAura(c, x, top, color, t) {  // o item épico ou lendário: pontinhos na cor da pedra subindo em volta dele
   for (let i = 0; i < 4; i++) {
@@ -10511,7 +10519,7 @@ async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que n
   if (Date.now() - PET.sayAt > 90e3) PET.brain = PET.did = null;
   renderPet();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && !quiet) loadRanch();
-  if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'chefao' && !quiet) loadLair();
+  if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'chefao') loadLair(quiet);
   if (S.pet.pet && S.pet.mine && PET_OF[S.pet.pet.scene.place] && (!PET.def || PET.def.place !== S.pet.pet.scene.place)) loadDefense();
   if (PET.wantFight) { const id = PET.wantFight; PET.wantFight = null; openFight(id); }
   if (PET.pick && S.pet?.pet && !quiet) petGlance(PET.pick);
@@ -12022,8 +12030,16 @@ function petLeagueHtml(L) {
 // -- o covil dos chefões (petlair.py): o chefão do lugar em graus sem fim, chamado ao campo (23/11/2026, a sugestão #14: a
 //    luta é a do chefão de evento, coletiva, com a vida pelo grau), a mecânica da semana, os chamados do dia e a relíquia
 //    dele. Abre na sub-aba Chefão de Lugares
-async function loadLair() {
-  try { S.lair = await api('/api/pet/lair'); } catch (e) { S.lair = { error: e.message }; }
+async function loadLair(quiet = false) {
+  const request = PET.lairRequest = api('/api/pet/lair');
+  try {
+    const lair = await request;
+    if (PET.lairRequest !== request) return;
+    S.lair = lair;
+  } catch (e) {
+    if (PET.lairRequest !== request || (quiet && S.lair)) return;
+    S.lair = { error: e.message };
+  }
   if (petTab === 'lugares' && petSub.lugares === 'chefao') renderPet();
 }
 async function petLairFight(tier, btn) {
@@ -12033,9 +12049,9 @@ async function petLairFight(tier, btn) {
   try {
     const r = await api('/api/pet/lair', json({ place: here.place, tier }));
     S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
+    loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
-  if (typeof loadDefense === 'function') loadDefense();  // ele chega no campo: a rodada de agora já é contra ele
   renderPet();
 }
 async function petQueenCall(btn) {  // a Rainha das Doze: as doze relíquias devolvidas a acordam (consome todas)
@@ -12044,9 +12060,9 @@ async function petQueenCall(btn) {  // a Rainha das Doze: as doze relíquias dev
   try {
     const r = await api('/api/pet/lair/rainha', json({}));
     S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
+    loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
-  if (typeof loadDefense === 'function') loadDefense();
   renderPet();
 }
 // a Rainha das Doze de relance: as relíquias prontas, o que ela dá e o botão (só com as doze)

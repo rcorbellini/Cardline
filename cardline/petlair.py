@@ -113,6 +113,13 @@ def _row(con: sqlite3.Connection, user_id: int, boss: str) -> dict:
         {"best": 0, "week": None, "won": [], "day": None, "tries": 0}
 
 
+def _best_defeated(con: sqlite3.Connection, user_id: int, place: str, best_paid: int, now: float) -> int:
+    """A queda já libera o próximo grau. O melhor grau pago fica separado para calcular o prêmio em `settle`."""
+    best = con.execute("SELECT MAX(tier) FROM pet_bosses WHERE owner = ? AND place = ? AND done <= ?",
+                       (user_id, place, now)).fetchone()[0]
+    return max(best_paid, best or 0)
+
+
 def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
     con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(user_id, boss) DO UPDATE SET best = excluded.best, week = excluded.week, won = excluded.won,"
@@ -153,9 +160,10 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
     for place, spec in bosses().items():
         r = _row(con, user_id, spec["key"])
         relic = petgear.RELICS[spec["key"]]
-        top = r["best"] + 1
+        best = _best_defeated(con, user_id, place, r["best"], now)
+        top = best + 1
         out.append({"place": place, "key": spec["key"], "label": spec["label"], "here": place == here, "element": spec["element"],
-                    "text": spec["text"], "best": r["best"], "best_roman": roman(r["best"]) if r["best"] else None, "open": top,
+                    "text": spec["text"], "best": best, "best_roman": roman(best) if best else None, "open": top,
                     "won": r["won"] if r["week"] == wk else [], "tries": TRIES - (r["tries"] if r["day"] == day else 0),
                     "called": _called(con, place, now, user_id) if place == here else None,
                     "relic": {"label": relic["label"], "text": petgear.relic_text(spec["key"], have.get(spec["key"]) or 1), "build": relic.get("build"), "stars": have.get(spec["key"]),
@@ -189,8 +197,9 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         r.update(week=wk, won=[])
     if r["tries"] >= TRIES:
         raise pet.Limit(f"Os {TRIES} chamados de hoje {petdefense.boss_the(spec, before='de')} acabaram. Amanhã tem mais.")
-    if not 1 <= tier <= r["best"] + 1:
-        raise pet.Limit(f"Vença o grau {roman(max(1, r['best']))} antes.")
+    best = _best_defeated(con, user.id, place, r["best"], now)
+    if not 1 <= tier <= best + 1:
+        raise pet.Limit(f"Vença o grau {roman(max(1, best))} antes.")
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} já está no campo: ajude a derrubar antes de chamar de novo.")

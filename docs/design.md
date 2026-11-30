@@ -2362,7 +2362,9 @@ aqui fica a história de cada tela.
   chance da pedra e da relíquia, os fragmentos, as moedas) e o repetido até segunda; a relíquia tem as estrelas e a barra
   dos fragmentos até a próxima. Em "Todos os covis", cada chefão tem a régua de I a X acesa até o melhor e as estrelas.
   Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
-  computador.
+  computador. Derrubar o chefão libera o próximo grau de quem chamou na mesma hora. A aba aberta acompanha a queda,
+  e o prêmio chega depois da contagem do dano. Na cena do covil, a barra aparece cheia na chegada e os golpes começam
+  depois da entrada, mesmo se a rodada já estiver em andamento. O rastro de dano aparece também no golpe final.
 - **Os objetivos e a lembrança (19/11/2026).** O dono pediu as duas telas do sistema de objetivos. O progresso do dia
   se vê sem abrir nada: o chip "◎ 2/3" por cima da cena, embaixo das moedas, que leva ao painel **Objetivos** no Cuidar
   (entre os cuidados e "O que aconteceu"). Hoje e A semana são linhas iguais (o quadrado do feito, o nome, a barra, o
