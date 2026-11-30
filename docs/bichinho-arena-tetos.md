@@ -1,0 +1,240 @@
+# Os tetos da arena e a especialização (proposta, 30/11/2026)
+
+O pedido: na arena, os tetos dos atributos são alcançados pela progressão natural, e talentos, itens e escolhas viram
+nada no fim do jogo. Quem investe em alcance deveria ter vantagem sobre quem não investiu, em qualquer estágio.
+
+A régua desta análise é `scripts/arena_tetos.py` (fica no repositório). Ela compara a regra de hoje com a proposta sem
+mexer no jogo: a proposta roda só dentro da régua.
+
+## Resumo
+
+- **O defeito é um só:** a arena transforma as forças **absolutas** (que crescem sem fim com o nível, o treino e os
+  itens) em ritmo, alcance, passos, cadência do poder, mira, crítico, esquiva, lentidão e defesa, com coeficientes fixos e
+  **tetos duros**. No nível 300, os sete jeitos de build medidos têm o mesmo ritmo (3,0), alcance (45), passos (24),
+  cadência do poder (4) e mira (0,40). A especialização some, e a defesa absoluta passa a decidir tudo: o tanque vence
+  100% e as lutas duram de 2 a 60 s conforme o par.
+- **A proposta (degrau 3 da escada, recontextualizar):** separar a progressão natural da especialização. A **força
+  bruta** (golpe, poder, vida) continua crescendo com o nível. O **jeito** (os atributos que viram comportamento) passa a
+  ler a **proporção da build**, na escala de um bichinho de referência do nível 30. Os tetos duros viram **faixas**, a
+  mesma curva do crítico que o dono aprovou em 23/11. O que passa do mínimo do poder e do teto do efeito **vira outra
+  coisa da mesma identidade**. Nada novo é criado: nenhum recurso, tela ou sistema.
+- **O resultado medido:** os talentos e as escolhas que não fazem nada no nível 300 caem de 7 em 38 para 0 (e 3 quase
+  nulos voltam a valer). O triângulo das builds fica igual do nível 90 ao 300, em vez de virar de cabeça para baixo. O
+  nível continua mandando (sem liga nivelada). O poder que matava de uma vez para em 45% da vida, e o preso deixa de ficar
+  preso a luta inteira.
+- **O que ainda não fica bom e vira a etapa 4 (só números):** a arena tem um meta torto que **já existe no nível 60 de
+  hoje**: quem alcança mais foge e bate de costas, e o veloz e o controle perdem de quase todos. A regra nova congela esse
+  meta em vez de criá-lo. A etapa 4 ajusta isso com números, e a primeira medida já está abaixo.
+
+## 1. O diagnóstico, no código
+
+Tudo em `cardline/petarena.py`, `fighter` e `brawl`, salvo onde diz outro arquivo. A coluna "acaba em" usa a média das
+forças com os itens dos bichinhos da produção (uns 55 no nível 30, 300 no 90, 900 no 180 e 2.000 no 300).
+
+| Atributo | Conta de hoje | Teto | Acaba em |
+|---|---|---|---|
+| Ritmo (golpes/s) | `.8 × (1 + vel/250) × talentos^.7` | `RATE_MAX` 3,0 (no `cd`, **depois** da lentidão) | o veloz no 90; todos no 180 |
+| Alcance | `14 + dest/22`, `× talentos^.5` | `REACH_MAX` 45 | o de alcance no 90; todos no 300 |
+| Passos | `7 + vel/30` | `SPEED_MAX` 24 | o veloz no 90; todos no 180 |
+| Cadência do poder | `6 − int(int/120) + talentos` | `EVERY_MIN` 4 golpes | o arcano já no 30; todos no 180 |
+| Mira (defesa furada) | `dest/500` | `AIM_MAX` 0,40 | todos no 90 (destreza 200) |
+| Acerto e esquiva | `.85 + (dest − vel)/350` | entre 0,5 e 0,98 | no fim, a diferença absoluta é de milhares: sempre 0,5 ou 0,98 |
+| Crítico | `5% + dest/500 + talentos`, com as faixas (`petpower.CRIT_BANDS`) | faixas | a destreza absoluta afoga os talentos: +10 pontos viram +0,3 |
+| Lentidão em volta | `(.05 + def/1500) × talentos` | 0,5 em `aura` | o tanque no 90; todos no 300 |
+| Defesa contra o golpe | `100 / (100 + .45 × def)` | nenhum | no nível 300 passa só 10% do golpe: o tanque é imortal |
+| Guarda / espinhos | soma dos talentos e itens | `GUARD_MAX` 0,35 / `THORNS_MAX` 0,25 | o kit de tanque do nível 60 já encosta; o item passa |
+| Tempo dos efeitos | `base × 1,3 × fx` | atordoar 2 s, preso 3 s, o resto 8 s | o kit de controle corta de 76% a 85% do que investiu |
+| Preso | sem o instante de imunidade que o atordoado tem | — | a Folha deixa o outro preso de 53% (nível 30) a 85% (nível 300) da vida dele na luta |
+
+**A causa comum:** nos monstrinhos da defesa, o absoluto faz sentido porque o inimigo cresce com o muro. Na arena, o
+inimigo é outro bichinho que cresce igual. Por isso o absoluto se cancela e só os tetos sobram. Os bichinhos reais
+confirmam: o do administrador (nível 276) e o mais alto da produção passam de 4 a 6 vezes o teto de ritmo, e o poder dele
+sairia "a cada −31 golpes".
+
+**Os casos em que a penalidade fica e o benefício some** (ou o contrário):
+- **Arcano** (escolha do 10): o golpe sai 15% menor para o poder sair dois golpes antes, mas no piso de 4 só a
+  penalidade vale (é uma armadilha no fim).
+- **Ampulheta** (40): ritmo e cadência, os dois no teto. Não faz nada no 300.
+- **Fúria** (10): o contrário. A penalidade de −10% de alcance some quando o alcance bruto passa de 50, e sobra só o
+  +25% de golpe. Vira a opção dominante do nível 10 no fim.
+- **Guarda, Titã e Montanha:** a parte da lentidão some, e sobram a guarda (também no teto) e a vida.
+- **Pele gelada e a Onda da Maré:** a lentidão no ritmo é aplicada antes do teto de 3,0. Contra quem tem ritmo bruto 6,
+  ficar 50% lento ainda dá 3,0, então o controle do tanque e da Maré não pega em quem é rápido.
+
+## 2. O que fica prejudicado (medido na ficha, `arena_tetos.py marginal`)
+
+O teste: o grau II de cada talento contra o kit da build sem ele, e cada escolha contra o kit sem a escolha do nível
+dela. "Nulo" quer dizer que nada do que ela promete muda.
+
+| | Nível 30, hoje | Nível 300, hoje | Nível 300, proposta |
+|---|---|---|---|
+| Nulos | 2 de 38 (Foco, Raiz funda) | **7 de 38** (Olho de águia, Ímpeto, Foco, Pele de pedra, Raiz funda, Cadência, Ampulheta) | **0 de 38** |
+| Quase nulos | — | Golpe certeiro +0,01, Caçador +0,01 de crítico, Estrela-guia +0,00 | +0,16, +0,15, +0,02 |
+| Só a penalidade | — | Arcano (−11% golpe) | −11% golpe, +13% poder |
+
+Fora dos talentos, o mesmo vale para: os efeitos únicos dos itens e das relíquias que somam ritmo, alcance ou crítico
+(entram nos mesmos `mods`); o humor da rede (`petbrain.DRIVE`: o alerta dá ritmo, o curioso alcance, o brincalhão a
+cadência), que no fim não muda nada, então **o pilar da personalidade some da arena justo no adulto**; o treino em
+velocidade, destreza e inteligência; e os efeitos de Fogo vivo, Maré cheia, Pavor, Avalanche, Eco do elemento, Vidente,
+Lua e Dragão no tempo, quando passam do teto.
+
+## 3. O que os jogos do gênero ensinam
+
+- **O atributo que vira porcentagem precisa de uma régua por nível.** O World of Warcraft trocou as porcentagens fixas
+  pelo *combat rating* quando o nível máximo subiu, porque elas "escalariam demais", e a conversão muda a cada nível
+  ([Warcraft Wiki, Combat rating system](https://warcraft.wiki.gg/wiki/Combat_rating_system)). Lá, os retornos
+  decrescentes valem só para a parte que passa de cada faixa
+  ([Maxroll, Stat Diminishing Returns](https://maxroll.gg/wow/resources/stat-diminishing-returns)). É a ideia das faixas.
+- **A defesa é relativa ao golpe que chega.** No Path of Exile, a armadura reduz conforme a razão entre ela e o dano do
+  golpe, com teto de 90% ([PoE Wiki, Armour](https://www.poewiki.net/wiki/Armor)). Uma armadura absoluta contra um
+  `100` fixo, como a nossa, vira imortalidade quando os números crescem.
+- **O excedente se converte.** No League of Legends, o Jhin não ganha velocidade de ataque: o bônus vira dano
+  ([LoL Wiki, Attack speed](https://wiki.leagueoflegends.com/en-us/Attack_speed?oldid=3427605)). O item continua
+  valendo, só que de outro jeito, coerente com o personagem.
+- **O controle tem retorno decrescente no PvP.** No World of Warcraft, o controle repetido da mesma família dura menos e
+  depois para de pegar ([Warcraft Wiki, Diminishing returns](https://warcraft.wiki.gg/wiki/Diminishing_returns)). O nosso
+  atordoar já tem esse instante (`STUN_GUARD`). O preso não tem.
+
+## 4. A escada
+
+1. **Ajustar um número:** não resolve. Subir os tetos só empurra o problema para mais adiante, porque as forças crescem
+   sem fim. Tirar os tetos explode o ritmo (19 golpes/s), o alcance (110 numa areia de 100) e o poder ("a cada −31").
+2. **Ligar o que existe:** a parte das conversões. O excedente do poder vira força do poder, o tempo além do teto vira
+   força do efeito, e o preso ganha o instante sem ser preso de novo que o atordoado já tem.
+3. **Recontextualizar (onde a proposta para):** a mesma conta de hoje, lida na escala de referência. As fórmulas, os
+   coeficientes e a calibração da arena (feita nos níveis 30 e 60) ficam como estão. Muda o que entra nelas. As faixas
+   são a curva do crítico (`petpower.crit`) aplicada aos outros tetos.
+4. **Estender / 5. Criar:** não precisa. Nada novo para aprender nem para equilibrar, e nenhuma tela nova. A Ficha
+   explica a regra.
+
+## 5. A proposta, mecânica por mecânica
+
+| Mecânica | Hoje | Proposta | Por quê |
+|---|---|---|---|
+| **A escala** | absoluta em tudo | o **jeito** lê `força × min(1, S0 / média das seis forças)`, com `S0 = 55` (o nível 30 equilibrado). O **bruto** (golpe, poder, vida) segue absoluto | separa a progressão natural (o bruto, o nível) da especialização (a proporção). Até o nível ~30 nada muda. Depois disso, quem treina mais uma força tem mais daquele jeito, e subir tudo igual dá força bruta |
+| **A base do bruto** | `HP0` 150, `DMG0` 10 e `SPL0` 10 fixos (somem no fim) | crescem com a mesma escala (`× média ÷ S0`) | sem isso, um poder no fim tira 80% da vida, porque a vida perdeu a base e o golpe não. Assim o número de golpes para derrubar fica o do nível 30 |
+| Ritmo, alcance, passos | teto duro | faixas: ritmo 1:1 até 2,0, depois custa 2×, 4× e 8× até 3,5; alcance até 30, depois até 50; passos até 16, depois até 28 | retorno decrescente, nunca nulo. A lentidão passa a valer contra quem é rápido, porque o limite técnico vem depois dela |
+| Cadência do poder | piso de 4, o resto se perde | piso de 4, e **cada golpe abaixo do piso multiplica o poder por 1,1** (dentro do `SOFT_POWER`) | o arcano quer mais poder: o que sobra da cadência vira força, e o poder não dispara a cada golpe (o controle não vira permanente) |
+| Mira, acerto, esquiva, crítico, defesa | absolutos | os mesmos, na escala | a disputa passa a ser de build contra build: destreza contra velocidade, defesa contra mira |
+| Guarda e espinhos | teto 0,35 e 0,25 | faixas até 0,45 e 0,40 | o tanque que investe mais segura mais, mas nunca fica invulnerável |
+| Lentidão em volta | teto 0,5 | faixas até 0,5 | a Pele de pedra e a lentidão da Guarda, do Titã e da Montanha voltam a valer |
+| **O golpe que mata de uma vez** | nenhuma trava (hoje, o poder do arcano chega a 51% da vida no nível 30) | o poder e o combo tiram **no máximo 45% da vida cheia** de uma vez; o que passa **volta como garra** (o próximo poder sai antes) | o poder grande vira poder mais frequente. A identidade fica e o outro tem tempo de reagir |
+| Tempo dos efeitos | cortado no teto | o teto fica (atordoar 2 s, preso 3 s, 8 s), e o tempo que passa **vira força** do efeito (a raiz do excesso): mais queimadura, mais lentidão, mais marca e mais racha, cada um no limite de força que já existe. O preso e o atordoado **saem lentos (40%)** pelo resto | o controle continua com limite. O investimento vira outra coisa de controle |
+| **O preso** | renovável sem pausa | o mesmo instante sem poder ser preso de novo do atordoado (`STUN_GUARD`, 1,5 s) | "controle permanente" é o que se pediu para impedir. O de agora chega a 85% da luta |
+
+**Consistência com a defesa:** na defesa, o inimigo cresce com o muro, então o absoluto é a progressão, e a defesa fica
+como está. A diferença aparece na Ficha da arena: "na arena, o jeito vem da proporção das forças; o nível dá a força".
+
+## 6. As simulações (hoje × proposta)
+
+O modelo: dois bichinhos de mentira por luta, o mesmo elemento (Maré, salvo o controle, de Folha) e 60 lutas por linha.
+O especialista põe 2,5 vezes a média na força dele e 0,7 nas outras (o tanque, 1,75 na vida e na defesa), e o
+generalista põe a média em tudo: a mesma soma. Os dois têm o mesmo número de talentos e escolhas (no nível 30, três de
+cada). Ficam de fora a rede aprendida de cada conta, o tempo do lugar e a árvore nova de talentos (a régua usa a de três
+graus).
+
+**O especialista contra o generalista** (a vitória do especialista · a duração da luta):
+
+| Build | 30 (igual nas duas) | 90 hoje → proposta | 300 hoje → proposta |
+|---|---|---|---|
+| Golpe | 63% · 14 s | 0% · 6 s → 22% · 12 s | 45% · 8 s → 22% · 12 s |
+| Tanque | 87% · 35 s | 53% · 45 s → 100% · 38 s | 100% · 55 s → 100% · 38 s |
+| Arcano | 80% · 15 s | 0% · 6 s → 62% · 11 s | 10% · 10 s → 62% · 11 s |
+| Alcance | 82% · 18 s | 47% · 10 s → 85% · 15 s | **0%** · 9 s → **85%** · 15 s |
+| Veloz | 37% · 18 s | 3% · 8 s → 25% · 13 s | 0% · 14 s → 25% · 13 s |
+| Controle | 13% · 17 s | 0% · 6 s → 15% · 12 s | 0% · 10 s → 15% · 12 s |
+
+**Só o treino** (o mesmo kit do generalista, a força treinada diferente) no nível 300: força 0% → 32%, destreza 0% → 88%,
+velocidade 0% → 37%, inteligência 0% → 60%, vida e defesa 90% → 60%. Hoje, treinar uma força é perder no fim, salvo o
+tanque. Na proposta, todo treino muda a luta.
+
+**Quem vence quem** (a média contra os outros cinco jeitos):
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Hoje, nível 90 | 41% | 97% | 51% | 75% | 24% | 20% |
+| Hoje, nível 300 | 77% | **100%** | 63% | **8%** | 11% | 38% |
+| Proposta, 90 e 300 (iguais) | 36% | 74% | 70% | 79% | 19% | 27% |
+| Hoje, nível 60 (antes dos tetos) | 35% | 83% | 67% | 75% | 26% | 19% |
+
+Hoje, a identidade muda com o nível (o alcance vai de 75% para 8%). Na proposta, ela fica, e o meta é o do nível 60 de
+hoje: **o desequilíbrio que sobra já existe antes dos tetos** e é a etapa 4.
+
+**O nível ainda manda** (o mesmo jeito, o estágio de cima contra o de baixo): do 180 para o 300, 93% a 100% na proposta
+(hoje 100%). Do 300 para o 330, de 48% a 98% (hoje de 93% a 100%). Um bichinho bem mais forte vence. Dez por cento a
+mais de forças deixa de ser vitória certa, e o tanque segue sendo o mais difícil de virar.
+
+**O golpe que mata de uma vez:** o maior golpe isolado do arcano passa de 51% (hoje, nível 30) para no máximo 45% em todos
+os estágios. Sem a trava, a escala nova faria o poder do kit cheio tirar 140%: a trava é parte da proposta, não é
+opcional.
+
+**O controle:** com a Folha, o outro fica preso por 53% da vida dele na luta no nível 30 e por 85% no nível 300. Na
+proposta, ficam 39% e 11%, e o trecho mais longo continua de 3 s.
+
+**A cadência do poder:** hoje, no nível 300, todos soltam de 21 a 33 poderes por minuto. Na proposta, o arcano solta 12, o
+golpe 3 e o tanque 5: cada build volta a ter o seu ritmo.
+
+**A duração:** hoje, as lutas de dois vão de 2 a 60 s no fim, conforme o par. Na proposta, vão de 9 a 25 s em todos os
+estágios. A meta da arena é de 20 a 30 s, então a etapa 4 também cuida disso (a vida da arena, a régua `ritmo` do
+`arena_balance.py`).
+
+**Os bichinhos de verdade** (só as fichas; o do administrador e as três contas sintéticas):
+
+| | Ritmo | Alcance | Poder a cada | Crítico | Mira | Vida | Golpe |
+|---|---|---|---|---|---|---|---|
+| Admin, nível 276, hoje | 3,00 | 45 | 4 | 62% | 0,40 | 3.483 | 2.922 |
+| Admin, proposta | 1,58 | 20 | 4 | 35% | 0,07 | 8.046 | 4.215 |
+| Sintética de destreza, 74, hoje | 1,81 | 45 | 5 | 61% | 0,40 | 691 | 95 |
+| Sintética de destreza, proposta | 1,23 | 22 | 6 | 51% | 0,32 | 1.397 | 161 |
+
+## 7. As etapas (cada uma num commit, com testes do comportamento)
+
+1. **A escala e as faixas** (`petarena.fighter`, `petpower` ganha a função das faixas, generalizando `crit`): o jeito
+   pela proporção, a base do bruto na escala, as faixas no lugar de `RATE_MAX`, `REACH_MAX`, `SPEED_MAX`, `AIM_MAX`,
+   `GUARD_MAX`, `THORNS_MAX` e da aura, e a cadência abaixo do piso vira poder. A Ficha (`sheet`, `spar_sheet`, `build`)
+   mostra o mesmo, com a frase da regra.
+2. **As travas que impedem o sem reação** (`brawl`): o poder e o combo até 45% da vida, com o excesso voltando como garra,
+   e o instante do preso.
+3. **O efeito além do teto** (`mark`): o tempo vira força, e o preso e o atordoado saem lentos.
+4. **O meta, só números** (a validação forte de novo): o kite e a vida da arena. A primeira medida, no nível 300:
+   bater de costas a 40% (`BACK_RATE` 0,8 → 0,4), errar mais na ponta do alcance (`FAR_MISS` 0,3 → 0,6) e mais passos
+   por velocidade (`SPEED_V` 30 → 20). O alcance cai de 79% para 48%, o veloz passa a vencer o alcance (17% → 73%,
+   que é o contrajogo que falta), e o resto quase não muda: o tanque fica em 73%, o arcano em 77%, o golpe em 31% e o
+   veloz em 25%. Ainda falta o golpe vencer o arcano (hoje 47%) e o tanque e o arcano não ganharem de 90% a 100% dos
+   seus pares. Isso fica para a próxima rodada desta régua.
+
+Cada etapa roda `uv run -q pytest -q` inteiro, `arena_balance.py` (as metas do nível 30 e 60 ficam iguais por
+construção) e `arena_tetos.py`, e atualiza o mapa (`docs/bichinho-mecanicas.md`) e `docs/decisoes.md`.
+
+## 8. Os riscos
+
+- **Os números da Ficha caem para quem já joga:** o ritmo do bichinho do administrador vai de 3,00 para 1,58 e o
+  alcance de 45 para 20, enquanto a vida e o golpe sobem. A força relativa entre dois bichinhos de nível alto fica
+  parecida, mas a pessoa vê os números caírem. A página precisa explicar ("na arena, o jeito vem da proporção") e
+  mostrar o número de antes por uma semana. A parte visual da Ficha passa pelo `bichinho-arte`.
+- **As lutas de quem está no topo ficam mais longas** (hoje acabam em 0 a 2 s: a lacuna de 23/11 no mapa). É o que se
+  quer, mas muda o ritmo da arena contínua: os pontos por ciclo (`pet.arena_pay`) e o tempo de uma vida
+  (`arena_balance.py ritmo`) precisam ser medidos na etapa 1.
+- **A diferença de nível pesa menos:** 10% a mais de forças deixa de ser vitória certa. Isso respeita a trava (o nível
+  ainda decide: 93% a 100% entre estágios), mas quem farma muito sente menos a vantagem sobre quem está logo abaixo.
+- **O meta congelado:** se a etapa 4 não vier, o tanque e o alcance ficam fortes e o veloz e o controle fracos em todos
+  os estágios, e não só até o nível 90.
+- **Outra sessão mexe na arena agora:** a árvore nova de talentos (`pettalents.py`, nove talentos novos de combate em
+  `petarena.brawl`) está sem commit na pasta principal. A implementação espera esse trabalho entrar, para não misturar
+  as duas mudanças. A régua desta proposta já roda nas duas versões do `petarena`.
+- **O chefão e a defesa não mudam** (não usam esta conta). O treinador (`spar`) muda junto, porque usa a mesma.
+
+## 9. O que o dono decide
+
+1. **A regra:** o jeito pela proporção e o bruto pelo nível (recomendado), ou só trocar os tetos por faixas, mantendo o
+   absoluto. A segunda opção é mais simples, mas volta a encostar nas faixas a partir do nível 180 e deixa a defesa
+   absoluta decidir no fim (o tanque com 100%).
+2. **A escala de referência:** o nível 30 (`S0 = 55`, recomendado: é onde a arena foi calibrada, e nada muda abaixo
+   dele), ou o nível 60 (`S0 = 140`: os números caem menos e o jeito cresce até o meio do jogo, mas a mira precisa de
+   faixa também e o meta é o mesmo, medido: tanque 78%, alcance 77%, arcano 68%, golpe 35%, controle 27%, veloz 15%).
+3. **A trava do golpe que mata de uma vez:** 45% da vida cheia, com o excesso voltando como garra (recomendado), ou outro
+   limite.
+4. **A etapa 4 (o meta):** se segue na mesma entrega ou numa rodada própria depois das etapas 1 a 3.
+
+Todo o resto (as faixas, a conversão de 1,1 por golpe, a raiz do excesso dos efeitos, os 40% do tropeço) são números
+dentro da regra. Ficam na régua e se ajustam nas etapas.
