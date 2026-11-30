@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import builtins
 import json
+import math
 import random
 import sqlite3
 import statistics
@@ -88,8 +89,8 @@ def soft(x: float, knee: float, unit: float, costs: tuple) -> float:
 
 
 # os tetos de cada arquétipo na mesma curva: (o joelho, o passo, os custos), nas unidades de cada um
-TANK_GUARD = (petarena.GUARD_MAX * 100, 5, (2, 4, 8, 16))  # a guarda, em pontos: o bruto já para em 60 (`petpower.CAPS`)
-TANK_THORNS = (petarena.THORNS_MAX * 100, 5, (2, 4, 8, 16))
+TANK_GUARD = (getattr(petarena, "GUARD_MAX", .6) * 100, 5, (2, 4, 8, 16))  # a arena sem teto (30/11/2026) não tem GUARD_MAX  # a guarda, em pontos: o bruto já para em 60 (`petpower.CAPS`)
+TANK_THORNS = (getattr(petarena, "THORNS_MAX", .6) * 100, 5, (2, 4, 8, 16))
 EVERY_SOFT = (0, 1, (4, 8, 16, 32))  # golpes abaixo do piso de 4: o primeiro custa 4 golpes de bruto, o segundo 8...
 
 
@@ -114,7 +115,7 @@ def _edge_arc(f: dict, g: dict) -> float:
 
 
 _fighter = petarena.fighter
-GUARD_MAX, THORNS_MAX, EVERY_MIN = petarena.GUARD_MAX, petarena.THORNS_MAX, petarena.EVERY_MIN
+GUARD_MAX, THORNS_MAX, EVERY_MIN = (getattr(petarena, k, d) for k, d in (("GUARD_MAX", 9.0), ("THORNS_MAX", 9.0), ("EVERY_MIN", 1)))
 POWER_GUARD, POWER_ARMOR = petarena.POWER_GUARD, petarena.POWER_ARMOR
 
 
@@ -200,7 +201,7 @@ def cmd_uso(a) -> None:
           f"(maior {max(x['def_raw'] for x in rows):.0%})")
     print("\n== os outros tetos de quem joga (os ativos): quantos passam de cada um, e o maior bruto")
     tops = [("guarda (GUARD_MAX)", "guard", petarena.GUARD_MAX, max), ("espinhos (THORNS_MAX)", "thorns", petarena.THORNS_MAX, max),
-            ("ritmo (RATE_MAX)", "rate", petarena.RATE_MAX, max), ("alcance (REACH_MAX)", "reach", petarena.REACH_MAX, max)]
+            ("ritmo (RATE_MAX)", "rate", getattr(petarena, "RATE_MAX", math.inf), max), ("alcance (REACH_MAX)", "reach", getattr(petarena, "REACH_MAX", math.inf), max)]
     for label, key, cap, _ in tops:
         print(f"  {label:24} teto {cap:<6} · passam {sum(x[key] > cap for x in act)}/{len(act)} · maior {max(x[key] for x in act):.2f}")
     print(f"  {'poder a cada (EVERY_MIN)':24} piso {petarena.EVERY_MIN:<6} · no piso {sum(x['every'] <= petarena.EVERY_MIN for x in act)}/{len(act)}"
@@ -399,7 +400,7 @@ def cmd_reais(a) -> None:
     for x in ids:
         f = petarena.fighter(*REAL[x], REAL["now"])
         print(f"  #{x}: {petpower.lean(f['talents']) or '-'} · crítico bruto {f['crit']:.0%} · dano por segundo do golpe {petarena.sheet(f)['dps']}"
-              f" · poder {f['splash']:.0f} a cada {max(petarena.EVERY_MIN, f['every'])} · vida {f['hp_max']}")
+              f" · poder {f['splash']:.0f} a cada {max(getattr(petarena, "EVERY_MIN", 1), f["every"])} · vida {f['hp_max']}")
     with ProcessPoolExecutor(a.procs, initializer=_real_init, initargs=(a.banco,)) as pool:
         for i, x in enumerate(ids):
             for y in ids[i + 1:]:

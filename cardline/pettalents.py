@@ -255,15 +255,15 @@ def spec_at(key: str, rank: int, variant: str | None = None) -> dict:
     return out
 
 
-def learned_mods(state: dict, gear: list[dict]) -> dict:
+def learned_mods(state: dict, gear: list[dict], caps: bool = True) -> dict:
     paths = sorted(active_paths(state))
     ranks = state.get("talents") or []
     tree = state.get("talent_tree")
     if not tree:  # a régua histórica e as fichas antigas do salão mantêm os efeitos da regra de três graus
-        return petpower.mods(ranks + paths, gear)
+        return petpower.mods(ranks + paths, gear, caps)
     effects = [spec_at(key, min(rank, 5), tree["variants"].get(key))
                for key, rank in sorted(Counter(ranks).items()) if key in petpower.TALENTS]
-    return petpower.mods(paths, gear + effects)
+    return petpower.mods(paths, gear + effects, caps)
 
 
 def lean(state: dict) -> str | None:

@@ -504,3 +504,51 @@ Hoje, todos têm 3 golpes/s, alcance 45 e o poder a cada 4.
 3. A Ficha explica a regra (a parte visual com o `bichinho-arte`) e a reprise junta os golpes.
 4. O ajuste do duelo contra o tanque e a medida com a árvore nova.
 5. A defesa sem o limite de 5 golpes por segundo, separada, com o muro e a economia.
+
+### 12.1 O que entrou no jogo (30/11/2026)
+
+O dono aprovou as três decisões:
+1. a vida pelo Poder de cada um;
+2. a exceção do preso e do atordoado, "desde que quem invista em talento pra isso tenha vantagem sobre quem não invista";
+3. as contrapartidas "se for o que foi medido e apresentado".
+
+A régua passou a rodar sobre o código do jogo, e as regras em estudo ficam no commit `b635bae`. Os bichinhos de mentira
+levam o Poder típico do nível (`STAGE_POWER`): sem ele, a vida não cresce e a medida sai errada (no nível 300, o alcance
+ia a 27% dos pontos).
+
+**A condição do dono, medida** (o mesmo kit de controle, com três graus de Raiz funda ou com três de Brilho):
+
+| Sobra do preso além de 3 s | Arena de seis, nível 90 | Arena de seis, nível 300 | Duelo frente a frente, nível 90 |
+|---|---|---|---|
+| Lentidão de 40% | Raiz 15% · Brilho 17% | 14% · 14% | 17% |
+| **Lentidão de 60% e +50% de dano levado (entrou)** | **17% · 17%** | **15% · 16%** | **47%** |
+| Lentidão de 70% e +80% de dano levado | 17% · 18% | 15% · 16% | 50% |
+
+Os números que entraram:
+- a sobra vira lentidão de 60% e +50% de dano levado (`TRIP` 0,6 e `TRIP_VULN` 0,5);
+- o retorno decrescente: o mesmo controle repetido até 4 s depois dura a metade (`DR_K` 0,5 e `DR_WIN` 4);
+- a vida cresce 1/15 por ponto de Poder (`POWER_HP` 15);
+- o acerto usa `HIT_K` 0,18;
+- a areia: o maior alcance da luta vale 45 (`ZOOM` 45);
+- cada golpe adiantado deixa o poder mais fraco (`FREQ_K` 0,85);
+- a garra custa 8, e 6 na trilha do arcano (`petpower.GARRA` e `GARRA_ARCANO`).
+
+**A arena de seis com o código do jogo** (60 ciclos; a parte dos pontos):
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Nível 90 | 15% | 20% | 21% | 15% | 11% | 18% |
+| Nível 300 | 17% | 21% | 18% | 16% | 15% | 15% |
+
+**O duelo** (a média contra os outros cinco):
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Nível 90 | 68% | 79% | 69% | 11% | 34% | 31% |
+| Nível 300 | 60% | 100% | 16% | 61% | 57% | 3% |
+
+**Na defesa:** as quatro contas medidas ficam com o mesmo muro:
+- o administrador fica em 2.560, na Gruta, com o poder a cada 9 em vez de 2;
+- a conta sintética de tanque, 468;
+- a de arcano, 256;
+- a de golpe, de 630 para 638.

@@ -22,15 +22,24 @@
   efeito único dos itens mudam o golpe, o ritmo, o alcance, o crítico, o poder e o efeito do elemento, e as vidas a mais
   da casa viram vida na arena. O poder dos itens, que na defesa cresce como os monstrinhos, aqui entra em escala de
   logaritmo (`GEAR_K`): o item melhor ajuda, sem decidir sozinho.
+- **Sem teto** (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra balancear"; a
+  análise em `docs/bichinho-arena-tetos.md`, seção 12): o ritmo, o alcance, os passos, a guarda e os espinhos não param
+  num máximo, e o que a Ficha mostra é o que vale. A escala da luta é o **Poder dos itens**, e não o nível: a vida da
+  arena cresce `1 ÷ POWER_HP` por ponto dele, e assim a luta dura parecido do nível 30 ao 300. A areia cabe o maior
+  alcance da luta (`ZOOM`). O equilíbrio entre as builds mora nos talentos (as contrapartidas). A única exceção é o
+  tempo do preso e do atordoado (`CAPS`): ficar parado não é jogo.
 - **O golpe** é o do elemento, de longe (o alcance vem da destreza), com o efeito pequeno dele (`petpower.BASIC`). A
-  velocidade dá o ritmo, os passos e a esquiva; a defesa segura o golpe e deixa lento quem chega perto (`slow`).
+  velocidade dá o ritmo, os passos e a esquiva; o ritmo acima de um golpe por passo dá vários golpes no mesmo passo. A
+  defesa segura conforme o tamanho do golpe que chega (`REL_ARMOR`): o golpe grande fura mais.
 - **O poder** custa garra (`petpower.garra`): cada golpe dá uma, e o preço sai dos talentos e das escolhas (8, e 6 na
-  trilha do arcano); a inteligência deixa o poder mais forte, não mais frequente. Ele estoura em volta do alvo, atravessa
-  a guarda e deixa o efeito grande do elemento; cada golpe que os talentos adiantam deixa o poder `FREQ_K` mais fraco. O parceiro com o poder pela metade que alcança o ponto solta junto: o
-  combo do par, mais forte com o laço, e o laço cresce.
+  trilha do arcano). A inteligência deixa o poder mais forte, não mais frequente. Ele estoura em volta do alvo,
+  atravessa a guarda e deixa o efeito grande do elemento; cada golpe que os talentos adiantam deixa o poder `FREQ_K`
+  mais fraco (o arcano solta muitos, cada um mais fraco). O parceiro com o poder pela metade que alcança o ponto solta
+  junto: o combo do par, mais forte com o laço, e o laço cresce.
 - **Os efeitos, em segundos:** queimando, perde vida; molhado, anda e bate mais devagar; preso, não anda e a guarda não
-  segura; atordoado, para (e fica um instante sem poder ser atordoado de novo); marcado, leva mais; rachado, defende
-  menos; a Onda empurra e tira garra; o Ímã puxa todos para o meio.
+  segura; atordoado, para; marcado, leva mais; rachado, defende menos; a Onda empurra e tira garra; o Ímã puxa todos
+  para o meio. O preso e o atordoado têm tempo máximo; o que os talentos esticam além dele vira lentidão (`TRIP`), e o
+  mesmo controle repetido logo depois dura a metade (`DR_K`).
 - **Quem vence:** o último em pé (a luta de antes de 19/11/2026 parava no lado que sobrava; no fim do tempo, o lado
   com mais vida somada, e no empate o de quem foi desafiado; o treino ainda para assim).
 
@@ -59,13 +68,17 @@ HP0, HP_VIDA, HP_DEF = 150.0, 2.0, .5  # a vida: a base, a vida e a defesa
 LIFE_K = .015  # cada vida a mais da casa (talentos, escolhas, itens) vale tanto de vida (a vida mesmo vem do `hp` das escolhas de tanque)
 DMG0, DMG_F = 10.0, .2  # o golpe: a base e a força
 SPL0, SPL_I = 10.0, .28  # o poder: a base e a inteligência
-RATE0, RATE_V, RATE_MAX = .8, 250.0, 3.0  # o ritmo (golpes por segundo): cresce com a velocidade, até o teto
-REACH0, REACH_D, REACH_MAX = 14.0, 22.0, 45.0  # o alcance: a base, a destreza e o teto
-SPEED0, SPEED_V, SPEED_MAX = 7.0, 30.0, 24.0  # os passos por segundo
+RATE0, RATE_V = .8, 250.0  # o ritmo (golpes por segundo): cresce com a velocidade, sem teto
+REACH0, REACH_D = 14.0, 22.0  # o alcance: a base e a destreza, sem teto
+SPEED0, SPEED_V = 7.0, 30.0  # os passos por segundo, sem teto
 ARMOR, POWER_ARMOR = .45, .85  # o quanto da defesa segura o golpe (o poder sente menos)
-AIM_D, AIM_MAX = 500.0, .4  # a destreza acha a fresta: o golpe ignora tanto da defesa por ponto, até o máximo
-GEAR_K = .02  # o poder dos itens: tanto a mais por potência de dez
-HIT0, HIT_D = .85, 350.0  # a chance de acertar, mexida pela destreza de quem bate e pela velocidade de quem leva
+REL_ARMOR = 5.0  # a defesa contra o tamanho do golpe: segura `a ÷ (a + REL_ARMOR × golpe)`, com `a = ARMOR × defesa` (a do
+# Path of Exile): o golpe grande fura mais, e o tanque não fica imortal quando a defesa cresce
+GEAR_K = .02  # o poder dos itens: tanto a mais no golpe e no poder por potência de dez
+POWER_HP = 15.0  # a escala da luta: a vida da arena cresce 1 ÷ POWER_HP por ponto de Poder dos itens (o número da Ficha)
+HIT_K = .18  # a chance de acertar: destreza de quem bate ÷ (destreza + HIT_K × velocidade de quem leva); iguais, 85%
+ZOOM = 45.0  # a areia: o maior alcance da luta vale tanto dela (o alcance e os passos de todos se medem nessa areia)
+SLOW_TOP = .95  # a lentidão mais forte: a de 100% é ficar preso, que é outro efeito
 CRIT_D = 500.0  # a destreza que vale um ponto de crítico
 FX_DEEP = .35  # o efeito mais longo (Eco, Fogo vivo, Persistência...) também pega mais forte: a raiz do quanto ele estica
 GUARD = .5  # o que a guarda deixa passar do golpe
@@ -75,7 +88,7 @@ GUARD_TIRES = 1  # escolhas seguidas de guarda antes de cansar
 BACK_RATE = .8  # andando de costas (fugindo do alcance de quem chega), bate mais devagar
 FAR_MISS = .3  # da metade do alcance até a ponta, a chance de acertar cai até tanto
 REACH_SOFT = .5  # o alcance a mais dos talentos e das escolhas vale menos que na defesa (senão quem alcança longe nunca é alcançado)
-AURA0, AURA_D = .05, 1500.0  # a lentidão em volta dele: a base e a defesa (os talentos multiplicam)
+AURA0 = .05  # a lentidão em volta dele: a base, que os talentos multiplicam (Pele de pedra, Guarda, Titã, Montanha)
 PAIN_CHARGE = .12  # cada tanto da vida perdido vira um ponto de garra
 EDGE = {1: 1.08, -1: .93, 0: 1.0}  # o elemento na arena: forte e fraco pesam menos que contra os monstrinhos (entre bichinhos, o resto também conta)
 SPICE = .25  # o tempero do arcano na arena: a fração do efeito do segundo elemento no poder (na defesa, `petpower.SPICE`)
@@ -90,16 +103,17 @@ CRIT0, CRIT_K = .05, 2.0  # o crítico: a chance de base (mais a destreza) e qua
 CHILL_TIME, BLEED_TIME = 2.0, 3.0  # quanto dura o gelo em quem bate e a ferida da Sangria
 TAUNT_REACH = 1.5  # a Provocação chama quem está até tanto do alcance dele
 # o empilhamento: na arena, o que multiplica (o golpe, o poder, a vida, o ritmo) vale pela potência SOFT (somar cinco
-# talentos de golpe não pode dar 3,5 vezes o golpe), o poder sai no máximo a cada EVERY_MIN golpes, e a guarda e os
-# espinhos têm teto. O pedra-papel-tesoura: os espinhos devolvem só o golpe comum (o tanque vence o golpe), a guarda
-# segura menos do poder (o arcano vence o tanque) e o golpe mata o arcano antes de o poder girar
-SOFT, SOFT_POWER, EVERY_MIN = .7, .65, 4  # o poder tem mais de onde multiplicar (as escolhas de arcano): pesa menos cada um
-GUARD_MAX, THORNS_MAX, POWER_GUARD = .35, .25, .55
+# talentos de golpe não pode dar 3,5 vezes o golpe). O pedra-papel-tesoura: os espinhos devolvem só o golpe comum (o
+# tanque vence o golpe), a guarda segura menos do poder (o arcano vence o tanque) e o golpe mata o arcano antes de o
+# poder girar
+SOFT, SOFT_POWER = .7, .65  # o poder tem mais de onde multiplicar (as escolhas de arcano): pesa menos cada um
+POWER_GUARD = .55  # a guarda segura tanto do poder (ele passa pela guarda)
 FREQ_K = .85  # cada golpe que os talentos adiantam o poder (Foco, Arcano, Ampulheta, Oráculo) deixa o poder tanto
 PAIN = .9  # o quanto as feridas viram dor na rede
-CAPS = {"stun": 2.0, "root": 3.0}  # o máximo de cada efeito na arena (o resto, `CAP`)
-CAP = 8.0
-STUN_GUARD = 1.5  # depois de atordoado, o tempo em que não se atordoa de novo
+CAPS = {"stun": 2.0, "root": 3.0}  # a exceção da regra sem teto: o máximo do atordoado e do preso (ficar parado não é jogo)
+TRIP, TRIP_VULN = .6, .5  # o que os talentos esticam além do máximo vira lentidão desse tanto, e o enroscado leva tanto a mais,
+# pelo resto do tempo (o dono, 30/11/2026: "desde que quem invista em talento pra isso tenha vantagem sobre quem não invista")
+DR_K, DR_WIN = .5, 4.0  # o retorno decrescente: preso (ou atordoado) de novo até DR_WIN segundos depois, dura DR_K do anterior
 CHAIN_REACH, CHAIN_K = 18.0, .6  # a Corrente salta até esta distância, com esta fração do estouro
 SEP = 7.0  # a distância mínima entre dois (ninguém fica em cima do outro)
 CIRCLE = .55  # o quanto ele rodeia o alvo enquanto troca golpes (o lado muda a cada escolha da rede)
@@ -125,30 +139,43 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     """O bichinho na arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
     únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede. O treino
     com o treinador (`spar`) usa a mesma conta no campo, com as regras da arena (`ctx`)."""
-    k = petdefense.kit(row, state, items, now, place, ctx)
+    k = petdefense.kit(row, state, items, now, place, ctx, caps=False)  # na arena, os talentos que somam também não têm teto
     s, m, traits, will = k["stats"], k["m"], k["traits"], k["will"]
-    gear = 1 + GEAR_K * math.log10(max(1.0, k["power"]))
+    rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
+    gear = 1 + GEAR_K * rating / 10
     heart = k["cond"] * k["home"]
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
     every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"])
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
-            "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3),
+            "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
-            "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT),
+            "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
             "dmg": (DMG0 + DMG_F * s["forca"]) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
             "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),
             "rate": RATE0 * (1 + s["velocidade"] / RATE_V) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT,
             "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
-            "every": every, "slow": (AURA0 + s["defesa"] / AURA_D) * m["slow"],
-            "speed": min(SPEED_MAX, SPEED0 + s["velocidade"] / SPEED_V), "armor": s["defesa"], "dex": s["destreza"], "stats": s,
+            "every": every, "slow": AURA0 * m["slow"],
+            "speed": SPEED0 + s["velocidade"] / SPEED_V, "armor": s["defesa"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
             # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder
-            "guard": min(GUARD_MAX, m["guard"]), "thorns": min(THORNS_MAX, m["thorns"]), "chill": m["chill"], "regen": m["regen"], "taunt": m["taunt"], "bleed": m["bleed"],
+            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "regen": m["regen"], "taunt": m["taunt"], "bleed": m["bleed"],
             "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "lifesteal": m["lifesteal"], "disrupt": m["disrupt"],
             **{key: m[key] for key in petpower.TREE_COMBAT_MODS}}
+
+
+def through(armor: float, power: bool, size: float) -> float:
+    """O quanto de um golpe de tamanho `size` passa por `armor` de defesa: ela segura `a ÷ (a + REL_ARMOR × golpe)`, então
+    o golpe grande fura mais e nenhuma defesa segura tudo; o poder sente menos a defesa (`POWER_ARMOR`)."""
+    a = ARMOR * armor * (POWER_ARMOR if power else 1.0)
+    return 1 - a / (a + REL_ARMOR * max(1.0, size)) if a > 0 else 1.0
+
+
+def hit_chance(dex: float, vel: float) -> float:
+    """A chance de acertar: a destreza de quem bate contra a velocidade de quem leva (iguais, 85%), sem chegar a 0 nem a 100%."""
+    return max(1.0, dex) / (max(1.0, dex) + HIT_K * max(1.0, vel))
 
 
 def edge(f: dict, g: dict) -> float:
@@ -249,12 +276,13 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     n = len(fighters)
     W, H = FIELD
     side = list(side)
+    zoom = max(1.0, max(f["reach"] for f in fighters) / ZOOM)  # a areia cabe o maior alcance da luta: o número de ninguém muda
     spots = list(SPOTS)
     if not hunt:
         rng.shuffle(spots)
     for i, f in enumerate(fighters):
         x, y = f.get("spot") or spots[i % len(spots)]
-        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=max(EVERY_MIN, f["every"]) // 2, cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
+        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
                  next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
     talent_memory: list[dict] = [{} for _ in fighters]
     shots: list[list] = []
@@ -292,40 +320,46 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         return f["mood"].get(key, 0.0)
 
     def reach(f: dict) -> float:
-        return min(REACH_MAX, f["reach"] * (1 + md(f, "reach")))
+        """O alcance na areia desta luta (`zoom`)."""
+        return f["reach"] * (1 + md(f, "reach")) / zoom
 
     def every(f: dict) -> int:
-        return max(EVERY_MIN, f["every"] - round(md(f, "power")))
+        return max(1, f["every"] - round(md(f, "power")))
 
     def mark(f: dict, kind: str, secs: float, value: float = 0.0, src: int = -1) -> None:
-        """Um efeito num lutador: vale o mais longo e o mais forte, até o teto da arena. O atordoado fica um instante
-        sem poder ser atordoado de novo."""
-        if kind == "stun" and t < f["st"].get("calm", [0.0])[0]:
-            return
-        secs = min(CAPS.get(kind, CAP), secs)
+        """Um efeito num lutador: vale o mais longo e o mais forte. O preso e o atordoado são a exceção da regra sem teto:
+        o tempo para em `CAPS`, o que os talentos esticam além dele vira lentidão (`TRIP`), e o mesmo controle repetido até
+        `DR_WIN` segundos depois do fim dura `DR_K` do anterior."""
+        if kind in CAPS:
+            calm = f["st"].get("calm_" + kind)
+            if calm and t < calm[0]:
+                secs *= DR_K ** calm[1]
+            if secs > CAPS[kind]:
+                mark(f, "slow", secs, TRIP)
+                if TRIP_VULN:
+                    mark(f, "vuln", secs, TRIP_VULN)
+                secs = CAPS[kind]
         old = f["st"].get(kind)
         until = max(t + secs, old[0] if old and t < old[0] else 0.0)
         if kind == "bleed" and old and t < old[0] and old[1] > value:
             src = old[2]
         f["st"][kind] = [until, max(value, old[1] if old and t < old[0] else 0.0), src]
-        if kind == "stun":
-            f["st"]["calm"] = [until + STUN_GUARD, 0.0, -1]
+        if kind in CAPS:
+            calm = f["st"].get("calm_" + kind)
+            f["st"]["calm_" + kind] = [until + DR_WIN, calm[1] + 1 if calm and t < calm[0] else 1, -1]
         index = fighters.index(f)
         if kind in ("root", "stun") and f["hp"] > 0:
             pettalents.control_recovery(talent_memory[index], True, f["hp"], f.get("recover_control", 0.0))
         marks.append([round(t, 1), round(until, 1), kind, index])
 
-    def mitigate(f: dict, power: bool, by: dict | None = None) -> float:
-        """O quanto do golpe passa pela defesa de `f` (rachada, vale menos; o poder sente menos; a mira de `by`, a
-        destreza, acha a fresta)."""
-        aim = 1 - min(AIM_MAX, by["dex"] / AIM_D) if by else 1.0
-        armor = f["armor"] * (on(f, "crack") or 1.0) * (POWER_ARMOR if power else 1.0) * aim
-        return 100 / (100 + ARMOR * armor)
+    def mitigate(f: dict, power: bool, size: float) -> float:
+        """O quanto do golpe passa pela defesa de `f` (`through`): rachada, vale menos, e o poder sente menos."""
+        return through(f["armor"] * (on(f, "crack") or 1.0), power, size)
 
     def hurt(i: int, j: int, dmg: float, kind: int) -> float:
         """O dano em `j`: a marca aumenta, e a guarda segura o golpe comum (presa, não segura; o poder e o combo passam)."""
         g = fighters[j]
-        dmg *= 1 + min(.6, on(g, "vuln"))
+        dmg *= 1 + on(g, "vuln")
         if kind in (0, 1, 6) and g["stance"] == "defende" and not on(g, "root") and not on(g, "stun"):
             dmg *= GUARD
             kind = 8 if kind != 6 else kind
@@ -373,7 +407,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if "burn" in fx:
             mark(g, "burn", fx["burn"][0] * k, base * fx["burn"][1] * BURN_K * deep, src)
         if "slow" in fx:
-            mark(g, "slow", fx["slow"][0] * k, min(.7, fx["slow"][1] * deep))
+            mark(g, "slow", fx["slow"][0] * k, min(SLOW_TOP, fx["slow"][1] * deep))
         if "root" in fx:
             mark(g, "root", fx["root"] * k)
         if "stun" in fx:
@@ -381,7 +415,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if "vuln" in fx:
             mark(g, "vuln", fx["vuln"][0] * k, fx["vuln"][1] * deep)
         if "crack" in fx:
-            mark(g, "crack", fx["crack"][0] * k, max(.1, 1 - (1 - fx["crack"][1]) * deep))
+            mark(g, "crack", fx["crack"][0] * k, max(0.0, 1 - (1 - fx["crack"][1]) * deep))
         if "push" in fx:  # a água empurra para longe de quem soltou e tira garra
             d, before = dist(f, g) or 1.0, (g["x"], g["y"])
             g["x"] += (g["x"] - f["x"]) / d * fx["push"] * min(1.5, k)
@@ -408,11 +442,11 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 if back or fighters[start]["hp"] <= 0:
                     break
                 back = 1
-                hurt(i, start, dmg * mitigate(fighters[start], True) * SOLO_CHAIN, 2)
+                hurt(i, start, dmg * mitigate(fighters[start], True, dmg) * SOLO_CHAIN, 2)
                 continue
             at = min(near, key=lambda j: (dist(fighters[j], fighters[at]), j))
             done.append(at)
-            hurt(i, at, dmg * mitigate(fighters[at], True), 2)
+            hurt(i, at, dmg * mitigate(fighters[at], True, dmg), 2)
         return done
 
     def fire(i: int, target: int) -> list[int]:
@@ -429,7 +463,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         spill = 0.0
         for j in hit:
             g = fighters[j]
-            dmg = f["splash"] * petpower.POWER_K * star * echo * edge(f, g) * mitigate(g, True)
+            size = f["splash"] * petpower.POWER_K * star * echo
+            dmg = size * edge(f, g) * mitigate(g, True, size)
             if j == target:
                 before = g["hp"]
                 dealt = hurt(i, j, dmg * focus * (1 - restore), 2)
@@ -463,7 +498,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         tx, ty = fighters[target]["x"], fighters[target]["y"]
         hit = [j for j in foes_of(group[0]) if math.hypot(fighters[j]["x"] - tx, fighters[j]["y"] - ty) <= petpower.COMBO_RADIUS]
         for j in hit:
-            hurt(group[0], j, boom * mitigate(fighters[j], True), 5)
+            hurt(group[0], j, boom * mitigate(fighters[j], True, boom), 5)
         hops = fx.pop("chain", 0)
         if hops:
             hit = chain(group[0], target, hops, total * CHAIN_K * .5, list(hit))
@@ -502,7 +537,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         duplo, o efeito pequeno do elemento e a faísca do Raio."""
         f, g = fighters[i], fighters[j]
         far = max(0.0, dist(f, g) / reach(f) - .5) * FAR_MISS  # de longe, erra mais
-        chance = min(.98, max(.5, HIT0 + (f["dex"] - g["vel"]) / HIT_D + .1 * on(g, "slow") - far)) * (1 - md(f, "miss"))
+        chance = min(1.0, max(0.0, hit_chance(f["dex"], g["vel"]) + .1 * on(g, "slow") - far)) * (1 - md(f, "miss"))
         if on(g, "root") or on(g, "stun"):  # preso ou tonto, não se esquiva
             chance = max(chance, .95)
         if rng.random() >= chance:
@@ -510,7 +545,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             talent_memory[i].pop("streak", None)
             return
         crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
-        base = edge(f, g) * mitigate(g, False, f)
+        base = edge(f, g) * mitigate(g, False, f["dmg"])
         distance = pettalents.ranged(f.get("far_strike", 0.0), dist(f, g), reach(f))
         dmg = f["dmg"] * (1 + md(f, "dmg")) * base * distance * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
         hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)
@@ -520,7 +555,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if g["hp"] > 0:
             cut = pettalents.bleed_cut(g["st"].get("bleed"), t, i, f.get("bleed_cashout", 0.0)) if crit else 0.0
             if cut:
-                cut *= 1 + min(.6, on(g, "vuln"))
+                cut *= 1 + on(g, "vuln")
                 g["hp"] = max(0.0, g["hp"] - cut)
                 shots.append([round(t, 1), i, j, round(cut, 1), 4])
             elif f["bleed"]:
@@ -638,7 +673,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         vx = ux * go + -uy * side_k * me.get("strafe", 1)
         vy = uy * go + ux * side_k * me.get("strafe", 1)
         norm = math.hypot(vx, vy)
-        speed = me["speed"] * (1 - on(me, "slow")) * (1 - aura(i))
+        speed = me["speed"] / zoom * (1 - on(me, "slow")) * (1 - aura(i))
         if norm > 1:
             vx, vy = vx / norm, vy / norm
         nx, ny = me["x"] + vx * speed * DT, me["y"] + vy * speed * DT
@@ -654,7 +689,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     def aura(i: int) -> float:
         """A lentidão em volta de quem está perto (a defesa, a Pele de pedra, a Guarda): anda e bate mais devagar."""
         me = fighters[i]
-        return min(.5, max((fighters[j]["slow"] + md(fighters[j], "slow") for j in foes_of(i)
+        return min(SLOW_TOP, max((fighters[j]["slow"] + md(fighters[j], "slow") for j in foes_of(i)
                             if dist(me, fighters[j]) <= reach(fighters[j]) * AURA), default=0.0))
 
     def apart() -> None:
@@ -681,7 +716,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             for i, f in enumerate(fighters):
                 if f["hp"] <= 0 and f["down"] is not None and t >= f["down"] + respawn - 1e-6:
                     x, y = rng.choice(SPOTS)
-                    f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=max(EVERY_MIN, f["every"]) // 2, cd=rng.uniform(.3, .8), back=False,
+                    f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=f["every"] // 2, cd=rng.uniform(.3, .8), back=False,
                              stance="ataca", target=None, next=t, breath=0.0, pain=0.0)
                     talent_memory[i].clear()
                     f["keys"].append([round(t, 1), round(x, 1), round(y, 1)])
@@ -697,7 +732,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     f["sand"] = 0.0
             burn = on(f, "burn") + on(f, "bleed")  # o fogo e a ferida da Sangria
             if burn:
-                dmg = burn * DT * (1 + min(.6, on(f, "vuln")))
+                dmg = burn * DT * (1 + on(f, "vuln"))
                 f["hp"] = max(0.0, f["hp"] - dmg)
                 f["burned"] = f.get("burned", 0.0) + dmg
             if f.get("burned") and (f["hp"] <= 0 or round(t / DT) % 5 == 0):
@@ -748,12 +783,20 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             j = f["target"] if f["target"] in near else min(near, key=lambda k: (dist(f, fighters[k]), k))
             rate = f["rate"] * (1 + md(f, "rate")) * (1 - on(f, "slow") / 2) * (1 - aura(i) / 2) * (1 - ROOT_RATE * on(f, "root")) \
                 * (GUARD_RATE if f["stance"] == "defende" else 1.0) * (BACK_RATE if f["back"] else 1.0)
-            f["cd"] = 1 / max(.2, min(RATE_MAX, rate))
-            f["charge"] += 1
-            if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):
-                power(i, j)
-            else:
-                strike(i, j)
+            step = 1 / max(.2, rate)  # o ritmo acima de um golpe por passo dá vários golpes no mesmo passo (sem teto)
+            f["cd"] += step
+            many = 1
+            while f["cd"] <= 0:
+                f["cd"] += step
+                many += 1
+            for _ in range(many):
+                if fighters[j]["hp"] <= 0 or f["hp"] <= 0:
+                    break
+                f["charge"] += 1
+                if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):
+                    power(i, j)
+                else:
+                    strike(i, j)
         for i in range(n):  # quem caiu
             f = fighters[i]
             if f["hp"] <= 0 and f["down"] is None:
@@ -913,12 +956,12 @@ def sheet(f: dict) -> dict:
     """A ficha de relance de quem vai lutar (a escolha do lutador da Arena, 23/11/2026): a vida, o golpe, o ritmo, o dano
     por segundo do golpe (com o crítico, antes da defesa de quem leva), o poder e de quantos em quantos golpes ele sai, o
     crítico, o alcance, as duas forças mais altas (com os itens) e o arquétipo. A mesma conta da luta (`fighter`)."""
-    rate, crit = min(RATE_MAX, f["rate"]), petpower.crit(f["crit"])
+    rate, crit = f["rate"], petpower.crit(f["crit"])
     top = sorted(f["stats"].items(), key=lambda kv: (-kv[1], kv[0]))[:2]
     return {"hp": f["hp_max"], "dmg": round(f["dmg"], 1), "rate": round(rate, 2),
             "dps": round(f["dmg"] * rate * (1 + crit * (CRIT_K + f["critdmg"] - 1)), 1),
-            "power": round(f["splash"]), "every": max(EVERY_MIN, f["every"]), "crit": round(crit, 3),
-            "reach": round(min(REACH_MAX, f["reach"]), 1), "top": [[k, round(v)] for k, v in top],
+            "power": round(f["splash"]), "every": f["every"], "crit": round(crit, 3),
+            "reach": round(f["reach"], 1), "top": [[k, round(v)] for k, v in top], "rating": f["rating"],
             "lean": petpower.lean(f["talents"])}
 
 
@@ -973,24 +1016,21 @@ def tally(replay: dict, mode: str, upto: float) -> dict:
 
 def power_guard(fighter: dict) -> float:
     """A guarda que vale contra o poder direto, incluindo Guarda Arcana."""
-    return min(GUARD_MAX, fighter["guard"] * POWER_GUARD + fighter.get("spell_guard", 0.0))
+    return fighter["guard"] * POWER_GUARD + fighter.get("spell_guard", 0.0)
 
 
 def spar_sheet(me: dict, them: dict, mode: str) -> dict:
     """O que cada força vira contra o treinador, sem lutar: no ataque, o crítico, o ritmo, o alcance e quanto do golpe passa
     pela defesa dele; na defesa, quanto ela segura do golpe e do poder, a esquiva, os espinhos, a cura e a vida. É o que
     a rodada mostra no fim e o que a Ficha mostra antes (`build`): a mesma conta."""
-    if mode == "defesa":
-        aim = 1 - min(AIM_MAX, them["dex"] / AIM_D)
-        return {"hold": round(1 - 100 / (100 + ARMOR * me["armor"] * aim) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
-                "hold_power": round(1 - 100 / (100 + ARMOR * me["armor"] * POWER_ARMOR) * (1 - power_guard(me)), 3),
-                "dodge": round(1 - min(.98, max(.5, HIT0 + (them["dex"] - me["vel"]) / HIT_D)), 3), "thorns": me["thorns"],
+    if mode == "defesa":  # contra o golpe e o poder do treinador
+        return {"hold": round(1 - through(me["armor"], False, them["dmg"]) * (1 - me["guard"]), 3),  # o golpe: a defesa e a Casca
+                "hold_power": round(1 - through(me["armor"], True, them["splash"] * petpower.POWER_K) * (1 - power_guard(me)), 3),
+                "dodge": round(1 - hit_chance(them["dex"], me["vel"]), 3), "thorns": me["thorns"],
                 "regen": round(me["regen"] * me["hp_max"], 1), "hp": me["hp_max"], "guard_stance": GUARD}
-    aim = 1 - min(AIM_MAX, me["dex"] / AIM_D)  # o que a destreza dele fura na defesa do treinador
-    hit = min(.98, max(.5, HIT0 + (me["dex"] - them["vel"]) / HIT_D))
-    return {"crit": round(petpower.crit(me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(min(RATE_MAX, me["rate"]), 2),
-            "every": max(EVERY_MIN, me["every"]), "reach": round(min(REACH_MAX, me["reach"]), 1), "hit": round(hit, 3),
-            "through": round(100 / (100 + ARMOR * them["armor"] * aim), 3)}
+    return {"crit": round(petpower.crit(me["crit"]), 3), "crit_k": round(CRIT_K + me["critdmg"], 2), "rate": round(me["rate"], 2),
+            "every": me["every"], "reach": round(me["reach"], 1), "hit": round(hit_chance(me["dex"], them["vel"]), 3),
+            "through": round(through(them["armor"], False, me["dmg"]), 3)}
 
 
 def build(row, state: dict, items, now: float, place: str = "campo") -> dict:
@@ -1001,7 +1041,7 @@ def build(row, state: dict, items, now: float, place: str = "campo") -> dict:
     atk = spar_sheet(me, them, "ataque")
     return {"ataque": atk | {"raw_crit": round(me["crit"], 3), "crit_cost": petpower.crit_cost(me["crit"]), "dps": sheet(me)["dps"], "power": round(me["splash"]), "dmg": round(me["dmg"], 1),
                              "bleed": me["bleed"], "echo": me["echo"], "double": me["double"], "disrupt": me["disrupt"]},
-            "defesa": spar_sheet(me, them, "defesa") | {"lifesteal": me["lifesteal"], "guard_cap": GUARD_MAX}}
+            "defesa": spar_sheet(me, them, "defesa") | {"lifesteal": me["lifesteal"]}}
 
 
 def spar(row, state: dict, items, now: float, mode: str, salt: int, place: str = "campo") -> dict:

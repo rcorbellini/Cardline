@@ -186,11 +186,28 @@ def defaults() -> None:
         setattr(petarena, name, value)
 
 
-_prototype()
+# a arena de antes de 30/11/2026 (com os tetos): só nela as regras em estudo rodam (as reescritas do `_prototype` são do
+# código de lá; para medir de novo, `git checkout b635bae`). Na de agora (a regra `poder` no jogo), só `hoje`, com números.
+LEGACY = hasattr(petarena, "RATE_MAX")
+if LEGACY:
+    _prototype()
 ORIG_FIGHTER, ORIG_KIT = petarena.fighter, petdefense.kit
+
+
+def _kit_power(row, state, item, now, place, ctx=None, caps=True) -> dict:
+    """O kit do bichinho de mentira na arena de agora: sem itens, ele leva o Poder típico do nível dele (`STAGE_POWER`,
+    guardado em `state["poder"]` por `build`), porque a vida da arena cresce com o Poder."""
+    k = ORIG_KIT(row, state, item, now, place, ctx, caps)
+    if not item and state.get("poder") and place == petarena.ARENA:
+        k["power"] = 10 ** (state["poder"] / 10)
+    return k
+
+
+if not LEGACY:
+    petdefense.kit = _kit_power
 ORIG_CAPS = {"RATE_MAX": petarena.RATE_MAX, "REACH_MAX": petarena.REACH_MAX, "EVERY_MIN": petarena.EVERY_MIN, "CAPS": dict(petarena.CAPS),
              "CAP": petarena.CAP, "STUN_GUARD": petarena.STUN_GUARD, "FX_DEEP": petarena.FX_DEEP, "GUARD_MAX": petarena.GUARD_MAX,
-             "THORNS_MAX": petarena.THORNS_MAX, "AIM_MAX": petarena.AIM_MAX}
+             "THORNS_MAX": petarena.THORNS_MAX, "AIM_MAX": petarena.AIM_MAX} if LEGACY else {}
 
 
 def band(raw: float, bands: tuple) -> float:
@@ -490,6 +507,16 @@ def use(rule: str) -> None:
     passa do teto). Depois de `=`, os números do `petarena` a testar: `nova+a=SPEED_V:18;HIT_TOP:.35`."""
     global BASE
     rule, _, tweak = rule.partition("=")
+    if not LEGACY:  # a arena de agora: só `hoje`, com os números a testar (`hoje=POWER_HP:10`)
+        if rule != "hoje":
+            raise SystemExit("As regras em estudo rodam na arena de antes (git checkout b635bae); a de agora já é a regra `poder`.")
+        for (mod, name), value in ORIG_NUM.items():
+            setattr(sys.modules[mod], name, value)
+        for pair in filter(None, tweak.split(";")):
+            key, value = pair.split(":")
+            ORIG_NUM.setdefault(("cardline.petarena", key), getattr(petarena, key))
+            setattr(petarena, key, type(getattr(petarena, key))(float(value)))
+        return
     defaults()
     BASE = rule.startswith("nova") or "+base" in rule
     for (mod, name), value in ORIG_NUM.items():
@@ -561,6 +588,7 @@ def build(name: str, level: int, sigma: float, seed: int = 1, stat: str | None =
         talents, paths = talents[:3], paths[:3]
     row, st, items = AB.make(seed, element or kit["element"], level, "equilibrado", tuple(paths), tuple(talents))
     st["stats"] = profile(kit["stat"] if stat == "kit" else stat, sigma)
+    st["poder"] = STAGE_POWER.get(level, 0.0)  # o Poder típico do nível (a arena de agora o lê pelo kit, `_kit_power`)
     return row, st, items
 
 
@@ -570,9 +598,11 @@ def sheet(rule: str, args: tuple) -> dict:
     f = petarena.fighter(*args, AB.NOW)
     s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa", "livre", "poder")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
     raw_speed = petarena.SPEED0 + s["velocidade"] / petarena.SPEED_V
-    return {"rate": min(petarena.RATE_MAX, f["rate"]), "rate_raw": f["rate"], "reach": min(petarena.REACH_MAX, f["reach"]), "reach_raw": f["reach"],
-            "speed": f["speed"], "speed_raw": raw_speed, "every": max(petarena.EVERY_MIN, f["every"]), "every_raw": f["every"],
-            "aim": f.get("aim", min(petarena.AIM_MAX, f["dex"] / petarena.AIM_D)), "aim_raw": f.get("aim", f["dex"] / petarena.AIM_D),
+    top = lambda name, default: getattr(petarena, name, default)  # noqa: E731  (a arena de agora não tem teto)
+    aim = f.get("aim", min(top("AIM_MAX", 0.0), f["dex"] / top("AIM_D", 1.0)))
+    return {"rate": min(top("RATE_MAX", math.inf), f["rate"]), "rate_raw": f["rate"], "reach": min(top("REACH_MAX", math.inf), f["reach"]),
+            "reach_raw": f["reach"], "speed": f["speed"], "speed_raw": raw_speed, "every": max(top("EVERY_MIN", 1), f["every"]),
+            "every_raw": f["every"], "aim": aim, "aim_raw": aim,
             "crit": petpower.crit(f["crit"]), "guard": f["guard"], "thorns": f["thorns"], "slow": min(.5, f["slow"]), "slow_raw": f["slow"],
             "hp": f["hp_max"], "dmg": f["dmg"], "splash": f["splash"], "dex": f["dex"], "vel": f["vel"], "armor": f["armor"],
             "fx": effect(f, rule), **{k: f[k] for k in ("double", "bleed", "critdmg", "radius", "echo", "chill", "disrupt", "taunt")}}
@@ -589,7 +619,7 @@ def effect(f: dict, rule: str) -> float:
         if kind in ("push", "chain"):
             continue
         secs = (v[0] if isinstance(v, tuple) else v) * k * (petarena.STUN_K if kind == "stun" else 1.0)
-        top = petarena.CAPS.get(kind, petarena.CAP)
+        top = petarena.CAPS.get(kind, getattr(petarena, "CAP", math.inf))
         over = (secs / top) ** FX_OVER if rule != "hoje" and secs > top else 1.0
         power = {"burn": v[1] * deep * over if isinstance(v, tuple) else 0, "slow": min(.7, (v[1] if isinstance(v, tuple) else 0) * deep * over),
                  "vuln": min(.6, (v[1] if isinstance(v, tuple) else 0) * deep * over),

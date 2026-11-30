@@ -13099,7 +13099,8 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos até sobrar um. Quem fica na Arena (o seu ou um morador do rancho) luta sem parar, um ciclo a cada 3 minutos, sem gastar o desafio:
       quem cai volta, cada derrubada e cada ajuda contam no placar do dia, e o último em pé leva o bônus. As alianças saem da personalidade e mudam a cada luta, e quando só sobram aliados o pau come. A luta é como a defesa:
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
-      as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p></details></section>`;
+      as escolhas únicas e os itens. Na Arena nada tem teto: o ritmo, o alcance e os passos são os da Ficha, e a vida cresce com o Poder dos itens.
+      Só o preso e o atordoado têm tempo máximo; o que os talentos esticam além dele vira lentidão e dano a mais. Quem desafia e perde sai machucado.</p></details></section>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `despediu-se em ${dayShort(h.retired_at.slice(0, 10))}`;
 function petDexHtml(d) {  // o Monstrodex: as 63 espécies (o corpo e o elemento), vistas e criadas, a pesquisa de cada uma e os marcos

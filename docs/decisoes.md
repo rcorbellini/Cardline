@@ -3297,3 +3297,56 @@ semana e a 5 seguidas (37% dos trechos repetiam um dos três anteriores). Ele ap
   1,14 entre os do vale), porque a casca e a vida do chefão não entram na conta dos pontos do evento: a vida (195,8) não
   muda. Os fragmentos das relíquias da fronteira passam a sair também do evento (3 + 12 × a parte), e os do vale saem em
   7/12 das vezes de antes; a soma por dia é a mesma.
+
+## A arena sem teto: a escala pelo Poder dos itens e o equilíbrio nos talentos (30/11/2026, pedido do dono)
+
+O dono: "se for preciso balanceio em arena, evitar tetos; usar talentos pra balancear é uma forma mais elegante". Antes,
+os tetos da arena (3 golpes/s, alcance 45, passos 24, o poder a cada 4, a mira de 40%, a guarda de 35% e os espinhos de
+25%) eram alcançados por todo mundo no fim do jogo, e todas as builds ficavam iguais. Ele recusou três propostas:
+- a primeira baixava os números de quem já joga;
+- a segunda tinha a garra por segundo, que acabava com o arcano;
+- a terceira amarrava a vida ao nível e criava uma razão nova para cada atributo ("você voltou a amarrar tudo em status").
+
+Ele aprovou a quarta, com três decisões dele:
+1. a vida pelo Poder de cada um;
+2. a exceção do preso e do atordoado, "desde que quem invista em talento pra isso tenha vantagem sobre quem não invista";
+3. as contrapartidas "se for o que foi medido e apresentado".
+
+A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
+
+- **As forças fazem o que já faziam, sem teto** (`petarena.fighter`): o ritmo, o alcance, os passos, a guarda, os
+  espinhos e o que os talentos somam (`petpower.mods(caps=False)`, só na arena). O que a Ficha mostra é o que vale, e o
+  ritmo acima de um golpe por passo dá vários golpes no mesmo passo. Nenhum número da Ficha cai.
+- **A escala é o Poder dos itens** (o número da Ficha): a vida da arena cresce 1/15 por ponto (`POWER_HP`). O Poder anda
+  com o progresso e é igual para todas as builds; com ele, a luta dura parecido do nível 30 ao 300. A areia cabe o maior
+  alcance da luta (`ZOOM`), sem mudar o número de ninguém.
+- **Duas contas mudam de forma, sem mudar o que medem:**
+  - **o acerto** passa a ser a destreza contra a velocidade, sem chegar a 0 nem a 100% (`hit_chance`);
+  - **a defesa** segura conforme o tamanho do golpe que chega (`through`, a do Path of Exile), e a mira da destreza sai.
+    Medido: com a defesa de antes sem teto, o tanque vencia de 67% a 100% das arenas no nível 300.
+  - A lentidão em volta vem dos talentos.
+- **A garra do poder sai dos talentos** (`petpower.garra`, na arena e na defesa): o poder custa 8, ou 6 na trilha do
+  arcano, e a inteligência deixa o poder mais forte, não mais frequente. Só o arcano chega perto de 2. Um poder por golpe
+  é o mais que dá, e o que passaria disso vira força do poder.
+- **As contrapartidas, nos talentos:**
+  - o Ímpeto e a Cadência atrasam o poder em um golpe (a sugestão dele);
+  - o Oráculo perde o reforço de 30%;
+  - na arena, cada golpe que os talentos adiantam deixa o poder 15% mais fraco (`FREQ_K`).
+- **A exceção:** o preso e o atordoado seguem com 3 s e 2 s. O que os talentos esticam além disso vira lentidão de 60% e
+  +50% de dano levado pelo resto do tempo (`TRIP`, `TRIP_VULN`). O mesmo controle repetido até 4 s depois dura a metade
+  (`DR_K`, no lugar do instante sem atordoar).
+  - **A condição dele, medida:** com a sobra virando só lentidão de 40%, o controle com três graus de Raiz funda fazia 15%
+    dos pontos na arena de seis, contra 17% de quem trocava pelo Brilho. Agora são 17% e 17% no nível 90, e 15% e 16% no
+    300.
+  - No um contra um, o controle ainda perde (é o pedra-papel-tesoura que ele aceitou).
+- **A medida** (`scripts/arena_tetos.py arena triangulo nivel`), na arena de seis:
+  - **Nível 90:** golpe 15%, tanque 20%, arcano 21%, alcance 15%, veloz 11%, controle 18%.
+  - **Nível 300:** 17%, 21%, 18%, 16%, 15% e 15%. Antes, de 14% a 23%, com todos iguais nos atributos.
+  - **Preso ou atordoado:** no máximo 21% da luta. Antes, o tanque chegava a 63%.
+  - **O nível ainda manda:** um estágio acima vence 100%.
+  - **Na defesa,** o muro das contas medidas não cai: o administrador fica em 2.560, com o poder a cada 9 em vez de 2.
+- **O que ficou para depois:**
+  - no duelo, o tanque vence todos no nível 300;
+  - um tanque sintético do nível 300 perde 18% do muro na defesa;
+  - a reprise do veloz rápido (27 golpes/s) precisa juntar os golpes;
+  - a defesa ainda tem o limite de 5 golpes/s e os tetos de `petpower.CAPS`.

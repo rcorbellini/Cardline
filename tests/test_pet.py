@@ -2566,6 +2566,40 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     assert {s[2] for s in rp["stances"]} == {"ataca"} and {0, 1} <= {s[1] for s in rp["shots"] if s[4] in (0, 1)}
 
 
+def test_the_arena_has_no_cap_on_rhythm_reach_steps_guard_or_thorns():
+    """Sem teto (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra balancear"): o que a
+    Ficha mostra é o que vale. Quem treina a velocidade bate e anda mais que todos, e quem treina a destreza alcança mais,
+    em qualquer nível; o ritmo acima de um golpe por passo dá vários golpes no mesmo passo."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    even = pet._fresh(dict.fromkeys(pet.STATS, 2000), T0, 1) | WELL
+    fast = even | {"stats": dict(even["stats"], velocidade=5000)}
+    far = even | {"stats": dict(even["stats"], destreza=5000)}
+    f_even, f_fast, f_far = (petarena.fighter(row, st, [], T0) for st in (even, fast, far))
+    assert f_fast["rate"] > f_even["rate"] > 3 and f_fast["speed"] > f_even["speed"] > 24  # os tetos de antes: 3 golpes/s e 24 passos
+    assert f_far["reach"] > f_even["reach"] > 45  # e alcance 45
+    assert petarena.sheet(f_fast)["rate"] == round(f_fast["rate"], 2) and petarena.sheet(f_far)["reach"] == round(f_far["reach"], 1)
+    tank = even | {"talents": ["espinhos"] * 3 + ["casca"] * 2, "paths": {"10": "guarda", "30": "colosso", "40": "tita", "60": "montanha"}}
+    t = petarena.fighter(row, tank, [], T0)
+    assert t["thorns"] > .25 and t["guard"] > .35  # os tetos de antes da guarda e dos espinhos
+    duel = [petarena.fighter(row | {"id": 1, "seed": 7}, fast, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, even, [], T0)]
+    _, rp = petarena.brawl(duel, [0, 1], T0, 1)
+    same = Counter(sh[0] for sh in rp["shots"] if sh[1] == 0 and sh[4] in (0, 1, 3, 8))
+    assert max(same.values()) > 1  # vários golpes no mesmo passo
+
+
+def test_the_arena_life_grows_with_the_item_power_not_with_the_level():
+    """A escala da luta é o Poder dos itens (o dono, 30/11/2026: "não gosto de amarrar o balanceio ao nível, já temos o poder
+    dos itens"): o mesmo bichinho com itens mais fortes aguenta mais; o nível sozinho não muda a vida."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    st = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
+    item = {"id": 1, "kind": "luvas", "shape": 0, "rarity": "comum", "level": 20, "element": None, "seed": 3, "pet_id": 1}
+    bare, weak, strong = (petarena.fighter(row, st, items, T0) for items in ([], [item], [item | {"level": 400}]))
+    assert bare["hp_max"] < weak["hp_max"] < strong["hp_max"] and strong["rating"] > weak["rating"] > 0
+    k = (1 + strong["rating"] / petarena.POWER_HP) / (1 + weak["rating"] / petarena.POWER_HP)
+    assert strong["hp_max"] / weak["hp_max"] == pytest.approx(k, rel=.01)
+    assert petarena.fighter(row, st | {"xp": pet.xp_for(300)}, [], T0)["hp_max"] == bare["hp_max"]
+
+
 def test_the_power_costs_claw_by_the_talents_and_intelligence_makes_it_stronger():
     """A garra do poder (o dono, 30/11/2026: "os bichinhos chegando no teto de 2 golpes não deveria acontecer se não for
     arcano; não tá baixa a garra necessária? ou não precisa penalizar a garra em algum talento?"): o preço sai dos talentos e
@@ -2584,6 +2618,34 @@ def test_the_power_costs_claw_by_the_talents_and_intelligence_makes_it_stronger(
     assert petpower.garra(True, -9) == (1, pytest.approx(petpower.GARRA_OVER ** 4))  # um poder por golpe; o resto vira força
     focus, vast = (petarena.fighter(row, dull | {"talents": [t]}, [], T0) for t in ("foco", "vastidao"))
     assert focus["every"] == vast["every"] - 1 and focus["splash"] == pytest.approx(vast["splash"] * petarena.FREQ_K)  # adiantar enfraquece
+
+
+def test_root_and_stun_keep_a_maximum_and_what_talents_stretch_becomes_slow():
+    """A exceção da regra sem teto (o dono, 30/11/2026: "ok desde que quem invista em talento pra isso tenha vantagem sobre
+    quem não invista"): o preso nunca passa do máximo, e o que os talentos esticam além dele vira lentidão depois."""
+    st = pet._fresh(dict.fromkeys(pet.STATS, 200), T0, 1) | WELL
+    deep = st | {"talents": ["raiz_funda"] * 3, "paths": {"20": "eco", "30": "vidente", "50": "lua"}}
+
+    def marks(state: dict) -> tuple[list, list]:
+        duel = [petarena.fighter({"id": 1, "user_id": 1, "name": "A", "element": "folha", "seed": 7}, state, [], T0),
+                petarena.fighter({"id": 2, "user_id": 2, "name": "B", "element": "mare", "seed": 8}, st, [], T0)]
+        _, rp = petarena.brawl(duel, [0, 1], T0, 3)
+        return [m for m in rp["fx"] if m[3] == 1 and m[2] == "root"], [m for m in rp["fx"] if m[3] == 1 and m[2] == "slow"]
+
+    roots, slows = marks(deep)
+    assert roots and all(m[1] - m[0] <= petarena.CAPS["root"] + .11 for m in roots)
+    assert max(m[1] - m[0] for m in slows) > petarena.CAPS["root"]  # o tempo esticado vira lentidão
+    _, plain = marks(st)
+    assert sum(m[1] - m[0] for m in slows) > sum(m[1] - m[0] for m in plain)  # quem investe deixa lento por mais tempo
+
+
+def test_the_defense_holds_by_the_size_of_the_hit_and_the_hit_chance_never_reaches_zero_or_one():
+    """Sem teto, a defesa absoluta viraria imortalidade: ela segura conforme o tamanho do golpe (o golpe grande fura mais) e
+    nunca tudo. O acerto é a destreza contra a velocidade, sem chegar a 0 nem a 100%."""
+    assert petarena.through(3000, False, 5000) > petarena.through(3000, False, 500) > 0
+    assert petarena.through(0, False, 10) == 1.0 and petarena.through(3000, True, 1000) > petarena.through(3000, False, 1000)
+    assert petarena.hit_chance(1000, 1000) == pytest.approx(1 / (1 + petarena.HIT_K))
+    assert 0 < petarena.hit_chance(10, 1e6) < petarena.hit_chance(1e6, 10) < 1
 
 
 def test_an_arena_fight_from_before_the_real_time_still_opens_turn_by_turn(settings, people):
@@ -5030,7 +5092,7 @@ def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settin
     sheets = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["arena_board"]["sheets"]
     assert set(sheets) == {str(main), str(res)}
     s = sheets[str(res)]
-    assert s["hp"] > 0 and s["dps"] >= s["dmg"] * s["rate"] > 0 and s["every"] >= petarena.EVERY_MIN and len(s["top"]) == 2
+    assert s["hp"] > 0 and s["dps"] >= s["dmg"] * s["rate"] > 0 and s["every"] >= 1 and len(s["top"]) == 2
     out = pet.act(con, boss.id, "arena_morador", f"ir:{res}", now=T0 + 10)
     assert "Arena" in out["text"] and out.get("round")
     fight = pet.battle_json(con, out["round"], boss)

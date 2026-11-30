@@ -274,9 +274,10 @@ MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os qu
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 
 
-def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
+def mods(talents: list[str], extra: list[dict] | None = None, caps: bool = True) -> dict:
     """O que os talentos aprendidos (cada nível a mais rende menos, `RANK_K`), as escolhas únicas (as chaves de
-    `PATH_OF`, na mesma lista) e, em `extra`, os efeitos únicos do equipamento somam ou multiplicam na defesa."""
+    `PATH_OF`, na mesma lista) e, em `extra`, os efeitos únicos do equipamento somam ou multiplicam na defesa. Sem `caps`
+    (a arena, desde 30/11/2026), os que somam não param em `CAPS`."""
     out, seen = dict(NO_MOD), Counter()
     specs = []
     for key in talents:
@@ -297,7 +298,7 @@ def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
                 out[name] += round(value * k) if k < 1 else value
             else:
                 out[name] += value * k
-    for name, top in CAPS.items():
+    for name, top in CAPS.items() if caps else ():
         out[name] = min(top, out[name])
     return out
 

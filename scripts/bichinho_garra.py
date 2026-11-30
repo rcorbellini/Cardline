@@ -8,7 +8,8 @@
   garra no poder (a contrapartida do ritmo, `arena_tetos.CONTRA_RATE`). Um poder por golpe é o mais que dá: o que passaria
   disso vira força do poder (`arena_tetos.cost`).
 
-Lê o banco só para ler (o administrador e as contas sintéticas); a regra nova vive só aqui, em memória.
+Desde 30/11/2026 a garra pelos talentos está no jogo: `hoje` já é ela, e `talentos` só roda na régua de antes
+(`git checkout b635bae`). Lê o banco só para ler (o administrador e as contas sintéticas); a regra nova vive só aqui, em memória.
 
     uv run python scripts/bichinho_garra.py
 """
@@ -57,7 +58,7 @@ def by_talents(row, state, items, now, owner, place, ctx=None) -> dict:
 
 def runs(label: str, row, st, items, now: float, place: str) -> None:
     out = []
-    for mode, fn in (("hoje", ORIG), ("razão", by_ratio), ("talentos", by_talents)):
+    for mode, fn in (("hoje", ORIG), ("razão", by_ratio)) + ((("talentos", by_talents),) if T.LEGACY else ()):
         T.use(RULE if mode == "talentos" else "hoje")
         petdefense.fighter = fn
         try:

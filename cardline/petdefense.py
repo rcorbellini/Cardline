@@ -404,7 +404,7 @@ def _monster(kind: str, spec: dict, base: float, t: float, element: str, mod: st
 
 # --- o time ---------------------------------------------------------------------------------------
 
-def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | None = None) -> dict:
+def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | None = None, caps: bool = True) -> dict:
     """O que vale num lugar, igual na defesa e na arena: as forças com o equipamento, o poder dele, os traços, a condição
     (doente, faminto, triste), o elemento e o tempo do lugar, se está acordado e o que os talentos, as escolhas únicas e
     os efeitos únicos do equipamento mudam (`petpower.mods`). Quem usa decide o que cada força vira."""
@@ -431,7 +431,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
-            "m": pettalents.learned_mods(state, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el)),
+            "m": pettalents.learned_mods(state, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), el), caps),
             "tree_sig": json.dumps((tree["version"], tree["gates"], tree["variants"]), sort_keys=True) if tree and talents else "",
             "spice": petpower.SPICE if pettalents.lean(state) == "arcano" else 0.0,
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
