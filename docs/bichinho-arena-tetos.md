@@ -313,3 +313,50 @@ bruta segue a da arena. Medido no nível 300 (40 lutas por linha):
 Tirar os tetos não entrega o contrato de identidade: o veloz solta mais poder que o arcano, o golpe não acerta e o tanque
 volta a ser imortal. O que se aproveita: o ritmo e o alcance sem teto mostram o quanto cada build puxa, e a régua guarda a
 regra para comparar.
+
+## 11. A regra livre (30/11/2026, o dono: "os tetos deveriam ser a exceção da exceção")
+
+O pedido: nenhum teto, nem na defesa; quem estiver forte demais ganha uma **contrapartida**, não um teto; "o que não pode é
+todo mundo soltar a mesma quantidade de poder ou atacar na mesma velocidade, distância, força, ou defender, dar lentidão,
+velocidade de movimento, desviar, espinho". E o poder, que não muda com a build, serve de alavanca de equilíbrio.
+
+**A regra (`--regras livre`, só na régua):**
+
+| Atributo | Como fica | Por quê |
+|---|---|---|
+| Ritmo, golpe, poder, vida | absolutos, sem teto (o ritmo passa de 5/s: o passo da luta dá vários golpes) | crescem com o nível e com o treino |
+| Duração da luta | a vida da arena cresce com o ritmo médio do nível (e 2,5× a de hoje) | sem isso, a luta encurta com o nível |
+| Alcance, passos | pela razão da força sobre a média das seis | a areia tem 100 de largura: um alcance absoluto passa de 300 no fim (é a geometria, não um teto) |
+| Garra do poder | 6 × (média ÷ inteligência), × 0,85 por golpe a menos dos talentos, sem piso | o arcano solta muito mais, e o resto menos |
+| Acerto e esquiva | curva logística da razão destreza ÷ velocidade, sem piso nem teto | nunca vira 0% ou 100% |
+| Defesa | segura conforme o golpe que chega (`a ÷ (a + 5 × golpe)`) | o golpe forte fura; o tanque não fica imortal |
+| Guarda, lentidão | dividem (`÷ (1 + x)`), em vez de subtrair | sobem sempre e nunca chegam a 100% |
+| Espinhos, eco, roubo de vida, efeitos | sem teto (nem `petpower.CAPS`) | |
+| Preso e atordoado | sem teto de tempo; repetido em 4 s, cada um dura a metade do anterior | o retorno decrescente do PvP no lugar da imunidade |
+
+**As contrapartidas medidas:**
+- **Velocidade:** a garra por golpe cai com o ritmo acima do médio do nível (`(médio ÷ ritmo)^0,7`): bate muito mais, sem virar
+  o arcano;
+- **Alcance:** bater andando de costas a 40% (`BACK_RATE`) e errar mais na ponta (`FAR_MISS` 0,6);
+- **Cadência do poder:** o poder que sai mais vezes bate menos (`(garra ÷ 6)^0,5`).
+
+**O que cada um faz no nível 300** (o do administrador, 276, e as builds do mesmo tamanho): ritmo 11,5 (o dele), 20,7 (veloz),
+4,9 (alcance), 4,7 (arcano), 3,8 (tanque); alcance 42 (alcance) contra 11 a 14; garra do poder 0,9 (arcano) contra 5,3 (o
+dele) e 9,4 (tanque); golpe 4.215 (o dele) contra 366 (arcano); vida 265 mil (tanque) contra 96 mil; espinhos 0,38 (tanque).
+O crítico dele cai de 62% para 35%, porque a destreza dele é baixa (o crítico passou a ser pela razão).
+
+**A arena de verdade (seis, um de cada build, todos contra todos, quem cai volta em 10 s; 60 ciclos):**
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Hoje, nível 300: a parte dos pontos | 18% | 24% | 17% | 14% | 14% | 14% |
+| Livre com as contrapartidas, nível 90 | 16% | 18% | 18% | 16% | 18% | 14% |
+| Livre com as contrapartidas, nível 300 | 18% | 18% | 16% | 18% | 17% | 14% |
+
+**Os duelos (um contra um) ficam de pedra-papel-tesoura forte** (nível 300, a média contra os outros cinco): golpe 30%,
+tanque 79%, arcano 64%, alcance 61%, veloz 61%, controle 3%, com lutas de 16 a 25 s. O desafio de um contra um precisa de
+contrapartidas no tanque e de um papel para o controle.
+
+**Na defesa:** o único teto que os bichinhos de verdade alcançam é o piso do poder (a cada 2 golpes). Sem ele, e sem
+`petpower.CAPS`, o muro muda pouco: o do administrador vai de 3.068 para 3.060, o da conta sintética de arcano de 390 para 440,
+e as outras ficam iguais.

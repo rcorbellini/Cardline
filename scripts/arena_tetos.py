@@ -69,68 +69,109 @@ HIT_TOP = .45  # a regra nova: o poder e o combo tiram no máximo tanto da vida 
 
 
 def _prototype() -> None:
-    """A trava do golpe que mata de uma vez, só na régua: reescreve o `petarena` em memória com o `hurt` limitado quando
-    `HIT_TOP` do módulo está ligado (na regra de hoje, desligado). Nada muda no arquivo."""
+    """As regras em estudo, só na régua: reescreve o `petarena` em memória, com cada mudança ligada por um número do módulo
+    (desligado, a luta é a de hoje). Nada muda no arquivo. Roda sobre o `petarena` da pasta de trabalho (o de 30/11/2026)."""
     src = Path(petarena.__file__).read_text()
-    old = next(line + "\n" for line in src.splitlines() if line.startswith("        dmg = max(1.0, dmg * (1 - "))  # a guarda no hurt
-    new = old + (
-        "        if HIT_TOP and kind in (2, 5) and dmg > HIT_TOP * g['hp_max']:  # o estouro que passa do limite volta como garra\n"
-        "            top = HIT_TOP * g['hp_max']\n"
-        "            if kind == 2 and 0 <= i:\n"
-        "                fighters[i]['charge'] = min(every(fighters[i]) - 1, fighters[i]['charge'] + int((dmg - top) / top * every(fighters[i])))\n"
-        "            dmg = top\n")
-    assert src.count(old) == 1, "o hurt da arena mudou: ajuste a régua"
-    src = src.replace(old, new)
-    old = "        secs = min(CAPS.get(kind, CAP), secs)\n"
-    new = (  # o tempo que passa do teto do efeito vira força do efeito; o preso e o tonto ficam lentos depois
-        "        top = CAPS.get(kind, CAP)\n"
-        "        if HIT_TOP and secs > top:\n"
-        "            over = (secs / top) ** FX_OVER\n"
-        "            if kind == 'burn':\n"
-        "                value *= over\n"
-        "            elif kind == 'slow':\n"
-        "                value = min(.7, value * over)\n"
-        "            elif kind == 'vuln':\n"
-        "                value = min(.6, value * over)\n"
-        "            elif kind == 'crack':\n"
-        "                value = max(.1, 1 - (1 - value) * over)\n"
-        "            elif kind in ('root', 'stun'):\n"
-        "                mark(f, 'slow', min(CAP, secs), TRIP)\n"
-        "        secs = min(top, secs)\n")
-    assert src.count(old) == 1, "o mark da arena mudou: ajuste a régua"
-    src = src.replace(old, new)
-    old, new = 'if kind == "stun"', 'if (kind == "stun" or (HIT_TOP and kind == "root"))'  # o preso também ganha o instante sem poder ser preso de novo
-    assert src.count(old) == 2, "o mark da arena mudou: ajuste a régua"
-    src = src.replace(old, new)
-    # a regra absoluta (a segunda proposta, depois do dono): a defesa relativa ao golpe que chega, a garra por segundo e o acerto pela razão
-    old = "        return 100 / (100 + ARMOR * armor)\n"
-    new = ("        if REL_ARMOR:  # a defesa segura conforme o tamanho do golpe que chega (o golpe grande fura mais)\n"
-           "            hit = (by['splash'] * petpower.POWER_K if power else by['dmg']) if by else f['dmg']\n"
-           "            a = ARMOR * armor\n"
-           "            return 1 - a / (a + REL_ARMOR * max(1.0, hit))\n" + old)
-    assert src.count(old) == 1
-    src = src.replace(old, new)
-    old = "aim = 1 - min(AIM_MAX, by[\"dex\"] / AIM_D) if by else 1.0"
-    assert src.count(old) == 1
-    src = src.replace(old, "aim = 1 - min(AIM_MAX, by[\"dex\"] / AIM_D) if by and not (REL_ARMOR and power) else 1.0")
-    old = "* mitigate(g, True)\n"
-    assert src.count(old) == 1
-    src = src.replace(old, "* mitigate(g, True, f if REL_ARMOR else None)\n")
-    old = '            f["charge"] += 1\n'
-    assert src.count(old) == 1
-    src = src.replace(old, '            f["charge"] += min(1.0, (f.get("garra_ref") or GARRA_RATE) * f["cd"]) if GARRA_RATE else 1  # a garra por segundo: bater mais rápido não solta mais poder\n')
-    old = "HIT0 + (f[\"dex\"] - g[\"vel\"]) / HIT_D"
-    assert src.count(old) == 1
+
+    def swap(old: str, new: str, count: int = 1) -> None:
+        nonlocal src
+        assert src.count(old) == count, f"o petarena mudou: ajuste a régua ({old.strip()[:60]})"
+        src = src.replace(old, new)
+
+    # o golpe que mata de uma vez (a primeira proposta): o estouro acima de HIT_TOP da vida volta como garra
+    old = next(line + "\n" for line in src.splitlines() if line.startswith("        dmg = max(1.0, dmg * (1 - "))
+    swap(old, ("        dmg = max(1.0, dmg / (1 + guard)) if GUARD_DIV else " + old.split("= ", 1)[1]) if "(1 - guard)" in old else old)
+    swap("        g[\"hp\"] = max(0.0, g[\"hp\"] - dmg)\n        if kind in (0, 1, 2, 6, 8)",
+         "        if HIT_TOP and kind in (2, 5) and dmg > HIT_TOP * g['hp_max']:  # o estouro que passa do limite volta como garra\n"
+         "            top = HIT_TOP * g['hp_max']\n"
+         "            if kind == 2 and 0 <= i:\n"
+         "                fighters[i]['charge'] = min(every(fighters[i]) - 1, fighters[i]['charge'] + int((dmg - top) / top * every(fighters[i])))\n"
+         "            dmg = top\n"
+         "        g[\"hp\"] = max(0.0, g[\"hp\"] - dmg)\n        if kind in (0, 1, 2, 6, 8)")
+    # o efeito além do teto (a primeira proposta) e o retorno decrescente do controle (a livre: cada preso ou tonto repetido
+    # dentro de DR_WIN segundos dura DR_K vezes o anterior, sem imunidade)
+    swap('        if kind == "stun" and t < f["st"].get("calm", [0.0])[0]:\n            return\n        secs = min(CAPS.get(kind, CAP), secs)\n',
+         '        ck = "calm" if kind == "stun" else "calm_" + kind\n'
+         '        if (kind == "stun" or ((HIT_TOP or DR_K) and kind == "root")) and t < f["st"].get(ck, [0.0])[0]:\n'
+         '            if not DR_K:\n'
+         '                return\n'
+         '            secs *= DR_K ** f["st"][ck][1]\n'
+         '        top = CAPS.get(kind, CAP)\n'
+         '        if HIT_TOP and secs > top:\n'
+         '            over = (secs / top) ** FX_OVER\n'
+         '            if kind == "burn":\n'
+         '                value *= over\n'
+         '            elif kind == "slow":\n'
+         '                value = min(.7, value * over)\n'
+         '            elif kind == "vuln":\n'
+         '                value = min(.6, value * over)\n'
+         '            elif kind == "crack":\n'
+         '                value = max(.1, 1 - (1 - value) * over)\n'
+         '            elif kind in ("root", "stun"):\n'
+         '                mark(f, "slow", min(CAP, secs), TRIP)\n'
+         '        secs = min(top, secs)\n')
+    swap('        if kind == "stun":\n            f["st"]["calm"] = [until + STUN_GUARD, 0.0, -1]\n',
+         '        if kind == "stun" or ((HIT_TOP or DR_K) and kind == "root"):\n'
+         '            n = f["st"][ck][1] + 1 if DR_K and t < f["st"].get(ck, [0.0])[0] else 1\n'
+         '            f["st"][ck] = [until + (DR_WIN if DR_K else STUN_GUARD), n, -1]\n')
+    # a defesa relativa ao golpe que chega (o golpe grande fura mais) e a mira que não fura o poder
+    swap("        return 100 / (100 + ARMOR * armor)\n",
+         "        if REL_ARMOR:\n"
+         "            hit = (by['splash'] * petpower.POWER_K if power else by['dmg']) if by else f['dmg']\n"
+         "            a = ARMOR * armor\n"
+         "            return 1 - a / (a + REL_ARMOR * max(1.0, hit))\n"
+         "        return 100 / (100 + ARMOR * armor)\n")
+    swap('aim = 1 - min(AIM_MAX, by["dex"] / AIM_D) if by else 1.0',
+         'aim = (1 - (by["aim"] if "aim" in by else min(AIM_MAX, by["dex"] / AIM_D))) if by and not (REL_ARMOR and power) else 1.0')
+    swap("* mitigate(g, True)\n", "* mitigate(g, True, f if REL_ARMOR else None)\n")
+    # o acerto: pela razão (absoluta) ou pela curva logística da razão (livre), sem piso nem teto
+    swap('min(.98, max(.5, HIT0 + (f["dex"] - g["vel"]) / HIT_D',
+         'min(HIT_HI, max(HIT_LO, (1 / (1 + math.exp(-(SIG0 + SIG_K * math.log(max(1.0, f["dex"]) / max(1.0, g["vel"])))))) if SIG_K else '
+         'HIT0 + (HIT_LOG * math.log(max(1.0, f["dex"]) / max(1.0, g["vel"])) if HIT_LOG else (f["dex"] - g["vel"]) / HIT_D)')
     for old, new in (("min(.6, on(", "min(VULN_TOP, on("), ('min(.7, fx["slow"][1] * deep)', 'min(SLOW_TOP, fx["slow"][1] * deep)'),
-                     ('max(.1, 1 - (1 - fx["crack"]', 'max(CRACK_TOP, 1 - (1 - fx["crack"]'), ("min(.98, max(.5,", "min(HIT_HI, max(HIT_LO,")):
-        assert old in src, old
-        src = src.replace(old, new)  # os limites dos efeitos e do acerto, para a regra sem tetos (`defesa`)
-    src = src.replace(old, "HIT0 + (HIT_LOG * math.log(max(1.0, f[\"dex\"]) / max(1.0, g[\"vel\"])) if HIT_LOG else (f[\"dex\"] - g[\"vel\"]) / HIT_D)")
-    exec(compile(src.replace(old, new), petarena.__file__, "exec"), petarena.__dict__)
+                     ('max(.1, 1 - (1 - fx["crack"]', 'max(CRACK_TOP, 1 - (1 - fx["crack"]')):
+        swap(old, new, src.count(old) or 1)
+    # a lentidão que divide (livre: nunca para ninguém) e a aura sem teto
+    swap('speed = me["speed"] * (1 - on(me, "slow")) * (1 - aura(i))',
+         'speed = me["speed"] / (1 + on(me, "slow")) / (1 + aura(i)) if SLOW_DIV else me["speed"] * (1 - on(me, "slow")) * (1 - aura(i))')
+    swap('(1 - on(f, "slow") / 2) * (1 - aura(i) / 2)',
+         '((1 / (1 + on(f, "slow") / 2) / (1 + aura(i) / 2)) if SLOW_DIV else (1 - on(f, "slow") / 2) * (1 - aura(i) / 2))')
+    swap("return min(.5, max((fighters[j]", "return min(AURA_TOP, max((fighters[j]")
+    # bater: mais de um golpe no mesmo passo quando o ritmo passa do passo (livre), e a garra por golpe que cai com o ritmo
+    swap('            f["cd"] = 1 / max(.2, min(RATE_MAX, rate))\n'
+         '            f["charge"] += 1\n'
+         '            if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):\n'
+         '                power(i, j)\n'
+         '            else:\n'
+         '                strike(i, j)\n',
+         '            step = 1 / max(MULTI and 1e-3 or .2, min(RATE_MAX, rate))\n'
+         '            f["cd"] = f["cd"] + step if MULTI else step\n'
+         '            many = 1\n'
+         '            while MULTI and f["cd"] <= 0 and many < 60:\n'
+         '                f["cd"] += step\n'
+         '                many += 1\n'
+         '            for _ in range(many):\n'
+         '                if fighters[j]["hp"] <= 0 or f["hp"] <= 0:\n'
+         '                    break\n'
+         '                if GARRA_EXP:  # a garra por golpe cai com o ritmo acima do centro do nível (o veloz não vira o arcano)\n'
+         '                    f["charge"] += min(1.0, (f["garra_ref"] * step) ** GARRA_EXP)\n'
+         '                else:\n'
+         '                    f["charge"] += min(1.0, (f.get("garra_ref") or GARRA_RATE) * step) if GARRA_RATE else 1\n'
+         '                if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):\n'
+         '                    power(i, j)\n'
+         '                else:\n'
+         '                    strike(i, j)\n')
+    exec(compile(src, petarena.__file__, "exec"), petarena.__dict__)
     petarena.FX_OVER, petarena.TRIP = FX_OVER, TRIP
-    petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO = .6, .7, .1, .98, .5
-    petarena.REL_ARMOR = petarena.GARRA_RATE = petarena.HIT_LOG = None
-    petarena.HIT_TOP = None
+    defaults()
+
+
+def defaults() -> None:
+    """Os números das regras em estudo no `petarena`, todos desligados (a luta de hoje)."""
+    for name, value in {"VULN_TOP": .6, "SLOW_TOP": .7, "CRACK_TOP": .1, "HIT_HI": .98, "HIT_LO": .5, "AURA_TOP": .5, "REL_ARMOR": None,
+                        "GARRA_RATE": None, "GARRA_EXP": None, "HIT_LOG": None, "HIT_TOP": None, "SIG_K": None, "SIG0": 0.0, "DR_K": None,
+                        "DR_WIN": 4.0, "GUARD_DIV": False, "SLOW_DIV": False, "MULTI": False}.items():
+        setattr(petarena, name, value)
 
 
 _prototype()
@@ -208,8 +249,51 @@ TILT = {"rate": .9, "reach": .6, "speed": .8, "crit": .7, "slow": .8, "cost": .8
 LIMIT = {"rate": 5.0, "reach": 55.0, "speed": 32.0}  # o limite da areia (o passo de 0,2 s, a largura de 100)
 COST_FLOOR, COST_STEP, COST_TOP = 2.0, .8, 3.5  # a garra do poder: o centro cai com o nível até 3,5; a build e os talentos (0,8 por golpe a menos) até 2
 GARRA_CENTER = 1.0  # 0: a garra por segundo fixa (`GARRA_RATE`); 1: cheia até o ritmo do centro do nível, só o ritmo acima dele enche menos
-HP_K, REACH_TOP = 1.0, 55.0  # a vida da arena (a régua `ritmo`) e o alcance mais longo
+HP_K, REACH_TOP = 1.0, 55.0
+POWER_FREQ = 0.0  # a regra livre: o poder perde força com a cadência (`(garra ÷ 6)^POWER_FREQ`)  # a vida da arena (a régua `ritmo`) e o alcance mais longo
 REL_ARMOR, GARRA_RATE, HIT_LOG = 5.0, 1.0, .25  # a defesa contra 5 vezes o golpe, a garra de um golpe por segundo, o acerto pela razão
+
+
+# a regra livre (o dono, 30/11/2026: "os tetos deveriam ser a exceção da exceção... o que não pode é todo mundo soltar a mesma
+# quantidade de poder ou atacar na mesma velocidade/distância/força"): nada tem teto; o que cresce sem limite com o nível
+# (o ritmo, a força, a vida) é absoluto, e o que a areia limita pela geometria (o alcance, os passos) ou pelo sentido (a
+# chance, a fração) é pela razão entre as forças. As contas abaixo dão, no nível 30 equilibrado, os números de hoje.
+LIVRE = {"reach": (16.5, .8), "speed": (8.8, .8), "crit": .11, "aim": .11, "slow": .087, "cost": (6.0, 1.0, 50.0), "step": .85,
+         "garra": .7, "sig": (1.735, 1.5), "armor": 5.0, "dr": (.5, 4.0)}
+
+
+def fighter_livre(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
+    """A regra livre: o ritmo pela velocidade absoluta (e a vida da arena cresce com o ritmo médio do nível, para a luta não
+    encurtar com o nível); o alcance e os passos pela razão da força pela média das seis; a garra do poder pela inteligência
+    sobre a média; a garra por golpe cai com o ritmo acima do médio; o crítico, a mira e a lentidão pela razão. Os talentos
+    somam sem o teto de `petpower.CAPS`."""
+    caps = petpower.CAPS
+    petpower.CAPS = {}
+    try:
+        out = ORIG_FIGHTER(row, state, items, now, place, ctx)
+        m = ORIG_KIT(row, state, items, now, place, ctx)["m"]
+    finally:
+        petpower.CAPS = caps
+    A, L = petarena, LIVRE
+    s = out["stats"]
+    sig = sum(s.values()) / len(s) or 1.0
+    r = lambda stat: max(1.0, s[stat]) / sig  # noqa: E731
+    center = A.RATE0 * (1 + sig / A.RATE_V)
+    rebase(out, out, s)
+    out["hp_max"] = round(out["hp_max"] * center / (A.RATE0 * (1 + S0 / A.RATE_V)) * HP_K)
+    out["garra_ref"] = center
+    out["reach"] = L["reach"][0] * r("destreza") ** L["reach"][1] * m["reach"] ** A.REACH_SOFT
+    out["speed"] = L["speed"][0] * r("velocidade") ** L["speed"][1]
+    out["crit"] = A.CRIT0 + L["crit"] * r("destreza") + m["crit"] + (A.STAR_CRIT if not petpower.basic(out["element"])["fx"] else 0.0)
+    out["aim"] = L["aim"] * r("destreza")
+    base, gamma, k = L["cost"]
+    out["every"] = base * ((sig + k) / (s["inteligencia"] + k)) ** gamma * L["step"] ** max(0, -m["every"])
+    out["splash"] *= min(1.0, out["every"] / base) ** POWER_FREQ  # a contrapartida da cadência: o poder que sai mais vezes bate menos
+    out["slow"] = L["slow"] * r("defesa") * m["slow"]
+    out["guard"], out["thorns"] = m["guard"], m["thorns"]
+    for key in ("echo", "lifesteal", "chill", "disrupt"):
+        out[key] = m[key]
+    return out
 
 
 def fighter_def(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
@@ -285,18 +369,22 @@ def use(rule: str) -> None:
     passa do teto). Depois de `=`, os números do `petarena` a testar: `nova+a=SPEED_V:18;HIT_TOP:.35`."""
     global BASE
     rule, _, tweak = rule.partition("=")
+    defaults()
     BASE = rule.startswith("nova") or "+base" in rule
     for (mod, name), value in ORIG_NUM.items():
         setattr(sys.modules[mod], name, value)
     petarena.HIT_TOP = HIT_TOP if BASE else None
     absolute = rule.startswith("absoluta")
     petarena.REL_ARMOR, petarena.GARRA_RATE, petarena.HIT_LOG = (REL_ARMOR, GARRA_RATE, HIT_LOG) if absolute else (None, None, None)
+    livre = rule.startswith("livre")
     nocap = rule.startswith("defesa")
     petarena.CAPS, petarena.CAP = ({}, 1e9) if nocap else (dict(ORIG_CAPS["CAPS"]), ORIG_CAPS["CAP"])
     petarena.STUN_GUARD, petarena.FX_DEEP = (0.0, 0.0) if nocap else (ORIG_CAPS["STUN_GUARD"], ORIG_CAPS["FX_DEEP"])
     petarena.GUARD_MAX, petarena.THORNS_MAX, petarena.AIM_MAX = (1.0, 1.0, 1.0) if nocap else (ORIG_CAPS["GUARD_MAX"], ORIG_CAPS["THORNS_MAX"], ORIG_CAPS["AIM_MAX"])
     petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO = (9.0, .95, 0.0, 1.0, 0.0) if nocap else (.6, .7, .1, .98, .5)
-    if nocap:
+    if livre:
+        pass
+    elif nocap:
         petarena.fighter = fighter_def
         petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN, petarena.SPEED_MAX = 1e9, 1e9, 2, 1e9
     elif absolute:
@@ -309,8 +397,18 @@ def use(rule: str) -> None:
     else:
         petarena.fighter = ORIG_FIGHTER
         petarena.RATE_MAX, petarena.REACH_MAX = ORIG_CAPS["RATE_MAX"], ORIG_CAPS["REACH_MAX"]
-    if not absolute and not nocap:
+    if not absolute and not nocap and not livre:
         petarena.EVERY_MIN = ORIG_CAPS["EVERY_MIN"]
+    if livre:
+        L = LIVRE
+        petarena.fighter = fighter_livre
+        petarena.CAPS, petarena.CAP, petarena.STUN_GUARD = {}, 1e9, 0.0
+        petarena.GUARD_MAX = petarena.THORNS_MAX = petarena.AIM_MAX = 9.0
+        petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN = 1e9, 1e9, .25
+        petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO, petarena.AURA_TOP = 9.0, 9.0, 0.0, 1.0, 0.0, 9.0
+        petarena.REL_ARMOR, petarena.GARRA_EXP, petarena.SIG0, petarena.SIG_K = L["armor"], L["garra"], *L["sig"]
+        petarena.DR_K, petarena.DR_WIN = L["dr"]
+        petarena.GUARD_DIV = petarena.SLOW_DIV = petarena.MULTI = True
     # os números a testar, por último (`nova+a=SPEED_V:18;HIT_TOP:.35`); o que existe no `petarena` muda lá, o resto aqui
     for pair in filter(None, tweak.split(";")):
         key, value = pair.split(":")
@@ -336,11 +434,11 @@ def sheet(rule: str, args: tuple) -> dict:
     """A ficha da arena de um bichinho (sem lutar), na regra pedida, com o bruto do ritmo, do alcance e do poder."""
     use(rule)
     f = petarena.fighter(*args, AB.NOW)
-    s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
+    s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa", "livre")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
     raw_speed = petarena.SPEED0 + s["velocidade"] / petarena.SPEED_V
     return {"rate": min(petarena.RATE_MAX, f["rate"]), "rate_raw": f["rate"], "reach": min(petarena.REACH_MAX, f["reach"]), "reach_raw": f["reach"],
             "speed": f["speed"], "speed_raw": raw_speed, "every": max(petarena.EVERY_MIN, f["every"]), "every_raw": f["every"],
-            "aim": min(petarena.AIM_MAX, f["dex"] / petarena.AIM_D), "aim_raw": f["dex"] / petarena.AIM_D,
+            "aim": f.get("aim", min(petarena.AIM_MAX, f["dex"] / petarena.AIM_D)), "aim_raw": f.get("aim", f["dex"] / petarena.AIM_D),
             "crit": petpower.crit(f["crit"]), "guard": f["guard"], "thorns": f["thorns"], "slow": min(.5, f["slow"]), "slow_raw": f["slow"],
             "hp": f["hp_max"], "dmg": f["dmg"], "splash": f["splash"], "dex": f["dex"], "vel": f["vel"], "armor": f["armor"],
             "fx": effect(f, rule), **{k: f[k] for k in ("double", "bleed", "critdmg", "radius", "echo", "chill", "disrupt", "taunt")}}
