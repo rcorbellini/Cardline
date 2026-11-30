@@ -360,3 +360,21 @@ contrapartidas no tanque e de um papel para o controle.
 **Na defesa:** o único teto que os bichinhos de verdade alcançam é o piso do poder (a cada 2 golpes). Sem ele, e sem
 `petpower.CAPS`, o muro muda pouco: o do administrador vai de 3.068 para 3.060, o da conta sintética de arcano de 390 para 440,
 e as outras ficam iguais.
+
+**A garra do poder na defesa (30/11/2026, o dono: "os bichinhos chegando no teto de 2 golpes não deveria acontecer se não
+for arcano; não tá baixa a garra necessária?").** Tá: a conta de hoje (`7 − inteligência ÷ 150`) usa a inteligência absoluta,
+então qualquer bichinho com uns 750 de inteligência chega no piso de 2, seja qual for a build. Com a garra pela razão (6 a 7 ×
+a média das forças ÷ a inteligência, × 0,85 por golpe a menos dos talentos, sem piso) e a contrapartida da velocidade
+(`scripts/bichinho_garra.py`):
+
+| Na defesa | Hoje | Pela razão | E a velocidade |
+|---|---|---|---|
+| O bichinho do administrador (276, golpe) | 2 de garra · 150 poderes/min | 6,2 · 49/min | 6,2 · 26/min |
+| Golpe, alcance (300) | 2 · 150/min | 9,9 · 30/min | 9,9 · 30/min |
+| Tanque (300) | 2 · 124/min | 11,0 · 22/min | 11,0 · 22/min |
+| Veloz (300) | 2 · 150/min | 8,4 · 36/min | 8,4 · 12/min |
+| Arcano (300) | 2 · 150/min | **1,1 · 280/min** | 1,1 · 280/min |
+
+O muro quase não muda (o do administrador fica em 3.068), porque na defesa quem não é arcano ganha a luta com o golpe. Não
+precisa de talento que piore a garra: a build decide (a inteligência sobre as outras forças), os talentos de cadência
+continuam valendo para quem os escolhe, e a velocidade já paga a sua contrapartida.
