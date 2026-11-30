@@ -2226,6 +2226,12 @@ coisas:
   - **Os usos:** a fusão; trocar o efeito único de um épico ou lendário (3 cristais, um sorteio novo); e o presente
     entre contas (um por dia para cada bichinho, como a comida).
   - **Os aposentados de antes não deixaram cristais:** a regra vale a partir de agora.
+- **O pó do covil segue o elevar depois do X** (30/11/2026): o pó do prêmio grande parava em 200 no X, e o elevar
+  custa vezes 1 + nível ÷ 400, então o fim de jogo (a conta do administrador, nível 276, beira no L) ganhava ~944 de
+  pó por dia e precisava de ~2.900 só para manter as seis peças no teto. Agora, depois do X, o pó cresce com o mesmo
+  peso do elevar (`petlair.po`: 255 no XVIII, 476 no L, 821 no C). Recusada a curva de 20 por grau sem teto (1.000 no L):
+  fechava o atraso dos itens em ~10 dias. Junto, a relíquia repetida para de crescer no X (10 × grau, até 100), como
+  os outros fragmentos: no L dava 500, e os fragmentos pagam a fusão.
 - **A fusão mais dura nos degraus de cima** (30/11/2026): a chance era 10% mais 5% por "+", e o "+" só subia, então
   perto do +18 a raridade subia sempre e o lendário saía em ~10 fusões, em linha reta. O dono pediu que o "+" pudesse
   voltar, e aprovou junto a chance pela raridade de agora: comum 30%, incomum 20%, raro 12%, épico 6%, mais 1% por

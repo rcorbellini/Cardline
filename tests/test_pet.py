@@ -3873,7 +3873,9 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
     # os graus não têm fim, e cada um pede mais que o anterior
     assert petlair.level(1) < petlair.level(10) < petlair.level(30) and petlair.tier_hp("praca", 2) > petlair.tier_hp("praca", 1)
-    assert petlair.roman(14) == "XIV" and petlair.prize(30)["po"] == petlair.prize(10)["po"]  # o pó e os fragmentos param no X
+    assert petlair.roman(14) == "XIV" and petlair.prize(30)["frags"] == petlair.prize(10)["frags"]  # os fragmentos param no X
+    # o pó segue o peso do elevar depois do X: um chamado na beira compra sempre os mesmos níveis de elevar
+    assert [petlair.po(t) for t in (1, 10, 11, 18, 30, 50, 100)] == [20, 200, 207, 255, 338, 476, 821]
     with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
         petlair.summon(con, boss, "praca", 2, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
@@ -3937,6 +3939,16 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 3290)["text"]
     with pytest.raises(ValueError, match="não se forja"):
         pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 3291)
+
+
+def test_the_repeated_relic_fragments_stop_at_tier_x(settings, people):
+    from cardline import petlair
+    con, boss, friend, third = people
+    spec = petlair.bosses()["vulcao"]
+    with con:
+        petlair._relic(con, boss.id, spec, 50, T0)  # a primeira entra no baú
+        text = petlair._relic(con, boss.id, spec, 50, T0 + 1)  # a repetida vira fragmentos, como no X
+    assert "100 fragmentos" in text and petgear.mats(con, boss.id)[f"frag:{spec['key']}"] == 100
 
 
 def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(settings, people):

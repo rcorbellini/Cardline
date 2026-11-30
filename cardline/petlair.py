@@ -19,8 +19,8 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
   cada grau dá o prêmio grande para quem chamou (um item do nível do grau, com a sorte do chefão; pó de forja; às vezes a
   pedra de proteção; às vezes a **relíquia** do chefão, mais nos graus altos, e do VIII em diante já com três estrelas).
   Depois, na mesma semana, o mesmo grau só dá fragmentos dele, que sobem a relíquia de estrela (`petgear.RELICS`). Quem
-  ajudou ganha os fragmentos pela parte do dano. Do grau X em diante, o pó e os fragmentos param de crescer (a estrela é o
-  ralo deles); as moedas e a experiência continuam.
+  ajudou ganha os fragmentos pela parte do dano. Do grau X em diante, os fragmentos param de crescer (a estrela é o ralo
+  deles); o pó segue com o peso do elevar (`po`, desde 30/11/2026), e as moedas e a experiência continuam.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from datetime import datetime
 
 from . import auth, pet, petchest, petdefense, petgear, petgoals
 
-TIERS = 10  # o grau X: daqui em diante o pó e os fragmentos param de crescer (e vencer o X é o objetivo da vida)
+TIERS = 10  # o grau X: daqui em diante os fragmentos param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
 # mundo). Com 100 níveis, um grau tinha 1.400 vezes a vida do anterior: a beira caía num golpe e a seguinte era impossível;
 # com 50 (37 vezes), a beira leva de uma a 36 rodadas
@@ -127,11 +127,21 @@ def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
                 (user_id, boss, r["best"], r["week"], json.dumps(r["won"]), r["day"], r["tries"]))
 
 
+def po(tier: int) -> int:
+    """O pó do prêmio grande: 20 por grau até o X; depois, cresce com o mesmo peso do elevar (`petgear.ELEVATE_SCALE`),
+    então um chamado na beira compra sempre os mesmos níveis de elevar (30/11/2026, o dono: o fim de jogo sofria com o pó
+    parado em 200 e o item cada vez mais caro). No L, 476; no C, 821."""
+    if tier <= TIERS:
+        return 20 * tier
+    k = petgear.ELEVATE_SCALE
+    return round(20 * TIERS * (1 + level(tier) / k) / (1 + level(TIERS) / k))
+
+
 def prize(tier: int) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
-    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. O pó e os fragmentos param no X."""
+    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. Os fragmentos param no X; o pó segue (`po`)."""
     t = min(tier, TIERS)
-    return {"po": 20 * t, "stone": round(STONE + .05 * t, 2), "frags": 2 * t, "coins": 50 * tier, "xp": 20 * tier, "repeat": t}
+    return {"po": po(tier), "stone": round(STONE + .05 * t, 2), "frags": 2 * t, "coins": 50 * tier, "xp": 20 * tier, "repeat": t}
 
 
 def star_cost(stars: int | None) -> int | None:
@@ -418,8 +428,9 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
 def _relic(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, now: float) -> str:
     """A relíquia do chefão: a primeira entra no baú (do grau VIII em diante, com três estrelas); a repetida vira fragmentos."""
     if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = ? AND effect = ?", (user_id, petgear.RELIC, spec["key"])).fetchone():
-        petgear.give(con, user_id, f"frag:{spec['key']}", 10 * tier)
-        return f"a relíquia de novo (virou {10 * tier} fragmentos)"
+        n = 10 * min(tier, TIERS)  # como os outros fragmentos, param no X (antes, 500 no L: os fragmentos pagam a fusão)
+        petgear.give(con, user_id, f"frag:{spec['key']}", n)
+        return f"a relíquia de novo (virou {n} fragmentos)"
     stars = 3 if tier >= ANCESTRAL else 1
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, refine)"
                       " VALUES (?, ?, 0, 'lendario', ?, NULL, ?, ?, ?, ?, ?)",
