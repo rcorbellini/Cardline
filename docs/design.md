@@ -2367,9 +2367,11 @@ aqui fica a história de cada tela.
   Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
   computador. Derrubar o chefão libera o próximo grau de quem chamou na mesma hora. A aba aberta acompanha a queda,
   e o prêmio chega depois da contagem do dano. Na cena do covil, a barra aparece cheia na chegada e os golpes começam
-  depois da entrada, mesmo se a rodada já estiver em andamento. O rastro de dano aparece também no golpe final. O
-  chamado bem abaixo da beira cai no primeiro golpe (a vida dele é o dano de verdade, sem a compressão do evento): a
-  barra desce pelas camadas em ~1,5 s e diz "derrotado", em vez de ficar no "×0" preto até a rodada acabar.
+  depois da entrada, mesmo se a rodada já estiver em andamento. O rastro de dano aparece também no golpe final. A
+  queda vale no fim da rodada (o dano dela sai de uma vez, e na cena o chefão não cai antes). Quando a rodada tira
+  mais que a vida dele (o chamado bem abaixo da beira, sem a compressão do evento), cada golpe tira a sua parte da
+  rodada e a barra chega a zero no último, junto com a cena; antes ela zerava no primeiro golpe e ficava no "×0"
+  preto, com o chefão ainda lutando.
 - **Os objetivos e a lembrança (19/11/2026).** O dono pediu as duas telas do sistema de objetivos. O progresso do dia
   se vê sem abrir nada: o chip "◎ 2/3" por cima da cena, embaixo das moedas, que leva ao painel **Objetivos** no Cuidar
   (entre os cuidados e "O que aconteceu"). Hoje e A semana são linhas iguais (o quadrado do feito, o nome, a barra, o

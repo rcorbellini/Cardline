@@ -10415,22 +10415,17 @@ function petBossBarHtml(p) {
   const d = PET.def?.data, meter = d?.boss_meter;
   let hp = b.hp, prior = hp, trailLeft = 0;
   if (meter && meter.starts_at === b.starts_at && d.place === b.place) {
-    const time = petDefTime();
-    const i = meter.steps.findLastIndex(step => step[0] <= time), hit = meter.steps[i];
-    hp = Math.min(hp, Math.max(0, d.boss.hp - (hit?.[1] || 0)));
-    // o golpe que derruba no meio da rodada (o chamado bem abaixo da beira cai no primeiro): a vida desce pelas camadas em
-    // ~1,5 s e a barra diz "derrotado", em vez de ficar no zero preto até a rodada acabar (30/11/2026, o dono)
-    if (hit && hp <= 0) {
-      const from = Math.min(1, Math.max(0, (d.boss.hp - (meter.steps[i - 1]?.[1] || 0)) / b.hp_max));
-      const k = calmMotion() ? 0 : from * Math.max(0, 1 - (time - hit[0]) / (1.5 * d.replay_pace));
-      if (k <= 0) return `<div class="petbossbar"><b>${esc(b.label)} ${b.art === 'a' ? 'derrotada' : 'derrotado'}</b>${petBossLayerLine(petBossLayer(0))}</div>`;
-      const layer = petBossLayer(k);
-      return `<div class="petbossbar" role="meter" aria-label="Vida de ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(k * 100)}">
-        <b>${esc(b.label)} · ×${layer.count}</b>${petBossLayerLine(layer)}</div>`;
-    }
+    const time = petDefTime(), steps = meter.steps, start = d.boss.hp, total = steps[steps.length - 1]?.[1] || 0;
+    // A queda vale no fim da rodada (o dano da rodada sai de uma vez, e na cena o chefão não cai antes). Quando a rodada
+    // derruba o chefão (o chamado bem abaixo da beira tira muitas vezes a vida dele), cada golpe tira a sua parte da
+    // rodada, e a barra chega a zero no último, junto com a cena (30/11/2026, o dono: ela zerava no primeiro golpe)
+    const left = cum => Math.max(0, start - (total >= start ? start * cum / total : cum));
+    const i = steps.findLastIndex(step => step[0] <= time), hit = steps[i];
+    hp = Math.min(hp, left(hit?.[1] || 0));
+    if (hit && hp <= 0) return `<div class="petbossbar"><b>${esc(b.label)} ${b.art === 'a' ? 'derrotada' : 'derrotado'}</b>${petBossLayerLine(petBossLayer(0))}</div>`;
     if (hit && !calmMotion()) {
       trailLeft = Math.max(0, 1 - (time - hit[0]) / (.35 * d.replay_pace));
-      prior = Math.max(hp, Math.min(b.hp, d.boss.hp - (meter.steps[i - 1]?.[1] || 0)));
+      prior = Math.max(hp, Math.min(b.hp, left(steps[i - 1]?.[1] || 0)));
     }
   }
   const fem = b.art === 'a', k = Math.max(0, Math.min(1, hp / b.hp_max)), stage = petBossPhase(k);
