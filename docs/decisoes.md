@@ -2239,7 +2239,9 @@ coisas:
     seguinte e nos 2 abaixo; abaixo, só fragmentos. Repetir o melhor continua pagando o item, o pó, as moedas e a
     experiência (a regra de 24/11), mas a pedra, a relíquia e o ovo só na primeira vitória da semana;
   - **os fragmentos no ritmo de antes:** o dono não quer adiantar a Rainha das Doze. Os fragmentos de quem chamou e de
-    quem ajudou só saem nos 3 primeiros chamados do dia de cada chefão, como no tempo do limite;
+    quem ajudou só saem nos 3 primeiros chamados do dia de cada chefão, como no tempo do limite. O grau novo (ainda
+    não vencido na semana, na beira do melhor) fica fora do limite e sempre dá os dele (30/11/2026, o dono: "se eu vencer
+    um grau novo não pode deixar de dar os fragmentos dele"); o grau novo tem fim na semana, então a Rainha não adianta;
   - **o ovo:** 3% na primeira vitória da semana, do elemento do chefão (a Gosmatriz dá um neutro), com a raridade da
     tabela do gacha pelo grau (no L, 1,1% lendário). Vai para a reserva, como o da Ilha;
   - a Rainha das Doze continua custando 20 de energia.

@@ -21,7 +21,8 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
 - **O que segura o farm sem o limite do dia:** o prêmio grande da semana só sai na beira (`best + 1`, o `best` e os
   `WINDOW` graus abaixo dele); abaixo, só fragmentos. A repetida do `best` paga o item, o pó, as moedas e a experiência,
   mas a pedra, a relíquia e o ovo só saem na primeira vitória da semana. Os fragmentos (de quem chamou e de quem ajudou)
-  só saem nos `FRAG_CALLS` primeiros chamados do dia de cada chefão, como no tempo dos três chamados: a comida não
+  saem sempre no grau novo da semana (`fresh`) e, nos graus já vencidos, só nos `FRAG_CALLS` primeiros chamados do dia de
+  cada chefão, como no tempo dos três chamados (30/11/2026, o dono: vencer um grau novo não perde a leva dele): a comida não
   adianta a Rainha das Doze.
 - **O prêmio**, quando ele cai (`settle`, pago com o do evento, `petdefense.collect_boss`): a primeira vitória da semana em
   cada grau dá o prêmio grande para quem chamou (um item do nível do grau, com a sorte do chefão; pó de forja; às vezes a
@@ -38,7 +39,7 @@ import math
 import random
 import sqlite3
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import auth, pet, petchest, petdefense, petgear, petgoals
 
@@ -50,7 +51,7 @@ FIRST, STEP = 600, 50
 ROUNDS = 18  # a vida do grau: tantas rodadas (meia hora) do dano de quem segura o muro no nível dele, sozinho
 SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do nível do muro de quem bate (a mediana dos bichinhos ativos, 23/11/2026)
 STAY = 3600.0  # quanto o chefão chamado fica no campo
-FRAG_CALLS = 3  # os chamados do dia, em cada chefão, que dão fragmentos (a quem chamou e a quem ajudou): o ritmo de antes
+FRAG_CALLS = 3  # os chamados do dia, em cada chefão, num grau já vencido que dão fragmentos (a quem chamou e a quem ajudou): o ritmo de antes
 WINDOW = 2  # os graus abaixo do melhor que ainda dão o prêmio grande da semana (com o melhor e o seguinte, quatro)
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
@@ -184,15 +185,29 @@ def _pay(state: dict, c: dict) -> dict[str, int] | None:
     return spent
 
 
+def fresh(con: sqlite3.Connection, owner: int, place: str, tier: int, t0: float) -> bool:
+    """Se o chamado em `t0` é num grau novo: não vencido nesta semana antes dele e na beira do melhor de então (`WINDOW`).
+    O grau novo sempre dá fragmentos; os já vencidos entram no limite do dia (`carries_frags`)."""
+    d = datetime.fromtimestamp(t0)
+    monday = (d - timedelta(days=d.weekday())).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    won, best = con.execute("SELECT MAX(CASE WHEN tier = ? AND done >= ? THEN 1 ELSE 0 END), MAX(tier) FROM pet_bosses"
+                            " WHERE owner = ? AND place = ? AND tier > 0 AND done IS NOT NULL AND done < ?",
+                            (tier, monday, owner, place, t0)).fetchone()
+    return not won and tier >= (best or 0) - WINDOW
+
+
 def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
-    """Se o chamado está entre os `FRAG_CALLS` primeiros do dia de quem chamou, naquele chefão."""
-    b = con.execute("SELECT owner, place, t0 FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+    """Se o chamado dá fragmentos: sempre no grau novo (`fresh`); num grau já vencido, só nos `FRAG_CALLS` primeiros
+    chamados assim do dia de quem chamou, naquele chefão."""
+    b = con.execute("SELECT owner, place, tier, t0 FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
     if b is None or b["t0"] is None:
         return True
+    if fresh(con, b["owner"], b["place"], b["tier"], b["t0"]):
+        return True
     start = datetime.fromtimestamp(b["t0"]).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-    n = con.execute("SELECT COUNT(*) FROM pet_bosses WHERE owner = ? AND place = ? AND tier > 0 AND t0 >= ? AND t0 <= ?",
-                    (b["owner"], b["place"], start, b["t0"])).fetchone()[0]
-    return n <= FRAG_CALLS
+    calls = con.execute("SELECT tier, t0 FROM pet_bosses WHERE owner = ? AND place = ? AND tier > 0 AND t0 >= ? AND t0 <= ?",
+                        (b["owner"], b["place"], start, b["t0"])).fetchall()
+    return sum(not fresh(con, b["owner"], b["place"], c["tier"], c["t0"]) for c in calls) <= FRAG_CALLS
 
 
 def prize(tier: int) -> dict:
@@ -284,7 +299,8 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
                         f"{rare} no grau {roman(tier)}. A comum cai na defesa e se compra na quitanda; a rara cai nos chefões da defesa.")
     hp = tier_hp(place, tier)
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
-    r["tries"] += 1  # os chamados do dia: os primeiros dão fragmentos (`carries_frags`)
+    if not fresh(con, user.id, place, tier, now):
+        r["tries"] += 1  # os chamados do dia num grau já vencido: os primeiros dão fragmentos (`carries_frags`)
     text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
             f"no campo: quem estiver {petdefense.IN[place]} bate junto.")
     with con:
@@ -333,7 +349,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     first = tier not in r["won"]  # a primeira vitória da semana neste grau
     big = first and tier >= best - WINDOW  # o prêmio grande só na beira: abaixo dela, os graus fáceis não enchem a conta
     top = tier == best and not first  # repetir o melhor grau paga o item e o pó de novo (24/11/2026, o dono): não fica sem saque no muro
-    frags = carries_frags(con, slot) if slot is not None else True  # só os primeiros chamados do dia (`FRAG_CALLS`)
+    frags = big or slot is None or carries_frags(con, slot)  # o grau novo sempre; o já vencido, só nos primeiros chamados do dia
     r["best"] = max(best, tier)
     if first:
         r["won"].append(tier)
@@ -383,7 +399,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
             chest["mats"][frag] = pz["repeat"]
         why = "o prêmio grande deste grau já saiu nesta semana" if not first else "o prêmio grande fica nos graus perto do seu melhor"
         got.append(f"{pz['repeat']} fragmentos ({why})" if frags else
-                   f"só a vitória: {why}, e os fragmentos saem nos {FRAG_CALLS} primeiros chamados do dia")
+                   f"só a vitória: {why}, e os fragmentos de grau já vencido saem nos {FRAG_CALLS} primeiros chamados do dia")
     petchest.boss(con, user_id, place, "covil", now, chest)
     _save(con, user_id, spec["key"], r)
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu no grau {roman(tier)}, {petdefense.IN[place]}! {row['name']} "

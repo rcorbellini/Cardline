@@ -1683,7 +1683,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                         "combos": hit["combos"], "mats": {"frag:rainha": frags}, "relics": got[1:]})
                     pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% do dano) e ganhou "
                                f"{pet._names(got)}.", now)
-                else:  # os fragmentos de quem ajudou: só nos primeiros chamados do dia de quem chamou (`petlair.FRAG_CALLS`)
+                else:  # os fragmentos de quem ajudou: no grau novo sempre; no já vencido, só nos primeiros chamados do dia de quem chamou
                     frags = 3 + round(12 * share) if petlair.carries_frags(con, hit["slot"]) else 0
                     if frags:
                         petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
@@ -1693,7 +1693,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                         "of": of, "combos": hit["combos"], "mats": {f"frag:{BOSSES[hit['place']]['key']}": frags} if frags else {}})
                     pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} chamado caiu {where}! {row['name']} ajudou "
                                f"({round(share * 100)}% do dano)" + (f" e ganhou {frags} fragmentos da relíquia dele." if frags else
-                               f": os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
+                               f": num grau já vencido, os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
                 changed = True
                 continue

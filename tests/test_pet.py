@@ -3922,7 +3922,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
     view = petlair.view(con, boss.id, "praca", T0 + 3000)
     here = next(b for b in view["bosses"] if b["here"])
-    assert here["best"] == 1 and 1 in here["won"] and here["calls"] == 2 and here["relic"]["stars"] == 1
+    assert here["best"] == 1 and 1 in here["won"] and here["calls"] == 0 and here["relic"]["stars"] == 1  # os dois chamados foram em grau novo: nenhum entrou no limite
     assert here["open"] == 2 and here["tiers"][-1]["roman"] == "II" and len(view["affixes"]["keys"]) == 2
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
     assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 20, "frags": 2, "coins": 50, "repeat": 1}.items() <= here["tiers"][0].items()
@@ -4015,24 +4015,31 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     assert petgear.mats(con, boss.id)["pedra"] == stones + 1
 
 
-def test_the_lair_fragments_only_come_from_the_first_calls_of_the_day(settings, people, monkeypatch):
+def test_a_new_lair_tier_always_pays_fragments_and_beaten_ones_only_in_the_first_calls(settings, people, monkeypatch):
     from cardline import petlair
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, **WELL, items=dict(LAIR_FOOD))
     pet.act(con, boss.id, "ir", "praca", now=T0)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
-    slots = []
-    for i in range(petlair.FRAG_CALLS + 1):  # sem limite de chamados: a comida segura
-        petlair.summon(con, boss, "praca", 1, T0 + 10 + i * 10)
+
+    def call(tier, at):
+        petlair.summon(con, boss, "praca", tier, at)
         slot = con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0]
-        slots.append(slot)
         with con:
-            con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (T0 + 11 + i * 10, slot))
-    assert [petlair.carries_frags(con, s) for s in slots] == [True] * petlair.FRAG_CALLS + [False]
-    # no dia seguinte, os primeiros voltam a dar
-    petlair.summon(con, boss, "praca", 1, T0 + DAY)
-    assert petlair.carries_frags(con, con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0])
+            con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (at + 1, slot))
+        return slot
+
+    # o grau I é novo; as repetidas dele entram no limite do dia
+    slots = [call(1, T0 + 10 + i * 10) for i in range(petlair.FRAG_CALLS + 2)]
+    assert [petlair.carries_frags(con, s) for s in slots] == [True] * (petlair.FRAG_CALLS + 1) + [False]
+    here = next(b for b in petlair.view(con, boss.id, "praca", T0 + 100)["bosses"] if b["here"])
+    assert here["calls"] == petlair.FRAG_CALLS + 1  # só os chamados em grau já vencido
+    # passado o limite, o grau novo ainda dá a leva dele
+    assert petlair.carries_frags(con, call(2, T0 + 200))
+    assert not petlair.carries_frags(con, call(2, T0 + 300))
+    # no dia seguinte, os já vencidos voltam a dar
+    assert petlair.carries_frags(con, call(1, T0 + DAY))
 
 
 def test_the_next_event_ignores_a_previous_damage_peak(settings, people, monkeypatch):

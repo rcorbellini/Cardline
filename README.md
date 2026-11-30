@@ -444,7 +444,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   graus perto do melhor (ele, o seguinte e os dois abaixo) dá o item do grau, pó, às vezes a pedra de proteção, a
   **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele) e um ovo do elemento
   do chefão (3%); abaixo disso, só fragmentos. Vencer de novo o melhor grau dá o item, o pó, as moedas e a experiência.
-  Os fragmentos saem nos três primeiros chamados do dia de cada chefão.
+  O grau novo sempre dá fragmentos; num grau já vencido, eles saem nos três primeiros chamados do dia de cada chefão.
 - **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
   lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (a Gosmatriz na Praça, o Dragão de Brasa no
