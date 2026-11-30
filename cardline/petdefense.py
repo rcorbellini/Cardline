@@ -451,6 +451,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     mood = mind["mods"]
     md = lambda k: mood.get(k, 0.0)  # noqa: E731
     first, second = pet.lead(row, state)
+    # a garra do poder sai dos talentos e da trilha (`petpower.garra`, desde 30/11/2026): a inteligência deixa o poder mais forte
+    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
@@ -458,8 +460,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
             "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
             "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
-            "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
-            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
+            "every": every, "miss": round(md("miss"), 3),
+            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"] * over, 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"] + SURV_DEF * stats["defesa"]) * power * cond * m["hp"], 3) if awake else 0.0,

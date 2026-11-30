@@ -34,7 +34,7 @@ DESCRIPTIONS = {
     "duplo": "O golpe comum pode acertar duas vezes.",
     "aguia": "Aumenta o alcance dos golpes.",
     "certeiro": "Aumenta a chance de crítico.",
-    "impeto": "Aumenta o ritmo dos golpes.",
+    "impeto": "Aumenta o ritmo dos golpes; o poder sai um golpe depois (dois a partir do grau III).",
     "foco": "Reforça o poder e antecipa o disparo nos graus II e IV.",
     "pedra": "Aumenta a lentidão dos inimigos ao redor.",
     "brilho": "Reforça o impacto do poder.",

@@ -24,8 +24,9 @@
   logaritmo (`GEAR_K`): o item melhor ajuda, sem decidir sozinho.
 - **O golpe** é o do elemento, de longe (o alcance vem da destreza), com o efeito pequeno dele (`petpower.BASIC`). A
   velocidade dá o ritmo, os passos e a esquiva; a defesa segura o golpe e deixa lento quem chega perto (`slow`).
-- **O poder** sai a cada `every` golpes (a inteligência e os talentos encurtam): estoura em volta do alvo, atravessa a
-  guarda e deixa o efeito grande do elemento. O parceiro com o poder pela metade que alcança o ponto solta junto: o
+- **O poder** custa garra (`petpower.garra`): cada golpe dá uma, e o preço sai dos talentos e das escolhas (8, e 6 na
+  trilha do arcano); a inteligência deixa o poder mais forte, não mais frequente. Ele estoura em volta do alvo, atravessa
+  a guarda e deixa o efeito grande do elemento; cada golpe que os talentos adiantam deixa o poder `FREQ_K` mais fraco. O parceiro com o poder pela metade que alcança o ponto solta junto: o
   combo do par, mais forte com o laço, e o laço cresce.
 - **Os efeitos, em segundos:** queimando, perde vida; molhado, anda e bate mais devagar; preso, não anda e a guarda não
   segura; atordoado, para (e fica um instante sem poder ser atordoado de novo); marcado, leva mais; rachado, defende
@@ -58,7 +59,6 @@ HP0, HP_VIDA, HP_DEF = 150.0, 2.0, .5  # a vida: a base, a vida e a defesa
 LIFE_K = .015  # cada vida a mais da casa (talentos, escolhas, itens) vale tanto de vida (a vida mesmo vem do `hp` das escolhas de tanque)
 DMG0, DMG_F = 10.0, .2  # o golpe: a base e a força
 SPL0, SPL_I = 10.0, .28  # o poder: a base e a inteligência
-EVERY0, EVERY_I = 6, 120  # o poder sai a cada tantos golpes, um a menos a cada tanto de inteligência
 RATE0, RATE_V, RATE_MAX = .8, 250.0, 3.0  # o ritmo (golpes por segundo): cresce com a velocidade, até o teto
 REACH0, REACH_D, REACH_MAX = 14.0, 22.0, 45.0  # o alcance: a base, a destreza e o teto
 SPEED0, SPEED_V, SPEED_MAX = 7.0, 30.0, 24.0  # os passos por segundo
@@ -95,6 +95,7 @@ TAUNT_REACH = 1.5  # a Provocação chama quem está até tanto do alcance dele
 # segura menos do poder (o arcano vence o tanque) e o golpe mata o arcano antes de o poder girar
 SOFT, SOFT_POWER, EVERY_MIN = .7, .65, 4  # o poder tem mais de onde multiplicar (as escolhas de arcano): pesa menos cada um
 GUARD_MAX, THORNS_MAX, POWER_GUARD = .35, .25, .55
+FREQ_K = .85  # cada golpe que os talentos adiantam o poder (Foco, Arcano, Ampulheta, Oráculo) deixa o poder tanto
 PAIN = .9  # o quanto as feridas viram dor na rede
 CAPS = {"stun": 2.0, "root": 3.0}  # o máximo de cada efeito na arena (o resto, `CAP`)
 CAP = 8.0
@@ -129,16 +130,18 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     gear = 1 + GEAR_K * math.log10(max(1.0, k["power"]))
     heart = k["cond"] * k["home"]
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
+    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"])
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT),
             "dmg": (DMG0 + DMG_F * s["forca"]) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
-            "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * heart * m["splash"] ** SOFT_POWER,
+            # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
+            "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),
             "rate": RATE0 * (1 + s["velocidade"] / RATE_V) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT,
             "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
-            "every": EVERY0 - int(s["inteligencia"] // EVERY_I) + m["every"], "slow": (AURA0 + s["defesa"] / AURA_D) * m["slow"],
+            "every": every, "slow": (AURA0 + s["defesa"] / AURA_D) * m["slow"],
             "speed": min(SPEED_MAX, SPEED0 + s["velocidade"] / SPEED_V), "armor": s["defesa"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe

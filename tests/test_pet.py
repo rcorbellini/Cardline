@@ -2256,7 +2256,7 @@ def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_com
     gosma = lambda t: petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 300.0, t, "raio", None) | {"immune": "raio", "speed": 1.5}  # noqa: E731
     monkeypatch.setattr(petdefense, "roster", lambda place, level: [gosma(2.0 * k) for k in range(3)])
     kills = lambda fighters: petdefense.simulate("pico", 1, fighters)["kills"]  # noqa: E731
-    raio = petdefense.fighter(row, state, None, T0, True, "pico")
+    raio = petdefense.fighter(row, state, None, T0, True, "pico") | {"every": 5}  # a cadência do cenário (a garra sai dos talentos, `petpower.garra`)
     assert kills([raio]) == 0  # o mesmo elemento não machuca
     blocked = [sh for sh in petdefense.simulate("pico", 1, [raio], record=True)["shots"] if sh[4] == 10]
     assert blocked and all(sh[3] == 0 and sh[5] in (0, 1, 2, 6, 9) for sh in blocked)  # o acerto segurado diz o tipo (a página desenha o golpe batendo na bolha)
@@ -2530,7 +2530,8 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     fury = petarena.fighter(row, base | {"paths": {"10": "furia"}}, [], T0)
     assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25 ** petarena.SOFT) and fury["reach"] < plain["reach"]  # o empilhamento pesa menos na arena
     assert petarena.fighter(row, base | {"paths": {"30": "colosso"}}, [], T0)["hp_max"] > plain["hp_max"]  # as vidas da casa viram vida
-    assert petarena.fighter(row, base | {"talents": ["foco"]}, [], T0)["every"] == plain["every"] - 1
+    bright = petarena.fighter(row, base | {"talents": ["brilho"]}, [], T0)  # a mesma trilha (a do arcano paga menos garra)
+    assert petarena.fighter(row, base | {"talents": ["foco"]}, [], T0)["every"] == bright["every"] - 1
     assert petarena.fighter(row, base | {"talents": ["fogo_vivo"]}, [], T0)["fx_k"] > 1
     item = {"id": 1, "kind": "luvas", "shape": 0, "rarity": "lendario", "level": 20, "element": "mare", "seed": 3, "pet_id": 1}
     assert petgear.effect(item) == "gemeo"
@@ -2563,6 +2564,26 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     monkeypatch.setattr(pet, "_brain", lambda *a, **k: Quiet())
     _, rp = petarena.brawl([petarena.fighter(row | {"id": 1, "seed": 7}, base, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, base, [], T0)], [0, 1], T0, 1)
     assert {s[2] for s in rp["stances"]} == {"ataca"} and {0, 1} <= {s[1] for s in rp["shots"] if s[4] in (0, 1)}
+
+
+def test_the_power_costs_claw_by_the_talents_and_intelligence_makes_it_stronger():
+    """A garra do poder (o dono, 30/11/2026: "os bichinhos chegando no teto de 2 golpes não deveria acontecer se não for
+    arcano; não tá baixa a garra necessária? ou não precisa penalizar a garra em algum talento?"): o preço sai dos talentos e
+    da trilha, na arena e na defesa; a inteligência deixa o poder mais forte, não mais frequente."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    dull = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
+    wise = dull | {"stats": dict(dull["stats"], inteligencia=3000)}
+    a, b = petarena.fighter(row, dull, [], T0), petarena.fighter(row, wise, [], T0)
+    assert a["every"] == b["every"] == petpower.GARRA and b["splash"] > a["splash"]
+    d1, d2 = (petdefense.fighter(row, st, None, T0, True, "praca") for st in (dull, wise))
+    assert d1["every"] == d2["every"] == petpower.GARRA and d2["splash"] > d1["splash"]
+    every = lambda st: petarena.fighter(row, st, [], T0)["every"]  # noqa: E731
+    assert every(dull | {"talents": ["impeto"]}) == every(dull | {"paths": {"20": "cadencia"}}) == petpower.GARRA + 1  # o ritmo atrasa o poder
+    assert every(dull | {"talents": ["brilho"]}) == petpower.GARRA_ARCANO  # a trilha do arcano paga menos
+    assert petpower.PATH_OF["oraculo"][1]["mod"] == {"every": -2}  # o Oráculo só adianta
+    assert petpower.garra(True, -9) == (1, pytest.approx(petpower.GARRA_OVER ** 4))  # um poder por golpe; o resto vira força
+    focus, vast = (petarena.fighter(row, dull | {"talents": [t]}, [], T0) for t in ("foco", "vastidao"))
+    assert focus["every"] == vast["every"] - 1 and focus["splash"] == pytest.approx(vast["splash"] * petarena.FREQ_K)  # adiantar enfraquece
 
 
 def test_an_arena_fight_from_before_the_real_time_still_opens_turn_by_turn(settings, people):
