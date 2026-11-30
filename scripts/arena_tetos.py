@@ -121,16 +121,23 @@ def _prototype() -> None:
     src = src.replace(old, '            f["charge"] += min(1.0, (f.get("garra_ref") or GARRA_RATE) * f["cd"]) if GARRA_RATE else 1  # a garra por segundo: bater mais rápido não solta mais poder\n')
     old = "HIT0 + (f[\"dex\"] - g[\"vel\"]) / HIT_D"
     assert src.count(old) == 1
+    for old, new in (("min(.6, on(", "min(VULN_TOP, on("), ('min(.7, fx["slow"][1] * deep)', 'min(SLOW_TOP, fx["slow"][1] * deep)'),
+                     ('max(.1, 1 - (1 - fx["crack"]', 'max(CRACK_TOP, 1 - (1 - fx["crack"]'), ("min(.98, max(.5,", "min(HIT_HI, max(HIT_LO,")):
+        assert old in src, old
+        src = src.replace(old, new)  # os limites dos efeitos e do acerto, para a regra sem tetos (`defesa`)
     src = src.replace(old, "HIT0 + (HIT_LOG * math.log(max(1.0, f[\"dex\"]) / max(1.0, g[\"vel\"])) if HIT_LOG else (f[\"dex\"] - g[\"vel\"]) / HIT_D)")
     exec(compile(src.replace(old, new), petarena.__file__, "exec"), petarena.__dict__)
     petarena.FX_OVER, petarena.TRIP = FX_OVER, TRIP
+    petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO = .6, .7, .1, .98, .5
     petarena.REL_ARMOR = petarena.GARRA_RATE = petarena.HIT_LOG = None
     petarena.HIT_TOP = None
 
 
 _prototype()
 ORIG_FIGHTER, ORIG_KIT = petarena.fighter, petdefense.kit
-ORIG_CAPS = {"RATE_MAX": petarena.RATE_MAX, "REACH_MAX": petarena.REACH_MAX, "EVERY_MIN": petarena.EVERY_MIN}
+ORIG_CAPS = {"RATE_MAX": petarena.RATE_MAX, "REACH_MAX": petarena.REACH_MAX, "EVERY_MIN": petarena.EVERY_MIN, "CAPS": dict(petarena.CAPS),
+             "CAP": petarena.CAP, "STUN_GUARD": petarena.STUN_GUARD, "FX_DEEP": petarena.FX_DEEP, "GUARD_MAX": petarena.GUARD_MAX,
+             "THORNS_MAX": petarena.THORNS_MAX, "AIM_MAX": petarena.AIM_MAX}
 
 
 def band(raw: float, bands: tuple) -> float:
@@ -205,6 +212,28 @@ HP_K, REACH_TOP = 1.0, 55.0  # a vida da arena (a régua `ritmo`) e o alcance ma
 REL_ARMOR, GARRA_RATE, HIT_LOG = 5.0, 1.0, .25  # a defesa contra 5 vezes o golpe, a garra de um golpe por segundo, o acerto pela razão
 
 
+def fighter_def(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
+    """A regra sem tetos (o dono, 30/11/2026: "tira os tetos tudo, deixa igual na defesa do mapa"): o ritmo, o alcance, o
+    crítico, a cadência do poder e a lentidão saem das contas de `petdefense.fighter`, sem teto; os talentos multiplicam
+    inteiros, como na defesa (sem a potência `SOFT`). A força bruta (o golpe, o poder, a vida) segue a da arena, porque a da
+    defesa multiplica pelo poder dos itens (até 10¹³), que é a régua contra os monstrinhos."""
+    out = ORIG_FIGHTER(row, state, items, now, place, ctx)
+    k = ORIG_KIT(row, state, items, now, place, ctx)
+    m, s, traits, will = k["m"], out["stats"], k["traits"], k["will"]
+    A = petarena
+    for key, soft in (("dmg", A.SOFT), ("splash", A.SOFT_POWER)):
+        out[key] *= m[key] / m[key] ** soft if m[key] else 1.0
+    out["hp_max"] = round(out["hp_max"] * m["hp"] / m["hp"] ** A.SOFT)
+    out["rate"] = .8 * (1 + s["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"]
+    out["reach"] = (9 + s["destreza"] / 45) * m["reach"]
+    out["crit"] = s["destreza"] / 2500 + m["crit"] + (A.STAR_CRIT if not petpower.basic(out["element"])["fx"] else 0.0)
+    out["every"] = max(2, 7 - int(s["inteligencia"] // 150) + m["every"])
+    out["slow"] = min(.5, s["defesa"] / 2000 * m["slow"])
+    out["speed"] = A.SPEED0 + s["velocidade"] / A.SPEED_V
+    out["guard"], out["thorns"] = m["guard"], m["thorns"]
+    return out
+
+
 def fighter_abs(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
     """A regra do dono: o centro do nível vezes a puxada da build vezes os talentos, com o limite da areia no fim."""
     out = ORIG_FIGHTER(row, state, items, now, place, ctx)
@@ -262,7 +291,15 @@ def use(rule: str) -> None:
     petarena.HIT_TOP = HIT_TOP if BASE else None
     absolute = rule.startswith("absoluta")
     petarena.REL_ARMOR, petarena.GARRA_RATE, petarena.HIT_LOG = (REL_ARMOR, GARRA_RATE, HIT_LOG) if absolute else (None, None, None)
-    if absolute:
+    nocap = rule.startswith("defesa")
+    petarena.CAPS, petarena.CAP = ({}, 1e9) if nocap else (dict(ORIG_CAPS["CAPS"]), ORIG_CAPS["CAP"])
+    petarena.STUN_GUARD, petarena.FX_DEEP = (0.0, 0.0) if nocap else (ORIG_CAPS["STUN_GUARD"], ORIG_CAPS["FX_DEEP"])
+    petarena.GUARD_MAX, petarena.THORNS_MAX, petarena.AIM_MAX = (1.0, 1.0, 1.0) if nocap else (ORIG_CAPS["GUARD_MAX"], ORIG_CAPS["THORNS_MAX"], ORIG_CAPS["AIM_MAX"])
+    petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO = (9.0, .95, 0.0, 1.0, 0.0) if nocap else (.6, .7, .1, .98, .5)
+    if nocap:
+        petarena.fighter = fighter_def
+        petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN, petarena.SPEED_MAX = 1e9, 1e9, 2, 1e9
+    elif absolute:
         petarena.HIT_TOP = HIT_TOP
         petarena.fighter = fighter_abs
         petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN = LIMIT["rate"], LIMIT["reach"], COST_FLOOR
@@ -272,7 +309,7 @@ def use(rule: str) -> None:
     else:
         petarena.fighter = ORIG_FIGHTER
         petarena.RATE_MAX, petarena.REACH_MAX = ORIG_CAPS["RATE_MAX"], ORIG_CAPS["REACH_MAX"]
-    if not absolute:
+    if not absolute and not nocap:
         petarena.EVERY_MIN = ORIG_CAPS["EVERY_MIN"]
     # os números a testar, por último (`nova+a=SPEED_V:18;HIT_TOP:.35`); o que existe no `petarena` muda lá, o resto aqui
     for pair in filter(None, tweak.split(";")):
@@ -299,7 +336,7 @@ def sheet(rule: str, args: tuple) -> dict:
     """A ficha da arena de um bichinho (sem lutar), na regra pedida, com o bruto do ritmo, do alcance e do poder."""
     use(rule)
     f = petarena.fighter(*args, AB.NOW)
-    s = f["stats"] if rule.startswith(("hoje", "absoluta")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
+    s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
     raw_speed = petarena.SPEED0 + s["velocidade"] / petarena.SPEED_V
     return {"rate": min(petarena.RATE_MAX, f["rate"]), "rate_raw": f["rate"], "reach": min(petarena.REACH_MAX, f["reach"]), "reach_raw": f["reach"],
             "speed": f["speed"], "speed_raw": raw_speed, "every": max(petarena.EVERY_MIN, f["every"]), "every_raw": f["every"],

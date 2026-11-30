@@ -299,3 +299,17 @@ Medido no nível 300 (poderes por minuto, a média contra os outros cinco):
 A regra que fica é a terceira: só o ritmo **acima do ritmo médio do nível** deixa de encher a garra. O arcano, que bate mais
 devagar que a média, não perde nada, e o veloz deixa de soltar poder como o arcano (de 19 para 11 por minuto). Com ela, o
 arcano vence 79% e o veloz 29%: o ajuste que falta é no tamanho do poder e do golpe, não na frequência.
+
+**Sem tetos, com as contas da defesa (30/11/2026, o dono: "tira os tetos tudo, deixa igual na defesa do mapa e faz um novo
+teste"; `--regras defesa`).** O ritmo, o alcance, o crítico, a cadência do poder (piso de 2, o da defesa) e a lentidão saem
+das contas de `petdefense.fighter`, os talentos multiplicam inteiros e os efeitos não têm teto de tempo nem de força. A força
+bruta segue a da arena. Medido no nível 300 (40 lutas por linha):
+- as lutas duram de 2 a 4 s (o tanque, 11 a 15 s); hoje, de 3 a 26 s;
+- o tanque vence 98% dos outros cinco; o golpe, 10%; o veloz, 28%;
+- o veloz e o alcance soltam 65 a 69 poderes por minuto, e o arcano 27: quem bate rápido vira o arcano;
+- sem o piso de 50% do acerto, a esquiva vira absoluta: o golpe acerta 0% contra o generalista. Com o piso, acerta 18%;
+- o mesmo jeito, um estágio acima contra um abaixo: 88% a 100%, em 1 a 4 s.
+
+Tirar os tetos não entrega o contrato de identidade: o veloz solta mais poder que o arcano, o golpe não acerta e o tanque
+volta a ser imortal. O que se aproveita: o ritmo e o alcance sem teto mostram o quanto cada build puxa, e a régua guarda a
+regra para comparar.
