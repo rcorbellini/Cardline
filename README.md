@@ -320,6 +320,8 @@ O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Ranking
 
 ### O bichinho
 
+A Bolota de Raio tem três corpos de 384×384 pixels. No veterano aparecem mechas sobre o corpo adulto. A afinidade muda a anatomia, e os seis equipamentos acompanham o movimento. Comum, incomum e raro vestem peças simples. O épico ganha detalhes e o lendário tem o traje mais elaborado. [Padrão de personagens e animação](docs/bichinho-personagens.md)
+
 Cada conta tem um bichinho no estilo dos jogos de 16 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
 nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os
 bichinhos dos outros e, sem cuidado, **morre**.

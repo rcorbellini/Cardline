@@ -40,7 +40,5 @@ a afinidade de Sombra.
 
 - A massa redonda, os olhos grandes e o V torto vêm do Taku de hoje. No veterano, os punhos baixos também precisam
   aparecer na silhueta.
-- Raio dá a luz quente ao rosto e ao peito. Sombra aparece em rajados violetas largos nas laterais e na base dos
-  punhos. Brasa, Maré, Folha e Rocha tingem os mesmos rajados de laranja, azul, verde e arenito, respectivamente.
-  A crista e os olhos continuam legíveis com a Tinta Noite e o equipamento.
-- A prova usa quadros nativos de 48×48. Compara o Taku de hoje com o desenho novo em cores e em silhueta.
+- Raio dá a luz quente ao rosto e ao peito. Sombra substitui parte da crista por obsidiana e forma esporões nos punhos. Brasa traz escória, Maré forma barbatanas, Folha desenvolve brotos e fibras, e Rocha une placas de pedra às extremidades. Essas estruturas crescem com o corpo.
+- A prova de 384×384 mantém a origem dos pés nas três idades. As mechas do veterano, a tinta, a carta e os equipamentos têm composição própria.

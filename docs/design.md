@@ -2402,3 +2402,5 @@ aqui fica a história de cada tela.
     para ele; a ação principal é **Mandar Fagulha**. Com alguém viajando, o cartão diz quem e a hora da volta e leva à
     cena (**Ver a expedição**). Na lista dos moradores, quem viaja aparece "Na expedição", com **Ver a viagem** no lugar
     do Tirar.
+
+O retrato modular da Ficha usa o atlas da idade em alta resolução. Na cena, o encaixe dos pés continua na caixa lógica de 24 unidades. Miniaturas e retratos carregam ao entrar na área visível. O tamanho do PNG e o recorte do efeito ficam no manifesto de cada espécie. [Personagens modulares](bichinho-personagens.md)

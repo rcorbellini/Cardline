@@ -1399,3 +1399,7 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
 - **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
   vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
   não é a única pista).
+
+## Bolota de Raio em 384 px
+
+A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano conserva o corpo adulto e ganha mechas. A prova do golpe partiu dos 12 quadros entregues pelo dono. Os cinco elementos secundários mudam o contorno da crista ou dos flancos. A tinta, as manoplas e a carta são independentes. O roteiro de autoria, as operações do manifesto e a comparação por GIF estão em [Personagens modulares](bichinho-personagens.md).

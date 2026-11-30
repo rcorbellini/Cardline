@@ -1247,7 +1247,8 @@ function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como
     petPaint(cv.getContext('2d'), frame, sprite.palette, 0, 0);
     petUrls.set(key, cv.toDataURL());
   }
-  return `<img class="${cls}" src="${petUrls.get(key)}" alt="" width="48" height="48">`;
+  const img = `<img class="${cls}" src="${petUrls.get(key)}" alt="" width="48" height="48">`;
+  return sprite.modular ? `<pet-portrait class="${cls}" data-look="${esc(JSON.stringify(sprite.modular))}">${img}</pet-portrait>` : img;
 }
 // o retrato da Ficha: o quadro parado dele em tamanho grande, com o que a cena põe em volta (a sombra, o rastro comprado, o
 // brilhante, o item épico ou lendário e a raridade), nos dois quadros do idle lado a lado. O quadro é recortado no que foi
@@ -1289,6 +1290,11 @@ function petPortraitUrl(sprite) {
   return petUrls.get(key);
 }
 function petPortraitHtml(p) {
+  if (p.sprite.modular) {
+    return `<figure class="petportrait"><span class="petportraitcv" role="img" aria-label="${esc(p.name)} em tamanho grande">
+      <pet-portrait animated data-look="${esc(JSON.stringify(p.sprite.modular))}"></pet-portrait></span>
+      <figcaption class="kvnote">${esc(p.name)}</figcaption></figure>`;
+  }
   const { src, w, h, n } = petPortraitUrl(p.sprite), beat = (p.habits?.rhythm?.breathe || 4) / 8;
   const z = PET_PORT.box.map(b => Math.max(2, Math.min(12, Math.floor(b / Math.max(w, h)))));
   return `<figure class="petportrait${n > 1 ? ' two' : ''}" style="--w:${w}px;--h:${h}px;--z1:${z[0]};--z2:${z[1]};--z3:${z[2]};--beat:${(beat * n).toFixed(2)}s">
@@ -10070,7 +10076,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
     const [mx, my] = m.event ? evAt : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
-    const flip = rp.hunter_paths ? mx < a.x + 12 : a.flip, sx = a.x + 12 + (flip ? -5 : 5), sy = a.y + 11;
+    const flip = rp.hunter_paths ? mx < a.x + 12 : a.flip;
+    const [sx, sy] = petLayers.projectile(a.sprite, held ?? flag, a.x + 12, a.y + PET_S, flip) || [a.x + 12 + (flip ? -5 : 5), a.y + 11];
     if (flag === 10) {  // o protegido segurou: o golpe comum voa e bate na bolha; o poder, a faísca e o espinho só batem
       const fly0 = (held ?? 0) <= 1 ? .25 : 0, q = (time - st - fly0) / .3;
       if (time - st > fly0 + .3) continue;
@@ -10411,7 +10418,15 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
-        if (!mod.hide) petBlit(c, frames[fi], petGlowPal(a.sprite, ph), bx, y, flip, mod.clip || 0);
+        if (!mod.hide) {
+          const slot = atPost && a.sprite.modular ? D.data.team.findIndex(f => (f.mine ? 'me' : f.pet) === a.id) : -1;
+          const cue = slot >= 0 && !mod.pose && !fallen && petLayers.cue(a.sprite, D.data.replay.shots, slot, now);
+          const modularPose = cue?.pose || (fallen ? 'defeat' : name === 'walk' && a.plan?.act === 'correr' ? 'run' : name);
+          const elapsed = cue?.elapsed ?? petLayers.age(a, modularPose, ph * 125);
+          if (!petLayers.draw(c, a.sprite, modularPose, calmMotion() ? 0 : elapsed, bx, y, flip, mod.clip, !!cue && !calmMotion())) {
+            petBlit(c, frames[fi], petGlowPal(a.sprite, ph), bx, y, flip, mod.clip || 0);
+          }
+        }
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
@@ -15653,7 +15668,10 @@ function petTripDraw(c, W, ex) {  // um quadro da sala: o chão guardado, o que 
     mod.back?.(g, x, y, W, top);
     if (!mod.hide) {
       if (mod.alpha != null) g.globalAlpha = Math.max(0, mod.alpha);
-      petBlit(g, H.rows, petGlowPal(a.sprite, t), x, y, H.flip, mod.clip || 0);
+      const pose = mod.run && mod.pose === 'walk' ? 'run' : mod.pose || 'idle';
+      if (!petLayers.draw(g, a.sprite, pose, calm ? 0 : petLayers.age(ex, pose, t * 125), x, y, H.flip, mod.clip, false)) {
+        petBlit(g, H.rows, petGlowPal(a.sprite, t), x, y, H.flip, mod.clip || 0);
+      }
       g.globalAlpha = 1;
       if (!calm) PET_RARITY_FX[a.sprite.rarity]?.(g, x, y, top, t);
       if (a.sprite.shiny && t % 40 < 6) petShine(g, x, y, t % 40);
@@ -16000,7 +16018,12 @@ function petGame(game) {  // o diálogo do mini jogo: começa no botão, e o res
   const box = cv.parentElement.clientWidth - 16, zoom = Math.max(2, Math.min(4, Math.floor(box / PET_GW)));  // um número inteiro de vezes, como a cena
   cv.style.width = `${PET_GW * zoom}px`; cv.style.height = `${PET_GH * zoom}px`;
   const g = { ease: game.ease, rnd: petRng(game.seed), hold: false, side: 0, sprite: p.sprite, lcd: petLcd(), t: 0, pose: null };
-  g.pet = (ctx, pose, x, y, flip = false) => { const f = g.sprite.frames[g.pose || pose] || g.sprite.frames.idle; petBlit(ctx, f[Math.floor(g.t * 4) % f.length], g.sprite.palette, x, y, flip); };
+  g.pet = (ctx, pose, x, y, flip = false) => {
+    const name = g.pose || pose, f = g.sprite.frames[name] || g.sprite.frames.idle;
+    if (!petLayers.draw(ctx, g.sprite, name, calmMotion() ? 0 : petLayers.age(g, name, g.t * 1000), x, y, flip, 0, false)) {
+      petBlit(ctx, f[Math.floor(g.t * 4) % f.length], g.sprite.palette, x, y, flip);
+    }
+  };
   g.clock = (ctx, ink, frac) => petPx(ctx, ink, 2, 1, Math.round(84 * Math.max(0, Math.min(1, frac))), 2);
   const G = PET_GAMES[game.key](g);
   const paint = () => { c.clearRect(0, 0, PET_GW, PET_GH); G.draw(c, petInk()); };
@@ -16260,7 +16283,16 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
         const cup = x.trophy && !figure && !(down && !over);  // o campeão da Arena: a aura de ouro também na luta
         if (cup) petTrophyBack(c, frame, sx, sy, fx, fy - 1, flip, tick);
         if (figure) figure.draw(c, fx, fy + hop, pose, tick, flip, opt.mode, time - hurtAt[i]);
-        else petBlit(c, frame, x.sprite.palette, sx, sy, flip);
+        else {
+          const cue = !over && !down && pose !== 'hurt' && petLayers.cue(x.sprite, R.shots, i, time);
+          const dodged = x.sprite.modular && !cue && !over && !down && pose !== 'hurt' &&
+            R.shots.some(([st, , to, , kind]) => to === i && kind === 3 && st <= time && time - st < .4);
+          const modularPose = cue?.pose || (won ? 'victory' : down ? 'defeat' : dodged ? 'dodge' : pose);
+          const elapsed = cue?.elapsed ?? petLayers.age(x, modularPose, time * 1000);
+          if (!petLayers.draw(c, x.sprite, modularPose, calmMotion() ? 0 : elapsed, sx, sy, flip, 0, !!cue && !calmMotion())) {
+            petBlit(c, frame, x.sprite.palette, sx, sy, flip);
+          }
+        }
         c.globalAlpha = 1;
         if (cup) petTrophyFront(c, sx, top, tick);
         if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
@@ -16295,7 +16327,10 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       const [ax, ay] = at(from, st), [tx, ty] = at(to, Math.min(time, st + .25)), sy = ay - 12, hy = ty - 10;
       things.push({ y: 998, draw: () => {
         if ([0, 1, 3, 8].includes(kind)) {
-          if (fly < 1) PET_SHOT_FX[el](c, ax + (tx > ax ? 6 : -6), sy, tx, hy, fly, tick, kind === 1);
+          if (fly < 1) {
+            const [px, py] = petLayers.projectile(F[from].sprite, kind, ax, ay, tx < ax) || [ax + (tx > ax ? 6 : -6), sy];
+            PET_SHOT_FX[el](c, px, py, tx, hy, fly, tick, kind === 1);
+          }
           else if (kind === 3) { if (fly < 1.6) petPx(c, '#ffffff', tx + 4, hy - 4 - Math.round((fly - 1) * 6), 3, 1); }
           else if (fly < 1.6) {
             PET_HIT_FX[el](c, tx, hy, Math.min(1, (time - st - .25) / .15), tick, kind === 1);

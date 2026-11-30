@@ -1,0 +1,45 @@
+# Personagens modulares
+
+A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 1, o jovem no 5 e o adulto no 15. No nível 35 o veterano ganha mechas sobre o corpo adulto. Uma camada separada mostra a carta do lendário. A natureza de nascimento escolhe o modelo. A afinidade em `element2` escolhe a anatomia secundária, inclusive quando o jogador usa o Elixir do Avesso.
+
+## Produzir uma espécie
+
+1. Registre a anatomia e o movimento em `docs/bichinho-lore/bichinhos/`. Faça a prancha com as três silhuetas, as afinidades válidas e os encaixes de equipamentos. Confira os contornos sem efeitos na escala de uso e peça aprovação.
+2. Desenhe a anatomia de cada idade em transparência. Para o Taku, mantenha a crista desigual, a massa redonda e o vão sob os punhos do adulto. Alinhe a sola em repouso à origem comum. Reserve o espaço para a extensão do golpe. Separe equipamento, afinidades, carta, partículas e chão.
+3. Empacote os quadros de cada ação num PNG RGBA com quatro colunas. Use `frameSize` para o corpo e `frameWidth` e `frameHeight` quando uma camada precisa de outra área. Um encaixe usa coordenadas inteiras no quadro nativo. Texturas pequenas de uma peça rígida podem ser reutilizadas em todos os quadros.
+4. Declare a espécie em `cardline/web/pets/`. Cada forma tem um `manifest.json`. A ficha do servidor indica em `sprite.modular.model` a pasta relativa à raiz dos modelos. A Bolota usa `taku/child`, `taku/young` e `taku`. Os dados de combate continuam nas unidades do jogo. A origem dos pés ocupa o mesmo ponto do mapa em todas as formas.
+5. Anexe a aparência à ficha pela identidade do corpo e da natureza em `petcuia.sprite`. Preserve consumidores das grades indexadas enquanto as superfícies migram. No Taku, formas raras com silhueta própria e chapéus de loja visíveis conservam a arte anterior.
+
+## Linha temporal e encaixes
+
+Em `animations`, cada ação define `frames`, `loop` e o intervalo em milissegundos. O intervalo padrão fica em `frameDurationMs`. `frameData` substitui os encaixes da ação. `overrides` troca a textura ou a máscara de uma peça por seu identificador. `indices` escolhe o quadro das peças que reaproveitam a anatomia de outra ação. As peças rígidas acompanham o encaixe a cada quadro.
+
+As posições em `frames[].anchors` cobrem cabeça, crista, olhos, pescoço, tronco, costas, ombros, punhos, pés, carta e projétil. Uma posição pode ser um par de inteiros ou um objeto com `x`, `y`, `rotation` em graus e `visible`. Para uma mutação que desloca uma peça, registre o novo encaixe em `frameData[i].anchorOverrides[elemento]`. Preserve a linha de chão quando o corpo apenas respira. Espelhe a composição inteira ao virar.
+
+Na defesa e na arena, o cliente consulta os tiros da reprise pelo lutador e pela hora. O quadro de saída da mão é `releaseFrame` na sequência, com o quadro central como padrão. O projétil parte do encaixe correspondente. A esquiva, o dano e o tempo dos tiros continuam vindo da simulação. A cena do rancho e da defesa desenha oito vezes por segundo. A arena usa o relógio da reprise.
+
+## Camadas e materiais
+
+O campo `z` ordena as partes do fundo à frente. Uma camada pode depender de afinidade, slot, grau visual do item, idade veterana, carta lendária, ação ou efeitos ligados. O corpo e o equipamento usam o mesmo índice de tempo.
+
+| Operação | Aplicação |
+| --- | --- |
+| ADD | Desenha a peça no encaixe e soma o deslocamento local inteiro. O galho, a manopla e a carta têm texturas independentes. |
+| REPLACE | Retira os pixels indicados pela máscara alfa e desenha a peça nova na mesma posição. A crista de Sombra do adulto usa essa operação. |
+| RECOLOR | Substitui as cores declaradas da região. A pele usa `skinMask` e cinco grupos em `skinColors`. As peças usam `rarityPalettes` para os cinco materiais. |
+
+No Taku, o elmo envolve a base da crista, o peitoral com gola em V ocupa o slot de amuleto, as manoplas cobrem cada punho e a sola de cada bota acompanha seu próprio pé. A gema azul e as aletas douradas distinguem o conjunto lendário.
+
+Separe estruturas dos punhos em lados próximo e distante. Deixe parte da afinidade visível acima do equipamento. Cada slot tem três desenhos por idade. Comum, incomum e raro usam uma peça simples. A épica tem construção intermediária e a lendária ganha a silhueta mais elaborada. O material acompanha a raridade individual da peça vestida. A relíquia pertence à progressão do jogo e não ocupa um sétimo encaixe de vestuário.
+
+## Conferência
+
+Rode `uv run -q pytest -q tests/test_petlayers.py`. Depois execute `uv run python scripts/bichinho_taku_gifs.py /tmp/taku-gifs`. O script lê os PNGs e o manifesto usados pelo navegador e gera quatro composições do golpe, a inspeção dos encaixes e o golpe com VFX.
+
+Confira no navegador o rancho, a defesa, a arena e o retrato da ficha. Use a mesma conta para equipar e tirar a peça. Verifique a crista antes, durante e depois do golpe, as solas em repouso e as peças dos dois lados quando o personagem vira. Teste uma aparência com tinta e outra com todos os slots ocupados. O desenho usa nearest-neighbor e uma caixa de cena de 24 unidades.
+
+O cliente carrega os atlas da pose e da aparência visíveis. As composições prontas compartilham um cache de até 48 entradas (cerca de 42 MiB para quadros de 480 × 480 com margem). As texturas decodificadas têm orçamento de 80 MiB. Uma varredura a cada 20 segundos descarta entradas sem uso há pelo menos 20 segundos. O retrato requisita as peças quando entra na área visível.
+
+### Medição da primeira entrega
+
+Com o servidor de QA ativo, rode `uv run --with playwright python scripts/bichinho_medicao_web.py /tmp/qa`. O ensaio usa uma janela de 390 × 844 com densidade 2, desenha 12 bichinhos alternando o corpo livre e os três conjuntos completos, 20 inimigos e 40 projéteis de Raio durante 240 quadros e mede o intervalo entre apresentações e o custo da rotina de desenho. Na execução em Chrome no computador, a primeira composição ficou pronta em 222 ms. A média foi de 60 FPS e o percentil 95 de desenho foi 1,2 ms. A página transferiu 629 kB de PNG e o heap JavaScript medido foi 5,1 MiB. Esse contador cobre o JavaScript. As superfícies decodificadas do Canvas e a memória da GPU ficam fora dessa medida. O desempenho de aparelho físico continua por conferir.

@@ -2396,6 +2396,9 @@ details.petmore[open] > summary::before { transform: rotate(45deg) translate(-2p
 .petportraitcv img { display: block; height: 100%; width: 100%; image-rendering: pixelated; }
 .petportrait.two .petportraitcv img { width: 200%; animation: petportrait var(--beat, 1s) steps(1, end) infinite; }
 @keyframes petportrait { 0% { transform: translateX(0); } 50% { transform: translateX(-50%); } }
+pet-portrait { display: inline-block; }
+pet-portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.petportraitcv pet-portrait { display: block; width: clamp(150px, 48vw, 220px); aspect-ratio: 1; }
 .petportrait figcaption { text-align: center; }
 @media (max-width: 359px) { .petportrait { --z: var(--z2); } }
 @media (min-width: 720px) { .petportrait { --z: var(--z3); } .petsheethead { grid-template-columns: auto minmax(0, 280px); justify-content: center; } .petsheethead .petradar { width: 100%; margin: 0; } }

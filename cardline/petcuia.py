@@ -173,11 +173,36 @@ def _paint(art, body: str, stage: str, second: str | None, pose: str, index: int
     return tuple(tuple(row) for row in out)
 
 
+@functools.lru_cache(maxsize=128)
+def _details(art, stage, seed, tier, quirks, marks, talents, palette):
+    """Transfere apenas a tinta das marcas que o jogador conquistou, presa à região anatômica mais próxima."""
+    if not (marks or talents or tier in (1, 2, 3) or "odd" in quirks):
+        return {}
+    head, eye, _, chest, hands, _, _ = pettaku.ANCHORS[stage]
+    regions = {"head": (head[0], head[2]), "eyes": (eye[0], head[2]), "torso": (chest, head[2])}
+    regions.update(dict(zip(("handLeft", "handRight"), hands)))
+    args = (art, pettaku.BODY, stage, None, "idle", 0, seed, ())
+    # A carta tem uma peça própria. Aqui interessam só a pele, a medalha, os talentos e os olhos.
+    plain = _paint(*args, 0, (), (), (), "", "", palette, False)
+    detail = _paint(*args, min(tier, 3), quirks, marks, talents, "", "", palette, False)
+    stamps = {}
+    for row, (before, after) in enumerate(zip(plain, detail)):
+        for col, (old, new) in enumerate(zip(before, after)):
+            if new and new != old:
+                anchor = min(regions, key=lambda k: (row - regions[k][0]) ** 2 + (col - regions[k][1]) ** 2)
+                y, x = regions[anchor]
+                stamps.setdefault(anchor, []).append([col - x, row - y, new])
+    return stamps
+
+
 def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, talents, rare, paint, hat, hat_colors, trail,
            *, body=BODY, element="mare"):
     """Monta as poses no mesmo formato dos demais bichinhos, conservando as cores dos efeitos."""
     stage = stage if stage in art.STAGE_SCALE else "filhote"
     model = MODELS.get(body)
+    worn = art._gear_key(gear)
+    # Os chapéus da loja e as formas raras com silhueta própria conservam o desenho que foi comprado ou descoberto.
+    modular = body == pettaku.BODY and not rare and (not hat or any(k == "elmo" and t >= 2 for k, _, t in worn))
     if second not in (model.AFFINITIES if model else ACCENTS):
         second = None
     gear_colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
@@ -186,7 +211,7 @@ def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, 
                           tuple(hat_colors) if hat_colors else None)
     indexes = {color: INDEX[i] for i, color in enumerate(palette)}
     indexes[None] = "."
-    key = art._gear_key(gear), art.RARITY_TIER.get(rarity, 0), art._key(quirks), art._key(marks)
+    key = worn, art.RARITY_TIER.get(rarity, 0), art._key(quirks), art._key(marks)
     styling = tuple(sorted(set(talents or ()))), rare or "", hat or "", tuple(palette), bool(paint or shiny)
     frames = {}
     for pose in poses:
@@ -199,6 +224,16 @@ def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, 
                         indexes[color] = INDEX[len(palette)]
                         palette.append(color)
             frames[pose].append(["".join(indexes[color] for color in row) for row in pixels])
-    return {"body": body, "palette": palette, "frames": frames, "shiny": bool(shiny),
+    appearance = {}
+    if modular:
+        rarity_names = ("comum", "incomum", "raro", "epico", "lendario")
+        appearance["modular"] = {
+            "model": {"filhote": "taku/child", "jovem": "taku/young"}.get(stage, "taku"),
+            "veteran": stage == "veterano", "card": rarity == "lendario", "element2": second, "skin": list(palette[1:6]) if paint or shiny else [],
+            "details": _details(art, stage, seed, art.RARITY_TIER.get(rarity, 0), art._key(quirks), art._key(marks),
+                                tuple(sorted(set(talents or ()))), styling[-2]),
+            "gear": {kind: {"rarity": rarity_names[tier]} for kind, _, tier in worn},
+        }
+    return {**appearance, "body": body, "palette": palette, "frames": frames, "shiny": bool(shiny),
             "rarity": rarity, "trail": trail,
             "aura": gear_colors[3] if gear_colors and gear.get("rarity") in ("epico", "lendario") else None}
