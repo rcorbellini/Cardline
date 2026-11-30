@@ -43,7 +43,7 @@ lugar para o próximo problema aparecer.
 2. **Cuidar:** as barras (comida, alegria, energia e saúde) pedem comida, carinho, brincadeira e sono. Cada cuidado molda
    a rede.
 3. **Treinar:** gasta energia. A rede decide se ele obedece, o mini jogo dá a nota, e a nota dá forças, prática e
-   experiência.
+   experiência. Os atributos base continuam crescendo ao passar de 999.
 4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, até 80 pontos na árvore. Os caminhos completos liberam as escolhas
    únicas a cada dez.
 5. **Defender:** o idle. A defesa dos lugares rende experiência, moedas, itens do conjunto do lugar, pó, pedra e néctar.

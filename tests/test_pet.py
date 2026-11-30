@@ -939,6 +939,21 @@ def test_playing_cheers_practices_one_skill_and_the_same_game_gets_boring(settin
 
 # --- o treino -------------------------------------------------------------------------------------
 
+def test_training_raises_strength_past_999(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    stats = state_of(con, pet_id)["stats"] | {"forca": 999}
+    patch_state(con, pet_id, **WELL, stats=stats)
+
+    game = pet.train(con, boss.id, "forca", now=T0)["game"]
+    result = pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 30)
+    state = state_of(con, pet_id)
+
+    assert game["stat"] == "forca"
+    assert result["gain"] > 0
+    assert state["stats"]["forca"] == 999 + result["gain"] + pet.LEVEL_GAIN * (state["level"] - 1)
+
+
 def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_gains(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)

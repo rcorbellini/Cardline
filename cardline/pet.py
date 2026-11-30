@@ -53,7 +53,6 @@ from . import pettalents
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
                "velocidade": "Velocidade", "defesa": "Defesa"}
-STAT_MAX = 999
 # o elemento: o nome, a força que ele puxa (rende mais no treino), a que ele segura (rende menos), o que ele muda nos
 # sentidos da rede, o que isso quer dizer para quem lê e as cores das cartas (de cada jogo) que dão afinidade com ele
 ELEMENTS = {
@@ -1209,9 +1208,9 @@ def _rng(row: sqlite3.Row, state: dict) -> random.Random:
 
 
 def _gain(state: dict, stat: str, amount: float) -> int:
-    before = state["stats"][stat]
-    state["stats"][stat] = int(min(STAT_MAX, before + max(0, round(amount))))
-    return state["stats"][stat] - before
+    gain = max(0, round(amount))
+    state["stats"][stat] += gain
+    return gain
 
 
 def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, now: float) -> bool:
