@@ -285,3 +285,17 @@ na ponta do alcance): golpe 40%, tanque 55%, arcano 55%, alcance 74%, veloz 54%,
 de 20 a 30 s), e mais vida na arena muda o equilíbrio (com 2,5 vezes a vida, o tanque vai a 71% e o controle a 8%). O alcance
 ainda é forte e o controle é fraco. A arena de 10 a 20 lutadores (hoje `MAX` é 6) precisa da sua própria medida, porque
 lá o poder em área vale mais.
+
+**A garra (30/11/2026, o dono: "por que garra por segundo? isso acabaria com arcano").** Ele tinha razão. A garra fixa de
+um golpe por segundo cortava todo mundo que bate mais de uma vez por segundo, inclusive o arcano (2 golpes/s no nível 300).
+Medido no nível 300 (poderes por minuto, a média contra os outros cinco):
+
+| Garra | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Por golpe, como hoje | 7,7 | 7,8 | 29,8 | 13,0 | **19,1** | 19,4 |
+| Por segundo (1 golpe/s) | 5,9 | 8,4 | **18,0** | 11,4 | 7,1 | 13,1 |
+| Cheia até o ritmo do centro do nível (`GARRA_CENTER`) | 7,7 | 7,9 | **30,1** | 13,3 | 10,9 | 19,9 |
+
+A regra que fica é a terceira: só o ritmo **acima do ritmo médio do nível** deixa de encher a garra. O arcano, que bate mais
+devagar que a média, não perde nada, e o veloz deixa de soltar poder como o arcano (de 19 para 11 por minuto). Com ela, o
+arcano vence 79% e o veloz 29%: o ajuste que falta é no tamanho do poder e do golpe, não na frequência.

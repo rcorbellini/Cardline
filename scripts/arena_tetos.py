@@ -118,7 +118,7 @@ def _prototype() -> None:
     src = src.replace(old, "* mitigate(g, True, f if REL_ARMOR else None)\n")
     old = '            f["charge"] += 1\n'
     assert src.count(old) == 1
-    src = src.replace(old, '            f["charge"] += min(1.0, GARRA_RATE * f["cd"]) if GARRA_RATE else 1  # a garra por segundo: bater mais rápido não solta mais poder\n')
+    src = src.replace(old, '            f["charge"] += min(1.0, (f.get("garra_ref") or GARRA_RATE) * f["cd"]) if GARRA_RATE else 1  # a garra por segundo: bater mais rápido não solta mais poder\n')
     old = "HIT0 + (f[\"dex\"] - g[\"vel\"]) / HIT_D"
     assert src.count(old) == 1
     src = src.replace(old, "HIT0 + (HIT_LOG * math.log(max(1.0, f[\"dex\"]) / max(1.0, g[\"vel\"])) if HIT_LOG else (f[\"dex\"] - g[\"vel\"]) / HIT_D)")
@@ -200,6 +200,7 @@ CENTER = {"rate": ((1.5, 1), (2.0, 2), (2.5, 4)), "reach": ((24.0, 1), (28.0, 2)
 TILT = {"rate": .9, "reach": .6, "speed": .8, "crit": .7, "slow": .8, "cost": .8}
 LIMIT = {"rate": 5.0, "reach": 55.0, "speed": 32.0}  # o limite da areia (o passo de 0,2 s, a largura de 100)
 COST_FLOOR, COST_STEP, COST_TOP = 2.0, .8, 3.5  # a garra do poder: o centro cai com o nível até 3,5; a build e os talentos (0,8 por golpe a menos) até 2
+GARRA_CENTER = 1.0  # 0: a garra por segundo fixa (`GARRA_RATE`); 1: cheia até o ritmo do centro do nível, só o ritmo acima dele enche menos
 HP_K, REACH_TOP = 1.0, 55.0  # a vida da arena (a régua `ritmo`) e o alcance mais longo
 REL_ARMOR, GARRA_RATE, HIT_LOG = 5.0, 1.0, .25  # a defesa contra 5 vezes o golpe, a garra de um golpe por segundo, o acerto pela razão
 
@@ -232,6 +233,7 @@ def fighter_abs(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
     if BASE:
         rebase(out, out, s)
     out["hp_max"] = round(out["hp_max"] * HP_K)
+    out["garra_ref"] = center["rate"] * GARRA_CENTER if GARRA_CENTER else None  # a garra cheia até o ritmo do centro do nível
     out["reach"] = min(out["reach"], REACH_TOP)
     return out
 
@@ -245,7 +247,7 @@ def rebase(out: dict, raw: dict, a: dict) -> None:
 
 
 BASE = True
-ORIG_NUM: dict[str, float] = {}
+ORIG_NUM: dict[tuple[str, str], float] = {}
 
 
 def use(rule: str) -> None:
@@ -255,13 +257,8 @@ def use(rule: str) -> None:
     global BASE
     rule, _, tweak = rule.partition("=")
     BASE = rule.startswith("nova") or "+base" in rule
-    for name, value in ORIG_NUM.items():
-        setattr(petarena if hasattr(petarena, name) else sys.modules[__name__], name, value)
-    for pair in filter(None, tweak.split(";")):  # `--mexe`: os números a testar numa regra (`nova+a=SPEED_V:18;RATE_V:180`)
-        key, value = pair.split(":")
-        where = petarena if hasattr(petarena, key) else sys.modules[__name__]  # o número do jogo ou o da regra nova (S0, EVERY_OVER...)
-        ORIG_NUM.setdefault(key, getattr(where, key))
-        setattr(where, key, type(getattr(where, key))(float(value)))
+    for (mod, name), value in ORIG_NUM.items():
+        setattr(sys.modules[mod], name, value)
     petarena.HIT_TOP = HIT_TOP if BASE else None
     absolute = rule.startswith("absoluta")
     petarena.REL_ARMOR, petarena.GARRA_RATE, petarena.HIT_LOG = (REL_ARMOR, GARRA_RATE, HIT_LOG) if absolute else (None, None, None)
@@ -277,6 +274,13 @@ def use(rule: str) -> None:
         petarena.RATE_MAX, petarena.REACH_MAX = ORIG_CAPS["RATE_MAX"], ORIG_CAPS["REACH_MAX"]
     if not absolute:
         petarena.EVERY_MIN = ORIG_CAPS["EVERY_MIN"]
+    # os números a testar, por último (`nova+a=SPEED_V:18;HIT_TOP:.35`); o que existe no `petarena` muda lá, o resto aqui
+    for pair in filter(None, tweak.split(";")):
+        key, value = pair.split(":")
+        for where in {petarena, sys.modules[__name__]}:
+            if hasattr(where, key):
+                ORIG_NUM.setdefault((where.__name__, key), getattr(where, key))
+                setattr(where, key, type(getattr(where, key) or 0.0)(float(value)))
 
 
 def build(name: str, level: int, sigma: float, seed: int = 1, stat: str | None = "kit", talents=None, paths=None, element=None):
