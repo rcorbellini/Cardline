@@ -11709,7 +11709,7 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
   const pick = petMapPick(p);
   const set = petMapView(p) === 'fronteira' ? PET_MAP2 : PET_MAP;
   const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: petLiveBoss(p, x),
-    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key], cup: x.trophy?.length ? x.trophy : null }));
+    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.visit && !x.found, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key], cup: x.trophy?.length ? x.trophy : null }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null, loot: S.pet?.chests?.[t.key]?.bags?.length ? S.pet.chests[t.key] : null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
@@ -11733,6 +11733,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const chips = [];
   const chip = (id, icon, label, text, cls = '') => chips.push({ id, icon, label, text, cls });
   if (x.locked) chip('abre', 'cadeado', `Nível ${nint(x.min)}`, `Abre no nível ${x.min}: ${p.name} está no ${p.level.n} (faltam ${plural(x.min - p.level.n, 'nível', 'níveis')}).`, ' warn');
+  if (x.visit) chip('visita', 'cadeado', 'Aberto pelo chefão', `Abre no nível ${x.min}, mas o chefão de evento está aqui: ${p.name} pode vir agora e volta sozinho quando ele cair ou for embora.`, ' hot');
   if (x.text) chip('sobre', 'lugares', 'Sobre', x.text);
   if (w) chip('tempo', '', `${w.label}${w.like > 0 ? ' ♥' : w.like < 0 ? ' ✕' : ''}`,
     `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.`);
@@ -11752,7 +11753,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   if (x.set_build) chip('set', { tanque: 'imune', golpe: 'desafiar', arcano: 'cristal' }[x.set_build], `Set ${PET_BUILDS[x.set_build]}`,
     `O item da defesa ou do covil daqui é deste conjunto, no estilo ${PET_BUILDS[x.set_build].toLowerCase()}:\n${(x.set_bonus || []).map(b => `${b.need} peças: ${b.text}`).join('\n')}\nOs bônus somam e não dependem do elemento.`);
   if (x.pulls) chip('cai', 'item', x.pulls, `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.`);
-  if (x.region && !x.locked && !x.found) chip('novo', 'presente', 'Novo', 'Ainda não descoberto: a primeira ida dá experiência.', ' hot');
+  if (x.region && !x.locked && !x.visit && !x.found) chip('novo', 'presente', 'Novo', 'Ainda não descoberto: a primeira ida dá experiência.', ' hot');
   const open = PET.mapChip && chips.find(c => c.id === PET.mapChip);
   const chipsHtml = `<div class="petlairaffs petmapchips" role="group" aria-label="O lugar de relance">${chips.map(c =>
     `<button type="button" class="petlairaff${c.cls}" data-pet-mapchip="${c.id}" aria-expanded="${!!open && open.id === c.id}" aria-label="${esc(c.text)}">${c.icon ? petIcon(c.icon) : ''}<span>${esc(c.label)}</span></button>`).join('')}</div>
@@ -12377,7 +12378,7 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
   if (part === 'turma') return petRanchHtml(p);
   if (part === 'chefao') return petLairHtml(p);
   const here = p.places.find(x => x.here);
-  const view = petMapView(p), open = p.places.filter(x => x.region && !x.locked).length, total = p.places.filter(x => x.region).length;
+  const view = petMapView(p), open = p.places.filter(x => x.region && !x.locked && !x.visit).length, total = p.places.filter(x => x.region).length;
   const pick = petMapPick(p), event = p.event;
   const encounter = event && pick === event.place;
   const guide = view === 'fronteira' ? 'Os lugares abrem com o nível. A defesa é mais forte e rende mais, e a primeira visita dá experiência.'

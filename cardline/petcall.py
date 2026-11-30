@@ -95,7 +95,7 @@ def _why_not(con: sqlite3.Connection, caller: auth.User, friend: sqlite3.Row, st
     live = petdefense.present(con, place, now)
     if live is not None and (petdefense.boss_life(con, live)["done"] is None or petdefense.boss_life(con, live)["done"] > now):
         return "está em outro chefão"
-    if pet.locked_for(st, boss["place"]):
+    if pet.locked_for(st, boss["place"]) and not petdefense.event_open(con, boss["place"], now):  # o de evento abre a fronteira
         return f"ainda não pode ir {pet._to(boss['place'])}: abre no nível {pet.PLACES[boss['place']]['min']}"
     if pet.asleep(st, now):
         return f"dorme até as {_hhmm(st['sleep_until'])}"

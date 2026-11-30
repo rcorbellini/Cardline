@@ -1899,6 +1899,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                 if _trips_back(con, row, state, now):  # a volta do morador avisa o dono mesmo sem ele abrir
                     sent += 1
                 petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
+                visit_home(con, row, state, now)  # e o da visita à fronteira
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
@@ -3067,6 +3068,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 moved = True
             before = stage_of(state["xp"])[0]
             moved |= petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
+            moved |= visit_home(con, row, state, now)  # e o da visita à fronteira
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
@@ -3218,7 +3220,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                                  tuple(holders)):
                 champs.setdefault(r["place"], []).append(r["name"])
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
-                          "min": p.get("min"), "locked": locked_for(state, k), "region": bool(p.get("region")), "found": k in state.get("found", []),
+                          "min": p.get("min"), "locked": locked_for(state, k) and not (visit := petdefense.event_open(con, k, now)),
+                          "visit": locked_for(state, k) and visit, "region": bool(p.get("region")), "found": k in state.get("found", []),
                           "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "live_boss": live.get(k),
@@ -3707,6 +3710,29 @@ def locked_for(state: dict, place: str) -> bool:
     return level_of(state["xp"]) < PLACES.get(place, {}).get("min", 0)
 
 
+def visit_home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A volta da visita à fronteira (`ir` num lugar que ainda não abriu, com o chefão de evento lá): quando ele cai ou vai
+    embora, o bichinho volta para onde estava, na hora em que acabou (as rodadas depois disso não contam lá). A mesma volta
+    do chamado (`petcall.home`). Devolve se mudou o bichinho."""
+    v = state.get("visit")
+    if not v:
+        return False
+    if state["place"] != v["place"] or not locked_for(state, v["place"]):  # saiu antes, ou o nível chegou: ele fica onde está
+        state.pop("visit")
+        return True
+    done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (v["slot"],)).fetchone()
+    fell = done is not None and done["done"] is not None and done["done"] <= now
+    if not fell and now < v["until"]:
+        return False
+    at = max(state["stay"]["at"], min(now, v["until"], done["done"] if fell else now))
+    back = v["from"] if v.get("from") in PLACES and not locked_for(state, v["from"]) else "rancho"
+    boss = petdefense.BOSSES[v["place"]]
+    _travel(con, row, state, back, at)
+    _event(con, row, "call", f"{row['name']} voltou para {_to(back)}: {petdefense.boss_the(boss)} {'caiu' if fell else 'foi embora'}, e "
+           f"{_to(v['place'])} abre no nível {PLACES[v['place']]['min']}.", at)
+    return True
+
+
 def _at(place: str) -> str:
     """"na praça", "no vulcão": o lugar com a preposição."""
     return "n" + _to(place)
@@ -3844,6 +3870,7 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     e para, e a do lugar novo começa."""
     petdefense.leave(con, row, state, now)
     state.pop("called", None)  # quem foi chamado para o chefão e sai por conta dele está onde decidiu: ninguém o puxa de volta
+    state.pop("visit", None)  # e quem visitava a fronteira no chefão de evento também
     state["place"], state["stay"] = dest, {"at": now, "finds": 0}
     petdefense.arrive(con, row["user_id"], dest, now)
     _stim(state, "novidade", .6, now)
@@ -4069,17 +4096,24 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError("Esse lugar não existe.")
         if arg == state["place"]:
             raise ValueError(f"{name} já está lá.")
-        if locked_for(state, arg):
+        visit = locked_for(state, arg) and petdefense.event_open(con, arg, now)  # o chefão de evento abre a fronteira enquanto está lá
+        if locked_for(state, arg) and not visit:
             raise ValueError(f"{place['label']} abre no nível {place['min']}: {name} está no {level_of(state['xp'])}. "
                              "O caminho, na ficha, mostra o que vem antes.")
         balk = personality(row["seed"], state)["teimoso"] * will(state)
         if balk and _rng(row, state).random() < .25 * balk:  # o teimoso, crescido, às vezes empaca
             out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
         else:
+            here = state["place"]
             _travel(con, row, state, arg, now)
             out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                        f"{name} foi para {_to(arg)}.")
-            if place.get("region") and arg not in state.setdefault("found", []):  # a primeira vez num lugar da fronteira
+            if visit:
+                boss = petdefense.boss_at(now)
+                state["visit"] = {"place": arg, "slot": boss["slot"], "until": boss["end"], "from": here}
+                out["text"] = (f"{name} foi para {_to(arg)} na visita {petdefense.boss_the(boss, before='de')}: a fronteira abre para ele até o "
+                               f"chefão cair ou ir embora, e aí ele volta para {_to(here)}.")
+            elif place.get("region") and arg not in state.setdefault("found", []):  # a primeira vez num lugar da fronteira
                 state["found"].append(arg)
                 state["xp"] += DISCOVER_XP
                 out["text"] = f"{name} chegou {_at(arg)} pela primeira vez: +{DISCOVER_XP} de experiência pela descoberta."

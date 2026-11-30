@@ -1649,11 +1649,61 @@ def test_the_frontier_opens_with_the_level_with_its_own_monsters_and_a_stronger_
     assert {m["kind"] for m in swamp} & {"sapo", "vagalume"} and max(m["hp"] for m in swamp) > max(m["hp"] for m in square)
     assert {m["kind"] for m in petdefense.roster("pantano", 10) if m.get("boss")} == {"saporei"}
     assert [b["key"] for b in petdefense.bestiary(5, "pantano") if not b.get("mod") and not b.get("boss")] == ["sapo", "vagalume"]
-    # o chefão de evento não aparece na fronteira (quem ainda não chegou lá ficaria de fora)
-    assert not any((petdefense.boss_at(T0 + n * petdefense.BOSS_EVERY + petdefense.BOSS_DELAY + 1) or {}).get("place") in petdefense.REGIONS
-                   for n in range(200))
+    # o chefão de evento também visita a fronteira (desde 02/12/2026; a visita abre o lugar a quem ainda não chegou lá)
+    assert {(petdefense.boss_at(T0 + n * petdefense.BOSS_EVERY + petdefense.BOSS_DELAY + 1) or {}).get("place") for n in range(200)} >= set(petdefense.REGIONS)
     # o passeio por conta própria não vai aonde ainda não abriu
     assert pet.locked_for({"xp": pet.xp_for(59)}, "abismo") and not pet.locked_for({"xp": pet.xp_for(60)}, "abismo")
+
+
+def test_the_event_boss_draw_goes_through_every_boss_without_repeating_the_last_ones():
+    """O sorteio do chefão de evento (o dono, 30/11/2026: "quase só aparecem os mesmos"): cada ciclo passa por todos os
+    chefões uma vez (o vale e a fronteira, nunca o Forte), e o mesmo não volta nos três trechos seguintes, nem na emenda
+    entre ciclos nem na troca com o sorteio solto de antes."""
+    pool = petdefense.event_places()
+    assert set(pool) == set(petdefense.BOSSES) and "forte" not in pool and set(petdefense.REGIONS) <= set(pool)
+    first = petdefense.DRAW_FROM
+    seq = [petdefense.event_place(s) for s in range(first - 50, first + 40 * len(pool))]
+    assert all(seq[i] not in seq[max(0, i - 3):i] for i in range(50 - 3 + 3, len(seq)))  # da troca em diante
+    for k in range(40):  # cada ciclo, todos uma vez
+        assert sorted(seq[50 + k * len(pool):50 + (k + 1) * len(pool)]) == sorted(pool)
+    # antes da troca, o sorteio de sempre (as visitas que já passaram não mudam de lugar)
+    assert all(petdefense.event_place(s) == petdefense._loose(s) and petdefense._loose(s) not in petdefense.REGIONS for s in range(first - 50, first))
+    # em milhares de trechos, a mesma fatia para cada um e nunca mais de um por dia
+    many = Counter(petdefense.event_place(s) for s in range(first, first + 1000 * len(pool)))
+    assert set(many.values()) == {1000}
+    # é uma função do tempo: o mesmo trecho dá o mesmo lugar, com o cache ou sem ele
+    probe = [petdefense.event_place(first + s) for s in (5, 500, 50_000)]
+    petdefense._cycle.cache_clear()
+    assert probe == [petdefense.event_place(first + s) for s in (5, 500, 50_000)]
+
+
+def test_the_event_boss_opens_the_frontier_while_it_is_there_and_the_pet_comes_back(settings, people, monkeypatch):
+    """Quem ainda não tem o nível vai à fronteira só na visita do chefão de evento (o evento já iguala as forças) e volta
+    sozinho para onde estava quando ele vai embora, sem a experiência da descoberta."""
+    con, user, *_ = people
+    pet_id = pet.hatch(con, user.id, None, "Novato", now=T0)
+    patch_state(con, pet_id, **WELL, xp=pet.xp_for(5), level=5, place="vulcao")
+    fixed = {"slot": 9, "place": "abismo", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["abismo"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    places = {x["key"]: x for x in pet.view(con, user.id, user, now=T0 + 60)["pet"]["places"]}
+    assert not places["abismo"]["locked"] and places["abismo"]["visit"] and places["geleira"]["locked"] and not places["geleira"]["visit"]
+    with pytest.raises(ValueError, match="abre no nível"):
+        pet.act(con, user.id, "ir", "geleira", now=T0 + 60)  # sem o chefão lá, a fronteira segue trancada
+    xp = state_of(con, pet_id)["xp"]
+    out = pet.act(con, user.id, "ir", "abismo", now=T0 + 60)
+    st = state_of(con, pet_id)
+    assert st["place"] == "abismo" and "volta para o vulcão" in out["text"] and "abismo" not in st.get("found", []) and st["xp"] == xp
+    # enquanto o chefão está lá, ele fica
+    assert pet.view(con, user.id, user, now=T0 + HOUR)["pet"]["place"] == "abismo"
+    # o chefão foi embora: ele volta para o Vulcão, e a fronteira tranca de novo
+    seen = pet.view(con, user.id, user, now=T0 + 4 * HOUR)["pet"]
+    assert seen["place"] == "vulcao" and "visit" not in state_of(con, pet_id)
+    assert "abre no nível 60" in diary(con, pet_id, "call")[0]
+    assert {x["key"]: x for x in seen["places"]}["abismo"]["locked"]
+    # quem já tem o nível vai como sempre, com a descoberta
+    patch_state(con, pet_id, xp=pet.xp_for(60), level=60)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    assert "primeira vez" in pet.act(con, user.id, "ir", "abismo", now=T0 + 5 * HOUR)["text"]
 
 
 def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, people):

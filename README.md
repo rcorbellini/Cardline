@@ -449,7 +449,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (a Gosmatriz na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
-  Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
+  Colossal na Pedreira, e os cinco da fronteira) por três horas, com a vida dividida por todo mundo. Os lugares vêm em
+  ciclos de três dias: cada chefão uma vez, e o mesmo nunca volta nos três seguintes. Enquanto ele está no lugar, as levas param (o
   nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no
   lugar, chega inteiro. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
   ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual
@@ -557,8 +558,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   nuvenzinhas, o Grifo da tempestade) e o **Abismo** (60: sombras-vivas e devoradores, o Devorador do abismo). Fechados,
   ficam na névoa, com o cadeado e o nível; o cartão diz o que tem lá e quanto falta. Cada um tem a cena, os monstrinhos e
   o chefão dele, e a defesa de lá começa mais forte e rende mais (moedas e equipamento de nível mais alto); a comida rara
-  do elemento de lá aparece mais. A primeira ida a cada um é uma descoberta (+10 de experiência). O chefão de evento não
-  aparece na fronteira.
+  do elemento de lá aparece mais. A primeira ida a cada um é uma descoberta (+10 de experiência). O chefão de evento também
+  visita a fronteira: enquanto ele está lá, o lugar abre para quem ainda não tem o nível, e o bichinho volta sozinho para
+  onde estava quando o chefão cai ou vai embora.
 - **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
   bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas

@@ -38,6 +38,7 @@ import random
 import sqlite3
 import zlib
 from collections import Counter
+from functools import lru_cache
 from datetime import datetime
 
 from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower, pettalents
@@ -1400,14 +1401,73 @@ IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque
       "cidadela": "na Cidadela", "abismo": "no Abismo"}
 
 
+# o sorteio do chefão de evento (o dono, 30/11/2026: "quase só aparecem os mesmos"; na semana de antes, o Bosque saiu 7
+# vezes em 28 e 3 seguidas). Do trecho `DRAW_FROM` em diante, cada ciclo de tantos trechos quantos são os chefões passa
+# por todos uma vez, numa ordem embaralhada, e os da fronteira entram (`pet.visit_open` abre o lugar durante a visita). Na
+# emenda, os `DRAW_GAP` primeiros de um ciclo vêm da metade que o fim do anterior não usou: o mesmo chefão nunca volta nos
+# três trechos seguintes. Cada ciclo só depende da semente dele e da do anterior: `boss_at` continua uma função do tempo,
+# barata e igual para todo mundo. Antes de `DRAW_FROM`, o sorteio solto de sempre (as visitas que já passaram não mudam)
+DRAW_FROM = 83156  # 02/12/2026, 00:00 UTC
+DRAW_GAP = 3
+
+
+def _loose(slot: int) -> str:
+    """O sorteio de antes de `DRAW_FROM`: solto, sem memória e só no vale."""
+    return random.Random(f"{slot}:chefao").choice([k for k in places() if k in BOSSES and k not in REGIONS])
+
+
+def event_places() -> tuple[str, ...]:
+    """Os lugares do chefão de evento: todos os que têm chefão (o Forte não tem), o vale e a fronteira."""
+    return tuple(k for k in places() if k in BOSSES)
+
+
+def _half(edge: int) -> frozenset:
+    """A metade dos lugares de onde sai o fim do ciclo `edge` (o começo do seguinte sai da outra metade)."""
+    pool = event_places()
+    return frozenset(random.Random(f"{edge}:emenda").sample(pool, len(pool) // 2))
+
+
+@lru_cache(maxsize=64)
+def _cycle(k: int) -> tuple[str, ...]:
+    """A ordem do ciclo `k` (contado de `DRAW_FROM`): o começo sem o fim do anterior, o meio e o fim, cada parte embaralhada."""
+    pool, rng = event_places(), random.Random(f"{k}:ciclo")
+    if k == 0:  # a emenda com o sorteio de antes: não repete os últimos dele
+        before = {_loose(DRAW_FROM - j) for j in range(1, DRAW_GAP + 1)}
+        first = [p for p in pool if p not in before]
+    else:
+        first = [p for p in pool if p not in _half(k - 1)]
+    head = rng.sample(first, DRAW_GAP)
+    tail = rng.sample([p for p in pool if p in _half(k) and p not in head], DRAW_GAP)
+    middle = [p for p in pool if p not in head and p not in tail]
+    rng.shuffle(middle)
+    return tuple(head + middle + tail)
+
+
+def event_place(slot: int) -> str:
+    """O lugar do chefão de evento no trecho `slot`."""
+    if slot < DRAW_FROM:
+        return _loose(slot)
+    k, i = divmod(slot - DRAW_FROM, len(event_places()))
+    return _cycle(k)[i]
+
+
 def boss_at(ts: float) -> dict | None:
     """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo."""
     slot = int(ts // BOSS_EVERY)
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY:
         return None
-    place = random.Random(f"{slot}:chefao").choice([k for k in places() if k in BOSSES and k not in REGIONS])  # nem o Forte nem a fronteira
+    place = event_place(slot)
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
+
+
+def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
+    """Se o chefão de evento está neste lugar agora e ainda não caiu: a visita dele abre a fronteira para quem não tem o nível."""
+    boss = boss_at(at)
+    if boss is None or boss["place"] != place:
+        return False
+    done = boss_life(con, boss)["done"]
+    return done is None or done > at
 
 
 # a Rainha das Doze (`petlair.summon_queen`; a regra do dono, 23/11/2026): três fases pela vida (`phase`, de terço em terço),

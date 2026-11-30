@@ -3269,3 +3269,31 @@ triângulo. Escada: degrau 3 (recontextualizar o tempero na arena), com o peso d
 ## A escala do chefão periódico (25/11/2026)
 
 O dono pediu que um forte consiga solar às vezes, que um fraco precise de companhia e que a dificuldade varie entre aparições. O evento usa 360 pontos distribuídos conforme o treino e nível 30 nas peças vestidas. Talentos, raridade, refino, relíquias e afins continuam a distinguir os bichinhos. Cada conta desconta sua parte do golpe, poder e combo, com a conversão `(dano / 94_498) ** 0.23` por rodada de 100 segundos. A vida inicial é 195,8. Dois modificadores do repertório do covil são sorteados pelo trecho de seis horas. O covil e a Rainha usam a força real e a regra semanal. A régua é `scripts/bichinho_evento_dificuldade.py`.
+
+## O sorteio do chefão de evento sem repetir, e a fronteira no evento (30/11/2026, pedido do dono)
+
+O dono: "tenho a impressão que quase só aparecem os mesmos". Estava certo: o sorteio era solto, sem memória, entre os sete
+do vale; na semana de antes, o Bosque saiu 7 vezes em 28 e 3 seguidas, e em 6.000 dias simulados um lugar chega a 13 numa
+semana e a 5 seguidas (37% dos trechos repetiam um dos três anteriores). Ele aprovou as duas mudanças:
+
+- **O ciclo, no lugar do sorteio solto** (`petdefense.event_place`, do trecho `DRAW_FROM` = 02/12/2026 00:00 UTC em
+  diante). Cada ciclo de 12 trechos (três dias) passa por todos os chefões uma vez, numa ordem embaralhada, e na emenda os
+  três primeiros de um ciclo saem da metade dos lugares que o fim do anterior não usou (uma metade sorteada por emenda).
+  Resultado: o mesmo chefão nunca volta nos três trechos seguintes (o intervalo mínimo é de 24 h, o máximo de 23 trechos,
+  quase seis dias), no máximo 4 por semana, e cada um com 1/12 exato. É uma função do tempo, igual para todo mundo, e
+  cada ciclo só depende da semente dele e da do anterior (21 µs por chamada, com o cache). Antes da troca, o sorteio de
+  sempre: as visitas que já passaram não mudam de lugar. É o degrau "ajustar" da escada: o mesmo `boss_at`, com outra
+  ordem.
+- **A fronteira no evento, com a visita** (degrau "ligar"). Ela ficou de fora em 16/11 porque quem não tinha o nível
+  ficaria de fora. O evento já iguala as forças (nível 30 e 360 pontos, desde 25/11), então o nível do bichinho não pesa
+  na luta: o que faltava era a entrada. Enquanto o chefão de evento está num lugar da fronteira (e não caiu), o lugar abre
+  para todo mundo (`petdefense.event_open`); quem vai sem o nível ganha a visita (`state.visit`), sem a descoberta, e volta
+  sozinho para onde estava quando o chefão cai ou vai embora (`pet.visit_home`, a mesma volta do Berrante, contada na hora
+  em que acabou: as rodadas de depois não rendem lá). O Berrante também chama o amigo sem o nível para esse chefão. O
+  peso menor para a fronteira e "bater pelo lugar vizinho" foram descartados: o primeiro deixava os novos fora de 42% dos
+  eventos, o segundo inventava uma regra de lugar nova.
+- **A medida** (`scripts/bichinho_evento_sorteio.py --banco data/cardline.db`, os 7 vivos, sozinhos, fase 1, sem afixos):
+  os pontos por rodada nos chefões da fronteira ficam na faixa do vale (mediana 1,00 a 1,12 da do vale, contra 0,93 a
+  1,14 entre os do vale), porque a casca e a vida do chefão não entram na conta dos pontos do evento: a vida (195,8) não
+  muda. Os fragmentos das relíquias da fronteira passam a sair também do evento (3 + 12 × a parte), e os do vale saem em
+  7/12 das vezes de antes; a soma por dia é a mesma.
