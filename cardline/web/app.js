@@ -10418,6 +10418,16 @@ function petBossBarHtml(p) {
     const time = petDefTime();
     const i = meter.steps.findLastIndex(step => step[0] <= time), hit = meter.steps[i];
     hp = Math.min(hp, Math.max(0, d.boss.hp - (hit?.[1] || 0)));
+    // o golpe que derruba no meio da rodada (o chamado bem abaixo da beira cai no primeiro): a vida desce pelas camadas em
+    // ~1,5 s e a barra diz "derrotado", em vez de ficar no zero preto até a rodada acabar (30/11/2026, o dono)
+    if (hit && hp <= 0) {
+      const from = Math.min(1, Math.max(0, (d.boss.hp - (meter.steps[i - 1]?.[1] || 0)) / b.hp_max));
+      const k = calmMotion() ? 0 : from * Math.max(0, 1 - (time - hit[0]) / (1.5 * d.replay_pace));
+      if (k <= 0) return `<div class="petbossbar"><b>${esc(b.label)} ${b.art === 'a' ? 'derrotada' : 'derrotado'}</b>${petBossLayerLine(petBossLayer(0))}</div>`;
+      const layer = petBossLayer(k);
+      return `<div class="petbossbar" role="meter" aria-label="Vida de ${esc(b.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(k * 100)}">
+        <b>${esc(b.label)} · ×${layer.count}</b>${petBossLayerLine(layer)}</div>`;
+    }
     if (hit && !calmMotion()) {
       trailLeft = Math.max(0, 1 - (time - hit[0]) / (.35 * d.replay_pace));
       prior = Math.max(hp, Math.min(b.hp, d.boss.hp - (meter.steps[i - 1]?.[1] || 0)));
@@ -12117,9 +12127,9 @@ function petLairHtml(p) {
     const afford = c => have(c.common) >= c.n && have(c.rare) >= c.rare_n;
     const foodName = key => key ? (L.foods[key] || key).toLowerCase() : 'rara (qualquer uma)';
     const t0 = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], c0 = t0.cost;
-    const chip = (key, n) => `<span class="petlairfood${have(key) < n ? ' short' : ''}">${petFoodImg(key || rares[0], 16)}<b class="num">${nint(have(key))}/${nint(n)}</b></span>`;
-    const tries = `<div class="petlairtries" role="img" aria-label="${esc(`O grau ${t0.roman} come ${c0.n} de ${foodName(c0.common)} e ${c0.rare_n} de ${foodName(c0.rare)}: você tem ${have(c0.common)} e ${have(c0.rare)}`)}">
-      ${chip(c0.common, c0.n)}${chip(c0.rare, c0.rare_n)}</div>`;
+    const chip = (key, n) => `<span class="petlairfood${have(key) < n ? ' short' : ''}">${petFoodImg(key || rares[0], 16)}<span><b class="num">×${nint(n)}</b><small class="num">tem ${nint(have(key))}</small></span></span>`;
+    const tries = `<div class="petlaircall" role="img" aria-label="${esc(`Chamar no grau ${t0.roman} custa ${c0.n} de ${foodName(c0.common)} e ${c0.rare_n} de ${foodName(c0.rare)}. Você tem ${have(c0.common)} e ${have(c0.rare)}.`)}">
+      <small>Chamar no grau ${t0.roman} custa</small><div class="petlairtries">${chip(c0.common, c0.n)}${chip(c0.rare, c0.rare_n)}</div></div>`;
     const tiers = here.tiers.map(t => {
       const won = here.won.includes(t.tier) && t.tier !== here.best, shut = t.tier > here.open, next = t.tier === here.open && !won;
       const fed = afford(t.cost), off = shut || !fed || busy;

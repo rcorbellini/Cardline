@@ -2355,8 +2355,8 @@ aqui fica a história de cada tela.
   tentativas e riscada as feitas até o lvl dos chefe do covil mal dá para ver o que passei e não passei". A sub-aba
   passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam). Abre com o chefão do lugar, o grau
   disponível e o prêmio. O **i** do cabeçalho explica os chamados. As mecânicas da semana ficam depois do prêmio,
-  em chips com ícone e descrição ao toque. Ao lado do retrato, a comida do grau aberto em dois chips (a comum e a rara, com o desenho
-  da comida e "tem/pede"); o que falta fica tracejado e apagado (30/11/2026: o chamado passou a custar comida, sem
+  em chips com ícone e descrição ao toque. Ao lado do retrato, a linha "Chamar no grau X custa" e a comida em dois chips (o desenho, o
+  "×8" pedido em destaque e o "tem 14" embaixo; o dono não leu "30/8" como custo); o que falta fica tracejado e apagado (30/11/2026: o chamado passou a custar comida, sem
   energia e sem limite por dia). O grau abaixo da beira mostra o fragmento (só dá fragmentos), e o próximo diz
   "comida" quando falta. O prêmio mostra a chance do ovo com o desenho do ovo da expedição, a raridade do ovo numa
   linha, e quantos chamados de hoje ainda dão fragmentos. Os dez graus têm três formas: o vencido na semana cheio com o visto, o próximo na cor do destaque
@@ -2367,7 +2367,9 @@ aqui fica a história de cada tela.
   Os números vêm do servidor (`petlair.prize` e `relic.need`), não da página. A grade e o prêmio param em ~560 px no
   computador. Derrubar o chefão libera o próximo grau de quem chamou na mesma hora. A aba aberta acompanha a queda,
   e o prêmio chega depois da contagem do dano. Na cena do covil, a barra aparece cheia na chegada e os golpes começam
-  depois da entrada, mesmo se a rodada já estiver em andamento. O rastro de dano aparece também no golpe final.
+  depois da entrada, mesmo se a rodada já estiver em andamento. O rastro de dano aparece também no golpe final. O
+  chamado bem abaixo da beira cai no primeiro golpe (a vida dele é o dano de verdade, sem a compressão do evento): a
+  barra desce pelas camadas em ~1,5 s e diz "derrotado", em vez de ficar no "×0" preto até a rodada acabar.
 - **Os objetivos e a lembrança (19/11/2026).** O dono pediu as duas telas do sistema de objetivos. O progresso do dia
   se vê sem abrir nada: o chip "◎ 2/3" por cima da cena, embaixo das moedas, que leva ao painel **Objetivos** no Cuidar
   (entre os cuidados e "O que aconteceu"). Hoje e A semana são linhas iguais (o quadrado do feito, o nome, a barra, o
