@@ -171,6 +171,13 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **O crítico do golpe não tem teto duro** (o dono, 23/11): até 50% vale um por um; acima, cada ponto custa mais bruto
   (10 até 60%, 30 até 70%, 50 até 80%, 70 até 90%, 100 depois; `petpower.CRIT_BANDS`). 300% de bruto dão 65%. O poder não
   tem crítico. A medida: `docs/bichinho-sugestoes/critico-curva.md` e `scripts/bichinho_critico.py`.
+- **Equilibrar sem teto** (o dono, 30/11/2026): "se for preciso balanceio em arena, evitar tetos; usar talentos pra balancear
+  é uma forma mais elegante, seja dando drawback em talento forte ou ajustando um talento pra melhorar desempenho contra
+  alguma build". O teto é a exceção da exceção: quando mais de uma build o alcança, o atributo vira igual para todos e a
+  escolha perde o sentido. O que está forte ganha uma contrapartida (a velocidade enche menos garra por golpe, o poder que
+  sai mais vezes bate menos, bater de longe e de costas custa), e o que está fraco ganha um talento que o ajuda contra quem
+  o vence. O alvo é a arena de muitos (a de seis: cada build com uma parte parecida dos pontos); o um contra um pode ser
+  pedra-papel-tesoura. A análise: `docs/bichinho-arena-tetos.md` e `scripts/arena_tetos.py`.
 - **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
 - **Os elementos e a raridade:**
   - a natureza (o elemento do nascimento) é fixa e nunca sai do par. Desde 24/11 (o dono, na sugestão #20: "troca tudo,
