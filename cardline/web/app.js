@@ -5085,7 +5085,7 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
 function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho; a em pé (H maior) tem a largura do celular
   PET_H = H;
   const box = cv.parentElement.clientWidth, tall = H > 108, wide = tall && matchMedia('(min-width: 960px)').matches;
-  const zoom = wide ? 3 : !tall && box >= 640 ? 3 : 2, W = wide ? 180 : tall ? Math.max(150, Math.min(200, Math.floor(box / zoom))) : Math.max(90, Math.floor(box / zoom));
+  const zoom = wide ? 3 : !tall && box >= 640 ? 3 : 2, W = wide ? 180 : tall ? Math.max(150, Math.min(240, Math.ceil(box / zoom))) : Math.max(90, Math.floor(box / zoom));  // em pé, arredonda para cima: a caixa corta no máximo 1 px, e não sobra faixa do fundo nos lados
   // A cena reserva dois pixels físicos por unidade para os bichinhos de 48 px. Os cenários e efeitos
   // continuam desenhados nas mesmas coordenadas, e cada pixel antigo ocupa um bloco inteiro.
   PET_SCENE_CANVASES.add(cv);
@@ -11024,10 +11024,15 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e o menu
     ${petXpHtml(p, d.mine)}
     ${visit}${d.mine ? petDockHtml(p) : ''}`;
 }
-function petTallOverHtml(d) {  // por cima da cena em pé (celular): a frase dele num balão e os botões redondos, soltos, embaixo
-  const p = d.pet;
-  return `<p class="petsay pettallsay${PET.say ? ' response' : ''}" role="status">${esc(PET.say || p.mood.text)}</p>${d.mine ? petDockHtml(p) : ''}`;
+function petTallOverHtml(d) {  // por cima da cena em pé (celular): a frase dele num balão escuro e discreto, que se fecha no ×, e os botões redondos, soltos, embaixo
+  const p = d.pet, say = PET.say || p.mood.text;  // fechada, a frase some até ele dizer outra
+  const bubble = say && say !== PET.sayOff ? `<p class="petsay pettallsay${PET.say ? ' response' : ''}" role="status"><span>${esc(say)}</span><button type="button" class="pettallsayx" data-pet-sayoff="${esc(say)}" aria-label="Fechar a mensagem">×</button></p>` : '';
+  return `${bubble}${d.mine ? petDockHtml(p) : ''}`;
 }
+document.addEventListener('click', ev => {  // o × do balão da cena em pé
+  const b = ev.target.closest('[data-pet-sayoff]'); if (!b) return;
+  PET.sayOff = b.dataset.petSayoff; b.closest('.pettallsay')?.remove();
+});
 function petTallUnderHtml(d) {  // o painel preso embaixo da cena em pé (celular): o nome, o nível, a experiência e as quatro barras, numa faixa larga e baixa
   const p = d.pet, L = p.level, span = L ? Math.max(1, L.to - L.from) : 1, done = L ? Math.max(0, Math.min(span, p.xp - L.from)) : 0;
   const learn = d.mine && (p.talents?.path_offer || p.talents?.offer) ? `<button type="button" class="linkbtn pettallnew" data-pettab="ficha">${p.talents.path_offer ? 'Escolha única' : 'Talento novo'}</button>` : '';

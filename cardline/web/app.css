@@ -4046,13 +4046,17 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
    bichinho. A faixa é da cena (mídia): escura nos dois temas. No computador, nada fica por cima da cena: ela fica na
    coluna da esquerda, no tamanho dela, e o lugar, a defesa e o bichinho vão para o cartão do lado (#pet-side). */
 .petcard.pettall { padding: 0; gap: 0; overflow: hidden; background: #141826; color: #fff; border-color: rgb(255 255 255 / .08); }
-.pettall .petscene { border-radius: 0; }
+.pettall .petscene { border-radius: 0; background: #141826; }  /* se a caixa passar da cena (tablet), a sobra é escura, não uma faixa verde */
 .pettall .pethud:not(.pethudlow) { grid-template-columns: auto auto minmax(0, 1fr); }
 .pettall .pethudlow { inset: 38px auto auto 8px; }
 .pettallover { display: none; }
 .pettall .pettallover { display: block; position: absolute; inset: auto 0 0; line-height: 1.2; pointer-events: none; }
-.pettallsay { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 0; display: block;
-  padding: 6px 12px; border-radius: 14px; background: rgb(255 255 255 / .92); color: #1a1c26; font: 600 12.5px/1.3 system-ui, sans-serif; box-shadow: 0 4px 12px rgb(0 0 0 / .25); }
+.pettallsay { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 0;
+  display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 11px; border-radius: 12px; text-align: left; pointer-events: auto;
+  background: rgb(12 14 24 / .62); color: rgb(255 255 255 / .92); font: 500 12px/1.3 system-ui, sans-serif; box-shadow: 0 2px 6px rgb(0 0 0 / .3);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }  /* o balão discreto: o vidro escuro dos botões redondos, para não brigar com a cena */
+.pettallsayx { flex: none; width: 28px; height: 28px; margin: -2px 0; border: 0; border-radius: 50%; background: none; color: rgb(255 255 255 / .7); font-size: 18px; line-height: 1; cursor: pointer; }
+.pettallsayx:hover { color: #fff; background: rgb(255 255 255 / .1); }
 .pettallsay:empty { display: none; }
 .pettall .pettallover .petdock { margin: 0; padding: 0 4px 6px; pointer-events: auto; }
 .pettall .pettallover .petround small { color: #fff; font-weight: 650; text-shadow: 0 1px 2px #000, 0 0 4px rgb(0 0 0 / .8); }

@@ -918,7 +918,10 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   lugar próximo ao nome do lugar... na versão web não precisa ter os overlay pra aproveitar melhor a tela"). No celular,
   tudo fica por cima da cena: em cima o lugar e a hora, a defesa logo embaixo do lugar, e as moedas e os objetivos à
   direita; embaixo, os cinco botões redondos soltos sobre a cena, sem faixa de fundo (o escolhido claro, os outros no
-  vidro escuro, o nome com sombra), e o balão da frase acima deles. Preso embaixo da cena, o painel largo e baixo do
+  vidro escuro, o nome com sombra), e o balão da frase acima deles. O balão é discreto, no mesmo vidro escuro dos
+  botões, e tem um × que o fecha até a frase mudar (o dono, 30/11/2026: "esse balão da msg em Branco tá ruim, precisa de
+  uma forma de tirar ele ou fechar"). A cena em pé enche a largura da caixa (a largura do desenho arredonda para cima,
+  até 240), e o fundo da caixa é escuro: no celular de 430 px, os 200 de antes deixavam uma faixa verde de cada lado. Preso embaixo da cena, o painel largo e baixo do
   bichinho (`petTallUnderHtml`): o nome, o nível, a barra da experiência e o talento numa linha, e as quatro barras lado a
   lado; ele é da cena (escuro nos dois temas). No computador, nada fica por cima: a cena fica sozinha na coluna da
   esquerda, no tamanho dela, e o lugar, a defesa, a hora, as moedas, o bichinho e os botões vão para o cartão do lado
