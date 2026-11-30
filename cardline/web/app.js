@@ -1100,7 +1100,7 @@ S.pet = null; S.ranch = null;
 const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did: null, timer: null, tick: 0, all: false,
               disc: undefined, name: null, busy: false, wantFight: null, menu: null, solo: store.get('petsolo', false), pick: null,
               actors: new Map(), ground: null, layout: null };
-const PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes)
+let PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes). Os lugares em pé (PET_TALL) trocam a altura em petFit
 const PET_S = 24;  // o alto, o meio e o chão dos bichinhos usam a caixa de 24 da cena
 const PET_SCENE_CANVASES = new WeakSet();
 const petSceneDensity = canvas => PET_SCENE_CANVASES.has(canvas) ? 2 : 1;
@@ -2216,7 +2216,7 @@ function petBark(c, x, y, w, h, wood) {  // o tronco: o claro à esquerda, o esc
 
 const PET_V2 = {
   rancho: { front: 'mato' }, campo: { front: 'mato' }, arena: { front: 'mato' }, forte: { front: 'rochas' },
-  praca: { platform: 'pedra', front: 'mato' }, bosque: { platform: 'musgo', front: 'mato' }, pico: { platform: 'gelo', front: 'neve' },
+  praca: { platform: 'pedra', front: 'praca4' }, bosque: { platform: 'musgo', front: 'mato' }, pico: { platform: 'gelo', front: 'neve' },
   gruta: { platform: 'cristal', front: 'rochas' }, pedreira: { platform: 'pedra', front: 'rochas' },
   vulcao: { platform: 'runa', front: 'lava' }, praia: { platform: 'deck', front: 'mar' },
 };
@@ -2236,6 +2236,7 @@ const petPlats = new Map();
 function petPlatformAt(key, W) {  // onde fica a plataforma do meio: nos lugares com caminho, dentro da curva dele
   const s = PET_SCENES[key];
   if (!s?.platform) return null;
+  if (PET_TALL[key]) return { x: Math.round(W * .5), y: 123, rx: 16, ry: 8 };  // a Praça em pé: a rosa dos ventos no meio da segunda volta
   if (!PET_ROADS[key] || PET_FORTS.has(key) || PET_SURVIVAL.has(key)) return { x: Math.round(W * .5), y: 66, rx: 18, ry: 9 };
   const id = `${key}:${W}`;
   if (petPlats.has(id)) return petPlats.get(id);
@@ -2318,6 +2319,7 @@ function petFront(key, W) {  // a moldura da frente: as beiradas mais escuras, o
   cv.width = W; cv.height = H;
   const kind = s.front || 'mato';
   if (kind === 'quintal') { petRcFront(c, W, H, rnd); PET.front = { key, W, cv }; return cv; }  // o rancho (v3)
+  if (kind === 'praca4') { if (PET_TALL[key]) petPracaFront(c, W, H, rnd); PET.front = { key, W, cv }; return cv; }  // a Praça em pé (v4)
   const rock = (x, y, r, ramp) => kind === 'mato' ? petBlob(c, x, y, r, Math.max(2, Math.round(r * .7)), ramp)
     : petRock(c, x, y + Math.round(r * .7), r * 2 + 3, Math.round(r * 1.5) + 2, Math.floor(rnd() * 9999), s.rocks || 'pedra', s.rocks === 'gelo' ? { cap: 'neve' } : {});
   const ramps = { rochas: s.stone, lava: ['#140c10', '#2a1c24', '#3e2c36', '#56404a', '#6e5660'], neve: ['#3e444c', '#8f98a3', '#c5ccd4', '#eef1f4', '#ffffff'],
@@ -4185,6 +4187,7 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
   return petPropUrls.get(id);
 }
 function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, do fundo para a frente (no rancho, os itens postos nos lugares deles)
+  if (PET_TALL[key]) return PET_PRACA_SPOTS.map(([kind, fx, y, v], i) => ({ kind, x: Math.round(fx * W), y, r: v / 3 + .05, spot: i }));  // a Praça em pé: cada peça no lugar dela
   const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W);
   const pick = list => list[Math.floor(rnd() * list.length)];
   const slots = key === 'rancho' ? PET_DECOR_SLOTS.map(([fx, y]) => [fx * W, y]) : [];
@@ -4575,6 +4578,377 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
   for (let i = 0; i < 4; i++) { c.globalAlpha = .07; petPx(c, '#0a0614', 0, H - 1 - i, W, 1 + i); petPx(c, '#0a0614', 0, 0, 1 + i * 2, H); petPx(c, '#0a0614', W - 1 - i * 2, 0, 1 + i * 2, H); }
   c.globalAlpha = 1;
 }
+// -- A Praça em pé (v4, 30/11/2026). O dono, ao ver a proposta da cena em pé: "tudo precisa ser muito mas muito mais
+//    detalhado... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e, com as referências: "precisa
+//    ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir com
+//    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
+//    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
+//    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
+const PET_TALL = { praca: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108)
+const PET_PRACA_ROAD = [[.556, .08], [.556, .22], [.244, .22], [.244, .347], [.756, .347], [.756, .473], [.244, .473], [.244, .6],
+  [.756, .6], [.756, .72], [.333, .72], [.333, .81], [.511, .81], [.511, 1.03]];  // em frações da cena: entra pelo portão de cima e sai pelo de baixo
+const PET_PRACA_WALL = { top: 30, low: 262 };  // a linha do pé do muro de cima e do de baixo
+const PET_PRACA_GRASS = ['#142e26', '#1e4a2e', '#2e6432', '#447e34', '#5e9838', '#7cb03e', '#a2c84a', '#cce070'];  // do contorno ao sol (a sombra azulada, o sol amarelado)
+const PET_PRACA_LEAF = ['#081a1e', '#10302c', '#1a4a32', '#2a6434', '#468232', '#78a634', '#bcd44e'];  // a sombra puxa para o azul-petróleo, a luz para o amarelo
+const PET_PRACA_LEAF_BACK = ['#05101a', '#0a2026', '#10322c', '#18442e', '#24582e', '#346a2e', '#4a7c32'];
+const PET_PRACA_PINK = ['#3a1230', '#66244a', '#9a3c66', '#c85e84', '#e88aa6', '#f8b8c8', '#ffe2ea'];
+const PET_PRACA_PINK_BACK = ['#2a0c24', '#4a1a38', '#702a4e', '#944466', '#b46280', '#cc8298', '#e0a4b4'];
+const PET_PRACA_BRONZE = ['#1a120c', '#3a2616', '#62401e', '#8a5e2a', '#b4843c', '#dcb05a'];
+const PET_PRACA_BANNER = ['#24103a', '#3e1a5e', '#5a2a86', '#7a40ac', '#9a62cc', '#c094e6'];
+// as peças da praça: o tipo, a posição (x em fração da largura, y é o pé) e a variação. A ordem não importa: a cena pinta pelo pé
+const PET_PRACA_SPOTS = [
+  ['p4cherry', .1, 62, 2], ['p4stall', .2, 60, 0], ['p4barrel', .36, 56, 0], ['p4tree', .95, 58, 1], ['p4lamp', .66, 54, 0],
+  ['p4bench', .53, 92, 0], ['p4bed', .38, 94, 0], ['p4bush', .02, 98, 1],
+  ['p4statue', .86, 100, 0], ['p4bush', .95, 112, 2], ['p4tree', .02, 132, 2], ['p4lamp', .14, 116, 0], ['p4bed', .88, 138, 1],
+  ['p4fountain', .55, 172, 0], ['p4tree', .99, 170, 0], ['p4bush', .9, 178, 1],
+  ['p4bench', .12, 206, 1], ['p4bed', .36, 206, 2], ['p4tree', .0, 230, 1], ['p4lamp', .66, 212, 0],
+  ['p4rock', .2, 238, 0], ['p4bench', .78, 240, 0], ['p4bush', .62, 252, 0], ['p4cherry', .97, 252, 1], ['p4rock', .9, 228, 1],
+  ['p4bush', .04, 168, 2], ['p4bush', .97, 214, 0], ['p4bush', .47, 58, 1], ['p4bush', .76, 98, 2], ['p4bush', .08, 256, 1],
+  ['p4wall', .5, 274, 0],
+];
+const petChaikin = (pts, n = 3) => {  // as quinas arredondadas, sem mexer nas pontas
+  for (let it = 0; it < n; it++) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1];
+      if (i > 0) out.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25]);
+      if (i < pts.length - 2) out.push([a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); }
+    out.push(pts.at(-1)); pts = out;
+  }
+  return pts;
+};
+function petPracaStone(x, y) {  // as lajes do caminho: cada pixel cai numa pedra (o id), e `e` é a distância até a junta
+  const gx = Math.floor(x / 6), gy = Math.floor(y / 5);
+  let d1 = 99, d2 = 99, id = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, px = (cx + .2 + petRcHash(cx, cy, 31) * .6) * 6, py = (cy + .2 + petRcHash(cx, cy, 32) * .6) * 5;
+    const d = Math.hypot((x + .5 - px) / 1.15, y + .5 - py);
+    if (d < d1) { d2 = d1; d1 = d; id = cx * 977 + cy; } else if (d < d2) d2 = d;
+  }
+  return { id, e: d2 - d1, h: petRcHash(id, 7, 33) };
+}
+function petPracaShine(c, x, y, r, a, col = '#fff2b0') {  // a luz quente no chão (o lampião aceso, a janela), em degraus secos
+  for (const [k, aa] of [[1, .12], [.66, .14], [.36, .16]]) { c.globalAlpha = a * aa / .16; petDisc(c, col, x, y, Math.round(r * k), Math.max(1, Math.round(r * k * .45))); }
+  c.globalAlpha = 1;
+}
+const petPracaPlants = new Map();
+function petPracaPlant(id, o) {  // a árvore (ou a moita) em blocos: o tronco parado e os cachos da copa, cada um numa tela, que balançam cada um no seu tempo
+  if (petPracaPlants.has(id)) return petPracaPlants.get(id);
+  const rnd = petRng(petHash(id)), W = o.w, H = o.h, fx = W >> 1, fy = H - 1, out = { W, H, trunk: null, back: [], front: [] };
+  if (o.trunk) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const S = petRcSculptor(cv.getContext('2d'), W, H);
+    const Tr = S.part(PET_RC.wood, { rough: .2, tex: (x, y, v, a, b) => v + (petRcHash(Math.round(b * 2.5), Math.floor(y / 3), 4) - .5) * .3 });
+    const G = S.part(PET_PRACA_GRASS.slice(1), { line: 'none', inner: false });
+    const th = o.trunk, top = fy - th;
+    S.tube([[fx, fy, 3.6], [fx - .5, fy - th * .5, 3], [fx + .5, top, 2.4]], Tr);
+    S.tube([[fx - 1.5, fy - 1, 2.2], [fx - 7, fy + .5, 1]], Tr); S.tube([[fx + 1.5, fy - 1, 2.2], [fx + 7, fy + .5, 1]], Tr); S.tube([[fx, fy - 1, 1.8], [fx + 2, fy + .5, 1]], Tr);
+    S.tube([[fx, top + 4, 1.8], [fx - 8, top - 5, 1]], Tr); S.tube([[fx + .5, top + 3, 1.7], [fx + 8, top - 6, 1]], Tr);
+    S.tufts(fx - 9, fx + 9, fy, G, petHash(id) % 97, 3);
+    S.render();
+    out.trunk = cv;
+  }
+  const { cx = fx, cy, rx, ry, k = 3 } = o, n = o.n || 7;
+  const blobs = [];  // os cachos: os de trás mais escuros (a sombra dentro da copa) e os da frente com a luz de cima e da esquerda
+  for (let i = 0; i < n * 6 && blobs.length < n; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * .62, x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+    if (!blobs.some(q => Math.hypot(q[0] - x, (q[1] - y) * 1.3) < rx * .42)) blobs.push([x, y]);
+  }
+  blobs.push([cx - rx * .12, cy - ry * .3]);
+  for (const [bx, by] of blobs) {
+    const back = by < cy - ry * .05 && blobs.length > 3 ? rnd() < .55 : false, r = rx * (.48 + rnd() * .16), rr = r * .82;
+    const sz = Math.ceil(r * 2 + 6), cv = document.createElement('canvas'); cv.width = cv.height = sz;
+    const S = petRcSculptor(cv.getContext('2d'), sz, sz);
+    const L = S.part(back ? o.back : o.leaf, { line: back ? 'soft' : 'sel', rough: .3 });
+    S.leaves(sz / 2, sz / 2, r, rr, L, Math.floor(rnd() * 9999), k);
+    S.render();
+    const cc = cv.getContext('2d');
+    if (o.bloom) for (let j = 0; j < r * 1.4; j++) {  // as flores da moita
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * .8, xx = Math.round(sz / 2 + Math.cos(a) * r * d), yy = Math.round(sz / 2 + Math.sin(a) * rr * d);
+      const col = o.bloom[Math.floor(rnd() * o.bloom.length)]; petPx(cc, col, xx, yy); if (rnd() < .5) petPx(cc, '#fff6d8', xx, yy - 1);
+    }
+    if (o.fruit && !back && rnd() < .5) for (let j = 0; j < 2; j++) { const xx = Math.round(sz / 2 + (rnd() - .5) * r), yy = Math.round(sz / 2 + (rnd() - .3) * rr); petPx(cc, '#a8261a', xx, yy + 1); petPx(cc, '#e0501c', xx, yy); petPx(cc, '#ffc84a', xx, yy - 1); }
+    (back ? out.back : out.front).push({ cv, x: Math.round(bx - sz / 2), y: Math.round(by - sz / 2), ph: rnd() * Math.PI * 2, sp: 8 + rnd() * 6, up: by < cy });
+  }
+  out.front.sort((a, b) => a.y - b.y); out.back.sort((a, b) => a.y - b.y);
+  petPracaPlants.set(id, out);
+  return out;
+}
+function petPracaPlantDraw(c, P, x, y, t) {  // a planta pelo pé: os cachos de trás, o tronco e os da frente, cada cacho balançando no tempo dele
+  const ox = Math.round(x - (P.W >> 1)), oy = Math.round(y - P.H + 1), calm = t == null || calmMotion();
+  const sway = b => calm ? [0, 0] : [Math.round(Math.sin(t / b.sp + b.ph) * (b.up ? 1.2 : .8)), Math.round(Math.sin(t / (b.sp * 1.7) + b.ph * 2) * .6)];
+  for (const b of P.back) { const [dx, dy] = sway(b); c.drawImage(b.cv, ox + b.x + dx, oy + b.y + dy); }
+  if (P.trunk) c.drawImage(P.trunk, ox, oy);
+  for (const b of P.front) { const [dx, dy] = sway(b); c.drawImage(b.cv, ox + b.x + dx, oy + b.y + dy); }
+}
+const petPracaTreeOf = v => petPracaPlant(`p4tree${v}`, { w: 72, h: 80, trunk: 20 + v * 3, cy: 32 - v * 2, rx: 21 + v * 3, ry: 17 + v * 2, n: 9 + v * 2, leaf: PET_PRACA_LEAF, back: PET_PRACA_LEAF_BACK, fruit: v === 2, k: 3 });
+const petPracaCherryOf = v => petPracaPlant(`p4cherry${v}`, { w: 72, h: 80, trunk: 22 + v * 2, cy: 32 - v * 2, rx: 21 + v * 3, ry: 17 + v * 2, n: 9 + v * 2, leaf: PET_PRACA_PINK, back: PET_PRACA_PINK_BACK, k: 2.6 });
+const petPracaBushOf = v => petPracaPlant(`p4bush${v}`, { w: 40, h: 30, cy: 17, rx: 14 + v, ry: 10, n: 5 + v, leaf: PET_PRACA_LEAF, back: PET_PRACA_LEAF_BACK, k: 2.4,
+  bloom: [['#f4f1e6', '#ffe27a'], ['#e8798c', '#f8b8c8', '#ffffff'], ['#b08be8', '#e8798c', '#f2c14e']][v] });
+function petPracaWallRow(c, W, y0, h, gate, banners, t) {  // o muro de pedra: os blocos desencontrados (a luz na beira de cima, a junta escura), a tampa, os pilares do portão e os estandartes
+  const st = PET_RC.stone, [gx, gw] = gate;
+  for (let y = y0; y < y0 + h; y++) for (let x = 0; x < W; x++) {
+    if (x >= gx && x < gx + gw) continue;
+    const row = Math.floor((y - y0) / 4), off = (row % 2) * 4, bx = (x + off) % 8, by = (y - y0) % 4, id = Math.floor((x + off) / 8) * 31 + row, h2 = petRcHash(id, row, 41);
+    const col = by === 3 || bx === 7 ? st[1] : by === 0 ? st[5] : bx === 0 ? st[4] : bx === 6 || by === 2 ? st[2] : h2 < .3 ? st[3] : h2 < .85 ? st[4] : st[3];
+    petPx(c, col, x, y);
+    if (y > y0 + h - 3 && petRcHash(x, y, 42) < .25) petPx(c, PET_PRACA_GRASS[3], x, y);  // o musgo no pé
+  }
+  for (let x = 0; x < W; x++) if (x < gx - 1 || x >= gx + gw + 1) { petPx(c, st[2], x, y0 - 3); petPx(c, st[5], x, y0 - 3 + (x % 9 === 0 ? 1 : 0)); petPx(c, st[4], x, y0 - 2); petPx(c, st[1], x, y0 - 1); }  // a tampa
+  c.globalAlpha = .3; petPx(c, '#140c20', 0, y0 + h, gx, 2); petPx(c, '#140c20', gx + gw, y0 + h, W - gx - gw, 2); c.globalAlpha = 1;  // a sombra no chão
+  for (const px of [gx - 7, gx + gw]) {  // os pilares do portão, mais altos, com a tampa e o lampião
+    for (let y = y0 - 8; y < y0 + h + 1; y++) for (let i = 0; i < 7; i++) {
+      const by = (y - y0 + 8) % 5, col = i === 0 ? st[5] : i === 6 ? st[1] : by === 4 ? st[2] : by === 0 ? st[5] : i < 3 ? st[4] : st[3];
+      petPx(c, col, px + i, y);
+    }
+    petPx(c, st[1], px - 1, y0 - 10, 9, 2); petPx(c, st[5], px - 1, y0 - 10, 9, 1); petPx(c, st[3], px, y0 - 9, 7, 1);
+    const lx = px + 3, ly = y0 - 15, f = t == null || calmMotion() ? 0 : (t >> 1) % 3;  // o lampião em cima do pilar
+    petPx(c, '#24232e', lx - 2, ly - 1, 5, 1); petPx(c, '#24232e', lx - 2, ly, 1, 4); petPx(c, '#24232e', lx + 2, ly, 1, 4); petPx(c, '#24232e', lx - 2, ly + 4, 5, 1);
+    petPx(c, '#ffd86a', lx - 1, ly, 3, 4); petPx(c, f === 1 ? '#fff4c0' : '#ffe9a0', lx, ly + 1, 1, 2); petPx(c, '#e0901c', lx - 1, ly + 3, 3, 1); petPx(c, '#3a3a4a', lx - 1, ly - 2, 3, 1); petPx(c, '#585a6c', lx, ly - 3, 1, 1);
+    if (petNight()) petPracaShine(c, lx, ly + 2, 9, .9);
+  }
+  for (const bx of banners) {  // o estandarte: o pano roxo com a barra de ouro e a carta do cardline, a ponta em V balançando
+    const by = y0 - 1, B = PET_PRACA_BANNER, sw = t == null || calmMotion() ? 0 : Math.round(Math.sin(t / 7 + bx) * .8);
+    petPx(c, PET_RC.gold[2], bx - 1, by - 1, 9, 1); petPx(c, PET_RC.gold[4], bx, by - 1, 7, 1);
+    for (let j = 0; j < 12; j++) { const d = j > 6 ? sw : 0;
+      for (let i = 0; i < 7; i++) { if (j >= 10 && (i === 3 || (j === 11 && (i === 2 || i === 4)))) continue; if (j === 11 && (i === 0 || i === 6)) continue;
+        petPx(c, i === 0 ? B[4] : i === 6 ? B[1] : i === 5 ? B[2] : j < 2 ? B[4] : B[3], bx + i + d, by + j); } }
+    petPx(c, PET_RC.gold[1], bx + 2, by + 3, 3, 5); petPx(c, PET_RC.gold[4], bx + 2, by + 3, 2, 4); petPx(c, PET_RC.gold[5], bx + 2, by + 3); petPx(c, B[2], bx + 3, by + 5);
+  }
+}
+function petPracaGround(c, W, s, rnd) {  // o chão da praça em pé: a grama com a luz em manchas, as sombras das copas, as lajes do caminho, as flores e o fundo da rua
+  const H = PET_H, G = PET_PRACA_GRASS;
+  const shade = new Float32Array(W * H);  // a sombra de cada copa, para baixo e para a direita
+  for (const [kind, fx, y] of PET_PRACA_SPOTS) {
+    const r = { p4tree: 27, p4cherry: 27, p4bush: 13, p4stall: 16, p4statue: 9, p4fountain: 18 }[kind]; if (!r) continue;
+    const sx = fx * W + r * .35, sy = y - (kind === 'p4tree' || kind === 'p4cherry' ? 8 : 1);
+    for (let yy = Math.floor(sy - r * .6); yy <= sy + r * .6; yy++) for (let xx = Math.floor(sx - r); xx <= sx + r; xx++) {
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      const d = Math.hypot((xx + .5 - sx) / r, (yy + .5 - sy) / (r * .55)) + (petRcNoise(xx / 3, yy / 3, 17) - .5) * .5;
+      if (d < 1) shade[yy * W + xx] = Math.max(shade[yy * W + xx], d < .7 ? 2 : 1);
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {  // a luz que passa entre as copas: manchas grandes de sol e de meia-sombra
+    const n = petRcNoise(x / 16, y / 11, 23) * .7 + petRcNoise(x / 6, y / 4, 24) * .3, sun = petRcNoise(x / 20, y / 13, 29) + (petRcNoise(x / 3, y / 2, 30) - .5) * .12;
+    let t2 = n < .36 ? 3 : n < .62 ? 4 : 5;
+    if (sun > .62) t2 += 1; if (sun > .76) t2 += 1;
+    t2 -= shade[y * W + x];
+    if (y < 70) t2 -= y < 52 ? 1 : (petRcHash(x, y, 5) < (70 - y) / 18 ? 1 : 0);  // o fundo um tom abaixo: a profundidade
+    petPx(c, G[Math.max(1, Math.min(7, t2))], x, y);
+  }
+  for (let gy = 1; gy < H; gy += 3) for (let gx = (gy % 2) * 2; gx < W; gx += 4) {  // os tufos baixos, como textura: o pé escuro e as pontas claras
+    const x = gx + Math.floor(petRcHash(gx, gy, 3) * 3), y = gy + Math.floor(petRcHash(gx, gy, 4) * 2);
+    if (petRcHash(x, y, 7) < .35) continue;
+    const n = petRcNoise(x / 16, y / 11, 23) * .7 + petRcNoise(x / 6, y / 4, 24) * .3, t2 = Math.max(2, Math.min(6, (n < .36 ? 3 : n < .62 ? 4 : 5) - shade[y * W + x]));
+    petPx(c, G[t2 - 1], x, y); petPx(c, G[t2 + 1], x + (petRcHash(x, y, 8) < .5 ? -1 : 1), y - 1);
+  }
+  const bloom = ['#f4f1e6', '#f2c14e', '#e8798c', '#b08be8', '#ffffff', '#6ab0f0'];
+  for (let i = 0; i < W * H / 1100; i++) {  // as flores miúdas, em grupos de uma cor (poucas: o resto fica nas moitas e nos canteiros)
+    const cx = Math.floor(rnd() * W), cy = 48 + Math.floor(rnd() * (H - 90)), col = bloom[Math.floor(rnd() * bloom.length)], n = 2 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n; k++) { const fx = cx + Math.round((rnd() - .5) * 7), fy = cy + Math.round((rnd() - .5) * 4); petPx(c, G[2], fx, fy + 1); petPx(c, col, fx, fy); if (k % 3 === 0) petPx(c, '#fff8d0', fx, fy - 1); }
+  }
+  for (let i = 0; i < W * H / 900; i++) {  // as pedrinhas: o claro em cima e a sombra embaixo
+    const x = Math.floor(rnd() * W), y = 50 + Math.floor(rnd() * (H - 90)); petPx(c, '#3a3a40', x, y + 1, 2, 1); petPx(c, '#a8a092', x, y, 2, 1); petPx(c, '#e2dccc', x, y, 1, 1);
+  }
+  for (const [kind, fx, y] of PET_PRACA_SPOTS) if (kind === 'p4cherry') for (let i = 0; i < 26; i++) {  // as pétalas caídas em volta da cerejeira
+    const x = Math.round(fx * W + (rnd() - .5) * 44), yy = Math.round(y + (rnd() - .4) * 18); petPx(c, rnd() < .5 ? PET_PRACA_PINK[5] : PET_PRACA_PINK[4], x, yy);
+  }
+  petRoadPaint(c, 'praca', W, rnd);  // o caminho de lajes
+  const road = petRoad(W, 'praca');
+  for (let k = 0; k < road.samples.length; k += 5) {  // o capim que invade a beira das lajes
+    const [sx, sy, , tx, ty] = road.samples[k], side = (k / 5) % 2 ? 1 : -1, gx = Math.round(sx - ty * side * (PET_HW + .3)), gy = Math.round(sy + tx * side * (PET_HW + .3));
+    if (petRcHash(gx, gy, 51) < .45) { petPx(c, G[2], gx, gy, 1, 2); petPx(c, G[4], gx + 1, gy - 1, 1, 2); petPx(c, G[6], gx + 1, gy - 1); }
+  }
+  petPracaRose(c, petPlatformAt('praca', W));  // a rosa dos ventos, onde ele defende
+  const fo = PET_PRACA_SPOTS.find(q => q[0] === 'p4fountain'), fcx = Math.round(fo[1] * W), fcy = fo[2] - 6;  // as lajes em volta da fonte
+  for (let yy = fcy - 12; yy <= fcy + 9; yy++) for (let xx = fcx - 27; xx <= fcx + 27; xx++) {
+    const d = Math.hypot((xx + .5 - fcx) / 26, (yy + .5 - fcy) / 10.5); if (d > 1 || xx < 0 || xx >= W) continue;
+    const q = petPracaStone(xx, yy * 1.4); petPx(c, q.e < .8 ? '#6e6656' : d > .9 ? '#8c8270' : ['#a89c84', '#bcb196', '#cfc5aa'][Math.floor(q.h * 2.99)], xx, yy);
+  }
+  PET_BACKDROPS.casas(c, W, s, rnd);  // a rua atrás da praça, no alto
+  for (let y = 25; y < PET_PRACA_WALL.top; y++) petPx(c, y < 27 ? '#7a7366' : G[2], 0, y, W, 1);  // a calçada da rua e a beira do gramado
+  for (let y = PET_PRACA_WALL.low; y < H; y++) for (let x = 0; x < W; x++) {  // a rua de baixo, além do muro: as pedras miúdas
+    const q = petPracaStone(x * 1.3, y * 1.5); petPx(c, q.e < .7 ? '#24222c' : ['#3e3a44', '#4a4650', '#56525a'][Math.floor(q.h * 2.99)], x, y);  // na sombra do muro
+  }
+}
+function petPracaRose(c, P) {  // a rosa dos ventos da praça: o anel de blocos com a luz de cima, o chão de lajes miúdas e a estrela de ouro de oito pontas
+  const { x: cx, y: cy, rx, ry } = P, st = PET_RC.stone, gd = PET_RC.gold;
+  c.globalAlpha = .3; petDisc(c, '#140c20', cx + 1, cy + 2, rx + 2, ry + 2); c.globalAlpha = 1;
+  for (let y = -ry - 2; y <= ry + 2; y++) for (let x = -rx - 3; x <= rx + 3; x++) {
+    const d = Math.hypot(x / (rx + 2), y / (ry + 1.5)); if (d > 1) continue;
+    const a = Math.atan2(y * rx / ry, x), ring = d > .78, blk = Math.floor((a + Math.PI) / (Math.PI * 2) * 22);
+    let col;
+    if (ring) { const edge = Math.floor((a + Math.PI) / (Math.PI * 2) * 22 * 4) % 4 === 0; col = edge ? st[1] : d > .93 ? (y > 0 ? st[1] : st[3]) : y < 0 ? st[5] : st[4]; if (!edge && petRcHash(blk, 1, 61) < .3) col = st[3]; }
+    else { const q = petPracaStone(cx + x, (cy + y) * 1.6); col = q.e < .7 ? st[2] : ['#b4a890', '#c4b9a0', '#d2c8b0'][Math.floor(q.h * 2.99)]; if (d > .72) col = st[2]; }
+    petPx(c, col, cx + x, cy + y);
+  }
+  const pts = [];  // a estrela: as quatro pontas grandes nos rumos e as quatro pequenas nas diagonais, cada uma com a metade clara e a escura
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, big = k % 2 === 0, L = big ? .7 : .42;
+    for (let s = 0; s <= 1; s += .04) for (const side of [-1, 1]) {
+      const w = (1 - s) * (big ? 2.2 : 1.6), px = Math.round(cx + Math.cos(a) * s * rx * L + Math.cos(a + Math.PI / 2) * w * side * .5), py = Math.round(cy + Math.sin(a) * s * ry * L + Math.sin(a + Math.PI / 2) * w * side * .35);
+      pts.push([px, py, (side < 0) === (Math.cos(a) + Math.sin(a) > 0) ? gd[2] : gd[4], big]);
+    } }
+  for (const [x, y, col, big] of pts.sort((a, b) => a[3] - b[3])) petPx(c, col, x, y);
+  petPx(c, gd[1], cx - 1, cy - 1, 3, 3); petPx(c, PET_RC.red[3], cx, cy); petPx(c, gd[5], cx - 1, cy - 1);
+}
+function petPracaGrassLive(c, W, t) {  // o capim alto que balança, folha por folha, em ondas que atravessam a praça
+  const key = `${W}`;
+  if (petPracaGrassLive.key !== key) {
+    const road = petRoad(W, 'praca'), list = [], rnd = petRng(4242 + W);
+    for (let i = 0; i < W * PET_H / 120; i++) {
+      const x = Math.floor(rnd() * W), y = 50 + Math.floor(rnd() * (PET_H - 92));
+      if (road.samples.some(([sx, sy]) => Math.abs(sx - x) < PET_HW + 3 && Math.abs(sy - y) < PET_HW + 3)) continue;
+      const P = petPlatformAt('praca', W); if (((x - P.x) / (P.rx + 3)) ** 2 + ((y - P.y) / (P.ry + 3)) ** 2 < 1) continue;
+      const n = petRcFbm(x * .8, y * 1.6, 23);
+      list.push([x, y, 2 + Math.floor(rnd() * 3), n < .45 ? 3 : 4, rnd() < .03 ? ['#f4f1e6', '#f2c14e', '#e8798c', '#b08be8'][Math.floor(rnd() * 4)] : null]);
+    }
+    petPracaGrassLive.key = key; petPracaGrassLive.list = list;
+  }
+  const G = PET_PRACA_GRASS, calm = t == null || calmMotion();
+  for (const [x, y, n, tone, flower] of petPracaGrassLive.list) {
+    const w = calm ? 0 : Math.sin(t / 6 - x / 14 - y / 30), lean = w > .45 ? 1 : w < -.45 ? -1 : 0;  // a onda do vento
+    for (let k = 0; k < n; k++) {
+      const bx = x + k - (n >> 1), h = 3 + ((k + x) % 2);
+      petPx(c, G[tone - 1], bx, y); petPx(c, G[tone], bx, y - 1); petPx(c, G[tone + 1], bx + (h > 3 ? 0 : lean), y - 2); if (h > 3) petPx(c, G[tone + 2], bx + lean, y - 3);
+    }
+    if (flower) { petPx(c, G[2], x + lean, y - 3); petPx(c, flower, x + lean, y - 4); petPx(c, flower, x + lean + 1, y - 4); }
+  }
+}
+function petPracaPetals(c, W, t) {  // as pétalas da cerejeira caindo no vento
+  if (t == null || calmMotion()) return;
+  for (const [kind, fx, y] of PET_PRACA_SPOTS) if (kind === 'p4cherry') for (let i = 0; i < 6; i++) {
+    const ph = (t * .5 + i * 17 + fx * 100) % 60, x = Math.round(fx * W - 14 + i * 6 + ph * .5 + Math.sin((t + i * 9) / 5) * 2), yy = Math.round(y - 44 + ph);
+    if (ph > 50) continue;
+    petPx(c, i % 2 ? PET_PRACA_PINK[5] : PET_PRACA_PINK[4], x, yy); if ((t + i) % 4 < 2) petPx(c, PET_PRACA_PINK[6], x + 1, yy);
+  }
+}
+function petPracaFront(c, W, H, rnd) {  // a moldura da frente: as moitas grandes que saem da tela nos cantos de baixo, por cima do muro
+  const S = petRcSculptor(c, W, H);
+  const L = S.part(PET_PRACA_LEAF, { line: 'soft', rough: .3 }), Lb = S.part(PET_PRACA_LEAF_BACK, { line: 'soft', rough: .3 });
+  for (const [x, y, r, back] of [[-4, H - 4, 14, 1], [6, H + 2, 12, 0], [W + 3, H - 6, 13, 1], [W - 8, H + 2, 11, 0], [-2, 196, 9, 1], [W + 2, 92, 8, 1]])
+    S.leaves(x, y, r, r * .8, back ? Lb : L, Math.floor(x * 7 + y), 2.8);
+  S.render();
+  for (const [x, y] of [[8, H - 12], [14, H - 8], [W - 12, H - 10], [W - 6, H - 15], [4, H - 6]]) { petPx(c, '#e8798c', x, y); petPx(c, '#f8b8c8', x, y - 1); petPx(c, '#ffffff', x + 2, y + 1); }
+}
+const PET_PRACA_PROPS = {  // as peças da praça (v4), pelo pé; as que mexem estão em PET_LIVE
+  p4tree(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaTreeOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
+  p4cherry(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaCherryOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
+  p4bush(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaBushOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
+  p4stall(c, x, y) {  // a barraca de frutas: o toldo listrado, o balcão de tábuas, as caixas cheias e os pés de tora
+    petRcPut(c, petRcSprite('p4stall', 44, 44, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(17, .3, 3, 2);
+      const Po = S.part(R.wood, { rough: .1 }), Pl = S.part(R.plank, { rough: .15, tex: (x, y, v) => v + ((y % 3) === 0 ? -.2 : 0) + (petRcHash(x >> 2, y, 4) - .5) * .12 });
+      const Rd = S.part(R.red, { line: 'sel' }), Cl = S.part(R.cloth, { line: 'sel' }), Cr = S.part(R.burlap, { rough: .2 });
+      const Ap = S.part(R.red), Or = S.part(R.fire), Gr = S.part(R.mint), Yw = S.part(R.gold);
+      S.tube([[7, fy, 1.3], [7, fy - 30, 1.1]], Po); S.tube([[37, fy, 1.3], [37, fy - 30, 1.1]], Po);
+      S.box(4, fy - 14, 36, 14, 4, Pl);
+      for (const [cx, P] of [[10, Ap], [17, Or], [24, Gr], [31, Yw], [36, Ap]]) for (let i = 0; i < 4; i++) S.ball(cx - 2 + (i % 2) * 3, fy - 15 - (i >> 1) * 2, 1.6, 1.4, P);
+      for (let i = 0; i < 8; i++) S.poly([[2 + i * 5, fy - 31], [7 + i * 5, fy - 31], [8 + i * 5, fy - 24], [1 + i * 5, fy - 24]], i % 2 ? Cl : Rd, (x, y) => .82 - (y - (fy - 31)) * .05);
+      for (let i = 0; i < 8; i++) S.ball(4.5 + i * 5, fy - 24, 2.6, 1.4, i % 2 ? Cl : Rd, { cut: fy - 22 });
+      S.box(36, fy - 6, 8, 6, 2, Cr); S.ball(40, fy - 7, 1.4, 1.2, Ap);
+      S.render();
+    }), x, y);
+  },
+  p4barrel(c, x, y) {  // os barris e o caixote do lado da barraca
+    petRcPut(c, petRcSprite('p4barrel', 20, 16, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(8, .28, 2);
+      const B = S.part(R.wood, { tex: (x, y, v, a, b) => v + (Math.abs(y - (fy - 4)) < 1 || Math.abs(y - (fy - 9)) < 1 ? -.25 : 0) + (petRcHash(Math.round(b * 4), 0, 3) - .5) * .12 });
+      const Fe = S.part(R.iron), Cr = S.part(R.plank, { rough: .1 });
+      S.tube([[6, fy - 1, 4.5], [6, fy - 11, 4.5]], B); S.ball(6, fy - 11, 4.5, 1.6, Cr);
+      S.box(11, fy - 7, 8, 7, 2, Cr);
+      S.render();
+      petPx(S.c, R.iron[2], 2, fy - 5, 9, 1); petPx(S.c, R.iron[2], 2, fy - 9, 9, 1);
+    }), x, y);
+  },
+  p4bench(c, x, y, s, r) {  // o banco de praça: as ripas de madeira, o encosto e os pés de ferro
+    const v = Math.floor(r * 2) % 2;
+    petRcPut(c, petRcSprite(`p4bench${v}`, 24, 16, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(10, .28, 2);
+      const Fe = S.part(R.iron), Sl = S.part(v ? R.plank : R.wood, { tex: (x, y, v2) => v2 + ((y % 2) ? -.16 : 0) });
+      for (const lx of [4, 19]) { S.tube([[lx, fy, .9], [lx, fy - 6, .9]], Fe); S.tube([[lx, fy - 6, .9], [lx, fy - 13, .9]], Fe); }
+      S.box(2, fy - 13, 20, 5, 0, Sl);
+      S.box(2, fy - 7, 20, 4, 2, Sl);
+      S.render();
+    }), x, y);
+  },
+  p4bed(c, x, y, s, r) {  // o canteiro: a borda de pedra, a terra e as flores em cachos
+    const v = Math.floor(r * 3) % 3;
+    petRcPut(c, petRcSprite(`p4bed${v}`, 28, 16, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(12, .24, 2);
+      const St = S.part(R.stone, { rough: .1, tex: (x, y, v2) => v2 + (x % 5 === 0 ? -.22 : 0) }), So = S.part(R.soil);
+      const L = S.part(PET_PRACA_LEAF, { line: 'soft', rough: .25 }), F = S.part([R.pink, R.gold, R.violet][v], { line: 'soft' }), Fw = S.part(R.cloud, { line: 'soft' });
+      S.box(1, fy - 5, 26, 5, 2, St); S.box(3, fy - 6, 22, 2, 2, So, { bevel: false });
+      S.leaves(14, fy - 8, 11, 3.6, L, 71 + v, 2.2);
+      const rnd = petRng(91 + v); for (let i = 0; i < 9; i++) S.ball(4 + rnd() * 20, fy - 8 - rnd() * 4, 1.4, 1.2, i % 4 === 3 ? Fw : F);
+      S.render();
+    }), x, y);
+  },
+  p4rock(c, x, y, s, r) {  // as pedras grandes do gramado, com o musgo em cima
+    const v = Math.floor(r * 2) % 2;
+    petRcPut(c, petRcSprite(`p4rock${v}`, 18, 12, S => {
+      const fy = S.fy; S.shadow(7, .26, 2);
+      const St = S.part(PET_RC.stone, { rough: .2 }), M = S.part(PET_RC.moss, { line: 'none' });
+      S.ball(9, fy - 4, 7 - v, 4.5, St, { wob: .12, seed: 3 + v }); if (v) S.ball(4, fy - 2, 3, 2, St, { wob: .1, seed: 9 });
+      S.ball(8, fy - 8, 3.5, 1.2, M, { wob: .2, seed: 5 });
+      S.render();
+    }), x, y);
+  },
+  p4statue(c, x, y) {  // o herói de bronze da praça, de espada erguida, no pedestal de pedra com a placa de ouro e o estandarte
+    petRcPut(c, petRcSprite('p4statue', 28, 52, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(12, .3, 3, 2);
+      const St = S.part(R.stone, { rough: .08, tex: (x, y, v) => v + (y % 6 === 0 ? -.15 : 0) }), Go = S.part(R.gold), Br = S.part(PET_PRACA_BRONZE, { tex: (x, y, v) => v + (petRcHash(x, y, 8) < .07 ? -.3 : 0) });
+      const Ir = S.part(R.iron), Vg = S.part(R.teal, { line: 'none' });
+      S.box(3, fy - 8, 22, 8, 3, St); S.box(6, fy - 20, 16, 13, 3, St); S.box(4, fy - 23, 20, 4, 2, St);
+      S.box(10, fy - 15, 8, 4, 0, Go);
+      S.tube([[12, fy - 23, 1.6], [12.5, fy - 29, 1.6]], Br); S.tube([[16, fy - 23, 1.6], [15.5, fy - 29, 1.6]], Br);
+      S.ball(14, fy - 32, 4.2, 4.6, Br); S.ball(14, fy - 39, 2.8, 2.9, Br);
+      S.tube([[11, fy - 34, 1.3], [8, fy - 40, 1.1], [8, fy - 43, 1]], Br); S.tube([[8, fy - 44, .8], [9, fy - 51, .6]], Ir);
+      S.tube([[17, fy - 34, 1.3], [19, fy - 29, 1.2]], Br);
+      S.ball(13, fy - 37, 1.4, .8, Vg); S.ball(15, fy - 30, 1.2, .8, Vg);
+      S.render();
+      const k = S.c; for (let j = 0; j < 7; j++) for (let i = 0; i < 6; i++) if (!(j === 6 && (i === 0 || i === 5)) && !(j === 6 && i > 1 && i < 4 && false)) petPx(k, i === 0 ? PET_PRACA_BANNER[4] : i === 5 ? PET_PRACA_BANNER[1] : PET_PRACA_BANNER[3], 11 + i, fy - 18 + j);
+      petPx(k, R.gold[4], 13, fy - 16, 2, 3); petPx(k, R.gold[5], 13, fy - 16);
+    }), x, y);
+  },
+  p4lamp(c, x, y, s, r, t) {  // o lampião de ferro: a base, o poste com os anéis, o braço e a lanterna acesa (de noite, a luz no chão)
+    petRcPut(c, petRcSprite('p4lamp', 12, 36, S => {
+      const fy = S.fy, R = PET_RC; S.shadow(4, .3, 2);
+      const Fe = S.part(R.iron);
+      S.box(3, fy - 3, 6, 3, 1, Fe); S.tube([[6, fy - 3, 1.2], [6, fy - 27, .9]], Fe); S.ball(6, fy - 12, 1.6, .9, Fe); S.ball(6, fy - 24, 1.4, .8, Fe);
+      S.box(2, fy - 35, 8, 2, 1, Fe);
+      S.render();
+      const k = S.c; petPx(k, R.iron[1], 3, fy - 33, 1, 6); petPx(k, R.iron[1], 8, fy - 33, 1, 6); petPx(k, R.iron[2], 3, fy - 27, 6, 1);
+    }), x, y);
+    const lx = Math.round(x), ly = Math.round(y) - 33, f = t == null || calmMotion() ? 0 : (t + Math.round(x)) % 5;
+    petPx(c, '#ffd86a', lx - 2, ly, 4, 5); petPx(c, f === 2 ? '#fff4c0' : '#ffe9a0', lx - 1, ly + 1, 2, 3); petPx(c, '#ffffff', lx - 1, ly + 1); petPx(c, '#e0901c', lx - 2, ly + 4, 4, 1);
+    if (petNight()) { petPracaShine(c, lx, ly + 3, 10, .9); petPracaShine(c, lx + 1, Math.round(y), 11, .5, '#ffe08a'); }
+  },
+  p4fountain(c, x, y, s, r, t) {  // a fonte de dois andares: a bacia larga, a água com as ondas, a coluna, a taça e os jatos que caem
+    const cx = Math.round(x), fy = Math.round(y);
+    petRcPut(c, petRcSprite('p4fountain', 52, 40, S => {
+      const fy2 = S.fy, R = PET_RC; S.shadow(22, .3, 3, 2);
+      const St = S.part(R.stone, { rough: .05, tex: (x, y, v) => v + (x % 6 === 0 && y > fy2 - 9 ? -.18 : 0) }), Wa = S.part(R.water, { line: 'none' });
+      S.ball(26, fy2 - 7, 24, 8, St, { flat: .25, base: .62 }); S.ball(26, fy2 - 9, 20, 5.5, Wa, { flat: .6, base: .45 });
+      S.tube([[26, fy2 - 9, 3], [26, fy2 - 22, 2.4]], St);
+      S.ball(26, fy2 - 24, 9, 3.2, St, { flat: .2 }); S.ball(26, fy2 - 25, 6.5, 1.8, Wa, { flat: .6, base: .55 });
+      S.tube([[26, fy2 - 25, 1.4], [26, fy2 - 31, 1]], St); S.ball(26, fy2 - 33, 2.2, 2.2, St);
+      S.render();
+    }), cx, fy);
+    const calm = t == null || calmMotion(), W2 = PET_RC.water;
+    for (let i = 0; i < 6; i++) {  // os jatos que caem da taça para a bacia, em arco, e as ondinhas
+      const sx = cx - 8 + (i < 3 ? 0 : 16) + (i % 3) * (i < 3 ? -2 : 2), drop = 10 + (i % 3) * 2;
+      for (let k = 0; k < drop; k++) if (calm || (k + (t >> 0) + i) % 4 !== 0) petPx(c, k % 3 ? W2[4] : W2[5], sx + Math.round((i < 3 ? -1 : 1) * Math.sqrt(k) * .8), fy - 30 + 6 + k);
+    }
+    for (let i = 0; i < 5; i++) { const ph = calm ? i * 2 : (t + i * 7) % 14, rx = 3 + ph; if (rx > 16) continue;
+      for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, px = Math.round(cx + Math.cos(ang) * rx), py = Math.round(fy - 9 + Math.sin(ang) * rx * .3); if ((a + i) % 3 === 0) petPx(c, W2[5], px, py); } }
+    if (!calm && t % 6 < 2) { petPx(c, '#ffffff', cx - 4, fy - 27); petPx(c, '#ffffff', cx + 5, fy - 10); }
+  },
+  p4wall(c, x, y, s, r, t) {  // o muro de baixo, com o portão por onde o caminho sai, os pilares, os lampiões e os estandartes
+    const W = PET.layout?.W || c.canvas.width, gx = Math.round(PET_PRACA_ROAD.at(-1)[0] * W) - 7;  // a tela da cena tem dois pixels por unidade: a largura vem do arranjo
+    petPracaWallRow(c, W, PET_PRACA_WALL.low, 12, [gx, 14], [gx - 20, gx + 27, 10, W - 18], t);
+  },
+};
+Object.assign(PET_PROPS, PET_PRACA_PROPS);
+for (const k of ['p4tree', 'p4cherry', 'p4bush', 'p4lamp', 'p4fountain', 'p4wall']) PET_LIVE.add(k);
 function petDirtPath(W) {  // a trilha de terra do rancho, ponto a ponto: da porta da cabana, curvando para o meio, até o poço
   const pts = [], way = [[W * .17 - 4, 44], [W * .17 - 3, 55], [W * .22, 67], [W * .33, 79], [W * .52, 82], [W * .7, 78], [W * .86, 74]];
   for (let i = 1; i < way.length; i++) {
@@ -4634,6 +5008,7 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
   if (PET.ground?.key === key && PET.ground.W === W) return PET.ground.cv;
   const s = PET_SCENES[key] || PET_SCENES.rancho, cv = document.createElement('canvas'), rnd = petRng(petHash(key) * 3 + W);
   cv.width = W; cv.height = PET_H;
+  if (PET_TALL[key]) { petPracaGround(cv.getContext('2d'), W, s, rnd); PET.ground = { key, W, cv }; return cv; }  // a Praça em pé (v4)
   const c = cv.getContext('2d'), [base, dark, light] = s.ground;
   petPx(c, base, 0, 0, W, PET_H);
   for (let i = 0; i < W * PET_H / 40; i++) {  // manchas largas, para o chão não ficar liso
@@ -4688,8 +5063,10 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
   PET.ground = { key, W, cv };
   return cv;
 }
-function petFit(cv) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho
-  const box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2, W = Math.max(90, Math.floor(box / zoom));
+function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho; a em pé (H maior) tem a largura do celular
+  PET_H = H;
+  const box = cv.parentElement.clientWidth, tall = H > 108, wide = tall && matchMedia('(min-width: 960px)').matches;
+  const zoom = wide ? 3 : !tall && box >= 640 ? 3 : 2, W = wide ? 180 : tall ? Math.max(150, Math.min(200, Math.floor(box / zoom))) : Math.max(90, Math.floor(box / zoom));
   // A cena reserva dois pixels físicos por unidade para os bichinhos de 48 px. Os cenários e efeitos
   // continuam desenhados nas mesmas coordenadas, e cada pixel antigo ocupa um bloco inteiro.
   PET_SCENE_CANVASES.add(cv);
@@ -4711,7 +5088,7 @@ function petFit(cv) {  // a cena ocupa a largura da caixa, num número inteiro d
   return { W, zoom };
 }
 const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
-const PET_FLOOR = { top: 44, bottom: PET_H - 26 };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
+const PET_FLOOR = { get top() { return PET_H > 108 ? 22 : 44; }, get bottom() { return PET_H > 108 ? PET_PRACA_WALL.low - 30 : PET_H - 26; } };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
   const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
@@ -6167,7 +6544,7 @@ const PET_FORT_LANES = [[[.5, -.05], PET_FORT_C], [[1.05, .58], PET_FORT_C], [[.
 // o traçado de cada lugar (em frações da cena) e o material dele; `curve` arredonda as curvas (Catmull-Rom). O servidor
 // só conta a distância andada (0 a 100): o formato é da página, e cada lugar tem o seu
 const PET_PATHS = {
-  praca: { pts: PET_ROAD, mat: 'calcada' },
+  praca: { pts: PET_PRACA_ROAD, round: true, mat: 'lajota' },  // em pé (v4): do portão de cima ao de baixo
   vulcao: { pts: [[-.05, .5], [.16, .5], [.3, .8], [.5, .8], [.62, .52], [.8, .52], [.9, .76], [1.05, .76]], curve: true, mat: 'basalto' },
   praia: { pts: [[-.05, .74], [.18, .58], [.38, .8], [.58, .6], [.78, .8], [1.05, .62]], curve: true, mat: 'deque' },
   bosque: { pts: [[-.05, .56], [.13, .8], [.29, .5], [.45, .8], [.61, .5], [.77, .8], [.91, .54], [1.05, .62]], curve: true, mat: 'terra' },
@@ -6185,8 +6562,9 @@ const petRoads = new Map();
 function petRoad(W, key) {  // o caminho em pixels, com o comprimento acumulado (u de 0 a 100 vira um ponto); no Forte, `lanes` são os quatro
   const fort = PET_FORTS.has(key), id = `${fort ? 'forte' : key}:${W}`;
   if (petRoads.has(id)) return petRoads.get(id);
-  const line = (list, curve) => {
+  const line = (list, curve, round) => {
     let pts = list.map(([x, y]) => [x * W, y * PET_H]);
+    if (round) pts = petChaikin(pts, 3);
     if (curve) {  // a curva passa pelos pontos, sem quina
       const out = [];
       for (let i = 0; i < pts.length - 1; i++) {
@@ -6209,7 +6587,7 @@ function petRoad(W, key) {  // o caminho em pixels, com o comprimento acumulado 
   }
   const path = PET_PATHS[key] || PET_PATHS.praca;
   const road = fort ? { W, fort, lanes: PET_FORT_LANES.map(l => line(l)), pts: [], center: [Math.round(PET_FORT_C[0] * W), Math.round(PET_FORT_C[1] * PET_H)], mat: 'calcada' }
-    : { W, fort, mat: path.mat, ...line(path.pts, path.curve) };
+    : { W, fort, mat: path.mat, ...line(path.pts, path.curve, path.round) };
   road.samples = [];  // os pontos do meio do caminho, de meio em meio pixel (para a pintura e para saber o que está perto)
   for (const ln of petLines(road)) for (let d = 0; d <= ln.len; d += .5) {
     const [x, y] = petAlong(ln, d / ln.len * 100), [x2, y2] = petAlong(ln, Math.min(100, (d + 1) / ln.len * 100)), tl = Math.hypot(x2 - x, y2 - y) || 1;
@@ -6230,6 +6608,14 @@ const petMix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice
   return `#${A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 const petH2 = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const PET_ROAD_MATS = {  // o material: a cor de cada pixel do caminho por (s: o quanto andou, l: o lado, de -1 a 1), e a beirada
+  lajota(s, l, x, y) {  // as lajes da praça (v4): pedras de forma livre, a junta escura, a beira de cima e da esquerda acesa e a de baixo na sombra
+    const q = petPracaStone(x, y);
+    if (q.e < .75) return q.e < .4 ? '#4e463e' : '#6a6052';
+    const R = ['#7e7464', '#9c907a', '#b2a68c', '#c6bba0', '#d8cfb6', '#e8e0ca'], b = 1 + Math.floor(q.h * 2.6) + (petRcHash(x, y, 34) < .08 ? -1 : 0);
+    if (petPracaStone(x, y - 1).id !== q.id || petPracaStone(x - 1, y).id !== q.id) return R[Math.min(5, b + 2)];
+    if (petPracaStone(x, y + 1).id !== q.id || petPracaStone(x + 1, y).id !== q.id) return R[Math.max(0, b - 1)];
+    return R[b];
+  },
   calcada(s, l, x, y) {  // o calçamento: as pedras em fileiras desencontradas, com a junta, o brilho em cima e a sombra embaixo
     const row = Math.floor((l + 1) * 1.6), u = s + (row % 2) * 2, cell = Math.floor(u / 4), fu = u - cell * 4, fv = (l + 1) * 1.6 - row, h = petH2(cell, row);
     if (fu < .7 || fv < .22) return '#6e6656';
@@ -6281,7 +6667,7 @@ const PET_ROAD_MATS = {  // o material: a cor de cada pixel do caminho por (s: o
     return petH2(x, y) < .08 ? '#f2dca8' : '#d8b878';
   },
 };
-const PET_ROAD_EDGE = { calcada: ['#5e5848', '#e2d8bc'], basalto: ['#0e0810', '#5a3e60'], deque: ['#2a1a0e', '#6b4a2c'], terra: ['#3e2e1a', '#4f8a3a'],
+const PET_ROAD_EDGE = { lajota: ['#3e3830', '#5e564a'], calcada: ['#5e5848', '#e2d8bc'], basalto: ['#0e0810', '#5a3e60'], deque: ['#2a1a0e', '#6b4a2c'], terra: ['#3e2e1a', '#4f8a3a'],
   neve: ['#8a98a8', '#ffffff'], cristal: ['#08060f', '#3a2e58'], cascalho: ['#5a4a30', '#c8b690'], areia: ['#9a7a48', '#f0dcb0'] };
 function petRoadPaint(c, key, W, rnd) {  // o caminho no chão, pixel a pixel: o material, a beirada (o meio-fio, a grama, o banco de neve) e a sombra de fora
   const road = petRoad(W, key), H = PET_H, mat = PET_ROAD_MATS[road.mat] || PET_ROAD_MATS.calcada, [edge, lip] = PET_ROAD_EDGE[road.mat] || PET_ROAD_EDGE.calcada;
@@ -9764,8 +10150,10 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
   const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? `Passou do nível ${nint(d.level)}!` : `Não segurou o nível ${nint(d.level)}`)
     : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(d.level)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
-  const chip = $('#pet-hud2');
-  if (chip && chip.textContent !== text) chip.textContent = text;
+  petHud2(text);
+}
+function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
+  for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) if (el.textContent !== text) el.textContent = text;
 }
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até a casa; quem passa tira vidas. O poder em área (o arcano) limpa as levas.'],
@@ -9911,8 +10299,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
   if (!cv.parentElement.clientWidth) return;  // a Arena desenha a luta em outro canvas
-  const { W } = petFit(cv), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
-  const trip = p && petTripOn(d);
+  const trip = d.pet && petTripOn(d), tallH = !trip && d.pet && !PET.pick ? PET_TALL[d.pet.scene.place] : 0;  // a Praça é em pé
+  const { W } = petFit(cv, tallH || 108), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
   if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
   const key = p ? p.scene.place : 'rancho', s = PET_SCENES[key] || PET_SCENES.rancho, grave = !p && !!d.hall[0]?.dead;
   cv.parentElement.style.background = s.ground[0];
@@ -9921,6 +10309,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const decor = key === 'rancho' ? p?.scene?.decor || [] : [], decorKey = decor.map(x => `${x.slot}:${x.key}`).join();
   if (PET.layout?.key !== key || PET.layout.W !== W || PET.layout.grave !== grave || PET.layout.decor !== decorKey) PET.layout = { key, W, grave, decor: decorKey, props: petLayout(key, W, grave, decor) };
   c.drawImage(petGround(key, W), 0, 0);
+  if (tallH) { petPracaWallRow(c, W, PET_PRACA_WALL.top, 10, [Math.round(PET_PRACA_ROAD[0][0] * W) - 7, 14], [Math.round(W * .2), Math.round(PET_PRACA_ROAD[0][0] * W) - 19, Math.round(PET_PRACA_ROAD[0][0] * W) + 13, Math.round(W * .86)], t); petPracaGrassLive(c, W, t); }  // o muro de cima, com os estandartes, e o capim que balança
   if (s.water) {  // a espuma que vai e volta na beira, com os respingos correndo
     const lap = calmMotion() ? 0 : Math.round(Math.sin(t / 14) * 1.5);
     for (let x = 0; x < W; x++) {
@@ -9976,7 +10365,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const boss = p.scene.boss && !p.scene.boss.down ? p.scene.boss : null;
     if (boss) things.push({ y: 40, draw: () => petEventBossDraw(c, W, t, boss, D) });  // o chefão de evento, grande, no fundo do lugar (na frente da fileira de trás)
     if (D) petDefenseDraw(c, W, t, things);
-    else { const chip = $('#pet-hud2'), text = petBannerText() || ''; if (chip && chip.textContent !== text) chip.textContent = text; }  // no rancho, só o nome do combo (sem a linha da defesa)
+    else petHud2(petBannerText() || '');  // no rancho, só o nome do combo (sem a linha da defesa)
     things.push(...petLootThings(c, d, key, W, t));  // os baús do lugar: o caixote da defesa e a pilha das arcas dos chefões
     for (const a of PET.actors.values()) {
       const post = posts.get(a.id);
@@ -10063,6 +10452,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     c.globalAlpha = PET_SEE_ALPHA; c.drawImage(k.canvas, 0, 0); c.globalAlpha = 1;
   });
   if (s.life && !calmMotion()) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
+  if (tallH) petPracaPetals(c, W, t);  // as pétalas da cerejeira, por cima de tudo
   const front = petFront(key, W);  // a moldura da frente (v2): translúcida quando cobre o seu (o pé na lava, na água rasa)
   if (visibleActors.some(a => petMaskCovers(front, 0, 0, a) > PET_SEE_THROUGH)) { c.globalAlpha = PET_SEE_ALPHA; c.drawImage(front, 0, 0); c.globalAlpha = 1; }
   else c.drawImage(front, 0, 0);
@@ -10605,6 +10995,26 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e o menu
     ${p.health_band?.text ? `<p class="kvnote petcommon"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}. O energético tira saúde; comida, alegria e remédio devolvem.</p>` : ''}
     ${petXpHtml(p, d.mine)}
     ${visit}${d.mine ? petDockHtml(p) : ''}`;
+}
+function petTallOverHtml(d) {  // por cima da cena em pé (celular): a frase dele num balão e os botões redondos, soltos, embaixo
+  const p = d.pet;
+  return `<p class="petsay pettallsay${PET.say ? ' response' : ''}" role="status">${esc(PET.say || p.mood.text)}</p>${d.mine ? petDockHtml(p) : ''}`;
+}
+function petTallUnderHtml(d) {  // o painel preso embaixo da cena em pé (celular): o nome, o nível, a experiência e as quatro barras, numa faixa larga e baixa
+  const p = d.pet, L = p.level, span = L ? Math.max(1, L.to - L.from) : 1, done = L ? Math.max(0, Math.min(span, p.xp - L.from)) : 0;
+  const learn = d.mine && (p.talents?.path_offer || p.talents?.offer) ? `<button type="button" class="linkbtn pettallnew" data-pettab="ficha">${p.talents.path_offer ? 'Escolha única' : 'Talento novo'}</button>` : '';
+  return `<div class="pettallbar"><div class="pettallname"><b>${esc(p.name)}</b>${L ? `<small class="num">Nível ${nint(L.n)}</small>
+      <span class="petstatbar" role="meter" aria-label="Experiência: ${nint(done)} de ${nint(span)}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${done}"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span>` : ''}${learn}
+      ${infoBtn(`${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p)]).replace(/<[^>]+>/g, '')} · ${p.rarity_label}. Cuide, treine e explore com o seu bichinho.`, 'Sobre o Bichinho')}</div>
+    <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
+    ${p.health_band?.text ? `<p class="pettallnote"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}.</p>` : ''}</div>`;
+}
+function petTallSideHtml(d) {  // o cartão do lado da cena em pé (computador): o lugar e a defesa, a hora e as moedas, o bichinho e os botões
+  const p = d.pet;
+  return `<section class="panel tradegroup petpane pettallside">${petHeadHtml(d)}
+    <div class="petsideplace"><span><b>${esc(`${p.scene.short || p.scene.label}${p.scene.weather ? ` · ${p.scene.weather.label}` : ''}`)}</b><small class="pethud2 num" role="status"></small></span>
+      <span class="petsidechips"><span class="pethudchip num" id="pet-clock"></span>${d.mine ? `<button type="button" class="pethudchip petcoins num" data-pet-shop aria-label="A feira: você tem ${plural(p.coins, 'moeda', 'moedas')}">${petIcon('moeda')}${nint(p.coins)}</button>${petGoalsChip(p)}` : ''}</span></div>
+    ${petUnderHtml(d)}</section>`;
 }
 function petFocusHeadHtml(o, g) {  // a cabeça do card, com o bichinho de outra pessoa tocado
   const x = g || o;
@@ -12979,7 +13389,7 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
 }
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
   <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div>
-    <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div></div>
+    <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div><div class="pettallover" id="pet-over"></div></div>
   <div id="pet-arenaview" hidden></div><div id="pet-under"></div></section>`;
 function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
   const p = d?.mine && d.pet;
@@ -12995,8 +13405,9 @@ function renderPet() {
   petXpWatch(d);
   if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
   if (!$('#pet-top')) {
-    box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-bar"></div><div id="pet-pane"></div></div>';
+    box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-side"></div><div id="pet-bar"></div><div id="pet-pane"></div></div>';
     watchWidth($('#pet-top'), () => { petDraw(); petArenaStill(); });  // também ao girar o celular com movimento reduzido
+    matchMedia('(min-width: 960px)').addEventListener('change', () => { if ($('#pet-top')) renderPet(); });  // a Praça em pé muda de arranjo entre o celular e o computador
   }
   const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
   if (!d?.pet || d.error) box.classList.remove('petwide', 'pet-talent-open');
@@ -13035,11 +13446,17 @@ function renderPet() {
   card.querySelector('.petscene').hidden = arena;
   $('#pet-arenaview').hidden = !arena;
   patch($('#pet-arenaview'), arena ? petArenaViewHtml(p) : '');
-  patch($('#pet-head'), focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
-  patch($('#pet-hud'), trip ? petTripHudHtml(trip) : petHudHtml(d));
+  // a Praça em pé (v4, 30/11/2026): no celular, os botões ficam por cima da cena, embaixo, e o bichinho num painel preso
+  // embaixo dela; no computador, nada fica por cima: o lugar, a defesa e o bichinho vão para o cartão do lado
+  const tall = !trip && !arena && !focus && !!PET_TALL[p.scene.place], wide = tall && matchMedia('(min-width: 960px)').matches;
+  card.classList.toggle('pettall', tall); box.classList.toggle('pettallwide', wide);
+  patch($('#pet-side'), wide ? petTallSideHtml(d) : '');
+  patch($('#pet-over'), tall && !wide ? petTallOverHtml(d) : '');
+  patch($('#pet-head'), tall ? '' : focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
+  patch($('#pet-hud'), wide ? '' : trip ? petTripHudHtml(trip) : petHudHtml(d));
   patch($('#pet-bossbar'), trip ? '' : petBossBarHtml(p));
   patch($('#pet-stalls'), trip ? '' : petStallsHtml(d));
-  patch($('#pet-under'), focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
+  patch($('#pet-under'), wide ? '' : tall ? petTallUnderHtml(d) : focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
   $('#pet-scene').setAttribute('aria-label', trip ? petTripLabel(trip) : `${p.scene.label}: ${p.mood.text}${p.scene.others.length ? ` Com ${petAnd(p.scene.others.map(o => o.name))}.` : ''}`);
   const subs = d.mine && !focus ? PET_SUBS[petTab] : null, sub = subs ? petSub[petTab] : null;  // as sub-abas do botão escolhido (Lugares, Ficha, Mais)
   box.classList.toggle('pet-talent-open', petTab === 'ficha' && sub === 'talentos');

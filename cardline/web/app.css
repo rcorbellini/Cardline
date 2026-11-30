@@ -4036,3 +4036,57 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .pethornsend { display: inline-flex; align-items: center; gap: 8px; }
 .pethornsend .pethornimg { width: 20px; height: 20px; }
 .petpane .petcalled { margin: 10px 0; }
+
+/* A Praça em pé (v4, 30/11/2026; docs/bichinho-arte.md, seção 4). No celular, a cena é um retrato com tudo por cima, como
+   um jogo: em cima, o lugar e a hora, a defesa logo embaixo do lugar, as moedas e os objetivos à direita; embaixo, os botões
+   redondos soltos sobre a cena (sem faixa de fundo, o pedido do dono) e, preso embaixo dela, o painel largo e baixo do
+   bichinho. A faixa é da cena (mídia): escura nos dois temas. No computador, nada fica por cima da cena: ela fica na
+   coluna da esquerda, no tamanho dela, e o lugar, a defesa e o bichinho vão para o cartão do lado (#pet-side). */
+.petcard.pettall { padding: 0; gap: 0; overflow: hidden; background: #141826; color: #fff; border-color: rgb(255 255 255 / .08); }
+.pettall .petscene { border-radius: 0; }
+.pettall .pethud:not(.pethudlow) { grid-template-columns: auto auto minmax(0, 1fr); }
+.pettall .pethudlow { inset: 38px auto auto 8px; }
+.pettallover { display: none; }
+.pettall .pettallover { display: block; position: absolute; inset: auto 0 0; line-height: 1.2; pointer-events: none; }
+.pettallsay { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 0; display: block;
+  padding: 6px 12px; border-radius: 14px; background: rgb(255 255 255 / .92); color: #1a1c26; font: 600 12.5px/1.3 system-ui, sans-serif; box-shadow: 0 4px 12px rgb(0 0 0 / .25); }
+.pettallsay:empty { display: none; }
+.pettall .pettallover .petdock { margin: 0; padding: 0 4px 6px; pointer-events: auto; }
+.pettall .pettallover .petround small { color: #fff; font-weight: 650; text-shadow: 0 1px 2px #000, 0 0 4px rgb(0 0 0 / .8); }
+.pettall .pettallover .petroundico { width: 42px; height: 42px; background: rgb(12 14 24 / .66); color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.pettall .pettallover .petround:hover .petroundico { background: rgb(12 14 24 / .8); }
+.pettall .pettallover .petround[aria-pressed="true"] .petroundico { background: rgb(255 255 255 / .92); color: #161a2a; }
+.pettall #pet-under { padding: 10px 12px 12px; }
+.pettallbar { display: grid; gap: 9px; }
+.pettallname { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pettallname b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pettallname small { font-size: 12px; opacity: .75; white-space: nowrap; }
+.pettallname .petstatbar { flex: 1; min-width: 32px; }
+.pettallnew { font-size: 12.5px; color: #ffe08a; white-space: nowrap; }
+.pettall .petneeds { gap: 6px 12px; }
+.pettall .petmeter small { color: rgb(255 255 255 / .78); }
+.pettall .petstatbar, .pettall .petmeter i { background: rgb(255 255 255 / .16); }
+.pettall .petstatbar > i, .pettall .petmeter i.on { background: #fff; }
+.pettall .petmeter.low i.on { background: #ff8a7a; }
+.pettall .petmeter.low small { color: #ffb0a4; }
+.pettall .infobtn { color: rgb(255 255 255 / .7); }
+.pettallnote { margin: 0; font-size: 12.5px; color: rgb(255 255 255 / .78); }
+@media (max-width: 359px) { .pettall .pettallover .petroundico { width: 38px; height: 38px; } .pettallsay { bottom: 78px; } }
+#pet-side:empty { display: none; }
+.pettallside { display: grid; gap: 12px; }
+.pettallside .pethead { padding: 0; }
+.petsideplace { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.petsideplace > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.petsideplace b { font-size: 16px; }
+.petsideplace small { color: var(--muted); font-size: 13px; }
+.petsidechips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pettallside .pethudchip { display: inline-flex; align-items: center; gap: 5px; height: 28px; line-height: 28px; padding: 0 11px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font-size: 13px; }
+.pettallside .pethudchip .petico { width: 13px; }
+@media (min-width: 960px) {
+  #home-bichinho.petwide.pettallwide { grid-template-columns: auto minmax(0, 1fr); }
+  .pettallwide #pet-top { position: sticky; top: 12px; }
+  .pettallwide .petcard.pettall { background: none; border: 0; box-shadow: none; }
+  .pettallwide .pettall .petscene { border-radius: 22px; box-shadow: 0 18px 40px rgb(0 0 0 / .35); }
+  .pettallwide .pettall #pet-under:empty, .pettallwide .pettall #pet-head:empty { display: none; }
+  .pettallwide .pettall .pethudlow { display: none; }
+}

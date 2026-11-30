@@ -1773,6 +1773,13 @@ com **Tirar de lá** como `.linkbtn`.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
+- **A Praça em pé** (30/11/2026; o dono mandou uma referência de cena de jogo de celular e aprovou o arranjo em quatro
+  rodadas de proposta). Na Praça, a cena é um retrato de 300 de altura. No celular, os botões redondos ficam soltos por
+  cima da parte de baixo da cena (sem faixa de fundo), o lugar, a hora e a defesa ficam em cima, à esquerda, e o painel do
+  bichinho fica preso embaixo da cena, largo e baixo (o nome, o nível, a experiência e as quatro barras). No computador,
+  nada fica por cima da cena: ela fica na coluna da esquerda, e o resto vai para o cartão do lado, em cima dos cuidados.
+  Os outros lugares seguem na faixa larga até virarem em pé, um de cada vez. A regra visual está na bíblia
+  (`docs/bichinho-arte.md`, seções 4 e 7).
 - **A Arena como a expedição** (23/11/2026, a sugestão #11 da caixa; refeita no mesmo dia, o dono: "A seleção de personagem
   tá ruim, deveria ser semelhante ao da expedição + um item na lista do personagem ativo, junto com um painel de status
   resumido" e "A visualização da arena [...] deveria ser semelhante à da expedição: clica no local + ver arena e aí aparece

@@ -149,6 +149,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
+| Cena em pé (a Praça) | 300 de altura, de 150 a 200 de largura (180 no computador) | o chão anda do muro de cima (22) ao de baixo | `PET_TALL`, `petFit(cv, H)` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
 | Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
@@ -652,6 +653,41 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória, o ovo selvagem e, nas Ruínas, o pó de forja: o montinho de limalha com as faíscas em cima, como o ícone `po`; desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
   - **O que não deu certo** (os rascunhos de 20/11/2026): a raiz arrancada em riscos finos virou um sol (ficou o torrão com as raízes grossas, `petTripTube`); os dois nós da árvore da toca, com a toca embaixo, viraram um rosto (ficou uma cicatriz de lado); a concha em espiral virou um porquinho rosado (ficou a vieira, o leque com as costelas); o primeiro platô, com as mesas claras e o ar por cima, virou uma fileira de dentes (as mesas ficaram lilás e mais escuras que o céu); as algas no pé da gruta em linha viraram um tracejado (ficaram em tufos); o guardião de capuz mais largo que os ombros virou uma lápide (o capuz estreitou e os ombros abriram); o tronco oco com os veios iguais virou um barril (as fendas ficaram de tamanhos diferentes).
 
+- **A Praça em pé (v4, 30/11/2026)**; a lore em `docs/bichinho-lore/lugares/praca.md`. O dono: "tudo precisa ser muito
+  mas muito mais detalhado do que tá agora... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e
+  "precisa ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir
+  com esses elementos, então eles precisam de fato ser algo separado do fundo". As referências: uma praça em pé com muros
+  e portões (gerada por IA, mandada pelo dono) e a cena de floresta "Traveling Waves" da SpriteCook (as copas em cachos
+  com a luz amarela em cima e a sombra azul-petróleo embaixo, e o sol em manchas no chão). Nada foi copiado: só a
+  composição e a luz. As regras:
+  - **A cena em pé:** os lugares de `PET_TALL` têm 300 de altura (os outros seguem com 108). A largura é a do celular,
+    de 150 a 200, ampliada 2 vezes; no computador, 180 ampliada 3 vezes. `PET_H` virou variável e `petFit(cv, H)` a troca
+    a cada quadro, então a expedição, a Arena e os outros lugares continuam com 108. O chão onde se anda vai do muro de
+    cima ao de baixo (`PET_FLOOR` lê a altura).
+  - **Cada coisa é uma peça com nome e pé** (`PET_PRACA_SPOTS`: o tipo, x em fração da largura, o pé e a variação), pintada
+    pela ordem do pé junto com os bichinhos. Quem está mais embaixo passa na frente; a peça que cobre o seu fica
+    translúcida (`PET_SEE_ALPHA`). As peças são os ganchos das interações que vierem (sentar no banco, beber na fonte,
+    olhar a barraca): o `spot` de cada uma vem no `petLayout`.
+  - **As plantas em blocos** (`petPracaPlant`): o tronco parado numa tela e cada cacho da copa noutra; os de trás saem
+    mais escuros (a sombra dentro da copa, `PET_PRACA_LEAF_BACK`) e os da frente com o contorno marcado. Cada cacho
+    balança no tempo dele (até 1 px, a fase e a velocidade sorteadas), e os de cima mais que os de baixo.
+  - **O capim alto** (`petPracaGrassLive`) é uma lista de touceiras fora do caminho, desenhadas a cada quadro, que se
+    inclinam numa onda que atravessa a praça (`sin(t/6 - x/14 - y/30)`). As pétalas da cerejeira caem por cima de tudo.
+    Com "reduzir movimento", tudo fica parado.
+  - **As rampas da praça:** a grama (`PET_PRACA_GRASS`, 8 tons), a folha da frente e a de trás, a cerejeira e a de trás,
+    o bronze e o roxo dos estandartes. A sombra puxa para o azul-petróleo e a luz para o amarelo.
+  - **O chão:** a grama em manchas largas (o sol entre as copas e a meia-sombra), a sombra de cada copa e de cada peça
+    para baixo e para a direita, os tufos baixos como textura (com vãos, sem chuvisco) e poucas flores soltas: o resto
+    das flores fica nas moitas e nos canteiros. O fundo fica um tom abaixo (a profundidade).
+  - **O caminho de lajes** (`PET_ROAD_MATS.lajota`): pedras de forma livre (Voronoi, `petPracaStone`), a junta escura, a
+    beira de cima e da esquerda acesa e a de baixo na sombra, e o capim invadindo a beira. As quinas do caminho são
+    arredondadas (`round`, Chaikin).
+  - **A profundidade:** a rua de casinhas no alto, o muro de cima com os estandartes balançando, as árvores grandes
+    cortadas pela beira da tela, a moldura de moitas nos cantos de baixo (`petPracaFront`) e a rua escura além do muro
+    de baixo, na sombra dele.
+  - **A conferência:** a cena parada e em três quadros, de dia e de noite (os lampiões acendem e jogam luz no chão), e a
+    aba no celular (390 e 320) e no computador (1200), nos dois temas.
+
 ## 5. Pixel art (a técnica)
 
 - **Grupos, não pixels soltos:** cor em cachos (*clusters*). Pixel sozinho só onde é de propósito (o brilho do olho,
@@ -866,6 +902,17 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   cima: com o degradê dourado no par, o lendário parecia ser o elemento. No gole, as dez faíscas da comida lendária,
   pelo `tier: 'lendaria'` do desenho (`PET_FX.comer` usa `fx.rare || spec.tier`), sem mexer no servidor. A raridade aqui
   é só visual: o preço e a regra não mudam.
+
+- **A tela da cena em pé** (a Praça, 30/11/2026; o dono, depois de três rodadas de proposta: "Bota o nível e vida do
+  lugar próximo ao nome do lugar... na versão web não precisa ter os overlay pra aproveitar melhor a tela"). No celular,
+  tudo fica por cima da cena: em cima o lugar e a hora, a defesa logo embaixo do lugar, e as moedas e os objetivos à
+  direita; embaixo, os cinco botões redondos soltos sobre a cena, sem faixa de fundo (o escolhido claro, os outros no
+  vidro escuro, o nome com sombra), e o balão da frase acima deles. Preso embaixo da cena, o painel largo e baixo do
+  bichinho (`petTallUnderHtml`): o nome, o nível, a barra da experiência e o talento numa linha, e as quatro barras lado a
+  lado; ele é da cena (escuro nos dois temas). No computador, nada fica por cima: a cena fica sozinha na coluna da
+  esquerda, no tamanho dela, e o lugar, a defesa, a hora, as moedas, o bichinho e os botões vão para o cartão do lado
+  (`petTallSideHtml`, `#pet-side`), em cima dos cuidados. Ao tocar outro bichinho, na expedição e na Arena, a cena volta
+  para o arranjo de sempre.
 
 ## 8. Efeitos (VFX)
 
