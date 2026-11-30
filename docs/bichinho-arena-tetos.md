@@ -378,3 +378,129 @@ a média das forças ÷ a inteligência, × 0,85 por golpe a menos dos talentos,
 O muro quase não muda (o do administrador fica em 3.068), porque na defesa quem não é arcano ganha a luta com o golpe. Não
 precisa de talento que piore a garra: a build decide (a inteligência sobre as outras forças), os talentos de cadência
 continuam valendo para quem os escolhe, e a velocidade já paga a sua contrapartida.
+
+## 12. A quarta direção: as forças como hoje, a escala pelo Poder e o equilíbrio nos talentos (30/11/2026)
+
+O dono, sobre a regra livre: "não gosto de amarrar o balanceio ao nível, já temos o poder dos itens que de certa forma é
+amarrado ao nível e ele já tem função de balanceio, avaliar pôr por ele" e "você voltou a amarrar tudo em status, não tá
+legal, e colocar tetos/% neles".
+
+**O que a regra livre errou (não repetir):**
+- A vida da arena e a garra cresciam com o "ritmo médio do nível".
+- O alcance, os passos, o crítico, a mira, a lentidão e a garra viraram razões novas entre as forças, cada uma com a sua
+  conta.
+- As contrapartidas eram regras para todos (bater de costas, errar na ponta, o poder mais fraco pela cadência), e não
+  dos talentos.
+- O crítico dele caía de 62% para 35%.
+- Ele tinha sugerido o talento ("penalizar a garra em algum talento"), e a resposta foi uma fórmula da inteligência.
+- A seção 11 conclui "não precisa de talento que piore a garra": isso está errado.
+
+**A escada:** a proposta para no degrau 2, ligar o que existe. Ela liga três coisas:
+- **O Poder dos itens** já entra na arena (`GEAR_K`) e passa a ser a escala dela.
+- **O padrão das contrapartidas** já existe na Fúria, no Arcano, no Firme, no Canalizar, na Ponta da Lança e na Guarda
+  Arcana, e se estende a mais quatro talentos.
+- **A trilha dos talentos** (`pettalents.lean`) já decide o tempero do arcano e passa a decidir o preço da garra.
+
+Duas contas mudam de forma (degrau 3), sem mudar o que medem: o acerto e a defesa. Não se cria nada.
+
+**O que os jogos do gênero ensinam:**
+- **A escala pelo poder do item, não pelo nível.** No Diablo IV, desde a temporada 6, os monstros não têm mais nível: a
+  força deles segue a dificuldade, e o dano e a armadura do item crescem em linha com o poder dele
+  ([The Nerd Stash](https://thenerdstash.com/diablo-4-season-6-equipment-item-power-farming-guide-itemization-changes-explained/),
+  [PC Gamer](https://www.pcgamer.com/diablo-4-item-power-breakpoints)).
+- **O talento forte paga uma contrapartida.** No Path of Exile, as passivas-chave trocam uma força por uma fraqueza:
+  - a Técnica Resoluta nunca erra, mas nunca dá crítico;
+  - o Point Blank bate mais forte de perto e mais fraco de longe.
+
+  ([PoE Wiki, Resolute Technique](https://www.poedb.tw/us/Resolute_Technique), [PoE Wiki, Point Blank](https://poewiki.net/wiki/Point_Blank))
+- **A defesa é contra o tamanho do golpe** (a seção 3): sem isso, a defesa absoluta vira imortalidade.
+
+**A regra (`--regras poder`, só na régua; os números padrão de `scripts/arena_tetos.py` são os recomendados):**
+
+| | Hoje | Proposta | Por quê |
+|---|---|---|---|
+| **As forças** (ritmo, alcance, passos, golpe, poder, vida, crítico) | as contas de hoje, com teto: 3 golpes/s, alcance 45, passos 24 | as mesmas contas, sem teto. O que a Ficha mostra é o que vale | nenhum número da Ficha cai. O crítico segue as faixas aprovadas |
+| **A escala** (a duração da luta) | a vida não cresce com nada além das forças | a vida da arena cresce **1/15 por ponto de Poder dos itens** (o número da Ficha) | o Poder anda com o progresso (perto de 35 no nível 30, de 135 no 75 e 929 no seu, no 278) e não muda com a build. Sem ele, a luta encurta com o nível; com ele, dura parecido do 30 ao 300 |
+| **A areia** | 100 de largura; o alcance para em 45 | o maior alcance da luta vale os 45 de hoje, e o alcance e os passos de todos se medem nessa areia | é geometria: o número de ninguém muda, e quem alcança mais continua alcançando mais |
+| **A garra do poder** | 6 na arena e 7 na defesa, menos 1 a cada 120 (ou 150) de inteligência, com piso de 4 e 2 | **8 de garra; 6 para quem é da trilha do arcano**. Os talentos e as escolhas mexem como hoje. A inteligência deixa o poder mais forte (como já deixava), não mais frequente | só o arcano chega perto de 2, em qualquer nível. O arcano completo solta um poder por golpe, e o que passaria disso vira força do poder |
+| **O acerto** | `.85 + (destreza − velocidade) ÷ 350`, entre 50% e 98% | `destreza ÷ (destreza + 0,18 × velocidade)`: com as duas iguais, 85% | é o mesmo duelo de forças, numa conta que nunca chega a 0 nem a 100% |
+| **A defesa** | `100 ÷ (100 + 0,45 × defesa)`, menos a mira da destreza (até 40%) | segura conforme o tamanho do golpe que chega, e a mira sai | medido: com a defesa de hoje sem teto, o tanque vence de 67% a 100% das arenas no nível 300 |
+| **A lentidão em volta** | `defesa ÷ 1.500 × talentos`, com teto de 50% | 5% vezes os talentos (Pele de pedra, Guarda, Titã, Montanha) | a defesa absoluta vezes os talentos passaria de 100% |
+| **Guarda, espinhos e `petpower.CAPS`** | tetos de 0,35, 0,25 e 0,6 | sem teto | os kits somam até 0,35 a 0,40 |
+| **O preso e o tonto** | 3 s e 2 s | **a exceção**: o tempo máximo fica. Repetido em até 4 s, dura a metade, e o que passa do máximo vira lentidão de 40% | sem ele, o cipó do controle dura 16 s, e todos ficam presos de 30% a 44% da luta. É a proteção contra o controle permanente pedida no começo |
+| O empilhamento dos talentos (`SOFT`) | — | fica como hoje | com os talentos inteiros, o arcano foi a 25% dos pontos. Fica para a etapa da árvore nova |
+
+**As contrapartidas nos talentos:**
+
+| Talento | Hoje | Proposta |
+|---|---|---|
+| Ímpeto | Bate 15% mais rápido | e o poder sai um golpe depois (dois no grau IV, o espelho do Foco). É a sugestão do dono |
+| Cadência (20) | Bate 25% mais rápido | e o poder sai um golpe depois |
+| Oráculo (60) | O poder sai dois golpes antes e bate 30% mais forte | O poder sai dois golpes antes (sem o reforço) |
+| Foco, Arcano, Ampulheta e Oráculo, **na arena** | adiantam o poder | cada golpe adiantado deixa o poder 15% mais fraco: o arcano solta muito mais, cada um mais fraco ("em magias é porrada não tão forte") |
+
+**A arena de verdade** (seis, um de cada build, todos contra todos, quem cai volta em 10 s; 60 ciclos; a parte dos
+pontos):
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle | Preso ou tonto |
+|---|---|---|---|---|---|---|---|
+| Hoje, nível 90 | 16% | 22% | 19% | 16% | 13% | 14% | de 10% a 39% (o tanque) |
+| Proposta, nível 90 | 15% | 19% | 21% | 16% | 12% | 16% | de 12% a 20% |
+| Hoje, nível 300 | 14% | 23% | 18% | 15% | 15% | 14% | de 12% a 63% (o tanque) |
+| Proposta, nível 300 | 19% | 21% | 17% | 16% | 14% | 13% | de 9% a 19% |
+
+A parte de cada build fica parecida com a de hoje. A diferença é que cada uma passa a ter o próprio eixo. No nível 300,
+contra as outras do mesmo tamanho:
+- **Ritmo:** o veloz faz 27 golpes/s; os outros, de 5 a 6.
+- **Alcance:** o de alcance chega a 298; os outros, de 70 a 78.
+- **Poder:** o arcano solta 85 por minuto; os outros, de 12 a 32.
+- **Vida:** o tanque tem 1,05 milhão; os outros, 247 mil. Os espinhos dele devolvem 38%.
+
+Hoje, todos têm 3 golpes/s, alcance 45 e o poder a cada 4.
+
+**Os duelos** continuam de pedra-papel-tesoura forte. A média de cada build contra as outras cinco:
+
+| | Golpe | Tanque | Arcano | Alcance | Veloz | Controle |
+|---|---|---|---|---|---|---|
+| Nível 90 | 70% | 80% | 71% | 10% | 47% | 15% |
+| Nível 300 | 60% | 100% | 20% | 61% | 57% | 0% |
+
+- **O tanque** vence todos os duelos no nível 300, como hoje, em lutas de 60 s. O duelo precisa de um talento contra o
+  tanque. Isso fica para a etapa de ajuste.
+- **O nível** ainda manda: um estágio acima vence 100% das vezes.
+
+**O seu bichinho** (nível 278, Poder 929), na arena:
+
+| | Vida | Golpe | Ritmo | Alcance | Passos | Poder a cada | Crítico |
+|---|---|---|---|---|---|---|---|
+| Hoje | 3.496 | 2.927 | 3,0 | 45 | 24 | 4 | 62% |
+| Proposta | 220.076 | 2.927 | 11,5 | 69 | 78 | 9 | 62% |
+
+**Na defesa** (só a garra pelos talentos e a contrapartida do ritmo; `scripts/bichinho_garra.py`):
+
+| Na defesa | Hoje | Proposta |
+|---|---|---|
+| O do administrador (278, golpe) | a cada 2 · 150/min · muro 3.057 | a cada 9 · 33/min · muro 3.040 |
+| Conta sintética de tanque (75) | a cada 6 · 13/min · muro 473 | a cada 8 · 10/min · muro 468 |
+| Conta sintética de arcano (75) | a cada 2 · 35/min · muro 256 | a cada 2 · 35/min · muro 256 |
+| Conta sintética de golpe (75) | a cada 7 · 19/min · muro 632 | a cada 10 · 14/min · muro 632 |
+| Tanque sintético (300) | a cada 2 · 124/min · muro 109 | a cada 8 · 31/min · muro 89 |
+
+**Os riscos:**
+- **O farm pesa mais na arena:** com o Poder 929, a sua vida na arena é 63 vezes a de hoje. Um bichinho de nível
+  parecido com menos itens fica bem mais frágil. A alternativa neutra é a vida pelo Poder médio da luta.
+- **O tanque de nível alto perde muro na defesa:** o sintético do nível 300 perde 18% (109 → 89), porque o poder dele sai
+  a cada 8, e não a cada 2. Os bichinhos de verdade medidos perdem de 0% a 1%.
+- **A reprise:** no nível 300, o veloz bate 27 vezes por segundo, e a reprise precisa juntar os golpes do mesmo passo.
+- **O duelo:** o tanque vence todos (seção acima).
+- **O que a régua deixa de fora:** ela usa os talentos de três graus e os kits sintéticos. A árvore nova fica de fora, e
+  o Poder dos sintéticos é o típico do nível.
+
+**As etapas (cada uma num commit, com testes do comportamento):**
+1. A arena sem teto: as forças, a vida pelo Poder, a areia, o acerto, a defesa e a lentidão; o preso e o tonto com a
+   exceção.
+2. A garra pelos talentos, na arena e na defesa, e as contrapartidas do Ímpeto, da Cadência, do Oráculo e dos que adiantam
+   o poder.
+3. A Ficha explica a regra (a parte visual com o `bichinho-arte`) e a reprise junta os golpes.
+4. O ajuste do duelo contra o tanque e a medida com a árvore nova.
+5. A defesa sem o limite de 5 golpes por segundo, separada, com o muro e a economia.

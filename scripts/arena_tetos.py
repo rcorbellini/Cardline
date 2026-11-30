@@ -1,5 +1,7 @@
 """Os tetos da arena: onde a progressão natural apaga a especialização, e o que cada regra proposta muda (`nova`, a
-primeira, recusada pelo dono em 30/11/2026; `absoluta`, a segunda, com o contrato de identidade dele).
+primeira, recusada pelo dono em 30/11/2026; `absoluta`, a segunda, com o contrato de identidade dele; `livre`, a terceira,
+recusada porque amarrava o equilíbrio ao nível e a razões entre as forças; `poder`, a quarta: as forças como hoje, sem
+teto, a escala pelo Poder dos itens e o equilíbrio nos talentos, `docs/bichinho-arena-tetos.md`, seção 12).
 
 A arena converte as forças absolutas (que crescem sem fim com o nível, o treino e os itens) em ritmo, alcance, passos,
 a cada quantos golpes sai o poder, mira, crítico, esquiva, lentidão em volta e defesa, com coeficientes fixos e tetos
@@ -16,6 +18,7 @@ isso e compara com a proposta (`--regra nova`, só aqui, sem mexer no jogo):
     uv run python scripts/arena_tetos.py                     # tudo
     uv run python scripts/arena_tetos.py tetos marginal      # só a ficha (rápido, sem lutas)
     uv run python scripts/arena_tetos.py duelo triangulo nivel --lutas 60
+    uv run python scripts/arena_tetos.py arena --regras hoje,poder     # a arena de seis, quem cai volta
 
 Os estágios (`STAGES`) usam a média das forças (com os itens) dos bichinhos da produção em 30/11/2026: uns 55 no nível
 30, 300 no 90, 900 no 180 e 2.000 no 300. O especialista põe 2,5 vezes a média na força dele e 0,7 nas outras (o
@@ -38,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import arena_balance as AB  # noqa: E402
 
-from cardline import petarena, petdefense, petpower  # noqa: E402
+from cardline import petarena, petdefense, petpower, pettalents  # noqa: E402
 
 STAGES = ((30, 55.0), (90, 300.0), (180, 900.0), (300, 2000.0))  # (nível, média das forças com os itens)
 S0 = 55.0  # a escala de referência da regra nova: a média das forças do nível 30 equilibrado
@@ -97,7 +100,7 @@ def _prototype() -> None:
          '                return\n'
          '            secs *= DR_K ** f["st"][ck][1]\n'
          '        top = CAPS.get(kind, CAP)\n'
-         '        if HIT_TOP and secs > top:\n'
+         '        if (HIT_TOP or OVERFLOW) and secs > top:\n'
          '            over = (secs / top) ** FX_OVER\n'
          '            if kind == "burn":\n'
          '                value *= over\n'
@@ -126,7 +129,8 @@ def _prototype() -> None:
     swap("* mitigate(g, True)\n", "* mitigate(g, True, f if REL_ARMOR else None)\n")
     # o acerto: pela razão (absoluta) ou pela curva logística da razão (livre), sem piso nem teto
     swap('min(.98, max(.5, HIT0 + (f["dex"] - g["vel"]) / HIT_D',
-         'min(HIT_HI, max(HIT_LO, (1 / (1 + math.exp(-(SIG0 + SIG_K * math.log(max(1.0, f["dex"]) / max(1.0, g["vel"])))))) if SIG_K else '
+         'min(HIT_HI, max(HIT_LO, (f["dex"] / max(1.0, f["dex"] + HIT_RATIO * g["vel"])) if HIT_RATIO else '
+         '(1 / (1 + math.exp(-(SIG0 + SIG_K * math.log(max(1.0, f["dex"]) / max(1.0, g["vel"])))))) if SIG_K else '
          'HIT0 + (HIT_LOG * math.log(max(1.0, f["dex"]) / max(1.0, g["vel"])) if HIT_LOG else (f["dex"] - g["vel"]) / HIT_D)')
     for old, new in (("min(.6, on(", "min(VULN_TOP, on("), ('min(.7, fx["slow"][1] * deep)', 'min(SLOW_TOP, fx["slow"][1] * deep)'),
                      ('max(.1, 1 - (1 - fx["crack"]', 'max(CRACK_TOP, 1 - (1 - fx["crack"]')):
@@ -161,6 +165,14 @@ def _prototype() -> None:
          '                    power(i, j)\n'
          '                else:\n'
          '                    strike(i, j)\n')
+    # a areia do tamanho da luta (a terceira direção): o maior alcance da luta cabe como o alcance mais longo de hoje
+    # (`ZOOM`); o alcance e os passos de todos se medem nessa areia, e o número de cada um não muda
+    swap("    W, H = FIELD\n    side = list(side)\n",
+         "    W, H = FIELD\n    side = list(side)\n"
+         "    if ZOOM:\n"
+         "        zoom = max(1.0, max(f['reach'] for f in fighters) / ZOOM)\n"
+         "        for f in fighters:\n"
+         "            f['reach'], f['speed'] = f['reach'] / zoom, f['speed'] / zoom\n")
     exec(compile(src, petarena.__file__, "exec"), petarena.__dict__)
     petarena.FX_OVER, petarena.TRIP = FX_OVER, TRIP
     defaults()
@@ -170,7 +182,7 @@ def defaults() -> None:
     """Os números das regras em estudo no `petarena`, todos desligados (a luta de hoje)."""
     for name, value in {"VULN_TOP": .6, "SLOW_TOP": .7, "CRACK_TOP": .1, "HIT_HI": .98, "HIT_LO": .5, "AURA_TOP": .5, "REL_ARMOR": None,
                         "GARRA_RATE": None, "GARRA_EXP": None, "HIT_LOG": None, "HIT_TOP": None, "SIG_K": None, "SIG0": 0.0, "DR_K": None,
-                        "DR_WIN": 4.0, "GUARD_DIV": False, "SLOW_DIV": False, "MULTI": False}.items():
+                        "DR_WIN": 4.0, "GUARD_DIV": False, "SLOW_DIV": False, "MULTI": False, "HIT_RATIO": None, "ZOOM": None, "OVERFLOW": False}.items():
         setattr(petarena, name, value)
 
 
@@ -296,6 +308,115 @@ def fighter_livre(row, state, items, now, place=petarena.ARENA, ctx=None) -> dic
     return out
 
 
+# a terceira direção (30/11/2026, o dono: "não gosto de amarrar o balanceio ao nível, já temos o poder dos itens [...] e
+# ele já tem função de balanceio"; "você voltou a amarrar tudo em status e colocar tetos/% neles"): as forças fazem o que
+# fazem hoje, absolutas e sem teto, e os talentos valem inteiros (o que a descrição diz, sem a potência `SOFT`); a escala
+# da arena é o Poder dos itens (o número da Ficha), e não o nível; a areia cabe o maior alcance da luta; o poder custa
+# garra pelos talentos (a inteligência deixa o poder mais forte, não mais frequente); o equilíbrio entre as builds vem das
+# contrapartidas dos talentos, como a Fúria, o Arcano, o Firme e o Canalizar já têm.
+POWER_HP = 15.0  # a vida da arena: cada ponto de Poder dá 1 ÷ POWER_HP a mais (15: +6,7% por ponto)
+ARC_DISCOUNT = 2  # quem é da trilha do arcano paga tanto a menos de garra
+FREQ_K = .85  # na arena, cada golpe que os talentos adiantam o poder (Foco, Arcano, Ampulheta, Oráculo) deixa o poder tanto
+OVER_K = 1.1  # o poder a cada golpe que ainda sobra talento: cada golpe a menos vira tanto de força do poder
+COST0 = 8  # a garra do poder sem talento nenhum (hoje, 6 na arena e 7 na defesa, menos a inteligência)
+STAGE_POWER = {30: 35.0, 60: 90.0, 90: 180.0, 180: 520.0, 300: 1000.0, 330: 1200.0}  # o Poder dos bichinhos da produção em
+# 30/11/2026 por nível (uns 135 no 75 e 930 no 278: o item passa do nível do bichinho, porque vem do muro)
+HIT_K = .18  # o acerto: a destreza de quem bate contra a velocidade de quem desvia (iguais: 85%)
+ZOOM_REACH = 45.0  # a areia: o maior alcance da luta vale o alcance mais longo de hoje
+FULL_TALENTS = 0  # 1: os talentos inteiros; 0: o empilhamento de hoje (`SOFT`), que fica
+CONTROL_CAP = 1  # a exceção: o preso e o tonto seguem com o tempo máximo de hoje, o que passa vira lentidão (`TRIP`)
+OSIRIS = .77  # o Oráculo: o quanto do reforço de hoje (1,3) fica (,77: nada; ele só adianta o poder)
+ARCANO_SWAP = 0.0  # o Arcano (escolha do 10): o poder bate tanto (no lugar do golpe 15% menor)
+IMPETO_RATE = 0.0  # o Ímpeto: o ritmo por grau (hoje 1,15)
+CONTRA_RATE = 1  # a contrapartida do ritmo (Ímpeto e Cadência): tanto de garra a mais no poder por grau
+CONTRA_REACH = 0.0  # a contrapartida do alcance (Olho de águia): o ritmo cai tanto por grau
+CONTRA_THORNS = 0.0  # a contrapartida dos espinhos: o golpe do tanque cai tanto por grau
+CONTRA_ROOT = 0.0  # a contrapartida da raiz (Raiz funda): o golpe enrosca menos vezes
+BUFF_FX = 1.0  # o reforço do controle (os talentos do elemento esticam o efeito tanto a mais)
+ORIG_MODS = {k: dict(v["mod"]) for k, v in petpower.TALENTS.items()} | {k: dict(v[1]["mod"]) for k, v in petpower.PATH_OF.items()}
+
+
+def _contra() -> None:
+    """As contrapartidas em estudo nos talentos (só na régua): o original e, por cima, o que `CONTRA_*` pede."""
+    for key, mod in ORIG_MODS.items():
+        spec = petpower.TALENTS[key] if key in petpower.TALENTS else petpower.PATH_OF[key][1]
+        spec["mod"] = dict(mod)
+    for key in ("impeto", "cadencia"):
+        spec = petpower.TALENTS.get(key) or petpower.PATH_OF[key][1]
+        if CONTRA_RATE:
+            spec["mod"]["every"] = spec["mod"].get("every", 0) + CONTRA_RATE
+    if CONTRA_REACH:
+        petpower.TALENTS["aguia"]["mod"]["rate"] = 1 - CONTRA_REACH
+    if CONTRA_THORNS:
+        petpower.TALENTS["espinhos"]["mod"]["dmg"] = 1 - CONTRA_THORNS
+    if CONTRA_ROOT:
+        petpower.TALENTS["raiz_funda"]["mod"]["basic_chance"] = .4 * (1 - CONTRA_ROOT)
+    if OSIRIS != 1.0 or "splash" in petpower.PATH_OF["oraculo"][1]["mod"]:
+        petpower.PATH_OF["oraculo"][1]["mod"]["splash"] = ORIG_MODS["oraculo"]["splash"] * OSIRIS
+    if ARCANO_SWAP:  # o Arcano: a contrapartida passa do golpe (que o arcano quase não usa) para o poder
+        petpower.PATH_OF["arcano"][1]["mod"] = {"every": -2, "splash": ARCANO_SWAP}
+    if IMPETO_RATE:
+        petpower.TALENTS["impeto"]["mod"]["rate"] = IMPETO_RATE
+    if BUFF_FX != 1.0:
+        for key, spec in petpower.TALENTS.items():
+            if spec.get("element") and "fx" in spec["mod"]:
+                spec["mod"]["fx"] = ORIG_MODS[key]["fx"] * BUFF_FX
+
+
+def _contra_off() -> None:
+    for key, mod in ORIG_MODS.items():
+        spec = petpower.TALENTS[key] if key in petpower.TALENTS else petpower.PATH_OF[key][1]
+        spec["mod"] = dict(mod)
+
+
+def cost(state: dict, every: float, mood: float = 0.0) -> tuple[float, float]:
+    """A garra do poder pelos talentos: `COST0`, menos `ARC_DISCOUNT` para quem é da trilha do arcano (a maioria dos
+    talentos no arcano, `pettalents.lean`), mais o que os talentos e as escolhas mexem. Um poder por golpe é o mais que dá:
+    o que passaria disso vira força do poder (`OVER_K` por golpe), e não se perde."""
+    base = COST0 - (ARC_DISCOUNT if pettalents.lean(state) == "arcano" else 0)
+    raw = base + every - mood
+    return max(1.0, raw), max(0.0, 1.0 - raw)
+
+
+def poder_of(k: dict, state: dict) -> float:
+    """O Poder dos itens (o número da Ficha); o bichinho de mentira, sem itens, leva o Poder típico do nível dele."""
+    if k["power"] > 1.0:
+        return 10 * math.log10(k["power"])
+    return STAGE_POWER.get(AB.pet.level_of(state["xp"]), 0.0)
+
+
+def fighter_poder(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
+    """A terceira direção: as contas de hoje sem teto, os talentos inteiros, a vida pelo Poder e a garra pelos talentos."""
+    caps = petpower.CAPS
+    petpower.CAPS = {}
+    try:
+        out = ORIG_FIGHTER(row, state, items, now, place, ctx)
+        k = ORIG_KIT(row, state, items, now, place, ctx)
+    finally:
+        petpower.CAPS = caps
+    A, m = petarena, k["m"]
+    if FULL_TALENTS:  # o talento faz o que a descrição diz (sem a potência `SOFT` do empilhamento)
+        for key, soft in (("dmg", A.SOFT), ("splash", A.SOFT_POWER), ("rate", A.SOFT), ("hp_max", A.SOFT)):
+            v = m["hp" if key == "hp_max" else key]
+            out[key] *= v / v ** soft if v else 1.0
+        out["reach"] *= m["reach"] / m["reach"] ** A.REACH_SOFT
+    P = poder_of(k, state)
+    if k["power"] <= 1.0:  # o golpe e o poder do item, como na arena de hoje (`GEAR_K` por potência de dez)
+        out["dmg"] *= 1 + A.GEAR_K * P / 10
+        out["splash"] *= 1 + A.GEAR_K * P / 10
+    out["poder"] = P
+    out["hp_max"] = round(out["hp_max"] * (1 + P / POWER_HP))
+    out["every"], over = cost(state, m["every"])
+    out["splash"] *= OVER_K ** over * FREQ_K ** max(0, -m["every"])  # a contrapartida de adiantar o poder: bate menos
+    out["speed"] = A.SPEED0 + out["stats"]["velocidade"] / A.SPEED_V
+    out["aim"] = 0.0  # a mira vira a defesa contra o tamanho do golpe (`REL_ARMOR`)
+    out["slow"] = A.AURA0 * m["slow"]  # a lentidão em volta vem dos talentos (a defesa absoluta passaria de 100%)
+    out["guard"], out["thorns"] = m["guard"], m["thorns"]
+    for key in ("echo", "lifesteal", "chill", "disrupt"):
+        out[key] = m[key]
+    return out
+
+
 def fighter_def(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
     """A regra sem tetos (o dono, 30/11/2026: "tira os tetos tudo, deixa igual na defesa do mapa"): o ritmo, o alcance, o
     crítico, a cadência do poder e a lentidão saem das contas de `petdefense.fighter`, sem teto; os talentos multiplicam
@@ -377,6 +498,7 @@ def use(rule: str) -> None:
     absolute = rule.startswith("absoluta")
     petarena.REL_ARMOR, petarena.GARRA_RATE, petarena.HIT_LOG = (REL_ARMOR, GARRA_RATE, HIT_LOG) if absolute else (None, None, None)
     livre = rule.startswith("livre")
+    poder = rule.startswith("poder")
     nocap = rule.startswith("defesa")
     petarena.CAPS, petarena.CAP = ({}, 1e9) if nocap else (dict(ORIG_CAPS["CAPS"]), ORIG_CAPS["CAP"])
     petarena.STUN_GUARD, petarena.FX_DEEP = (0.0, 0.0) if nocap else (ORIG_CAPS["STUN_GUARD"], ORIG_CAPS["FX_DEEP"])
@@ -409,6 +531,16 @@ def use(rule: str) -> None:
         petarena.REL_ARMOR, petarena.GARRA_EXP, petarena.SIG0, petarena.SIG_K = L["armor"], L["garra"], *L["sig"]
         petarena.DR_K, petarena.DR_WIN = L["dr"]
         petarena.GUARD_DIV = petarena.SLOW_DIV = petarena.MULTI = True
+    if poder:
+        petarena.fighter = fighter_poder
+        petarena.CAPS, petarena.CAP, petarena.STUN_GUARD = {}, 1e9, 0.0
+        petarena.GUARD_MAX = petarena.THORNS_MAX = petarena.AIM_MAX = 9.0
+        petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN, petarena.SPEED_MAX = 1e9, 1e9, 1, 1e9
+        petarena.VULN_TOP, petarena.SLOW_TOP, petarena.CRACK_TOP, petarena.HIT_HI, petarena.HIT_LO, petarena.AURA_TOP = 9.0, .95, 0.0, 1.0, 0.0, .95
+        petarena.REL_ARMOR, petarena.DR_K, petarena.DR_WIN = LIVRE["armor"], *LIVRE["dr"]
+        petarena.MULTI = True
+        if CONTROL_CAP:  # a exceção da exceção: ficar parado não é jogo (o pedido do começo: nada de controle permanente)
+            petarena.CAPS, petarena.CAP, petarena.HIT_TOP, petarena.OVERFLOW = dict(ORIG_CAPS["CAPS"]), 1e9, None, True
     # os números a testar, por último (`nova+a=SPEED_V:18;HIT_TOP:.35`); o que existe no `petarena` muda lá, o resto aqui
     for pair in filter(None, tweak.split(";")):
         key, value = pair.split(":")
@@ -416,6 +548,8 @@ def use(rule: str) -> None:
             if hasattr(where, key):
                 ORIG_NUM.setdefault((where.__name__, key), getattr(where, key))
                 setattr(where, key, type(getattr(where, key) or 0.0)(float(value)))
+    petarena.HIT_RATIO, petarena.ZOOM = (HIT_K, ZOOM_REACH) if poder else (None, None)
+    _contra() if poder else _contra_off()
 
 
 def build(name: str, level: int, sigma: float, seed: int = 1, stat: str | None = "kit", talents=None, paths=None, element=None):
@@ -434,7 +568,7 @@ def sheet(rule: str, args: tuple) -> dict:
     """A ficha da arena de um bichinho (sem lutar), na regra pedida, com o bruto do ritmo, do alcance e do poder."""
     use(rule)
     f = petarena.fighter(*args, AB.NOW)
-    s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa", "livre")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
+    s = f["stats"] if rule.startswith(("hoje", "absoluta", "defesa", "livre", "poder")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
     raw_speed = petarena.SPEED0 + s["velocidade"] / petarena.SPEED_V
     return {"rate": min(petarena.RATE_MAX, f["rate"]), "rate_raw": f["rate"], "reach": min(petarena.REACH_MAX, f["reach"]), "reach_raw": f["reach"],
             "speed": f["speed"], "speed_raw": raw_speed, "every": max(petarena.EVERY_MIN, f["every"]), "every_raw": f["every"],
@@ -501,6 +635,34 @@ def battery(pool, rule: str, a: dict, b: dict, n: int) -> dict:
         me.append(r["who"][mine])
     return {"win": wins / n, "time": statistics.median(r["time"] for r in res),
             **{key: statistics.mean(x[key] for x in me) for key in me[0]}}
+
+
+ROYALE = ("golpe", "tanque", "arcano", "alcance", "veloz", "controle")
+
+
+def royale(job) -> dict:
+    """Um ciclo da arena contínua: seis, um de cada build, cada um de um elemento (o controle é da folha), todos contra
+    todos; quem cai volta em 10 s. Devolve os pontos de cada build, quem ficou de campeão, o tempo, os poderes por minuto,
+    os golpes por segundo e o tempo preso ou tonto de cada um."""
+    rule, level, sigma, k = job
+    use(rule)
+    els = ("mare", "brasa", "folha", "raio", "sombra", "rocha")
+    order = ROYALE[k % 6:] + ROYALE[:k % 6]
+    fs = [petarena.fighter(*build(n, level, sigma, seed=5000 + k * 10 + i, element="folha" if n == "controle" else els[(i + k) % 6]), AB.NOW)
+          for i, n in enumerate(order)]
+    side = list(range(6))
+    win, rp = petarena.brawl(fs, side, AB.NOW, k, petarena.TIME, last=True, hunt=False, respawn=10.0)
+    pts = petarena.score(rp, side, win[0] if win else None)
+    out = {}
+    for i, n in enumerate(order):
+        held, end = 0.0, 0.0  # o tempo preso ou tonto, sem contar duas vezes o que se sobrepõe
+        for a_, b_ in sorted((m[0], min(m[1], rp["time"])) for m in rp["fx"] if m[3] == i and m[2] in ("root", "stun")):
+            held += max(0.0, b_ - max(a_, end))
+            end = max(end, b_)
+        out[n] = {"pts": pts[i].get("pontos", sum(pts[i].values())), "champ": i in win, "pod": sum(p[1] == i for p in rp["powers"]) / rp["time"] * 60,
+                  "hits": sum(s[1] == i for s in rp["shots"] if s[4] in (0, 1, 3, 8)) / rp["time"], "held": held / rp["time"],
+                  "downs": sum(d[1] == i for d in rp["downs"])}
+    return {"who": out, "time": rp["time"]}
 
 
 def main() -> None:
@@ -605,6 +767,20 @@ def main() -> None:
                             wins.append(r["win"])
                             times.append(r["time"])
                         print(f"   {x:9}" + "".join(cells) + f"   {statistics.mean(wins):4.0%} · {statistics.median(times):4.1f}s")
+        if want("arena"):
+            print("== a arena de verdade: seis, um de cada build, todos contra todos, quem cai volta em 10 s (60 ciclos de 60 s)")
+            print("   a parte dos pontos de cada build · campeão · poderes por minuto · golpes por segundo · preso ou tonto")
+            for level, sigma in (STAGES[1], STAGES[3]):
+                for rule in rules:
+                    res = list(pool.map(royale, [(rule, level, sigma, k) for k in range(max(n, 60))]))
+                    mean = lambda name, key: statistics.mean(r["who"][name][key] for r in res)  # noqa: E731
+                    tot = sum(mean(x, "pts") for x in ROYALE) or 1
+                    print(f"   {rule.split('=')[0]:10} nível {level:3} · pontos " + " ".join(f"{x[:5]} {mean(x, 'pts') / tot:3.0%}" for x in ROYALE)
+                          + " · campeão " + " ".join(f"{x[:3]} {mean(x, 'champ'):3.0%}" for x in ROYALE))
+                    print(f"   {'':10} {'':9} · pod/min " + " ".join(f"{x[:5]} {mean(x, 'pod'):4.0f}" for x in ROYALE)
+                          + " · golpes/s " + " ".join(f"{x[:3]} {mean(x, 'hits'):4.1f}" for x in ROYALE)
+                          + " · preso " + " ".join(f"{x[:3]} {mean(x, 'held'):3.0%}" for x in ROYALE)
+                          + " · quedas " + " ".join(f"{x[:3]} {mean(x, 'downs'):3.1f}" for x in ROYALE))
         if want("nivel"):
             print("== o nível ainda manda (sem liga nivelada): o mesmo jeito, um estágio acima contra um abaixo")
             for name in ("golpe", "tanque", "arcano", "geral"):

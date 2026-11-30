@@ -174,10 +174,14 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **Equilibrar sem teto** (o dono, 30/11/2026): "se for preciso balanceio em arena, evitar tetos; usar talentos pra balancear
   é uma forma mais elegante, seja dando drawback em talento forte ou ajustando um talento pra melhorar desempenho contra
   alguma build". O teto é a exceção da exceção: quando mais de uma build o alcança, o atributo vira igual para todos e a
-  escolha perde o sentido. O que está forte ganha uma contrapartida (a velocidade enche menos garra por golpe, o poder que
-  sai mais vezes bate menos, bater de longe e de costas custa), e o que está fraco ganha um talento que o ajuda contra quem
-  o vence. O alvo é a arena de muitos (a de seis: cada build com uma parte parecida dos pontos); o um contra um pode ser
-  pedra-papel-tesoura. A análise: `docs/bichinho-arena-tetos.md` e `scripts/arena_tetos.py`.
+  escolha perde o sentido. A contrapartida mora **no talento**, como a Fúria, o Arcano, o Firme e o Canalizar já fazem (o
+  Ímpeto bate mais rápido e atrasa o poder), e não numa regra para todos; o que está fraco ganha um talento que o ajuda
+  contra quem o vence. O alvo é a arena de muitos (a de seis: cada build com uma parte parecida dos pontos); o um contra
+  um pode ser pedra-papel-tesoura. E também (30/11): "não gosto de amarrar o balanceio ao nível, já temos o poder dos itens
+  [...] e ele já tem função de balanceio"; "você voltou a amarrar tudo em status e colocar tetos/% neles". A escala da
+  arena é o Poder dos itens, nunca o nível (nem a média das forças como "centro do nível"). Cada força faz o que já faz,
+  sem uma razão nova inventada para cada atributo. A análise: `docs/bichinho-arena-tetos.md` (seção 12),
+  `scripts/arena_tetos.py` (`--regras poder`, e `arena` para a arena de seis) e `scripts/bichinho_garra.py`.
 - **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
 - **Os elementos e a raridade:**
   - a natureza (o elemento do nascimento) é fixa e nunca sai do par. Desde 24/11 (o dono, na sugestão #20: "troca tudo,
