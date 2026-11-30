@@ -238,3 +238,50 @@ construção) e `arena_tetos.py`, e atualiza o mapa (`docs/bichinho-mecanicas.md
 
 Todo o resto (as faixas, a conversão de 1,1 por golpe, a raiz do excesso dos efeitos, os 40% do tropeço) são números
 dentro da regra. Ficam na régua e se ajustam nas etapas.
+
+## 10. A revisão depois do dono (30/11/2026): a primeira versão foi recusada
+
+O dono: "o meu bicho precisa ser rápido na batida e precisa dar golpes mais fortes (a build dele tá girando em volta
+disso); uma build de tank precisa aguentar mais porrada e a forma de vencer vai ser no reflete do dano, e em magias é
+porrada não tão forte; o arcano precisa soltar mais poderes que os outros e vai ser em área... se todos tiverem em níveis
+de itens e status semelhantes precisa ser luta justa... a arena é um lugar desenhado pra ter mais players (10 ou 20)". E:
+"a build que aumenta a velocidade [deve diminuir] o ganho de garra, se não eu viro um spammer de golpe e poder".
+
+**Por que a primeira versão falhava:** ela lia o jeito na escala do nível 30, onde a velocidade mexe pouco no ritmo
+(dobrar a velocidade dava +22%). Os números de quem já joga caíam (o ritmo do bichinho dele, de 3,0 para 1,58), e uma
+build de duas forças (força e velocidade) ficava quase igual ao generalista. **Não repetir:** normalizar pela escala do
+começo do jogo.
+
+**O contrato de identidade (do dono):**
+
+| Build | O que ela tem de ter, sempre, contra as outras de mesmo tamanho |
+|---|---|
+| Golpe e velocidade | bate muito mais rápido e mais forte |
+| Alcance | bate de mais longe |
+| Tanque | aguenta muito mais e vence devolvendo o dano; o poder dele é fraco |
+| Arcano | solta mais poderes, em área, e acerta vários de uma vez |
+| Todas | iguais em nível, itens e forças: luta justa. Bater mais rápido não solta mais poder |
+
+**A segunda direção (`--regras absoluta`):** cada atributo que a areia limita é o **centro do nível** (a conta de hoje com a
+média das forças, que sobe com o nível e satura devagar) **vezes o quanto a build puxa aquela força** (a força dividida pela
+média das seis, com peso forte: dobrar a velocidade quase dobra o ritmo) **vezes os talentos**. O limite da areia (5 golpes/s,
+alcance 55) vem só no fim, e o que passa dele vira golpe mais forte (o ritmo) ou crítico (o alcance). A garra passa a encher
+**por segundo** (um golpe por segundo de referência), e não por golpe. A defesa segura conforme o tamanho do golpe que chega,
+então o golpe grande fura mais.
+
+**O bichinho do administrador no nível 276, contra builds sintéticas do mesmo tamanho:**
+
+| | Ritmo | Golpe | Poder a cada | Vida | Espinhos |
+|---|---|---|---|---|---|
+| Hoje: o dele, o arcano, o tanque | 3,00 / 3,00 / 3,00 | 2.922 / 167 / 215 | 4 / 4 / 4 | 3.483 / 2.775 / 11.654 | 0,18 / 0 / 0,25 |
+| Segunda direção | **5,00** / 2,06 / 1,64 | 4.283 / 366 / 502 | 2,6 / **2,0** / 5,1 | 8.046 / 6.716 / **18.496** | 0,18 / 0 / 0,29 |
+
+Hoje, o ritmo, o alcance e a cadência dele já são iguais aos do arcano e do tanque. Na segunda direção, nenhum número dele
+cai e cada build fica na frente no próprio eixo.
+
+**Quem vence quem no nível 300** (a média contra os outros cinco; o mesmo kit da seção 6, bater de costas a 40% e errar mais
+na ponta do alcance): golpe 40%, tanque 55%, arcano 55%, alcance 74%, veloz 54%, controle 22%. O veloz vence o alcance
+78% das vezes e o tanque vence o veloz 100% (os espinhos). **O que ainda falta:** as lutas duram de 4 a 11 s (a meta é
+de 20 a 30 s), e mais vida na arena muda o equilíbrio (com 2,5 vezes a vida, o tanque vai a 71% e o controle a 8%). O alcance
+ainda é forte e o controle é fraco. A arena de 10 a 20 lutadores (hoje `MAX` é 6) precisa da sua própria medida, porque
+lá o poder em área vale mais.

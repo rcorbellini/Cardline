@@ -1,4 +1,5 @@
-"""Os tetos da arena: onde a progressão natural apaga a especialização, e o que a regra proposta muda.
+"""Os tetos da arena: onde a progressão natural apaga a especialização, e o que cada regra proposta muda (`nova`, a
+primeira, recusada pelo dono em 30/11/2026; `absoluta`, a segunda, com o contrato de identidade dele).
 
 A arena converte as forças absolutas (que crescem sem fim com o nível, o treino e os itens) em ritmo, alcance, passos,
 a cada quantos golpes sai o poder, mira, crítico, esquiva, lentidão em volta e defesa, com coeficientes fixos e tetos
@@ -26,6 +27,7 @@ sementes variam), o tempo do lugar e a árvore nova de talentos (a régua usa a 
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -99,14 +101,36 @@ def _prototype() -> None:
     src = src.replace(old, new)
     old, new = 'if kind == "stun"', 'if (kind == "stun" or (HIT_TOP and kind == "root"))'  # o preso também ganha o instante sem poder ser preso de novo
     assert src.count(old) == 2, "o mark da arena mudou: ajuste a régua"
+    src = src.replace(old, new)
+    # a regra absoluta (a segunda proposta, depois do dono): a defesa relativa ao golpe que chega, a garra por segundo e o acerto pela razão
+    old = "        return 100 / (100 + ARMOR * armor)\n"
+    new = ("        if REL_ARMOR:  # a defesa segura conforme o tamanho do golpe que chega (o golpe grande fura mais)\n"
+           "            hit = (by['splash'] * petpower.POWER_K if power else by['dmg']) if by else f['dmg']\n"
+           "            a = ARMOR * armor\n"
+           "            return 1 - a / (a + REL_ARMOR * max(1.0, hit))\n" + old)
+    assert src.count(old) == 1
+    src = src.replace(old, new)
+    old = "aim = 1 - min(AIM_MAX, by[\"dex\"] / AIM_D) if by else 1.0"
+    assert src.count(old) == 1
+    src = src.replace(old, "aim = 1 - min(AIM_MAX, by[\"dex\"] / AIM_D) if by and not (REL_ARMOR and power) else 1.0")
+    old = "* mitigate(g, True)\n"
+    assert src.count(old) == 1
+    src = src.replace(old, "* mitigate(g, True, f if REL_ARMOR else None)\n")
+    old = '            f["charge"] += 1\n'
+    assert src.count(old) == 1
+    src = src.replace(old, '            f["charge"] += min(1.0, GARRA_RATE * f["cd"]) if GARRA_RATE else 1  # a garra por segundo: bater mais rápido não solta mais poder\n')
+    old = "HIT0 + (f[\"dex\"] - g[\"vel\"]) / HIT_D"
+    assert src.count(old) == 1
+    src = src.replace(old, "HIT0 + (HIT_LOG * math.log(max(1.0, f[\"dex\"]) / max(1.0, g[\"vel\"])) if HIT_LOG else (f[\"dex\"] - g[\"vel\"]) / HIT_D)")
     exec(compile(src.replace(old, new), petarena.__file__, "exec"), petarena.__dict__)
     petarena.FX_OVER, petarena.TRIP = FX_OVER, TRIP
+    petarena.REL_ARMOR = petarena.GARRA_RATE = petarena.HIT_LOG = None
     petarena.HIT_TOP = None
 
 
 _prototype()
 ORIG_FIGHTER, ORIG_KIT = petarena.fighter, petdefense.kit
-ORIG_CAPS = {"RATE_MAX": petarena.RATE_MAX, "REACH_MAX": petarena.REACH_MAX}
+ORIG_CAPS = {"RATE_MAX": petarena.RATE_MAX, "REACH_MAX": petarena.REACH_MAX, "EVERY_MIN": petarena.EVERY_MIN}
 
 
 def band(raw: float, bands: tuple) -> float:
@@ -166,6 +190,60 @@ def fighter_new(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
     return out
 
 
+REL_ARMOR, GARRA_RATE, HIT_LOG = 5.0, 1.0, .25  # a regra absoluta: a defesa contra 5 vezes o golpe, a garra de um golpe por segundo, o acerto pela razão
+# a regra do dono (a segunda proposta, 30/11/2026): cada atributo que a areia limita (o ritmo, o alcance, os passos, a garra do
+# poder, o crítico, a mira, a lentidão) é o centro do nível (a conta de hoje com a média das forças, que satura devagar) vezes
+# o quanto a build puxa aquela força (a força ÷ a média das seis, `TILT`), vezes os talentos; o limite da areia vem só no fim,
+# e o que passa dele vira golpe (o ritmo) ou crítico (o alcance). A força bruta (golpe, poder, vida) segue a absoluta.
+CENTER = {"rate": ((1.5, 1), (2.0, 2), (2.5, 4)), "reach": ((24.0, 1), (28.0, 2), (30.0, 4)), "speed": ((12.0, 1), (14.0, 2), (16.0, 4)),
+          "crit": ((.2, 1), (.28, 2), (.32, 4)), "slow": ((.12, 1), (.16, 2), (.2, 4))}
+TILT = {"rate": .9, "reach": .6, "speed": .8, "crit": .7, "slow": .8, "cost": .8}
+LIMIT = {"rate": 5.0, "reach": 55.0, "speed": 32.0}  # o limite da areia (o passo de 0,2 s, a largura de 100)
+COST_FLOOR, COST_STEP, COST_TOP = 2.0, .8, 3.5  # a garra do poder: o centro cai com o nível até 3,5; a build e os talentos (0,8 por golpe a menos) até 2
+HP_K, REACH_TOP = 1.0, 55.0  # a vida da arena (a régua `ritmo`) e o alcance mais longo
+REL_ARMOR, GARRA_RATE, HIT_LOG = 5.0, 1.0, .25  # a defesa contra 5 vezes o golpe, a garra de um golpe por segundo, o acerto pela razão
+
+
+def fighter_abs(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
+    """A regra do dono: o centro do nível vezes a puxada da build vezes os talentos, com o limite da areia no fim."""
+    out = ORIG_FIGHTER(row, state, items, now, place, ctx)
+    m = ORIG_KIT(row, state, items, now, place, ctx)["m"]
+    s = out["stats"]
+    sig = sum(s.values()) / len(s) or 1.0
+    tilt = lambda stat, key: (max(1.0, s[stat]) / sig) ** TILT[key]  # noqa: E731
+    A = petarena
+    center = {"rate": band(A.RATE0 * (1 + sig / A.RATE_V), CENTER["rate"]), "reach": band(A.REACH0 + sig / A.REACH_D, CENTER["reach"]),
+              "speed": band(A.SPEED0 + sig / A.SPEED_V, CENTER["speed"]), "crit": band(A.CRIT0 + sig / A.CRIT_D, CENTER["crit"]),
+              "slow": band(A.AURA0 + sig / A.AURA_D, CENTER["slow"])}
+    traits = 1 - .1 * AB.pet.personality(row["seed"], state)["dorminhoco"] * AB.pet.will(state)
+    rate = center["rate"] * tilt("velocidade", "rate") * traits * m["rate"] ** A.SOFT
+    out["rate"] = min(LIMIT["rate"], rate)
+    out["dmg"] *= max(1.0, rate / LIMIT["rate"]) ** .5  # o ritmo além do passo da luta vira golpe mais forte
+    reach = center["reach"] * tilt("destreza", "reach") * m["reach"] ** A.REACH_SOFT
+    out["reach"] = min(LIMIT["reach"], reach)
+    star = A.STAR_CRIT if not petpower.basic(out["element"])["fx"] else 0.0
+    out["crit"] = center["crit"] * tilt("destreza", "crit") + m["crit"] + star + max(0.0, reach / LIMIT["reach"] - 1) * .2
+    out["speed"] = min(LIMIT["speed"], center["speed"] * tilt("velocidade", "speed"))
+    top = max(COST_TOP, A.EVERY0 - sig / A.EVERY_I)
+    out["every"] = max(COST_FLOOR, top / tilt("inteligencia", "cost") * COST_STEP ** max(0, -m["every"]))
+    out["slow"] = center["slow"] * tilt("defesa", "slow") * m["slow"]
+    out["guard"] = band(m["guard"], GUARD_BANDS)
+    out["thorns"] = band(m["thorns"], THORNS_BANDS)
+    if BASE:
+        rebase(out, out, s)
+    out["hp_max"] = round(out["hp_max"] * HP_K)
+    out["reach"] = min(out["reach"], REACH_TOP)
+    return out
+
+
+def rebase(out: dict, raw: dict, a: dict) -> None:
+    """A base da vida, do golpe e do poder cresce com a escala dele: o número de golpes para derrubar fica o do nível 30."""
+    k = max(1.0, sum(a.values()) / len(a) / S0)
+    for key, base, part in (("hp_max", petarena.HP0, petarena.HP_VIDA * a["vida"] + petarena.HP_DEF * a["defesa"]),
+                            ("dmg", petarena.DMG0, petarena.DMG_F * a["forca"]), ("splash", petarena.SPL0, petarena.SPL_I * a["inteligencia"])):
+        out[key] = raw[key] / (base + part) * (base * k + part)
+
+
 BASE = True
 ORIG_NUM: dict[str, float] = {}
 
@@ -176,7 +254,7 @@ def use(rule: str) -> None:
     passa do teto). Depois de `=`, os números do `petarena` a testar: `nova+a=SPEED_V:18;HIT_TOP:.35`."""
     global BASE
     rule, _, tweak = rule.partition("=")
-    BASE = rule.startswith("nova")
+    BASE = rule.startswith("nova") or "+base" in rule
     for name, value in ORIG_NUM.items():
         setattr(petarena if hasattr(petarena, name) else sys.modules[__name__], name, value)
     for pair in filter(None, tweak.split(";")):  # `--mexe`: os números a testar numa regra (`nova+a=SPEED_V:18;RATE_V:180`)
@@ -185,12 +263,20 @@ def use(rule: str) -> None:
         ORIG_NUM.setdefault(key, getattr(where, key))
         setattr(where, key, type(getattr(where, key))(float(value)))
     petarena.HIT_TOP = HIT_TOP if BASE else None
-    if BASE or rule == "jeito":
+    absolute = rule.startswith("absoluta")
+    petarena.REL_ARMOR, petarena.GARRA_RATE, petarena.HIT_LOG = (REL_ARMOR, GARRA_RATE, HIT_LOG) if absolute else (None, None, None)
+    if absolute:
+        petarena.HIT_TOP = HIT_TOP
+        petarena.fighter = fighter_abs
+        petarena.RATE_MAX, petarena.REACH_MAX, petarena.EVERY_MIN = LIMIT["rate"], LIMIT["reach"], COST_FLOOR
+    elif BASE or rule == "jeito":
         petarena.fighter = fighter_new
         petarena.RATE_MAX, petarena.REACH_MAX = RATE_BANDS[-1][0], REACH_BANDS[-1][0]
     else:
         petarena.fighter = ORIG_FIGHTER
         petarena.RATE_MAX, petarena.REACH_MAX = ORIG_CAPS["RATE_MAX"], ORIG_CAPS["REACH_MAX"]
+    if not absolute:
+        petarena.EVERY_MIN = ORIG_CAPS["EVERY_MIN"]
 
 
 def build(name: str, level: int, sigma: float, seed: int = 1, stat: str | None = "kit", talents=None, paths=None, element=None):
@@ -209,7 +295,7 @@ def sheet(rule: str, args: tuple) -> dict:
     """A ficha da arena de um bichinho (sem lutar), na regra pedida, com o bruto do ritmo, do alcance e do poder."""
     use(rule)
     f = petarena.fighter(*args, AB.NOW)
-    s = f["stats"] if rule == "hoje" else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
+    s = f["stats"] if rule.startswith(("hoje", "absoluta")) else {k: v * min(1.0, S0 / (sum(f["stats"].values()) / 6)) for k, v in f["stats"].items()}
     raw_speed = petarena.SPEED0 + s["velocidade"] / petarena.SPEED_V
     return {"rate": min(petarena.RATE_MAX, f["rate"]), "rate_raw": f["rate"], "reach": min(petarena.REACH_MAX, f["reach"]), "reach_raw": f["reach"],
             "speed": f["speed"], "speed_raw": raw_speed, "every": max(petarena.EVERY_MIN, f["every"]), "every_raw": f["every"],
@@ -300,7 +386,7 @@ def main() -> None:
                 for name in KITS:
                     s = sheet(rule, build(name, level, sigma))
                     cut = lambda v, r, fmt: (fmt.format(v) + (f"({fmt.format(r)})" if r - v > 1e-6 else "")).ljust(13)  # noqa: E731
-                    pod = (str(s["every"]) + (f"({s['every_raw']})" if s["every_raw"] < s["every"] else "")).ljust(13)
+                    pod = (f"{s['every']:.3g}" + (f"({s['every_raw']:.3g})" if s["every_raw"] < s["every"] else "")).ljust(13)
                     print(f"   {name:9} rit {cut(s['rate'], s['rate_raw'], '{:.2f}')} alc {cut(s['reach'], s['reach_raw'], '{:.0f}')}"
                           f" pas {cut(s['speed'], s['speed_raw'], '{:.0f}')} pod {pod}"
                           f" mir {cut(s['aim'], s['aim_raw'], '{:.2f}')} cri {s['crit']:.0%}  gua {s['guard']:.2f} esp {s['thorns']:.2f}"
