@@ -677,14 +677,25 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **As rampas da praça:** a grama (`PET_PRACA_GRASS`, 8 tons), a folha da frente e a de trás, a cerejeira e a de trás,
     o bronze e o roxo dos estandartes. A sombra puxa para o azul-petróleo e a luz para o amarelo.
   - **O chão:** a grama em manchas largas (o sol entre as copas e a meia-sombra), a sombra de cada copa e de cada peça
-    para baixo e para a direita, os tufos baixos como textura (com vãos, sem chuvisco) e poucas flores soltas: o resto
-    das flores fica nas moitas e nos canteiros. O fundo fica um tom abaixo (a profundidade).
+    para baixo e para a direita e o fundo um tom abaixo (a profundidade), numa beira de forma livre. Sem ruído fino: o
+    dono viu "muito ruído na imagem" (30/11/2026), e vinha de milhares de pixels soltos (o ruído de alta frequência no
+    tom, os tufos de 2 px a cada 4, as flores e as pedrinhas de 1 px). A regra: **nada de pixel solto no chão**. A
+    touceira é um desenho de três folhas (`petTuft`), poucas e juntas nas mesmas manchas que o capim que balança; a flor
+    é desenhada, com as quatro pétalas em cruz, o miolo e a sombra (`petFlower`), e vale também nas moitas; as
+    pedrinhas e as pétalas caídas são poucas e com 2 a 4 px.
+  - **A beira da tela fica livre** (o dono, 30/11/2026: "tinha borda verde na lateral"). Árvores e moitas cortadas pela
+    beira, uma em cima da outra, fazem uma faixa verde que fecha a cena como uma moldura. As árvores ficam com o tronco
+    dentro da tela (x de .07 a .92), e a moldura de moitas da frente fica só nos dois cantos de baixo.
+  - **A copa assenta no tronco** (`petPracaCrown`): o cacho mais baixo desce até 3 px abaixo da forquilha. Com a copa
+    alta, a árvore menor mostrava o tronco nu com o V dos galhos e a copa parecia uma moita solta em cima.
   - **O caminho de lajes** (`PET_ROAD_MATS.lajota`): pedras de forma livre (Voronoi, `petPracaStone`), a junta escura, a
     beira de cima e da esquerda acesa e a de baixo na sombra, e o capim invadindo a beira. As quinas do caminho são
     arredondadas (`round`, Chaikin).
-  - **A profundidade:** a rua de casinhas no alto, o muro de cima com os estandartes balançando, as árvores grandes
-    cortadas pela beira da tela, a moldura de moitas nos cantos de baixo (`petPracaFront`) e a rua escura além do muro
-    de baixo, na sombra dele.
+  - **A profundidade:** a rua de casinhas no alto, o muro de cima com os estandartes balançando, a moldura de moitas
+    nos cantos de baixo (`petPracaFront`) e a rua escura além do muro de baixo, na sombra dele.
+  - **A entrada dos monstrinhos é o portão do muro de cima.** A toca escura da defesa (`petDefenseDraw`) só aparece
+    quando o caminho começa na beira da tela (x < 6); antes, ela ficava como um retângulo preto em cima do muro, à
+    esquerda.
   - **A conferência:** a cena parada e em três quadros, de dia e de noite (os lampiões acendem e jogam luz no chão), e a
     aba no celular (390 e 320) e no computador (1200), nos dois temas.
 
