@@ -1714,7 +1714,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     só deixa a linha no diário."""
     # O grau seguinte pode cair antes de sair o prêmio anterior. Paga na ordem das quedas para o melhor grau subir na ordem certa.
     found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at, b.owner, b.tier FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
-                        " WHERE h.user_id = ? AND h.paid = 0 ORDER BY b.done, h.slot DESC", (row["user_id"],)).fetchall()
+                        " WHERE h.user_id = ? AND h.paid = 0 ORDER BY COALESCE(b.done, b.ends_at), h.slot DESC", (row["user_id"],)).fetchall()
     changed = False
     for hit in found:
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
