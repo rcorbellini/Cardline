@@ -415,6 +415,18 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
         petlegacy.fuse(con, boss.id, others[0], others[1], "Pobre", now=T0 + 21)
 
 
+def test_fusion_odds_get_harder_by_rarity_and_the_plus_can_go_back():
+    # a chance de subir vem da raridade de agora, com um pouco a mais por "+", até o dobro
+    assert petlegacy.fuse_up("comum", 1) == pytest.approx(.31)
+    assert petlegacy.fuse_up("epico", 1) == pytest.approx(.07)
+    assert petlegacy.fuse_up("epico", 50) == pytest.approx(.12)  # o teto: o dobro
+    assert petlegacy.fuse_up("lendario", 9) == 0
+    assert [petlegacy.fuse_up(r, 5) for r in ("comum", "incomum", "raro", "epico")] == sorted(
+        [petlegacy.fuse_up(r, 5) for r in ("comum", "incomum", "raro", "epico")], reverse=True)
+    # o "+" volta mais quanto maior ele é, até metade das vezes; no +0 nunca volta
+    assert petlegacy.fuse_back(0) == 0 and petlegacy.fuse_back(2) == pytest.approx(.10) and petlegacy.fuse_back(30) == .5
+
+
 def test_sadness_and_old_age_also_kill_and_good_care_heals(settings, people):
     con, boss, friend, third = people
     sad = pet.hatch(con, boss.id, None, "Tristonho", now=T0)

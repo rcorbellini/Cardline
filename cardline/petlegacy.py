@@ -37,7 +37,12 @@ CATCHUP_FULL = .85  # e até 85%, se ele cumpriu todos os marcos da vida (19/11/
 MEMORY = 3  # quantos talentos do último que se foi o próximo pode escolher para nascer sabendo (a lembrança)
 PLUS_K = .03  # cada "+" da fusão: 3% nas forças
 FUSE_K = 7  # fragmentos de chefões por estrela dos dois
-FUSE_UP, FUSE_UP_PLUS = .10, .05  # a chance de a raridade subir na fusão, mais tanto por "+"
+# a chance de a raridade subir na fusão, pela raridade de agora, mais FUSE_UP_PLUS por "+", até o dobro (30/11/2026, o dono:
+# antes era 10% mais 5% por "+", e perto do +18 subia sempre; o lendário saía em ~10 fusões, em linha reta). Agora, com o
+# "+" que volta, o lendário sai em ~21 fusões, e o degrau mais duro é o último (do épico, ~8): scripts/bichinho_fusao.py
+FUSE_UP = {"comum": .30, "incomum": .20, "raro": .12, "epico": .06, "lendario": 0.0}
+FUSE_UP_PLUS = .01
+FUSE_BACK, FUSE_BACK_MAX = .05, .5  # a chance de o "+" voltar um em vez de subir: tanto por "+" do maior pai, até o teto
 FUSE_BASE = 11  # mínimo sorteado para cada força; o ovo novo começa em 6
 FUSE_STATS = .15  # o filho começa com 15% das forças de cada um
 EFFECT_COST = 3  # os cristais para trocar o efeito único de um item
@@ -164,6 +169,17 @@ def fuse_cost(a: dict, b: dict) -> int:
     return FUSE_K * (stars(a) + stars(b))
 
 
+def fuse_up(rarity: str, plus: int) -> float:
+    """A chance de a raridade subir numa fusão que sai com esse "+"."""
+    base = FUSE_UP[rarity]
+    return min(2 * base, base + FUSE_UP_PLUS * plus)
+
+
+def fuse_back(plus: int) -> float:
+    """A chance de o "+" do filho voltar um (o maior dos pais menos um) em vez de subir (o maior mais um)."""
+    return min(FUSE_BACK_MAX, FUSE_BACK * plus)
+
+
 def _top_talent(state: dict) -> tuple[str, int] | None:
     talents = [t for t in (state.get("talents") or state.get("talents_before_tree") or []) if t in petpower.TALENTS]
     if not talents:
@@ -202,9 +218,11 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     rng = random.Random(seed)
     elder, other = (ra, rb) if sa.get("xp", 0) >= sb.get("xp", 0) else (rb, ra)
     element = elder["element"]
-    plus = max(sa.get("plus", 0), sb.get("plus", 0)) + 1
+    top = max(sa.get("plus", 0), sb.get("plus", 0))
+    back = rng.random() < fuse_back(top)
+    plus = max(0, top - 1) if back else top + 1
     rarity = max(sa.get("rarity", "comum"), sb.get("rarity", "comum"), key=ORDER.index)
-    up = rng.random() < FUSE_UP + FUSE_UP_PLUS * plus and rarity != ORDER[-1]
+    up = rarity != ORDER[-1] and rng.random() < fuse_up(rarity, plus)
     if up:
         rarity = ORDER[ORDER.index(rarity) + 1]
     info = pet.MON_RARITIES[rarity]
@@ -244,8 +262,8 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
                         (json.dumps(st), pet._iso(now), parent["id"]))
         learned = " e ".join(petpower.TALENTS[k]["label"] for k in state["talents"])
         pet._event(con, row, "born", f"{name} nasceu da fusão de {ra['name']} e {rb['name']}: {info['label'].lower()} ({'★' * info['stars']}), +{plus}"
-                   + (", e a raridade subiu!" if up else ".") + (f" Herdou {learned}." if learned else "") + (" Foi para a reserva." if living else ""), now)
-    return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "plus": plus, "up": up,
+                   + (f" (o + voltou do {top})" if back else "") + (", e a raridade subiu!" if up else ".") + (f" Herdou {learned}." if learned else "") + (" Foi para a reserva." if living else ""), now)
+    return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "plus": plus, "back": back, "up": up,
             "reserve": bool(living), "cost": cost, "talents": [petpower.TALENTS[k]["label"] for k in state["talents"]],
             "sprite": petart.sprite(seed, element, "filhote", poses=("idle", "happy"), body=state["body"], shiny=state["shiny"], rarity=rarity,
                                     quirks=state["quirks"], origin=state["origin"])}
@@ -265,5 +283,5 @@ def view(con: sqlite3.Connection, user_id: int) -> dict:
     points = lineage(con, user_id)
     return {"crystals": petgear.mats(con, user_id).get("cristal", 0), "lineage": points, "lineage_max": LINEAGE_MAX,
             "lineage_k": LINEAGE_K, "heir": heir_share(points), "record": record(con, user_id), "catchup": catchup_of(con, user_id),
-            "fuse_k": FUSE_K, "fuse_up": FUSE_UP, "fuse_up_plus": FUSE_UP_PLUS, "fragments": sum(n for k, n in petgear.mats(con, user_id).items() if k.startswith("frag:") and n > 0), "effect_cost": EFFECT_COST, "pool": pool,
+            "fuse_k": FUSE_K, "fuse_up": FUSE_UP, "fuse_up_plus": FUSE_UP_PLUS, "fuse_back": FUSE_BACK, "fuse_back_max": FUSE_BACK_MAX, "fragments": sum(n for k, n in petgear.mats(con, user_id).items() if k.startswith("frag:") and n > 0), "effect_cost": EFFECT_COST, "pool": pool,
             "crystal_table": CRYSTAL}

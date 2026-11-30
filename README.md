@@ -523,7 +523,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%). O bichinho novo ganha o dobro de
   experiência até 70% do maior nível que a conta já teve (a **volta rápida**). A **fusão** junta dois do salão ou da
   reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois,
-  mais um; cada um dá 3% nas forças e mais chance de a raridade subir). Os dois viram ele, e a fusão custa 2 cristais
+  mais um, ou menos um: quanto maior o "+", mais chance de ele voltar, até metade das vezes; cada um dá 3% nas forças).
+  A chance de a raridade subir cai a cada raridade (30%, 20%, 12% e 6%, mais 1% por "+", até o dobro): do comum ao
+  lendário são umas 21 fusões, e a última subida é a mais difícil. Os dois viram ele, e a fusão custa 2 cristais
   por estrela dos dois. Os cristais também trocam o efeito único de um item épico ou lendário (3) e vão de presente
   para os amigos.
 - **Treino:** seis forças, cada uma com o seu **mini jogo**: Quebra-pedra (força), Corrida (velocidade), Pega-fruta

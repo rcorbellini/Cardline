@@ -2226,6 +2226,11 @@ coisas:
   - **Os usos:** a fusão; trocar o efeito único de um épico ou lendário (3 cristais, um sorteio novo); e o presente
     entre contas (um por dia para cada bichinho, como a comida).
   - **Os aposentados de antes não deixaram cristais:** a regra vale a partir de agora.
+- **A fusão mais dura nos degraus de cima** (30/11/2026): a chance era 10% mais 5% por "+", e o "+" só subia, então
+  perto do +18 a raridade subia sempre e o lendário saía em ~10 fusões, em linha reta. O dono pediu que o "+" pudesse
+  voltar, e aprovou junto a chance pela raridade de agora: comum 30%, incomum 20%, raro 12%, épico 6%, mais 1% por
+  "+" até o dobro, e o "+" volta um com 5% por "+" (até 50%). O lendário passa a ~21 fusões (p10 10, p90 33), e a
+  última subida, a do épico, leva ~8 (`scripts/bichinho_fusao.py`).
 - **A linhagem:** adulto 1 ponto, veterano 2, nível 100 mais 1, até 30. Cada ponto dá 1% nas forças (multiplicando as
   forças com o equipamento, na defesa e na arena) de quem nasce depois. A conta é guardada no nascimento, em `state.lineage`.
   A herança das forças do último sobe de 10% para 10% + 1% por ponto, até 25%. A herança passou a ignorar o monstrinho
