@@ -552,3 +552,66 @@ Os números que entraram:
 - a conta sintética de tanque, 468;
 - a de arcano, 256;
 - a de golpe, de 630 para 638.
+
+### 12.2 O poder acompanha o Poder dos itens (30/11/2026)
+
+**O que o dono viu:** no um contra um, o Dante (um arcano de outra conta) dava "praticamente zero de dano" no Taku, o
+bichinho do administrador; antes, quase todo poder dele derrubava o Taku de uma vez. Ele pediu: "e se escalar melhor o
+poder dos itens pro golpe arcano?", e que a calibragem olhasse o jokenpô e um Dante com os talentos que faltavam.
+
+**A causa** (20 lutas por regra, `petarena.brawl` com os dois do banco):
+
+| | Antes (`51538cf`) | Com a arena sem teto (`0eff56a`) |
+|---|---|---|
+| Vida do Taku | 3.516 | 221.334 (63 vezes) |
+| Força do poder do Dante | 5.042 | 1.956 |
+| Maior poder dele no Taku | 59% da vida | 1,6% da vida |
+
+A vida cresce 1/15 por ponto de Poder (no Poder 929, 63 vezes), e o golpe e o poder só 0,2% por ponto (`GEAR_K`, 2,9
+vezes). O golpe compensa com o ritmo sem teto; o poder sai no máximo um por golpe, com 0,6 s de espera depois, e não
+compensa. Quem tem Poder alto fica quase imune ao arcano.
+
+**A correção:** o poder ganha a escala da vida elevada a uma fração (`POWER_SCALE`):
+`(1 + Poder ÷ 15) ^ POWER_SCALE`. O golpe comum fica como estava.
+
+**A calibragem pelo jokenpô** (`docs/decisoes.md`, 16/11: o tanque vence o golpe 68%, o golpe vence o arcano 64%, o
+arcano vence o tanque 60%), nas builds sintéticas iguais em tudo menos na build (`arena_tetos.py triangulo`):
+
+| Fração | Nível | Tanque vence golpe | Golpe vence arcano | Arcano vence tanque |
+|---|---|---|---|---|
+| 0 (antes) | 90 | 100% | 95% | 100% |
+| 0 (antes) | 300 | 100% | 100% | **0%** |
+| **0,1** | 90 | 100% | 60% | 100% |
+| **0,1** | 300 | 100% | 98% | 72% |
+| 0,15 | 90 | 100% | **40%** | 100% |
+| 0,15 | 300 | 100% | 92% | 100% |
+
+Sem a fração, o triângulo estava quebrado no nível 300 (o tanque vencia o arcano, e o arcano vencia 16% dos duelos).
+Com 0,1, as três setas apontam para o lado certo nos dois níveis. Com 0,15, o arcano já vence o golpe no nível 90.
+
+**A arena de seis com 0,1** (60 ciclos; a parte dos pontos): nível 90, golpe 15%, tanque 20%, arcano 22%, alcance 16%,
+veloz 12%, controle 16%; nível 300, 14%, 19%, 21%, 17%, 13% e 16%.
+
+**O par real, como conferência** (não como régua). O Dante foi posto no nível do Taku (282, com o ganho de lendário
+desses níveis), com cada item no nível do item do mesmo tipo do Taku (Poder 931 contra 929) e com os 14 pontos de
+talento gastos pela árvore (Alento arcano V, Canalizar completo, Fogo vivo II):
+
+| Fração | Taku vence | Duração | O Dante tira |
+|---|---|---|---|
+| 0 | 29 de 30 | 16,2 s | 71% |
+| 0,05 | 14 de 30 | 14,2 s | 92% |
+| 0,1 | 1 de 30 | 9,7 s | 99% |
+| 0,15 | 0 de 30 | 5,9 s | 100% |
+
+O par não mede o jokenpô: o Dante é lendário (2,5 vezes a força por nível) e o Taku é comum, e o Dante tem quase o
+dobro da vida. Com 0,1 a luta dura uns 10 s, sem derrubar de uma vez. O Dante de verdade (nível 213, Poder 319) segue
+perdendo para o Taku em todas as lutas, mas tira 6% da vida dele, e não 2%.
+
+**O que fica fora do lugar:**
+- O duelo continua tudo ou nada: o tanque vence o golpe 100% e o golpe vence o arcano 98% no nível 300, e a meta é de
+  60% a 70%. A fração acerta o sentido das setas, não o tamanho.
+- A espera de 0,6 s depois do poder (`power` em `brawl`) segura o ritmo do arcano: trocá-la por um golpe do ritmo de
+  quem solta virou o par igual de 30 a 0 para 0 a 30. Fica para uma etapa própria, medida junto com a fração.
+- A arena de seis tem todas as builds com o mesmo Poder, então não mede quem tem Poder maior. Com a fração, o Poder alto
+  ajuda um pouco mais quem vive do poder (o arcano e o controle).
+- A defesa não muda (ela tem a conta dela, `petdefense.fighter`).

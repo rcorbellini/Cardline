@@ -2600,6 +2600,20 @@ def test_the_arena_life_grows_with_the_item_power_not_with_the_level():
     assert petarena.fighter(row, st | {"xp": pet.xp_for(300)}, [], T0)["hp_max"] == bare["hp_max"]
 
 
+def test_the_arena_power_follows_a_fraction_of_the_item_power_scale():
+    """O poder acompanha a escala da vida numa fração (o dono, 30/11/2026, depois do Taku contra o Dante: "e se escalar
+    melhor o poder dos itens pro golpe arcano?"): sem isso, o arcano de Poder alto tirava 2% da vida de quem ele derrubava.
+    O golpe comum não ganha a fração (ele compensa a vida com o ritmo sem teto)."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    st = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
+    item = {"id": 1, "kind": "luvas", "shape": 0, "rarity": "comum", "level": 20, "element": None, "seed": 3, "pet_id": 1}
+    weak, strong = (petarena.fighter(row, st, [it], T0) for it in (item, item | {"level": 400}))
+    scale = lambda f: (1 + f["rating"] / petarena.POWER_HP) ** petarena.POWER_SCALE  # noqa: E731
+    assert 0 < petarena.POWER_SCALE < 1
+    assert strong["splash"] / weak["splash"] == pytest.approx(strong["gear"] / weak["gear"] * scale(strong) / scale(weak), rel=.01)
+    assert strong["dmg"] / weak["dmg"] == pytest.approx(strong["gear"] / weak["gear"], rel=.01)
+
+
 def test_the_power_costs_claw_by_the_talents_and_intelligence_makes_it_stronger():
     """A garra do poder (o dono, 30/11/2026: "os bichinhos chegando no teto de 2 golpes não deveria acontecer se não for
     arcano; não tá baixa a garra necessária? ou não precisa penalizar a garra em algum talento?"): o preço sai dos talentos e

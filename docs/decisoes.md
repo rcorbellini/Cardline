@@ -3350,3 +3350,11 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   - um tanque sintético do nível 300 perde 18% do muro na defesa;
   - a reprise do veloz rápido (27 golpes/s) precisa juntar os golpes;
   - a defesa ainda tem o limite de 5 golpes/s e os tetos de `petpower.CAPS`.
+- **O poder acompanha o Poder dos itens (30/11/2026, o dono: "e se escalar melhor o poder dos itens pro golpe
+  arcano?")**: com a vida 63 vezes maior no Poder 929 e o poder só 2,9 vezes, o arcano de outra conta tirava 2% da vida de
+  quem ele derrubava antes. O poder ganha a escala da vida elevada a `POWER_SCALE` (0,1); o golpe comum, não, porque ele
+  compensa com o ritmo sem teto. A fração foi escolhida pelo jokenpô (o dono pediu para calibrar por ele), nas builds
+  sintéticas: com 0,1, o arcano vence o tanque no nível 300 (72%; antes, 0%) e o golpe vence o arcano no 90 (60%); com
+  0,15, o arcano já vencia o golpe no 90. A arena de seis fica entre 13% e 22% para cada build. O duelo segue tudo ou
+  nada, e a espera de 0,6 s depois do poder fica para uma etapa própria. A medida está em
+  `docs/bichinho-arena-tetos.md`, seção 12.2.
