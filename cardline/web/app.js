@@ -2354,6 +2354,12 @@ function petGlow(c, W, t, key, boost) {  // a luz das coisas que brilham: o halo
   const props = PET.layout?.props || [], P = petPlatformAt(key, W), s = PET_SCENES[key] || {};
   const lights = props.filter(o => PET_LIGHTS[o.kind]).map(o => [o.x, o.y - (o.kind === 'torch' ? 14 : o.kind === 'brasero' ? 17 : o.kind === 'lamp' ? 16 : 3), ...PET_LIGHTS[o.kind], o.r]);
   if (P && (s.platform === 'runa' || s.platform === 'cristal')) lights.push([P.x, P.y, s.platform === 'runa' ? '#ff7a2a' : '#8be8e0', P.rx + 4, .3]);
+  if (PET_TALL[key]) {  // a Praça em pé: os lampiões, os dos pilares dos dois portões e o brilho da fonte (por cima do escuro, como o resto)
+    for (const o of props) if (o.kind === 'p4lamp') lights.push([o.x, o.y - 31, '#ffe9a0', 13, o.x * .01]); else if (o.kind === 'p4fountain') lights.push([o.x, o.y - 10, '#bfe8ff', 9, .2]);
+    for (const [fx, wy] of [[PET_PRACA_ROAD[0][0], PET_PRACA_WALL.top], [PET_PRACA_ROAD.at(-1)[0], PET_PRACA_WALL.low]]) {
+      const gx = Math.round(fx * W) - 7; for (const px of [gx - 7, gx + 14]) lights.push([px + 3, wy - 13, '#ffe9a0', 10, px * .01]);
+    }
+  }
   if (key === 'feira') for (const o of props) {  // as barracas: o fogo do ferreiro e as lanternas (do nível 6 em diante)
     const sk = o.kind.startsWith('banca_') ? o.kind.slice(6) : null, lv = sk ? petStallLv(sk) : 0;
     if (sk === 'ferreiro') lights.push([o.x + 18, o.y - 12, '#ff8a2a', lv >= 3 ? 11 : 8, .4]);
@@ -4626,10 +4632,6 @@ function petPracaStone(x, y) {  // as lajes do caminho: cada pixel cai numa pedr
   }
   return { id, e: d2 - d1, h: petRcHash(id, 7, 33) };
 }
-function petPracaShine(c, x, y, r, a, col = '#fff2b0') {  // a luz quente no chão (o lampião aceso, a janela), em degraus secos
-  for (const [k, aa] of [[1, .12], [.66, .14], [.36, .16]]) { c.globalAlpha = a * aa / .16; petDisc(c, col, x, y, Math.round(r * k), Math.max(1, Math.round(r * k * .45))); }
-  c.globalAlpha = 1;
-}
 const petPracaPlants = new Map();
 function petPracaPlant(id, o) {  // a árvore (ou a moita) em blocos: o tronco parado e os cachos da copa, cada um numa tela, que balançam cada um no seu tempo
   if (petPracaPlants.has(id)) return petPracaPlants.get(id);
@@ -4704,7 +4706,6 @@ function petPracaWallRow(c, W, y0, h, gate, banners, t) {  // o muro de pedra: o
     const lx = px + 3, ly = y0 - 15, f = t == null || calmMotion() ? 0 : (t >> 1) % 3;  // o lampião em cima do pilar
     petPx(c, '#24232e', lx - 2, ly - 1, 5, 1); petPx(c, '#24232e', lx - 2, ly, 1, 4); petPx(c, '#24232e', lx + 2, ly, 1, 4); petPx(c, '#24232e', lx - 2, ly + 4, 5, 1);
     petPx(c, '#ffd86a', lx - 1, ly, 3, 4); petPx(c, f === 1 ? '#fff4c0' : '#ffe9a0', lx, ly + 1, 1, 2); petPx(c, '#e0901c', lx - 1, ly + 3, 3, 1); petPx(c, '#3a3a4a', lx - 1, ly - 2, 3, 1); petPx(c, '#585a6c', lx, ly - 3, 1, 1);
-    if (petNight()) petPracaShine(c, lx, ly + 2, 9, .9);
   }
   for (const bx of banners) {  // o estandarte: o pano roxo com a barra de ouro e a carta do cardline, a ponta em V balançando
     const by = y0 - 1, B = PET_PRACA_BANNER, sw = t == null || calmMotion() ? 0 : Math.round(Math.sin(t / 7 + bx) * .8);
@@ -4920,7 +4921,6 @@ const PET_PRACA_PROPS = {  // as peças da praça (v4), pelo pé; as que mexem e
     }), x, y);
     const lx = Math.round(x), ly = Math.round(y) - 33, f = t == null || calmMotion() ? 0 : (t + Math.round(x)) % 5;
     petPx(c, '#ffd86a', lx - 2, ly, 4, 5); petPx(c, f === 2 ? '#fff4c0' : '#ffe9a0', lx - 1, ly + 1, 2, 3); petPx(c, '#ffffff', lx - 1, ly + 1); petPx(c, '#e0901c', lx - 2, ly + 4, 4, 1);
-    if (petNight()) { petPracaShine(c, lx, ly + 3, 10, .9); petPracaShine(c, lx + 1, Math.round(y), 11, .5, '#ffe08a'); }
   },
   p4fountain(c, x, y, s, r, t) {  // a fonte de dois andares: a bacia larga, a água com as ondas, a coluna, a taça e os jatos que caem
     const cx = Math.round(x), fy = Math.round(y);
