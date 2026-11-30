@@ -437,11 +437,14 @@ bichinhos dos outros e, sem cuidado, **morre**.
   colado no cristal e alcança os quatro lados de perto; os amigos ficam nas diagonais e seguram dois lados cada um, mais
   longe. Sozinho, ele segura os primeiros níveis; com o time cheio, chega perto de onde chegaria nos outros lugares. Não
   recebe o chefão de evento.
-- **O covil dos chefões** (Lugares, Chefão): o chefão de cada lugar de defesa em graus de I a X, com a vida fixa (o X é
-  quase impossível). Três tentativas por dia em cada um, duas mecânicas por semana (blindado, espelho, furioso,
-  curandeiro, imune a um elemento). A primeira vitória da semana em cada grau dá o item do grau, pó, às vezes a pedra de
-  proteção e às vezes a **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele);
-  depois, só fragmentos.
+- **O covil dos chefões** (Lugares, Covil): o chefão de cada lugar de defesa em graus sem fim, com a vida fixa pelo
+  grau. Cada chamado custa comida, sem energia e sem limite por dia: 8 da comida comum do lugar e a rara do elemento do
+  chefão, que cresce devagar com o grau (1 no I, 7 no X, 12 no L); a Gosmatriz come biscoito e qualquer rara. Duas
+  mecânicas por semana (blindado, espelho, furioso, curandeiro, imune a um elemento). A primeira vitória da semana nos
+  graus perto do melhor (ele, o seguinte e os dois abaixo) dá o item do grau, pó, às vezes a pedra de proteção, a
+  **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele) e um ovo do elemento
+  do chefão (3%); abaixo disso, só fragmentos. Vencer de novo o melhor grau dá o item, o pó, as moedas e a experiência.
+  Os fragmentos saem nos três primeiros chamados do dia de cada chefão.
 - **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
   lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (a Gosmatriz na Praça, o Dragão de Brasa no

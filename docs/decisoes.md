@@ -2226,6 +2226,23 @@ coisas:
   - **Os usos:** a fusão; trocar o efeito único de um épico ou lendário (3 cristais, um sorteio novo); e o presente
     entre contas (um por dia para cada bichinho, como a comida).
   - **Os aposentados de antes não deixaram cristais:** a regra vale a partir de agora.
+- **O covil pago com comida** (30/11/2026): desde o reset dos graus, ninguém subia o covil: o chamado gastava 20 de
+  energia, eram só 3 por dia em cada chefão, e a recompensa não pagava isso (a conta do administrador aguentaria o grau
+  L e estava no XII; as outras, no I). A comida rara sobrava: cada chefão da defesa dá uma, e as contas guardavam de
+  300 a 1.200. O dono propôs e aprovou:
+  - **o preço:** cada chefão come 8 da comida comum do lugar e a rara do elemento dele, `1 + ⌊2·log₂ grau⌋` (1 no I,
+    7 no X, 12 no L, 14 no C); a Gosmatriz come biscoito e qualquer rara. Saem a energia e o limite de 3 por dia. A
+    rara cresce devagar porque a renda de comida segue os níveis subidos por dia: perto da beira, de 6 a 9 chamados
+    por dia. O drop de comida da defesa não mudou (12% e 3% desde 11/11);
+  - **a janela:** sem o limite, a pessoa varreria os graus baixos de todos os chefões toda semana (~120 prêmios grandes
+    e ~70 pedras por semana na conta do administrador). O prêmio grande da semana passa a sair só no melhor, no
+    seguinte e nos 2 abaixo; abaixo, só fragmentos. Repetir o melhor continua pagando o item, o pó, as moedas e a
+    experiência (a regra de 24/11), mas a pedra, a relíquia e o ovo só na primeira vitória da semana;
+  - **os fragmentos no ritmo de antes:** o dono não quer adiantar a Rainha das Doze. Os fragmentos de quem chamou e de
+    quem ajudou só saem nos 3 primeiros chamados do dia de cada chefão, como no tempo do limite;
+  - **o ovo:** 3% na primeira vitória da semana, do elemento do chefão (a Gosmatriz dá um neutro), com a raridade da
+    tabela do gacha pelo grau (no L, 1,1% lendário). Vai para a reserva, como o da Ilha;
+  - a Rainha das Doze continua custando 20 de energia.
 - **O pó do covil segue o elevar depois do X** (30/11/2026): o pó do prêmio grande parava em 200 no X, e o elevar
   custa vezes 1 + nível ÷ 400, então o fim de jogo (a conta do administrador, nível 276, beira no L) ganhava ~944 de
   pó por dia e precisava de ~2.900 só para manter as seis peças no teto. Agora, depois do X, o pó cresce com o mesmo

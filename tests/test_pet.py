@@ -90,6 +90,7 @@ def notes(con, user_id) -> list[str]:
 
 
 WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)  # descansado, alimentado e com vínculo: obedece
+LAIR_FOOD = {"biscoito": 80, "mel": 80, "amora_noite": 60, "mel_trovao": 50}  # a comida que paga os chamados do covil (petlair.cost)
 
 
 @pytest.fixture(autouse=True)
@@ -3868,7 +3869,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
-    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), talents=["firme", "sangria", "letal"])
+    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), talents=["firme", "sangria", "letal"], items=dict(LAIR_FOOD))
     pet.act(con, boss.id, "ir", "praca", now=T0)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
     # os graus não têm fim, e cada um pede mais que o anterior
@@ -3881,6 +3882,8 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
     called = petlair.summon(con, boss, "praca", 1, T0 + 20)
     assert "Gota chamou a Gosmatriz no grau I!" in called["text"]  # o nome dela leva o artigo dela
+    # ela come a comida do grau, não energia: 8 biscoitos e uma rara qualquer (das que ele tem mais)
+    assert called["spent"] == {"biscoito": 8, "amora_noite": 1} and state_of(con, pid)["energy"] == 100.0
     with pytest.raises(pet.Limit, match="já está no campo"):  # um chefão por vez no lugar
         petlair.summon(con, boss, "praca", 1, T0 + 30)
     # ele está no campo como o de evento: a defesa do lugar bate nele, e a página mostra de quem é o chamado
@@ -3919,7 +3922,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
     view = petlair.view(con, boss.id, "praca", T0 + 3000)
     here = next(b for b in view["bosses"] if b["here"])
-    assert here["best"] == 1 and 1 in here["won"] and here["tries"] == petlair.TRIES - 2 and here["relic"]["stars"] == 1
+    assert here["best"] == 1 and 1 in here["won"] and here["calls"] == 2 and here["relic"]["stars"] == 1
     assert here["open"] == 2 and here["tiers"][-1]["roman"] == "II" and len(view["affixes"]["keys"]) == 2
     # a página desenha o prêmio de cada grau e a barra da próxima estrela com os números da regra
     assert here["relic"]["need"] == petgear.STAR_FRAG and {"po": 20, "frags": 2, "coins": 50, "repeat": 1}.items() <= here["tiers"][0].items()
@@ -3968,6 +3971,68 @@ def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(s
     assert not fall(1, T0 + 10).get("repeat") and not fall(2, T0 + 20).get("repeat")  # a primeira vez de cada grau é cheia
     assert fall(2, T0 + 30).get("repeat") is None  # o 2 é o melhor grau: cheio de novo, para não ficar sem loot no muro
     assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
+
+
+def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings, people, monkeypatch):
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, items={"pimenta": 7, "pimenta_dragao": 30})
+    pet.act(con, boss.id, "ir", "vulcao", now=T0)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    # o Dragão come a comum do lugar e a rara do elemento dele; a rara cresce devagar com o grau
+    assert petlair.cost("vulcao", 1) == {"common": "pimenta", "n": 8, "rare": "pimenta_dragao", "rare_n": 1}
+    assert [petlair.rare_food(t) for t in (1, 2, 5, 10, 18, 30, 50, 100)] == [1, 3, 5, 7, 9, 10, 12, 14]
+    with pytest.raises(pet.Limit, match="8 de pimenta e 1 de pimenta-dragão"):  # falta uma pimenta: não gasta nada
+        petlair.summon(con, boss, "vulcao", 1, T0 + 10)
+    assert state_of(con, pid)["items"] == {"pimenta": 7, "pimenta_dragao": 30}
+    # o melhor grau é o VIII: o prêmio grande da semana fica no IX, no VIII, no VII e no VI; abaixo, só fragmentos
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'dragao', 8, ?, '[]', NULL, 0)",
+                    (boss.id, petlair.week(T0)))
+    monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
+    monkeypatch.setattr(petlair, "STONE", 1.0)
+    monkeypatch.setattr(petlair, "EGG_CHANCE", 1.0)
+
+    def fall(tier, at):
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), "vulcao", tier, 1.0, at)
+        return json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC", (boss.id,)).fetchone()["data"])
+
+    low = fall(5, T0 + 20)  # abaixo da beira: a primeira vez da semana também é só fragmentos
+    assert low["repeat"] is True and not low["gear"] and "po" not in low["mats"]
+    big = fall(6, T0 + 30)  # na beira: o prêmio grande, com a pedra, a relíquia e o ovo do elemento do chefão
+    assert not big.get("repeat") and big["mats"]["pedra"] == 1 and big["mats"]["po"] == petlair.po(6) and "ovo" in big["egg"]
+    egg = con.execute("SELECT element, state FROM pets WHERE user_id = ? AND stash IS NOT NULL", (boss.id,)).fetchone()
+    assert egg["element"] == "brasa"  # o ovo do Dragão de Brasa
+    stones = petgear.mats(con, boss.id)["pedra"]
+    again = fall(8, T0 + 40)  # o melhor grau: a primeira vez da semana é cheia
+    assert again["mats"].get("pedra") == 1
+    top = fall(8, T0 + 50)  # repetir o melhor: o item, o pó, as moedas e a experiência; a pedra, a relíquia e o ovo não
+    assert top["gear"] and top["mats"]["po"] == petlair.po(8) and "pedra" not in top["mats"] and "egg" not in top and not top.get("relics")
+    assert petgear.mats(con, boss.id)["pedra"] == stones + 1
+
+
+def test_the_lair_fragments_only_come_from_the_first_calls_of_the_day(settings, people, monkeypatch):
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, items=dict(LAIR_FOOD))
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    slots = []
+    for i in range(petlair.FRAG_CALLS + 1):  # sem limite de chamados: a comida segura
+        petlair.summon(con, boss, "praca", 1, T0 + 10 + i * 10)
+        slot = con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0]
+        slots.append(slot)
+        with con:
+            con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (T0 + 11 + i * 10, slot))
+    assert [petlair.carries_frags(con, s) for s in slots] == [True] * petlair.FRAG_CALLS + [False]
+    # no dia seguinte, os primeiros voltam a dar
+    petlair.summon(con, boss, "praca", 1, T0 + DAY)
+    assert petlair.carries_frags(con, con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0])
 
 
 def test_the_next_event_ignores_a_previous_damage_peak(settings, people, monkeypatch):
@@ -5402,7 +5467,7 @@ def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, peop
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
     pid = mine
     fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
-    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400))
+    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), items=dict(LAIR_FOOD))
     pet.act(con, boss_user.id, "ir", "praca", now=T0 + 3 * HOUR)
     t = T0 + 4 * HOUR
     petlair.summon(con, boss_user, "praca", 1, t)

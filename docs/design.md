@@ -2355,8 +2355,11 @@ aqui fica a história de cada tela.
   tentativas e riscada as feitas até o lvl dos chefe do covil mal dá para ver o que passei e não passei". A sub-aba
   passou de "Chefão" para "Covil" (o chefão da defesa e o de evento se confundiam). Abre com o chefão do lugar, o grau
   disponível e o prêmio. O **i** do cabeçalho explica os chamados. As mecânicas da semana ficam depois do prêmio,
-  em chips com ícone e descrição ao toque. As tentativas do dia são três marcas ao lado do retrato, as gastas riscadas, com o raio e
-  o custo de energia. Os dez graus têm três formas: o vencido na semana cheio com o visto, o próximo na cor do destaque
+  em chips com ícone e descrição ao toque. Ao lado do retrato, a comida do grau aberto em dois chips (a comum e a rara, com o desenho
+  da comida e "tem/pede"); o que falta fica tracejado e apagado (30/11/2026: o chamado passou a custar comida, sem
+  energia e sem limite por dia). O grau abaixo da beira mostra o fragmento (só dá fragmentos), e o próximo diz
+  "comida" quando falta. O prêmio mostra a chance do ovo com o desenho do ovo da expedição, a raridade do ovo numa
+  linha, e quantos chamados de hoje ainda dão fragmentos. Os dez graus têm três formas: o vencido na semana cheio com o visto, o próximo na cor do destaque
   (é a ação da tela: "lutar", ou "amanhã" sem tentativa), o fechado tracejado e apagado com o cadeado, e a coroa no
   melhor de sempre. O **i** de **Graus** explica essas marcas. O prêmio do grau aberto é uma fileira de ícones com o número (o item, o pó, a
   chance da pedra e da relíquia, os fragmentos, as moedas) e o repetido até segunda; a relíquia tem as estrelas e a barra

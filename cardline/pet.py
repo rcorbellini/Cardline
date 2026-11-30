@@ -2170,7 +2170,8 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
 
 
 def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: list[str] | None, name: str, now: float | None = None,
-           wild: int | None = None, tx: bool = True, rarity: str | None = None, origin_label: str | None = None) -> dict:
+           wild: int | None = None, tx: bool = True, rarity: str | None = None, origin_label: str | None = None,
+           element: str | None = None) -> dict:
     """O gacha: o cardline escolhe as cartas da pipeline (`choose`; `cards` à mão é só para os testes), elas decidem o
     monstrinho, e as que ficam de fora puxam a sorte da raridade e do brilho. A pipeline vira um monstrinho uma vez só, e
     as cartas escolhidas ficam travadas na conta. Se já existe um bichinho ativo, o novo vai para a reserva (onde o tempo
@@ -2179,7 +2180,8 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     Com `wild` (a semente de uma expedição), é o ovo selvagem que o morador achou: o ovo do rancho (comum, sem carta e
     sem a sorte das cartas), mesmo para quem já tem bichinhos, e ele vai para a reserva mesmo cheia (a trouxinha já o
     mostrou). Com `tx` falso, grava dentro da transação de quem chama (a volta da expedição, na varredura). `rarity` força a
-    raridade do ovo sem pipeline (o ovo da Carta Primeira é sempre lendário), e `origin_label` diz de onde ele veio."""
+    raridade do ovo sem pipeline (o ovo da Carta Primeira é sempre lendário), `element` o elemento (o ovo do covil, do
+    elemento do chefão; sem ele, neutro), e `origin_label` diz de onde ele veio."""
     now, name = _ts(now), _name(name)
     living = _living(con, user_id, now)
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (user_id,)).fetchone()[0]
@@ -2190,7 +2192,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
             raise ValueError("O ovo do rancho é só para quem ainda não tem nenhum monstrinho. Derive de uma pipeline.")
         seed = wild if wild is not None else _ranch_seed(con, user_id)
         rng = random.Random(seed)
-        sp = {"seed": seed, "element": "neutro", "stats": {s_: 6 + rng.randrange(17) for s_ in STATS}, "aff": {}, "rare": False,
+        sp = {"seed": seed, "element": element or "neutro", "stats": {s_: 6 + rng.randrange(17) for s_ in STATS}, "aff": {}, "rare": False,
               "game": None, "cards": []}
         pool = 0
     else:

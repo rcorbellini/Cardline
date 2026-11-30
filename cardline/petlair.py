@@ -14,7 +14,15 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
   medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.
 - **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo no chamado:
   `petdefense.affix_k`): blindado, espelho, furioso, curandeiro, imune a um elemento.
-- **Os chamados:** `TRIES` por dia em cada chefão, e cada um gasta energia; um chefão por vez em cada lugar.
+- **Os chamados** (30/11/2026, o dono): custam comida, não energia, e não têm limite por dia (`cost`). Cada chefão come
+  a comida comum do lugar dele e a rara do elemento dele (a Gosmatriz, sem elemento, come biscoito e qualquer rara); a
+  rara cresce devagar com o grau. A comida rara sobrava (cada chefão da defesa dá uma), e a energia e os três chamados
+  por dia faziam ninguém subir o covil. Um chefão por vez em cada lugar.
+- **O que segura o farm sem o limite do dia:** o prêmio grande da semana só sai na beira (`best + 1`, o `best` e os
+  `WINDOW` graus abaixo dele); abaixo, só fragmentos. A repetida do `best` paga o item, o pó, as moedas e a experiência,
+  mas a pedra, a relíquia e o ovo só saem na primeira vitória da semana. Os fragmentos (de quem chamou e de quem ajudou)
+  só saem nos `FRAG_CALLS` primeiros chamados do dia de cada chefão, como no tempo dos três chamados: a comida não
+  adianta a Rainha das Doze.
 - **O prêmio**, quando ele cai (`settle`, pago com o do evento, `petdefense.collect_boss`): a primeira vitória da semana em
   cada grau dá o prêmio grande para quem chamou (um item do nível do grau, com a sorte do chefão; pó de forja; às vezes a
   pedra de proteção; às vezes a **relíquia** do chefão, mais nos graus altos, e do VIII em diante já com três estrelas).
@@ -26,6 +34,7 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
 from __future__ import annotations
 
 import json
+import math
 import random
 import sqlite3
 import zlib
@@ -41,8 +50,11 @@ FIRST, STEP = 600, 50
 ROUNDS = 18  # a vida do grau: tantas rodadas (meia hora) do dano de quem segura o muro no nível dele, sozinho
 SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do nível do muro de quem bate (a mediana dos bichinhos ativos, 23/11/2026)
 STAY = 3600.0  # quanto o chefão chamado fica no campo
-TRIES = 3  # chamados por dia em cada chefão
-ENERGY = 20  # a energia de cada chamado
+FRAG_CALLS = 3  # os chamados do dia, em cada chefão, que dão fragmentos (a quem chamou e a quem ajudou): o ritmo de antes
+WINDOW = 2  # os graus abaixo do melhor que ainda dão o prêmio grande da semana (com o melhor e o seguinte, quatro)
+COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
+EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
+QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
 ANCESTRAL = 8  # do grau VIII em diante a relíquia sai com três estrelas
 STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau, até o X)
@@ -137,6 +149,52 @@ def po(tier: int) -> int:
     return round(20 * TIERS * (1 + level(tier) / k) / (1 + level(TIERS) / k))
 
 
+def rare_food(tier: int) -> int:
+    """A comida rara do chamado: 1 no I, 3 no II, 5 no V, 7 no X, 9 no XVIII, 12 no L, 14 no C. Cresce devagar porque a
+    renda de comida segue os níveis subidos por dia, não o grau: perto da beira, de 6 a 9 chamados por dia."""
+    return 1 + int(2 * math.log2(max(1, tier)))
+
+
+def cost(place: str, tier: int) -> dict:
+    """O que o chefão do lugar come no grau: a comum do lugar e a rara do elemento dele (`None`: qualquer rara)."""
+    element = bosses()[place]["element"]
+    return {"common": pet.PLACES[place].get("item") or "biscoito", "n": COMMON_FOOD,
+            "rare": pet.RARE_OF.get(element), "rare_n": rare_food(tier)}
+
+
+def _pay(state: dict, c: dict) -> dict[str, int] | None:
+    """Tira a comida do chamado da bolsa; sem o bastante, não tira nada (None). Qualquer rara: das que ele tem mais."""
+    items = state["items"]
+    if items.get(c["common"], 0) < c["n"]:
+        return None
+    if c["rare"]:
+        rares = {c["rare"]: c["rare_n"]} if items.get(c["rare"], 0) >= c["rare_n"] else None
+    else:
+        rares, left = {}, c["rare_n"]
+        for key in sorted(pet.RARE_OF.values(), key=lambda k: -items.get(k, 0)):
+            take = min(left, items.get(key, 0))
+            if take:
+                rares[key], left = take, left - take
+        rares = rares if not left else None
+    if rares is None:
+        return None
+    spent = {c["common"]: c["n"], **rares}
+    for key, n in spent.items():
+        items[key] -= n
+    return spent
+
+
+def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
+    """Se o chamado está entre os `FRAG_CALLS` primeiros do dia de quem chamou, naquele chefão."""
+    b = con.execute("SELECT owner, place, t0 FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+    if b is None or b["t0"] is None:
+        return True
+    start = datetime.fromtimestamp(b["t0"]).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    n = con.execute("SELECT COUNT(*) FROM pet_bosses WHERE owner = ? AND place = ? AND tier > 0 AND t0 >= ? AND t0 <= ?",
+                    (b["owner"], b["place"], start, b["t0"])).fetchone()[0]
+    return n <= FRAG_CALLS
+
+
 def prize(tier: int) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
     moedas da primeira vitória da semana, e os fragmentos da vitória repetida. Os fragmentos param no X; o pó segue (`po`)."""
@@ -173,18 +231,23 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
         best = _best_defeated(con, user_id, place, r["best"], now)
         top = best + 1
         out.append({"place": place, "key": spec["key"], "label": spec["label"], "here": place == here, "element": spec["element"],
+                    "egg_element": pet.ELEMENTS[spec["element"] or "neutro"]["label"].lower(),
                     "text": spec["text"], "best": best, "best_roman": roman(best) if best else None, "open": top,
-                    "won": r["won"] if r["week"] == wk else [], "tries": TRIES - (r["tries"] if r["day"] == day else 0),
+                    "won": r["won"] if r["week"] == wk else [], "calls": r["tries"] if r["day"] == day else 0,
                     "called": _called(con, place, now, user_id) if place == here else None,
                     "relic": {"label": relic["label"], "text": petgear.relic_text(spec["key"], have.get(spec["key"]) or 1), "build": relic.get("build"), "stars": have.get(spec["key"]),
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
-                    "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t)} | prize(t) for t in range(max(1, top - 5), top + 1)]})
-    return {"week": wk, "affixes": affixes(now), "bosses": out, "tries": TRIES, "energy": ENERGY, "stars_max": petgear.STARS_MAX,
+                    "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t), "cost": cost(place, t),
+                               "big": t >= r["best"] - WINDOW, "egg": EGG_CHANCE,
+                               "egg_odds": [[pet.MON_RARITIES[k]["label"], v] for k, v in egg_odds(t).items() if v >= .001]} | prize(t)
+                              for t in range(max(1, top - 5), top + 1)]})
+    return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "rares": sorted(pet.RARE_OF.values()),
+            "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
             "stay": STAY, "first": FIRST, "step": STEP, "queen": queen_view(con, user_id, here, now)}
 
 
 def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
-    """Chama o chefão do lugar onde o seu está, no grau escolhido: gasta um chamado e energia, e ele chega no campo por
+    """Chama o chefão do lugar onde o seu está, no grau escolhido: ele come a comida do grau (`cost`) e chega no campo por
     `STAY` segundos. O prêmio sai quando ele cai (`settle`)."""
     found = pet._living(con, user.id, now)
     if found is None:
@@ -197,16 +260,12 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         raise pet.Limit(f"O covil {petdefense.boss_the(spec, before='de')} fica {petdefense.IN[place]}: vá até lá.")
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
-    if state["energy"] < ENERGY:
-        raise pet.Limit(f"{row['name']} está sem energia para chamar o chefão (pede {ENERGY}).")
     wk, day = week(now), datetime.fromtimestamp(now).date().isoformat()
     r = _row(con, user.id, spec["key"])
     if r["day"] != day:
         r.update(day=day, tries=0)
     if r["week"] != wk:
         r.update(week=wk, won=[])
-    if r["tries"] >= TRIES:
-        raise pet.Limit(f"Os {TRIES} chamados de hoje {petdefense.boss_the(spec, before='de')} acabaram. Amanhã tem mais.")
     best = _best_defeated(con, user.id, place, r["best"], now)
     if not 1 <= tier <= best + 1:
         raise pet.Limit(f"Vença o grau {roman(max(1, best))} antes.")
@@ -217,10 +276,15 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         ev = petdefense.boss_at(at)
         if ev is not None and ev["place"] == place:
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
+    c = cost(place, tier)
+    spent = _pay(state, c)
+    if spent is None:
+        rare = pet.ITEMS[c["rare"]]["label"].lower() if c["rare"] else "comida rara (qualquer uma)"
+        raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} pede {c['n']} de {pet.ITEMS[c['common']]['label'].lower()} e {c['rare_n']} de "
+                        f"{rare} no grau {roman(tier)}. A comum cai na defesa e se compra na quitanda; a rara cai nos chefões da defesa.")
     hp = tier_hp(place, tier)
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
-    state["energy"] = pet._clamp(state["energy"] - ENERGY)
-    r["tries"] += 1
+    r["tries"] += 1  # os chamados do dia: os primeiros dão fragmentos (`carries_frags`)
     text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
             f"no campo: quem estiver {petdefense.IN[place]} bate junto.")
     with con:
@@ -231,12 +295,28 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         pet._event(con, row, "boss", text, now)
         pet._save(con, row, state, now)
     return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
-            "ends_at": petdefense._iso(now + STAY), "tries": TRIES - r["tries"]}
+            "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent}
+
+
+def egg_odds(tier: int) -> dict[str, float]:
+    """A raridade do ovo do covil: a tabela do gacha, com o grau no lugar das cartas de fora."""
+    return pet.odds(tier)
+
+
+def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: random.Random, now: float) -> str:
+    """O ovo do elemento do chefão (a Gosmatriz, sem elemento, dá um neutro): vai para a reserva, como o da Ilha."""
+    odds = egg_odds(tier)
+    rarity = rng.choices(list(odds), weights=list(odds.values()))[0]
+    seed = zlib.crc32(f"covil-ovo:{user_id}:{spec['key']}:{tier}:{now}".encode())
+    egg = pet.derive(con, user_id, None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity=rarity, element=spec["element"],
+                     origin_label=f"de um ovo d{'a' if spec.get('art') == 'a' else 'o'} {spec['label']}")
+    return f"um ovo {pet.MON_RARITIES[egg['rarity']]['label'].lower()} ({egg['name']}, na reserva)"
 
 
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float,
-           story: dict | None = None) -> None:
-    """O chefão chamado caiu: o prêmio do grau para quem chamou (dentro da transação de quem paga, `collect_boss`)."""
+           story: dict | None = None, slot: int | None = None) -> None:
+    """O chefão chamado caiu: o prêmio do grau para quem chamou (dentro da transação de quem paga, `collect_boss`). O
+    `slot` diz se o chamado ainda dá fragmentos (`carries_frags`)."""
     spec = bosses()[place]
     user_id = row["user_id"]
     wk = week(now)
@@ -249,14 +329,19 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
     frag = f"frag:{spec['key']}"
     pz = prize(tier)
-    top = tier == r["best"]  # o grau mais alto que já passou dá o prêmio cheio sempre (24/11/2026, o dono): não fica sem loot no muro
-    r["best"] = max(r["best"], tier)
-    if tier not in r["won"] or top:
-        if tier not in r["won"]:  # o objetivo e a semana contam só a primeira vez do grau
-            r["won"].append(tier)
+    best = r["best"]
+    first = tier not in r["won"]  # a primeira vitória da semana neste grau
+    big = first and tier >= best - WINDOW  # o prêmio grande só na beira: abaixo dela, os graus fáceis não enchem a conta
+    top = tier == best and not first  # repetir o melhor grau paga o item e o pó de novo (24/11/2026, o dono): não fica sem saque no muro
+    frags = carries_frags(con, slot) if slot is not None else True  # só os primeiros chamados do dia (`FRAG_CALLS`)
+    r["best"] = max(best, tier)
+    if first:
+        r["won"].append(tier)
+        if big:  # o objetivo conta só o prêmio grande
             petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
             if tier >= TIERS:
                 petgoals.tick(con, row, state, "covil_x", now)
+    if big or top:
         worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
         item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
@@ -268,29 +353,37 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
         chest["mats"]["po"] = pz["po"]
-        if rng.random() < pz["stone"]:
-            petgear.give(con, user_id, "pedra", 1)
-            got.append("uma pedra de proteção")
-            chest["mats"]["pedra"] = 1
-        if rng.random() < relic_chance(tier):
-            got.append(_relic(con, user_id, spec, tier, now))
-            if " (id " in got[-1]:  # a relíquia nova entra no baú: na arca, ela aparece com o desenho dela
-                chest["gear"].append(int(got[-1].rsplit(" (id ", 1)[1].rstrip(")")))
-            else:
-                chest["relics"].append(got[-1])
-        petgear.give(con, user_id, frag, pz["frags"])
-        chest["mats"][frag] = pz["frags"]
+        if big:  # a pedra, a relíquia e o ovo: uma vez por semana em cada grau da beira
+            if rng.random() < pz["stone"]:
+                petgear.give(con, user_id, "pedra", 1)
+                got.append("uma pedra de proteção")
+                chest["mats"]["pedra"] = 1
+            if rng.random() < relic_chance(tier):
+                got.append(_relic(con, user_id, spec, tier, now))
+                if " (id " in got[-1]:  # a relíquia nova entra no baú: na arca, ela aparece com o desenho dela
+                    chest["gear"].append(int(got[-1].rsplit(" (id ", 1)[1].rstrip(")")))
+                else:
+                    chest["relics"].append(got[-1])
+            if rng.random() < EGG_CHANCE:
+                got.append(_egg(con, user_id, spec, tier, rng, now))
+                chest["egg"] = got[-1]
+        if frags:
+            petgear.give(con, user_id, frag, pz["frags"])
+            chest["mats"][frag] = pz["frags"]
+            got.append(f"{pz['frags']} fragmentos")
         chest.update(coins=pz["coins"], xp=pz["xp"])
-        got.append(f"{pz['frags']} fragmentos")
         state["coins"] += pz["coins"]
         petgear.flow(con, user_id, "moedas", pz["coins"], "covil")
         state["xp"] += pz["xp"]
         got.append(f"{pz['coins']} moedas")
     else:
-        petgear.give(con, user_id, frag, pz["repeat"])
-        got.append(f"{pz['repeat']} fragmentos (o prêmio grande deste grau já saiu nesta semana)")
-        chest["mats"][frag] = pz["repeat"]
         chest["repeat"] = True
+        if frags:
+            petgear.give(con, user_id, frag, pz["repeat"])
+            chest["mats"][frag] = pz["repeat"]
+        why = "o prêmio grande deste grau já saiu nesta semana" if not first else "o prêmio grande fica nos graus perto do seu melhor"
+        got.append(f"{pz['repeat']} fragmentos ({why})" if frags else
+                   f"só a vitória: {why}, e os fragmentos saem nos {FRAG_CALLS} primeiros chamados do dia")
     petchest.boss(con, user_id, place, "covil", now, chest)
     _save(con, user_id, spec["key"], r)
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu no grau {roman(tier)}, {petdefense.IN[place]}! {row['name']} "
@@ -348,8 +441,8 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         raise pet.Limit("A Rainha das Doze desce num lugar de defesa com chefão: vá até um deles pelo mapa.")
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
-    if state["energy"] < ENERGY:
-        raise pet.Limit(f"{row['name']} está sem energia para chamar a Rainha das Doze (pede {ENERGY}).")
+    if state["energy"] < QUEEN_ENERGY:
+        raise pet.Limit(f"{row['name']} está sem energia para chamar a Rainha das Doze (pede {QUEEN_ENERGY}).")
     relics = queen_relics(con, user.id)
     if len(relics) < len(petgear.SET_BOSS):
         raise pet.Limit(f"A Rainha das Doze pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {len(relics)}.")
@@ -362,7 +455,7 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
             raise pet.Limit(f"O chefão de evento vem {petdefense.IN[place]} nestas horas: chame a Rainha das Doze em outro lugar ou depois.")
     hp = queen_hp()
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
-    state["energy"] = pet._clamp(state["energy"] - ENERGY)
+    state["energy"] = pet._clamp(state["energy"] - QUEEN_ENERGY)
     text = (f"{row['name']} devolveu as doze relíquias, e a Rainha das Doze acordou! Ela desce {petdefense.IN[place]} por três "
             f"horas, em três formas: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. "
             f"Quem estiver lá bate junto.")

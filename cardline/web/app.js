@@ -12103,7 +12103,7 @@ function petLairHtml(p) {
   const here = L.bosses.find(b => b.here), A = L.affixes, R = PET.lairResult;
   const foldKey = `covil:${esc(p.scene.place)}`;
   const where = b => (p.places.find(x => x.key === b.place) || {}).label || b.place;
-  const help = `Até ${plural(L.tries, 'chamado', 'chamados')} por dia. Cada chamado custa ${nint(L.energy)} de energia e dura uma hora no campo. Quem está lá luta junto. Vencer um grau abre o próximo.`;
+  const help = `Cada chamado custa comida: a comum do lugar e a rara do elemento do chefão, mais rara nos graus altos. Não há limite por dia. O chefão fica uma hora no campo, e quem está lá luta junto. Vencer um grau abre o próximo.`;
   const ico = (name, rows) => petIcon(name, rows || PET_ICONS[name]);
   const affs = `<div class="petlairaffs" role="group" aria-label="As mecânicas da semana">${A.keys.map((k, i) =>
     `<button type="button" class="petlairaff" data-pet-aff="${i}" aria-expanded="${PET.lairAff === i}">${ico(k, PET_AFFIX_ICONS[k]())}<span>${esc(A.labels[i])}</span></button>`).join('')}</div>
@@ -12111,29 +12111,39 @@ function petLairHtml(p) {
   let lair = '<div class="petlairfield"><span class="petoptname"><b>Sem covil neste lugar</b><small>Os lugares de defesa têm covil, exceto o Forte.</small></span><button type="button" class="btn ghost small" data-petsub="mapa">Abrir mapa</button></div>';
   if (here) {
     const C = here.called, up = C && !C.down, busy = p.asleep || !!p.trip || up;
-    const tries = `<div class="petlairtries" role="img" aria-label="${plural(here.tries, 'chamado', 'chamados')} de ${L.tries} hoje, ${nint(L.energy)} de energia cada">
-      ${Array.from({ length: L.tries }, (_, i) => `<span class="petlairtry${i < here.tries ? '' : ' spent'}">${ico('desafiar')}</span>`).join('')}
-      <span class="petlaircost">${ico('energia')}<b class="num">${nint(L.energy)}</b></span></div>`;
+    // a comida do chamado (30/11/2026): o que o grau aberto pede contra o que tem na sacola; a rara sem dono (a Gosmatriz) soma todas
+    const bag = Object.fromEntries(p.items.map(x => [x.key, x.n || 0])), rares = L.rares;
+    const have = (key) => key ? bag[key] || 0 : rares.reduce((a, k) => a + (bag[k] || 0), 0);
+    const afford = c => have(c.common) >= c.n && have(c.rare) >= c.rare_n;
+    const foodName = key => key ? (L.foods[key] || key).toLowerCase() : 'rara (qualquer uma)';
+    const t0 = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], c0 = t0.cost;
+    const chip = (key, n) => `<span class="petlairfood${have(key) < n ? ' short' : ''}">${petFoodImg(key || rares[0], 16)}<b class="num">${nint(have(key))}/${nint(n)}</b></span>`;
+    const tries = `<div class="petlairtries" role="img" aria-label="${esc(`O grau ${t0.roman} come ${c0.n} de ${foodName(c0.common)} e ${c0.rare_n} de ${foodName(c0.rare)}: você tem ${have(c0.common)} e ${have(c0.rare)}`)}">
+      ${chip(c0.common, c0.n)}${chip(c0.rare, c0.rare_n)}</div>`;
     const tiers = here.tiers.map(t => {
       const won = here.won.includes(t.tier) && t.tier !== here.best, shut = t.tier > here.open, next = t.tier === here.open && !won;
-      const off = shut || !here.tries || busy;
+      const fed = afford(t.cost), off = shut || !fed || busy;
       const cls = won ? ' won' : shut ? ' shut' : next ? ' next' : '';
-      const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${!here.tries ? 'amanhã' : 'chamar'}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
-      const say = `${off ? 'Grau' : 'Chamar no grau'} ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}`;
+      const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${fed ? 'chamar' : 'comida'}</small>` : !t.big ? `<small>${ico('frag')}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
+      const say = `${off ? 'Grau' : 'Chamar no grau'} ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : !t.big ? 'abaixo da beira, só fragmentos' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}${!shut && !fed ? `, falta comida (${t.cost.n} de ${foodName(t.cost.common)} e ${t.cost.rare_n} de ${foodName(t.cost.rare)})` : ''}`;
       return `<button type="button" class="petlairtier${cls}" data-pet-lair="${t.tier}" aria-label="${esc(say)}"${off ? ' disabled' : ''}>${t.tier === here.best ? `<span class="petlairbest">${ico('coroa')}</span>` : ''}<b>${t.roman}</b>${sub}</button>`;
     }).join('');
-    const legend = infoBtn('O visto marca um grau vencido na semana. O cadeado marca um grau fechado e a coroa, o seu melhor. Toque no grau disponível para chamar o chefão.', 'Como ler os graus');
+    const legend = infoBtn('O visto marca um grau vencido na semana. O cadeado marca um grau fechado e a coroa, o seu melhor. O fragmento marca um grau abaixo da beira, que só dá fragmentos. Toque no grau disponível para chamar o chefão.', 'Como ler os graus');
     const t = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], again = here.won.includes(t.tier) && t.tier !== here.best;
     const field = C ? `<div class="petlairfield"><span class="petoptname"><b>${C.down ? 'Derrubado' : 'No campo'} · grau ${esc(C.roman)}</b>
       <small>${C.down ? 'O prêmio chega depois da contagem do dano.'
         : `${Math.max(1, Math.round(C.hp / C.hp_max * 100))}% de vida · até ${petHour(C.ends_at)}${C.mine ? '' : ' · chamado por outra pessoa'}`}</small></span>
       <button type="button" class="btn ghost small" data-pet-event-map="${esc(here.place)}">Ver no mapa</button></div>` : '';
+    const eggSay = t.egg_odds.map(([r, v]) => `${r.toLowerCase()} ${petPct(v)}`).join(', ');
+    const fragsLeft = Math.max(0, L.frag_calls - here.calls);
     const prize = `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
-        : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
-          .map(([k, n, l]) => `<span>${ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
+        : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
+          .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
+      ${again ? '' : `<small class="petlairagain">${here.element ? `O ovo é de ${esc(here.egg_element)}` : 'O ovo não tem elemento'}: ${esc(eggSay)}</small>`}
+      <small class="petlairagain">${fragsLeft ? `Os fragmentos saem em mais ${plural(fragsLeft, 'chamado', 'chamados')} hoje.` : 'Os fragmentos voltam amanhã: hoje já saíram nos primeiros chamados.'}</small>
       <small class="petlairagain">Repetição até segunda · ${ico('frag')}<b class="num">${nint(t.repeat)}</b>
-        ${infoBtn('A experiência sai na primeira vitória da semana em cada grau. Repetir rende fragmentos. Vencer o seu melhor grau sempre dá o prêmio completo.', 'Sobre a recompensa por repetir')}</small></div>`;
+        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó, as moedas e a experiência. Abaixo da beira, só fragmentos. Os fragmentos saem nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
     const rl = here.relic, need = rl.need;
     const relic = `<div class="petlairrelic">${ico('reliquia')}<span class="rowtitle"><b>${esc(rl.label)}</b>${rl.text ? infoBtn(rl.text, `Sobre a relíquia ${rl.label}`) : ''}</span>
       ${petLairStars(rl, L.stars_max)}
@@ -12152,7 +12162,8 @@ function petLairHtml(p) {
     <details class="petmore" data-pet-fold="${foldKey}:lista"><summary>Todos os covis</summary><ul class="petshoplist petlairlist">${list}</ul></details>
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção e a relíquia) sai na primeira vitória da semana em cada grau (e sempre que você vence o seu melhor grau, para não ficar sem prêmio no muro), e a semana é da conta, não do bichinho: se outro já venceu, o novo só ganha fragmentos; depois, até segunda, só fragmentos (menos no seu melhor grau). Quem ajudou ganha fragmentos pela parte do dano. Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três; do X em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens.</p></details></section>`;
+      <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó, as moedas e a experiência, para não ficar sem prêmio no muro. A semana é da conta, não do bichinho. Os fragmentos saem nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou (pela parte do dano). Os fragmentos sobem a relíquia de estrela, e do grau VIII em diante ela já sai com três; do X em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens.</p></details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
   const e = p.event;

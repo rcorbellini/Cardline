@@ -456,6 +456,7 @@ def test_the_call_also_works_for_the_boss_called_in_the_lair(settings, people, m
     with con:
         con.execute("UPDATE pets SET place = 'bosque' WHERE id = ?", (p1,))
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
+    patch_state(con, mine, items={"biscoito": 8, "mel_trovao": 1})  # a comida do chamado
     petlair.summon(con, boss, "praca", 1, T0 + 20)
     pv = petcall.preview(con, boss.id, T0 + 30)
     assert pv["boss"] and pv["boss"]["place"] == "praca" and pv["caller_ok"] and [f["pet"] for f in pv["friends"] if f["can"]] == [p1]
