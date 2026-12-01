@@ -6008,3 +6008,30 @@ def test_fire_golem_affinities_and_the_legendary_card_are_independent():
             "rarity": "lendario", "colors": ["#22336a", "#6a8ae8", "#c6d6ff", "#5adc5a"]}
     dressed = draw(rarity="lendario", gear=gear, talents=["monoculo", "riscos"])
     assert "#d5a256" in dressed and "#71834b" in dressed and "#5adc5a" in dressed
+
+
+def test_the_arena_trophy_brings_the_next_wave_five_seconds_after_the_last_one(people, monkeypatch):
+    """O troféu da Arena (30/11/2026): a rodada das levas acaba `TROPHY_PAUSE` depois do último monstrinho, e a página
+    reprisa no ritmo do troféu e pede a próxima no mesmo instante em que a conta a fecha."""
+    con, user, _, _ = people
+    pid = pet.hatch(con, user.id, None, "Luz", now=T0)
+    patch_state(con, pid, **WELL)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    pet.act(con, user.id, "ir", "praca", now=T0)
+    real = petdefense.simulate
+    monkeypatch.setattr(petdefense, "simulate", lambda *a, **k: real(*a, **k) | {"time": 20.0, "passed": True, "lives": 1})
+    monkeypatch.setattr(pet, "arena_holders", lambda con, now: {user.id})
+    assert petdefense.round_time(con, [{"user": user.id}], T0, 20.0) == pytest.approx(20.0 * petdefense.TROPHY_ROUND + 5)
+    assert petdefense.round_time(con, [{"user": user.id}], T0, 99.0) == petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND  # nunca mais que a rodada do troféu
+    assert petdefense.round_time(con, [{"user": user.id}], T0) == petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND
+    row, st = row_of(con, pid), state_of(con, pid)
+    start = petdefense.load(con, user.id, "praca", T0)["level"]
+    with con:
+        d, _ = petdefense.advance(con, row, st, T0 + 110)  # cinco levas de 21 s cabem em 110 s (a sexta acabaria no 126)
+    assert d["level"] == start + 5 and d["since"] == pytest.approx(T0 + 105)
+    view = petdefense.view(con, user, T0 + 110)["defense"]
+    assert view["round"] == pytest.approx(21.0) and view["pace"] == view["replay_pace"] == pytest.approx(1 / petdefense.TROPHY_ROUND)
+    monkeypatch.setattr(pet, "arena_holders", lambda con, now: set())  # sem o troféu: a rodada de sempre
+    with con:
+        d, _ = petdefense.advance(con, row, st, T0 + 105 + petdefense.LEVEL_TIME)
+    assert d["level"] == start + 6

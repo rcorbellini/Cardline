@@ -73,7 +73,12 @@ def map_type(place: str) -> str:
 HELPERS = 3
 DT = .2  # o passo da simulação, em segundos
 LEVEL_TIME = 100.0  # o tempo de uma rodada
-TROPHY_ROUND = .8  # com o troféu da Arena no time (o campeão de ontem, `pet.arena_holders`), a rodada sai neste tanto do tempo (24/11/2026)
+TROPHY_ROUND = .8  # com o troféu da Arena no time (o campeão de ontem, `pet.arena_holders`), a rodada contra o chefão de evento sai neste tanto do tempo (24/11/2026)
+# e a das levas acaba `TROPHY_PAUSE` segundos depois do último monstrinho (30/11/2026, o dono: "vamos ser agressivo com o
+# troféu vencedor da arena, coloca a pausa entre as levas com ele a 5s"). A leva continua andando 1/`TROPHY_ROUND` mais
+# depressa; o que some é a espera vazia até o fim da rodada. A leva só acaba quando o último monstrinho entra e cai (eles
+# entram ao longo de 60 a 70 s), então a rodada da Praça no 1.353 do Taku cai de 80 para cerca de 61 s
+TROPHY_PAUSE = 5.0
 CAP = 12 * 3600.0  # o máximo que a defesa anda sem ninguém
 FARM_EVERY = 30  # as rodadas sem passar que valem um pouco de moedas
 LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
@@ -1994,11 +1999,20 @@ def leave(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
         store(con, d, now)
 
 
-def round_time(con: sqlite3.Connection, fighters: list[dict], now: float) -> float:
-    """O tempo de uma rodada para este time: mais curto se alguém dele é de uma conta com o troféu da Arena (o campeão de
-    ontem, ele e quem defende junto, 24/11/2026, o dono). Não empilha."""
+def trophy(con: sqlite3.Connection, fighters: list[dict], now: float) -> bool:
+    """Se alguém do time é de uma conta com o troféu da Arena (o campeão de ontem, ele e quem defende junto, 24/11/2026,
+    o dono). Não empilha."""
     holders = pet.arena_holders(con, now)
-    return LEVEL_TIME * TROPHY_ROUND if holders and any(f["user"] in holders for f in fighters) else LEVEL_TIME
+    return bool(holders) and any(f["user"] in holders for f in fighters)
+
+
+def round_time(con: sqlite3.Connection, fighters: list[dict], now: float, ended: float | None = None) -> float:
+    """O tempo de uma rodada para este time. Sem o troféu, `LEVEL_TIME`. Com ele, a rodada das levas acaba `TROPHY_PAUSE`
+    depois do último monstrinho (`ended`, o "time" da simulação, que anda 1/`TROPHY_ROUND` mais depressa); sem `ended` (o
+    chefão de evento), a rodada inteira em `TROPHY_ROUND`."""
+    if not trophy(con, fighters, now):
+        return LEVEL_TIME
+    return LEVEL_TIME * TROPHY_ROUND if ended is None else min(LEVEL_TIME * TROPHY_ROUND, ended * TROPHY_ROUND + TROPHY_PAUSE)
 
 
 def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> tuple[dict | None, bool]:
@@ -2016,12 +2030,12 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         store(con, d, now)
         return d, False
     d["since"] = max(d["since"], now - CAP)
-    if now - d["since"] < LEVEL_TIME * TROPHY_ROUND:  # nem a rodada mais curta coube
+    if now - d["since"] < TROPHY_PAUSE:  # nem a rodada mais curta coube
         return d, False
     fighters = team(con, row, state, now)
-    T = round_time(con, fighters, now)
-    rounds = int((now - d["since"]) // T)
-    if rounds <= 0:
+    fast = trophy(con, fighters, now)
+    T = round_time(con, fighters, now)  # a rodada sem simulação (o chefão de evento), e o teto de todas
+    if not fast and now - d["since"] < T:
         return d, False
     siege_teams = {}  # o time contra o chefão de evento (os efeitos de chefão dos únicos), feito só se ele aparecer
     st = d["state"]
@@ -2030,10 +2044,14 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
         sig = signature(fighters)
         if place in SURVIVAL:
             sig = "caca2:" + sig + ":" + ",".join(str(f["hunt_pace"]) for f in fighters)
-        for i in range(rounds):
-            at = d["since"] + (i + 1) * T
+        cursor = d["since"]
+        while cursor + (TROPHY_PAUSE if fast else T) <= now:  # cada rodada no tempo dela (com o troféu, depende de quando a leva acaba)
+            at = cursor + T
             ev = event_for(con, place, at)  # o chefão de evento, quando está aqui: as levas param e o time bate nele
             if ev:
+                if at > now:
+                    break
+                cursor = at
                 ctx = "evento" if ev["synced"] else "pvm"
                 if ctx not in siege_teams:
                     siege_teams[ctx] = team(con, row, state, now, ctx)
@@ -2056,10 +2074,18 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 continue
             challenge = special(d["level"])
             round_sig = f"levas2:{sig}" if challenge and {"rapidos", "regeneracao", "longa"} & set(challenge["keys"]) else sig
-            if st.get("fail") == [d["level"], round_sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
+            if st.get("fail") == [d["level"], round_sig] and (not fast or "fail_time" in st):  # este time já não passou deste nível: segura o último, sem simular de novo
+                at = cursor + (round_time(con, fighters, now, st["fail_time"]) if fast else T)
+                if at > now:
+                    break
+                cursor = at
                 changed |= _farm(con, row, state, d, 1, at)
                 continue
             res = simulate(place, d["level"], fighters)
+            at = cursor + (round_time(con, fighters, now, res["time"]) if fast else T)
+            if at > now:  # a leva ainda não acabou
+                break
+            cursor = at
             _combos(con, row, state, fighters, res, place, at)
             _measure(con, row, place, d["level"], fighters, res, at)
             st["log"] = ([{"level": res["level"], "passed": res["passed"], "lives": res["lives"], "lives_max": res["lives_max"],
@@ -2069,11 +2095,14 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 d["best"] = max(d["best"], d["level"])
                 d["level"] += 1
                 st.pop("fail", None)
+                st.pop("fail_time", None)
             else:
-                st["fail"] = [d["level"], round_sig]
+                st["fail"], st["fail_time"] = [d["level"], round_sig], res["time"]
                 _farm(con, row, state, d, 1, at)
             changed = True
-    d["since"] += rounds * T
+        d["since"] = cursor
+    else:
+        d["since"] += int((now - d["since"]) // T) * T  # dormindo: o tempo passa sem rodadas
     store(con, d, now)
     return d, changed
 
@@ -2341,7 +2370,11 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm")
     replay = simulate(d["place"], EVENT_LEVEL if ev and ev["synced"] else d["level"], fighters, record=True, event=ev, siege=ev is not None)
     meter = None
-    replay_since, replay_pace = d["since"], LEVEL_TIME / T
+    if not ev and trophy(con, fighters, now):  # com o troféu, a próxima leva vem logo depois que esta acaba
+        T, pace = round_time(con, fighters, now, replay["time"]), 1 / TROPHY_ROUND
+    else:
+        pace = LEVEL_TIME / T
+    replay_since, replay_pace = d["since"], pace
     if ev:
         boss = present(con, d["place"], now)
         if boss.get("owner") is not None and replay_since is not None and replay_since <= boss["start"] < replay_since + T:
@@ -2367,7 +2400,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     return {"defense": {
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "special": None if ev else special(d["level"]), "next_special": next_special(d["level"], bool(ev)), "grade": grade_view(d["level"]),
-        "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T, "replay_since": replay_since, "replay_pace": replay_pace,
+        "since": d["since"], "now": now, "round": T, "pace": pace, "replay_since": replay_since, "replay_pace": replay_pace,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K, "boss_meter": meter,
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),

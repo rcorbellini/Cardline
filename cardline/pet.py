@@ -5101,7 +5101,8 @@ def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
             "holders": [feed._person(con, uid, people) for uid in held if uid in seen],
             "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY, "hour": ARENA_HOUR,
                       "per_point": ARENA_PER_POINT, "cycle_cap": ARENA_CYCLE_CAP, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX,
-                      "pay": ARENA_PAY, "trophy_round": round(petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND), "round": round(petdefense.LEVEL_TIME)}}
+                      "pay": ARENA_PAY, "trophy_round": round(petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND), "trophy_pause": round(petdefense.TROPHY_PAUSE),
+                      "round": round(petdefense.LEVEL_TIME)}}
 
 
 def day_bounds(now: float) -> tuple[float, float]:

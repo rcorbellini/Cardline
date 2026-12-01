@@ -12319,14 +12319,14 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
     <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, ...(B.trophies ? [plural(B.trophies, 'troféu da Arena', 'troféus da Arena')] : [])])}</p>
     <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(Math.floor(B.league * R.pay.coins), 'moeda', 'moedas')}`, `${nint(Math.floor(B.league * R.pay.po))} de pó`])}</p>
     ${race ? `<p class="kvnote">${esc(race)}</p>` : ''}
-    ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, as rodadas da defesa deles e de quem defende junto vêm a cada ${R.trophy_round} segundos, não ${R.round}.`)}</p>` : ''}
+    ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, na defesa deles e de quem defende junto, a próxima leva vem ${R.trophy_pause} segundos depois que a de agora acaba, sem esperar a rodada de ${R.round}.`)}</p>` : ''}
     <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote petcommon">Ninguém lutou na Arena hoje.</p>'}
     <details class="petmore"><summary>Como funciona</summary><p class="kvnote">A luta não para: um ciclo a cada ${nint(R.every / 60)} minutos, e cada ciclo começa com todos vivos e a vida cheia. Quem cai volta em ${nint(R.respawn)} segundos.
       Nos últimos ${nint(R.close)} segundos a areia fecha e ninguém volta: o último em pé leva o bônus. Os pontos do placar: derrubar vale ${R.points.abate}, ajudar (ter batido em quem caiu pouco antes) vale ${R.points.ajuda},
       estar na aliança de quem derrubou vale ${R.points.time}, e ser o último em pé vale ${R.points.ultimo}.
       Na liga, cada ${nint(R.hour)} ciclos lutados (uma hora) valem 1 ponto, e cada ${nint(R.per_point)} pontos do placar valem mais 1 (cada ciclo conta até ${nint(R.cycle_cap)}). Os pontos da Arena pagam por fora do teto da liga: ${plural(R.pay.coins, 'moeda', 'moedas')} e ${String(R.pay.po).replace('.', ',')} de pó cada, no dia seguinte. No dia cheio, contam até ${nint(R.league_max)}.
-      Quem fizer mais pontos no dia, entre quem lutou junto e com ${nint(R.presence)} ciclos ou mais, leva o troféu da Arena: no dia seguinte, as rodadas da defesa vêm a cada ${R.trophy_round} segundos em vez de ${R.round}, para ele e para quem defende junto.
+      Quem fizer mais pontos no dia, entre quem lutou junto e com ${nint(R.presence)} ciclos ou mais, leva o troféu da Arena: no dia seguinte, na defesa dele e de quem defende junto, a próxima leva vem ${R.trophy_pause} segundos depois que a de agora acaba, em vez de esperar a rodada de ${R.round}.
       Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
 }
@@ -12458,7 +12458,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}
         ${infoBtn(d.holding ? 'A cada 50 minutos segurando o nível, o time recebe moedas e pode ganhar um item. Treino, equipamento e amigos ajudam a avançar.' : 'Cada rodada vencida abre o próximo nível.', 'Sobre o recorde')}</dd></div>
       <div><dt>Time ${infoBtn(`Bichinhos acordados no mesmo lugar ajudam${d.survival ? '' : ', até três'}. Quem ajuda ganha uma moeda por nível e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>
-      ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está no time: as rodadas vêm a cada ${nint(d.round)} segundos até a meia-noite, para ele e para quem defende junto.`)}</small></dd></div>` : ''}
+      ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está no time: até a meia-noite, a próxima leva vem 5 segundos depois que a de agora acaba, para ele e para quem defende junto.`)}</small></dd></div>` : ''}
       ${log ? `<div><dt>Rodadas ${infoBtn('Da mais nova para a mais velha. Vermelho indica derrota. O ponto marca um combo.', 'Como ler as rodadas')}</dt><dd><span class="petlogs">${log}</span></dd></div>` : ''}
     </dl>
     ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
