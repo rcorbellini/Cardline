@@ -83,6 +83,7 @@ const petLayers = (() => {
     return (!when.element2 || when.element2 === look.element2)
       && (!when.slot || (item && (!when.grade || when.grade === grade)))
       && (when.veteran == null || when.veteran === look.veteran) && (when.card == null || when.card === look.card)
+      && (!when.hat || when.hat === look.hat) && (!when.rare || when.rare === look.rare)
       && (!when.effects || effects) && (!when.animation || when.animation === pose);
   }
   function stamp(ctx, image, layer, manifest, index, x, y) {
@@ -173,7 +174,8 @@ const petLayers = (() => {
       let colors = layer.rarityPalettes?.[item?.rarity] || layer.colors, mask;
       if (layer.op === 'RECOLOR' && layer.region === 'skin' && look.skin?.length) {
         colors = Object.fromEntries(manifest.skinColors.flatMap((group, i) => group.map(color => [color, look.skin[i]])));
-        mask = dir + (sequence.skinMask || manifest.skinMask);
+        const region = sequence.skinMask || manifest.skinMask;
+        mask = region && dir + region;
       }
       return [texture(dir + layer.src, colors, mask), layer.mask && texture(dir + layer.mask)];
     });
@@ -214,7 +216,7 @@ const petLayers = (() => {
       ctx.restore();
     }
     if (!marked) details();
-    const value = { cv, origin: manifest.origin, size, pad };
+    const value = { cv, origin: manifest.origin, size, pad, portraitPad: Math.min(pad, manifest.portraitPad || 0) };
     // Cada quadro custa cerca de 0,9 MiB. O teto vale para todas as aparências juntas.
     if (composites.size >= 48) {
       let oldest;
@@ -254,7 +256,7 @@ const petLayers = (() => {
         const animated = this.hasAttribute('animated') && !calmMotion() && !document.hidden;
         const picture = resolve(look, 'idle', animated ? performance.now() : 0, false);
         if (picture) {
-          const { cv, pad, size } = picture;
+          const { cv, pad, size, portraitPad } = picture;
           if (!this.art) {
             const side = this.hasAttribute('animated') ? size : 48;
             this.art = canvas(side, side);
@@ -265,7 +267,8 @@ const petLayers = (() => {
           ctx.imageSmoothingEnabled = false;
           const side = this.art.width;
           ctx.clearRect(0, 0, side, side);
-          ctx.drawImage(cv, pad, pad, size, size, 0, 0, side, side);
+          const edge = pad - portraitPad, span = size + 2 * portraitPad;
+          ctx.drawImage(cv, edge, edge, span, span, 0, 0, side, side);
         }
         if (animated || !picture) this.timer = setTimeout(paint, picture ? 145 : 150);
       };

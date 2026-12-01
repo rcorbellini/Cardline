@@ -44,3 +44,5 @@ e a afinidade de Folha aparece como faixas de musgo e brotos que acompanham as r
 - A afinidade de Folha aparece em faixas verdes nas placas laterais e num broto rente à base de um cristal.
   O peito conserva as brasas. A carta continua sendo a marca do lendário.
 - Os quadros nativos têm 48×48. A cena usa a mesma escala da Bolota de Raio e do Rabo-de-Cuia.
+
+Os três corpos de 384×384 conservam os veios de quartzo como anatomia de Brasa. As afinidades nascem nos ombros e nos punhos. A carta e os efeitos de combate têm camadas próprias.

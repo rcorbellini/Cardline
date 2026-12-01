@@ -2,6 +2,21 @@
 
 A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 1, o jovem no 5 e o adulto no 15. No nível 35 o veterano ganha mechas sobre o corpo adulto. Uma camada separada mostra a carta do lendário. A natureza de nascimento escolhe o modelo. A afinidade em `element2` escolhe a anatomia secundária, inclusive quando o jogador usa o Elixir do Avesso.
 
+## Espécies em 384 px
+
+| Espécie | Corpo e natureza | Desenvolvimento e movimento |
+| --- | --- | --- |
+| Bolota de Raio | `bolota` + `raio` | A crista irregular cresce junto dos punhos. Comprime o corpo para o golpe rápido. |
+| Bípede de Brasa | `bipede` + `brasa` | A crista acesa e a cauda acompanham o salto. Desenvolve três placas dorsais de carvão e apoios mais largos. |
+| Golem de Brasa | `golem` + `brasa` | O veio de quartzo do filhote dá lugar aos ombros cristalinos e aos punhos pesados. A antecipação é baixa e a batida é curta. |
+| Bolota de Maré | `bolota` + `mare` | As primeiras pregas se abrem em barbatanas. A cauda se alonga e ondula ao caminhar. |
+
+O bípede, o golem e a bolota aquática usam o novo modelo para todas as contas e todas as sementes. A regra usa a família e a natureza de nascimento. O segundo elemento acrescenta anatomia. A Brasa e a Maré pertencem ao catálogo do jogo. As referências do pacote chamadas Gelo não viraram afinidade.
+
+Em Dante, a afinidade cresce da crista, do dorso ou dos punhos. Em Leiteiro, brota entre os ombros de pedra ou forma uma carapaça sobre um punho. Em Bibi, a ponta da nadadeira dorsal cede à nova estrutura elemental por uma máscara. Barbatanas e cauda principais permanecem na base de Maré. Cartas, chapéus cosméticos e formas despertas são camadas de progressão e estilo.
+
+Os seis slots de combate ficam visíveis nas listas de itens. As quatro espécies mantêm o corpo livre na cena. A produção das três novas espécies usa os PNGs de autoria, o arquivo de encaixes e `uv run python scripts/bichinho_atlas_384.py PASTA_DE_BASES cardline/web/pets`. Cada quadro corporal é empacotado em RGBA com origem comum `[192, 365]`. Os atlas armazenam poses geradas por deformação controlada das bases autorais, com deslocamentos dos membros ajustados à anatomia.
+
 ## Produzir uma espécie
 
 1. Registre a anatomia e o movimento em `docs/bichinho-lore/bichinhos/`. Faça a prancha com as três silhuetas, as afinidades válidas e os encaixes de equipamentos. Confira os contornos sem efeitos na escala de uso e peça aprovação.
@@ -26,7 +41,7 @@ O campo `z` ordena as partes do fundo à frente. Uma camada pode depender de afi
 | --- | --- |
 | ADD | Desenha a peça no encaixe e soma o deslocamento local inteiro. O galho, a manopla e a carta têm texturas independentes. |
 | REPLACE | Retira os pixels indicados pela máscara alfa e desenha a peça nova na mesma posição. A crista de Sombra do adulto usa essa operação. |
-| RECOLOR | Substitui as cores declaradas da região. A pele usa `skinMask` e cinco grupos em `skinColors`. As peças usam `rarityPalettes` para os cinco materiais. |
+| RECOLOR | Substitui as cores declaradas da região. A pele usa cinco grupos em `skinColors` e pode delimitar a região com `skinMask`. As peças usam `rarityPalettes` para os cinco materiais. |
 
 Nos três manifestos do Taku, `showEquipment: false` oculta todas as peças, inclusive em aparências de reprises antigas. A ficha lista os itens e seus bônus. Os arquivos das armaduras servem à prova de composição.
 
@@ -43,3 +58,7 @@ O cliente carrega os atlas da pose e da aparência visíveis. As composições p
 ### Medição da primeira entrega
 
 Com o servidor de QA ativo, rode `uv run --with playwright python scripts/bichinho_medicao_web.py /tmp/qa`. O ensaio usa uma janela de 390 × 844 com densidade 2, desenha 12 bichinhos alternando o corpo livre e os três conjuntos completos, 20 inimigos e 40 projéteis de Raio durante 240 quadros e mede o intervalo entre apresentações e o custo da rotina de desenho. Na execução em Chrome no computador, a primeira composição ficou pronta em 222 ms. A média foi de 60 FPS e o percentil 95 de desenho foi 1,2 ms. A página transferiu 629 kB de PNG e o heap JavaScript medido foi 5,1 MiB. Esse contador cobre o JavaScript. As superfícies decodificadas do Canvas e a memória da GPU ficam fora dessa medida. O desempenho de aparelho físico continua por conferir.
+
+### Medição das três espécies adicionais
+
+O Chrome local emulou a tela móvel de 390 × 844 com densidade 2. A cena de ensaio compôs 12 bichinhos com três aparências simultâneas, 20 inimigos e 40 projéteis durante 240 quadros. Nas duas rodadas, a primeira composição ficou pronta entre 216 e 410 ms, com 1,41 MB de PNG transferidos. A média ficou entre 53 e 60 FPS, e o percentil 95 do desenho entre 1,2 e 1,8 ms. O heap JavaScript medido ficou abaixo de 5 MiB. Esse valor exclui as texturas decodificadas e a memória de GPU. A conferência das telas também passou em 320 e 1200 px.

@@ -115,3 +115,52 @@ def test_strike_equipment_tracks_the_extended_limbs():
             assert poses[0]["rotation"] == poses[-1]["rotation"] == 0
             assert any(abs(point["rotation"]) >= 12 for point in poses[4:7])
             assert len({(point["x"], point["y"]) for point in poses}) == 12
+
+
+def test_species_selection_is_independent_of_name_rarity_and_equipment():
+    gear = {"kind": "luvas", "shape": 2, "rarity": "lendario", "colors": ["#342348"]*4}
+    for (body, element), model in petart.MODULAR_SPECIES.items():
+        for stage, suffix in (("filhote","/child"), ("jovem","/young"), ("adulto",""), ("veterano","")):
+            for seed in (17, 45):
+                options = dict(body=body, poses=("idle",), rarity="lendario", hat="laco", element2="folha")
+                bare = petart.sprite(seed, element, stage, **options)
+                assert petart.sprite(seed, element, stage, gear=gear, **options) == bare
+                assert bare["modular"]["model"] == model + suffix
+                assert bare["modular"]["veteran"] == (stage == "veterano")
+                assert bare["modular"]["card"] and bare["modular"]["hat"] == "laco"
+                assert bare["modular"]["element2"] == "folha"
+        same_element = petart.sprite(1, element, "adulto", body="ave", poses=("idle",))
+        other_element = petart.sprite(1, "sombra", "adulto", body=body, poses=("idle",))
+        assert "modular" not in same_element and "modular" not in other_element
+
+
+def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
+    from cardline import petpower
+
+    for (_, element), model in petart.MODULAR_SPECIES.items():
+        for age, subdir in (("adult",""), ("child","child"), ("young","young")):
+            folder = ART.parent / model / subdir
+            plan = json.loads((folder / "manifest.json").read_text())
+            assert plan["origin"] == [192,365] and plan["frameSize"] == 384
+            assert plan["showEquipment"] is False and plan["stage"] == age
+            layers = plan["layers"]
+            assert {layer["when"]["element2"] for layer in layers if "element2" in layer.get("when", {})} == (
+                set(petpower.ELEMENTS) - {element}
+            )
+            assert set(petart.POSES) <= plan["animations"].keys()
+            used_anchors = {layer["anchor"] for layer in layers if "anchor" in layer}
+            for name, seq in plan["animations"].items():
+                frames = seq.get("frameData", plan["frames"])
+                assert all(used_anchors <= frames[i]["anchors"].keys() for i in seq["frames"])
+                source = seq.get("overrides", {}).get("base", {}).get("src", "body.png")
+                with Image.open(folder / source) as sheet:
+                    assert sheet.mode == "RGBA" and sheet.width == 384 * 4
+                    assert sheet.height == 384 * ((max(seq["frames"]) // 4) + 1)
+                    if name == "idle":
+                        assert sheet.crop((0,0,384,384)).getbbox()[3] == 365
+                if name in ("attack", "power", "critical"):
+                    release = seq["releaseFrame"]
+                    assert frames[release]["anchors"]["projectile"] != frames[0]["anchors"]["projectile"]
+            for layer in layers:
+                with Image.open(folder / layer["src"]) as source:
+                    assert source.mode == "RGBA"

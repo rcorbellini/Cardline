@@ -1887,8 +1887,7 @@ def test_the_personality_acts_on_its_own_as_the_pet_grows(settings, people, monk
     assert balked
 
 
-def test_every_item_changes_the_outline_of_every_body():
-    filled = lambda frame: {(r, c) for r, row in enumerate(frame) for c, ch in enumerate(row) if ch != "."}  # noqa: E731
+def test_equipment_changes_the_outline_of_species_that_show_it():
     for body in petart.BODIES:
         for stage in ("filhote", "adulto"):
             bare = petart.sprite(5, "brasa", stage, poses=("idle",), body=body)["frames"]["idle"][0]
@@ -1899,6 +1898,9 @@ def test_every_item_changes_the_outline_of_every_body():
                         item = {"kind": kind, "shape": shape, "rarity": rarity, "level": 1, "element": "mare", "seed": 0}
                         looks[rarity] = petart.sprite(5, "brasa", stage, poses=("idle",), body=body,
                                                       gear=pet._art(item))["frames"]["idle"][0]
+                    if (body, "brasa") in petart.MODULAR_SPECIES:
+                        assert all(frame == bare for frame in looks.values())
+                        continue
                     gear_px = {r: sum(ch in "ghij" for row in f for ch in row) for r, f in looks.items()}  # as cores do equipamento
                     assert looks["incomum"] == bare  # o comum e o incomum não aparecem no corpo (ficam na Ficha e no baú)
                     assert gear_px["raro"] >= 2 and looks["raro"] != bare, (body, stage, kind, shape, gear_px)  # a marquinha
@@ -1906,8 +1908,8 @@ def test_every_item_changes_the_outline_of_every_body():
                     assert len({tuple(looks[r]) for r in ("raro", "epico", "lendario")}) == 3  # cada raridade tem o seu desenho
     # o épico e o lendário brilham na cena
     epic = {"kind": "elmo", "shape": 0, "rarity": "epico", "level": 1, "element": "raio", "seed": 0}
-    assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic))["aura"] == petgear.GEMS["raio"]
-    assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic | {"rarity": "raro"}))["aura"] is None
+    assert petart.sprite(5, "brasa", "adulto", body="ave", poses=("idle",), gear=pet._art(epic))["aura"] == petgear.GEMS["raio"]
+    assert petart.sprite(5, "brasa", "adulto", body="ave", poses=("idle",), gear=pet._art(epic | {"rarity": "raro"}))["aura"] is None
 
 
 def test_the_rarity_the_quirks_and_the_story_show_on_the_body(settings, people, monkeypatch, tmp_path):
@@ -6008,7 +6010,8 @@ def test_fire_golem_affinities_and_the_legendary_card_are_independent():
     gear = {"kinds": [("elmo", 2, "epico"), ("oculos", 1, "epico"), ("luvas", 0, "epico"), ("botas", 0, "lendario")],
             "rarity": "lendario", "colors": ["#22336a", "#6a8ae8", "#c6d6ff", "#5adc5a"]}
     dressed = draw(rarity="lendario", gear=gear, talents=["monoculo", "riscos"])
-    assert "#d5a256" in dressed and "#71834b" in dressed and "#5adc5a" in dressed
+    assert "#d5a256" in dressed and "#71834b" in dressed
+    assert dressed == draw(rarity="lendario", talents=["monoculo", "riscos"])
 
 
 def test_the_arena_trophy_brings_the_next_wave_five_seconds_after_the_last_one(people, monkeypatch):

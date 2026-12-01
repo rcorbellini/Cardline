@@ -1,0 +1,354 @@
+"""Empacota as bases autorais das três espécies em atlas, com poses e peças independentes."""
+import argparse
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageColor, ImageDraw
+
+from cardline import petart, petlook
+
+SIZE = 384
+ORIGIN = (192, 365)
+NEAREST = Image.Resampling.NEAREST
+AGES = ("child", "young", "adult")
+# Cada sequência guarda duração em ms e indicação de repetição.
+CLIPS = {
+    "idle": (8, 150, True), "walk": (8, 100, True), "run": (8, 72, True),
+    "attack": (12, 95, False), "critical": (12, 85, False), "power": (12, 104, False),
+    "hurt": (5, 82, False), "dodge": (8, 78, False), "eat": (8, 115, True),
+    "sleep": (6, 240, True), "blink": (4, 72, False), "victory": (10, 110, False),
+    "defeat": (8, 130, False), "guard": (6, 132, True), "watch": (6, 142, True),
+    "happy": (8, 110, True), "angry": (6, 110, True), "sad": (6, 145, True),
+}
+STRIKES = ("attack", "critical", "power")
+PRIMARY = {"dante": "brasa", "leiteiro": "brasa", "bibi": "mare"}
+PALETTES = {
+    "folha": ("#182a28", "#47633e", "#799d46", "#c7e575"),
+    "raio": ("#422442", "#984d29", "#e99b2a", "#fff182"),
+    "sombra": ("#211a35", "#403057", "#775193", "#ba8dcc"),
+    "mare": ("#162c47", "#215f77", "#419bab", "#9ee1d5"),
+    "rocha": ("#292538", "#615763", "#9d8b85", "#dec5a5"),
+    "brasa": ("#381e33", "#813136", "#d85c37", "#ffb648"),
+}
+# Raiz em (0, 0). Cada anatomia tem outro perfil e outro ponto de encaixe.
+SHAPES = {
+    "sprig": [(-12,9),(-13,-4),(-38,-23),(-43,-44),(-22,-40),(-8,-27),(-4,-50),(18,-67),(21,-43),(7,-20),(15,-2),(7,13)],
+    "conductor": [(-18,12),(-16,-7),(-31,-29),(-26,-47),(-5,-30),(4,-62),(24,-48),(16,-11),(27,1),(8,18)],
+    "horn": [(-18,15),(-25,2),(-32,-30),(-35,-55),(-14,-44),(-8,-25),(16,-20),(22,-1),(9,16)],
+    "fin": [(-11,10),(-15,1),(-36,-18),(-43,-49),(-17,-39),(6,-57),(7,-35),(32,-31),(16,-13),(9,6)],
+    "slab": [(-22,-13),(-12,-37),(14,-45),(30,-24),(23,7),(8,22),(-16,17)],
+    "scoria": [(-18,18),(-31,-7),(-24,-25),(-4,-21),(13,-48),(18,-25),(27,-7),(11,17)],
+    "leaf": [(-10,12),(-26,2),(-28,-18),(-21,-43),(5,-37),(21,-21),(13,-5),(-1,4)],
+    "spike": [(-20,12),(-25,-5),(-31,-36),(-32,-59),(-14,-52),(1,-24),(20,-19),(18,10),(1,18)],
+    "sail": [(-13,8),(-33,-6),(-48,-42),(-31,-36),(-24,-60),(-9,-42),(8,-56),(16,-29),(9,-5)],
+    "wing": [(-9,19),(-39,10),(-73,-9),(-96,-57),(-71,-48),(-79,-82),(-62,-67),(-56,-103),
+             (-39,-84),(-27,-53),(-8,-34),(12,-17)],
+    "tail": [(5,20),(-21,15),(-45,-2),(-74,-4),(-95,-47),(-58,-38),(-76,-62),
+             (-47,-61),(-27,-35),(-7,-12),(13,-3)],
+}
+# Os pares indicam encaixe, recorte, direção e ordem de desenho.
+MUTATIONS = {
+    "dante": {
+        "folha": (("back","leaf",1,28),("crest","sprig",1,45)),
+        "raio": (("crest","conductor",1,28),("handRight","slab",-1,45)),
+        "sombra": (("back","spike",1,28),("crest","horn",1,45)),
+        "mare": (("back","sail",1,27),("handLeft","fin",1,45)),
+        "rocha": (("shoulderLeft","slab",1,45),("footRight","slab",-1,44)),
+    },
+    "leiteiro": {
+        "folha": (("shoulderLeft","sprig",1,44),("shoulderRight","sprig",-1,30)),
+        "raio": (("shoulderLeft","conductor",1,30),("shoulderRight","conductor",-1,45)),
+        "sombra": (("shoulderLeft","slab",1,45),("shoulderRight","spike",-1,30)),
+        "mare": (("shoulderLeft","slab",1,45),("back","sail",-1,28)),
+        "rocha": (("handLeft","slab",1,45),("handRight","slab",-1,45)),
+    },
+    "bibi": {
+        "folha": (("crest","leaf",1,45),("back","sprig",1,28)),
+        "raio": (("crest","spike",1,28),("handRight","conductor",-1,45)),
+        "sombra": (("crest","horn",1,45),("back","sail",1,28)),
+        "brasa": (("crest","scoria",1,44),("handLeft","scoria",1,45)),
+        "rocha": (("crest","slab",1,45),("handRight","slab",-1,45)),
+    },
+}
+RARE = {
+    "dante": (("asas_chama","back","wing","brasa"),("magma","shoulderLeft","slab","brasa")),
+    "leiteiro": (("asas_chama","back","wing","brasa"),("magma","shoulderLeft","scoria","brasa")),
+    "bibi": (("barbatanas","crest","sail","mare"),("cauda_peixe","back","tail","mare")),
+}
+
+
+def tiles(path, pictures):
+    w, h = pictures[0].size
+    sheet = Image.new("RGBA", (4 * w, math.ceil(len(pictures) / 4) * h))
+    for i, img in enumerate(pictures):
+        sheet.paste(img, (i % 4 * w, i // 4 * h))
+    sheet.save(path, optimize=True)
+
+
+def pose_parameters(species, pose, index, total):
+    """Compressão, passada e inclinação têm intensidades próprias para cada anatomia."""
+    u = index / (total - 1)
+    s = math.sin(math.tau * index / total)
+    c = math.cos(math.tau * index / total)
+    pulse = math.sin(math.pi * u)
+    mass = {"dante": 1.18, "leiteiro": .69, "bibi": .92}[species]
+    sx, sy, lean, lift, step = 1., 1., 0., 0., 0.
+    if pose in STRIKES:
+        wind = (0, .12, .55, 1, .74, .1, 0, 0, 0, .17, .1, 0)[index]
+        strike = (0, 0, 0, 0, 0, .46, 1, .72, .36, .12, 0, 0)[index]
+        force = {"attack": .9, "critical": 1.12, "power": 1.27}[pose]
+        sx += mass * (.14 * wind - .08 * strike)
+        sy -= mass * (.16 * wind - .10 * strike)
+        lean = mass * force * (-23 * wind + 48 * strike)
+        lift = strike * {"dante": 30, "leiteiro": 6, "bibi": 17}[species] * force
+        step = strike * 10 * mass
+    elif pose in ("walk", "run"):
+        stride = 1.7 if pose == "run" else 1.
+        lean = mass * stride * (5 + 8 * s)
+        lift = mass * stride * abs(s) * 10
+        step = mass * stride * c * 18
+        sy -= abs(c) * .035
+    elif pose in ("happy", "victory"):
+        lift = mass * (1-c) * 15
+        sy += .045*s
+        lean = 8*s
+    elif pose == "hurt":
+        lean, sy, sx = -34*pulse*mass, 1-.12*pulse, 1+.08*pulse
+    elif pose == "dodge":
+        lean, sy, lift = -42*pulse*mass, 1-.15*pulse, 17*pulse*mass
+    elif pose in ("sleep", "defeat", "sad", "guard", "eat", "angry"):
+        drop = (u if pose == "defeat" else (.7 - .3*c)) * {
+            "sleep": .23, "defeat": .31, "sad": .12, "guard": .12, "eat": .08, "angry": .10,
+        }[pose]
+        sy -= drop
+        sx += drop*.47
+        lean = drop * (-46 if pose in ("defeat","sad","sleep") else 40)
+    elif pose != "blink":
+        sy += s * {"dante": .022, "leiteiro": .015, "bibi": .042}[species]
+        sx -= (sy-1)*.62
+        lean = (12 if pose == "watch" else 3)*s
+    return sx, sy, lean, lift, step
+
+
+def limb_motion(points, species, pose, index, total):
+    if pose in STRIKES:
+        reach = (0, -.08, -.31, -.55, -.27, .46, 1, .72, .31, .06, 0, 0)[index]
+        distance, rise = {"dante": (38, 15), "leiteiro": (25, 22), "bibi": (16, 11)}[species]
+        return [(points["handRight"], distance*reach, -rise*reach, 38)]
+    if species == "bibi" and "tail" in points and pose in ("walk", "run", "idle", "happy"):
+        beat = math.sin(math.tau*index/total)
+        return [(points["tail"], 5*beat, 14*beat, 41)]
+    if pose in ("walk", "run"):
+        beat = math.sin(math.tau*index/total)
+        lift = (16 if pose == "run" else 9)*beat
+        return [(points["footLeft"], 0, -max(0., lift), 30),
+                (points["footRight"], 0, min(0., lift), 30)]
+    return []
+
+
+def move(image, points, species, pose, index, total, size_factor):
+    sx, sy, lean, lift, step = pose_parameters(species, pose, index, total)
+    left, top, right, _ = image.getbbox()
+    sy = min(sy, (ORIGIN[1]-lift*size_factor-3)/(ORIGIN[1]-top))
+    excursion = abs(lean)*size_factor
+    spread = max(ORIGIN[0]-left, right-ORIGIN[0])
+    sx = min(sx, (ORIGIN[0]-excursion-3)/spread)
+    # A passada desloca as duas metades do apoio em sentidos opostos. As outras linhas inclinam sobre o chão.
+    yy, xx = np.indices((SIZE, SIZE), dtype=float)
+    yy = ORIGIN[1] + (yy - ORIGIN[1] + lift*size_factor) / sy
+    height = ORIGIN[1] - top
+    progress = np.clip((ORIGIN[1] - yy) / height, 0, 1.35)
+    foot = np.maximum(0, 1 - progress*4)
+    xx = ORIGIN[0] + (xx - ORIGIN[0] - lean*size_factor*progress
+                      - step*foot*np.where(xx > ORIGIN[0], 1., -1.)) / sx
+    joints = limb_motion(points, species, pose, index, total)
+    for (cx, cy), dx, dy, radius in joints:
+        influence = np.maximum(0, 1 - ((xx-cx)**2 + (yy-cy)**2)/(radius*radius))
+        xx -= dx*influence*size_factor
+        yy -= dy*influence*size_factor
+    arr = np.asarray(image)
+    x, y = np.rint(xx).astype(int), np.rint(yy).astype(int)
+    out = arr[np.clip(y, 0, SIZE-1), np.clip(x, 0, SIZE-1)]
+    out[(x<0)|(y<0)|(x>=SIZE)|(y>=SIZE)] = 0
+    frame_points = {}
+    for name, (px, py) in points.items():
+        r = max(0, min(1.35, (ORIGIN[1] - py) / height))
+        x = ORIGIN[0] + (px - ORIGIN[0])*sx + lean*size_factor*r
+        x += step*max(0, 1-r*4)*(1 if px > ORIGIN[0] else -1)
+        y = ORIGIN[1] + (py - ORIGIN[1])*sy - lift*size_factor
+        for (cx, cy), dx, dy, radius in joints:
+            influence = max(0, 1 - ((px-cx)**2 + (py-cy)**2)/(radius*radius))
+            x += dx*influence*size_factor
+            y += dy*influence*size_factor
+        frame_points[name] = [round(x), round(y)]
+    return Image.fromarray(out), {"anchors": frame_points}
+
+
+def expression(picture, points, species, age, pose, index):
+    if pose not in ("sleep", "blink") or (pose == "blink" and index in (0, 3)):
+        return picture
+    result = picture.copy()
+    pen = ImageDraw.Draw(result)
+    x, y = points["eyes"]
+    dist = {"child": 1., "young": .97, "adult": .98}[age]
+    if species == "leiteiro":
+        # Fecha as duas fendas claras sobre a pedra escura da face.
+        for dx in (-14, 14):
+            pen.rectangle((x+dx-6, y-15, x+dx+6, y+15), fill="#3b201d")
+            pen.line((x+dx-5, y+2, x+dx+5, y+2), fill="#efad6d", width=3)
+    elif species == "dante":
+        pen.polygon([(x-23,y-10),(x-14,y-20),(x+4,y-20),(x+15,y-7),
+                     (x+15,y+13),(x+3,y+17),(x-19,y+13)], fill="#a53829")
+        pen.line([(x-20,y+7),(x-3,y+4),(x+12,y+8)], fill="#3a1821", width=5)
+    else:
+        for dx, w in ((-22, 21), (39 if age == "child" else 48, 11)):
+            cx = x + round(dx*dist)
+            pen.ellipse((cx-w, y-23, cx+w, y+19), fill="#31b2b2")
+            pen.line([(cx-w+3,y+5),(cx,y+9),(cx+w-4,y+4)], fill="#132d42", width=4)
+        result.putalpha(picture.getchannel("A"))
+    return result
+
+
+def anatomy(shape, palette, scale, direction):
+    dark, shade, mid, light = palette
+    # A autoria da borda usa blocos de dois pixels para evitar contornos subpixel.
+    def point(x, y):
+        return round(64 + x*scale*direction/2), round(72 + y*scale/2)
+
+    outline = SHAPES[shape]
+    image = Image.new("RGBA", (128, 128))
+    d = ImageDraw.Draw(image)
+    d.polygon([point(*p) for p in outline], fill=shade, outline=dark, width=2)
+    root = (5, 1)
+    for i in range(1, len(outline) - 1):
+        if i % 3 == 0:
+            a, b = outline[i-1:i+1]
+            d.polygon([point(*root), point(*a), point(*b)], fill=mid)
+            tip = ((a[0]+b[0])*.4, (a[1]+b[1])*.43)
+            d.line((point(*a), point(*tip)), fill=light, width=2)
+    d.line([point(*p) for p in outline + outline[:1]], fill=dark, width=2)
+    box = image.getbbox()
+    return image.crop(box).resize((2*(box[2]-box[0]), 2*(box[3]-box[1])), NEAREST), (2*box[0]-128, 2*box[1]-144)
+
+
+def skin(image, species):
+    c = np.array(image)
+    r, g, b, a = c.astype(int).transpose(2, 0, 1)
+    mask = (b > r*1.25) & (g > r*1.30) if species == "bibi" else (r > b*1.4) & (r > g*1.20)
+    return (a > 0) & mask
+
+
+def hat_image(key, colors, factor):
+    art = petart._canvas(48)
+    sheet = art._Sheet()
+    art._hat(sheet, key, {"head": (24, 7, 24)})
+    colors = dict(zip((art.HAT_D, art.HAT, art.HAT_L, art.SPARK), (*colors, "#fff2ab")))
+    im = Image.new("RGBA", (48, 48))
+    for y, row in enumerate(sheet.ink):
+        for x, color in enumerate(row):
+            if color:
+                im.putpixel((x, y), ImageColor.getcolor(colors[color], "RGBA"))
+    box = im.getbbox()
+    zoom = round(8*factor)
+    return im.crop(box).resize(((box[2]-box[0])*zoom,(box[3]-box[1])*zoom), NEAREST), ((box[0]-24)*zoom,(box[1]-24)*zoom)
+
+
+def extras(folder, species, age):
+    factor = {"child": .58, "young": .79, "adult": 1}[age]
+    layers = []
+    def piece(name, texture, anchor, z, **when):
+        image, (x, y) = texture
+        image.save(folder / (name + ".png"), optimize=True)
+        layers.append(dict(id=name, src=name+".png", anchor=anchor, x=x, y=y, z=z, op="ADD", when=when))
+    for element, forms in MUTATIONS[species].items():
+        for j, (anchor, shape, direction, depth) in enumerate(forms):
+            scale = factor*({"dante": 1.16, "leiteiro": 1.39, "bibi": 1.20}[species])
+            name = f"{element}-{j}"
+            texture = anatomy(shape, PALETTES[element], scale, direction)
+            if species == "bibi" and anchor == "crest":
+                # A estrutura elemental toma o lugar da ponta da nadadeira dorsal.
+                image, (x, y) = texture
+                extent = max(image.height, 40-y)
+                width = max(image.width, 27-x)
+                replaced = Image.new("RGBA", (width, extent))
+                pen = ImageDraw.Draw(replaced)
+                pen.ellipse((-25-x,-46-y,24-x,1-y), fill="white")
+                replaced.save(folder / (name+"-mask.png"), optimize=True)
+                piece(name, texture, anchor, 45, element2=element)
+                layers[-1].update(op="REPLACE", mask=name+"-mask.png")
+            else:
+                piece(name, texture, anchor, depth, element2=element)
+    for rare, anchor, shape, element in RARE[species]:
+        piece(rare, anatomy(shape, PALETTES[element], factor*1.17, 1), anchor, 24, rare=rare)
+    if age == "adult":
+        streak = {
+            "dante": ("back", "slab", ("#491c2b","#653444","#955462","#deab8c"), .50, 46),
+            "leiteiro": ("shoulderLeft", "slab", ("#5d3337","#8d665b","#b48a75","#ffead0"), .54, 46),
+            "bibi": ("backFin", "fin", ("#182f51","#35557d","#548895","#b9efe0"), .42, 46),
+        }
+        anchor, shape, colors, scale, depth = streak[species]
+        piece("veteran", anatomy(shape, colors, scale, 1), anchor, depth, veteran=True)
+    for key, look in petlook.LOOKS.items():
+        if look["kind"] == "chapeu":
+            piece("hat-"+key, hat_image(key, look["colors"], factor), "hat", 58, hat=key)
+    return layers
+
+
+def build(source, dest, species, age, points):
+    with Image.open(source) as image:
+        picture = image.convert("RGBA")
+    assert picture.size == (SIZE, SIZE) and picture.getbbox()[3] == ORIGIN[1], source
+    folder = dest / species
+    if age != "adult":
+        folder /= age
+    folder.mkdir(parents=True, exist_ok=True)
+    points = points.copy()
+    hx, _ = points["head"]
+    points["hat"] = hx, picture.getbbox()[1] + 10
+    layers = [dict(id="base", src="body.png", x=0, y=0, z=40, op="RECOLOR", region="skin", atlas=True)]
+    layers.extend(extras(folder, species, age))
+    shared = dest / "taku"
+    # Relativa ao modelo, tanto nas subpastas das idades quanto no adulto.
+    card = "../taku/card.png" if age == "adult" else "../../taku/card.png"
+    if (shared / "card.png").exists():
+        layers.append(dict(id="card", src=card, anchor="card", x=-12, y=-15, z=66, op="ADD", when={"card": True}))
+    colors = [[] for _ in range(5)]
+    arr = np.array(picture)
+    mask = skin(picture, species)
+    for rgb in np.unique(arr[:,:,:3][mask], axis=0):
+        light = (2*int(rgb[0])+3*int(rgb[1])+int(rgb[2]))//6
+        bucket = min(4, max(0, (light-26)//36))
+        colors[bucket].append("#%02x%02x%02x" % tuple(rgb))
+    plan = dict(version=1, species=species, stage=age, frameSize=SIZE, atlasColumns=4, frameCount=12,
+                frameDurationMs=95, showEquipment=False, portraitPad=32, origin=ORIGIN, animations={}, layers=layers, skinColors=colors)
+    for pose, (count, ms, loop) in CLIPS.items():
+        factor = {"child": .64, "young": .82, "adult": 1}[age]
+        imgs, anchors = zip(*(move(expression(picture, points, species, age, pose, i), points, species, pose, i, count, factor) for i in range(count)))
+        body = "body.png" if pose == "attack" else f"pose-{pose}.png"
+        tiles(folder/body, imgs)
+        seq = dict(frames=list(range(count)), frameDurationMs=ms, loop=loop)
+        if pose in STRIKES:
+            seq["releaseFrame"] = 6
+        if pose == "attack":
+            plan["frames"] = anchors
+        else:
+            seq.update(frameData=anchors, overrides={"base": {"src": body}})
+        plan["animations"][pose] = seq
+    (folder / "manifest.json").write_text(json.dumps(plan, ensure_ascii=False, separators=(",",":"))+"\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("bases", type=Path)
+    parser.add_argument("destino", type=Path)
+    args = parser.parse_args()
+    anchors = json.loads((args.bases / "anchors.json").read_text())
+    for species in PRIMARY:
+        for age in AGES:
+            build(args.bases/species/(age+".png"), args.destino, species, age, anchors[species][age]["anchors"])
+
+
+if __name__ == "__main__":
+    main()

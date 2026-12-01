@@ -2432,6 +2432,13 @@ def uses_native_sprite(body: str, element: str) -> bool:
     return body == petcuia.BODY or (model is not None and element == model.ELEMENT)
 
 
+MODULAR_SPECIES = {
+    ("bipede", "brasa"): "dante",
+    ("golem", "brasa"): "leiteiro",
+    ("bolota", "mare"): "bibi",
+}
+
+
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
            shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
@@ -2443,12 +2450,32 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     O lendário procedural vem em 32×32. Os bichinhos redesenhados usam quadros nativos de 48×48."""
     if body != petcuia.BODY:
         body = body if body in BODIES else body_of(seed, element)
+    modular = MODULAR_SPECIES.get((body, element))
+    # Os itens continuam no inventário e no combate. A ilustração da espécie conserva o corpo livre.
+    if modular:
+        gear = None
     if uses_native_sprite(body, element):
-        return petcuia.sprite(_canvas(petcuia.SIZE), seed, stage, poses, element2, shiny, gear, rarity, quirks, marks,
-                              talents, rare, paint, hat, hat_colors, trail, body=body, element=element)
-    if rarity == "lendario" and not GRAND:
-        return _grand().sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity, quirks,
-                               marks, origin, talents, rare, paint, hat, hat_colors, trail)
+        result = petcuia.sprite(_canvas(petcuia.SIZE), seed, stage, poses, element2, shiny, gear, rarity, quirks, marks,
+                                talents, rare, paint, hat, hat_colors, trail, body=body, element=element)
+    elif rarity == "lendario" and not GRAND:
+        result = _grand().sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity, quirks,
+                                 marks, origin, talents, rare, paint, hat, hat_colors, trail)
+    else:
+        result = _indexed_sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity,
+                                 quirks, marks, origin, talents, rare, paint, hat, hat_colors, trail)
+    if modular:
+        age = {"filhote": "/child", "jovem": "/young", "adulto": "", "veterano": ""}.get(stage, "/child")
+        result["modular"] = {
+            "model": modular + age, "veteran": stage == "veterano", "card": rarity == "lendario",
+            "element2": element2 if element2 in TONES and element2 not in (element, "neutro") else None,
+            "skin": result["palette"][1:6] if paint or shiny else [], "gear": {},
+            "hat": hat, "rare": rare,
+        }
+    return result
+
+
+def _indexed_sprite(seed, element, stage, form, poses, style, form2, element2, body, shiny, gear, rarity,
+                    quirks, marks, origin, talents, rare, paint, hat, hat_colors, trail):
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
     colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None

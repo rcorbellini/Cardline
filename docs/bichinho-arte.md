@@ -1417,3 +1417,5 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
 ## Bolota de Raio em 384 px
 
 A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano conserva o corpo adulto e ganha mechas. A prova do golpe partiu dos 12 quadros entregues pelo dono. Os cinco elementos secundários mudam o contorno da crista ou dos flancos. A tinta e a carta aparecem em camadas próprias. Nas três idades e no veterano, os equipamentos de combate ficam visíveis apenas no inventário e na ficha de itens. O roteiro de autoria, as operações do manifesto e a comparação por GIF estão em [Personagens modulares](bichinho-personagens.md).
+
+O Bípede de Brasa, o Golem de Brasa e a Bolota de Maré usam o mesmo compositor de 384 px. Cada espécie tem três corpos, cinco afinidades anatômicas e o próprio movimento. A família e o elemento de nascimento escolhem os atlas em todas as contas. Veja as silhuetas e os encaixes em [Personagens modulares](bichinho-personagens.md).
