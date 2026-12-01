@@ -225,9 +225,10 @@ BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
 BOSS_TUNE: dict[str, dict] = {
     # o Dragão pede o tanque (o Fôlego de fogo atordoa quem mais bate, e o golpe não quebra a concentração dele): quem
     # provoca segura o fogo e se sustenta, perdendo um pouco (o dono, 01/12/2026); sem ninguém provocando, o fogo sai
-    # triplo em quem mais bate. Na fase 3, com o tanque ninguém cai; sem ele, caem 11 a 12 vezes, e o trio com tanque tira
-    # 17% mais (antes, empatava)
-    "dragao": {"one": 15.0, "bare": 3.0},
+    # triplo em quem mais bate. Era 15; subiu para 20 no mesmo dia ("a queda não significa perder, ele vai dar respawn,
+    # poderia aumentar até um pouco mais o dano do dragão"). Na fase 3, o tanque das builds chega a 2% sem cair; sem ele,
+    # caem 11 a 12 vezes, e o trio com tanque tira 17% mais. Com 25, o trio com tanque cai inteiro na fase 3
+    "dragao": {"one": 20.0, "bare": 3.0},
 }
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66

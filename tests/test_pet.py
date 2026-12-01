@@ -6046,7 +6046,7 @@ def test_the_dragon_asks_for_a_tank():
     e ninguém cai; sem quem provoque, o fogo sai triplo em quem mais bate, e o time com tanque tira mais."""
     from scripts.bichinho_chefao_golpe import event, fighter
     assert petdefense.boss_strike("dragao")["bare"] == 3.0 and petdefense.boss_strike("avetrovao")["bare"] == 1.0
-    assert petdefense.boss_strike("avetrovao")["arcane"] == 2 * petdefense.boss_strike("dragao")["arcane"]  # os outros não mudam
+    assert petdefense.boss_strike("avetrovao")["arcane"] == 1.5 * petdefense.boss_strike("dragao")["arcane"]  # os outros não mudam
 
     def fight(builds: tuple) -> tuple[float, int]:
         team = [fighter(b, "vulcao", "evento", 75, 30, k) for k, b in enumerate(builds)]

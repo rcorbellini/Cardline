@@ -248,4 +248,18 @@ Antes, o time sem tanque empatava com o time com tanque. Agora, o time com tanqu
 Brotinho tanqueando com a roda contra (Brasa vence Folha) fica em 85%, 74% e 48% (caía na fase 3). O Taku sozinho leva o
 fogo triplo e perde de 47% a 87% da vida na rodada, mas a cura dele o segura acima de 90%: é o investimento dele.
 
+**Mais forte, no mesmo dia.** O dono: "a queda não significa perder né, ele vai da respawn em algum tempo depois, então
+pensando bem poderia aumentar até um pouco mais o dano do dragão". O golpe no tanque subiu de 15 para 20 (×3 sem tanque,
+60). Fase 1 / 2 / 3:
+
+| golpe no tanque | com tanque | sem tanque | Brotinho + Taku | Brotinho + Dante | Dante sozinho |
+|---|---|---|---|---|---|
+| 15 | ninguém cai; tanque 75%, 59%, 31% | 11 a 12 quedas na fase 3 | Brotinho 91%, 91%, 83% | 72%, 45%, 9% | cai |
+| **20 (agora)** | **ninguém cai; tanque 62%, 41%, 2%** | 11 a 12 quedas | **88%, 82%, 65%** | **47%, 11%, cai na fase 3** | cai |
+| 25 | o trio inteiro cai na fase 3 | 12 a 13 quedas | 85%, 68%, 48% | cai na fase 2 | cai |
+
+O time com tanque continua tirando 17% mais que o melhor sem tanque (com 25, 15%). Sem tanque, o dano quase não muda de
+15 para 20: o fogo triplo já derrubava. O Golpe firme do Taku alivia o Brotinho (65% na fase 3); o arcano ao lado dele não
+quebra o fogo, e o Brotinho cai uma vez na fase 3 e volta.
+
 Os outros onze chefões seguem no padrão, e os próximos ganham o golpe deles um de cada vez.
