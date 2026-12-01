@@ -191,3 +191,17 @@ def test_appearance_variant_coverage_and_bibi_scale():
                 assert all("rare" not in when for when in conditions) or species != "taku"
             expected_scale = (1.06 if age == "child" else 1.12) if species == "bibi" else 1
             assert manifest.get("sceneScale", 1) == expected_scale
+
+
+def test_dante_affinities_grow_from_existing_anatomical_plates():
+    for count, subdir in enumerate(("child", "young", ""), 1):
+        folder = ART.parent / "dante" / subdir
+        manifest = json.loads((folder / "manifest.json").read_text())
+        parts = [layer for layer in manifest["layers"] if layer.get("when", {}).get("element2")]
+        for element in ("folha", "raio", "sombra", "mare", "rocha"):
+            attached = {layer["anchor"] for layer in parts if layer["when"]["element2"] == element}
+            assert {a for a in attached if a.startswith("plate")} == {
+                "plate"+str(i) for i in range(1, count+1)
+            }
+            assert attached <= {"crest", "tail", "back", "plate1", "plate2", "plate3"}
+            assert ("tail" in attached) == (count > 1)

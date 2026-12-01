@@ -50,13 +50,6 @@ SHAPES = {
 }
 # Os pares indicam encaixe, recorte, direção e ordem de desenho.
 MUTATIONS = {
-    "dante": {
-        "folha": (("back","leaf",1,28),("crest","sprig",1,45)),
-        "raio": (("crest","conductor",1,28),("handRight","slab",-1,45)),
-        "sombra": (("back","spike",1,28),("crest","horn",1,45)),
-        "mare": (("back","sail",1,27),("handLeft","fin",1,45)),
-        "rocha": (("shoulderLeft","slab",1,45),("footRight","slab",-1,44)),
-    },
     "leiteiro": {
         "folha": (("shoulderLeft","sprig",1,44),("shoulderRight","sprig",-1,30)),
         "raio": (("shoulderLeft","conductor",1,30),("shoulderRight","conductor",-1,45)),
@@ -271,6 +264,129 @@ def hat_image(key, colors, factor):
     return im.crop(box).resize(((box[2]-box[0])*zoom,(box[3]-box[1])*zoom), NEAREST), ((box[0]-24)*zoom,(box[1]-24)*zoom)
 
 
+# Os dorsais nascem das placas naturais. Cada receita tem perfil, facetas e nervuras próprios.
+DANTE_DORSALS = {
+    "folha": {
+        "colors": ("#172c27", "#32523a", "#59864d", "#85b95e", "#c9e179"),
+        "outline": [(-51,-5),(-56,-27),(-41,-25),(-46,-40),(-21,-37),(-14,-45),
+                    (11,-29),(32,-13),(44,6),(33,19),(12,20),(-14,11),(-38,9)],
+        "facets": [
+            (2,[(-51,-21),(-23,-17),(10,-4),(36,13),(4,16),(-35,6)]),
+            (3,[(-42,-36),(-21,-32),(-13,-38),(10,-25),(29,-12),(38,8),(10,-4),(-20,-17)]),
+            (4,[(-33,-31),(-15,-29),(7,-17),(30,3),(14,-4),(-4,-15)]),
+        ],
+        "lines": [(4,(-43,-26),(-13,-10),(13,1),(35,13)), (2,(-21,-30),(-21,-15),(-31,-7)),
+                  (4,(1,-27),(2,-4),(-10,5)), (2,(17,-17),(16,3),(8,13))],
+    },
+    "raio": {
+        "colors": ("#39233b", "#63422e", "#ab6c2e", "#edb345", "#fff5a5"),
+        "outline": [(-53,-28),(-32,-28),(-36,-49),(0,-34),(9,-41),(26,-19),
+                    (29,-11),(46,2),(42,18),(20,22),(1,13),(-11,4),(-26,6)],
+        "facets": [
+            (2,[(-47,-25),(-24,-18),(-27,-37),(-3,-26),(10,-35),(27,-13),(40,6),(28,18),(6,9),(-14,-1)]),
+            (3,[(-50,-27),(-29,-26),(-34,-46),(0,-31),(9,-37),(27,-15),(27,-6),(11,-12),(8,-24),(-9,-19),(-20,-28),(-16,-12)]),
+            (4,[(-32,-45),(-7,-34),(-13,-27),(-24,-32),(-21,-17),(-27,-20)]),
+            (3,[(9,-9),(23,0),(37,3),(39,12),(21,13),(15,7)]),
+        ],
+        "lines": [(4,(-45,-24),(-17,-12),(-21,-27),(-3,-16),(8,-22),(18,-6),(35,7)),
+                  (2,(3,4),(16,6),(20,15),(32,14))],
+    },
+    "sombra": {
+        "colors": ("#20162d", "#33203f", "#563460", "#7d4c89", "#ba81bd"),
+        "outline": [(-64,-47),(-43,-39),(-31,-29),(-20,-38),(-19,-24),
+                    (1,-22),(24,-13),(45,1),(37,17),(21,23),(-1,16),(-29,-1),(-42,-16)],
+        "facets": [
+            (2,[(-59,-44),(-42,-35),(-24,-14),(2,-2),(30,10),(36,16),(19,21),(-6,13),(-33,-5)]),
+            (3,[(-56,-43),(-38,-34),(-20,-24),(-11,-10),(9,-6),(22,0),(31,9),(-5,-3),(-28,-15)]),
+            (4,[(-44,-35),(-29,-29),(-19,-20),(-4,-13),(-14,-12),(-30,-21)]),
+        ],
+        "lines": [(0,(-31,-13),(-16,-10),(-18,0),(-4,1),(6,13)), (3,(-12,11),(1,15),(16,16))],
+    },
+    "mare": {
+        "colors": ("#142c45", "#1d536e", "#2f839a", "#61c4c6", "#c9efe1"),
+        "outline": [(-54,-26),(-37,-31),(-49,-45),(-29,-41),(-16,-52),(-5,-40),
+                    (12,-42),(17,-29),(31,-25),(36,-13),(47,6),(37,18),(19,19),(-10,14),(-40,7),(-50,-3),(-37,-11)],
+        "facets": [
+            (2,[(-50,-25),(-29,-27),(2,-20),(38,9),(18,17),(-10,11),(-43,4),(-28,-12)]),
+            (3,[(-46,-42),(-29,-38),(-15,-49),(-5,-37),(11,-39),(15,-28),(30,-22),(41,7),(22,-2),(1,-21),(-20,-29)]),
+            (4,[(-35,-38),(-29,-36),(-15,-47),(-7,-37),(-4,-33),(-16,-37),(-22,-32)]),
+        ],
+        "lines": [(3,(-47,-24),(-17,-20),(12,-7),(38,11)), (4,(-39,-42),(-18,-28),(14,-11),(39,10)),
+                  (4,(-15,-47),(-3,-28),(18,-12),(39,10)), (3,(9,-36),(17,-22),(39,10)),
+                  (3,(-38,4),(-12,0),(17,5),(38,11))],
+    },
+    "rocha": {
+        "colors": ("#312835", "#64555a", "#89746a", "#b59d81", "#ecd3a6"),
+        "outline": [(-48,-11),(-49,-28),(-30,-40),(-12,-40),(-5,-33),(11,-36),
+                    (35,-26),(47,-6),(43,12),(27,23),(2,22),(-20,15),(-39,10)],
+        "facets": [
+            (2,[(-47,-27),(-29,-36),(-8,-34),(-1,-26),(-11,-9),(-28,-5),(-44,-12)]),
+            (3,[(-44,-27),(-29,-37),(-12,-37),(-8,-31),(-17,-24),(-31,-20)]),
+            (2,[(1,-24),(13,-32),(32,-22),(42,-5),(37,8),(22,15),(6,12),(-10,5)]),
+            (3,[(2,-25),(13,-32),(32,-22),(37,-11),(24,-12),(17,-16),(7,-15)]),
+            (1,[(-43,-9),(-27,-3),(-13,-6),(-14,2),(-3,12),(23,18),(39,10),(27,21),(2,20),(-21,13),(-37,8)]),
+        ],
+        "lines": [(0,(-4,-28),(-13,-15),(-10,-8),(-20,1)), (4,(-44,-27),(-29,-36),(-16,-37)),
+                  (4,(13,-30),(30,-22),(33,-16)), (2,(-38,4),(-21,11),(-3,13),(13,19))],
+    },
+}
+
+# Uma continuação pequena na cauda faz a mesma matéria aparecer longe do rosto.
+DANTE_TAILS = {"folha": "leaf", "raio": "conductor", "sombra": "horn", "mare": "fin", "rocha": "slab"}
+
+
+def dorsal(element, scale):
+    design = DANTE_DORSALS[element]
+    colors = design["colors"]
+    image = Image.new("RGBA", (124, 100))
+    pen = ImageDraw.Draw(image)
+
+    def points(vertices):
+        return [(round(66+x*scale/2),round(59+y*scale/2)) for x,y in vertices]
+
+    outline = points(design["outline"])
+    pen.polygon(outline, fill=colors[1])
+    for tone, facet in design["facets"]:
+        pen.polygon(points(facet), fill=colors[tone])
+    for tone, *line in design["lines"]:
+        pen.line(points(line), fill=colors[tone], width=2)
+    pen.line(outline+outline[:1], fill=colors[0], width=2)
+    box = image.getbbox()
+    tile = image.crop(box).resize((2*(box[2]-box[0]), 2*(box[3]-box[1])), NEAREST)
+    return tile, (2*box[0]-132, 2*box[1]-118)
+
+
+def dante_membrane(age):
+    """Une os raios do dorso aquático por uma faixa flexível atrás das placas."""
+    image = Image.new("RGBA", (48, 72))
+    pen = ImageDraw.Draw(image)
+    y = 58 if age == "adult" else 46
+    points = [(5,8),(17,12),(32,20),(44,32),(42,y-9),(29,y),(20,y-5),(9,y+1),(3,y-7),(14,y-29)]
+    pen.polygon(points, fill="#1d4c69", outline="#142c45", width=2)
+    pen.polygon([(8,12),(21,18),(31,23),(38,31),(37,y-10),(28,y-5),(21,y-10),(11,y-6),(17,y-29)],
+                fill="#3299aa")
+    pen.line([(10,15),(25,23),(35,33),(30,y-10)], fill="#76cbd0", width=2)
+    tile = image.resize((96,144), NEAREST)
+    return tile, (-55,-58 if age == "adult" else -46)
+
+
+def dante_mutations(age, piece):
+    count = AGES.index(age) + 1
+    scale = (.71, .86, 1.11)[count-1]
+    for element, shape in DANTE_TAILS.items():
+        for i in range(count):
+            # A última placa é menor e termina onde começa a cauda.
+            piece(f"{element}-{i}", dorsal(element, scale*(1-.10*i)), f"plate{i+1}", 44+i, element2=element)
+        if count >= 2:
+            if element == "mare":
+                piece("mare-membrana", dante_membrane(age), "back", 32, element2=element)
+            piece(f"{element}-cauda", anatomy(shape, PALETTES[element], scale*.75, 1),
+                  "tail", 43, element2=element)
+        if element == "raio":
+            # As pontas claras perfuram a raiz da crista. O punho fica com a anatomia de Brasa.
+            piece("raio-crista", anatomy("conductor", ("#4a2939","#925530","#db9740","#fff3a5"), scale*.61, -1),
+                  "crest", 28, element2=element)
+
 def extras(folder, species, age):
     factor = {"child": .58, "young": .79, "adult": 1}[age]
     layers = []
@@ -278,9 +394,11 @@ def extras(folder, species, age):
         image, (x, y) = texture
         image.save(folder / (name + ".png"), optimize=True)
         layers.append(dict(id=name, src=name+".png", anchor=anchor, x=x, y=y, z=z, op="ADD", when=when))
-    for element, forms in MUTATIONS[species].items():
+    if species == "dante":
+        dante_mutations(age, piece)
+    for element, forms in MUTATIONS.get(species, {}).items():
         for j, (anchor, shape, direction, depth) in enumerate(forms):
-            scale = factor*({"dante": 1.16, "leiteiro": 1.39, "bibi": 1.20}[species])
+            scale = factor*({"leiteiro": 1.39, "bibi": 1.20}[species])
             name = f"{element}-{j}"
             texture = anatomy(shape, PALETTES[element], scale, direction)
             if species == "bibi" and anchor == "crest":

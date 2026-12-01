@@ -13,7 +13,7 @@ A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 
 
 O bípede, o golem e a bolota aquática usam o novo modelo para todas as contas e todas as sementes. A regra usa a família e a natureza de nascimento. O segundo elemento acrescenta anatomia. A Brasa e a Maré pertencem ao catálogo do jogo. As referências do pacote chamadas Gelo não viraram afinidade.
 
-Em Dante, a afinidade cresce da crista, do dorso ou dos punhos. Em Leiteiro, brota entre os ombros de pedra ou forma uma carapaça sobre um punho. Em Bibi, a ponta da nadadeira dorsal cede à nova estrutura elemental por uma máscara. Barbatanas e cauda principais permanecem na base de Maré. Cartas, chapéus cosméticos e formas despertas são camadas de progressão e estilo.
+Em Dante, a afinidade transforma uma, duas ou três placas dorsais conforme a idade. Ela se estende à cauda a partir da forma jovem. Raio também cresce da raiz da crista, com os punhos livres. Em Leiteiro, brota entre os ombros de pedra ou forma uma carapaça sobre um punho. Em Bibi, a ponta da nadadeira dorsal cede à nova estrutura elemental por uma máscara. Barbatanas e cauda principais permanecem na base de Maré. Cartas, chapéus cosméticos e formas despertas são camadas de progressão e estilo.
 
 Os seis slots de combate ficam visíveis nas listas de itens. As quatro espécies mantêm o corpo livre na cena. A produção das três novas espécies usa os PNGs de autoria, o arquivo de encaixes e `uv run python scripts/bichinho_atlas_384.py PASTA_DE_BASES cardline/web/pets`. Cada quadro corporal é empacotado em RGBA com origem comum `[192, 365]`. Os atlas armazenam poses geradas por deformação controlada das bases autorais, com deslocamentos dos membros ajustados à anatomia.
 

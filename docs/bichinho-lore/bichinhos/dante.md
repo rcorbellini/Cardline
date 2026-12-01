@@ -40,3 +40,17 @@ paira atrás do ombro enquanto ele escolhe a próxima pedra.
 - A postura dá peso ao pé da frente. A cabeça, o dorso e os dois pés precisam se distinguir em silhueta.
 - A paleta concentra a luz de Brasa no rosto, no peito e entre as placas de carvão.
 - O redesenho usa quadros de 384×384 nas três idades. Os pés mantêm uma origem comum; a crista, a cauda e as placas acompanham a compressão do salto.
+
+## Afinidades no dorso
+
+As afinidades crescem da mesma estrutura das placas de carvão. O filhote tem uma placa alterada, o jovem tem duas e o adulto tem três. A partir da forma jovem, a cauda desenvolve a mesma matéria.
+
+| Afinidade | Anatomia |
+| --- | --- |
+| Raio | Placas condutoras em zigue-zague com faces claras, pontas na raiz da crista e bifurcação na cauda. |
+| Folha | Lâminas verdes com nervuras que brotam entre as placas. |
+| Maré | Membranas claras com raios que se ligam numa faixa no dorso. |
+| Sombra | Foices de obsidiana voltadas para trás. |
+| Rocha | Estratos largos de pedra com veios nas quinas. |
+
+O rosto, os pés e os punhos de Brasa continuam à vista. Os projéteis e as faíscas vêm dos efeitos de combate.

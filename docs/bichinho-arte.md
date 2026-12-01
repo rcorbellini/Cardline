@@ -1522,3 +1522,5 @@ A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano c
 O Bípede de Brasa, o Golem de Brasa e a Bolota de Maré usam o mesmo compositor de 384 px. Cada espécie tem três corpos, cinco afinidades anatômicas e o próprio movimento. A família e o elemento de nascimento escolhem os atlas em todas as contas. Veja as silhuetas e os encaixes em [Personagens modulares](bichinho-personagens.md).
 
 O contorno dourado do troféu acompanha o alfa da pose composta nos modelos de 384 px, inclusive durante o ataque. A Bolota de Maré usa borda interna azul e ganhou 6% de escala visual no filhote e 12% no jovem e no adulto.
+
+No Bípede de Brasa, a afinidade altera as placas que já existem no dorso. Cresce de uma a três placas e chega à cauda no jovem. As lâminas de Folha têm nervuras, Maré tem raios ligados por uma membrana, Sombra forma ganchos e Rocha cresce em estratos. Raio tem faces amarelas irregulares e abre a ponta da cauda em duas. Os punhos ficam livres durante o golpe.
