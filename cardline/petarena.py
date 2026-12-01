@@ -6,7 +6,8 @@
   a chance sai da personalidade (o carinhoso se junta, o valente prefere sozinho), do laço, dos rivais e da última luta
   (quem se aliou da última vez quase nunca repete). A aliança é de dois, só com três ou mais na areia, e o filhote luta
   sozinho. Quem desafiou e quem foi desafiado nunca ficam juntos.
-- **Até sobrar um** (`last`): quando só sobram aliados, a aliança se desfaz e o pau come. No fim do tempo, a areia
+- **Até sobrar um** (`last`): quando só sobram aliados, a aliança se desfaz e o pau come. Na arena contínua, enquanto
+  quem cai ainda volta, os times se refazem (`regroup`, 01/12/2026): nunca fica só um time em pé. No fim do tempo, a areia
   fecha (`CLOSE`): ela aperta todos para o meio e machuca um pouco a cada segundo, até sobrar um, o campeão.
 - **O campo:** a areia é um plano de `FIELD` (100 de largura, 30 de fundo, na mesma medida do caminho da defesa). Cada um
   começa num ponto em volta e anda; a luta corre em passos de `DT` segundos, até `TIME`.
@@ -275,8 +276,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     rodada da arena), ninguém tem alvo marcado e cada um começa num ponto sorteado. O treino (`spar`) marca o lutador que
     faz o que o treino manda: `puppet` (sem a rede: avança sempre), `still` (não sai do lugar) e `passive` (não bate).
     Com `respawn` (a arena contínua, 23/11/2026), quem cai antes do tempo volta depois de tantos segundos, com a vida cheia,
-    num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta. Quando só dois
-    aliados ficam em pé, eles se separam pelo resto do ciclo, mesmo enquanto os outros ainda podem voltar."""
+    num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta. Enquanto há volta,
+    quando todos os que estão em pé são do mesmo time, os times se refazem na hora (`regroup`), com os caídos junto.
+    Cada mudança de lado fica em `breaks`: [tempo, quem, o lado novo de cada um]."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
     n = len(fighters)
     W, H = FIELD
@@ -716,6 +718,21 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                         keep(f)
                         keep(g)
 
+    def regroup(live: list[int]) -> tuple[list[int], list[int]]:
+        """Os times de novo (01/12/2026, o dono: "não deveria ficar em nenhum momento todos do mesmo time vivos e nenhum
+        de outro time, nesse momento acontece uma nova formulação de times"): os que estão em pé tiram a aliança entre si
+        (`pacts`, então sempre sobram dois lados entre eles) e os caídos também, para quando voltarem. Os lados novos não
+        repetem nenhum de antes. Devolve todos e o lado novo de cada um."""
+        base, moved, new = max(side) + 1, [], []
+        for group in (live, [i for i in range(n) if i not in live]):
+            if not group:
+                continue
+            sub = pacts([fighters[i] for i in group], salt * 1024 + len(breaks) + 1, None)
+            moved += group
+            new += [base + s for s in sub]
+            base += len(group)
+        return moved, new
+
     while t < end:
         if respawn is not None and t < limit:  # quem caiu volta, inteiro, num ponto sorteado (depois do tempo, não volta mais)
             for i, f in enumerate(fighters):
@@ -811,17 +828,20 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         t += DT
         live = alive()
         can_return = respawn is not None and t < limit
-        if can_return and (not last or len(live) != 2):  # só o par aliado se separa antes de a areia fechar
+        if len({side[i] for i in live}) > 1 or (can_return and len(live) < 2):  # ainda tem briga, ou quem caiu vai voltar
             continue
-        if len({side[i] for i in live}) <= 1:
-            if not last or len(live) <= 1:
-                break
-            breaks.append([round(t, 1), live])  # só sobraram aliados: cada um por si
-            for i in live:
-                side[i] = n + i
-            for i in live:
-                fighters[i]["target"] = pick(i)
-                fighters[i]["next"] = t
+        if can_return:  # só um time em pé, com volta: os times se refazem na hora (`regroup`)
+            moved, new = regroup(live)
+        elif not last or len(live) <= 1:
+            break
+        else:  # só sobraram aliados e a areia fechou: cada um por si
+            moved, new = live, [n + i for i in live]
+        breaks.append([round(t, 1), moved, new])
+        for i, s in zip(moved, new):
+            side[i] = s
+        for i in live:
+            fighters[i]["target"] = pick(i)
+            fighters[i]["next"] = t
     for f in fighters:
         if f["down"] is None:
             f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
@@ -924,9 +944,9 @@ def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, in
     breaks = iter(replay.get("breaks", ()))
     split = next(breaks, None)
     for t, down in replay["downs"]:
-        while split is not None and split[0] <= t:
-            for i in split[1]:
-                sides[i] = len(side) + i
+        while split is not None and split[0] <= t:  # o lado novo (a reprise de antes de 01/12/2026 não traz: cada um por si)
+            for k, i in enumerate(split[1]):
+                sides[i] = split[2][k] if len(split) > 2 else len(side) + i
             split = next(breaks, None)
         got = [s for s in hits.get(down, []) if s[0] <= t]
         if not got:

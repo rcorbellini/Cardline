@@ -4925,8 +4925,8 @@ def test_two_allies_split_before_the_arena_closes_and_stay_apart_after_respawn()
     trio = [_adult(0), _adult(1, "brasa"), weak]
     side = [0, 0, 2]
     _, replay = petarena.brawl(trio, side, T0, 4, limit=60, last=True, hunt=False, respawn=10)
-    broke, separated = replay["breaks"][0]
-    assert separated == [0, 1] and broke < replay["close"]
+    broke, separated, apart = replay["breaks"][0]
+    assert separated == [0, 1, 2] and len(set(apart[:2])) == 2 and broke < replay["close"]
     returned = next(t for t, i in replay["ups"] if i == 2)
     assert broke < returned
     exchanges = [t for t, a, b, *_ in replay["shots"] if {a, b} == {0, 1}]
@@ -4938,6 +4938,44 @@ def test_two_allies_split_before_the_arena_closes_and_stay_apart_after_respawn()
               "downs": [[1, 2], [13, 2]], "breaks": [[1.2, [0, 1]]]}
     acts = petarena.score(events, side, None)
     assert acts[0]["abate"] == 2 and acts[1]["time"] == 1
+
+
+def _standing_sides(replay: dict, side: list[int], t: float) -> tuple[set[int], int]:
+    """Os lados de quem está em pé no começo do passo `t`, refeitos pela reprise: a volta e a mudança de lado valem no
+    começo do passo, a queda no fim (por isso a queda de `t` ainda não conta)."""
+    sides, n = list(side), len(side)
+    for at, who, *fresh in replay["breaks"]:
+        if at <= t:
+            for k, i in enumerate(who):
+                sides[i] = fresh[0][k] if fresh else n + i
+    down = set()
+    for at, kind, i in sorted([(d, 0, i) for d, i in replay["downs"]] + [(u, 1, i) for u, i in replay["ups"]]):
+        if at < t or (kind and at == t):
+            (down.discard if kind else down.add)(i)
+    return {sides[i] for i in range(n) if i not in down}, n - len(down)
+
+
+def test_when_one_team_is_left_standing_the_teams_form_again():
+    """01/12/2026, o dono: "não deveria ficar em nenhum momento todos do mesmo time vivos e nenhum de outro time, nesse
+    momento acontece uma nova formulação de times". Três fortes contra três fracos, com volta: o time fraco cai inteiro e
+    os fortes se refazem em times na hora, sem ficar um momento parados juntos."""
+    strong = [_adult(i, "brasa", stats=dict.fromkeys(pet.STATS, 400)) for i in range(3)]
+    weak = [_adult(i, "folha", stats=dict.fromkeys(pet.STATS, 10)) for i in range(3, 6)]
+    side = [0, 0, 0, 3, 3, 3]
+    _, replay = petarena.brawl(strong + weak, side, T0, 7, limit=60, last=True, hunt=False, respawn=10)
+    regroups = [b for b in replay["breaks"] if b[0] < replay["close"]]
+    assert regroups and all(sorted(b[1]) == list(range(6)) for b in regroups)
+    for b in regroups:  # quem está em pé fica sempre em dois lados ou mais, e os lados novos não repetem os de antes
+        assert not set(b[2]) & {0, 3}
+    steps = sorted({d for d, _ in replay["downs"]} | {u for u, _ in replay["ups"]} | {b[0] for b in replay["breaks"]})
+    for t in steps:
+        if t + petarena.DT < replay["close"]:
+            sides, up = _standing_sides(replay, side, round(t + petarena.DT, 1))
+            assert up < 2 or len(sides) >= 2, (t, sides)
+    # o placar segue o time novo: quem virou aliado de quem derrubou leva o ponto de time
+    events = {"shots": [[5, 0, 1, 10, 0]], "downs": [[5, 1]], "breaks": [[1.0, [0, 1, 2], [9, 10, 9]]]}
+    acts = petarena.score(events, [0, 0, 0], None)
+    assert acts[2]["time"] == 1 and acts[0]["abate"] == 1
 
 
 def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(settings, people, monkeypatch):

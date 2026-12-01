@@ -13562,7 +13562,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
     <ul class="slist listrows petranch">${rows}</ul>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
       leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos até sobrar um. Quem fica na Arena (o seu ou um morador do rancho) luta sem parar, um ciclo a cada 3 minutos, sem gastar o desafio:
-      quem cai volta, cada derrubada e cada ajuda contam no placar do dia, e o último em pé leva o bônus. As alianças saem da personalidade e mudam a cada luta, e quando só sobram aliados o pau come. A luta é como a defesa:
+      quem cai volta, cada derrubada e cada ajuda contam no placar do dia, e o último em pé leva o bônus. As alianças saem da personalidade e mudam a cada luta, e quando só um time fica em pé os times se refazem na hora: nunca sobra um time parado. A luta é como a defesa:
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
       as escolhas únicas e os itens. Na Arena nada tem teto: o ritmo, o alcance e os passos são os da Ficha, e a vida cresce com o Poder dos itens.
       Só o preso e o atordoado têm tempo máximo; o que os talentos esticam além dele vira lentidão e dano a mais. Quem desafia e perde sai machucado.</p></details></section>`;
@@ -16613,12 +16613,18 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   if (!f.replay) { openArenaTurns(f); return; }
   const F = f.fighters, R = f.replay, sides = F.map(x => x.side), n = F.length, end = R.time, place = opt.place || 'arena';
   // A quebra muda o lado só dos lutadores listados. Reserve as cores dos outros, inclusive de quem ainda vai voltar.
+  // Desde 01/12/2026 ela traz o lado novo de cada um (os times refeitos da arena contínua); a de antes era cada um por si.
   const teams = [{ at: 0, sides, colors: sides.map(j => PET_ARENA_COLORS[j % PET_ARENA_COLORS.length]) }];
-  for (const [at, split] of R.breaks || []) {
+  for (const [at, split, fresh] of R.breaks || []) {
     const previous = teams.at(-1), next = [...previous.sides], colors = [...previous.colors];
     const free = PET_ARENA_COLORS.filter(c => !colors.some((color, i) => color === c && !split.includes(i)));
-    split.forEach((i, j) => { next[i] = n + i; colors[i] = free[j]; });
-    teams.push({ at, sides: next, colors, split });
+    const to = split.map((i, j) => fresh ? fresh[j] : n + i), color = new Map();
+    split.forEach((i, j) => {
+      if (!color.has(to[j])) color.set(to[j], free[color.size % free.length]);
+      next[i] = to[j]; colors[i] = color.get(to[j]);
+    });
+    const allied = Object.values(split.reduce((g, i, j) => ((g[to[j]] ||= []).push(i), g), {})).filter(g => g.length > 1);
+    teams.push({ at, sides: next, colors, split, allied });
   }
   const pacts = Object.values(F.reduce((g, _, i) => ((g[sides[i]] ||= []).push(i), g), {})).filter(g => g.length > 1);
   const names = list => { const x = list.map(i => F[i].name); return x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : x[0] || ''; };
@@ -16639,7 +16645,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     <div class="petlcd petarenabox" style="background:${PET_SCENES[place].ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="${esc(opt.label || `A luta na arena entre ${names(F.map((_, i) => i))}`)}"></canvas></div>
     <p class="petsay" id="pet-fightline" role="status"></p>
     ${opt.meter ? '<div class="petmeter" id="pet-meter"></div>' : ''}
-    ${opt.host ? '' : opt.note != null ? opt.note : `<p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: a aliança sai da personalidade e muda a cada luta, e quando só sobram aliados ela se desfaz. Vence o último em pé.${f.revenge ? ' Foi uma revanche: não gastou o desafio do dia, e a vitória vale o dobro na liga.' : ''}</p>`}
+    ${opt.host ? '' : opt.note != null ? opt.note : `<p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: a aliança sai da personalidade e muda a cada luta, e quando só sobram aliados ela se desfaz${f.cycle ? ' (no ciclo da Arena, os times se refazem)' : ''}. Vence o último em pé.${f.revenge ? ' Foi uma revanche: não gastou o desafio do dia, e a vitória vale o dobro na liga.' : ''}</p>`}
     ${f.why ? `<details class="petmore petwhy"><summary>Por que ${esc(f.why.name)} perdeu</summary><ul class="petfoodtext">${f.why.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${f.why.tips.length ? `<p class="kvnote"><b>O que tentar:</b> ${esc(f.why.tips.join(' '))}</p>` : ''}</details>` : ''}
     ${opt.host ? '' : `<div class="actions"><button type="button" class="btn ghost" id="pet-fightfast" aria-pressed="false">2×</button><button type="button" class="btn ghost" id="pet-fightskip">Pular</button>${opt.again ? '<button type="button" class="btn ghost" id="pet-fightagain">Outra rodada</button>' : ''}</div>`}</div>`;
@@ -16682,7 +16688,9 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       if (R.close != null) return `${names(won)} é ${f.round ? 'o campeão da arena' : 'o último em pé'}${won.includes(f.mine) ? '!' : '.'}${end > R.close ? ' A areia fechou até sobrar um.' : ''}`;
       return `${names(won)} ${won.length > 1 ? 'venceram' : 'venceu'}${won.includes(f.mine) ? '!' : '.'}${timeout ? ' O tempo acabou, e o lado com mais vida levou.' : ''}`;
     }
-    if (team.split && time - team.at < 2.6) return `${names(team.split)} se separaram. Agora é cada um por si!`;
+    if (team.split && time - team.at < 2.6) return team.allied.length
+      ? `Times novos: ${team.allied.map(g => names(g)).join('; ')} se ${team.allied.length > 1 ? 'juntaram' : 'aliaram'}${team.split.length > team.allied.flat().length ? ', e o resto luta sozinho' : ''}.`
+      : `${names(team.split)} se separaram. Agora é cada um por si!`;
     if (R.close != null && time >= R.close && time - R.close < 2.6) return 'O tempo acabou: a areia está fechando!';
     let best = null;
     for (const p of R.powers) if (p[0] <= time && time - p[0] < 2.2) best = { t: p[0], text: `${F[p[1]].name} soltou ${F[p[1]].power_label || 'o poder'}${p[5].length ? ` em ${names(p[5])}` : ''}.` };

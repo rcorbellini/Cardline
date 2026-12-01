@@ -3358,3 +3358,12 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   0,15, o arcano já vencia o golpe no 90. A arena de seis fica entre 13% e 22% para cada build. O duelo segue tudo ou
   nada, e a espera de 0,6 s depois do poder fica para uma etapa própria. A medida está em
   `docs/bichinho-arena-tetos.md`, seção 12.2.
+- **Os times se refazem na arena contínua (01/12/2026, o dono: "não deveria ficar em nenhum momento todos do mesmo time
+  vivos e nenhum de outro time, nesse momento acontece uma nova formulação de times")**: no ciclo 3×3, quando um time
+  caía inteiro, os três do outro ficavam parados juntos até alguém voltar, porque só o par de aliados se separava. Agora,
+  enquanto quem cai ainda volta, no passo em que todos os que estão em pé são de um time só, os times se refazem
+  (`petarena.brawl`, `regroup`): os que estão em pé tiram a aliança entre si pela regra de sempre (`pacts`, então sobram
+  dois lados ou mais entre eles) e os caídos também, para quando voltarem. Os lados novos não repetem os de antes. A
+  reprise guarda o lado novo de cada um em `breaks` (`[tempo, quem, lados]`; a de antes só trazia quem se separou), a
+  página pinta os aliados novos da mesma cor e anuncia "Times novos", e o ponto de time segue a formação nova. Depois
+  que a areia fecha, nada muda: só sobram aliados, cada um por si.
