@@ -217,11 +217,18 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
 # do grau (`petlair.level`), como a Rainha. A medida: scripts/bichinho_chefao_golpe.py
 BOSS_SHAPE = {"dragao": "one", "avetrovao": "one", "saporei": "one", "escorpiao": "one", "ent": "one", "mamute": "one",
               "grifo": "area", "devoradorrei": "area", "sombra": "area", "reigosma": "area", "kraken": "area", "golem": "area"}
-# o golpe num só (01/12/2026, o dono: "o golpe do dragão não deveria matar [o tanque], deveria se sustentar talvez perdendo
-# um pouco (só calibrar a força do golpe principal)"): era 30, e o tanque caía na fase 3 (o Brotinho, Folha contra o
-# Dragão, chegava a 0%). Com 15, o tanque das builds fica entre 31% (Dragão) e 71% na fase 3, e o Brotinho em 48%. O
-# respingo subiu de 15% para 30% para pesar igual nos outros (4,5 mordidas): quem não provoca sofre o mesmo de antes
-BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 15.0, 12.0, .30
+BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
+# cada chefão com o golpe dele (01/12/2026, o dono: "não calibre todos os chefes iguais, eles precisam ter sua
+# individualidade também, alguns vão ser melhor mesmo sem tank outros não, alguns precisam de arcano"): o que muda do
+# padrão acima. `one`/`area`: as mordidas; `spray`: o respingo; `bare`: o golpe num só em quem não provoca sai tantas
+# vezes mais forte (sem ninguém segurando, ele não se contém). A medida: docs/bichinho-chefoes-golpe.md
+BOSS_TUNE: dict[str, dict] = {
+    # o Dragão pede o tanque (o Fôlego de fogo atordoa quem mais bate, e o golpe não quebra a concentração dele): quem
+    # provoca segura o fogo e se sustenta, perdendo um pouco (o dono, 01/12/2026); sem ninguém provocando, o fogo sai
+    # triplo em quem mais bate. Na fase 3, com o tanque ninguém cai; sem ele, caem 11 a 12 vezes, e o trio com tanque tira
+    # 17% mais (antes, empatava)
+    "dragao": {"one": 15.0, "bare": 3.0},
+}
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
 
@@ -233,15 +240,17 @@ def strike_text(boss: dict) -> dict:
     return {"shape": "one" if one else "area", "label": "Poder num só" if one else "Onda de poder",
             "text": (f"A cada {every} s (pela fase), solta o poder do elemento num bichinho, cheio; os outros sentem um pouco. Quem tem Provocação puxa o golpe."
                      if one else f"A cada {every} s (pela fase), solta uma onda de poder que pega todos os bichinhos.")
+            + (f" Sem ninguém com Provocação, o golpe sai {BOSS_TUNE[boss['key']]['bare']:g} vezes mais forte." if one and BOSS_TUNE.get(boss["key"], {}).get("bare", 1.0) > 1 else "")
             + f" Quem cai fica {QUEEN_DOWN:g} segundos fora e volta com a vida cheia. O Golpe firme às vezes quebra a concentração, e o poder sai fraco."}
 
 
 def boss_strike(key: str, level: int | None = None) -> dict:
     """O golpe que tira vida do chefão `key`: o dano no alvo e a fração nos outros. Sem `level`, o do evento."""
     bite = EVENT_BITE if level is None else hp_at(level) * ATK_K
+    tune = BOSS_TUNE.get(key, {})
     if BOSS_SHAPE.get(key) == "one":
-        return {"arcane": BOSS_ONE * bite, "splash": BOSS_SPRAY, "shape": "one"}
-    return {"arcane": BOSS_AREA * bite, "splash": 1.0, "shape": "area"}
+        return {"arcane": tune.get("one", BOSS_ONE) * bite, "splash": tune.get("spray", BOSS_SPRAY), "shape": "one", "bare": tune.get("bare", 1.0)}
+    return {"arcane": tune.get("area", BOSS_AREA) * bite, "splash": 1.0, "shape": "area"}
 
 
 # o momento de cada chefão do lugar (23/11/2026, o pedido do dono: "hoje eles tão um saco de pancada"; a proposta em
@@ -936,7 +945,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     f = posts[i][1]
                     wheel = 1.5 if pet.edge(event["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], event["element"]) > 0 else 1.0
                     guard = min(.6, f.get("guard", 0.0) + (f.get("spell_guard", 0.0) if i == main or splash >= 1 else 0.0))
-                    dmg = event["arcane"] * (1.0 if i == main else splash) * (BOSS_BROKEN if broke is not None else 1.0) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
+                    dmg = event["arcane"] * (1.0 if i == main else splash) * (event.get("bare", 1.0) if i == main and not taunt else 1.0) * (BOSS_BROKEN if broke is not None else 1.0) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
                     php[i] -= dmg
                     if i == main and php[i] > 0:
                         pettalents.ready_riposte(talent_memory[i], f, dmg, php_max[i])

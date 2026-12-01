@@ -2373,7 +2373,7 @@ def test_every_boss_strike_takes_life_the_fallen_come_back_and_each_build_has_an
     # quem provoca puxa o golpe inteiro; os outros sentem só o respingo
     duo = fight("vulcao", [post(1, "rocha", "vulcao", hp=1e300), post(2, "rocha", "vulcao", hp=1e300, taunt=1.0)])
     on = {i: [b[3] for b in duo["bites"] if b[2] == i and b[3] > 0] for i in (0, 1)}
-    assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # (01/12: o golpe cheio caiu à metade, e o respingo ficou com a mesma força)
+    assert on[1] and on[0] and min(on[1]) > 5 * max(on[0])
     # a onda do Kraken pega todos com a mesma força (o tanque não a puxa)
     wave = fight("praia", [post(1, "rocha", "praia", hp=1e300), post(2, "rocha", "praia", hp=1e300, taunt=1.0)])
     first = [b for b in wave["bites"] if b[3] > 0 and b[0] == min(x[0] for x in wave["bites"] if x[3] > 0)]
@@ -6041,16 +6041,19 @@ def test_the_arena_trophy_brings_the_next_wave_five_seconds_after_the_last_one(p
     assert d["level"] == start + 6
 
 
-def test_the_tank_holds_the_single_target_strike_through_phase_three():
-    """O golpe num só (01/12/2026, o dono): o tanque que provoca se sustenta, perdendo um pouco; os outros sentem o
-    respingo com a mesma força de antes (4,5 mordidas)."""
-    from scripts.bichinho_chefao_golpe import BUILDS, event, fighter
-    assert petdefense.BOSS_ONE * petdefense.BOSS_SPRAY == pytest.approx(4.5)
-    for place in ("vulcao", "pico", "geleira"):
-        trio = [fighter(b, place, "evento", 75, 30, k) for k, b in enumerate(BUILDS)]
-        res = petdefense.simulate(place, petdefense.EVENT_LEVEL, trio, record=True, event=dict(event(place, True, None), phase=3), siege=True)
-        hp = low = trio[0]["hp"]
-        for bite in sorted((b for b in res["bites"] if b[2] == 0), key=lambda b: b[0]):
-            hp = min(trio[0]["hp"], hp - bite[3])
-            low = min(low, hp)
-        assert low > .25 * trio[0]["hp"], place
+def test_the_dragon_asks_for_a_tank():
+    """O Dragão tem o golpe dele (01/12/2026, o dono: cada chefão com a sua individualidade): quem provoca segura o fogo
+    e ninguém cai; sem quem provoque, o fogo sai triplo em quem mais bate, e o time com tanque tira mais."""
+    from scripts.bichinho_chefao_golpe import event, fighter
+    assert petdefense.boss_strike("dragao")["bare"] == 3.0 and petdefense.boss_strike("avetrovao")["bare"] == 1.0
+    assert petdefense.boss_strike("avetrovao")["arcane"] == 2 * petdefense.boss_strike("dragao")["arcane"]  # os outros não mudam
+
+    def fight(builds: tuple) -> tuple[float, int]:
+        team = [fighter(b, "vulcao", "evento", 75, 30, k) for k, b in enumerate(builds)]
+        res = petdefense.simulate("vulcao", petdefense.EVENT_LEVEL, team, record=True, event=dict(event("vulcao", True, None), phase=3), siege=True)
+        dmg = sum(v * petdefense.weakness("brasa", k) for k, v in res["combo_by"].items()) + res["solo_dmg"] * petdefense.SOLO_K
+        return dmg, res["falls"]
+
+    held, bare = fight(("tanque", "golpe", "arcano")), fight(("golpe", "golpe", "arcano"))
+    assert held[1] == 0 and bare[1] >= 5
+    assert held[0] > bare[0]

@@ -146,9 +146,9 @@ nenhum chefão: o lugar dele é no time.
 
 | Constante | Valor | O que faz |
 |---|---|---|
-| `BOSS_ONE` | 15 mordidas (era 30, até 01/12) | o golpe num só (a Rainha: 70) |
+| `BOSS_ONE` | 30 mordidas | o golpe num só (a Rainha: 70); cada chefão pode ter o dele em `BOSS_TUNE` |
 | `BOSS_AREA` | 12 mordidas | a onda, em cada um |
-| `BOSS_SPRAY` | 30% (era 15%, até 01/12) | o respingo do golpe num só: 4,5 mordidas nos outros, como antes |
+| `BOSS_SPRAY` | 15% | o respingo do golpe num só (o da Rainha) |
 | `EVENT_BITE` | 500 | a mordida no evento (as forças são iguais para todos); no chamado, a de um monstrinho do nível do grau |
 | `BOSS_BROKEN` | 10% | o poder quebrado pelo Golpe firme. Com 0%, o golpe vira o melhor sozinho em 8 de 12 e o arcano em 4; com 25% ou mais, volta ao 2 contra 10 de hoje |
 | `QUEEN_DOWN` | 10 s | o tempo caído (o mesmo da Rainha) |
@@ -217,27 +217,35 @@ Os dados chegam na reprise (`GET /api/pet/defense` → `defense.replay`), desenh
    ele vai a 8 e o arcano cai a 4. Recomendo os 10%: o arcano continua o melhor sozinho, mas não em quase tudo.
 
 
-## A calibragem do golpe num só (01/12/2026)
+## Cada chefão com o golpe dele: o Dragão (01/12/2026)
 
 O dono jogou com o Taku contra o Dragão e não via a barra descer. O Taku não era o tanque. Sem ninguém provocando, o fogo
 ia nele, que mais bate, e a cura dele (Vigor ×5 e a Raiz do Ent, 1,64% da vida por segundo) fechava tudo. Quando o
-Brotinho (Folha, com Provocação) chegou, o fogo passou para ele, e ele caía na fase 3. A regra do dono:
+Brotinho (Folha, com Provocação) chegou, o fogo passou para ele, e ele caía na fase 3. As regras do dono:
 
 - não tirar nada de quem investiu em cura: "apaga individualidade da construção da build";
 - o golpe num só não deve matar o tanque: ele se sustenta, perdendo um pouco;
-- na onda, quem investiu em cura não sofre, e quem não investiu sofre (já era assim: o golpe e o arcano das builds caem
-  na fase 1, e o tanque fica acima de 50%).
+- na onda, quem investiu em cura não sofre, e quem não investiu sofre;
+- "não calibre todos os chefes iguais, eles precisam ter sua individualidade também, alguns vão ser melhor mesmo sem tank
+  outros não, alguns precisam de arcano pra derrotar". Uma primeira versão baixou o golpe dos seis de uma vez e foi
+  desfeita: cada chefão tem o dele em `BOSS_TUNE`.
 
-A menor vida na rodada (fase 1 / 2 / 3), com o trio das builds no evento, e o elemento neutro:
+**O Dragão pede o tanque.** O Fôlego de fogo atordoa quem mais bate (a build de golpe), então o Golpe firme nunca quebra
+a concentração dele. Por isso ele bate cerca de 1,5× mais que a Ave-trovão no Pico, onde o golpe quebra um terço dos
+golpes. A regra dele: 15 mordidas em quem provoca e o triplo (`bare`) em quem não provoca. O respingo continua em 15%.
 
-| golpe num só | tanque no Dragão | tanque na Ave-trovão e no Mamute | golpe e arcano |
+Na fase 1 / 2 / 3, a menor vida de cada um (tanque, golpe, arcano) e as quedas, com o dano das três fases (builds no
+evento, `scripts/bichinho_chefao_golpe.py`):
+
+| golpe do Dragão | com tanque | golpe+golpe+arcano | arcano+arcano+golpe |
 |---|---|---|---|
-| 30 (antes) | 36% / 4% / 0% | 60% / 45% / 26% | iguais nas duas |
-| 20 | 62% / 41% / 2% | 75% / 67% / 56% | iguais |
-| **15 (agora)** | **75% / 59% / 31%** | **82% / 79% / 70%** | iguais |
-| 12 | 83% / 70% / 48% | 87% / 85% / 79% | iguais |
+| 30 em todos (antes) | 36/34/44, 4/7/21, 0/0/0 (3 quedas); 4.136 mil | 2, 5 e 8 quedas; 4.147 mil | 3, 5 e 6 quedas; 3.293 mil |
+| 15 em todos | ninguém cai; tanque 75%, 59%, 31%; 4.341 mil | 1, 2 e 4 quedas; 4.629 mil | 1, 3 e 3 quedas; 3.587 mil |
+| 15 no tanque, ×2 sem ele | ninguém cai; 4.341 mil | 2, 5 e 7 quedas; 4.174 mil | 3, 4 e 4 quedas; 3.386 mil |
+| **15 no tanque, ×3 sem ele (agora)** | **ninguém cai; tanque 75%, 59%, 31%; 4.341 mil** | **4, 8 e 11 quedas; 3.696 mil** | **5, 10 e 12 quedas; 2.710 mil** |
 
-A sala de verdade da noite de 30/11 no Vulcão: o Brotinho tanqueando com a roda contra (Brasa vence Folha) ficava em 51%,
-6% e 0%, e agora fica em 85%, 74% e 48%. O Breu (sem cura, 11 mil de vida) continua caindo até 45% a 47%, e o Taku
-continua acima de 95%. O Dragão pesa mais que os outros no Vulcão, onde o tanque das builds leva cerca de 1,5× mais por
-golpe que no Pico (não é a roda). No covil, o tanque leva metade do que levava, e o resto não muda.
+Antes, o time sem tanque empatava com o time com tanque. Agora, o time com tanque tira 17% mais. Na sala de verdade, o
+Brotinho tanqueando com a roda contra (Brasa vence Folha) fica em 85%, 74% e 48% (caía na fase 3). O Taku sozinho leva o
+fogo triplo e perde de 47% a 87% da vida na rodada, mas a cura dele o segura acima de 90%: é o investimento dele.
+
+Os outros onze chefões seguem no padrão, e os próximos ganham o golpe deles um de cada vez.
