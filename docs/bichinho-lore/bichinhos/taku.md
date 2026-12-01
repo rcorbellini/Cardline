@@ -6,8 +6,7 @@ O redesenho da Bolota de Raio parte do Taku, bichinho da conta administrativa.
 
 Taku nasceu de uma pipeline. É uma bolota de Raio com afinidade de Sombra. Hoje é veterano, de jeito Sereno,
 com as formas Sábio e Brutamontes. Na base do desenho, ele tem corpo amarelo e arredondado, olhos grandes,
-braços curtos e dois penachos roxos desiguais. Taku usa Tinta Noite, e o equipamento que veste muda o que se vê
-da cabeça e dos braços.
+braços curtos e dois penachos roxos desiguais. Taku usa Tinta Noite. A testa, a barriga e os punhos ficam à mostra mesmo quando ele equipa itens de combate.
 
 O desenho vale para toda Bolota de Raio, tanto quem já vive no jogo quanto quem nascer em ovos futuros.
 Taku é o nome do bichinho da conta administrativa. O Monstrodex registra a espécie como Bolota de Raio.
@@ -41,4 +40,4 @@ a afinidade de Sombra.
 - A massa redonda, os olhos grandes e o V torto vêm do Taku de hoje. No veterano, os punhos baixos também precisam
   aparecer na silhueta.
 - Raio dá a luz quente ao rosto e ao peito. Sombra substitui parte da crista por obsidiana e forma esporões nos punhos. Brasa traz escória, Maré forma barbatanas, Folha desenvolve brotos e fibras, e Rocha une placas de pedra às extremidades. Essas estruturas crescem com o corpo.
-- A prova de 384×384 mantém a origem dos pés nas três idades. As mechas do veterano, a tinta, a carta e os equipamentos têm composição própria.
+- A prova de 384×384 mantém a origem dos pés nas três idades. As mechas do veterano, a tinta e a carta têm composição própria.

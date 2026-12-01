@@ -118,7 +118,7 @@ escala. A origem e as cinco variações aprovadas estão na lore de `bichinhos/r
 
 A Bolota de Raio usa quadros nativos de 48×48 em `cardline/pettaku_art/`. A crista em V desigual, o corpo
 arredondado e os punhos apoiados vêm do Taku. Os braços se formam à medida que cresce, e as mechas surgem no
-veterano. O segundo elemento colore os rajados nas laterais. Chapéus e equipamentos se apoiam acima dos olhos,
+veterano. O segundo elemento colore os rajados nas laterais. Chapéus cosméticos se apoiam acima dos olhos,
 na altura em que começam os penachos. A lore e as fases estão em `bichinhos/taku.md`.
 
 ### O Golem de Brasa
@@ -1416,4 +1416,4 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
 
 ## Bolota de Raio em 384 px
 
-A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano conserva o corpo adulto e ganha mechas. A prova do golpe partiu dos 12 quadros entregues pelo dono. Os cinco elementos secundários mudam o contorno da crista ou dos flancos. A tinta, as manoplas e a carta são independentes. O roteiro de autoria, as operações do manifesto e a comparação por GIF estão em [Personagens modulares](bichinho-personagens.md).
+A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano conserva o corpo adulto e ganha mechas. A prova do golpe partiu dos 12 quadros entregues pelo dono. Os cinco elementos secundários mudam o contorno da crista ou dos flancos. A tinta e a carta aparecem em camadas próprias. Nas três idades e no veterano, os equipamentos de combate ficam visíveis apenas no inventário e na ficha de itens. O roteiro de autoria, as operações do manifesto e a comparação por GIF estão em [Personagens modulares](bichinho-personagens.md).

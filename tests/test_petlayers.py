@@ -46,13 +46,16 @@ def test_selection_preserves_other_appearances():
     equipped = sprite(element2="sombra", gear={"kind": "luvas", "shape": 2, "rarity": "epico"})
     assert bare["modular"]["gear"] == {}
     assert equipped["modular"]["model"] == bare["modular"]["model"]
-    assert equipped["modular"]["gear"]["luvas"] == {"rarity": "epico"}
+    assert equipped == sprite(element2="sombra")
     assert equipped["modular"]["element2"] == "sombra"
     assert sprite("filhote")["modular"]["model"] == "taku/child"
     assert sprite("jovem", element2="mare")["modular"]["model"] == "taku/young"
     veteran = sprite("veterano", rarity="lendario", talents=["riscos"], marks={"medal": "ouro"})["modular"]
     assert veteran["veteran"] and veteran["card"] and veteran["details"]
-    assert "elmo" in sprite(gear={"kind": "elmo"})["modular"]["gear"]
+    item = {"kind": "elmo", "shape": 1, "rarity": "lendario", "colors": ["#121212"] * 4}
+    for stage in ("filhote", "jovem", "adulto", "veterano"):
+        for style in ({}, {"hat": "coroa"}, {"rare": "asas"}):
+            assert sprite(stage, gear=item, **style) == sprite(stage, **style)
     assert sprite(gear={"kind":"luvas","shape":0,"rarity":"epico"})["modular"]["gear"] == equipped["modular"]["gear"]
     for other in (sprite(element="brasa"), sprite(hat="coroa"), sprite(rare="asas")):
         assert "modular" not in other
@@ -64,6 +67,7 @@ def test_all_stage_clips_and_equipment_are_loadable():
 
     for folder in (ART, ART / "child", ART / "young"):
         m = json.loads((folder / "manifest.json").read_text())
+        assert m["showEquipment"] is False
         assert m["frameSize"] == 384 and m["origin"] == [192, 365]
         assert set(petart.POSES) <= m["animations"].keys()
         assert {l["when"]["element2"] for l in m["layers"] if "element2" in l.get("when", {})} == pettaku.AFFINITIES.keys()

@@ -28,7 +28,7 @@ O campo `z` ordena as partes do fundo à frente. Uma camada pode depender de afi
 | REPLACE | Retira os pixels indicados pela máscara alfa e desenha a peça nova na mesma posição. A crista de Sombra do adulto usa essa operação. |
 | RECOLOR | Substitui as cores declaradas da região. A pele usa `skinMask` e cinco grupos em `skinColors`. As peças usam `rarityPalettes` para os cinco materiais. |
 
-No Taku, o elmo envolve a base da crista, o peitoral com gola em V ocupa o slot de amuleto, as manoplas cobrem cada punho e a sola de cada bota acompanha seu próprio pé. A gema azul e as aletas douradas distinguem o conjunto lendário.
+Nos três manifestos do Taku, `showEquipment: false` oculta todas as peças, inclusive em aparências de reprises antigas. A ficha lista os itens e seus bônus. Os arquivos das armaduras servem à prova de composição.
 
 Separe estruturas dos punhos em lados próximo e distante. Deixe parte da afinidade visível acima do equipamento. Cada slot tem três desenhos por idade. Comum, incomum e raro usam uma peça simples. A épica tem construção intermediária e a lendária ganha a silhueta mais elaborada. O material acompanha a raridade individual da peça vestida. A relíquia pertence à progressão do jogo e não ocupa um sétimo encaixe de vestuário.
 
@@ -36,7 +36,7 @@ Separe estruturas dos punhos em lados próximo e distante. Deixe parte da afinid
 
 Rode `uv run -q pytest -q tests/test_petlayers.py`. Depois execute `uv run python scripts/bichinho_taku_gifs.py /tmp/taku-gifs`. O script lê os PNGs e o manifesto usados pelo navegador e gera quatro composições do golpe, a inspeção dos encaixes e o golpe com VFX.
 
-Confira no navegador o rancho, a defesa, a arena e o retrato da ficha. Use a mesma conta para equipar e tirar a peça. Verifique a crista antes, durante e depois do golpe, as solas em repouso e as peças dos dois lados quando o personagem vira. Teste uma aparência com tinta e outra com todos os slots ocupados. O desenho usa nearest-neighbor e uma caixa de cena de 24 unidades.
+Confira no navegador o rancho, a defesa, a arena e o retrato da ficha. Use a mesma conta para equipar e tirar a peça. Compare o corpo da Bolota nos mesmos quadros com os slots vazios e ocupados. A imagem deve ser idêntica. Teste uma aparência com tinta e outra com todos os slots ocupados. O desenho usa nearest-neighbor e uma caixa de cena de 24 unidades.
 
 O cliente carrega os atlas da pose e da aparência visíveis. As composições prontas compartilham um cache de até 48 entradas (cerca de 42 MiB para quadros de 480 × 480 com margem). As texturas decodificadas têm orçamento de 80 MiB. Uma varredura a cada 20 segundos descarta entradas sem uso há pelo menos 20 segundos. O retrato requisita as peças quando entra na área visível.
 

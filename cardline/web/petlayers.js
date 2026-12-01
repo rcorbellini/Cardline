@@ -163,7 +163,8 @@ const petLayers = (() => {
     const cacheKey = key + '/' + pose + '/' + index + '/' + effects;
     const hit = composites.get(cacheKey);
     if (hit) { hit.used = performance.now(); return hit.value; }
-    const layers = manifest.layers.filter(layer => matches(layer.when, look, effects, pose)).map(original => {
+    const layers = manifest.layers.filter(layer =>
+      (manifest.showEquipment !== false || !layer.when?.slot) && matches(layer.when, look, effects, pose)).map(original => {
       const override = sequence.overrides?.[original.id];
       return override ? { ...original, atlasColumns: sequence.atlasColumns || manifest.atlasColumns, ...override, index } : { ...original, index: anatomyIndex };
     }).sort((a, b) => a.z - b.z);

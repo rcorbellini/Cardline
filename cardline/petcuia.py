@@ -200,9 +200,12 @@ def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, 
     """Monta as poses no mesmo formato dos demais bichinhos, conservando as cores dos efeitos."""
     stage = stage if stage in art.STAGE_SCALE else "filhote"
     model = MODELS.get(body)
+    # O equipamento da Bolota de Raio atua só nos atributos. A ficha e os quadros antigos usam o mesmo corpo livre.
+    if body == pettaku.BODY:
+        gear = None
     worn = art._gear_key(gear)
     # Os chapéus da loja e as formas raras com silhueta própria conservam o desenho que foi comprado ou descoberto.
-    modular = body == pettaku.BODY and not rare and (not hat or any(k == "elmo" and t >= 2 for k, _, t in worn))
+    modular = body == pettaku.BODY and not rare and not hat
     if second not in (model.AFFINITIES if model else ACCENTS):
         second = None
     gear_colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
@@ -226,13 +229,12 @@ def sprite(art, seed, stage, poses, second, shiny, gear, rarity, quirks, marks, 
             frames[pose].append(["".join(indexes[color] for color in row) for row in pixels])
     appearance = {}
     if modular:
-        rarity_names = ("comum", "incomum", "raro", "epico", "lendario")
         appearance["modular"] = {
             "model": {"filhote": "taku/child", "jovem": "taku/young"}.get(stage, "taku"),
             "veteran": stage == "veterano", "card": rarity == "lendario", "element2": second, "skin": list(palette[1:6]) if paint or shiny else [],
             "details": _details(art, stage, seed, art.RARITY_TIER.get(rarity, 0), art._key(quirks), art._key(marks),
                                 tuple(sorted(set(talents or ()))), styling[-2]),
-            "gear": {kind: {"rarity": rarity_names[tier]} for kind, _, tier in worn},
+            "gear": {},
         }
     return {**appearance, "body": body, "palette": palette, "frames": frames, "shiny": bool(shiny),
             "rarity": rarity, "trail": trail,

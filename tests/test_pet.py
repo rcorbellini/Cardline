@@ -5965,7 +5965,8 @@ def test_thunder_blob_affinities_and_equipment_keep_the_native_frame():
     assert sum(a != b for a, b in zip(base, shadow)) > 250
     assert len({colors(art(second=el)) for el in ("folha", "brasa", "mare", "rocha", "sombra")}) == 5
     dressed = colors(art(second="sombra", gear=gear, talents=["monoculo", "pulseira", "riscos"], **look))
-    assert dressed != shadow and "#5adc5a" in dressed
+    assert dressed != shadow and "#5adc5a" not in dressed
+    assert dressed == colors(art(second="sombra", talents=["monoculo", "pulseira", "riscos"], **look))
     assert all(color in dressed for color in ("#65466a", "#986f95", "#786087"))
     assert len({colors(art(stage)) for stage in ("filhote", "jovem", "adulto", "veterano")}) == 4
 
