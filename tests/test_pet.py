@@ -5475,6 +5475,8 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     rd = petdefense.simulate("vulcao", 1, [hitter, tank], record=True, event=ev, siege=True)
     on = {i: [b[3] for b in rd["bites"] if b[2] == i] for i in (0, 1)}
     assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # o tanque segura o cheio; o de golpe, a sobra
+    strikes = [b for b in rd["boss_log"] if b[2] == 0 and len(b) == 6]
+    assert strikes and all(b[5] == 1 for b in strikes)  # a reprise guarda quem provocou para orientar o desenho
     alone = petdefense.simulate("vulcao", 1, [dict(hitter, hp=1.0)], record=True, event=ev, siege=True)
     hits = [b[0] for b in alone["bites"] if b[3] > 0]  # (a volta, com a vida cheia, entra como cura)
     assert hits and all(b - a >= petdefense.QUEEN_DOWN - .1 for a, b in zip(hits, hits[1:]))  # caído, fica fora 10 s: o próximo golpe só depois

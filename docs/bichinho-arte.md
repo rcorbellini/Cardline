@@ -1528,3 +1528,5 @@ No Bípede de Brasa, a afinidade altera as placas que já existem no dorso. Cres
 O Dante usa peças rígidas com juntas articuladas. O apoio muda por rotação de quadril, joelho e tornozelo. Os encaixes da crista, das placas e da cauda seguem a parte que os carrega.
 
 O Leiteiro e a Bibi também usam peças articuladas. As pedras do Leiteiro conservam o peso pelo apoio no chão e pelo tempo de preparação. A Bibi tem movimento secundário nas barbatanas e na cauda. Cada uma tem seus próprios pivôs e encaixes.
+
+Na Defesa e na Arena, o bichinho vira para o alvo registrado na reprise desde a antecipação. O projétil usa a mesma direção e a âncora do quadro de saída. O chefão vira para o alvo principal do golpe, inclusive quando a onda também alcança outros bichinhos.

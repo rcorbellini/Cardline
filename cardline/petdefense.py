@@ -978,7 +978,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         hit = sorted(set(hit) | set(down))
         ev_bs.skill(skill, hit)
         if record:
-            boss_log.append([round(t, 1), skill, 0, hit, -1.0])
+            boss_log.append([round(t, 1), skill, 0, hit, -1.0, main])
 
     def on(m: dict, kind: str) -> list | float | None:
         v = m["st"].get(kind)

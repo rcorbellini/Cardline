@@ -114,7 +114,7 @@ const petLayers = (() => {
     return { m, seq, duration: ms * seq.frames.length, release: ms * (seq.releaseFrame ?? Math.floor(seq.frames.length / 2)) };
   }
   function cue(sprite, shots, slot, time) {
-    if (!sprite?.modular || slot < 0) return null;
+    if (slot < 0) return null;
     let bySlot = tracks.get(shots);
     if (!bySlot) {
       bySlot = new Map();
@@ -135,11 +135,11 @@ const petLayers = (() => {
     let best;
     for (const shot of [events[lo - 1], events[lo]]) {
       if (!shot) continue;
-      const kind = shot[4] === 10 ? shot[5] : shot[4], clip = timing(sprite.modular, kind);
-      if (!clip) continue;
+      const kind = shot[4] === 10 ? shot[5] : shot[4];
+      const clip = (sprite?.modular && timing(sprite.modular, kind)) || { release: 180, duration: 480 };
       const delta = (time - shot[0]) * 1000, elapsed = delta + clip.release;
       if (elapsed >= 0 && elapsed < clip.duration && (!best || Math.abs(delta) < best.distance)) {
-        best = { pose: action(kind), elapsed, distance: Math.abs(delta) };
+        best = { pose: action(kind), elapsed, distance: Math.abs(delta), shot };
       }
     }
     return best;
