@@ -2373,7 +2373,7 @@ def test_every_boss_strike_takes_life_the_fallen_come_back_and_each_build_has_an
     # quem provoca puxa o golpe inteiro; os outros sentem só o respingo
     duo = fight("vulcao", [post(1, "rocha", "vulcao", hp=1e300), post(2, "rocha", "vulcao", hp=1e300, taunt=1.0)])
     on = {i: [b[3] for b in duo["bites"] if b[2] == i and b[3] > 0] for i in (0, 1)}
-    assert on[1] and on[0] and min(on[1]) > 5 * max(on[0])
+    assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # (01/12: o golpe cheio caiu à metade, e o respingo ficou com a mesma força)
     # a onda do Kraken pega todos com a mesma força (o tanque não a puxa)
     wave = fight("praia", [post(1, "rocha", "praia", hp=1e300), post(2, "rocha", "praia", hp=1e300, taunt=1.0)])
     first = [b for b in wave["bites"] if b[3] > 0 and b[0] == min(x[0] for x in wave["bites"] if x[3] > 0)]
@@ -6039,3 +6039,18 @@ def test_the_arena_trophy_brings_the_next_wave_five_seconds_after_the_last_one(p
     with con:
         d, _ = petdefense.advance(con, row, st, T0 + 105 + petdefense.LEVEL_TIME)
     assert d["level"] == start + 6
+
+
+def test_the_tank_holds_the_single_target_strike_through_phase_three():
+    """O golpe num só (01/12/2026, o dono): o tanque que provoca se sustenta, perdendo um pouco; os outros sentem o
+    respingo com a mesma força de antes (4,5 mordidas)."""
+    from scripts.bichinho_chefao_golpe import BUILDS, event, fighter
+    assert petdefense.BOSS_ONE * petdefense.BOSS_SPRAY == pytest.approx(4.5)
+    for place in ("vulcao", "pico", "geleira"):
+        trio = [fighter(b, place, "evento", 75, 30, k) for k, b in enumerate(BUILDS)]
+        res = petdefense.simulate(place, petdefense.EVENT_LEVEL, trio, record=True, event=dict(event(place, True, None), phase=3), siege=True)
+        hp = low = trio[0]["hp"]
+        for bite in sorted((b for b in res["bites"] if b[2] == 0), key=lambda b: b[0]):
+            hp = min(trio[0]["hp"], hp - bite[3])
+            low = min(low, hp)
+        assert low > .25 * trio[0]["hp"], place

@@ -217,7 +217,11 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
 # do grau (`petlair.level`), como a Rainha. A medida: scripts/bichinho_chefao_golpe.py
 BOSS_SHAPE = {"dragao": "one", "avetrovao": "one", "saporei": "one", "escorpiao": "one", "ent": "one", "mamute": "one",
               "grifo": "area", "devoradorrei": "area", "sombra": "area", "reigosma": "area", "kraken": "area", "golem": "area"}
-BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
+# o golpe num só (01/12/2026, o dono: "o golpe do dragão não deveria matar [o tanque], deveria se sustentar talvez perdendo
+# um pouco (só calibrar a força do golpe principal)"): era 30, e o tanque caía na fase 3 (o Brotinho, Folha contra o
+# Dragão, chegava a 0%). Com 15, o tanque das builds fica entre 31% (Dragão) e 71% na fase 3, e o Brotinho em 48%. O
+# respingo subiu de 15% para 30% para pesar igual nos outros (4,5 mordidas): quem não provoca sofre o mesmo de antes
+BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 15.0, 12.0, .30
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
 
