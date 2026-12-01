@@ -1203,6 +1203,14 @@ function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0, native = fal
   if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, box.x, box.y, w, h * zoom); return; }
   ctx.save(); ctx.translate(box.x + w, box.y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, w, h * zoom); ctx.restore();
 }
+function petBlitActor(ctx, sprite, pose, elapsed, frame, x, y, flip = false, {
+  palette = sprite.palette, rows = 0, native = false, effects = false, trophy, repaint,
+} = {}) {
+  if (sprite.modular) petLayers.draw(ctx, sprite, pose, calmMotion() ? 0 : elapsed, x, y, flip, rows,
+    effects && !calmMotion(), { trophy, repaint });
+  else petBlit(ctx, frame, palette, x, y, flip, rows, native);
+}
+
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
   rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1); });
@@ -1234,6 +1242,7 @@ function petBalloon(c, glyph, cx, top, W, color = '#1d2027') {  // o balão bran
 }
 const petUrls = new Map();
 function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como imagem, para as linhas de lista
+  if (sprite.modular) return `<pet-portrait class="${cls}" data-look="${esc(JSON.stringify(sprite.modular))}"></pet-portrait>`;
   let frame = Array.isArray(sprite.frames) ? sprite.frames[0] : sprite.frames.idle[0];
   const key = sprite.palette.join() + frame.join('');
   if (!petUrls.has(key)) {
@@ -1249,8 +1258,7 @@ function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como
     petPaint(cv.getContext('2d'), frame, sprite.palette, 0, 0);
     petUrls.set(key, cv.toDataURL());
   }
-  const img = `<img class="${cls}" src="${petUrls.get(key)}" alt="" width="48" height="48">`;
-  return sprite.modular ? `<pet-portrait class="${cls}" data-look="${esc(JSON.stringify(sprite.modular))}">${img}</pet-portrait>` : img;
+  return `<img class="${cls}" src="${petUrls.get(key)}" alt="" width="48" height="48">`;
 }
 // o retrato da Ficha: o quadro parado dele em tamanho grande, com o que a cena põe em volta (a sombra, o rastro comprado, o
 // brilhante, o item épico ou lendário e a raridade), nos dois quadros do idle lado a lado. O quadro é recortado no que foi
@@ -10840,7 +10848,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
         const bx = x + (name === 'attack' && !fx && !life && stride % 2 ? (hunting && flip ? -2 : 2) : 0);  // o tranco do ataque
-        if (cup && !mod.hide && !fallen) petTrophyBack(c, frames[fi], bx, y, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, flip, ph);
+        const trophy = cup && !mod.hide && !fallen && petTrophyBack(c, a.sprite.modular ? null : frames[fi],
+          bx, y, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, flip, ph);
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
@@ -10849,16 +10858,16 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
           const cue = slot >= 0 && !mod.pose && !fallen && petLayers.cue(a.sprite, D.data.replay.shots, slot, now);
           const modularPose = cue?.pose || (fallen ? 'defeat' : name === 'walk' && a.plan?.act === 'correr' ? 'run' : name);
           const elapsed = cue?.elapsed ?? petLayers.age(a, modularPose, ph * 125);
-          if (!petLayers.draw(c, a.sprite, modularPose, calmMotion() ? 0 : elapsed, bx, y, flip, mod.clip, !!cue && !calmMotion())) {
-            petBlit(c, frames[fi], petGlowPal(a.sprite, ph), bx, y, flip, mod.clip || 0);
-          }
+          petBlitActor(c, a.sprite, modularPose, elapsed, frames[fi], bx, y, flip, {
+            palette: a.sprite.modular ? undefined : petGlowPal(a.sprite, ph), rows: mod.clip, effects: !!cue, trophy,
+          });
         }
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
-        if (cup && !mod.hide && !fallen) petTrophyFront(c, x, top, ph);
+        if (cup && !mod.hide && !fallen) petTrophyFront(c, x, top, ph, a.sprite, y, flip);
         if (a.sprite.trail && !mod.hide) petTrail(c, a, x, y, t);
         if (wl && !mod.over && !calmMotion() && wt % 90 < 8) petGlyph(c, PET_GLYPHS[wl > 0 ? 'note' : 'sweat'], x + 20, top - 4, wl > 0 ? '#2a7de1' : '#4aa3df');  // o que ele acha do tempo
         const me = !a.me && (a.card?.bond >= 2 || a.card?.rival) && PET.actors.get('me');
@@ -11164,7 +11173,8 @@ const PET_MOMENT_STRIKE = {  // o golpe do momento em cada posto atingido (`boss
     const ex = mx + (tx - mx) * out, ey = my + (ty - my) * out;
     petRay(c, mx, my + 1, ex, ey + 1, '#6a1c34'); petRay(c, mx, my, ex, ey, '#e05a80'); petRay(c, mx, my - 1, ex, ey - 1, '#ff9ab8');
     petDisc(c, '#e05a80', ex, ey, 2, 2);
-    if (q >= .3 && a) petBlit(c, a.sprite.frames.idle?.[0] || Object.values(a.sprite.frames)[0][0], a.sprite.palette, Math.round(ex) - 12, Math.round(ey) - 10);  // ele vem grudado na ponta
+    if (q >= .3 && a) petBlitActor(c, a.sprite, 'idle', 0, a.sprite.frames.idle?.[0] || Object.values(a.sprite.frames)[0][0],
+      Math.round(ex) - 12, Math.round(ey) - 10);  // ele vem grudado na ponta
   } },
 };
 function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho dele em tamanho grande, a fase (furioso, ferido), o ataque de longe e o tremor do combo
@@ -11301,17 +11311,22 @@ function petTrophyBack(c, rows, x, y, cx, foot, flip, t) {  // atrás dele: o an
   const calm = calmMotion(), k = calm ? .5 : .5 + .5 * Math.sin(t / 6), G = PET_RC.gold;
   petRing(c, cx, foot, 10, .32, G[3], G[5]);
   c.globalAlpha = .45; petRing(c, cx, foot, 11, .32, G[2]); c.globalAlpha = 1;
+  const alpha = .55 + .20 * k;
+  if (!rows) return { color: G[4], alpha };
   PET_TROPHY_GOLD ||= Array(Object.keys(PET_IDX).length).fill(G[4]);
-  c.globalAlpha = .55 + .35 * k;
+  c.globalAlpha = alpha;
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petBlit(c, rows, PET_TROPHY_GOLD, x + dx, y + dy, flip);
   c.globalAlpha = 1;
 }
-function petTrophyFront(c, x, top, t) {  // na frente: o brilho que acende num ombro, um de cada vez
+function petTrophyFront(c, x, top, t, sprite, y, flip) {  // na frente: o brilho que acende num ombro, um de cada vez
   if (calmMotion()) return;
   const n = t % 24;
   if (n > 5) return;
-  const [sx, sy] = [[3, 6], [20, 4], [21, 13], [2, 14]][Math.floor(t / 24) % 4];
-  petStar4(c, x + sx, top + sy, n < 3 ? n + 1 : 6 - n, ['', '', PET_RC.gold[4], '#fff4c4'], n);
+  const side = Math.floor(t / 24) % 4;
+  const [sx, sy] = [[3, 6], [20, 4], [21, 13], [2, 14]][side];
+  const anchor = ['shoulderLeft', 'shoulderRight', 'handRight', 'handLeft'][side];
+  const [px, py] = petLayers.point(sprite, anchor, x, y, flip) || [x + sx, top + sy];
+  petStar4(c, px, py, n < 3 ? n + 1 : 6 - n, ['', '', PET_RC.gold[4], '#fff4c4'], n);
 }
 function petShine(c, x, y, k) {  // as faíscas do brilhante: uma cruzinha que acende e apaga em volta dele
   for (const [dx, dy, d] of [[2, 3, 0], [20, 6, 2], [6, 18, 4]]) {
@@ -13520,9 +13535,9 @@ function petCapsule(res) {  // a cápsula: a manivela gira, ela cai, quica, abre
       $('#pet-capacts').innerHTML = (free && stored ? `<button type="button" class="btn" data-pet-place="${free}:${res.key}">Pôr no rancho</button>` : '')
         + `<button type="button" class="btn${free && stored ? ' ghost' : ''}" data-close>${free && stored ? 'Guardar' : 'Fechar'}</button>`;
     }
-    k++;
+    if (advance) k++;
   };
-  frame();
+  frame(!calm);
   if (!calm) timer = setInterval(() => { if (!cv.isConnected || !$('#dlg').open) { clearInterval(timer); return; } frame(); }, 125);
   $('#dlgbody').onclick = async ev => {
     const put = ev.target.closest('[data-pet-place]');
@@ -13784,7 +13799,7 @@ function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e
     <div class="actions" id="pet-revacts"></div></div>`;
   const cv = $('#pet-reveal'), c = cv.getContext('2d'), calm = calmMotion();
   let k = calm ? 60 : 0, timer = null;
-  const frame = () => {
+  const frame = (advance = true) => {
     c.clearRect(0, 0, 64, 48);
     if (k < 36) {  // o ovo balança (cada vez mais) e racha
       const shake = k % 12 < 6 ? Math.round(Math.sin(k / 1.5) * (1 + Math.floor(k / 12))) : 0;
@@ -13793,9 +13808,10 @@ function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e
     } else if (k < 42) {  // o clarão
       c.globalAlpha = 1 - (k - 36) / 6; petPx(c, glow, 0, 0, 64, 48); c.globalAlpha = 1;
     } else {  // ele, com as faíscas da raridade
-      const f = res.sprite.frames[k % 16 < 8 ? 'idle' : 'happy'] || res.sprite.frames.idle;
+      const pose = k % 16 < 8 ? 'idle' : 'happy', f = res.sprite.frames[pose] || res.sprite.frames.idle;
       c.globalAlpha = .35; petDisc(c, glow, 32, 40, 14, 3); c.globalAlpha = 1;
-      petBlit(c, f[(k >> 2) % f.length], res.sprite.palette, 20, 14, false, 0, true);
+      petBlitActor(c, res.sprite, pose, k * 125, f[(k >> 2) % f.length], 20, 14, false,
+        { native: true, repaint: calm ? () => frame(false) : undefined });
       for (let i = 0; i < res.stars + (res.shiny ? 3 : 0); i++) { const a = i / (res.stars + 3) * Math.PI * 2 + k / 8; petPx(c, i < res.stars ? glow : '#ffffff', 32 + Math.cos(a) * 20, 26 + Math.sin(a) * 14); }
     }
     if (k === 42 || (calm && k === 60)) {
@@ -13804,9 +13820,9 @@ function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e
       $('#pet-revacts').innerHTML = res.reserve ? `<button type="button" class="btn" data-pet-swap="${res.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-close>Deixar na reserva</button>`
         : '<button type="button" class="btn" data-close>Ver</button>';
     }
-    k++;
+    if (advance) k++;
   };
-  frame();
+  frame(!calm);
   if (!calm) timer = setInterval(() => { if (!cv.isConnected || !$('#dlg').open) { clearInterval(timer); return; } frame(); }, 125);
   $('#dlgbody').onclick = async ev => {
     const swap = ev.target.closest('[data-pet-swap]');
@@ -16104,9 +16120,8 @@ function petTripDraw(c, W, ex) {  // um quadro da sala: o chão guardado, o que 
     if (!mod.hide) {
       if (mod.alpha != null) g.globalAlpha = Math.max(0, mod.alpha);
       const pose = mod.run && mod.pose === 'walk' ? 'run' : mod.pose || 'idle';
-      if (!petLayers.draw(g, a.sprite, pose, calm ? 0 : petLayers.age(ex, pose, t * 125), x, y, H.flip, mod.clip, false)) {
-        petBlit(g, H.rows, petGlowPal(a.sprite, t), x, y, H.flip, mod.clip || 0);
-      }
+      petBlitActor(g, a.sprite, pose, petLayers.age(ex, pose, t * 125), H.rows, x, y, H.flip,
+        { palette: a.sprite.modular ? undefined : petGlowPal(a.sprite, t), rows: mod.clip });
       g.globalAlpha = 1;
       if (!calm) PET_RARITY_FX[a.sprite.rarity]?.(g, x, y, top, t);
       if (a.sprite.shiny && t % 40 < 6) petShine(g, x, y, t % 40);
@@ -16331,8 +16346,8 @@ const PET_GAMES = {
         for (let i = 0; i < 80; i += 8) petPx(c, ink, 4 + i, 50, 3, 1);
         petPx(c, ink, 84, 22, 1, 25); petPx(c, ink, 76, 22, 8, 6);  // a bandeira da chegada
         petPx(c, g.lcd, 78, 22, 2, 2); petPx(c, g.lcd, 82, 22, 2, 2); petPx(c, g.lcd, 76, 24, 2, 2); petPx(c, g.lcd, 80, 24, 2, 2); petPx(c, g.lcd, 78, 26, 2, 2); petPx(c, g.lcd, 82, 26, 2, 2);
-        const f = g.sprite.frames[x >= D ? 'happy' : 'walk'] || g.sprite.frames.idle;
-        petBlit(c, f[taps % f.length], g.sprite.palette, 2 + Math.round(x), 24);
+        const pose = x >= D ? 'happy' : 'walk', f = g.sprite.frames[pose] || g.sprite.frames.idle;
+        petBlitActor(c, g.sprite, pose, taps * 100, f[taps % f.length], 2 + Math.round(x), 24);
       },
     };
   },
@@ -16455,9 +16470,7 @@ function petGame(game) {  // o diálogo do mini jogo: começa no botão, e o res
   const g = { ease: game.ease, rnd: petRng(game.seed), hold: false, side: 0, sprite: p.sprite, lcd: petLcd(), t: 0, pose: null };
   g.pet = (ctx, pose, x, y, flip = false) => {
     const name = g.pose || pose, f = g.sprite.frames[name] || g.sprite.frames.idle;
-    if (!petLayers.draw(ctx, g.sprite, name, calmMotion() ? 0 : petLayers.age(g, name, g.t * 1000), x, y, flip, 0, false)) {
-      petBlit(ctx, f[Math.floor(g.t * 4) % f.length], g.sprite.palette, x, y, flip);
-    }
+    petBlitActor(ctx, g.sprite, name, petLayers.age(g, name, g.t * 1000), f[Math.floor(g.t * 4) % f.length], x, y, flip);
   };
   g.clock = (ctx, ink, frac) => petPx(ctx, ink, 2, 1, Math.round(84 * Math.max(0, Math.min(1, frac))), 2);
   const G = PET_GAMES[game.key](g);
@@ -16716,7 +16729,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
         c.globalAlpha = down ? .25 : .6; petDisc(c, team.colors[i], fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, figure ? figure.shadow : petShadowR(frame), 1);
         c.globalAlpha = down && !over ? .45 : 1;
         const cup = x.trophy && !figure && !(down && !over);  // o campeão da Arena: a aura de ouro também na luta
-        if (cup) petTrophyBack(c, frame, sx, sy, fx, fy - 1, flip, tick);
+        const trophy = cup && petTrophyBack(c, x.sprite.modular ? null : frame, sx, sy, fx, fy - 1, flip, tick);
         if (figure) figure.draw(c, fx, fy + hop, pose, tick, flip, opt.mode, time - hurtAt[i]);
         else {
           const cue = !over && !down && pose !== 'hurt' && petLayers.cue(x.sprite, R.shots, i, time);
@@ -16724,12 +16737,11 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
             R.shots.some(([st, , to, , kind]) => to === i && kind === 3 && st <= time && time - st < .4);
           const modularPose = cue?.pose || (won ? 'victory' : down ? 'defeat' : dodged ? 'dodge' : pose);
           const elapsed = cue?.elapsed ?? petLayers.age(x, modularPose, time * 1000);
-          if (!petLayers.draw(c, x.sprite, modularPose, calmMotion() ? 0 : elapsed, sx, sy, flip, 0, !!cue && !calmMotion())) {
-            petBlit(c, frame, x.sprite.palette, sx, sy, flip);
-          }
+          petBlitActor(c, x.sprite, modularPose, elapsed, frame, sx, sy, flip,
+            { effects: !!cue, trophy, repaint: calmMotion() || over ? draw : undefined });
         }
         c.globalAlpha = 1;
-        if (cup) petTrophyFront(c, sx, top, tick);
+        if (cup) petTrophyFront(c, sx, top, tick, x.sprite, sy, flip);
         if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
         if (!down && !over && !x.endless) {  // a vida, em cima da cabeça
           const k = hp[i] / R.hp_max[i], bw = 14, by = top - 4;
@@ -16952,7 +16964,8 @@ function openArenaTurns(f) {  // a luta da arena de antes (até 16/11/2026), jog
       let dx = 0, dy = 0;
       if (i === acting && pose === 'attack' && turn.to != null) { const [tx, ty] = at[turn.to], k = Math.sin(Math.min(1, prog) * Math.PI) * 6; dx = Math.sign(tx - bx) * k; dy = Math.sign(ty - by) * k / 2; }
       ctx.globalAlpha = .22; petDisc(ctx, '#000', bx + 12, by + 23, 7, 1); ctx.globalAlpha = down && !over ? .4 : 1;
-      petBlit(ctx, frames[0], x.sprite.palette, Math.round(bx + dx), Math.round(by + dy), bx > AW / 2);
+      petBlitActor(ctx, x.sprite, pose, prog * 650, frames[0], bx + dx, by + dy, bx > AW / 2,
+        { repaint: () => draw(prog) });
       ctx.globalAlpha = 1;
       const el = document.querySelector(`.pethp[data-i="${i}"]`);
       el.querySelector('small').textContent = `${hp[i]}/${x.hp}`;
@@ -17042,7 +17055,7 @@ async function openFight(id, data = null) {
       const pose = over ? (f.winner === k ? 'happy' : 'sad') : acting ? (turn.move === 'defende' ? 'guard' : turn.move === 'hesita' ? 'idle' : 'attack') : hit ? 'hurt' : guard[k] ? 'guard' : 'idle';
       const frames = me.sprite.frames[pose] || me.sprite.frames.idle, lunge = acting && pose === 'attack' ? 5 : 0, x = i ? 42 - lunge : 6 + lunge;
       if (scene) { ctx.globalAlpha = .22; petDisc(ctx, '#000', x + 12, 29, 7, 1); ctx.globalAlpha = 1; }
-      petBlit(ctx, frames[0], me.sprite.palette, x, 7, i === 1);
+      petBlitActor(ctx, me.sprite, pose, prog * 600, frames[0], x, 7, i === 1, { repaint: () => draw(prog) });
       if (acting && turn.move === 'especial' && prog < 1 && !calmMotion()) power = [me.element, i ? 18 : 54, i ? 54 : 18];  // cai em cima do outro
       const el = document.querySelector(`.pethp[data-side="${k}"]`);
       el.querySelector('small').textContent = `${hp[i]}/${me.hp}`;

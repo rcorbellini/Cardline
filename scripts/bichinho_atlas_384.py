@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 from cardline import petart, petlook
 
@@ -233,6 +233,22 @@ def anatomy(shape, palette, scale, direction):
     return image.crop(box).resize((2*(box[2]-box[0]), 2*(box[3]-box[1])), NEAREST), (2*box[0]-128, 2*box[1]-144)
 
 
+def contour(image, species):
+    """Reforça a borda interna sem alterar a forma nem a posição dos pés."""
+    edge = {"dante": ("#2b1822", "#5e2930"), "leiteiro": ("#30202c", "#64413e"),
+            "bibi": ("#14223c", "#225263")}
+    dark, light = (ImageColor.getrgb(color) for color in edge[species])
+    rgba = np.array(image)
+    alpha = rgba[:, :, 3]
+    eroded = np.asarray(image.getchannel("A").filter(ImageFilter.MinFilter(11)))
+    border = (alpha > 0) & (eroded == 0)
+    pixels = rgba[:, :, :3]
+    lit = pixels.astype(int).sum(axis=2) > 350
+    pixels[border & ~lit] = dark
+    pixels[border & lit] = light
+    return Image.fromarray(rgba)
+
+
 def skin(image, species):
     c = np.array(image)
     r, g, b, a = c.astype(int).transpose(2, 0, 1)
@@ -323,11 +339,13 @@ def build(source, dest, species, age, points):
         colors[bucket].append("#%02x%02x%02x" % tuple(rgb))
     plan = dict(version=1, species=species, stage=age, frameSize=SIZE, atlasColumns=4, frameCount=12,
                 frameDurationMs=95, showEquipment=False, portraitPad=32, origin=ORIGIN, animations={}, layers=layers, skinColors=colors)
+    if species == "bibi":
+        plan["sceneScale"] = 1.06 if age == "child" else 1.12
     for pose, (count, ms, loop) in CLIPS.items():
         factor = {"child": .64, "young": .82, "adult": 1}[age]
         imgs, anchors = zip(*(move(expression(picture, points, species, age, pose, i), points, species, pose, i, count, factor) for i in range(count)))
         body = "body.png" if pose == "attack" else f"pose-{pose}.png"
-        tiles(folder/body, imgs)
+        tiles(folder/body, [contour(im, species) for im in imgs])
         seq = dict(frames=list(range(count)), frameDurationMs=ms, loop=loop)
         if pose in STRIKES:
             seq["releaseFrame"] = 6
@@ -339,12 +357,51 @@ def build(source, dest, species, age, points):
     (folder / "manifest.json").write_text(json.dumps(plan, ensure_ascii=False, separators=(",",":"))+"\n")
 
 
+def taku_cosmetics(dest):
+    """Mantém os visuais do Taku nos mesmos quadros de 384 px."""
+    for age in AGES:
+        factor = {"child": .58, "young": .79, "adult": 1}[age]
+        folder = dest / "taku"
+        if age != "adult":
+            folder /= age
+        path = folder / "manifest.json"
+        plan = json.loads(path.read_text())
+        plan["layers"] = [layer for layer in plan["layers"]
+                          if not ({"hat", "rare"} & layer.get("when", {}).keys())]
+
+        def cosmetic(name, texture, anchor, depth, **when):
+            image, (x, y) = texture
+            image.save(folder / (name + ".png"), optimize=True)
+            plan["layers"].append(dict(id=name, src=name+".png", anchor=anchor, x=x, y=y,
+                                       z=depth, op="ADD", when=when))
+
+        for key, look in petlook.LOOKS.items():
+            if look["kind"] == "chapeu":
+                cosmetic("hat-"+key, hat_image(key, look["colors"], factor), "crest", 58, hat=key)
+        if age == "adult":
+            wing = anatomy("wing", ("#463053", "#72418a", "#d78937", "#fff6ac"), 1.13, 1)
+            cosmetic("asas-raio-esq", wing, "shoulderLeft", 29, rare="asas_raio")
+            mirrored = anatomy("wing", ("#463053", "#72418a", "#d78937", "#fff6ac"), .91, -1)
+            cosmetic("asas-raio-dir", mirrored, "shoulderRight", 28, rare="asas_raio")
+            orb = Image.new("RGBA", (44, 46))
+            pen = ImageDraw.Draw(orb)
+            pen.polygon([(14,0),(30,0),(43,15),(43,31),(29,45),(13,45),(0,31),(0,15)], fill="#46295d")
+            pen.polygon([(14,5),(27,5),(38,17),(38,28),(26,39),(14,39),(5,29),(5,16)], fill="#e3a035")
+            pen.polygon([(16,9),(27,9),(34,17),(33,25),(25,32),(13,30),(9,20)], fill="#ffc955")
+            pen.polygon([(17,12),(25,12),(27,17),(20,22),(14,19)], fill="#fff3ab")
+            cosmetic("orbe-esq", (orb, (-48, -43)), "shoulderLeft", 59, rare="orbes")
+            cosmetic("orbe-dir", (orb, (17, -38)), "shoulderRight", 59, rare="orbes")
+        path.write_text(json.dumps(plan, ensure_ascii=False, separators=(",", ":"))+"\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bases", type=Path)
     parser.add_argument("destino", type=Path)
     args = parser.parse_args()
     anchors = json.loads((args.bases / "anchors.json").read_text())
+    if (args.destino / "taku/manifest.json").exists():
+        taku_cosmetics(args.destino)
     for species in PRIMARY:
         for age in AGES:
             build(args.bases/species/(age+".png"), args.destino, species, age, anchors[species][age]["anchors"])

@@ -23,7 +23,7 @@ Os seis slots de combate ficam visíveis nas listas de itens. As quatro espécie
 2. Desenhe a anatomia de cada idade em transparência. Para o Taku, mantenha a crista desigual, a massa redonda e o vão sob os punhos do adulto. Alinhe a sola em repouso à origem comum. Reserve o espaço para a extensão do golpe. Separe equipamento, afinidades, carta, partículas e chão.
 3. Empacote os quadros de cada ação num PNG RGBA com quatro colunas. Use `frameSize` para o corpo e `frameWidth` e `frameHeight` quando uma camada precisa de outra área. Um encaixe usa coordenadas inteiras no quadro nativo. Texturas pequenas de uma peça rígida podem ser reutilizadas em todos os quadros.
 4. Declare a espécie em `cardline/web/pets/`. Cada forma tem um `manifest.json`. A ficha do servidor indica em `sprite.modular.model` a pasta relativa à raiz dos modelos. A Bolota usa `taku/child`, `taku/young` e `taku`. Os dados de combate continuam nas unidades do jogo. A origem dos pés ocupa o mesmo ponto do mapa em todas as formas.
-5. Anexe a aparência à ficha pela identidade do corpo e da natureza em `petcuia.sprite`. Preserve consumidores das grades indexadas enquanto as superfícies migram. No Taku, formas raras com silhueta própria e chapéus de loja visíveis conservam a arte anterior.
+5. Anexe a aparência à ficha pela identidade do corpo e da natureza em `petcuia.sprite`. Preserve consumidores das grades indexadas enquanto as superfícies migram. Os chapéus e os despertares de Raio acompanham o Taku nos mesmos atlas de 384 px.
 
 ## Linha temporal e encaixes
 
@@ -62,3 +62,9 @@ Com o servidor de QA ativo, rode `uv run --with playwright python scripts/bichin
 ### Medição das três espécies adicionais
 
 O Chrome local emulou a tela móvel de 390 × 844 com densidade 2. A cena de ensaio compôs 12 bichinhos com três aparências simultâneas, 20 inimigos e 40 projéteis durante 240 quadros. Nas duas rodadas, a primeira composição ficou pronta entre 216 e 410 ms, com 1,41 MB de PNG transferidos. A média ficou entre 53 e 60 FPS, e o percentil 95 do desenho entre 1,2 e 1,8 ms. O heap JavaScript medido ficou abaixo de 5 MiB. Esse valor exclui as texturas decodificadas e a memória de GPU. A conferência das telas também passou em 320 e 1200 px.
+
+### Troca de pose e troféu da Arena
+
+Durante o carregamento de uma pose, o compositor mantém o último quadro da mesma aparência. Miniaturas, nascimento, minijogos, cenas e reprises usam os atlas para toda espécie que tem modelo modular. A aura do troféu usa o alfa da anatomia do quadro em exibição. A mutação, o espelhamento e a escala entram na máscara. A carta, os projéteis e os efeitos de golpe têm desenho próprio.
+
+O manifesto da Bolota de Maré aumenta a apresentação em 6% no filhote e 12% nas outras idades. O centro e a origem dos pés continuam sendo lidos na caixa da cena. A borda interna da arte de Maré usa dois tons de azul para facilitar a leitura sobre os cenários.

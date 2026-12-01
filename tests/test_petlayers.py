@@ -21,8 +21,10 @@ def test_manifest_and_geometry():
         for name in ("src", "mask") if layer["op"] == "REPLACE" else ("src",):
             with Image.open(ART / layer[name]) as im:
                 assert im.mode == "RGBA"
-                assert im.getchannel("A").getextrema() == (0, 255)
+                alpha = im.getchannel("A")
+                assert set(alpha.tobytes()) <= {0, 255} and alpha.getbbox()
                 if layer.get("atlas"):
+                    assert alpha.getextrema() == (0, 255)
                     assert im.size == (layer.get("frameWidth", size) * 4, layer.get("frameHeight", size) * 3)
         if "anchor" in layer:
             for frame in manifest["frames"]:
@@ -57,9 +59,10 @@ def test_selection_preserves_other_appearances():
         for style in ({}, {"hat": "coroa"}, {"rare": "asas"}):
             assert sprite(stage, gear=item, **style) == sprite(stage, **style)
     assert sprite(gear={"kind":"luvas","shape":0,"rarity":"epico"})["modular"]["gear"] == equipped["modular"]["gear"]
-    for other in (sprite(element="brasa"), sprite(hat="coroa"), sprite(rare="asas")):
-        assert "modular" not in other
-        assert other["frames"]["idle"]
+    assert "modular" not in sprite(element="brasa")
+    assert sprite(hat="cartola")["modular"]["hat"] == "cartola"
+    for awakening in ("orbes", "asas_raio"):
+        assert sprite(rare=awakening)["modular"]["rare"] == awakening
 
 
 def test_all_stage_clips_and_equipment_are_loadable():
@@ -164,3 +167,27 @@ def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
             for layer in layers:
                 with Image.open(folder / layer["src"]) as source:
                     assert source.mode == "RGBA"
+
+
+def test_appearance_variant_coverage_and_bibi_scale():
+    from cardline import pet, petlook, petpower
+
+    for species, primary in (("taku", "raio"), ("bibi", "mare"), ("leiteiro", "brasa")):
+        for age, subdir in (("adult", ""), ("young", "young"), ("child", "child")):
+            folder = ART.parent / species / subdir
+            manifest = json.loads((folder / "manifest.json").read_text())
+            conditions = [layer.get("when", {}) for layer in manifest["layers"]]
+            assert {when["element2"] for when in conditions if "element2" in when} == (
+                set(petpower.ELEMENTS) - {primary}
+            )
+            assert {when["hat"] for when in conditions if "hat" in when} == {
+                key for key, cosmetic in petlook.LOOKS.items() if cosmetic["kind"] == "chapeu"
+            }
+            if age == "adult":
+                assert {when["rare"] for when in conditions if "rare" in when} == {
+                    spec["look"] for spec in pet.RARE_FORMS.values() if spec["element"] == primary
+                }
+            else:
+                assert all("rare" not in when for when in conditions) or species != "taku"
+            expected_scale = (1.06 if age == "child" else 1.12) if species == "bibi" else 1
+            assert manifest.get("sceneScale", 1) == expected_scale

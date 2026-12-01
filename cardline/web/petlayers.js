@@ -2,7 +2,17 @@
 const petLayers = (() => {
   const textures = new Map(), manifests = new Map(), composites = new Map(), looks = new WeakMap();
   const textureBudget = 80 * 1024 * 1024;
-  let cleanup;
+  const shown = new WeakMap(), repaints = new Map();
+  let cleanup, wake = 0;
+  function wakePainters() {
+    if (wake || !repaints.size) return;
+    wake = requestAnimationFrame(() => {
+      wake = 0;
+      const pending = [...repaints];
+      repaints.clear();
+      for (const [cv, repaint] of pending) if (cv.isConnected) repaint();
+    });
+  }
   function trimTextures() {
     const ready = [...textures.entries()].filter(([, e]) => e.value);
     let bytes = ready.reduce((sum, [, e]) => sum + 4 * e.value.width * e.value.height, 0);
@@ -30,6 +40,7 @@ const petLayers = (() => {
       Promise.resolve().then(load).then(value => {
         entry.value = value;
         if (cache === textures) trimTextures();
+        wakePainters();
         if (calmMotion() && document.querySelector('#pet-scene')) requestAnimationFrame(petDraw);
       }).catch(() => { entry.failed = true; entry.retry = performance.now() + 5000; })
         .finally(() => { entry.pending = false; });
@@ -141,10 +152,10 @@ const petLayers = (() => {
     const frame = (seq.frameData || m.frames)[i];
     const a = frame.anchorOverrides?.[sprite.modular.element2]?.projectile || frame.anchors.projectile;
     if (!a || a.visible === false) return null;
-    const k = PET_S / m.frameSize;
+    const k = PET_S * (m.sceneScale || 1) / m.frameSize;
     return [footX + (flip ? -1 : 1) * ((a.x ?? a[0]) - m.origin[0]) * k, footY + ((a.y ?? a[1]) - m.origin[1]) * k];
   }
-  function resolve(look, pose, elapsed, effects) {
+  function resolve(look, pose, elapsed, effects, trophyColor) {
     const dir = '/pets/' + look.model + '/';
     const manifest = resource(manifests, dir, async () => {
       const res = await fetch(dir + 'manifest.json');
@@ -161,7 +172,7 @@ const petLayers = (() => {
     const anatomyIndex = sequence.indices?.[index] ?? index;
     let key = looks.get(look);
     if (!key) { key = JSON.stringify(look); looks.set(look, key); }
-    const cacheKey = key + '/' + pose + '/' + index + '/' + effects;
+    const cacheKey = key + '/' + pose + '/' + index + '/' + effects + '/' + (trophyColor || '');
     const hit = composites.get(cacheKey);
     if (hit) { hit.used = performance.now(); return hit.value; }
     const layers = manifest.layers.filter(layer =>
@@ -184,6 +195,14 @@ const petLayers = (() => {
     const cv = canvas(size + 2 * pad, size + 2 * pad), ctx = cv.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.translate(pad, pad);
+    // A máscara do troféu guarda somente a anatomia e o visual preso ao corpo.
+    const shade = trophyColor ? canvas(Math.ceil(cv.width / 8), Math.ceil(cv.height / 8)) : null;
+    const gold = shade?.getContext('2d');
+    if (gold) {
+      gold.imageSmoothingEnabled = false;
+      gold.scale(shade.width / cv.width, shade.height / cv.height);
+      gold.translate(pad, pad);
+    }
     // As marcas já conquistadas usam a unidade de autoria antiga de 48 px.
     const details = () => {
       ctx.save();
@@ -204,19 +223,30 @@ const petLayers = (() => {
       if (!marked && layer.z >= 50) { details(); marked = true; }
       const a = frame.anchorOverrides?.[look.element2]?.[layer.anchor] || frame.anchors[layer.anchor] || [0, 0];
       if (a.visible === false) continue;
-      ctx.save();
-      ctx.translate(a.x ?? a[0], a.y ?? a[1]);
-      if (a.rotation) ctx.rotate(a.rotation * Math.PI / 180);
-      if (layer.op === 'REPLACE') {
-        ctx.globalCompositeOperation = 'destination-out';
-        stamp(ctx, assets[i][1], layer, manifest, layer.index, layer.x || 0, layer.y || 0);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-      stamp(ctx, assets[i][0], layer, manifest, layer.index, layer.x || 0, layer.y || 0);
-      ctx.restore();
+      const paintLayer = target => {
+        target.save();
+        target.translate(a.x ?? a[0], a.y ?? a[1]);
+        if (a.rotation) target.rotate(a.rotation * Math.PI / 180);
+        if (layer.op === 'REPLACE') {
+          target.globalCompositeOperation = 'destination-out';
+          stamp(target, assets[i][1], layer, manifest, layer.index, layer.x || 0, layer.y || 0);
+          target.globalCompositeOperation = 'source-over';
+        }
+        stamp(target, assets[i][0], layer, manifest, layer.index, layer.x || 0, layer.y || 0);
+        target.restore();
+      };
+      paintLayer(ctx);
+      if (gold && !layer.when?.card && !layer.when?.effects) paintLayer(gold);
     }
     if (!marked) details();
-    const value = { cv, origin: manifest.origin, size, pad, portraitPad: Math.min(pad, manifest.portraitPad || 0) };
+    if (gold) {
+      gold.resetTransform();
+      gold.globalCompositeOperation = 'source-in';
+      gold.fillStyle = trophyColor;
+      gold.fillRect(0, 0, shade.width, shade.height);
+    }
+    const value = { cv, shade, anchors: frame.anchors, origin: manifest.origin, size, pad, sceneScale: manifest.sceneScale || 1,
+      portraitPad: Math.min(pad, manifest.portraitPad || 0) };
     // Cada quadro custa cerca de 0,9 MiB. O teto vale para todas as aparências juntas.
     if (composites.size >= 48) {
       let oldest;
@@ -226,19 +256,42 @@ const petLayers = (() => {
     composites.set(cacheKey, { value, used: performance.now() });
     return value;
   }
-  function draw(ctx, sprite, pose, elapsed, x, y, flip, rows, effects) {
-    if (!sprite.modular) return false;
-    const result = resolve(sprite.modular, pose, elapsed, effects);
+  function draw(ctx, sprite, pose, elapsed, x, y, flip, rows, effects, { trophy, repaint } = {}) {
+    const look = sprite.modular;
+    if (!look) return false;
+    const current = resolve(look, pose, elapsed, effects, trophy?.color);
+    if (!current && repaint) repaints.set(ctx.canvas, repaint);
+    const result = current || shown.get(look) || resolve(look, 'idle', 0, false, trophy?.color);
     if (!result) return false;
-    const { cv, origin, size, pad } = result, scale = PET_S / size;
+    shown.set(look, result);
+    const { cv, shade, origin, size, pad, sceneScale } = result, scale = PET_S * sceneScale / size;
     const left = -(origin[0] + pad) * scale, top = -(origin[1] + pad) * scale;
     const h = rows ? Math.max(0, Math.min(cv.height, (rows - PET_S - top) / scale)) : cv.height;
     ctx.save(); ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(x) + PET_S / 2, Math.round(y) + PET_S);
     if (flip) ctx.scale(-1, 1);
-    if (h) ctx.drawImage(cv, 0, 0, cv.width, h, left, top, cv.width * scale, h * scale);
+    if (h) {
+      if (trophy && shade) {
+        ctx.save();
+        ctx.globalAlpha *= trophy.alpha;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          ctx.drawImage(shade, 0, 0, shade.width, h / cv.height * shade.height,
+            left + dx, top + dy, cv.width * scale, h * scale);
+        }
+        ctx.restore();
+      }
+      ctx.drawImage(cv, 0, 0, cv.width, h, left, top, cv.width * scale, h * scale);
+    }
     ctx.restore();
-    return true;
+    return !!current;
+  }
+  function point(sprite, anchor, x, y, flip) {
+    const frame = shown.get(sprite?.modular);
+    const p = frame?.anchors[anchor];
+    if (!p) return null;
+    const scale = PET_S * frame.sceneScale / frame.size;
+    return [Math.round(x + PET_S / 2 + ((p.x ?? p[0]) - frame.origin[0]) * scale * (flip ? -1 : 1)),
+      Math.round(y + PET_S + ((p.y ?? p[1]) - frame.origin[1]) * scale)];
   }
   // A ficha usa o mestre na sua própria escala. As miniaturas só pedem a textura ao entrar na tela.
   const visible = new IntersectionObserver(entries => {
@@ -285,5 +338,5 @@ const petLayers = (() => {
     }
     return time - clock.start;
   }
-  return { draw, cue, projectile, age };
+  return { draw, cue, projectile, point, age };
 })();
