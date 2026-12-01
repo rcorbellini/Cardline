@@ -10011,6 +10011,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const [sx, sy] = [Math.round(src[0]), Math.round(src[1]) - (bid ? 18 : 0)];
     things.push({ y: 996, draw: () => {
       if (skill === 'pisao' && !own) { c.globalAlpha = 1 - q; for (let a = 0; a < 32; a++) { const ang = a / 32 * Math.PI * 2, r = 4 + q * (bid ? 30 : 60); petPx(c, '#e8dcc0', sx + Math.cos(ang) * r, (bid ? sy + 18 : 80) + Math.sin(ang) * r * .35); } c.globalAlpha = 1; }
+      if (skill === 'interrompido' && q >= 0 && q < .8) for (const i of hit || []) { const a = actorOf(i); if (a) petText(c, 'quebrou!', Math.round(a.x) + 12, Math.round(a.y) + petTopRow(a.sprite) - 10 - Math.round(q * 8), '#ffd75a'); }  // o Golpe firme quebrou o poder dele
       if (skill === 'divide') petGosmaSplit(c, D, way, W, bt, bid, time);  // a bolsa estoura e as crias voam (a Gosmatriz)
       if (skill === 'come' && bid && ['sombra', 'devoradorrei'].includes(byIdB.get(bid)?.kind)) { if (q >= 0) petSombraComeAt(c, D, way, byIdB.get(bid), bt, q, tick); }  // a mão da sombra puxa o brilho de quem caiu
       else if (skill === 'come' && q < .7) petGlyph(c, PET_GLYPHS.plus, sx - 1, sy - 6 - Math.round(q * 10), '#7cf09a');
@@ -10031,16 +10032,18 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   }
   // a Rainha das Doze: a cada 6 s, o poder do elemento da cabeça da frente, cheio em quem provoca e a onda fraca nos outros
   //    (as mordidas do monstrinho -1 na reprise, todas na mesma hora)
-  const qel = S.pet?.pet?.scene?.boss?.queen && PET.queenAt ? S.pet.pet.scene.boss.element : null;
+  // desde 30/11/2026, todo chefão de evento e chamado solta o poder do elemento dele (`rp.boss_strike`: num só ou a onda em todos)
+  const qel = S.pet?.pet?.scene?.boss?.queen && PET.queenAt ? S.pet.pet.scene.boss.element : rp.boss_strike ? (S.pet?.pet?.scene?.boss?.element || 'rocha') : null;
   if (qel) {
+    const mouth = S.pet?.pet?.scene?.boss?.queen && PET.queenAt ? petQueenMouth : () => [Math.round(W / 2), 40];
     const waves = new Map();
     for (const b of rp.bites || []) if (b[1] === -1 && b[3] > 0 && time >= b[0] - .6 && time < b[0] + 1.3) (waves.get(b[0]) || waves.set(b[0], []).get(b[0])).push(b);
     for (const [bt, list] of waves) {
       const main = list.reduce((a, b) => b[3] > a[3] ? b : a), at = slot => { const a = actorOf(slot); return a ? [Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1] : null; };
       const target = at(main[2]), others = list.filter(b => b !== main).map(b => at(b[2])).filter(Boolean), q = time - bt;
       things.push({ y: 996, draw: () => {
-        petQueenArcane(c, qel, petQueenMouth(), target, others, q, tick);
-        if (target && q >= 0 && q < .8 && !road.survival) petText(c, `-${petDamage(main[3])}`, target[0] + 6, target[1] - 30 - Math.round(q * 8), '#ff6a5a');
+        petQueenArcane(c, qel, mouth(), target, others, q, tick);
+        if (target && q >= 0 && q < .8 && !road.survival && !rp.post_out) petText(c, `-${petDamage(main[3])}`, target[0] + 6, target[1] - 30 - Math.round(q * 8), '#ff6a5a');
       } });
     }
   }
@@ -10156,8 +10159,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     } });
   }
   if (road.lanes) for (const [bt, , n] of rp.core_log || []) if (bt <= time) lives -= n;  // no Forte, as mordidas no cristal
-  if (road.survival) petSurvivalDraw(c, D, rp, time, tick, things, actorOf);  // na sobrevivência: as mordidas, a vida de cada um e quem caiu
-  if (road.survival) lives = rp.lives_max - (rp.post_downs || []).filter(x => x != null && x <= time).length;
+  if (road.survival || rp.post_out) petSurvivalDraw(c, D, rp, time, tick, things, actorOf);  // na sobrevivência e no chefão que derruba: as mordidas, a vida de cada um e quem caiu
+  if (road.survival) lives = rp.lives_max - (rp.post_out ? rp.post_out.filter(([t0, , t1]) => t0 <= time && (t1 == null || time < t1)) : (rp.post_downs || []).filter(x => x != null && x <= time)).length;  // (no chefão que derruba, quem cai volta)
   const bitten = (rp.core_log || []).some(([bt]) => time >= bt && time < bt + .4);
   if (road.lanes && !road.survival) things.push({ y: hy - 2, draw: () => { for (const { pts } of road.lanes) { const [x0, y0] = pts[0]; petDisc(c, '#0a0a10', Math.max(4, Math.min(W - 4, x0)), Math.max(3, Math.min(PET_H - 3, y0)), 6, 4); } } });  // as quatro tocas, nas beiradas
   if (!road.survival) things.push({ y: hy, draw: () => {  // a casa que eles defendem: o cristal do lugar, que pisca quando um monstrinho chega (no Forte, quando morde)
@@ -10197,7 +10200,13 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
   (rp.post_hp || []).forEach((full, slot) => {
     const a = actorOf(slot), down = (rp.post_downs || [])[slot];
     if (!a) return;
-    if (down != null && down <= time) { D.fallen.add(a.id); return; }
+    const out = (rp.post_out || []).find(([t0, s, t1]) => s === slot && t0 <= time && (t1 == null || time < t1));  // caído pelo chefão: volta depois
+    if (out) {
+      D.fallen.add(a.id);
+      if (out[2] != null) things.push({ y: 997, draw: () => petText(c, `${Math.max(1, Math.ceil(out[2] - time))}s`, Math.round(a.x) + 12, Math.round(a.y) + petTopRow(a.sprite) - 6, '#c8ccd8') });  // quanto falta para voltar
+      return;
+    }
+    if (!rp.post_out && down != null && down <= time) { D.fallen.add(a.id); return; }
     const k = hp[slot] / full, ax = Math.round(a.x) + 12, by = Math.round(a.y) + petTopRow(a.sprite) - 4;
     things.push({ y: 997, draw: () => {
       c.globalAlpha = .55; petPx(c, '#000000', ax - 8, by - 1, 16, 4); c.globalAlpha = 1;
@@ -12642,6 +12651,7 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   const mechanics = [
     [petIcon('coroa'), `Fase ${nint(e.queen?.phase || phase)}/3`, e.queen ? `A cabeça ${PET_OF_BOSS(e.queen.as)} está na frente. Outra cabeça assume a cada terço da vida e fica imune ao próprio elemento por 20 minutos. Ela solta o poder a cada 6 segundos, com dano cheio em quem tem Provocação e parcial no time. Quem cai fica 10 segundos fora.`
       : `${phaseText}${phase === 2 ? ': ataca mais vezes' : phase === 3 ? ': os combos machucam 25% mais' : ''}.`],
+    ...(e.strike ? [[petIcon('alvo'), e.strike.label, e.strike.text]] : []),
     ...(e.queen?.immune ? [[petIcon('imune'), `Imune: ${e.queen.immune}`, `A imunidade dura até ${clock(e.queen.until)}.`]] : []),
     ...(e.weak?.length ? [[petIcon('alvo'), `Fraqueza: ${petAnd(e.weak)}`, `Um elemento da fraqueza no combo machuca 50% mais${e.resist ? `; dois da ${e.resist}, a metade` : ''}.`]] : []),
     ...(e.moment ? [[petIcon('energia'), e.moment.label, `A cada ${nint(e.moment.every)} s: ${e.moment.text.charAt(0).toLowerCase()}${e.moment.text.slice(1)} Passa ${e.moment.answer_label}.`]] : []),

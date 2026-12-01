@@ -11,7 +11,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlegacy, petpower, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -2323,7 +2323,8 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     aff = petdefense._boss_affixes(fixed, life, T0 + 60)
     damage = petdefense.boss_felt(fixed, 1, aff, 0, {"mare+raio": 100, "brasa+brasa": 100}, 0)
     assert life["hp"] == pytest.approx(1000 - petdefense.event_points(damage))
-    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False, "synced": True, "slot": 9} and petdefense.event_for(con, "praia", T0 + 60) is None
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False, "synced": True, "slot": 9,
+                                                            **petdefense.boss_strike("dragao")} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
 
@@ -2340,6 +2341,52 @@ def test_each_boss_name_takes_its_own_article(settings, people, monkeypatch):
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["label"], seen["art"], seen["element"], seen["weak"]) == ("Gosmatriz", "a", None, [])
+
+
+def test_every_boss_strike_takes_life_the_fallen_come_back_and_each_build_has_an_answer():
+    """O golpe que tira vida (o pedido do dono, 30/11/2026): todo chefão de evento e chamado solta o poder do elemento dele.
+    Seis batem num só (quem provoca puxa), seis soltam a onda em todos; quem cai fica fora e volta com a vida cheia; o
+    Golpe firme quebra a concentração e o golpe sai fraco. O chamado bate pela força do grau."""
+    state = pet._fresh(dict.fromkeys(pet.STATS, 400), T0, 1)
+
+    def post(i: int, el: str, place: str, **kw) -> dict:
+        f = petdefense.fighter({"id": i, "user_id": i, "name": "X", "element": el, "seed": i}, state | {"place": place}, None, T0, i == 1, place)
+        return f | {"taunt": 0.0, "disrupt": 0.0, "guard": 0.0} | kw
+
+    def fight(place: str, posts: list[dict], level: int | None = None) -> dict:
+        spec = petdefense.BOSSES[place]
+        ev = {"skill": spec["skill"], "key": spec["key"], "phase": 1, "element": spec.get("element")} | petdefense.boss_strike(spec["key"], level)
+        return petdefense.simulate(place, 30, posts, record=True, event=ev, siege=True)
+
+    # cada chefão tem a forma do golpe dele: metade num alvo só, metade em área
+    shapes = [petdefense.BOSS_SHAPE[b["key"]] for b in petdefense.BOSSES.values()]
+    assert shapes.count("one") == shapes.count("area") == 6
+    hit = petdefense.boss_strike("dragao")["arcane"] / 3  # a defesa 400 segura dois terços
+    # o Dragão (num só) derruba quem não aguenta dois golpes; caído, fica fora `QUEEN_DOWN` segundos e volta com a vida cheia
+    glass = fight("vulcao", [post(1, "rocha", "vulcao", hp=hit * 1.5)])
+    assert glass["falls"] >= 2 and glass["post_hp"] == [round(hit * 1.5)]
+    outs = [o for o in glass["post_out"] if o[2] is not None]
+    assert outs and all(back - down >= petdefense.QUEEN_DOWN - .1 for down, _, back in outs)
+    assert any(b[3] == -round(hit * 1.5, 1) for b in glass["bites"])  # a volta: a vida cheia de novo, para a página
+    # quem provoca puxa o golpe inteiro; os outros sentem só o respingo
+    duo = fight("vulcao", [post(1, "rocha", "vulcao", hp=1e300), post(2, "rocha", "vulcao", hp=1e300, taunt=1.0)])
+    on = {i: [b[3] for b in duo["bites"] if b[2] == i and b[3] > 0] for i in (0, 1)}
+    assert on[1] and on[0] and min(on[1]) > 5 * max(on[0])
+    # a onda do Kraken pega todos com a mesma força (o tanque não a puxa)
+    wave = fight("praia", [post(1, "rocha", "praia", hp=1e300), post(2, "rocha", "praia", hp=1e300, taunt=1.0)])
+    first = [b for b in wave["bites"] if b[3] > 0 and b[0] == min(x[0] for x in wave["bites"] if x[3] > 0)]
+    assert len(first) == 2 and first[0][3] == pytest.approx(first[1][3])
+    assert wave["boss_strike"] == "area"
+    # o Golpe firme quebra a concentração: o golpe sai fraco, e a reprise mostra quem quebrou
+    broke = fight("vulcao", [post(1, "rocha", "vulcao", hp=1e300, disrupt=1.0)])
+    whole = fight("vulcao", [post(1, "rocha", "vulcao", hp=1e300)])
+    assert any(b[1] == "interrompido" for b in broke["boss_log"]) and not any(b[1] == "interrompido" for b in whole["boss_log"])
+    assert min(b[3] for b in broke["bites"] if b[3] > 0) == pytest.approx(max(b[3] for b in whole["bites"]) * petdefense.BOSS_BROKEN, rel=.01)  # (atordoado, ele não quebra)
+    # o chamado bate pela força do grau: o grau mais alto, o golpe mais forte
+    assert petdefense.boss_strike("dragao", petlair.level(5))["arcane"] > 10 * petdefense.boss_strike("dragao", petlair.level(3))["arcane"]
+    # sem o golpe (a defesa de dez em dez, os monstrinhos), nada muda: ninguém tem vida nem cai
+    plain = petdefense.simulate("vulcao", 30, [post(1, "rocha", "vulcao")], record=True)
+    assert plain["falls"] == 0 and "post_out" not in plain
 
 
 def test_each_place_boss_has_its_own_moment_and_the_right_answer_gets_through_it():
@@ -5389,7 +5436,7 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     on = {i: [b[3] for b in rd["bites"] if b[2] == i] for i in (0, 1)}
     assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # o tanque segura o cheio; o de golpe, a sobra
     alone = petdefense.simulate("vulcao", 1, [dict(hitter, hp=1.0)], record=True, event=ev, siege=True)
-    hits = [b[0] for b in alone["bites"]]
+    hits = [b[0] for b in alone["bites"] if b[3] > 0]  # (a volta, com a vida cheia, entra como cura)
     assert hits and all(b - a >= petdefense.QUEEN_DOWN - .1 for a, b in zip(hits, hits[1:]))  # caído, fica fora 10 s: o próximo golpe só depois
     shown = petdefense.boss_view(con, T0 + 30, boss.id, place="vulcao")
     assert shown["label"] == "Rainha das Doze" and shown["queen"]["as"] == first["as"] and shown["called"]["mine"]

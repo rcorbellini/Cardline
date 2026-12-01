@@ -1,5 +1,8 @@
 # Os chefões: o desafio épico dos níveis altos (proposta, 18/11/2026)
 
+Depois: o momento de cada chefão em `docs/bichinho-chefoes-momentos.md` (23/11) e o golpe que tira vida e derruba em
+`docs/bichinho-chefoes-golpe.md` (30/11).
+
 O dono: "trabalhar melhor no upgrade dos Boss, hoje nem eu entendi direito como tá, se é individual ou coletivo, mas em
 lvls mais alto poderia dar um desafio épico, uma recompensa boa é justo".
 

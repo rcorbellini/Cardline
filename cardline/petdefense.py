@@ -201,6 +201,40 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "tinta": "cobre o time de tinta (erram metade dos golpes)", "raiz": "cura os monstrinhos do caminho",
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
+# o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
+# respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
+# chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
+# num alvo só (`one`: quem provoca; sem ele, o do ataque dele) com `BOSS_ONE` mordidas e respingam `BOSS_SPRAY` nos
+# outros; os outros seis soltam a onda (`area`), `BOSS_AREA` mordidas em cada um. Quem bate num só é o chefão cujo momento
+# pede o tanque ou o elemento; a onda é dos que pedem o golpe, o arcano ou o grupo (o tanque não a puxa: ali vale bater
+# mais). A guarda, a defesa e a roda seguram; quem cai fica `QUEEN_DOWN` segundos fora (sem bater, sem combo) e volta com a
+# vida cheia. A mordida: no evento, `EVENT_BITE` (as forças são iguais para todos); no chamado, a de um monstrinho do nível
+# do grau (`petlair.level`), como a Rainha. A medida: scripts/bichinho_chefao_golpe.py
+BOSS_SHAPE = {"dragao": "one", "avetrovao": "one", "saporei": "one", "escorpiao": "one", "ent": "one", "mamute": "one",
+              "grifo": "area", "devoradorrei": "area", "sombra": "area", "reigosma": "area", "kraken": "area", "golem": "area"}
+BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
+BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
+EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
+
+
+def strike_text(boss: dict) -> dict:
+    """O golpe que tira vida, para a página: o nome e o que faz."""
+    one = BOSS_SHAPE.get(boss["key"]) == "one"
+    every = " / ".join(f"{v:g}" for v in EVENT_EVERY.values())
+    return {"shape": "one" if one else "area", "label": "Poder num só" if one else "Onda de poder",
+            "text": (f"A cada {every} s (pela fase), solta o poder do elemento num bichinho, cheio; os outros sentem um pouco. Quem tem Provocação puxa o golpe."
+                     if one else f"A cada {every} s (pela fase), solta uma onda de poder que pega todos os bichinhos.")
+            + f" Quem cai fica {QUEEN_DOWN:g} segundos fora e volta com a vida cheia. O Golpe firme às vezes quebra a concentração, e o poder sai fraco."}
+
+
+def boss_strike(key: str, level: int | None = None) -> dict:
+    """O golpe que tira vida do chefão `key`: o dano no alvo e a fração nos outros. Sem `level`, o do evento."""
+    bite = EVENT_BITE if level is None else hp_at(level) * ATK_K
+    if BOSS_SHAPE.get(key) == "one":
+        return {"arcane": BOSS_ONE * bite, "splash": BOSS_SPRAY, "shape": "one"}
+    return {"arcane": BOSS_AREA * bite, "splash": 1.0, "shape": "area"}
+
+
 # o momento de cada chefão do lugar (23/11/2026, o pedido do dono: "hoje eles tão um saco de pancada"; a proposta em
 # docs/bichinho-chefoes-momentos.md). Só no chefão de evento e no chamado (o `siege`): de `MOMENT_EVERY` em
 # `MOMENT_EVERY` segundos ele faz a coisa dele por `len` segundos, e a resposta certa passa por ela (o jokenpô das builds,
@@ -593,6 +627,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     roster_gosma = _monster("gosma", MONSTERS["gosma"], hp_at(level + grade_hp(level)), 0.0, pet.PLACES.get(place, {}).get("element") or "rocha", None)
     sig = signature(fighters)
     rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
+    cut_rng = random.Random(zlib.crc32(f"corte:{place}:{level}:{sig}".encode()))  # à parte, para não mexer nos outros sorteios
     fort = place in FORTS and not lair
     ring = fort or surv  # os dois em que os monstrinhos vêm de vários lados para o meio
     lanes, stop = (SURV_LANES, SURV_STOP) if surv else (LANES, CORE_R)
@@ -606,6 +641,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     php_max = list(php)
     pdown: list[float | None] = [None] * len(posts)  # quando caiu (na sobrevivência)
     talent_memory: list[dict] = [{} for _ in posts]  # as sequências e os revides duram uma rodada
+    arc = bool(siege and (event or {}).get("arcane"))  # o chefão que tira vida: quem cai volta (`QUEEN_DOWN`)
+    out_log: list[list] = []  # [caiu, posto, voltou]: as quedas e as voltas, para a página e as réguas
     bites: list[list] = []  # as mordidas: [t, monstrinho, posto, dano]
     gored = [0.0] * len(posts)  # a regeneração de cada um, para a reprise
 
@@ -652,7 +689,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     post_fx: list[list] = []
     core_log: list[list] = []  # no Forte, cada mordida no cristal: [t, quem, vidas]
     ev_k = .5 if (event or {}).get("fury") else 1.0  # o Furioso (a mecânica da semana): na segunda metade da estada, ataca duas vezes mais depressa
-    ev_every = (QUEEN_EVERY if (event or {}).get("arcane") else EVENT_EVERY.get((event or {}).get("phase", 1), 12.0)) * ev_k  # a Rainha ataca no ritmo dela
+    ev_every = (QUEEN_EVERY if (event or {}).get("arcane") and not event.get("shape") else EVENT_EVERY.get((event or {}).get("phase", 1), 12.0)) * ev_k  # a Rainha ataca no ritmo dela
     ev_cd = ev_every if event else 0.0
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
     tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
@@ -870,16 +907,27 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O chefão de evento ataca o time de longe, do fundo do lugar."""
         skill, hit = event["skill"], []
         down = []
-        if event.get("arcane"):  # a Rainha das Doze solta o poder do elemento da cabeça: o golpe cheio em quem provoca (ou num sorteado), um pouco em todos
-            live = standing()
+        live = standing()
+        taunt = [i for i in live if posts[i][1].get("taunt")]
+        # o alvo: quem provoca puxa (o tanque); sem ele, o fogo vai no que mais bate e o resto num sorteado
+        main = (min(taunt) if taunt else max(live, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j)) if skill == "sopro"
+                else live[int(t * 7) % len(live)]) if live else None
+        broke = None
+        if event.get("shape") and live:  # o Golpe firme quebra a concentração (como na arena): o poder dele sai pela metade
+            cut = max(live, key=lambda j: (posts[j][1].get("disrupt", 0.0) if t >= stun[j] else 0.0, -j))
+            if t >= stun[cut] and cut_rng.random() < posts[cut][1].get("disrupt", 0.0):
+                broke = cut
+                ev_bs.skills["interrompido"] += 1
+                if record:
+                    boss_log.append([round(t, 1), "interrompido", 0, [cut], -1.0])
+        if event.get("arcane"):  # o poder do elemento dele (a Rainha e, desde 30/11/2026, todos): cheio no alvo, `splash` nos outros
+            splash = event.get("splash", QUEEN_SPLASH)
             if live:
-                taunt = [i for i in live if posts[i][1].get("taunt")]
-                main = min(taunt) if taunt else live[int(t * 7) % len(live)]
                 for i in live:
                     f = posts[i][1]
                     wheel = 1.5 if pet.edge(event["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], event["element"]) > 0 else 1.0
-                    guard = min(.6, f.get("guard", 0.0) + (f.get("spell_guard", 0.0) if i == main else 0.0))
-                    dmg = event["arcane"] * (1.0 if i == main else QUEEN_SPLASH) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
+                    guard = min(.6, f.get("guard", 0.0) + (f.get("spell_guard", 0.0) if i == main or splash >= 1 else 0.0))
+                    dmg = event["arcane"] * (1.0 if i == main else splash) * (BOSS_BROKEN if broke is not None else 1.0) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
                     php[i] -= dmg
                     if i == main and php[i] > 0:
                         pettalents.ready_riposte(talent_memory[i], f, dmg, php_max[i])
@@ -890,11 +938,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         pdown[i] = round(t, 1)
                         down.append(i)
         if skill in ("sopro", "arrancada"):
-            alive = [i for i, (p, f) in enumerate(posts) if f["awake"]]
-            if alive:
-                i = max(alive, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j)) if skill == "sopro" else alive[int(t * 7) % len(alive)]
-                hold(i, "stun", 2.0 if skill == "sopro" else 1.5, ev_m)
-                hit = [i]
+            if main is not None and pdown[main] is None:
+                hold(main, "stun", 2.0 if skill == "sopro" else 1.5, ev_m)
+                hit = [main]
         elif skill in ("tinta", "some"):
             hit = near_posts(None, PATH)
             for i in hit:
@@ -964,7 +1010,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         m["hp"] -= dmg
         if "bs" in m:
             m["bs"].hurt(dmg, kind, i, posts[i][1]["element"] if 0 <= i < len(posts) else None)
-        if surv and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
+        if (surv or arc) and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
             php[i] = min(php_max[i], php[i] + dmg * posts[i][1]["lifesteal"])
         if m.get("event") and kind != 5:  # no chefão de evento, o combo conta à parte (`burst`)
             if mo is not None and 0 <= i < len(posts):  # o momento dele: a casca, a janela
@@ -1222,7 +1268,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if record and gored[i] and round(t / DT) % 5 == 0:
                     bites.append([round(t, 1), -1, i, -round(gored[i], 1)])
                     gored[i] = 0.0
-            if not standing():  # caíram todos: a rodada acabou
+            if not standing() and not arc:  # caíram todos: a rodada acabou (no chefão que derruba, eles voltam)
                 break
         elif fort:  # no Forte, quem chega no cristal para ali e bate nele até cair
             for m in active:
@@ -1252,11 +1298,23 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     m["bs"].end, m["bs"].fate = t + DT, "casa"
                 m["keys"].append([m["end"], PATH])
             active = [m for m in active if m["x"] < PATH]
-        if event and event.get("arcane"):  # quem a Rainha derrubou volta QUEEN_DOWN segundos depois, com a vida cheia
+        if arc:  # quem o chefão derrubou volta QUEEN_DOWN segundos depois, com a vida cheia; as feridas fecham como na sobrevivência
             for i, d in enumerate(pdown):
                 if d is not None and t >= d + QUEEN_DOWN:
                     pdown[i], php[i] = None, php_max[i]
                     talent_memory[i].clear()
+                    out_log.append([d, i, round(t, 1)])
+                    if record:
+                        bites.append([round(t, 1), -1, i, -round(php_max[i], 1)])
+            for i in standing() if not surv else ():  # (na sobrevivência, o laço dela já fecha)
+                f = posts[i][1]
+                if f.get("regen") and php[i] > 0:
+                    before = php[i]
+                    php[i] = min(php_max[i], php[i] + php_max[i] * f["regen"] * DT)
+                    gored[i] += php[i] - before
+                if record and gored[i] and round(t / DT) % 5 == 0:
+                    bites.append([round(t, 1), -1, i, -round(gored[i], 1)])
+                    gored[i] = 0.0
         for i in standing():
             if php[i] > 0 and t >= stun[i]:
                 restored = pettalents.control_recovery(talent_memory[i], False, php[i], posts[i][1].get("recover_control", 0.0))
@@ -1377,7 +1435,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
            "solo_dmg": round(solo[0], 1),
            "own": {"solo": round(solo_own[0], 1), "combo": round(burst_own[0], 1), "by": {k: round(v, 1) for k, v in burst_own_by.items()}, "combos": combos_own[0]},
-           "moments": moments, "siege": siege, "fort": fort, "survival": surv,
+           "moments": moments, "siege": siege, "falls": len(out_log) + sum(d is not None for d in pdown) if arc else 0, "fort": fort, "survival": surv,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None,
            "bosses": [b.summary(t) for b in tallies]}
     if record:
@@ -1389,8 +1447,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                          for m in tracks]
         out["boss_log"] = boss_log
         out["bites"] = bites
-        out["post_hp"] = [round(h) for h in php_max] if surv else []
+        out["post_hp"] = [round(h) for h in php_max] if surv or arc else []
         out["post_downs"] = pdown if surv else []
+        if arc:  # as quedas e as voltas, com a forma do golpe (alvo único ou onda) para o desenho
+            out["post_out"] = out_log + [[d, i, None] for i, d in enumerate(pdown) if d is not None]
+            out["boss_strike"] = event.get("shape") or "one"
         out["core_log"] = core_log
         out["post_fx"] = post_fx
         if paths:
@@ -1627,6 +1688,9 @@ def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
         out["immune"] = boss["immune"]
     if boss.get("arcane"):
         out["arcane"] = boss["arcane"]
+    elif life["synced"] or boss.get("tier"):  # o golpe que tira vida, no nível da luta: o do evento ou o do grau chamado
+        from . import petlair
+        out |= boss_strike(boss["key"], None if life["synced"] else petlair.level(boss["tier"]))
     return out
 
 
@@ -1865,6 +1929,7 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     mo = MOMENTS.get(boss["key"])
     return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
             "event_affixes": _boss_affixes(boss, life, now) if life["synced"] else None,
+            "strike": strike_text(boss) if not boss.get("queen") else None,
             "moment": {"label": mo["label"], "text": mo["text"], "answer": mo["answer"], "answer_label": ANSWERS[mo["answer"]],
                        "every": MOMENT_EVERY, "len": mo["len"]} if mo else None,
             "weak": [pet.ELEMENTS[k]["label"] for k in pet.WHEEL if el in pet.WHEEL and pet.edge(k, el) > 0],

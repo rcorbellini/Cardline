@@ -34,22 +34,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cardline import pet, petdefense, petgear, petlair  # noqa: E402
 
 
-def round_dmg(place: str, f: dict) -> float:
-    """O dano de uma rodada no chefão chamado deste lugar (a fase 1, sem as mecânicas da semana)."""
+STRIKE = [True]  # o golpe que tira vida (desde 30/11/2026); `--sem-golpe` mede como era antes
+
+
+def round_dmg(place: str, f: dict, tier: int = 1) -> float:
+    """O dano de uma rodada no chefão chamado deste lugar, no grau `tier` (a fase 1, sem as mecânicas da semana). O grau
+    pesa no golpe que tira vida (a mordida de um monstrinho do nível dele)."""
     spec = petdefense.BOSSES[place]
     ev = {"skill": spec["skill"], "key": spec["key"], "phase": 1, "element": spec.get("element")}  # com o momento dele (`petdefense.MOMENTS`)
+    if STRIKE[0]:
+        ev |= petdefense.boss_strike(spec["key"], petlair.level(tier))
     res = petdefense.simulate(place, 1, [f], event=ev, siege=True)
     weak = sum(v * petdefense.weakness(spec.get("element"), k) for k, v in res["combo_by"].items()) if res["combo_by"] else res["combo_dmg"]
     return res["solo_dmg"] * petdefense.SOLO_K + weak
 
 
-def edge(place: str, dmg: float) -> tuple[int, float]:
-    """O grau mais alto que cai dentro da estada, e as rodadas nele."""
+def edge(place: str, f: dict) -> tuple[int, float, float]:
+    """O grau mais alto que cai dentro da estada, as rodadas nele e o dano por rodada nele (no grau I, se não chega)."""
     cap = petlair.STAY / petdefense.LEVEL_TIME
-    t = 0
-    while dmg > 0 and petlair.tier_hp(place, t + 1) / dmg <= cap:
-        t += 1
-    return t, (petlair.tier_hp(place, t) / dmg if t else math.inf)
+    t, dmg = 0, round_dmg(place, f, 1)
+    while True:
+        nxt = round_dmg(place, f, t + 1)
+        if nxt <= 0 or petlair.tier_hp(place, t + 1) / nxt > cap:
+            break
+        t, dmg = t + 1, nxt
+    return t, (petlair.tier_hp(place, t) / dmg if t else math.inf), dmg
 
 
 def main() -> None:
@@ -60,7 +69,9 @@ def main() -> None:
     ap.add_argument("--todos", action="store_true", help="também os do rancho e da reserva (vivos)")
     ap.add_argument("--calibrar", action="store_true", help="mede o muro de cada um e a razão do SIEGE_K")
     ap.add_argument("--sem-momento", action="store_true", help="sem o momento dos chefões (como era antes de 23/11/2026)")
+    ap.add_argument("--sem-golpe", action="store_true", help="sem o golpe que tira vida (como era antes de 30/11/2026)")
     a = ap.parse_args()
+    STRIKE[0] = not a.sem_golpe
     if a.sem_momento:
         petdefense.MOMENTS.clear()
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
@@ -85,8 +96,7 @@ def main() -> None:
         state.pop("trip", None)
         items = petgear.worn(con, row["id"])
         f = petdefense.fighter(row, state, items, now, True, place, "pvm")
-        dmg = round_dmg(place, f)
-        t, rounds = edge(place, dmg)
+        t, rounds, dmg = edge(place, f)
         line = f"{'#' + str(row['id']):>8} {lvl:>5} {place:<9} {dmg:>11.2e} {petlair.roman(t) or '-':>6} {rounds:>7.1f}"
         if a.calibrar:
             import bichinho_muro
