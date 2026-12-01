@@ -1,5 +1,7 @@
 """As rodadas especiais mantêm os desafios determinísticos e dentro do tempo da defesa."""
 
+import pytest
+
 from cardline import petdefense
 from scripts.arena_balance import NOW, make
 
@@ -92,3 +94,34 @@ def test_splinters_do_not_inherit_a_shield(monkeypatch):
     replay = petdefense.simulate("praca", 140, [fighter], record=True)
     children = [m for m in replay["tracks"] if m["kind"] == "cogumelinho"]
     assert children and all(m["shield_hits"] is None for m in children)
+
+
+def test_grades_start_at_the_milestones_and_harden_the_level(monkeypatch):
+    assert [start for start, _ in petdefense.GRADES] == list(petdefense.MILESTONES)  # o grau vem junto com o prêmio
+    assert [petdefense.grade(n) for n in (1999, 2000, 3999, 4000, 6000, 9000)] == [0, 1, 1, 2, 3, 3]
+    assert [petdefense.grade_hp(n) for n in (1999, 2000, 4000, 6000)] == [0, 250, 550, 900]
+    hard = petdefense.roster("praca", 2000)
+    monkeypatch.setattr(petdefense, "GRADES", tuple((start, 0) for start, _ in petdefense.GRADES))
+    soft = petdefense.roster("praca", 2000)  # o mesmo sorteio: só a vida muda, pela de 250 níveis acima
+    assert [m["kind"] for m in hard] == [m["kind"] for m in soft]
+    assert all(h["hp"] == pytest.approx(s["hp"] * petdefense.GROWTH ** 250) for h, s in zip(hard, soft))
+    monkeypatch.undo()
+    assert petdefense.grade_view(500) is None
+    assert petdefense.grade_view(1500)["next"] == 2000 and petdefense.grade_view(1500)["n"] == 0
+    assert petdefense.grade_view(4100) == {"n": 2, "label": "Grau II", "hp": 550, "challenges": 3, "next": 6000,
+                                           "next_label": "Grau III"}
+
+
+def test_each_grade_brings_one_more_challenge_per_boss(monkeypatch):
+    assert petdefense.special(1990)["keys"] == ["escudos"]
+    assert petdefense.special(2000)["keys"] == ["horda", "rapidos"]
+    assert petdefense.special(4010)["keys"] == ["rapidos", "regeneracao", "longa"]
+    assert petdefense.special(6040)["keys"] == ["escudos", "horda", "rapidos", "regeneracao"]
+    assert petdefense.special(2000)["label"] == "Horda numerosa + Investida rápida"
+    assert petdefense.special(2001) is None
+    stacked = petdefense.roster("praca", 2000)
+    with monkeypatch.context() as m:  # os dois juntos: a horda dobra e a investida acelera
+        m.setattr(petdefense, "special", lambda _: {"key": "horda", "keys": ["horda"]})
+        horde = petdefense.roster("praca", 2000)
+    assert len(stacked) == len(horde)
+    assert any(x.get("rush") for x in stacked) and not any(x.get("rush") for x in horde)

@@ -12442,6 +12442,8 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
       ${d.siege ? `<div><dt>Agora</dt><dd>Time contra o chefão ${infoBtn(`As levas voltam no nível ${nint(d.level)} quando ele sair. O golpe sozinho tem ${Math.round(d.solo_k * 100)}% da força. O combo chega inteiro.`, 'Sobre a luta com o chefão')}</dd></div>` : ''}
+      ${d.grade ? `<div><dt>Grau</dt><dd>${esc(d.grade.label)}${d.grade.n ? ` · vida de ${nint(d.grade.hp)} níveis acima, ${d.grade.challenges} desafios por chefão` : ''}${d.grade.next ? `<small>${esc(d.grade.next_label)} no nível ${nint(d.grade.next)}, junto com o prêmio do marco.</small>` : ''}
+        ${infoBtn('Nos marcos de 2.000, 4.000 e 6.000, os monstrinhos ficam mais fortes de uma vez e cada chefão traz mais um desafio. O número do nível não muda. Com o equipamento do grau, dá para entrar nele. Para chegar ao próximo, é preciso melhorar os itens.', 'Sobre os graus')}</dd></div>` : ''}
       ${d.special ? `<div><dt>Desafio</dt><dd>${esc(d.special.label)}<small>${esc(d.special.text)}</small></dd></div>` : ''}
       ${d.next_special ? `<div><dt>Próximo desafio</dt><dd>Nível ${nint(d.next_special.level)} · ${esc(d.next_special.label)}<small>${esc(d.next_special.text)}</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}

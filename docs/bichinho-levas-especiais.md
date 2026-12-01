@@ -2,7 +2,8 @@
 
 A partir do nível 100, cada rodada de chefão traz um dos cinco desafios, na ordem: horda, investida rápida, chefão
 regenerativo, onda prolongada e escudos. A sequência volta ao começo a cada 50 níveis. O chefão e as recompensas do
-lugar continuam; no cerco de evento e no covil, as levas normais ficam suspensas.
+lugar continuam; no cerco de evento e no covil, as levas normais ficam suspensas. Nos graus (2.000, 4.000 e 6.000,
+`docs/bichinho-graus.md`), cada chefão traz um desafio a mais, os seguintes da sequência, juntos.
 
 - **Horda:** metade dos monstrinhos comuns vem em dobro e todos eles têm 65% da vida. O poder em área pode acertar vários.
 - **Investida rápida:** os terrestres andam 80% mais depressa (50% no Forte). Se chegarem, tiram o dobro de vidas da

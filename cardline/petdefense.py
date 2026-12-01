@@ -277,9 +277,47 @@ SPECIALS = (
 )
 
 
+# os graus da defesa (30/11/2026, a ideia do dono: "de 2k em 2k dá um bump considerável na força, o personagem já vai
+# ganhar um presente", como os tormentos do Diablo). Nos marcos (`MILESTONES`, onde sai a lendária do lugar), os
+# monstrinhos passam a ter a vida de tantos níveis acima (o número na tela não muda) e cada chefão traz um desafio a
+# mais. O porquê: com as sete peças vestidas, o poder dos itens cresce ~9% por nível (o `LOADOUT_K` soma as outras), mais
+# que os 7,5% da vida (`GROWTH`), e o muro ficava 13% acima do nível de onde os itens caíram. O salto devolve a
+# distância a cada marco: com o equipamento do grau, entra-se nele com pouca folga e para-se na porta do próximo
+# (medida em docs/bichinho-graus.md). Cresce de propósito: a folga dos itens cresce com o nível
+GRADES = ((2000, 250), (4000, 550), (6000, 900))  # o nível exibido em que o grau começa e os níveis de vida a mais
+
+
+def grade(level: int) -> int:
+    """O grau do nível exibido: 0 antes do primeiro marco."""
+    return sum(level >= start for start, _ in GRADES)
+
+
+def grade_hp(level: int) -> int:
+    """Os níveis de vida que o grau soma aos monstrinhos do nível exibido."""
+    return next((extra for start, extra in reversed(GRADES) if level >= start), 0)
+
+
+def grade_view(level: int) -> dict | None:
+    """O grau para a página: o de agora (com o que ele soma) e o próximo; nada antes do nível 1000."""
+    n = grade(level)
+    nxt = next((start for start, _ in GRADES if level < start), None)
+    if not n and level < 1000:
+        return None
+    return {"n": n, "label": f"Grau {_roman(n)}" if n else "Normal", "hp": grade_hp(level), "challenges": 1 + n,
+            "next": nxt, "next_label": f"Grau {_roman(n + 1)}" if nxt else None}
+
+
 def special(level: int) -> dict | None:
-    """O desafio do nível exibido, igual para todas as pessoas e lugares."""
-    return SPECIALS[(level // 10 - 10) % len(SPECIALS)] if level >= 100 and level % 10 == 0 else None
+    """O desafio do nível exibido, igual para todas as pessoas e lugares. Em cada grau, o chefão traz mais um, os
+    seguintes da sequência (`keys`), com os nomes e os textos juntos."""
+    if level < 100 or level % 10:
+        return None
+    start = (level // 10 - 10) % len(SPECIALS)
+    picks = [SPECIALS[(start + i) % len(SPECIALS)] for i in range(min(len(SPECIALS), 1 + grade(level)))]
+    if len(picks) == 1:
+        return picks[0] | {"keys": [picks[0]["key"]]}
+    return {"key": picks[0]["key"], "keys": [s["key"] for s in picks], "label": " + ".join(s["label"] for s in picks),
+            "text": " ".join(s["text"] for s in picks)}
 
 
 def next_special(level: int, siege: bool = False) -> dict:
@@ -309,7 +347,7 @@ def roster(place: str, level: int) -> list[dict]:
     waves = 3 + (level >= 60) + (level >= 180)
     per = 4 + min(9, level // 12)  # mais monstrinhos por leva, e mais juntos, conforme o nível sobe
     gap = max(.7, 1.6 - level / 250)
-    base = hp_at(level)
+    base = hp_at(level + grade_hp(shown))
     out, t = [], 0.0
     weights = WAVES.get(place)
     guard = next((n for lv, n in PROTECTED if shown >= lv), 0) if place not in FORTS else 0
@@ -337,8 +375,7 @@ def roster(place: str, level: int) -> list[dict]:
                     swim=bool(spec.get("swim")), minion=base * MONSTERS["gosma"]["hp"])
         out.append(boss)
     challenge = special(shown)
-    if challenge:
-        key = challenge["key"]
+    for key in (challenge or {}).get("keys", []):  # no grau, mais de um, na ordem da sequência
         if key == "horda":
             crowd = []
             for i, m in enumerate(out):
@@ -553,7 +590,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     surv = place in SURVIVAL or lair is not None
     if surv and not lair:
         queue = [dict(m, hp=m["hp"] * SURV_HP) for m in queue]
-    roster_gosma = _monster("gosma", MONSTERS["gosma"], hp_at(level), 0.0, pet.PLACES.get(place, {}).get("element") or "rocha", None)
+    roster_gosma = _monster("gosma", MONSTERS["gosma"], hp_at(level + grade_hp(level)), 0.0, pet.PLACES.get(place, {}).get("element") or "rocha", None)
     sig = signature(fighters)
     rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
     fort = place in FORTS and not lair
@@ -1953,7 +1990,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 changed = True
                 continue
             challenge = special(d["level"])
-            round_sig = f"levas2:{sig}" if challenge and challenge["key"] in ("rapidos", "regeneracao", "longa") else sig
+            round_sig = f"levas2:{sig}" if challenge and {"rapidos", "regeneracao", "longa"} & set(challenge["keys"]) else sig
             if st.get("fail") == [d["level"], round_sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
                 changed |= _farm(con, row, state, d, 1, at)
                 continue
@@ -2264,7 +2301,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     return {"defense": {
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
-        "special": None if ev else special(d["level"]), "next_special": next_special(d["level"], bool(ev)),
+        "special": None if ev else special(d["level"]), "next_special": next_special(d["level"], bool(ev)), "grade": grade_view(d["level"]),
         "since": d["since"], "now": now, "round": T, "pace": LEVEL_TIME / T, "replay_since": replay_since, "replay_pace": replay_pace,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K, "boss_meter": meter,
