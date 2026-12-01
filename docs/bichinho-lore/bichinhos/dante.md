@@ -39,7 +39,7 @@ paira atrás do ombro enquanto ele escolhe a próxima pedra.
   de brasa compõem a anatomia do Dante.
 - A postura dá peso ao pé da frente. A cabeça, o dorso e os dois pés precisam se distinguir em silhueta.
 - A paleta concentra a luz de Brasa no rosto, no peito e entre as placas de carvão.
-- O redesenho usa quadros de 384×384 nas três idades. Os pés mantêm uma origem comum; a crista, a cauda e as placas acompanham a compressão do salto.
+- O redesenho usa quadros de 384×384 nas três idades. Os pés mantêm uma origem comum; a crista, a cauda e as placas acompanham a rotação da cabeça, do quadril e do dorso. O Dante flexiona os joelhos na preparação e estende o cotovelo quando ataca.
 
 ## Afinidades no dorso
 

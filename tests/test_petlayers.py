@@ -1,5 +1,6 @@
 """Contrato entre a ficha da Bolota, os encaixes por quadro e os atlas que a página usa."""
 import json
+from math import dist
 from pathlib import Path
 
 from PIL import Image
@@ -205,3 +206,21 @@ def test_dante_affinities_grow_from_existing_anatomical_plates():
             }
             assert attached <= {"crest", "tail", "back", "plate1", "plate2", "plate3"}
             assert ("tail" in attached) == (count > 1)
+
+
+def test_dante_body_preserves_joint_lengths_during_motion():
+    for subdir in ("child", "young", ""):
+        folder = ART.parent / "dante" / subdir
+        plan = json.loads((folder / "manifest.json").read_text())
+        for pose in ("attack", "walk", "run", "defeat"):
+            clip = plan["animations"][pose]
+            frames = [frame["anchors"] for frame in clip.get("frameData", plan["frames"])]
+            for side in ("Left", "Right"):
+                joints = [("shoulder", "elbow"), ("elbow", "wrist"), ("hip", "knee"), ("knee", "ankle")]
+                for start, end in joints:
+                    lengths = [dist(p[start+side], p[end+side]) for p in frames]
+                    assert max(lengths) - min(lengths) < 2.9
+            assert any(abs(p["tail"]["rotation"]) > 4 for p in frames)
+        release = plan["animations"]["attack"]["releaseFrame"]
+        frames = plan["frames"]
+        assert frames[release]["anchors"]["wristRight"][0] > frames[3]["anchors"]["wristRight"][0]

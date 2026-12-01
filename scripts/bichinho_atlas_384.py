@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 from cardline import petart, petlook
+from scripts.bichinho_dante_rig import DanteRig
 
 SIZE = 384
 ORIGIN = (192, 365)
@@ -459,9 +460,15 @@ def build(source, dest, species, age, points):
                 frameDurationMs=95, showEquipment=False, portraitPad=32, origin=ORIGIN, animations={}, layers=layers, skinColors=colors)
     if species == "bibi":
         plan["sceneScale"] = 1.06 if age == "child" else 1.12
+    rig = DanteRig(picture, age) if species == "dante" else None
     for pose, (count, ms, loop) in CLIPS.items():
         factor = {"child": .64, "young": .82, "adult": 1}[age]
-        imgs, anchors = zip(*(move(expression(picture, points, species, age, pose, i), points, species, pose, i, count, factor) for i in range(count)))
+        frames = []
+        for i in range(count):
+            face = expression(picture, points, species, age, pose, i)
+            frames.append(rig.draw(face, points, pose, i, count) if rig else
+                          move(face, points, species, pose, i, count, factor))
+        imgs, anchors = zip(*frames)
         body = "body.png" if pose == "attack" else f"pose-{pose}.png"
         tiles(folder/body, [contour(im, species) for im in imgs])
         seq = dict(frames=list(range(count)), frameDurationMs=ms, loop=loop)
@@ -516,11 +523,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bases", type=Path)
     parser.add_argument("destino", type=Path)
+    parser.add_argument("--species", choices=tuple(PRIMARY), help="regenera apenas uma espécie")
     args = parser.parse_args()
     anchors = json.loads((args.bases / "anchors.json").read_text())
-    if (args.destino / "taku/manifest.json").exists():
+    if not args.species and (args.destino / "taku/manifest.json").exists():
         taku_cosmetics(args.destino)
-    for species in PRIMARY:
+    for species in (args.species,) if args.species else PRIMARY:
         for age in AGES:
             build(args.bases/species/(age+".png"), args.destino, species, age, anchors[species][age]["anchors"])
 
