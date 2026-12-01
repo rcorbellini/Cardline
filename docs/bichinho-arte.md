@@ -1079,6 +1079,47 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Gosmatriz | a ninhada (as gosmas do caminho) e a bolha de gelatina em volta dela, que treme |
   A Rainha das Doze usa o momento da forma que veste, só com o que vai por cima (o corpo dela não some nem afunda).
 
+- **O golpe que tira vida** (30/11/2026; o dono: "Desenha mas usa de inspiração esse repositório aqui:
+  https://github.com/patch-gg/pixelfx aprende com ele como fazer e depois adota prós chefão"; a regra em
+  `docs/bichinho-chefoes-golpe.md`). O código é `petBossStrikeDraw` (chamado em `petDefenseDraw` quando a reprise tem
+  `boss_strike`; a Rainha continua no `petQueenArcane`). As regras que vieram do pixelfx e valem para todo efeito novo:
+  - **O golpe é uma cadeia de deixas**, como os "moves" de lá (carga → entrega → estouro): cada pedaço é um desenho
+    pequeno que se reaproveita (`petStrikeGather`, a entrega de cada chefão, `petPowerFx`), e não um desenho só que faz
+    tudo.
+  - **O acerto cai na hora da regra.** A reprise sabe a hora da mordida (`bites`); a entrega começa `lead` antes
+    (`PET_BOSS_STRIKE`), para o número, a barra e o estouro caírem no mesmo quadro. "O acerto fora de hora se acerta
+    mudando a chave do acerto para a constante do próprio efeito, não para um tempo de olho." A pose de golpe do chefão
+    (`atk` 2) vem quando ele solta, não quando acerta (`D.strikeLead`).
+  - **A carga acelera chegando e pulsa antes de soltar:** os riscos correm para o ponto cada vez mais depressa (a
+    distância cai com o quadrado do tempo, o risco estica), a bola cresce e bate duas vezes (o floco da nova de gelo
+    deles), com a luz em volta. O quadro do estouro é branco por inteiro (`petFlare`, pelo menos um quadro da cena).
+  - **A onda no chão é a metade de cá** de uma elipse achatada (`PET_WAVE_SY` 0,42): a de lá passaria por cima dele. A
+    beira da frente é branca e quente, o resto esfria pela rampa do elemento e fica ralo no pontilhado de 4×4 (o alfa
+    vira o limiar do Bayer, como o `dot` deles), com a borda escura do lado de fora para ler em neve e em areia
+    (`petWaveBand`). Ela abre com a desaceleração cúbica (`petWaveR`), e quem está mais longe apanha depois: a hora de
+    cada um sai da conta inversa (`petWaveAt`), e a mordida espera a beira chegar (`D.biteLag`). A faixa fica no chão,
+    embaixo dos bichinhos; o que ela levanta (`PET_WAVE_BITS`, pelo elemento: fogo, gotas, folhas, faíscas, fumaça,
+    pedrinhas) vai na camada dos efeitos, por cima.
+  - **Um acerto precisa de um corpo que reage:** o clarão de um quadro no alvo, o anel no pé, as faíscas que caem
+    (`petStrikeHit`) e o pedaço da vida que some fica branco um instante na barra antes de sumir (`petSurvivalDraw`).
+  | Chefão | O golpe |
+  |---|---|
+  | Dragão de Brasa | a bola de fogo da boca (o sopro de sempre) e a Labareda no alvo; antes, a boca acende |
+  | Ave-trovão | a carga de raio na crista e o raio de sempre até o alvo, com a Corrente |
+  | Escorpião-rei | o veneno do ferrão (o de sempre), com a luz acendendo antes, e a Labareda no alvo |
+  | Sapo-rei | a carga verde na boca, a língua que estica (com a barriga, em três tons), estala no alvo espirrando baba e volta |
+  | Ent Ancião | a raiz corre por baixo do chão do pé dele até o alvo, com a terra pulando na ponta e os brotos, e o Cipó fura ali |
+  | Mamute de gelo | o jato de água gelada da tromba, em arco, com a ponta de espuma e as gotas que se soltam, e a Onda no alvo |
+  | Os seis da onda | a carga no meio do corpo, o quadro branco, e a onda no chão no elemento dele (a Gosmatriz sem elemento, perolada) |
+  - **O Golpe firme quebrou** (`boss_log` "interrompido"): a estrela dourada na cabeça de quem quebrou e o risco dourado
+    que sobe até a boca do chefão, chegando quando ele ia soltar; a bola estoura (`petStrikeFizzle`: o clarão dourado, as
+    lascas que caem apagando, o anel que racha e a fumacinha) e a entrega não sai. O "quebrou!" continua em cima dele.
+  - **Quem cai e volta** (`post_out`): no baque, o clarão cinza e a poeira para os lados; deitado, as estrelinhas tontas
+    rodando em cima (as de lá mais apagadas) e o relógio no chão, um anel cinza que acende em dourado até a volta, com os
+    segundos do lado (`petDownFx`). Meio segundo antes de voltar, a coluna de luz desce até ele (só 40 px, para não passar
+    por cima do chefão); na volta, o clarão, o anel dourado no pé e as estrelinhas subindo (`petRiseFx`).
+  - **No encontro**, o ícone `numso` (a seta que desce num bichinho) e o `onda` (os arcos sobre três).
+
 ## 9. A conferência (QA de asset)
 
 ### As ferramentas
@@ -1289,6 +1330,12 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     parte do manequim (6 em diante), que sai 26 px para a esquerda, em celulares de 320 px; a 390 px aparece inteiro. O
     ferreiro já foi de .62 para .58 para liberar o cesto e as caixas. Caminho se incomodar: o manequim vira para dentro
     (em cima do balcão) ou o ferreiro vai mais para a esquerda.
+30. **O golpe dos chefões, o que ficou para depois** (30/11/2026): a tinta do Sapo-rei no evento (o ataque de longe,
+    não o golpe) ainda sai do meio do topo da cena (`PET_BOSS_FX.tinta`), e não da boca dele; o Mamute junta a carga
+    embaixo da cabeça enquanto a pose de antecipação levanta a tromba (a carga não sobe com ela); com "reduzir movimento",
+    o golpe se pinta na cena a 8 quadros, com as partículas (como o poder de antes), em vez de só o resultado. Caminho
+    barato para os três: a tinta sair de `petBossSpot(...).src`, a carga do Mamute seguir um ponto da tromba levantada, e
+    o golpe com "reduzir movimento" desenhar só o estouro no alvo.
 
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
@@ -1352,6 +1399,13 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   linha a linha (a largura de cada lado com ruído, oito tons pela distância ao meio, os fios mais quentes, os pulsos que
   sobem, a borda rasgada e a coroa de línguas), as rachaduras acesas no chão, o tanto de partículas de cada estouro, a
   fumaça translúcida com luz em cima e a luz somada em volta de tudo.
+  Em 30/11/2026, para os chefões, de novo só lida (clonada à parte, nada rodou e nenhum código veio), olhando a skill
+  (`skills/pixelfx/SKILL.md`), o guia de autoria (`docs/AUTHORING.md`, as "acts": a carga, o congelar no contato, o alvo
+  que reage), a nova de gelo, o golpe no chão (`impacts/ground-slam`) e os golpes encadeados (`moves/fireball-throw`). O
+  que se tirou e virou regra (seção 8, "O golpe que tira vida"): o golpe em cadeia de deixas, o acerto preso à constante
+  do efeito, a carga que acelera e pulsa, a onda como faixa na metade de cá com a beira quente e o resto ralo no Bayer, a
+  hora de cada alvo pela conta inversa da desaceleração, e o alvo que reage. A licença é MIT (Copyright (c) 2026 Patch e
+  Hugo Duprez); como nada foi copiado, fica só a fonte aqui.
 - **As paletas:** [Slynyrd, Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (a rampa
   com até 20° de giro por passo, a saturação no meio, nunca 0% nem 100%) e a
   [lista de paletas da Lospec](https://lospec.com/palette-list).

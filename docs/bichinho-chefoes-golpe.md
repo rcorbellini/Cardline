@@ -171,6 +171,12 @@ nenhum chefão: o lugar dele é no time.
 
 ## O que o bichinho-arte precisa desenhar
 
+**Feito em 30/11/2026** (a etapa 2), com o pixelfx de referência, a pedido do dono: o golpe de cada chefão saindo do corpo
+(a língua, a raiz, o jato; o Dragão, a Ave e o Escorpião pelo ataque de longe que já levava a coisa até o alvo), a onda
+no chão em todos, a bola que estoura quando o Golpe firme quebra, a queda e a volta, o pedaço da vida que some em branco
+e os dois ícones do encontro. O que é cada um e as regras estão em `docs/bichinho-arte.md`, seção 8, "O golpe que tira
+vida". A lista abaixo é o pedido de antes.
+
 Os dados chegam na reprise (`GET /api/pet/defense` → `defense.replay`), desenhada em `petDefenseDraw` (`app.js`):
 
 - **`replay.boss_strike`** (`"one"` ou `"area"`): a forma do golpe. Hoje os dois usam `petQueenArcane`, que sai da boca da
