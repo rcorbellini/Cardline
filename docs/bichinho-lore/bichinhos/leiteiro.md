@@ -46,3 +46,5 @@ e a afinidade de Folha aparece como faixas de musgo e brotos que acompanham as r
 - Os quadros nativos têm 48×48. A cena usa a mesma escala da Bolota de Raio e do Rabo-de-Cuia.
 
 Os três corpos de 384×384 conservam os veios de quartzo como anatomia de Brasa. As afinidades nascem nos ombros e nos punhos. A carta e os efeitos de combate têm camadas próprias.
+
+O Leiteiro firma os pés antes de estender o punho. Ombros, cotovelos, joelhos e tornozelos giram nos seus encaixes. O quartzo acompanha o tronco quando o braço se afasta.

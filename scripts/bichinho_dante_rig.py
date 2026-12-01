@@ -1,16 +1,13 @@
 """Articula o Dante com peças de pixel art e encaixes em coordenadas do quadro."""
-from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
 
-import cv2
-import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
+from scripts.bichinho_rig import Turn, cut, raster, stencils_for, trim_joint
+
 JIG = Path(__file__).with_name("bichinho_dante_juntas.json")
-SIZE = 384
-FLOOR = 365
 Z = ("armR", "forearmR", "thighR", "shinR", "footR", "tail", "body",
      "thighL", "shinL", "footL", "head", "armL", "forearmL")
 LINKS = {
@@ -99,32 +96,6 @@ def motion(pose, index, count):
     return dict.fromkeys(CHANNELS, 0) | {"head": 1.7*beat, "tail": 3.3*beat, "armL": 1.8*beat}
 
 
-@dataclass(frozen=True)
-class Turn:
-    """Matriz rígida acumula a rotação dos pais e conserva o comprimento de cada peça."""
-    angle: float = 0
-    x: float = 0
-    y: float = 0
-
-    def point(self, pt):
-        x, y = pt
-        c, s = math.cos(self.angle), math.sin(self.angle)
-        return self.x+x*c-y*s, self.y+x*s+y*c
-
-    def joint(self, pivot, degrees):
-        angle = self.angle + math.radians(degrees)
-        ox, oy = self.point(pivot)
-        dx, dy = Turn(angle).point(pivot)
-        return Turn(angle, ox-dx, oy-dy)
-
-
-
-def cut(source, stencil):
-    part = source.copy()
-    part.putalpha(ImageChops.multiply(source.getchannel("A"), stencil))
-    return part
-
-
 # As formas que o desenho parado esconde ao redor da cintura e sob o ombro.
 TORSOS = {
     "adult": ([(221,154),(246,153),(265,172),(263,216),(252,250),(240,267),
@@ -142,37 +113,14 @@ TORSOS = {
 }
 
 
-def tidy(image):
-    """Retira filetes de recorte soltos após uma rotação de poucos graus."""
-    pixels = np.array(image)
-    visible = (pixels[:,:,3] != 0).astype("uint8")
-    _, labels, stats, _ = cv2.connectedComponentsWithStats(visible, connectivity=8)
-    main = int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))+1
-    pixels[labels != main] = 0
-    return Image.fromarray(pixels)
-
-
-
-
 class DanteRig:
     def __init__(self, source, age):
         layout = json.loads(JIG.read_text())[age]
         self.joints = layout["joints"]
-        self.stencils = {}
-        removed = Image.new("L", source.size)
-        for name, points in layout["masks"].items():
-            stencil = Image.new("L", source.size)
-            ImageDraw.Draw(stencil).polygon(points, fill=255)
-            self.stencils[name] = stencil
-            removed = ImageChops.lighter(removed, stencil)
-        # Cada sola pertence ao pé. A canela conserva apenas a área de contato no tornozelo.
+        self.stencils, removed = stencils_for(source, layout["masks"])
         for side in ("L", "R"):
-            x, y = self.joints["ankle"+side]
             radius = {"child": 8, "young": 10, "adult": 13}[age]
-            contact = Image.new("L", source.size)
-            ImageDraw.Draw(contact).ellipse((x-radius,y-radius,x+radius,y+radius), fill=255)
-            distal = ImageChops.subtract(self.stencils["foot"+side], contact)
-            self.stencils["shin"+side] = ImageChops.subtract(self.stencils["shin"+side], distal)
+            trim_joint(self.stencils, "shin"+side, "foot"+side, self.joints["ankle"+side], radius)
         self.parts = {name: cut(source, stencil) for name, stencil in self.stencils.items()}
         body = cut(source, ImageChops.invert(removed))
         # Desenha o volume que fica sob o ombro, a cintura e a base do pescoço quando a junta abre.
@@ -210,24 +158,7 @@ class DanteRig:
         if pose in ("blink", "sleep"):
             parts = parts | {"head": cut(source, self.stencils["head"])}
 
-        # Os quadros intermediários podem ultrapassar a área nativa antes de alinhar a origem.
-        margin = 64
-        frame = Image.new("RGBA", (SIZE+2*margin,SIZE+2*margin))
-        for name in Z:
-            t = graph[name]
-            if parts[name].getbbox():
-                # Transforma numa área maior e recorta após fixar os pés no plano.
-                ink = Image.new("RGBA", frame.size)
-                ink.paste(parts[name], (margin, margin))
-                dx, dy = Turn(t.angle).point((margin, margin))
-                transform = Turn(t.angle, t.x+margin-dx, t.y+margin-dy)
-                frame.alpha_composite(transform_image(ink, transform))
-        frame = tidy(frame)
-        x0,y0,x1,y1 = frame.getbbox()
-        dx = max(margin+2-x0, 0) - max(x1-(margin+SIZE-2), 0)
-        lift = round(values["air"]*self.factor)
-        dy = max(margin+FLOOR-lift-y1, margin+2-y0)
-        image = frame.crop((margin-dx,margin-dy,margin-dx+SIZE,margin-dy+SIZE))
+        image, dx, dy = raster(parts, graph, Z, round(values["air"]*self.factor))
 
         owners = {"head":"head","crest":"head","eyes":"head","hat":"head",
                   "tail":"tail","handLeft":"forearmL","handRight":"forearmR",
@@ -252,10 +183,3 @@ class DanteRig:
             x,y = graph[t].point(self.joints[joint])
             anchors[key] = [round(x+dx), round(y+dy)]
         return image, {"anchors": anchors}
-
-
-def transform_image(image, turn):
-    c, s = math.cos(turn.angle), math.sin(turn.angle)
-    return image.transform(image.size, Image.Transform.AFFINE,
-                           (c,s,-turn.x*c-turn.y*s,-s,c,turn.x*s-turn.y*c),
-                           resample=Image.Resampling.NEAREST)

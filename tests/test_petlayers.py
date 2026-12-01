@@ -224,3 +224,31 @@ def test_dante_body_preserves_joint_lengths_during_motion():
         release = plan["animations"]["attack"]["releaseFrame"]
         frames = plan["frames"]
         assert frames[release]["anchors"]["wristRight"][0] > frames[3]["anchors"]["wristRight"][0]
+
+
+def test_leiteiro_and_bibi_keep_the_length_of_their_articulations():
+    def point(value):
+        return (value["x"], value["y"]) if isinstance(value, dict) else value
+
+    for species in ("leiteiro", "bibi"):
+        for subdir in ("child", "young", ""):
+            folder = ART.parent / species / subdir
+            manifest = json.loads((folder / "manifest.json").read_text())
+            for action in ("attack", "walk", "run"):
+                sequence = manifest["animations"][action]
+                frames = [frame["anchors"] for frame in sequence.get("frameData", manifest["frames"])]
+                if species == "leiteiro":
+                    links = ([("shoulder"+side, "wrist"+side) for side in "LR"] if subdir == "child" else
+                             [(start+side, end+side) for side in "LR" for start, end in
+                              (("shoulder","elbow"), ("elbow","wrist"), ("hip","knee"), ("knee","ankle"))])
+                else:
+                    links = [("finRootL", "finTipL"), ("finRootR", "finTipR")]
+                    if subdir != "child":
+                        links += [("tailRoot", "tailMid"), ("tailMid", "tailTip"),
+                                  ("hipFrontL", "ankleFrontL"), ("hipHindL", "ankleHindL")]
+                for proximal, distal in links:
+                    lengths = [dist(point(anchors[proximal]), point(anchors[distal])) for anchors in frames]
+                    assert max(lengths) - min(lengths) < 2.9, (species, subdir, action, proximal, distal)
+                assert any(frames[0][tip] != p[tip] for p in frames[1:] for _, tip in links)
+            release = manifest["animations"]["attack"]["releaseFrame"]
+            assert manifest["frames"][release]["anchors"]["projectile"] != manifest["frames"][0]["anchors"]["projectile"]

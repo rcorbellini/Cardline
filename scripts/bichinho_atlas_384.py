@@ -9,6 +9,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 from cardline import petart, petlook
 from scripts.bichinho_dante_rig import DanteRig
+from scripts.bichinho_rig_especies import SpeciesRig
 
 SIZE = 384
 ORIGIN = (192, 365)
@@ -79,105 +80,6 @@ def tiles(path, pictures):
     for i, img in enumerate(pictures):
         sheet.paste(img, (i % 4 * w, i // 4 * h))
     sheet.save(path, optimize=True)
-
-
-def pose_parameters(species, pose, index, total):
-    """Compressão, passada e inclinação têm intensidades próprias para cada anatomia."""
-    u = index / (total - 1)
-    s = math.sin(math.tau * index / total)
-    c = math.cos(math.tau * index / total)
-    pulse = math.sin(math.pi * u)
-    mass = {"dante": 1.18, "leiteiro": .69, "bibi": .92}[species]
-    sx, sy, lean, lift, step = 1., 1., 0., 0., 0.
-    if pose in STRIKES:
-        wind = (0, .12, .55, 1, .74, .1, 0, 0, 0, .17, .1, 0)[index]
-        strike = (0, 0, 0, 0, 0, .46, 1, .72, .36, .12, 0, 0)[index]
-        force = {"attack": .9, "critical": 1.12, "power": 1.27}[pose]
-        sx += mass * (.14 * wind - .08 * strike)
-        sy -= mass * (.16 * wind - .10 * strike)
-        lean = mass * force * (-23 * wind + 48 * strike)
-        lift = strike * {"dante": 30, "leiteiro": 6, "bibi": 17}[species] * force
-        step = strike * 10 * mass
-    elif pose in ("walk", "run"):
-        stride = 1.7 if pose == "run" else 1.
-        lean = mass * stride * (5 + 8 * s)
-        lift = mass * stride * abs(s) * 10
-        step = mass * stride * c * 18
-        sy -= abs(c) * .035
-    elif pose in ("happy", "victory"):
-        lift = mass * (1-c) * 15
-        sy += .045*s
-        lean = 8*s
-    elif pose == "hurt":
-        lean, sy, sx = -34*pulse*mass, 1-.12*pulse, 1+.08*pulse
-    elif pose == "dodge":
-        lean, sy, lift = -42*pulse*mass, 1-.15*pulse, 17*pulse*mass
-    elif pose in ("sleep", "defeat", "sad", "guard", "eat", "angry"):
-        drop = (u if pose == "defeat" else (.7 - .3*c)) * {
-            "sleep": .23, "defeat": .31, "sad": .12, "guard": .12, "eat": .08, "angry": .10,
-        }[pose]
-        sy -= drop
-        sx += drop*.47
-        lean = drop * (-46 if pose in ("defeat","sad","sleep") else 40)
-    elif pose != "blink":
-        sy += s * {"dante": .022, "leiteiro": .015, "bibi": .042}[species]
-        sx -= (sy-1)*.62
-        lean = (12 if pose == "watch" else 3)*s
-    return sx, sy, lean, lift, step
-
-
-def limb_motion(points, species, pose, index, total):
-    if pose in STRIKES:
-        reach = (0, -.08, -.31, -.55, -.27, .46, 1, .72, .31, .06, 0, 0)[index]
-        distance, rise = {"dante": (38, 15), "leiteiro": (25, 22), "bibi": (16, 11)}[species]
-        return [(points["handRight"], distance*reach, -rise*reach, 38)]
-    if species == "bibi" and "tail" in points and pose in ("walk", "run", "idle", "happy"):
-        beat = math.sin(math.tau*index/total)
-        return [(points["tail"], 5*beat, 14*beat, 41)]
-    if pose in ("walk", "run"):
-        beat = math.sin(math.tau*index/total)
-        lift = (16 if pose == "run" else 9)*beat
-        return [(points["footLeft"], 0, -max(0., lift), 30),
-                (points["footRight"], 0, min(0., lift), 30)]
-    return []
-
-
-def move(image, points, species, pose, index, total, size_factor):
-    sx, sy, lean, lift, step = pose_parameters(species, pose, index, total)
-    left, top, right, _ = image.getbbox()
-    sy = min(sy, (ORIGIN[1]-lift*size_factor-3)/(ORIGIN[1]-top))
-    excursion = abs(lean)*size_factor
-    spread = max(ORIGIN[0]-left, right-ORIGIN[0])
-    sx = min(sx, (ORIGIN[0]-excursion-3)/spread)
-    # A passada desloca as duas metades do apoio em sentidos opostos. As outras linhas inclinam sobre o chão.
-    yy, xx = np.indices((SIZE, SIZE), dtype=float)
-    yy = ORIGIN[1] + (yy - ORIGIN[1] + lift*size_factor) / sy
-    height = ORIGIN[1] - top
-    progress = np.clip((ORIGIN[1] - yy) / height, 0, 1.35)
-    foot = np.maximum(0, 1 - progress*4)
-    xx = ORIGIN[0] + (xx - ORIGIN[0] - lean*size_factor*progress
-                      - step*foot*np.where(xx > ORIGIN[0], 1., -1.)) / sx
-    joints = limb_motion(points, species, pose, index, total)
-    for (cx, cy), dx, dy, radius in joints:
-        influence = np.maximum(0, 1 - ((xx-cx)**2 + (yy-cy)**2)/(radius*radius))
-        xx -= dx*influence*size_factor
-        yy -= dy*influence*size_factor
-    arr = np.asarray(image)
-    x, y = np.rint(xx).astype(int), np.rint(yy).astype(int)
-    out = arr[np.clip(y, 0, SIZE-1), np.clip(x, 0, SIZE-1)]
-    out[(x<0)|(y<0)|(x>=SIZE)|(y>=SIZE)] = 0
-    frame_points = {}
-    for name, (px, py) in points.items():
-        r = max(0, min(1.35, (ORIGIN[1] - py) / height))
-        x = ORIGIN[0] + (px - ORIGIN[0])*sx + lean*size_factor*r
-        x += step*max(0, 1-r*4)*(1 if px > ORIGIN[0] else -1)
-        y = ORIGIN[1] + (py - ORIGIN[1])*sy - lift*size_factor
-        for (cx, cy), dx, dy, radius in joints:
-            influence = max(0, 1 - ((px-cx)**2 + (py-cy)**2)/(radius*radius))
-            x += dx*influence*size_factor
-            y += dy*influence*size_factor
-        frame_points[name] = [round(x), round(y)]
-    return Image.fromarray(out), {"anchors": frame_points}
 
 
 def expression(picture, points, species, age, pose, index):
@@ -449,10 +351,11 @@ def build(source, dest, species, age, points):
     card = "../taku/card.png" if age == "adult" else "../../taku/card.png"
     if (shared / "card.png").exists():
         layers.append(dict(id="card", src=card, anchor="card", x=-12, y=-15, z=66, op="ADD", when={"card": True}))
+    rig = DanteRig(picture, age) if species == "dante" else SpeciesRig(picture, age, species)
     colors = [[] for _ in range(5)]
-    arr = np.array(picture)
-    mask = skin(picture, species)
-    for rgb in np.unique(arr[:,:,:3][mask], axis=0):
+    color_sources = [picture] if species == "dante" else [picture, rig.hidden]
+    skin_pixels = [np.asarray(im)[:,:,:3][skin(im,species)] for im in color_sources]
+    for rgb in np.unique(np.concatenate(skin_pixels), axis=0):
         light = (2*int(rgb[0])+3*int(rgb[1])+int(rgb[2]))//6
         bucket = min(4, max(0, (light-26)//36))
         colors[bucket].append("#%02x%02x%02x" % tuple(rgb))
@@ -460,14 +363,11 @@ def build(source, dest, species, age, points):
                 frameDurationMs=95, showEquipment=False, portraitPad=32, origin=ORIGIN, animations={}, layers=layers, skinColors=colors)
     if species == "bibi":
         plan["sceneScale"] = 1.06 if age == "child" else 1.12
-    rig = DanteRig(picture, age) if species == "dante" else None
     for pose, (count, ms, loop) in CLIPS.items():
-        factor = {"child": .64, "young": .82, "adult": 1}[age]
         frames = []
         for i in range(count):
             face = expression(picture, points, species, age, pose, i)
-            frames.append(rig.draw(face, points, pose, i, count) if rig else
-                          move(face, points, species, pose, i, count, factor))
+            frames.append(rig.draw(face, points, pose, i, count))
         imgs, anchors = zip(*frames)
         body = "body.png" if pose == "attack" else f"pose-{pose}.png"
         tiles(folder/body, [contour(im, species) for im in imgs])

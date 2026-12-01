@@ -1526,3 +1526,5 @@ O contorno dourado do troféu acompanha o alfa da pose composta nos modelos de 3
 No Bípede de Brasa, a afinidade altera as placas que já existem no dorso. Cresce de uma a três placas e chega à cauda no jovem. As lâminas de Folha têm nervuras, Maré tem raios ligados por uma membrana, Sombra forma ganchos e Rocha cresce em estratos. Raio tem faces amarelas irregulares e abre a ponta da cauda em duas. Os punhos ficam livres durante o golpe.
 
 O Dante usa peças rígidas com juntas articuladas. O apoio muda por rotação de quadril, joelho e tornozelo. Os encaixes da crista, das placas e da cauda seguem a parte que os carrega.
+
+O Leiteiro e a Bibi também usam peças articuladas. As pedras do Leiteiro conservam o peso pelo apoio no chão e pelo tempo de preparação. A Bibi tem movimento secundário nas barbatanas e na cauda. Cada uma tem seus próprios pivôs e encaixes.
