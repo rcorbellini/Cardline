@@ -2,7 +2,8 @@
 
 A lore e a identidade da Praça, para quem for mexer no desenho, no texto ou na regra. O modelo está em
 `docs/bichinho-lore/README.md`. No código: `pet.PLACES['praca']` (o nome e a regra), `PET_SCENES.praca`, o bloco "A Praça
-em pé (v4)" do `app.js` (`PET_TALL`, `PET_PRACA_ROAD`, `PET_PRACA_SPOTS`, `PET_PRACA_PROPS`, `petPracaGround`,
+em pé (v4)" do `app.js` e as peças do zip do dono (v5, `cardline/web/praca/`, `petPracaArt`, `petPracaTree`, `petPracaMato`)
+(`PET_TALL`, `PET_PRACA_ROAD`, `PET_PRACA_SPOTS`, `PET_PRACA_PROPS`, `petPracaGround`,
 `petPracaRose`, `petPracaWallRow`, `petPracaGrassLive`, `petPracaPetals`, `petPracaFront`) e o chefão
 (`chefoes/gosmatriz.md`).
 
@@ -66,3 +67,15 @@ cuida dos bichinhos.
   pé), o caminho (de cima para baixo), e entraram o muro com os portões, as cerejeiras, a barraca de frutas, os canteiros,
   as pedras e as moitas floridas. Da referência saíram só as ideias (a composição em pé, o muro com portões, os
   estandartes, as cerejeiras); a estátua de gato dela não entrou (a nossa é o herói), e a pata virou a carta.
+
+## A v5 com as peças do dono (01/12/2026)
+
+O desenho passou a usar as peças que o dono mandou (o zip da praça). A praça continua a mesma: o muro com os dois
+portões, a fonte no meio, a rosa dos ventos onde quem defende fica, as casinhas atrás, a barraca e os bancos. Mudam as
+árvores: as cerejeiras dos cantos ganharam a companhia de uma amarela, uma roxa e duas verdes, cada uma balançando do
+seu jeito. Entram o mural de recados no alto, à direita, e o lampião com o estandarte da carta.
+
+**Em aberto, com o dono:** o zip não traz o herói de bronze, e o santuário de pedra do zip (a pedra com o losango da
+carta) ficou no lugar dele. Se o herói é uma âncora da Praça, ele volta (desenhado no estilo das peças novas); se o dono
+preferir o santuário, a lore passa a ser a do marco do primeiro ovo.
+

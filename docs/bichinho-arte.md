@@ -653,6 +653,33 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória, o ovo selvagem e, nas Ruínas, o pó de forja: o montinho de limalha com as faíscas em cima, como o ícone `po`; desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
   - **O que não deu certo** (os rascunhos de 20/11/2026): a raiz arrancada em riscos finos virou um sol (ficou o torrão com as raízes grossas, `petTripTube`); os dois nós da árvore da toca, com a toca embaixo, viraram um rosto (ficou uma cicatriz de lado); a concha em espiral virou um porquinho rosado (ficou a vieira, o leque com as costelas); o primeiro platô, com as mesas claras e o ar por cima, virou uma fileira de dentes (as mesas ficaram lilás e mais escuras que o céu); as algas no pé da gruta em linha viraram um tracejado (ficaram em tufos); o guardião de capuz mais largo que os ombros virou uma lápide (o capuz estreitou e os ombros abriram); o tronco oco com os veios iguais virou um barril (as fendas ficaram de tamanhos diferentes).
 
+- **A Praça v5: as peças do dono (01/12/2026).** O dono mandou um zip com uma base de 928×1648 e 34 peças geradas por IA
+  (`cardline_praca.zip`) e pediu: "trabalhe em cima dos itens enviado no zip, mas mantenha animação iluminação, quero as
+  árvore mexendo, cada uma com seu padrão de movimento, quero matinhos mexendo quando personagem passa por ele. Quero menos
+  estático o mapa". É a exceção pedida à regra do desenho em código: as peças moram em `cardline/web/praca/*.png`.
+  - **O tratamento** (`scripts/praca_pecas.py`): as peças não têm grade de pixel (o pixel delas tem 1 a 2 px, borrado). Cada
+    uma é reduzida por um divisor próprio (2 a 3,4) até o pixel dela virar o pixel da cena, com a cor média só dos pixels
+    opacos. Depois a paleta é reduzida a 24 cores, sem pontilhado, e saem os pixels soltos e os fiapos do recorte. O
+    divisor também acerta a proporção: no zip, o banco tinha quase o dobro do bichinho.
+  - **A base do zip não entra:** feita para 928 de largura, na cena de 188×300 ela ficaria minúscula e granulada, ou
+    cortada. O chão, o caminho e os muros continuam desenhados no código, porque acompanham a largura de cada celular e a
+    defesa anda por eles. Do zip entram por cima as casinhas (lado a lado, uma virada), a rosa dos ventos e as peças.
+  - **As árvores em fatias** (`petPracaTree`, `petPracaSlices`): o tronco fica parado (abaixo de `PET_PRACA_CROWN`), e a
+    copa é desenhada em fatias de 2 linhas, cada uma deslocada num pixel inteiro. O topo mexe mais e a base da copa quase
+    nada. Há quatro jeitos (`PET_PRACA_SWAY`), um por árvore: o vento (a copa inteira, devagar), a onda (desce pela copa),
+    a rajada (quieta, e de vez em quando sacode) e o farfalho (as duas metades sobem e descem em tempos diferentes; essas
+    fatias levam uma linha a mais, senão abre uma fresta).
+  - **Os matinhos que dobram** (`petPracaMato`, `petPracaPush`): a moita, as flores e o capim têm uma mola. Quem passa a
+    menos de meia largura mais 7 px empurra para o lado contrário, e a mola passa do ponto na volta, então eles balançam
+    até parar. Os pés vêm do quadro anterior (`PET.walk`: os bichinhos e os monstrinhos da defesa). O capim desenhado no
+    código (`petPracaGrassLive`) também deita quando alguém passa.
+  - **A vida por cima** (`petPracaPetals`): as pétalas da árvore rosa, as folhas da amarela e, de vez em quando, uma folha
+    das outras; de dia, três borboletas (as asas fecham a cada batida) e a sombra de duas nuvens passando pelo chão; de
+    noite, os vaga-lumes. A fonte tem gotas caindo da taça e o brilho na bacia; os lampiões, a chama que tremula; o pano
+    do lampião com estandarte ondula em colunas.
+  - **A luz da noite** continua igual: o escuro por cima e a luz da lanterna de cada lampião (achada nas peças: 29 e 32 px
+    acima do pé), a da fonte e a dos pilares dos portões.
+  - **Tudo para** com "reduzir movimento".
 - **A Praça em pé (v4, 30/11/2026)**; a lore em `docs/bichinho-lore/lugares/praca.md`. O dono: "tudo precisa ser muito
   mas muito mais detalhado do que tá agora... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e
   "precisa ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir

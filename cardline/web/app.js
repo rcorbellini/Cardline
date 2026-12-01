@@ -2363,7 +2363,7 @@ function petGlow(c, W, t, key, boost) {  // a luz das coisas que brilham: o halo
   const lights = props.filter(o => PET_LIGHTS[o.kind]).map(o => [o.x, o.y - (o.kind === 'torch' ? 14 : o.kind === 'brasero' ? 17 : o.kind === 'lamp' ? 16 : 3), ...PET_LIGHTS[o.kind], o.r]);
   if (P && (s.platform === 'runa' || s.platform === 'cristal')) lights.push([P.x, P.y, s.platform === 'runa' ? '#ff7a2a' : '#8be8e0', P.rx + 4, .3]);
   if (PET_TALL[key]) {  // a Praça em pé: os lampiões, os dos pilares dos dois portões e o brilho da fonte (por cima do escuro, como o resto)
-    for (const o of props) if (o.kind === 'p4lamp') lights.push([o.x, o.y - 31, '#ffe9a0', 13, o.x * .01]); else if (o.kind === 'p4fountain') lights.push([o.x, o.y - 10, '#bfe8ff', 9, .2]);
+    for (const o of props) if (o.kind === 'p5lampiao') lights.push([o.x - 1, o.y - 29, '#ffe9a0', 13, o.x * .01]); else if (o.kind === 'p5lampband') lights.push([o.x - 4, o.y - 32, '#ffe9a0', 13, o.x * .01]); else if (o.kind === 'p5fonte') lights.push([o.x, o.y - 14, '#bfe8ff', 9, .2]);
     for (const [fx, wy] of [[PET_PRACA_ROAD[0][0], PET_PRACA_WALL.top], [PET_PRACA_ROAD.at(-1)[0], PET_PRACA_WALL.low]]) {
       const gx = Math.round(fx * W) - 7; for (const px of [gx - 7, gx + 14]) lights.push([px + 3, wy - 13, '#ffe9a0', 10, px * .01]);
     }
@@ -4201,6 +4201,7 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
   return petPropUrls.get(id);
 }
 function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, do fundo para a frente (no rancho, os itens postos nos lugares deles)
+  if (PET_TALL[key]) PET_PRACA_ALL.forEach(petPracaArt);  // as figuras do zip começam a chegar
   if (PET_TALL[key]) return PET_PRACA_SPOTS.map(([kind, fx, y, v], i) => ({ kind, x: Math.round(fx * W), y, r: v / 3 + .05, spot: i }));  // a Praça em pé: cada peça no lugar dela
   const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W);
   const pick = list => list[Math.floor(rnd() * list.length)];
@@ -4610,14 +4611,18 @@ const PET_PRACA_PINK_BACK = ['#2a0c24', '#4a1a38', '#702a4e', '#944466', '#b4628
 const PET_PRACA_BRONZE = ['#1a120c', '#3a2616', '#62401e', '#8a5e2a', '#b4843c', '#dcb05a'];
 const PET_PRACA_BANNER = ['#24103a', '#3e1a5e', '#5a2a86', '#7a40ac', '#9a62cc', '#c094e6'];
 // as peças da praça: o tipo, a posição (x em fração da largura, y é o pé) e a variação. A ordem não importa: a cena pinta pelo pé
+// v5 (30/11/2026): as peças do zip do dono (`cardline/web/praca/`, tratadas por scripts/praca_pecas.py). A variação `v` das
+// árvores junta a figura (0 verde, 1 rosa, 2 roxa, 3 amarela), o jeito de balançar (+4 × 0 vento, 1 onda, 2 rajada,
+// 3 farfalho) e o lado (+16 virada); a dos matinhos, a figura (PET_PRACA_MATO) e o lado (+8 virada)
 const PET_PRACA_SPOTS = [
-  ['p4cherry', .1, 62, 2], ['p4stall', .2, 60, 0], ['p4barrel', .36, 56, 0], ['p4tree', .9, 58, 1], ['p4lamp', .66, 54, 0],
-  ['p4bench', .53, 92, 0], ['p4bed', .38, 94, 0],
-  ['p4statue', .86, 100, 0], ['p4bush', .93, 116, 2], ['p4tree', .08, 140, 2], ['p4lamp', .16, 112, 0], ['p4bed', .88, 138, 1],
-  ['p4fountain', .55, 172, 0], ['p4tree', .92, 182, 0],
-  ['p4bench', .12, 206, 1], ['p4bed', .36, 206, 2], ['p4tree', .07, 240, 1], ['p4lamp', .66, 212, 0],
-  ['p4rock', .22, 238, 0], ['p4bench', .78, 240, 0], ['p4bush', .62, 252, 0], ['p4cherry', .9, 254, 1], ['p4rock', .84, 226, 1],
-  ['p4bush', .47, 58, 1], ['p4bush', .76, 98, 2],
+  ['p5arvore', .1, 64, 1], ['p5barraca', .29, 60, 0], ['p5barril', .45, 54, 0], ['p5caixote', .47, 61, 0], ['p5lampiao', .64, 54, 0],
+  ['p5mural', .79, 54, 0], ['p5arvore', .95, 64, 4], ['p5mato', .17, 70, 5],
+  ['p5banco', .48, 92, 0], ['p5mato', .34, 95, 4], ['p5santuario', .89, 102, 0], ['p5mato', .68, 98, 1],
+  ['p5lampband', .3, 118, 0], ['p5mato', .94, 120, 0], ['p5mato', .64, 130, 5], ['p5arvore', .09, 142, 11], ['p5mato', .9, 140, 2],
+  ['p5fonte', .55, 170, 0], ['p5arvore', .93, 184, 14], ['p5mato', .04, 182, 13],
+  ['p5bancoflor', .14, 206, 0], ['p5mato', .45, 206, 3], ['p5lampiao', .66, 204, 0],
+  ['p5arvore', .07, 246, 24], ['p5pedramusgo', .24, 238, 0], ['p5pedra', .85, 226, 0], ['p5banco', .8, 242, 0],
+  ['p5mato', .66, 252, 8], ['p5mato', .4, 254, 5], ['p5arvore', .93, 258, 21],
   ['p4wall', .5, 274, 0],
 ];
 const petChaikin = (pts, n = 3) => {  // as quinas arredondadas, sem mexer nas pontas
@@ -4739,8 +4744,8 @@ function petPracaGround(c, W, s, rnd) {  // o chão da praça em pé: a grama co
   const H = PET_H, G = PET_PRACA_GRASS;
   const shade = new Float32Array(W * H);  // a sombra de cada copa, para baixo e para a direita
   for (const [kind, fx, y] of PET_PRACA_SPOTS) {
-    const r = { p4tree: 27, p4cherry: 27, p4bush: 13, p4stall: 16, p4statue: 9, p4fountain: 18 }[kind]; if (!r) continue;
-    const sx = fx * W + r * .35, sy = y - (kind === 'p4tree' || kind === 'p4cherry' ? 8 : 1);
+    const r = { p5arvore: 22, p5mato: 8, p5barraca: 16, p5santuario: 10, p5mural: 9, p5fonte: 14, p5banco: 8, p5bancoflor: 9 }[kind]; if (!r) continue;
+    const sx = fx * W + r * .35, sy = y - (kind === 'p5arvore' ? 6 : 1);
     for (let yy = Math.floor(sy - r * .6); yy <= sy + r * .6; yy++) for (let xx = Math.floor(sx - r); xx <= sx + r; xx++) {
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
       const d = Math.hypot((xx + .5 - sx) / r, (yy + .5 - sy) / (r * .55)) + (petRcNoise(xx / 3, yy / 3, 17) - .5) * .5;
@@ -4770,7 +4775,7 @@ function petPracaGround(c, W, s, rnd) {  // o chão da praça em pé: a grama co
     const x = 4 + Math.floor(rnd() * (W - 8)), y = 60 + Math.floor(rnd() * (H - 110));
     petPx(c, '#2e3a2c', x, y + 2, 4, 1); petPx(c, '#7e776c', x, y + 1, 4, 1); petPx(c, '#a8a092', x, y, 3, 1); petPx(c, '#d6cfbe', x, y, 1, 1);
   }
-  for (const [kind, fx, y] of PET_PRACA_SPOTS) if (kind === 'p4cherry') for (let i = 0; i < 8; i++) {  // as pétalas caídas em volta da cerejeira, em pares
+  for (const [kind, fx, y, v] of PET_PRACA_SPOTS) if (kind === 'p5arvore' && (v & 3) === 1) for (let i = 0; i < 8; i++) {  // as pétalas caídas em volta da árvore rosa, em pares
     const x = Math.round(fx * W + (rnd() - .5) * 36), yy = Math.round(y + (rnd() - .4) * 14); petPx(c, PET_PRACA_PINK[4], x, yy, 2, 1); petPx(c, PET_PRACA_PINK[5], x, yy);
   }
   petRoadPaint(c, 'praca', W, rnd);  // o caminho de lajes
@@ -4779,13 +4784,12 @@ function petPracaGround(c, W, s, rnd) {  // o chão da praça em pé: a grama co
     const [sx, sy, , tx, ty] = road.samples[k], side = Math.floor(k / 9) % 2 ? 1 : -1, gx = Math.round(sx - ty * side * (PET_HW + .5)), gy = Math.round(sy + tx * side * (PET_HW + .5));
     if (petRcHash(gx, gy, 51) < .5) petTuft(c, gx, gy, 4, side > 0);
   }
-  petPracaRose(c, petPlatformAt('praca', W));  // a rosa dos ventos, onde ele defende
-  const fo = PET_PRACA_SPOTS.find(q => q[0] === 'p4fountain'), fcx = Math.round(fo[1] * W), fcy = fo[2] - 6;  // as lajes em volta da fonte
-  for (let yy = fcy - 12; yy <= fcy + 9; yy++) for (let xx = fcx - 27; xx <= fcx + 27; xx++) {
-    const d = Math.hypot((xx + .5 - fcx) / 26, (yy + .5 - fcy) / 10.5); if (d > 1 || xx < 0 || xx >= W) continue;
-    const q = petPracaStone(xx, yy * 1.4); petPx(c, q.e < .8 ? '#6e6656' : d > .9 ? '#8c8270' : ['#a89c84', '#bcb196', '#cfc5aa'][Math.floor(q.h * 2.99)], xx, yy);
-  }
+  const P = petPlatformAt('praca', W), rose = petPracaArt('rosa-dos-ventos');  // a rosa dos ventos, onde ele defende (a do zip; o desenho antigo enquanto ela não chega)
+  if (rose) { c.globalAlpha = .3; petDisc(c, '#140c20', P.x + 1, P.y + 2, (rose.width >> 1) + 1, (rose.height >> 1) + 1); c.globalAlpha = 1; c.drawImage(rose, Math.round(P.x - rose.width / 2), Math.round(P.y - rose.height / 2)); }
+  else petPracaRose(c, P);
   PET_BACKDROPS.casas(c, W, s, rnd);  // a rua atrás da praça, no alto
+  const houses = petPracaArt('casas');  // as casinhas do zip por cima, lado a lado (uma sim, outra virada), com o pé na calçada
+  if (houses) for (let i = 0, x0 = Math.round(W / 2 - houses.width * 1.5); x0 < W; i++, x0 += houses.width) petPracaPut(c, houses, x0 + houses.width / 2, 26, i % 2);
   for (let y = 25; y < PET_PRACA_WALL.top; y++) petPx(c, y < 27 ? '#7a7366' : G[2], 0, y, W, 1);  // a calçada da rua e a beira do gramado
   for (let y = PET_PRACA_WALL.low; y < H; y++) for (let x = 0; x < W; x++) {  // a rua de baixo, além do muro: as pedras miúdas
     const q = petPracaStone(x * 1.3, y * 1.5); petPx(c, q.e < .7 ? '#24222c' : ['#3e3a44', '#4a4650', '#56525a'][Math.floor(q.h * 2.99)], x, y);  // na sombra do muro
@@ -4827,7 +4831,7 @@ function petPracaGrassLive(c, W, t) {  // o capim alto que balança, folha por f
   }
   const G = PET_PRACA_GRASS, calm = t == null || calmMotion();
   for (const [x, y, n, tone, flower] of petPracaGrassLive.list) {
-    const w = calm ? 0 : Math.sin(t / 6 - x / 14 - y / 30), lean = w > .45 ? 1 : w < -.45 ? -1 : 0;  // a onda do vento
+    const push = calm ? 0 : petPracaPush(x, y, 6), w = calm ? 0 : Math.sin(t / 6 - x / 14 - y / 30), lean = push > .4 ? 1 : push < -.4 ? -1 : w > .45 ? 1 : w < -.45 ? -1 : 0;  // a onda do vento; quem passa perto deita a touceira
     for (let k = 0; k < n; k++) {
       const bx = x + k - (n >> 1), h = 3 + ((k + x) % 2);
       petPx(c, G[tone - 1], bx, y); petPx(c, G[tone], bx, y - 1); petPx(c, G[tone + 1], bx + (h > 3 ? 0 : lean), y - 2); if (h > 3) petPx(c, G[tone + 2], bx + lean, y - 3);
@@ -4835,23 +4839,139 @@ function petPracaGrassLive(c, W, t) {  // o capim alto que balança, folha por f
     if (flower) { petPx(c, G[2], x + lean, y - 3, 1, 2); petFlower(c, x + lean, y - 5, flower); }
   }
 }
-function petPracaPetals(c, W, t) {  // as pétalas da cerejeira caindo no vento
+function petPracaPetals(c, W, t) {  // a vida por cima de tudo: as pétalas e as folhas caindo, as borboletas de dia, os vaga-lumes de noite e a sombra das nuvens
   if (t == null || calmMotion()) return;
-  for (const [kind, fx, y] of PET_PRACA_SPOTS) if (kind === 'p4cherry') for (let i = 0; i < 6; i++) {
-    const ph = (t * .5 + i * 17 + fx * 100) % 60, x = Math.round(fx * W - 14 + i * 6 + ph * .5 + Math.sin((t + i * 9) / 5) * 2), yy = Math.round(y - 44 + ph);
-    if (ph > 50) continue;
-    petPx(c, i % 2 ? PET_PRACA_PINK[5] : PET_PRACA_PINK[4], x, yy); if ((t + i) % 4 < 2) petPx(c, PET_PRACA_PINK[6], x + 1, yy);
+  const night = petNight();
+  for (const [kind, fx, y, v] of PET_PRACA_SPOTS) if (kind === 'p5arvore') {
+    const tint = [[PET_PRACA_LEAF[3], PET_PRACA_LEAF[5]], [PET_PRACA_PINK[4], PET_PRACA_PINK[5]], ['#8a5ac8', '#b08be8'], ['#e8a81c', '#ffd85a']][v & 3], n = (v & 3) === 1 ? 6 : (v & 3) === 3 ? 4 : 1;
+    for (let i = 0; i < n; i++) {
+      const ph = (t * .5 + i * 17 + fx * 100) % 60, x = Math.round(fx * W - 14 + i * 6 + ph * .5 + Math.sin((t + i * 9) / 5) * 2), yy = Math.round(y - 44 + ph);
+      if (ph > 50 || (n === 1 && (t + fx * 300) % 240 > 60)) continue;  // a árvore verde e a roxa soltam uma folha de vez em quando
+      petPx(c, i % 2 ? tint[1] : tint[0], x, yy, (t + i) % 6 < 3 ? 2 : 1, 1);
+    }
+  }
+  if (!night) {
+    const bf = petPracaArt('borboleta');
+    if (bf) for (let i = 0; i < 3; i++) {  // as borboletas: um passeio largo e lento, o sobe e desce de cada batida e as asas fechando
+      const bx = Math.round(W * (.15 + .7 * (.5 + .5 * Math.sin(t / 53 + i * 2.1))) + Math.sin(t / 7 + i) * 6), by = Math.round(70 + i * 62 + Math.sin(t / 31 + i * 1.7) * 26 + Math.sin(t / 2 + i) * 2);
+      const open = (t + i) % 4 < 2, w = open ? bf.width : Math.ceil(bf.width / 3);
+      c.drawImage(bf, 0, 0, bf.width, bf.height, bx - (w >> 1), by, w, bf.height);
+    }
+    c.globalAlpha = .07;  // a sombra das nuvens passando devagar pelo chão
+    for (let i = 0; i < 2; i++) petDisc(c, '#0a1830', Math.round((t * .12 + i * 170) % (W + 120)) - 60, 90 + i * 110, 46, 20);
+    c.globalAlpha = 1;
+  } else for (let i = 0; i < 10; i++) {  // os vaga-lumes: um ponto que acende e apaga, vagando
+    const k = Math.sin(t / 6 + i * 2.3); if (k < .1) continue;
+    const fx = Math.round(W * ((i * .137 + .05) % 1) + Math.sin(t / 19 + i) * 8), fy = Math.round(60 + ((i * 53) % 190) + Math.sin(t / 13 + i * 3) * 6);
+    c.globalAlpha = .3 * k; petDisc(c, '#fff6a0', fx, fy, 2, 2); c.globalAlpha = 1; petPx(c, k > .6 ? '#ffffe0' : '#e8f070', fx, fy);
   }
 }
 function petPracaFront(c, W, H, rnd) {  // a moldura da frente: as moitas grandes que saem da tela nos cantos de baixo, por cima do muro
-  const S = petRcSculptor(c, W, H);
-  const L = S.part(PET_PRACA_LEAF, { line: 'soft', rough: .3 }), Lb = S.part(PET_PRACA_LEAF_BACK, { line: 'soft', rough: .3 });
-  for (const [x, y, r, back] of [[-4, H - 4, 14, 1], [6, H + 2, 12, 0], [W + 3, H - 6, 13, 1], [W - 8, H + 2, 11, 0]])  // só os cantos de baixo: as moitas dos lados fechavam a cena numa borda verde
-    S.leaves(x, y, r, r * .8, back ? Lb : L, Math.floor(x * 7 + y), 2.8);
-  S.render();
-  for (const [x, y] of [[9, H - 12], [W - 11, H - 13]]) petFlower(c, x, y, '#e8798c');
+  const a = petPracaArt('moita-flor'), b = petPracaArt('moita');  // só os cantos de baixo, com as moitas do zip: as dos lados fechavam a cena numa borda verde
+  if (a) petPracaPut(c, a, 8, H + 3); if (b) petPracaPut(c, b, W - 7, H + 4, true);
+}
+const PET_PRACA_ART = {}, PET_PRACA_ART_V = 1;  // as figuras do zip, carregadas uma vez (a versão vai na URL: trocou a figura, suba)
+const PET_PRACA_TREES = ['arvore-verde', 'arvore-rosa', 'arvore-roxa', 'arvore-amarela'];
+const PET_PRACA_CROWN = { 'arvore-verde': 42, 'arvore-rosa': 44, 'arvore-roxa': 42, 'arvore-amarela': 43 };  // as linhas da copa (de cima): o que balança; abaixo, o tronco parado
+const PET_PRACA_MATO = ['moita', 'moita-flor', 'hortensia', 'flores', 'flores-roxas', 'capim'];
+const PET_PRACA_IMGS = { p5barraca: 'barraca', p5barril: 'barril', p5caixote: 'caixote', p5banco: 'banco', p5bancoflor: 'banco-flor',
+  p5pedra: 'pedra', p5pedramusgo: 'pedra-musgo', p5mural: 'mural', p5santuario: 'santuario' };  // as peças paradas: uma figura cada
+const PET_PRACA_ALL = [...PET_PRACA_TREES, ...PET_PRACA_MATO, ...Object.values(PET_PRACA_IMGS), 'lampiao', 'lampiao-estandarte', 'fonte', 'rosa-dos-ventos', 'casas', 'borboleta'];
+function petPracaArt(name) {  // a figura, ou null enquanto não chegou (quando chega, refaz o que foi guardado sem ela)
+  let im = PET_PRACA_ART[name];
+  if (!im) {
+    im = PET_PRACA_ART[name] = new Image();
+    im.onload = () => {
+      for (const k of [...PET_ALPHAS.keys()]) if (k.includes(':p5')) PET_ALPHAS.delete(k);
+      for (const k of [...petPropUrls.keys()]) if (k.includes(':p5')) petPropUrls.delete(k);
+      if (PET.ground && PET_TALL[PET.ground.key]) PET.ground = null;
+      if (PET.front && PET_TALL[PET.front.key]) PET.front = null;
+    };
+    im.src = `/praca/${name}.png?v=${PET_PRACA_ART_V}`;
+  }
+  return im.complete && im.naturalWidth ? im : null;
+}
+const petPracaV = r => Math.round((r - .05) * 3);  // a variação da peça, de volta do `r` do arranjo
+function petPracaPut(c, im, x, y, flip, dx = 0) {  // a figura pelo pé (o meio de baixo), virada se pedir
+  const ox = Math.round(x - im.width / 2) + dx, oy = Math.round(y - im.height + 1);
+  if (!flip) { c.drawImage(im, ox, oy); return; }
+  c.save(); c.translate(ox * 2 + im.width, 0); c.scale(-1, 1); c.drawImage(im, ox, oy); c.restore();
+}
+function petPracaSlices(c, im, x, y, flip, rows, off, step = 2) {  // a figura em fatias de `step` linhas, cada uma deslocada por off(linha) = [dx, dy]
+  const ox = Math.round(x - im.width / 2), oy = Math.round(y - im.height + 1);
+  if (flip) { c.save(); c.translate(ox * 2 + im.width, 0); c.scale(-1, 1); }
+  if (rows < im.height) c.drawImage(im, 0, rows, im.width, im.height - rows, ox, oy + rows, im.width, im.height - rows);  // o que fica parado
+  for (let r0 = 0; r0 < rows; r0 += step) {
+    const o = off(r0), h = Math.min(step + (o.length > 2 || o[1] ? 1 : 0), im.height - r0);  // quem sobe e desce leva uma linha a mais: a fatia de baixo cobre, e não abre fresta
+    if (o.length > 2) {  // as duas metades em tempos diferentes (o farfalho)
+      const hw = im.width >> 1;
+      c.drawImage(im, 0, r0, hw, h, ox + o[0], oy + r0 + o[1], hw, h);
+      c.drawImage(im, hw, r0, im.width - hw, h, ox + hw + o[0], oy + r0 + o[2], im.width - hw, h);
+    } else c.drawImage(im, 0, r0, im.width, h, ox + o[0], oy + r0 + o[1], im.width, h);
+  }
+  if (flip) c.restore();
+}
+// cada árvore com o seu jeito de mexer (o dono, 30/11/2026: "quero as árvore mexendo, cada uma com seu padrão de movimento"):
+// o vento balança a copa inteira devagar, a onda desce pela copa, a rajada fica quieta e de vez em quando sacode, e o
+// farfalho mexe as duas metades da copa em tempos diferentes. O topo mexe mais; a base da copa, quase nada.
+const PET_PRACA_SWAY = [
+  (t, ph, r0, k) => [Math.round(Math.sin(t / 11 + ph) * 1.7 * k ** 1.5), 0],
+  (t, ph, r0, k) => [Math.round(Math.sin(t / 6 + ph - r0 / 5) * 1.3 * k), 0],
+  (t, ph, r0, k) => { const g = Math.max(0, Math.sin(t / 30 + ph)) ** 6; return [Math.round((Math.sin(t / 2.2 + ph - r0 / 6) * 1.4 + 1.3) * g * k), 0]; },
+  (t, ph, r0, k) => [Math.round(Math.sin(t / 13 + ph) * .9 * k), Math.round(Math.sin(t / 5 + ph) * 1.1 * k), Math.round(Math.sin(t / 5 + ph + 2.4) * 1.1 * k)],
+];
+function petPracaTree(c, x, y, s, r, t) {
+  const v = petPracaV(r), name = PET_PRACA_TREES[v & 3], im = petPracaArt(name); if (!im) return;
+  const crown = PET_PRACA_CROWN[name], sway = PET_PRACA_SWAY[(v >> 2) & 3], ph = x * .37 + y * .11;
+  if (t == null || calmMotion()) { petPracaPut(c, im, x, y, v & 16); return; }
+  petPracaSlices(c, im, x, y, v & 16, crown, r0 => sway(t, ph, r0, 1 - r0 / crown), 2);
+}
+const PET_PRACA_BEND = new Map();  // a mola de cada matinho: [posição, velocidade]
+function petPracaPush(x, y, reach) {  // o empurrão de quem passa perto: para o lado contrário, mais forte quanto mais perto
+  let b = 0;
+  for (const [wx, wy] of PET.walk || []) {
+    const dx = x - wx, dy = y - wy; if (Math.abs(dy) > 7 || Math.abs(dx) > reach) continue;
+    b += Math.sign(dx || 1) * (1 - Math.abs(dx) / reach) * (1 - Math.abs(dy) / 8) * 3.2;
+  }
+  return Math.max(-3, Math.min(3, b));
+}
+function petPracaMato(c, x, y, s, r, t) {  // a moita, as flores e o capim: o vento leve e, quando alguém passa, dobram para o lado e voltam balançando
+  const v = petPracaV(r), name = PET_PRACA_MATO[v & 7], im = petPracaArt(name); if (!im) return;
+  if (t == null || calmMotion()) { petPracaPut(c, im, x, y, v & 8); return; }
+  const id = `${x},${y}`, st = PET_PRACA_BEND.get(id) || [0, 0, -1];
+  if (st[2] !== t) {  // uma vez por quadro: a mola puxa para o empurrão e passa um pouco do ponto na volta
+    const soft = name === 'capim' || name.startsWith('flores'), aim = petPracaPush(x, y, im.width / 2 + 7) + Math.sin(t / 9 + x * .3) * (soft ? .6 : .25);
+    st[1] = (st[1] + (aim - st[0]) * .32) * .72; st[0] += st[1]; st[2] = t; PET_PRACA_BEND.set(id, st);
+  }
+  const b = (v & 8) ? -st[0] : st[0], h = im.height;
+  petPracaSlices(c, im, x, y, v & 8, h - 2, r0 => [Math.round(b * (1 - r0 / h) ** 1.3), 0], 1);
 }
 const PET_PRACA_PROPS = {  // as peças da praça (v4), pelo pé; as que mexem estão em PET_LIVE
+  p5arvore: petPracaTree,
+  p5mato: petPracaMato,
+  p5lampiao(c, x, y, s, r, t) {  // o lampião do zip, com a chama que tremula (a luz da noite vem de PET_LIGHTS, pela Praça)
+    const im = petPracaArt('lampiao'); if (!im) return; petPracaPut(c, im, x, y);
+    if (t != null && !calmMotion()) { const f = (t >> 1) % 3; petPx(c, f === 1 ? '#fff4c0' : '#ffe08a', x - 1, y - 30 + (f === 2 ? 1 : 0), 1, 2); }
+  },
+  p5lampband(c, x, y, s, r, t) {  // o lampião com o estandarte: o pano ondula em fatias
+    const im = petPracaArt('lampiao-estandarte'); if (!im) return;
+    if (t == null || calmMotion()) { petPracaPut(c, im, x, y); return; }
+    const ox = Math.round(x - im.width / 2), oy = y - im.height + 1, fx = 9;  // do pixel 9 para a direita, o pano
+    c.drawImage(im, 0, 0, fx, im.height, ox, oy, fx, im.height);
+    for (let col = fx; col < im.width; col++) c.drawImage(im, col, 0, 1, im.height, ox + col, oy + Math.round(Math.sin(t / 4 - col / 3) * .8 * (col - fx) / (im.width - fx)), 1, im.height);
+    const f = (t >> 1) % 3; petPx(c, f === 1 ? '#fff4c0' : '#ffe08a', x - 4, y - 33 + (f === 2 ? 1 : 0), 1, 2);
+  },
+  ...Object.fromEntries(Object.entries(PET_PRACA_IMGS).map(([k, name]) => [k, (c, x, y) => { const im = petPracaArt(name); if (im) petPracaPut(c, im, x, y); }])),  // as paradas
+  p5fonte(c, x, y, s, r, t) {  // a fonte do zip, com a água correndo por cima: as gotas que caem da taça e o brilho na bacia
+    const im = petPracaArt('fonte'); if (!im) return; petPracaPut(c, im, x, y);
+    if (t == null || calmMotion()) return;
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 ? 1 : -1, d = (t + i * 5) % 12, gx = x + side * (6 + (i >> 1) * 2 + Math.round(d / 4)), gy = y - 32 + d + (i >> 1);
+      petPx(c, d > 9 ? '#bfe8ff' : '#effaff', gx, gy);
+    }
+    for (let i = 0; i < 5; i++) { const k = (t * 3 + i * 37) % 40; if (k < 3) petPx(c, '#ffffff', x - 18 + ((i * 11 + (t >> 3) * 7) % 36), y - 9 + (i % 3), 2, 1); }
+  },
+
   p4tree(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaTreeOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
   p4cherry(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaCherryOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
   p4bush(c, x, y, s, r, t) { petPracaPlantDraw(c, petPracaBushOf(Math.min(2, Math.floor(r * 3))), x, y, t); },
@@ -4969,7 +5089,7 @@ const PET_PRACA_PROPS = {  // as peças da praça (v4), pelo pé; as que mexem e
   },
 };
 Object.assign(PET_PROPS, PET_PRACA_PROPS);
-for (const k of ['p4tree', 'p4cherry', 'p4bush', 'p4lamp', 'p4fountain', 'p4wall']) PET_LIVE.add(k);
+for (const k of ['p4tree', 'p4cherry', 'p4bush', 'p4lamp', 'p4fountain', 'p4wall', 'p5arvore', 'p5mato', 'p5lampiao', 'p5lampband', 'p5fonte']) PET_LIVE.add(k);
 function petDirtPath(W) {  // a trilha de terra do rancho, ponto a ponto: da porta da cabana, curvando para o meio, até o poço
   const pts = [], way = [[W * .17 - 4, 44], [W * .17 - 3, 55], [W * .22, 67], [W * .33, 79], [W * .52, 82], [W * .7, 78], [W * .86, 74]];
   for (let i = 1; i < way.length; i++) {
@@ -10155,6 +10275,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const born = !calmMotion() && petGosmaBirths(D).get(m.id), rise = born ? (time - born.land) / .35 : 1;  // a cria da Gosmatriz: aparece quando pousa
     if (rise < 0 && time <= m.end) continue;
     const u = Math.min(petTrack(m, time), 100), [x, y, dir] = petAlong(way(m), u), dead = time > m.end;
+    if (!dead) PET.walkNext?.push([x, y]);
     const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), flash = time - (D.hitAt.get(m.id) ?? -9) < .12;
     things.push({ y: Math.round(y) + 2, draw: () => {
       if (dead) {  // quem caiu: as faíscas na cor do elemento voando e a nuvenzinha (o chefão, maior, com o tremor)
@@ -10567,6 +10688,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   if (!cv.parentElement.clientWidth) return;  // a Arena desenha a luta em outro canvas
   const trip = d.pet && petTripOn(d), tallH = !trip && d.pet && !PET.pick ? PET_TALL[d.pet.scene.place] : 0;  // a Praça é em pé
   const { W } = petFit(cv, tallH || 108), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
+  PET.walk = PET.walkNext || []; PET.walkNext = [];  // os pés de quem andou no quadro anterior: o capim da Praça dobra para o lado
   if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
   const key = p ? p.scene.place : 'rancho', s = PET_SCENES[key] || PET_SCENES.rancho, grave = !p && !!d.hall[0]?.dead;
   cv.parentElement.style.background = s.ground[0];
@@ -10668,6 +10790,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
       const ly = y + PET_LAMP_Y;
       if (!mod.hide && !fallen) lamps.push([x + 12, ly, a.me]);
+      if (!mod.hide) PET.walkNext?.push([x + 12, Math.round(a.y) + PET_S]);
       if (!mod.hide && (a.me || (hunting && atPost && !fallen))) visibleActors.push({ x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip });
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
