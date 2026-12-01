@@ -664,11 +664,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **A base do zip não entra:** feita para 928 de largura, na cena de 188×300 ela ficaria minúscula e granulada, ou
     cortada. O chão, o caminho e os muros continuam desenhados no código, porque acompanham a largura de cada celular e a
     defesa anda por eles. Do zip entram por cima as casinhas (lado a lado, uma virada), a rosa dos ventos e as peças.
-  - **As árvores em fatias** (`petPracaTree`, `petPracaSlices`): o tronco fica parado (abaixo de `PET_PRACA_CROWN`), e a
-    copa é desenhada em fatias de 2 linhas, cada uma deslocada num pixel inteiro. O topo mexe mais e a base da copa quase
-    nada. Há quatro jeitos (`PET_PRACA_SWAY`), um por árvore: o vento (a copa inteira, devagar), a onda (desce pela copa),
-    a rajada (quieta, e de vez em quando sacode) e o farfalho (as duas metades sobem e descem em tempos diferentes; essas
-    fatias levam uma linha a mais, senão abre uma fresta).
+  - **As árvores** (`petPracaTree`, `petPracaSlices`): o tronco fica parado (abaixo de `PET_PRACA_CROWN`) e a copa mexe.
+    A primeira versão, em fatias de 2 linhas, parecia uma onda; a copa passou a andar inteira (veja a segunda rodada).
   - **Os matinhos que dobram** (`petPracaMato`, `petPracaPush`): a moita, as flores e o capim têm uma mola. Quem passa a
     menos de meia largura mais 7 px empurra para o lado contrário, e a mola passa do ponto na volta, então eles balançam
     até parar. Os pés vêm do quadro anterior (`PET.walk`: os bichinhos e os monstrinhos da defesa). O capim desenhado no
@@ -677,6 +674,29 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     das outras; de dia, três borboletas (as asas fecham a cada batida) e a sombra de duas nuvens passando pelo chão; de
     noite, os vaga-lumes. A fonte tem gotas caindo da taça e o brilho na bacia; os lampiões, a chama que tremula; o pano
     do lampião com estandarte ondula em colunas.
+  - **A segunda rodada (01/12/2026)**, depois do dono comparar com a base do zip: "essas partes claras do chão pareciam
+    menos borrões e mais gramas com falhas, o trilho e o murro eram mais bem acabados. A feirinha e o quadro de aviso tá
+    desproporcional... Movimento das árvores tá estranho parecendo em ondas e as sombras delas não tão em formato do
+    objeto... precisa posicionar um ponto de luz em um canto (quando dia) e fazer a sombra de acordo".
+    - **A grama** (`petPracaGround`) usa a paleta da grama do zip (`PET_PRACA_GRASS`, tirada da base em tons de 10 cores):
+      manchas deitadas de seis tons, com a beira esfarrapada em cachos de 1 e 2 px, os tracinhos de folha de 2 px (claros
+      no claro, escuros no escuro) e as falhas de terra (`PET_PRACA_DIRT`), com a grama entrando pela beira. Os limites
+      dos tons saem dos percentis do ruído (a mediana do `petRcFbm` fica em .40, não em .50): o verde do meio é o mais
+      comum. Ladrilhar a textura da base, espelhada, foi testado e virou caleidoscópio.
+    - **O caminho** (`PET_ROAD_MATS.tijolo`) é desenhado mais largo (`hw: 8`, por onde se anda continua o meio): a borda de
+      pedras grandes dos dois lados e o miolo em duas fileiras de tijolos desencontrados, a junta escura de 1 px e a beira
+      de trás de cada pedra acesa (`PET_PRACA_BRICK`, o lilás com o topo bege do zip). Com 11 px de largura, a junta comia
+      metade da pedra.
+    - **O muro** (`petPracaWallRow`): blocos de 12 px desencontrados, o topo bege e a junta escura, nas cores do zip.
+    - **A barraca e o mural** encolheram (o divisor de 2,7 e 3 para 3,7 e 4,4): eram maiores que as casas.
+    - **As árvores mexem a copa inteira, como um bloco**, em pixel inteiro, e o tronco fica parado. Em fatias, a copa
+      parecia uma onda. Os quatro jeitos (`PET_PRACA_SWAY`): o vento (vai e volta devagar), a brisa (inclina e volta, sem
+      passar do meio), a rajada (quieta, e de vez em quando deita até 2 px) e o arrepio (parada, e de tempos em tempos um
+      tremido rápido).
+    - **O sol fica no canto de cima, à esquerda** (`PET_PRACA_SUN`), com um calor que some até o meio da cena. A sombra de
+      cada peça é a silhueta dela deitada no chão (`petPracaShadows`): o pé fica no lugar e o alto vai para baixo e para a
+      direita; o que é baixo (o mato, as pedras) deita uma sombra mais curta. Todas vão numa tela à parte e entram juntas,
+      a 42%, para uma não escurecer a outra. De noite não há sombra do sol, e o chão guardado é refeito quando vira a noite.
   - **A luz da noite** continua igual: o escuro por cima e a luz da lanterna de cada lampião (achada nas peças: 29 e 32 px
     acima do pé), a da fonte e a dos pilares dos portões.
   - **Tudo para** com "reduzir movimento".

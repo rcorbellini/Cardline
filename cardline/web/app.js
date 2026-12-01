@@ -4603,7 +4603,10 @@ const PET_TALL = { praca: 300 };  // os lugares em pé e a altura da cena deles 
 const PET_PRACA_ROAD = [[.556, .08], [.556, .22], [.244, .22], [.244, .347], [.756, .347], [.756, .473], [.244, .473], [.244, .6],
   [.756, .6], [.756, .72], [.333, .72], [.333, .81], [.511, .81], [.511, 1.03]];  // em frações da cena: entra pelo portão de cima e sai pelo de baixo
 const PET_PRACA_WALL = { top: 30, low: 262 };  // a linha do pé do muro de cima e do de baixo
-const PET_PRACA_GRASS = ['#142e26', '#1e4a2e', '#2e6432', '#447e34', '#5e9838', '#7cb03e', '#a2c84a', '#cce070'];  // do contorno ao sol (a sombra azulada, o sol amarelado)
+const PET_PRACA_GRASS = ['#143a1c', '#255e22', '#3a6e20', '#4f7f1c', '#669119', '#80971b', '#96a71c', '#aeb325'];  // do contorno ao sol: a paleta da grama do zip do dono (01/12/2026)
+const PET_PRACA_DIRT = ['#6e6a2c', '#9a8650', '#bba06a', '#d2b884'];  // as falhas de terra: a beira escura (a grama em volta) ao miolo claro
+const PET_PRACA_BRICK = ['#2a2632', '#5e4a56', '#7c6168', '#977875', '#ad8f84', '#c9ad8a', '#dcc49c'];  // as pedras do caminho e do muro: a junta, o lilás e o topo bege
+const PET_PRACA_SUN = { kx: .55, ky: .36 };  // o sol do dia, no canto de cima à esquerda: a sombra de tudo vai para baixo e para a direita, deste tamanho
 const PET_PRACA_LEAF = ['#081a1e', '#10302c', '#1a4a32', '#2a6434', '#468232', '#78a634', '#bcd44e'];  // a sombra puxa para o azul-petróleo, a luz para o amarelo
 const PET_PRACA_LEAF_BACK = ['#05101a', '#0a2026', '#10322c', '#18442e', '#24582e', '#346a2e', '#4a7c32'];
 const PET_PRACA_PINK = ['#3a1230', '#66244a', '#9a3c66', '#c85e84', '#e88aa6', '#f8b8c8', '#ffe2ea'];
@@ -4612,8 +4615,8 @@ const PET_PRACA_BRONZE = ['#1a120c', '#3a2616', '#62401e', '#8a5e2a', '#b4843c',
 const PET_PRACA_BANNER = ['#24103a', '#3e1a5e', '#5a2a86', '#7a40ac', '#9a62cc', '#c094e6'];
 // as peças da praça: o tipo, a posição (x em fração da largura, y é o pé) e a variação. A ordem não importa: a cena pinta pelo pé
 // v5 (30/11/2026): as peças do zip do dono (`cardline/web/praca/`, tratadas por scripts/praca_pecas.py). A variação `v` das
-// árvores junta a figura (0 verde, 1 rosa, 2 roxa, 3 amarela), o jeito de balançar (+4 × 0 vento, 1 onda, 2 rajada,
-// 3 farfalho) e o lado (+16 virada); a dos matinhos, a figura (PET_PRACA_MATO) e o lado (+8 virada)
+// árvores junta a figura (0 verde, 1 rosa, 2 roxa, 3 amarela), o jeito de balançar (+4 × 0 vento, 1 brisa, 2 rajada,
+// 3 arrepio) e o lado (+16 virada); a dos matinhos, a figura (PET_PRACA_MATO) e o lado (+8 virada)
 const PET_PRACA_SPOTS = [
   ['p5arvore', .1, 64, 1], ['p5barraca', .29, 60, 0], ['p5barril', .45, 54, 0], ['p5caixote', .47, 61, 0], ['p5lampiao', .64, 54, 0],
   ['p5mural', .79, 54, 0], ['p5arvore', .95, 64, 4], ['p5mato', .17, 70, 5],
@@ -4711,11 +4714,11 @@ const petPracaCherryOf = v => petPracaPlant(`p4cherry${v}`, { w: 72, h: 80, trun
 const petPracaBushOf = v => petPracaPlant(`p4bush${v}`, { w: 40, h: 30, cy: 17, rx: 14 + v, ry: 10, n: 5 + v, leaf: PET_PRACA_LEAF, back: PET_PRACA_LEAF_BACK, k: 2.4,
   bloom: [['#f4f1e6', '#ffe27a'], ['#e8798c', '#f8b8c8', '#ffffff'], ['#b08be8', '#e8798c', '#f2c14e']][v] });
 function petPracaWallRow(c, W, y0, h, gate, banners, t) {  // o muro de pedra: os blocos desencontrados (a luz na beira de cima, a junta escura), a tampa, os pilares do portão e os estandartes
-  const st = PET_RC.stone, [gx, gw] = gate;
+  const st = ['#141220', '#221e2e', '#5a4656', '#6e5868', '#86707c', '#d8bca4'], [gx, gw] = gate;  // as cores do muro do zip: a junta, a sombra, o lilás e o topo claro
   for (let y = y0; y < y0 + h; y++) for (let x = 0; x < W; x++) {
     if (x >= gx && x < gx + gw) continue;
-    const row = Math.floor((y - y0) / 4), off = (row % 2) * 4, bx = (x + off) % 8, by = (y - y0) % 4, id = Math.floor((x + off) / 8) * 31 + row, h2 = petRcHash(id, row, 41);
-    const col = by === 3 || bx === 7 ? st[1] : by === 0 ? st[5] : bx === 0 ? st[4] : bx === 6 || by === 2 ? st[2] : h2 < .3 ? st[3] : h2 < .85 ? st[4] : st[3];
+    const row = Math.floor((y - y0) / 4), off = (row % 2) * 6, bx = (x + off) % 12, by = (y - y0) % 4, id = Math.floor((x + off) / 12) * 31 + row, h2 = petRcHash(id, row, 41);
+    const col = by === 3 || bx === 11 ? st[1] : by === 0 ? (bx === 10 ? st[4] : st[5]) : bx === 0 ? st[4] : bx === 10 || by === 2 ? st[2] : h2 < .3 ? st[3] : h2 < .85 ? st[4] : st[3];
     petPx(c, col, x, y);
     if (y > y0 + h - 3 && petRcHash(x, y, 42) < .25) petPx(c, PET_PRACA_GRASS[3], x, y);  // o musgo no pé
   }
@@ -4740,53 +4743,77 @@ function petPracaWallRow(c, W, y0, h, gate, banners, t) {  // o muro de pedra: o
     petPx(c, PET_RC.gold[1], bx + 2, by + 3, 3, 5); petPx(c, PET_RC.gold[4], bx + 2, by + 3, 2, 4); petPx(c, PET_RC.gold[5], bx + 2, by + 3); petPx(c, B[2], bx + 3, by + 5);
   }
 }
+const PET_PRACA_SIL = new Map();  // a silhueta de cada figura, numa cor só, para a sombra
+function petPracaSil(name) {
+  const im = petPracaArt(name); if (!im) return null;
+  let cv = PET_PRACA_SIL.get(name);
+  if (!cv) { cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const k = cv.getContext('2d'); k.drawImage(im, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = '#0a1426'; k.fillRect(0, 0, im.width, im.height); PET_PRACA_SIL.set(name, cv); }
+  return cv;
+}
+function petPracaShadowOf(kind, v) {  // a figura de cada peça e se ela está virada
+  if (kind === 'p5arvore') return [PET_PRACA_TREES[v & 3], v & 16];
+  if (kind === 'p5mato') return [PET_PRACA_MATO[v & 7], v & 8];
+  return [PET_PRACA_IMGS[kind] || { p5lampiao: 'lampiao', p5lampband: 'lampiao-estandarte', p5fonte: 'fonte' }[kind], 0];
+}
+// a sombra de cada peça é a silhueta dela deitada no chão: o sol fica no canto de cima à esquerda (o dono, 01/12/2026:
+// "precisa posicionar um ponto de luz em um canto (quando dia) e fazer a sombra de acordo"). O pé fica no lugar, e o
+// alto da figura vai para baixo e para a direita (`PET_PRACA_SUN`). Todas vão numa tela à parte e entram juntas, com a
+// mesma força, para a sombra de uma não escurecer a de outra.
+function petPracaShadows(c, W, H) {
+  const sh = document.createElement('canvas'); sh.width = W; sh.height = H; const k = sh.getContext('2d'); k.imageSmoothingEnabled = false;
+  const { kx, ky } = PET_PRACA_SUN;
+  for (const [kind, fx, y, v] of PET_PRACA_SPOTS) {
+    const [name, flip] = petPracaShadowOf(kind, v), cv = name && petPracaSil(name); if (!cv) continue;
+    const x = Math.round(fx * W), flat = kind === 'p5mato' || kind === 'p5pedra' || kind === 'p5pedramusgo' ? .5 : 1;  // o que é baixo deita uma sombra curta
+    k.setTransform(flip ? -1 : 1, 0, -kx * flat, -ky * flat, x, y + 1);
+    k.drawImage(cv, -cv.width / 2, -cv.height);
+  }
+  k.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = .42; c.drawImage(sh, 0, 0); c.globalAlpha = 1;
+}
 function petPracaGround(c, W, s, rnd) {  // o chão da praça em pé: a grama com a luz em manchas, as sombras das copas, as lajes do caminho, as flores e o fundo da rua
   const H = PET_H, G = PET_PRACA_GRASS;
-  const shade = new Float32Array(W * H);  // a sombra de cada copa, para baixo e para a direita
-  for (const [kind, fx, y] of PET_PRACA_SPOTS) {
-    const r = { p5arvore: 22, p5mato: 8, p5barraca: 16, p5santuario: 10, p5mural: 9, p5fonte: 14, p5banco: 8, p5bancoflor: 9 }[kind]; if (!r) continue;
-    const sx = fx * W + r * .35, sy = y - (kind === 'p5arvore' ? 6 : 1);
-    for (let yy = Math.floor(sy - r * .6); yy <= sy + r * .6; yy++) for (let xx = Math.floor(sx - r); xx <= sx + r; xx++) {
-      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-      const d = Math.hypot((xx + .5 - sx) / r, (yy + .5 - sy) / (r * .55)) + (petRcNoise(xx / 3, yy / 3, 17) - .5) * .5;
-      if (d < 1) shade[yy * W + xx] = Math.max(shade[yy * W + xx], d < .7 ? 2 : 1);
+  // a grama como no zip do dono (01/12/2026: "essas partes claras do chão pareciam menos borrões e mais gramas com
+  // falhas"): manchas de quatro tons, deitadas (a vista de três quartos), com a beira esfarrapada em cachos de 1 e 2 px;
+  // os tracinhos de folha, claros no claro e escuros no escuro; e as falhas de terra, com a grama entrando pela beira
+  const toneAt = (x, y) => {
+    const wx = (petRcNoise(x / 9, y / 9, 41) - .5) * 1.4, v = petRcFbm(x / 22 + wx, y / 10 + wx * .6, 23) + (petRcHash(x >> 1, y, 42) - .5) * .08 + (petRcHash(x, y, 43) - .5) * .05;
+    let t = v < .22 ? 1 : v < .29 ? 2 : v < .36 ? 3 : v < .47 ? 4 : v < .6 ? 5 : 6;  // pelos percentis do ruído (mediana .40): 5, 10, 17, 30, 21 e 17% da grama; o verde do meio é o mais comum, como no zip
+    if (y < 48 + petRcNoise(x / 10, 3, 5) * 14) t -= 1;  // o fundo um tom abaixo: a profundidade
+    return Math.max(1, t);
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = toneAt(x, y); let col = G[t];
+    const h = petRcHash(x >> 1 << 1, y, 44);  // o tracinho deitado de 2 px
+    if (h < .06 && t >= 3) col = h < .025 ? G[7] : G[6]; else if (h < .05 && t <= 2) col = G[0];
+    petPx(c, col, x, y);
+  }
+  const road = petRoad(W, 'praca'), P = petPlatformAt('praca', W);
+  const busy = (x, y, r) => road.samples.some(([sx, sy]) => Math.abs(sx - x) < 8 + r && Math.abs(sy - y) < PET_HW + r) || ((x - P.x) / (P.rx + r)) ** 2 + ((y - P.y) / (P.ry + r)) ** 2 < 1;
+  for (let i = 0, n = Math.round(W * H / 5200); i < n * 4 && n > 0; i++) {  // as falhas de terra: poucas, fora do caminho
+    const cx = 8 + Math.floor(rnd() * (W - 16)), cy = 56 + Math.floor(rnd() * (H - 110)), rx = 6 + rnd() * 6, ry = 2.5 + rnd() * 2;
+    if (busy(cx, cy, rx)) continue; n--;
+    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
+      const d = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 + (petRcNoise(x / 3, y / 2, 45) - .5) * .9 + (petRcHash(x, y, 46) - .5) * .25;
+      if (d > 1.05 || x < 0 || x >= W) continue;
+      const grass = petRcHash(x >> 1, y, 47) < (d > .8 ? .45 : .1);  // a grama entrando: mais na beira
+      petPx(c, grass ? G[d > .8 ? 3 : 5] : PET_PRACA_DIRT[d > .8 ? 1 : d > .45 ? 2 : 3 - (petRcHash(x, y, 48) < .2 ? 1 : 0)], x, y);
     }
   }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {  // a luz que passa entre as copas: manchas grandes de sol e de meia-sombra
-    const n = petRcNoise(x / 16, y / 11, 23) * .8 + petRcNoise(x / 9, y / 7, 24) * .2, sun = petRcNoise(x / 20, y / 13, 29);  // manchas grandes: sem o ruído fino, que vira granulado
-    let t2 = n < .36 ? 3 : n < .62 ? 4 : 5;
-    if (sun > .62) t2 += 1; if (sun > .76) t2 += 1;
-    t2 -= shade[y * W + x];
-    if (y < 52 + petRcNoise(x / 10, 3, 5) * 16) t2 -= 1;  // o fundo um tom abaixo: a profundidade, numa beira de forma livre
-    petPx(c, G[Math.max(1, Math.min(7, t2))], x, y);
-  }
-  const tone = (x, y) => { const n = petRcNoise(x / 16, y / 11, 23) * .8 + petRcNoise(x / 9, y / 7, 24) * .2; return Math.max(2, Math.min(6, (n < .36 ? 3 : n < .62 ? 4 : 5) - shade[y * W + x])); };
-  for (let gy = 40; gy < H - 40; gy += 9) for (let gx = (gy % 2) * 6; gx < W; gx += 12) {  // as touceiras baixas: poucas, juntas em manchas, cada uma um desenho (não pixel solto)
-    const x = gx + Math.floor(petRcHash(gx, gy, 3) * 8), y = gy + Math.floor(petRcHash(gx, gy, 4) * 5);
-    if (x < 2 || x > W - 3 || petRcNoise(x / 14, y / 12, 77) < .5) continue;
-    petTuft(c, x, y, tone(x, y), petRcHash(x, y, 8) < .5);
-  }
-  const bloom = ['#f4f1e6', '#f2c14e', '#e8798c', '#b08be8'];
-  for (let i = 0; i < W * H / 3000; i++) {  // as flores do gramado: poucos grupos de uma cor, cada flor desenhada
+  const bloom = ['#f4f1e6', '#f4f1e6', '#e8a0b4', '#b08be8'];
+  for (let i = 0, n = Math.round(W * H / 4500); i < n * 4 && n > 0; i++) {  // as florzinhas: poucos grupos de uma cor, como no zip
     const cx = 6 + Math.floor(rnd() * (W - 12)), cy = 60 + Math.floor(rnd() * (H - 110)), col = bloom[Math.floor(rnd() * bloom.length)];
-    for (let k = 0; k < 2 + Math.floor(rnd() * 2); k++) { const fx = cx + Math.round((rnd() - .5) * 9), fy = cy + Math.round((rnd() - .5) * 5); petPx(c, G[2], fx, fy + 2, 1, 1); petFlower(c, fx, fy, col); }
-  }
-  for (let i = 0; i < W * H / 5000; i++) {  // as pedrinhas: poucas, cada uma com o claro em cima e a sombra embaixo
-    const x = 4 + Math.floor(rnd() * (W - 8)), y = 60 + Math.floor(rnd() * (H - 110));
-    petPx(c, '#2e3a2c', x, y + 2, 4, 1); petPx(c, '#7e776c', x, y + 1, 4, 1); petPx(c, '#a8a092', x, y, 3, 1); petPx(c, '#d6cfbe', x, y, 1, 1);
+    if (busy(cx, cy, 4)) continue; n--;
+    for (let k = 0; k < 2 + Math.floor(rnd() * 3); k++) { const fx = cx + Math.round((rnd() - .5) * 9), fy = cy + Math.round((rnd() - .5) * 5); petPx(c, G[1], fx, fy + 2); petFlower(c, fx, fy, col); }
   }
   for (const [kind, fx, y, v] of PET_PRACA_SPOTS) if (kind === 'p5arvore' && (v & 3) === 1) for (let i = 0; i < 8; i++) {  // as pétalas caídas em volta da árvore rosa, em pares
     const x = Math.round(fx * W + (rnd() - .5) * 36), yy = Math.round(y + (rnd() - .4) * 14); petPx(c, PET_PRACA_PINK[4], x, yy, 2, 1); petPx(c, PET_PRACA_PINK[5], x, yy);
   }
-  petRoadPaint(c, 'praca', W, rnd);  // o caminho de lajes
-  const road = petRoad(W, 'praca');
-  for (let k = 0; k < road.samples.length; k += 9) {  // o capim que invade a beira das lajes: touceiras inteiras, de vez em quando
-    const [sx, sy, , tx, ty] = road.samples[k], side = Math.floor(k / 9) % 2 ? 1 : -1, gx = Math.round(sx - ty * side * (PET_HW + .5)), gy = Math.round(sy + tx * side * (PET_HW + .5));
-    if (petRcHash(gx, gy, 51) < .5) petTuft(c, gx, gy, 4, side > 0);
-  }
-  const P = petPlatformAt('praca', W), rose = petPracaArt('rosa-dos-ventos');  // a rosa dos ventos, onde ele defende (a do zip; o desenho antigo enquanto ela não chega)
+  petRoadPaint(c, 'praca', W, rnd);  // o caminho: a borda de pedras grandes e o miolo de tijolos desencontrados
+  const rose = petPracaArt('rosa-dos-ventos');  // a rosa dos ventos, onde ele defende (a do zip; o desenho antigo enquanto ela não chega)
   if (rose) { c.globalAlpha = .3; petDisc(c, '#140c20', P.x + 1, P.y + 2, (rose.width >> 1) + 1, (rose.height >> 1) + 1); c.globalAlpha = 1; c.drawImage(rose, Math.round(P.x - rose.width / 2), Math.round(P.y - rose.height / 2)); }
   else petPracaRose(c, P);
+  if (!petNight()) petPracaShadows(c, W, H);  // as sombras do dia, pela silhueta de cada peça
   PET_BACKDROPS.casas(c, W, s, rnd);  // a rua atrás da praça, no alto
   const houses = petPracaArt('casas');  // as casinhas do zip por cima, lado a lado (uma sim, outra virada), com o pé na calçada
   if (houses) for (let i = 0, x0 = Math.round(W / 2 - houses.width * 1.5); x0 < W; i++, x0 += houses.width) petPracaPut(c, houses, x0 + houses.width / 2, 26, i % 2);
@@ -4822,7 +4849,7 @@ function petPracaGrassLive(c, W, t) {  // o capim alto que balança, folha por f
     for (let i = 0; i < W * PET_H / 260; i++) {
       const x = 3 + Math.floor(rnd() * (W - 6)), y = 50 + Math.floor(rnd() * (PET_H - 92));
       if (petRcNoise(x / 14, y / 12, 77) < .55) continue;  // juntas nas mesmas manchas das touceiras do chão
-      if (road.samples.some(([sx, sy]) => Math.abs(sx - x) < PET_HW + 3 && Math.abs(sy - y) < PET_HW + 3)) continue;
+      if (road.samples.some(([sx, sy]) => Math.abs(sx - x) < 11 && Math.abs(sy - y) < 11)) continue;
       const P = petPlatformAt('praca', W); if (((x - P.x) / (P.rx + 3)) ** 2 + ((y - P.y) / (P.ry + 3)) ** 2 < 1) continue;
       const n = petRcFbm(x * .8, y * 1.6, 23);
       list.push([x, y, 3 + Math.floor(rnd() * 3), n < .45 ? 3 : 4, rnd() < .06 ? ['#f4f1e6', '#f2c14e', '#e8798c', '#b08be8'][Math.floor(rnd() * 4)] : null]);
@@ -4839,9 +4866,14 @@ function petPracaGrassLive(c, W, t) {  // o capim alto que balança, folha por f
     if (flower) { petPx(c, G[2], x + lean, y - 3, 1, 2); petFlower(c, x + lean, y - 5, flower); }
   }
 }
-function petPracaPetals(c, W, t) {  // a vida por cima de tudo: as pétalas e as folhas caindo, as borboletas de dia, os vaga-lumes de noite e a sombra das nuvens
-  if (t == null || calmMotion()) return;
+function petPracaPetals(c, W, t) {  // a vida por cima de tudo: o sol no canto, as pétalas e as folhas caindo, as borboletas de dia, os vaga-lumes de noite e a sombra das nuvens
   const night = petNight();
+  if (!night) {  // o sol no canto de cima à esquerda, de onde vêm as sombras (PET_PRACA_SUN): um calor que some até o meio da cena
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, W * 1.1);
+    g.addColorStop(0, 'rgba(255, 238, 170, .26)'); g.addColorStop(.45, 'rgba(255, 238, 170, .09)'); g.addColorStop(1, 'rgba(255, 238, 170, 0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, Math.round(W * 1.1));
+  }
+  if (t == null || calmMotion()) return;
   for (const [kind, fx, y, v] of PET_PRACA_SPOTS) if (kind === 'p5arvore') {
     const tint = [[PET_PRACA_LEAF[3], PET_PRACA_LEAF[5]], [PET_PRACA_PINK[4], PET_PRACA_PINK[5]], ['#8a5ac8', '#b08be8'], ['#e8a81c', '#ffd85a']][v & 3], n = (v & 3) === 1 ? 6 : (v & 3) === 3 ? 4 : 1;
     for (let i = 0; i < n; i++) {
@@ -4870,7 +4902,7 @@ function petPracaFront(c, W, H, rnd) {  // a moldura da frente: as moitas grande
   const a = petPracaArt('moita-flor'), b = petPracaArt('moita');  // só os cantos de baixo, com as moitas do zip: as dos lados fechavam a cena numa borda verde
   if (a) petPracaPut(c, a, 8, H + 3); if (b) petPracaPut(c, b, W - 7, H + 4, true);
 }
-const PET_PRACA_ART = {}, PET_PRACA_ART_V = 1;  // as figuras do zip, carregadas uma vez (a versão vai na URL: trocou a figura, suba)
+const PET_PRACA_ART = {}, PET_PRACA_ART_V = 2;  // as figuras do zip, carregadas uma vez (a versão vai na URL: trocou a figura, suba)
 const PET_PRACA_TREES = ['arvore-verde', 'arvore-rosa', 'arvore-roxa', 'arvore-amarela'];
 const PET_PRACA_CROWN = { 'arvore-verde': 42, 'arvore-rosa': 44, 'arvore-roxa': 42, 'arvore-amarela': 43 };  // as linhas da copa (de cima): o que balança; abaixo, o tronco parado
 const PET_PRACA_MATO = ['moita', 'moita-flor', 'hortensia', 'flores', 'flores-roxas', 'capim'];
@@ -4911,20 +4943,20 @@ function petPracaSlices(c, im, x, y, flip, rows, off, step = 2) {  // a figura e
   }
   if (flip) c.restore();
 }
-// cada árvore com o seu jeito de mexer (o dono, 30/11/2026: "quero as árvore mexendo, cada uma com seu padrão de movimento"):
-// o vento balança a copa inteira devagar, a onda desce pela copa, a rajada fica quieta e de vez em quando sacode, e o
-// farfalho mexe as duas metades da copa em tempos diferentes. O topo mexe mais; a base da copa, quase nada.
-const PET_PRACA_SWAY = [
-  (t, ph, r0, k) => [Math.round(Math.sin(t / 11 + ph) * 1.7 * k ** 1.5), 0],
-  (t, ph, r0, k) => [Math.round(Math.sin(t / 6 + ph - r0 / 5) * 1.3 * k), 0],
-  (t, ph, r0, k) => { const g = Math.max(0, Math.sin(t / 30 + ph)) ** 6; return [Math.round((Math.sin(t / 2.2 + ph - r0 / 6) * 1.4 + 1.3) * g * k), 0]; },
-  (t, ph, r0, k) => [Math.round(Math.sin(t / 13 + ph) * .9 * k), Math.round(Math.sin(t / 5 + ph) * 1.1 * k), Math.round(Math.sin(t / 5 + ph + 2.4) * 1.1 * k)],
+// cada árvore com o seu jeito de mexer (o dono, 30/11/2026: "quero as árvore mexendo, cada uma com seu padrão de movimento").
+// A copa anda inteira, como um bloco, e o tronco fica parado: em fatias, ela parecia uma onda (o dono, 01/12/2026: "movimento
+// das árvores tá estranho parecendo em ondas"). Os quatro jeitos: o vento, a brisa, a rajada e o arrepio.
+const PET_PRACA_SWAY = [  // quanto a copa inteira anda (em pixel inteiro) no quadro t; ph é a fase de cada árvore
+  (t, ph) => Math.round(Math.sin(t / 15 + ph) * 1.15),  // o vento: vai e volta devagar, de um lado ao outro
+  (t, ph) => { const g = Math.sin(t / 9 + ph); return g > .55 ? 1 : 0; },  // a brisa: inclina para um lado e volta, sem passar do meio
+  (t, ph) => { const g = Math.max(0, Math.sin(t / 34 + ph)) ** 8; return Math.round(g * 2); },  // a rajada: quieta, e de vez em quando deita até 2 px
+  (t, ph) => { const c = (t + Math.round(ph * 40)) % 52; return c < 8 ? [0, 1, 0, -1][c >> 1] : 0; },  // o arrepio: parada, e de tempos em tempos um tremido rápido
 ];
 function petPracaTree(c, x, y, s, r, t) {
   const v = petPracaV(r), name = PET_PRACA_TREES[v & 3], im = petPracaArt(name); if (!im) return;
   const crown = PET_PRACA_CROWN[name], sway = PET_PRACA_SWAY[(v >> 2) & 3], ph = x * .37 + y * .11;
   if (t == null || calmMotion()) { petPracaPut(c, im, x, y, v & 16); return; }
-  petPracaSlices(c, im, x, y, v & 16, crown, r0 => sway(t, ph, r0, 1 - r0 / crown), 2);
+  const dx = sway(t, ph); petPracaSlices(c, im, x, y, v & 16, crown, () => [dx, 0], crown);
 }
 const PET_PRACA_BEND = new Map();  // a mola de cada matinho: [posição, velocidade]
 function petPracaPush(x, y, reach) {  // o empurrão de quem passa perto: para o lado contrário, mais forte quanto mais perto
@@ -5146,10 +5178,10 @@ const PET_FLOORS = {  // o chão de cada lugar, além do pontilhado: o que dá a
   },
 };
 function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminho, a água), guardado numa tela à parte
-  if (PET.ground?.key === key && PET.ground.W === W) return PET.ground.cv;
+  if (PET.ground?.key === key && PET.ground.W === W && (!PET_TALL[key] || PET.ground.night === petNight())) return PET.ground.cv;  // a Praça refaz o chão quando vira a noite (as sombras do sol somem)
   const s = PET_SCENES[key] || PET_SCENES.rancho, cv = document.createElement('canvas'), rnd = petRng(petHash(key) * 3 + W);
   cv.width = W; cv.height = PET_H;
-  if (PET_TALL[key]) { petPracaGround(cv.getContext('2d'), W, s, rnd); PET.ground = { key, W, cv }; return cv; }  // a Praça em pé (v4)
+  if (PET_TALL[key]) { petPracaGround(cv.getContext('2d'), W, s, rnd); PET.ground = { key, W, cv, night: petNight() }; return cv; }  // a Praça em pé (v4)
   const c = cv.getContext('2d'), [base, dark, light] = s.ground;
   petPx(c, base, 0, 0, W, PET_H);
   for (let i = 0; i < W * PET_H / 40; i++) {  // manchas largas, para o chão não ficar liso
@@ -6685,7 +6717,7 @@ const PET_FORT_LANES = [[[.5, -.05], PET_FORT_C], [[1.05, .58], PET_FORT_C], [[.
 // o traçado de cada lugar (em frações da cena) e o material dele; `curve` arredonda as curvas (Catmull-Rom). O servidor
 // só conta a distância andada (0 a 100): o formato é da página, e cada lugar tem o seu
 const PET_PATHS = {
-  praca: { pts: PET_PRACA_ROAD, round: true, mat: 'lajota' },  // em pé (v4): do portão de cima ao de baixo
+  praca: { pts: PET_PRACA_ROAD, round: true, mat: 'tijolo', hw: 8 },  // o caminho largo do zip do dono: a borda e duas fileiras de tijolos  // em pé (v4): do portão de cima ao de baixo
   vulcao: { pts: [[-.05, .5], [.16, .5], [.3, .8], [.5, .8], [.62, .52], [.8, .52], [.9, .76], [1.05, .76]], curve: true, mat: 'basalto' },
   praia: { pts: [[-.05, .74], [.18, .58], [.38, .8], [.58, .6], [.78, .8], [1.05, .62]], curve: true, mat: 'deque' },
   bosque: { pts: [[-.05, .56], [.13, .8], [.29, .5], [.45, .8], [.61, .5], [.77, .8], [.91, .54], [1.05, .62]], curve: true, mat: 'terra' },
@@ -6749,6 +6781,17 @@ const petMix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice
   return `#${A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 const petH2 = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const PET_ROAD_MATS = {  // o material: a cor de cada pixel do caminho por (s: o quanto andou, l: o lado, de -1 a 1), e a beirada
+  tijolo(s, l, x, y) {  // o caminho da Praça (v5, como no zip do dono): a borda de pedras grandes dos dois lados e o miolo em duas fileiras de tijolos desencontrados, o topo bege aceso
+    const B = PET_PRACA_BRICK, a = Math.abs(l), edge = a > .58, lane = edge ? (l < 0 ? 0 : 3) : l < 0 ? 1 : 2;
+    const len = edge ? 5 : 6.5, u = s / len + lane * .5, k = u - Math.floor(u), id = Math.floor(u) * 7 + lane, h = petRcHash(id, lane, 81);
+    const across = edge ? (a - .58) / .42 : (l < 0 ? (l + .58) / .58 : l / .58);  // de 0 a 1 dentro da fileira, de fora para dentro
+    const kj = 1 / (len * 1.15);  // a junta tem 1 px
+    if (k < kj || (!edge && (l < 0 ? across > .9 : across < .1))) return B[0];
+    if (edge && across < .14) return B[0];
+    const lit = k < kj * 2.2 || (l < 0 ? across < .25 : across > .8 && !edge);  // a beira de trás de cada pedra pega a luz do sol (de cima, da esquerda)
+    if (edge) return lit ? B[6] : k > 1 - kj * 2 ? B[3] : h < .5 ? B[5] : B[4];
+    return lit ? (h < .5 ? B[6] : B[5]) : k > 1 - kj * 2 ? B[2] : h < .35 ? B[3] : h < .8 ? B[4] : B[5];
+  },
   lajota(s, l, x, y) {  // as lajes da praça (v4): pedras de forma livre, a junta escura, a beira de cima e da esquerda acesa e a de baixo na sombra
     const q = petPracaStone(x, y);
     if (q.e < .75) return q.e < .4 ? '#4e463e' : '#6a6052';
@@ -6808,21 +6851,22 @@ const PET_ROAD_MATS = {  // o material: a cor de cada pixel do caminho por (s: o
     return petH2(x, y) < .08 ? '#f2dca8' : '#d8b878';
   },
 };
-const PET_ROAD_EDGE = { lajota: ['#3e3830', '#5e564a'], calcada: ['#5e5848', '#e2d8bc'], basalto: ['#0e0810', '#5a3e60'], deque: ['#2a1a0e', '#6b4a2c'], terra: ['#3e2e1a', '#4f8a3a'],
+const PET_ROAD_EDGE = { tijolo: ['#1e1a24', '#2a2632'], lajota: ['#3e3830', '#5e564a'], calcada: ['#5e5848', '#e2d8bc'], basalto: ['#0e0810', '#5a3e60'], deque: ['#2a1a0e', '#6b4a2c'], terra: ['#3e2e1a', '#4f8a3a'],
   neve: ['#8a98a8', '#ffffff'], cristal: ['#08060f', '#3a2e58'], cascalho: ['#5a4a30', '#c8b690'], areia: ['#9a7a48', '#f0dcb0'] };
 function petRoadPaint(c, key, W, rnd) {  // o caminho no chão, pixel a pixel: o material, a beirada (o meio-fio, a grama, o banco de neve) e a sombra de fora
   const road = petRoad(W, key), H = PET_H, mat = PET_ROAD_MATS[road.mat] || PET_ROAD_MATS.calcada, [edge, lip] = PET_ROAD_EDGE[road.mat] || PET_ROAD_EDGE.calcada;
-  const D = new Float32Array(W * H).fill(99), S = new Float32Array(W * H), L = new Float32Array(W * H), R2 = PET_HW + 2;
+  const HW = road.hw || PET_HW;  // a meia largura desenhada (a Praça tem a dela; por onde se anda continua o meio)
+  const D = new Float32Array(W * H).fill(99), S = new Float32Array(W * H), L = new Float32Array(W * H), R2 = HW + 2;
   for (const [sx, sy, d, tx, ty] of road.samples) for (let y = Math.floor(sy - R2); y <= sy + R2; y++) for (let x = Math.floor(sx - R2); x <= sx + R2; x++) {
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
     const dx = x + .5 - sx, dy = y + .5 - sy, dist = Math.hypot(dx, dy), i = y * W + x;
-    if (dist < D[i]) { D[i] = dist; S[i] = d; L[i] = Math.max(-1, Math.min(1, (dx * -ty + dy * tx) / PET_HW)); }
+    if (dist < D[i]) { D[i] = dist; S[i] = d; L[i] = Math.max(-1, Math.min(1, (dx * -ty + dy * tx) / HW)); }
   }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, d = D[i];
-    if (d >= PET_HW + 1.6) continue;
-    if (d >= PET_HW) { c.globalAlpha = .3; petPx(c, '#000000', x, y); c.globalAlpha = 1; continue; }  // a sombra rasa em volta: o caminho fica um pouco abaixo
-    if (d >= PET_HW - 1) { petPx(c, D[i - W] >= PET_HW && y > 0 ? lip : edge, x, y); continue; }  // a beirada: a de cima clara, as outras escuras
+    if (d >= HW + 1.6) continue;
+    if (d >= HW) { c.globalAlpha = .3; petPx(c, '#000000', x, y); c.globalAlpha = 1; continue; }  // a sombra rasa em volta: o caminho fica um pouco abaixo
+    if (d >= HW - 1) { petPx(c, D[i - W] >= HW && y > 0 ? lip : edge, x, y); continue; }  // a beirada: a de cima clara, as outras escuras
     petPx(c, mat(S[i], L[i], x, y), x, y);
   }
   if (road.mat === 'terra') for (let k = 0; k < road.samples.length; k += 9) {  // a grama que invade a beira da trilha

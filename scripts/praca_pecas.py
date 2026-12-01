@@ -26,7 +26,7 @@ PECAS = {
     'pedra': ('vegetation/rock.png', 2.8), 'pedra-musgo': ('vegetation/rock_moss.png', 2.8),
     'borboleta': ('vegetation/butterfly.png', 3),
     'fonte': ('center/fountain.png', 2.6), 'lago': ('center/pond.png', 2.4), 'rosa-dos-ventos': ('center/emblem.png', 2.8),
-    'barraca': ('buildings/shop.png', 2.7), 'mural': ('buildings/board.png', 3), 'arco': ('buildings/arch.png', 2.6),
+    'barraca': ('buildings/shop.png', 3.7), 'mural': ('buildings/board.png', 4.4), 'arco': ('buildings/arch.png', 2.6),
     'santuario': ('buildings/shrine.png', 3), 'ponte': ('buildings/bridge.png', 2.6),
     'banco': ('furniture/bench.png', 3.3), 'banco-flor': ('furniture/bench_flower.png', 3.3),
     'barril': ('furniture/barrel.png', 3), 'caixote': ('furniture/crate.png', 3),
