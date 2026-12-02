@@ -688,7 +688,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   no quadro, a altura do pé e o ponto de aproximação. A rua, o piso do largo, a rosa e o canal ficam sob os atores.
   Banco, chafariz, árvores e os dois lados dos portões são ordenados pelos pés junto dos bichinhos e monstros.
   Em `petsquare.js`, a copa inclina a partir de uma junção fixa e os frutos acompanham o ramo. A pedra da fonte
-  fica firme enquanto jatos e reflexos se movem. A prova de oclusão usa o mesmo bichinho dos dois lados da bacia.
+  fica firme enquanto os jatos formam anéis na bacia e a espuma desce pelo canal. A sombra projetada acompanha a copa.
+  Folhas e pétalas caem das árvores, e as borboletas de dia e mariposas à noite voam entre os canteiros. A prova de oclusão usa o mesmo bichinho dos dois lados da bacia.
 - **A Praça v5: as peças do dono (01/12/2026).** O dono mandou um zip com uma base de 928×1648 e 34 peças geradas por IA
   (`cardline_praca.zip`) e pediu: "trabalhe em cima dos itens enviado no zip, mas mantenha animação iluminação, quero as
   árvore mexendo, cada uma com seu padrão de movimento, quero matinhos mexendo quando personagem passa por ele. Quero menos

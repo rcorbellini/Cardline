@@ -1782,7 +1782,7 @@ com **Tirar de lá** como `.linkbtn`.
   (`docs/bichinho-arte.md`, seções 4 e 7).
 - **O largo da Praça** (02/12/2026). As duas entradas interrompem a borda de pedra no eixo da rosa dos ventos.
   Os quatro cantos chanfrados e o caminho da defesa devem caber no mesmo enquadramento em 320 px e no computador.
-  O canvas usa a densidade do aparelho para preservar as juntas das lajes e os detalhes das copas.
+  O canvas usa a densidade do aparelho para preservar as juntas das lajes e os detalhes das copas. As levas atravessam o eixo central entre os postos. O chefão de evento ou do Covil pisa na rosa dos ventos, com os defensores nas laterais.
 - **A Arena como a expedição** (23/11/2026, a sugestão #11 da caixa; refeita no mesmo dia, o dono: "A seleção de personagem
   tá ruim, deveria ser semelhante ao da expedição + um item na lista do personagem ativo, junto com um painel de status
   resumido" e "A visualização da arena [...] deveria ser semelhante à da expedição: clica no local + ver arena e aí aparece

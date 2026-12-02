@@ -30,3 +30,31 @@ def test_square_has_individual_pieces_and_clear_gates():
                 column = passage - part["x"]
                 if 0 <= column < w:
                     assert not atlas.getchannel("A").crop((x + column, y, x + column + 1, y + h)).getbbox()
+
+
+def test_square_fighters_keep_the_road_clear_and_the_boss_stands_on_the_compass():
+    import shutil
+    import subprocess
+
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Precisa do Node para conferir os postos do canvas.")
+    module = (ART.parents[1] / "petsquare.js").read_text()
+    compass = next(p for p in json.loads(next(ART.glob("cena-*.json")).read_text())["records"] if p["id"] == "rosa")
+    for width in (188, 280):
+        script = f"""
+const PET_S = 24, PET_FLOOR = {{bottom: 254}};
+{module}
+const places = siege => Array.from({{length: siege ? 16 : 4}}, (_, slot) =>
+  petSquare.post({width}, {{slot, row: Math.floor(slot / 8)}}, siege));
+console.log(JSON.stringify([places(false), places(true), petSquare.bossFoot]));
+"""
+        waves, event, foot = json.loads(subprocess.check_output([node, "-e", script], text=True))
+        assert compass["y"] < foot * 1536 / 300 < compass["y"] + compass["rect"][3]
+        for x, y, aim in waves + event:
+            assert 0 <= x <= width - 24 and 0 < y <= 254
+            assert abs(x + 12 - width / 2) > 24 and aim == width / 2
+        assert all(y >= foot - 5 for _, y, _ in event)
+        assert len({tuple(pt[:2]) for pt in event}) == len(event)
