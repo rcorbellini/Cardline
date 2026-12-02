@@ -76,7 +76,7 @@ PAINT = r"""
   if (part === 'comidas') for (const key of Object.keys(PET_FOODS)) add(key, () => petFoodCanvas(key));
   if (part === 'equipamento') for (const [kind, shapes] of Object.entries(PET_GEAR_ART)) shapes.forEach((draw, i) => add(`${kind} ${i}`, () => {
     const c = mk(12, 12); draw(c.getContext('2d'), ['#7a4e1a', '#c8902e', '#f2d27a', '#3ac0f0']); return c; }));
-  if (part === 'unicos') for (const u of uniq) add(`${u.novo ? 'novo ' : ''}${u.key}`, () => {  // os únicos como no baú: os novos em 24×24, os de antes em 12×12 ampliados
+  if (part === 'unicos') for (const u of uniq) add(u.key, () => {  // os únicos como no baú: os vinte em 24×24 (um único novo sem desenho cai no 12×12 ampliado)
     const c = mk(24, 24), x = c.getContext('2d');
     if (PET_UNIQ_ART[u.key]) { x.drawImage(petUniqCanvas(u.key), 0, 0); return c; }
     const s = mk(12, 12), sx = s.getContext('2d'), mark = PET_UNIQ_MARK[u.element];

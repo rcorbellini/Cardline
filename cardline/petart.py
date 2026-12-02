@@ -125,10 +125,11 @@ TWO = frozenset({"idle", "happy", "eat", "sleep", "watch", "walk"})  # as poses 
 OLDER = {"filhote": 0, "jovem": 1, "adulto": 2, "veterano": 3}
 # o equipamento: o tipo, onde fica e os três desenhos de cada um (gear.py dá os nomes e as cores)
 GEAR_KINDS = ("elmo", "oculos", "lenco", "amuleto", "luvas", "botas")
-# os lendários de 02/12/2026 (`petunique.NEW`) têm o desenho deles no corpo (`_gear_unico`): o número do desenho passa de
-# UNIQUE_SHAPE, um para cada, e o item comum continua nos três desenhos do tipo
+# os vinte únicos (`petunique.UNIQUES`) têm o desenho deles no corpo (`_gear_unico`): o número do desenho passa de
+# UNIQUE_SHAPE, um para cada, e o item comum continua nos três desenhos do tipo. Os oito de 02/12/2026 (`petunique.NEW`)
+# vêm primeiro e os doze de 17/11/2026 depois, para o número de cada um não mudar quando a lista cresce
 UNIQUE_SHAPE = 8
-UNIQUE_LOOKS = petunique.NEW
+UNIQUE_LOOKS = petunique.NEW + tuple(k for k in petunique.UNIQUES if k not in petunique.NEW)
 
 
 def unique_shape(key: str | None) -> int | None:
@@ -1364,9 +1365,11 @@ def _gear_lendario(sh: _Sheet, kind: str, shape: int, at: dict, body: str, s: fl
 
 
 def _gear_unico(sh: _Sheet, kind: str, key: str, at: dict, body: str, s: float, frame: int) -> None:
-    """Os lendários de 02/12/2026 (`petunique.NEW`), cada um com o traço dele no corpo, pela lore (a bíblia de arte,
-    seção 2): a pena do Grifo, a faixa de vidro do Abismo, as placas da casca, a água que sobe, a pedra rachada, o gorro do
-    Mamute, o musgo que brota e as lascas no cordão. Como o lendário genérico: uma zona por peça, um brilho no máximo, e o
+    """Os vinte únicos (`petunique.UNIQUES`), cada um com o traço dele no corpo, pela lore (a bíblia de arte, seção 2):
+    a pena do Grifo, a faixa de vidro do Abismo, as placas da casca, a água que sobe, a pedra rachada, o gorro do Mamute, o
+    musgo que brota e as lascas no cordão (os de 02/12/2026); o magma que pinga, as pontas em brasa, a lente da onda, as
+    pontas de tentáculo, a semente que bate, a asa de folha, o estalo, a nuvem sobre os olhos, o véu da lua, o eclipse, o
+    pico nevado e o espinho de pedra (os de 17/11/2026). Como o lendário genérico: uma zona por peça, um brilho no máximo, e o
     corpo continua à vista. As cores são as do item (`palette(gear=...)`): GEAR_D a escura, GEAR a cor, GEAR_L a clara e
     GEM a do elemento."""
     top, half, hx = at["head"]
@@ -1466,6 +1469,126 @@ def _gear_unico(sh: _Sheet, kind: str, key: str, at: dict, body: str, s: float, 
         light(r + 2, cx - 1, GEM, over=True)
         light(r + 2, cx, GEAR, over=True)
         light(r + 3, cx - 1, GEAR, over=True)
+    elif key == "punhos_magma":  # a crosta escura em cima, o magma aceso embaixo e a gota que pinga a cada passo
+        for r, c in at.get("hands") or [at["side"]]:
+            for dr, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                for cc in (c + dc, SIZE - 1 - c - dc):
+                    light(r + dr, cc, GEAR_D if dr == 0 else GEM, over=True)
+            light(r + 1, c, GEAR_L, over=True)
+            if frame % 2:
+                light(r + 2, c + 1, GEM)
+                light(r + 2, SIZE - 2 - c, GEM)
+    elif key == "coroa_cinzas":  # o aro de ouro queimado, manchado de carvão, e as três pontas em brasa, que tremem como o fogo
+        band = [c for c in range(cx - w, cx + w) if sh.filled(top + 1, c)]
+        for c in band:
+            sh.mark(top + 1, c, GEAR_D if c % 3 == 2 else GEAR_L, over=True)
+        if band:
+            mid = (band[0] + band[-1]) // 2
+            for c in (band[0], mid, band[-1]):
+                light(top, c, GEAR_L, over=True)
+                light(top - 1, c, SPARK if (c == mid) == bool(frame % 2) else GEM, over=True)
+            light(top + 1, mid, GEM, over=True)
+    elif key == "monoculo_fundo":  # a lente da onda num olho só, o aro de madrepérola e a corrente de pérolas caindo
+        col = lenses[-1]
+        for r in range(eye - eh + 1, eye + 2):
+            for c in range(col, col + ew):
+                if sh.ink[r][c] == WHITE:
+                    sh.mark(r, c, GEM, over=True)
+        for c in range(col - 1, col + ew + 1):
+            light(eye - eh, c, GEAR_L, over=True)
+        light(eye - eh + 1, col + ew, GEAR_L, over=True)
+        sh.mark(eye - eh + 1, col, SPARK, over=True)
+        for k, dr in enumerate((2, 3, 4)):  # as pérolas, com um vão entre elas, e a concha na ponta
+            light(eye - eh + 1 + dr, col + ew + (k > 1), GEAR_L if k < 2 else GEM, over=True)
+    elif key == "capa_kraken":  # o fecho de pérola no pescoço, a capa caindo dos dois lados e as pontas de tentáculo
+        r = min(FLOOR - 3, max(at["neck"], (at.get("mouth") or 0) + 1))
+        light(r, cx - 1, GEM, over=True)
+        cols = [c for c in range(SIZE) if sh.part[r][c] is not None]
+        if cols:
+            for edge, side in ((min(cols) - 1, -1), (max(cols) + 1, 1)):
+                for k in range(4):
+                    light(r + k, edge, GEAR_D if k < 2 else GEAR)
+                light(r + 4, edge + side * (frame % 2), GEAR_L)  # a ponta do tentáculo, que se mexe
+    elif key == "raiz_antiga":  # a semente em coração no peito, o miolo que bate e o cordão de raiz
+        r = min(FLOOR - 4, max(at["neck"] + 2, at["chest"]))
+        cx = _chest_col(sh, r + 1, cx)
+        for dr, dc in ((0, -2), (0, 0), (1, -2), (1, 0), (2, -1)):  # o coração: dois lobos e a ponta
+            light(r + dr, cx + dc, GEAR_D, over=True)
+        light(r + 1, cx - 1, SPARK if frame % 2 else GEM, over=True)  # o miolo, batendo
+        light(r - 1, cx - 3, GEAR, over=True)  # o cordão de raiz
+        light(r - 1, cx + 1, GEAR, over=True)
+    elif key == "sandalias_vento":  # o pé verde, a asa de folha no tornozelo e o vento passando por baixo
+        for c in range(SIZE):
+            if sh.part[FLOOR][c] is not None:
+                sh.mark(FLOOR, c, GEAR, over=True)
+        for r, c in at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]:
+            for col, side in ((c, -1), (SIZE - 1 - c, 1)):
+                light(FLOOR - 1, col + side, GEM)  # a asa, saindo do tornozelo para fora e para cima
+                light(FLOOR - 2, col + 2 * side, GEAR_L)
+                light(FLOOR, col + side * (1 + frame % 2), GEAR_L)  # o vento
+    elif key == "grevas_trovao":  # o pé de bronze, a caneleira escura em cima e o estalo, que pisca no passo
+        for c in range(SIZE):
+            if sh.part[FLOOR][c] is not None:
+                sh.mark(FLOOR, c, GEAR_L, over=True)
+        for r, c in at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]:
+            for col, side in ((c, -1), (SIZE - 1 - c, 1)):
+                if sh.filled(FLOOR - 1, col):
+                    sh.mark(FLOOR - 1, col, GEAR, over=True)
+                if frame % 2:
+                    light(FLOOR - 1, col + side, GEM)
+                    light(FLOOR - 2, col + 2 * side, SPARK)
+    elif key == "olho_tempestade":  # a nuvem de tormenta por cima dos olhos e os olhos acesos de ouro, calmos
+        c1 = (lenses[-1] + ew) if len(lenses) > 1 else lenses[0] + ew
+        for c in range(lenses[0] - 1, c1 + 1):
+            light(eye - eh, c, GEAR if (c + frame) % 3 else GEAR_D, over=True)
+            light(eye - eh - 1, c, GEAR_D) if lenses[0] <= c < c1 else None
+        for col in lenses:
+            for r in range(eye - eh + 1, eye + 2):
+                for c in range(col, col + ew):
+                    if sh.ink[r][c] == WHITE:
+                        sh.mark(r, c, GEM, over=True)
+        sh.mark(eye - eh + 1, lenses[0], SPARK, over=True)
+    elif key == "veu_lua":  # o véu fino no pescoço, com as estrelinhas, e a ponta longa caindo para trás
+        r = min(FLOOR - 3, max(at["neck"], (at.get("mouth") or 0) + 1))
+        for c in range(SIZE):
+            if sh.part[r][c] in ("B", "C") and not sh.ink[r][c]:
+                sh.mark(r, c, GEAR_L if c % 3 == 1 else GEAR, over=True)
+        light(r, cx - 1, GEM, over=True)  # a lua sem nome, presa no véu
+        cols = [c for c in range(SIZE) if sh.part[r][c] is not None]
+        if cols:
+            d = at.get("tail_dir", 1)
+            start = max(cols) + 1 if d > 0 else min(cols) - 1
+            for k, (dr, dc) in enumerate(((0, 0), (1, 1), (1, 2), (2, 3 - frame % 2), (3, 4 - frame % 2))):
+                light(r + dr, start + d * dc, GEAR if k < 3 else GEAR_L)
+    elif key == "medalha_eclipse":  # a medalha redonda: o disco escuro da lua e a coroa de luz em volta, na fita em V
+        r = min(FLOOR - 4, max(at["neck"] + 2, at["chest"])) - frame % 2
+        cx = _chest_col(sh, r + 1, cx)
+        for dr, dc in ((0, -1), (1, -2), (1, 0), (2, -1)):
+            light(r + dr, cx + dc, GEAR_L, over=True)
+        light(r + 1, cx - 1, GEAR_D, over=True)
+        light(r, cx - 2, GEM, over=True)
+        light(r - 1, cx - 2, GEAR, over=True)  # a fita
+        light(r - 1, cx, GEAR, over=True)
+    elif key == "elmo_montanha":  # o elmo de pedra clara, o pico no meio com a neve no cume e o veio de cristal aceso
+        band = [c for c in range(cx - w, cx + w) if sh.filled(top + 1, c)]
+        for c in band:
+            sh.mark(top + 1, c, GEAR, over=True)
+            sh.mark(top, c, GEAR_L, over=True) if sh.filled(top, c) else light(top, c, GEAR_L)
+        if band:
+            mid = (band[0] + band[-1]) // 2
+            for c in (mid - 1, mid, mid + 1):
+                light(top - 1, c, GEAR if c != mid - 1 else GEAR_L, over=True)
+            light(top - 2, mid, SPARK, over=True)  # a neve do cume
+            light(top + 1, band[-1], GEM, over=True)  # o veio aceso
+    elif key == "bracadeiras_golem":  # o bloco de pedra no antebraço, a runa acesa e o espinho que devolve a pancada
+        for r, c in at.get("hands") or [at["side"]]:
+            for dr, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                for cc in (c + dc, SIZE - 1 - c - dc):
+                    light(r + dr, cc, GEAR_D if dc == 1 else GEAR, over=True)
+            for cc in (c, SIZE - 1 - c):
+                light(r, cc, GEM, over=True)
+            light(r, c - 1, GEAR_L)  # o espinho, para fora
+            light(r, SIZE - c, GEAR_L)
     else:
         _gear_lendario(sh, kind, 0, at, body, s, frame)
 

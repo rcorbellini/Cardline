@@ -144,7 +144,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
-| Ícone dos lendários de 02/12/2026 | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
+| Ícone dos únicos (os vinte, desde 02/12/2026) | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
 | Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
@@ -252,11 +252,28 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   |---|---|
   | O ícone (`PET_UNIQ_ART`) | 24×24 em 2 vezes, no mesmo quadradinho de 48 px dos outros: o contorno quase preto puxando o tom do item, as rampas de cinco tons com a luz de cima e da esquerda, um brilho só, a marca do elemento (5×5, com contorno) dentro do desenho e um pixel de aura do elemento, transparente, abraçando o contorno. Os de antes ficam em 12×12 ampliados, e a diferença é de propósito: o lendário que muda o jogo se vê de longe no baú |
   | O desenho de cada um | sai da lore (`docs/bichinho-lore/itens/unicos.md`): as lentes de vidro de tempestade com a pena do Grifo; a faixa de vidro escuro com o reflexo roxo; a bota de placas da casca com as frestas em brasa e a espora de ferrão; a sandália de madrepérola com a corda azul em V, a concha e a água que sobe; o punho de pedra com a rachadura turquesa; o gorro de copa azul com o pelo do Mamute, a presa de marfim e os pingentes de gelo; o cachecol de musgo dobrado, listrado, com as franjas e as folhinhas; o cordão com as três lascas, a do meio acesa |
-  | No corpo de 24×24 (`petart._gear_unico`) | o traço dele no lugar do lendário genérico do tipo: a pena subindo da haste, a viseira escura com o olho roxo por trás, as placas e o ferrão no pé, a poça colada no pé, o punho de pedra com a racha, o gorro branco com a faixa azul e os pingentes, o cachecol listrado com a ponta e o broto, a lasca em pé no cordão em V. O desenho passa como o número `petart.unique_shape(chave)` (de `UNIQUE_SHAPE` em diante) pelo `pet._look`; os únicos de antes continuam no desenho do tipo |
+  | No corpo de 24×24 (`petart._gear_unico`) | o traço dele no lugar do lendário genérico do tipo: a pena subindo da haste, a viseira escura com o olho roxo por trás, as placas e o ferrão no pé, a poça colada no pé, o punho de pedra com a racha, o gorro branco com a faixa azul e os pingentes, o cachecol listrado com a ponta e o broto, a lasca em pé no cordão em V. O desenho passa como o número `petart.unique_shape(chave)` (de `UNIQUE_SHAPE` em diante) pelo `pet._look`; os doze de 17/11/2026 entraram no mesmo caminho (abaixo) |
   | Nos de 384 px (o Taku, o Dante, o Leiteiro, a Bibi) | o corpo fica livre, como todo equipamento (desde 01/12/2026, "Deixa o corpo do Taku à vista com qualquer equipamento"): o lendário aparece pelo ícone e pelo momento dele na cena |
   | O momento na cena | as Sandálias da Maré Cheia deixam o rastro `mare_cheia` (`PET_TRAIL_FX`, por `pet.ITEM_TRAILS`): a poça onde ele pisou e a gota que sobe dela e some. Vale para toda espécie, inclusive as de 384 px, e o rastro comprado no ateliê vem antes. Os outros momentos (a viseira devolvendo o poder, o cachecol brotando na cura, o colar acendendo depois de apanhar) pedem a reprise marcar o golpe de cada regra e estão em "Os problemas conhecidos" |
-  Para conferir: `bichinho_vitrine.py --parte unicos` (os 20 lado a lado, os novos marcados) e, no corpo,
-  `tests/test_petunique_arte.py`.
+  **Os doze de 17/11/2026 entraram no mesmo padrão em 02/12/2026** (o dono: "Ajusta o visual dos lendários antigos pra
+  ficarem no novo padrão"). Cada um saiu da lore (`unicos.md`, "O desenho dos de 17/11/2026"), com a mesma régua: o
+  ícone em `PET_UNIQ_ART`, o traço em `_gear_unico` e o número em `UNIQUE_LOOKS` (os oito novos primeiro, os doze
+  depois, para o número de nenhum mudar quando a lista cresce). As regras que saíram desse trabalho:
+  - **Dois do mesmo tipo nunca se parecem**, no ícone (a silhueta) e no corpo (o teste confere os quatro de cada tipo em
+    cada corpo). As luvas: o soco de lado com o magma, o punho de frente com a racha, o bracelete de blocos e a luva
+    de pedra rachada; as botas: a bota de placas de lado, a sandália de frente com a água, a sandália de lado com a asa
+    e a greva de lado com a crista.
+  - **O que lê como outra coisa muda de forma, não de cor.** Testado e descartado: o monóculo com a corrente reta para
+    baixo (vira lupa: a corrente frouxa em U por baixo resolve), a capa em sino (vira água-viva; a calça, com o forro em
+    V: o capuz com a abertura escura resolve), a braçadeira com espinhos do lado (vira caneca) e na diagonal (vira cano):
+    em pé, com a boca rasa, as juntas desencontradas e a beira quebrada, ela lê como peça de armadura.
+  - **No corpo, a peça da cabeça pinta por cima do enfeite do elemento** só na linha das pontas (a coroa, o pico):
+    senão as orelhas e as folhas escondem o desenho.
+  - **O rastro de bota é o momento barato na cena** (não depende da reprise): as Sandálias do Vento Verde (`vento_verde`)
+    e as Grevas do Trovão (`trovao`, o estalo e o eco seis quadros depois) entraram com a Maré Cheia em `pet.ITEM_TRAILS`,
+    só no lendário, e o rastro comprado vem antes. As outras peças não têm momento próprio: o lugar delas é o golpe, e
+    isso fica com as pendências da reprise.
+  Para conferir: `bichinho_vitrine.py --parte unicos` (os 20 lado a lado) e, no corpo, `tests/test_petunique_arte.py`.
 - **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
 - **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a

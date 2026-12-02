@@ -2708,15 +2708,17 @@ def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES
                          RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **_look_args(state, item))
 
 
-# o rastro que um lendário deixa quando ele anda (02/12/2026): as Sandálias da Maré Cheia, a água que sobe onde ele pisa
-# (`PET_TRAIL_FX.mare_cheia` na página). O rastro comprado no ateliê vem antes: é a escolha de quem joga
-ITEM_TRAILS = {"sandalias_mare": "mare_cheia"}
+# o rastro que um lendário deixa quando ele anda (02/12/2026), pela lore de cada um (`PET_TRAIL_FX` na página): as
+# Sandálias da Maré Cheia, a água que sobe onde ele pisa; as do Vento Verde, o vento que passa por baixo e a folha que
+# sobe; as Grevas do Trovão, o estalo no passo e o eco que chega depois. O rastro comprado no ateliê vem antes: é a
+# escolha de quem joga. Só o lendário (o épico com o efeito de um único, de antes de 17/11/2026, fica sem)
+ITEM_TRAILS = {"sandalias_mare": "mare_cheia", "sandalias_vento": "vento_verde", "grevas_trovao": "trovao"}
 
 
 def _look_args(state: dict, item) -> dict:
     args = petlook.sprite_args(state)
     if not args.get("trail"):
-        worn = [petgear.unique_of(i) for i in petgear._many(item)] if item else []
+        worn = [petgear.unique_of(i) for i in petgear._many(item) if i["rarity"] == "lendario"] if item else []
         args["trail"] = next((ITEM_TRAILS[k] for k in worn if k in ITEM_TRAILS), args.get("trail"))
     return args
 

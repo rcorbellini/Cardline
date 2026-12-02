@@ -39,6 +39,27 @@ veste o Cachecol de Musgo luta de longe.
 | Elmo da Montanha | a Pedreira | Talhado de um pico inteiro; pesa como ele. |
 | Braçadeiras do Golem | o Golem Colossal | Arrancadas do Golem Colossal; devolvem cada pancada. |
 
+### O desenho dos de 17/11/2026 (02/12/2026)
+
+O dono pediu, no mesmo dia dos oito novos: "Ajusta o visual dos lendários antigos pra ficarem no novo padrão". Até ali
+eles eram o desenho genérico do tipo (12×12, nas cores do item). Agora cada um tem o ícone de 24×24 e o traço no corpo,
+e o desenho sai do nome, do lugar de onde veio e da frase:
+
+| Único | A ideia visual (o ícone) | O traço no corpo | Na cena |
+|---|---|---|---|
+| Punhos de Magma | a luva de crosta de basalto fechada no soco, com o magma aceso nas frestas e uma gota pingando (ainda queima) | a crosta escura em cima, o magma aceso embaixo e a gota que pinga a cada passo | |
+| Coroa das Cinzas | a coroa queimada, de ouro escurecido, as pontas em brasa e a fumaça do rei subindo | o aro de ouro manchado de carvão e as três pontas em brasa, que tremem como fogo | |
+| Monóculo do Fundo do Mar | a lente de madrepérola com a próxima onda enrolando dentro, a corrente de pérolas e a concha da Praia | a lente da onda num olho só, o aro claro e as pérolas caindo | |
+| Capa do Kraken | a capa de capuz, com o fecho de pérola e a barra em pontas de tentáculo enroladas, com as ventosas | o fecho no pescoço, a capa dos dois lados e as pontas de tentáculo, que se mexem | |
+| Coração da Raiz Antiga | a semente em coração com a casca do Ent, o miolo verde aceso numa fresta e o cordão de raiz | a semente no peito, com o miolo que bate (acende e apaga) | |
+| Sandálias do Vento Verde | a sandália com as asas de folha no tornozelo, flutuando acima da grama, com o vento passando por baixo | o pé verde, a asinha de folha e o vento rente ao chão | o rastro `vento_verde`: o fio de vento e a folha que sobe |
+| Grevas do Trovão | a greva de bronze de lado, com a crista de raio nas costas da perna e o estalo no pé | o pé de bronze, a caneleira e a faísca que pisca no passo | o rastro `trovao`: o estalo no passo e, depois, o eco |
+| Olho da Tempestade | o olho calmo de ouro no meio das nuvens da tormenta, com os raios caindo | a nuvem por cima dos olhos e os olhos de ouro | |
+| Véu da Lua sem Nome | o véu fino preso na lua escura (só a borda acesa: a lua que ninguém viu), com as estrelinhas tecidas | o véu no pescoço, com as estrelas, e a ponta longa caindo para trás | |
+| Medalha do Eclipse | o disco escuro da lua cobrindo o sol, a coroa de luz em volta, numa fita em V | a medalha redonda: o miolo escuro e a luz em volta | |
+| Elmo da Montanha | o elmo talhado de um pico: dois cumes com neve, as camadas da pedra, a fenda em T e o veio de cristal | o elmo de pedra clara com o pico e a neve no alto | |
+| Braçadeiras do Golem | o bracelete de blocos do Golem Colossal, com a runa acesa em verde-água, as tachas, o musgo e a beira de baixo quebrada (arrancadas) | o bloco de pedra no antebraço, a runa e o espinho para fora (devolvem a pancada) | |
+
 Os dois óculos de arcano (o Monóculo e o Olho) ficaram mais fortes em 02/12/2026, a pedido do dono: o poder deles sai
 mais forte. É a única exceção a "um único nunca muda": só para fortalecer.
 
@@ -72,5 +93,5 @@ pisa. O padrão e as medidas estão na bíblia (seção 2, "Os lendários de 02/
 - O nome diz de onde o único veio: um lugar ou um chefão que já existe no jogo.
 - A regra é contada pela lore, e não o contrário: o Gorro bate com a defesa porque é do Mamute, que aguenta o frio.
 - Um único lançado nunca fica mais fraco: o efeito fica gravado no item de quem já tem.
-- Os oito de 02/12/2026 têm o desenho próprio (o ícone de 24×24 e o traço no corpo); o desenho muda com a lore, nunca
-  vira o desenho genérico do tipo.
+- Os vinte têm o desenho próprio (o ícone de 24×24 e o traço no corpo; os doze de 17/11/2026 desde 02/12/2026); o
+  desenho muda com a lore, nunca vira o desenho genérico do tipo. Único novo entra já com o dele.
