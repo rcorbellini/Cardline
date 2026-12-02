@@ -56,13 +56,13 @@ EFFECTS = {
                "mod": {"dmg": 1.25, "splash": 1.25}},
     "tormenta": {"label": "Olho da tormenta", "rarity": "lendario", "text": "Bate 20% mais rápido e o poder sai um golpe antes.",
                  "mod": {"rate": 1.2, "every": -1}},
-    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra.",
+    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra (no movimento; na arena, também no ataque).",
                 "mod": {"lives": 4, "slow": 2.0}},
     "gemeo": {"label": "Golpe gêmeo", "rarity": "lendario", "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico.",
               "mod": {"double": .25, "crit": .1}},
     # os de 16/11/2026, um de cada arquétipo (o tanque, o golpe, o arcano): só os itens achados daí em diante (o efeito fica gravado)
     "espinho": {"label": "Espinhos", "rarity": "epico", "build": "tanque", "text": "Devolve 10% do dano que leva a quem bateu.", "mod": {"thorns": .1}},
-    "geada": {"label": "Geada", "rarity": "epico", "build": "tanque", "text": "Quem bate nele fica 15% mais lento por um tempo.", "mod": {"chill": .15}},
+    "geada": {"label": "Geada", "rarity": "epico", "build": "tanque", "text": "Quem bate nele anda 15% mais devagar e bate mais devagar, por um tempo.", "mod": {"chill": .15}},
     "couro": {"label": "Couro grosso", "rarity": "epico", "build": "tanque", "text": "Segura 6% do dano e dá 5% mais vida.", "mod": {"guard": .06, "hp": 1.05}},
     "corte": {"label": "Corte fundo", "rarity": "epico", "build": "golpe", "text": "O golpe comum sangra 15% dele em três segundos.", "mod": {"bleed": .15}},
     "afiado": {"label": "Fio afiado", "rarity": "epico", "build": "golpe", "text": "O crítico bate 30% a mais.", "mod": {"critdmg": .3}},
@@ -92,7 +92,7 @@ STAR_FRAG = 300
 RELICS = {
     "reigosma": {"label": "Geleia da Gosmatriz", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
     "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},
-    "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate fica 20% mais lento, e a lentidão em volta cresce 30%.", "mod": {"chill": .2, "slow": 1.3}},
+    "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate anda 20% mais devagar e bate mais devagar, e a lentidão em volta cresce 30% (no movimento; na arena, também no ataque).", "mod": {"chill": .2, "slow": 1.3}},
     "ent": {"label": "Raiz do Ent Ancião", "build": "tanque", "text": "As feridas fecham depressa, e ele segura 5% do dano.", "mod": {"regen": .006, "guard": .05}},
     "avetrovao": {"label": "Pena da Ave-trovão", "build": "golpe", "text": "Bate 12% mais rápido e o poder sai um golpe antes.", "mod": {"rate": 1.12, "every": -1}},
     "sombra": {"label": "Véu da Sombra Faminta", "build": "golpe", "text": "Seis pontos a mais de crítico, e o crítico bate 25% mais.", "mod": {"crit": .06, "critdmg": .25}},
@@ -172,7 +172,7 @@ def sets_worn(item) -> dict[str, int]:
 
 
 MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes mais rápidos", "hp": "vida", "crit": "chance de crítico",
-            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
+            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate (no movimento e no ataque)", "slow": "de lentidão em volta (no movimento; na arena, também no ataque)", "guard": "do golpe segurado",
             "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
             "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida", "reach": "alcance",
             "disrupt": "de chance de quebrar a concentração de quem leva o golpe",

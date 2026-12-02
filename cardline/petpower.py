@@ -25,7 +25,7 @@ from collections import Counter
 
 POWERS = {
     "brasa": {"label": "Labareda", "text": "Explode em fogo: quem está em volta queima por uns segundos.", "fx": {"burn": (3.0, .3)}},
-    "mare": {"label": "Onda", "text": "Empurra os monstrinhos para trás e deixa os molhados mais lentos.",
+    "mare": {"label": "Onda", "text": "Empurra os monstrinhos para trás, e os molhados andam e batem mais devagar.",
              "fx": {"push": 8.0, "slow": (2.5, .35)}},
     "folha": {"label": "Cipó", "text": "Prende no chão por um instante (quem voa escapa).", "fx": {"root": 1.2}},
     "raio": {"label": "Corrente", "text": "O raio salta para até três monstrinhos perto.", "fx": {"chain": 3}},
@@ -47,18 +47,18 @@ POWER_RADIUS, POWER_K, POWER_LONG = 9.0, 1.4, 1.3  # o poder: o alcance no camin
 BASIC_CHAIN = .4  # a faísca do golpe do Raio: a fração do golpe que pula para o vizinho
 
 _PAIRS = {  # o par de elementos: o nome, o que faz e o efeito
-    ("brasa", "mare"): ("Vapor", "A nuvem quente: todos em volta ficam lentos e queimam.", {"slow": (3.0, .5), "burn": (3.0, .3)}),
+    ("brasa", "mare"): ("Vapor", "A nuvem quente: todos em volta andam e batem mais devagar, e queimam.", {"slow": (3.0, .5), "burn": (3.0, .3)}),
     ("brasa", "folha"): ("Incêndio", "O fogo pega no mato e queima por mais tempo.", {"burn": (5.0, .45)}),
     ("brasa", "raio"): ("Plasma", "Uma explosão que dobra o estouro.", {"bonus": 1.0}),
     ("brasa", "sombra"): ("Fogo-fátuo", "Queima e amaldiçoa.", {"burn": (3.0, .3), "vuln": (4.0, .3)}),
     ("brasa", "rocha"): ("Magma", "A lava prende e queima.", {"root": 1.5, "burn": (3.0, .3)}),
-    ("folha", "mare"): ("Pântano", "Atola: quem anda fica bem lento.", {"slow": (4.0, .65)}),
+    ("folha", "mare"): ("Pântano", "Atola: anda e bate bem mais devagar.", {"slow": (4.0, .65)}),
     ("folha", "raio"): ("Espinho elétrico", "Os cipós dão choque: prende e salta.", {"root": 1.2, "chain": 3}),
     ("folha", "sombra"): ("Espinheiro", "Prende e amaldiçoa.", {"root": 1.5, "vuln": (4.0, .35)}),
     ("folha", "rocha"): ("Muralha", "Raízes e pedra: prende por mais tempo.", {"root": 2.5}),
     ("mare", "raio"): ("Choque d'água", "A água leva o raio para todos em volta.", {"chain": 8, "stun": .6}),
     ("mare", "sombra"): ("Abismo", "Puxa para trás e amaldiçoa.", {"push": 14.0, "vuln": (3.0, .3)}),
-    ("mare", "rocha"): ("Lamaçal", "Lama: lentos e com a casca rachada.", {"slow": (3.0, .5), "crack": (4.0, .5)}),
+    ("mare", "rocha"): ("Lamaçal", "Lama: andam e batem mais devagar, com a casca rachada.", {"slow": (3.0, .5), "crack": (4.0, .5)}),
     ("raio", "sombra"): ("Eclipse", "Escurece tudo: todos em volta atordoados.", {"stun": 1.4}),
     ("raio", "rocha"): ("Ímã", "Junta os monstrinhos num ponto e atordoa.", {"pull": True, "stun": .8}),
     ("rocha", "sombra"): ("Cripta", "Racha a casca e amaldiçoa.", {"crack": (4.0, .6), "vuln": (4.0, .4)}),
@@ -151,7 +151,7 @@ TALENTS = {
     "impeto": {"tier": "comum", "label": "Ímpeto", "text": "Bate 15% mais rápido, e o poder sai um golpe depois.", "trait": "arisco",
                "mod": {"rate": 1.15, "every": 1}, "mark": "riscos"},
     "foco": {"tier": "raro", "label": "Foco", "text": "O poder sai um golpe antes.", "trait": "sereno", "mod": {"every": -1}, "mark": "testa"},
-    "pedra": {"tier": "comum", "label": "Pele de pedra", "text": "A lentidão em volta dele dobra.", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
+    "pedra": {"tier": "comum", "label": "Pele de pedra", "text": "A lentidão em volta dele dobra (no movimento; na arena, também no ataque).", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
     "brilho": {"tier": "raro", "label": "Brilho", "text": "O poder bate 30% mais forte.", "trait": "mimado", "mod": {"splash": 1.3}, "mark": "estrela"},
     "fogo_vivo": {"tier": "epico", "label": "Fogo vivo", "element": "brasa", "text": "O fogo do golpe e do poder dura quase o dobro.", "mod": {"fx": 1.8}, "mark": "emblema"},
     "mare_cheia": {"tier": "epico", "label": "Maré cheia", "element": "mare", "text": "A água molha e empurra 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
@@ -167,7 +167,7 @@ TALENTS = {
               "mod": {"guard": .1}, "mark": "ombreiras"},
     "vigor": {"tier": "comum", "build": "tanque", "label": "Vigor", "text": "10% mais vida, e as feridas fecham devagar.", "trait": "guloso",
               "mod": {"hp": 1.1, "regen": .002}, "mark": "ombreiras"},
-    "gelo": {"tier": "raro", "build": "tanque", "label": "Pele gelada", "text": "Quem bate nele fica 20% mais lento por um tempo.", "trait": "sereno",
+    "gelo": {"tier": "raro", "build": "tanque", "label": "Pele gelada", "text": "Quem bate nele anda 20% mais devagar e bate mais devagar, por um tempo.", "trait": "sereno",
              "mod": {"chill": .2}, "mark": "ombreiras"},
     "provocar": {"tier": "raro", "build": "tanque", "label": "Provocação", "text": "Os monstrinhos e os rivais vão nele primeiro, e ele segura 5% do dano.",
                  "trait": "valente", "mod": {"taunt": 1, "guard": .05}, "mark": "ombreiras"},
@@ -222,7 +222,7 @@ ROMAN = ("", "I", "II", "III", "IV", "V")
 PATHS = {
     10: {"label": "O jeito de lutar", "options": {
         "furia": {"label": "Fúria", "text": "O golpe sai 25% mais forte, mas alcança 10% menos.", "mod": {"dmg": 1.25, "reach": .9}},
-        "guarda": {"label": "Guarda", "build": "tanque", "text": "Segura 5% do dano, deixa lento quem bate, a lentidão em volta cresce 60% e a casa ganha três vidas.",
+        "guarda": {"label": "Guarda", "build": "tanque", "text": "Segura 5% do dano, quem bate anda e bate mais devagar, a lentidão em volta cresce 60% (no movimento; na arena, também no ataque) e a casa ganha três vidas.",
                    "mod": {"slow": 1.6, "lives": 3, "guard": .05, "chill": .1}},
         "arcano": {"label": "Arcano", "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos.", "mod": {"every": -2, "dmg": .85}}}},
     20: {"label": "O despertar do poder", "options": {
@@ -237,7 +237,7 @@ PATHS = {
     40: {"label": "A lenda", "options": {
         "fenix": {"label": "Fênix", "text": "O golpe e o poder saem 20% mais fortes.", "mod": {"dmg": 1.2, "splash": 1.2}},
         "ampulheta": {"label": "Ampulheta", "text": "Bate 20% mais rápido, e o poder sai um golpe antes.", "mod": {"rate": 1.2, "every": -1}},
-        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50%.",
+        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50% (no movimento; na arena, também no ataque).",
                  "mod": {"lives": 5, "slow": 1.5, "guard": .07, "hp": 1.08}}}},
     50: {"label": "A ascensão", "options": {
         "sol": {"label": "Sol", "text": "O golpe sai 30% mais forte.", "mod": {"dmg": 1.3}},
@@ -246,7 +246,7 @@ PATHS = {
     60: {"label": "O mito", "options": {
         "dragao": {"label": "Dragão", "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais.", "mod": {"dmg": 1.25, "fx": 1.3}},
         "oraculo": {"label": "Oráculo", "text": "O poder sai dois golpes antes.", "mod": {"every": -2}},
-        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra.",
+        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra (no movimento; na arena, também no ataque).",
                      "mod": {"lives": 8, "slow": 2.0, "guard": .08, "thorns": .08, "hp": 1.1}}}},
 }
 # as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
@@ -368,12 +368,12 @@ def _phrases(vals: dict[str, float]) -> list[str]:
         more = up > 0
         out.append({
             "reach": f"o alcance fica {pc}% {'maior' if more else 'menor'}", "rate": f"bate {pc}% {'mais rápido' if more else 'mais devagar'}",
-            "slow": f"a lentidão em volta fica {pc}% {'maior' if more else 'menor'}", "splash": f"o poder sai {pc}% {'mais forte' if more else 'mais fraco'}",
+            "slow": f"a lentidão em volta fica {pc}% {'maior' if more else 'menor'} (no movimento; na arena, também no ataque)", "splash": f"o poder sai {pc}% {'mais forte' if more else 'mais fraco'}",
             "fx": f"o efeito do elemento dura {pc}% {'mais' if more else 'menos'}", "dmg": f"o golpe comum sai {pc}% {'mais forte' if more else 'mais fraco'}",
             "hp": f"{pc}% {'mais' if more else 'menos'} de vida", "radius": f"o poder estoura {pc}% {'mais longe' if more else 'mais perto'}",
             "crit": f"{'+' if more else '-'}{pc} pontos de crítico", "critdmg": f"o crítico bate {pc}% {'a mais' if more else 'a menos'}",
             "double": f"{pc}% dos golpes saem dobrados", "echo": f"{pc}% dos poderes se repetem", "guard": f"segura {pc}% do dano",
-            "thorns": f"devolve {pc}% do dano", "chill": f"quem bate fica {pc}% mais lento", "regen": f"cura {pc}% da vida por segundo",
+            "thorns": f"devolve {pc}% do dano", "chill": f"quem bate anda {pc}% mais devagar e bate mais devagar", "regen": f"cura {pc}% da vida por segundo",
             "bleed": f"a ferida sangra {pc}% do golpe", "disrupt": f"{pc}% de chance de quebrar a concentração", "basic_chance": f"{pc}% de chance de enroscar",
             "taunt": "chama os inimigos para ele",
             "pierce": f"o crítico atravessa {pc}% da defesa, da guarda e dos espinhos",

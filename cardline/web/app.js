@@ -13053,7 +13053,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p></details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
-      a destreza o alcance, a inteligência a força do poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
+      a destreza o alcance, a inteligência a força do poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele (os monstrinhos perto andam mais devagar) e a vida, ${d.survival
         ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O poder sai a cada 8 golpes (6 para quem segue o arcano), e os talentos adiantam ou atrasam. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
 }
 // -- a liga do dia da arena (petleague.py, diária e sem divisões desde 23/11/2026), em cima da Turma: os pontos de hoje, o
