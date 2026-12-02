@@ -134,7 +134,8 @@ def test_species_selection_is_independent_of_name_rarity_and_equipment():
                 assert bare["modular"]["card"] and bare["modular"]["hat"] == "laco"
                 assert bare["modular"]["element2"] == "folha"
         same_element = petart.sprite(1, element, "adulto", body="ave", poses=("idle",))
-        other_element = petart.sprite(1, "sombra", "adulto", body=body, poses=("idle",))
+        other = "rocha" if element == "sombra" else "sombra"
+        other_element = petart.sprite(1, other, "adulto", body=body, poses=("idle",))
         assert "modular" not in same_element and "modular" not in other_element
 
 
@@ -173,7 +174,7 @@ def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
 def test_appearance_variant_coverage_and_bibi_scale():
     from cardline import pet, petlook, petpower
 
-    for species, primary in (("taku", "raio"), ("bibi", "mare"), ("leiteiro", "brasa")):
+    for species, primary in (("taku", "raio"), ("bibi", "mare"), ("leiteiro", "brasa"), ("silvao", "sombra")):
         for age, subdir in (("adult", ""), ("young", "young"), ("child", "child")):
             folder = ART.parent / species / subdir
             manifest = json.loads((folder / "manifest.json").read_text())
@@ -252,3 +253,32 @@ def test_leiteiro_and_bibi_keep_the_length_of_their_articulations():
                 assert any(frames[0][tip] != p[tip] for p in frames[1:] for _, tip in links)
             release = manifest["animations"]["attack"]["releaseFrame"]
             assert manifest["frames"][release]["anchors"]["projectile"] != manifest["frames"][0]["anchors"]["projectile"]
+
+
+def test_serpente_slithers_and_releases_from_the_focinho_with_linked_mutations():
+    for subdir in ("child", "young", ""):
+        folder = ART.parent / "silvao" / subdir
+        manifest = json.loads((folder / "manifest.json").read_text())
+        layers = manifest["layers"]
+        for layer in layers:
+            if "element2" in layer.get("when", {}):
+                anchor, depth = {"dorso": ("spine", 10), "crista": ("crest", 20), "escama": ("spine", 45)}[layer["id"].split("-")[-1]]
+                assert (layer["anchor"], layer["z"]) == (anchor, depth)
+                with Image.open(folder / layer["src"]) as png:
+                    assert png.getbbox() == (0, 0, png.width, png.height)
+        for pose in ("attack", "critical", "power"):
+            sequence = manifest["animations"][pose]
+            frames = sequence.get("frameData", manifest["frames"])
+            points = [f["anchors"] for f in frames]
+            release = sequence["releaseFrame"]
+            assert [p["projectile"][0] for p in points].index(max(p["projectile"][0] for p in points)) == release
+            assert points[release]["projectile"] == points[release]["mouth"]
+            assert points[release]["crest"]["rotation"] != points[0]["crest"]["rotation"]
+            assert {p["coil"][1] for p in points} == {365}
+        for pose, sequence in manifest["animations"].items():
+            texture = sequence.get("overrides", {}).get("base", {}).get("src", "body.png")
+            with Image.open(folder / texture) as sheet:
+                for i in sequence["frames"]:
+                    x, y = (i % 4) * 384, (i // 4) * 384
+                    left, top, right, floor = sheet.crop((x, y, x + 384, y + 384)).getbbox()
+                    assert 0 < left < right < 384 and 0 < top < floor == 365, (subdir, pose, i)

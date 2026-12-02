@@ -2436,6 +2436,7 @@ MODULAR_SPECIES = {
     ("bipede", "brasa"): "dante",
     ("golem", "brasa"): "leiteiro",
     ("bolota", "mare"): "bibi",
+    ("serpente", "sombra"): "silvao",
 }
 
 
