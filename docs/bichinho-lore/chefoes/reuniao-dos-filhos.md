@@ -47,17 +47,22 @@ mais novo, e um cristal de memória.
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 
-O desenho de 02/12/2026 é o funcional: os três chefões lado a lado (o Escudo à esquerda, o Curandeiro no meio, o Golpe à
+O desenho de 02/12/2026 foi o funcional: os três chefões lado a lado (o Escudo à esquerda, o Curandeiro no meio, o Golpe à
 direita), cada um com a barra de nove camadas em cima da cabeça, o círculo vermelho da fúria, as três barras pequenas no
-topo e o selo "×3" no pino do mapa. Falta, para o acabamento:
+topo e o selo "×3" no pino do mapa. O acabamento do mesmo dia (as regras em `docs/bichinho-arte.md`, seção 8):
 
-| Da identidade | No desenho (a fazer) |
+| Da identidade | No desenho |
 |---|---|
-| o vale já sabe, dois dias antes | o presságio no céu do lugar nas cores dos três, e as silhuetas deles no pino do mapa |
-| a mãe que sonha | a coroa apagada da Rainha no selo da Reunião |
-| cada irmão protege do jeito dele | o efeito da aura: a casca do Escudo nos irmãos, o brilho do Curandeiro fechando a ferida |
-| a fúria quando um cai | a pose furiosa de cada chefão (hoje é o círculo vermelho e a fase) |
-| cada grupo bate no seu | o golpe de longe, o momento e a pose de ataque de cada irmão (hoje só o do foco de quem olha tem o momento) |
+| o vale já sabe | nas 24 h antes, três faixas de luz no alto do lugar, na cor de cada irmão, do lado em que ele vai ficar (`petReunionOmen`); no pino, as três silhuetas pretas com o contorno na cor de cada um (`petReunionPinFigs`), que viram o desenho quando eles chegam |
+| a mãe que sonha | a coroa apagada no selo do pino, antes da hora |
+| cada irmão protege do jeito dele | a casca de placas cinza do Escudo em volta dos irmãos e a cruz verde do Curandeiro subindo deles, nas cores das marcas do papel em cima da cabeça |
+| a fúria quando um cai | o contorno vermelho do corpo, a veia da raiva e o fôlego curto |
+| quem cai | o clarão, ele afundando em cinza no chão e a poeira; depois, afundado e apagado, com o X e a barra vazia |
+| cada grupo bate no seu | cada grupo na frente do irmão dele, de frente para ele, embaixo da faixa dos três, e o golpe, o poder e o combo indo no irmão de quem soltou |
+| cada bichinho escolhe com quem brigar | tocar num dos três na cena escolhe o foco (de novo, o Automático); a seta em cima dele marca em quem os seus batem |
+
+Falta: o golpe de longe e a pose de ataque dos dois irmãos que não são o do foco de quem olha (a reprise só traz o
+momento de um; pede o `petreunion.replay`).
 
 ## As âncoras (o que não pode mudar sem o dono)
 

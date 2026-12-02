@@ -1418,6 +1418,37 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
   mexer no caminho; a saída barata é uma posição à mão para esses dois lugares, a cara é um caminho mais curto.
 
+- **A Reunião dos Filhos** (02/12/2026, o acabamento do evento dos três chefões; a lore em
+  `docs/bichinho-lore/chefoes/reuniao-dos-filhos.md`). O pedido, com a Reunião no ar: as três barras do topo ficavam por
+  cima das pílulas da cena, o Curandeiro do meio sumia atrás dos efeitos e as barras da cabeça quase não se viam. O que se
+  achou: todos os golpes, poderes e combos iam no meio da cena (o tiro usava o ponto do chefão de evento, e o poder e o
+  combo não passavam quem soltou), e todos os bichinhos ficavam nos postos do caminho, em cima do Curandeiro. As regras:
+  | O quê | Como |
+  |---|---|
+  | Os três | o Escudo, o Curandeiro e o Golpe a 20%, 50% e 80% da largura, com o pé em `PET_REU_FOOT` (62). Cada grupo fica em fileiras de três na frente do irmão dele, de frente para ele (`petReuPost`), e o golpe, o poder e o combo vão no irmão de quem soltou (`petReuHit`) |
+  | A faixa dos chefões | com um chefão na cena (o de evento ou os três da Reunião), a faixa de cima, até o pé dele, é só dele (o dono, 02/12/2026: um bichinho ficava desenhado em cima do chefão). `PET.band` sobe o chão (`PET_FLOOR.top`): o plano à toa, a caçada e os postos não deixam o alto do bichinho passar do pé do chefão. No chefão de evento, quem passa da primeira fileira fica na frente dela (para baixo e meio passo de lado), não mais atrás |
+  | Escolher em quem bater | tocar num dos três escolhe ele como foco (`petReunionTapsHtml`: um botão transparente do meio do corpo ao pé, 46 px do desenho, 72 px ou mais no celular, longe das pílulas do topo), e tocar de novo volta ao Automático. A seta em cima da barra da cabeça marca em quem os seus estão batendo: dourada quando você escolheu, branca no Automático. A pílula embaixo à direita diz o foco ("Automático" ou "Escudo ×", que volta ao Automático). Usa a rota de sempre (`POST /api/pet/reuniao/foco`) |
+  | A vida na cabeça | por cima de tudo (`petReunionHeads`, na altura 996, como a dos bichinhos na sobrevivência): a marca do papel de 5×5 com contorno (o escudo cinza `#d0dae2`, a cruz verde `#7cf09a`, o estouro vermelho `#ff6a5a`) e a barra de nove camadas de 30 px (24 no celular) e 3 de altura, com a moldura preta de 1 px, o brilho de cima e o pedaço do último golpe branco por meio segundo. A barra fica 7 px acima do alto do corpo (`petCvBox`, a caixa do que é opaco) e desce até passar das pílulas e das barras do topo (`petReuCovers`) |
+  | As barras do topo | na segunda fileira, da beira esquerda até antes do chip dos objetivos, com a mesma marca de cor antes do papel; no celular, só a marca e a barra (`docs/design.md`) |
+  | A aura | a do Escudo é a casca de placas cinza (cinco pixels com uma fresta, a borda escura embaixo para ler na neve) em volta dos irmãos, com um brilho que corre; a do Curandeiro, a cruz verde que sobe do corpo dos irmãos e some em pontilhado (`petFade`). As cores são as das marcas, para ligar o efeito a quem o dá |
+  | A fúria | o contorno vermelho de 1 px do corpo inteiro (`petCvTint`), piscando, a veia da raiva no alto da cabeça e o fôlego curto (sobe e desce de 1 px, mais depressa). O círculo vermelho no chão de antes saiu |
+  | A queda | o clarão branco do corpo, ele afundando 45% no chão em cinza frio (`petCvTint` 'cinza') e a poeira para os lados, em 1,5 s; quem já estava caído fica afundado e apagado, com o X cinza e a barra vazia. O "caiu" de antes não aparecia: as letras de pixel (`petText`) só têm os números e umas maiúsculas |
+  | O poder e o combo | estouram no chão do irmão (o pé), menores: o do seu grupo a 0,8 (o poder) e 0,75 (o combo), o dos outros dois grupos a 0,55 e 0,5 (no resto, 1 e 1,3). O tremor e o clarão da cena só no do seu grupo: são três lutas numa cena, e o corpo deles fica à vista |
+  | O presságio | nas 24 h antes, no lugar dela: três faixas de luz ondulando no alto, logo abaixo das pílulas, uma na cor de cada irmão (a do elemento do lugar; a Gosmatriz, perolada) e mais forte no lado em que ele vai ficar. A borda escura lê no chão claro e a luz somada (`lighter`) brilha no escuro; a força cresce até a hora (`petReunionOmen`). Com "reduzir movimento", paradas |
+  | O pino | as três silhuetas em 20 px (`petReunionPinFigs`): no anúncio, pretas com o contorno na cor de cada um (o vale sabe que vêm, não quem); quando chegam, o desenho com o anel vermelho do evento, e quem caiu, cinza. O selo tem a coroa apagada da mãe que sonha e a hora curta ("1d", "9h", "agora"), vermelho escuro no anúncio e o do evento depois; perto da beira direita, a pílula cresce para dentro |
+
+### Pendências de arte da Reunião dos Filhos (02/12/2026)
+
+- **O golpe de longe e a pose de ataque de cada irmão:** a reprise só traz o momento e o golpe do irmão do foco de quem
+  olha (`petreunion.replay`). Os outros dois ficam parados no ataque. Pede o `boss_log` de cada grupo na reprise
+  (mexe no `petreunion.py`, com o `bichinho-design`).
+- **A Praça em pé no celular** (`PET_TALL`): o pé dos três e os postos usam as alturas da cena comum. Não foi conferida,
+  porque a Reunião não caiu na Praça nas cópias.
+- **O presságio na gruta** fica fraco: as cores do Escudo (rocha) e do Golpe (sombra) são as do próprio lugar.
+- **O combo do grupo de quem olha** ainda cobre o irmão dele por 1,6 s quando sai; menor e no chão, mas cobre. E os
+  efeitos saem na camada de cima (`petLive`), então nada da cena (a barra, a seta) passa por cima deles.
+- **A Rainha das Doze como chefão de evento** não foi conferida com a faixa de cima (`PET.band` usa o pé 62, e ela é maior).
+
 ### Pendências de arte dos lendários de 02/12/2026
 
 - **Os momentos das regras na luta.** A reprise grava o reflexo da Viseira do Abismo com o mesmo tipo dos espinhos (o 9),

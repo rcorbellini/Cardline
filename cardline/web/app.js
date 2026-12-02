@@ -1120,6 +1120,7 @@ const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   note: ['..##', '..#.', '..#.', '###.', '##..'], q: ['.##.', '#..#', '..#.', '.#..', '....', '.#..'],
   sweat: ['.#.', '##.', '###', '.#.'], vein: ['#.#', '...', '#.#'], dots: ['#.#.#'],
   eye: ['.###.', '#.#.#', '.###.'],
+  shield: ['#####', '#####', '#####', '.###.', '..#..'], burst: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'],  // o Escudo e o Golpe da Reunião dos Filhos (o Curandeiro é o plus)
   d0: ['###', '#.#', '#.#', '#.#', '###'], d1: ['.#.', '##.', '.#.', '.#.', '###'], d2: ['###', '..#', '###', '#..', '###'],
   d3: ['###', '..#', '.##', '..#', '###'], d4: ['#.#', '#.#', '###', '..#', '..#'], d5: ['###', '#..', '###', '..#', '###'],
   d6: ['###', '#..', '###', '#.#', '###'], d7: ['###', '..#', '.#.', '.#.', '.#.'], d8: ['###', '#.#', '###', '#.#', '###'],
@@ -5328,7 +5329,7 @@ function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número 
   return { W, zoom };
 }
 const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
-const PET_FLOOR = { get top() { return PET_H > 108 ? 22 : 44; }, get bottom() { return PET_H > 108 ? PET_PRACA_WALL.low - 30 : PET_H - 26; } };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
+const PET_FLOOR = { get top() { return Math.max(PET_H > 108 ? 22 : 44, PET.band || 0); }, get bottom() { return PET_H > 108 ? PET_PRACA_WALL.low - 30 : PET_H - 26; } };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
   const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
@@ -10404,7 +10405,7 @@ function petBossAttackDir(D, road, W, id, eventTime, x, fallback) {
 }
 function petDefSpot(D, road, W, id, time) {
   const m = petDefAims(D.data.replay).tracks.get(id);
-  if (m?.event && D.data.reunion && m.bro != null) return [petReuX(W, m.bro), 52];  // a Reunião: o golpe vai no irmão dele
+  if (m?.event && D.data.reunion && m.bro != null) return petReuHit(W, m.bro);  // a Reunião: o golpe vai no irmão dele
   return m?.event ? petDefEventPoint(D, W) : m ? petAlong(road.lanes?.[m.lane || 0] || road, Math.min(petTrack(m, time), 100)) : null;
 }
 function petDefEventPoint(D, W) {
@@ -10415,7 +10416,7 @@ function petDefEventPoint(D, W) {
 }
 function petDefPowerSpot(D, road, W, [time, slot, px, , hops]) {
   const bro = D.data.reunion && D.data.team[slot]?.bro;
-  if (px < 0 && bro != null) return [petReuX(W, bro), 52];  // a Reunião: o poder e o combo vão no irmão do foco de quem soltou
+  if (px < 0 && bro != null) return petReuHit(W, bro);  // a Reunião: o poder e o combo vão no irmão do foco de quem soltou
   if (px < 0) return petDefEventPoint(D, W);
   if (road.lanes) return petDefSpot(D, road, W, hops?.[0], time) || road.center;
   return petAlong(road, Math.min(px, 100));
@@ -10641,7 +10642,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7 || (flag !== 10 && time - st > .4)) continue;  // só o golpe que bate na bolha dura mais
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
-    const [mx, my] = m.event ? evAt : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
+    const [mx, my] = m.event ? (D.data.reunion && m.bro != null ? petReuHit(W, m.bro) : evAt) : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
     const launch = petDefSpot(D, road, W, id, st);
     const [fx, fy] = petDefFootAt(D, road, W, slot, st, a);
     const flip = petFaceDir(fx, launch?.[0], a.flip ? -1 : 1) < 0;
@@ -10667,7 +10668,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   }
   // os poderes: o desenho do elemento no ponto onde ele saiu (a Corrente sai do bichinho e salta de um em um)
   const spot = (id, at) => { const m = byId.get(id); return m ? petAlong(way(m), Math.min(petTrack(m, at), 100)) : null; };
-  const aim = (px, hops, at) => petDefPowerSpot(D, road, W, [at, null, px, null, hops]);  // onde o poder estoura
+  const aim = (px, hops, at, slot = null) => petDefPowerSpot(D, road, W, [at, slot, px, null, hops]);  // onde o poder estoura (na Reunião, no irmão de quem soltou)
   D.shook = D.shook || new Set();
   for (const [pt, slot, px, el, hops, el2, k2] of rp.powers_log || []) {
     const a = actorOf(slot), sp = petSpiceK('defesa', el2, k2);  // el2: o segundo elemento que entrou no poder (o tempero do arcano), ou null
@@ -10676,16 +10677,17 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       continue;
     }
     if (time < pt || time >= pt + 1.3) continue;
-    const [gx, gy] = aim(px, hops, pt), pp = (time - pt) / 1.3;
-    if (!D.shook.has(`${pt}:${slot}`) && pp < .15) { D.shook.add(`${pt}:${slot}`); petScreen(el); }
+    const rb = d.reunion && px < 0 ? d.team[slot]?.bro : null, [gx, gy] = rb != null ? [petReuX(W, rb), PET_REU_FOOT + 2] : aim(px, hops, pt, slot), pp = (time - pt) / 1.3;
+    const ps = rb == null ? 1 : rb === d.team.find(f => f.mine)?.bro ? .8 : .55;  // na Reunião, no chão do irmão: o do seu grupo maior, o dos outros dois menor (são três lutas numa cena)
+    if (!D.shook.has(`${pt}:${slot}`) && pp < .15) { D.shook.add(`${pt}:${slot}`); if (ps > .6) petScreen(el); }  // o tremor só no poder do seu grupo
     const chain = (hops || []).slice(1).map(id => spot(id, pt)).filter(Boolean);
     const [fx, fy] = a ? petDefFootAt(D, road, W, slot, pt, a) : [];
     const flip = a && petFaceDir(fx, gx, a.flip ? -1 : 1) < 0;
     const from = el === 'raio' || !a ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip)
       || [Math.round(fx) + (flip ? -5 : 5), Math.round(fy) - PET_S + 8];
     const ax = Math.round(gx), ay = Math.round(gy);
-    if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petPowerFx(el, el2, sp)(c2, ax, ay, p2, tk2, 1, from, chain)))
-      things.push({ y: ay + 3, draw: () => petPowerFx(el, el2, sp)(c, ax, ay, pp, tick, 1, from, chain) });
+    if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petPowerFx(el, el2, sp)(c2, ax, ay, p2, tk2, ps, from, chain)))
+      things.push({ y: ay + 3, draw: () => petPowerFx(el, el2, sp)(c, ax, ay, pp, tick, ps, from, chain) });
   }
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
   for (const [ct, group, cx, key, hops, tie, boom] of rp.combos_log || []) {
@@ -10693,9 +10695,10 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const [e1, e2] = key.split('+');
     if (D.banner !== ct) {  // o nome do combo embaixo da cena; o dos parceiros leva o nome dos dois
       const label = S.pet?.powers?.combos?.[key]?.label || 'combo', who = group.map(g => d.team[g]?.name).filter(Boolean).slice(0, 2);
-      D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`); petComboScreen(e1, e2);
+      D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`);
+      if (!d.reunion || d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro) petComboScreen(e1, e2);  // na Reunião, o tremor e o clarão só no combo do seu grupo
     }
-    const [gx, gy] = aim(cx, hops, ct), pp = (time - ct) / 1.6;
+    const reu = !!D.data.reunion, [gx, gy] = reu ? [aim(cx, hops, ct, group[0])[0], PET_REU_FOOT + 2] : aim(cx, hops, ct), pp = (time - ct) / 1.6, zk = !reu ? 1.3 : d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro ? .75 : .5;  // na Reunião, o combo estoura no chão do irmão e menor: são três lutas numa cena, e o corpo dele continua à vista
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
     things.push({ y: 997, draw: () => {
       if (pp < .35) for (const slot of group) {
@@ -10703,14 +10706,14 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (a) petRay(c, Math.round(a.x) + 12, Math.round(a.y) + 10, Math.round(gx), Math.round(gy) - 6, col);
       }
       const ax = Math.round(gx), ay = Math.round(gy);
-      if (!petLive(`c${ct}`, ct, time, 1.6, (c2, p2, tk2) => petComboFx(c2, ax, ay, p2, tk2, e1, e2, 1.3))) petComboFx(c, ax, ay, pp, tick, e1, e2, 1.3);
+      if (!petLive(`c${ct}`, ct, time, 1.6, (c2, p2, tk2) => petComboFx(c2, ax, ay, p2, tk2, e1, e2, zk))) petComboFx(c, ax, ay, pp, tick, e1, e2, zk);
       const boss = S.pet?.pet?.scene?.boss;
       if (boss && !boss.down && pp < .6) {  // o combo acerta o chefão de evento: o raio até ele e o dano
         const tx = Math.round(W / 2), ty = 44;
         for (const d2 of [-1, 0, 1]) petRay(c, Math.round(gx) + d2, Math.round(gy) - 6, tx + d2, ty, d2 ? (PET_EL[e1] || ['', '', '#fff6c0'])[2] : '#ffffff');
         c.globalAlpha = 1 - pp; petDisc(c, '#ffffff', tx, ty, 6, 4); c.globalAlpha = 1;
         if (boom) petText(c, `-${petDamage(boom)}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
-      }
+      } else if (boom && D.data.reunion && pp < .6) petText(c, `-${petDamage(boom)}`, ax, ay - 26 - Math.round(pp * 10), '#ff8a8a');  // na Reunião, o dano em cima do irmão que levou
       if (chain.length) petPowerFx('raio')(c, Math.round(gx), Math.round(gy), pp, tick, 1, [Math.round(gx), Math.round(gy) - 30], chain);
     } });
   }
@@ -10897,6 +10900,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   if (!cv.parentElement.clientWidth) return;  // a Arena desenha a luta em outro canvas
   const trip = d.pet && petTripOn(d), tallH = !trip && d.pet && !PET.pick ? PET_TALL[d.pet.scene.place] : 0;  // a Praça é em pé
   const { W } = petFit(cv, tallH || 108), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
+  PET.band = 0;  // a faixa de cima reservada aos chefões (o de evento e os três da Reunião): os pés dos bichinhos não sobem dela (PET_FLOOR)
   PET.walk = PET.walkNext || []; PET.walkNext = [];  // os pés de quem andou no quadro anterior: o capim da Praça dobra para o lado
   if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
   const key = p ? p.scene.place : 'rancho', s = PET_SCENES[key] || PET_SCENES.rancho, grave = !p && !!d.hall[0]?.dead;
@@ -10914,6 +10918,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       petPx(c, '#eaf7fd', x, y, 1, 1); if ((x + (t >> 2)) % 9 < 3) petPx(c, '#ffffff', x, y - 1, 1, 1); if ((x * 7 + (t >> 3)) % 23 === 0) petPx(c, '#bfe6f6', x, y + 1, 2, 1);
     }
   }
+  if (p?.reunion && !p.reunion.now && p.reunion.place === key) petReunionOmen(c, W, t, p.reunion);  // o presságio da Reunião dos Filhos, no céu do lugar
   // as coisas do lugar pintam na tela que receberem (`k`): a que passa na frente do seu é pintada à parte, translúcida
   const things = PET.layout.props.map(o => ({ y: o.y, prop: o, draw: o.decor ? k => PET_DECOR_ART[o.kind](k, o.x, o.y, calmMotion() ? null : t)
     : PET_LIVE.has(o.kind) ? k => PET_PROPS[o.kind](k, o.x, o.y, s, o.r, t) : k => k.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60) }));
@@ -10932,9 +10937,11 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W, key) : null, posts = new Map();
+    if ((p.scene.boss && !p.scene.boss.down) || D?.data.reunion?.now) PET.band = PET_REU_FOOT + 1;  // o pé dos chefões: o alto do bichinho fica embaixo dele (02/12/2026, o dono)
     const now = D ? petDefTime() : 0, duty = D && now < D.data.replay.time + .5;  // na rodada, caça ou posto; depois, à toa
     const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
+      if (D.data.reunion?.now && f.bro != null) { posts.set(f.mine ? 'me' : f.pet, petReuPost(D, W, f)); continue; }  // a Reunião: na frente do irmão do grupo dele
       if (hunting) {
         if (!f.awake) continue;
         const id = f.mine ? 'me' : f.pet, a = PET.actors.get(id);
@@ -10954,8 +10961,9 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         posts.set(f.mine ? 'me' : f.pet, [cx - 12 + Math.round(sx * 2.6), cy - 22 + Math.round(sy * 1.3) + (f.mine ? 12 : 0)]);
         continue;
       }
-      const [px, py, dir] = petAlong(road, f.at), back = (f.row || 0) * 9;  // no chefão de evento, quem passa da primeira fileira fica atrás
-      posts.set(f.mine ? 'me' : f.pet, dir ? [px - 12, py - 30 - back] : [px + 7, py - 18 - back]);
+      const [px, py, dir] = petAlong(road, f.at), row = f.row || 0;  // no chefão de evento, quem passa da primeira fileira fica na frente dela (para baixo, meio passo de lado): a faixa de cima é do chefão
+      const [x0, y0] = dir ? [px - 12, py - 30] : [px + 7, py - 18];
+      posts.set(f.mine ? 'me' : f.pet, PET.band ? [Math.max(0, Math.min(W - PET_S, x0 + (row % 2) * 6)), Math.min(PET_FLOOR.bottom, Math.max(PET.band - 6, y0 + row * 9))] : [x0, y0 - row * 9]);
     }
     const boss = p.scene.boss && !p.scene.boss.down ? p.scene.boss : null;
     if (boss && D) {
@@ -10964,7 +10972,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       D.eventBossDir = active ? petBossAttackDir(D, road, W, 0, active.time, Math.round(W / 2), fallback) : fallback;
     }
     if (boss) things.push({ y: 40, draw: () => petEventBossDraw(c, W, t, boss, D) });
-    else if (D?.data.reunion?.now) things.push({ y: 40, draw: () => petReunionDraw(c, W, t, D.data.reunion) });  // a Reunião dos Filhos: os três juntos  // o chefão de evento, grande, no fundo do lugar (na frente da fileira de trás)
+    else if (D?.data.reunion?.now) things.push({ y: 40, draw: () => petReunionDraw(c, W, t, D.data.reunion) }, { y: 996, draw: () => petReunionHeads(c, W, t, D.data.reunion, D.data.team.find(f => f.mine)?.bro) });  // a Reunião dos Filhos: os três juntos  // o chefão de evento, grande, no fundo do lugar (na frente da fileira de trás)
     if (D) petDefenseDraw(c, W, t, things);
     else petHud2(petBannerText() || '');  // no rancho, só o nome do combo (sem a linha da defesa)
     things.push(...petLootThings(c, d, key, W, t));  // os baús do lugar: o caixote da defesa e a pilha das arcas dos chefões
@@ -10977,10 +10985,11 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (a.plan) petStep(a, W, false);
         a.moving = false;
         atPost = petMove(a, post[0], post[1], 3);
-        if (atPost) a.flip = true;
+        if (atPost) a.flip = post[2] != null ? petFaceDir(a.x + 12, post[2], -1) < 0 : true;  // virado para o irmão (Reunião) ou para quem vem
       }
       const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
       const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
+      if (PET.band && a.y < PET.band - 6) a.y = PET.band - 6;  // o plano de antes do chefão chegar, ou o caminho da caçada: ninguém pisa na faixa dele
       const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
       const rp = atPost && D.data.replay;
       const slot = rp ? D.data.team.findIndex(f => (f.mine ? 'me' : f.pet) === a.id) : -1;
@@ -11406,32 +11415,176 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
 }
 // -- a Reunião dos Filhos (02/12/2026, o pedido do dono): os três chefões juntos na cena, cada um com a barra de nove camadas
 //    em cima da cabeça (como a vida dos bichinhos na sobrevivência), as três barras pequenas no topo, o selo com a contagem
-//    no mapa e o foco da conta. O acabamento (as silhuetas no anúncio, o presságio no céu, os golpes saindo do corpo de cada
-//    um) fica com o bichinho-arte: aqui é o funcional
+//    no mapa e o foco da conta. O acabamento do mesmo dia (docs/bichinho-arte.md, seção 8): cada grupo na frente do irmão
+//    dele, o golpe, o poder e o combo indo no irmão de quem soltou, a marca do papel na barra, a aura nos irmãos, a fúria
+//    no contorno, a queda, o presságio no céu e as silhuetas com a coroa apagada no pino
 const PET_REU_X = [.2, .5, .8];  // onde fica cada irmão na cena: o Escudo, o Curandeiro e o Golpe
+const PET_REU_FOOT = 62;  // o pé dos três; o golpe acerta 10 px acima, e cada grupo fica na frente do seu (`petReuPost`)
 const petReuX = (W, k) => Math.round(W * PET_REU_X[k]);
+const petReuHit = (W, k) => [petReuX(W, k), PET_REU_FOOT - 10];
+// o papel de cada um em cor e desenho (02/12/2026, o acabamento): a marca ao lado da barra da cabeça e a aura nos irmãos
+// na mesma cor (a casca de pedra do Escudo, a cruz verde do Curandeiro), para ligar o efeito a quem o dá sem ler
+const PET_REU_ROLE = { escudo: { ink: '#d0dae2', glyph: 'shield' }, cura: { ink: '#7cf09a', glyph: 'plus' }, golpe: { ink: '#ff6a5a', glyph: 'burst' } };
 function petReuIn(iso) {  // "em 1d 3h", "em 2h 10min", "em 12min"
   const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
   return d ? `em ${d}d ${h}h` : h ? `em ${h}h ${m % 60}min` : `em ${m}min`;
 }
-function petReunionDraw(c, W, t, R) {
-  const z = W >= 240 ? 1.25 : 1.05;
-  R.bros.forEach((b, k) => {
-    const cx = petReuX(W, k);
-    if (b.down) { petText(c, 'caiu', cx - 8, 44, '#c8ccd8'); return; }
-    const left = b.hp / (b.hp_max || 1), phase = left > 2 / 3 && !b.furious ? 1 : left > 1 / 3 ? 2 : 3;
-    const cv = petBossCv(b.key, z, (t >> 2) % 2, phase, k < 1 ? 1 : -1, 0, false, t, null);
-    const x = Math.round(cx - cv.width / 2), y = 62 - cv.height + (calmMotion() ? 0 : Math.round(Math.sin((t + k * 9) / 6) * 2));
-    if (b.furious && !calmMotion()) { c.globalAlpha = .12 + .08 * ((t >> 2) % 2); petDisc(c, '#ff3a2a', cx, 50, 20 * z, 14 * z); c.globalAlpha = 1; }  // a fúria
-    c.drawImage(cv, x, y);
-    const L = petBossLayer(left), w = 28, top = Math.max(2, y + 6);
-    c.globalAlpha = .6; petPx(c, '#000000', cx - w / 2 - 1, top - 1, w + 2, 5); c.globalAlpha = 1;
-    petPx(c, L.back, cx - w / 2, top, w, 3);
-    petPx(c, L.color, cx - w / 2, top, Math.round(w * L.fill), 3);
+function petReuPost(D, W, f) {  // o posto na Reunião: o grupo de cada irmão em fileiras de três na frente dele, virado para ele
+  const mates = D.data.team.filter(g => g.bro === f.bro), i = Math.max(0, mates.indexOf(f)), col = [0, -1, 1][i % 3], row = Math.floor(i / 3) % 3;
+  const bx = petReuX(W, f.bro), x = Math.max(0, Math.min(W - PET_S, bx - 12 + col * 13 + (row % 2) * 6));
+  return [x, PET_REU_FOOT - 5 + row * 9, bx];  // a primeira fileira com o alto do corpo logo abaixo do pé dele (`PET.band`)
+}
+const PET_CV_BOX = new WeakMap(), PET_CV_TINT = new WeakMap();
+function petCvBox(cv) {  // a caixa do corpo pintado (só o que é opaco: a sombra no chão fica de fora), lida uma vez por tela
+  let b = PET_CV_BOX.get(cv);
+  if (!b) {
+    const { width: w, height: h } = cv, d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    b = { top: h, l: w, r: 0 };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 200) { b.top = Math.min(b.top, y); b.l = Math.min(b.l, x); b.r = Math.max(b.r, x); }
+    PET_CV_BOX.set(cv, b);
+  }
+  return b;
+}
+function petCvTint(cv, ink) {  // a silhueta do corpo numa cor só (o contorno da fúria) ou, com 'cinza', o corpo apagado de quem caiu
+  let m = PET_CV_TINT.get(cv);
+  if (!m) PET_CV_TINT.set(cv, m = {});
+  if (!m[ink]) {
+    const w = document.createElement('canvas'); w.width = cv.width; w.height = cv.height;
+    const c = w.getContext('2d'); c.drawImage(cv, 0, 0);
+    const img = c.getImageData(0, 0, w.width, w.height), d = img.data, rgb = ink === 'cinza' ? null : [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16));
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] <= 200) { d[i + 3] = 0; continue; }
+      if (rgb) { [d[i], d[i + 1], d[i + 2]] = rgb; continue; }
+      const g = Math.round((d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) * .55);  // o cinza frio e escuro: a cor some, a forma fica
+      d[i] = g + 22; d[i + 1] = g + 24; d[i + 2] = g + 34;
+    }
+    c.putImageData(img, 0, 0);
+    m[ink] = w;
+  }
+  return m[ink];
+}
+function petReuLayout(W, t, R) {  // onde cada irmão está neste quadro (o corpo, a caixa e o meio), para o corpo e a barra baterem
+  const z = W >= 240 ? 1.25 : 1.05, calm = calmMotion();
+  return R.bros.map((b, k) => {
+    const cx = petReuX(W, k), left = b.down ? 0 : b.hp / (b.hp_max || 1), phase = b.down ? 3 : left > 2 / 3 && !b.furious ? 1 : left > 1 / 3 ? 2 : 3;
+    const cv = petBossCv(b.key, z, b.down || calm ? 0 : (t >> 2) % 2, phase, k < 1 ? 1 : -1, 0, false, t, null), box = petCvBox(cv);
+    const bob = b.down || calm ? 0 : b.furious ? Math.round(Math.sin((t + k * 9) / 2.5)) : Math.round(Math.sin((t + k * 9) / 6) * 2);  // furioso: o fôlego curto
+    const x = Math.round(cx - cv.width / 2), y = PET_REU_FOOT - cv.height + bob;
+    return { b, k, cx, cv, box, x, y, left, top: y + box.top, mx: x + Math.round((box.l + box.r) / 2), my: Math.round(y + (box.top + cv.height - 2) / 2) };
   });
 }
+function petReunionDraw(c, W, t, R) {  // os três no fundo: o corpo, a fúria, a casca do Escudo e a cura do Curandeiro nos irmãos, e quem caiu
+  const calm = calmMotion(), up = role => R.bros.some(b => b.role === role && !b.down);
+  const seen = PET.reuSeen ||= {}, falls = PET.reuFall ||= {};
+  for (const L of petReuLayout(W, t, R)) {
+    const { b, k, cv, box, x, y } = L, id = `${R.starts_at}:${k}`;
+    if (b.down) {  // a queda: o clarão do corpo, ele afundando no chão em cinza e a poeira; quem já estava caído fica afundado e apagado
+      if (seen[id] && falls[id] == null) falls[id] = t;
+      seen[id] = false;
+      const u = falls[id] == null || calm ? 1 : Math.min(1, (t - falls[id]) / 12), sink = Math.round((cv.height - box.top) * .45 * u);
+      c.save(); c.beginPath(); c.rect(x - 2, 0, cv.width + 4, PET_REU_FOOT + 1); c.clip();
+      c.globalAlpha = .75; c.drawImage(u < .17 ? petCvTint(cv, '#ffffff') : petCvTint(cv, 'cinza'), x, y + sink); c.globalAlpha = 1;
+      c.restore();
+      if (u > .08 && u < .9) for (const s of [-1, 1]) { const q = (u - .08) / .82; c.globalAlpha = .55 * (1 - q); petDisc(c, '#c8ccd8', L.mx + s * Math.round((box.r - box.l) * (.3 + q * .4)), PET_REU_FOOT - 1, 3 + Math.round(q * 3), 1 + Math.round(q * 2)); c.globalAlpha = 1; }
+      continue;
+    }
+    seen[id] = true;
+    if (b.furious) {  // a fúria: o contorno vermelho que pulsa em volta do corpo inteiro
+      const red = petCvTint(cv, '#ff3a2a');
+      c.globalAlpha = calm ? .8 : .5 + .4 * ((t >> 1) % 2);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.drawImage(red, x + dx, y + dy);
+      c.globalAlpha = 1;
+    }
+    c.drawImage(cv, x, y);
+    const rx = Math.round((box.r - box.l) / 2) + 3, ry = Math.round((cv.height - 2 - box.top) / 2) + 3;
+    if (up('escudo') && b.role !== 'escudo') {  // o Blindado: a casca de pedra em volta, em placas, com um brilho que corre por ela
+      const spin = calm ? 0 : t * .12;
+      const n = Math.round(Math.PI * (rx + ry) * 1.2);  // um ponto por pixel da volta: a casca é contínua, em placas de cinco com uma fresta
+      for (let i = 0; i < n; i++) {
+        if (i % 6 === 5) continue;  // as frestas entre as placas
+        const a = i / n * Math.PI * 2, px = L.mx + Math.round(Math.cos(a) * rx), py = L.my + Math.round(Math.sin(a) * ry);
+        if (py > PET_REU_FOOT) continue;  // embaixo do chão não tem casca
+        const glint = !calm && Math.abs(((a - spin) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) > Math.PI - .5;
+        c.globalAlpha = .8; petPx(c, '#3a4450', px, py + 1); petPx(c, glint ? '#ffffff' : '#a8b6c2', px, py); c.globalAlpha = 1;  // a placa com a borda escura embaixo: lê na neve e na gruta
+      }
+    }
+    if (up('cura') && b.role !== 'cura') {  // o Curandeiro: a cruz verde que sobe do corpo (a ferida fechando)
+      for (let i = 0; i < 2; i++) {
+        const q = calm ? 4 : (t + k * 5 + i * 11) % 22;
+        if (q >= 12) continue;
+        petFade(c, 1 - q / 12, g => petGlyph(g, PET_GLYPHS.plus, L.mx + (i ? 1 : -1) * (rx - 4) - 1, L.my - 4 - q, '#7cf09a'));
+      }
+    }
+    if (b.furious && ((t >> 2) % 3 || calm)) {  // a veia da raiva, piscando no alto da cabeça
+      const vx = L.mx + (k < 1 ? 1 : -1) * Math.round((box.r - box.l) / 4), vy = L.top + 2;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.vein, vx + dx, vy + dy, '#1d1f27');
+      petGlyph(c, PET_GLYPHS.vein, vx, vy, '#ff3a2a');
+    }
+  }
+}
+function petReuCovers(cv, W) {  // o que fica por cima da cena no alto (as barras do topo e as pílulas), em pixels do desenho: a barra da cabeça desce até passar delas
+  const k = cv.isConnected && cv.getBoundingClientRect();
+  if (!k?.width) return [];
+  const z = W / k.width;
+  return [...document.querySelectorAll('#pet-bossbar .petreubars, #pet-hud .pethudchip')].map(el => el.getBoundingClientRect()).filter(r => r.width && r.top - k.top < k.height / 2)
+    .map(r => [(r.left - k.left) * z, (r.right - k.left) * z, Math.ceil((r.bottom - k.top) * z)]);
+}
+function petReunionHeads(c, W, t, R, mine) {  // mine: o irmão em que os seus bichinhos batem (a seta)
+  // a vida em cima da cabeça de cada um, por cima de tudo (como a dos bichinhos na sobrevivência): a marca do papel e a barra de nove camadas, com o pedaço do último golpe branco um instante
+  const hp = PET.reuHp ||= {}, covers = petReuCovers(c.canvas, W);
+  for (const L of petReuLayout(W, t, R)) {
+    const { b, k } = L, id = `${R.starts_at}:${k}`, role = PET_REU_ROLE[b.role] || PET_REU_ROLE.golpe;
+    const aim = !b.down && k === mine, w = W >= 240 ? 30 : 24, gw = 6, x0 = L.cx - Math.round((gw + w) / 2), bx = x0 + gw, by = Math.max(3, (b.down ? PET_REU_FOOT - 14 : L.top) - 7, ...covers.filter(([l, r]) => r > x0 - 2 && l < bx + w + 2).map(([, , bottom]) => bottom + 3 + (aim ? 7 : 0)));
+    if (aim) {  // a seta de quem os seus estão batendo: dourada quando você escolheu, branca no Automático
+      const ay = by - 8 + (calmMotion() ? 0 : (t >> 2) % 2), arrow = ['#######', '.#####.', '..###..', '...#...'];
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, arrow, L.cx - 3 + dx, ay + dy, '#1d1f27');
+      petGlyph(c, arrow, L.cx - 3, ay, R.focus === b.role ? '#ffe066' : '#eef2f8');
+    }
+    const h = hp[id];
+    if (!h || L.left > h.left) hp[id] = { left: L.left, was: L.left, at: -99 };
+    else if (L.left < h.left) hp[id] = { left: L.left, was: h.left, at: t };
+    const was = t - hp[id].at < 5 ? hp[id].was : 0;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS[b.down ? 'cross' : role.glyph], x0 + dx, by - 1 + dy, '#1d1f27');
+    petGlyph(c, PET_GLYPHS[b.down ? 'cross' : role.glyph], x0, by - 1, b.down ? '#8a8f9c' : role.ink);
+    c.globalAlpha = .75; petPx(c, '#000000', bx - 1, by - 1, w + 2, 5); c.globalAlpha = 1;
+    const Lr = petBossLayer(L.left);
+    petPx(c, Lr.back, bx, by, w, 3);
+    if (was > L.left) { const Lw = petBossLayer(was); petPx(c, '#ffffff', bx, by, Lw.count > Lr.count ? w : Math.max(1, Math.round(w * Lw.fill)), 3); }
+    petPx(c, Lr.color, bx, by, Math.round(w * Lr.fill), 3);
+    if (!b.down) petPx(c, 'rgba(255,255,255,.35)', bx, by, Math.round(w * Lr.fill), 1);  // o brilho de cima, como nas barras de vida dos jogos de 16 bits
+  }
+}
+function petReunionOmen(c, W, t, R) {  // o presságio (nas 24 h antes): três faixas de luz no alto do lugar, logo abaixo das pílulas, uma na cor de cada irmão e mais forte no lado em que ele vai ficar; cresce até a hora
+  const hours = (Date.parse(R.starts_at) - Date.now()) / 3.6e6;
+  if (!(hours > 0 && hours <= 24)) return;
+  const near = 1 - hours / 24, calm = calmMotion(), ramps = R.bros.map(b => PET_EL[petPlaceEl(b.place)] || ['#3a3448', '#8a80a8', '#c8c0e0', '#f4f0ff']);  // a Gosmatriz sem elemento é perolada
+  ramps.forEach((r, i) => {
+    const mid = W * (i * 2 + 1) / 6;
+    for (let x = 0; x < W; x++) {
+      const y = 12 + i * 6 + Math.round(Math.sin(x / 11 + i * 2.1 + (calm ? 0 : t / 16)) * 2.5);
+      const k = (.45 + .4 * near) * Math.max(.25, 1 - Math.abs(x - mid) / (W / 3));  // mais forte em cima de onde ele vai ficar
+      c.globalAlpha = k; petPx(c, r[1], x, y + 2);  // a beira escura: lê no chão claro (a neve, a areia)
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = k * .8; petPx(c, r[2], x, y + 1); petPx(c, r[3], x, y);  // a luz somada: brilha no lugar escuro (a gruta, a noite)
+      c.globalCompositeOperation = 'source-over';
+    }
+  });
+  c.globalAlpha = 1;
+}
+function petReunionTapsHtml(R) {  // tocar num dos três escolhe em quem os seus bichinhos batem (tocar de novo volta ao Automático); a pílula embaixo à direita diz o foco e volta ao Automático
+  if (RO()) return '';
+  const taps = R.bros.map((b, k) => {
+    if (b.down) return '';
+    const on = R.focus === b.role;
+    return `<button type="button" class="petreutap" style="left:${PET_REU_X[k] * 100}%" data-pet-reufocus="${on ? 'auto' : esc(b.role)}" aria-pressed="${on}"
+      aria-label="${on ? `Voltar ao Automático (hoje no ${esc(b.role_label)})` : `Bater no ${esc(b.role_label)}: ${esc(b.label)}`}"></button>`;
+  }).join('');
+  const cur = R.bros.find(b => b.role === R.focus && !b.down);
+  const chip = cur ? `<button type="button" class="pethudchip petreufocus" data-pet-reufocus="auto" aria-label="Voltar ao Automático (hoje no ${esc(cur.role_label)})">${petIcon('alvo')}${esc(cur.role_label)}<span aria-hidden="true">×</span></button>`
+    : `<span class="pethudchip petreufocus" title="Toque num dos três para escolher em quem bater">${petIcon('alvo')}Automático</span>`;
+  return `<div class="petreutaps">${taps}</div>${chip}`;
+}
 function petReunionBarsHtml(R) {  // as três barras pequenas no topo da cena, com o papel de cada um
-  return `<div class="petbossbar petreubars">${R.bros.map(b => `<span class="petreubar${b.down ? ' down' : ''}"><b>${esc(b.role_label)}</b>${petBossLayerLine(petBossLayer(b.down ? 0 : b.hp / (b.hp_max || 1)))}</span>`).join('')}</div>`;
+  return `<div class="petbossbar petreubars">${R.bros.map(b => `<span class="petreubar${b.down ? ' down' : ''}" data-role="${esc(b.role)}"><b>${esc(b.role_label)}</b>${petBossLayerLine(petBossLayer(b.down ? 0 : b.hp / (b.hp_max || 1)))}</span>`).join('')}</div>`;
 }
 function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os três com o papel e a vida, o prêmio e o foco da conta
   const when = R.now ? (R.done ? 'Os três caíram.' : `Agora, até ${petHour(R.ends_at)}. ${plural(R.fighters, 'bichinho lutando', 'bichinhos lutando')}.`)
@@ -11462,7 +11615,7 @@ function petBossLayerLine(layer, trail = layer.fill) {
 }
 function petBossBarHtml(p) {
   const R = p?.reunion;
-  if (R?.now && !R.done && p.scene?.place === R.place) return petReunionBarsHtml(R);
+  if (R?.now && !R.done && p.scene?.place === R.place) return petReunionBarsHtml(R) + petReunionTapsHtml(R);
   const b = p?.scene?.boss;
   if (!b) return '';
   if (b.down) {
@@ -12766,6 +12919,21 @@ function petLiveBoss(p, x) {  // o chefão vivo no lugar: o `live_boss` do servi
   return e && !e.down && e.place === x.key ? { key: e.key || 'reigosma', label: e.label, ends_at: e.ends_at, called: false, tier: null, queen: e.queen ? e.key : null, element: e.element } : null;
 }
 const petBossPinUrls = new Map();
+const petReuPinUrls = new Map();
+function petReunionPinFigs(R) {  // os três no pino da Reunião, em 20 px: no anúncio, só a silhueta, com a cor de cada um no contorno (o vale sabe que vêm, não quem); quando chegam, o desenho com o anel vermelho do evento, e quem caiu, apagado
+  return R.bros.map((b, k) => {
+    const el = petPlaceEl(b.place) || null, id = `${b.key}:${el}:${R.now ? 1 : 0}`;
+    if (!petReuPinUrls.has(id)) {
+      const cv = document.createElement('canvas'), g = cv.getContext('2d');
+      cv.width = cv.height = 20;
+      (PET_BOSS_ART[b.key] || PET_BOSS_ART.reigosma)(g, 10, 19, (PET_BOSS_MINI[b.key] || .62) * 5 / 6, 0, { dir: k < 1 ? 1 : -1, phase: 1, tick: 0, el });
+      if (!R.now) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#1d1f27'; g.fillRect(0, 0, 20, 20); }
+      petReuPinUrls.set(id, cv.toDataURL());
+    }
+    const ring = R.now ? '#ff4a5a' : (PET_EL[el] || ['', '', '#c8c0e0'])[2];
+    return `<img class="petpinreufig${b.down ? ' down' : ''}" style="--petring:${ring}" src="${petReuPinUrls.get(id)}" alt="" width="20" height="20">`;
+  }).join('');
+}
 function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um pixel do desenho por pixel da tela (o bichinho tem 24: o chefão é maior)
   const queen = !!b.queen, el = b.element || petPlaceEl(place) || null, key = `${queen ? `q:${b.queen}` : b.key}:${el}`;
   if (!petBossPinUrls.has(key)) {
@@ -12806,12 +12974,12 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null, loot: S.pet?.chests?.[t.key]?.bags?.length ? S.pet.chests[t.key] : null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
-    const [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > .9 ? ' r' : '';
+    const reu = q.reunion && !q.reunion.done ? q.reunion : null, [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > (reu ? .75 : .9) ? ' r' : '';  // o selo da Reunião alarga a pílula: perto da beira, ela cresce para dentro
     const say = [q.label, ...(q.reunion ? [`Reunião dos Filhos ${q.reunion.now ? 'agora' : petReuIn(q.reunion.starts_at)}`] : []), ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
       ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.loot ? [petLootSay(q.loot)] : []), ...(q.cup ? [`o troféu da Arena está aqui, com ${petAnd(q.cup)}`] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
     return `<button type="button" class="petpin${q.far ? ' far' : ''}${q.locked ? ' locked' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
-      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${q.cup ? `<i class="petpincup">${petIcon('taca')}</i>` : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}${q.reunion && !q.reunion.done ? `<i class="petpinreu">×3 ${q.reunion.now ? 'agora' : esc(petReuIn(q.reunion.starts_at).replace('em ', ''))}</i>` : ''}</b></button>`;
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot || reu ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${reu ? petReunionPinFigs(q.reunion) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot || reu ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${q.cup ? `<i class="petpincup">${petIcon('taca')}</i>` : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}${reu ? `<i class="petpinreu${q.reunion.now ? ' now' : ''}">${petIcon('coroa')}${q.reunion.now ? 'agora' : esc(petReuIn(q.reunion.starts_at).replace('em ', '').replace(/ \d+(h|min)$/, ''))}</i>` : ''}</b></button>`;
   }).join('');
 }
 function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)

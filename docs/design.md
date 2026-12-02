@@ -2094,6 +2094,15 @@ aqui fica a história de cada tela.
 - **Por cima da cena** (`.pethud`, `.pethudchip`): o lugar, a hora e as moedas, em pílulas escuras com texto branco
   (`rgb(12 14 24 / .62)`), a mesma regra do texto sobre foto: o token de texto some no chão claro. As moedas são um
   botão (abre a loja), com a área de toque aumentada por `::after`.
+  O que entra depois no alto da cena (uma faixa de vida, uma barra) não passa por cima da coluna da direita: embaixo das
+  moedas fica o chip dos objetivos (`2/3`, até 64 px). As barras da Reunião dos Filhos (02/12/2026) ficam na segunda
+  fileira, da beira esquerda até 76 px antes da direita; no celular (até 600 px), só a marca de cor e a barra, sem o
+  nome, porque a fileira com o nome descia até a cabeça dos chefões. O desenho dentro da cena que fica no alto (a vida em
+  cima da cabeça de um chefão) mede as pílulas e as barras (`petReuCovers`) e desce até passar delas.
+  A faixa do chefão de evento fica no meio com 84 px livres de cada lado, pelo mesmo chip. Escolher na própria cena (o
+  foco da Reunião): um botão transparente em cima de cada chefão, de 44 px ou mais, do meio do corpo ao pé (longe das
+  pílulas do topo, para não roubar o toque delas), com a marca desenhada na cena (a seta) e uma pílula embaixo à direita
+  que diz o estado e desfaz ("Escudo ×" volta ao Automático); o nome do combo embaixo à esquerda encolhe para caber.
 - **O balão** em cima do bichinho mostra o que ele quer ou sente (fome, sono, carinho), em desenho, sem texto: a frase
   fica embaixo da cena (`.petsay`, com a altura de duas linhas para a tela não pular). É a resposta de cada toque, e
   por isso os cuidados não abrem aviso.

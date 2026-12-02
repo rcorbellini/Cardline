@@ -2890,15 +2890,53 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petencounteracts .pethornimg { width: 18px; height: 18px; }
 .petlairfield { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petlairfield .petoptname { flex: 1 1 130px; }
-/* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases */
-.petbossbar { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(260px, 70%); display: grid; gap: 3px; pointer-events: none;
+/* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases. No meio,
+   com 84 px livres de cada lado: o chip dos objetivos fica embaixo das moedas, à direita (02/12/2026) */
+.petbossbar { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(260px, 70%, calc(100% - 168px)); display: grid; gap: 3px; pointer-events: none;
   color: #fff; font-size: 11px; line-height: 1.3; font-weight: 600; text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
 .petbossbar b { font-weight: 700; }
-/* a Reunião dos Filhos: as três barras lado a lado no topo, o selo no pino do mapa e o cartão com o foco */
-.petreubars { grid-template-columns: repeat(3, 1fr); width: min(320px, 86%); font-size: 10px; }
-.petreubar { display: grid; gap: 2px; min-width: 0; }
-.petreubar.down { opacity: .45; }
-.petpinreu { margin-left: 3px; padding: 0 4px; border-radius: 999px; background: #c0302a; font-style: normal; font-size: 10px; white-space: nowrap; }
+/* a Reunião dos Filhos: as três barras lado a lado no topo, o selo no pino do mapa e o cartão com o foco.
+   As barras ficam na segunda fileira do HUD, da beira esquerda até antes do chip dos objetivos (que fica embaixo das
+   moedas, à direita, e tem até 64 px): no meio, como a do chefão de evento, elas passavam por cima dele. A marca de cor
+   antes do papel é a mesma da barra da cabeça na cena (petReunionHeads) */
+.petbossbar.petreubars { top: 38px; left: 8px; right: 76px; width: auto; max-width: 340px; transform: none; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 8px; font-size: 10px; text-align: left; }
+.petreubar { display: grid; gap: 2px; min-width: 0; --ink: #ff6a5a; }
+.petreubar[data-role="escudo"] { --ink: #d0dae2; }
+.petreubar[data-role="cura"] { --ink: #7cf09a; }
+.petreubar b { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.petreubar b::before { content: ""; flex: none; width: 6px; height: 6px; background: var(--ink); box-shadow: 0 0 0 1px rgb(0 0 0 / .6); }
+.petreubar.down { opacity: .5; }
+.petreubar.down b { text-decoration: line-through; }
+.petreubar.down b::before { background: #8a8f9c; }
+@media (max-width: 600px) {  /* no celular, só a marca e a barra: o nome em cima empurrava a fileira para a cabeça dos três, e o papel já está na marca da cabeça */
+  .petbossbar.petreubars { top: 36px; gap: 0 8px; }
+  .petreubar { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px; }
+  .petreubar b { font-size: 0; }
+}
+/* o foco na cena (02/12/2026, o dono): um botão transparente em cima de cada um dos três (do meio do corpo ao pé, longe das
+   pílulas do topo; 46 px do desenho de largura, 72 px ou mais no celular) e a pílula embaixo à direita com o foco, que
+   volta ao Automático. A seta em cima da barra da cabeça (petReunionHeads) marca em quem os seus estão batendo */
+.petreutaps { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--petw, 100%); transform: translateX(-50%); pointer-events: none; }
+.petreutap { position: absolute; top: calc(var(--petz, 2) * 31px); width: calc(var(--petz, 2) * 46px); max-width: 32%; min-width: 44px;
+  height: calc(var(--petz, 2) * 34px); min-height: 44px; transform: translateX(-50%); padding: 0; border: 0; border-radius: 12px; background: none;
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .petreutap:hover { background: rgb(255 255 255 / .1); } }
+.petreutap:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.petscene .petreufocus { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 5px; }  /* dois seletores: o button.pethudchip põe relative */
+.petreufocus .petico { width: 11px; }
+.petreufocus span { margin-left: 2px; font-size: 14px; line-height: 1; opacity: .8; }
+.petscene:has(.petreufocus) .pethudlow { right: 132px; }  /* o nome do combo embaixo não passa por baixo da pílula do foco */
+/* o selo no pino: a coroa apagada da mãe que sonha e quando (vermelho escuro no anúncio, vermelho do evento quando chegam), e
+   os três em 20 px em .petpinfigs: silhuetas com o contorno na cor de cada um no anúncio, o desenho com o anel vermelho depois */
+.petpinreu { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; padding: 0 5px; border-radius: 999px; background: #7a2430; font-style: normal;
+  font-size: 10px; white-space: nowrap; }
+.petpinreu.now { background: #c0302a; }
+.petpinreu .petico { width: 10px; opacity: .55; }
+.petpin[aria-pressed="true"] .petpinreu { color: #fff; }
+.petpinreufig { display: block; margin: 0 -3px -2px; image-rendering: pixelated;
+  filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
+.petpinreufig.down { opacity: .4; filter: grayscale(1); }
 .petreunion { margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petreubros { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .petreubros small { color: var(--muted); }
