@@ -53,8 +53,8 @@ WEEK_PO, WEEK_STONE = 30, 1  # o de cada objetivo da semana, e a pedra dos três
 LIFE_SPINS = 250  # os giros da máquina que o marco "girar" pede na vida (23/11/2026, o dono: 250, não 10; trocou "Vestir as seis peças")
 LIFE = {  # os marcos da vida: o texto
     "adulto": "Chegar a adulto",
-    "nivel60": "Chegar ao nível 100",  # a chave é a de antes (quem já tinha o 60 mantém o marco)
-    "nivel100": "Chegar ao nível 200",
+    "nivel60": "Chegar ao nível 50",  # a chave é a de antes (quem já tinha o 60 mantém o marco)
+    "nivel100": "Chegar ao nível 100",
     "abismo": "Descobrir o Abismo",
     "vitorias": "Vencer 50 lutas na arena",
     "treinos": "Treinar 100 vezes",
@@ -139,8 +139,8 @@ def _life_progress(state: dict, g: dict, now: float) -> dict[str, tuple[int, int
     from . import pet
     lvl = pet.level_of(state["xp"])
     return {
-        "nivel60": (lvl, 100),
-        "nivel100": (lvl, 200),
+        "nivel60": (lvl, 50),
+        "nivel100": (lvl, 100),
         "vitorias": (state.get("wins", 0), 50),
         "treinos": (g["n_life"].get("treino", 0), 100),
         "girar": (g["n_life"].get("girar", 0), LIFE_SPINS),

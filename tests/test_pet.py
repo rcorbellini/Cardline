@@ -355,9 +355,8 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
     patch_state(con, old, xp=pet.xp_for(100), level=100, rarity="epico", talents=["firme", "firme", "sangria"],
                 stats=dict.fromkeys(pet.STATS, 400))
     pet.retire(con, boss.id, now=T0 + 1)
-    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais, mais os marcos da vida (adulto e nível 100; o de nível 200 não
-    # saiu: 2 × 2); veterano e o nível 100: 3 pontos de linhagem
-    crystals = 24 + 2 * petgoals.LIFE_CRYSTALS
+    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais, mais os marcos da vida (adulto, nível 50 e nível 100: 3 × 2); veterano e o nível 100: 3 pontos de linhagem
+    crystals = 24 + 3 * petgoals.LIFE_CRYSTALS
     assert petgear.mats(con, boss.id)["cristal"] == crystals and petlegacy.lineage(con, boss.id) == 3
     assert f"Deixou {crystals} cristais de memória e 3 pontos de linhagem" in diary(con, old, "retire")[0]
     heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
@@ -4768,8 +4767,8 @@ def test_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatc
         petgoals.tick(con, row, state, "cuidado", T0 + DAY, n=petgoals.WEEKLY["cuidado"][1])
         petgoals.tick(con, row, state, "pipeline", T0 + DAY, n=petgoals.WEEKLY["pipeline"][1])
     assert petgear.mats(con, boss.id)["pedra"] == stones + petgoals.WEEK_STONE  # os três da semana
-    # os marcos da vida: o nível 100 e a fase adulta saem quando ele chega lá, uma vez, com a hora
-    state["xp"] = pet.xp_for(100)
+    # os marcos da vida: o nível 50 e a fase adulta saem quando ele chega lá, uma vez, com a hora
+    state["xp"] = pet.xp_for(50)
     with con:
         assert petgoals.check(con, row, state, T0 + 2 * DAY)
         assert not petgoals.check(con, row, state, T0 + 3 * DAY)
@@ -5561,7 +5560,7 @@ def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matche
     active = pet.hatch(con, boss.id, None, "Ativo", now=T0)
     patch_state(con, active, xp=pet.xp_for(40), level=40)
     eggs = {}
-    for name, rarity, level in (("Ovo", "comum", 1), ("Raro", "raro", 1), ("Velho", "raro", 76)):
+    for name, rarity, level in (("Ovo", "comum", 1), ("Raro", "raro", 1), ("Velho", "raro", 36)):
         with con:
             cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash) SELECT user_id, ?, game, run_id, element, seed + ?, born_at, state, updated_at, place, ? FROM pets WHERE id = ?",
                               (name, len(eggs) + 1, pet._iso(T0), active))
@@ -5571,7 +5570,7 @@ def test_the_farewell_from_the_reserve_pays_what_it_lived_and_the_preview_matche
     assert shown["Ovo"] == 0 and shown["Raro"] == petlegacy.RELEASE["raro"]  # o ovo novo: o mesmo de antes
     assert shown["Velho"] > shown["Raro"]  # o morador que viveu deixa mais
     life = {r["name"]: r["life"] for r in pet.reserve(con, boss.id)}["Velho"]  # os marcos de cada um, para o painel
-    assert len(life) == len(petgoals.LIFE) and next(m for m in life if m["key"] == "nivel60")["label"].endswith("(ainda não, 76/100)")
+    assert len(life) == len(petgoals.LIFE) and next(m for m in life if m["key"] == "nivel60")["label"].endswith("(ainda não, 36/50)")
     before = petgear.mats(con, boss.id).get("cristal", 0)
     got = sum(pet.release(con, boss.id, eggs[n], now=T0 + 1) for n in ("Ovo", "Raro", "Velho"))
     assert got == sum(shown.values()) and petgear.mats(con, boss.id).get("cristal", 0) == before + got
