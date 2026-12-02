@@ -165,7 +165,7 @@ def test_choices_migrate_by_completions_and_paid_masteries_return_the_point(tmp_
                                                                     (2, json.dumps(state), "salão", None)])
     with db.connect(path) as con:
         migrated, archived = [json.loads(raw) for raw, in con.execute("SELECT state FROM pets ORDER BY id")]
-        assert archived == state and con.execute("PRAGMA user_version").fetchone()[0] == 72
+        assert archived == state and con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert migrated["paths"] == state["paths"] and migrated["talents"] == state["talents"]
         assert migrated["talent_tree"]["free_reset"] and migrated["talent_tree"]["gates"] == old_tree["gates"]
         assert "path_due" not in migrated and "masteries" not in migrated["talent_tree"]
@@ -187,3 +187,21 @@ def test_defense_milestones_migrate_from_schema_68(tmp_path):
     with db.connect(path) as con:
         assert tuple(con.execute("SELECT level, best, milestones FROM pet_defense").fetchone()) == (2267, 2266, "[]")
         assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_the_reunion_table_is_born_when_migrating_from_schema_72(tmp_path):
+    """A Reunião dos Filhos (esquema 73) guarda o foco, o aviso e o prêmio dos três de cada conta: o banco de antes ganha a
+    tabela vazia, e o que já estava fica."""
+    import sqlite3
+    path = tmp_path / "reuniao.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pet_bosses (slot INTEGER PRIMARY KEY, place TEXT NOT NULL, hp REAL NOT NULL, hp_max REAL NOT NULL,"
+                    " starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, done REAL)")
+        old.execute("INSERT INTO pet_bosses VALUES (9, 'vulcao', 10, 195.8, '', '', NULL)")
+        old.execute("PRAGMA user_version = 72")
+    with db.connect(path) as con:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(pet_reunion)")}
+        assert {"rslot", "user_id", "focus", "warned", "paid"} <= cols
+        assert con.execute("SELECT COUNT(*) FROM pet_reunion").fetchone()[0] == 0
+        assert con.execute("SELECT hp FROM pet_bosses WHERE slot = 9").fetchone()[0] == 10
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 73

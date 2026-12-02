@@ -47,7 +47,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
 from . import pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
@@ -1914,6 +1914,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
         except _Raced:
             continue
+    sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
     with con:  # as métricas: o resumo de cada chefão que acabou e o que a rede fez desde a última gravação
         petmetrics.summarize_bosses(con, now)
@@ -3235,6 +3236,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
         records = petdefense.records(con, owner_id, now)
         live = petdefense.on_map(con, now)  # a miniatura do chefão no lugar onde ele está (o de evento e os chamados)
+        reunion = petreunion.view(con, viewer.id if viewer else None, now)  # a Reunião dos Filhos: o selo com a contagem e, durante, as vidas
+        pet["reunion"] = reunion
         champs: dict = {}  # onde está o troféu da Arena: o bichinho de cada campeão de ontem, no lugar dele (25/11/2026, o dono)
         if holders := arena_holders(con, now):
             for r in con.execute(f"SELECT name, place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(holders))}) ORDER BY id",
@@ -3245,7 +3248,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "visit": locked_for(state, k) and visit, "region": bool(p.get("region")), "found": k in state.get("found", []),
                           "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
-                          "live_boss": live.get(k),
+                          "live_boss": live.get(k), "reunion": reunion if reunion and reunion["place"] == k else None,
                           "pets": counts[k] if k != "rancho" else 0, "trophy": champs.get(k, []), "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "milestones": records[k]["milestones"] if k in records else petdefense.milestones(k),
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
@@ -3741,16 +3744,17 @@ def visit_home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     if state["place"] != v["place"] or not locked_for(state, v["place"]):  # saiu antes, ou o nível chegou: ele fica onde está
         state.pop("visit")
         return True
-    done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (v["slot"],)).fetchone()
-    fell = done is not None and done["done"] is not None and done["done"] <= now
+    slots = v.get("slots") or [v["slot"]]  # na Reunião dos Filhos, os três
+    dones = [r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * len(slots))})", slots)]
+    fell = len(dones) == len(slots) and all(t is not None and t <= now for t in dones)
     if not fell and now < v["until"]:
         return False
-    at = max(state["stay"]["at"], min(now, v["until"], done["done"] if fell else now))
+    at = max(state["stay"]["at"], min(now, v["until"], max(dones) if fell else now))
     back = v["from"] if v.get("from") in PLACES and not locked_for(state, v["from"]) else "rancho"
-    boss = petdefense.BOSSES[v["place"]]
     _travel(con, row, state, back, at)
-    _event(con, row, "call", f"{row['name']} voltou para {_to(back)}: {petdefense.boss_the(boss)} {'caiu' if fell else 'foi embora'}, e "
-           f"{_to(v['place'])} abre no nível {PLACES[v['place']]['min']}.", at)
+    who = "os três filhos da Reunião" if v.get("slots") else petdefense.boss_the(petdefense.BOSSES[v["place"]])
+    gone = ("caíram" if fell else "foram embora") if v.get("slots") else ("caiu" if fell else "foi embora")
+    _event(con, row, "call", f"{row['name']} voltou para {_to(back)}: {who} {gone}, e {_to(v['place'])} abre no nível {PLACES[v['place']]['min']}.", at)
     return True
 
 
@@ -4129,7 +4133,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _travel(con, row, state, arg, now)
             out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                        f"{name} foi para {_to(arg)}.")
-            if visit:
+            if visit and (rv := petreunion.live(con, arg, now)):  # a Reunião dos Filhos: a visita vai até os três caírem
+                state["visit"] = {"place": arg, "slot": rv["slots"][0], "slots": rv["slots"], "until": rv["end"], "from": here}
+                out["text"] = (f"{name} foi para {_to(arg)} na Reunião dos Filhos: a fronteira abre para ele até os três caírem ou irem "
+                               f"embora, e aí ele volta para {_to(here)}.")
+            elif visit:
                 boss = petdefense.boss_at(now)
                 state["visit"] = {"place": arg, "slot": boss["slot"], "until": boss["end"], "from": here}
                 out["text"] = (f"{name} foi para {_to(arg)} na visita {petdefense.boss_the(boss, before='de')}: a fronteira abre para ele até o "

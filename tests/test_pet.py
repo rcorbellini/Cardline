@@ -2323,7 +2323,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     life = petdefense.boss_life(con, fixed)
     aff = petdefense._boss_affixes(fixed, life, T0 + 60)
     damage = petdefense.boss_felt(fixed, 1, aff, 0, {"mare+raio": 100, "brasa+brasa": 100}, 0)
-    assert life["hp"] == pytest.approx(1000 - petdefense.event_points(damage))
+    assert life["hp"] == pytest.approx(1000 - petdefense.event_points(damage) * petdefense.crowd_k(petdefense.crowd(con, "vulcao", T0 + 60)))  # a regra da multidão
     assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False, "synced": True, "slot": 9,
                                                             **petdefense.boss_strike("dragao")} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
@@ -6173,3 +6173,130 @@ def test_the_dragon_asks_for_a_tank():
     held, bare = fight(("tanque", "golpe", "arcano")), fight(("golpe", "golpe", "arcano"))
     assert held[1] == 0 and bare[1] >= 5
     assert held[0] > bare[0]
+
+
+# --- a luta sem limite e a Reunião dos Filhos (02/12/2026) -------------------------------------------
+
+def _crowd_at(settings, con, place: str, n: int, now: float) -> list[tuple]:
+    """`n` contas públicas, cada uma com um bichinho acordado no lugar (a defesa de lá contando desde `now`)."""
+    out = []
+    for i in range(n):
+        u = auth.upsert_user(con, f"multidao{i}@teste.dev", f"Multidao{i} Teste")
+        auth.set_profile(con, u.id, public=True)
+        pid = pet.hatch(con, u.id, None, f"Bicho{i}", now=now)
+        patch_state(con, pid, **WELL, place=place)
+        with con:
+            con.execute("UPDATE pets SET place = ? WHERE id = ?", (place, pid))
+            petdefense.arrive(con, u.id, place, now)
+        out.append((u, pid))
+    return out
+
+
+def test_every_awake_pet_in_the_place_fights_the_event_boss_with_a_post_and_a_target(settings, people, monkeypatch):
+    """O chefão de evento sem limite (02/12/2026, o dono: "não tem limite de bicho que podem bater [...] o que não pode
+    acontecer é ficar bichinho lá só andando de um lado pra outro"): todo bichinho acordado no lugar entra no time de
+    quem olha, com um posto na cena (as fileiras de trás quando a da frente enche) e golpes no chefão em toda rodada.
+    Quem dorme fica de fora. A vida acompanha quantos batem: com 4, como sempre; com mais, cada um tira menos."""
+    con, *_ = people
+    fixed = {"slot": 9, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    crowd = _crowd_at(settings, con, "vulcao", 11, T0)
+    sleepy = crowd[-1][1]
+    patch_state(con, sleepy, sleep_until=T0 + 10 * HOUR)
+    user = crowd[0][0]
+    for k in range(3):  # três rodadas seguidas: em todas, todos têm posto e alvo
+        view = petdefense.view(con, user, T0 + (k + 1) * petdefense.LEVEL_TIME + 1)["defense"]
+        team, rp = view["team"], view["replay"]
+        assert len(team) == 10 and sleepy not in {f["pet"] for f in team}
+        assert view["siege"] and {f["row"] for f in team} == {0, 1}  # oito na frente, dois atrás
+        assert len({(f["at"], f["row"]) for f in team}) == len(team)  # cada um no seu posto
+        boss_id = next(m["id"] for m in rp["tracks"] if m["event"])
+        shot = {s[1] for s in rp["shots"] if s[2] == boss_id}
+        assert shot == set(range(len(team)))  # ninguém parado: todos batem no chefão
+    # a regra da multidão: com 4, nada muda; com 8, cada um tira menos, mas o time inteiro anda mais
+    assert petdefense.crowd_k(4) == 1 and petdefense.crowd_k(8) < 1 < 8 * petdefense.crowd_k(8) / 4 < 2
+    assert petdefense.crowd(con, "vulcao", T0 + 60) == 10
+
+
+def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):
+    """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 19h às 24h, três chefões ao mesmo tempo no
+    lugar do evento comum daquela hora. Cada um tem o papel dele (o Escudo blinda os irmãos, o Curandeiro os cura, o Golpe
+    bate mais forte), quem cai deixa os outros furiosos, e cada conta escolhe o foco. O mapa anuncia 48 h antes, o sino
+    avisa 1 h antes, cada irmão que cai paga o item, o pó e as moedas da Reunião a quem bateu, e quem bateu nos três ganha o
+    ovo raro ou melhor e o cristal."""
+    from datetime import datetime, timedelta, timezone
+
+    from cardline import petreunion as R
+    con, *_ = people
+    start = R.next_start(T0)
+    local = datetime.fromtimestamp(start, timezone(timedelta(hours=R.TZ)))
+    assert (local.weekday(), local.hour) == (R.DAY, R.HOUR) and start > T0
+    rv = R.spec(start)
+    assert [R.ROLE_OF[p] for p in rv["trio"]] == list(R.ORDER) and rv["place"] in rv["trio"]
+    # o evento comum daquela hora sai para ela entrar
+    assert petdefense.boss_at(start + HOUR) is None and R.at(start + HOUR)["place"] == rv["place"]
+    assert any(petdefense.boss_at(start - k * HOUR) for k in range(1, 6))
+    # as auras: o Escudo vivo blinda o Golpe; caído, o Golpe sente o golpe inteiro
+    bros = [{"k": k, "slot": s, "role": r, "place": p, "alive": True, "hp": 10, "hp_max": 10} for k, (r, p, s) in enumerate(zip(R.ORDER, rv["trio"], rv["slots"]))]
+    blind = R.felt(bros[2], bros, 0, None, 1000)
+    bare = R.felt(bros[2], [dict(bros[0], alive=False)] + bros[1:], 0, None, 1000)
+    assert blind < bare and not R.event_of(bros[2], bros)["fury"] and R.event_of(bros[2], [dict(bros[0], alive=False)] + bros[1:])["fury"]
+    assert R.event_of(bros[2], bros)["arcane"] == pytest.approx(R.GOLPE_K * petdefense.boss_strike(petdefense.BOSSES[rv["trio"][2]]["key"])["arcane"])
+    # o anúncio: 48 h antes, o selo no mapa com os três; antes disso, nada
+    (user, pid), (other, oid) = _crowd_at(settings, con, rv["place"], 2, start - 3 * HOUR)
+    assert R.view(con, user.id, start - R.TEASE - HOUR) is None
+    seen = pet.view(con, user.id, user, now=start - 3 * HOUR)["pet"]
+    card = {p["key"]: p for p in seen["places"]}[rv["place"]]["reunion"]
+    assert card and not card["now"] and [b["place"] for b in card["bros"]] == rv["trio"]
+    # o aviso de uma hora antes, uma vez por conta
+    pet.sweep(con, start - 30 * 60)
+    pet.sweep(con, start - 20 * 60)
+    assert sum("Reunião dos Filhos começa em uma hora" in t for t in notes(con, user.id)) == 1
+    # o foco: a conta escolhe o Golpe; a outra fica no Automático
+    with pytest.raises(ValueError):
+        R.set_focus(con, user.id, "rainha", start)
+    R.set_focus(con, user.id, "golpe", start - HOUR)
+    assert R.focus_of(con, rv["rslot"], user.id) == "golpe" and R.focus_of(con, rv["rslot"], other.id) == "auto"
+    # a luta: com pouca vida, os três caem um depois do outro, e o bichinho passa para o próximo vivo
+    monkeypatch.setattr(R, "HP", .01)
+    patch_state(con, oid, sleep_until=start + R.STAY)  # a outra dorme: a conta derruba os três sozinha, na ordem dos papéis
+    for pid_, u in ((pid, user), (oid, other)):
+        with con:
+            petdefense.arrive(con, u.id, rv["place"], start)
+    view = petdefense.view(con, user, start + petdefense.LEVEL_TIME + 1)["defense"]
+    assert view["reunion"]["now"] and view["team"][0]["bro"] in (0, 1, 2) and view["siege"]
+    t = start + petdefense.LEVEL_TIME + 1
+    for k in range(6):
+        for pid_ in (pid, oid):
+            with con:
+                petdefense.advance(con, row_of(con, pid_), state_of(con, pid_), t + k * petdefense.LEVEL_TIME)
+    downs = {r["slot"]: r["done"] for r in con.execute(f"SELECT slot, done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])}
+    assert len(downs) == 3 and all(downs.values())
+    hit = {r["slot"] for r in con.execute("SELECT slot FROM pet_boss_hits WHERE user_id = ?", (user.id,))}
+    assert hit == set(rv["slots"])
+    # o primeiro que a conta derrubou foi o do foco dela (o Golpe)
+    first = con.execute("SELECT slot FROM pet_boss_hits h JOIN pet_bosses b USING (slot) WHERE h.user_id = ? ORDER BY b.done LIMIT 1",
+                        (user.id,)).fetchone()[0]
+    assert first == rv["slots"][2]
+    # o prêmio: depois da conta fechar, cada irmão paga as moedas e o pó da Reunião e um item; nos três, o ovo e o cristal
+    before = state_of(con, pid)
+    eggs = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0]
+    later = max(downs.values()) + petdefense.BOSS_SETTLE + 1
+    with con:
+        st = state_of(con, pid)
+        petdefense.collect_boss(con, row_of(con, pid), st, later)
+        pet._save(con, row_of(con, pid), st, later)
+    flow = {r["res"]: r["gain"] for r in con.execute("SELECT res, SUM(gain) gain FROM pet_flow WHERE user_id = ? AND src = 'reuniao' GROUP BY res", (user.id,))}
+    assert flow["moedas"] >= 3 * R.COINS[0] and flow["po"] >= 3 * R.PO[0] and flow["cristal"] == R.CRYSTALS
+    assert state_of(con, pid)["coins"] >= before["coins"] + 3 * R.COINS[0]
+    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND source LIKE 'reuniao:%'", (user.id,)).fetchone()[0] == 3
+    egg = con.execute("SELECT state FROM pets WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user.id,)).fetchone()
+    assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
+    assert json.loads(egg["state"]).get("rarity", None) in (None, "raro", "epico", "lendario")
+    assert any("ovo" in t and "Rainha" in t for t in notes(con, user.id))
+    # pagar de novo não paga duas vezes
+    with con:
+        petdefense.collect_boss(con, row_of(con, pid), state_of(con, pid), later + HOUR)
+    assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
+    # depois da Reunião, a página volta ao comum
+    assert R.view(con, user.id, start + R.STAY + HOUR) is None or not R.view(con, user.id, start + R.STAY + HOUR)["now"]

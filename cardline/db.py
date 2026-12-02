@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 72
+SCHEMA_VERSION = 73
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -658,6 +658,15 @@ CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão
     PRIMARY KEY (slot, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.py) de cada conta: o foco, o aviso de uma hora antes e o prêmio dos três
+    rslot   INTEGER NOT NULL,  -- a hora em que a Reunião começa (segundos desde 1970 / 3600)
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    focus   TEXT,              -- em quem os bichinhos da conta batem: auto, escudo, cura ou golpe (vazio: o da última)
+    warned  INTEGER NOT NULL DEFAULT 0,
+    paid    INTEGER NOT NULL DEFAULT 0,  -- o ovo e o cristal de quem bateu nos três já saíram
+    PRIMARY KEY (rslot, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS pet_decor (  -- os itens do rancho da conta (petranch.py): a máquina de cápsulas dá, o dono põe no rancho
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key     TEXT NOT NULL,              -- o item (petranch.ITEMS)
@@ -863,6 +872,7 @@ MIGRATIONS = {
     70: _pet_talent_tree,
     71: _pet_talent_tree,
     72: _pet_talent_tree,
+    73: lambda con: None,  # a Reunião dos Filhos (pet_reunion nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

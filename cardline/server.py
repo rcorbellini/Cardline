@@ -47,6 +47,7 @@ from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
+from . import petreunion as pet_reunion_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
 from . import petlegacy
@@ -518,6 +519,10 @@ class PetChest(BaseModel):
 class PetMilestone(BaseModel):
     place: str
     level: int
+
+
+class PetFocus(BaseModel):
+    focus: str  # auto, escudo, cura ou golpe
 
 
 class PetLair(BaseModel):
@@ -1653,6 +1658,13 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         result = pet_call(pet_lair_mod.summon, c, viewer().user, body.place, body.tier, time.time())
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/reuniao/foco")
+    def pet_reunion_focus(body: PetFocus):
+        """Escolhe em quem os bichinhos da conta batem na Reunião dos Filhos (a de agora ou a próxima); devolve a tela de novo."""
+        c = con()
+        pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
+        return pet_mod.view(c, me(), viewer().user)
 
     @app.post("/api/pet/lair/rainha")
     def pet_lair_queen():

@@ -3425,3 +3425,35 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
 - **A decisão:** `petlair.prize` deixa de travar no X: prêmio grande `2 × grau`, repetida `1 × grau` (58 e 29 no 29; 72 e 36 no 36). Estimativa de 10 para 3-4 semanas no grau 29.
 - **Ficou de fora:** os fragmentos da relíquia repetida (`10 × min(grau, X)`, `petlair._relic`): 500 no L já foi problema, porque os fragmentos também pagam a fusão de bichinhos. Reabrir se o ritmo ainda pesar.
 - **Não medido com jogo real:** a estimativa é de conta, não de bancada; olhar o ritmo das contas ativas na primeira semana.
+
+## A luta sem limite e a Reunião dos Filhos (02/12/2026, pedido e decisões do dono)
+
+- **O pedido:** "criar algum evento [...] que traga mais que um chefe pra um determinado mapa, e se derrotar todos tem um
+  prêmio mais da hora, esse evento fica anunciado no mapa"; depois, sobre a proposta: "os 3 chefes ao mesmo tempo junto,
+  cada um com sua barra de vida acima deles [...] esse evento e o evento de tempo em tempo por hora não tem limite de bicho
+  que podem bater, se isso vier a ficar ruim vamos criar conceito de salas; o que não pode acontecer é ficar bichinho lá só
+  andando de um lado pra outro". A análise e as três opções estão na conversa do agente `bichinho-design`; a escada parou
+  no **estender** (o chefão de evento com três ao mesmo tempo, os papéis com os modificadores do covil, nada de recurso,
+  loja ou sorteio novo).
+- **A luta sem limite (`petdefense`):** o bichinho que passeava no chefão de evento era o que ficava de fora dos quatro do
+  time de quem olha (`HELPERS = 3` e os quatro postos). No evento, todo bichinho acordado no lugar entra, com o posto em
+  fileiras de oito (`siege_post`). A vida acompanha quantos batem: a parte de cada um vale (4 / N) ^ 0,59 (`crowd_k`), e o
+  time anda em N ^ 0,41. Com 4, nada muda (os 83 min de hoje); medido em `scripts/bichinho_reuniao.py multidao`: 1
+  bichinho, 296 min; 2, 127; 8, 59; 30, 34 (sem a regra, 30 derrubariam em 10 min). As salas ficam para quando a tela
+  encher (perto de 16 a 24 bichinhos no mesmo lugar; o máximo visto foi 7 contas).
+- **A Reunião dos Filhos (`petreunion`):** toda terça, das 19h às 24h (o dono mediu: o pico é das 21h às 24h; o sábado é o
+  dia mais fraco; a terça das 21 às 24h é a segunda janela mais cheia), no lugar do evento comum daquela hora. O dia e a
+  hora são constantes (`DAY`, `HOUR`). Três chefões ao mesmo tempo, um de cada papel (Escudo, Curandeiro, Golpe), com 100
+  pontos cada (calibrado: com 4 bichinhos divididos em três, 185 min e 85% de chance de terminar em 5 h; todos no mesmo
+  foco, 143 min; 2 bichinhos, de 217 a 317 min; 30, 62 min).
+- **O foco** (o dono: manual e automático): a conta escolhe Escudo, Curandeiro, Golpe ou o Automático, em que a
+  personalidade decide.
+- **O prêmio** (o dono: sem visual exclusivo; o item, o pó e as moedas em cada um; o ovo e o cristal nos três): cada irmão
+  paga a quem bateu nele o prêmio do chefão de evento, com as moedas da Reunião **no lugar** das do evento (não paga duas
+  vezes): 1.000 + 2.000 × a parte, 60 + 60 × a parte de pó e um item da tabela do chefão (a sorte do chefão e a garantia do
+  épico). Quem bateu nos três ganha ainda um ovo raro ou melhor (81% raro, 16% épico, 3% lendário) e 1 cristal. Medido
+  (`scripts/bichinho_reuniao.py economia`, 14 dias de `pet_flow`): uma Reunião inteira com a parte de 1/4 rende 4.500
+  moedas (de 0,4 a 9% da semana de cada conta), 225 de pó (de 2 a 29%) e, com todas as contas nos três, +50% no cristal que
+  entra por semana (16).
+- **Ficou de fora, para o `bichinho-arte`:** o presságio no céu, as silhuetas no selo do mapa, o efeito das auras, a pose
+  furiosa e o momento de cada irmão (hoje só o do foco de quem olha tem o momento e o golpe desenhados por inteiro).
