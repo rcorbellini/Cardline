@@ -144,6 +144,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
+| Ícone dos lendários de 02/12/2026 | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
 | Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
@@ -244,6 +245,18 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   raras pintam de 15% a 25% do miolo, as épicas de 37% a 50% e as lendárias de 19% a 28%, quase todas em volta do corpo,
   e o corpo se lê debaixo delas em 86% a 95%. O elmo raro e o lendário não cobrem a cabeça: as orelhas e o enfeite do
   elemento ficam à vista.
+- **Os lendários de 02/12/2026 têm a estética dos personagens novos** (o dono, 02/12/2026: "algo visualmente diferente,
+  já combinando com a nova estética do jogo — olha os personagens novos, como estão: Taku, Leiteiro, Bibi, Dante"). Os
+  oito únicos que mudam o jeito de lutar (`petunique.NEW`) não seguem os três desenhos do tipo:
+  | Onde | Como |
+  |---|---|
+  | O ícone (`PET_UNIQ_ART`) | 24×24 em 2 vezes, no mesmo quadradinho de 48 px dos outros: o contorno quase preto puxando o tom do item, as rampas de cinco tons com a luz de cima e da esquerda, um brilho só, a marca do elemento (5×5, com contorno) dentro do desenho e um pixel de aura do elemento, transparente, abraçando o contorno. Os de antes ficam em 12×12 ampliados, e a diferença é de propósito: o lendário que muda o jogo se vê de longe no baú |
+  | O desenho de cada um | sai da lore (`docs/bichinho-lore/itens/unicos.md`): as lentes de vidro de tempestade com a pena do Grifo; a faixa de vidro escuro com o reflexo roxo; a bota de placas da casca com as frestas em brasa e a espora de ferrão; a sandália de madrepérola com a corda azul em V, a concha e a água que sobe; o punho de pedra com a rachadura turquesa; o gorro de copa azul com o pelo do Mamute, a presa de marfim e os pingentes de gelo; o cachecol de musgo dobrado, listrado, com as franjas e as folhinhas; o cordão com as três lascas, a do meio acesa |
+  | No corpo de 24×24 (`petart._gear_unico`) | o traço dele no lugar do lendário genérico do tipo: a pena subindo da haste, a viseira escura com o olho roxo por trás, as placas e o ferrão no pé, a poça colada no pé, o punho de pedra com a racha, o gorro branco com a faixa azul e os pingentes, o cachecol listrado com a ponta e o broto, a lasca em pé no cordão em V. O desenho passa como o número `petart.unique_shape(chave)` (de `UNIQUE_SHAPE` em diante) pelo `pet._look`; os únicos de antes continuam no desenho do tipo |
+  | Nos de 384 px (o Taku, o Dante, o Leiteiro, a Bibi) | o corpo fica livre, como todo equipamento (desde 01/12/2026, "Deixa o corpo do Taku à vista com qualquer equipamento"): o lendário aparece pelo ícone e pelo momento dele na cena |
+  | O momento na cena | as Sandálias da Maré Cheia deixam o rastro `mare_cheia` (`PET_TRAIL_FX`, por `pet.ITEM_TRAILS`): a poça onde ele pisou e a gota que sobe dela e some. Vale para toda espécie, inclusive as de 384 px, e o rastro comprado no ateliê vem antes. Os outros momentos (a viseira devolvendo o poder, o cachecol brotando na cura, o colar acendendo depois de apanhar) pedem a reprise marcar o golpe de cada regra e estão em "Os problemas conhecidos" |
+  Para conferir: `bichinho_vitrine.py --parte unicos` (os 20 lado a lado, os novos marcados) e, no corpo,
+  `tests/test_petunique_arte.py`.
 - **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
 - **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
@@ -1387,6 +1400,17 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
   mexer no caminho; a saída barata é uma posição à mão para esses dois lugares, a cara é um caminho mais curto.
+
+### Pendências de arte dos lendários de 02/12/2026
+
+- **Os momentos das regras na luta.** A reprise grava o reflexo da Viseira do Abismo com o mesmo tipo dos espinhos (o 9),
+  e a cura do poder e o revide não têm marca própria. Com a marca (um tipo novo no tiro, decisão do `bichinho-design`,
+  porque mexe na reprise), sai barato: a Viseira pisca a faixa roxa e o tiro volta roxo (`PET_HIT_FX`); o Cachecol solta
+  duas folhinhas que sobem de quem soltou o poder; o Colar acende a lasca do meio por meio segundo e o golpe seguinte sai
+  com o brilho turquesa; as Luvas do Tremor fazem o poder crítico rachar o chão (`PET_STATUS_FX`). Nada disso pinta
+  todo quadro: só no instante do tiro, como os outros efeitos.
+- **O "Recursos" da ficha rola de lado no celular** com os números da conta real (902,1 mil moedas, 12,8 mil pó de
+  forja): o `summary` passa de 390 px. Visto em 02/12/2026, na cópia com os dados reais; não é dos ícones novos.
 
 ### Pendências de arte do chamado de amigos (24/11/2026, a sugestão #18)
 

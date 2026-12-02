@@ -48,7 +48,7 @@ import math
 import random
 from collections import deque
 
-from cardline import petcuia
+from cardline import petcuia, petunique
 
 SIZE = globals().get("_SIZE", 24)  # o quadro: 24×24; o do lendário, 32×32, é este módulo carregado de novo (`_grand`)
 CX = SIZE // 2  # o eixo do espelho: entre as colunas 11 e 12 (no quadro de 24)
@@ -125,6 +125,20 @@ TWO = frozenset({"idle", "happy", "eat", "sleep", "watch", "walk"})  # as poses 
 OLDER = {"filhote": 0, "jovem": 1, "adulto": 2, "veterano": 3}
 # o equipamento: o tipo, onde fica e os três desenhos de cada um (gear.py dá os nomes e as cores)
 GEAR_KINDS = ("elmo", "oculos", "lenco", "amuleto", "luvas", "botas")
+# os lendários de 02/12/2026 (`petunique.NEW`) têm o desenho deles no corpo (`_gear_unico`): o número do desenho passa de
+# UNIQUE_SHAPE, um para cada, e o item comum continua nos três desenhos do tipo
+UNIQUE_SHAPE = 8
+UNIQUE_LOOKS = petunique.NEW
+
+
+def unique_shape(key: str | None) -> int | None:
+    """O número do desenho do único novo no corpo (ou None, para o desenho do tipo)."""
+    return UNIQUE_SHAPE + UNIQUE_LOOKS.index(key) if key in UNIQUE_LOOKS else None
+
+
+def _gear_shape(shape) -> int:
+    shape = int(shape)
+    return shape if UNIQUE_SHAPE <= shape < UNIQUE_SHAPE + len(UNIQUE_LOOKS) else shape % 3
 
 
 # --- as cores -------------------------------------------------------------------------------------
@@ -1177,7 +1191,9 @@ def _gear(sh: _Sheet, gear: tuple[str, int, int], at: dict, body: str, s: float,
     kind, shape, tier = gear
     if tier <= 1:
         return
-    if tier == 2:
+    if shape >= UNIQUE_SHAPE:  # o único novo: o desenho dele, sempre no lendário
+        _gear_unico(sh, kind, UNIQUE_LOOKS[shape - UNIQUE_SHAPE], at, body, s, frame)
+    elif tier == 2:
         _gear_raro(sh, kind, shape, at)
     elif tier >= 4:
         _gear_lendario(sh, kind, shape, at, body, s, frame)
@@ -1345,6 +1361,113 @@ def _gear_lendario(sh: _Sheet, kind: str, shape: int, at: dict, body: str, s: fl
                 light(FLOOR - 1, col, GEAR_L)
                 if shape != 1:
                     light(FLOOR - 2, col + side, GEAR_L)
+
+
+def _gear_unico(sh: _Sheet, kind: str, key: str, at: dict, body: str, s: float, frame: int) -> None:
+    """Os lendários de 02/12/2026 (`petunique.NEW`), cada um com o traço dele no corpo, pela lore (a bíblia de arte,
+    seção 2): a pena do Grifo, a faixa de vidro do Abismo, as placas da casca, a água que sobe, a pedra rachada, o gorro do
+    Mamute, o musgo que brota e as lascas no cordão. Como o lendário genérico: uma zona por peça, um brilho no máximo, e o
+    corpo continua à vista. As cores são as do item (`palette(gear=...)`): GEAR_D a escura, GEAR a cor, GEAR_L a clara e
+    GEM a do elemento."""
+    top, half, hx = at["head"]
+    cx = round(hx)
+    eye, gap = at["eye"]
+    gap = at.get("gap", gap)
+    ew, eh = at.get("eye_w", 2), at.get("eye_h", 2)
+    w = max(2, half)
+    def light(r, c, col=GEM, over=False):  # um pixel da peça, só no vazio (ou por cima, com over) e longe da beira
+        if 2 <= r < SIZE - 1 and 2 <= c < SIZE - 2 and (over or not sh.filled(r, c)):
+            sh.set(r, c, "S", "G")
+            sh.mark(r, c, col, over=True)
+    fc = round(at.get("cx", hx))
+    left, right = fc - gap - ew, fc + gap
+    lenses = (left,) if at.get("cyclops") else (left, right)
+    if key == "oculos_grifo":  # as lentes de vidro de tempestade, o aro claro e a pena do Grifo subindo da haste de trás
+        for col in lenses:
+            for r in range(eye - eh + 1, eye + 2):
+                for c in range(col, col + ew):
+                    if sh.ink[r][c] == WHITE:
+                        sh.mark(r, c, GEAR, over=True)
+            for c in range(col - 1, col + ew + 1):
+                if sh.filled(eye - eh, c):
+                    sh.mark(eye - eh, c, GEAR_L, over=True)
+        sh.mark(eye - eh + 1, lenses[0], SPARK, over=True)
+        c0 = lenses[0] - 2  # a haste de trás: a pena sobe por fora da cabeça, curvando para trás
+        light(eye - eh, c0, GEAR_L)
+        light(eye - eh - 1, c0, GEM)
+        light(eye - eh - 2, c0 - 1, GEM)
+        light(eye - eh - 3, c0 - 1, GEAR_L)
+    elif key == "viseira_abismo":  # a faixa de vidro escuro de um olho ao outro; o olho brilha roxo por trás dela
+        c1 = (lenses[-1] + ew) if len(lenses) > 1 else lenses[0] + ew
+        for r in range(eye - eh + 1, eye + 1):
+            for c in range(lenses[0] - 1, c1 + 1):
+                if sh.filled(r, c):
+                    sh.mark(r, c, GEM if sh.ink[r][c] == PUPIL else GEAR_D, over=True)
+        for c in range(lenses[0] - 1, c1 + 1):  # a beira de cima, clara, com o reflexo
+            if sh.filled(eye - eh, c):
+                sh.mark(eye - eh, c, GEAR, over=True)
+        sh.mark(eye - eh, lenses[0], GEAR_L, over=True)
+    elif kind == "botas" and key == "botas_carapaca":  # as placas da casca: o pé escuro, a placa clara em cima e o ferrão aceso atrás
+        for c in range(SIZE):
+            if sh.part[FLOOR][c] is not None:
+                sh.mark(FLOOR, c, GEAR, over=True)
+        for r, c in at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]:
+            for col, side in ((c, -1), (SIZE - 1 - c, 1)):
+                if sh.filled(FLOOR - 1, col):
+                    sh.mark(FLOOR - 1, col, GEAR_L, over=True)
+                light(FLOOR, col + side, GEM)  # o ferrão, colado no calcanhar
+    elif key == "sandalias_mare":  # o pé claro com a tira, e a água que sobe em volta dele, a cada passo
+        for c in range(SIZE):
+            if sh.part[FLOOR][c] is not None:
+                sh.mark(FLOOR, c, GEAR_L, over=True)
+        for r, c in at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]:
+            for col, side in ((c, -1), (SIZE - 1 - c, 1)):
+                if sh.filled(FLOOR - 1, col):
+                    sh.mark(FLOOR - 1, col, GEAR, over=True)
+                light(FLOOR, col + side, GEM)  # a poça colada no pé; a gota que sobe a cada passo é da cena (PET_UNIQ_FX)
+                light(FLOOR - 1, col + side, GEAR_L if frame % 2 else GEM)
+    elif key == "luvas_tremor":  # o punho de pedra, com a rachadura acesa num canto
+        for r, c in at.get("hands") or [at["side"]]:
+            for dr, dc in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                for cc in (c + dc, SIZE - 1 - c - dc):
+                    light(r + dr, cc, GEAR if dr else GEAR_L, over=True)
+            for cc in (c + 1, SIZE - 2 - c):
+                light(r + 1, cc, GEM, over=True)
+    elif key == "gorro_geleira":  # o gorro de pelo branco no alto da cabeça, a faixa azul e um pingente de gelo de cada lado
+        band = [c for c in range(cx - w, cx + w) if sh.filled(top + 1, c)]
+        for c in band:
+            sh.mark(top, c, GEAR_L, over=True) if sh.filled(top, c) else light(top, c, GEAR_L)
+            sh.mark(top + 1, c, GEAR, over=True)
+        for c in band[1:-1]:
+            light(top - 1, c, GEAR_L)
+        if band:
+            light(top - 1, band[1] if len(band) > 2 else band[0], SPARK, over=True)
+            for c in (band[0] - 1, band[-1] + 1):
+                light(top + 1, c, GEAR_L)
+                light(top + 2, c, GEM)
+    elif key == "cachecol_musgo":  # o cachecol listrado no pescoço, a ponta caindo para trás e a folhinha que brota
+        r = min(FLOOR - 3, max(at["neck"], (at.get("mouth") or 0) + 1))
+        cols = [c for c in range(SIZE) if sh.part[r][c] in ("B", "C") and not sh.ink[r][c]]
+        for c in cols:
+            sh.mark(r, c, GEAR_L if c % 3 == 0 else GEAR, over=True)
+        allc = [c for c in range(SIZE) if sh.part[r][c] is not None]
+        if allc:
+            d = at.get("tail_dir", 1)
+            start = max(allc) + 1 if d > 0 else min(allc) - 1
+            for k, (dr, dc) in enumerate(((0, 0), (1, 0), (2, 1), (3, 1 + frame % 2))):
+                light(r + dr, start + d * dc, GEAR if k < 3 else GEAR_L)
+            light(r - 1, start, GEM)  # o broto
+    elif key == "colar_lascas":  # o cordão escuro e as três lascas, a do meio acesa
+        r = min(FLOOR - 4, max(at["neck"] + 2, at["chest"]))
+        cx = _chest_col(sh, r + 1, cx)
+        light(r, cx - 2, GEAR_D, over=True)  # o cordão em V
+        light(r, cx + 1, GEAR_D, over=True)
+        light(r + 1, cx - 1, GEAR_L, over=True)  # a lasca, em pé, com o miolo aceso
+        light(r + 2, cx - 1, GEM, over=True)
+        light(r + 2, cx, GEAR, over=True)
+        light(r + 3, cx - 1, GEAR, over=True)
+    else:
+        _gear_lendario(sh, kind, 0, at, body, s, frame)
 
 
 def _gear_epico(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, frame: int) -> None:
@@ -2420,11 +2543,11 @@ def _gear_key(gear) -> tuple[tuple[str, int, int], ...]:
         return ()
     if isinstance(gear, dict):
         if gear.get("kinds"):  # os itens vestidos (um de cada tipo), na ordem do corpo, cada um com a raridade dele
-            return tuple((k, int(sh) % 3, _gear_tier(rest[0] if rest else gear.get("rarity"))) for k, sh, *rest in gear["kinds"]
+            return tuple((k, _gear_shape(sh), _gear_tier(rest[0] if rest else gear.get("rarity"))) for k, sh, *rest in gear["kinds"]
                          if k in GEAR_KINDS)
-        return (((gear["kind"], int(gear.get("shape", 0)) % 3, _gear_tier(gear.get("rarity"))),)
+        return (((gear["kind"], _gear_shape(gear.get("shape", 0)), _gear_tier(gear.get("rarity"))),)
                 if gear.get("kind") in GEAR_KINDS else ())
-    return tuple((k, int(sh) % 3, _gear_tier(rest[0] if rest else None)) for k, sh, *rest in gear if k in GEAR_KINDS)
+    return tuple((k, _gear_shape(sh), _gear_tier(rest[0] if rest else None)) for k, sh, *rest in gear if k in GEAR_KINDS)
 
 
 def uses_native_sprite(body: str, element: str) -> bool:

@@ -2691,15 +2691,34 @@ def _art(item) -> dict | None:
     if not items:
         return None
     top = petgear.best(items)
-    return {"kind": top["kind"], "shape": top["shape"], "kinds": [[i["kind"], i["shape"], i["rarity"]] for i in items],
+    return {"kind": top["kind"], "shape": top["shape"], "kinds": [[i["kind"], _look(i), i["rarity"]] for i in items],
             "colors": petgear.colors(top), "rarity": top["rarity"]}  # a raridade de cada um decide como ele aparece no corpo
+
+
+def _look(item) -> int:
+    """O desenho do item no corpo: o do tipo, ou o do lendário de 02/12/2026 que tem o traço dele (`petart._gear_unico`)."""
+    shape = petart.unique_shape(petgear.unique_of(item)) if item["rarity"] == "lendario" else None
+    return item["shape"] if shape is None else shape
 
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
                          state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
                          state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state),
-                         RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **petlook.sprite_args(state))
+                         RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **_look_args(state, item))
+
+
+# o rastro que um lendário deixa quando ele anda (02/12/2026): as Sandálias da Maré Cheia, a água que sobe onde ele pisa
+# (`PET_TRAIL_FX.mare_cheia` na página). O rastro comprado no ateliê vem antes: é a escolha de quem joga
+ITEM_TRAILS = {"sandalias_mare": "mare_cheia"}
+
+
+def _look_args(state: dict, item) -> dict:
+    args = petlook.sprite_args(state)
+    if not args.get("trail"):
+        worn = [petgear.unique_of(i) for i in petgear._many(item)] if item else []
+        args["trail"] = next((ITEM_TRAILS[k] for k in worn if k in ITEM_TRAILS), args.get("trail"))
+    return args
 
 
 def _color(row: sqlite3.Row, state: dict) -> str:

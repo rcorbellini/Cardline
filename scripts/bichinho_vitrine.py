@@ -34,12 +34,14 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_shots import COOKIE, session  # noqa: E402
 
-PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas", "barracas", "obra",
+from cardline import petunique  # noqa: E402
+
+PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "icones", "mapas", "barracas", "obra",
          "poderes", "combos")
 ANIM = {"poderes": 32, "combos": 39}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
-([part, W, fundo]) => {
+([part, W, fundo, uniq]) => {
   const ANIM_JS = { poderes: 32, combos: 39 };
   const out = [], els = ['brasa', 'mare', 'folha', 'raio', 'sombra', 'rocha'];
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -74,6 +76,14 @@ PAINT = r"""
   if (part === 'comidas') for (const key of Object.keys(PET_FOODS)) add(key, () => petFoodCanvas(key));
   if (part === 'equipamento') for (const [kind, shapes] of Object.entries(PET_GEAR_ART)) shapes.forEach((draw, i) => add(`${kind} ${i}`, () => {
     const c = mk(12, 12); draw(c.getContext('2d'), ['#7a4e1a', '#c8902e', '#f2d27a', '#3ac0f0']); return c; }));
+  if (part === 'unicos') for (const u of uniq) add(`${u.novo ? 'novo ' : ''}${u.key}`, () => {  // os únicos como no baú: os novos em 24×24, os de antes em 12×12 ampliados
+    const c = mk(24, 24), x = c.getContext('2d');
+    if (PET_UNIQ_ART[u.key]) { x.drawImage(petUniqCanvas(u.key), 0, 0); return c; }
+    const s = mk(12, 12), sx = s.getContext('2d'), mark = PET_UNIQ_MARK[u.element];
+    PET_GEAR_ART[u.kind][u.shape](sx, u.colors);
+    mark.forEach((row, y) => [...row].forEach((ch, i) => { if (ch === '#') { petPx(sx, u.colors[0], 8 + i - 1, y); petPx(sx, u.colors[3], 8 + i, y); } }));
+    x.imageSmoothingEnabled = false; x.drawImage(s, 0, 0, 24, 24); return c;
+  });
   if (part === 'icones') {
     for (const [k, rows] of Object.entries(PET_ICONS)) add(`menu ${k}`, () => glyph(rows));
     for (const [k, rows] of Object.entries(PET_SKILL_ICONS)) add(`talento ${k}`, () => glyph(rows));
@@ -134,6 +144,11 @@ def save_anim(items: list[tuple[str, Image.Image]], frames: int, base: Path, sca
     print(f"{base}.png", f"{base}.gif", f"({len(rows)} efeitos, {frames} quadros)")
 
 
+# os únicos do petunique, para a parte "unicos" (a página só recebe os do baú de quem joga)
+UNIQ = [{"key": k, "kind": u["kind"], "shape": u["shape"], "colors": list(u["colors"]), "element": u["element"], "novo": k in petunique.NEW}
+        for k, u in petunique.UNIQUES.items()]
+
+
 async def run(a) -> None:
     token, url = session(a.root, a.conta)
     out = a.saida or a.root / "vitrine"
@@ -148,7 +163,7 @@ async def run(a) -> None:
         await page.goto(url + "/")
         await page.wait_for_function("typeof PET_SCENES !== 'undefined'")
         for part in parts:
-            got = await page.evaluate(PAINT, [part, a.largura, a.fundo])
+            got = await page.evaluate(PAINT, [part, a.largura, a.fundo, UNIQ])
             items = []
             for it in got:
                 if "error" in it:
@@ -162,7 +177,7 @@ async def run(a) -> None:
                 save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)
                 continue
             scale = a.escala or (2 if part in BIG else 3 if part == "rainha" else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
-            cols = 3 if part in ("salas", "rainha") else 1 if part in BIG else 10 if part in STALLS else 6
+            cols = 4 if part == "unicos" else 3 if part in ("salas", "rainha") else 1 if part in BIG else 10 if part in STALLS else 6
             ground = GROUNDS["feira" if part in STALLS and a.fundo == "neutro" else a.fundo]
             path = out / f"vitrine-{part}.png"
             compose(items, scale, cols, ground).save(path)
