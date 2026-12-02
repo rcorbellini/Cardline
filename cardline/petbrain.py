@@ -290,7 +290,7 @@ DRIVE = {
     "foco": {"crit": .08}, "alerta": {"rate": .15}, "curioso": {"reach": .15}, "brincalhao": {"power": 1.0},
     "calmo": {"slow": .1}, "frustrado": {"dmg": .15, "miss": .1}, "cansado": {"rate": -.2}, "triste": {"dmg": -.15},
 }
-DRIVE_TEXT = {"crit": "{:+.0%} de golpe crítico", "rate": "{:+.0%} de ritmo", "reach": "{:+.0%} de alcance", "slow": "{:+.0%} de lentidão em volta (no movimento; na arena, também no ataque)",
+DRIVE_TEXT = {"crit": "{:+.0%} de golpe crítico", "rate": "{:+.0%} de ritmo", "reach": "{:+.0%} de alcance", "slow": "{:+.0%} de lentidão em volta (na defesa, só no movimento; na arena, no movimento e no ataque)",
               "dmg": "{:+.0%} de força", "miss": "erra {:.0%} dos golpes"}
 
 

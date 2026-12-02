@@ -48,3 +48,14 @@ def test_the_boots_leave_their_trail_unless_one_was_bought():
     assert pet._look_args({}, [dict(item, effect="grevas_trovao")])["trail"] == "trovao"
     assert not pet._look_args({}, [dict(item, effect="botas_carapaca")]).get("trail")
     assert not pet._look_args({}, [dict(item, effect="grevas_trovao", rarity="epico")]).get("trail")
+
+
+def test_a_lentidao_de_cada_contexto_fala_so_do_lugar_dela():
+    """O dono (02/12/2026): na defesa, o texto não fala da arena. A lentidão em volta tira só o movimento na defesa e contra
+    os chefões, e o movimento e o ataque na arena; sem contexto, diz os dois lugares."""
+    from cardline import petgear, petunique
+    d = petunique.describe("monoculo_fundo", petgear.mod_text)
+    ctx = {c["key"]: c["text"] for c in d["contexts"]}
+    assert ctx["pve"].endswith("de lentidão em volta (no movimento)") and "arena" not in ctx["pve"]
+    assert "(no movimento e no ataque)" in ctx["pvp"]
+    assert "na arena, no movimento e no ataque" in petgear.mod_text({"slow": 1.3})

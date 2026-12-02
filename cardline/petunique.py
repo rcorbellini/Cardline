@@ -170,5 +170,5 @@ def describe(key: str, mod_text) -> dict:
     k = STRENGTH
     return {"key": key, "label": u["label"], "lore": u["lore"], "element": u["element"],
             "build": u["build"], "always": mod_text(scale(u["mod"], k)),
-            "contexts": [{"key": c, "label": CONTEXTS[c], "text": mod_text(scale(u["ctx"][c], k))} for c in CONTEXTS if c in u["ctx"]],
+            "contexts": [{"key": c, "label": CONTEXTS[c], "text": mod_text(scale(u["ctx"][c], k), c)} for c in CONTEXTS if c in u["ctx"]],
             "res": mod_text(scale(u["res"], k))}

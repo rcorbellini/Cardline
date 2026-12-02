@@ -151,7 +151,7 @@ TALENTS = {
     "impeto": {"tier": "comum", "label": "Ímpeto", "text": "Bate 15% mais rápido, e o poder sai um golpe depois.", "trait": "arisco",
                "mod": {"rate": 1.15, "every": 1}, "mark": "riscos"},
     "foco": {"tier": "raro", "label": "Foco", "text": "O poder sai um golpe antes.", "trait": "sereno", "mod": {"every": -1}, "mark": "testa"},
-    "pedra": {"tier": "comum", "label": "Pele de pedra", "text": "A lentidão em volta dele dobra (no movimento; na arena, também no ataque).", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
+    "pedra": {"tier": "comum", "label": "Pele de pedra", "text": "A lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque).", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
     "brilho": {"tier": "raro", "label": "Brilho", "text": "O poder bate 30% mais forte.", "trait": "mimado", "mod": {"splash": 1.3}, "mark": "estrela"},
     "fogo_vivo": {"tier": "epico", "label": "Fogo vivo", "element": "brasa", "text": "O fogo do golpe e do poder dura quase o dobro.", "mod": {"fx": 1.8}, "mark": "emblema"},
     "mare_cheia": {"tier": "epico", "label": "Maré cheia", "element": "mare", "text": "A água molha e empurra 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
@@ -222,7 +222,7 @@ ROMAN = ("", "I", "II", "III", "IV", "V")
 PATHS = {
     10: {"label": "O jeito de lutar", "options": {
         "furia": {"label": "Fúria", "text": "O golpe sai 25% mais forte, mas alcança 10% menos.", "mod": {"dmg": 1.25, "reach": .9}},
-        "guarda": {"label": "Guarda", "build": "tanque", "text": "Segura 5% do dano, quem bate anda e bate mais devagar, a lentidão em volta cresce 60% (no movimento; na arena, também no ataque) e a casa ganha três vidas.",
+        "guarda": {"label": "Guarda", "build": "tanque", "text": "Segura 5% do dano, quem bate anda e bate mais devagar, a lentidão em volta cresce 60% (na defesa, só no movimento; na arena, no movimento e no ataque) e a casa ganha três vidas.",
                    "mod": {"slow": 1.6, "lives": 3, "guard": .05, "chill": .1}},
         "arcano": {"label": "Arcano", "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos.", "mod": {"every": -2, "dmg": .85}}}},
     20: {"label": "O despertar do poder", "options": {
@@ -237,7 +237,7 @@ PATHS = {
     40: {"label": "A lenda", "options": {
         "fenix": {"label": "Fênix", "text": "O golpe e o poder saem 20% mais fortes.", "mod": {"dmg": 1.2, "splash": 1.2}},
         "ampulheta": {"label": "Ampulheta", "text": "Bate 20% mais rápido, e o poder sai um golpe antes.", "mod": {"rate": 1.2, "every": -1}},
-        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50% (no movimento; na arena, também no ataque).",
+        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50% (na defesa, só no movimento; na arena, no movimento e no ataque).",
                  "mod": {"lives": 5, "slow": 1.5, "guard": .07, "hp": 1.08}}}},
     50: {"label": "A ascensão", "options": {
         "sol": {"label": "Sol", "text": "O golpe sai 30% mais forte.", "mod": {"dmg": 1.3}},
@@ -246,7 +246,7 @@ PATHS = {
     60: {"label": "O mito", "options": {
         "dragao": {"label": "Dragão", "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais.", "mod": {"dmg": 1.25, "fx": 1.3}},
         "oraculo": {"label": "Oráculo", "text": "O poder sai dois golpes antes.", "mod": {"every": -2}},
-        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra (no movimento; na arena, também no ataque).",
+        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
                      "mod": {"lives": 8, "slow": 2.0, "guard": .08, "thorns": .08, "hp": 1.1}}}},
 }
 # as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
@@ -368,7 +368,7 @@ def _phrases(vals: dict[str, float]) -> list[str]:
         more = up > 0
         out.append({
             "reach": f"o alcance fica {pc}% {'maior' if more else 'menor'}", "rate": f"bate {pc}% {'mais rápido' if more else 'mais devagar'}",
-            "slow": f"a lentidão em volta fica {pc}% {'maior' if more else 'menor'} (no movimento; na arena, também no ataque)", "splash": f"o poder sai {pc}% {'mais forte' if more else 'mais fraco'}",
+            "slow": f"a lentidão em volta fica {pc}% {'maior' if more else 'menor'} (na defesa, só no movimento; na arena, no movimento e no ataque)", "splash": f"o poder sai {pc}% {'mais forte' if more else 'mais fraco'}",
             "fx": f"o efeito do elemento dura {pc}% {'mais' if more else 'menos'}", "dmg": f"o golpe comum sai {pc}% {'mais forte' if more else 'mais fraco'}",
             "hp": f"{pc}% {'mais' if more else 'menos'} de vida", "radius": f"o poder estoura {pc}% {'mais longe' if more else 'mais perto'}",
             "crit": f"{'+' if more else '-'}{pc} pontos de crítico", "critdmg": f"o crítico bate {pc}% {'a mais' if more else 'a menos'}",

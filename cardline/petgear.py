@@ -56,7 +56,7 @@ EFFECTS = {
                "mod": {"dmg": 1.25, "splash": 1.25}},
     "tormenta": {"label": "Olho da tormenta", "rarity": "lendario", "text": "Bate 20% mais rápido e o poder sai um golpe antes.",
                  "mod": {"rate": 1.2, "every": -1}},
-    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra (no movimento; na arena, também no ataque).",
+    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
                 "mod": {"lives": 4, "slow": 2.0}},
     "gemeo": {"label": "Golpe gêmeo", "rarity": "lendario", "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico.",
               "mod": {"double": .25, "crit": .1}},
@@ -92,7 +92,7 @@ STAR_FRAG = 300
 RELICS = {
     "reigosma": {"label": "Geleia da Gosmatriz", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
     "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},
-    "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate anda 20% mais devagar e bate mais devagar, e a lentidão em volta cresce 30% (no movimento; na arena, também no ataque).", "mod": {"chill": .2, "slow": 1.3}},
+    "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate anda 20% mais devagar e bate mais devagar, e a lentidão em volta cresce 30% (na defesa, só no movimento; na arena, no movimento e no ataque).", "mod": {"chill": .2, "slow": 1.3}},
     "ent": {"label": "Raiz do Ent Ancião", "build": "tanque", "text": "As feridas fecham depressa, e ele segura 5% do dano.", "mod": {"regen": .006, "guard": .05}},
     "avetrovao": {"label": "Pena da Ave-trovão", "build": "golpe", "text": "Bate 12% mais rápido e o poder sai um golpe antes.", "mod": {"rate": 1.12, "every": -1}},
     "sombra": {"label": "Véu da Sombra Faminta", "build": "golpe", "text": "Seis pontos a mais de crítico, e o crítico bate 25% mais.", "mod": {"crit": .06, "critdmg": .25}},
@@ -172,7 +172,7 @@ def sets_worn(item) -> dict[str, int]:
 
 
 MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes mais rápidos", "hp": "vida", "crit": "chance de crítico",
-            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate (no movimento e no ataque)", "slow": "de lentidão em volta (no movimento; na arena, também no ataque)", "guard": "do golpe segurado",
+            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate (no movimento e no ataque)", "slow": "de lentidão em volta", "guard": "do golpe segurado",
             "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
             "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida", "reach": "alcance",
             "disrupt": "de chance de quebrar a concentração de quem leva o golpe",
@@ -184,8 +184,14 @@ MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes m
             "far_spell": "a mais no poder na ponta do alcance (a menos colado)"}
 
 
-def mod_text(mod: dict) -> str:
-    """Um bônus em palavras ("+5% dano do golpe, +8% do golpe segurado")."""
+# a lentidão em volta tira coisas diferentes em cada lugar: na defesa e contra os chefões (o motor da defesa), só o
+# movimento dos monstrinhos; na arena, o movimento e o ataque. A marcada (quem bate, `chill`) tira os dois em todo lugar
+SLOW_WHERE = {None: '(na defesa, só no movimento; na arena, no movimento e no ataque)', "pve": "(no movimento)", "pvm": "(no movimento)", "pvp": "(no movimento e no ataque)"}
+
+
+def mod_text(mod: dict, ctx: str | None = None) -> str:
+    """Um bônus em palavras ("+5% dano do golpe, +8% do golpe segurado"). Com `ctx` (`pve`, `pvm`, `pvp`), a lentidão diz
+    só o que tira naquele lugar."""
     out = []
     for k, v in mod.items():
         if k == "lives":
@@ -200,7 +206,7 @@ def mod_text(mod: dict) -> str:
             out.append(f"+{v * 100:.1f}% {MOD_TEXT[k]}".replace(".", ","))
         else:
             pct = (v - 1) * 100 if k in ("dmg", "splash", "rate", "hp", "slow", "fx", "radius", "reach") else v * 100
-            out.append(f"+{pct:.0f}% {MOD_TEXT.get(k, k)}")
+            out.append(f"+{pct:.0f}% {MOD_TEXT.get(k, k)}" + (f" {SLOW_WHERE.get(ctx, SLOW_WHERE[None])}" if k == "slow" else ""))
     return ", ".join(out)
 
 
