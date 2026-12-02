@@ -1663,6 +1663,7 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_reunion_focus(body: PetFocus):
         """Escolhe em quem os bichinhos da conta batem na Reunião dos Filhos (a de agora ou a próxima); devolve a tela de novo."""
         c = con()
+        pet_mod.view(c, me(), viewer().user)  # a luta anda até agora antes da troca: o alvo novo vale só daqui em diante
         pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
         return pet_mod.view(c, me(), viewer().user)
 
