@@ -5551,7 +5551,7 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     rd = petdefense.simulate("vulcao", 1, [hitter, tank], record=True, event=ev, siege=True)
     on = {i: [b[3] for b in rd["bites"] if b[2] == i] for i in (0, 1)}
     assert on[1] and on[0] and min(on[1]) > 3 * max(on[0])  # o tanque segura o cheio; o de golpe, a sobra
-    strikes = [b for b in rd["boss_log"] if b[2] == 0 and len(b) == 6]
+    strikes = [b for b in rd["boss_log"] if b[2] == 0 and len(b) >= 6 and b[1] not in ("momento", "interrompido", "combo")]  # o golpe (o 7º campo, desde 03/12/2026, é o irmão da Reunião)
     assert strikes and all(b[5] == 1 for b in strikes)  # a reprise guarda quem provocou para orientar o desenho
     alone = petdefense.simulate("vulcao", 1, [dict(hitter, hp=1.0)], record=True, event=ev, siege=True)
     hits = [b[0] for b in alone["bites"] if b[3] > 0]  # (a volta, com a vida cheia, entra como cura)
@@ -6321,3 +6321,44 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
     # depois da Reunião, a página volta ao comum
     assert R.view(con, user.id, start + R.STAY + HOUR) is None or not R.view(con, user.id, start + R.STAY + HOUR)["now"]
+
+
+def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings, people, monkeypatch):
+    """O poder dos três (03/12/2026, o dono: "eles tão sem animação? Ou tão sem poder? Podemos fazer eles combar também né?"):
+    todo irmão vivo bate, tenha ou não um grupo batendo nele (o golpe num só vai em quem bate nele, ou no grupo mais perto;
+    a onda pega todos). Dois vizinhos de pé soltam juntos o combo dos elementos deles, o mesmo dos bichinhos; sem o
+    Curandeiro (o do meio), não há par. A reprise traz os golpes dos três, com o irmão de origem."""
+    from cardline import petpower
+    from cardline import petreunion as R
+    from scripts.bichinho_chefao_golpe import fighter
+    con, *_ = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    bros = [{"k": k, "slot": s, "place": p, "key": petdefense.BOSSES[p]["key"], "element": petdefense.BOSSES[p].get("element"),
+             "role": r, "alive": True, "hp": 1.0, "hp_max": 1.0} for k, (r, p, s) in enumerate(zip(R.ORDER, rv["trio"], rv["slots"]))]
+    # o combo: os dois pares vizinhos com os três de pé; sem o Curandeiro, nenhum; sem uma ponta, o outro par, mais depressa
+    combo = R.boss_combo(bros)
+    assert [c["bros"] for c in combo["pairs"]] == [(0, 1), (1, 2)]
+    assert combo["pairs"][0]["key"] == petpower.combo(bros[0]["element"], bros[1]["element"])["key"]
+    assert R.boss_combo([bros[0], dict(bros[1], alive=False), bros[2]]) is None
+    one = R.boss_combo([dict(bros[0], alive=False), bros[1], bros[2]])
+    assert [c["bros"] for c in one["pairs"]] == [(1, 2)] and one["every"] < combo["every"]
+    # só o Golpe tem gente batendo: os outros dois batem também (no grupo mais perto ou com a onda) e o combo sai
+    team = [dict(fighter(b, "vulcao", "evento", 75, petdefense.EVENT_LEVEL, i, i == 0), pet=500 + i, user=500 + i)
+            for i, b in enumerate(("tanque", "golpe", "arcano", "golpe"))]
+    res = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, team, record=True, event=R.group_event(bros[2], bros, {2}), siege=True)
+    assert {b[6] for b in res["boss_log"] if b[1] not in ("interrompido", "combo")} == {0, 1, 2}
+    assert res["boss_combos"] and {tuple(c[1:3]) for c in res["boss_combos"]} <= {(0, 1), (1, 2)}
+    assert all(c[3] in {p["key"] for p in combo["pairs"]} for c in res["boss_combos"])
+    # com o Curandeiro caído, nenhum combo dos chefões
+    quiet = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, team, event=R.group_event(bros[2], [bros[0], dict(bros[1], alive=False), bros[2]], {2}), siege=True)
+    assert not quiet["boss_combos"]
+    # na página: duas contas no Golpe; a reprise traz os golpes dos três, cada um com a origem, e o combo
+    (user, pid), (other, oid) = _crowd_at(settings, con, rv["place"], 2, start)
+    for u in (user, other):
+        R.set_focus(con, u.id, "golpe", start - HOUR)
+    view = petdefense.view(con, user, start + petdefense.LEVEL_TIME + 1)["defense"]
+    rp = view["replay"]
+    assert {f["bro"] for f in view["team"]} == {2}
+    assert {b[6] for b in rp["boss_log"] if b[1] != "combo"} >= {0, 1, 2} and rp["boss_combos"] and rp["moments_bro"]
+    assert all(j < len(view["team"]) for b in rp["boss_log"] for j in b[3])

@@ -44,6 +44,8 @@ mais novo, e um cristal de memória.
 | Quem cai deixa os outros furiosos (o Furioso: atacam duas vezes mais depressa); o último fica ferido | irmão que vê o outro cair não perdoa |
 | O foco de cada conta, com o Automático pela personalidade (o valente no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo) | cada bichinho escolhe com quem brigar |
 | O ovo raro ou melhor e o cristal para quem bateu nos três | o presente da mãe que dorme |
+| Todo irmão de pé bate, mesmo sem ninguém batendo nele: o golpe num só no grupo mais perto, a onda em todos (03/12/2026) | irmão não fica olhando o outro apanhar |
+| O combo dos chefões: dois vizinhos de pé soltam juntos o combo dos elementos deles, o mesmo dos bichinhos; sem o Curandeiro, não há par | o do meio liga os dois lados: são irmãos, aprenderam a lutar juntos como os bichinhos de laço |
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 
@@ -71,3 +73,12 @@ momento de um; pede o `petreunion.replay`).
 - Anunciada no mapa antes, uma vez por semana, no lugar de um evento comum.
 - O prêmio de cada irmão para quem bateu nele, e o de derrubar os três para quem bateu em todos.
 - Sem visual exclusivo (o dono, 02/12/2026).
+
+### O poder dos três (03/12/2026, para o `bichinho-arte`)
+
+O funcional de 03/12/2026: cada golpe sai do corpo do irmão que soltou, com a pose de ataque (a carga e o golpe), um raio
+até quem levou e o poder do elemento nele; o momento de cada um leva um "!" em cima dele; o combo dos chefões liga os dois
+do par com dois feixes até o meio do campo, estoura com o desenho do combo dos bichinhos (`petComboFx`) e põe o nome na faixa
+("Combo dos chefões: ..."). Falta: o desenho próprio do golpe de cada irmão na Reunião (o fogo do Dragão, a língua do Sapo,
+a onda saindo do pé de quem é de área, hoje só no chefão de evento comum, `petBossStrikeDraw`), o desenho do momento de quem
+não é o do seu foco e um jeito de o combo dos chefões se diferenciar do dos bichinhos (a cor do anel de runas, por exemplo).

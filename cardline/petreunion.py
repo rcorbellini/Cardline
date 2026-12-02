@@ -53,6 +53,16 @@ WEEK = 7 * 86400.0
 EXTRA = ("2026-12-03T15:00:00-03:00",)
 HP = 100.0  # a vida de cada irmão, em pontos do evento (o comum tem `petdefense.BOSS_HP`): calibrada em scripts/bichinho_reuniao.py
 GOLPE_K = 1.5  # o poder do Golpe, em vezes o do chefão de evento
+# o poder de todos e o combo dos chefões (03/12/2026, o dono: "eles tão sem animação? Ou tão sem poder? Podemos fazer eles
+# combar também né?"). Todo irmão vivo solta o golpe dele: o de um alvo só em quem bate nele (sem ninguém, no grupo mais perto
+# na cena) e a onda no campo inteiro. Dois irmãos vizinhos na cena (o Escudo e o Curandeiro, o Curandeiro e o Golpe) de pé
+# soltam juntos, de `COMBO_EVERY` em `COMBO_EVERY` segundos (um par por vez; com a fúria, `COMBO_FURY` vezes isso), o combo dos
+# elementos deles em todos, o mesmo combo dos bichinhos (`petpower.combo`), com `COMBO_K` vezes a média do golpe dos dois. O
+# contra-jogo: o Curandeiro está nos dois pares, e derrubá-lo acaba com os combos; derrubar uma ponta deixa o outro par mais
+# depressa (a fúria)
+COMBO_EVERY, COMBO_FIRST, COMBO_FURY, COMBO_K = 24.0, 18.0, .75, .6
+PAIRS = ((0, 1), (1, 2))  # os vizinhos na cena: o Escudo, o Curandeiro e o Golpe, da esquerda para a direita
+LAG = (.25, .5, .75)  # a hora do golpe de cada irmão na rodada (em vezes o ritmo dele), a mesma em todas as simulações
 BASE = 10_000_000  # o `slot` de cada irmão em `pet_bosses`: BASE + hora do começo × 4 + o papel (longe dos trechos e dos chamados)
 ORDER = ("escudo", "cura", "golpe")
 ROLES = {
@@ -193,7 +203,42 @@ def event_of(bro: dict, bros: list[dict]) -> dict:
            "fury": any(not x["alive"] for x in bros)} | petdefense.boss_strike(b["key"])
     if bro["role"] == "golpe":
         out["arcane"] *= GOLPE_K
+    return out | {"bro": bro["k"], "lag": LAG[bro["k"]], "mo_shift": 10.0 * bro["k"]}
+
+
+def aims_at(bro: dict, busy: set[int]) -> int | None:
+    """O grupo em que o golpe de um alvo só deste irmão cai: o de quem bate nele; sem ninguém, o grupo mais perto na cena."""
+    if bro["k"] in busy:
+        return bro["k"]
+    return min(busy, key=lambda j: (abs(j - bro["k"]), j)) if busy else None
+
+
+def group_event(bro: dict, bros: list[dict], busy: set[int]) -> dict:
+    """O chefão da simulação do grupo que bate em `bro`: ele mesmo, os outros irmãos vivos que atacam esse grupo (`extra`: a
+    onda de quem é de área, e o golpe num só de quem mira esse grupo) e o combo dos pares vizinhos vivos (`boss_combo`).
+    `busy`: os irmãos que têm alguém batendo."""
+    out = event_of(bro, bros)
+    out["extra"] = [event_of(b, bros) for b in bros if b["alive"] and b["k"] != bro["k"]
+                    and (petdefense.BOSS_SHAPE.get(b["key"]) != "one" or aims_at(b, busy) == bro["k"])]
+    out["boss_combo"] = boss_combo(bros)
     return out
+
+
+def boss_combo(bros: list[dict]) -> dict | None:
+    """Os pares vizinhos de pé, com o combo dos elementos deles (o mesmo dos bichinhos) e a força; None sem nenhum par."""
+    from . import petpower
+    pairs = []
+    for a, b in PAIRS:
+        x, y = bros[a], bros[b]
+        if not (x["alive"] and y["alive"]):
+            continue
+        c = petpower.combo(x["element"], y["element"])
+        arcane = (event_of(x, bros)["arcane"] + event_of(y, bros)["arcane"]) / 2 * COMBO_K
+        pairs.append({"bros": (a, b), "key": c["key"], "label": c["label"], "elements": (x["element"], y["element"]), "arcane": arcane})
+    if not pairs:
+        return None
+    fury = any(not b["alive"] for b in bros)
+    return {"pairs": pairs, "every": COMBO_EVERY * (COMBO_FURY if fury else 1.0), "first": COMBO_FIRST}
 
 
 def felt(bro: dict, bros: list[dict], combo: float, by: dict | None, solo: float) -> float:
@@ -266,9 +311,10 @@ def play(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rv: di
     aim = targets(con, rv, fighters, bros)
     bro = bros[aim[0]]
     group = [f for f, k in zip(fighters, aim) if k == bro["k"]]
-    ev = event_of(bro, bros)
+    ev = group_event(bro, bros, set(aim))
     st = d["state"]
-    sig = f"reuniao:{bro['slot']}:{ev['phase']}:{ev['fury']}:{','.join(str(b['alive']) for b in bros)}:" + petdefense.signature(group)
+    sig = (f"reuniao2:{bro['slot']}:{ev['phase']}:{ev['fury']}:{','.join(str(b['alive']) for b in bros)}:{sorted(set(aim))}:"
+           + ",".join(f"{x['bro']}:{x['phase']}" for x in ev["extra"]) + ":" + petdefense.signature(group))
     if st.get("reunion", {}).get("sig") != sig:
         res = petdefense.simulate(place, petdefense.EVENT_LEVEL, group, event=ev, siege=True)
         petdefense._combos(con, row, state, group, res, place, ts)
@@ -442,6 +488,8 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
         out["bros"].append({"key": b["key"], "place": b["place"], "label": b["label"], "art": b["art"], "role": b["role"],
                             "role_label": ROLES[b["role"]]["label"], "role_text": ROLES[b["role"]]["text"],
                             "element": pet.ELEMENTS[b["element"]]["label"] if b["element"] else None,
+                            "el": b["element"],  # a chave do elemento: o desenho do golpe e do combo dele
+                            "moment": (petdefense.MOMENTS.get(b["key"]) or {}).get("label"),  # o nome do momento dele, na faixa da cena
                             "hp": round(b["hp"], 1), "hp_max": b["hp_max"], "down": not b["alive"],
                             "furious": on and b["alive"] and any(not x["alive"] for x in bros),
                             "mine": round(mine["dmg"], 2) if mine else 0.0})
@@ -451,8 +499,9 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
 
 def replay(con: sqlite3.Connection, user_id: int, rv: dict, fighters: list[dict], ts: float) -> tuple[dict, list[dict]]:
     """A rodada de agora para a página: uma simulação por irmão (cada grupo bate no dele) juntada numa só, com os postos de
-    todos, para que ninguém fique parado. Os desenhos do chefão (o momento, o golpe) são os do irmão do foco da conta.
-    Devolve a reprise e o time na ordem dela."""
+    todos, para que ninguém fique parado. Os golpes, os momentos e os combos dos três vêm todos, com o irmão de origem
+    (`boss_log[6]`, `moments_bro`, `boss_combos`); o mesmo golpe que pega vários grupos (a onda, o combo) vira uma entrada
+    só, com todos os que levaram. Devolve a reprise e o time na ordem dela."""
     bros = rv["bros"]
     aim = targets(con, rv, fighters, bros)
     order = sorted(range(len(fighters)), key=lambda i: (aim[i] != aim[0], aim[i], i))  # o grupo de quem olha primeiro
@@ -462,14 +511,18 @@ def replay(con: sqlite3.Connection, user_id: int, rv: dict, fighters: list[dict]
     for k in sorted(set(aim), key=lambda k: (k != aim[0], k)):
         group = [f for f in team if f["bro"] == k]
         bro = bros[k]
-        res = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, group, record=True, event=event_of(bro, bros), siege=True)
+        res = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, group, record=True, event=group_event(bro, bros, set(aim)), siege=True)
         offset = (k + 1) * 100_000
         remap = lambda mid: mid + offset if isinstance(mid, int) and mid >= 0 else mid  # noqa: E731
         lead = not merged
         if lead:
             merged = {key: value for key, value in res.items() if key not in ("shots", "powers_log", "combos_log", "bites", "post_fx", "post_out",
-                                                                               "post_hp", "post_downs", "tracks", "impacts")}
-            merged.update(shots=[], powers_log=[], combos_log=[], bites=[], post_fx=[], post_out=[], post_hp=[], post_downs=[], tracks=[], impacts=[])
+                                                                               "post_hp", "post_downs", "tracks", "impacts", "boss_log", "moments",
+                                                                               "moments_x", "boss_combos")}
+            merged.update(shots=[], powers_log=[], combos_log=[], bites=[], post_fx=[], post_out=[], post_hp=[], post_downs=[], tracks=[], impacts=[],
+                          moments=res["moments"], boss_log=[], moments_bro=[], boss_combos=[])
+            logs: dict = {}
+            seen_mo: set = set()
         merged["shots"] += [[s[0], s[1] + base, remap(s[2]), *s[3:]] for s in res["shots"]]
         merged["powers_log"] += [[p[0], p[1] + base, *p[2:]] for p in res["powers_log"]]
         merged["combos_log"] += [[c[0], [j + base for j in c[1]], *c[2:]] for c in res["combos_log"]]
@@ -482,7 +535,32 @@ def replay(con: sqlite3.Connection, user_id: int, rv: dict, fighters: list[dict]
             merged["tracks"].append(dict(m, id=remap(m["id"]), bro=k))  # o irmão de cada grupo (o do foco vem primeiro)
         if lead:
             merged["impacts"] = res.get("impacts", [])
+        for b in res["boss_log"]:  # o golpe de cada irmão, uma vez só, com todos os que levaram
+            if b[2] != 0:
+                continue
+            src = b[6] if len(b) > 6 else k
+            tag = (b[0], b[1], str(src))
+            hit = [j + base for j in b[3]]
+            if tag in logs:
+                logs[tag][3] = sorted(set(logs[tag][3]) | set(hit))
+            else:
+                logs[tag] = [b[0], b[1], 0, hit, b[4], (b[5] + base) if len(b) > 5 and isinstance(b[5], int) else None, src, *b[7:]]
+        for m in res["moments"]:
+            if (m[0], k) not in seen_mo:
+                seen_mo.add((m[0], k))
+                merged["moments_bro"].append([*m, k])
+        for m in res["moments_x"]:
+            if (m[0], m[2]) not in seen_mo:
+                seen_mo.add((m[0], m[2]))
+                merged["moments_bro"].append([m[0], m[1], "fora", m[1], m[2]])
+        for c in res["boss_combos"]:
+            old = next((x for x in merged["boss_combos"] if x[0] == c[0]), None)
+            if old:
+                old[4] = sorted(set(old[4]) | {j + base for j in c[4]})
+            else:
+                merged["boss_combos"].append([c[0], c[1], c[2], c[3], sorted(j + base for j in c[4])])
         base += len(group)
-    for key in ("shots", "powers_log", "combos_log", "bites", "post_fx", "post_out"):
+    merged["boss_log"] = list(logs.values()) if merged else []
+    for key in ("shots", "powers_log", "combos_log", "bites", "post_fx", "post_out", "boss_log", "moments_bro", "boss_combos"):
         merged[key].sort(key=lambda e: e[0])
     return merged, team

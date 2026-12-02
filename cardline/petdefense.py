@@ -711,7 +711,20 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     core_log: list[list] = []  # no Forte, cada mordida no cristal: [t, quem, vidas]
     ev_k = .5 if (event or {}).get("fury") else 1.0  # o Furioso (a mecânica da semana): na segunda metade da estada, ataca duas vezes mais depressa
     ev_every = (QUEEN_EVERY if (event or {}).get("arcane") and not event.get("shape") else EVENT_EVERY.get((event or {}).get("phase", 1), 12.0)) * ev_k  # a Rainha ataca no ritmo dela
-    ev_cd = ev_every if event else 0.0
+    ev_cd = ev_every * (event or {}).get("lag", 1.0) if event else 0.0  # `lag`: na Reunião, cada irmão na hora dele em todas as simulações
+    # a Reunião dos Filhos (02/12/2026): os outros irmãos vivos que batem neste grupo (`extra`, de `petreunion.group_event`),
+    # cada um no ritmo dele, com o golpe e a parte do momento que ataca; e o combo dos chefões (`boss_combo`), que estoura
+    # em todos de tantos em tantos segundos quando dois irmãos vizinhos estão de pé
+    extras = [dict(x) for x in (event or {}).get("extra", ())] if siege else []
+    for n_x, x in enumerate(extras):
+        x["every"] = EVENT_EVERY.get(x.get("phase", 1), 12.0) * (.5 if x.get("fury") else 1.0)
+        x["cd"] = x["every"] * x.get("lag", (n_x + 1) / (len(extras) + 1))  # cada um na sua hora: não soltam todos juntos
+        x["mo"] = MOMENTS.get(x["key"], {}).get("strike") and MOMENTS[x["key"]]
+        x["mo_next"], x["mo_at"], x["mo_cd"] = MOMENT_FIRST + x.get("mo_shift", 0.0), None, 0.0
+    bc = (event or {}).get("boss_combo") if siege else None
+    bc_next, bc_i = [bc["first"] if bc else 0.0], [0]
+    boss_combos: list[list] = []  # [t, irmão, irmão, par, quem levou]
+    moments_x: list[list] = []  # os momentos dos outros irmãos: [início, fim, irmão, chefão]
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
     tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
 
@@ -733,7 +746,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 
     mo = MOMENTS.get((event or {}).get("key")) if siege else None  # o momento do chefão (só no de evento e no chamado)
     mo_at = [None]  # quando o momento de agora começou (None: fora dele)
-    mo_next, mo_win, mo_count, mo_strike = [MOMENT_FIRST], [0.0], [0], [0.0]
+    mo_next, mo_win, mo_count, mo_strike = [MOMENT_FIRST + (event or {}).get("mo_shift", 0.0)], [0.0], [0], [0.0]
     slowp = [0.0] * len(posts)  # até quando cada posto bate na metade do ritmo (a nevasca)
     brood: list[dict] = []  # as gosmas da ninhada
     moments: list[list] = []  # [início, fim, como acabou ("tempo", "resposta"), fim da janela]
@@ -922,11 +935,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 hit = mo_hit(sp)
                 ev_bs.skill("momento", hit)
                 if record:
-                    boss_log.append([round(t, 1), "momento", 0, hit, -1.0])
+                    boss_log.append([round(t, 1), "momento", 0, hit, -1.0, None, (event or {}).get("bro")])
 
-    def event_turn() -> None:
-        """O chefão de evento ataca o time de longe, do fundo do lugar."""
-        skill, hit = event["skill"], []
+    def event_turn(ev: dict | None = None) -> None:
+        """O chefão de evento ataca o time de longe, do fundo do lugar. `ev`: um irmão de fora da Reunião (sem ele, o do lugar)."""
+        bro = ev.get("bro") if ev else (event or {}).get("bro")
+        ev = ev or event
+        skill, hit = ev["skill"], []
         down = []
         live = standing()
         taunt = [i for i in live if posts[i][1].get("taunt")]
@@ -934,21 +949,21 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         main = (min(taunt) if taunt else max(live, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j)) if skill == "sopro"
                 else live[int(t * 7) % len(live)]) if live else None
         broke = None
-        if event.get("shape") and live:  # o Golpe firme quebra a concentração (como na arena): o poder dele sai pela metade
+        if ev.get("shape") and live:  # o Golpe firme quebra a concentração (como na arena): o poder dele sai pela metade
             cut = max(live, key=lambda j: (posts[j][1].get("disrupt", 0.0) if t >= stun[j] else 0.0, -j))
             if t >= stun[cut] and cut_rng.random() < posts[cut][1].get("disrupt", 0.0):
                 broke = cut
                 ev_bs.skills["interrompido"] += 1
                 if record:
-                    boss_log.append([round(t, 1), "interrompido", 0, [cut], -1.0])
-        if event.get("arcane"):  # o poder do elemento dele (a Rainha e, desde 30/11/2026, todos): cheio no alvo, `splash` nos outros
-            splash = event.get("splash", QUEEN_SPLASH)
+                    boss_log.append([round(t, 1), "interrompido", 0, [cut], -1.0, None, bro])
+        if ev.get("arcane"):  # o poder do elemento dele (a Rainha e, desde 30/11/2026, todos): cheio no alvo, `splash` nos outros
+            splash = ev.get("splash", QUEEN_SPLASH)
             if live:
                 for i in live:
                     f = posts[i][1]
-                    wheel = 1.5 if pet.edge(event["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], event["element"]) > 0 else 1.0
+                    wheel = 1.5 if pet.edge(ev["element"], f["element"]) > 0 else .5 if pet.edge(f["element"], ev["element"]) > 0 else 1.0
                     guard = min(.6, f.get("guard", 0.0) + (f.get("spell_guard", 0.0) if i == main or splash >= 1 else 0.0))
-                    dmg = event["arcane"] * (1.0 if i == main else splash) * (event.get("bare", 1.0) if i == main and not taunt else 1.0) * (BOSS_BROKEN if broke is not None else 1.0) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
+                    dmg = ev["arcane"] * (1.0 if i == main else splash) * (ev.get("bare", 1.0) if i == main and not taunt else 1.0) * (BOSS_BROKEN if broke is not None else 1.0) * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
                     php[i] -= dmg
                     if i == main and php[i] > 0:
                         pettalents.ready_riposte(talent_memory[i], f, dmg, php_max[i])
@@ -965,11 +980,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         elif skill in ("tinta", "some"):
             hit = near_posts(None, PATH)
             for i in hit:
-                hold(i, "blind", 3.0 if event.get("phase", 1) == 3 else 2.5, ev_m)
+                hold(i, "blind", 3.0 if ev.get("phase", 1) == 3 else 2.5, ev_m)
         elif skill == "pisao":
             hit = near_posts(None, PATH)
             for i in hit:
                 hold(i, "stun", 1.0, ev_m)
+        elif skill in ("raiz", "divide") and ev is not event:
+            pass  # o irmão de fora: a raiz e a gosma são do campo dele
         elif skill == "raiz":
             for m in active:
                 if m["hp"] > 0:
@@ -980,7 +997,71 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         hit = sorted(set(hit) | set(down))
         ev_bs.skill(skill, hit)
         if record:
-            boss_log.append([round(t, 1), skill, 0, hit, -1.0, main])
+            boss_log.append([round(t, 1), skill, 0, hit, -1.0, main, bro])
+
+    def extra_moment(x: dict) -> None:
+        """O momento de um irmão de fora: só a parte que ataca (`strike`), no tempo dele; a resposta é de quem bate nele."""
+        mo_x = x["mo"]
+        if x["mo_at"] is None:
+            if t < x["mo_next"]:
+                return
+            x["mo_at"], x["mo_cd"], x["mo_next"] = t, 0.0, t + MOMENT_EVERY
+        if t >= x["mo_at"] + mo_x["len"]:
+            moments_x.append([round(x["mo_at"], 1), round(t, 1), x.get("bro"), x["key"]])
+            x["mo_at"] = None
+            return
+        x["mo_cd"] -= DT
+        if x["mo_cd"] > 0:
+            return
+        sp = mo_x["strike"]
+        x["mo_cd"] = sp["each"]
+        live = [i for i in standing() if posts[i][1]["awake"]]
+        if not live:
+            return
+        taunt = [i for i in live if posts[i][1].get("taunt")]
+        if sp.get("taunt") and taunt:
+            hit = [min(taunt)]
+        elif sp["target"] == "all":
+            hit = [i for i in live if not (sp.get("spare_weak") and pet.edge(posts[i][1]["element"], x.get("element")) > 0)]
+        elif sp["target"] == "strong":
+            hit = [max(live, key=lambda j: (posts[j][1]["dmg"] * posts[j][1]["rate"], -j))]
+        else:
+            hit = [live[int(t * 7) % len(live)]]
+        for i in hit:
+            if sp["kind"] == "slow":
+                slowp[i] = max(slowp[i], t + sp["secs"])
+                if record:
+                    post_fx.append([round(t, 1), round(t + sp["secs"], 1), "slow", i])
+            else:
+                hold(i, sp["kind"], sp["secs"], ev_m)
+        if record:
+            boss_log.append([round(t, 1), "momento", 0, hit, -1.0, None, x.get("bro")])
+
+    def boss_combo_turn() -> None:
+        """O combo dos chefões: dois irmãos vizinhos soltam juntos o combo dos elementos deles, que estoura em todos (o mesmo
+        par e o mesmo nome do combo dos bichinhos, `petpower.combo`). Os pares vivos se revezam."""
+        if t < bc_next[0] or not bc["pairs"]:
+            return
+        bc_next[0] = t + bc["every"]
+        pair = bc["pairs"][bc_i[0] % len(bc["pairs"])]
+        bc_i[0] += 1
+        hit = []
+        for i in standing():
+            f = posts[i][1]
+            wheel = sum(1.5 if pet.edge(e, f["element"]) > 0 else .5 if pet.edge(f["element"], e) > 0 else 1.0 for e in pair["elements"]) / 2
+            guard = min(.6, f.get("guard", 0.0) + f.get("spell_guard", 0.0))
+            dmg = pair["arcane"] * wheel * (1 - guard) * 100 / (100 + .5 * f.get("defense", 0.0))
+            php[i] -= dmg
+            ev_bs.dealt[i] += dmg
+            hit.append(i)
+            if record:
+                bites.append([round(t, 1), -1, i, round(dmg, 1)])
+            if php[i] <= 0:
+                pdown[i] = round(t, 1)
+        ev_bs.skill("combo", hit)
+        boss_combos.append([round(t, 1), pair["bros"][0], pair["bros"][1], pair["key"], hit])
+        if record:
+            boss_log.append([round(t, 1), "combo", 0, hit, -1.0, None, list(pair["bros"]), pair["key"]])
 
     def on(m: dict, kind: str) -> list | float | None:
         v = m["st"].get(kind)
@@ -1354,6 +1435,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if ev_cd <= 0:
                 ev_cd = ev_every
                 event_turn()
+        for x in extras:
+            x["cd"] -= DT
+            if x["cd"] <= 0:
+                x["cd"] = x["every"]
+                event_turn(x)
+            if x["mo"]:
+                extra_moment(x)
+        if bc:
+            boss_combo_turn()
         for i, (p, f) in enumerate(posts):  # bater
             cool[i] = max(0.0, cool[i] - DT)
             if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i] or pdown[i] is not None:
@@ -1460,7 +1550,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
            "solo_dmg": round(solo[0], 1),
            "own": {"solo": round(solo_own[0], 1), "combo": round(burst_own[0], 1), "by": {k: round(v, 1) for k, v in burst_own_by.items()}, "combos": combos_own[0]},
-           "moments": moments, "siege": siege, "falls": len(out_log) + sum(d is not None for d in pdown) if arc else 0, "fort": fort, "survival": surv,
+           "moments": moments, "moments_x": moments_x, "boss_combos": boss_combos, "siege": siege, "falls": len(out_log) + sum(d is not None for d in pdown) if arc else 0, "fort": fort, "survival": surv,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None,
            "bosses": [b.summary(t) for b in tallies]}
     if record:

@@ -3458,3 +3458,24 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   entra por semana (16).
 - **Ficou de fora, para o `bichinho-arte`:** o presságio no céu, as silhuetas no selo do mapa, o efeito das auras, a pose
   furiosa e o momento de cada irmão (hoje só o do foco de quem olha tem o momento e o golpe desenhados por inteiro).
+
+## O poder dos três e o combo dos chefões na Reunião (03/12/2026, pedido do dono)
+
+- **O pedido:** "Vamos trabalhar nos poderes dos chefes, eles tão sem animação? Ou tão sem poder? Podemos fazer eles combar
+  também né?". **Eram as duas coisas:** a reprise juntava as lutas dos grupos, mas o golpe e o momento eram só os do irmão
+  do foco de quem olhava; e o irmão sem ninguém batendo nele nem era simulado: não batia em ninguém.
+- **Todo irmão vivo bate (`petreunion.group_event`):** cada grupo luta contra o irmão dele e também contra os outros irmãos
+  vivos que o atacam (`extra` em `petdefense.simulate`). O golpe num só vai em quem bate nele (a regra da ameaça) e, sem
+  ninguém, no grupo mais perto na cena; a onda pega o campo inteiro. O momento de quem é de fora entra só com a parte que
+  ataca (a resposta é de quem bate nele). Cada irmão tem a hora dele (`LAG`, `mo_shift`), a mesma em todas as simulações,
+  e a reprise traz os golpes, os momentos e os combos dos três com o irmão de origem.
+- **O combo dos chefões (degrau ligar):** dois irmãos vizinhos de pé (Escudo e Curandeiro, Curandeiro e Golpe) soltam juntos
+  o combo dos elementos deles (`petpower.combo`, o mesmo nome e o mesmo desenho do combo dos bichinhos), em todos, de 24 em
+  24 s, um par por vez, com 0,6 da média do golpe dos dois; com a fúria, de 18 em 18 s. O contra-jogo: o Curandeiro está nos
+  dois pares, e derrubá-lo primeiro acaba com os combos; derrubar uma ponta deixa o par que sobra mais depressa.
+- **A medida (`scripts/bichinho_reuniao.py reuniao`, com `--sem-poder` para o antes):** o tempo quase não muda e a chance
+  fica igual, porque quem cai volta em 10 s; o que muda é a pressão (as quedas de cada bichinho por hora). Com 4 divididos:
+  185 → 187 min, 81% → 81% de terminar em 5 h, 43 → 59 quedas por hora; com 2: 317 → 326 min, 48% → 43%; com 8: 109 → 113,
+  100%; com 30: 62 → 66, 100%. A vida (100) não mudou.
+- **Ficou para o `bichinho-arte`:** o desenho próprio do golpe de cada irmão na Reunião, o momento de quem não é o do foco
+  e a marca que diferencia o combo dos chefões do dos bichinhos (anotado na lore).

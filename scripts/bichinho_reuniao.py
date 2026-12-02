@@ -37,6 +37,7 @@ from scripts.bichinho_chefao_golpe import BUILDS, fighter  # noqa: E402
 
 PLACE = "vulcao"
 NS = (1, 2, 3, 4, 6, 8, 12, 16, 20, 30)
+NS_REUNION = (2, 4, 8, 30)
 REAL_MEDIAN = 83.0  # minutos: a mediana das quedas do evento sincronizado, medida em 02/12/2026 (20 quedas, umas 4 contas)
 
 
@@ -100,39 +101,65 @@ def multidao(args, ratios: list[float]) -> float:
     return anchor
 
 
-def reunion_minutes(n: int, hp: float, exp: float, anchor: float, window: float = R.STAY / 60, split: bool = True) -> tuple[float, int]:
-    """Os minutos (já ancorados) até os três caírem com `n` bichinhos e quantos caíram na janela. `split`: o time dividido em
-    três pelo foco (o Automático, em média); sem ele, todos no mesmo (o Escudo, depois o Curandeiro, depois o Golpe)."""
-    trio = ["pedreira", "bosque", "vulcao"]  # um de cada papel (o Golpe é o Dragão, o mesmo do evento medido)
+TRIO = ("pedreira", "bosque", "vulcao")  # um de cada papel: o Golem (a onda), o Ent e o Dragão (o Golpe, o mesmo do evento medido)
+HP_AT = {1: 1.0, 2: .5, 3: .2}  # a vida (em vezes a cheia) que dá cada fase
+
+
+@lru_cache(maxsize=None)
+def group_points(n: int, k: int, alive: tuple, phases: tuple, busy: tuple, power: bool) -> tuple[float, float]:
+    """O que `n` bichinhos batendo no irmão `k` tiram numa rodada (a soma das partes, sem a regra da multidão) e quantas
+    vezes o grupo cai. Com `power`, os outros irmãos vivos batem também e sai o combo dos chefões (`petreunion.group_event`);
+    sem ele, a luta de antes de 03/12/2026 (só o irmão do grupo bate)."""
+    bros = [{"k": j, "slot": j, "place": TRIO[j], "key": D.BOSSES[TRIO[j]]["key"], "element": D.BOSSES[TRIO[j]].get("element"),
+             "role": R.ORDER[j], "alive": alive[j], "hp": HP_AT[phases[j]], "hp_max": 1.0} for j in range(3)]
+    ev = R.group_event(bros[k], bros, set(busy)) if power else {key: v for key, v in R.event_of(bros[k], bros).items() if key not in ("lag", "mo_shift")}
+    base = team(n, TRIO[k])
+    total = falls = 0.0
+    for i in range(n):
+        order = [base[i]] + base[:i] + base[i + 1:]
+        res = D.simulate(PLACE, D.EVENT_LEVEL, order, event=ev, siege=True)
+        own = res["own"]
+        total += D.event_points(R.felt(bros[k], bros, own["combo"], own["by"], own["solo"]))
+        falls += res["falls"]
+    return total, falls / n
+
+
+def reunion_minutes(n: int, hp: float, exp: float, anchor: float, window: float = R.STAY / 60, split: bool = True,
+                    power: bool = True) -> tuple[float, int, float]:
+    """Os minutos (já ancorados) até os três caírem com `n` bichinhos, quantos caíram na janela e as quedas de cada bichinho
+    por hora. `split`: o time dividido em três pelo foco (o Automático, em média); sem ele, todos no mesmo (o Escudo, depois
+    o Curandeiro, depois o Golpe)."""
     life = [hp] * 3
     groups = [n // 3 + (1 if k < n % 3 else 0) for k in range(3)] if split else [n, 0, 0]
-    t, step = 0.0, D.LEVEL_TIME / 60 * anchor
+    t, step, rounds, falls = 0.0, D.LEVEL_TIME / 60 * anchor, 0, 0.0
     k_n = (D.CROWD_REF / n) ** exp
     while t < window and any(h > 0 for h in life):
-        alive = [h > 0 for h in life]
+        alive = tuple(h > 0 for h in life)
         size = [0, 0, 0]
         for k, g in enumerate(groups):  # o grupo do irmão caído passa para o próximo vivo
             j = next(j for j in list(range(k, 3)) + list(range(k)) if alive[j])
             size[j] += g
-        for k in range(3):
-            if not alive[k] or not size[k]:
-                continue
-            aura = tuple(sorted(R.ROLES[R.ORDER[j]]["aura"] for j in range(3) if alive[j] and j != k and R.ROLES[R.ORDER[j]]["aura"]))
-            ph = 3 if sum(alive) == 1 else D.phase({"hp": life[k], "hp_max": hp})
-            share = own_points(size[k], trio[k], D.BOSSES[trio[k]]["key"], ph, aura, not all(alive), R.ORDER[k] == "golpe")
+        busy = tuple(k for k in range(3) if size[k])
+        phases = tuple(3 if sum(alive) == 1 else D.phase({"hp": max(0.0, life[k]), "hp_max": hp}) for k in range(3))
+        for k in busy:
+            share, down = group_points(size[k], k, alive, phases, busy, power)
             life[k] -= share * k_n
+            falls += down
+        rounds += 1
         t += step
-    return t, sum(h <= 0 for h in life)
+    return t, sum(h <= 0 for h in life), falls / n / max(1, rounds) * 3600 / D.LEVEL_TIME
 
 
 def reuniao(args, ratios: list[float], anchor: float) -> None:
-    print(f"\n== A Reunião dos Filhos (a vida de cada irmão {args.hp:g} pontos; o chefão comum tem {D.BOSS_HP:g}; a janela {R.STAY / 3600:g} h) ==")
-    print(" N   dividido em três: minutos   caem na janela   chance   |   todos no mesmo foco: minutos   chance")
-    for n in NS:
-        m, _ = reunion_minutes(n, args.hp, args.exp, anchor, window=10_000)  # sem a janela: quanto levaria
-        _, fell = reunion_minutes(n, args.hp, args.exp, anchor)  # na janela: quantos caem
-        one, _ = reunion_minutes(n, args.hp, args.exp, anchor, window=10_000, split=False)
-        print(f"{n:>2}   {m:>18.0f}         {fell}/3        {chance(m, R.STAY / 60, ratios):>5.0%}   |   {one:>23.0f}   {chance(one, R.STAY / 60, ratios):>6.0%}")
+    power = not args.sem_poder
+    print(f"\n== A Reunião dos Filhos (a vida de cada irmão {args.hp:g} pontos; o chefão comum tem {D.BOSS_HP:g}; a janela {R.STAY / 3600:g} h; "
+          f"{'com o poder de todos e o combo dos chefões' if power else 'antes: só o irmão do grupo bate'}) ==")
+    print(" N   dividido em três: minutos   caem   chance   quedas/bichinho/h   |   todos no mesmo foco: minutos   chance")
+    for n in NS_REUNION:
+        m, _, falls = reunion_minutes(n, args.hp, args.exp, anchor, window=10_000, power=power)  # sem a janela: quanto levaria
+        _, fell, _ = reunion_minutes(n, args.hp, args.exp, anchor, power=power)  # na janela: quantos caem
+        one, _, _ = reunion_minutes(n, args.hp, args.exp, anchor, window=10_000, split=False, power=power)
+        print(f"{n:>2}   {m:>18.0f}         {fell}/3   {chance(m, R.STAY / 60, ratios):>5.0%}   {falls:>12.1f}        |   {one:>23.0f}   {chance(one, R.STAY / 60, ratios):>6.0%}")
 
 
 def economia(args) -> None:
@@ -175,6 +202,7 @@ def main() -> None:
     ap.add_argument("--banco", default="data/cardline.db")
     ap.add_argument("--exp", type=float, default=D.CROWD_EXP)
     ap.add_argument("--hp", type=float, default=R.HP)
+    ap.add_argument("--sem-poder", action="store_true", help="a Reunião de antes de 03/12/2026: só o irmão do grupo bate, sem o combo dos chefões")
     args = ap.parse_args()
     ratios = real_ratios(args.banco)
     print(f"as quedas reais em proporção da mediana: {len(ratios)} ({', '.join(f'{r:.2f}' for r in sorted(ratios)[:3])}...)")
