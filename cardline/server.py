@@ -70,7 +70,7 @@ from .video import ffmpeg_exe, probe
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
-ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js")  # os arquivos da página, que ganham a versão no endereço
+ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petsquare.js")  # os arquivos da página, que ganham a versão no endereço
 ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
          "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
 

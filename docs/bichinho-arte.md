@@ -683,6 +683,12 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O que ele acha fica no caminho** (`PET_TRIP_FINDS`: a cápsula fechada, o chapéu de explorador, as pegadas, o cristal de memória, o ovo selvagem e, nas Ruínas, o pó de forja: o montinho de limalha com as faíscas em cima, como o ícone `po`; desenhados em 12×12 como as comidas): no chão, com o brilho, até ele pegar; ele olha, comemora, a coisa sobe por cima da cabeça e voa até a trouxinha. O cristal e o ovo são a peça da sala deles: o cristal preso na pedra, o ovo no ninho de gravetos. O ovo selvagem é creme com as pintas, sem a cor das cartas (ele nasce livre); o servidor não manda o desenho do `petart.egg` dele.
   - **O que não deu certo** (os rascunhos de 20/11/2026): a raiz arrancada em riscos finos virou um sol (ficou o torrão com as raízes grossas, `petTripTube`); os dois nós da árvore da toca, com a toca embaixo, viraram um rosto (ficou uma cicatriz de lado); a concha em espiral virou um porquinho rosado (ficou a vieira, o leque com as costelas); o primeiro platô, com as mesas claras e o ar por cima, virou uma fileira de dentes (as mesas ficaram lilás e mais escuras que o céu); as algas no pé da gruta em linha viraram um tracejado (ficaram em tufos); o guardião de capuz mais largo que os ombros virou uma lápide (o capuz estreitou e os ombros abriram); o tronco oco com os veios iguais virou um barril (as fendas ficaram de tamanhos diferentes).
 
+- **O largo chanfrado da Praça** (02/12/2026). A pintura aprovada mede 1024 × 1536; a cena mostra os 960 px
+  centrais. O atlas e o manifesto em `cardline/web/praca/largo/` guardam o recorte de cada peça, sua posição
+  no quadro, a altura do pé e o ponto de aproximação. A rua, o piso do largo, a rosa e o canal ficam sob os atores.
+  Banco, chafariz, árvores e os dois lados dos portões são ordenados pelos pés junto dos bichinhos e monstros.
+  Em `petsquare.js`, a copa inclina a partir de uma junção fixa e os frutos acompanham o ramo. A pedra da fonte
+  fica firme enquanto jatos e reflexos se movem. A prova de oclusão usa o mesmo bichinho dos dois lados da bacia.
 - **A Praça v5: as peças do dono (01/12/2026).** O dono mandou um zip com uma base de 928×1648 e 34 peças geradas por IA
   (`cardline_praca.zip`) e pediu: "trabalhe em cima dos itens enviado no zip, mas mantenha animação iluminação, quero as
   árvore mexendo, cada uma com seu padrão de movimento, quero matinhos mexendo quando personagem passa por ele. Quero menos

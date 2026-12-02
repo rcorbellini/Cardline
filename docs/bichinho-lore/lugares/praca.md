@@ -79,3 +79,9 @@ seu jeito. Entram o mural de recados no alto, à direita, e o lampião com o est
 carta) ficou no lugar dele. Se o herói é uma âncora da Praça, ele volta (desenhado no estilo das peças novas); se o dono
 preferir o santuário, a lore passa a ser a do marco do primeiro ovo.
 
+
+## O largo de cantos chanfrados (02/12/2026)
+
+O caminho entra pelo portão do alto, contorna o chafariz pela direita e chega ao meio da borda norte do largo.
+A rosa dos ventos ocupa o centro, à vista de quem senta no banco. A passagem do lado sul conduz ao portão de baixo.
+O santuário fica no gramado. A água corre da bacia para o riacho; o ramo frutífero pende sobre o canto da entrada.
