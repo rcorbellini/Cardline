@@ -3418,3 +3418,10 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   reprise guarda o lado novo de cada um em `breaks` (`[tempo, quem, lados]`; a de antes só trazia quem se separou), a
   página pinta os aliados novos da mesma cor e anuncia "Times novos", e o ponto de time segue a formação nova. Depois
   que a areia fecha, nada muda: só sobram aliados, cada um por si.
+
+## Os fragmentos do covil sem teto (02/12/2026, pedido do dono)
+
+- **O problema:** no grau 29 o prêmio grande dava 20 fragmentos (e 10 a repetida), o mesmo do X, contra 1.200 da última estrela da relíquia (3.000 de 1 a 5). Chefão mais forte não pagava melhor; a relíquia levava umas 10 semanas por chefão.
+- **A decisão:** `petlair.prize` deixa de travar no X: prêmio grande `2 × grau`, repetida `1 × grau` (58 e 29 no 29; 72 e 36 no 36). Estimativa de 10 para 3-4 semanas no grau 29.
+- **Ficou de fora:** os fragmentos da relíquia repetida (`10 × min(grau, X)`, `petlair._relic`): 500 no L já foi problema, porque os fragmentos também pagam a fusão de bichinhos. Reabrir se o ritmo ainda pesar.
+- **Não medido com jogo real:** a estimativa é de conta, não de bancada; olhar o ritmo das contas ativas na primeira semana.

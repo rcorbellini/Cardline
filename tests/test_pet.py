@@ -4069,7 +4069,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
     # os graus não têm fim, e cada um pede mais que o anterior
     assert petlair.level(1) < petlair.level(10) < petlair.level(30) and petlair.tier_hp("praca", 2) > petlair.tier_hp("praca", 1)
-    assert petlair.roman(14) == "XIV" and petlair.prize(30)["frags"] == petlair.prize(10)["frags"]  # os fragmentos param no X
+    assert petlair.roman(14) == "XIV" and petlair.prize(30)["frags"] == 60 and petlair.prize(30)["repeat"] == 30  # os fragmentos crescem sem teto (2 e 1 por grau)
     # o pó segue o peso do elevar depois do X: um chamado na beira compra sempre os mesmos níveis de elevar
     assert [petlair.po(t) for t in (1, 10, 11, 18, 30, 50, 100)] == [20, 200, 207, 255, 338, 476, 821]
     with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I

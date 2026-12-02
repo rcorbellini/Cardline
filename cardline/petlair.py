@@ -43,7 +43,7 @@ from datetime import datetime, timedelta
 
 from . import auth, pet, petchest, petdefense, petgear, petgoals
 
-TIERS = 10  # o grau X: daqui em diante os fragmentos param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
+TIERS = 10  # o grau X: daqui em diante a pedra e a relíquia param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
 # mundo). Com 100 níveis, um grau tinha 1.400 vezes a vida do anterior: a beira caía num golpe e a seguinte era impossível;
 # com 50 (37 vezes), a beira leva de uma a 36 rodadas
@@ -212,9 +212,9 @@ def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
 
 def prize(tier: int) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
-    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. Os fragmentos param no X; o pó segue (`po`)."""
+    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. Os fragmentos crescem com o grau, sem teto (02/12/2026, o dono: 20 no grau 29 contra 1.200 da última estrela); o pó segue o elevar (`po`)."""
     t = min(tier, TIERS)
-    return {"po": po(tier), "stone": round(STONE + .05 * t, 2), "frags": 2 * t, "coins": 50 * tier, "xp": 20 * tier, "repeat": t}
+    return {"po": po(tier), "stone": round(STONE + .05 * t, 2), "frags": 2 * tier, "coins": 50 * tier, "xp": 20 * tier, "repeat": tier}
 
 
 def star_cost(stars: int | None) -> int | None:
