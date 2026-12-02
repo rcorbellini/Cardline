@@ -175,7 +175,13 @@ MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes m
             "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "de lentidão em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
             "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
             "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida", "reach": "alcance",
-            "disrupt": "de chance de quebrar a concentração de quem leva o golpe"}
+            "disrupt": "de chance de quebrar a concentração de quem leva o golpe",
+            # as regras dos lendários (02/12/2026) e as da árvore que eles reaproveitam
+            "pierce": "da defesa, da guarda e dos espinhos atravessados pelo crítico", "spell_crit": "da chance de crítico também no poder",
+            "reflect": "do poder devolvido a quem soltou", "def_dmg": "da defesa contando como força no golpe",
+            "vel_armor": "da velocidade contando como defesa", "vel_spell": "da velocidade contando como inteligência no poder",
+            "spell_heal": "do dano do poder em cura", "riposte": "da pancada guardada para o revide",
+            "far_spell": "a mais no poder na ponta do alcance (a menos colado)"}
 
 
 def mod_text(mod: dict) -> str:

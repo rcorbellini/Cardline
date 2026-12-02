@@ -11,7 +11,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -4433,7 +4433,9 @@ def test_legendary_drops_are_uniques_with_context_effects_resonance_and_their_ow
     próprios; o efeito muda na defesa (pve), nos chefões (pvm) e na arena (pvp), e soma a ressonância no bichinho do mesmo
     elemento. O épico segue com os efeitos gerais."""
     assert {u["kind"] for u in petunique.UNIQUES.values()} == set(petgear.KINDS)  # todo tipo tem os seus
-    assert all(len([u for u in petunique.UNIQUES.values() if u["element"] == e]) == 2 for e in pet.WHEEL)  # dois de cada elemento
+    # desde 02/12/2026, cada tipo tem os três jeitos (o tanque, o golpe e o arcano), e cada elemento tem três ou quatro
+    assert all({petunique.UNIQUES[k]["build"] for k in petunique.of_kind(kind)} == {"tanque", "golpe", "arcano"} for kind in petgear.KINDS)
+    assert all(3 <= len([u for u in petunique.UNIQUES.values() if u["element"] == e]) <= 4 for e in pet.WHEEL)
     epic = petgear.uniquify({"kind": "luvas", "shape": 0, "rarity": "epico", "level": 50, "element": "brasa", "seed": 3})
     assert not petgear.unique_of(epic) and petgear.effect(epic) in petgear.EFFECTS  # o épico não é único
     item = petgear.uniquify(epic | {"rarity": "lendario"})
@@ -4452,6 +4454,81 @@ def test_legendary_drops_are_uniques_with_context_effects_resonance_and_their_ow
     # a página recebe a história, o efeito de cada contexto e a ressonância
     d = petgear.describe(item | {"id": 1, "pet_id": None, "source": "teste", "refine": 0, "effect": key})
     assert d["rarity_label"] == "Lendário único" and d["unique"]["lore"] and d["unique"]["contexts"] and d["unique"]["res"]
+
+
+def _rule_duel(attacker: dict, target: dict, rule: dict, salt: int = 1) -> dict:
+    """Uma luta de dois na arena, com `rule` posto à mão no primeiro (as regras dos lendários, `petpower.ITEM_RULES`)."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "folha", "seed": 7}
+    a = petarena.fighter(row, attacker, [], T0) | rule
+    b = petarena.fighter(row | {"id": 2, "name": "B", "seed": 8}, target, [], T0)
+    return petarena.brawl([a, b], [0, 1], T0, salt)[1]
+
+
+def test_the_new_legendaries_change_how_the_pet_fights():
+    """Os lendários de 02/12/2026 (o dono: "itens que mudem a forma de jogar"): cada um traz uma regra, e a regra chega na
+    luta. As forças que contam como outras (a defesa no golpe, a velocidade na defesa e no poder), o crítico que atravessa
+    a defesa, o poder que acerta crítico e o poder refletido; o revide e a cura do poder vêm da árvore de talentos."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "folha", "seed": 7}
+    st = pet._fresh(dict(dict.fromkeys(pet.STATS, 200), defesa=600, velocidade=600), T0, 1) | WELL
+
+    def worn(key, kind):
+        return [{"id": 1, "kind": kind, "shape": 0, "rarity": "lendario", "level": 100, "element": None, "seed": 3, "pet_id": 1, "effect": key}]
+
+    for key, kind, field in (("gorro_geleira", "elmo", "dmg"), ("botas_carapaca", "botas", "armor"), ("sandalias_mare", "botas", "splash")):
+        bare = petarena.fighter(row, st, worn("nenhum", kind), T0)
+        assert petarena.fighter(row, st, worn(key, kind), T0)[field] > bare[field]  # a força de outra conta aqui, na arena
+    plain = petdefense.fighter(row, st, worn("nenhum", "elmo"), T0, True, "praca")
+    assert petdefense.fighter(row, st, worn("gorro_geleira", "elmo"), T0, True, "praca")["dmg"] > plain["dmg"]  # e na defesa
+    assert petdefense.fighter(row, st, worn("botas_carapaca", "botas"), T0, True, "praca")["defense"] > plain["defense"]
+    for key, kind, rule in (("oculos_grifo", "oculos", "pierce"), ("luvas_tremor", "luvas", "spell_crit"), ("viseira_abismo", "oculos", "reflect"),
+                            ("cachecol_musgo", "lenco", "spell_heal"), ("cachecol_musgo", "lenco", "far_spell"), ("colar_lascas", "amuleto", "riposte")):
+        assert petarena.fighter(row, st, worn(key, kind), T0)[rule] > 0  # o item leva a regra para a luta
+        assert petdefense.fighter(row, st, worn(key, kind), T0, True, "praca")[rule] > 0
+    # o crítico que atravessa: contra a casca grossa, o crítico de quem atravessa bate mais
+    sharp = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), destreza=3000), T0, 1) | WELL
+    shell = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), defesa=4000, vida=3000), T0, 2) | WELL
+
+    def crit_mean(rule):
+        hits = [sh[3] for k in range(4) for sh in _rule_duel(sharp, shell, rule, k)["shots"] if sh[1] == 0 and sh[4] == 1]
+        return sum(hits) / len(hits)
+
+    assert crit_mean({"pierce": 1.0}) > 1.3 * crit_mean({"pierce": 0.0})
+    # o poder que acerta crítico: o maior estouro passa do maior sem a regra
+    wise = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), destreza=3000, inteligencia=1500), T0, 1) | WELL
+
+    def top_power(rule):
+        return max(sh[3] for k in range(4) for sh in _rule_duel(wise, shell, rule, k)["shots"] if sh[1] == 0 and sh[4] == 2)
+
+    assert top_power({"spell_crit": 1.0}) > 1.3 * top_power({"spell_crit": 0.0})
+    # o poder de longe: na ponta do alcance bate mais, e colado, menos (a conta da Mira de longe, agora no poder)
+    assert pettalents.ranged(.3, 30.0, 30.0) > 1 > pettalents.ranged(.3, 1.0, 30.0)
+    # o reflexo: parte do poder volta para quem soltou (sem os espinhos, só o poder volta)
+    mirror = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 2) | WELL
+    rp = _rule_duel(mirror, wise, {"reflect": .5, "thorns": 0.0})
+    back = [sh for sh in rp["shots"] if sh[1] == 0 and sh[2] == 1 and sh[4] == 9]
+    assert back and not [sh for sh in _rule_duel(mirror, wise, {"reflect": 0.0, "thorns": 0.0})["shots"] if sh[1] == 0 and sh[4] == 9]
+
+
+def test_the_legendary_effect_swap_draws_another_unique_of_the_kind_never_the_same(settings, people, monkeypatch):
+    """A troca do efeito do lendário (o dono, 02/12/2026): continua um sorteio entre os outros únicos do tipo, nunca o
+    atual; com três ou quatro por tipo, os óculos de arcano chegam ao de golpe e ao de tanque."""
+    con, boss, *_ = people
+    pet.hatch(con, boss.id, None, "Gota", now=T0)
+    with con:
+        petgear.give(con, boss.id, "cristal", 3 * petlegacy.EFFECT_COST)
+        item_id = petgear.add(con, boss.id, {"kind": "oculos", "shape": 2, "rarity": "lendario", "level": 50, "element": None,
+                                             "seed": 3, "effect": "monoculo_fundo"}, "teste", T0)
+    seen = []
+    for k, roll in enumerate((0.0, .5, .99)):
+        monkeypatch.setattr(petgear, "ROLL", lambda roll=roll: roll)
+        before = petgear.effect(petgear.own(con, boss.id, item_id))
+        pet.act(con, boss.id, "efeito", str(item_id), now=T0 + 1 + k)
+        after = petgear.own(con, boss.id, item_id)
+        assert after["effect"] != before and after["effect"] in petunique.of_kind("oculos")  # nunca o mesmo, sempre do tipo
+        assert after["shape"] == petunique.UNIQUES[after["effect"]]["shape"]  # o desenho vem junto
+        seen.append(after["effect"])
+    assert {petunique.UNIQUES[k]["build"] for k in seen} >= {"golpe", "tanque"}
+    assert petgear.mats(con, boss.id)["cristal"] == 0
 
 
 def test_low_health_takes_experience_and_strength(settings, people):

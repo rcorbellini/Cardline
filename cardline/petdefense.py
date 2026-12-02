@@ -546,19 +546,19 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
-            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
+            "dmg": round((6 + .25 * (stats["forca"] + m["def_dmg"] * stats["defesa"])) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
             "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
             "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
             "every": every, "miss": round(md("miss"), 3),
-            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"] * over, 3) if awake else 0.0,
+            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over, 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"] + SURV_DEF * stats["defesa"]) * power * cond * m["hp"], 3) if awake else 0.0,
-            "defense": stats["defesa"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
+            "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
             # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"],
-            "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.TREE_COMBAT_MODS}}
+            "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.COMBAT_MODS}}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = ()) -> list[dict]:
@@ -1113,12 +1113,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         radius = petpower.POWER_RADIUS * f.get("radius", 1.0)  # a Vastidão estoura mais longe
         echo = 1.5 if f.get("echo") and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
         focus = pettalents.spell_multiplier(talent_memory[j], f, target["id"])
+        if f.get("far_spell") and not target.get("event"):  # o poder de longe (o lendário), como a Mira de longe do golpe
+            focus *= pettalents.ranged(f["far_spell"], pdist(j, target), f["reach"])
         restore = f.get("spell_heal", 0.0) if php_max[j] else 0.0
         spill = 0.0
         others = []
         for m in active:
             if m["hp"] > 0 and mdist(m, target) <= radius:
                 dmg = f["splash"] * petpower.POWER_K * _edge(f, m) * echo
+                if f.get("spell_crit") and rng.random() < f["crit"] * f["spell_crit"]:  # o poder que acerta crítico (o lendário)
+                    dmg *= 2 + f.get("critdmg", 0.0)
                 if m is target:
                     before = m["hp"]
                     dealt = hurt(m, dmg * focus * (1 - restore), j, 2)
@@ -1388,7 +1392,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
-            base = _edge(f, target) * (1 - armor * (CRIT_PIERCE if crit else 1))
+            base = _edge(f, target) * (1 - armor * (CRIT_PIERCE * (1 - min(1.0, f.get("pierce", 0.0))) if crit else 1))  # o lendário que atravessa fura mais
             distance = 1.0 if target.get("event") else pettalents.ranged(f.get("far_strike", 0.0), pdist(i, target), f["reach"])
             dmg = f["dmg"] * base * distance * (2 + f.get("critdmg", 0.0) if crit else 1)
             hurt(target, dmg + talent_memory[i].pop("riposte", 0.0) * base, i, 1 if crit else 0)

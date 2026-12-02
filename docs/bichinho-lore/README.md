@@ -13,6 +13,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 | `lugares/` | os lugares do vale e da fronteira (as áreas do mapa), o rancho e o campo | `pet.PLACES` (o nome e o texto), `PET_SCENES`, `PET_BACKDROPS`, `PET_PATHS` e o mapa (`PET_MAP`, `PET_MAP2`) no `app.js` |
 | `chefoes/` | o chefão de cada lugar (o da defesa, o do evento e o do covil são o mesmo) | `petdefense.BOSSES`, `petgear.RELICS`, `PET_BOSS_ART` |
 | `monstrinhos/` | os tipos e as espécies de cada lugar | `petdefense.MONSTERS`, `petdefense.SPECIES`, `PET_MON`, `PET_SKINS` |
+| `itens/` | os itens com nome: os únicos (os lendários) | `petunique.UNIQUES` |
 | `personagens/` | quem atende nas barracas da feira, os moradores do rancho e o treinador do campo | `petshop` (as barracas), `petranch` (os moradores), `petarena.coach` (o treinador) |
 
 ## O que já tem
@@ -36,6 +37,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/grifo-da-tempestade.md`: o Grifo da tempestade, o chefão da Cidadela do céu.
 - `chefoes/devorador-do-abismo.md`: o Devorador do abismo, o chefão do Abismo.
 - `chefoes/rainha-das-doze.md`: a Rainha das Doze, a mãe dos doze chefões (o chefão das doze relíquias).
+- `itens/unicos.md`: os únicos, os lendários com nome (de onde vem cada um e a regra que ele traz).
 - `personagens/mestra-agulha.md`: a Mestra Agulha, do ateliê da feira (a barraca que cresce do 1 ao 10).
 - `personagens/professor-apito.md`: o Professor Apito, o treinador do campo (o Validar ataque e o Validar defesa).
 - `lugares/trilha-da-mata.md`: a Trilha da mata, a expedição de perto.

@@ -156,20 +156,20 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
-            "dmg": (DMG0 + DMG_F * s["forca"]) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
+            "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
-            "splash": (SPL0 + SPL_I * s["inteligencia"]) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),
+            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),
             "rate": RATE0 * (1 + s["velocidade"] / RATE_V) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT,
             "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
             "every": every, "slow": AURA0 * m["slow"],
-            "speed": SPEED0 + s["velocidade"] / SPEED_V, "armor": s["defesa"], "dex": s["destreza"], "stats": s,
+            "speed": SPEED0 + s["velocidade"] / SPEED_V, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
             # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "regen": m["regen"], "taunt": m["taunt"], "bleed": m["bleed"],
             "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "lifesteal": m["lifesteal"], "disrupt": m["disrupt"],
-            **{key: m[key] for key in petpower.TREE_COMBAT_MODS}}
+            **{key: m[key] for key in petpower.COMBAT_MODS}}
 
 
 def through(armor: float, power: bool, size: float) -> float:
@@ -371,6 +371,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             dmg *= GUARD
             kind = 8 if kind != 6 else kind
         guard = g["guard"] * (POWER_GUARD if kind in (2, 5) else 1.0)
+        if kind == 1 and 0 <= i != j and fighters[i].get("pierce"):  # o crítico que atravessa: a guarda também segura menos
+            guard *= 1 - min(1.0, fighters[i]["pierce"])
         if kind == 2:
             guard = power_guard(g)
         elif kind in (0, 1, 6, 8):
@@ -387,7 +389,11 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if 0 <= i != j and kind != 9:
             f = fighters[i]
             if g["thorns"] and f["hp"] > 0 and kind in (0, 1, 6, 8):  # os Espinhos: devolve uma parte do golpe comum a quem bateu (o poder vem de longe)
-                back = dmg * g["thorns"]
+                back = dmg * g["thorns"] * (1 - min(1.0, f.get("pierce", 0.0)) if kind == 1 else 1.0)  # o crítico que atravessa (o lendário) passa pelos espinhos
+                f["hp"] = max(0.0, f["hp"] - back)
+                shots.append([round(t, 1), j, i, round(back, 1), 9])
+            if g.get("reflect") and f["hp"] > 0 and kind == 2:  # o reflexo: os espinhos do poder (uma parte volta a quem soltou)
+                back = dmg * g["reflect"]
                 f["hp"] = max(0.0, f["hp"] - back)
                 shots.append([round(t, 1), j, i, round(back, 1), 9])
             if g["chill"] and kind in (0, 1, 8):  # a Pele gelada: quem bate de perto no golpe comum fica lento
@@ -466,11 +472,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         star = STAR_K if not petpower.power(f["element"])["fx"] else 1.0
         echo = 1.5 if f["echo"] and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
         focus = pettalents.spell_multiplier(talent_memory[i], f, target)
+        focus *= pettalents.ranged(f.get("far_spell", 0.0), dist(f, fighters[target]), reach(f))  # o poder de longe (o lendário)
         restore = f.get("spell_heal", 0.0)
         spill = 0.0
         for j in hit:
             g = fighters[j]
             size = f["splash"] * petpower.POWER_K * star * echo
+            if f.get("spell_crit") and rng.random() < petpower.crit(f["crit"]) * f["spell_crit"]:  # o poder que acerta crítico (o lendário)
+                size *= CRIT_K + f["critdmg"]
             dmg = size * edge(f, g) * mitigate(g, True, size)
             if j == target:
                 before = g["hp"]
@@ -552,7 +561,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             talent_memory[i].pop("streak", None)
             return
         crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
-        base = edge(f, g) * mitigate(g, False, f["dmg"])
+        pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário): a defesa segura menos
+        base = edge(f, g) * (through(g["armor"] * (on(g, "crack") or 1.0) * (1 - pierce), False, f["dmg"]) if pierce else mitigate(g, False, f["dmg"]))
         distance = pettalents.ranged(f.get("far_strike", 0.0), dist(f, g), reach(f))
         dmg = f["dmg"] * (1 + md(f, "dmg")) * base * distance * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
         hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)

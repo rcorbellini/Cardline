@@ -267,9 +267,16 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           "guard": 0.0, "thorns": 0.0, "chill": 0.0, "hp": 1.0, "regen": 0.0, "taunt": 0.0, "bleed": 0.0, "critdmg": 0.0, "radius": 1.0,
           "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0,
           "far_strike": 0.0, "hunt_streak": 0.0, "bleed_cashout": 0.0, "riposte": 0.0, "spell_guard": 0.0,
-          "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0}
+          "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0,
+          # as regras dos lendários de 02/12/2026 (petunique, o dono: "itens que mudem a forma de jogar"): o crítico que
+          # atravessa a defesa e a guarda, o poder que acerta crítico, o reflexo do poder (os espinhos dele) e as forças que
+          # contam como outras (a defesa no golpe, a velocidade na defesa e no poder), e o poder de longe (a Mira de longe da
+          # árvore, `far_strike`, vale para o golpe; esta, para o poder: mais forte na ponta do alcance, mais fraco colado)
+          "pierce": 0.0, "spell_crit": 0.0, "reflect": 0.0, "def_dmg": 0.0, "vel_armor": 0.0, "vel_spell": 0.0, "far_spell": 0.0}
 TREE_COMBAT_MODS = ("far_strike", "hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
                     "spell_mark", "overflow_spell", "spell_heal", "focused_spell")
+ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras que só os lendários trazem
+COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES  # o que vai do kit para o lutador, na defesa e na arena
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam; o resto soma
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 
@@ -369,7 +376,14 @@ def _phrases(vals: dict[str, float]) -> list[str]:
             "thorns": f"devolve {pc}% do dano", "chill": f"quem bate fica {pc}% mais lento", "regen": f"cura {pc}% da vida por segundo",
             "bleed": f"a ferida sangra {pc}% do golpe", "disrupt": f"{pc}% de chance de quebrar a concentração", "basic_chance": f"{pc}% de chance de enroscar",
             "taunt": "chama os inimigos para ele",
+            "pierce": f"o crítico atravessa {pc}% da defesa, da guarda e dos espinhos",
+            "spell_crit": f"o poder também acerta crítico, com {pc}% da chance do golpe",
+            "reflect": f"devolve {pc}% do poder a quem soltou",
+            "def_dmg": f"{pc}% da defesa conta como força no golpe",
+            "vel_armor": f"{pc}% da velocidade conta como defesa",
+            "vel_spell": f"{pc}% da velocidade conta como inteligência no poder",
             "far_strike": f"até {pc}% de variação no dano conforme a distância",
+            "far_spell": f"o poder bate até {pc}% mais forte na ponta do alcance (e mais fraco colado)",
             "hunt_streak": f"{pc} pontos de chance de duplo por acerto na sequência",
             "bleed_cashout": f"antecipa {pc}% da ferida restante",
             "riposte": f"reserva {pc}% da pancada para o revide",

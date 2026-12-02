@@ -2408,16 +2408,67 @@ Os números da tabela são os do catálogo; no item, valem vezes 1,5.
 |---|---|---|---|---|---|---|
 | Punhos de Magma | Luvas | Brasa | golpe | +12% dano do golpe, +10% do golpe em sangria | chefões: +15% dano do golpe · arena: +25% dano do crítico | +30% força dos elementos |
 | Coroa das Cinzas | Elmo | Brasa | arcano | +15% dano do poder, +10% área do poder | defesa: +12% chance de o poder ecoar · chefões: +10% dano do poder | +10% dano do poder |
-| Monóculo do Fundo do Mar | Óculos | Maré | arcano | o poder vem 1 golpe antes, +15% força dos elementos | defesa: +20% lentidão · arena: +12% gelo em quem bate | +15% força dos elementos |
+| Monóculo do Fundo do Mar | Óculos | Maré | arcano | o poder vem 1 golpe antes, +15% força dos elementos, +15% dano do poder (desde 02/12/2026) | defesa: +20% lentidão · arena: +12% gelo em quem bate | +15% força dos elementos |
 | Capa do Kraken | Lenço | Maré | tanque | +6% do golpe segurado, +20% lentidão | defesa: +2 vidas do cristal · arena: +15% gelo em quem bate | +10% vida |
 | Coração da Raiz Antiga | Amuleto | Folha | tanque | +0,4% da vida de volta por segundo, +10% vida | chefões: +8% do golpe segurado · arena: +10% do golpe devolvido | +0,2% da vida de volta por segundo |
 | Sandálias do Vento Verde | Botas | Folha | golpe | +10% golpes mais rápidos, +10% alcance | defesa: +10% área do poder · arena: +10% chance de golpe duplo | +5% golpes mais rápidos |
 | Grevas do Trovão | Botas | Raio | golpe | +15% golpes mais rápidos | defesa: o raio salta em mais 1 · arena: +6% chance de crítico, +6% chance de golpe duplo | o raio salta em mais 1 |
-| Olho da Tempestade | Óculos | Raio | arcano | +12% chance de o poder ecoar, +10% área do poder | chefões: +20% dano do poder · arena: o poder vem 1 golpe antes | +5% chance de o poder ecoar |
+| Olho da Tempestade | Óculos | Raio | arcano | +12% chance de o poder ecoar, +10% área do poder | chefões: +20% dano do poder · arena: o poder vem 1 golpe antes, +20% dano do poder (desde 02/12/2026) | +5% chance de o poder ecoar |
 | Véu da Lua sem Nome | Lenço | Sombra | golpe | +6% chance de crítico, +25% dano do crítico | chefões: +15% do golpe em sangria · arena: +20% de chance de quebrar a concentração de quem leva o golpe | +4% chance de crítico |
 | Medalha do Eclipse | Amuleto | Sombra | arcano | +4% do dano em vida, +10% dano do poder | defesa: +10% chance de o poder ecoar · arena: +4% do dano em vida | +2% do dano em vida |
 | Elmo da Montanha | Elmo | Rocha | tanque | +8% do golpe segurado, +10% vida | defesa: puxa os monstrinhos para si, +2 vidas do cristal · chefões: +5% do golpe segurado · arena: +12% do golpe devolvido | +4% do golpe segurado |
 | Braçadeiras do Golem | Luvas | Rocha | tanque | +12% do golpe devolvido, +6% dano do golpe | chefões: +10% do golpe devolvido · arena: +5% do golpe segurado | +5% do golpe devolvido |
+
+## Os únicos que mudam o jeito de lutar (02/12/2026)
+
+O dono pediu mais lendários: a troca do efeito (3 cristais) só alternava entre os dois únicos do tipo, e nenhum tipo
+tinha os três jeitos (os óculos eram arcano e arcano; ele tem um óculos e queria ir para o golpe). Depois mudou a
+direção: "não quero só mais números, quero itens que mudem a forma de jogar" (o poder com crítico, bater pela defesa,
+refletir o poder). E decidiu: nada de mexer no equilíbrio direto (as regras de cada jeito, os talentos, os números
+gerais); o reequilíbrio dos jeitos vem pelos únicos novos, sem nenhum passar dos mais fortes de hoje (a Medalha do
+Eclipse e o Coração da Raiz Antiga, que ficam como estão); os dois óculos de arcano ficam mais fortes; a troca continua
+um sorteio entre os outros únicos do tipo, nunca o atual.
+
+- **Oito únicos novos** (`petunique.NEW`): cada tipo fica com os três jeitos; os óculos e as botas, com quatro. São 20:
+  6 de tanque, 7 de golpe, 7 de arcano; 3 ou 4 de cada elemento. Os nomes saem dos chefões e lugares que ainda não tinham
+  único (`docs/bichinho-lore/itens/unicos.md`).
+- **Cada um com uma regra** (a escada: estender; nenhum sistema novo). As chaves novas ficam em `petpower.ITEM_RULES`
+  e chegam à luta como as da árvore (`COMBAT_MODS`):
+  - `pierce` (Óculos do Grifo): o crítico atravessa a defesa, a guarda e os espinhos. Amplia o `CRIT_PIERCE` da defesa.
+    A medida mostrou que o golpe perde do tanque pelos espinhos (sem eles, o golpe vence 57%; sem a defesa, 3%), por isso
+    o crítico que atravessa passa também por eles;
+  - `reflect` (Viseira do Abismo): os espinhos do poder (uma parte volta a quem soltou);
+  - `spell_crit` (Luvas do Tremor): o poder acerta crítico, com uma parte da chance do golpe e o dano do crítico;
+  - `def_dmg` (Gorro da Geleira), `vel_armor` (Botas da Carapaça) e `vel_spell` (Sandálias da Maré Cheia): uma força
+    conta como outra, na fórmula do lutador;
+  - `far_spell` (Cachecol de Musgo, a ideia do dono de jogar de longe): o poder bate mais na ponta do alcance e menos
+    colado, a conta da Mira de longe (`pettalents.ranged`) levada ao poder. O Cachecol também alcança mais;
+  - o revide (`riposte`, Colar de Lascas) e a cura pelo poder (`spell_heal`, Cachecol) vêm da árvore, sem código novo.
+- **Os óculos de arcano mais fortes:** o Monóculo do Fundo do Mar ganha +15% de dano do poder (sempre), e o Olho da
+  Tempestade, +20% na arena. Eles venciam menos que o mesmo bichinho sem eles (44% e 40%), porque o poder adiantado sai
+  mais fraco (`FREQ_K`). É a exceção a "um único nunca muda": só para fortalecer, a pedido do dono. Os outros itens que
+  já caíram não mudam.
+- **A medida** (`scripts/bichinho_unicos.py`; nível 60, itens épicos do 280, as mesmas forças nos três jeitos, 200 lutas
+  por linha):
+  - o triângulo sem único: o tanque vence o golpe 98% e o arcano 60%; o golpe vence o arcano 56%; o arcano vence o
+    tanque 39% e o golpe 42%. O golpe perde do tanque em 99% das lutas, com qualquer único de hoje (o melhor, os Punhos,
+    13%);
+  - com os novos, no jeito deles (contra os outros dois, sem único): o golpe com o Óculos do Grifo vence o tanque 36%
+    (+35) e o arcano 62%; com o Gorro, 8% e 77%; com o Colar, 4% e 69%. O arcano com as Luvas do Tremor, 72% e 70%;
+    com as Sandálias, 74% e 68%; com o Cachecol, 78% e 54%. O tanque com a Viseira vence o arcano 80%; com as Botas, 68%.
+    O maior ganho de um novo é +39 (o Cachecol contra o tanque), abaixo da Raiz (+38 contra o arcano, de 60% para 98%) e
+    da Medalha (+39 contra o tanque); os de hoje seguem iguais;
+  - no espelho (contra o mesmo bichinho sem o efeito): os novos de 60% a 78% (mediana 72%), os de hoje de 55% a 100%
+    (73%). O Monóculo foi de 44% para 58% e o Olho, de 40% para 65%;
+  - o "bater pela defesa" não vira a build que vence tudo: no tanque, o Gorro vence o arcano 74% (o Elmo da Montanha,
+    78%);
+  - o arcano de longe: com o Olho de águia no lugar da Vastidão e o Cachecol, vence o tanque 56% e o golpe 40% (sem o
+    Cachecol, 26% e 27%). O alcance sozinho piora o arcano na arena de hoje (mais 20% de alcance: de 40% para 20%),
+    porque ele recua para manter a distância e bate de costas; por isso o Cachecol leva o poder de longe junto;
+  - o muro: nenhum único, novo ou de hoje, mexe mais que 4% (o item pesa pelo nível e pela raridade, não pelo efeito).
+- **A troca do efeito** segue o sorteio entre os outros únicos do tipo, nunca o atual: agora entre dois ou três.
+- **O que ficou de fora:** o contexto dos chefões (`pvm`) não foi medido; o golpe ainda perde do tanque sem o Grifo
+  (é a regra de cada jeito, que o dono não quis mexer).
 
 ## O dia de vida é raro: a iguaria (17/11/2026)
 
