@@ -6218,6 +6218,27 @@ def test_every_awake_pet_in_the_place_fights_the_event_boss_with_a_post_and_a_ta
     assert petdefense.crowd(con, "vulcao", T0 + 60) == 10
 
 
+def test_an_extra_reunion_comes_once_at_its_hour_and_the_tuesday_one_stays(monkeypatch):
+    """Uma Reunião avulsa (03/12/2026, o dono: "vamos ter o evento amanhã também às 15h") vem uma vez, na hora dela, no
+    lugar do evento comum que cai na janela; depois dela, a da terça segue como antes."""
+    from datetime import datetime
+
+    from cardline import petreunion as R
+    tuesday = R.next_start(T0)
+    extra = datetime.fromtimestamp(T0 + DAY).astimezone().replace(minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(R, "EXTRA", (extra.isoformat(),))
+    at = extra.timestamp()
+    if at + R.STAY > tuesday and at < tuesday + R.STAY:  # a avulsa não pode cair em cima da terça neste teste
+        at -= 2 * DAY
+        monkeypatch.setattr(R, "EXTRA", (datetime.fromtimestamp(at).astimezone().isoformat(),))
+    assert R.next_start(T0) == at and R.at(at + HOUR)["start"] == at
+    # o evento comum que cai na janela sai para ela entrar
+    assert any(R.replaces(slot) for slot in range(int((at - petdefense.BOSS_STAY) // petdefense.BOSS_EVERY), int((at + R.STAY) // petdefense.BOSS_EVERY) + 1))
+    assert R.at(at + R.STAY) is None or R.at(at + R.STAY)["start"] != at
+    # passada a avulsa, volta a da terça
+    assert R.next_start(at + R.STAY) == tuesday
+
+
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):
     """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 19h às 24h, três chefões ao mesmo tempo no
     lugar do evento comum daquela hora. Cada um tem o papel dele (o Escudo blinda os irmãos, o Curandeiro os cura, o Golpe

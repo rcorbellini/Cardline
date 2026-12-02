@@ -48,6 +48,9 @@ STAY = 5 * 3600.0  # quanto os três ficam no lugar
 TEASE = 48 * 3600.0  # o selo com a contagem no mapa, antes de começar
 WARN = 3600.0  # o aviso no sino e no celular, antes de começar
 WEEK = 7 * 86400.0
+# as Reuniões fora da terça, cada uma uma vez só (o começo, no horário de Brasília). 03/12/2026, o dono: "exclusivamente
+# vamos ter o evento amanhã também às 15h"
+EXTRA = ("2026-12-03T15:00:00-03:00",)
 HP = 100.0  # a vida de cada irmão, em pontos do evento (o comum tem `petdefense.BOSS_HP`): calibrada em scripts/bichinho_reuniao.py
 GOLPE_K = 1.5  # o poder do Golpe, em vezes o do chefão de evento
 BASE = 10_000_000  # o `slot` de cada irmão em `pet_bosses`: BASE + hora do começo × 4 + o papel (longe dos trechos e dos chamados)
@@ -87,7 +90,8 @@ def next_start(ts: float) -> float:
     start = (day - back) * 86400.0 + HOUR * 3600.0 - shift
     while start + STAY <= ts:
         start += WEEK
-    return start
+    extra = [t for t in (datetime.fromisoformat(x).timestamp() for x in EXTRA) if t + STAY > ts]  # as avulsas que ainda não acabaram
+    return min([start, *extra])
 
 
 def replaces(slot: int) -> bool:

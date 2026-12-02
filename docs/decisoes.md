@@ -3443,7 +3443,8 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   encher (perto de 16 a 24 bichinhos no mesmo lugar; o máximo visto foi 7 contas).
 - **A Reunião dos Filhos (`petreunion`):** toda terça, das 19h às 24h (o dono mediu: o pico é das 21h às 24h; o sábado é o
   dia mais fraco; a terça das 21 às 24h é a segunda janela mais cheia), no lugar do evento comum daquela hora. O dia e a
-  hora são constantes (`DAY`, `HOUR`). Três chefões ao mesmo tempo, um de cada papel (Escudo, Curandeiro, Golpe), com 100
+  hora são constantes (`DAY`, `HOUR`). As avulsas, uma vez só cada, ficam em `EXTRA` (a primeira: 03/12/2026 às 15h, na
+  Pedreira, a pedido do dono; ela tira o evento comum das 16h daquele dia e não muda a da terça). Três chefões ao mesmo tempo, um de cada papel (Escudo, Curandeiro, Golpe), com 100
   pontos cada (calibrado: com 4 bichinhos divididos em três, 185 min e 85% de chance de terminar em 5 h; todos no mesmo
   foco, 143 min; 2 bichinhos, de 217 a 317 min; 30, 62 min).
 - **O foco** (o dono: manual e automático): a conta escolhe Escudo, Curandeiro, Golpe ou o Automático, em que a
