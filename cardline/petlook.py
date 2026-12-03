@@ -22,6 +22,13 @@ LOOKS = {
     "aura_estrelas": {"kind": "aura", "label": "Pó de estrela", "price": 40_000},
     "asas_fumaca": {"kind": "aura", "label": "Asas de fumaça", "price": 60_000},
     "asas_luz": {"kind": "aura", "label": "Asas de luz", "price": 80_000},
+    # a segunda leva (03/12/2026, o dono: "Pode aplicar e ir pra próxima leva"): os tentáculos e as raízes, o companheiro e o halo
+    "tentaculos_sombra": {"kind": "aura", "label": "Tentáculos de sombra", "price": 70_000},
+    "tentaculos_mare": {"kind": "aura", "label": "Tentáculos da maré", "price": 70_000},
+    "raizes": {"kind": "aura", "label": "Raízes vivas", "price": 50_000},
+    "vagalume": {"kind": "aura", "label": "Vagalume", "price": 35_000},
+    "orbe": {"kind": "aura", "label": "Orbe guardião", "price": 45_000},
+    "halo": {"kind": "aura", "label": "Halo de luz", "price": 55_000},
     # os rastros: o desenho que fica para trás quando ele anda (a página desenha, `PET_TRAIL_FX`)
     "bolhas": {"kind": "rastro", "label": "Rastro de bolhas", "price": 140},
     "folhas": {"kind": "rastro", "label": "Rastro de folhas", "price": 140},

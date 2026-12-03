@@ -11256,7 +11256,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         const trophy = cup && !mod.hide && !fallen && petTrophyBack(c, a.sprite.modular ? null : frames[fi],
           bx, y, Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, flip, ph);
         mod.back?.(c, x, y, W, top);
-        if (a.sprite.veil && !mod.hide && !fallen) petAround(c, a, bx, y, top, ph, 'back');  // a aura ou as asas compradas: a parte de trás
+        if (a.sprite.veil && !mod.hide && !fallen) petAround(c, a, bx, y, top, ph, 'back', flip);  // a aura ou as asas compradas: a parte de trás
         if (mod.alpha) c.globalAlpha = mod.alpha;
         if (fallen) c.globalAlpha = .45;
         if (!mod.hide) {
@@ -11268,7 +11268,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         }
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
-        if (a.sprite.veil && !mod.hide && !fallen) petAround(c, a, bx, y, top, ph, 'front');
+        if (a.sprite.veil && !mod.hide && !fallen) petAround(c, a, bx, y, top, ph, 'front', flip);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
@@ -15072,6 +15072,69 @@ const PET_VEIL_FX = {
   asas_fumaca(c, cx, foot, top, k, layer) { petWings(c, cx, foot, top, k, layer, PET_VEIL_PAL.fumaca, true); },
   asas_luz(c, cx, foot, top, k, layer) { petWings(c, cx, foot, top, k, layer, PET_VEIL_PAL.luz, false); },
 };
+// a segunda leva (03/12/2026): os tentáculos e as raízes saem do chão atrás dele; o companheiro boia ao lado; o halo fica acima
+function petTentacle(c, bx, by, len, dir, k, ph, P, opt = {}) {  // um braço do chão para cima, que ondula: o contorno, a luz do lado esquerdo e as ventosas (ou os nós) do lado de dentro
+  const pts = [], amp = opt.amp ?? 2.4, w0 = opt.w ?? 2.4;
+  for (let d = 0; d <= len; d += .5) {
+    const s = d / len, sway = Math.sin(k / (opt.slow || 3) + ph + s * 2.4) * amp * s;
+    pts.push([bx + dir * (s * s * 3 + (opt.curl && s > .8 ? (s - .8) * 10 : 0)) + sway, by - d, (1 - s) * w0 + .5, s]);
+  }
+  for (const [x, y, w] of pts) petHalf(c, P.o, x - w / 2 - .5, y - .5, w + 1, 1);  // o contorno
+  for (const [x, y, w, s] of pts) {
+    petHalf(c, P.m, x - w / 2, y, w, .5);
+    petHalf(c, P.l, x - w / 2, y, .5, .5);  // a luz da esquerda
+    if (w > 1.2) petHalf(c, P.d, x + w / 2 - .5, y, .5, .5);  // a sombra da direita
+    if (opt.dots && Math.round(s * len * 2) % 4 === 1 && s > .15 && s < .85) petHalf(c, P.s, x + dir * (w / 2 - .5) - (dir < 0 ? 0 : .5) + (dir < 0 ? .5 : 0), y);
+  }
+  const [tx, ty] = pts[pts.length - 1];
+  if (opt.bud) { petTrailDraw(c, PET_TRAIL_ART.leaf[1], PET_TRAIL_PAL.leaf, tx + dir, ty + .5); }
+  else petHalf(c, P.l, tx, ty);
+}
+const PET_TENTACLE_PAL = {
+  sombra: { o: '#12081e', d: '#2a1446', m: '#4a2a78', l: '#8a6ac8', s: '#d0b8ff' },
+  mare: { o: '#06283a', d: '#0e5a72', m: '#1f8fa8', l: '#7ad8e8', s: '#e8fbff' },
+  raiz: { o: '#1e1208', d: '#3e2814', m: '#6b4a2c', l: '#a07a4c', s: '#3e2814' },
+};
+function petTentacles(c, cx, foot, top, k, layer, P, opt = {}, r = 1) {  // três braços: os dois de trás, dos lados, mais altos; o da frente, baixo, num canto
+  const h = foot - top;
+  if (layer === 'back') {
+    petTentacle(c, cx - 11 * r, foot - 1, h * .8, -1, k, 0, P, opt);
+    petTentacle(c, cx + 11 * r, foot - 1, h * .95, 1, k, 2.1, P, opt);
+  } else petTentacle(c, cx + 13 * r, foot + 1, h * .4, 1, k, 4.2, P, { ...opt, w: (opt.w ?? 2.4) * .8 });
+}
+Object.assign(PET_VEIL_FX, {
+  tentaculos_sombra(c, cx, foot, top, k, layer, r = 1) { petTentacles(c, cx, foot, top, k, layer, PET_TENTACLE_PAL.sombra, { dots: true, curl: true }, r); },
+  tentaculos_mare(c, cx, foot, top, k, layer, r = 1) { petTentacles(c, cx, foot, top, k, layer, PET_TENTACLE_PAL.mare, { dots: true, curl: true }, r); },
+  raizes(c, cx, foot, top, k, layer, r = 1) { petTentacles(c, cx, foot, top, k, layer, PET_TENTACLE_PAL.raiz, { amp: .8, slow: 6, w: 2.8, dots: true, bud: true }, r); },
+  vagalume(c, cx, foot, top, k, layer, r = 1, head = top) {  // o vagalume dá voltas na altura da cabeça, com o risco de luz atrás; o rabo acende e apaga
+    const at = q => { const th = q * .16; return [cx + Math.cos(th) * 10 * r, head + 4 + Math.sin(th) * 3 + Math.sin(q / 2) * 1.5, Math.sin(th)]; };
+    const [x, y, sn] = at(k);
+    if ((sn < 0) !== (layer === 'back')) return;
+    for (const b of [1, 2, 3]) { const [px, py] = at(k - b * .6); petHalf(c, b === 1 ? '#fff6a0' : '#d8e860', px, py); }
+    const lit = k % 12 < 9;  // a luz em cruz, sem quadrado: os quatro raios curtos e o miolo
+    if (lit) { c.globalAlpha = .45; for (const [ox, oy] of [[-2, 1], [2.5, 1], [.25, -1], [.25, 3]]) petHalf(c, '#f8ff9a', x + ox, y + oy); c.globalAlpha = 1; }
+    petTrailDraw(c, ['.w..w.', 'owwwwo', '.oggo.', '.oyyo.', '.oyyo.', '..oo..'], { o: '#1a1a10', w: '#d8f4ff', g: '#3a4a2a', y: lit ? '#f8ff7a' : '#8a8a40' }, x, y + 2);
+  },
+  orbe(c, cx, foot, top, k, layer, r = 1) {  // o orbe boia ao lado do ombro, com o redemoinho dentro e a faísca em volta
+    if (layer !== 'front') return;
+    const x = cx + 13 * r * r, y = top + 6 + Math.sin(k / 4) * 1.5, P = { o: '#160e3a', d: '#3a2a9a', m: '#6a5ae0', l: '#b8b0ff', w: '#ffffff' };
+    petTrailDraw(c, ['...oooo...', '..ommmmo..', '.omllmmdo.', 'omlwlmmmdo', 'omllmmmmdo', 'ommmmmmddo', 'ommmmmddd.'.replace(/\.$/, 'o'), '.ommmdddo.', '..oddddo..', '...oooo...'], P, x, y + 2.5);
+    const th = k * .5;
+    petHalf(c, P.l, x + Math.cos(th) * 1, y - 1.5 + Math.sin(th) * 1);  // o redemoinho
+    const sh = k * .3, sx = x + Math.cos(sh) * 4, sy = y - 1 + Math.sin(sh) * 1.5;
+    petTrailDraw(c, PET_TRAIL_ART.star[2], { y: '#b8b0ff', w: '#ffffff' }, sx, sy + 1);
+  },
+  halo(c, cx, foot, top, k, layer, r = 1, head = top) {  // o anel de ouro deitado acima da cabeça: a metade de trás atrás dela, a da frente na frente; o brilho corre
+    const y = head - 2.5 + Math.sin(k / 5) * .5, P = ['#8a5a00', '#e0a830', '#ffe07a', '#ffffff'];
+    for (let i = 0; i < 64; i++) {  // pontos de sobra: na meia-grade o anel fecha sem buraco
+      const th = i / 64 * Math.PI * 2, sn = Math.sin(th);
+      if ((sn < 0) !== (layer === 'back')) continue;
+      const x = cx + Math.cos(th) * 6, yy = y + sn * 1.8, glint = Math.abs(((k * 1.4) % 64) - i) < 3;
+      petHalf(c, P[0], x, yy + .5);  // a sombra só embaixo: o anel fino e de ouro, não uma rosca
+      petHalf(c, glint ? P[3] : sn < 0 ? P[1] : P[2], x, yy);
+    }
+  },
+});
 function petWings(c, cx, foot, top, k, layer, P, smoke) {  // as asas atrás das costas: batem devagar; a de fumaça solta fiapos na ponta, a de luz pisca um brilho
   if (layer !== 'back') return;
   const h = foot - top, cy = top + h * .58, span = Math.max(9, h * .5), flap = Math.sin(k / 3) * .25;
@@ -15084,10 +15147,12 @@ function petWings(c, cx, foot, top, k, layer, P, smoke) {  // as asas atrás das
   }
   c.globalAlpha = 1;
 }
-function petAround(c, a, x, y, top, k, layer) {  // a aura ou as asas compradas, atrás (back) ou na frente (front) do corpo
+function petAround(c, a, x, y, top, k, layer, flip) {  // a aura ou as asas compradas, atrás (back) ou na frente (front) do corpo
   const fx = PET_VEIL_FX[a.sprite.veil];
+  if (!fx) return;
   petSnap(c);
-  if (fx) fx(c, x + 12, y + PET_S, top, calmMotion() ? 0 : k, layer);
+  const crest = a.sprite.modular && petLayers.point(a.sprite, 'crest', x, y, flip);  // o alto da cabeça de verdade (o halo, o vagalume); sem a âncora, o alto da caixa
+  fx(c, x + 12, y + PET_S, top, calmMotion() ? 0 : k, layer, 1, crest ? crest[1] : top);
 }
 const petVeilUrls = new Map();
 function petVeilImg(key) {  // o ícone na loja: a silhueta de um bichinho com a aura ou as asas em volta, no quadradinho de 48 (o pixel da cena em 2)

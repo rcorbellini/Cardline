@@ -23,6 +23,12 @@ chão**, nunca sobe em pontinhos soltos.
 | `aura_estrelas` | Pó de estrela | as três estrelinhas lilás que giram em espiral do pé à cabeça, e o anel de pó no chão que pisca |
 | `asas_fumaca` | Asas de fumaça | as asas de fumaça roxa atrás das costas, que batem devagar e soltam fiapos na ponta |
 | `asas_luz` | Asas de luz | as asas de penas de luz, douradas e quase brancas, que batem devagar e piscam um brilho numa pena |
+| `tentaculos_sombra` | Tentáculos de sombra | três braços de sombra roxa que saem do chão atrás dele e ondulam devagar, com as ventosas lilás; um, menor, passa na frente |
+| `tentaculos_mare` | Tentáculos da maré | os mesmos três braços, de água verde-azulada, com a espuma nas ventosas |
+| `raizes` | Raízes vivas | as raízes que brotam do chão atrás dele, nodosas, que balançam pouco e têm um broto na ponta |
+| `vagalume` | Vagalume | o companheiro: um vagalume que dá voltas em volta da cabeça dele, acende e apaga e deixa um risco de luz |
+| `orbe` | Orbe guardião | o companheiro arcano: uma esfera que boia ao lado do ombro, com o redemoinho dentro e uma faísca em volta |
+| `halo` | Halo de luz | o anel de ouro deitado em cima da cabeça, sem encostar, com o brilho que corre por ele (a auréola do lendário saiu em 19/11/2026, então não há conflito) |
 
 ## As âncoras (o que não muda num redesenho)
 
@@ -30,6 +36,8 @@ chão**, nunca sobe em pontinhos soltos.
 - A aura gira ou fica no chão; a asa fica atrás das costas.
 - Um de cada vez (o tipo `aura` tem um lugar só), e junto com o rastro.
 
-## Para depois
+## A segunda leva (03/12/2026)
 
-- Os tentáculos espectrais (de sombra, da maré, de raízes), o companheiro que flutua (o vagalume, o orbe) e o halo.
+O dono: "Pode aplicar e ir pra próxima leva". Os tentáculos, as raízes, o companheiro e o halo entram no mesmo lugar (o
+tipo `aura`, um de cada vez). O tentáculo e a raiz saem **do chão atrás dele**, nunca do corpo; o companheiro boia **ao
+lado**, sem encostar; o halo fica **acima** da cabeça, com a metade de trás atrás dela.

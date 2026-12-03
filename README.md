@@ -487,8 +487,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
   itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
 - **Caixa de sugestões:** no rancho, qualquer conta com login manda uma ideia de melhoria para o cardline (até 5 por dia, de 10 a 400 letras) e vê as das outras. Dá para dizer gostei ou não gostei em cada uma, uma vez por pessoa. A equipe responde com a decisão ("Na fila", "Em análise", "Vamos fazer", "Feita" ou "Não vamos fazer"), e a resposta fica na ideia; quem mandou recebe um aviso no sino. Quem mandou só apaga a ideia enquanto a equipe não respondeu.
-- **Estilo:** o ateliê da feira vende com as moedas o que fica em volta dele, sem mudar o corpo (uma de cada vez: a Brasa
-  mansa, o Anel de bolhas, o Pó de estrela, as Asas de fumaça e as Asas de luz), e sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
+- **Estilo:** o ateliê da feira vende com as moedas o que fica em volta dele, sem mudar o corpo (um de cada vez: a Brasa
+  mansa, o Anel de bolhas, o Pó de estrela, as Asas de fumaça e de luz, os Tentáculos de sombra e da maré, as Raízes vivas,
+  o Vagalume, o Orbe guardião e o Halo de luz), e sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
   notas, fagulhas, estrelas, arco-íris); o ícone de cada um é o próprio rastro. O que a conta compra fica com ela, para os
   próximos. Não muda as forças. A tinta e o chapéu saíram em 03/12/2026 (não combinavam com os bichinhos novos): quem tinha
   comprado recebeu cinco vezes o preço, uma vez, no bichinho ativo, com o aviso no sino.

@@ -1048,7 +1048,18 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O ícone** (`petVeilImg`): a silhueta de um bichinho na tinta do visor com a aura ou as asas em volta, no
     quadradinho de 48; o anel encolhe para caber (`r` = 0,78). A vitrine tira a folha e o GIF (`--parte emvolta`).
   - **Os preços** (25 mil as duas auras simples, 40 mil o Pó de estrela, 60 mil e 80 mil as asas) são um gasto de verdade
-    para quem guarda centenas de milhares; os tentáculos, o companheiro e o halo ficaram para depois.
+    para quem guarda centenas de milhares.
+  - **A segunda leva** (03/12/2026, o dono: "Pode aplicar e ir pra próxima leva"): os Tentáculos de sombra e da maré e as
+    Raízes vivas (70, 70 e 50 mil), o Vagalume (35 mil), o Orbe guardião (45 mil) e o Halo de luz (55 mil). O tentáculo é um
+    braço que sai **do chão**, nunca do corpo (`petTentacle`): o contorno, a luz na esquerda, a sombra na direita, as
+    ventosas (ou os nós) no lado de dentro e a ponta que enrola; dois atrás, dos lados, e um baixo na frente. A raiz é o
+    mesmo braço, mais grosso e lento, com o broto na ponta. O vagalume dá voltas na altura da cabeça com o risco de luz, e
+    a luz dele é em cruz, nunca um quadrado (o primeiro rascunho tinha um quadrado cinza). O orbe boia ao lado do ombro. O
+    halo é um anel fino, com a sombra só embaixo (o primeiro, de contorno inteiro, parecia uma rosca), e a metade de trás
+    passa atrás da cabeça.
+  - **O alto da cabeça de verdade:** nos bichinhos de 384 px, o alto da caixa fica bem acima da crista, e o halo flutuava
+    longe. O halo e o vagalume usam a âncora `crest` do manifesto (`petLayers.point`); sem ela, o alto da caixa. As asas
+    seguem a altura do corpo, que já caía no ombro.
 - **O ateliê vende só o rastro** (03/12/2026; o dono: "remove a parte de chapéu e tintas, nos novos bichinhos isso não ficou
   legal, quem comprou devolve dinheiro*5"). A tinta mudava o tom de um corpo que, nos personagens de 384 px, é desenhado à mão
   com a rampa dele, e o chapéu cobria a crista e os penachos, a silhueta deles. O que se vende para o visual daqui em diante

@@ -6538,7 +6538,8 @@ def test_the_aura_or_wings_go_around_him_with_the_trail(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Alado", now=T0)
     patch_state(con, pet_id, coins=200_000, place="feira")
-    assert {k for k, v in petlook.LOOKS.items() if v["kind"] == "aura"} == {"aura_brasa", "aura_bolhas", "aura_estrelas", "asas_fumaca", "asas_luz"}
+    assert {k for k, v in petlook.LOOKS.items() if v["kind"] == "aura"} == {"aura_brasa", "aura_bolhas", "aura_estrelas", "asas_fumaca", "asas_luz",  # a primeira leva
+                                                                                 "tentaculos_sombra", "tentaculos_mare", "raizes", "vagalume", "orbe", "halo"}  # a segunda
     pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0 + 1)
     pet.act(con, boss.id, "estilo", "comprar:asas_luz", now=T0 + 2)
     pet.act(con, boss.id, "estilo", "comprar:aura_brasa", now=T0 + 3)  # a aura troca as asas: um lugar só
