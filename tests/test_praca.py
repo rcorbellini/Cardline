@@ -1,5 +1,6 @@
 """A pintura do largo tem peças independentes para a profundidade e para as atividades."""
 import json
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -42,6 +43,14 @@ def test_square_fighters_keep_the_road_clear_and_the_boss_stands_on_the_compass(
     if not node:
         pytest.skip("Precisa do Node para conferir os postos do canvas.")
     module = (ART.parents[1] / "petsquare.js").read_text()
+    app = (ART.parents[1] / "app.js").read_text()
+    block = app[app.index("const PET_PRACA_ROAD = ["):app.index("].map(", app.index("const PET_PRACA_ROAD = ["))]
+    road = [(int(x), int(y)) for x, y in re.findall(r"\[(\d+), (\d+)\]", block)]
+    road = [((x - 32) / 960, y * 300 / 1536) for x, y in road]  # da pintura para a cena (a largura como fração)
+
+    def road_x(foot: float) -> float:  # o meio do caminho na altura do pé
+        return next(x0 + (x1 - x0) * (foot - y0) / (y1 - y0) for (x0, y0), (x1, y1) in zip(road, road[1:]) if y0 <= foot <= y1)
+
     compass = next(p for p in json.loads(next(ART.glob("cena-*.json")).read_text())["records"] if p["id"] == "rosa")
     for width in (188, 280):
         script = f"""
@@ -54,7 +63,10 @@ console.log(JSON.stringify([places(false), places(true), petSquare.bossFoot]));
         waves, event, foot = json.loads(subprocess.check_output([node, "-e", script], text=True))
         assert compass["y"] < foot * 1536 / 300 < compass["y"] + compass["rect"][3]
         for x, y, aim in waves + event:
-            assert 0 <= x <= width - 24 and 0 < y <= 254
-            assert abs(x + 12 - width / 2) > 24 and aim == width / 2
+            assert 0 <= x <= width - 24 and 0 < y <= 254 and aim == width / 2
+        # nas levas, o pé fica fora do caminho na altura dele (lá em cima o caminho faz a curva pela direita do chafariz);
+        # no chefão de evento, fora do meio, onde ele fica
+        assert all(abs(x + 12 - road_x(y + 24) * width) > 24 for x, y, _ in waves)
+        assert all(abs(x + 12 - width / 2) > 24 for x, _, _ in event)
         assert all(y >= foot - 5 for _, y, _ in event)
         assert len({tuple(pt[:2]) for pt in event}) == len(event)
