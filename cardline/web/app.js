@@ -1281,7 +1281,7 @@ function petPortraitUrl(sprite) {
       const x = x0 + i * W, k = i * 8 + 2;
       c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, petShadowR(f, true), 1); c.globalAlpha = 1;
       const trail = PET_TRAIL_FX[sprite.trail];
-      if (trail) [[10, -3], [6, 1], [2, 5]].forEach(([age, dx]) => { c.globalAlpha = Math.max(.25, 1 - age / 14); trail(c, x + dx, y + 20, age + i); c.globalAlpha = 1; });
+      if (trail) [[10, -3, .2], [6, 1, .7], [2, 5, .4]].forEach(([age, dx, sd]) => { trail(c, x + dx, y + 20, age + i, sd); c.globalAlpha = 1; });
       petPaint(c, f, sprite.palette, x - (f[0].length - PET_S) / 2, y - (f.length - PET_S));
       if (sprite.shiny) petShine(c, x, y, i ? 5 : 1);
       if (sprite.aura) petAura(c, x, top, sprite.aura, k + 3);
@@ -1507,6 +1507,80 @@ const PET_UNIQ_ART = {
   bracadeiras_golem: { c: {H: '#5ae2d260', X: '#5ae2d2', Y: '#d4fff8', a: '#1f2933', b: '#334155', c: '#475569', d: '#64748b', e: '#94a3b8', k: '#0a0f14', m: '#3a6a2a', n: '#6aa040', o: '#0d1218', w: '#ffffff'}, rows: [
     '....HHoHHHHHHHH...oXXo..','...HoomooooooooHHoXYYXo.','..HomnddddcccccoooXYYYXo','.HondddkkkkkkkcccoXXYYXo','Homddkkkkkkkkkkkccooooo.','HonoddddddcccccccoH.....','.HoaaaaaaaaaaaaaaaoH....','.HoddeebedXdcacbbboH....','.HoddeebeXwXcacbbboH....','.HoddeebedXdcacbbboH....','..HoddebedYccabbboH.....','..HobbbbbbaaaaaaaoH.....','..HoddeeedacccbbboH.....','..HodeceedacccecboH.....','..HodbaeedacccbaboH.....','...HoddeedaccbbboH......','...HobbbbbaaaaaaoH......','...HodbeeddccbaboH......','...HodbeocdecoaboH......','...HodoeoodboHoboH......','....HoHoHHooH.HoH.......','.....HHH.HHH...H........','.....HcHHcH.H...........','......H..H.HcH..........'] },  // a braçadeira de blocos do Golem com a runa acesa, as tachas, o musgo e a beira arrancada
 };
+// os baús do ateliê (03/12/2026; o dono: "a parte do baú precisa de ícones, tá sem apelo visual"): 24×24 em 2 vezes, no
+// quadradinho de 48 dos itens, no padrão dos únicos (o contorno puxando o tom, a luz de cima e da esquerda). Cada um cresce
+// e sobe de material: o de 80, de tábua e cintas de ferro com a fita rosa do ateliê; o de 100, de tampa redonda e ouro; o de
+// 120, de vinho, com a prata, as cantoneiras e o laço azul amarrado; o de 140, de veludo capitonê, moldura de ouro e a pedra na fechadura
+const PET_CHEST_ART = {
+  80: { w: 16, body: 8, lid: 4, round: 0, ink: '#24140a', wood: ['#4a2a14', '#6b4426', '#8a5f3a', '#a97c50', '#d0a46c'], metal: ['#2e323c', '#5a6270', '#8e97a6', '#c4cbd6'], ribbon: ['#b83a5e', '#e0587a', '#f8a0b4'] },
+  100: { w: 18, body: 9, lid: 5, round: 1, ink: '#24140a', wood: ['#4a2a14', '#6b4426', '#8a5f3a', '#a97c50', '#d0a46c'], metal: ['#5a3608', '#a8701a', '#e0a830', '#ffe08a'], ribbon: ['#b83a5e', '#e0587a', '#f8a0b4'] },
+  120: { w: 20, body: 9, lid: 6, round: 1, ink: '#1e070c', wood: ['#3a0e14', '#5e1a22', '#82303a', '#a54a50', '#cf7a78'], metal: ['#3e4656', '#7a8496', '#b4bccb', '#f2f5fa'], ribbon: ['#1f4fa8', '#3a7ae0', '#9cc4ff'], corners: 1, bow: 1 },
+  140: { w: 22, body: 10, lid: 7, round: 2, ink: '#1c0820', wood: ['#3a1040', '#5e1e66', '#86308c', '#b04eb0', '#dc90d8'], metal: ['#5a3608', '#a8701a', '#e0a830', '#ffe07a'], gem: ['#0e4a5a', '#1fb0c8', '#9af4ff'], corners: 1, tufts: 1, frame: 1, glow: 1 },
+};
+function petChestPaint(c, size) {
+  const a = PET_CHEST_ART[size], W = a.w, x0 = (24 - W) >> 1, x1 = x0 + W - 1, yb = 21, seam = yb - a.body, y0 = seam - a.lid;
+  const M = a.metal, D = a.wood;
+  const inset = y => { const r = y - y0; return (a.round === 2 ? [5, 2, 1] : a.round ? [3, 1] : [1])[r] ?? 0; };  // a tampa redonda
+  const inside = (x, y) => y >= y0 && y <= yb && x >= x0 + inset(y) && x <= x1 - inset(y);
+  petPx(c, '#00000038', x0 + 2, yb + 1, W - 4, 1); petPx(c, '#0000001c', x0 + 1, yb + 2, W - 2, 1);  // a sombra no chão
+  for (let y = y0; y <= yb; y++) for (let x = x0; x <= x1; x++) {
+    if (!inside(x, y)) continue;
+    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+    if (edge || y === seam) { petPx(c, a.ink, x, y); continue; }
+    const lid = y < seam, top = !inside(x, y - 2), left = !inside(x - 2, y), right = !inside(x + 2, y) || !inside(x + 3, y), low = y === yb - 1;
+    let k = 2;
+    if (lid) k = top ? 4 : y === seam - 1 ? 1 : 3;
+    if (left) k = Math.min(4, k + 1);
+    if (right || low) k = Math.max(0, k - 1);
+    if (!lid && y === seam + 1) k = Math.max(0, k - 1);  // a sombra da tampa sobre o corpo
+    petPx(c, D[k], x, y);
+  }
+  if (!a.tufts) { const py = seam + Math.round(a.body / 2) + (a.ribbon && !a.bow ? 2 : 0); petPx(c, D[1], x0 + 1, py, W - 2, 1); petPx(c, D[3], x0 + 1, py + 1, 1, 1); }  // a junta das tábuas
+  if (a.tufts) {  // o estofado capitonê: os botões em losango, com a dobra em volta
+    for (let y = seam + 3, r = 0; y < yb - 1; y += 3, r++) for (let x = x0 + 3 + (r % 2) * 2; x < x1 - 2; x += 4) { petPx(c, D[0], x, y); petPx(c, D[4], x - 1, y - 1); }
+    for (let x = x0 + 5; x < x1 - 4; x += 4) { petPx(c, D[0], x, y0 + 3); petPx(c, D[4], x - 1, y0 + 2); }
+  }
+  if (a.ribbon && !a.bow) { petPx(c, a.ribbon[1], x0 + 1, seam + 4, W - 2, 1); petPx(c, a.ribbon[0], x0 + 1, seam + 5, W - 2, 1); petPx(c, a.ribbon[2], x0 + 1, seam + 4, 2, 1); }
+  const bands = a.frame ? [] : [x0 + 2 + (W >> 3), x1 - 3 - (W >> 3)];
+  for (const bx of bands) for (let y = y0; y <= yb; y++) {
+    if (!inside(bx, y - 1) || !inside(bx + 1, y + 1) || !inside(bx - 1, y) || !inside(bx + 2, y)) continue;
+    if (y === seam) { petPx(c, a.ink, bx, y, 2, 1); continue; }
+    petPx(c, y < seam && !inside(bx, y - 2) ? M[3] : M[2], bx, y); petPx(c, M[1], bx + 1, y);
+    if ((y - seam) % 4 === 2) petPx(c, M[0], bx + 1, y);  // os rebites
+  }
+  if (a.frame) {  // a moldura de ouro: a beira da tampa, a fresta e o pé
+    for (let x = x0 + 1; x < x1; x++) { petPx(c, M[2], x, seam - 1); petPx(c, M[3], x, seam + 1); petPx(c, M[1], x, yb - 1); }
+    for (let y = seam + 2; y < yb - 1; y++) { petPx(c, M[2], x0 + 1, y); petPx(c, M[1], x1 - 1, y); }
+  }
+  if (a.corners) for (const [cx, cy, sx, sy] of [[x0 + 1, yb - 1, 1, -1], [x1 - 1, yb - 1, -1, -1]]) {  // as cantoneiras: o canto de metal em triângulo
+    petPx(c, M[sx > 0 && sy > 0 ? 3 : 2], cx, cy); petPx(c, M[2], cx + sx, cy); petPx(c, M[sy > 0 ? 2 : 1], cx, cy + sy); petPx(c, M[1], cx + 2 * sx, cy); petPx(c, M[1], cx, cy + 2 * sy); petPx(c, M[0], cx + sx, cy + sy);
+  }
+  if (a.lace) for (let x = x0 + 3; x < x0 + 8; x++) { petPx(c, '#f4f1e6', x, seam + 1); if (x % 2) petPx(c, '#f4f1e6', x, seam + 2); else petPx(c, '#cfc8b4', x, seam + 2); }  // a renda que escapa da tampa
+  if (a.bow) {  // o laço de fita em cima da tampa
+    const R = a.ribbon, bx = 11;
+    petPx(c, R[1], bx, y0 + 1, 2, a.lid - 1); petPx(c, R[2], bx, y0 + 1, 1, a.lid - 1);
+    petPx(c, a.ink, bx - 4, y0 - 3, 10, 4); petPx(c, a.ink, bx - 3, y0 - 4, 3, 1); petPx(c, a.ink, bx + 2, y0 - 4, 3, 1);
+    petPx(c, R[1], bx - 3, y0 - 3, 3, 3); petPx(c, R[1], bx + 2, y0 - 3, 3, 3); petPx(c, R[2], bx - 3, y0 - 3, 2, 1); petPx(c, R[2], bx + 2, y0 - 3, 1, 1); petPx(c, R[0], bx - 1, y0 - 1, 1, 1); petPx(c, R[0], bx + 4, y0 - 1, 1, 1);
+    petPx(c, a.ink, bx - 1, y0 - 2, 1, 1); petPx(c, a.ink, bx + 2, y0 - 2, 1, 1); petPx(c, R[0], bx, y0 - 3, 2, 3); petPx(c, R[1], bx, y0 - 3, 1, 1);
+  }
+  if (a.glow) for (const [sx, sy, big] of [[2, 4, 1], [23, 9, 0], [20, 1, 1]]) {  // o brilho do maior
+    petPx(c, '#fff6c8', sx, sy); if (big) { petPx(c, '#ffe07a', sx - 1, sy); petPx(c, '#ffe07a', sx + 1, sy); petPx(c, '#ffe07a', sx, sy - 1); petPx(c, '#ffe07a', sx, sy + 1); }
+  }
+  const lw = a.gem ? 4 : 3, lx = 10, ly = seam - 2;  // a fechadura no meio, sobre a fresta
+  petPx(c, a.ink, lx - 1, ly - 1, lw + 2, 6); petPx(c, M[2], lx, ly, lw, 4); petPx(c, M[3], lx, ly, lw - 1, 1); petPx(c, M[1], lx + lw - 1, ly + 1, 1, 3); petPx(c, M[1], lx, ly + 3, lw, 1);
+  if (a.gem) { petPx(c, a.gem[0], lx + 1, ly + 1, lw - 2, 2); petPx(c, a.gem[1], lx + 1, ly + 1, 1, 1); petPx(c, a.gem[2], lx + 1, ly + 1, 1, 1); }
+  else petPx(c, a.ink, lx + 1, ly + 1, 1, 2);  // o buraco da chave
+}
+const petChestUrls = new Map();
+function petChestImg(size) {  // o ícone do baú do ateliê, pintado uma vez
+  if (!PET_CHEST_ART[size]) return '';
+  if (!petChestUrls.has(size)) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 24;
+    petChestPaint(cv.getContext('2d'), size);
+    petChestUrls.set(size, cv.toDataURL());
+  }
+  return `<img class="petmini petgearimg" src="${petChestUrls.get(size)}" alt="" width="48" height="48">`;
+}
 function petUniqCanvas(key) {  // o desenho do único novo (ou null), pintado uma vez
   const a = PET_UNIQ_ART[key];
   if (!a) return null;
@@ -1855,7 +1929,7 @@ const PET_STALL_GOODS = {  // o que fica em cima do balcão (`top`, a linha do t
       petPx(c, '#f4f1e6', x - 18, y - 16, 4, 1); petPx(c, '#cfc8b4', x - 15, y - 16, 1, 1); petPx(c, '#3a7ae0', x - 17, y - 15, 1, 5);
       petPx(c, '#3a7ae0', x - 18, y - 18, 3, 1); petPx(c, '#3a7ae0', x - 17, y - 17, 1, 1);
     }
-    if (lv >= 3) petStallChest(c, x + 13, y, lv >= 5, lv >= 10);  // 3 e 5: o baú de 80 lugares e o de 100, que o ateliê vende
+    if (lv >= 3) petStallChest(c, x + 13, y, lv >= 9 ? 140 : lv >= 7 ? 120 : lv >= 5 ? 100 : 80, lv >= 10);  // 3, 5, 7 e 9: o maior baú que o ateliê já vende (`petshop.CHESTS`)
     if (lv >= 6) petStallMannequin(c, x - 22, y, lv);  // 6: o manequim (8: de chapéu e renda; 10: com o ouro)
     if (lv >= 7) {  // 7: o espelho de moldura dourada, pendurado no poste (o brilho passa em `petStallLive`)
       petPx(c, I, x + 12, y - 17, 3, 1);
@@ -1907,18 +1981,23 @@ const PET_STALL_GOODS = {  // o que fica em cima do balcão (`top`, a linha do t
     petPx(c, PET_STALL_INK, x + 13, y - 8, 10, 4); petPx(c, '#6c7580', x + 14, y - 7, 8, 1); petPx(c, '#9aa2b0', x + 14, y - 7, 4, 1); petPx(c, '#3a3e48', x + 16, y - 6, 4, 2); petPx(c, '#3a3e48', x + 13, y - 7, 1, 1);  // a bigorna, com o bico
   },
 };
-function petStallChest(c, x, y, big, gold) {  // o baú maior do ateliê, do pé (x no canto esquerdo): o de 80 (pequeno, com cintas de ferro) e o de 100 (maior, de tampa redonda e fechadura de ouro)
-  const I = PET_STALL_INK, W = PET_WOOD, G = PET_GOLD, band = gold ? G[3] : '#c4cbd6';
-  if (!big) {
-    petPx(c, I, x, y - 8, 8, 8); petPx(c, W[3], x + 1, y - 6, 6, 5); petPx(c, W[4], x + 1, y - 7, 6, 2); petPx(c, W[5], x + 1, y - 7, 3, 1); petPx(c, W[2], x + 6, y - 6, 1, 5);
-    petPx(c, '#9aa2b0', x + 2, y - 7, 1, 6); petPx(c, '#9aa2b0', x + 5, y - 7, 1, 6); petPx(c, '#e0587a', x + 1, y - 4, 6, 1); petPx(c, G[2], x + 3, y - 5, 2, 2); petPx(c, I, x + 4, y - 4, 1, 1);
+function petStallChest(c, x, y, size, gold) {  // o maior baú que o ateliê vende, do pé (x no canto esquerdo), nas cores do ícone dele (`PET_CHEST_ART`):
+  // o de 80, pequeno e de cintas de ferro; o de 100, de tampa redonda e fechadura de ouro; o de 120, de vinho e prata; o de 140, de veludo e ouro
+  const I = PET_STALL_INK, G = PET_GOLD, A = PET_CHEST_ART[size], D = A.wood, M = A.metal;
+  if (size === 80) {
+    petPx(c, I, x, y - 8, 8, 8); petPx(c, D[2], x + 1, y - 6, 6, 5); petPx(c, D[3], x + 1, y - 7, 6, 2); petPx(c, D[4], x + 1, y - 7, 3, 1); petPx(c, D[1], x + 6, y - 6, 1, 5);
+    petPx(c, M[2], x + 2, y - 7, 1, 6); petPx(c, M[2], x + 5, y - 7, 1, 6); petPx(c, '#e0587a', x + 1, y - 4, 6, 1); petPx(c, G[2], x + 3, y - 5, 2, 2); petPx(c, I, x + 4, y - 4, 1, 1);
     return;
   }
+  const band = gold ? G[3] : M[2], trim = A.ribbon || [M[1], M[2]];
   petPx(c, I, x + 1, y - 11, 7, 1); petPx(c, I, x, y - 10, 9, 10);
-  petPx(c, W[4], x + 1, y - 10, 7, 3); petPx(c, W[5], x + 2, y - 10, 3, 1); petPx(c, W[3], x + 1, y - 7, 7, 6); petPx(c, W[2], x + 7, y - 7, 1, 6); petPx(c, I, x + 1, y - 7, 7, 1);
-  petPx(c, gold ? G[2] : '#9aa2b0', x + 2, y - 10, 1, 9); petPx(c, gold ? G[2] : '#9aa2b0', x + 6, y - 10, 1, 9); petPx(c, band, x + 2, y - 10, 1, 2);
-  petPx(c, '#e0587a', x + 1, y - 4, 7, 1); petPx(c, '#b83a5e', x + 1, y - 3, 7, 1);
-  petPx(c, G[2], x + 3, y - 8, 3, 3); petPx(c, G[3], x + 3, y - 8, 1, 1); petPx(c, G[1], x + 5, y - 6, 1, 1); petPx(c, I, x + 4, y - 7, 1, 1);
+  petPx(c, D[3], x + 1, y - 10, 7, 3); petPx(c, D[4], x + 2, y - 10, 3, 1); petPx(c, D[2], x + 1, y - 7, 7, 6); petPx(c, D[1], x + 7, y - 7, 1, 6); petPx(c, I, x + 1, y - 7, 7, 1);
+  petPx(c, band, x + 2, y - 10, 1, 9); petPx(c, band, x + 6, y - 10, 1, 9); petPx(c, gold ? G[3] : M[3], x + 2, y - 10, 1, 2);
+  petPx(c, trim[1], x + 1, y - 4, 7, 1); petPx(c, trim[0], x + 1, y - 3, 7, 1);
+  if (size === 120) { petPx(c, M[3], x + 1, y - 2, 1, 1); petPx(c, M[2], x + 7, y - 2, 1, 1); }  // as cantoneiras de prata
+  const lock = size === 100 ? [G[2], G[3], G[1]] : [M[2], M[3], M[1]];
+  petPx(c, lock[0], x + 3, y - 8, 3, 3); petPx(c, lock[1], x + 3, y - 8, 1, 1); petPx(c, lock[2], x + 5, y - 6, 1, 1);
+  if (A.gem) petPx(c, A.gem[1], x + 4, y - 7, 1, 1); else petPx(c, I, x + 4, y - 7, 1, 1);
 }
 function petStallMannequin(c, cx, y, lv) {  // o manequim de costura (cx o meio): o vestido na cor da barraca; no 8, de chapéu e com a renda na barra; no 10, com os botões e a barra de ouro
   const I = PET_STALL_INK, R = PET_STALLS.atelie.ramp, G = PET_GOLD, gold = lv >= 10;
@@ -14795,35 +14874,140 @@ async function petHatch() {
   } catch (e) { err.textContent = e.message; err.hidden = false; btn.disabled = false; return; }
   renderPet();
 }
-const PET_TRAIL_FX = {  // o rastro comprado: um desenho que fica para trás e some (n é a idade, de 0 a 14)
-  estrelas(c, x, y, n) { petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1 - (n >> 2), n < 8 ? '#fff6c0' : '#d8c070'); },
-  coracoes(c, x, y, n) { const k = n < 9 ? '#ff6f91' : '#c04060'; petPx(c, k, x - 1, y - 1 - (n >> 2)); petPx(c, k, x + 1, y - 1 - (n >> 2)); petPx(c, k, x - 1, y - (n >> 2), 3, 1); petPx(c, k, x, y + 1 - (n >> 2)); },
-  bolhas(c, x, y, n) { const yy = y - (n >> 1), k = '#bfe6ff'; petPx(c, k, x, yy - 1); petPx(c, k, x - 1, yy); petPx(c, k, x + 1, yy); petPx(c, k, x, yy + 1); petPx(c, '#ffffff', x - 1, yy - 1); },
-  folhas(c, x, y, n) { petPx(c, n % 4 < 2 ? '#4ab05a' : '#a0e090', x + ((n >> 2) % 2), y + (n >> 2), 2, 1); },
-  fagulhas(c, x, y, n) { if ((n + x) % 3) petPx(c, n < 7 ? '#ffd27a' : '#e0563a', x, y - (n >> 1)); },
-  notas(c, x, y, n) { petGlyph(c, PET_GLYPHS.note, x - 2, y - 4 - (n >> 2), n < 9 ? '#8a7af0' : '#5a4ab0'); },
-  arco_iris(c, x, y, n) { ['#e0344d', '#f08a2c', '#f2c14e', '#4ab05a', '#3a8ee6', '#8a50c0'].forEach((k, i) => petPx(c, k, x, y - 5 + i)); },
-  pegadas(c, x, y, n) { if (n < 12) { petPx(c, '#3a2e24', x - 2, y + 2 - (n % 2), 2, 1); petPx(c, '#3a2e24', x + 1, y + 1 + (n % 2), 2, 1); } },
-  // os três de baixo não se compram: são de botas lendárias (pet.ITEM_TRAILS). As Sandálias da Maré Cheia: a poça onde ele pisou e a gota que sobe dela e some
-  mare_cheia(c, x, y, n) { if (n < 12) { petPx(c, '#3ab4ff', x - 2, y + 2, 3, 1); petPx(c, '#c8f0ff', x - 2, y + 2); }
-    if (n < 7) { petPx(c, '#3ab4ff', x - 1, y + 1 - n); petPx(c, '#c8f0ff', x - 1, y - n); } },
-  // as Sandálias do Vento Verde: o fio de vento que passa rente ao chão e a folhinha que ele levanta, subindo e se afastando
-  vento_verde(c, x, y, n) { if (n < 6) petPx(c, '#d8ffe4', x - 3 + n, y + 2, 2, 1);
-    if (n < 11) { const fx = x + (n >> 1), fy = y - (n >> 1); petPx(c, '#5adc5a', fx, fy, 2, 1); petPx(c, '#d9f99d', fx, fy); } },
-  // as Grevas do Trovão: o estalo no passo (a faísca em cruz) e, depois de um tempo, o eco (o arco que abre e some)
-  trovao(c, x, y, n) { if (n < 3) { petPx(c, '#fff7b0', x, y); petPx(c, '#ffe23a', x - 1, y); petPx(c, '#ffe23a', x + 1, y); petPx(c, '#ffe23a', x, y - 1); }
-    if (n >= 6 && n < 11) { const r = n - 4; petPx(c, '#ffe23a', x - r, y + 1); petPx(c, '#ffe23a', x + r, y + 1); petPx(c, '#fff7b0', x - r + 1, y); petPx(c, '#fff7b0', x + r - 1, y); } },
+// o rastro (redesenhado em 03/12/2026; o dono: "hoje elas não combinam mais com o novo estilo dos personagens"): pintado na
+// meia-grade, o mesmo pixel do Taku, do Dante e do Leiteiro (48 numa caixa de 24), com o contorno puxando o tom e a luz de
+// cima e da esquerda. Cada marca tem a vida dela (`s`, de 0 a 1: o lado, o balanço, a cor) e os três tempos: nasce num
+// estalo, vive subindo ou caindo, e some encolhendo. `n` é a idade, de 0 a 15 quadros (a 8 por segundo)
+function petTrailDraw(c, rows, pal, cx, by) {  // o desenho de meia-grade, com o meio em cx e o pé em by (em pixels da cena)
+  const w = rows[0].length, h = rows.length, x0 = Math.round(cx * 2 - w / 2) / 2, y0 = Math.round(by * 2) / 2 - h / 2;
+  rows.forEach((row, j) => { for (let i = 0; i < w; i++) { const k = pal[row[i]]; if (k) { c.fillStyle = k; c.fillRect(x0 + i / 2, y0 + j / 2, .5, .5); } } });
+}
+const petTrailAlpha = (c, n, end) => { c.globalAlpha = n < end - 4 ? 1 : Math.max(0, (end - n) / 4); };  // o fim: some em meio segundo
+const PET_TRAIL_ART = {
+  star: [['...o...', '...y...', '..oyo..', 'oyywyyo', '..oyo..', '...y...', '...o...'], ['..y..', '.oyo.', 'yywyy', '.oyo.', '..y..'], ['.y.', 'ywy', '.y.']],
+  heart: [['.oo.oo.', 'owlorro', 'olrrrro', 'orrrrdo', '.orrdo.', '..odo..', '...o...'], ['oo.oo', 'olrro', '.ordo', '..o..']],
+  bubble: [['.bbbb.', 'bwwiib', 'bwiiib', 'biiiib', 'biiidb', '.bbbb.'], ['.bb.', 'bwib', 'bidb', '.bb.']],
+  leaf: [['..ooo.', '.olllo', 'oggdgo', '.oooo.'], ['...oo', '..olo', '.olgo', 'oggo.', 'oo...']],
+  note: [['...ooo.', '...okko', '...oko.', '...oko.', '.oooko.', 'olkkko.', 'okkko..', '.ooo...'],
+         ['..ooooo', '..okkko', '..oko.o', '..oko..', 'oooko..', 'olkko..', '.ooo...']],
+  paw: [['o.o.o', '.....', '.ooo.', 'ooooo', '.ooo.']],
+  flame: [['..o..', '.oro.', '.oyo.', 'oyway', 'oywyo', 'oyyyo', '.ooo.'], ['.o.', 'oyo', 'owo', '.o.']],
+  puddle: [['.ooooo.', 'olwlllo', '.ooooo.']],
+  drop: [['.o.', 'olo', 'owo', '.o.']],
+  bolt: [['...o...', '..oyo..', '.oywyo.', 'oywwwyo', '.oywyo.', '..oyo..', '...o...']],
 };
-function petTrail(c, a, x, y, t) {  // o rastro: um ponto a cada dois quadros andando (um de vez em quando parado), por catorze quadros
+const PET_TRAIL_PAL = {
+  star: { o: '#9a6a1a', y: '#ffd84a', w: '#fffbe0' },
+  heart: { o: '#6a1028', r: '#ef4a6a', l: '#ff9ab4', w: '#ffffff', d: '#b8244a' },
+  bubble: { b: '#8ad0ff', w: '#ffffff', i: '#bfe6ff40', d: '#4a98e0' },
+  leaf: { o: '#1e4a1a', g: '#4ab05a', l: '#a0e090', d: '#2e7a3a' },
+  leafgold: { o: '#5a3a08', g: '#e0a030', l: '#ffe08a', d: '#a86a10' },
+  note: { o: '#2e2470', k: '#8a7af0', l: '#d0c8ff' },
+  paw: { o: '#2a2018a0' },
+  flame: { o: '#6a3a00', r: '#e0344d', y: '#f2b632', w: '#fff1a6', a: '#ffd860' },
+  puddle: { o: '#1a6ab0', l: '#3ab4ffc0', w: '#c8f0ff' },
+  drop: { o: '#1a6ab0', l: '#3ab4ff', w: '#e8faff' },
+  bolt: { o: '#8a6a00', y: '#ffe23a', w: '#ffffff' },
+};
+const PET_TRAIL_HOT = ['#ffffff', '#fff1a0', '#ffc040', '#ff7a2a', '#c8341c', '#6a2a2a'];  // a fagulha esfria: do branco ao vermelho escuro
+const PET_RAINBOW = ['#ff5a6a', '#ff9a3a', '#ffd84a', '#5ad06a', '#4aa0ff', '#9a6ae0'];
+const PET_TRAIL_FX = {  // cada um: (c, x, y, n, s), x e y no pé de quem passou
+  estrelas(c, x, y, n, s = .5) {  // a estrela que pisca e sobe devagar, e vira um ponto antes de sumir
+    const A = PET_TRAIL_ART.star, dy = -2 - n * .35 - s * 2, dx = (s - .5) * 4;
+    petTrailAlpha(c, n, 15);
+    petTrailDraw(c, n < 1 || n > 10 ? A[2] : (n + Math.round(s * 4)) % 4 < 2 ? A[0] : A[1], PET_TRAIL_PAL.star, x + dx, y + dy);
+  },
+  coracoes(c, x, y, n, s = .5) {  // o coração que salta, sobe balançando e diminui no fim
+    const A = PET_TRAIL_ART.heart, dy = -1 - n * .45 - (n < 2 ? n : 0), dx = Math.sin(n / 2 + s * 6) * 1.2 + (s - .5) * 3;
+    petTrailAlpha(c, n, 15);
+    petTrailDraw(c, n < 1 || n > 9 ? A[1] : A[0], PET_TRAIL_PAL.heart, x + dx, y + dy);
+  },
+  bolhas(c, x, y, n, s = .5) {  // a bolha que sobe ondulando e estoura em quatro gotinhas
+    const A = PET_TRAIL_ART.bubble, P = PET_TRAIL_PAL.bubble, dy = -1 - n * .6, dx = Math.sin(n / 1.6 + s * 6) * 1.5 + (s - .5) * 3;
+    c.globalAlpha = 1;
+    if (n < 10) { petTrailDraw(c, n < 2 || s > .6 ? A[1] : A[0], P, x + dx, y + dy); return; }
+    if (n < 13) { const r = (n - 9) * 1.2; for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.fillStyle = P.b; c.fillRect(Math.round((x + dx + ax * r) * 2) / 2, Math.round((y + dy - 2 + ay * r) * 2) / 2, .5, .5); } }
+  },
+  folhas(c, x, y, n, s = .5) {  // a folha que sai rodando, cai devagar e assenta no chão; uma em cada quatro, amarela
+    const A = PET_TRAIL_ART.leaf, land = Math.min(n, 8), dx = Math.sin(land / 1.5 + s * 6) * 2 + (s - .5) * 4, dy = -4 + land * .6;
+    petTrailAlpha(c, n, 16);
+    petTrailDraw(c, n >= 8 ? A[0] : A[(n >> 1) % 2], s > .75 ? PET_TRAIL_PAL.leafgold : PET_TRAIL_PAL.leaf, x + dx, y + dy);
+  },
+  fagulhas(c, x, y, n, s = .5) {  // três brasas soltas: nascem brancas, sobem tremendo e esfriam até o vermelho escuro
+    c.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const life = 8 + ((s * 7 + i * 3) % 5), k = n - i;
+      if (k < 0 || k >= life) continue;
+      const px = x + (i - 1) * 1.5 + Math.sin(k + s * 9 + i) * .8, py = y - 1 - i * .5 - (s - .5) * 2 - k * (.55 + i * .15);
+      const col = PET_TRAIL_HOT[Math.min(5, Math.floor(k / life * 6))], big = k < 2 && i === Math.floor(s * 3);
+      c.fillStyle = col; c.fillRect(Math.round(px * 2) / 2, Math.round(py * 2) / 2, big ? 1 : .5, big ? 1 : .5);
+      if (big) { c.globalAlpha = .35; c.fillStyle = PET_TRAIL_HOT[2]; c.fillRect(Math.round(px * 2) / 2 - .5, Math.round(py * 2) / 2 - .5, 2, 2); c.globalAlpha = 1; }
+    }
+  },
+  notas(c, x, y, n, s = .5) {  // a nota que sobe em onda; a colcheia sozinha ou a dupla
+    const dy = -3 - n * .5, dx = Math.sin(n / 2 + s * 6) * 2;
+    petTrailAlpha(c, n, 15);
+    petTrailDraw(c, PET_TRAIL_ART.note[s > .5 ? 1 : 0], PET_TRAIL_PAL.note, x + dx, y + dy);
+  },
+  arco_iris(c, x, y, n, s = .5) {  // a fita do arco-íris: as seis cores em onda, que emendam de um passo para o outro e afinam de fora para dentro
+    const cut = Math.max(0, Math.floor((n - 6) / 2)), wave = Math.sin(x / 4) * 1.2, top = Math.round((y - 6 + wave) * 2) / 2;
+    c.globalAlpha = n < 12 ? .9 : Math.max(0, (16 - n) / 5);
+    PET_RAINBOW.forEach((k, i) => { if (i < cut || i >= 6 - cut) return; c.fillStyle = k; c.fillRect(Math.round(x * 2) / 2 - 2.5, top + i / 2, 5, .5); });
+    if (n < 3 && s > .55) { c.globalAlpha = 1; petTrailDraw(c, PET_TRAIL_ART.star[2], PET_TRAIL_PAL.star, x + 1, top - .5); }
+  },
+  pegadas(c, x, y, n, s = .5) {  // a pegada da pata, ora de um lado, ora do outro: fica e some devagar
+    petTrailAlpha(c, n, 16);
+    petTrailDraw(c, PET_TRAIL_ART.paw[0], PET_TRAIL_PAL.paw, x, y + 2 + (s > .5 ? -1 : .5));
+  },
+  rastro_chefao(c, x, y, n, s = .5) {  // o do chefão de evento: a chama de ouro do vencedor, com a ponta vermelha da coroa, que sobe e se apaga
+    const A = PET_TRAIL_ART.flame, dy = -1 - n * .4, dx = Math.sin(n / 2 + s * 6) * .8;
+    petTrailAlpha(c, n, 14);
+    petTrailDraw(c, n > 8 || n < 1 ? A[1] : A[0], PET_TRAIL_PAL.flame, x + dx, y + dy);
+  },
+  // os três de baixo não se compram: são de botas lendárias (pet.ITEM_TRAILS). As Sandálias da Maré Cheia: a poça onde ele pisou, a onda que abre dela e a gota que sobe e some
+  mare_cheia(c, x, y, n, s = .5) {
+    petTrailAlpha(c, n, 15);
+    petTrailDraw(c, PET_TRAIL_ART.puddle[0], PET_TRAIL_PAL.puddle, x, y + 3);
+    if (n >= 1 && n < 7) { const r = 2 + n; c.globalAlpha *= (7 - n) / 6; c.fillStyle = '#c8f0ff';
+      c.fillRect(Math.round((x - r) * 2) / 2, y + 2.5, .5, .5); c.fillRect(Math.round((x + r) * 2) / 2, y + 2.5, .5, .5); c.fillRect(Math.round((x - r + 1) * 2) / 2, y + 2, .5, .5); c.fillRect(Math.round((x + r - 1) * 2) / 2, y + 2, .5, .5); }
+    if (n < 7 && s > .3) { c.globalAlpha = 1; petTrailDraw(c, PET_TRAIL_ART.drop[0], PET_TRAIL_PAL.drop, x - 1, y + 1 - n * .9); }
+  },
+  // as Sandálias do Vento Verde: o fio de vento que passa rente ao chão, em curva, e a folhinha que ele levanta, rodando
+  vento_verde(c, x, y, n, s = .5) {
+    if (n < 7) { c.globalAlpha = (7 - n) / 7; c.fillStyle = '#e8fff0';
+      for (let i = 0; i < 8; i++) c.fillRect(Math.round((x - 4 + n * .8 + i * .5) * 2) / 2, Math.round((y + 2 - Math.sin(i / 7 * Math.PI) * 1.5) * 2) / 2, .5, .5); }
+    if (n >= 2 && n < 14) { const k = n - 2; petTrailAlpha(c, n, 14); petTrailDraw(c, PET_TRAIL_ART.leaf[(k >> 1) % 2], PET_TRAIL_PAL.leaf, x + k * .7 + Math.sin(k) * 1.2, y - k * .7); }
+  },
+  // as Grevas do Trovão: o estalo no passo (a faísca de contorno) e, depois de um tempo, o eco (o arco que abre rente ao chão e some)
+  trovao(c, x, y, n, s = .5) {
+    c.globalAlpha = 1;
+    if (n < 3) petTrailDraw(c, n < 2 ? PET_TRAIL_ART.bolt[0] : PET_TRAIL_ART.star[2], PET_TRAIL_PAL.bolt, x, y + 1);
+    if (n >= 5 && n < 12) { const r = n - 3; c.globalAlpha = (12 - n) / 7;
+      for (let i = -r; i <= r; i += .5) { const h = Math.sqrt(Math.max(0, 1 - (i / r) ** 2)) * 1.5; c.fillStyle = Math.abs(i) > r - 1 ? '#fff7b0' : '#ffe23a';
+        if (Math.abs(i) > r - 2) c.fillRect(Math.round((x + i) * 2) / 2, Math.round((y + 2 - h) * 2) / 2, .5, .5); } }
+  },
+};
+function petTrail(c, a, x, y, t) {  // o rastro: uma marca a cada dois quadros andando (uma de vez em quando parado), por dezesseis quadros
   const fx = PET_TRAIL_FX[a.sprite.trail];
   if (!fx || calmMotion()) return;
-  a.trailPts = (a.trailPts || []).filter(q => t - q.t0 < 14);
-  if (a.moving ? t % 2 === 0 : t % 24 === 0) a.trailPts.push({ x: x + 12 + (a.flip ? 7 : -7), y: y + 20, t0: t });
-  for (const q of a.trailPts) { c.globalAlpha = Math.max(.25, 1 - (t - q.t0) / 14); fx(c, q.x, q.y, t - q.t0); }
-  c.globalAlpha = 1;
+  a.trailPts = (a.trailPts || []).filter(q => t - q.t0 < 16);
+  if (a.moving ? t % 2 === 0 : t % 24 === 0) {
+    const s = ((t * 37 + Math.round(x) * 13 + (a.id || 0) * 7) % 97) / 97;  // a vida de cada marca: fixa, sem sorteio a cada quadro
+    a.trailPts.push({ x: x + 12 + (a.flip ? 7 : -7) + (s - .5) * 2, y: y + 20 + (s > .5 ? .5 : 0), t0: t, s });
+  }
+  for (const q of a.trailPts) { fx(c, q.x, q.y, t - q.t0, q.s); c.globalAlpha = 1; }
 }
-const PET_TRAIL_ICON = { estrelas: ['plus', '#d8b830'], coracoes: ['heart', '#e0344d'], bolhas: ['drop', '#3a8ee6'], folhas: ['note', '#2e7a3a'],
-  fagulhas: ['star', '#e0563a'], notas: ['note', '#5a4ab0'], arco_iris: ['star', '#8a50c0'], pegadas: ['dots', '#5a4220'] };
+const petTrailUrls = new Map();
+function petTrailImg(key) {  // o ícone do rastro na loja: três marcas dele, de idades diferentes, no quadradinho de 48 (o pixel da cena em 4, a meia-grade em 2)
+  if (!PET_TRAIL_FX[key]) return '';
+  if (!petTrailUrls.has(key)) {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
+    cv.width = cv.height = 48; c.setTransform(4, 0, 0, 4, 0, 0); c.imageSmoothingEnabled = false;
+    for (const [x, n, sd] of [[3, 6, .45], [6.5, 3, .55], [9.5, 1, .5]]) { PET_TRAIL_FX[key](c, x, 10.5, n, sd); c.globalAlpha = 1; }
+    petTrailUrls.set(key, cv.toDataURL());
+  }
+  return `<img class="petmini petgearimg" src="${petTrailUrls.get(key)}" alt="" width="48" height="48">`;
+}
 function petStallsHtml(d) {  // na feira, cada barraca é um botão por cima do desenho dela (o nome fica no balcão); tocar abre o que ela vende
   const p = d.pet;
   if (!p || !d.mine || p.scene.place !== 'feira' || !p.market) return '';
@@ -14841,8 +15025,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   };
   const cost = n => `<span class="petprice">${petCoinAmount(n)}</span>`;
   const lookRow = (x, here) => {
-    const ico = PET_TRAIL_ICON[x.key] || ['star', 'currentColor'];
-    const pic = x.kind === 'rastro' ? `<span class="petlookico" style="color:${ico[1]}">${petIcon(null, PET_GLYPHS[ico[0]])}</span>` : petImg(x.sprite);
+    const pic = petTrailImg(x.key);
     const act = x.worn ? `<button type="button" class="btn ghost small" data-look="tirar:${x.kind}">Tirar</button>`
       : x.owned ? `<button type="button" class="btn ghost small" data-look="usar:${x.key}">Usar</button>`
       : x.price ? (here ? price(x.price, `data-look="comprar:${x.key}"${looks.coins < x.price ? ' disabled' : ''}`, x.label) : cost(x.price))
@@ -14916,12 +15099,12 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       ${horn(here)}${smithMore(here)}${level(st, here)}`;
     if (!looks) return '<p class="kvnote">Carregando…</p>';
     const chests = `${kvHead('Baú maior')}<p class="kvnote">O baú guarda ${plural(m.cap, 'item', 'itens')} (${nint(m.chest)} ocupados). O maior é uma compra só, para a conta toda.</p>
-      <ul class="petshoplist">${m.chests.map(c => `<li><span class="petoptname"><b>Baú de ${nint(c.size)} lugares</b><small>${c.owned ? 'é seu' : c.open ? 'uma vez por conta' : `abre no nível ${nint(c.level)} do ateliê`}</small></span>
+      <ul class="petshoplist">${m.chests.map(c => `<li>${petChestImg(c.size)}<span class="petoptname"><b>Baú de ${nint(c.size)} lugares</b><small>${c.owned ? 'é seu' : c.open ? 'uma vez por conta' : `abre no nível ${nint(c.level)} do ateliê`}</small></span>
         ${c.owned ? '<small class="muted">comprado</small>' : here && c.open ? price(c.price, `data-chest="${c.size}"${m.coins < c.price ? ' disabled' : ''}`, `baú de ${nint(c.size)} lugares`) : cost(c.price)}</li>`).join('')}</ul>`;
-    const groups = ['tinta', 'chapeu', 'rastro'].map(k => [k, looks.looks.filter(x => x.kind === k)]);
-    return `<p class="kvnote">A tinta muda a cor do corpo, o chapéu fica na cabeça (o elmo, quando ele usa, fica no lugar) e o rastro aparece quando ele anda. Não muda as forças.</p>
-      ${groups.map(([k, list]) => `${kvHead({ tinta: 'Tintas', chapeu: 'Chapéus', rastro: 'Rastros' }[k])}<ul class="petshoplist petlooks">${list.map(x => lookRow(x, here)).join('')}</ul>`).join('')}
-      ${chests}${level(st, here)}`;
+    const trails = looks.looks.filter(x => x.kind === 'rastro');
+    return `${chests}${kvHead('Rastros')}<p class="kvnote">O rastro aparece quando ele anda. Não muda as forças.</p>
+      <ul class="petshoplist petlooks">${trails.map(x => lookRow(x, here)).join('')}</ul>
+${level(st, here)}`;
   };
   const draw = () => {
     const p = S.pet.pet, here = m ? m.here : !!p.market?.here, st = m?.stalls.find(x => x.key === PET.stall) || { key: PET.stall, label: '', text: '' };

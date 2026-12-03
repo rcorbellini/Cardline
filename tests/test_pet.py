@@ -2048,37 +2048,54 @@ def test_the_look_is_bought_with_coins_stays_with_the_account_and_shows_on_the_b
     pet_id = pet.hatch(con, boss.id, None, "Estiloso", now=T0)
     patch_state(con, pet_id, coins=400)
     with pytest.raises(ValueError, match="A loja fica na Feira"):
-        pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0)
+        pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0)
     patch_state(con, pet_id, place="feira")
-    out = pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0)
+    out = pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0)
     state = state_of(con, pet_id)
-    assert state["coins"] == 400 - petlook.LOOKS["cartola"]["price"] and state["look"] == {"chapeu": "cartola"} and "Comprado" in out["text"]
+    assert state["coins"] == 400 - petlook.LOOKS["estrelas"]["price"] and state["look"] == {"rastro": "estrelas"} and "Comprado" in out["text"]
     with pytest.raises(ValueError, match="já tem"):
-        pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0 + 1)
+        pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0 + 1)
     with pytest.raises(ValueError, match="Faltam moedas"):
-        pet.act(con, boss.id, "estilo", "comprar:tinta_ouro", now=T0 + 2)
+        pet.act(con, boss.id, "estilo", "comprar:arco_iris", now=T0 + 2)
     with pytest.raises(ValueError, match="Compre antes"):
-        pet.act(con, boss.id, "estilo", "usar:bone", now=T0 + 3)
-    patch_state(con, pet_id, coins=1000)
-    pet.act(con, boss.id, "estilo", "comprar:tinta_safira", now=T0 + 4)
-    pet.act(con, boss.id, "estilo", "tirar:chapeu", now=T0 + 5)
-    pet.act(con, boss.id, "estilo", "usar:cartola", now=T0 + 6)
-    # a vitrine: o que a conta tem, o que ele usa e a prévia dele com cada um
+        pet.act(con, boss.id, "estilo", "usar:bolhas", now=T0 + 3)
+    with pytest.raises(ValueError, match="não existe"):  # a tinta e o chapéu saíram do ateliê (03/12/2026)
+        pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0 + 3)
+    pet.act(con, boss.id, "estilo", "tirar:rastro", now=T0 + 5)
+    assert pet.view(con, boss.id, boss, now=T0 + 6)["pet"]["sprite"]["trail"] is None
+    pet.act(con, boss.id, "estilo", "usar:estrelas", now=T0 + 6)
     shop = pet.wardrobe(con, boss.id, now=T0 + 7)
     looks = {x["key"]: x for x in shop["looks"]}
-    assert looks["cartola"]["worn"] and looks["tinta_safira"]["worn"] and not looks["bone"]["owned"] and looks["bone"]["sprite"]["frames"]["idle"]
-    # o desenho: o chapéu na cabeça, a tinta no corpo, o rastro para a página
-    sprite = pet.view(con, boss.id, boss, now=T0 + 8)["pet"]["sprite"]
-    bare = petart.sprite(row_of(con, pet_id)["seed"], "neutro", "filhote", poses=("idle",))
-    assert sprite["frames"]["idle"][0] != bare["frames"]["idle"][0] and sprite["palette"][3] != bare["palette"][3]
-    assert sum(ch in "wxy" for row in sprite["frames"]["idle"][0] for ch in row) >= 10
-    pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0 + 9)
+    assert looks["estrelas"]["worn"] and not looks["bolhas"]["owned"] and {x["kind"] for x in shop["looks"]} == {"rastro"}
     assert pet.view(con, boss.id, boss, now=T0 + 10)["pet"]["sprite"]["trail"] == "estrelas"
     # o que a conta comprou fica para o próximo bichinho; a exclusiva não se vende
-    assert petlook.owned(con, boss.id) == {"cartola", "tinta_safira", "estrelas"}
-    assert petlook.give(con, boss.id, "bone", T0) and not petlook.give(con, boss.id, "bone", T0)
+    assert petlook.owned(con, boss.id) == {"estrelas"}
+    assert petlook.give(con, boss.id, "pegadas", T0) and not petlook.give(con, boss.id, "pegadas", T0)
+    with pytest.raises(ValueError, match="não se vende"):
+        pet.act(con, boss.id, "estilo", "comprar:rastro_chefao", now=T0 + 11)
     pet.forget(con, boss.id)
     assert petlook.owned(con, boss.id) == set()
+
+
+def test_the_retired_paint_and_hat_come_back_five_times_once(settings, people):
+    """A tinta e o chapéu saíram do ateliê (03/12/2026, o dono: "quem comprou devolve dinheiro*5 como compensação"): na
+    leitura do dono, uma vez, o preço vezes cinco volta para o bichinho ativo, o corpo fica sem eles e chega o aviso. O
+    chapéu que não se vendia sai sem moedas, e o rastro fica."""
+    from cardline import petlook
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Vaidoso", now=T0)
+    patch_state(con, pet_id, coins=100, look={"tinta": "tinta_ouro", "chapeu": "cartola", "rastro": "estrelas"})
+    for key in ("tinta_ouro", "cartola", "coroa_chefao", "estrelas"):
+        con.execute("INSERT INTO pet_looks(user_id, key, at) VALUES (?, ?, '2026-11-20T10:00:00')", (boss.id, key))
+    con.commit()
+    pet.view(con, boss.id, boss, now=T0 + 1)
+    state = state_of(con, pet_id)
+    assert state["coins"] == 100 + 5 * (500 + 260)
+    assert state["look"] == {"rastro": "estrelas"} and petlook.owned(con, boss.id) == {"estrelas"}
+    assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND text LIKE '%3.800 moedas%'", (boss.id,)).fetchone()[0] == 1
+    pet.view(con, boss.id, boss, now=T0 + 2)  # só uma vez
+    assert state_of(con, pet_id)["coins"] == 100 + 3800
+    assert petlook.sprite_args({"look": {"tinta": "tinta_noite", "chapeu": "cartola"}}) == {"trail": None}
 
 
 def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_parts():
@@ -3161,15 +3178,14 @@ def test_the_strongest_in_the_game_barely_passes_the_island_and_items_count(sett
     assert petgear.worn(con, res) == []
 
 
-def test_the_chest_dot_takes_the_color_of_who_wears_it(settings, people):
+def test_the_chest_dot_takes_the_color_of_who_wears_it(settings, people, monkeypatch):
     """A sugestão #23 da caixa: no baú, a bolinha do item na grade é da cor do bichinho que o veste, e o nome dele na
     escolha de quem veste leva a mesma bolinha. A cor é o tom do corpo, com a luz presa na faixa legível (a tinta noite
-    clareia na bolinha, senão ela some no tema escuro)."""
+    clareia na bolinha, senão ela some no tema escuro; a tinta saiu do ateliê, mas o corpo escuro continua clareando)."""
     con, boss, *_ = people
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
     patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
     res = _resident(con, boss.id, main, "Morador", "folha", T0 + 1, seed=3)
-    patch_state(con, res, look={"tinta": "tinta_noite"})  # a tinta mais escura da loja
     item = petgear.make(random.Random(7), 500)
     item.update(rarity="raro", element=None, kind="luvas")
     iid = petgear.add(con, boss.id, item, "teste", T0)
@@ -3185,7 +3201,9 @@ def test_the_chest_dot_takes_the_color_of_who_wears_it(settings, people):
         assert .41 <= light(wearers[pid]["color"]) <= .69
     if .42 <= light(body[main]) <= .68:
         assert wearers[main]["color"] == body[main]  # conserva a cor quando já é legível
-    assert light(body[res]) < .42 and light(wearers[res]["color"]) >= .41  # a noite clareia até a faixa
+    row = row_of(con, res)
+    monkeypatch.setattr(pet.petart, "palette", lambda *a, **k: [None, None, None, "#1a1430"])  # um corpo quase preto
+    assert .41 <= light(pet._color(row, pet._open(row, T0 + 3))) <= .69  # clareia até a faixa
     assert iid in wearers[res]["worn"] and iid not in wearers[main]["worn"]
 
 
@@ -6499,3 +6517,15 @@ def test_the_account_arranges_its_own_team_on_the_posts_of_the_place(settings, p
         assert client.post("/api/pet/defense/post", json={"pet": helper, "slot": 0}).status_code == 404  # não está no time
         pet.act(con, third.id, "ir", "bosque", now=day)
         assert client.post("/api/pet/defense/post", json={"slot": 0}).status_code == 400  # a sobrevivência não tem posto
+
+
+def test_the_atelier_sells_four_chests_one_every_two_levels():
+    """Os baús do ateliê (03/12/2026, o dono: "vamos criar de 120, 140 e redistribuir eles nos lvl do ateliê"): o de 80
+    no nível 3, o de 100 no 5, o de 120 no 7 e o de 140 no 9; cada um maior, num nível mais alto e mais caro, e a lista do
+    que cada nível abre fala de todos."""
+    from cardline import petshop
+    assert {size: lvl for size, (lvl, _) in petshop.CHESTS.items()} == {80: 3, 100: 5, 120: 7, 140: 9}
+    prices = [price for _, price in petshop.CHESTS.values()]
+    assert prices == sorted(prices) and len(set(prices)) == 4
+    for size, (lvl, _) in petshop.CHESTS.items():
+        assert f"baú de {size} lugares" in petshop.UNLOCKS["atelie"][lvl]

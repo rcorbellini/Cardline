@@ -1718,7 +1718,7 @@ SIEGE_ROW = 8  # os postos de uma fileira no chefão de evento (nos lugares de c
 SIEGE_U = (16.0, 38.0, 60.0, 82.0, 27.0, 49.0, 71.0, 93.0)  # onde cada posto fica no caminho (os quatro primeiros são os de sempre)
 
 BOSS_SETTLE = 1200.0  # o prêmio sai tanto tempo depois da queda: a varredura (a cada 10 min) já andou todo mundo, e o dano de cada um já entrou na conta
-BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
+BOSS_LOOKS = ("rastro_chefao",)  # a coroa do chefão saiu com os chapéus (03/12/2026)
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
       "cidadela": "na Cidadela", "abismo": "no Abismo"}

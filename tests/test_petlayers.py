@@ -182,9 +182,8 @@ def test_appearance_variant_coverage():
             assert {when["element2"] for when in conditions if "element2" in when} == (
                 set(petpower.ELEMENTS) - {primary}
             )
-            assert {when["hat"] for when in conditions if "hat" in when} == {
-                key for key, cosmetic in petlook.LOOKS.items() if cosmetic["kind"] == "chapeu"
-            }
+            # os chapéus saíram do ateliê (03/12/2026): as camadas que sobraram são de chapéus aposentados, e nenhum se usa mais
+            assert {when["hat"] for when in conditions if "hat" in when} <= set(petlook.RETIRED)
             if age == "adult":
                 assert {when["rare"] for when in conditions if "rare" in when} == {
                     spec["look"] for spec in pet.RARE_FORMS.values() if spec["element"] == primary

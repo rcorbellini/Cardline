@@ -2028,11 +2028,11 @@ aqui fica a história de cada tela.
   `kindchip`, e os rivais, com o placar. Na cena, o parceiro perto do seu ganha de vez em quando um coração entre os
   dois, e o rival, a veia; à toa, os rivais se provocam (`PET_PAIRS.provocar`: a cara brava, o pé batendo e a veia) e os
   parceiros se cumprimentam e fazem combo mais vezes. O combo de parceiros põe o nome dos dois na pílula de baixo.
-- **O estilo comprado** (12/11/2026): a loja ganhou a seção "Estilo" embaixo da comida (`petShop`), em três grupos
-  (Tintas, Chapéus, Rastros). Cada linha mostra o próprio bichinho com aquele visual (a prévia vem pronta do servidor,
-  `GET /api/pet/looks`), e o botão é o preço, **Usar** ou **Tirar** (`ghost`); o rastro, que não se vê parado, tem o
-  ícone dele. O chapéu tem três cores próprias na paleta (`HAT_D`, `HAT`, `HAT_L`; ela tem 34 cores), e o rastro é
-  desenhado pela página atrás dele (`PET_TRAIL_FX`, só com o movimento ligado).
+- **O estilo comprado** (12/11/2026; desde 03/12/2026, só o rastro): o ateliê da feira lista os baús maiores e os
+  rastros, cada linha com o ícone no quadradinho de 48 dos itens (`petChestImg`, `petTrailImg`: o próprio rastro, em três
+  marcas) e o botão do preço, **Usar** ou **Tirar** (`ghost`). A tinta e o chapéu saíram (o dono: "nos novos bichinhos isso
+  não ficou legal"), e com eles a prévia do bichinho em cada linha. O rastro é desenhado pela página atrás dele
+  (`PET_TRAIL_FX`, só com o movimento ligado; o padrão está na bíblia de arte, seção 8).
 - **As formas raras** (12/11/2026): o desenho de cada uma é do `petart` (`_rare`, `_rare_face`), do adulto em diante,
   feito de peças que leem de longe (asas, barbatana, cauda de peixe, coroa, esferas, manto, placas, punhos, o terceiro
   olho). Na ficha, a linha "Forma rara" diz o nome e o que ela é; o nome dela também substitui a forma comum nas linhas

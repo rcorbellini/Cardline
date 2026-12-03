@@ -10,8 +10,10 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
 - **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia. E compra de volta
   as comidas que ela vende. No nível 3, paga 30% do preço nas comuns e raras e 15% nas épicas. No 7, 70% e 30%.
-- **O ateliê** (23/11/2026, o dono): sobe só com moedas. No nível 3 vende o baú de 80 lugares; no 5, o de 100. Cada
-  baú é uma compra única da conta (`pet_mats`, chave `bau`: quantos lugares), e caro (`CHESTS`).
+- **O ateliê** (23/11/2026, o dono): sobe só com moedas. No nível 3 vende o baú de 80 lugares; no 5, o de 100; no 7, o
+  de 120; no 9, o de 140 (os dois últimos de 03/12/2026, o dono: "vamos criar de 120, 140 e redistribuir eles nos lvl do
+  ateliê"). Cada baú é uma compra única da conta (`pet_mats`, chave `bau`: quantos lugares), e caro (`CHESTS`). Desde
+  03/12/2026 ele vende só o rastro: a tinta e o chapéu saíram (`petlook.RETIRED`).
 - **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
   açaí entra nos mesmos 3 energéticos do dia do guaraná (`pet.BOOST_DAY`): quem compra o açaí leva um guaraná a menos.
   É o pedido do dono (18/11/2026, "de forma controlada e só conforme for upando"): o máximo de energia da loja por dia
@@ -42,7 +44,8 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, uma por dia",
                  7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia"},
-    "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)"},
+    "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)",
+               7: "o baú de 120 lugares (uma vez por conta)", 9: "o baú de 140 lugares (uma vez por conta)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho)",
                   9: "dois açaís por dia"},
@@ -65,7 +68,10 @@ def berrante_prices(lvl: int) -> tuple[int, ...]:
 ELIXIR = "elixir"  # o Elixir do avesso (a sugestão #20, 24/11/2026): inverte o par de elementos do bichinho (`pet.lead`)
 ELIXIR_LEVEL = 6  # o nível do boticário que vende
 ELIXIR_PRICE = 20_000  # um por semana por conta: o limite é o custo de verdade, porque as moedas sobram
-CHESTS = {80: (3, 80_000), 100: (5, 200_000)}  # o baú maior do ateliê: os lugares -> (o nível que vende, o preço)
+# o baú maior do ateliê: os lugares -> (o nível que vende, o preço). O de 120 e o de 140 (03/12/2026) seguem a subida do
+# de 80 para o de 100 (o preço dobra a cada 20 lugares, mais ou menos): a semana da economia toda soma uns 3,5 milhões de
+# moedas, e as contas mais ricas guardam perto de 900 mil
+CHESTS = {80: (3, 80_000), 100: (5, 200_000), 120: (7, 400_000), 140: (9, 750_000)}
 SELL = {3: .3, 7: .7}
 SELL_EPIC = {3: .15, 7: .3}  # as épicas têm preço alto e são um prêmio para usar no bichinho
 
@@ -377,8 +383,8 @@ def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
 # --- o ateliê -------------------------------------------------------------------------------------
 
 def chests(con: sqlite3.Connection, user_id: int) -> list[dict]:
-    """Os baús maiores do ateliê para a página: os lugares, o preço, o nível que vende e se já é seu (o de 100 cobre o
-    de 80)."""
+    """Os baús maiores do ateliê para a página: os lugares, o preço, o nível que vende e se já é seu (o maior cobre os
+    menores)."""
     have, lvl = petgear.chest(con, user_id), level(con, user_id, "atelie")
     return [{"size": size, "price": price, "level": need, "open": lvl >= need, "owned": have >= size}
             for size, (need, price) in CHESTS.items()]

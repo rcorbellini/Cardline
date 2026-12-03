@@ -147,6 +147,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone dos únicos (os vinte, desde 02/12/2026) | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
 | Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
+| Ícone do baú do ateliê (os quatro, desde 03/12/2026) | 24×24 (2 vezes na lista, o quadradinho de 48 px dos únicos); o baú cresce com os lugares: 16, 18, 20 e 22 de largura | o pé na linha 21, com a sombra embaixo | `PET_CHEST_ART`, `petChestPaint`, `petChestImg` |
+| Ícone do rastro (desde 03/12/2026) | 48×48: o pixel da cena em 4 vezes, a meia-grade em 2; três marcas do próprio rastro, de idades diferentes | o pé em (·, 10,5) da cena | `petTrailImg` (pinta com `PET_TRAIL_FX`) |
+| Rastro na cena (desde 03/12/2026) | a meia-grade: cada pixel do desenho mede meio pixel da cena, o pixel dos personagens de 48 numa caixa de 24 | o meio em x, o pé em y | `PET_TRAIL_ART`, `petTrailDraw` |
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
@@ -591,7 +594,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     |---|---|
     | quitanda | os caixotes de maçã (2), de laranja (3) e de folhas (4), a vitrine de vidro com as seis comidas raras, uma de cada elemento (5), os tomates (6), o bolo de festa com a vela acesa (8) e a abóbora no alto da pilha (9) |
     | boticário | o cesto de ervas (2), o vidro grande do remédio forte, com a cruz (3), o frasco redondo do tônico, com a bolha que sobe (5), o açaí na tigela (6, e a segunda no 9) e o alambique de cobre do lado (7) |
-    | ateliê | o cesto de novelos de lã, de bolas rosa, azul e amarela (2), o baú de 80 lugares, de cintas de ferro e fita rosa (3), as caixas de chapéu empilhadas sobre o cesto e, nas prateleiras, os carretéis de linha e os potes de tinta (4), a cartola debaixo da redoma de vidro e o baú de 100 lugares, maior, de tampa redonda e fechadura de ouro (5), o manequim de costura, de vestido rosa e cinto azul (6), o espelho de moldura dourada pendurado no poste, com o brilho que passa (7), o manequim de chapéu e com a renda na barra, e as rosas nos vasos (8), o pó de estrela do rastro (9; de ouro no 10, com o manequim e o baú dourados) |
+    | ateliê | o cesto de novelos de lã, de bolas rosa, azul e amarela (2), o baú de 80 lugares, de cintas de ferro e fita rosa (3), as caixas de chapéu empilhadas sobre o cesto e, nas prateleiras, os carretéis de linha e os potes de tinta (4), a cartola debaixo da redoma de vidro e o baú de 100 lugares, maior, de tampa redonda e fechadura de ouro (5), o manequim de costura, de vestido rosa e cinto azul (6), o espelho de moldura dourada pendurado no poste, com o brilho que passa, e o baú de 120, de vinho e prata (7), o manequim de chapéu e com a renda na barra, e as rosas nos vasos (8), o pó de estrela do rastro e o baú de 140, de veludo roxo (9; de ouro no 10, com o manequim e o baú dourados). O baú da barraca é sempre o maior que ela já vende, nas cores do ícone dele (`petStallChest`, `PET_CHEST_ART`). A cartola e as caixas de chapéu ficaram mesmo depois que o chapéu saiu da loja (03/12/2026): são o ofício da costureira, não a vitrine |
     | ferreiro | o escudo encostado (2), a fornalha de pedra com a chaminé que solta fumaça e a bigorna de verdade no toco (3, a encomenda), as espadas de lâmina roxa na parede (4 e 6, mais épicos), a bandeja das pedras de cada elemento (5, a encomenda com a pedra), o fole (6), a pedra de proteção lapidada na almofada, que pisca (7), e o baú da aposta no pano verde, com o "?" de ouro (8; a tampa de ouro no 9 e o brilho em volta no 10, a chance de lendário) |
   - **O que a cena deixa ver:** em 320 px sobram 30 px entre uma barraca e a outra, a pílula do nome cobre a frente do
     balcão (nada de desenho ali), as pílulas do topo cobrem as 16 primeiras linhas e a moldura de mato esconde uns 7 px
@@ -1014,7 +1017,46 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   (`petTallSideHtml`, `#pet-side`), em cima dos cuidados. Ao tocar outro bichinho, na expedição e na Arena, a cena volta
   para o arranjo de sempre.
 
+- **Os baús do ateliê** (03/12/2026; o dono: "a parte do baú precisa de ícones dos baús de 80 e 100, tá sem apelo
+  visual, vamos criar de 120, 140"). A identidade vem do ateliê da Mestra Agulha: é o baú da costureira, e cada um sobe de
+  tamanho e de material, para que se leia "maior e melhor" antes do número. O de 80 é de tábua, de tampa reta, com as cintas
+  de ferro e a fita rosa da barraca; o de 100, de tampa redonda, com as cintas e a fechadura de ouro; o de 120, de madeira cor
+  de vinho, com as cintas e as cantoneiras de prata e o laço de fita azul amarrado em cima (a fita é do ateliê); o de 140, de
+  veludo roxo capitonê (os botões em losango), com a moldura de ouro, a pedra turquesa na fechadura e o brilho em volta.
+  Todos têm o contorno quase preto puxando o tom, a luz de cima e da esquerda (a coluna da esquerda e a beira da tampa um tom
+  acima; a direita e a fresta, um abaixo) e a fechadura no meio, sobre a fresta. Pintados uma vez (`petChestImg`).
+- **O ateliê vende só o rastro** (03/12/2026; o dono: "remove a parte de chapéu e tintas, nos novos bichinhos isso não ficou
+  legal, quem comprou devolve dinheiro*5"). A tinta mudava o tom de um corpo que, nos personagens de 384 px, é desenhado à mão
+  com a rampa dele, e o chapéu cobria a crista e os penachos, a silhueta deles. O que se vende para o visual daqui em diante
+  fica fora do corpo (o rastro, e as propostas de aura em volta dele). As camadas `hat` dos manifestos, o `paint` e o `hat` do
+  `petart.sprite` e o desenho do chapéu de explorador nos achados da expedição ficaram no código, sem uso (veja "Os
+  problemas conhecidos").
+
 ## 8. Efeitos (VFX)
+
+- **O rastro** (redesenhado em 03/12/2026; o dono: "a parte do rastro precisa ser feito um capricho melhor, hoje elas não
+  combinam mais com o novo estilo dos personagens (Taku, Dante, Leiteiro) e dos lugar (praça)"). Antes, cada rastro era um
+  carimbo de um pixel da cena, de cor chapada, sem contorno, todos na mesma linha do pé e na mesma idade: lia como uma fila
+  de pontinhos ao lado de um personagem de 48 px. As regras de agora:
+  - **A meia-grade.** O rastro se pinta com o pixel dos personagens novos (48 numa caixa de 24): cada pixel do desenho mede
+    meio pixel da cena (`petTrailDraw`, que arredonda para a meia-grade e nunca borra). A cena e a camada dos efeitos têm
+    densidade de 2 a 5, então o meio pixel é sempre um pixel inteiro do aparelho.
+  - **O desenho de cada um** (`PET_TRAIL_ART`, `PET_TRAIL_PAL`): o contorno puxando o tom, a luz de cima e da esquerda (o
+    pixel claro no alto à esquerda, o escuro embaixo à direita) e um brilho só. As estrelas são o brilho de quatro pontas
+    em três tamanhos, que pisca; o coração, com o reflexo; a bolha, translúcida, que estoura em quatro gotinhas; a folha, em
+    dois quadros (deitada e de lado), que roda, cai e assenta no chão, e uma em cada quatro é dourada; as fagulhas, três brasas
+    que esfriam do branco ao vermelho escuro (`PET_TRAIL_HOT`); a nota, a colcheia ou a dupla, em onda; o arco-íris vira uma
+    fita de seis cores em onda que emenda de um passo para o outro e afina de fora para dentro; a pegada, a pata. O rastro do
+    chefão de evento (`rastro_chefao`), que não tinha desenho, é a chama de ouro com a ponta vermelha da coroa. Os três das
+    botas lendárias ganharam a meia-grade também: a poça com a onda que abre e a gota; o vento em curva e a folha que rodopia;
+    o estalo com contorno e o eco em arco rente ao chão.
+  - **Cada marca tem a vida dela** (`s`, de 0 a 1, fixo por marca: o lado, o balanço, a altura e a cor), e nada sai em fila
+    nem na mesma linha do pé. **Os três tempos:** nasce num estalo (o desenho pequeno no primeiro quadro), vive subindo ou
+    caindo com o balanço, e some encolhendo para o desenho pequeno e apagando no último meio segundo (`petTrailAlpha`). Dura
+    16 quadros (2 s) a 8 por segundo, na cena; para com "reduzir movimento".
+  - **O ícone da loja é o próprio rastro** (`petTrailImg`): três marcas em idades diferentes no quadradinho de 48 do baú e
+    dos únicos, no lugar do glifo de uma cor. A vitrine (`bichinho_vitrine.py --parte rastros`) tira a folha e o GIF a 8
+    quadros por segundo.
 
 - **Três tempos:** a antecipação (junta a força), o impacto (o pico: o clarão, o maior tamanho, o tremor) e a
   dissipação (some devagar, em partículas que perdem o tamanho e a cor). O golpe rápido pode pular a antecipação; o
@@ -1477,6 +1519,16 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | O ocioso | cada um vira para o próprio grupo; quem está sem grupo inclina para o vizinho (4 px, balançando) e vira para ele; antes de cada golpe, a pose de carga; furioso, o fôlego curto. Os três ficam na frente das coisas do cenário (altura 990: o monte de areia da Pedreira passava por cima do Kraken) |
   | O combo dos chefões | o anel de runas vermelho e dourado no chão (`petReuRunes`), que fecha na antecipação de 0,8 s enquanto os dois juntam a carga; os feixes grossos dos dois até o meio, o clarão, o combo a 0,95 (o dos bichinhos fica entre 0,5 e 0,75), o choque vermelho em cada atingido, o tremor e o clarão vermelho, mais fortes quando pega o seu grupo. Quem cai por ele leva o clarão, o choque de 20 px e as lascas vermelhas |
   | O pino | as três silhuetas em 20 px (`petReunionPinFigs`): no anúncio, pretas com o contorno na cor de cada um (o vale sabe que vêm, não quem); quando chegam, o desenho com o anel vermelho do evento, e quem caiu, cinza. O selo tem a coroa apagada da mãe que sonha e a hora curta ("1d", "9h", "agora"), vermelho escuro no anúncio e o do evento depois; perto da beira direita, a pílula cresce para dentro |
+
+### Pendências do ateliê (03/12/2026)
+
+- **O chapéu e a tinta adormecidos no código.** Saíram da loja e do corpo, mas continuam lá: as camadas `hat` e os
+  `hat-*.png` das espécies de 384 px (`cardline/web/pets/*/`), o `paint`, o `hat` e o `hat_colors` do `petart.sprite` e o
+  `_hat`, e o desenho do chapéu de explorador nos achados da expedição (`PET_TRIP_FINDS.explorador`, que não cai mais).
+  Correção barata: tirar as camadas no gerador dos manifestos (`scripts/bichinho_atlas_384.py`) na próxima rodada das
+  espécies; o resto sai junto com quem mexer no `petart.py`.
+- **A fagulha no fundo claro.** A brasa branca do começo some no verde claro do visor (o ícone da loja); na cena, sobre a
+  grama e as pedras, lê bem. Correção barata, se incomodar: o contorno de um pixel mais escuro só no ícone.
 
 ### Pendências de arte da Reunião dos Filhos (02/12/2026)
 

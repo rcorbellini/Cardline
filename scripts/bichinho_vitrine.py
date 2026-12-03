@@ -37,8 +37,8 @@ from qa_shots import COOKIE, session  # noqa: E402
 from cardline import petunique  # noqa: E402
 
 PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "icones", "mapas", "barracas", "obra",
-         "poderes", "combos")
-ANIM = {"poderes": 32, "combos": 39}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
+         "poderes", "combos", "rastros")
+ANIM = {"poderes": 32, "combos": 39, "rastros": 24}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
 ([part, W, fundo, uniq]) => {
@@ -48,6 +48,19 @@ PAINT = r"""
   const add = (name, fn) => { try { const c = fn(); if (c) out.push({ name, url: c.toDataURL() }); } catch (e) { out.push({ name, error: String(e && e.message || e) }); } };
   const glyph = rows => { const c = mk(rows[0].length, rows.length), x = c.getContext('2d'); x.fillStyle = '#f4f4f4';
     rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') x.fillRect(i, j, 1, 1); })); return c; };
+  if (part === 'rastros') for (const key of Object.keys(PET_TRAIL_FX)) {  // o rastro andando: o bichinho (a sombra dele) atravessa o chão, na densidade 3 da cena
+    const a = { sprite: { trail: key }, moving: true, flip: false };
+    for (let t = 0; t < 24; t++) add(`${key} ${t}`, () => {
+      const D = 3, c = mk(80 * D, 40 * D), x = c.getContext('2d');
+      x.setTransform(D, 0, 0, D, 0, 0); x.imageSmoothingEnabled = false;
+      x.fillStyle = fundo === 'escuro' ? '#2a3a2a' : '#6f9c48'; x.fillRect(0, 0, 80, 40);
+      const px = 4 + t * 2, py = 12;
+      petTrail(x, a, px, py, t);
+      x.globalAlpha = .25; petDisc(x, '#000', px + 12, py + 23, 7, 1); x.globalAlpha = 1;
+      petPx(x, '#2a2430', px + 6, py + 6, 12, 17); petPx(x, '#5a5068', px + 7, py + 7, 10, 15);  // o bichinho, só o volume (a escala)
+      return c;
+    });
+  }
   if (part === 'cenas') for (const key of Object.keys(PET_SCENES)) add(key, () => {
     const c = mk(W, PET_H), x = c.getContext('2d'), s = PET_SCENES[key];
     PET.ground = null;
@@ -172,6 +185,14 @@ async def run(a) -> None:
                 items.append((it["name"], Image.open(io.BytesIO(base64.b64decode(it["url"].split(",", 1)[1]))).convert("RGBA")))
             if not items:
                 print(f"{part}: nada para mostrar")
+                continue
+            if part == "rastros":  # a folha (um quadro em cada dois) e o GIF a 8 quadros por segundo, o ritmo da cena
+                base = out / "vitrine-rastros"
+                compose([it for i, it in enumerate(items) if i % 24 % 3 == 0], 1, 8, GROUNDS["escuro"]).save(f"{base}.png")
+                rows = [items[i : i + 24] for i in range(0, len(items), 24)]
+                shots = [compose([(r[k][0].rsplit(" ", 1)[0], r[k][1]) for r in rows], 1, 4, GROUNDS["escuro"]) for k in range(24)]
+                shots[0].save(f"{base}.gif", save_all=True, append_images=shots[1:], duration=125, loop=0)
+                print(f"{base}.png", f"{base}.gif")
                 continue
             if part in ANIM:  # a folha com cada quadro na linha, e o GIF com todos andando juntos
                 save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)

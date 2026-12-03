@@ -467,7 +467,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   quem gosta brinca e corre; o curioso explora a névoa. O tempo fica no alto da cena, junto do lugar.
 - **Expedições:** na beira do mapa da aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou
   a Ilha distante (8), gastando energia; o mapa mostra a rota até lá. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
-  comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o chapéu de explorador, o rastro
+  comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o rastro
   de pegadas). A personalidade muda a viagem: o curioso explora mais e acha mais coisa rara, o sensível volta mais cedo
   e traz menos, o dorminhoco demora, o guloso come metade no caminho, o valente enfrenta monstrinhos, o carinhoso faz
   amizade e o disciplinado treina. O diário conta, e o sino avisa quando ele volta.
@@ -487,10 +487,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
   itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
 - **Caixa de sugestões:** no rancho, qualquer conta com login manda uma ideia de melhoria para o cardline (até 5 por dia, de 10 a 400 letras) e vê as das outras. Dá para dizer gostei ou não gostei em cada uma, uma vez por pessoa. A equipe responde com a decisão ("Na fila", "Em análise", "Vamos fazer", "Feita" ou "Não vamos fazer"), e a resposta fica na ideia; quem mandou recebe um aviso no sino. Quem mandou só apaga a ideia enquanto a equipe não respondeu.
-- **Estilo:** o ateliê da feira vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
-  chapéu de festa, coroa de flores, cartola, chapéu de bruxa) e sete rastros que aparecem quando ele anda (bolhas,
-  folhas, corações, notas, fagulhas, estrelas, arco-íris). A prévia mostra o próprio bichinho com cada um. O que a
-  conta compra fica com ela, para os próximos; o elmo, quando ele usa, fica no lugar do chapéu. Não muda as forças.
+- **Estilo:** o ateliê da feira vende com as moedas sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
+  notas, fagulhas, estrelas, arco-íris); o ícone de cada um é o próprio rastro. O que a conta compra fica com ela, para os
+  próximos. Não muda as forças. A tinta e o chapéu saíram em 03/12/2026 (não combinavam com os bichinhos novos): quem tinha
+  comprado recebeu cinco vezes o preço, uma vez, no bichinho ativo, com o aviso no sino.
 - **Formas raras:** doze combinações escondidas de elemento, forma do treino e jeito da criação despertam, no adulto,
   uma forma rara com desenho próprio (Fênix, Vulcânico, Leviatã, Sereia, Guardião da mata, Fada, Pássaro-trovão,
   Arcano, Espectro, Oráculo, Colosso, Titã) e +10 em todas as forças. Ninguém conta a combinação: o álbum, na aba
@@ -567,8 +567,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
   de todo dia e as de cada elemento; do nível 3, ela compra de volta as comidas que vende, por 30% do preço, e no 7 por
-  70%), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo; sobe de nível só com moedas, e no nível 3 vende o baú de 80 lugares e no 5 o de 100, cada
-  um uma vez por conta) e o **Ferreiro**
+  70%), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo; sobe de nível só com moedas, e no nível 3 vende o baú de 80 lugares, no 5 o de 100, no 7 o de 120
+  e no 9 o de 140, cada um uma vez por conta) e o **Ferreiro**
   (equipamento novo todo dia, do nível dele, que vai para o baú). Toda peça do ferreiro tem conjunto. A vitrine mostra
   qual é antes da compra, a encomenda permite escolher e a aposta revela o conjunto no resultado. No ferreiro, o
   lendário só sai na aposta. As moedas no topo da cena
@@ -1243,7 +1243,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet/chamado` | a prévia do chamado de amigos no chefão do evento (só leitura): o chefão, o custo (o Berrante), cada amigo de laço (quem vem, quem não pode e por quê, o que larga, quanto ajuda) e se o time derruba; `?pets=1,2` são os marcados |
 | POST | `/api/pet/chamado` | toca o Berrante: `{pets, ver, understood}`, tudo ou nada; 409 com a prévia nova se algo mudou desde a prévia (nada é gasto). O "Tirar de lá" vai pelo `/api/pet/act` (`voltar_chamado`) e o Berrante se compra pelo mesmo (`berrante`, na Feira) |
 | GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
-| GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
+| GET | `/api/pet/looks` | a vitrine do estilo: os rastros, o que a conta tem e o que ele usa (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
 | POST | `/api/pet/spar` | `{"mode": "ataque"}` ou `"defesa"`: a rodada de 30 s com o treinador do campo (ele vai até lá). `result` traz a reprise, a medida de segundo em segundo (`meter`: o dano por segundo, os críticos, o golpe, o arcano, o efeito; na defesa, a vida, as esquivas, o guardado, o devolvido e o curado) e a ficha. Não gasta nem rende nada |

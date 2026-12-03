@@ -163,7 +163,7 @@ TRIPS = {
 # guardião, para todo mundo, como antes. O `end` só vem para quem passa o guardião, nas salas depois dele, e cresce com as
 # salas que sobram (`end_share`): o guardião é calibrado pelo mais forte do jogo, então o fim é de quem chega no topo. O
 # cristal segue cinco vezes mais comum que o ovo (o ovo vale mais: é uma vida, que deixa cristais na despedida)
-TRIP_LOOKS = ("explorador", "pegadas")  # o visual que só as expedições trazem
+TRIP_LOOKS = ("pegadas",)  # o visual que só as expedições trazem
 # as salas (o estilo do Pitfall, decidido pelo design em 20/11/2026): a viagem é uma fila de salas que viram de tela, uma
 # a cada `TRIP_ROOM` segundos, sorteadas da semente da viagem. A primeira de cada destino é fixa; nunca duas iguais
 # seguidas; na Ilha, o mar (até `TRIP_SEA` salas) vem antes da chegada. O desenho de cada tipo é da arte (`PET_TRIP_ROOMS`)
@@ -428,7 +428,7 @@ STALLS = {
     "quitanda": {"label": "Quitanda", "who": "Dona Couve", "text": "As comidas de todo dia e as de cada elemento.",
                  "items": ("biscoito", "pimenta", "alga", "fruta", "mel", "amora", "castanha", "iguaria")},
     "boticario": {"label": "Boticário", "who": "Seu Alambique", "text": "O que cura e o que dá pique.", "items": ("remedio", "guarana")},
-    "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Tintas, chapéus e rastros. O que você compra fica na conta, para os próximos também."},
+    "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também."},
     "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
 TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
@@ -2724,6 +2724,19 @@ def _look_args(state: dict, item) -> dict:
     return args
 
 
+def _look_refund(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A tinta e o chapéu saíram do ateliê (03/12/2026): quem comprou recebe cinco vezes o preço, uma vez, com o aviso."""
+    had = "look_refund" in state
+    if not petlook.refund(con, row, state, now):
+        return False
+    coins = (state.get("look_refund") or {}).get("coins", 0)
+    if coins and not had:
+        text = f"A tinta e o chapéu saíram do ateliê. O que você comprou voltou cinco vezes: {coins:,} moedas.".replace(",", ".")
+        _event(con, row, "look", text, now)
+        notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+    return True
+
+
 def _color(row: sqlite3.Row, state: dict) -> str:
     """A cor do corpo dele para a bolinha de quem veste no baú (a sugestão #23 da caixa): o tom do corpo, com a luz
     presa numa faixa legível nos dois temas (a tinta noite e a tinta neve saem escuras ou claras demais para uma
@@ -3072,6 +3085,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved |= _trips_back(con, row, state, now)  # a volta do morador que estava na expedição, se já deu a hora
             moved |= petdex.settle(con, row, state, now)  # os marcos do Monstrodex
             moved |= petgoals.check(con, row, state, now)  # os marcos da vida dele
+            moved |= _look_refund(con, row, state, now)  # a tinta e o chapéu que saíram do ateliê voltam em moedas
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
@@ -4072,7 +4086,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petmetrics.count(con, row["user_id"], "feira", "elixir", 1, cost)
         out.update(pose="happy", fx={"kind": "comprar"},
                    text=f"Comprado no boticário: um Elixir do avesso, por {cost} moedas. Ele troca de lugar os dois elementos do bichinho.")
-    elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100), uma vez por conta
+    elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100; 7: 120; 9: 140), uma vez por conta
         _at_market(row, state)
         try:
             size = int(arg or 0)
@@ -4487,18 +4501,13 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
 
 
 def wardrobe(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
-    """A vitrine do visual: tudo o que existe, o que a conta tem, o que ele usa e, de cada um, o bichinho já com ele
-    (o quadro parado, para a loja mostrar como fica)."""
+    """A vitrine do visual: tudo o que existe, o que a conta tem e o que ele usa. Desde 03/12/2026 só há rastros, e a
+    página desenha o ícone de cada um (`petTrailImg`): o bichinho parado com ele seria igual a todos."""
     found = _living(con, user_id, _ts(now))
     if found is None:
         raise LookupError("Choque um ovo antes de escolher o visual.")
     row, state = found
-    item = petgear.worn(con, row["id"])
     looks = petlook.catalog(con, user_id, state)
-    for look in looks:
-        trying = state | {"look": (state.get("look") or {}) | {look["kind"]: look["key"]}}
-        sp = _sprite(row, trying, ("idle",), item)
-        look["sprite"] = {"palette": sp["palette"], "frames": {"idle": sp["frames"]["idle"][:1]}}
     return {"looks": looks, "coins": state["coins"], "pet": row["name"]}
 
 

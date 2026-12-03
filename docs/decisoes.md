@@ -3174,6 +3174,21 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
 - **O desenho do ateliê não cresce ainda:** a barraca segue no nível 1 na cena e no diálogo, e não toca a obra. Fica
   para a bíblia da arte (`docs/bichinho-arte.md`), se o dono quiser.
 
+## O ateliê sem tinta nem chapéu, e os baús de 120 e 140 (03/12/2026, o dono)
+
+- **O pedido:** "remove a parte de chapéu e tintas, nos novos bichinhos isso não ficou legal, quem comprou devolve
+  dinheiro*5 como compensação. [...] vamos criar de 120, 140 e redistribuir eles nos lvl do ateliê."
+- **A devolução** (`petlook.refund`, chamada na leitura do dono, `pet.view`): cada tinta e chapéu comprado volta cinco vezes
+  o preço, uma vez, nas moedas do bichinho ativo, com a linha no diário e o aviso no sino; sai do corpo e da conta. Quem não
+  tem bichinho ativo recebe quando tiver. O chapéu de explorador e a coroa do chefão, que não se vendiam, saem sem moedas, e
+  as expedições e os chefões passam a dar só o rastro de pegadas e o do chefão. Na produção, 21 compras somavam 5.010
+  moedas de preço: 25.050 voltam.
+- **Os baús:** o de 80 no nível 3 (80 mil), o de 100 no 5 (200 mil), o de 120 no 7 (400 mil) e o de 140 no 9 (750 mil),
+  um a cada dois níveis, e o preço quase dobrando a cada 20 lugares. Os dois níveis de antes ficam: quem já comprou não perde
+  nada. A medida: a economia toda ganha uns 3,5 milhões de moedas por semana, e as contas mais ricas guardam perto de 900
+  mil; o de 140 é a meta de várias semanas de quem joga muito. Os números podem ir ao `bichinho-design` se o dono quiser
+  medir com as contas sintéticas.
+
 ## O crítico do golpe em faixas, no lugar do teto de 50% (23/11/2026)
 
 - **O que é:** pedido do dono, que veio da sugestão #3 da caixa. Até 50% o crítico vale um por um; acima, cada ponto

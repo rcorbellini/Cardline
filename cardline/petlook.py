@@ -1,4 +1,4 @@
-"""O visual que se compra com moedas: a tinta (o tom do corpo), o chapéu e o rastro que ele deixa ao andar. O que a
+"""O visual que se compra com moedas: o rastro que ele deixa ao andar. O que a
 conta comprou fica com ela (`pet_looks`), como o baú do equipamento; o que cada bichinho usa fica no estado dele
 (`state.look`). Nada disso mexe nas forças: é para cada um ficar com a cara do dono.
 
@@ -12,26 +12,9 @@ from datetime import datetime
 
 from . import petgear
 
-KINDS = {"tinta": "Tinta", "chapeu": "Chapéu", "rastro": "Rastro"}
+KINDS = {"rastro": "Rastro"}
 LOOKS = {
-    # as tintas: o tom do corpo (graus), a saturação e a luz; o enfeite e a barriga continuam dele
-    "tinta_rubi": {"kind": "tinta", "label": "Tinta rubi", "price": 180, "hsl": (350, .62, .5)},
-    "tinta_safira": {"kind": "tinta", "label": "Tinta safira", "price": 180, "hsl": (220, .6, .5)},
-    "tinta_esmeralda": {"kind": "tinta", "label": "Tinta esmeralda", "price": 180, "hsl": (145, .55, .45)},
-    "tinta_coral": {"kind": "tinta", "label": "Tinta coral", "price": 220, "hsl": (12, .7, .62)},
-    "tinta_lavanda": {"kind": "tinta", "label": "Tinta lavanda", "price": 220, "hsl": (275, .45, .66)},
-    "tinta_neve": {"kind": "tinta", "label": "Tinta neve", "price": 260, "hsl": (210, .12, .82)},
-    "tinta_noite": {"kind": "tinta", "label": "Tinta noite", "price": 260, "hsl": (245, .35, .28)},
-    "tinta_ouro": {"kind": "tinta", "label": "Tinta ouro", "price": 500, "hsl": (45, .85, .55)},
-    # os chapéus: as três cores (escura, cor, clara)
-    "bone": {"kind": "chapeu", "label": "Boné", "price": 150, "colors": ("#1f3f8a", "#3a6ad0", "#8ab0f0")},
-    "laco": {"kind": "chapeu", "label": "Laço", "price": 120, "colors": ("#8a1830", "#e0344d", "#ff9ab0")},
-    "gorro": {"kind": "chapeu", "label": "Gorro de lã", "price": 160, "colors": ("#8a2a1a", "#d8503a", "#f4f0e6")},
-    "festa": {"kind": "chapeu", "label": "Chapéu de festa", "price": 140, "colors": ("#2a6ad0", "#f2c14e", "#ffffff")},
-    "coroa_flores": {"kind": "chapeu", "label": "Coroa de flores", "price": 200, "colors": ("#2e7a3a", "#f48fb1", "#fff176")},
-    "cartola": {"kind": "chapeu", "label": "Cartola", "price": 260, "colors": ("#141418", "#2c2c34", "#c8323c")},
-    "bruxa": {"kind": "chapeu", "label": "Chapéu de bruxa", "price": 280, "colors": ("#1e0e30", "#4a2a6a", "#f2c14e")},
-    # os rastros: o desenho que fica para trás quando ele anda (a página desenha)
+    # os rastros: o desenho que fica para trás quando ele anda (a página desenha, `PET_TRAIL_FX`)
     "bolhas": {"kind": "rastro", "label": "Rastro de bolhas", "price": 140},
     "folhas": {"kind": "rastro", "label": "Rastro de folhas", "price": 140},
     "coracoes": {"kind": "rastro", "label": "Rastro de corações", "price": 160},
@@ -39,14 +22,21 @@ LOOKS = {
     "fagulhas": {"kind": "rastro", "label": "Rastro de fagulhas", "price": 180},
     "estrelas": {"kind": "rastro", "label": "Rastro de estrelas", "price": 200},
     "arco_iris": {"kind": "rastro", "label": "Rastro de arco-íris", "price": 420},
-    # os que não se vendem: das expedições
-    "explorador": {"kind": "chapeu", "label": "Chapéu de explorador", "price": 0, "colors": ("#5a4220", "#c8a060", "#f0dca0")},
+    # os que não se vendem: das expedições e dos chefões de evento
     "pegadas": {"kind": "rastro", "label": "Rastro de pegadas", "price": 0},
-    # os que não se vendem: dos chefões de evento
-    "coroa_chefao": {"kind": "chapeu", "label": "Coroa do chefão", "price": 0, "colors": ("#8a5a00", "#f2b632", "#e0344d")},
     "rastro_chefao": {"kind": "rastro", "label": "Rastro do chefão", "price": 0},
 }
-COVERS = frozenset({"bone", "gorro", "festa", "cartola", "bruxa", "explorador"})  # os chapéus que cobrem o alto da cabeça (tiram as orelhas e o enfeite)
+# A tinta e o chapéu saíram do ateliê (03/12/2026, o dono: "nos novos bichinhos isso não ficou legal, quem comprou
+# devolve dinheiro*5 como compensação"). Ficam aqui só para a devolução (`refund`): o preço de cada um, vezes
+# `REFUND_TIMES`, volta para quem comprou. Os que não se vendiam (o chapéu de explorador e a coroa do chefão) saem sem
+# moedas, porque ninguém pagou por eles.
+RETIRED = {
+    "tinta_rubi": 180, "tinta_safira": 180, "tinta_esmeralda": 180, "tinta_coral": 220, "tinta_lavanda": 220,
+    "tinta_neve": 260, "tinta_noite": 260, "tinta_ouro": 500,
+    "bone": 150, "laco": 120, "gorro": 160, "festa": 140, "coroa_flores": 200, "cartola": 260, "bruxa": 280,
+    "explorador": 0, "coroa_chefao": 0,
+}
+REFUND_TIMES = 5
 
 
 def _iso(ts: float) -> str:
@@ -98,11 +88,30 @@ def act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None,
 
 
 def sprite_args(state: dict) -> dict:
-    """O que o desenho precisa: a tinta, o chapéu (e as cores dele) e o rastro."""
+    """O que o desenho precisa: o rastro. A tinta e o chapéu saíram (`RETIRED`), e o desenho fica sem eles."""
+    key = (state.get("look") or {}).get("rastro")
+    return {"trail": key if key in LOOKS else None}
+
+
+def refund(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """Devolve, uma vez, a tinta e o chapéu que a conta comprou: o preço vezes `REFUND_TIMES`, nas moedas do bichinho
+    ativo. Tira os dois do corpo dele e da conta. Devolve se mudou alguma coisa."""
     look = state.get("look") or {}
-    paint, hat, trail = (LOOKS.get(look.get(k) or "") for k in ("tinta", "chapeu", "rastro"))
-    return {"paint": paint["hsl"] if paint else None, "hat": look.get("chapeu") if hat else None,
-            "hat_colors": hat["colors"] if hat else None, "trail": look.get("rastro") if trail else None}
+    moved = False
+    for kind in ("tinta", "chapeu"):
+        if kind in look:
+            look.pop(kind)
+            moved = True
+    keys = [r[0] for r in con.execute("SELECT key FROM pet_looks WHERE user_id = ?", (row["user_id"],)) if r[0] in RETIRED]
+    if not keys:
+        return moved
+    coins = REFUND_TIMES * sum(RETIRED[k] for k in keys)
+    con.executemany("DELETE FROM pet_looks WHERE user_id = ? AND key = ?", [(row["user_id"], k) for k in keys])
+    if coins:
+        state["coins"] = int(state.get("coins") or 0) + coins
+        petgear.flow(con, row["user_id"], "moedas", coins, "estilo")
+    state["look_refund"] = {"coins": coins, "at": _iso(now)}
+    return True
 
 
 def catalog(con: sqlite3.Connection, user_id: int, state: dict) -> list[dict]:
