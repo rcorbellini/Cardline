@@ -5721,6 +5721,24 @@ function petFade(c, keep, draw) {  // desenha e deixa só `keep` (0 a 1) dos pix
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(t, 0, 0); c.restore();
   } finally { PET_FADE.depth--; }
 }
+function petVeil(c, keep, draw) {  // desenha o efeito inteiro numa tela à parte e o põe na cena com `keep` de opacidade, de uma vez (o que passa na frente do chefão)
+  if (keep >= .97) { draw(c); return; }
+  const cv = c.canvas;
+  if (!cv) return;
+  const d = PET_FADE.depth++;
+  try {
+    const t = PET_FADE.pool[d] ||= document.createElement('canvas');
+    if (t.width !== cv.width || t.height !== cv.height) { t.width = cv.width; t.height = cv.height; }
+    const x = t.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, t.width, t.height); x.setTransform(c.getTransform()); x.globalAlpha = 1; x.imageSmoothingEnabled = false;
+    draw(x);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = keep; c.drawImage(t, 0, 0); c.restore();
+  } finally { PET_FADE.depth--; }
+}
+// o poder e o combo que acertam o chefão (o de evento, o chamado, a Rainha e os irmãos da Reunião) saem menores e meio
+// transparentes, para o corpo dele continuar à vista (03/12/2026, o dono: "Combo pode parecer mais transparente, um pouco
+// menor sim"); nos monstrinhos do caminho, como sempre
+const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .7] };  // [a escala, a opacidade]
 function petRing(c, x, y, r, sy, col, lit = null, half = 0, brk = 0, seed = 0) {  // o anel achatado no chão; `lit`, a cor do lado da luz (em cima e à esquerda); half -1 só a metade de lá, 1 a de cá; brk, quanto falta (em pedaços)
   if (r < 1) return;
   const n = Math.max(16, Math.round(r * 7));
@@ -10785,7 +10803,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     }
     if (time < pt || time >= pt + 1.3) continue;
     const rb = d.reunion && px < 0 ? d.team[slot]?.bro : null, [gx, gy] = rb != null ? [petReuX(W, rb), PET_REU_FOOT + 2] : aim(px, hops, pt, slot), pp = (time - pt) / 1.3;
-    const ps = rb == null ? 1 : rb === d.team.find(f => f.mine)?.bro ? .8 : .55;  // na Reunião, no chão do irmão: o do seu grupo maior, o dos outros dois menor (são três lutas numa cena)
+    const ps = rb == null ? (px < 0 ? PET_ON_BOSS.power[0] : 1) : rb === d.team.find(f => f.mine)?.bro ? .8 : .55;  // na Reunião, no chão do irmão: o do seu grupo maior, o dos outros dois menor (são três lutas numa cena)
+    const pk = px < 0 ? PET_ON_BOSS.power[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
     if (!D.shook.has(`${pt}:${slot}`) && pp < .15) { D.shook.add(`${pt}:${slot}`); if (ps > .6) petScreen(el); }  // o tremor só no poder do seu grupo
     const chain = (hops || []).slice(1).map(id => spot(id, pt)).filter(Boolean);
     const [fx, fy] = a ? petDefFootAt(D, road, W, slot, pt, a) : [];
@@ -10793,8 +10812,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     const from = el === 'raio' || !a ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip)
       || [Math.round(fx) + (flip ? -5 : 5), Math.round(fy) - PET_S + 8];
     const ax = Math.round(gx), ay = Math.round(gy);
-    if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petPowerFx(el, el2, sp)(c2, ax, ay, p2, tk2, ps, from, chain)))
-      things.push({ y: ay + 3, draw: () => petPowerFx(el, el2, sp)(c, ax, ay, pp, tick, ps, from, chain) });
+    if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petVeil(c2, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, p2, tk2, ps, from, chain))))
+      things.push({ y: ay + 3, draw: () => petVeil(c, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, pp, tick, ps, from, chain)) });
   }
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
   for (const [ct, group, cx, key, hops, tie, boom] of rp.combos_log || []) {
@@ -10805,7 +10824,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`);
       if (!d.reunion || d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro) petComboScreen(e1, e2);  // na Reunião, o tremor e o clarão só no combo do seu grupo
     }
-    const reu = !!D.data.reunion, [gx, gy] = reu ? [aim(cx, hops, ct, group[0])[0], PET_REU_FOOT + 2] : aim(cx, hops, ct), pp = (time - ct) / 1.6, zk = !reu ? 1.3 : d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro ? .75 : .5;  // na Reunião, o combo estoura no chão do irmão e menor: são três lutas numa cena, e o corpo dele continua à vista
+    const reu = !!D.data.reunion, [gx, gy] = reu ? [aim(cx, hops, ct, group[0])[0], PET_REU_FOOT + 2] : aim(cx, hops, ct), pp = (time - ct) / 1.6, zk = (!reu ? 1.3 : d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro ? .75 : .5) * (cx < 0 && !reu ? PET_ON_BOSS.combo[0] : 1);  // na Reunião, o combo estoura no chão do irmão e menor: são três lutas numa cena, e o corpo dele continua à vista
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
     things.push({ y: 997, draw: () => {
       if (pp < .35) for (const slot of group) {
@@ -10813,7 +10832,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (a) petRay(c, Math.round(a.x) + 12, Math.round(a.y) + 10, Math.round(gx), Math.round(gy) - 6, col);
       }
       const ax = Math.round(gx), ay = Math.round(gy);
-      if (!petLive(`c${ct}`, ct, time, 1.6, (c2, p2, tk2) => petComboFx(c2, ax, ay, p2, tk2, e1, e2, zk))) petComboFx(c, ax, ay, pp, tick, e1, e2, zk);
+      const ck = cx < 0 ? PET_ON_BOSS.combo[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
+      if (!petLive(`c${ct}`, ct, time, 1.6, (c2, p2, tk2) => petVeil(c2, ck, c3 => petComboFx(c3, ax, ay, p2, tk2, e1, e2, zk)))) petVeil(c, ck, c3 => petComboFx(c3, ax, ay, pp, tick, e1, e2, zk));
       const boss = S.pet?.pet?.scene?.boss;
       if (boss && !boss.down && pp < .6) {  // o combo acerta o chefão de evento: o raio até ele e o dano
         const [tx, ty] = petDefEventPoint(D, W);

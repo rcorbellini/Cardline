@@ -1131,6 +1131,13 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 - **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino (o sumiço é o pontilhado do `petFade`). A transparência vale para a sombra de
   contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
   (inteira, de uma vez).
+- **O poder e o combo no chefão saem menores e meio transparentes** (03/12/2026; o dono: "Combo pode parecer mais
+  transparente, um pouco menor sim"). Com um time forte sai um combo a cada 1,2 s, e o desenho dele (o Abismo, a nuvem
+  escura) fica centrado no meio do corpo: o Kraken do covil sumia atrás dele quase o tempo todo. Quando o alvo é o chefão
+  de evento, o chamado, a Rainha ou um irmão da Reunião (o `px < 0` do registro), o efeito inteiro passa por um véu
+  (`petVeil`: pinta numa tela à parte e põe na cena com uma opacidade só, de uma vez, como a coisa que passa na frente do
+  seu) e a escala cai (`PET_ON_BOSS`: o combo a 80% e 60% de opacidade; o poder a 85% e 70%). Na Reunião, a escala já era
+  menor e só entra o véu. Nos monstrinhos do caminho, nada muda: lá o efeito é a leitura do acerto.
 - **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
   ficam como estão (`petBossCv`). Antes, o clarão de todo chefão virava uma mancha branca no chão.
 - **O protegido e a bolha** (19/11/2026, a regra do nível 1000 em `docs/bichinho-imunes.md`): o monstrinho que não
@@ -1478,8 +1485,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **A Praça em pé no celular** (`PET_TALL`): o pé dos três e os postos usam as alturas da cena comum. Não foi conferida,
   porque a Reunião não caiu na Praça nas cópias.
 - **O presságio na gruta** fica fraco: as cores do Escudo (rocha) e do Golpe (sombra) são as do próprio lugar.
-- **O combo do grupo de quem olha** ainda cobre o irmão dele por 1,6 s quando sai; menor e no chão, mas cobre. E os
-  efeitos saem na camada de cima (`petLive`), então nada da cena (a barra, a seta) passa por cima deles.
+- **Os efeitos saem na camada de cima** (`petLive`), então nada da cena (a barra, a seta) passa por cima deles. O combo do
+  grupo de quem olha já não cobre o irmão (03/12/2026, o véu de `PET_ON_BOSS`), mas ainda fica por cima da barra.
 - **A Rainha das Doze como chefão de evento** não foi conferida com a faixa de cima (`PET.band` usa o pé 62, e ela é maior).
 
 ### Pendências de arte dos lendários de 02/12/2026
