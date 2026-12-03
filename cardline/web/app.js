@@ -10723,6 +10723,43 @@ function petRelic(c, x, y, lives, max, hit, t, tick) {  // o relicário com o p�
   }
 }
 
+// O fôlego da entrada (03/12/2026, `petdefense.ENTRY_SECS`): o monstrinho da leva entra com uma vida a mais que some em
+//    linha reta em 3 s e leva os golpes primeiro. A cor é o azul-gelo do ar (`PET_BREATH`), longe do verde, amarelo e
+//    vermelho da vida e do branco do escudo de golpes. Cada acerto vale no momento em que o desenho bate (o golpe comum
+//    voa 0,25 s; o poder, o combo e o fogo batem na hora), como o clarão branco da vida.
+const PET_BREATH = { fill: '#74cdf0', hi: '#b8eeff', back: '#163246', ring: '#a8e6ff' };
+function petBreath(m, rp, time) {  // {f: o que sobra (0 a 1), cut: [de, até] o pedaço do último acerto, hit: há quanto tempo foi}
+  const B = m.breath;
+  if (!B || time < B.at || time >= B.at + B.secs) return null;
+  if (!m._breath) {  // os acertos no tempo do desenho, uma vez por reprise
+    const delay = new Map();
+    for (const s of rp.shots) if (s[2] === m.id && s[0] >= B.at && s[0] <= B.at + B.secs && !delay.has(s[0])) delay.set(s[0], s[4] === 2 || s[4] === 4 || s[4] === 5 ? 0 : .25);
+    m._breath = B.hits.map(([at, left]) => [at + (delay.get(at) ?? 0), left]).sort((a, b) => a[0] - b[0]);
+  }
+  const lin = at => Math.max(0, 1 - (at - B.at) / B.secs);
+  let base = B.total, last = null;
+  for (const h of m._breath) { if (h[0] > time) break; last = [h[0], base, h[1]]; base = h[1]; }
+  const f = base * lin(time) / B.total;
+  if (f <= 0) return null;
+  const hit = last ? time - last[0] : 9, cut = last && hit < .5 ? [last[2] * lin(time) / B.total, last[1] * lin(time) / B.total] : null;
+  return { f, cut, hit };
+}
+function petBreathDraw(c, br, x, y, tick, m, part) {  // o ar em volta de quem entra: o anel no chão ('chao', atrás dele) que some com a barra e, por cima ('ar'), as bolinhas e o estalo azul do acerto
+  const calm = calmMotion(), X = Math.round(x), Y = Math.round(y), a0 = c.globalAlpha;
+  if (part === 'chao') { c.globalAlpha = a0 * (.18 + .3 * br.f); petDisc(c, PET_BREATH.ring, X, Y, 6, 1); c.globalAlpha = a0 * .55 * br.f; petDisc(c, PET_BREATH.fill, X, Y, 4, 0); c.globalAlpha = a0; return; }
+  if (!calm && br.f > .25 && (tick + m.id) % 6 < 3) {  // o fôlego subindo: duas bolinhas de ar que somem perto da cabeça
+    const k = ((tick + m.id) % 6) / 3;
+    c.globalAlpha = .7 * br.f * (1 - k); petPx(c, PET_BREATH.ring, X - 5, Y - 10 - Math.round(k * 5), 1, 1); petPx(c, PET_BREATH.ring, X + 5, Y - 14 - Math.round(k * 4), 1, 1); c.globalAlpha = 1;
+  }
+  if (br.hit < .25) {  // o golpe bateu no ar: a chispa azul no peito, quatro riscos que abrem (parado, só o miolo)
+    const q = calm ? 0 : br.hit / .25, r = 3 + Math.round(q * 4), cy = Y - 9;
+    c.globalAlpha = 1 - q * .6;
+    petPx(c, '#ffffff', X - 1, cy - 1, 2, 2);
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petPx(c, PET_BREATH.fill, X + dx * r - (dx < 0 ? 1 : 0), cy + dy * r - (dy < 0 ? 1 : 0), dx ? 2 : 1, dy ? 2 : 1);
+    c.globalAlpha = 1;
+  }
+}
+
 function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a casa, os monstrinhos, os golpes e as vidas
   const D = PET.def, d = D.data, rp = d.replay, road = petRoad(W, d.place), time = petDefTime(), tick = PET.tick;
   if (d.boss_meter) patch($('#pet-bossbar'), petBossBarHtml(S.pet?.pet));
@@ -10783,6 +10820,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       const hidden = (m.hide || []).some(([a0, a1]) => time >= a0 && time < a1), sunk = m.kind === 'sombra' && hidden, dune = m.kind === 'devoradorrei' && hidden;  // a Sombra Faminta afunda na própria sombra e o Devorador apaga a lanterna, em vez de ficar transparentes
       if (hidden && !sunk && !dune) c.globalAlpha = .28; else if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
       c.globalAlpha *= 1; petDisc(c, '#00000033', Math.round(x), Math.round(y), boss ? 10 : 5, 1);
+      const br = !boss && rise >= 1 ? petBreath(m, rp, time) : null;  // o fôlego da entrada
+      if (br) petBreathDraw(c, br, x, y, tick, m, 'chao');
       if (boss) {  // o chefão do lugar: maior, com a fase pela vida e o ataque
         const event = petBossCue(D, m.id, time, .45, .55);
         const atk = event ? (time < event.time ? 1 : 2) : 0;
@@ -10804,15 +10843,22 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (rise < 1) petGosmaBirth(c, cv, Math.round(x), Math.round(y), dir, PET_EL[m.element] || PET_EL.rocha, rise);
         else { c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, -14, Math.round(y) - 25); c.restore(); }
         if (seal) { c.drawImage(seal.front, sx0, sy0); petSealGlint(c, seal, sx0, sy0, tick + m.id * 5); }  // e o anel na frente
-        if (shield) for (let i = 0; i < 2 - m.shield_hits.filter(at => at <= time).length; i++) petPx(c, '#ffffff', Math.round(x) - 2 + i * 3, Math.round(y) - 22, 2, 2);
+        if (shield) for (let i = 0; i < 2 - m.shield_hits.filter(at => at <= time).length; i++) petPx(c, '#ffffff', Math.round(x) - 2 + i * 3, Math.round(y) - (br ? 25 : 22), 2, 2);  // com o fôlego, sobe acima da linha azul
       }
       c.globalAlpha = 1;
       if (m.mod === 'veloz') { petPx(c, '#ffffff', x - 12 * (dir || 1), y - 8, 4, 1); petPx(c, '#ffffff', x - 14 * (dir || 1), y - 5, 3, 1); }
       if (time - (D.healAt.get(m.id) ?? -9) < .5) for (let i = 0; i < 2; i++) petGlyph(c, PET_GLYPHS.plus, x - 5 + i * 8, y - (boss ? 30 : 20) - ((tick + i * 2) % 4), '#7cf09a');  // a cura
       const bw = boss ? 26 : 10;
-      if (left < 1 || boss) {  // a vida que falta: a barrinha em cima (a do chefão, maior e sempre à vista)
-        const by = Math.round(y) - (boss ? 34 : 19), bx = Math.round(x - bw / 2);
-        c.globalAlpha = .55; petPx(c, '#000000', bx - (boss ? 1 : 0), by - (boss ? 1 : 0), bw + (boss ? 2 : 0), boss ? 4 : 2); c.globalAlpha = 1;
+      if (br) petBreathDraw(c, br, x, y, tick, m, 'ar');
+      if (left < 1 || boss || br) {  // a vida que falta: a barrinha em cima (a do chefão, maior e sempre à vista)
+        const by = Math.round(y) - (boss ? 34 : 19), bx = boss ? Math.round(x - bw / 2) : Math.max(1, Math.min(W - bw - 1, Math.round(x - bw / 2)));  // a do monstrinho fica inteira na cena: na entrada, ele ainda está meio fora
+        c.globalAlpha = .55; petPx(c, '#000000', bx - (boss ? 1 : 0), by - (boss ? 1 : 0) - (br ? 2 : 0), bw + (boss ? 2 : 0), boss || br ? 4 : 2); c.globalAlpha = 1;
+        if (br) {  // o fôlego: a barra azul-gelo colada em cima da vida, que esvazia com o tempo; o pedaço do último acerto fica branco meio segundo
+          const fw = Math.max(1, Math.round(bw * br.f));
+          petPx(c, PET_BREATH.back, bx, by - 2, bw, 2);
+          petPx(c, PET_BREATH.fill, bx, by - 2, fw, 2); petPx(c, PET_BREATH.hi, bx, by - 2, fw, 1);  // a luz de cima
+          if (br.cut) { const a = Math.round(bw * br.cut[0]), b = Math.max(a + 1, Math.round(bw * br.cut[1])); petPx(c, '#ffffff', bx + a, by - 2, Math.min(bw, b) - a, 2); }
+        }
         if (boss) {
           const layer = petBossLayer(left);
           petPx(c, layer.back, bx, by, bw, 2);

@@ -890,6 +890,19 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   (`aria-pressed`), sem cor de destaque.
 - **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de
   destaque. O gosto é uma palavra ("adora", "detesta"), não um número nem uma cor.
+- **O fôlego da entrada na defesa** (03/12/2026; o dono: "nos primeiros segundos eles ganham uma vida extra bem elevada,
+  e essa vida extra some ao longo de 2 a 3 segundos"; a regra em `docs/decisoes.md`). A barrinha do monstrinho ganha uma
+  segunda barra de 2 px colada em cima da vida, na cor azul-gelo do ar (`PET_BREATH`: o miolo `#74cdf0`, a luz de cima
+  `#b8eeff`, o fundo `#163246`), longe do verde, do amarelo e do vermelho da vida e do branco do escudo de golpes (os
+  pontinhos sobem 3 px enquanto ela aparece). Ela esvazia em linha reta com o tempo e cai a cada acerto; o pedaço do
+  último acerto fica branco meio segundo, como na barra da Reunião. Enquanto há fôlego, a barra da vida aparece embaixo, mesmo cheia
+  (lê como "isto vem antes da vida"). O golpe que bate no ar acende uma chispa azul no peito (o miolo branco e quatro
+  riscos que abrem em 0,25 s), sem número: os golpes comuns da defesa não mostram número, e "-0" leria como erro. O sinal
+  de que ele entra tomando fôlego é o anel azul-gelo no chão, debaixo dele, que apaga junto com a barra, e duas bolinhas de
+  ar subindo (paradas com "reduzir movimento"). Nada de contorno no corpo: a leva entra amontoada na beira, e um contorno
+  em cada um virava uma mancha. As barrinhas dos monstrinhos ficam inteiras dentro da cena (na entrada, o centro dele
+  ainda está na beira). Os acertos valem no tempo do desenho: o golpe comum voa 0,25 s; o poder, o combo e o fogo batem na
+  hora (`petBreath`).
 - **A cor não é a única pista:** a raridade também vem escrita ("raro") e em estrelas; o perigo, em texto.
 - **Estado se lê sem ler** (o covil, 18/11/2026; o dono: "tem uma porrada de texto e nada muito visual prático... mal dá
   para ver o que passei e não passei"): o que se gasta vira marcas (as tentativas do dia, as gastas riscadas), os degraus
