@@ -2259,7 +2259,7 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
 
 
-def test_the_monsters_are_only_hit_after_they_walk_into_the_scene():
+def test_the_monsters_are_only_hit_after_they_walk_into_the_scene(monkeypatch):
     # o caminho da página começa fora da cena: o bichinho forte derrubava a leva antes de ela aparecer (03/12/2026)
     state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "vulcao"}
     row = {"id": 1, "user_id": 1, "name": "X", "element": "raio", "seed": 1}
@@ -2269,6 +2269,16 @@ def test_the_monsters_are_only_hit_after_they_walk_into_the_scene():
     assert replay["passed"] and falls and min(falls) >= petdefense.ENTER["caminho"]  # todos caem já na cena
     hit = {s[2] for s in replay["shots"] if s[3] > 0}
     assert hit <= {t["id"] for t in replay["tracks"]}
+    # o fôlego da entrada: quem entra segura o golpe por uns segundos, devagar, e o fôlego some sozinho
+    fresh = [t for t in replay["tracks"] if t["breath"]]
+    assert fresh and not any(t["boss"] and t["breath"] for t in replay["tracks"])
+    assert all(t["breath"]["secs"] == petdefense.ENTRY_SECS and t["breath"]["total"] > 0 for t in fresh)
+    lasted = sorted(t["end"] - t["breath"]["at"] for t in fresh if t["fate"] == "caiu")
+    assert lasted[len(lasted) // 2] >= 1.0  # a maioria dura pelo menos um segundo à vista
+    monkeypatch.setattr(petdefense, "ENTRY_K", 0.0)  # sem o fôlego, o mesmo bichinho derruba na hora
+    bare = petdefense.simulate("vulcao", 5, [strong], record=True)
+    quick = sorted(t["end"] - t["keys"][0][0] for t in bare["tracks"] if t["fate"] == "caiu")
+    assert not any(t["breath"] for t in bare["tracks"]) and quick[len(quick) // 2] < lasted[len(lasted) // 2]
     # na sobrevivência o monstrinho já nasce na cena (a beira do círculo): o time morde desde o começo
     surv = petdefense.simulate("bosque", 5, [petdefense.fighter(row, state | {"place": "bosque"}, None, T0, True, "bosque")], record=True)
     assert surv["kills"] > 0

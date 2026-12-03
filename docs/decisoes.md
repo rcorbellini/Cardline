@@ -3560,3 +3560,20 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   o fôlego pela vida do monstrinho não muda nada, nem com 3×. O fôlego pelo golpe do time (ou o escudo de golpes que já
   existe, a semana dos "escudos") dá 1 a 2 s de luta à vista, mas segura cada monstrinho por tempo fixo, e quem bate num
   alvo por vez deixa a leva passar: o muro do #114 cai de 640 para 83 (o escudo de 1 golpe, para 83; o de 2, para 4).
+- **O fôlego da entrada** (03/12/2026, o dono: "ainda acho que dá para dar um bônus maior e por mais segundos; se não
+  afetar muito, vamos tentar 3 s com bônus maior"): cada monstrinho da leva entra na cena com uma vida a mais de **2× o
+  golpe do time em 3 s** (`ENTRY_K`, `ENTRY_SECS`), que some em linha reta nesses 3 s; o fogo e a ferida também batem
+  nela. Pelo golpe, e não pela vida dele, porque a vida é ínfima perto do golpe. Ficam de fora o chefão, a cria de quem
+  cai, o chefão de evento e o covil. Duas peças que já existiam seguram o muro: **a lentidão** (com fôlego, ele anda a 30%,
+  `ENTRY_SLOW`: entra devagar) e **a escolha do alvo** (o posto bate primeiro em quem já está sem fôlego). Sem as duas,
+  quem bate num alvo por vez deixava a leva passar: o #114 nas Dunas caía de 640 para 16.
+- **A medida** (`scripts/bichinho_entrada.py` e `bichinho_muro.py`, sozinho, acordado, no nível de agora):
+
+  | | Antes | Depois |
+  |---|---|---|
+  | Caem até 1 s depois de aparecer | 52% | 20% |
+  | Até 3 s | 61% | 37% |
+  | O muro (12 bichinhos × lugar) | — | de −2,2% (#90 na Praça, 589 → 576; #105 na Praia, 1.473 → 1.440) a +4,5% (#113 no Pico, 736 → 769); o #114 igual nas Dunas, no Forte, no Vulcão e no Bosque |
+
+  Quem está muito acima do nível (o #72 na Pedreira, com o poder em área) ainda derruba em 0,8 s: o estouro do poder
+  passa do fôlego. O desenho (a barra do fôlego que esvazia) é do `bichinho-arte`.

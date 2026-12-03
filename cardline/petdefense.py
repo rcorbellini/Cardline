@@ -191,6 +191,14 @@ SOLO_K = .15  # o quanto do golpe comum e do poder chega no chefão de evento (o
 # efeito depois que o centro dele entra (`ENTER`, o u da entrada; a régua é scripts/bichinho_entrada.py: até 4,5 no
 # caminho e 9,1 no Forte). Na Praça (o portão), na sobrevivência e no chefão de evento, ele já nasce na cena
 ENTER = {"caminho": 5.0, "forte": 10.0}
+# o fôlego da entrada (03/12/2026, a ideia do dono: "nos primeiros segundos eles ganham uma vida extra bem elevada, e essa
+# vida extra some ao longo de 2 a 3 segundos, para dar um pouco mais de emoção"): cada monstrinho da leva (não o chefão
+# nem a cria de quem cai) entra na cena com uma vida a mais que segura `ENTRY_K` vezes o golpe do time em `ENTRY_SECS` e
+# some em linha reta nesse tempo (o fogo e a ferida também batem nela). A vida dos monstrinhos é ínfima perto do golpe,
+# então o fôlego se mede pelo golpe, não pela vida dele. Enquanto dura, ele anda a `ENTRY_SLOW` da velocidade (entrando
+# devagar), e o posto prefere quem já está sem fôlego: sem isso o fôlego segurava o golpe de quem bate num alvo por vez
+# enquanto a leva passava (o muro do #114 nas Dunas caía de 640 para 16). A régua: scripts/bichinho_entrada.py
+ENTRY_SECS, ENTRY_K, ENTRY_SLOW = 3.0, 2.0, .3
 HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da carapaça do tatu
 # o chefão de cada lugar: o mesmo bicho na defesa (a cada dez níveis) e no evento (gigante, a cada seis horas, com a vida
 # dividida por todo mundo). `skill` é o ataque dele (na defesa e, no evento, de longe), `every` de quantos em quantos segundos
@@ -793,7 +801,30 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
     tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
 
+    breath = ENTRY_K * ENTRY_SECS * sum(f["dmg"] * f["rate"] for _, f in posts if f["awake"] and f["dmg"] > 0)
     enter = 0.0 if surv or siege or place == "praca" else ENTER["forte" if fort else "caminho"]
+
+    def gasp(m: dict, at: float) -> None:
+        """O monstrinho da leva entra na cena: toma o fôlego."""
+        if breath > 0 and m.get("fresh") and not m.get("boss") and not m.get("event"):
+            m["over"], m["over_at"] = breath, at
+            if record:
+                m["breath"] = {"at": round(at, 1), "secs": ENTRY_SECS, "total": breath, "hits": []}
+
+    def over_left(m: dict) -> float:
+        """O fôlego que sobra agora (some em linha reta até `ENTRY_SECS`)."""
+        return m["over"] * max(0.0, 1 - (t - m["over_at"]) / ENTRY_SECS) if m.get("over") else 0.0
+
+    def absorb(m: dict, dmg: float) -> float:
+        """O fôlego segura o que puder do dano; devolve o que passa para a vida."""
+        left = over_left(m)
+        if left <= 0 or dmg <= 0:
+            return dmg
+        take = min(left, dmg)
+        m["over"] *= (left - take) / left
+        if "breath" in m:  # a página desenha a barra do fôlego: o que sobra em `total` depois de cada acerto
+            m["breath"]["hits"].append([round(t, 1), m["over"]])
+        return dmg - take
 
     def spawn(m: dict, x: float, at: float, lane: int | None = None) -> None:
         nonlocal uid
@@ -805,6 +836,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         else:
             one["shield_initial"] = 0
         one["seen"] = one["x"] >= enter  # já na cena (fora dela, nada pega)
+        if one["seen"]:
+            gasp(one, at)
         if m.get("boss") or m.get("event"):  # o chefão: a conta para calibrar (petmetrics), sempre, mesmo sem a reprise
             one["bs"] = petmetrics.BossTally(m.get("key") or m["kind"], m["element"], m["hp"], at)
             tallies.append(one["bs"])
@@ -1203,6 +1236,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     bites.append([round(t, 1), m["id"], i, round(dmg * lair["mirror"], 1)])
                 if php[i] <= 0:
                     pdown[i] = round(t, 1)
+        dmg = absorb(m, dmg)
         m["hp"] -= dmg
         if "bs" in m:
             m["bs"].hurt(dmg, kind, i, posts[i][1]["element"] if 0 <= i < len(posts) else None)
@@ -1355,7 +1389,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 
     while t < (lair.get("time", LEVEL_TIME) if lair else LEVEL_TIME):
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
-            spawn(queue[nxt], queue[nxt].get("x0", 0.0), t)
+            spawn(dict(queue[nxt], fresh=not lair), queue[nxt].get("x0", 0.0), t)  # (no covil, sem fôlego: a luta é com o chefão)
             nxt += 1
         if nxt >= len(queue) and not active:
             break
@@ -1369,11 +1403,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 wet = on(m, "slow")
                 if wet and not m["fly"]:
                     f *= 1 - wet[1]
+            if m.get("over") and t - m["over_at"] < ENTRY_SECS:  # com fôlego, entra devagar
+                f *= ENTRY_SLOW
             if record and f != m["f"] and m["f"] is not None:
                 m["keys"].append([round(t, 1), round(m["x"], 1)])
             m["f"] = f
             m["x"] += m["speed"] * f * DT
-            m["seen"] = m["seen"] or m["x"] >= enter
+            if not m["seen"] and m["x"] >= enter:
+                m["seen"] = True
+                gasp(m, t)
             if hunt and m["x"] >= PATH - stop:
                 if record and not m.get("at_center"):
                     m["keys"].append([round(t, 1), PATH - stop])
@@ -1390,17 +1428,18 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 boss_turn(m)
             if fire_ and m["hp"] > 0:
                 vuln = on(m, "vuln")
-                burn = fire_[1] * DT * (1 + (vuln[1] if vuln else 0.0))
+                burn = absorb(m, fire_[1] * DT * (1 + (vuln[1] if vuln else 0.0)))
                 m["hp"] -= burn
                 m["burned"] += burn
                 if "bs" in m:
                     m["bs"].dot(burn, "fogo")
             blood = on(m, "bleed")  # a ferida da Sangria (o fogo não apaga, e a casca não segura)
-            if blood and m["hp"] > 0:
-                m["hp"] -= blood[1] * DT
-                m["burned"] += blood[1] * DT
+            cut = absorb(m, blood[1] * DT) if blood and m["hp"] > 0 else 0.0
+            if cut:
+                m["hp"] -= cut
+                m["burned"] += cut
                 if "bs" in m:
-                    m["bs"].dot(blood[1] * DT, "sangria")
+                    m["bs"].dot(cut, "sangria")
                 fire_ = fire_ or blood
             if record and m["burned"] and (round(t / DT) % 5 == 0 or m["hp"] <= 0):
                 shots.append([round(t, 1), (fire_ or [0, 0, 0])[2], m["id"], round(m["burned"], 1), 4])
@@ -1548,9 +1587,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 continue
             if hunt:
                 # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
-                target = min(near, key=lambda m: (not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
+                target = min(near, key=lambda m: (over_left(m) > 0, not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
             else:
-                target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
+                target = max(near, key=lambda m: (not m.get("event"), over_left(m) <= 0, m["x"], -m["id"]))  # quem está sem fôlego primeiro
             cool[i] = (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
             step = round(slowk[i]) if t < slowp[i] and slowg[i] else 1  # o lento só no golpe: o poder não atrasa
             if step > 1 and (hits[i] + step) // f["every"] > hits[i] // f["every"]:
@@ -1658,7 +1697,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
                           "hp": round(m["max"], 1), "immune": m.get("immune"), "shield_hits": m.get("shield_hits") if m.get("shield_initial") else None,
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"],
-                          "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")),
+                          "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")), "breath": m.get("breath"),
                           "lane": m["lane"]}
                          for m in tracks]
         out["boss_log"] = boss_log

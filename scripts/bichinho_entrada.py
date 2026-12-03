@@ -2,6 +2,7 @@
 
     uv run python scripts/bichinho_entrada.py                      # os bichinhos vivos, no lugar e no nível de agora
     uv run python scripts/bichinho_entrada.py --largura 300         # a cena do computador (o celular é ~179)
+    uv run python scripts/bichinho_entrada.py --folego 3:2:.3       # outro fôlego: SEGUNDOS:VEZES O GOLPE:VELOCIDADE (0:0:1 tira)
 
 O caminho da página começa fora da cena (`PET_PATHS` em app.js entra em x = -0,05 da largura; no Forte, as tocas também
 ficam na beira): aqui a geometria é a mesma da página (a curva de Catmull-Rom com 14 pontos por trecho), e `visivel(lugar)`
@@ -77,7 +78,10 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--banco", default="data/cardline.db")
     p.add_argument("--largura", type=int, default=179, help="a largura da cena em pixels do desenho (celular ~179, computador ~300)")
+    p.add_argument("--folego", help="SEGUNDOS:VEZES:VELOCIDADE do fôlego da entrada (petdefense.ENTRY_*), para comparar")
     a = p.parse_args()
+    if a.folego:
+        petdefense.ENTRY_SECS, petdefense.ENTRY_K, petdefense.ENTRY_SLOW = (float(v) for v in a.folego.split(":"))
 
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
