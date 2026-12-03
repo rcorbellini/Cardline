@@ -46,7 +46,8 @@ espaço aberto no meio, onde os bichos andam.
 - **Os itens dão o que são** (a cama dá descanso, o comedouro poupa a fome, a bola dá alegria, a fonte da juventude
   envelhece menos): cada item se lê pelo que faz, antes do nome.
 - **Os lugares abrem com 6 e com 12 itens diferentes:** o rancho enche com o tempo, e a cena enche junto.
-- **O baú fica no canto, e é o único fixo:** é o que a pessoa guarda; não é item.
+- **O baú fica no canto, e a chocadeira entre o feno e o poço; os dois são fixos:** o baú é o que a pessoa guarda, e a
+  chocadeira é onde os ovos do vale nascem (`itens/chocadeira.md`). Nenhum dos dois é item.
 
 ## De onde sai cada parte do desenho
 
@@ -75,3 +76,6 @@ moradores, a luz de cima e da esquerda.
 - **20/11/2026, v3** (o dono: "ainda continua com aspecto muito geométrico"): o desenho passou a ser esculpido, com
   volume e luz por pixel, no lugar de retângulos e elipses. A identidade ficou: a clareira de fim de tarde, a cabana, o
   miolo livre, as âncoras e as chaves. Mudou o jeito de desenhar o chão, a mata e a moldura da frente.
+- **03/12/2026** (o dono: "precisa mudar isso lá no rancho pra ter uma chocadeira e usar ela pra abrir"): a chocadeira
+  entrou no rancho, fixa como o baú, entre o feno e o poço (`PET_HATCH_AT`); o chão dela fica livre do enfeite. A lore e
+  o desenho estão em `itens/chocadeira.md`.

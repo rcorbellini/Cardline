@@ -3690,6 +3690,7 @@ function petLootFly(got) {  // o que voa de cada baú na abertura: as comidas e 
       if (!(g.kind === 'reliquia' && g.relic && petRelicPaint(k, g.relic))) (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(k, g.colors);
       out.push({ from, cv, rank: rank(g), tier: g.kind === 'reliquia' ? 'lendario' : g.rarity });
     }
+    if (ch.egg) out.push({ from, cv: petTripFindCv({ kind: 'ovo' }), rank: 50 });  // o ovo, sem a cor da raridade (ela só aparece na chocadeira)
   }
   out.sort((a, b) => a.rank - b.rank);
   const fly = out.slice(-7);
@@ -3819,8 +3820,8 @@ function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (
       <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua parte do dano n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
   }).join('');
   const n = ch.present || 0, pct = Math.round((ch.egg_chance ?? n / 3) * 100);
-  const egg = `<div class="petreuloot-egg">${petTripFindImg({ kind: 'ovo' })}<span class="petoptname"><b>${esc(ch.egg ? `${ch.egg}` : n ? 'O ovo não veio desta vez' : 'Sem chance do ovo')}</b>
-    <small>${esc(n ? `Você estava em ${n} das 3 quedas: ${pct}% de chance do ovo` : 'Você não estava em nenhuma queda: cada queda em que o seu time luta vale um terço do ovo')}</small></span></div>`;  // a raridade do ovo já vem no texto ("Ovo raro: ...")
+  const egg = `<div class="petreuloot-egg">${petTripFindImg({ kind: 'ovo' })}<span class="petoptname"><b>${esc(ch.egg ? 'Um ovo para abrir na chocadeira' : n ? 'O ovo não veio desta vez' : 'Sem chance do ovo')}</b>
+    <small>${esc(n ? `Você estava em ${n} das 3 quedas: ${pct}% de chance do ovo` : 'Você não estava em nenhuma queda: cada queda em que o seu time luta vale um terço do ovo')}</small></span></div>`;  // sem a raridade: ela só aparece quando ele nasce, na chocadeira
   const legend = ch.legend ? `<p class="kvnote petreulootlegend"><b>O lendário da Reunião é seu.</b> Um só por Reunião, sorteado entre quem estava lá.</p>` : '';
   return `<ul class="petshoplist petlootlist petreulootbros">${bros}</ul>${egg}${legend}`;
 }
@@ -3838,7 +3839,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       <input type="checkbox" data-pet-loot-pick="${g.id}"${selected.has(g.id) ? ' checked' : ''} aria-label="Desmanchar ${esc(g.name)}"></label>`
       : `<span class="petchestitem">${item}</span>`}</li>`;
   }).join('')}</ul>` : '';
-  const notes = ch => [...ch.relics.map(r => `Relíquia: ${r}.`), ...ch.looks.map(l => `O visual ${l.toLowerCase()} entrou no guarda-roupa.`), ...(ch.egg && ch.kind !== 'reuniao' ? [`${ch.egg}.`] : []),
+  const notes = ch => [...ch.relics.map(r => `Relíquia: ${r}.`), ...ch.looks.map(l => `O visual ${l.toLowerCase()} entrou no guarda-roupa.`), ...(ch.egg && ch.kind !== 'reuniao' ? ['Um ovo para abrir na chocadeira.'] : []),
     ...(ch.gone ? [`${plural(ch.gone, 'item que veio já foi desmontado', 'itens que vieram já foram desmontados')}.`] : [])].map(t => `<p class="kvnote">${esc(t)}</p>`).join('');
   const block = ch => {
     let head, story = '';
@@ -3893,6 +3894,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
     <p class="kvnote">${league ? `A liga paga os pontos de cada dia (a Arena e os duelos) na manhã seguinte. Já está no seu bolso: ${cup ? 'a taça' : 'a medalha'} só guarda para você ver.` : bags ? 'Já está no seu bolso desde a volta. A trouxinha só guarda para você ver.' : 'Já está no seu bolso desde que entrou. O baú só guarda para você ver.'}</p>
     ${got.length > 1 ? total() : got.map(block).join('') || '<p class="kvnote">O baú já estava vazio.</p>'}
     ${loose.length ? `<p class="kvnote petlootscrapnote" role="alert" hidden></p>` : ''}
+    ${got.some(c => c.egg) && S.pet?.eggs ? '<div class="actions"><button type="button" class="btn" data-pet-loot-hatch>Abrir na chocadeira</button></div>' : ''}
     ${got.some(c => c.gear.length) ? `<div class="actions">${loose.length ? `<button type="button" class="btn ghost" data-pet-loot-scrap${selected.size ? '' : ' disabled'}>Desmanchar selecionados</button>` : ''}<button type="button" class="btn ghost" data-pet-loot-gear>Ver o baú do equipamento</button></div>` : ''}</div>`;
   dlg.className = 'dlg narrow';
   if (!dlg.open) {
@@ -3908,6 +3910,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
   });
   body.onclick = async ev => {
     if (ev.target.closest('[data-pet-loot-gear]')) { dlg.close(); petChest(); return; }
+    if (ev.target.closest('[data-pet-loot-hatch]')) { dlg.close(); petHatchery(); return; }
     if (!go || go.disabled || !ev.target.closest('[data-pet-loot-scrap]')) return;
     const picked = loose.filter(g => selected.has(g.id));
     const po = picked.reduce((a, g) => a + g.scrap_po, 0), coins = picked.reduce((a, g) => a + g.scrap, 0), best = picked.filter(g => ['epico', 'lendario'].includes(g.rarity)).length;
@@ -3949,6 +3952,12 @@ const PET_DECOR_ART = {
       for (const bx of [7, 18]) for (const by of [fy - 13, fy - 7, fy - 3]) petPx(S.c, PET_RC.iron[5], bx, by);
       petPx(S.c, PET_RC.gold[0], 13, fy - 8, 1, 2); petPx(S.c, PET_RC.wood[5], 6, fy - 14, 4, 1);
     }), x, y);
+  },
+  chocadeira(c, x, y, t) {  // a chocadeira (03/12/2026), entre o feno e o poço: tocar nela abre a lista dos ovos. Com ovo, a lamparina acende e um ovo mexe a cada 5 s
+    const eggs = S.pet?.mine ? S.pet.eggs || [] : [], n = Math.min(3, eggs.length);
+    const lean = t != null && n ? (t % 40 < 2 ? Math.floor(t / 40) % n : -1) : -1;
+    c.drawImage(petHatchCv(eggs, lean), x - 12, y - 29);
+    if (n && t != null) petHalo(c, x, y - 4, 8, '#ffb24a', .2 + .06 * Math.sin(t / 3), .6);  // a luz da lamparina no chão
   },
   cama(c, x, y) {  // a cama de palha: o estrado de tora, o colchão de palha com os fios soltos, o travesseiro de pano e a colcha de retalhos dobrada no pé
     petRcPut(c, petRcSprite('cama', 32, 22, S => {
@@ -4446,6 +4455,7 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   const stalls = key === 'feira' ? Object.values(PET_STALL_AT).map(([fx, y]) => [fx * W, y]) : [];  // a frente das barracas fica livre
   const add = (kind, x, y, feat = false) => {
     const r = rnd();
+    if (key === 'rancho' && !feat && Math.abs(x - W * PET_HATCH_AT[0]) < 14 && y > PET_HATCH_AT[1] - 26 && y < PET_HATCH_AT[1] + 10) return;  // o chão da chocadeira fica livre
     if ((key === 'rancho' && !feat && petDirtNear(W, x, y)) || (PET_ROADS[key] && petNearRoad(W, x, y, key)) || slots.some(([sx, sy]) => Math.abs(sx - x) < 14 && Math.abs(sy - y) < 12)) return;
     if (P && ((x - P.x) / (P.rx + 6)) ** 2 + ((y - P.y) / (P.ry + 8)) ** 2 < 1) return;  // a plataforma do meio fica livre
     if (petLootKeepOff(key, W, x, y)) return;  // o chão do caixote e da pilha de arcas também
@@ -4460,6 +4470,7 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   if (s.fence) for (let x = W * .5; x < W - 14; x += 12) add('fence', x, 44);
   if (grave) add('grave', W * .5 - 22, 70);
   if (key === 'rancho' && !grave) props.push({ kind: 'bau', x: Math.round(W * PET_CHEST_AT[0]), y: PET_CHEST_AT[1], r: 0, decor: true });  // o baú, no canto
+  if (key === 'rancho' && !grave) props.push({ kind: 'chocadeira', x: Math.round(W * PET_HATCH_AT[0]), y: PET_HATCH_AT[1], r: 0, decor: true });  // a chocadeira, entre o feno e o poço
   for (const d of decor) {  // os itens do rancho
     const at = slots[d.slot - 1];
     if (at && PET_DECOR_ART[d.key]) props.push({ kind: d.key, x: Math.round(at[0]), y: at[1], r: 0, decor: true, use: d.use });
@@ -14463,14 +14474,21 @@ function petBichosHtml(d, { derive = true } = {}) {
   const pct = v => `${Math.round(v * 100)}%`;
   const sum = [p && '1 ativo', workers.length && `${nint(workers.length)} trabalhando`, resting.length && `${nint(resting.length)} descansando`, gone && `${nint(gone)} no salão`].filter(Boolean);
   const chip = (a, b) => `<span class="kindchip num">${a}${b != null ? ` de ${b}` : ''}</span>`;
+  // a chocadeira (03/12/2026): com ovo esperando, no alto do painel; vazia, junto do Novo monstrinho, que é onde se nasce
+  const hatch = !d.eggs ? '' : `${kvHead('Chocadeira', d.eggs.length ? chip(nint(d.eggs.length)) : '')}
+      <div class="pethatchpanel">${petHatchImg(d.eggs)}<div><p class="kvnote">${d.eggs.length ? `${plural(d.eggs.length, 'ovo esperando', 'ovos esperando')} no calor da lamparina. O que vai nascer só aparece quando ele sai da casca.`
+        : 'Os ovos da Reunião dos Filhos, do covil, da Rainha das Doze e das expedições chocam aqui.'}</p>
+        ${d.eggs.length ? '<button type="button" class="btn small" data-pet-hatchery>Abrir a chocadeira</button>' : ''}</div></div>`;
   return `<section class="panel tradegroup petpane petbichos" id="pet-bichos"><div class="blockhead"><h3>Bichinhos</h3></div>
     ${sum.length ? `<p class="kvnote petcommon">${petSpans(sum)}</p>` : ''}
+    ${d.eggs?.length ? hatch : ''}
     ${active}
     ${R || workers.length ? `${kvHead('Trabalhando', R ? chip(nint(R.list.length), nint(R.room)) : '')}${work ? `<ul class="slist listrows petreserve">${work}</ul>` : '<p class="kvnote">Ninguém mora no rancho ainda: ponha um da reserva para trabalhar.</p>'}` : ''}
     ${kvHead('Descansando na reserva', resting.length ? chip(nint(resting.length)) : '')}
     ${rest.length ? `<ul class="slist listrows petreserve">${rest.slice(0, resting.length > FEW + 1 ? FEW : FEW + 1).join('')}</ul>
       ${resting.length > FEW + 1 ? `<details class="petmore"><summary>Mais ${nint(resting.length - FEW)} na reserva</summary><ul class="slist listrows petreserve">${rest.slice(FEW).join('')}</ul></details>` : ''}`
       : '<p class="kvnote">Ninguém descansando. O monstrinho novo de uma pipeline chega aqui.</p>'}
+    ${d.eggs && !d.eggs.length ? hatch : ''}
     ${derive ? `${kvHead('Novo monstrinho', `<span class="kindchip num">${nint(reserve.length)} de ${nint(d.reserve_max)} na reserva</span>`)}
       <p class="kvnote">Cada pipeline de abertura ou de cadastro vira um monstrinho uma vez, e ele vem descansar na reserva (quem trabalha no rancho também ocupa um lugar dela).${pulls.length ? ` ${plural(pulls.length, 'pipeline pronta', 'pipelines prontas')} para usar.` : ''}</p>
       <div class="petacts"><button type="button" class="btn" data-pet-derive${pulls.length && !(p && full) ? '' : ' disabled'}>Derivar um monstrinho</button></div>
@@ -14584,6 +14602,260 @@ function petCapsule(res) {  // a cápsula: a manivela gira, ela cai, quica, abre
     petAct('rancho', `por:${put.dataset.petPlace}`);
   };
 }
+// -- a chocadeira (03/12/2026; o dono: "O ovo de recompensa precisa ser um ovo, e ele precisa ser aberto, não pode vir o
+//    bichinho se não acaba a experiência de abrir e ver o que veio... ter uma chocadeira e usar ela pra abrir, algo parecido
+//    mas melhorado do giro de lá"). A irmã da máquina de cápsulas, feita pela mesma mão (docs/bichinho-lore/itens/chocadeira.md):
+//    o vidro do globo virou a redoma sobre o ninho de palha, a base vermelha virou o armário de madeira com a lamparina que
+//    esquenta (a janelinha acesa quando tem ovo) e a manivela de latão, que lá sorteava, aqui vira os ovos. Os ovos guardados
+//    (`eggs`, do servidor) aparecem dentro, até três, e um deles mexe de vez em quando. A abertura (`petHatchShow`) é a mesma
+//    para todo nascimento: o ovo da chocadeira, a pipeline e a fusão.
+const PET_HATCH_AT = [.745, 52];  // a chocadeira do rancho, entre o feno e o poço (x em fração da largura, y do pé)
+const petLum = hex => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11; };
+const petSat = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return Math.max(r, g, b) - Math.min(r, g, b); };
+const petEggToneMemo = new WeakMap(), PET_EGG_PLAIN = { out: '#3a3220', dark: '#d2c49a', mid: '#efe6c8', light: '#ffffff', spot: '#7a6a38' };
+function petEggTones(egg) {  // as cores da casca, lidas do próprio desenho: o contorno, o escuro, o meio, o claro e a pinta
+  const frame = egg?.frames?.idle?.[0] || egg?.frames?.[0];
+  if (!frame) return PET_EGG_PLAIN;  // o desenho em camadas (os personagens novos) não traz quadros: a casca creme do ovo selvagem
+  if (petEggToneMemo.has(frame)) return petEggToneMemo.get(frame);
+  const n = new Map();
+  for (const row of frame) for (const ch of row) if (ch !== '.') { const col = egg.palette[PET_IDX[ch]]; if (col) n.set(col, (n.get(col) || 0) + 1); }
+  const all = [...n.keys()].sort((a, b) => petLum(a) - petLum(b)), top = [...n].sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+  const out = all[0], mid = top.find(c0 => c0 !== out) || top[0], L = petLum(mid), rest = top.filter(c0 => c0 !== out && c0 !== mid);
+  const dark = rest.filter(c0 => petLum(c0) < L).sort((a, b) => petLum(b) - petLum(a))[0] || out;  // o tom logo abaixo do meio, não o contorno
+  const light = rest.filter(c0 => petLum(c0) > L).sort((a, b) => petLum(a) - petLum(b))[0] || mid;
+  const T = { out, mid, dark, light, spot: rest.filter(c0 => c0 !== dark && c0 !== light).sort((a, b) => petSat(b) - petSat(a))[0] || dark };
+  petEggToneMemo.set(frame, T);
+  return T;
+}
+function petEggArt(res) {  // os dois quadros do ovo (24×24, o de pé e o que pende), do desenho do servidor ou, na fusão, pintados nas cores dele
+  if (res.egg) return res.egg.frames.slice(0, 2).map(f => { const cv = petTripCanvas(24, 24); petPaint(cv.getContext('2d'), f, res.egg.palette, 0, 0); return cv; });
+  const T = petEggTones(res.sprite), seed = petHash(res.name || 'ovo');
+  return [0, 1].map(lean => {
+    const cv = petTripCanvas(24, 24), c = cv.getContext('2d'), inside = (x, y) => ((x + .5 - 12) / 6.2) ** 2 + ((y + .5 - 14.5) / 7.6) ** 2 <= 1;
+    for (let y = 6; y < 23; y++) for (let x = 5; x < 19; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1), u = (x - 12) / 6.2 + (y - 14.5) / 7.6;
+      const spot = petRcHash(x >> 1, y >> 1, seed) < .1 && !edge;
+      petPx(c, edge ? T.out : spot ? T.spot : u < -.75 ? T.light : u > .7 ? T.dark : T.mid, x + (lean && y < 14 ? 1 : 0), y);
+    }
+    return cv;
+  });
+}
+const PET_MINI_EGG = ['..oo..', '.oLmo.', '.oLmo.', 'oLmmSo', 'omSmmo', 'ommmdo', '.oddo.', '..oo..'];  // o alto mais estreito que o pé, como um ovo
+function petMiniEgg(c, T, x, y, lean) {  // o ovo pequeno da chocadeira da cena (6×8): x no meio, y no pé; pendendo, o alto vai um pixel para o lado
+  PET_MINI_EGG.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') petPx(c, { o: T.out, L: T.light, m: T.mid, d: T.dark, S: T.spot }[ch], x - 3 + i + (lean && j < 3 ? 1 : 0), y - 7 + j); }));
+}
+const petHatchCvs = new Map();
+function petHatchCv(eggs, lean = -1) {  // a chocadeira da cena (24×30, o pé em 12, 29): o armário, a lamparina, a manivela, o ninho, os ovos e a redoma
+  const lit = eggs.length > 0, show = eggs.slice(0, 3), id = `${show.map(e => e.id).join(',') || 'vazia'}:${lean}`;
+  if (petHatchCvs.has(id)) return petHatchCvs.get(id);
+  const base = petRcSprite(`chocadeira-${lit}`, 24, 30, S => {
+    const fy = S.fy, R = PET_RC; S.shadow(10);
+    const Wd = S.part(R.wood, { rough: .15, tex: (x, y, v) => v + (y % 3 === 0 ? -.12 : 0) + (petRcHash(x >> 2, y, 6) - .5) * .08 });
+    const Br = S.part(R.gold, { inner: true }), Lp = S.part(lit ? R.fire : R.iron);
+    const St = S.part(R.straw, { line: 'soft', rough: .5, tex: (x, y, v) => v + (petRcHash(x, y, 8) - .5) * .3 });
+    S.box(3, fy - 9, 18, 9, 2, Wd);
+    S.tube([[3.6, fy - 1, .9], [3.6, fy - 7, .9]], Br); S.tube([[20.4, fy - 1, .9], [20.4, fy - 7, .9]], Br);  // as cantoneiras de latão
+    S.ball(12, fy - 4, 2.4, 2.2, Lp);  // a janelinha da lamparina
+    S.tube([[3.5, fy - 10, 1], [20.5, fy - 10, 1]], Br);  // o aro onde a redoma assenta
+    S.ball(12, fy - 11.6, 7.4, 2.2, St, { wob: .3, seed: 3 });  // o ninho de palha
+    S.render();
+    const G = R.gold;  // a manivela: o eixo sai do lado, o braço sobe e o pegador é de madeira
+    petPx(S.c, G[1], 21, fy - 5); petPx(S.c, G[3], 22, fy - 8, 1, 4); petPx(S.c, G[1], 23, fy - 8, 1, 4); petPx(S.c, R.wood[4], 22, fy - 10, 2, 2); petPx(S.c, R.wood[2], 23, fy - 9);
+    if (lit) petPx(S.c, R.fire[5], 11, fy - 5);  // o brilho da chama na janelinha
+  });
+  const cv = petTripCanvas(24, 30), c = cv.getContext('2d'), fy = 29, xs = [[12], [9, 15], [7, 12, 17]][show.length - 1] || [];
+  c.drawImage(base, 0, 0);
+  for (const i of show.length === 3 ? [0, 2, 1] : show.keys()) petMiniEgg(c, petEggTones(show[i].egg), xs[i], fy - 11, i === lean);  // o do meio por último, na frente dos outros
+  for (let x = 5; x <= 19; x++) {  // a beira do ninho por cima do pé dos ovos
+    petPx(c, PET_RC.straw[petRcHash(x, 1, 9) < .5 ? 3 : 4], x, fy - 11);
+    if (petRcHash(x, 2, 9) < .35) petPx(c, PET_RC.straw[2], x, fy - 12);
+  }
+  const cy = fy - 10, inside = (x, y) => y < cy && ((x + .5 - 12) / 9.5) ** 2 + ((y + .5 - cy) / 12) ** 2 <= 1;
+  for (let y = cy - 13; y < cy; y++) for (let x = 1; x < 23; x++) {  // a redoma de vidro: o véu por dentro (morno com a lamparina acesa), a borda clara em cima e à esquerda, escura do outro lado
+    if (!inside(x, y)) continue;
+    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1);
+    if (edge) { c.globalAlpha = .9; petPx(c, x < 12 || y < cy - 9 ? '#d8eef8' : '#6a8aa4', x, y); }
+    else { c.globalAlpha = .13; petPx(c, lit ? '#ffd9a0' : '#cfe8f6', x, y); }
+  }
+  c.globalAlpha = .85; for (const [x, y] of [[5, cy - 4], [5, cy - 5], [5, cy - 6], [6, cy - 8], [7, cy - 9]]) petPx(c, '#ffffff', x, y);  // o reflexo
+  c.globalAlpha = 1;
+  petPx(c, PET_RC.gold[1], 10, cy - 13, 5, 1); petPx(c, PET_RC.gold[4], 11, cy - 14, 3, 1); petPx(c, PET_RC.gold[3], 12, cy - 15);  // o pegador da redoma
+  if (petHatchCvs.size > 24) petHatchCvs.clear();
+  petHatchCvs.set(id, cv);
+  return cv;
+}
+function petHatchImg(eggs) {  // a chocadeira parada, para o painel (em 2 vezes)
+  return `<img class="pethatchimg" src="${petHatchCv(eggs).toDataURL()}" alt="" width="48" height="60">`;
+}
+const petEggWhen = e => petLootWhen(e.at);
+function petHatchery(note = '') {  // a chocadeira: os ovos guardados, de onde veio cada um, e o Chocar
+  const eggs = S.pet?.eggs || [], one = eggs.length === 1;
+  $('#dlgbody').innerHTML = `<div class="editcard pethatchery"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>A chocadeira</h2>
+    <div class="pethatchhead">${petHatchImg(eggs)}<p class="kvnote">${eggs.length ? `${plural(eggs.length, 'ovo esperando', 'ovos esperando')} no calor da lamparina. O que vai nascer só aparece quando ele sai da casca.`
+      : 'Nenhum ovo esperando. Eles vêm da Reunião dos Filhos, do covil, da Rainha das Doze e das expedições, e chocam aqui.'}</p></div>
+    ${eggs.length ? `<ul class="petshoplist pethatchlist">${eggs.map(e => `<li><img class="pethatchegg" src="${petEggArt(e)[0].toDataURL()}" alt="" width="48" height="48">
+      <span class="petoptname"><b>${esc(`Ovo ${e.label}`)}</b><small>${esc(petEggWhen(e))}</small></span>
+      <button type="button" class="btn small${one ? '' : ' ghost'}" data-egg-open="${e.id}">Chocar</button></li>`).join('')}</ul>` : ''}
+    <p class="error" role="alert"${note ? '' : ' hidden'}>${esc(note)}</p></div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) { $('#dlg').showModal(); $('#dlg').addEventListener('close', () => { if (PET.hatchDirty) { PET.hatchDirty = false; loadPet(true); } }, { once: true }); }
+  $('#dlgbody').onclick = ev => { const b = ev.target.closest('[data-egg-open]'); if (b) petEggOpen(+b.dataset.eggOpen); };
+}
+async function petEggOpen(id) {  // choca um ovo: a manivela gira enquanto o servidor responde, e a abertura segue com o que nasceu
+  const egg = (S.pet?.eggs || []).find(e => e.id === id);
+  if (!egg) return;
+  const show = petHatchShow({ egg: egg.egg, name: '' }, { wait: true, origin: `Ovo ${egg.label}` });
+  try {
+    const d = await api('/api/pet/eggs/open', json({ egg_id: id }));
+    S.pet = d; PET.hatchDirty = true;
+    show.go(d.result);
+  } catch (e) { petHatchery(e.message); }
+}
+async function petEggName(res, name) {  // o nome que a pessoa deu depois de ver quem nasceu: o ativo pelo PATCH de sempre; o da reserva, pela chocadeira
+  name = name.trim();
+  if (!name || name === res.name) return true;
+  try { S.pet = await api(res.reserve ? '/api/pet/eggs/name' : '/api/pet', res.reserve ? json({ pet_id: res.pet, name }) : json({ name }, 'PATCH')); res.name = name; return true; }
+  catch (e) {  // não salvou: volta o nome que ele já tem e diz por quê; o próximo toque fecha
+    const err = $('#pet-reverr'), inp = $('#pet-ename');
+    if (inp) inp.value = res.name;
+    if (err) { err.textContent = `O nome não mudou: ${e.message}`; err.hidden = false; }
+    return false;
+  }
+}
+// a raridade em luz: a rampa (o escuro, o meio, o claro, o branco) e, por raridade, quantas sacudidas, o tempo do suspense (s) e o feixe
+const PET_HATCH_RAMP = { comum: ['#3a3a44', '#9aa0aa', '#e4e8ee', '#ffffff'], incomum: ['#1a4a22', '#3a8a44', '#7cd67c', '#d4f8cc'], ...PET_LOOT_GLOW };
+const PET_HATCH_SUS = { comum: [2, 1.5], incomum: [2, 1.7], raro: [3, 2.3], epico: [3, 2.9], lendario: [4, 4.0] };
+const PET_HATCH_CRACK = [[[12, 9], [12, 10], [13, 11]], [[13, 12], [12, 13], [11, 13], [14, 11]], [[10, 14], [9, 14], [15, 12], [16, 13]], [[8, 15], [16, 14], [17, 14], [11, 8]]];  // as rachaduras, em quatro estágios (no desenho do ovo)
+function petHatchShow(res, { wait = false, origin = '', line = null, naming = null } = {}) {
+  // a abertura (03/12/2026, o dono: "precisa de experiência visual"): três tempos. A antecipação: a manivela gira, a
+  // lamparina acende, o ovo balança no ninho e a redoma sobe. O suspense: as sacudidas, cada vez mais fortes, e a rachadura que
+  // cresce com a luz da raridade vazando (o raro com o halo, o épico com os raios, o lendário com o escuro em volta, o feixe e
+  // o silêncio antes). O impacto e a dissipação: o clarão, os cacos voando, ele no ninho com a metade de baixo da casca, as
+  // estrelinhas, e o nome. `wait`: o resultado ainda vem do servidor (`go`); `naming`: dar o nome no fim (o ovo da chocadeira).
+  naming ??= wait;
+  $('#dlgbody').innerHTML = `<div class="editcard petgacha petreveal pethatchshow"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2 id="pet-revtitle">Chocando…</h2>
+    <div class="petlcd"><canvas id="pet-reveal" class="petrevealcv" width="64" height="48" role="img" aria-label="O ovo chocando"></canvas></div>
+    <p class="petsay" id="pet-revline" role="status"></p>
+    <div class="pethatchname" id="pet-revname" hidden><label for="pet-ename">Dê um nome</label><div class="pethatchrow"><input id="pet-ename" maxlength="${S.pet?.name_max || 16}" autocomplete="off"></div></div>
+    <p class="error" id="pet-reverr" role="alert" hidden></p>
+    <div class="actions" id="pet-revacts"></div></div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const cv = $('#pet-reveal'), c = cv.getContext('2d'), calm = calmMotion();
+  let R = wait ? null : res, art = petEggArt(res), T = petEggTones(res.egg || res.sprite), t0 = performance.now(), go = null, done = false, timer = null, shards = null;
+  const plan = () => {  // as horas de cada tempo, a partir do `go` (s): a redoma sobe, as sacudidas, o clarão
+    const [n, sus] = PET_HATCH_SUS[R.rarity] || PET_HATCH_SUS.comum, lift = .7, burst = lift + sus;
+    return { n, lift, burst, beats: Array.from({ length: n }, (_, i) => lift + .2 + i * (sus - .5) / n), legend: R.rarity === 'lendario', epic: R.rarity === 'epico' };
+  };
+  let P = R ? plan() : null;
+  const K = () => PET_HATCH_RAMP[R?.rarity] || PET_HATCH_RAMP.comum;
+  const back = (crank, lamp) => {  // a chocadeira grande, a parte de trás do ovo: o armário, a lamparina, a manivela e o aro
+    const W0 = PET_RC.wood, G = PET_RC.gold;
+    petPx(c, W0[1], 12, 40, 40, 8); petPx(c, W0[3], 12, 40, 40, 1); petPx(c, W0[2], 12, 41, 40, 1); petPx(c, W0[0], 12, 47, 40, 1); petPx(c, W0[0], 51, 40, 1, 8);
+    for (const x of [13, 50]) petPx(c, G[3], x, 41, 1, 6);
+    petDisc(c, '#1d1f27', 32, 44, 3, 2);
+    if (lamp > 0) { c.globalAlpha = Math.min(1, lamp); petDisc(c, PET_RC.fire[3], 32, 44, 2, 1); petPx(c, PET_RC.fire[5], 31, 44, 2, 1); c.globalAlpha = 1; petHalo(c, 32, 44, 9, '#ffb24a', .3 * lamp, .6); }
+    const a = crank * Math.PI * 2, hx = 55 + Math.round(Math.cos(a) * 3), hy = 43 + Math.round(Math.sin(a) * 3);  // a manivela girando
+    petPx(c, G[1], 52, 43, 3, 1); petPx(c, G[3], Math.min(55, hx), Math.min(43, hy), Math.abs(hx - 55) + 1, Math.abs(hy - 43) + 1); petPx(c, W0[4], hx - 1, hy - 1, 2, 2);
+    petPx(c, G[1], 11, 39, 42, 1); petPx(c, G[4], 11, 38, 42, 1);
+  };
+  const front = dome => {  // a parte da frente: a palha do ninho por cima do pé do ovo e, fechada ou subindo, a redoma de vidro
+    const St = PET_RC.straw;
+    for (let x = 18; x < 47; x++) { const h = 2 + Math.round(petRcHash(x, 3, 4) * 2); petPx(c, St[petRcHash(x, 5, 4) < .5 ? 3 : 4], x, 38 - h, 1, h); petPx(c, St[2], x, 37, 1, 1); }
+    if (dome == null || dome >= 22) return;
+    const cy = 38 - dome, inside = (x, y) => y < cy && ((x + .5 - 32) / 19) ** 2 + ((y + .5 - cy) / 29) ** 2 <= 1;
+    c.globalAlpha = Math.max(0, 1 - dome / 22);
+    for (let y = Math.max(0, cy - 29); y < cy; y++) for (let x = 12; x < 52; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1);
+      if (edge) petPx(c, x < 32 || y < cy - 22 ? '#d8eef8' : '#6a8aa4', x, y);
+      else if ((x + y) % 7 === 0 && x < 22 && y < cy - 8) petPx(c, '#ffffff', x, y);
+    }
+    c.globalAlpha = 1;
+    petPx(c, PET_RC.gold[1], 29, cy - 30, 7, 1); petPx(c, PET_RC.gold[4], 30, cy - 31, 5, 1);  // o pegador da redoma
+  };
+  const crackAt = (stage, x, y, glow) => {  // a rachadura do estágio, escura ou acesa por dentro
+    for (let s = 0; s < stage && s < PET_HATCH_CRACK.length; s++) for (const [cx0, cy0] of PET_HATCH_CRACK[s]) petPx(c, glow ? (s === stage - 1 && glow > .5 ? K()[3] : K()[2]) : '#1d1f27', x + cx0, y + cy0);
+  };
+  const frame = () => {
+    if (!cv.isConnected || !$('#dlg').open) { clearInterval(timer); return; }
+    const now = (performance.now() - t0) / 1000, q = Math.floor(now * 16) / 16;  // em passos de 1/16 s: o pixel anda inteiro
+    c.clearRect(0, 0, 64, 48);
+    if (!go || performance.now() < go) {  // a antecipação, enquanto o servidor responde (e no mínimo 0,9 s): a manivela gira, a lamparina acende e o ovo balança no ninho
+      back(q * .9, Math.min(1, q * 1.5));
+      c.drawImage(art[Math.floor(q * 3) % 2], 20, 14);
+      front(0); return;
+    }
+    const u = calm ? 99 : (performance.now() - go) / 1000;
+    if (u < P.burst) {
+      const dome = u < P.lift ? Math.round(u / P.lift * 22) : null, lamp = 1;
+      const beat = P.beats.findIndex((b, i) => u >= b && u < b + .35), stage = P.beats.filter(b => u >= b + .2).length, leak = stage >= 2 ? Math.min(1, (u - P.beats[1] - .2) / .4) : 0;
+      const quiet = P.legend && u > P.burst - .55;  // o lendário para de mexer antes de estourar: o silêncio
+      if (P.legend && u > P.beats[2]) { c.globalAlpha = Math.min(.55, (u - P.beats[2]) * .6); petPx(c, '#05040a', 0, 0, 64, 48); c.globalAlpha = 1; }  // o escuro em volta
+      back(u < P.lift ? u * 1.2 : P.lift * 1.2, lamp);
+      if (P.legend && u > P.beats[3] - .2) {  // o feixe: sobe do alto do ovo até o céu, abre e pulsa
+        const g = Math.min(1, (u - P.beats[3] + .2) / .5), w = 2 + Math.round(g * 3 + Math.sin(u * 9));
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (let y = 0; y < 22; y++) { c.fillStyle = petRgba(K()[2], .55 * g * (.4 + y / 36)); c.fillRect(32 - w, y, w * 2, 1); c.fillStyle = petRgba(K()[3], .6 * g); c.fillRect(31, y, 2, 1); }
+        c.restore();
+        for (let i = 0; i < 4; i++) { const v = (u * .8 + i / 4) % 1; petStar4(c, 32 + Math.round(Math.sin(i * 2.1 + u * 2) * 7), Math.round(20 - v * 20), v < .5 ? 2 : 1, K(), i); }
+      }
+      const sh = beat >= 0 && !quiet ? Math.round(Math.sin(u * 40) * (1 + beat * .7)) : 0, hop = beat >= 0 && !quiet && beat >= P.n - 1 && Math.floor(u * 16) % 4 < 2 ? 1 : 0;
+      if (leak > 0) petHalo(c, 32 + sh, 26, 10 + stage * 3 + (P.legend ? 6 : 0), K()[2], (.18 + stage * .08) * leak, .9);
+      c.drawImage(art[beat >= 0 && !quiet && Math.floor(u * 16) % 2 ? 1 : 0], 20 + sh, 14 - hop);
+      crackAt(stage, 20 + sh, 14 - hop, leak);
+      if ((P.epic || P.legend) && stage >= 3) {  // os raios que saem da rachadura
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (const [dx, dy] of [[-1, -1], [1, -1], [0, -1], [-1, 0], [1, 0]]) for (let d = 3; d < 12; d++) { c.fillStyle = petRgba(K()[2], .5 * (1 - d / 12) * leak); c.fillRect(32 + sh + dx * d, 25 + dy * d, 1, 1); }
+        c.restore();
+      }
+      front(dome);
+      return;
+    }
+    const v = u - P.burst;
+    if (!shards) shards = Array.from({ length: 10 }, (_, i) => ({ a: -Math.PI / 2 + (i / 9 - .5) * 2.6, sp: 26 + petRcHash(i, 7, 3) * 22, col: [T.light, T.mid, T.mid, T.dark][i % 4], w: 2 + (i % 2), h: 2 }));
+    if (P.legend && v < 2) { c.globalAlpha = .55 * Math.max(0, 1 - v / 2); petPx(c, '#05040a', 0, 0, 64, 48); c.globalAlpha = 1; }
+    back(P.lift * 1.2, 1);
+    if (v < 1.8 && (P.epic || P.legend)) petHalo(c, 32, 26, 22, K()[2], .45 * (1 - v / 1.8), .8);
+    const pose = Math.floor(v * 2) % 2 ? 'happy' : 'idle', f = R.sprite.frames[pose] || R.sprite.frames.idle;
+    if (v > .1) petBlitActor(c, R.sprite, pose, v * 1000, f[Math.floor(v * 4) % f.length], 20, 14, false, { native: true, repaint: calm ? () => frame() : undefined });
+    if (v > .1) {  // as duas metades da casca no ninho, uma de cada lado dele: o fundo à esquerda, com a borda em zigue-zague, e a tampa virada à direita
+      for (let x = 5; x < 19; x++) { const top = 16 + (x % 4 < 2 ? 0 : 1); c.drawImage(art[0], x, top, 1, 23 - top, x + 1, 15 + top, 1, 23 - top); }
+      for (let r = 7; r < 13; r++) c.drawImage(art[0], 5, r, 14, 1, 44, 44 - r, 14, 1);
+    }
+    front(null);
+    if (v < .9) for (const s of shards) { const k = v / .9, x = 32 + Math.cos(s.a) * s.sp * k, y = 26 + Math.sin(s.a) * s.sp * k + 40 * k * k; petPx(c, s.col, Math.round(x), Math.round(y), s.w, s.h); petPx(c, T.out, Math.round(x) + s.w - 1, Math.round(y) + 1); }
+    if (v < .35) { c.globalAlpha = 1 - v / .35; petPx(c, v < .1 ? '#ffffff' : K()[2], 0, 0, 64, 48); c.globalAlpha = 1; }  // o clarão: branco, depois na cor da raridade
+    const n = R.stars + (R.shiny ? 3 : 0);
+    if (v > .3) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + v * 1.6; petPx(c, i < R.stars ? K()[2] : '#ffffff', 32 + Math.round(Math.cos(a) * 20), 27 + Math.round(Math.sin(a) * 13)); }
+    if (P.legend && v > .3) for (let i = 0; i < 4; i++) { const ph = (v * .9 + i / 4) % 1; if (ph < .5) petStar4(c, [12, 52, 16, 48][i], [10, 12, 30, 28][i], Math.round(Math.sin(ph * Math.PI * 2) * 3) + 1, K(), i); }
+    if (!done && v > .5) { done = true; finish(); }
+  };
+  const finish = () => {  // o nome, a frase e os botões
+    $('#pet-revtitle').textContent = `${R.name}: ${R.rarity_label} ${PET_STARS(R.stars)}`;
+    $('#pet-revline').textContent = line ? line(R) : `${R.shiny ? 'Brilhante! ' : ''}${R.species_label ? `${R.species_label}. ` : ''}${R.cards?.length ? `Nasceu de ${petAnd(R.cards)}. ` : ''}${R.element_label ? `Elemento ${R.element_label}. ` : ''}${origin || R.origin_label ? `${origin || R.origin_label}. ` : ''}${R.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
+    if (naming) { $('#pet-revname').hidden = false; $('#pet-ename').value = R.name; }
+    $('#pet-revacts').innerHTML = R.reserve ? `<button type="button" class="btn" data-pet-swap="${R.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-rev-close>Deixar na reserva</button>`
+      : `<button type="button" class="btn" data-rev-close>${naming ? 'Pronto' : 'Ver'}</button>`;
+  };
+  const start = r => { R = r; P = plan(); if (r.egg) art = petEggArt(r); T = petEggTones(r.egg || r.sprite); go = calm ? performance.now() - 99e3 : Math.max(performance.now(), t0 + 900); if (calm) frame(); };
+  if (!wait) start(res);
+  frame();
+  if (!calm) timer = setInterval(frame, 1000 / 16);
+  cv.onclick = () => { if (go && !done) go = performance.now() - (P.burst + .45) * 1000; };  // o toque pula para o fim
+  $('#dlgbody').onclick = async ev => {
+    const swap = ev.target.closest('[data-pet-swap]'), close = ev.target.closest('[data-rev-close]');
+    if (!swap && !close) return;
+    if (naming && !await petEggName(R, $('#pet-ename').value)) return;
+    if (swap) { try { S.pet = await api('/api/pet/swap', json({ pet_id: +swap.dataset.petSwap })); PET.actors = new Map(); PET.def = S.def = null; } catch (e) { notice(e.message); } }
+    $('#dlg').close(); renderPet();
+  };
+  return { go: start };
+}
+function petReveal(res) { petHatchShow(res); }  // o monstrinho de uma pipeline: o nome veio antes, a abertura é a mesma da chocadeira
 function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qualquer lugar
   const r = S.ranch, left = p.battles_left;
   const head = `<div class="blockhead"><h3>Outros bichinhos</h3><span class="kindchip">${left === 1 ? 'resta 1 desafio hoje' : `restam ${left} desafios hoje`}</span></div>`;
@@ -14718,8 +14990,10 @@ async function petFuse() {  // a fusão: escolher dois, ver o preço, dar o nome
     if (!ev.target.closest('[data-fuse-go]') || F.busy) return;
     F.busy = true; draw();
     try {
-      const d = await api('/api/pet/fuse', json({ a: F.pick[0], b: F.pick[1], name: F.name.trim() }));
-      S.pet = d; F.res = d.result; F.error = '';
+      const parents = L.pool.filter(x => F.pick.includes(x.id)).map(x => x.name), d = await api('/api/pet/fuse', json({ a: F.pick[0], b: F.pick[1], name: F.name.trim() }));
+      S.pet = d; renderPet();
+      petHatchShow(d.result, { line: r => `Nasceu da fusão de ${petAnd(parents)}, +${nint(r.plus)}.${r.up ? ' A raridade subiu!' : ''}${r.talents?.length ? ` Herdou ${petAnd(r.talents)}.` : ''} ${r.reserve ? 'Foi para a reserva.' : 'Está no rancho.'}` });
+      return;
     } catch (e) { F.error = e.message; }
     F.busy = false; draw(); renderPet();
   };
@@ -14826,47 +15100,6 @@ async function petDerive() {  // o diálogo do gacha: a pipeline (o cardline esc
       try { const r = await api('/api/pet', json({ run_id: G.run, name: G.name })); S.pet = r; petReveal(r.result); renderPet(); }
       catch (e) { G.error = e.message; G.busy = false; draw(); }
     }
-  };
-}
-function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e o clarão mostra a raridade; depois, ele
-  const glow = PET_RARITY_GLOW[res.rarity] || '#fff';
-  $('#dlgbody').innerHTML = `<div class="editcard petgacha petreveal"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2 id="pet-revtitle">Chocando…</h2>
-    <div class="petlcd"><canvas id="pet-reveal" class="petrevealcv" width="64" height="48" role="img" aria-label="O ovo chocando"></canvas></div>
-    <p class="petsay" id="pet-revline" role="status"></p>
-    <div class="actions" id="pet-revacts"></div></div>`;
-  const cv = $('#pet-reveal'), c = cv.getContext('2d'), calm = calmMotion();
-  let k = calm ? 60 : 0, timer = null;
-  const frame = (advance = true) => {
-    c.clearRect(0, 0, 64, 48);
-    if (k < 36) {  // o ovo balança (cada vez mais) e racha
-      const shake = k % 12 < 6 ? Math.round(Math.sin(k / 1.5) * (1 + Math.floor(k / 12))) : 0;
-      petBlit(c, res.egg.frames[0], res.egg.palette, 20 + shake, 16);
-      if (k > 24) for (let i = 0; i < 3; i++) petPx(c, '#1d1f27', 30 + i * 2 - (i % 2), 24 + i * 3, 1, 2);
-    } else if (k < 42) {  // o clarão
-      c.globalAlpha = 1 - (k - 36) / 6; petPx(c, glow, 0, 0, 64, 48); c.globalAlpha = 1;
-    } else {  // ele, com as faíscas da raridade
-      const pose = k % 16 < 8 ? 'idle' : 'happy', f = res.sprite.frames[pose] || res.sprite.frames.idle;
-      c.globalAlpha = .35; petDisc(c, glow, 32, 40, 14, 3); c.globalAlpha = 1;
-      petBlitActor(c, res.sprite, pose, k * 125, f[(k >> 2) % f.length], 20, 14, false,
-        { native: true, repaint: calm ? () => frame(false) : undefined });
-      for (let i = 0; i < res.stars + (res.shiny ? 3 : 0); i++) { const a = i / (res.stars + 3) * Math.PI * 2 + k / 8; petPx(c, i < res.stars ? glow : '#ffffff', 32 + Math.cos(a) * 20, 26 + Math.sin(a) * 14); }
-    }
-    if (k === 42 || (calm && k === 60)) {
-      $('#pet-revtitle').textContent = `${res.name}: ${res.rarity_label} ${PET_STARS(res.stars)}`;
-      $('#pet-revline').textContent = `${res.shiny ? 'Brilhante! ' : ''}${res.species_label ? res.species_label + '. ' : ''}Nasceu de ${petAnd(res.cards)}. Elemento ${res.element_label}. ${res.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
-      $('#pet-revacts').innerHTML = res.reserve ? `<button type="button" class="btn" data-pet-swap="${res.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-close>Deixar na reserva</button>`
-        : '<button type="button" class="btn" data-close>Ver</button>';
-    }
-    if (advance) k++;
-  };
-  frame(!calm);
-  if (!calm) timer = setInterval(() => { if (!cv.isConnected || !$('#dlg').open) { clearInterval(timer); return; } frame(); }, 125);
-  $('#dlgbody').onclick = async ev => {
-    const swap = ev.target.closest('[data-pet-swap]');
-    if (!swap) return;
-    try { S.pet = await api('/api/pet/swap', json({ pet_id: +swap.dataset.petSwap })); PET.actors = new Map(); PET.def = S.def = null; } catch (e) { notice(e.message); }
-    $('#dlg').close(); renderPet();
   };
 }
 async function petSwap(id) {
@@ -18503,6 +18736,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (chestAt) { petChest(chestAt.dataset.petChest || null); return; }
   if (hit('[data-pet-derive]')) { petDerive(); return; }
   if (hit('[data-pet-fuse]')) { petFuse(); return; }
+  if (hit('[data-pet-hatchery]')) { petHatchery(); return; }
   const swap = hit('[data-pet-swap]'), free = hit('[data-pet-release]');
   if (swap) { petSwap(+swap.dataset.petSwap); return; }
   if (free) { petRelease(free); return; }
@@ -18599,9 +18833,10 @@ $('#home-bichinho').addEventListener('click', ev => {
     if (best !== PET.pick) { PET.pick = best; PET.gmenu = false; PET.focusSay = null; renderPet(); petDraw(); if (best) petGlance(best); }
     if (best || !S.pet.mine) return;
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;
-    // o caminho dos monstrinhos e o cristal do Forte, a defesa; o baú do rancho abre o baú
+    // o caminho dos monstrinhos e o cristal do Forte, a defesa; o baú do rancho abre o baú; a chocadeira, os ovos
     const p = S.pet.pet, boss = p.scene.boss && !p.scene.boss.down;
     if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (PET_CHEST_AT[1] - 5)) < 12) { petChest(); return; }
+    if (p.scene.place === 'rancho' && Math.abs(x - W * PET_HATCH_AT[0]) < 12 && y > PET_HATCH_AT[1] - 26 && y < PET_HATCH_AT[1] + 3) { petHatchery(); return; }  // a chocadeira: os ovos
     if (petLootHit(p.scene.place, W, x, y)) { petLootOpen(p.scene.place); return; }  // o caixote ou a pilha: abre os baús daqui
     if (p.scene.place === 'forte' && Math.hypot(x - W * PET_FORT_C[0], y - PET_H * PET_FORT_C[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
     if (!me && boss && y < 62 && Math.abs(x - W / 2) < 40) { petEncounterOpen(p.scene.place); return; }

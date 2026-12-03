@@ -1004,6 +1004,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     dano em barra, o ovo com a chance ("Você estava em 2 das 3 quedas: 67% de chance do ovo") e, quando é da conta, a
     linha do lendário da Reunião; na linha pequena de "De onde veio", "em N das 3 quedas" (a tela pequena cresce para
     cima, `.tall`, para a coroa caber).
+  - **O ovo no baú, sem a raridade** (03/12/2026): o ovo de prêmio vai para a chocadeira (`itens/chocadeira.md` na lore),
+    e o baú diz só "Um ovo para abrir na chocadeira", com o botão principal "Abrir na chocadeira". Na abertura do baú, ele
+    voa como o ovo selvagem (o desenho creme da expedição), sem o feixe: a cor da raridade é da chocadeira.
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
     onde veio", uma linha curta por baú. O equipamento leva uma seta verde (`.petup`, ▲) quando o nível do item passa o
@@ -1012,6 +1015,40 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     chefão, a parte do dano em barra, a posição e os combos. O "Guardar" fecha, e o baú sai do chão.
   - **No mapa:** o pino do lugar leva o baú fechado em 1:1, com o contorno na cor do brilho, e o cartão do lugar, a
     linha com o desenho e o Abrir (sem levar o bichinho até lá).
+- **A chocadeira e a abertura de todo nascimento** (03/12/2026; o dono: "O ovo de recompensa precisa ser um ovo, e ele
+  precisa ser aberto... ter uma chocadeira e usar ela pra abrir, algo parecido mas melhorado do giro de lá, e todos bichos
+  precisam nascer dessa forma... mas também precisa de experiência visual"). A lore está em
+  `docs/bichinho-lore/itens/chocadeira.md`.
+  - **A figura** (`petHatchCv`, 24×30, o pé em 12, 29): a irmã da máquina de cápsulas. O vidro do globo virou a redoma
+    (a borda clara em cima e à esquerda, a escura do outro lado, o reflexo em degraus e o véu morno por dentro quando a
+    lamparina está acesa), sobre o ninho de palha; embaixo, o armário de madeira com as cantoneiras de latão e a
+    janelinha da lamparina (o fogo aceso com ovo, o ferro apagado sem ovo); do lado, a manivela de latão com o pegador de
+    madeira. Os ovos guardados aparecem dentro, até três, pequenos (6×8, `PET_MINI_EGG`: o alto mais estreito que o pé),
+    nas cores da casca de cada um, lidas do próprio desenho do ovo (`petEggTones`: o contorno, o tom abaixo do meio, o
+    meio, o claro e a pinta mais saturada). O do meio vai na frente dos outros.
+  - **Na cena do rancho:** fixa como o baú, entre o feno e o poço (`PET_HATCH_AT`, 0,745 da largura, pé em 52); o enfeite
+    sorteado não nasce no chão dela. Com ovo, a luz da lamparina no chão respira e um dos ovos pende um pixel a cada 5 s
+    (parado com "reduzir movimento"). Tocar nela abre a lista (`petHatchery`).
+  - **No painel Bichinhos do rancho:** o bloco "Chocadeira" (a figura em 2 vezes, quantos ovos e o "Abrir a chocadeira");
+    com ovo esperando, no alto do painel; vazia, junto do "Novo monstrinho", que é onde se nasce.
+  - **A lista:** cada ovo com o desenho dele em 48 px, "Ovo da Reunião dos Filhos" (de onde veio) e quando chegou, e o
+    Chocar (o principal com um ovo só; com vários, todos `ghost`). A raridade não aparece.
+  - **A abertura** (`petHatchShow`, a mesma para o ovo da chocadeira, a pipeline e a fusão; o canvas de 64×48 do visor, a
+    16 quadros por segundo, para o pixel andar inteiro), nos três tempos dos efeitos:
+    - a antecipação: a manivela gira, a lamparina acende e o ovo balança no ninho, enquanto o servidor responde (no mínimo
+      0,9 s); depois a redoma sobe e some;
+    - o suspense, pela raridade (`PET_HATCH_SUS`: comum e incomum, duas sacudidas em 1,5 a 1,7 s; raro, três em 2,3 s;
+      épico, três em 2,9 s; lendário, quatro em 4 s): cada sacudida mais forte, a última com o pulinho; a rachadura cresce
+      em quatro estágios (`PET_HATCH_CRACK`) e, da segunda sacudida em diante, vaza a luz da raridade (`PET_HATCH_RAMP`),
+      com o halo em volta; o épico e o lendário soltam os raios da rachadura; o lendário escurece o visor em volta, sobe o
+      feixe de ouro com as estrelinhas e para de mexer por meio segundo antes de estourar (o silêncio);
+    - o impacto e a dissipação: o clarão branco, depois na cor da raridade, os cacos voando nas cores da casca, ele no
+      ninho entre as duas metades da casca (o fundo em zigue-zague à esquerda e a tampa virada à direita), as estrelinhas
+      em volta (uma por estrela, mais três brancas no brilhante) e, no lendário, as quatro estrelas de quatro pontas.
+    - O nome vem no fim, embaixo dele ("Dê um nome", com o nome sugerido), no ovo da chocadeira; na pipeline e na fusão, o
+      nome vem antes, como já era. Um toque no visor pula para o fim; com "reduzir movimento", vai direto ao fim.
+  - **A fusão** ganhou a mesma abertura (antes era só uma frase). Ela não traz o desenho do ovo: a casca sai pintada nas
+    cores dele (`petEggArt`, a elipse do ovo de `petart.egg` com as pintas).
 - **O troféu da Arena: onde está e com quem** (25/11/2026; o dono: "tem algum identificador visual do local que o campeão
   da arena está atualmente? ... no mapa saber que o campeão está no vulcão e ao ir pro vulcão seria legal saber com quem tá
   o troféu (uma aura ao redor do bichinho talvez?)"). A conta campeã de ontem tem o troféu o dia inteiro, e a defesa do
@@ -1616,6 +1653,16 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   espécies; o resto sai junto com quem mexer no `petart.py`.
 - **A fagulha no fundo claro.** A brasa branca do começo some no verde claro do visor (o ícone da loja); na cena, sobre a
   grama e as pedras, lê bem. Correção barata, se incomodar: o contorno de um pixel mais escuro só no ícone.
+
+### Pendências da chocadeira e do cristal (03/12/2026)
+
+- **O nome depois de ver:** a página manda o nome novo em `POST /api/pet/eggs/name` (`{pet_id, name}`, devolve o `view`),
+  que o servidor ainda precisa ter; sem ela, o nome sugerido fica.
+- **Os textos do servidor** que ainda dizem a raridade do ovo (o aviso do sino, a linha do diário e o "ovo lendário" do
+  chamado da Rainha no covil) são do backend.
+- **A fusão sem o desenho do ovo:** se o servidor passar a mandar o `egg` no resultado da fusão, a casca sai a dele.
+- A chocadeira foi conferida na cena do rancho a 390 e 1200 px com ovos simulados; com o servidor no ar, falta olhar a
+  primeira abertura de verdade.
 
 ### Pendências de arte da Reunião dos Filhos (02/12/2026)
 

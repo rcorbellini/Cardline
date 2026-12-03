@@ -2335,6 +2335,19 @@ details.petresourcefold > summary { width: 100%; margin: 0; padding: 7px 8px; bo
 .petbichos details .slist + .kvnote { margin-top: 10px; }
 .petfuselist { list-style: none; margin: 8px -16px 0; padding: 0; }  /* a lista da fusão, dentro do diálogo: sem o recuo do ul, de borda a borda */
 .petreveal .actions { flex-wrap: wrap; justify-content: center; }
+/* a chocadeira (03/12/2026): a figura parada no painel e no diálogo, a lista dos ovos e o nome depois da abertura */
+.pethatchimg { flex: none; width: 48px; height: 60px; image-rendering: pixelated; }
+.pethatchpanel, .pethatchhead { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.pethatchpanel > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.pethatchpanel .kvnote, .pethatchhead .kvnote { margin: 0; }
+.pethatchlist { margin: 4px 0 0; }
+.pethatchlist li { align-items: center; }
+.pethatchlist .petoptname { flex: 1; min-width: 0; }
+.pethatchegg { flex: none; width: 48px; height: 48px; image-rendering: pixelated; }
+.pethatchname { display: grid; gap: 6px; margin: 4px 0 0; }
+.pethatchname label { font-size: 13px; color: var(--muted); text-align: center; }
+.pethatchshow .pethatchrow { margin: 0; }
+.pethatchshow .pethatchrow input { flex: 1; width: 0; min-width: 0; text-align: center; }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
 button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
 .petico { display: block; width: 12px; height: auto; flex: none; }
