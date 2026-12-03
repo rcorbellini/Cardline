@@ -64,9 +64,10 @@ console.log(JSON.stringify([places(false), places(true), petSquare.bossFoot]));
         assert compass["y"] < foot * 1536 / 300 < compass["y"] + compass["rect"][3]
         for x, y, aim in waves + event:
             assert 0 <= x <= width - 24 and 0 < y <= 254 and aim == width / 2
-        # nas levas, o pé fica fora do caminho na altura dele (lá em cima o caminho faz a curva pela direita do chafariz);
-        # no chefão de evento, fora do meio, onde ele fica
-        assert all(abs(x + 12 - road_x(y + 24) * width) > 24 for x, y, _ in waves)
+        # nas levas, o pé fica fora do caminho na altura dele (lá em cima o caminho faz a curva pela direita do chafariz):
+        # meio bichinho e meio monstrinho, com folga (na boca do portão o caminho é estreito); no chefão de evento, fora
+        # do meio, onde ele fica
+        assert all(abs(x + 12 - road_x(y + 24) * width) > 18 for x, y, _ in waves)
         assert all(abs(x + 12 - width / 2) > 24 for x, _, _ in event)
         assert all(y >= foot - 5 for _, y, _ in event)
         assert len({tuple(pt[:2]) for pt in event}) == len(event)
