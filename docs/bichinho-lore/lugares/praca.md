@@ -30,10 +30,14 @@ meio marca o ponto de onde se vê os dois portões: é ali que quem defende a pr
 nos cantos para a festa da primavera, e nunca mais pararam de florir. Os estandartes roxos levam a carta, o sinal de quem
 cuida dos bichinhos.
 
+O primeiro ovo que o herói trouxe era da Rainha das Doze. A casca dele está no relicário do portão de baixo, e é ela que
+os monstrinhos vêm buscar (`itens/primeiro-ovo.md`).
+
 ## A regra contada pela lore
 
 - **O caminho da defesa entra pelo portão de cima e sai pelo de baixo**, serpenteando entre os canteiros: os monstrinhos
-  vêm de fora da cidade e tentam atravessar a praça até a rua de baixo. Quem passa tira vidas.
+  vêm de fora da cidade e tentam atravessar a praça até o relicário do Primeiro Ovo, no portão de baixo. Quem chega
+  lasca a casca e tira vidas.
 - **A rosa dos ventos é a plataforma**: o lugar de onde se vê os dois portões.
 - **A alegria cai mais devagar** porque ali há sempre outro bichinho por perto.
 

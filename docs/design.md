@@ -2066,7 +2066,7 @@ aqui fica a história de cada tela.
   e acompanha o nome no seletor e na lista. O bloco também informa quem veste no `title` e no `aria-label`.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
-  casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time
+  casa do outro lado (o relicário do Primeiro Ovo, que pisca quando um chega; a placa enche e a casca racha com as vidas), e os bichinhos do time
   parados nos postos, batendo (a pose de ataque e o golpe voando até o alvo, na cor do elemento). Cada monstrinho tem a
   barrinha fina de vida em cima só depois de apanhar. A linha de baixo da cena (`.pethudlow`, a mesma pílula escura do
   topo) diz o nível e as vidas e, no fim da rodada, se passou. A página só reprisa o que o servidor simulou, no tempo

@@ -33,6 +33,10 @@ Na luta, uma cabeça de cada vez toma a frente. Enquanto a cabeça é nova, o el
 cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não se cansa de atacar: a cabeça
 da frente sopra o poder do elemento dela sem parar, e quem se põe na frente (o que provoca) segura o pior.
 
+Antes dos doze, ela pôs um ovo que não virou chefão: o Primeiro Ovo, que o herói de bronze trouxe para o vale e de onde
+nasceram os bichinhos. A casca dele está guardada em cada lugar com defesa, e é ela que os filhos vêm buscar em levas
+enquanto a mãe sonha (`itens/primeiro-ovo.md`, 03/12/2026).
+
 Quando cai, às vezes ela deixa uma parte de si: a escama, a garra ou o olho. E sempre deixa um ovo, um filho novo, ainda
 sem lugar no vale, que nasce lendário.
 

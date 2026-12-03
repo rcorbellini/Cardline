@@ -10642,6 +10642,86 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   if (!PET.defAt) return loadDefense();
   if (petTab === 'lugares') renderPet();
 }
+// O relicário do Primeiro Ovo (03/12/2026; o dono: "colocar ele no contexto... algo que a rainha das doze está tentando
+// obter enviando leva de monstros e chefe"): a casca do ovo dela, guardada em cada lugar com defesa
+// (docs/bichinho-lore/itens/primeiro-ovo.md). O pilar é da pedra dos pilares do portão da Praça, o berço é de ouro, e o Ovo,
+// de nácar com a luz coral da Rainha. A vida está na placa (a luz coral enche da esquerda) e no Ovo (racha em 2/3 e em
+// 1/3, e a luz vaza pela rachadura). Na Praça pintada, em meia unidade (`fine`); nas cenas de pixel, em unidade inteira.
+const PET_RELIC = {
+  out: '#3a2a22', stone: ['#6a5444', '#8f7660', '#b09478', '#c8ad8c', '#ddc6a2'], gold: ['#5a3a10', '#a8701c', '#e0a830', '#ffd86a', '#fff4c0'],
+  nacar: ['#2a0f1c', '#a86a78', '#e8b0b0', '#fbe2dc', '#ffffff'], vinho: ['#2a0f1c', '#5a1a34'], coral: ['#ff8a78', '#ffd0c4'],
+  fine: { w: 26, h: 46, ox: 7, oy: 4, cell: .5, bar: 8, mid: 13, egg: [13.5, 9.5] }, coarse: { w: 15, h: 28, ox: 4, oy: 5, cell: 1, bar: 5, mid: 7, egg: [7.5, 6.5] },  // `mid`: a coluna do meio do fuste; `egg`: o meio do Ovo (em células)
+};
+const PET_RELIC_CV = new Map();
+function petRelicCv(fine, n, crack, hit) {  // o relicário parado, pintado uma vez por estado (a placa, a rachadura, a mordida)
+  const key = `${fine}|${n}|${crack}|${hit}`;
+  if (PET_RELIC_CV.has(key)) return PET_RELIC_CV.get(key);
+  const R = PET_RELIC, G = fine ? R.fine : R.coarse, cv = document.createElement('canvas');
+  cv.width = G.w; cv.height = G.h;
+  const k = cv.getContext('2d'), px = (col, x, y, w = 1, h = 1) => { k.fillStyle = col; k.fillRect(x + G.ox, y + G.oy, w, h); };
+  const ell = (col, cx, cy, rx, ry) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / (rx + .5)) ** 2 + (y / (ry + .5)) ** 2 <= 1) px(col, cx + x, cy + y); };
+  const S = R.stone, Au = R.gold, N = R.nacar;
+  const block = (x, y, w, h) => {  // um bloco de pedra: o contorno, o mosqueado em cachos de dois e a luz de cima e da esquerda
+    px(R.out, x - 1, y - 1, w + 2, h + 2); px(S[2], x, y, w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w - 1; i++) {
+      const v = (i * 7 + j * 13 + (i * j) % 5 + x * 3 + y) % 11;
+      if (v === 0) px(S[1], x + i, y + j, 2, 1); else if (v === 5) px(S[3], x + i, y + j, 2, 1);
+    }
+    px(S[4], x, y, w, 1); px(S[3], x, y, 1, h); px(S[1], x, y + h - 1, w, 1); px(S[1], x + w - 1, y, 1, h); px(S[0], x + w - 1, y + h - 1);
+  };
+  const egg = (cx, top, rx, ry, cracks) => {  // o Ovo: o nácar com a luz de cima e da esquerda e as manchas de madrepérola
+    const cy = top + ry;
+    ell(N[0], cx, cy, rx + 1, ry + 1); ell(N[1], cx, cy, rx, ry); ell(N[2], cx - 1, cy - 1, rx - 1, ry - 1);
+    if (rx > 3) { ell(N[3], cx - 2, cy - 3, rx - 3, ry - 3); px(N[4], cx - 3, cy - 4, 1, 2); px(N[4], cx - 2, cy - 5); for (const [x, y] of [[1, -2], [2, 1], [-1, 3]]) px('#c8d8f0', cx + x, cy + y); px('#f0d8a8', cx + 2, cy - 4); }
+    else { px(N[3], cx - 1, cy - 2, 2, 2); px(N[4], cx - 1, cy - 2); px('#c8d8f0', cx + 1, cy + 1); }
+    cracks[0].forEach(([x, y]) => crack >= 1 && px(R.vinho[1], cx + x, cy + y));  // a primeira rachadura, em degraus
+    cracks[1].forEach(([x, y]) => crack >= 2 && px(R.vinho[1], cx + x, cy + y));
+    if (crack >= 2) px('#ffb0a0', cx + cracks[0][1][0] + 1, cy + cracks[0][1][1]);  // a luz de dentro vazando
+    if (hit) ell('#ffd0c8', cx, cy, rx, ry);
+  };
+  const bar = (x, y, h) => {  // a luz coral da placa: as vidas que restam, da esquerda para a direita
+    px(R.vinho[0], x, y, G.bar, h);
+    if (n) { px(hit ? '#ffffff' : R.coral[0], x, y, n, h); px(R.coral[1], x, y, n, 1); }
+  };
+  if (fine) {
+    block(-6, 37, 24, 4); block(-4, 34, 20, 3); block(-2, 18, 16, 16);  // os dois degraus e o fuste
+    px(S[1], -2, 23, 16, 1); px(S[1], -2, 29, 16, 1); px(S[1], 6, 18, 1, 5); px(S[1], 3, 24, 1, 5); px(S[1], 9, 30, 1, 4); px(S[0], 13, 18, 1, 16);
+    px(R.out, 0, 25, 12, 6); px(Au[2], 1, 26, 10, 4); px(Au[3], 1, 26, 10, 1); px(Au[1], 1, 29, 10, 1); bar(2, 27, 2);  // a placa de ouro
+    block(-4, 15, 20, 3);  // o capitel
+    px(R.out, -1, 10, 14, 5); px(Au[2], 0, 11, 12, 3); px(Au[3], 0, 11, 12, 1); px(Au[1], 0, 13, 12, 1); px(Au[4], 1, 11, 2, 1);  // o berço
+    egg(6, -2, 5, 7, [[[2, -3], [1, -2], [2, -1], [1, 0]], [[-2, 1], [-1, 2], [-2, 3], [-1, 4], [0, 4]]]);
+    for (const [x, h] of [[0, 6], [11, 6], [3, 4], [8, 4]]) { px(R.out, x - 1, 11 - h, 3, h + 1); px(Au[2], x, 12 - h, 1, h); px(Au[3], x, 12 - h, 1, 1); }  // as garras na frente do Ovo
+  } else {
+    block(-3, 20, 13, 2); block(-2, 18, 11, 2); block(-1, 10, 9, 8);
+    px(S[1], -1, 14, 9, 1); px(S[1], 3, 10, 1, 4); px(S[0], 7, 10, 1, 8);
+    px(R.out, 0, 15, 7, 3); px(Au[3], 1, 15, 5, 1); bar(1, 16, 1);  // a placa de ouro
+    block(-2, 8, 11, 2);
+    px(R.out, 0, 5, 7, 3); px(Au[2], 1, 6, 5, 1); px(Au[3], 1, 6, 2, 1);
+    egg(3, -3, 3, 4, [[[1, -1], [0, 0], [1, 1]], [[-1, 2], [0, 3], [-1, 3]]]);
+    for (const x of [0, 6]) { px(R.out, x - 1, 3, 3, 3); px(Au[2], x, 4, 1, 2); px(Au[3], x, 4); }
+  }
+  PET_RELIC_CV.set(key, cv);
+  return cv;
+}
+function petRelic(c, x, y, lives, max, hit, t, tick) {  // o relicário com o pé no ponto (x, y): a sombra, o halo coral que respira, o desenho e as faíscas
+  const fine = !!PET.layout?.square, G = fine ? PET_RELIC.fine : PET_RELIC.coarse, f = max ? Math.max(0, lives) / max : 0;
+  const n = lives > 0 ? Math.max(1, Math.round(f * G.bar)) : 0, crack = lives <= 0 ? 2 : f < .34 ? 2 : f < .67 ? 1 : 0;
+  const cv = petRelicCv(fine, n, crack, !!hit), u = G.cell, left = x - G.mid * u, top = y - G.h * u;
+  const ecx = left + G.egg[0] * u, ecy = top + G.egg[1] * u;
+  c.save();
+  c.globalAlpha = .28; c.fillStyle = '#281e14'; c.beginPath(); c.ellipse(x + 2, y - .5, G.w * u * .48, 2.5, 0, 0, Math.PI * 2); c.fill();  // a sombra no chão
+  const calm = calmMotion(), breath = calm ? 1 : 1 + .07 * Math.sin(t * 2.2), r = (fine ? 10 : 8) * (.45 + .55 * f) * breath;
+  c.fillStyle = '#ff8c78';
+  for (const [k, a] of [[1, .1], [.72, .14], [.48, .2]]) { c.globalAlpha = (hit ? 2 : 1) * a * (lives > 0 ? .5 + .5 * f : .3); c.beginPath(); c.ellipse(ecx, ecy, r * k, r * k * .9, 0, 0, Math.PI * 2); c.fill(); }  // o halo coral, menor com a vida
+  c.restore();
+  c.drawImage(cv, left, top, G.w * u, G.h * u);
+  if (f > .2) for (const [i, [sx, sy]] of [[-4, -2], [4, 0], [3, -4.5]].entries()) {  // as faíscas em volta: o que brilha é valioso
+    if (!calm && (tick + i * 5) % 15 >= 6) continue;
+    const s = fine ? .5 : 1, X = ecx + sx * (fine ? 1 : .8), Y = ecy + sy * (fine ? 1 : .8);
+    c.fillStyle = '#ffc8b8'; c.fillRect(X - s, Y, s * 3, s); c.fillRect(X, Y - s, s, s * 3); c.fillStyle = '#fff4e0'; c.fillRect(X, Y, s, s);
+  }
+}
+
 function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a casa, os monstrinhos, os golpes e as vidas
   const D = PET.def, d = D.data, rp = d.replay, road = petRoad(W, d.place), time = petDefTime(), tick = PET.tick;
   if (d.boss_meter) patch($('#pet-bossbar'), petBossBarHtml(S.pet?.pet));
@@ -10931,11 +11011,9 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   if (road.survival) lives = rp.lives_max - (rp.post_out ? rp.post_out.filter(([t0, , t1]) => t0 <= time && (t1 == null || time < t1)) : (rp.post_downs || []).filter(x => x != null && x <= time)).length;  // (no chefão que derruba, quem cai volta)
   const bitten = (rp.core_log || []).some(([bt]) => time >= bt && time < bt + .4);
   if (road.lanes && !road.survival) things.push({ y: hy - 2, draw: () => { for (const { pts } of road.lanes) { const [x0, y0] = pts[0]; petDisc(c, '#0a0a10', Math.max(4, Math.min(W - 4, x0)), Math.max(3, Math.min(PET_H - 3, y0)), 6, 4); } } });  // as quatro tocas, nas beiradas
-  if (!road.survival) things.push({ y: hy, draw: () => {  // a casa que eles defendem: o cristal do lugar, que pisca quando um monstrinho chega (no Forte, quando morde)
-    const hit = bitten || rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4), k = PET_EL[petPlaceEl(d.place)] || ['#1d1f27', '#5a6670', '#8a98a4', '#e0e8f0'];
-    petBlob(c, hx + 8, hy - 2, 7, 3, ['#1d1f27', '#4a4e5a', '#6a6e7a', '#8a8e9a']);
-    petPx(c, '#1d1f27', hx + 5, hy - 17, 7, 14); petPx(c, hit ? '#ff6a5a' : k[2], hx + 6, hy - 16, 5, 12); petPx(c, hit ? '#ffd0c8' : k[3], hx + 6, hy - 16, 2, 11); petPx(c, '#ffffff', hx + 7, hy - 15);
-    for (let i = 0; i < rp.lives_max; i++) petPx(c, i < lives ? '#e0344d' : '#3a3e48', hx + 8 - Math.min(rp.lives_max, 10) + (i % 10) * 2, hy - 21 - 3 * Math.floor(i / 10), 1, 2);
+  if (!road.survival) things.push({ y: hy, draw: () => {  // a casa que eles defendem: o relicário do Primeiro Ovo, que pisca quando um monstrinho chega (no Forte, quando morde)
+    const hit = bitten || rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4);
+    petRelic(c, Math.max(8, Math.min(W - 8, hx + 8)), hy + 1, lives, rp.lives_max, hit, time, tick);  // na beira da cena, o pilar inteiro para dentro
   } });
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou

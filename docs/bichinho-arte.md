@@ -788,6 +788,24 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **A conferência:** a cena parada e em três quadros, de dia e de noite (os lampiões acendem e jogam luz no chão), e a
     aba no celular (390 e 320) e no computador (1200), nos dois temas.
 
+- **O relicário do Primeiro Ovo (03/12/2026)**, no fim do caminho de toda defesa, no lugar do pilar cinza de cristal com
+  os tracinhos vermelhos. O dono: "O totem com a vida restante da defesa tá feio, vamos colocar ele no contexto, pensei em
+  algo que a rainha das doze está tentando obter enviando leva de monstros e chefe... algo valioso e a identidade visual
+  mais próximo das novas cenas (praça)". Entre três rascunhos (o pilar, o cálice e o nicho de pedra), ele escolheu o pilar:
+  "o pilar de pedra ficou melhor, gostei das opções de ir rachando... pode usar ele em tudo, aos poucos vamos fazer
+  redesign nas outras cenas". A lore está em `docs/bichinho-lore/itens/primeiro-ovo.md`.
+  - **O desenho** (`petRelic`, `petRelicCv`, `PET_RELIC`): o pilar da pedra dos pilares do portão da Praça (a rampa tirada
+    da pintura, com o mosqueado em cachos de dois), dois degraus, o capitel, o berço de ouro com quatro garras e o Ovo de
+    nácar com a luz coral da Rainha (as cores do peito dela). Na Praça pintada, em meia unidade, para acompanhar o detalhe
+    da pintura; nas cenas de pixel, uma versão menor em unidade inteira (o mesmo desenho, simplificado).
+  - **A vida:** a placa de ouro do fuste enche de luz coral da esquerda (8 gomos na Praça, 5 nas outras; uma vida que
+    resta sempre acende um); a casca racha em 2/3 e em 1/3, e na segunda a luz vaza pela rachadura; o halo encolhe e
+    esmaece com a vida. A mordida (o monstrinho que chega, a do Forte) pisca o Ovo e a placa claros e dobra o halo.
+  - **O desempenho:** o desenho parado sai de uma tela pequena por estado (a placa, a rachadura, a mordida) e é copiado;
+    só o halo (que respira) e as três faíscas (que piscam uma de cada vez) andam. Com "reduzir movimento", o halo fica parado e as
+    faíscas, acesas.
+  - Na beira da cena (o Vulcão), o pilar entra inteiro: o meio fica a 8 da borda.
+
 ## 5. Pixel art (a técnica)
 
 - **Grupos, não pixels soltos:** cor em cachos (*clusters*). Pixel sozinho só onde é de propósito (o brilho do olho,
@@ -1441,8 +1459,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
      painel da defesa; o caixote no chão é tocado e abre a ficha, que é texto (o leitor de tela lê).
    - **O talento novo e a escolha única:** um "!" no balão em cima dele, que abre a Ficha. Hoje é um link embaixo das
      barras.
-   - **As vidas da defesa:** já estão em pixel em cima da casa (`app.js:4269`). Quando a casa mostrar o dano
-     (rachaduras, a porta torta), a pílula "14 vidas" fica só com o nível.
+   - **As vidas da defesa:** desde 03/12/2026, no relicário do Primeiro Ovo (seção 4, "O relicário do Primeiro Ovo"): a
+     placa enche e a casca racha. A pílula "14 vidas" continua, porque o número exato não se lê no desenho.
    - **Fica como está:** o relógio, o nome do lugar e os números das forças e da experiência. São leitura rápida, e a
      cena de 108 px de altura não comporta mais nada.
 
