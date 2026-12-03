@@ -3691,13 +3691,14 @@ function petLootFly(got) {  // o que voa de cada baú na abertura: as comidas e 
       out.push({ from, cv, rank: rank(g), tier: g.kind === 'reliquia' ? 'lendario' : g.rarity });
     }
     if (ch.egg) out.push({ from, cv: petTripFindCv({ kind: 'ovo' }), rank: 50 });  // o ovo, sem a cor da raridade (ela só aparece na chocadeira)
+    if (ch.row.some(r => r.icon === 'cristal')) out.push({ from, cv: petTripFindCv({ kind: 'cristal' }), rank: 99, tier: 'lendario', crystal: true });  // o cristal de memória: por último, como o lendário
   }
   out.sort((a, b) => a.rank - b.rank);
   const fly = out.slice(-7);
   if (fly.length && PET_LOOT_TIER[fly.at(-1).tier] >= 2) fly.at(-1).best = true;
   return fly;
 }
-const petLootLen = open => PET_LOOT_T0 + .35 + open.fly.length * .22 + (open.fly.some(f => f.best) ? .35 : 0) + .9;  // quanto a abertura dura (s)
+const petLootLen = open => PET_LOOT_T0 + .35 + open.fly.length * .22 + (open.fly.some(f => f.best) ? open.fly.some(f => f.best && f.crystal) ? .8 : .35 : 0) + .9;  // quanto a abertura dura (s)
 function petLootOpening(c, L, open, u) {  // a abertura: treme e a fresta acende, o clarão, a tampa voa, as moedas num leque e as coisas uma a uma
   const here = open.was, spots = [];
   if (here.defense) spots.push(['crate', L.crate]);
@@ -3727,7 +3728,7 @@ function petLootOpening(c, L, open, u) {  // a abertura: treme e a fresta acende
   let at = .35;
   const n = open.fly.length;
   open.fly.forEach((it, i) => {  // as coisas, uma de cada vez, em leque em volta do baú de onde saíram
-    if (it.best) at += .35;
+    if (it.best) at += it.crystal ? .8 : .35;  // o suspense antes do melhor; o cristal espera mais
     const a = v - at; at += .22;
     if (a < 0) return;
     const q = it.from === 'crate' ? L.crate : L.pile, side = i - (n - 1) / 2, tx = Math.max(6, Math.min(L.W - 6, q.x + side * 12)), ty = Math.min(PET_H - 10, q.y + 6 - (Math.abs(side) < 1 ? 0 : 2));
@@ -3735,14 +3736,14 @@ function petLootOpening(c, L, open, u) {  // a abertura: treme e a fresta acende
     const K = PET_LOOT_GLOW[it.tier];
     if (it.best && a > fl && K) {
       const g = Math.min(1, (a - fl) / .2);
-      petHalo(c, tx, ty - 5, 18, K[2], .55 * g, .9);
+      petHalo(c, tx, ty - 5, it.crystal ? 26 : 18, K[2], (it.crystal ? .7 : .55) * g, .9);
       c.save(); c.globalCompositeOperation = 'lighter';
       for (let dd = 1; dd < 34 * g; dd++) { c.fillStyle = petRgba(K[2], .55 * (1 - dd / 34)); c.fillRect(tx - 2, ty - 6 - dd, 4, 1); c.fillStyle = petRgba(K[3], .5 * (1 - dd / 34)); c.fillRect(tx - 1, ty - 6 - dd, 2, 1); }
       c.restore();
     }
     petShade(c, Math.round(px), Math.round(ty + 1), 4, 1, .35);
     c.drawImage(it.cv, Math.round(px - 6), Math.round(py - 11 + (a > fl && a < fl + .15 ? -2 : 0)));
-    if (it.best && a > fl && K) { const tw = Math.floor(a * 6) % 3; petStar4(c, tx + 7, ty - 13 - tw, 2 + (tw === 1 ? 1 : 0), K, tw); }
+    if (it.best && a > fl && K) { const tw = Math.floor(a * 6) % 3; petStar4(c, tx + 7, ty - 13 - tw, 2 + (tw === 1 ? 1 : 0), K, tw); if (it.crystal) petStar4(c, tx - 7, ty - 9 + tw, 2 + (tw === 2 ? 1 : 0), PET_LOOT_GLOW.epico, tw + 1); }  // o cristal: a segunda estrela, na cor dele
   });
 }
 const petLootTop = sum => [sum.defense?.tier, ...sum.bosses.map(b => b.tier), ...(sum.bags || []).map(b => b.tier), ...(sum.prizes || []).map(b => b.tier)].sort((a, b) => (PET_LOOT_TIER[b] || 0) - (PET_LOOT_TIER[a] || 0))[0];  // o melhor brilho que tem no lugar
@@ -3831,7 +3832,12 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
   selected ??= new Set(loose.map(g => g.id));
   const where = (S.pet?.pet?.places || []).find(x => x.key === place)?.label || place, bags = got.length > 0 && got.every(c0 => c0.kind === 'trouxa');
   const league = got.length > 0 && got.every(c0 => c0.kind === 'liga'), cup = got.some(c0 => c0.trophies?.length);
-  const row = ch => ch.row.length ? `<div class="petlairloot petlootrowicons">${ch.row.map(r => `<span>${r.food ? `<img class="petico petlootfood" src="${petFoodCanvas(r.food).toDataURL()}" alt="" width="18" height="18">` : petIcon(r.icon)}<b class="num">${r.plus ? '+' : ''}${nint(r.n)}</b><small>${esc(r.label.toLowerCase())}</small></span>`).join('')}</div>` : '';
+  // o cristal de memória (03/12/2026, o dono: "um dos itens mega importante... mais próxima de um item lendário"): sai da
+  // fileira e vem por último, no bloco aceso do lendário, com o desenho grande e o que ele faz
+  const crystalsOf = ch => ch.row.filter(r => r.icon === 'cristal').reduce((a0, r) => a0 + r.n, 0);
+  const crystal = ch => { const n = crystalsOf(ch); return !n ? '' : `<div class="petlootcrystal prar prar-lendario"><img class="petlootcrystalimg" src="${petTripFindCv({ kind: 'cristal' }).toDataURL()}" alt="" width="48" height="48">
+    <span class="petoptname"><b>${n > 1 ? `${nint(n)} cristais de memória` : 'Um cristal de memória'}</b><small>Troca o efeito único de um item épico ou lendário e vai de presente para um amigo.</small></span></div>`; };
+  const row = ch => ch.row.some(r => r.icon !== 'cristal') ? `<div class="petlairloot petlootrowicons">${ch.row.filter(r => r.icon !== 'cristal').map(r => `<span>${r.food ? `<img class="petico petlootfood" src="${petFoodCanvas(r.food).toDataURL()}" alt="" width="18" height="18">` : petIcon(r.icon)}<b class="num">${r.plus ? '+' : ''}${nint(r.n)}</b><small>${esc(r.label.toLowerCase())}</small></span>`).join('')}</div>` : '';
   const upMark = g => !g.upgrade ? '' : petUpMark(g.part, g.worn_level);  // a seta: o nível passa o do item vestido no mesmo lugar
   const gear = ch => ch.gear.length ? `<ul class="petshoplist petchestlist">${ch.gear.map(g => {
     const item = `${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}${upMark(g)}</b><small>${petRarChip(g.rarity, g.rarity_label)} ${petSpans([g.kind_label.toLowerCase(), ...(g.level ? [`nível ${nint(g.level)}`] : [])])}</small></span>`;
@@ -3869,7 +3875,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
         <span class="petstatbar" role="meter" aria-label="Sua parte do dano" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
     }
     return `<section class="petloot${petRar(ch.tier || 'comum')}"><div class="petloothead">${petLootImg(ch)}<span class="petoptname"><b>${esc(head[0])}</b><small>${esc(head[1])}</small></span></div>
-      ${story}${row(ch)}${gear(ch)}${notes(ch)}</section>`;
+      ${story}${row(ch)}${gear(ch)}${notes(ch)}${crystal(ch)}</section>`;
   };
   const total = () => {  // o que entrou nos baús todos, somado: a fileira, o equipamento (o melhor por último) e o resto
     const sum = new Map();
@@ -3885,7 +3891,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       return `<li>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
         <small>${esc(say.join(' · '))}${top ? ` ${petRarChip(top.rarity, top.rarity_label)}` : ''}</small></span></li>`;
     }).join('');
-    return `${row(all)}${gear(all)}${notes(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
+    return `${row(all)}${gear(all)}${notes(all)}${crystal(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
   };
   const dlg = $('#dlg'), body = $('#dlgbody');
   body.innerHTML = `<div class="editcard petlootcard">

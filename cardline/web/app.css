@@ -2348,6 +2348,11 @@ details.petresourcefold > summary { width: 100%; margin: 0; padding: 7px 8px; bo
 .pethatchname label { font-size: 13px; color: var(--muted); text-align: center; }
 .pethatchshow .pethatchrow { margin: 0; }
 .pethatchshow .pethatchrow input { flex: 1; width: 0; min-width: 0; text-align: center; }
+/* o cristal de memória no baú (03/12/2026): o bloco aceso do lendário, por último, com o desenho grande */
+.petlootcrystal { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; }
+.petlootcrystal .petoptname { min-width: 0; }
+.petlootcrystal b { color: color-mix(in srgb, var(--rar) 50%, var(--text)); }  /* mais escuro que o nome do item: no tema claro, o ouro some no fundo dourado */
+.petlootcrystalimg { flex: none; width: 48px; height: 48px; image-rendering: pixelated; filter: drop-shadow(0 0 6px color-mix(in srgb, #b48cff 70%, transparent)); }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
 button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
 .petico { display: block; width: 12px; height: auto; flex: none; }

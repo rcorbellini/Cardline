@@ -1004,6 +1004,13 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     dano em barra, o ovo com a chance ("Você estava em 2 das 3 quedas: 67% de chance do ovo") e, quando é da conta, a
     linha do lendário da Reunião; na linha pequena de "De onde veio", "em N das 3 quedas" (a tela pequena cresce para
     cima, `.tall`, para a coroa caber).
+  - **O cristal de memória no baú** (03/12/2026; o dono: "O cristal que vem é um dos itens mega importante, a experiência
+    visual de obter ele deve ser mais próxima de um item lendário do que a que tá hoje"). Ele saiu da fileira de números:
+    na abertura (`petLootFly`), voa por último, depois de todo o equipamento, como o lendário (o feixe de ouro, o halo
+    maior, a estrela dourada e uma segunda na cor roxa dele), com 0,8 s de suspense antes (o melhor item comum espera
+    0,35 s). Na ficha, fecha o bloco do baú no cartão aceso do lendário (`.petlootcrystal`, `prar-lendario`), com o
+    desenho em 48 px e o que ele faz ("Troca o efeito único de um item épico ou lendário e vai de presente para um
+    amigo"). O brilho do baú que traz cristal sobe para o lendário no servidor (`petchest._tier`).
   - **O ovo no baú, sem a raridade** (03/12/2026): o ovo de prêmio vai para a chocadeira (`itens/chocadeira.md` na lore),
     e o baú diz só "Um ovo para abrir na chocadeira", com o botão principal "Abrir na chocadeira". Na abertura do baú, ele
     voa como o ovo selvagem (o desenho creme da expedição), sem o feixe: a cor da raridade é da chocadeira.
