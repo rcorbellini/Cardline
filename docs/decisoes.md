@@ -3188,6 +3188,11 @@ time, cinco pares tinham o mesmo ataque, e o Ent e a Gosmatriz não faziam nada 
   nada. A medida: a economia toda ganha uns 3,5 milhões de moedas por semana, e as contas mais ricas guardam perto de 900
   mil; o de 140 é a meta de várias semanas de quem joga muito. Os números podem ir ao `bichinho-design` se o dono quiser
   medir com as contas sintéticas.
+- **O que fica em volta** (o mesmo dia; o dono: "coisas que não modifica no personagem diretamente, exemplo auras em volta
+  dele, ou asas espectrais [...] traga proposta"; a proposta de três auras e duas asas aprovada com "Aprovado, toca aí"): o
+  tipo `aura` do `petlook`, um lugar só e junto com o rastro. A Brasa mansa e o Anel de bolhas por 25 mil, o Pó de estrela
+  por 40 mil, as Asas de fumaça por 60 mil e as de luz por 80 mil. Os tentáculos espectrais, o companheiro e o halo ficam
+  para uma próxima leva.
 
 ## O crítico do golpe em faixas, no lugar do teto de 50% (23/11/2026)
 

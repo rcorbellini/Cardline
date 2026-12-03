@@ -487,7 +487,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
   itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
 - **Caixa de sugestões:** no rancho, qualquer conta com login manda uma ideia de melhoria para o cardline (até 5 por dia, de 10 a 400 letras) e vê as das outras. Dá para dizer gostei ou não gostei em cada uma, uma vez por pessoa. A equipe responde com a decisão ("Na fila", "Em análise", "Vamos fazer", "Feita" ou "Não vamos fazer"), e a resposta fica na ideia; quem mandou recebe um aviso no sino. Quem mandou só apaga a ideia enquanto a equipe não respondeu.
-- **Estilo:** o ateliê da feira vende com as moedas sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
+- **Estilo:** o ateliê da feira vende com as moedas o que fica em volta dele, sem mudar o corpo (uma de cada vez: a Brasa
+  mansa, o Anel de bolhas, o Pó de estrela, as Asas de fumaça e as Asas de luz), e sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
   notas, fagulhas, estrelas, arco-íris); o ícone de cada um é o próprio rastro. O que a conta compra fica com ela, para os
   próximos. Não muda as forças. A tinta e o chapéu saíram em 03/12/2026 (não combinavam com os bichinhos novos): quem tinha
   comprado recebeu cinco vezes o preço, uma vez, no bichinho ativo, com o aviso no sino.
@@ -1243,7 +1244,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet/chamado` | a prévia do chamado de amigos no chefão do evento (só leitura): o chefão, o custo (o Berrante), cada amigo de laço (quem vem, quem não pode e por quê, o que larga, quanto ajuda) e se o time derruba; `?pets=1,2` são os marcados |
 | POST | `/api/pet/chamado` | toca o Berrante: `{pets, ver, understood}`, tudo ou nada; 409 com a prévia nova se algo mudou desde a prévia (nada é gasto). O "Tirar de lá" vai pelo `/api/pet/act` (`voltar_chamado`) e o Berrante se compra pelo mesmo (`berrante`, na Feira) |
 | GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
-| GET | `/api/pet/looks` | a vitrine do estilo: os rastros, o que a conta tem e o que ele usa (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
+| GET | `/api/pet/looks` | a vitrine do estilo: o que fica em volta (as auras e as asas) e os rastros, o que a conta tem e o que ele usa (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
 | POST | `/api/pet/spar` | `{"mode": "ataque"}` ou `"defesa"`: a rodada de 30 s com o treinador do campo (ele vai até lá). `result` traz a reprise, a medida de segundo em segundo (`meter`: o dano por segundo, os críticos, o golpe, o arcano, o efeito; na defesa, a vida, as esquivas, o guardado, o devolvido e o curado) e a ficha. Não gasta nem rende nada |

@@ -2028,8 +2028,8 @@ aqui fica a história de cada tela.
   `kindchip`, e os rivais, com o placar. Na cena, o parceiro perto do seu ganha de vez em quando um coração entre os
   dois, e o rival, a veia; à toa, os rivais se provocam (`PET_PAIRS.provocar`: a cara brava, o pé batendo e a veia) e os
   parceiros se cumprimentam e fazem combo mais vezes. O combo de parceiros põe o nome dos dois na pílula de baixo.
-- **O estilo comprado** (12/11/2026; desde 03/12/2026, só o rastro): o ateliê da feira lista os baús maiores e os
-  rastros, cada linha com o ícone no quadradinho de 48 dos itens (`petChestImg`, `petTrailImg`: o próprio rastro, em três
+- **O estilo comprado** (12/11/2026; desde 03/12/2026, o que fica em volta e o rastro): o ateliê da feira lista os baús
+  maiores, "Em volta" (as auras e as asas, `petVeilImg`) e os rastros, cada linha com o ícone no quadradinho de 48 dos itens (`petChestImg`, `petTrailImg`: o próprio rastro, em três
   marcas) e o botão do preço, **Usar** ou **Tirar** (`ghost`). A tinta e o chapéu saíram (o dono: "nos novos bichinhos isso
   não ficou legal"), e com eles a prévia do bichinho em cada linha. O rastro é desenhado pela página atrás dele
   (`PET_TRAIL_FX`, só com o movimento ligado; o padrão está na bíblia de arte, seção 8).

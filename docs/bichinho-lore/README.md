@@ -37,6 +37,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/grifo-da-tempestade.md`: o Grifo da tempestade, o chefão da Cidadela do céu.
 - `chefoes/devorador-do-abismo.md`: o Devorador do abismo, o chefão do Abismo.
 - `chefoes/rainha-das-doze.md`: a Rainha das Doze, a mãe dos doze chefões (o chefão das doze relíquias).
+- `itens/em-volta.md`: o que fica em volta do bichinho (as auras e as asas espectrais do ateliê).
 - `chefoes/reuniao-dos-filhos.md`: a Reunião dos Filhos, três chefões juntos uma vez por semana (o evento do sonho da Rainha).
 - `itens/unicos.md`: os únicos, os lendários com nome (de onde vem cada um e a regra que ele traz).
 - `personagens/mestra-agulha.md`: a Mestra Agulha, do ateliê da feira (a barraca que cresce do 1 ao 10).

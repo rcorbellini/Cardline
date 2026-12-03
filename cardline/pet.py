@@ -2703,10 +2703,12 @@ def _look(item) -> int:
 
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
-    return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
+    sprite = petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
                          state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
                          state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state),
                          RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **_look_args(state, item))
+    sprite["veil"] = petlook.veil(state)  # a aura ou as asas compradas: a página desenha em volta dele
+    return sprite
 
 
 # o rastro que um lendário deixa quando ele anda (02/12/2026), pela lore de cada um (`PET_TRAIL_FX` na página): as

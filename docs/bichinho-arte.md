@@ -1028,6 +1028,27 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   O botão "Abrir baú" do Equipamento mostra o baú que a conta tem (03/12/2026, o dono: "no botão de abrir baú precisa
   por a arte do baú atual da pessoa"), em 24 px (`petChestOf(p.chest_cap)`). Quem não comprou nenhum tem o de 60, o de
   começo: tábua mais escura e ferro, sem fita, menor que o de 80.
+- **O que fica em volta: as auras e as asas** (03/12/2026; o dono: "coisas que não modifica no personagem diretamente,
+  exemplo auras em volta dele, ou asas espectrais"; aprovado com "toca aí"). A lore está em
+  `docs/bichinho-lore/itens/em-volta.md`. Cinco à venda no ateliê, no tipo `aura` ("Em volta": um lugar só, junto com o
+  rastro): a Brasa mansa (o anel de chamas baixas no chão), o Anel de bolhas (cinco bolhas em órbita na barriga), o Pó de
+  estrela (quatro estrelas lilás em espiral, com o anel de pó no chão), as Asas de fumaça e as Asas de luz. As regras:
+  - **Fora do corpo, e nunca como a raridade.** A raridade já tem o seu jeito em volta dele (a faísca do raro, os
+    pontinhos que **sobem** do épico e do lendário). A aura comprada **gira** ou **fica no chão**; a asa fica nas costas.
+  - **A profundidade:** a metade de trás da órbita se pinta antes do corpo, e a da frente depois (`petAround(…, 'back')` e
+    `'front'`, no desenho de cada bichinho da cena). As asas só atrás.
+  - **A asa é uma forma cheia**, não um leque de penas soltas (a primeira versão lia como patas de aranha): a borda de
+    cima sobe até a ponta e a de baixo recorta as penas (`petWing`). Rasterizada na meia-grade, com o contorno onde a forma
+    acaba, a borda de cima clara (a luz) e as penas um tom abaixo; a de fumaça se esfarela embaixo e solta fiapos na ponta,
+    a de luz pisca um brilho. Sai do ombro: o meio da asa em 58% da altura do corpo, e a envergadura em metade da altura.
+    **Opaca**: a transparência somava nas bordas do meio pixel e fazia grade.
+  - **O meio pixel preso ao aparelho** (`petHalf`, `petSnap`): com a densidade ímpar (3 no celular), o meio pixel cai entre
+    dois pixels do aparelho e a borda borrada vira grade. Cada desenho de meia-grade (o rastro, a aura, a asa, os ícones)
+    guarda a escala da tela antes (`c.petD`), e cada meio pixel ocupa 1 ou 2 pixels inteiros do aparelho.
+  - **O ícone** (`petVeilImg`): a silhueta de um bichinho na tinta do visor com a aura ou as asas em volta, no
+    quadradinho de 48; o anel encolhe para caber (`r` = 0,78). A vitrine tira a folha e o GIF (`--parte emvolta`).
+  - **Os preços** (25 mil as duas auras simples, 40 mil o Pó de estrela, 60 mil e 80 mil as asas) são um gasto de verdade
+    para quem guarda centenas de milhares; os tentáculos, o companheiro e o halo ficaram para depois.
 - **O ateliê vende só o rastro** (03/12/2026; o dono: "remove a parte de chapéu e tintas, nos novos bichinhos isso não ficou
   legal, quem comprou devolve dinheiro*5"). A tinta mudava o tom de um corpo que, nos personagens de 384 px, é desenhado à mão
   com a rampa dele, e o chapéu cobria a crista e os penachos, a silhueta deles. O que se vende para o visual daqui em diante

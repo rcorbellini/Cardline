@@ -1,4 +1,4 @@
-"""O visual que se compra com moedas: o rastro que ele deixa ao andar. O que a
+"""O visual que se compra com moedas: o rastro que ele deixa ao andar e o que fica em volta dele (a aura, as asas). O que a
 conta comprou fica com ela (`pet_looks`), como o baú do equipamento; o que cada bichinho usa fica no estado dele
 (`state.look`). Nada disso mexe nas forças: é para cada um ficar com a cara do dono.
 
@@ -12,8 +12,16 @@ from datetime import datetime
 
 from . import petgear
 
-KINDS = {"rastro": "Rastro"}
+KINDS = {"aura": "Em volta", "rastro": "Rastro"}
 LOOKS = {
+    # o que fica em volta dele, sem mexer no corpo (03/12/2026, o dono: "auras em volta dele, ou asas espectrais"): as
+    # auras giram ou ficam no chão, e as asas ficam atrás das costas (`PET_VEIL_FX`). A lore em
+    # docs/bichinho-lore/itens/em-volta.md. O preço é um gasto de verdade para quem guarda centenas de milhares
+    "aura_brasa": {"kind": "aura", "label": "Brasa mansa", "price": 25_000},
+    "aura_bolhas": {"kind": "aura", "label": "Anel de bolhas", "price": 25_000},
+    "aura_estrelas": {"kind": "aura", "label": "Pó de estrela", "price": 40_000},
+    "asas_fumaca": {"kind": "aura", "label": "Asas de fumaça", "price": 60_000},
+    "asas_luz": {"kind": "aura", "label": "Asas de luz", "price": 80_000},
     # os rastros: o desenho que fica para trás quando ele anda (a página desenha, `PET_TRAIL_FX`)
     "bolhas": {"kind": "rastro", "label": "Rastro de bolhas", "price": 140},
     "folhas": {"kind": "rastro", "label": "Rastro de folhas", "price": 140},
@@ -91,6 +99,12 @@ def sprite_args(state: dict) -> dict:
     """O que o desenho precisa: o rastro. A tinta e o chapéu saíram (`RETIRED`), e o desenho fica sem eles."""
     key = (state.get("look") or {}).get("rastro")
     return {"trail": key if key in LOOKS else None}
+
+
+def veil(state: dict) -> str | None:
+    """O que ele leva em volta (a aura ou as asas), para a página desenhar; fica fora do `petart.sprite`."""
+    key = (state.get("look") or {}).get("aura")
+    return key if key in LOOKS else None
 
 
 def refund(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:

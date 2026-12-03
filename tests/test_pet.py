@@ -2066,7 +2066,7 @@ def test_the_look_is_bought_with_coins_stays_with_the_account_and_shows_on_the_b
     pet.act(con, boss.id, "estilo", "usar:estrelas", now=T0 + 6)
     shop = pet.wardrobe(con, boss.id, now=T0 + 7)
     looks = {x["key"]: x for x in shop["looks"]}
-    assert looks["estrelas"]["worn"] and not looks["bolhas"]["owned"] and {x["kind"] for x in shop["looks"]} == {"rastro"}
+    assert looks["estrelas"]["worn"] and not looks["bolhas"]["owned"] and {x["kind"] for x in shop["looks"]} == {"rastro", "aura"}
     assert pet.view(con, boss.id, boss, now=T0 + 10)["pet"]["sprite"]["trail"] == "estrelas"
     # o que a conta comprou fica para o próximo bichinho; a exclusiva não se vende
     assert petlook.owned(con, boss.id) == {"estrelas"}
@@ -6529,3 +6529,24 @@ def test_the_atelier_sells_four_chests_one_every_two_levels():
     assert prices == sorted(prices) and len(set(prices)) == 4
     for size, (lvl, _) in petshop.CHESTS.items():
         assert f"baú de {size} lugares" in petshop.UNLOCKS["atelie"][lvl]
+
+
+def test_the_aura_or_wings_go_around_him_with_the_trail(settings, people):
+    """O que fica em volta (03/12/2026, o dono: "auras em volta dele, ou asas espectrais"): o ateliê vende as auras e as
+    asas no tipo "aura", que tem um lugar só e convive com o rastro; o desenho recebe a chave em `sprite.veil`, fora do corpo."""
+    from cardline import petlook
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Alado", now=T0)
+    patch_state(con, pet_id, coins=200_000, place="feira")
+    assert {k for k, v in petlook.LOOKS.items() if v["kind"] == "aura"} == {"aura_brasa", "aura_bolhas", "aura_estrelas", "asas_fumaca", "asas_luz"}
+    pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0 + 1)
+    pet.act(con, boss.id, "estilo", "comprar:asas_luz", now=T0 + 2)
+    pet.act(con, boss.id, "estilo", "comprar:aura_brasa", now=T0 + 3)  # a aura troca as asas: um lugar só
+    state = state_of(con, pet_id)
+    assert state["look"] == {"rastro": "estrelas", "aura": "aura_brasa"}
+    assert state["coins"] == 200_000 - 200 - 80_000 - 25_000
+    sprite = pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["sprite"]
+    assert sprite["veil"] == "aura_brasa" and sprite["trail"] == "estrelas"
+    pet.act(con, boss.id, "estilo", "usar:asas_luz", now=T0 + 5)
+    pet.act(con, boss.id, "estilo", "tirar:aura", now=T0 + 6)
+    assert pet.view(con, boss.id, boss, now=T0 + 7)["pet"]["sprite"]["veil"] is None
