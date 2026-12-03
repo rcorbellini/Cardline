@@ -1158,6 +1158,7 @@ const PET_ICONS = {  // os botões redondos, em pixels
   espelho: ['..#####..', '.#.....#.', '#..#....#', '#.#.....#', '#.......#', '.#.....#.', '..#####..', '....#....', '..#####..'],
   curandeiro: ['...###...', '...###...', '#########', '#########', '#########', '...###...', '...###...'],
   imune: ['..#####..', '.#....##.', '#....##.#', '#...##..#', '#..##...#', '#.##....#', '###.....#', '.#.....#.', '..#####..'],
+  posto: ['.##......', '.####....', '.######..', '.####....', '.##......', '.#.......', '.#.......', '.#.......', '###......'],  // a bandeirinha dos postos da defesa (arrumar o time)
   alvo: ['..#####..', '.#.....#.', '#..###..#', '#.#...#.#', '#.#.#.#.#', '#.#...#.#', '#..###..#', '.#.....#.', '..#####..'],  // os objetivos
   cristal: ['..#####..', '.##.#.##.', '#########', '.#######.', '..#####..', '...###...', '....#....'],  // o cristal de memória
   taca: ['#########', '#.#####.#', '#.#####.#', '.#######.', '..#####..', '....#....', '...###...', '..#####..'],  // o troféu da Arena: a taça com as alças, no pino do lugar de quem é campeã
@@ -10985,7 +10986,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       }
       if (road.center) {  // no Forte, em volta do cristal (o dono, logo na frente dele; os amigos, nas diagonais)
         const [cx, cy] = road.center, [sx, sy] = f.at;
-        posts.set(f.mine ? 'me' : f.pet, [cx - 12 + Math.round(sx * 2.6), cy - 22 + Math.round(sy * 1.3) + (f.mine ? 12 : 0)]);
+        posts.set(f.mine ? 'me' : f.pet, [cx - 12 + Math.round(sx * 2.6), cy - 22 + Math.round(sy * 1.3) + (f.slot === 0 ? 12 : 0)]);  // o posto da frente do cristal, de quem estiver nele
         continue;
       }
       const [px, py, dir] = petAlong(road, f.at), row = f.row || 0;  // no chefão de evento, quem passa da primeira fileira fica na frente dela (para baixo, meio passo de lado): a faixa de cima é do chefão
@@ -11000,6 +11001,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     }
     if (boss) things.push({ y: petEventFoot() - 1, draw: () => petEventBossDraw(c, W, t, boss, D) });
     else if (D?.data.reunion?.now) things.push({ y: 990, draw: () => petReunionDraw(c, W, t, D.data.reunion) }, { y: 996, draw: () => petReunionHeads(c, W, t, D.data.reunion, D.data.team.find(f => f.mine)?.bro) });  // a Reunião dos Filhos: os três juntos  // o chefão de evento, grande, no fundo do lugar (na frente da fileira de trás)
+    patch($('#pet-posts'), D ? petPostsHtml(D, W, road, key) : '');
     if (D) petDefenseDraw(c, W, t, things);
     else petHud2(petBannerText() || '');  // no rancho, só o nome do combo (sem a linha da defesa)
     things.push(...petLootThings(c, d, key, W, t));  // os baús do lugar: o caixote da defesa e a pilha das arcas dos chefões
@@ -11745,6 +11747,41 @@ function petReunionOmen(c, W, t, R) {  // o presságio (nas 24 h antes): três f
     }
   });
   c.globalAlpha = 1;
+}
+// A arrumação do time nos postos (02/12/2026, o dono: "seleciona o personagem e seleciona o local, ou quando não tem nenhum
+// selecionado é o próprio que vai"). Só nos lugares com posto (o caminho e o Forte) e fora do chefão de evento e da Reunião
+// (`defense.arrange`). A pílula "Postos" abre: embaixo, quem vai mover (o seu, se ninguém for escolhido); na cena, um
+// anel em cada posto, com o número. Tocar no anel leva quem está escolhido para lá (se tiver alguém, os dois trocam).
+function petPostFoot(W, road, key, slot, at) {  // o pé de quem fica no posto, em coordenadas da cena (as mesmas contas da cena)
+  if (key === 'praca') { const [x, y] = petSquare.post(W, { slot }, false); return [x + PET_S / 2, y + PET_S]; }
+  if (road.center) { const [cx, cy] = road.center; return [cx + Math.round(at[0] * 2.6), cy + 2 + Math.round(at[1] * 1.3) + (slot === 0 ? 12 : 0)]; }
+  const [px, py, dir] = petAlong(road, at);
+  return dir ? [px, py - 6] : [px + 19, py + 6];
+}
+function petPostsHtml(D, W, road, key) {
+  const d = D.data;
+  if (RO() || !S.pet?.mine || !d.arrange || !d.posts?.length || petTripOn() || !road) return '';
+  if (!PET.arrange) return `<button type="button" class="pethudchip petpostsbtn" data-pet-posts="open" aria-label="Arrumar o time nos postos">${petIcon('posto')}Postos</button>`;
+  const mine = d.team.find(f => f.mine), who = d.team.find(f => f.pet === PET.arrangePet) || mine;
+  const rings = d.posts.map(p => {
+    const [x, y] = petPostFoot(W, road, key, p.slot, p.at), there = d.team.find(f => f.pet === p.pet), here = there && there === who;
+    return `<button type="button" class="petpost${here ? ' here' : ''}" style="left:calc(var(--petz, 2) * ${x}px);top:calc(var(--petz, 2) * ${y - 11}px)" data-pet-post="${p.slot}"
+      aria-label="Posto ${p.slot + 1}${there ? `, com ${esc(there.name)}` : ', livre'}${here ? '' : `: levar ${esc(who.name)} para cá`}"${here ? ' aria-current="true"' : ''}><b>${p.slot + 1}</b></button>`;
+  }).join('');
+  const chips = d.team.map(f => `<button type="button" class="pethudchip" data-pet-postpick="${f.mine ? 'me' : f.pet}" aria-pressed="${f === who}">${esc(f.name)}</button>`).join('');
+  return `<div class="petposts">${rings}</div><div class="petpostbar" role="group" aria-label="Quem vai para o posto que você tocar">${chips}
+    <button type="button" class="pethudchip petpostsdone" data-pet-posts="close">Pronto</button></div>`;
+}
+async function petSetPost(slot, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('/api/pet/defense/post', json({ pet: PET.arrangePet, slot })), d = r.defense;
+    S.def = r;
+    PET.def = d ? { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place } : null;
+    PET.arrangePet = null;  // depois da troca, o próximo toque volta a levar o seu
+  } catch (e) { petSay({ text: e.message, pose: 'sad' }); }
+  btn.disabled = false;
+  renderPet();
 }
 function petReunionTapsHtml(R) {  // tocar num dos três escolhe em quem os seus bichinhos batem (tocar de novo volta ao Automático); a pílula embaixo à direita diz o foco e volta ao Automático
   if (RO()) return '';
@@ -14421,7 +14458,7 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
     ${d.hall.length || d.hall_eggs || d.legacy?.crystals ? petBichosHtml(d, { derive: false }) : ''}`;
 }
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
-  <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div>
+  <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div><div id="pet-posts"></div>
     <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div><div class="pettallover" id="pet-over"></div></div>
   <div id="pet-arenaview" hidden></div><div id="pet-under"></div></section>`;
 function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
@@ -17815,6 +17852,12 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (memBtn) { petMemory(memBtn); return; }
   const reuBtn = hit('[data-pet-reufocus]');
   if (reuBtn) { petReunionFocus(reuBtn.dataset.petReufocus, reuBtn); return; }
+  const postsBtn = hit('[data-pet-posts]');
+  if (postsBtn) { PET.arrange = postsBtn.dataset.petPosts === 'open'; PET.arrangePet = null; renderPet(); return; }
+  const postPick = hit('[data-pet-postpick]');
+  if (postPick) { PET.arrangePet = postPick.dataset.petPostpick === 'me' ? null : +postPick.dataset.petPostpick; renderPet(); return; }
+  const postBtn = hit('[data-pet-post]');
+  if (postBtn) { petSetPost(+postBtn.dataset.petPost, postBtn); return; }
   const mapChip = hit('[data-pet-mapchip]');
   if (mapChip) { const id = mapChip.dataset.petMapchip; PET.mapChip = PET.mapChip === id ? null : id; renderPet(); return; }
   const affBtn = hit('[data-pet-aff]');

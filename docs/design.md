@@ -2106,6 +2106,10 @@ aqui fica a história de cada tela.
   foco da Reunião): um botão transparente em cima de cada chefão, de 44 px ou mais, do meio do corpo ao pé (longe das
   pílulas do topo, para não roubar o toque delas), com a marca desenhada na cena (a seta) e uma pílula embaixo à direita
   que diz o estado e desfaz ("Escudo ×" volta ao Automático); o nome do combo embaixo à esquerda encolhe para caber.
+  A arrumação dos postos da defesa (02/12/2026, o dono) segue o mesmo jeito: a pílula "Postos" (embaixo à direita; na
+  Praça em pé, abaixo das pílulas do topo, porque embaixo fica o menu redondo) abre um anel em cada posto, com o número
+  (40 px ou mais: no Forte, no celular, os postos ficam a 42 px um do outro), e a barra de quem vai mover, com o seu
+  marcado. Tocar no anel leva quem está marcado; depois da troca, a marca volta para o seu. "Pronto" fecha.
 - **O balão** em cima do bichinho mostra o que ele quer ou sente (fome, sono, carinho), em desenho, sem texto: a frase
   fica embaixo da cena (`.petsay`, com a altura de duas linhas para a tela não pular). É a resposta de cada toque, e
   por isso os cuidados não abrem aviso.

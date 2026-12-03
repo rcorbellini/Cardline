@@ -4143,3 +4143,26 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
   .pettallwide .pettall #pet-under:empty, .pettallwide .pettall #pet-head:empty { display: none; }
   .pettallwide .pettall .pethudlow { display: none; }
 }
+/* a arrumação do time nos postos da defesa (02/12/2026, o dono): a pílula "Postos" abre (embaixo à direita; na Praça em pé,
+   logo abaixo das pílulas do topo, porque embaixo fica o menu redondo). Um anel em cada posto, com o número, em cima de quem
+   está nele (40 px no mínimo: no Forte, no celular, os postos ficam a 42 px um do outro), e a barra de quem vai mover. O anel
+   de quem está escolhido fica cheio; os outros, tracejados. Sem cor de destaque: é uma escolha, não a ação principal */
+.petscene .petpostsbtn { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 5px; }  /* dois seletores: o button.pethudchip põe relative */
+.petscene:has(.petpostsbtn) .pethudlow { right: 104px; }
+.petscene:has(.petpostbar) .pethudlow { display: none; }
+.pettall .petscene .petpostsbtn { top: 72px; bottom: auto; }  /* na Praça em pé, embaixo fica o menu redondo */
+.pettall .petscene:has(.petpostsbtn) .pethudlow { right: 8px; }
+.petposts { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--petw, 100%); transform: translateX(-50%); pointer-events: none; }
+.petpost { position: absolute; width: max(40px, calc(var(--petz, 2) * 20px)); height: max(40px, calc(var(--petz, 2) * 20px)); transform: translate(-50%, -50%);
+  padding: 0; border: 2px dashed rgb(255 255 255 / .85); border-radius: 50%; background: rgb(12 14 24 / .18); color: #fff;
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; line-height: 1; }
+.petpost b { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
+  background: rgb(12 14 24 / .78); font: 700 11px/18px system-ui, sans-serif; }
+.petpost.here { border-style: solid; background: rgb(255 255 255 / .22); box-shadow: 0 0 0 2px rgb(12 14 24 / .45), 0 0 12px rgb(255 255 255 / .5); }
+@media (hover: hover) { .petpost:hover { background: rgb(255 255 255 / .16); } }
+.petpost:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.petpostbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.petpostbar .pethudchip { pointer-events: auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petpostbar .pethudchip[aria-pressed="true"] { background: rgb(255 255 255 / .9); color: #12141c; }
+.petpostbar .petpostsdone { margin-left: 4px; }
+.pettall .petpostbar { top: 72px; bottom: auto; }
