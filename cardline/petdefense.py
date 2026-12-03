@@ -1241,7 +1241,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if "bs" in m:
             m["bs"].hurt(dmg, kind, i, posts[i][1]["element"] if 0 <= i < len(posts) else None)
         if (surv or arc) and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
+            before_ = php[i]
             php[i] = min(php_max[i], php[i] + dmg * posts[i][1]["lifesteal"])
+            gored[i] += php[i] - before_  # a cura entra na reprise com o Vigor (03/12/2026: a vida subia sem a barra mostrar)
         if m.get("event") and kind != 5:  # no chefão de evento, o combo conta à parte (`burst`)
             if mo is not None and 0 <= i < len(posts):  # o momento dele: a casca, a janela
                 dmg *= mo_k("hit" if kind in (0, 1) else "power", [posts[i][1]["element"]])
@@ -1339,7 +1341,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     dealt = hurt(m, dmg * focus * (1 - restore), j, 2)
                     spill = max(0.0, dealt - before) * f.get("overflow_spell", 0.0)
                     if restore and pdown[j] is None:
+                        healed_ = php[j]
                         php[j] = min(php_max[j], php[j] + min(before, dealt) * restore / (1 - restore))
+                        gored[j] += php[j] - healed_  # o Alento: a cura do poder aparece na barra, como a do Vigor
                 else:
                     hurt(m, dmg, j, 2)
                     if m["hp"] > 0:
