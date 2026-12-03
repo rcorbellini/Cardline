@@ -3500,3 +3500,20 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   ordem de hoje). No Forte, o muro cai no nível de chefão 400 ou 600 conforme a arrumação: é o muro que não é monótono nos
   níveis de chefão (o sorteio muda com o time), não força nova.
 
+
+## O Kraken mais duro: a tinta grossa e a onda que empurra (02/12/2026, pedido do dono)
+
+O dono: a tinta "deveria fazer errar mais os golpes", e a onda "deveria empurrar pra longe todos e deixar bem lento a
+velocidade de movimento/ataque". Medido com os três bichinhos mais fortes do banco (`scripts/bichinho_chefao_luta.py`,
+fase 1), o Kraken tirava 29% do dano sozinho e 24% do trio, e a onda (o golpe que tira vida) não mudava a conta.
+
+- **Sem peça nova:** a tinta é a cegueira de sempre com a força por chefão (`BOSS_TUNE["kraken"]["ink"]`: 75% de erro no
+  golpe por 4 s, contra metade por 2,5 s); o empurrão é o atordoar (`push`, 1 s sem bater, o tempo de voltar ao posto); o
+  lento é a peça da Nevasca (`drag`, a metade do ritmo por 4 s). O poder e o combo não erram na tinta: o arcano e o grupo
+  (a resposta do momento dele) continuam passando. O Golpe firme que quebra a onda segura o empurrão.
+- **Depois:** 42% sozinho e 35% no trio, entre a Ave-trovão (41%) e o Escorpião-rei (46%). No covil, sozinho na beira, o
+  tanque perde 3,8 níveis do muro (era 2,6), o golpe 4,1 (3,5) e o arcano 8,1 (6,1): um grau são 50.
+- **O que ficou de fora:** a defesa de dez em dez (o Kraken do caminho segue com a tinta de metade) e o desenho do
+  empurrão e do enroscado (por ora, a página mostra as estrelas do atordoado e a geada da Nevasca), que é do
+  `bichinho-arte`, junto com o ponto onde o golpe e o combo acertam o chefão de evento (`petDefEventPoint`, hoje no pé
+  dele, abaixo do manto do Kraken).

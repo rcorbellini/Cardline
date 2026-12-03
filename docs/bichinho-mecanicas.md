@@ -270,7 +270,7 @@ Para não repetir:
 | A parte de cada conta no chefão de evento (a sugestão #13): a parte que cada uma grava hoje (a do time) contra a que saiu do posto dela (o golpe, o poder e a fatia do combo pelo `splash`), e quantas vezes o chefão sente o time | `uv run python scripts/bichinho_combo_parte.py [--lugar vulcao] [--nivel-min 1]` |
 | Chamar os amigos do laço no chefão de evento (a sugestão #18; `previa` é a prévia do jogo e `preco` a conta do Berrante contra a renda): o laço e os amigos ativos, os chefões que caíram e quem bateu; cada bichinho sozinho e com os amigos como ecos (a vida tirada e as rodadas até cair); os prêmios por dia, hoje e com o chamado | `uv run python scripts/bichinho_chamar_amigos.py (uso, luta, premio, preco ou previa --conta N) [--lugar vulcao] [--laco-min 2] [--max-amigos 2] [--moradores]` |
 | O sorteio do chefão de evento (o solto de antes contra o ciclo: a fatia de cada lugar, as seguidas, quantos repetem um dos três anteriores, o intervalo e o máximo numa semana) e, com `--banco`, os pontos por rodada de cada lugar no evento | `uv run python scripts/bichinho_evento_sorteio.py [--ciclos 2000] [--banco data/cardline.db]` |
-| O momento de cada chefão: o quanto ele tira do dano do time, sem a resposta e com ela (o elemento, o tanque, o grupo); `--antes`, sem os momentos | `uv run python scripts/bichinho_chefao_luta.py [--antes]` |
+| O momento e o golpe de cada chefão: o quanto ele tira do dano do time, sem a resposta e com ela (o elemento, o tanque, o grupo); `--antes`, sem os momentos; `--sem-golpe`, sem o golpe que tira vida; `--chefao` e `--ajuste` (também no `bichinho_chefao_golpe.py`) medem um chefão com outro `BOSS_TUNE` | `uv run python scripts/bichinho_chefao_luta.py [--antes] [--chefao praia --ajuste 'kraken={"ink": [.75, 4]}']` |
 | O golpe que tira vida (30/11): com as builds sintéticas, o que sobra do dano e as quedas no evento (cada build sozinha e três trios: o melhor trio de cada chefão) e no covil (sozinho, no grau da beira de antes, em níveis do muro, e quem tira mais); `--one`, `--area`, `--mordida` para calibrar | `uv run python scripts/bichinho_chefao_golpe.py [--so evento\|covil]`; o covil com as contas de verdade: `scripts/bichinho_covil.py [--sem-golpe]` |
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
@@ -361,6 +361,14 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   30/11 o chefão de evento e o chamado tiram vida (o poder da Rainha, recontextualizado): no covil, sozinho na beira, o de
   golpe e o de arcano perdem de 4 a 8 níveis do muro, e o tanque, 3 (um grau são 50); no evento, o trio com o tanque passou
   de melhor em 3 para 7 dos 12 chefões; sozinho no covil, o golpe de 2 para 4. A defesa de dez em dez fica como está.
+- **O Kraken era fácil e a onda dele não fazia nada** (02/12/2026, o dono: a tinta "deveria fazer errar mais os golpes", e a
+  onda "deveria empurrar pra longe todos e deixar bem lento"): com os três mais fortes do banco, ele tirava 29% do dano
+  sozinho e 24% do trio, e a onda não mudava a conta. Sem peça nova (degrau 2, ligar o que existe): a tinta de sempre
+  (`blind`) ganhou a força por chefão (`BOSS_TUNE["kraken"]["ink"]`: erra 75% do golpe por 4 s; o poder e o combo não
+  erram), o empurrão é o atordoar de sempre (`push`: 1 s sem bater; o Golpe firme que quebra a onda segura) e o enroscado
+  é a peça da Nevasca (`drag`: bate na metade do ritmo por 4 s; cada posto guarda o seu ritmo, `slowk`, o que também
+  corrige a Nevasca de um irmão de fora na Reunião). Agora: 42% sozinho e 35% no trio (entre a Ave-trovão e o
+  Escorpião-rei); no covil, de 1 a 2 níveis do muro a mais na beira. A defesa de dez em dez fica como está.
 - **O covil tinha o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): a luta de
   90 s no meio saiu no mesmo dia. O covil chama o chefão de evento, que bate de longe e cai nas rodadas da defesa.
 - **A parte no chefão é a do time** (24/11/2026, a sugestão #13, `docs/bichinho-sugestoes/13-combo-parte.md`): cada conta

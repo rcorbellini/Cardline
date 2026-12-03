@@ -195,7 +195,7 @@ BOSSES = {
     "vulcao": {"key": "dragao", "label": "Dragão de Brasa", "element": "brasa", "hp": 13.0, "speed": 4.2, "armor": .25, "skill": "sopro",
                "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima."},
     "praia": {"key": "kraken", "label": "Kraken", "element": "mare", "hp": 13.0, "speed": 3.8, "armor": .2, "skill": "tinta", "every": 7.0,
-              "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade."},
+              "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra."},
     "bosque": {"key": "ent", "label": "Ent Ancião", "element": "folha", "hp": 11.0, "speed": 3.5, "armor": .3, "skill": "raiz", "regen": .015,
                "text": "Fecha as feridas depressa, menos queimando."},
     "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "art": "a", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
@@ -232,6 +232,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "tinta": "cobre o time de tinta (erram metade dos golpes)", "raiz": "cura os monstrinhos do caminho",
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
+EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram três de cada quatro golpes)"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
 # chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
@@ -255,6 +256,14 @@ BOSS_TUNE: dict[str, dict] = {
     # poderia aumentar até um pouco mais o dano do dragão"). Na fase 3, o tanque das builds chega a 2% sem cair; sem ele,
     # caem 11 a 12 vezes, e o trio com tanque tira 17% mais. Com 25, o trio com tanque cai inteiro na fase 3
     "dragao": {"one": 20.0, "bare": 3.0},
+    # o Kraken (02/12/2026, o dono: "a tinta deveria fazer errar mais os golpes", e a onda "deveria empurrar pra longe
+    # todos e deixar bem lento"). `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade,
+    # por 2,5 s; o poder e o combo não erram: o arcano e o grupo passam). `push`: a onda joga todos para longe, tantos
+    # segundos sem bater (o tempo de voltar ao posto; o Golpe firme que quebra a onda também segura o empurrão).
+    # `drag`: e volta enroscado, batendo tantas vezes mais devagar por tantos segundos (a peça da Nevasca).
+    # A medida (scripts/bichinho_chefao_luta.py, os três mais fortes do banco, fase 1): o Kraken tirava 29% do dano
+    # sozinho e 24% do trio; agora, 42% e 35% (entre a Ave-trovão e o Escorpião-rei)
+    "kraken": {"ink": (.75, 4.0), "push": 1.0, "drag": (4.0, 2.0)},
 }
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
@@ -268,6 +277,10 @@ def strike_text(boss: dict) -> dict:
             "text": (f"A cada {every} s (pela fase), solta o poder do elemento num bichinho, cheio; os outros sentem um pouco. Quem tem Provocação puxa o golpe."
                      if one else f"A cada {every} s (pela fase), solta uma onda de poder que pega todos os bichinhos.")
             + (f" Sem ninguém com Provocação, o golpe sai {BOSS_TUNE[boss['key']]['bare']:g} vezes mais forte." if one and BOSS_TUNE.get(boss["key"], {}).get("bare", 1.0) > 1 else "")
+            + (f" A onda joga todos para longe ({BOSS_TUNE[boss['key']]['push']:g} s sem bater) e eles voltam enroscados, batendo {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s."
+               if not one and BOSS_TUNE.get(boss["key"], {}).get("push") else "")
+            + (f" A tinta dele faz errar {BOSS_TUNE[boss['key']]['ink'][0]:.0%} dos golpes por {BOSS_TUNE[boss['key']]['ink'][1]:g} s (o poder e o combo não erram)."
+               if BOSS_TUNE.get(boss["key"], {}).get("ink") else "")
             + f" Quem cai fica {QUEEN_DOWN:g} segundos fora e volta com a vida cheia. O Golpe firme às vezes quebra a concentração, e o poder sai fraco."}
 
 
@@ -782,7 +795,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     mo = MOMENTS.get((event or {}).get("key")) if siege else None  # o momento do chefão (só no de evento e no chamado)
     mo_at = [None]  # quando o momento de agora começou (None: fora dele)
     mo_next, mo_win, mo_count, mo_strike = [MOMENT_FIRST + (event or {}).get("mo_shift", 0.0)], [0.0], [0], [0.0]
-    slowp = [0.0] * len(posts)  # até quando cada posto bate na metade do ritmo (a nevasca)
+    slowp = [0.0] * len(posts)  # até quando cada posto bate mais devagar (a nevasca, a onda do Kraken)
+    slowk = [1.0] * len(posts)  # e quantas vezes mais devagar (cada um com o seu: na Reunião, a nevasca de um irmão de fora)
+    blindk = [.5] * len(posts)  # o quanto erra quem está de tinta (metade; a tinta do Kraken, mais)
     brood: list[dict] = []  # as gosmas da ninhada
     moments: list[list] = []  # [início, fim, como acabou ("tempo", "resposta"), fim da janela]
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
@@ -836,10 +851,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if "bs" in m:
             m["bs"].healed += m["hp"] - before
 
-    def hold(i: int, kind: str, secs: float, by: dict | None = None) -> None:
-        """Um posto atordoado (`stun`, sem bater) ou cego de tinta (`blind`, erra metade dos golpes) até t + secs. `by` é o
+    def hold(i: int, kind: str, secs: float, by: dict | None = None, miss: float = .5) -> None:
+        """Um posto atordoado (`stun`, sem bater) ou cego de tinta (`blind`, erra `miss` dos golpes) até t + secs. `by` é o
         chefão que fez (a conta dele)."""
         table = stun if kind == "stun" else blind
+        if kind == "blind":
+            blindk[i] = max(blindk[i] if t < blind[i] else 0.0, miss)
         if kind == "stun" and php[i] > 0:
             pettalents.control_recovery(talent_memory[i], True, php[i], posts[i][1].get("recover_control", 0.0))
         if by is not None and "bs" in by:
@@ -847,6 +864,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         table[i] = max(table[i], t + secs)
         if record:
             post_fx.append([round(t, 1), round(t + secs, 1), kind, i])
+
+    def drag(i: int, secs: float, k: float, by: petmetrics.BossTally) -> None:
+        """Um posto batendo `k` vezes mais devagar até t + secs (a nevasca, a onda do Kraken)."""
+        by.held("slow", i, max(0.0, t + secs - max(slowp[i], t)))
+        slowk[i] = max(slowk[i] if t < slowp[i] else 1.0, k)
+        slowp[i] = max(slowp[i], t + secs)
+        if record:
+            post_fx.append([round(t, 1), round(t + secs, 1), "slow", i])
 
     def near_posts(m: dict | None, reach: float) -> list[int]:
         """Os postos acordados a até `reach` do monstrinho (sem ele, todos: o ataque de longe do chefão de evento)."""
@@ -924,10 +949,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         hit = mo_aim(sp)
         for i in hit:
             if sp["kind"] == "slow":
-                ev_bs.held("slow", i, max(0.0, t + sp["secs"] - max(slowp[i], t)))
-                slowp[i] = max(slowp[i], t + sp["secs"])
-                if record:
-                    post_fx.append([round(t, 1), round(t + sp["secs"], 1), "slow", i])
+                drag(i, sp["secs"], sp.get("k", 2.0), ev_bs)
             else:
                 hold(i, sp["kind"], sp["secs"], ev_m)
         return hit
@@ -1008,14 +1030,24 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     if php[i] <= 0:
                         pdown[i] = round(t, 1)
                         down.append(i)
+        wave = BOSS_TUNE.get(ev.get("key"), {})
+        if ev.get("arcane") and broke is None and (wave.get("push") or wave.get("drag")):  # a onda do Kraken empurra e prende
+            for i in live:
+                if pdown[i] is not None:
+                    continue
+                if wave.get("push"):  # jogado para longe: o tempo de voltar ao posto, sem bater
+                    hold(i, "stun", wave["push"], ev_m)
+                if wave.get("drag"):  # e volta enroscado: bate mais devagar
+                    drag(i, wave["drag"][0], wave["drag"][1], ev_bs)
         if skill in ("sopro", "arrancada"):
             if main is not None and pdown[main] is None:
                 hold(main, "stun", 2.0 if skill == "sopro" else 1.5, ev_m)
                 hit = [main]
         elif skill in ("tinta", "some"):
             hit = near_posts(None, PATH)
+            ink = BOSS_TUNE.get(ev.get("key"), {}).get("ink")  # a tinta do Kraken: mais forte e mais longa
             for i in hit:
-                hold(i, "blind", 3.0 if ev.get("phase", 1) == 3 else 2.5, ev_m)
+                hold(i, "blind", ink[1] if ink else 3.0 if ev.get("phase", 1) == 3 else 2.5, ev_m, ink[0] if ink else .5)
         elif skill == "pisao":
             hit = near_posts(None, PATH)
             for i in hit:
@@ -1064,9 +1096,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             hit = [live[int(t * 7) % len(live)]]
         for i in hit:
             if sp["kind"] == "slow":
-                slowp[i] = max(slowp[i], t + sp["secs"])
-                if record:
-                    post_fx.append([round(t, 1), round(t + sp["secs"], 1), "slow", i])
+                drag(i, sp["secs"], sp.get("k", 2.0), ev_bs)
             else:
                 hold(i, sp["kind"], sp["secs"], ev_m)
         if record:
@@ -1491,7 +1521,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 target = min(near, key=lambda m: (not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
             else:
                 target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
-            cool[i] = (mo["strike"].get("k", 2.0) if t < slowp[i] else 1.0) / f["rate"]  # na nevasca, mais devagar
+            cool[i] = (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
             hits[i] += 1
             if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
                 group = [i]
@@ -1508,7 +1538,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if len(group) >= 2:
                     together(group, target)
                 continue
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < .5) \
+            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
                 if record:
@@ -2113,7 +2143,7 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
         late = {"arrived": _iso(here[1]), "first": _iso(here[1] + LEVEL_TIME), "fell": _iso(life["done"])}
     el = boss.get("element")
     mo = MOMENTS.get(boss["key"])
-    return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT[boss["skill"]], "phase": phase(life),
+    return {"key": boss["key"], "skill": boss["skill"], "text": boss["text"], "event_text": EVENT_TEXT_BY.get(boss["key"], EVENT_TEXT[boss["skill"]]), "phase": phase(life),
             "event_affixes": _boss_affixes(boss, life, now) if life["synced"] else None,
             "strike": strike_text(boss) if not boss.get("queen") else None,
             "moment": {"label": mo["label"], "text": mo["text"], "answer": mo["answer"], "answer_label": ANSWERS[mo["answer"]],

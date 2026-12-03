@@ -16,6 +16,7 @@ A fase 1, sem as mecânicas da semana. Abre o banco só para ler; o bichinho apa
 from __future__ import annotations
 
 import argparse
+import json
 import copy
 import sqlite3
 import sys
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cardline import pet, petdefense, petgear  # noqa: E402
 
 
+NO_STRIKE = [False]  # sem o golpe que tira vida (`--sem-golpe`: a luta de antes de 30/11/2026)
 LEVEL = [1]  # o nível da defesa do mais forte (a vida das gosmas da ninhada sai dele)
 
 
@@ -34,6 +36,8 @@ def round_dmg(place: str, team: list[dict], live: bool, stage: int = 1) -> float
     """O dano no chefão numa rodada; `live` falso é o chefão parado (sem ataque e sem momento)."""
     spec = petdefense.BOSSES[place]
     ev = {"skill": spec["skill"] if live else "nada", "key": spec["key"] if live else None, "phase": stage, "element": spec.get("element")}
+    if live and not NO_STRIKE[0]:  # o golpe que tira vida (30/11/2026): no evento, a mordida do evento
+        ev |= petdefense.boss_strike(spec["key"])
     res = petdefense.simulate(place, LEVEL[0], team, event=ev, siege=True)
     combo = sum(v * petdefense.weakness(spec.get("element"), k, stage) for k, v in res["combo_by"].items()) if res["combo_by"] else res["combo_dmg"]
     return combo + res["solo_dmg"] * petdefense.SOLO_K * (1.25 if stage == 3 else 1.0)
@@ -48,7 +52,19 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--banco", default="data/cardline.db")
     ap.add_argument("--antes", action="store_true", help="sem os momentos")
+    ap.add_argument("--sem-golpe", action="store_true", help="sem o golpe que tira vida (a onda ou o poder num só)")
+    ap.add_argument("--chefao", help="só estes lugares, separados por vírgula (praia,vulcao)")
+    ap.add_argument("--ajuste", action="append", default=[], metavar='CHAVE=JSON',
+                    help='troca o BOSS_TUNE de um chefão: --ajuste \'kraken={"ink": [.75, 4], "push": 1.5, "drag": [5, 2]}\' ({} tira)')
     a = ap.parse_args()
+    for aj in a.ajuste:
+        key, _, val = aj.partition("=")
+        petdefense.BOSS_TUNE[key] = json.loads(val)
+    if a.chefao:
+        keep = a.chefao.split(",")
+        for place in [p for p in petdefense.BOSSES if p not in keep]:
+            petdefense.BOSSES.pop(place)
+    NO_STRIKE[0] = a.sem_golpe
     if a.antes:
         petdefense.MOMENTS.clear()
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)

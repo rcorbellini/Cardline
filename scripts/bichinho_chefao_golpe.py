@@ -20,6 +20,7 @@ O modelo: a fase 1, sem as mecânicas da semana, sem o laço, a rede no meio (`m
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -85,7 +86,17 @@ def main() -> None:
     ap.add_argument("--area", type=float, help="BOSS_AREA")
     ap.add_argument("--mordida", type=float, help="EVENT_BITE")
     ap.add_argument("--so", choices=("evento", "covil"))
+    ap.add_argument("--chefao", help="só estes lugares, separados por vírgula (praia,vulcao)")
+    ap.add_argument("--ajuste", action="append", default=[], metavar='CHAVE=JSON',
+                    help='troca o BOSS_TUNE de um chefão: --ajuste \'kraken={"ink": [.75, 4], "push": 1.5, "drag": [5, 2]}\' ({} tira)')
     a = ap.parse_args()
+    for aj in a.ajuste:
+        key, _, val = aj.partition("=")
+        D.BOSS_TUNE[key] = json.loads(val)
+    if a.chefao:
+        keep = a.chefao.split(",")
+        for place in [p for p in D.BOSSES if p not in keep]:
+            D.BOSSES.pop(place)
     for arg, name in ((a.one, "BOSS_ONE"), (a.area, "BOSS_AREA"), (a.mordida, "EVENT_BITE")):
         if arg is not None:
             setattr(D, name, arg)
