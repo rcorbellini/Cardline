@@ -516,6 +516,11 @@ class PetChest(BaseModel):
     place: str  # o lugar dos baús a abrir
 
 
+class PetPost(BaseModel):
+    pet: int | None = None  # sem ele, o bichinho de quem entrou
+    slot: int
+
+
 class PetMilestone(BaseModel):
     place: str
     level: int
@@ -1633,6 +1638,15 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.post("/api/pet/defense/post")
+    def pet_defense_post(body: PetPost):
+        """Arruma o time na defesa de onde o bichinho de quem entrou está: leva `pet` (sem ele, o próprio) para o posto
+        `slot`, e quem estava lá troca de lugar com ele. Só nos lugares com posto (o caminho e o Forte). Devolve a defesa
+        de novo, com o time arrumado, e o que mudou em `result`."""
+        c, now = con(), time.time()
+        result = pet_call(pet_defense_mod.set_post, c, me(), body.pet, body.slot, now)
+        return pet_call(pet_defense_mod.view, c, viewer().user, now) | {"result": result}
 
     @app.post("/api/pet/defense/claim")
     def pet_defense_claim(body: PetMilestone):

@@ -3479,3 +3479,24 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   100%; com 30: 62 → 66, 100%. A vida (100) não mudou.
 - **Ficou para o `bichinho-arte`:** o desenho próprio do golpe de cada irmão na Reunião, o momento de quem não é o do foco
   e a marca que diferencia o combo dos chefões do dos bichinhos (anotado na lore).
+
+## A arrumação do time nos postos da defesa (02/12/2026, decisão do dono)
+
+- **O pedido:** "Faz apenas opção de organizar nos mapas que tem slot, seleciona o personagem e seleciona o local, ou
+  quando não tem nenhum selecionando é o próprio que vai". Na Praça, o bichinho forte no posto da entrada (alcance 79)
+  matava tudo antes de a leva chegar no ajudante (alcance 26).
+- **A regra (degrau estender: os quatro postos já existiam, a escolha é nova):** nos lugares com posto (o caminho e o
+  Forte), a conta leva o próprio bichinho ou um ajudante para um dos quatro postos (`petdefense.set_post`); quem estava lá
+  troca. Fica no estado da defesa da conta, por lugar (`pet_defense.state.posts`: o bichinho → o posto), e só vale no time
+  dela. Quem sai do time libera o posto; quem entra sem posto escolhido pega o primeiro livre, na ordem de sempre. O limite
+  (`HELPERS` = 3) não muda. A sobrevivência, o chefão de evento e a Reunião não têm posto e ficam iguais.
+- **Sem arrumação, nada muda:** o time não ganha posto marcado, então a assinatura e os sorteios da rodada são os de antes.
+- **Vale da rodada em andamento:** as que já acabaram ficam como foram (a troca fecha as contas antes de gravar).
+- **A medida (`scripts/bichinho_postos.py`, 02/12, todos acordados):** a arrumação não deixa a defesa mais fácil; o muro
+  fica onde estava e o que muda é quem bate. Na Praça, no nível 1.570, o forte (#12) com o Leiteiro (#90): de hoje (0/1)
+  para o forte no último posto e o Leiteiro na entrada (3/0), o Leiteiro vai de 27 golpes e 4 poderes para 68 e 10, o
+  forte de 48/18 para 57/10, a leva acaba em 57,8 s em vez de 64,2, e o muro fica em 2.770 em todas as 12 arrumações. Com
+  dois mais parelhos (o Leiteiro com o #105 ou o #112), o muro anda de 1.466 a 1.485 e de 900 a 932 (até 3%, a favor da
+  ordem de hoje). No Forte, o muro cai no nível de chefão 400 ou 600 conforme a arrumação: é o muro que não é monótono nos
+  níveis de chefão (o sorteio muda com o time), não força nova.
+

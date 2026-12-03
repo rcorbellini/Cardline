@@ -67,6 +67,32 @@ SURV_HP0, SURV_VIDA, SURV_DEF = 40.0, 3.0, 1.0  # a vida do bichinho na sobreviv
 SURV_HP = 1.0  # a vida dos monstrinhos da sobrevivência, perto da dos outros lugares
 
 
+def has_posts(place: str) -> bool:
+    """Os lugares com posto fixo (o caminho e o Forte), onde quem joga arruma o próprio time (`set_post`). Na
+    sobrevivência o time fica junto no meio, sem posto."""
+    return place in OF and place not in SURVIVAL
+
+
+def post_at(place: str, slot: int) -> float | list[float]:
+    """Onde fica o posto: no caminho, a distância da entrada; no Forte, [x, y] em volta do cristal."""
+    return list(FORT_SLOTS[slot % len(FORT_SLOTS)]) if place in FORTS else SLOTS[slot % len(SLOTS)]
+
+
+def arrange(pets: list[int], chosen: dict) -> list[int]:
+    """O posto de cada um do time (na ordem do time), pela arrumação da conta (`chosen`: o bichinho → o posto). Quem tem
+    posto escolhido e livre fica nele; os outros pegam o primeiro posto livre, na ordem do time. Sem arrumação, sai
+    0, 1, 2, 3, como sempre foi."""
+    out: list[int | None] = [None] * len(pets)
+    taken: set[int] = set()
+    for j, p in enumerate(pets):
+        s = chosen.get(str(p))
+        if isinstance(s, int) and 0 <= s < len(SLOTS) and s not in taken:
+            out[j] = s
+            taken.add(s)
+    free = iter(s for s in range(len(SLOTS)) if s not in taken)
+    return [s if s is not None else next(free) for s in out]
+
+
 def map_type(place: str) -> str:
     """O tipo do mapa: passagem (de um lado ao outro), centro (de todos os lados para o cristal) ou sobrevivência."""
     return "centro" if place in FORTS else "sobrevivencia" if place in SURVIVAL else "passagem"
@@ -582,7 +608,14 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
         mine = (theirs.get("called") or {}).get("by") == row["user_id"] and (theirs["called"].get("until") or 0) > now  # o que ele chamou
         helpers.append((not mine, fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx)))
     helpers.sort(key=lambda h: (h[0], h[1]["user"] not in close, -h[1]["dmg"] * h[1]["rate"], h[1]["pet"]))
-    return out + [f for _, f in (helpers if (place in SURVIVAL and ctx is None) or ctx == "evento" else helpers[:HELPERS])]
+    out += [f for _, f in (helpers if (place in SURVIVAL and ctx is None) or ctx == "evento" else helpers[:HELPERS])]
+    if ctx is None and has_posts(place):  # a arrumação da conta (`set_post`): só nas levas dos lugares com posto
+        found = con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (row["user_id"], place)).fetchone()
+        chosen = json.loads(found["state"]).get("posts") or {} if found else {}
+        slots = arrange([f["pet"] for f in out[:len(SLOTS)]], chosen)
+        if slots != list(range(len(slots))):  # sem mudança, o time fica igual ao de antes (a assinatura e os sorteios também)
+            out = [dict(f, post=s) for f, s in zip(out, slots)] + out[len(SLOTS):]
+    return out
 
 
 def survival_start(slot: int) -> tuple[float, float]:
@@ -612,7 +645,7 @@ def signature(fighters: list[dict]) -> str:
     return "chefoes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:{f.get('miss', 0)}:"
                                   f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}:"
                                   f"{','.join(f'{k}-{v}' for k, v in sorted(f.get('bonds', {}).items()))}"
-                                  + (f":{f['tree_sig']}" if f.get("tree_sig") else "") for f in fighters)
+                                  + (f":{f['tree_sig']}" if f.get("tree_sig") else "") + (f"@{f['post']}" if "post" in f else "") for f in fighters)
 
 
 def _edge(f: dict, m: dict) -> float:
@@ -653,8 +686,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     hunt = place in SURVIVAL and lair is None and not siege
     # no chefão de evento todos lutam (02/12/2026, o dono: "não tem limite de bicho que podem bater"): o chefão todos
     # alcançam, e o posto só diz onde ele fica na cena (`siege_post`)
-    posts = [(SLOTS[i % len(SLOTS)], f) for i, f in enumerate(fighters if hunt or siege else fighters[:len(SLOTS)])]
-    spots = [survival_start(i) if surv else FORT_SLOTS[i % len(FORT_SLOTS)] if fort else (SLOTS[i % len(SLOTS)], 0.0) for i in range(len(posts))]
+    # o posto de cada um: o da arrumação da conta (`f["post"]`, só nas levas dos lugares com posto) ou o da ordem do time
+    fixed = [f.get("post", i) if not (surv or siege) else i for i, f in enumerate(fighters if hunt or siege else fighters[:len(SLOTS)])]
+    posts = [(SLOTS[k % len(SLOTS)], f) for k, f in zip(fixed, fighters)]
+    spots = [survival_start(i) if surv else FORT_SLOTS[k % len(FORT_SLOTS)] if fort else (SLOTS[k % len(SLOTS)], 0.0) for i, k in enumerate(fixed)]
     paths = [[[0.0, *spot]] for spot in spots] if hunt and record else []
     hunt_steps = [_hunt_step(f) for _, f in posts] if hunt else []
     quarry_ids = [None] * len(posts)
@@ -2578,9 +2613,14 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "solo_k": SOLO_K, "boss_meter": meter,
         "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
         "fort": d["place"] in FORTS, "survival": d["place"] in SURVIVAL, "map_type": map_type(d["place"]),
-        "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i,
-                  "at": list(survival_start(i)) if d["place"] in SURVIVAL else list(FORT_SLOTS[i % len(FORT_SLOTS)]) if d["place"] in FORTS
-                  else siege_post(i)[0] if ev or rv else SLOTS[i % len(SLOTS)], "row": siege_post(i)[1] if (ev or rv) and d["place"] not in SURVIVAL else 0,
+        # a arrumação (`set_post`): os postos do lugar, com quem está em cada um; só nas levas dos lugares com posto
+        "arrange": has_posts(d["place"]) and not ev and not rv,
+        "posts": [{"slot": k, "at": post_at(d["place"], k), "pet": next((f["pet"] for i, f in enumerate(fighters[:len(SLOTS)]) if f.get("post", i) == k), None)}
+                  for k in range(len(SLOTS))] if has_posts(d["place"]) and not ev and not rv else [],
+        "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": f.get("post", i),
+                  "at": list(survival_start(i)) if d["place"] in SURVIVAL else post_at(d["place"], f.get("post", i)) if d["place"] in FORTS
+                  else siege_post(i)[0] if ev or rv else post_at(d["place"], f.get("post", i)),
+                  "row": siege_post(i)[1] if (ev or rv) and d["place"] not in SURVIVAL else 0,
                   "bro": f.get("bro"),
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
@@ -2593,6 +2633,42 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
         "bestiary": bestiary(d["level"], d["place"]),
     }, "records": records(con, user.id, now)}
+
+
+def set_post(con: sqlite3.Connection, user_id: int, pet_id: int | None, slot: int, now: float) -> dict:
+    """Arruma o time da conta no lugar onde o bichinho dela está (02/12/2026, o dono: "seleciona o personagem e seleciona o
+    local, ou quando não tem nenhum selecionando é o próprio que vai"): leva `pet_id` (o próprio, sem ele) para o posto
+    `slot`. Quem estava lá troca com ele. As rodadas que já acabaram ficam como foram; a que está passando e as próximas
+    saem com o time arrumado. Guarda no estado da defesa da conta, por lugar."""
+    found = pet._living(con, user_id, now)
+    if found is None:
+        raise LookupError("Você não tem um bichinho vivo para arrumar na defesa.")
+    row, state = found
+    place = state["place"]
+    if not has_posts(place):
+        raise ValueError("Este lugar não tem postos: aqui o time luta junto no meio.")
+    if not isinstance(slot, int) or not 0 <= slot < len(SLOTS):
+        raise ValueError(f"Escolha um dos {len(SLOTS)} postos do lugar.")
+    with con:
+        before = pet.stage_of(state["xp"])[0]
+        _, changed = advance(con, row, state, now)  # fecha as rodadas que já acabaram com o time de antes
+        if changed:
+            pet._grow(con, row, state, before, now)
+            pet._save(con, row, state, now)
+        fighters = team(con, row, state, now)[:len(SLOTS)]
+        pets = [f["pet"] for f in fighters]
+        who = row["id"] if pet_id is None else pet_id
+        if who not in pets:
+            raise LookupError("Esse bichinho não está no seu time neste lugar.")
+        slots = [f.get("post", i) for i, f in enumerate(fighters)]
+        j = pets.index(who)
+        if slot in slots:  # quem estava no posto vai para o lugar de onde o outro saiu
+            slots[slots.index(slot)] = slots[j]
+        slots[j] = slot
+        d = load(con, user_id, place, now)
+        d["state"]["posts"] = {str(p): s for p, s in zip(pets, slots)}
+        store(con, d, now)
+    return {"pet": who, "slot": slot, "place": place}
 
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:

@@ -6362,3 +6362,79 @@ def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings
     assert {f["bro"] for f in view["team"]} == {2}
     assert {b[6] for b in rp["boss_log"] if b[1] != "combo"} >= {0, 1, 2} and rp["boss_combos"] and rp["moments_bro"]
     assert all(j < len(view["team"]) for b in rp["boss_log"] for j in b[3])
+
+
+def test_the_account_arranges_its_own_team_on_the_posts_of_the_place(settings, people, monkeypatch):
+    """A arrumação do time (02/12/2026, o dono: "seleciona o personagem e seleciona o local, ou quando não tem nenhum
+    selecionando é o próprio que vai"): nos lugares com posto, a conta escolhe o posto de cada um do time dela; quem
+    estava lá troca de lugar. Sem arrumação, o time sai igual ao de antes, e a sobrevivência não tem posto."""
+    con, boss, _, third = people
+    day = T0 + 13 * HOUR  # de dia: acordados
+    mine = pet.hatch(con, third.id, None, "Brasa", now=T0)
+    helper = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    for pid, u in ((mine, third), (helper, boss)):
+        patch_state(con, pid, **WELL, xp=pet.xp_for(30))
+        pet.act(con, u.id, "ir", "praca", now=T0 + 12 * HOUR)
+
+    def squad():
+        return petdefense.team(con, row_of(con, mine), state_of(con, mine), day)
+
+    # sem arrumação: a ordem do time, sem posto marcado (a assinatura e os sorteios ficam os de antes)
+    before = squad()
+    assert [f["pet"] for f in before] == [mine, helper] and not any("post" in f for f in before)
+    assert "@" not in petdefense.signature(before)
+    d = petdefense.view(con, third, day)["defense"]
+    assert d["arrange"] and [t["slot"] for t in d["team"]] == [0, 1]
+    assert [(p["slot"], p["at"], p["pet"]) for p in d["posts"]] == [
+        (k, petdefense.SLOTS[k], [mine, helper, None, None][k]) for k in range(len(petdefense.SLOTS))]
+
+    # sem bichinho escolhido, o próprio vai para o posto
+    assert petdefense.set_post(con, third.id, None, 2, day) == {"pet": mine, "slot": 2, "place": "praca"}
+    after = squad()
+    assert {f["pet"]: f["post"] for f in after} == {mine: 2, helper: 1}
+    assert petdefense.signature(after) != petdefense.signature(before)
+    d = petdefense.view(con, third, day)["defense"]
+    assert {t["pet"]: (t["slot"], t["at"]) for t in d["team"]} == {mine: (2, petdefense.SLOTS[2]), helper: (1, petdefense.SLOTS[1])}
+    assert [p["pet"] for p in d["posts"]] == [None, helper, mine, None]
+    # o ajudante no posto ocupado: os dois trocam
+    petdefense.set_post(con, third.id, helper, 2, day)
+    assert {f["pet"]: f["post"] for f in squad()} == {mine: 1, helper: 2}
+    # a arrumação é da conta: a do ajudante continua a de sempre
+    theirs = petdefense.team(con, row_of(con, helper), state_of(con, helper), day)
+    assert [f["pet"] for f in theirs] == [helper, mine] and not any("post" in f for f in theirs)
+    # de volta à ordem de antes, o time fica sem posto marcado, como antes
+    petdefense.set_post(con, third.id, None, 0, day)
+    petdefense.set_post(con, third.id, helper, 1, day)
+    assert not any("post" in f for f in squad()) and "@" not in petdefense.signature(squad())
+
+    # o posto muda a rodada: sozinho e fraco, mais para trás, ele começa a bater mais tarde
+    (alone,) = before[:1]
+    first = lambda f: min(s[0] for s in petdefense.simulate("praca", 1, [f], record=True)["shots"] if s[1] == 0)  # noqa: E731
+    assert first(dict(alone, post=3)) > first(alone)
+
+    # o Forte também tem posto (em volta do cristal); a sobrevivência, não
+    assert petdefense.has_posts("forte") and not petdefense.has_posts("bosque") and not petdefense.has_posts("abismo")
+    assert petdefense.post_at("forte", 2) == list(petdefense.FORT_SLOTS[2])
+
+    # o que não pode
+    with pytest.raises(ValueError):
+        petdefense.set_post(con, third.id, None, len(petdefense.SLOTS), day)
+    with pytest.raises(LookupError):
+        petdefense.set_post(con, third.id, 999_999, 1, day)
+    # quem saiu do time libera o posto: sem o ajudante, o próprio fica no dele
+    petdefense.set_post(con, third.id, None, 3, day)
+    pet.act(con, boss.id, "ir", "pico", now=day)
+    assert [(f["pet"], f.get("post")) for f in squad()] == [(mine, 3)]
+
+    # a rota: o próprio (sem `pet`) e os erros
+    monkeypatch.setattr(petdefense, "view", lambda c, u, now: {"defense": {"posts": petdefense.load(c, u.id, "praca")["state"]["posts"]}})
+    monkeypatch.setattr("cardline.server.time.time", lambda: day)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, third.id))
+        r = client.post("/api/pet/defense/post", json={"slot": 1})
+        assert r.status_code == 200 and r.json()["result"] == {"pet": mine, "slot": 1, "place": "praca"}
+        assert r.json()["defense"]["posts"] == {str(mine): 1}
+        assert client.post("/api/pet/defense/post", json={"slot": 7}).status_code == 400
+        assert client.post("/api/pet/defense/post", json={"pet": helper, "slot": 0}).status_code == 404  # não está no time
+        pet.act(con, third.id, "ir", "bosque", now=day)
+        assert client.post("/api/pet/defense/post", json={"slot": 0}).status_code == 400  # a sobrevivência não tem posto
