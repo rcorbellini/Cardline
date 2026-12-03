@@ -196,6 +196,97 @@ E as regras de chefão que fazem a ordem importar:
 3. **Começar só pela Reunião** e levar os outros chefões depois (a recomendação), ou todos juntos?
 4. À parte: a base das moedas da Reunião (1.000 fixas contra 2.000 pela parte do dano) continua assim?
 
+## O simulado da luta solta (03/12/2026, o pedido do dono)
+
+O dono: "faz o simulado não na arena, pq essas cenas vão mudar, vão todas ficar no formato da praça; solta os chefes estilo
+arena também e solta os bichos estilo arena, onde tem dois times [...]; podemos manter o nivelamento em um teste e outro sem
+nivelar". E o que cada chefão precisa ser: o porradeiro dói (e mais porradeiros doem mais), quem fica no combo dos chefes
+apanha, o que cura cura à vista, o tanque aguenta e puxa o agro, e quem está no Automático fica no agro dele.
+
+**A régua:** `uv run python scripts/bichinho_reuniao_livre.py [--minutos 120] [--ordens]`. É um protótipo para medir, e o
+jogo ainda não mudou:
+- o campo em pé (70 × 110), os irmãos em cima e os bichinhos chegando por baixo;
+- os bichinhos com as forças da arena, sempre atacando, e a distância pela personalidade;
+- cada irmão com o kit do papel: o Escudo provoca o Automático a cada 12 s e blinda os irmãos perto dele; o Curandeiro
+  fecha um quarto das feridas dos irmãos a cada 5 s, à vista; o Golpe tem 60% da vida, sente 30% a mais e vai atrás de quem
+  está mais longe;
+- o combo dos irmãos avisa 2 s antes e cai no bolo mais cheio;
+- a fúria cresce a cada queda.
+
+O golpe dos irmãos se mede pela vida do bichinho do meio da sala. A vida deles é a que faz a luta da sala, com o foco do
+dia, levar 2 h. Os números mudam alguns minutos de uma rodada para outra, porque a fome e o humor dos bichinhos são lidos na
+hora. Os seis bichinhos e o trio (Golem, Kraken e Ave-trovão) são os da Reunião de 03/12.
+
+### Os bichinhos, nivelados e sem nivelar
+
+| | Taku | Dante | Bibi | Leiteiro | Brotinho | Breu |
+|---|---|---|---|---|---|---|
+| Vida nivelada | 2.671 | 1.202 | 2.692 | 1.246 | 2.128 | 692 |
+| Dano por segundo nivelado | 2.485 | 700 | 49 | 100 | 45 | 90 |
+| Vida sem nivelar | 380.521 | 148.307 | 96.579 | 44.287 | 36.439 | 13.007 |
+| Dano por segundo sem nivelar | 238.977 | 85.358 | 553 | 3.426 | 180 | 453 |
+
+O nivelamento iguala as forças e o nível dos itens, mas não os talentos: mesmo nivelado, o golpe do Taku é 347, contra 29 a
+75 dos outros.
+
+### A luta com o foco do dia (três no Curandeiro, os outros no Automático)
+
+| | Nivelado | Sem nivelar |
+|---|---|---|
+| As quedas dos irmãos | Kraken 39 min, Ave 52, Golem 120 | Kraken 36 min, Ave 51, Golem 120 |
+| A parte do dano (Taku, Dante, os outros) | 71%, 22%, 7% | 64%, 31%, 5% |
+| Quedas por hora do Taku e do Dante | 30 e 101 | **0 e 0** |
+| Quedas por hora do Leiteiro, do Brotinho e do Breu | 160, 103 e 146 | 12, 130 e 33 |
+| O maior golpe levado, do Taku ao Breu | 16% a 121% da vida | **1%** a 266% |
+| A cura do Curandeiro | 35% da vida dele | 34% |
+| Os do Automático puxados pelo Escudo | 281 a 390 vezes cada | até 530 |
+
+Também sem nivelar, **com o golpe medido pelo segundo mais forte:** o Taku e o Dante continuam sem cair (o maior golpe tira
+3% e 6% da vida), e o Breu cai com um golpe de 573% da vida dele.
+
+E **com a vida fixa** (a mesma da sala nivelada): sem nivelar, o grupo derruba os três em **3 minutos**.
+
+### A ordem (todos no mesmo foco, na ordem)
+
+| Ordem | Nivelado: tempo, quedas dos bichinhos | Sem nivelar: tempo, quedas |
+|---|---|---|
+| Escudo, Curandeiro, Golpe | 107 min, 901 | 99 min, 419 |
+| Escudo, Golpe, Curandeiro | **106 min**, 713 | **99 min**, 380 |
+| Curandeiro, Escudo, Golpe | 124 min, 1.044 | 114 min, 486 |
+| Curandeiro, Golpe, Escudo | 124 min, 1.041 | 121 min, 631 |
+| Golpe, Escudo, Curandeiro | 119 min, **465** | 105 min, **315** |
+| Golpe, Curandeiro, Escudo | 137 min, 1.253 | 126 min, 547 |
+| Todos no Automático | 118 min | 128 min |
+
+### O que o simulado mostra
+
+1. **Sem nivelar, nenhum chefão dói no forte sem apagar o fraco.** A vida vai de 13 mil a 380 mil (29 vezes), e o dano por
+   segundo de 180 a 239 mil. Medindo pelo do meio, o Taku e o Dante nunca caem; medindo pelo forte, o fraco cai com um golpe
+   só. Com a vida fixa, o grupo sem nivelar acaba com tudo em 3 min. **A recomendação é manter o nivelamento também na
+   Reunião**: é ele que deixa o "precisa doer" valer para todos.
+2. **Nivelado, todos sentem:** o Taku cai 30 vezes por hora e leva golpes de 16% da vida. O tanque, o Curandeiro e o
+   porradeiro aparecem: o Automático fica no agro do Escudo, o Curandeiro recupera um terço da vida dele à vista, e a
+   arrancada do Golpe pega quem está atrás.
+3. **A ordem importa, e há duas boas por motivos diferentes.** O Escudo primeiro é a mais rápida, porque tira a blindagem e
+   o puxão. O Golpe e depois o Escudo derrubam menos bichinhos, porque tiram o porradeiro cedo. O Curandeiro primeiro é a pior
+   nas duas: ele fica atrás, blindado pelo Escudo. Isso tem de ser equilibrado no kit, para não virar "sempre o Escudo".
+4. **O dano continua concentrado mesmo nivelado** (o Taku faz 71%), porque os talentos e a build passam por cima. É o que o
+   dono pediu: a build pesa. Mas os tanques (a Bibi e o Brotinho) somam 1% cada, e o trabalho deles na luta é segurar. A
+   régua ainda não mede quanto golpe eles tiraram dos outros.
+5. **O perigo do protótipo está alto:** os fracos caem de 100 a 160 vezes por hora nivelados, uma a cada meio minuto. O
+   dono não pôs limite nas quedas, mas um bichinho sempre no chão não joga. O tamanho do golpe dos irmãos é o botão
+   (`KITS`, `PAIR_K`), a ajustar com o dono vendo a cena.
+6. **O combo dos irmãos quase não pega** (3% do dano dos irmãos): no protótipo, os bichinhos se espalham e metade sai no
+   aviso. Na cena de hoje, com todos amontoados, ele pegaria todos.
+
+### O que o dono decide
+
+1. Manter o nivelamento também na Reunião (a recomendação, pelo item 1)?
+2. O tamanho do golpe dos irmãos: o protótipo está em 8% a 38% da vida do bichinho do meio por golpe. Ver na cena antes de
+   fixar?
+3. Seguir para a etapa 2 (os irmãos soltos no jogo, com estes kits) com a cena no formato da Praça, junto com o
+   `bichinho-arte`.
+
 [eng]: https://www.engadget.com/2011-04-01-ready-check-understanding-boss-positioning.html
 [bz]: https://us.forums.blizzard.com/en/wow/t/why-are-raids-so-melee-unfriendly/845805
 [bw]: https://blizzardwatch.com/2019/01/15/melee-problem-uldir-solve/
