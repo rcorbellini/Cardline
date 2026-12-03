@@ -431,7 +431,7 @@ STALLS = {
     "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também."},
     "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
-TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
+TRAIN_PLACE = "campo"  # o campo de treino: lá ele treina à toa e com amigos; o treino pedido é onde ele está (desde 03/12/2026)
 DRILL_EVERY, DRILLS = 3 * HOUR, 4  # no campo, parado, ele repete sozinho o último treino: um a cada tanto, até tantos por visita
 TOGETHER_K, TOGETHER_MAX = .1, 2  # treinar com amigos acordados no campo rende tanto a mais por amigo, até tantos
 # o clima: cada lugar tem o seu, que muda a cada `WEATHER_STEP` (igual para todo mundo); cada elemento gosta de uns
@@ -4333,21 +4333,18 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     if state["energy"] < TRAIN_ENERGY:
         raise ValueError(f"{name} está sem energia para treinar. {_rest_hint(state)}")
-    went = ""
-    if state["place"] != TRAIN_PLACE:  # o treino é no campo: ele vai até lá (ir não gasta energia), e a defesa de onde estava para
-        _travel(con, row, state, TRAIN_PLACE, now)
-        went = f"{name} foi para o {PLACES[TRAIN_PLACE]['label']}. "
+    went = ""  # desde 03/12/2026 (o dono) o treino é onde ele está: não vai mais ao campo (o campo só rende a mais, com amigos e à toa)
     activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1, where="treino", group=petbrain.DECIDE)
     did = activity.winner(petbrain.DECIDE) or "teima"
     rng = _rng(row, state)
     trace = petbrain.trace(activity, did)
-    out: dict = {"did": did, "brain": _monitor(activity, petbrain.DECIDE), "gain": 0, "went": bool(went)}
+    out: dict = {"did": did, "brain": _monitor(activity, petbrain.DECIDE), "gain": 0, "went": False}
     if did == "teima":
         state["last"] = {"at": now, "stat": stat, "did": did, "trace": trace, "judged": False}
         state["game"] = None
         state["energy"] = _clamp(state["energy"] - 6)
         state["joy"] = _clamp(state["joy"] + 2)
-        out.update(pose="angry", text=f"{went}{name} teimou e não treinou. Uma bronca agora ensina.", fx={"kind": "teima"})
+        out.update(pose="angry", text=f"{name} teimou e não treinou. Uma bronca agora ensina.", fx={"kind": "teima"})
     else:
         swap = None
         balk = personality(row["seed"], state)["teimoso"] * will(state)
@@ -4365,14 +4362,13 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
             with con:
                 _save(con, row, state, now)
             score = _clamp(.3 + .5 * focus + .2 * state["skill"][stat] + rng.uniform(-.1, .1), 0, .85)
-            done = train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"], "went": bool(went)}
+            done = train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"], "went": False}
             if swap:
                 done["text"] = f"Ele é teimoso: foi treinar {STAT_LABELS[swap].lower()} em vez de {out['swap']['asked_label'].lower()}. " + done["text"]
                 done["swap"] = out["swap"]
-            done["text"] = went + done["text"]
             return done
         game = GAMES[stat]
-        out.update(pose="watch", text=went + ((f"{name} obedeceu, mas do jeito dele: foi treinar {STAT_LABELS[stat].lower()} em vez de "
+        out.update(pose="watch", text=((f"{name} obedeceu, mas do jeito dele: foi treinar {STAT_LABELS[stat].lower()} em vez de "
                                                f"{out['swap']['asked_label'].lower()}. Ele é teimoso. Agora é com você: {game['label']}.") if swap else
                                               f"{name} obedeceu. Agora é com você: {game['label']}."),
                    game={"stat": stat, "stat_label": STAT_LABELS[stat], "key": game["key"], "label": game["label"], "how": game["how"],
@@ -4384,7 +4380,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
 
 def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = None) -> dict:
     """Validar o ataque ou a defesa com o treinador do campo (19/11/2026, pedido do dono; a luta e a medida em
-    `petarena.spar`). Ele vai até o campo, como no treino (ir não gasta energia, e a defesa de onde ele estava para), e a
+    `petarena.spar`). Ele fica onde está (desde 03/12/2026, o dono: não vai mais ao campo), e a
     rodada não gasta nem rende nada: não cansa, não dá experiência e a rede não aprende. Cada rodada é outra amostra.
     Devolve a reprise, a medida de segundo em segundo, a ficha e os dois lutadores para o desenho."""
     now = _ts(now)
@@ -4396,11 +4392,7 @@ def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = N
         raise ValueError(f"{name} está na expedição. Valide quando ele voltar.")
     if asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
-    went = state["place"] != TRAIN_PLACE
-    if went:
-        with con:
-            _travel(con, row, state, TRAIN_PLACE, now)
-            _save(con, row, state, now)
+    went = False  # desde 03/12/2026 (o dono) ele valida onde está: não vai mais ao campo
     items = petgear.worn(con, row["id"])
     out = petarena.spar(row, state, items, now, mode, int(now * 1000) & 0x7FFFFFFF)
     poses = ("idle", "walk", "attack", "guard", "hurt", "happy", "sad")
@@ -4409,7 +4401,7 @@ def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = N
                        {"name": "Professor Apito", "element": "neutro", "element_label": ELEMENTS["neutro"]["label"],
                         "power_label": petpower.power("neutro")["label"], "figure": "treinador", "endless": True, "side": 1}]
     out.update(went=went, place=TRAIN_PLACE, place_label=PLACES[TRAIN_PLACE]["label"], name=name,
-               text=f"{name} foi para o {PLACES[TRAIN_PLACE]['label']}." if went else "")
+               text="")
     return out
 
 

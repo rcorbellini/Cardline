@@ -1362,9 +1362,11 @@ def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(
     assert all(b["place"] != "campo" for b in (petdefense.boss_at(T0 + k * 3600) for k in range(400)) if b)
     pet.act(con, boss.id, "ir", "praca", now=T0)
     assert petdefense.load(con, boss.id, "praca")["since"] == T0
-    # treinar leva ele ao campo (a ida não gasta energia), e a defesa da praça para enquanto ele está lá
+    # treinar NÃO leva mais ele ao campo (03/12/2026, o dono): ele treina onde está, e a defesa da praça segue
     start = pet.train(con, boss.id, "forca", now=T0 + 60)
-    assert start["went"] and start["text"].startswith("Bolota foi para o Campo de treino.") and row_of(con, mine)["place"] == "campo"
+    assert not start["went"] and not start["text"].startswith("Bolota foi para") and row_of(con, mine)["place"] == "praca"
+    pet.act(con, boss.id, "ir", "campo", now=T0 + 61)  # o campo é por escolha: lá a defesa da praça para
+    assert row_of(con, mine)["place"] == "campo"
     assert petdefense.load(con, boss.id, "praca")["since"] is None and petdefense.view(con, boss, T0 + 120)["defense"] is None
     alone = pet.train_finish(con, boss.id, start["game"]["token"], .9, now=T0 + 120)
     assert alone["together"] == [] and "junto" not in alone["text"] and alone["fx"] == {"kind": "treino", "done": True, "stat": "forca"}
@@ -1373,7 +1375,7 @@ def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(
     pet.act(con, friend.id, "ir", "campo", now=T0 + 130)
     patch_state(con, mine, energy=100.0, food=90.0)
     again = pet.train(con, boss.id, "forca", now=T0 + 200)
-    assert not again["went"]  # já estava lá
+    assert not again["went"]
     with_friend = pet.train_finish(con, boss.id, again["game"]["token"], .9, now=T0 + 260)
     assert with_friend["together"] == ["Trovão"] and "Treinou junto de Trovão: +10%." in with_friend["text"]
     patch_state(con, theirs, sleep_until=T0 + DAY)  # dormindo, não treina junto
@@ -1737,8 +1739,8 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         patch_state(con, pet_id, **WELL)
         start = client.post("/api/pet/train", json={"stat": "forca"}).json()
         assert start["result"]["did"] == "obedece" and start["result"]["game"]["key"] == "quebra" and start["pet"]["last"] is None
-        assert start["pet"]["place"] == "campo" and start["result"]["went"]  # o treino é no campo: ele foi para lá
-        assert start["result"]["text"].startswith("Fagulha foi para o Campo de treino.") and start["pet"]["train"]["here"]
+        assert start["pet"]["place"] != "campo" and not start["result"]["went"]  # ele treina onde está
+        assert not start["result"]["text"].startswith("Fagulha foi para") and not start["pet"]["train"]["here"]
         end = client.post("/api/pet/train/finish", json={"token": start["result"]["game"]["token"], "score": .9}).json()
         assert end["result"]["done"] and end["result"]["gain"] > 0 and end["pet"]["last"]["did"] == "obedece"
         assert end["pet"]["coins"] == start["pet"]["coins"] + end["result"]["coins"]
@@ -1752,7 +1754,7 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         theirs = {"X-Cardline-Owner": str(boss.id)}
         seen = client.get("/api/pet", headers=theirs).json()
         assert seen["pet"]["name"] == "Fagulha" and not seen["mine"] and "diary" not in seen
-        assert not {"items", "coins", "cares", "places", "last", "stay", "train"} & set(seen["pet"]) and seen["pet"]["place_label"] == "Campo de treino"
+        assert not {"items", "coins", "cares", "places", "last", "stay", "train"} & set(seen["pet"]) and seen["pet"]["place_label"] == "Praça"
         assert seen["pet"]["can_cheer"] and not seen["pet"]["can_fight"]
         assert client.post("/api/pet/act", json={"action": "carinho"}, headers=theirs).status_code == 403
         assert client.post("/api/pet/train", json={"stat": "forca"}, headers=theirs).status_code == 403
@@ -1761,7 +1763,7 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert client.post(f"/api/pet/{pet_id}/cheer").json() == {"ok": True}
         assert client.post(f"/api/pet/{pet_id}/cheer").status_code == 429
         assert client.post("/api/pet", json={"name": "Trovão"}).status_code == 201
-        assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "campo")]
+        assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "praca")]
         fight = client.post(f"/api/pet/{pet_id}/battle")  # a luta é na arena
         assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "arena"
         assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["replay"] == fight.json()["replay"]
@@ -2825,7 +2827,7 @@ def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying
     before = state_of(con, pid)
     hit = pet.spar(con, boss.id, "ataque", now=T0 + 60)
     after = state_of(con, pid)
-    assert hit["went"] and after["place"] == pet.TRAIN_PLACE and hit["text"].startswith("Saco foi para o Campo de treino")
+    assert not hit["went"] and after["place"] == before["place"] and hit["text"] == ""  # valida onde está (03/12/2026, o dono)
     assert {k: after[k] for k in ("xp", "coins", "learned", "stats")} == {k: before[k] for k in ("xp", "coins", "learned", "stats")}
     assert after["energy"] == pytest.approx(before["energy"], abs=.5) and after["food"] == pytest.approx(before["food"], abs=.5)  # só o minuto que passou
     assert hit["coach"] == round(sum(before["stats"].values()) / 6)  # o treinador é do tamanho dele: a média das forças
@@ -2859,7 +2861,7 @@ def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying
     with TestClient(create_app(settings)) as client:
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
         done = client.post("/api/pet/spar", json={"mode": "defesa"}).json()
-        assert done["pet"]["place"] == pet.TRAIN_PLACE and done["result"]["mode"] == "defesa" and done["result"]["meter"]
+        assert done["pet"]["place"] != pet.TRAIN_PLACE and done["result"]["mode"] == "defesa" and done["result"]["meter"]
         assert client.post("/api/pet/spar", json={"mode": "x"}).status_code == 400
 
 

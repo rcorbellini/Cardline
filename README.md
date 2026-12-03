@@ -542,7 +542,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   completar rende a força cheia, moedas e reforça a obediência; ir pela metade rende menos; falhar rende quase nada e
   o deixa frustrado. O jogo fica mais fácil conforme ele pratica (e com a brincadeira da mesma força). O **elogio**
   depois de obedecer e a **bronca** depois de teimar ensinam a rede. "Sozinho" treina sem o jogo: a nota sai do foco dele.
-  O treino é no **Campo de treino**: treinar leva ele até lá (sem gastar energia), e a defesa de onde ele estava para.
+  O treino é onde ele está: não leva mais ao **Campo de treino** (desde 03/12/2026). O campo, por escolha, rende mais.
   Cada força tem o seu canto no campo (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do
   escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
   lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).

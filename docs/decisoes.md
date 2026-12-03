@@ -3577,3 +3577,10 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
 
   Quem está muito acima do nível (o #72 na Pedreira, com o poder em área) ainda derruba em 0,8 s: o estouro do poder
   passa do fôlego. O desenho (a barra do fôlego que esvazia) é do `bichinho-arte`.
+
+## Treinar e validar com o treinador sem levar ao campo (03/12/2026, pedido do dono)
+
+- **O pedido:** tocar em Treinar (e no Ataque/Defesa do Professor Apito) levava o bichinho ao Campo de treino, e a defesa de onde ele estava parava. O dono achou melhor não deslocar.
+- **A decisão:** `pet.train` e `pet.spar` deixam de chamar `_travel`: ele treina e valida onde está. `went` segue na resposta (sempre falso) para o cliente não quebrar.
+- **O campo continua valendo, por escolha:** o bônus de amigos acordados (`TOGETHER_K`), a prática em dobro à toa e o treino sozinho de 3 em 3 horas só existem lá. Quem quer isso vai com `ir campo`.
+- **Texto da página:** "Ele treina onde está. No Campo de treino, rende mais com amigos acordados e ele repete sozinho o último treino." Substitui o aviso de que treinar levava ao campo.

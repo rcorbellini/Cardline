@@ -13048,7 +13048,7 @@ function petTrainHtml(p) {
   const camp = p.train, mates = camp?.here ? p.scene.others.filter(o => !o.asleep).map(o => o.name) : [];
   const where = !camp ? '' : camp.here
     ? `<p class="kvnote petcommon">${esc(camp.label)}${mates.length ? ` · +${Math.round(Math.min(mates.length, camp.max) * camp.bonus * 100)}% com ${esc(petAnd(mates.slice(0, camp.max)))}` : ''} ${infoBtn('Treinar com amigos acordados no campo rende mais.' + (p.stay?.drills != null ? ` Aqui, ele repete o treino de ${p.stay.stat.toLowerCase()} a cada ${nint(p.stay.every)} horas. Nesta visita, fez ${nint(p.stay.drills)} de ${nint(p.stay.max)}.` : ''), 'Sobre o treino no campo')}</p>`
-    : `<p class="kvnote petcommon">Treinar leva ao ${esc(camp.label)} sem gastar energia.${PET_OF[p.scene.place] ? ` A defesa ${esc(PET_OF[p.scene.place])} pausa durante a visita.` : ''}</p>`;
+    : `<p class="kvnote petcommon">Ele treina onde está. No ${esc(camp.label)}, rende mais com amigos acordados e ele repete sozinho o último treino.</p>`;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Treino</h3>${infoBtn('O mini jogo aumenta a força pela nota. Completar facilita o próximo. Treinar sozinho rende menos. O elogio depois de obedecer e a bronca depois de teimar ensinam.', 'Como funciona o treino')}<span class="kindchip">${esc(p.stage_label)} · ${nint(p.xp)} XP</span></div>
     <div class="seg pettrainmode" role="group" aria-label="Como treinar"><button type="button" data-pet-solo="0" aria-pressed="false">Mini jogo</button><button type="button" data-pet-solo="1" aria-pressed="false">Sozinho</button></div>
     ${judge}${petStatsHtml(p, true)}
@@ -14882,7 +14882,7 @@ async function petTrain(stat, btn) {  // ele decide se obedece; obedecendo, abre
   try {
     const d = await api('/api/pet/train', json({ stat, solo: PET.solo }));
     S.pet = d;
-    if (d.result.went) petMoved();  // o treino é no campo: ele foi para lá
+    if (d.result.went) petMoved();
     petSay(d.result);
     game = d.result.game;
   } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }
