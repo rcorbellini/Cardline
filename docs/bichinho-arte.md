@@ -695,6 +695,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   Em `petsquare.js`, a copa inclina a partir de uma junção fixa e os frutos acompanham o ramo. A pedra da fonte
   fica firme enquanto os jatos formam anéis na bacia e a espuma desce pelo canal. A sombra projetada acompanha a copa.
   Folhas e pétalas caem das árvores, e as borboletas de dia e mariposas à noite voam entre os canteiros. A prova de oclusão usa o mesmo bichinho dos dois lados da bacia.
+  Para beber e colher, os cinco corpos modulares mantêm o apoio no chão. A animação projeta o contato real
+  da boca ou do punho no plano da cena, inclusive quando o personagem está virado para a esquerda. O ramo
+  solta a fruta nesse quadro. No restante da ação ela acompanha a mão ou a boca de quem a segura.
 - **A Praça v5: as peças do dono (01/12/2026).** O dono mandou um zip com uma base de 928×1648 e 34 peças geradas por IA
   (`cardline_praca.zip`) e pediu: "trabalhe em cima dos itens enviado no zip, mas mantenha animação iluminação, quero as
   árvore mexendo, cada uma com seu padrão de movimento, quero matinhos mexendo quando personagem passa por ele. Quero menos

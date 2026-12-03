@@ -89,3 +89,8 @@ preferir o santuário, a lore passa a ser a do marco do primeiro ovo.
 O caminho entra pelo portão do alto, contorna o chafariz pela direita e chega ao meio da borda norte do largo.
 A rosa dos ventos ocupa o centro, à vista de quem senta no banco. A passagem do lado sul conduz ao portão de baixo.
 O santuário fica no gramado. A água corre da bacia para o riacho; o ramo frutífero pende sobre o canto da entrada.
+
+Quando sobra tempo entre duas levas, às vezes um bichinho acompanha uma borboleta entre os canteiros,
+bebe no chafariz ou alcança uma laranja. À noite, são as mariposas que passeiam. Um curioso examina a fruta,
+um guloso come ali mesmo e um carinhoso pode oferecê-la a quem descansa por perto. Antes da próxima leva
+eles já estão de volta aos postos. Com o troféu da Arena no time, o intervalo curto fica para a defesa.

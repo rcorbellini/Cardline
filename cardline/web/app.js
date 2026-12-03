@@ -1213,6 +1213,32 @@ function petBlitActor(ctx, sprite, pose, elapsed, frame, x, y, flip = false, {
   else petBlit(ctx, frame, palette, x, y, flip, rows, native);
 }
 
+// Distância do pé ao ponto que toca a peça. Os corpos indexados usam o contorno visível do próprio quadro.
+function petIntentContact(sprite, pose, flip) {
+  const modular = sprite.modular && petLayers.contactOffset(sprite, pose, flip);
+  if (modular) return modular;
+  const frame = sprite.frames.eat?.[0] || sprite.frames.idle[0], box = petFrameBox(frame, 0, 0);
+  const head = petTopRow(sprite), height = Math.max(4, PET_S - head);
+  const row = Math.max(0, Math.min(frame.length - 1, Math.round((head + height * .43 - box.y) / box.zoom)));
+  const edge = frame[row].search(/[^.](?=\.*$)/);
+  const forward = Math.max(2, edge < 0 ? height * .28 : box.x + (edge + .5) * box.zoom - PET_S / 2);
+  return [(flip ? -1 : 1) * (forward + 2), -height * (pose === 'drink' ? .43 : .59)];
+}
+function petHeldFruit(actor, eating = false) {
+  const flip = actor.flip, x = Math.round(actor.x), y = Math.round(actor.y);
+  const point = actor.sprite.modular && petLayers.fruitPoint(actor.sprite, x, y, flip, eating);
+  if (point) return point;
+  const [dx, dy] = petIntentContact(actor.sprite, 'pick', flip);
+  return [x + PET_S / 2 + dx, y + PET_S + dy];
+}
+function petIntentFruit(c, W, a, intent) {
+  if (intent.transfer) {
+    const {from, to, progress} = intent.transfer, start = petHeldFruit(from), end = petHeldFruit(to, true);
+    petSquare.drawFruit(c, W, start[0] + (end[0] - start[0]) * progress,
+      start[1] + (end[1] - start[1]) * progress + Math.sin(Math.PI * progress) * 3);
+  } else if (intent.holding) petSquare.drawFruit(c, W, ...petHeldFruit(a, intent.phase === 'enjoy' && (intent.kind !== 'examinar' || intent.progress >= .5)));
+}
+
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
   rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1); });
@@ -11236,13 +11262,14 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const { W } = petFit(cv, tallH || 108), c = cv.getContext('2d'), t = PET.tick, p = d.pet;
   PET.band = 0;  // a faixa de cima reservada aos chefões (o de evento e os três da Reunião): os pés dos bichinhos não sobem dela (PET_FLOOR)
   PET.walk = PET.walkNext || []; PET.walkNext = [];  // os pés de quem andou no quadro anterior: o capim da Praça dobra para o lado
-  if (trip) { petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
+  if (trip) { petIntent.cancel(); petTripDraw(c, W, trip); return; }  // a expedição à vista: a sala dela no lugar da cena
   const key = p ? p.scene.place : 'rancho', s = PET_SCENES[key] || PET_SCENES.rancho, grave = !p && !!d.hall[0]?.dead;
   cv.parentElement.style.background = s.ground[0];
   const shake = PET.shake && performance.now() < PET.shake.until && !calmMotion() ? PET.shake.amp : 0;  // o tremor do poder
   if (shake) { c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H); c.save(); c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake)); }
   const decor = key === 'rancho' ? p?.scene?.decor || [] : [], decorKey = decor.map(x => `${x.slot}:${x.key}`).join();
   const square = !!tallH && petSquare.ready();
+  if (!square) petIntent.cancel();
   if (PET.layout?.key !== key || PET.layout.W !== W || PET.layout.grave !== grave || PET.layout.decor !== decorKey || PET.layout.square !== square) {
     PET.layout = { key, W, grave, decor: decorKey, square, props: square ? petSquare.layout(W) : petLayout(key, W, grave, decor) };
   }
@@ -11280,6 +11307,11 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W, key) : null, posts = new Map();
     if ((p.scene.boss && !p.scene.boss.down) || D?.data.reunion?.now) PET.band = D?.data.reunion?.now ? PET_REU_FOOT + 1 : petEventFoot() + 1;  // o pé dos chefões: o alto do bichinho fica embaixo dele (02/12/2026, o dono)
     const now = D ? petDefTime() : 0, duty = D && now < D.data.replay.time + .5;  // na rodada, caça ou posto; depois, à toa
+    const intentions = square ? petIntent.step({ data: D?.data, now, account: S.me?.user?.id ?? S.me?.user?.handle, actors: PET.actors,
+      props: PET.layout.props, W, night: petNight(), tick: t,
+      enabled: d.mine && moving && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
+        && !(p.scene.boss && !p.scene.boss.down) && !(p.reunion?.now && p.reunion.place === key),
+    }) : null;
     const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
       if (D.data.reunion?.now && f.bro != null) { posts.set(f.mine ? 'me' : f.pet, petReuPost(D, W, f)); continue; }  // a Reunião: na frente do irmão do grupo dele
@@ -11341,7 +11373,9 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         a.moving = kick[3] === 'walk'; a.flip = kick[4] > 0; atPost = false;  // de frente para o Kraken: vai de costas e volta olhando para ele
       }
       const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
-      const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
+      // A Praça só encena atividades no intervalo sorteado. Os demais lugares usam os hábitos livres.
+      const life = post ? null : square ? intentions.get(a.id) : petStep(a, W, roam);
+      if (square && !post && !life) { a.moving = false; a.plan = null; }
       if (PET.band && a.y < PET.band - 6) a.y = PET.band - 6;  // o plano de antes do chefão chegar, ou o caminho da caçada: ninguém pisa na faixa dele
       const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
       const rp = atPost && D.data.replay;
@@ -11367,14 +11401,20 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         const [fx] = petDefFootAt(D, road, W, slot, (spell || combo || cue.shot)[0], a);
         a.flip = petFaceDir(fx, target[0], a.flip ? -1 : 1) < 0;
       }
-      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop - (kick?.[2] || 0), flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const gesture = name === 'drink' || name === 'pick';
+      const frames = f[name] || (gesture && f.eat) || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop - (kick?.[2] || 0), flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
       const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : stride;
       const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
       const ly = y + PET_LAMP_Y;
       if (!mod.hide && !fallen) lamps.push([x + 12, ly, a.me]);
       if (!mod.hide) PET.walkNext?.push([x + 12, Math.round(a.y) + PET_S]);
-      if (!mod.hide && (a.me || (atPost && !fallen))) visibleActors.push({ x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip });
-      things.push({ y: Math.round(a.y) + PET_S, draw: () => {
+      const foot = Math.round(a.y) + PET_S;
+      // Na beira da bacia e diante do ramo, desenha o contato por cima da peça que ele toca.
+      const touching = mod.intent?.role === 'giver' && ['reach', 'pause', 'enjoy'].includes(mod.intent.phase)
+        && ['laranja', 'agua'].includes(mod.intent.target.kind) && (mod.intent.phase === 'reach' || !mod.intent.other);
+      const depth = touching ? Math.max(foot, mod.intent.target.prop.y + 1) : foot;
+      if (!mod.hide && (a.me || mod.intent || (atPost && !fallen))) visibleActors.push({ x, y, foot: depth, rows: frames[fi], flip });
+      things.push({ y: depth, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
         const bx = x + (name === 'attack' && !fx && !life && stride % 2 ? (flip ? -2 : 2) : 0);  // o tranco do ataque
@@ -11386,13 +11426,22 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (fallen) c.globalAlpha = .45;
         if (!mod.hide) {
           const modularPose = cue?.pose || (fallen ? 'defeat' : name === 'walk' && a.plan?.act === 'correr' ? 'run' : name);
-          const elapsed = cue?.elapsed ?? petLayers.age(a, modularPose, ph * 125);
+          const elapsed = cue?.elapsed ?? (gesture ? mod.intent.elapsed : petLayers.age(a, modularPose, ph * 125));
+          // O corpo indexado dobra em direção ao contato mantendo os pés apoiados na laje.
+          const bend = gesture && !a.sprite.modular ? Math.sin(Math.PI * Math.min(1, elapsed / 1000)) : 0;
+          if (bend) {
+            c.save(); c.translate(bx + PET_S / 2, y + PET_S);
+            c.transform(1, 0, (flip ? .20 : -.20) * bend, 1 - (name === 'drink' ? .25 : .10) * bend, 0, 0);
+            c.translate(-bx - PET_S / 2, -y - PET_S);
+          }
           petBlitActor(c, a.sprite, modularPose, elapsed, frames[fi], bx, y, flip, {
             palette: a.sprite.modular ? undefined : petGlowPal(a.sprite, ph), rows: mod.clip, effects: !!cue, trophy,
           });
+          if (bend) c.restore();
         }
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
+        if (mod.intent) petIntentFruit(c, W, a, mod.intent);
         if (a.sprite.veil && !mod.hide && !fallen) petAround(c, a, bx, y, top, ph, 'front', flip);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
@@ -11436,7 +11485,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     c.globalAlpha = PET_SEE_ALPHA; c.drawImage(k.canvas, 0, 0); c.globalAlpha = 1;
   });
   if (!square && s.life && moving) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
-  if (square && moving) petSquare.air(c, W, t, petNight());
+  if (square) petSquare.air(c, W, t, petNight(), moving);
   else if (tallH && !square) petPracaPetals(c, W, t);  // as pétalas da cerejeira, por cima de tudo
   if (!square) {
     const front = petFront(key, W);  // a moldura da frente (v2): translúcida quando cobre o seu (o pé na lava, na água rasa)
@@ -12255,7 +12304,7 @@ function petAnimate() {  // oito quadros por segundo, só com a cena à vista; c
   if (PET.timer || calmMotion()) return;
   PET.timer = setInterval(() => {
     if (document.hidden) return;
-    if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { clearInterval(PET.timer); PET.timer = null; return; }
+    if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { petIntent.cancel(); clearInterval(PET.timer); PET.timer = null; return; }
     PET.tick++;
     petDraw();
     petMapDraw();
@@ -14917,6 +14966,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
   if (action === 'ir' || (action === 'expedicao' && petTripOn())) $('#pet-top').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });  // a cena do lugar novo (ou a primeira sala) fica à vista
 }
 function petMoved() {  // mudou de lugar (a viagem, o treino que leva ao campo): a cena recomeça e ele entra pela borda
+  petIntent.cancel();
   PET.actors = new Map(); PET.pick = null; PET.enter = -1; PET.def = S.def = null; PET.defAt = 0; PET.mapPick = null;
   if (petTab === 'lugares') loadRanch();
   loadDefense();

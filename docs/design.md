@@ -1783,6 +1783,8 @@ com **Tirar de lá** como `.linkbtn`.
 - **O largo da Praça** (02/12/2026). As duas entradas interrompem a borda de pedra no eixo da rosa dos ventos.
   Os quatro cantos chanfrados e o caminho da defesa devem caber no mesmo enquadramento em 320 px e no computador.
   O canvas usa a densidade do aparelho para preservar as juntas das lajes e os detalhes das copas. As levas atravessam o eixo central entre os postos. O chefão de evento ou do Covil pisa na rosa dos ventos, com os defensores nas laterais.
+  No intervalo sem troféu, o olhar segue um inseto que já está no jardim, a onda nasce no ponto em que a boca toca
+  a bacia e a laranja sai do ramo quando o bichinho a alcança. O gesto e a volta ao posto cabem no tempo da defesa.
 - **A Arena como a expedição** (23/11/2026, a sugestão #11 da caixa; refeita no mesmo dia, o dono: "A seleção de personagem
   tá ruim, deveria ser semelhante ao da expedição + um item na lista do personagem ativo, junto com um painel de status
   resumido" e "A visualização da arena [...] deveria ser semelhante à da expedição: clica no local + ver arena e aí aparece

@@ -155,6 +155,91 @@ const petLayers = (() => {
     const k = PET_S * (m.sceneScale || 1) / m.frameSize;
     return [footX + (flip ? -1 : 1) * ((a.x ?? a[0]) - m.origin[0]) * k, footY + ((a.y ?? a[1]) - m.origin[1]) * k];
   }
+  // O focinho e a mão que encostam no cenário, medidos no quadro de observação de cada idade.
+  // Os deslocamentos são da autoria de 384 px. A projeção na cena usa a mesma escala do desenho.
+  const gestures = {
+    taku:    { mouth: [[230, 315], [253, 288], [248, 267]], drink: [20, 28], pick: [32, -49] },
+    dante:   { mouth: [[252, 228], [287, 184], [326, 140]], drink: [29, 46], pick: [35, -55] },
+    leiteiro:{ mouth: [[234, 280], [252, 225], [236, 230]], drink: [15, 26], pick: [24, -41] },
+    bibi:    { mouth: [[235, 305], [273, 277], [309, 265]], drink: [16, 26], pick: [26, -19] },
+    silvao:  { drink: [24, 58], pick: [22, -40] },
+  };
+  const gestureBeats = [0, .16, .44, .78, 1, 1, .54, .12];
+  function gestureGeometry(m, pose) {
+    const spec = gestures[m.species];
+    if (!spec || (pose !== 'drink' && pose !== 'pick')) return null;
+    const base = m.animations.watch, a = (base.frameData || m.frames)[base.frames[0]].anchors;
+    const age = ['child', 'young', 'adult'].indexOf(m.stage);
+    const xy = p => [p.x ?? p[0], p.y ?? p[1]];
+    const hand = pose === 'pick' && ['taku', 'dante', 'leiteiro'].includes(m.species);
+    const contact = hand ? xy(a.handRight) : a.mouth ? xy(a.mouth) : spec.mouth[age];
+    const [dx, dy] = spec[pose], factor = [.65, .85, 1][age];
+    const shoulder = hand && xy(a.shoulderRight);
+    const angle = hand ? 0 : (pose === 'drink' ? .34 : -.20);
+    return { base, hand, contact, shoulder, angle, dx: dx * factor, dy: dy * factor };
+  }
+  function contactOffset(sprite, pose, flip) {
+    const m = manifests.get('/pets/' + sprite?.modular?.model + '/')?.value;
+    const g = m && gestureGeometry(m, pose);
+    if (!g) return null;
+    const scale = PET_S * (m.sceneScale || 1) / m.frameSize;
+    return [(g.contact[0] + g.dx - m.origin[0]) * scale * (flip ? -1 : 1),
+      (g.contact[1] + g.dy - m.origin[1]) * scale];
+  }
+  // Deforma a silhueta ao redor das juntas. Cabeça e focinho giram juntos; o peso chega a zero
+  // na sola ou rodilha. Ao colher com a mão o movimento termina no ombro, sem deslocar a cabeça.
+  function gestureFrame(cv, pad, g, beat) {
+    if (!beat) return cv;
+    const [cx, cy] = g.contact, foot = 353;
+    const ease = amount => { const t = Math.min(1, Math.max(0, amount)); return t*t*(3-2*t); };
+    const span = g.hand && Math.max(38, cx-g.shoulder[0]+34);
+    const reachY = g.hand && Math.max(32, Math.abs(cy-g.shoulder[1])+25);
+    const out = canvas(cv.width, cv.height), c = out.getContext('2d');
+    c.drawImage(cv, 0, 0);
+    // Apenas as linhas acima das patas e, na colheita, a vizinhança do punho.
+    const x0 = g.hand ? Math.floor(g.shoulder[0]-span+pad) : 0;
+    const y0 = g.hand ? Math.max(0, Math.floor(cy-reachY-Math.abs(g.dy)-8+pad)) : 0;
+    const w = cv.width-x0, h = foot+pad-y0;
+    const source = cv.getContext('2d').getImageData(x0,y0,w,h), result = c.createImageData(w,h);
+    const input = new Uint32Array(source.data.buffer), output = new Uint32Array(result.data.buffer);
+    const ang = g.angle * beat, cos = Math.cos(ang), sin = Math.sin(ang), dx = g.dx*beat, dy = g.dy*beat;
+    const inverse = (x,y) => {
+      const ox = x+x0-pad-cx, oy = y+y0-pad-cy;
+      let low = 0, high = 1, sx = ox, sy = oy;
+      for (let i = 0; i < 9; i++) {
+        const k = (low+high)/2, a = 1+k*(cos-1), b = k*sin, det = a*a+b*b;
+        // Desfaz a rotação/avanço parcial do ponto, estimando quanto da junta o influenciou.
+        const tx = ox-k*dx, ty = oy-k*dy;
+        sx = (a*tx+b*ty)/det; sy = (a*ty-b*tx)/det;
+        let influence = ease((foot-cy-sy)/Math.max(24,foot-cy));
+        if (g.hand) influence *= ease(1+sx/span) * ease(1-Math.max(0,-sy-12)/reachY);
+        if (influence > k) low = k; else high = k;
+      }
+      return [sx-ox, sy-oy];
+    };
+    // Entre os vértices da malha os deslocamentos são interpolados. A cor vem de um único pixel da arte.
+    const cell = 7;
+    const edge = y => Array.from({length: Math.ceil(w/cell)+1}, (_, i) => inverse(Math.min(i*cell,w),y));
+    let top = edge(0);
+    for (let y = 0; y < h; y += cell) {
+      const hh = Math.min(cell,h-y), bottom = edge(y+hh);
+      for (let j = 0; j < hh; j++) {
+        const t = j/hh;
+        for (let x = 0, i = 0; x < w; x += cell, i++) {
+          const ww = Math.min(cell,w-x);
+          const lx = top[i][0]+(bottom[i][0]-top[i][0])*t, ly = top[i][1]+(bottom[i][1]-top[i][1])*t;
+          const rx = top[i+1][0]+(bottom[i+1][0]-top[i+1][0])*t, ry = top[i+1][1]+(bottom[i+1][1]-top[i+1][1])*t;
+          for (let k = 0; k < ww; k++) {
+            const sx = Math.round(x+k+lx+(rx-lx)*k/ww), sy = Math.round(y+j+ly+(ry-ly)*k/ww);
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h) output[(y+j)*w+x+k] = input[sy*w+sx];
+          }
+        }
+      }
+      top = bottom;
+    }
+    c.putImageData(result,x0,y0);
+    return out;
+  }
   function resolve(look, pose, elapsed, effects, trophyColor) {
     const dir = '/pets/' + look.model + '/';
     const manifest = resource(manifests, dir, async () => {
@@ -164,15 +249,17 @@ const petLayers = (() => {
       m.layers.sort((a, b) => a.z - b.z);
       return m;
     });
-    const sequence = manifest?.animations[pose] || manifest?.animations.idle;
+    const g = manifest && gestureGeometry(manifest, pose);
+    const sequence = g?.base || manifest?.animations[pose] || manifest?.animations.idle;
     if (!sequence) return null;
     const step = Math.max(0, Math.floor(elapsed / (sequence.frameDurationMs || manifest.frameDurationMs)));
-    const index = sequence.frames[sequence.loop ? step % sequence.frames.length : Math.min(step, sequence.frames.length - 1)];
+    const beat = g ? Math.min(gestureBeats.length - 1, Math.floor(Math.max(0, elapsed) / 125)) : 0;
+    const index = g ? sequence.frames[0] : sequence.frames[sequence.loop ? step % sequence.frames.length : Math.min(step, sequence.frames.length - 1)];
     const frame = sequence.frameData?.[index] || manifest.frames[index];
     const anatomyIndex = sequence.indices?.[index] ?? index;
     let key = looks.get(look);
     if (!key) { key = JSON.stringify(look); looks.set(look, key); }
-    const cacheKey = key + '/' + pose + '/' + index + '/' + effects + '/' + (trophyColor || '');
+    const cacheKey = key + '/' + pose + '/' + (g ? beat : index) + '/' + effects + '/' + (trophyColor || '');
     const hit = composites.get(cacheKey);
     if (hit) { hit.used = performance.now(); return hit.value; }
     const layers = manifest.layers.filter(layer =>
@@ -218,7 +305,7 @@ const petLayers = (() => {
       }
       ctx.restore();
     };
-    let marked = false;
+    let marked = false, floatingCard = null;
     for (const [i, layer] of layers.entries()) {
       if (!marked && layer.z >= 50) { details(); marked = true; }
       const a = frame.anchorOverrides?.[look.element2]?.[layer.anchor] || frame.anchors[layer.anchor] || [0, 0];
@@ -235,7 +322,8 @@ const petLayers = (() => {
         stamp(target, assets[i][0], layer, manifest, layer.index, layer.x || 0, layer.y || 0);
         target.restore();
       };
-      paintLayer(ctx);
+      if (g && layer.when?.card) floatingCard = paintLayer;
+      else paintLayer(ctx);
       if (gold && !layer.when?.card && !layer.when?.effects) paintLayer(gold);
     }
     if (!marked) details();
@@ -245,7 +333,14 @@ const petLayers = (() => {
       gold.fillStyle = trophyColor;
       gold.fillRect(0, 0, shade.width, shade.height);
     }
-    const value = { cv, shade, anchors: frame.anchors, origin: manifest.origin, size, pad, sceneScale: manifest.sceneScale || 1,
+    const weight = gestureBeats[beat], anchors = g ? { ...frame.anchors,
+      contact: [g.contact[0] + g.dx*weight, g.contact[1] + g.dy*weight] } : frame.anchors;
+    const painted = g ? gestureFrame(cv, pad, g, weight) : cv;
+    if (floatingCard) {
+      const cc = painted.getContext('2d');
+      cc.save(); cc.setTransform(1, 0, 0, 1, pad, pad); floatingCard(cc); cc.restore();
+    }
+    const value = { cv: painted, shade, anchors, origin: manifest.origin, size, pad, sceneScale: manifest.sceneScale || 1,
       portraitPad: Math.min(pad, manifest.portraitPad || 0) };
     // Cada quadro custa cerca de 0,9 MiB. O teto vale para todas as aparências juntas.
     if (composites.size >= 48) {
@@ -284,6 +379,24 @@ const petLayers = (() => {
     }
     ctx.restore();
     return !!current;
+  }
+  // Na retirada usa o contato do gesto. Depois o fruto acompanha a mão ou a boca no quadro atual.
+  function fruitPoint(sprite, x, y, flip, eating) {
+    const contact = point(sprite, 'contact', x, y, flip);
+    if (contact) return contact;
+    const m = manifests.get('/pets/' + sprite.modular.model + '/')?.value;
+    if (!m) return null;
+    if (!eating && ['taku', 'dante', 'leiteiro'].includes(m.species)) return point(sprite, 'handRight', x, y, flip);
+    const mouth = point(sprite, 'mouth', x, y, flip);
+    if (mouth) return mouth;
+    const g = gestureGeometry(m, 'drink'), frame = shown.get(sprite.modular);
+    if (!g || !frame) return null;
+    const rest = (g.base.frameData || m.frames)[g.base.frames[0]].anchors.head;
+    const head = point(sprite, 'head', x, y, flip);
+    if (!head || !rest) return null;
+    const scale = PET_S * frame.sceneScale / frame.size;
+    return [head[0] + (flip ? -1 : 1) * (g.contact[0] - (rest.x ?? rest[0])) * scale,
+      head[1] + (g.contact[1] - (rest.y ?? rest[1])) * scale];
   }
   function point(sprite, anchor, x, y, flip) {
     const frame = shown.get(sprite?.modular);
@@ -338,5 +451,5 @@ const petLayers = (() => {
     }
     return time - clock.start;
   }
-  return { draw, cue, projectile, point, age };
+  return { draw, cue, projectile, point, contactOffset, fruitPoint, age };
 })();

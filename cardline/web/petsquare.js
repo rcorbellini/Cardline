@@ -12,6 +12,12 @@ const petSquare = (() => {
   };
   let atlas, terrain, records, fruit, fruitPositions, pending, retryAt = 0;
   const masks = new Map(), shadows = [];
+  // Cada voo tem uma flor alcançável. A mesma trajetória serve ao olhar do bichinho e ao desenho.
+  const insects = [
+    { id: 'borboleta-fonte', x: 215, y: 602, phase: 0, color: '#f8bf68', perch: [238, 577], next: [182, 558] },
+    { id: 'borboleta-santuario', x: 845, y: 658, phase: 31, color: '#8ddde4', perch: [817, 682], next: [775, 661] },
+    { id: 'borboleta-sul', x: 773, y: 1136, phase: 62, color: '#fac2ac', perch: [815, 1188], next: [866, 1198] },
+  ];
   const breeze = (t, period, phase) => .68 * Math.sin((t + phase) / 11) + .32 * Math.sin((t + phase) / period * 1.7);
 
   function canopyShadow(p) {
@@ -63,6 +69,81 @@ const petSquare = (() => {
       fruits: p.kind === 'fruittree' ? fruitPositions.map(f => ({ ...f, visible: true })) : [],
       contact: [sceneX(p.at[0], W), p.at[1] * sy],
     }));
+  }
+  function branchLean(tree, t) {
+    const age = t - (tree.pickedAt ?? -100);
+    return age >= 0 && age < 10 ? .045 * Math.sin(age * 1.35) * (1 - age / 10) : 0;
+  }
+  function fruitX(tree, f, t, moving) {
+    if (!moving) return f.x;
+    const [pivot, amount, period, phase] = wind[tree.square.id];
+    return f.x + (f.y - pivot) * (amount * breeze(t, period, phase) + branchLean(tree, t));
+  }
+  function fruitVisible(f, t) {
+    if (!f.visible && t >= f.returnsAt) f.visible = true;
+    return f.visible;
+  }
+  function insectAt(b, t, moving) {
+    if (!moving) return { x: b.perch[0], y: b.perch[1], folded: 1 };
+    const k = t + b.phase, x = b.x + 46 * Math.sin(k / 13) + 14 * Math.sin(k / 5);
+    const y = b.y + 27 * Math.sin(k / 9) + 8 * Math.cos(k / 3);
+    const flight = b.flight;
+    if (!flight || t < flight.start || t >= flight.leave + 10) return { x, y, folded: 0 };
+    if (t < flight.leave) {
+      const a = Math.min(1, (t - flight.start) / 4);
+      return { x: flight.x + (flight.fromX - flight.x) * a,
+        y: flight.y + (flight.fromY - flight.y) * a - 8 * Math.sin(Math.PI * a), folded: a };
+    }
+    const a = (t - flight.leave) / 10;
+    return { x: flight.fromX + (x - flight.fromX) * a, y: flight.fromY + (y - flight.fromY) * a - 17 * Math.sin(Math.PI * a), folded: 1 - a };
+  }
+  function targets(props, W, t, moving = true) {
+    const list = [], tree = props.find(o => o.kind === 'fruittree'), water = props.find(o => o.square?.id === 'agua-fonte');
+    // O focinho chega pela direita, onde o braço da bacia fica livre da coluna e dos jatos.
+    if (water) list.push({ kind: 'agua', id: 'bacia', prop: water, x: sceneX(356, W), y: 445 * sy, face: true });
+    if (tree) for (const f of tree.fruits) if (fruitVisible(f, t)) {
+      list.push({ kind: 'laranja', id: f.id, prop: tree, x: sceneX(fruitX(tree, f, t, moving), W), y: f.y * sy, face: true });
+    }
+    for (const b of insects) {
+      const at = insectAt(b, t, moving);
+      list.push({ kind: 'borboleta', id: b.id, prop: b, x: sceneX(at.x, W), y: at.y * sy,
+        perch: [sceneX(b.perch[0], W), b.perch[1] * sy], nextPerch: [sceneX(b.next[0], W), b.next[1] * sy] });
+    }
+    return list;
+  }
+  function tug(target, t) {
+    target.prop.pickedAt = t;
+  }
+  function touch(target, t, second = false) {
+    if (!target?.prop) return false;
+    const o = target.prop;
+    if (target.kind === 'agua') { o.sippedAt = t; return true; }
+    if (target.kind === 'laranja') {
+      const f = o.fruits.find(f => f.id === target.id);
+      if (!f || !fruitVisible(f, t)) return false;
+      f.visible = false; f.returnsAt = t + 96; o.pickedAt = t; return true;
+    }
+    if (target.kind !== 'borboleta' || (!second && o.flight && t >= o.flight.start && t < o.flight.leave)) return false;
+    const at = insectAt(o, t, true);
+    const [fromX, fromY] = second ? o.next : o.perch;
+    o.flight = { start: t, leave: t + 18, x: at.x, y: at.y, fromX, fromY };
+    return true;
+  }
+  function release(target, t, immediate = false) {
+    if (!target?.prop) return;
+    const o = target.prop;
+    if (target.kind === 'borboleta' && o.flight && t < o.flight.leave) {
+      const at = insectAt(o, t, true);
+      Object.assign(o.flight, { leave: t, fromX: at.x, fromY: at.y });
+    } else if (immediate && target.kind === 'laranja') {
+      const f = o.fruits.find(f => f.id === target.id);
+      if (f) f.visible = true;
+    }
+  }
+  function drawFruit(c, W, x, y) {
+    if (!fruit) return;
+    const [u, v, w, h] = fruit.rect;
+    c.drawImage(atlas, u, v, w, h, x - 8 * W / width, y - 7 * sy, 16 * W / width, 15 * sy);
   }
   function ground(c, W, t = 0, moving = false) {
     c.save(); c.imageSmoothingEnabled = true;
@@ -117,14 +198,26 @@ const petSquare = (() => {
     c.save(); c.imageSmoothingEnabled = true; c.scale(W / width, sy); c.translate(-left, 0);
     if (p.foot) {
       if (moving && wind[p.id]) {
-        const bend = p.kind === 'flower' ? .065 * petPracaPush(o.x, o.y, 7) : 0;
+        const bend = p.kind === 'flower' ? .065 * petPracaPush(o.x, o.y, 7) : p.kind === 'fruittree' ? branchLean(o, t) : 0;
         sway(c, p, t, bend);
       } else stamp(c, p);
       if (p.kind === 'fruittree') {
         const [u, v, w, h] = fruit.rect;
-        for (const { x, y, visible } of o.fruits) if (visible) c.drawImage(atlas, u, v, w, h, x - 8, y - 7, 16, 15);
+        for (const f of o.fruits) if (fruitVisible(f, t)) c.drawImage(atlas, u, v, w, h, f.x - 8, f.y - 7, 16, 15);
       }
-      if (p.id === 'agua-fonte' && moving) drops(c, t);
+      if (p.id === 'agua-fonte') {
+        if (moving) drops(c, t);
+        const age = t - (o.sippedAt ?? -100);
+        if (age >= 0 && age < 12) {
+          // As duas ondas ficam dentro da beira direita da bacia; o pingo se levanta no contato.
+          const a = moving ? age / 12 : .25;
+          c.strokeStyle = 'rgba(231,255,247,' + (1 - a * .72) + ')'; c.lineWidth = 3;
+          for (const r of [4 + 12 * a, 2 + 6 * a]) {
+            c.beginPath(); c.ellipse(356, 445, r, r * .32, 0, 0, Math.PI * 2); c.stroke();
+          }
+          c.fillStyle = '#e5fff5'; c.fillRect(356 + a * 4, 442 - 11 * Math.sin(Math.PI * a), 4, 5);
+        }
+      }
     } else if (p.kind === 'pond' && moving) stream(c, t);
     c.restore();
   }
@@ -144,13 +237,25 @@ const petSquare = (() => {
     [154, 232, 1, '#74913b', '#d5bd58'], [777, 328, -1, '#a94e68', '#ffd3c1'],
     [71, 1105, 1, '#79793c', '#e3c562'], [733, 284, -1, '#698944', '#d5c864'],
   ];
-  function air(c, W, t, night) {
-    c.save(); c.scale(W / width, sy); c.translate(-left, 0);
+  function leafAt(t, i) {
+    const [ox, oy, direction, shade, light] = foliage[i % foliage.length];
+    const age = ((t + i * 23) % 110) / 110, curl = age * 14 + i * 1.7;
+    const px = ox + (i * 29 % 113) + direction * (age * 187 + 22 * Math.sin(curl));
+    const py = oy + (i * 37 % 143) + age * (304 + i % 4 * 51) + 11 * Math.sin(curl * 1.4);
+    return {px, py, age, curl, shade, light};
+  }
+  function nearLeaf(W, t, x, y) {
     for (let i = 0; i < 16; i++) {
-      const [ox, oy, direction, shade, light] = foliage[i % foliage.length];
-      const age = ((t + i * 23) % 110) / 110, curl = age * 14 + i * 1.7;
-      const px = ox + (i * 29 % 113) + direction * (age * 187 + 22 * Math.sin(curl));
-      const py = oy + (i * 37 % 143) + age * (304 + i % 4 * 51) + 11 * Math.sin(curl * 1.4);
+      const leaf = leafAt(t, i), lx = sceneX(leaf.px, W), ly = leaf.py * sy;
+      if (leaf.age > .1 && leaf.age < .8 && Math.hypot(x - lx, y - 12 - ly) < 28)
+        return {kind: 'folha', id: i, x: lx, y: ly};
+    }
+    return null;
+  }
+  function air(c, W, t, night, moving = true) {
+    c.save(); c.scale(W / width, sy); c.translate(-left, 0);
+    for (let i = 0; moving && i < 16; i++) {
+      const {px, py, age, curl, shade, light} = leafAt(t, i);
       c.save(); c.translate(Math.round(px), Math.round(py)); c.rotate(.55 + .78 * Math.sin(curl));
       const w = 7 + 3 * Math.cos(curl * 1.7);
       c.globalAlpha *= Math.min(1, age * 12, (1 - age) * 10);
@@ -158,12 +263,12 @@ const petSquare = (() => {
       c.fillStyle = light; c.fillRect(-w * .7, -3, w, 2.5); c.restore();
     }
     // Voos curtos entre canteiros deixam a rosa e a linha de combate livres.
-    for (const [x, y, phase, wingColor] of [[215, 602, 0, '#f8bf68'], [845, 658, 31, '#8ddde4'], [773, 1136, 62, '#fac2ac']]) {
-      const k = t + phase, px = x + 46 * Math.sin(k / 13) + 14 * Math.sin(k / 5);
-      const py = y + 27 * Math.sin(k / 9) + 8 * Math.cos(k / 3), wing = 5.5 + 4.5 * Math.cos(k * 1.55);
-      c.save(); c.translate(px, py); c.rotate(.35 * Math.cos(k / 9));
+    for (const b of insects) {
+      const k = moving ? t + b.phase : b.phase, { x: px, y: py, folded } = insectAt(b, t, moving);
+      const wing = (1 - folded) * (5.5 + 4.5 * Math.cos(k * 1.55)) + 2.5 * folded;
+      c.save(); c.translate(px, py); c.rotate((1 - folded) * .35 * Math.cos(k / 9));
       c.fillStyle = '#554446'; c.fillRect(-wing - 2, -7, wing + 1, 9); c.fillRect(1, -7, wing + 1, 9);
-      c.fillStyle = night ? '#f3ddbe' : wingColor;
+      c.fillStyle = night ? '#f3ddbe' : b.color;
       for (const side of [-1, 1]) {
         c.save(); c.scale(side, 1); c.fillRect(1, -6, wing, 6); c.fillRect(1, 1, wing * .62, 4);
         c.fillStyle = '#fff3ca'; c.fillRect(wing * .60, -5, 2, 2); c.restore();
@@ -193,5 +298,5 @@ const petSquare = (() => {
     const row = siege ? f.row || 0 : 0;
     return [Math.round(W * x) - PET_S / 2, Math.min(PET_FLOOR.bottom, y - PET_S + row * 9), W / 2];
   }
-  return { ready, ground, layout, draw, covers, air, lights, post, bossFoot: 155 };
+  return { ready, ground, layout, draw, covers, air, lights, post, targets, nearLeaf, tug, touch, release, drawFruit, bossFoot: 155 };
 })();
