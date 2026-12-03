@@ -1,6 +1,6 @@
 {
-  "ground": "chao-7b00939f4.webp",
-  "atlas": "pecas-ecce43772.webp",
+  "ground": "chao-71cac4c63.webp",
+  "atlas": "pecas-07be60612.webp",
   "records": [
     {"id": "lajes", "x": 308, "y": 122, "foot": 0, "kind": "scenery", "at": [505, 0], "rect": [2, 2, 394, 1414]},
     {"id": "largo", "x": 191, "y": 624, "foot": 0, "kind": "scenery", "at": [505, 0], "rect": [2, 1420, 629, 383]},

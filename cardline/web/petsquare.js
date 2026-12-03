@@ -38,7 +38,7 @@ const petSquare = (() => {
     c.drawImage(atlas, u, v, w, h, p.x, p.y, w, h);
   }
   async function load() {
-    const response = await fetch(directory + 'cena-899d8b40d.json');
+    const response = await fetch(directory + 'cena-c310accdc.json');
     if (!response.ok) throw Error(response.status);
     const plan = await response.json();
     const [background, sheet] = await Promise.all([image(plan.ground), image(plan.atlas)]);
