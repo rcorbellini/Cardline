@@ -94,3 +94,7 @@ Gigante, no evento, ele sobe inteiro do mar no fundo da Praia e cobre o time tod
   eles voltam enroscados nos braços, com o golpe mais devagar; na nuvem de tinta, o golpe se perde e metade do poder chega.
   O poder, de longe, passa. A identidade não muda: é o polvo que se defende com a tinta e com os oito braços (a mesma
   ideia do Tentáculo da relíquia, que deixa lento quem bate).
+- **03/12/2026:** o desenho do anti-golpe. A onda dele vai além dos postos e leva cada bichinho junto, de costas, para
+  fora do posto; ele volta andando devagar. O enroscado é a ponta de um braço dele saindo da poça que a onda deixou e
+  enrolada no tornozelo, com as ventosas (o Tentáculo), no lugar da geada da Nevasca. O golpe, o poder e o combo passam
+  a acertar o manto, e não os braços e a poça.

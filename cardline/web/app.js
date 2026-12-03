@@ -7986,6 +7986,33 @@ function petKrakenPoint(z, f, ph, atk, dir, which) {  // um ponto dele, a partir
   const [u, v] = which === 'siphon' ? [S.siphon[1][0] + .8, S.siphon[1][1]] : [S.mantle[0], S.mantle[1]];
   return [Math.round(d * u * z), Math.round((v - 2) * z)];
 }
+// O enroscado da onda do Kraken (o `slow` que vem com o `push`, 4 s, o golpe na metade do ritmo): a onda deixa uma poça
+// no pé do bichinho, e dela sai a ponta de um braço do Kraken, enrolada no tornozelo (a metade da frente do laço; a de trás
+// fica atrás dele), que sobe pelo lado de fora e dobra para fora em gancho, com as ventosas claras do lado de dentro. É o
+// Tentáculo da relíquia, "que agarra quem bate" (a lore), e não a geada da Nevasca. A luz vem de cima e da esquerda; a
+// ponta balança devagar (parada com "reduzir movimento"), e no fim tudo some no pontilhado (u de 0 a 1 nos 4 s).
+const PET_COIL_TIP = [[8, -2, 2], [9, -3, 2], [10, -4, 2], [10, -5, 2], [10, -6, 1], [11, -7, 1], [12, -8, 1], [13, -8, 1], [14, -7, 1], [14, -6, 1]];  // [dx, dy, grossura] a partir do pé, do lado de fora
+function petKrakenCoil(c, x, foot, u, side, tick) {
+  const K = PET_KRAKEN.P, Q = PET_KRAKEN.Q, sway = calmMotion() ? 0 : (tick >> 2) % 2;
+  petFade(c, u > .9 ? (1 - u) / .1 : 1, cc => {
+    for (let i = -10; i <= 10; i++) {  // a poça que a onda deixou, rente ao chão (a borda escura em volta, o brilho à esquerda)
+      const e = Math.abs(i) > 8;
+      petPx(cc, e ? Q[0] : Q[1], x + i, foot + 1); if (!e) petPx(cc, i < -3 && i > -7 ? Q[3] : Q[2], x + i, foot);
+    }
+    for (let i = -8; i <= 8; i++) {  // o laço no tornozelo: a metade de cá de uma elipse, com dois de grossura e o contorno embaixo
+      const y = foot - 3 + Math.round(Math.sqrt(Math.max(0, 1 - (i / 9) ** 2)) * 2);
+      petPx(cc, i < -2 ? K[5] : K[4], x + i, y); petPx(cc, K[2], x + i, y + 1); petPx(cc, K[0], x + i, y + 2);
+      if ((i + 9) % 3 === 0 && Math.abs(i) < 7) petPx(cc, PET_KRAKEN.S[0], x + i, y + 1);  // as ventosas
+    }
+    PET_COIL_TIP.forEach(([dx, dy, w], j) => {  // a ponta: sobe pelo lado de fora e dobra para fora, em gancho
+      const sw = j >= 5 ? sway : 0, px = x + (dx + sw) * side, py = foot + dy - (j >= 7 ? sw : 0);
+      petPx(cc, K[0], px + side * w, py);  // o contorno de fora
+      petPx(cc, j < 5 ? K[3] : K[4], px, py);
+      if (w > 1) petPx(cc, j % 2 ? PET_KRAKEN.S[0] : K[2], px - side, py);  // o lado de dentro, com as ventosas
+      if (j >= 5) petPx(cc, j === 9 ? K[5] : K[2], px, py + 1);  // o gancho: a barriga escura embaixo, a ponta clara
+    });
+  });
+}
 function petKrakenLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro (fora da tela guardada): as bolhas da poça e, ferido, a tinta que vaza do sifão
   if (calmMotion()) return;
   const k = z >= 1.4 ? 2 : 1, d = dir < 0 ? -1 : 1;
@@ -9904,6 +9931,29 @@ const PET_STRIKE_GOSMA = ['#2e2458', '#8474d0', '#aea6ec', '#fff0f6'];  // a Gos
 const PET_WAVE_T = .8, PET_WAVE_SY = .42;  // a onda: quanto leva para abrir até o fim, e o achatado do chão
 const petWaveR = (s, R) => s <= 0 ? 0 : R * petOut(Math.min(1, s / PET_WAVE_T));
 const petWaveAt = (R, d) => d >= R ? PET_WAVE_T : PET_WAVE_T * (1 - Math.cbrt(1 - d / R));  // quando a beira chega à distância d
+// O empurrão da onda do Kraken (`push` nos `post_fx`, 1 s sem bater; o dono, 03/12/2026: "O empurrão vai mandar eles pra
+// fora do posto e eles precisam voltar pro posto pra atacar novamente"). Quando a beira passa por ele, o bichinho vai junto
+// com ela, de costas, num pulinho (a pose machucada, `PET_KICK_T`), para longe do Kraken; depois volta andando enroscado
+// até o posto e chega no fim do segundo. Na distância da onda (`PET_WAVE_SY`), um pouco menos achatada para o empurrão
+// para baixo também se ver. Devolve [dx, dy, o alto do pulo, a pose, de que lado ele foi] ou null. Com "reduzir
+// movimento", ele fica parado fora do posto até o fim, sem o voo.
+const PET_KICK = 28, PET_KICK_T = .28, PET_KICK_SY = .6;
+function petWaveKick(D, slot, time, from, foot) {
+  for (const [p0, p1, kind, s] of D.data.replay.post_fx || []) {
+    if (kind !== 'push' || s !== slot || time < p0 || time >= p1) continue;
+    const lag = D.biteLag?.get(`${p0}:${slot}`) || 0, u = time - p0 - lag;  // a beira chega nele depois da hora da regra, se ele está longe
+    if (u < 0) return null;
+    let vx = foot[0] - from[0], vy = (foot[1] - from[1]) / PET_WAVE_SY;
+    const L = Math.hypot(vx, vy) || 1;
+    vx /= L; vy /= L;
+    const at = k => [Math.round(vx * PET_KICK * k), Math.round(vy * PET_KICK * PET_KICK_SY * k)];
+    if (calmMotion()) return [...at(1), 0, 'idle', vx];
+    if (u < PET_KICK_T) return [...at(petOut(u / PET_KICK_T)), Math.round(Math.sin(u / PET_KICK_T * Math.PI) * 6), 'hurt', vx];
+    const w = petSeg(u, PET_KICK_T, Math.max(PET_KICK_T + .3, p1 - p0 - lag));  // a volta devagar, que chega no fim do segundo
+    return [...at(1 - w * w * (3 - 2 * w)), 0, 'walk', vx];
+  }
+  return null;
+}
 function petBossSpot(W, key, phase, tk, dir) {  // o chefão de evento na cena: o pé, o tamanho, o lado, de onde sai o golpe e o meio do corpo
   const z = W >= 240 ? 2 : 1.7, fx = Math.round(W / 2), fy = petEventBob(tk), ph = phase || 1;
   let p;
@@ -10034,7 +10084,9 @@ function petBossStrikeDraw(c, W, D, rp, time, tick, things, actorOf, boss) {  //
     if (area) {
       const [cx, cy] = [sp.fx, sp.fy], hits = list.map(b => [b, at(b[2])]).filter(([, p]) => p);
       if (!hits.length) continue;
-      const dist = p => Math.hypot(p[0] - cx, (p[1] - cy) / PET_WAVE_SY), R = Math.max(...hits.map(([, p]) => dist(p))) + 18;
+      const dist = p => Math.hypot(p[0] - cx, (p[1] - cy) / PET_WAVE_SY);
+      const far = Math.max(...hits.map(([, p]) => dist(p)));
+      const R = key === 'kraken' ? far + PET_KICK + 22 : far + 18;  // a do Kraken vai além dos postos: é ela que os leva (`petWaveKick`)
       const when = hits.map(([b, p]) => [b, p, cut ? 0 : petWaveAt(R, dist(p))]), lead = cut ? .3 : Math.min(...when.map(h => h[2])), rel = -lead;
       for (const [b, , s] of when) D.biteLag.set(`${bt}:${b[2]}`, cut ? 0 : s - lead);
       D.strikeLead.set(bt, lead);  // cada um apanha quando a beira passa (o número e a barra esperam)
@@ -10426,9 +10478,19 @@ function petEventFoot() {
 function petEventBob(t) {
   return petEventFoot() - 2 + Math.round(Math.sin(t / 6) * 2);
 }
+// O meio do corpo de cada chefão de evento, a partir do pé (em z 1, olhando para a direita): é onde o golpe, o poder e o
+// combo acertam. Era o pé menos 18 para todos, e no Kraken (o manto alto, para trás) caía nos braços e na poça (o dono,
+// 03/12/2026: "parece que os combos tão acertando fora dele visualmente"). O Kraken usa o manto do próprio desenho; o
+// Escorpião e o Sapo-rei, baixos, ficam mais perto do chão.
+const PET_BOSS_CORE = { escorpiao: [0, -9], saporei: [0, -10] };
 function petDefEventPoint(D, W) {
-  const Q = S.pet?.pet?.scene?.boss?.queen && PET.queenAt;
-  if (!Q) return [Math.round(W / 2), petEventFoot() - 10];
+  const boss = S.pet?.pet?.scene?.boss, Q = boss?.queen && PET.queenAt;
+  if (!Q) {  // o ponto devolvido é o "pé" do alvo, como o do monstrinho: o golpe acerta 8 acima dele, no meio do corpo
+    const z = W >= 240 ? 2 : 1.7, dir = D?.eventBossDir || PET_EVENT_DIR[boss?.key] || 1;
+    const [u, v] = boss?.key === 'kraken' ? petKrakenPoint(z, 0, boss.phase || 1, false, dir, 'mantle')
+      : (PET_BOSS_CORE[boss?.key] || [0, -13]).map((n, i) => Math.round(n * z * (i ? 1 : dir)));
+    return [Math.round(W / 2) + u, petEventFoot() + v + 8];
+  }
   const dir = D.eventBossDir || Q.dir, [dx, dy] = petQueenPoint(Q.z, dir, Q.f, Q.phase);
   return [Q.x + dx + dir * Math.round(Q.z), Q.y + dy + 8];
 }
@@ -10622,7 +10684,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const evKey = S.pet?.pet?.scene?.boss?.key, moStart = p0 => (rp.moments || []).some(m => Math.abs(m[0] - p0) < .15), moEnd = p0 => (rp.moments || []).some(m => m[2] === 'tempo' && Math.abs(m[1] - p0) < .15);
   D.gulp = new Set();  // quem a língua do Sapo-rei engoliu: some do posto enquanto dura
   for (const [p0, p1, kind, slot] of rp.post_fx || []) {
-    if (time < p0 || time >= p1 || kind === 'push') continue;  // o empurrão da onda do Kraken (o golpe não alcança): o desenho espera o bichinho-arte
+    if (time < p0 || time >= p1 || kind === 'push') continue;  // o empurrão da onda do Kraken é ele indo e voltando (`petWaveKick`, no laço dos atores)
     const a = actorOf(slot);
     if (!a) continue;
     const mo = (rp.boss_log || []).some(b => b[1] === 'momento' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // o golpe do momento
@@ -10633,8 +10695,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       && (b[2] ? byIdB.get(b[2])?.kind : evKey) === 'escorpiao') || (evKey === 'escorpiao' && moEnd(p0)));  // o ferrão do Escorpião-rei (o de sempre e o da volta da areia): picado, as bolhas de veneno
     const dark = kind === 'blind' && ['sombra', 'devoradorrei'].includes(evKey) && ((rp.boss_log || []).some(b => b[1] === 'some' && !b[2] && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot)) || (evKey === 'sombra' && moStart(p0)));  // a luz que a Sombra Faminta apagou: a sombra sobre os olhos
     const gust = kind === 'blind' && mo && evKey === 'grifo';  // a rajada do Grifo: o vento nos olhos
+    const pushed = kind === 'slow' && (rp.post_fx || []).some(f => f[2] === 'push' && f[3] === slot && Math.abs(f[0] - p0) < .15);
+    const coiled = kind === 'slow' && (pushed || evKey === 'kraken');  // a onda do Kraken: enroscado, não a geada
+    const hitAt = pushed ? p0 + (D.biteLag?.get(`${p0}:${slot}`) || 0) + (calmMotion() ? 0 : PET_KICK_T) : p0;  // o laço pega quando ele cai do empurrão
+    if (time < hitAt) continue;
     things.push({ y: 995, draw: () => {
       const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
+      if (coiled) { petKrakenCoil(c, ax, Math.round(a.y) + PET_S - 1, (time - hitAt) / (p1 - hitAt), ax >= W / 2 ? 1 : -1, tick); return; }
       if (kind === 'slow') {  // a nevasca: a geada no pé e o floco que gira em cima dele
         petPx(c, '#e8f6ff', ax - 7, Math.round(a.y) + PET_S - 2, 14, 1); petPx(c, '#9fd0f0', ax - 5, Math.round(a.y) + PET_S - 1, 10, 1);
         const fy = top - 6 + (calmMotion() ? 0 : (tick >> 2) % 2);
@@ -11025,6 +11092,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         atPost = petMove(a, post[0], post[1], 3);
         if (atPost) a.flip = post[2] != null ? petFaceDir(a.x + 12, post[2], -1) < 0 : true;  // virado para o irmão (Reunião) ou para quem vem
       }
+      const kickSlot = post && !hunting && p.scene.boss?.key === 'kraken' ? D.data.team.findIndex(f => (f.mine ? 'me' : f.pet) === a.id) : -1;
+      const kick = kickSlot >= 0 && petWaveKick(D, kickSlot, now, [Math.round(W / 2), petEventFoot()], [post[0] + 12, post[1] + PET_S]);
+      if (kick) {  // a onda do Kraken o levou: fora do posto (sem bater) até voltar andando
+        a.x = Math.max(0, Math.min(W - PET_S, post[0] + kick[0]));
+        a.y = Math.min(PET_FLOOR.bottom, Math.max((PET.band || 0) - 6, post[1] + kick[1]));
+        a.moving = kick[3] === 'walk'; a.flip = kick[4] > 0; atPost = false;  // de frente para o Kraken: vai de costas e volta olhando para ele
+      }
       const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
       const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
       if (PET.band && a.y < PET.band - 6) a.y = PET.band - 6;  // o plano de antes do chefão chegar, ou o caminho da caçada: ninguém pisa na faixa dele
@@ -11043,8 +11117,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const cup = !!D?.data.team.some(m => m.trophy && (m.mine ? 'me' : m.pet) === a.id)  // o campeão da Arena de ontem: o contorno e o anel de ouro,
         || !!(a.me ? p.arena?.holder : a.card?.arena?.holder);  // em qualquer cena onde ele estiver (25/11/2026, o dono: "sempre onde ele estiver")
       const look = petStallLook(key, a, W, mod);  // a obra de uma barraca: vira para ela e, na festa, comemora
-      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (cue || spell || combo ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
-      const stride = hunting && atPost ? (calmMotion() ? 0 : Math.floor(ph * (rh.pace || 1) / 2)) : t >> 1;
+      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || look?.pose || (kick?.[3] === 'hurt' ? 'hurt' : cue || spell || combo ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
+      const stride = hunting && atPost ? (calmMotion() ? 0 : Math.floor(ph * (rh.pace || 1) / 2)) : kick ? t >> 2 : t >> 1;  // enroscado, o passo na metade
       const hop = a.moving && rh.hop && !mod.dy ? -(stride % 2) * rh.hop : 0;
       const wl = a.habits?.weather || 0, wk = p.scene.weather?.key, wt = t + (a.me ? 0 : a.id * 5);
       const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
@@ -11052,7 +11126,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         const [fx] = petDefFootAt(D, road, W, slot, (spell || combo || cue.shot)[0], a);
         a.flip = petFaceDir(fx, target[0], a.flip ? -1 : 1) < 0;
       }
-      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop - (kick?.[2] || 0), flip = mod.flip ?? look?.flip ?? a.flip, top = y + petTopRow(a.sprite);
       const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : stride;
       const fi = Math.min(frames.length - 1, mod.frame ?? beat % frames.length);
       const ly = y + PET_LAMP_Y;

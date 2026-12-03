@@ -342,6 +342,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | A poça | ele anda numa poça do próprio mar, com a espuma em volta e as bolhas que sobem (`petKrakenLive`): é por isso que a lentidão pega nele pela metade. Ela é meio transparente, e o clarão do golpe não a pinta |
   | A tinta | na defesa, o manto enche e a tinta junta na boca do sifão (antes da hora), três bolas saem em arco e estouram no bichinho, e a mancha escorre e some (`petKrakenInk`); no evento, duas bolas por bichinho, do sifão dele no fundo. Ferido, a tinta vaza do sifão |
   | A queda | a fuga: o clarão, a maior nuvem de tinta dele, que o cobre e se desfaz, e na poça que seca fica o braço largado, se mexendo, o Tentáculo do Kraken (`petKrakenFall`). Com "reduzir movimento", a poça com o braço direto |
+  | O anti-golpe (03/12/2026; o dono: "a onda que ele joga dá dano e deveria empurrar pra longe todos e deixar bem lento", "eles precisam voltar pro posto pra atacar novamente; a onda já é o golpe em volta dele, talvez só precise fazer ela ir mais longe") | a onda dele vai além dos postos (`R` = o mais longe + `PET_KICK` + 22, os outros param 18 depois do último). Quando a beira passa por um bichinho, ele vai junto (`petWaveKick`, o `push` da reprise): de costas para o Kraken, num pulinho de 6 px com a pose machucada, 28 px para fora (na distância achatada da onda, com 0,6 em vez de 0,42 no alto, para o empurrão para baixo também se ver), e volta andando com o passo na metade até o posto, chegando no fim do segundo. O enroscado dos 4 s (o `slow` que vem com o `push`) não é a geada da Nevasca: a onda deixa uma poça no pé dele, e dela sai a ponta de um braço do Kraken enrolada no tornozelo, que sobe por fora e dobra em gancho, com as ventosas claras (`petKrakenCoil`): o Tentáculo da relíquia, "que agarra quem bate". O laço pega quando ele cai do empurrão e some no pontilhado no fim. Com "reduzir movimento", a reprise não anda |
+  | Onde se bate nele | no meio do manto (`petKrakenPoint(…, 'mantle')`, no `petDefEventPoint`): o golpe, o poder e o combo caíam 27 px abaixo, nos braços e na poça (o dono, 03/12/2026: "parece que os combos tão acertando fora dele visualmente") |
   | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 6 a 52 na tela de 56. No evento ele olha para a direita: virado, uma pedra da Praia caía no olho. Na miniatura, `z` 0,55, a poça menor e sem os braços de lá |
 - **O Golem Colossal, o chefão da Pedreira** (19/11/2026; o dono: "Próximo"). O quarto lugar que o dono mais joga (a
   defesa dele na Pedreira passa do nível 270). A lore está em `docs/bichinho-lore/chefoes/golem-colossal.md`, escrita
@@ -1191,6 +1193,11 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     cada um sai da conta inversa (`petWaveAt`), e a mordida espera a beira chegar (`D.biteLag`). A faixa fica no chão,
     embaixo dos bichinhos; o que ela levanta (`PET_WAVE_BITS`, pelo elemento: fogo, gotas, folhas, faíscas, fumaça,
     pedrinhas) vai na camada dos efeitos, por cima.
+  - **O acerto cai no meio do corpo de quem apanha** (03/12/2026): o `petDefEventPoint` devolve o "pé" do chefão como o
+    de um monstrinho (o golpe acerta 8 acima dele), e esse pé sai do meio do corpo de cada um: o manto no Kraken, 13 de
+    `z` acima do pé nos outros (`PET_BOSS_CORE`: 9 no Escorpião e 10 no Sapo-rei, baixos). Era o pé menos 18 para todos,
+    e nos altos o golpe, o poder e o combo caíam no chão. Conferido sobre o desenho de cada um, com o retângulo pintado
+    (`petOpaqueBox`) ao lado. A Reunião continua no `petReuHit` (o pé menos 10), no tamanho menor dela.
   - **Um acerto precisa de um corpo que reage:** o clarão de um quadro no alvo, o anel no pé, as faíscas que caem
     (`petStrikeHit`) e o pedaço da vida que some fica branco um instante na barra antes de sumir (`petSurvivalDraw`).
   | Chefão | O golpe |
