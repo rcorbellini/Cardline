@@ -1603,7 +1603,24 @@ A Bolota de Raio tem corpos próprios para filhote, jovem e adulto. O veterano c
 
 O Bípede de Brasa, o Golem de Brasa e a Bolota de Maré usam o mesmo compositor de 384 px. Cada espécie tem três corpos, cinco afinidades anatômicas e o próprio movimento. A família e o elemento de nascimento escolhem os atlas em todas as contas. Veja as silhuetas e os encaixes em [Personagens modulares](bichinho-personagens.md).
 
-O contorno dourado do troféu acompanha o alfa da pose composta nos modelos de 384 px, inclusive durante o ataque. A Bolota de Maré usa borda interna azul e ganhou 6% de escala visual no filhote e 12% no jovem e no adulto.
+O contorno dourado do troféu acompanha o alfa da pose composta nos modelos de 384 px, inclusive durante o ataque. A Bolota de Maré usa borda interna azul.
+
+**O tamanho na cena (`sceneScale` do manifesto, tabela `SCENE_SCALE` de `scripts/bichinho_atlas_384.py`).** O Taku é a
+régua, em 1. O dono, 02/12/2026: "O taku tá num tamanho que eu gosto, já o leiteiro e Bibi e Dante parecem um pouco menor
+do que gostaria". A área ocupada era parecida (adulto: Taku 234, Leiteiro 250, Bibi 216, Dante 216, Silvão 237 unidades
+de cena), mas o Taku concentra a massa numa bola, e os outros espalham: o Leiteiro largo e baixo, a Bibi deitada na
+horizontal, o Dante fino. Por isso a medida é o peso visual, não a área. Ele escolheu a opção sob medida, com cada fase
+no peso do Taku, um pouco acima:
+
+| | Filhote | Jovem | Adulto |
+|---|---|---|---|
+| Leiteiro | 1,22 | 1,12 | 1,12 |
+| Bibi | 1,14 | 1,29 | 1,32 |
+| Dante | 1,20 | 1,20 | 1,08 |
+
+O Dante adulto ganha pouco porque já é o mais alto. Passando disso, ele sobra perto do Taku e do Silvão. O tamanho é só
+da apresentação: a luta, o alvo e o espaço na cena não mudam. A espécie nova de 384 px entra comparada com o Taku nas
+três fases, lado a lado e no mesmo chão, antes de ganhar a escala dela.
 
 No Bípede de Brasa, a afinidade altera as placas que já existem no dorso. Cresce de uma a três placas e chega à cauda no jovem. As lâminas de Folha têm nervuras, Maré tem raios ligados por uma membrana, Sombra forma ganchos e Rocha cresce em estratos. Raio tem faces amarelas irregulares e abre a ponta da cauda em duas. Os punhos ficam livres durante o golpe.
 

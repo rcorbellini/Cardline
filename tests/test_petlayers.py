@@ -171,7 +171,7 @@ def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
                     assert source.mode == "RGBA"
 
 
-def test_appearance_variant_coverage_and_bibi_scale():
+def test_appearance_variant_coverage():
     from cardline import pet, petlook, petpower
 
     for species, primary in (("taku", "raio"), ("bibi", "mare"), ("leiteiro", "brasa"), ("silvao", "sombra")):
@@ -191,8 +191,18 @@ def test_appearance_variant_coverage_and_bibi_scale():
                 }
             else:
                 assert all("rare" not in when for when in conditions) or species != "taku"
-            expected_scale = (1.06 if age == "child" else 1.12) if species == "bibi" else 1
-            assert manifest.get("sceneScale", 1) == expected_scale
+
+def test_scene_scale_matches_the_atlas_table():
+    """O tamanho na cena de cada espécie e fase sai da tabela do gerador (o Taku é a régua, em 1)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("atlas384", ART.parents[3] / "scripts" / "bichinho_atlas_384.py")
+    atlas = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(atlas)
+    for species in ("taku", "bibi", "leiteiro", "dante", "silvao"):
+        for age, subdir in (("adult", ""), ("young", "young"), ("child", "child")):
+            manifest = json.loads((ART.parent / species / subdir / "manifest.json").read_text())
+            assert manifest.get("sceneScale", 1) == atlas.SCENE_SCALE.get(species, {}).get(age, 1)
 
 
 def test_dante_affinities_grow_from_existing_anatomical_plates():

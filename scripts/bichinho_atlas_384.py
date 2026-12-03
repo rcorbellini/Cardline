@@ -13,6 +13,13 @@ from scripts.bichinho_rig_especies import SpeciesRig
 
 SIZE = 384
 ORIGIN = (192, 365)
+# O tamanho na cena por espécie e fase (o dono, 02/12/2026: o Taku é a régua; o Leiteiro, a Bibi e o Dante cresceram até o
+# peso dele, um pouco acima, porque espalham a massa e pareciam menores). Sem entrada, 1.
+SCENE_SCALE = {
+    "leiteiro": {"child": 1.22, "young": 1.12, "adult": 1.12},
+    "bibi": {"child": 1.14, "young": 1.29, "adult": 1.32},
+    "dante": {"child": 1.2, "young": 1.2, "adult": 1.08},
+}
 NEAREST = Image.Resampling.NEAREST
 AGES = ("child", "young", "adult")
 # Cada sequência guarda duração em ms e indicação de repetição.
@@ -361,8 +368,8 @@ def build(source, dest, species, age, points):
         colors[bucket].append("#%02x%02x%02x" % tuple(rgb))
     plan = dict(version=1, species=species, stage=age, frameSize=SIZE, atlasColumns=4, frameCount=12,
                 frameDurationMs=95, showEquipment=False, portraitPad=32, origin=ORIGIN, animations={}, layers=layers, skinColors=colors)
-    if species == "bibi":
-        plan["sceneScale"] = 1.06 if age == "child" else 1.12
+    if SCENE_SCALE.get(species, {}).get(age, 1) != 1:
+        plan["sceneScale"] = SCENE_SCALE[species][age]
     for pose, (count, ms, loop) in CLIPS.items():
         frames = []
         for i in range(count):
