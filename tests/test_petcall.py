@@ -467,3 +467,75 @@ def test_the_call_also_works_for_the_boss_called_in_the_lair(settings, people, m
     with con:
         row = con.execute("SELECT * FROM pets WHERE id = ?", (p1,)).fetchone()
         assert petcall.home(con, row, state_of(con, p1), called["until"] + 1)
+
+
+def test_the_horn_also_calls_friends_to_the_reunion_of_the_three_brothers_and_they_go_home_when_it_ends(settings, people, monkeypatch):
+    """O berrante nos três chefes de evento (03/12/2026, o dono): a Reunião dos Filhos conta como um chefão para o chamado. A
+    prévia diz onde e até quando (sem a previsão de um chefão só), um chamado vale pela Reunião inteira, e os amigos voltam quando
+    os três caem ou ela acaba."""
+    from cardline import petreunion as R
+    con, boss, _, third = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    place = rv["place"]
+    other = next(p for p in ("praca", "bosque", "vulcao") if p != place)
+    now = start + 60
+    mine = pet.hatch(con, boss.id, None, "Dono", now=start - 2 * HOUR)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(80), coins=50_000)
+    pet.act(con, boss.id, "ir", place, now=start - 2 * HOUR + 1)
+    pid = pet.hatch(con, third.id, None, "Amigo", now=start - 2 * HOUR)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(80), stats=dict.fromkeys(pet.STATS, 240))
+    pet.act(con, third.id, "ir", other, now=start - 2 * HOUR + 2)
+    patch_state(con, mine, bonds={str(pid): {"name": "Amigo", "combos": 12}})
+    petgear.give(con, boss.id, "berrante", 1)
+    assert petdefense.boss_at(now) is None  # só a Reunião no ar: o chefão comum não vem
+    pv = petcall.preview(con, boss.id, now)
+    assert pv["boss"]["label"] == "Reunião dos Filhos" and pv["boss"]["place"] == place and pv["team"] is None and pv["can_call"]
+    assert [f["pet"] for f in pv["friends"] if f["can"]] == [pid] and pv["selected"] == [pid] and pv["ver"] and not pv["need_ack"]
+    out = petcall.call(con, boss.id, [pid], pv["ver"], now=now)
+    assert out["called"] == ["Amigo"] and "Reunião dos Filhos" in out["text"]
+    st = state_of(con, pid)
+    assert st["place"] == place and st["called"]["slots"] == rv["slots"] and st["called"]["from"] == other
+    assert petgear.mats(con, boss.id).get("berrante", 0) == 0
+    # um chamado por Reunião: de novo, não
+    again = petcall.preview(con, boss.id, now + 5)
+    assert not again["can_call"] and any("já chamou" in w for w in again["why_not"])
+    # no meio dela, ele fica; passado o fim sem os três caírem, ele volta sozinho para onde estava
+    with con:
+        row = con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+        live = state_of(con, pid)
+        assert not petcall.home(con, row, live, now + HOUR) and live["place"] == place
+        assert petcall.home(con, row, live, rv["end"] + 1)
+    assert live["place"] == other and "called" not in live
+
+
+def test_the_called_go_home_when_the_three_brothers_fall_before_the_reunion_ends(settings, people, monkeypatch):
+    """A volta da Reunião é pelos três (`called.slots`): com um de pé, ficam; com os três caídos, voltam na hora."""
+    from cardline import petreunion as R
+    con, boss, _, third = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    other = next(p for p in ("praca", "bosque", "vulcao") if p != rv["place"])
+    now = start + 60
+    mine = pet.hatch(con, boss.id, None, "Dono", now=start - 2 * HOUR)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(80))
+    pet.act(con, boss.id, "ir", rv["place"], now=start - 2 * HOUR + 1)
+    pid = pet.hatch(con, third.id, None, "Amigo", now=start - 2 * HOUR)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(80), stats=dict.fromkeys(pet.STATS, 240))
+    pet.act(con, third.id, "ir", other, now=start - 2 * HOUR + 2)
+    patch_state(con, mine, bonds={str(pid): {"name": "Amigo", "combos": 12}})
+    petgear.give(con, boss.id, "berrante", 1)
+    petcall.call(con, boss.id, [pid], petcall.preview(con, boss.id, now)["ver"], now=now)
+
+    def fell(slots, at):
+        with con:
+            for sl in slots:
+                con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, done) VALUES (?, ?, 0, 1, ?, ?, 1, ?)"
+                            " ON CONFLICT(slot) DO UPDATE SET done = excluded.done", (sl, rv["place"], petdefense._iso(rv["start"]), petdefense._iso(rv["end"]), at))
+
+    row = con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+    fell(rv["slots"][:2], now + 100)  # dois caíram: o terceiro de pé, ele fica
+    live = state_of(con, pid)
+    assert not petcall.home(con, row, live, now + 200) and live["place"] == rv["place"]
+    fell(rv["slots"][2:], now + 150)  # os três caíram: volta
+    assert petcall.home(con, row, live, now + 200) and live["place"] == other

@@ -3584,3 +3584,11 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
 - **A decisão:** `pet.train` e `pet.spar` deixam de chamar `_travel`: ele treina e valida onde está. `went` segue na resposta (sempre falso) para o cliente não quebrar.
 - **O campo continua valendo, por escolha:** o bônus de amigos acordados (`TOGETHER_K`), a prática em dobro à toa e o treino sozinho de 3 em 3 horas só existem lá. Quem quer isso vai com `ir campo`.
 - **Texto da página:** "Ele treina onde está. No Campo de treino, rende mais com amigos acordados e ele repete sozinho o último treino." Substitui o aviso de que treinar levava ao campo.
+
+## O berrante na Reunião dos Filhos (03/12/2026, pedido do dono)
+
+- **O pedido:** "coloca [o berrante] pra ter de opção nos três chefes de evento". O berrante só enxergava o chefão de evento comum; na janela da Reunião (`petdefense.boss_at` é `None`) ele dizia "não há chefão no ar".
+- **A decisão:** `petcall._reunion` entrega a Reunião como um chefão só para o chamado: o lugar dela, o fim dela e um `slot` de chamado próprio (`petreunion.slot_of(rslot, 3)`, o quarto da conta, que os irmãos não usam). Um chamado vale pela Reunião inteira ("um chamado por chefão"). O amigo chamado só é movido para o lugar e luta como todo bichinho lá (foco, prêmio e multidão são os de sempre).
+- **A volta:** `called.slots` guarda os três irmãos, como a visita à fronteira (`pet.visit_home`): ele volta quando os três caem ou a Reunião acaba.
+- **Sem previsão:** a prévia da Reunião não traz a conta "o time derruba o chefão" (`team` nulo, sem aviso de "quase não ajudam"): cada irmão tem a vida dele e cada conta o foco dela, e a previsão de um chefão só não vale. Se pesar, é trabalho à parte.
+- **Na página:** o cartão da Reunião ganhou o botão "Chamar amigos" enquanto ela está no ar e de pé.

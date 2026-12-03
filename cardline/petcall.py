@@ -12,6 +12,10 @@ foi sozinho. O que este módulo faz de novo:
 - `take_back`: o "Tirar de lá", que o dono do bichinho faz quando quiser. O berrante volta se o último sai antes da
   primeira rodada.
 
+A Reunião dos Filhos (os três chefões de evento) também vale (03/12/2026, o dono): `_reunion` a entrega como um chefão só, com um
+`slot` de chamado dela, e a volta é quando os três caem ou ela acaba (`called.slots`). Sem a previsão de um chefão só: cada irmão
+tem a vida dele e cada conta o foco dela.
+
 Só é chamável quem está na defesa normal de um lugar (decisão do dono, 24/11/2026): nunca quem está na Arena, na
 expedição ou num chefão. Por isso a volta é simples: o que ele fazia (defender o lugar) é o que volta a fazer. O estado
 fica no JSON do bichinho (`called` no do amigo, `call` no de quem chamou, `called_off` no de quem se tirou), então o
@@ -54,7 +58,28 @@ def _boss_for(con: sqlite3.Connection, state: dict, now: float) -> dict | None:
     """O chefão do chamado: o que está no lugar de quem chama (o de evento ou o chamado no covil, por qualquer conta), e,
     se ele não está num lugar com chefão, o de evento do ar (a prévia manda ele até lá)."""
     here = petdefense.present(con, state["place"], now) if state["place"] in petdefense.OF else None
-    return here if here is not None else petdefense.boss_at(now)
+    return here or _reunion(con, now) or petdefense.boss_at(now)
+
+
+def _reunion(con: sqlite3.Connection, now: float) -> dict | None:
+    """A Reunião dos Filhos de agora como um chefão só para o chamado (03/12/2026, o dono: o berrante nos três chefes de evento): o
+    lugar dela, até quando fica e o `slot` de chamado dela (o quarto da conta de `petreunion.slot_of`, que os três irmãos não usam:
+    "um chamado por chefão" vale para a Reunião inteira). Os amigos chamados lutam como todo bichinho no lugar (`petdefense.advance`)."""
+    from . import petreunion
+    rv = petreunion.live(con, (petreunion.at(now) or {}).get("place", ""), now)
+    if rv is None:
+        return None
+    return {"slot": petreunion.slot_of(rv["rslot"], len(petreunion.ORDER)), "slots": rv["slots"], "place": rv["place"], "start": rv["start"],
+            "end": rv["end"], "label": "Reunião dos Filhos", "art": "a", "key": "reuniao", "reunion": True, "bros": rv["bros"]}
+
+
+def _life(con: sqlite3.Connection, boss: dict, now: float) -> dict:
+    """A vida do chefão do chamado. Na Reunião, a soma dos três irmãos (em pontos); ela cai quando os três caíram."""
+    if not boss.get("reunion"):
+        return petdefense.boss_life(con, boss)
+    bros = boss["bros"]
+    return {"hp": sum(b["hp"] for b in bros if b["alive"]), "hp_max": sum(b["hp_max"] for b in bros), "synced": True,
+            "done": None if any(b["alive"] for b in bros) else now}
 
 
 def _called_now(state: dict, now: float) -> dict | None:
@@ -140,7 +165,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
         out["why_not"].append("Não há chefão no ar agora.")
         out["caller_ok"] = False
         return out
-    life = petdefense.boss_life(con, boss)
+    life = _life(con, boss, now)
     place = boss["place"]
     left = max(0.0, boss["end"] - now)
     if life["done"] is not None and life["done"] <= now:
@@ -189,7 +214,12 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
                        if f["can"] else None)
     out["selected"] = [f["pet"] for f in chosen]
     # as contas: quanto a vida cai por rodada com os presentes de hoje, e com os que viriam
-    if life["done"] is None and left > 0 and life["hp"] > 0:
+    if boss.get("reunion"):  # a Reunião não tem a conta de um chefão só (cada irmão tem a sua vida e o foco de cada conta): sem previsão
+        for f in friends:
+            f["help"] = None
+        if chosen:
+            out["ver"] = hashlib.sha1(json.dumps([boss["slot"], sorted(f["pet"] for f in chosen)]).encode()).hexdigest()[:16]
+    elif life["done"] is None and left > 0 and life["hp"] > 0:
         out["team"], helps = _forecast(con, row, state, now, boss, life, left, able, chosen)
         for f in friends:
             f["help"] = helps.get(f["pet"])
@@ -311,7 +341,9 @@ def call(con: sqlite3.Connection, user_id: int, picks: list[int], ver: str | Non
         state["call"] = {"slot": boss["slot"], "at": now, "pets": list(picks), "berrante": 1}
         pet._event(con, row, "call", f"{row['name']} tocou o berrante {petdefense.IN[boss['place']]} e chamou {pet._names(names)}.", now)
         pet._save(con, row, state, now)
-    return {"called": names, "text": f"{pet._names(names)} {'veio' if len(names) == 1 else 'vieram'} {petdefense.IN[boss['place']]}: ficam até o chefão cair ou ir embora."}
+    until = "os três caírem ou a Reunião acabar" if boss.get("reunion") else "o chefão cair ou ir embora"
+    for_ = f" para {petdefense.boss_the(boss)}" if boss.get("reunion") else ""
+    return {"called": names, "text": f"{pet._names(names)} {'veio' if len(names) == 1 else 'vieram'} {petdefense.IN[boss['place']]}{for_}: ficam até {until}."}
 
 
 def _bring(con: sqlite3.Connection, pet_id: int, me: auth.User, boss: dict, now: float) -> str:
@@ -325,11 +357,14 @@ def _bring(con: sqlite3.Connection, pet_id: int, me: auth.User, boss: dict, now:
     origin = st["place"]
     pet._travel(con, fr, st, boss["place"], now)
     st["called"] = {"by": me.id, "by_handle": f"@{me.handle}", "slot": boss["slot"], "place": boss["place"], "from": origin, "at": now, "until": boss["end"]}
+    if boss.get("reunion"):
+        st["called"]["slots"] = boss["slots"]  # os três irmãos: a volta é quando os três caem (como a visita à fronteira)
     pet._grow(con, fr, st, before, now)
     if not con.execute("UPDATE pets SET state = ?, updated_at = ?, place = ? WHERE id = ? AND state = ?",
                        (json.dumps(st), pet._iso(now), st["place"], fr["id"], fr["state"])).rowcount:
         raise Stale("Alguém da sua lista mexeu no bichinho agora: veja de novo quem vem.", preview(con, me.id, now))
-    text = (f"@{me.handle} chamou {fr['name']} para {petdefense.boss_the(boss)} {petdefense.IN[boss['place']]}. Ele fica até o chefão cair ou ir embora "
+    until = "os três caírem ou a Reunião acabar" if boss.get("reunion") else "o chefão cair ou ir embora"
+    text = (f"@{me.handle} chamou {fr['name']} para {petdefense.boss_the(boss)} {petdefense.IN[boss['place']]}. Ele fica até {until} "
             f"(às {_hhmm(boss['end'])}) e volta sozinho para {pet._to(origin)}. O prêmio é o de quem foi sozinho.")
     pet._event(con, fr, "call", text, now)
     notify.add(con, fr["user_id"], "pet", text, link="#/inicio/bichinho")
@@ -345,14 +380,20 @@ def home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     c = state.get("called")
     if not c:
         return False
-    boss = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (c["slot"],)).fetchone()
-    fell = boss is not None and boss["done"] is not None and boss["done"] <= now
+    slots = c.get("slots")  # a Reunião: os três irmãos
+    if slots:
+        dones = [r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * len(slots))})", slots)]
+        fell = len(dones) == len(slots) and all(t is not None and t <= now for t in dones)
+    else:
+        boss = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (c["slot"],)).fetchone()
+        fell = boss is not None and boss["done"] is not None and boss["done"] <= now
     if not fell and now < (c.get("until") or 0):
         return False
     back = c["from"] if c.get("from") in pet.PLACES else "praca"
     pet._travel(con, row, state, back, now)
-    pet._event(con, row, "call", f"{row['name']} voltou para {pet._to(back)}: {petdefense.boss_the(petdefense.BOSSES[c['place']])} "
-               f"{'caiu' if fell else 'foi embora'}.", now)
+    who = "os três filhos da Reunião" if slots else petdefense.boss_the(petdefense.BOSSES[c['place']])
+    gone = ("caíram" if fell else "foram embora") if slots else ("caiu" if fell else "foi embora")
+    pet._event(con, row, "call", f"{row['name']} voltou para {pet._to(back)}: {who} {gone}.", now)
     return True
 
 

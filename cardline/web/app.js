@@ -12133,7 +12133,8 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
   return `<div class="petreunion"><p class="kvnote"><b>Reunião dos Filhos</b>: três chefões ao mesmo tempo. ${esc(when)}</p>
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
-    <div class="petlairaffs" role="group" aria-label="Em quem os seus bichinhos batem">${focus}</div></div>`;
+    <div class="petlairaffs" role="group" aria-label="Em quem os seus bichinhos batem">${focus}</div>
+    ${R.now && !R.done ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button></div>` : ''}</div>`;
 }
 async function petReunionFocus(focus, btn) {
   btn.disabled = true;
