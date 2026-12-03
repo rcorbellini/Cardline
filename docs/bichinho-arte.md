@@ -1058,6 +1058,10 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   por cima do escuro da noite e do tempo. A regra: **efeito de menos de meio segundo vai na camada**, porque a 8 quadros
   ele não chega a ser visto. O rastro do golpe usa um passo fixo em pixels na direção do voo (`petShotBack`, 1,5 px por
   gota), e não uma fração da distância, que espalhava as gotas no voo longo.
+  **A camada tem a densidade da cena** (`petSceneDensity`, 03/12/2026). Desde 02/12/2026 a cena se pinta com 2 a 5
+  pixels do aparelho por pixel da cena, e `petLiveFrame` desenhava sem essa escala: o poder, o combo e o golpe saíam
+  encolhidos no canto de cima, e o dono via "o poder do Leiteiro não aparece". Tela nova que recebe desenho em
+  coordenadas da cena aplica a densidade dela antes de desenhar.
 - **A cor esfria com a vida** (a rampa `petHot`: o branco, o claro, a cor e a sombra do elemento): as faíscas
   (`petSparks`, que saem do ponto, caem com o peso ou sobem, com `g` negativo, e deixam um rastro um tom mais frio), o
   chão queimado da Labareda (do amarelo ao marrom) e a própria coluna de fogo, que começa branca no miolo e termina

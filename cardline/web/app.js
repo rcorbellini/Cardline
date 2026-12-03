@@ -6612,6 +6612,10 @@ function petLiveFrame(now) {
     PET.liveAt = now;
     const c = cv.getContext('2d'), shake = PET.shake && now < PET.shake.until ? PET.shake.amp : 0;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    // a tela tem a densidade da cena (de 2 a 5 pixels por pixel da cena, desde 02/12/2026): sem a escala, o poder, o combo e
+    // o golpe saíam encolhidos no canto de cima (03/12/2026, o dono: "ainda não dá pra ver")
+    const dens = petSceneDensity(cv);
+    c.setTransform(dens, 0, 0, dens, 0, 0); c.imageSmoothingEnabled = false;
     if (shake) c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake));
     for (const [k, e] of PET.live) {
       const p = (now - e.start) / e.dur;
