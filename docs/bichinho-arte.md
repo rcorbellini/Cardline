@@ -805,6 +805,10 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     só o halo (que respira) e as três faíscas (que piscam uma de cada vez) andam. Com "reduzir movimento", o halo fica parado e as
     faíscas, acesas.
   - Na beira da cena (o Vulcão), o pilar entra inteiro: o meio fica a 8 da borda.
+  - **O tamanho (03/12/2026):** o dono achou pequeno ("Olhando na sena achei um pouco pequeno, faz umas versões 20 e 40%
+    maior") e, entre 120% e 140% na cena, escolheu o 140% (`PET_RELIC.zoom`, só na Praça pintada): o Ovo fica quase na
+    altura dos pilares do portão, e o relicário vira o monumento da entrada. Fora do múltiplo inteiro, uma coluna de
+    pixel aqui e ali sai um pouco mais larga; no celular não se vê (o 150% seria exato).
 
 ## 5. Pixel art (a técnica)
 

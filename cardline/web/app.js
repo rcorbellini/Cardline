@@ -10652,6 +10652,7 @@ const PET_RELIC = {
   nacar: ['#2a0f1c', '#a86a78', '#e8b0b0', '#fbe2dc', '#ffffff'], vinho: ['#2a0f1c', '#5a1a34'], coral: ['#ff8a78', '#ffd0c4'],
   fine: { w: 26, h: 46, ox: 7, oy: 4, cell: .5, bar: 8, mid: 13, egg: [13.5, 9.5] }, coarse: { w: 15, h: 28, ox: 4, oy: 5, cell: 1, bar: 5, mid: 7, egg: [7.5, 6.5] },  // `mid`: a coluna do meio do fuste; `egg`: o meio do Ovo (em células)
 };
+PET_RELIC.zoom = 1.4;  // o tamanho na Praça pintada, 40% maior (o dono, 03/12/2026: "achei um pouco pequeno"; escolheu o 140%). As cenas de pixel ficam em unidade inteira
 const PET_RELIC_CV = new Map();
 function petRelicCv(fine, n, crack, hit) {  // o relicário parado, pintado uma vez por estado (a placa, a rachadura, a mordida)
   const key = `${fine}|${n}|${crack}|${hit}`;
@@ -10706,18 +10707,18 @@ function petRelicCv(fine, n, crack, hit) {  // o relicário parado, pintado uma 
 function petRelic(c, x, y, lives, max, hit, t, tick) {  // o relicário com o pé no ponto (x, y): a sombra, o halo coral que respira, o desenho e as faíscas
   const fine = !!PET.layout?.square, G = fine ? PET_RELIC.fine : PET_RELIC.coarse, f = max ? Math.max(0, lives) / max : 0;
   const n = lives > 0 ? Math.max(1, Math.round(f * G.bar)) : 0, crack = lives <= 0 ? 2 : f < .34 ? 2 : f < .67 ? 1 : 0;
-  const cv = petRelicCv(fine, n, crack, !!hit), u = G.cell, left = x - G.mid * u, top = y - G.h * u;
+  const z = fine ? PET_RELIC.zoom : 1, cv = petRelicCv(fine, n, crack, !!hit), u = G.cell * z, left = x - G.mid * u, top = y - G.h * u;
   const ecx = left + G.egg[0] * u, ecy = top + G.egg[1] * u;
   c.save();
-  c.globalAlpha = .28; c.fillStyle = '#281e14'; c.beginPath(); c.ellipse(x + 2, y - .5, G.w * u * .48, 2.5, 0, 0, Math.PI * 2); c.fill();  // a sombra no chão
-  const calm = calmMotion(), breath = calm ? 1 : 1 + .07 * Math.sin(t * 2.2), r = (fine ? 10 : 8) * (.45 + .55 * f) * breath;
+  c.globalAlpha = .28; c.fillStyle = '#281e14'; c.beginPath(); c.ellipse(x + 2 * z, y - .5, G.w * u * .48, 2.5 * z, 0, 0, Math.PI * 2); c.fill();  // a sombra no chão
+  const calm = calmMotion(), breath = calm ? 1 : 1 + .07 * Math.sin(t * 2.2), r = (fine ? 10 : 8) * z * (.45 + .55 * f) * breath;
   c.fillStyle = '#ff8c78';
   for (const [k, a] of [[1, .1], [.72, .14], [.48, .2]]) { c.globalAlpha = (hit ? 2 : 1) * a * (lives > 0 ? .5 + .5 * f : .3); c.beginPath(); c.ellipse(ecx, ecy, r * k, r * k * .9, 0, 0, Math.PI * 2); c.fill(); }  // o halo coral, menor com a vida
   c.restore();
   c.drawImage(cv, left, top, G.w * u, G.h * u);
   if (f > .2) for (const [i, [sx, sy]] of [[-4, -2], [4, 0], [3, -4.5]].entries()) {  // as faíscas em volta: o que brilha é valioso
     if (!calm && (tick + i * 5) % 15 >= 6) continue;
-    const s = fine ? .5 : 1, X = ecx + sx * (fine ? 1 : .8), Y = ecy + sy * (fine ? 1 : .8);
+    const s = fine ? .5 * z : 1, X = ecx + sx * (fine ? z : .8), Y = ecy + sy * (fine ? z : .8);
     c.fillStyle = '#ffc8b8'; c.fillRect(X - s, Y, s * 3, s); c.fillRect(X, Y - s, s, s * 3); c.fillStyle = '#fff4e0'; c.fillRect(X, Y, s, s);
   }
 }
