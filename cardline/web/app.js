@@ -10619,7 +10619,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const evKey = S.pet?.pet?.scene?.boss?.key, moStart = p0 => (rp.moments || []).some(m => Math.abs(m[0] - p0) < .15), moEnd = p0 => (rp.moments || []).some(m => m[2] === 'tempo' && Math.abs(m[1] - p0) < .15);
   D.gulp = new Set();  // quem a língua do Sapo-rei engoliu: some do posto enquanto dura
   for (const [p0, p1, kind, slot] of rp.post_fx || []) {
-    if (time < p0 || time >= p1) continue;
+    if (time < p0 || time >= p1 || kind === 'push') continue;  // o empurrão da onda do Kraken (o golpe não alcança): o desenho espera o bichinho-arte
     const a = actorOf(slot);
     if (!a) continue;
     const mo = (rp.boss_log || []).some(b => b[1] === 'momento' && Math.abs(b[0] - p0) < .15 && (b[3] || []).includes(slot));  // o golpe do momento

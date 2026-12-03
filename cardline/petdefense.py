@@ -256,13 +256,16 @@ BOSS_TUNE: dict[str, dict] = {
     # poderia aumentar até um pouco mais o dano do dragão"). Na fase 3, o tanque das builds chega a 2% sem cair; sem ele,
     # caem 11 a 12 vezes, e o trio com tanque tira 17% mais. Com 25, o trio com tanque cai inteiro na fase 3
     "dragao": {"one": 20.0, "bare": 3.0},
-    # o Kraken (02/12/2026, o dono: "a tinta deveria fazer errar mais os golpes", e a onda "deveria empurrar pra longe
-    # todos e deixar bem lento"). `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade,
-    # por 2,5 s; o poder e o combo não erram: o arcano e o grupo passam). `push`: a onda joga todos para longe, tantos
-    # segundos sem bater (o tempo de voltar ao posto; o Golpe firme que quebra a onda também segura o empurrão).
-    # `drag`: e volta enroscado, batendo tantas vezes mais devagar por tantos segundos (a peça da Nevasca).
-    # A medida (scripts/bichinho_chefao_luta.py, os três mais fortes do banco, fase 1): o Kraken tirava 29% do dano
-    # sozinho e 24% do trio; agora, 42% e 35% (entre a Ave-trovão e o Escorpião-rei)
+    # o Kraken, o anti-golpe (02/12/2026, o dono: "a ideia é deixar o kraken anti golpe, por isso a tinta faz eles errar
+    # mais e onda diminui a velocidade de ataque"). Tudo nele pega o golpe e deixa o poder passar:
+    # - `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade, por 2,5 s; o poder e o combo
+    #   não erram);
+    # - `push`: a onda joga todos para longe, e o golpe de perto não alcança por tantos segundos (o poder, de longe,
+    #   alcança, e os golpes no vazio carregam o poder; o Golpe firme que quebra a onda também segura o empurrão);
+    # - `drag`: e volta enroscado, com o golpe tantas vezes mais devagar por tantos segundos (a peça da Nevasca, só no
+    #   golpe: o poder carrega no ritmo de sempre).
+    # A medida (scripts/bichinho_chefao_builds.py, o evento, fase 1): o que cada build perde era tanque 28%, golpe 40%,
+    # arcano 33%; agora 32%, 50% e 30% (com a Nuvem de tinta deixando passar metade do poder)
     "kraken": {"ink": (.75, 4.0), "push": 1.0, "drag": (4.0, 2.0)},
 }
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
@@ -277,7 +280,7 @@ def strike_text(boss: dict) -> dict:
             "text": (f"A cada {every} s (pela fase), solta o poder do elemento num bichinho, cheio; os outros sentem um pouco. Quem tem Provocação puxa o golpe."
                      if one else f"A cada {every} s (pela fase), solta uma onda de poder que pega todos os bichinhos.")
             + (f" Sem ninguém com Provocação, o golpe sai {BOSS_TUNE[boss['key']]['bare']:g} vezes mais forte." if one and BOSS_TUNE.get(boss["key"], {}).get("bare", 1.0) > 1 else "")
-            + (f" A onda joga todos para longe ({BOSS_TUNE[boss['key']]['push']:g} s sem bater) e eles voltam enroscados, batendo {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s."
+            + (f" A onda joga todos para longe ({BOSS_TUNE[boss['key']]['push']:g} s em que o golpe de perto não alcança) e eles voltam enroscados, com o golpe {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s (o poder não atrasa)."
                if not one and BOSS_TUNE.get(boss["key"], {}).get("push") else "")
             + (f" A tinta dele faz errar {BOSS_TUNE[boss['key']]['ink'][0]:.0%} dos golpes por {BOSS_TUNE[boss['key']]['ink'][1]:g} s (o poder e o combo não erram)."
                if BOSS_TUNE.get(boss["key"], {}).get("ink") else "")
@@ -324,9 +327,10 @@ MOMENTS = {
     "mamute": {"label": "Nevasca", "answer": "elemento", "len": 12.0,
                "strike": {"each": 12.0, "kind": "slow", "secs": 12.0, "target": "all", "spare_weak": True, "k": 3.0}, "window": (4.0, .5),
                "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré."},
-    "kraken": {"label": "Nuvem de tinta", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": 0.0}, "end": {"combo": 2},
+    # o Kraken é o anti-golpe (o dono, 02/12/2026): na tinta, o golpe de perto se perde e o poder passa pela metade
+    "kraken": {"label": "Nuvem de tinta", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": .5}, "end": {"combo": 2},
                "strike": {"each": 10.0, "kind": "blind", "secs": 10.0, "target": "all"}, "window": (4.0, .5),
-               "text": "Some na tinta: o golpe e o poder se perdem, e o time erra metade. Dois combos limpam a água."},
+               "text": "Some na tinta: o golpe se perde e só metade do poder chega. Dois combos limpam a água."},
     "saporei": {"label": "A língua", "answer": "tanque", "len": 8.0,
                 "strike": {"each": 8.0, "kind": "stun", "secs": 8.0, "target": "strong", "taunt": True}, "window": (3.0, .5),
                 "text": "Engole o bichinho que mais bate por oito segundos (quem provoca se oferece no lugar). Depois, fica de boca cheia."},
@@ -798,6 +802,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     slowp = [0.0] * len(posts)  # até quando cada posto bate mais devagar (a nevasca, a onda do Kraken)
     slowk = [1.0] * len(posts)  # e quantas vezes mais devagar (cada um com o seu: na Reunião, a nevasca de um irmão de fora)
     blindk = [.5] * len(posts)  # o quanto erra quem está de tinta (metade; a tinta do Kraken, mais)
+    slowg = [False] * len(posts)  # o lento só no golpe: o poder carrega no ritmo de sempre (a onda do Kraken, o anti-golpe)
+    away = [0.0] * len(posts)  # até quando o golpe de perto não alcança (o empurrão da onda do Kraken; o poder alcança)
     brood: list[dict] = []  # as gosmas da ninhada
     moments: list[list] = []  # [início, fim, como acabou ("tempo", "resposta"), fim da janela]
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
@@ -865,9 +871,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             post_fx.append([round(t, 1), round(t + secs, 1), kind, i])
 
-    def drag(i: int, secs: float, k: float, by: petmetrics.BossTally) -> None:
-        """Um posto batendo `k` vezes mais devagar até t + secs (a nevasca, a onda do Kraken)."""
+    def drag(i: int, secs: float, k: float, by: petmetrics.BossTally, golpe: bool = False) -> None:
+        """Um posto batendo `k` vezes mais devagar até t + secs (a nevasca, a onda do Kraken). `golpe`: só o golpe fica
+        lento, e o poder carrega no ritmo de sempre (cada golpe conta `k` para ele)."""
         by.held("slow", i, max(0.0, t + secs - max(slowp[i], t)))
+        slowg[i] = golpe and (slowg[i] or t >= slowp[i])  # a nevasca por cima tira o poder do ritmo também
         slowk[i] = max(slowk[i] if t < slowp[i] else 1.0, k)
         slowp[i] = max(slowp[i], t + secs)
         if record:
@@ -1035,10 +1043,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for i in live:
                 if pdown[i] is not None:
                     continue
-                if wave.get("push"):  # jogado para longe: o tempo de voltar ao posto, sem bater
-                    hold(i, "stun", wave["push"], ev_m)
-                if wave.get("drag"):  # e volta enroscado: bate mais devagar
-                    drag(i, wave["drag"][0], wave["drag"][1], ev_bs)
+                if wave.get("push"):  # jogado para longe: o golpe de perto não alcança até voltar; o poder, de longe, alcança
+                    ev_bs.held("push", i, max(0.0, t + wave["push"] - max(away[i], t)))
+                    away[i] = max(away[i], t + wave["push"])
+                    if record:
+                        post_fx.append([round(t, 1), round(t + wave["push"], 1), "push", i])
+                if wave.get("drag"):  # e volta enroscado: o golpe sai mais devagar (o poder carrega no ritmo de sempre)
+                    drag(i, wave["drag"][0], wave["drag"][1], ev_bs, golpe=True)
         if skill in ("sopro", "arrancada"):
             if main is not None and pdown[main] is None:
                 hold(main, "stun", 2.0 if skill == "sopro" else 1.5, ev_m)
@@ -1522,7 +1533,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             else:
                 target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))
             cool[i] = (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
-            hits[i] += 1
+            step = round(slowk[i]) if t < slowp[i] and slowg[i] else 1  # o lento só no golpe: o poder não atrasa
+            if step > 1 and (hits[i] + step) // f["every"] > hits[i] // f["every"]:
+                hits[i] = (hits[i] + step) // f["every"] * f["every"]
+            else:
+                hits[i] += step
             if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
                 group = [i]
                 for j, (pj, g) in enumerate(posts):
@@ -1538,7 +1553,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if len(group) >= 2:
                     together(group, target)
                 continue
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
+            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) or t < away[i] \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
                 if record:

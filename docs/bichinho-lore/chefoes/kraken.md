@@ -89,7 +89,8 @@ Gigante, no evento, ele sobe inteiro do mar no fundo da Praia e cobre o time tod
   tinta ficaram. Saíram o ovo de frente e os tentáculos de quadradinhos. Entraram os braços que saem do corpo, a poça de
   mar, as cores do humor nas fases, o braço que falta quando ferido, a tinta saindo do sifão e a fuga na nuvem de tinta,
   deixando o tentáculo da relíquia. As regras do desenho estão na bíblia (seção 2, "O Kraken").
-- **02/12/2026:** no evento, a tinta ficou mais grossa (erram três de cada quatro golpes, por quatro segundos) e a onda
-  ganhou o que todo polvo faz com os braços: joga todos para longe e eles voltam enroscados, batendo mais devagar. A
-  identidade não muda: é o polvo que se defende com a tinta e com os oito braços (a mesma ideia do Tentáculo da relíquia,
-  que deixa lento quem bate).
+- **02/12/2026:** o anti-golpe. Quem chega perto para bater é o que ele pune: no evento, a tinta ficou mais grossa
+  (erram três de cada quatro golpes, por quatro segundos), a onda joga todos para longe (o golpe de perto não alcança) e
+  eles voltam enroscados nos braços, com o golpe mais devagar; na nuvem de tinta, o golpe se perde e metade do poder chega.
+  O poder, de longe, passa. A identidade não muda: é o polvo que se defende com a tinta e com os oito braços (a mesma
+  ideia do Tentáculo da relíquia, que deixa lento quem bate).

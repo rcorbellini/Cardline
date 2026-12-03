@@ -3501,19 +3501,23 @@ A análise está em `docs/bichinho-arena-tetos.md` (seção 12).
   níveis de chefão (o sorteio muda com o time), não força nova.
 
 
-## O Kraken mais duro: a tinta grossa e a onda que empurra (02/12/2026, pedido do dono)
+## O Kraken, o anti-golpe: a tinta grossa e a onda que empurra (02/12/2026, pedido do dono)
 
-O dono: a tinta "deveria fazer errar mais os golpes", e a onda "deveria empurrar pra longe todos e deixar bem lento a
-velocidade de movimento/ataque". Medido com os três bichinhos mais fortes do banco (`scripts/bichinho_chefao_luta.py`,
-fase 1), o Kraken tirava 29% do dano sozinho e 24% do trio, e a onda (o golpe que tira vida) não mudava a conta.
+O dono: a tinta "deveria fazer errar mais os golpes", a onda "deveria empurrar pra longe todos e deixar bem lento a
+velocidade de movimento/ataque", e depois, a ideia: "deixar o kraken anti golpe, por isso a tinta faz eles errar mais e
+onda diminui a velocidade de ataque". Medido sozinho no evento (`scripts/bichinho_chefao_builds.py`, fase 1), cada build
+perdia: tanque 28%, golpe 40%, arcano 33%.
 
-- **Sem peça nova:** a tinta é a cegueira de sempre com a força por chefão (`BOSS_TUNE["kraken"]["ink"]`: 75% de erro no
-  golpe por 4 s, contra metade por 2,5 s); o empurrão é o atordoar (`push`, 1 s sem bater, o tempo de voltar ao posto); o
-  lento é a peça da Nevasca (`drag`, a metade do ritmo por 4 s). O poder e o combo não erram na tinta: o arcano e o grupo
-  (a resposta do momento dele) continuam passando. O Golpe firme que quebra a onda segura o empurrão.
-- **Depois:** 42% sozinho e 35% no trio, entre a Ave-trovão (41%) e o Escorpião-rei (46%). No covil, sozinho na beira, o
-  tanque perde 3,8 níveis do muro (era 2,6), o golpe 4,1 (3,5) e o arcano 8,1 (6,1): um grau são 50.
-- **O que ficou de fora:** a defesa de dez em dez (o Kraken do caminho segue com a tinta de metade) e o desenho do
-  empurrão e do enroscado (por ora, a página mostra as estrelas do atordoado e a geada da Nevasca), que é do
+- **Sem peça nova, tudo no golpe:** a tinta é a cegueira de sempre com a força por chefão (`BOSS_TUNE["kraken"]["ink"]`:
+  75% de erro no golpe por 4 s, contra metade por 2,5 s); o empurrão deixa o golpe de perto sem alcance por 1 s (`push`;
+  o golpe no vazio ainda carrega o poder); o lento é a peça da Nevasca só no golpe (`drag`, a metade do ritmo por 4 s, e
+  o poder carrega no ritmo de sempre); a Nuvem de tinta deixa passar metade do poder (era nada). O Golpe firme que quebra
+  a onda segura o empurrão.
+- **Depois:** tanque 32%, golpe 50%, arcano 30%. Com os três mais fortes do banco, o Kraken tira 44% sozinho (era 29%) e
+  31% do trio (24%).
+- **O que saiu:** o primeiro corte, no mesmo dia, fazia o empurrão como atordoar e a lentidão valia para o poder também:
+  o Kraken punia as três builds igual (46/46/44%), o contrário da ideia.
+- **O que ficou de fora:** a defesa de dez em dez (o Kraken do caminho segue com a tinta de metade); o "movimento lento"
+  (na luta do chefão os bichinhos ficam no posto: o lento é no golpe); e o desenho do empurrão e do enroscado, que é do
   `bichinho-arte`, junto com o ponto onde o golpe e o combo acertam o chefão de evento (`petDefEventPoint`, hoje no pé
   dele, abaixo do manto do Kraken).
