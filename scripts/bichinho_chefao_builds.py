@@ -39,12 +39,15 @@ def main() -> None:
     ap.add_argument("--rodadas", type=int, default=3)
     ap.add_argument("--chefao", help="só estes lugares, separados por vírgula (praia,vulcao)")
     ap.add_argument("--ajuste", action="append", default=[], metavar="CHAVE=JSON", help="troca o BOSS_TUNE de um chefão ({} tira)")
+    ap.add_argument("--garra", choices=("hoje", "tinta", "nenhum"), default="hoje",
+                    help="o golpe que erra dá garra: hoje (sempre), tinta (o erro na tinta não dá) ou nenhum (erro nenhum dá)")
     a = ap.parse_args()
+    D.INK_GARRA, D.MISS_GARRA = a.garra == "hoje", a.garra != "nenhum"
     for aj in a.ajuste:
         key, _, val = aj.partition("=")
         D.BOSS_TUNE[key] = json.loads(val)
     places = a.chefao.split(",") if a.chefao else list(D.BOSSES)
-    print(f"O evento, fase {a.fase}: o quanto cada build perde contra o chefão inteiro (as quedas na rodada)")
+    print(f"O evento, fase {a.fase}, o erro com garra: {a.garra}: o quanto cada build perde contra o chefão inteiro (as quedas na rodada)")
     head = f"{'chefão':<22} {'resposta':<9} " + " ".join(f"{b:>12}" for b in BUILDS) + "  pune"
     print(head + "\n" + "-" * len(head))
     for place in places:

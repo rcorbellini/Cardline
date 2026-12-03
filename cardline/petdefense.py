@@ -270,6 +270,12 @@ BOSS_TUNE: dict[str, dict] = {
     # golpe 40%, arcano 33% na fase 1; agora 40%, 46% e 33% (na fase 3, 60%, 63% e 56%)
     "kraken": {"ink": (.75, 4.0), "push": 1.0, "drag": (4.0, 2.0)},
 }
+# o golpe que erra ainda dá garra (conta para o poder): o golpe dado, não o acerto, como na arena. `INK_GARRA` é o erro
+# na tinta (a do Kraken, a do Sapo-rei, o apagão da Sombra); `MISS_GARRA`, qualquer erro (a esquiva, a frustração).
+# Medido em 03/12/2026 (a pergunta do dono, scripts/bichinho_chefao_builds.py --garra): sem garra no erro, o golpe quase
+# não muda (o poder é pouco do dano dele; no Kraken, 46% → 47%), o arcano nada (o poder dele sai a cada golpe, e o poder
+# não erra), e quem perde é o tanque (Kraken 41% → 45%, Sombra 19% → 25%): pune a build errada, e fica como está
+INK_GARRA = MISS_GARRA = True
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
 
@@ -1558,6 +1564,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
+                if not MISS_GARRA or (not INK_GARRA and t < blind[i]):  # o erro sem garra: o golpe não conta para o poder
+                    hits[i] -= step
                 if record:
                     shots.append([round(t, 1), i, target["id"], 0, 3])
                 continue
