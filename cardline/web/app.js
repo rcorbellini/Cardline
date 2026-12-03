@@ -10189,6 +10189,16 @@ function petQueenMouth() {  // a boca da cabeça da frente, na cena (de onde sai
   return [Q.x + mx, Q.y + my];
 }
 const PET_BOSS_CV = new Map();
+// O clarão do acerto: um piscar curto e um descanso. Debaixo de muito golpe (o Taku bate umas 17 vezes por segundo), o
+// clarão de cada um emendava no seguinte, e o chefão ficava uma silhueta branca o tempo todo (03/12/2026, o dono: "continua
+// saindo errado"). Agora pisca um quadro e descansa 0,6 s, e o corpo fica à vista.
+function petHitFlash(D, id, time, len = .1, rest = .6) {
+  const hit = D.hitAt?.get(id) ?? -9, F = D.flashFrom ||= new Map();
+  let f = F.get(id) ?? -9;
+  if (f > time) f = -9;  // a reprise voltou para o começo
+  if (time >= hit && time - hit < len && time - f >= len + rest) { f = Math.max(hit, f + len + rest); F.set(id, f); }
+  return time >= f && time - f < len;
+}
 function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
   const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? el || '' : ''}`;
   let cv = PET_BOSS_CV.get(id);
@@ -10560,7 +10570,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (rise < 0 && time <= m.end) continue;
     const u = Math.min(petTrack(m, time), 100), [x, y, dir] = petAlong(way(m), u), dead = time > m.end;
     if (!dead) PET.walkNext?.push([x, y]);
-    const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), flash = time - (D.hitAt.get(m.id) ?? -9) < .12;
+    const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), flash = petHitFlash(D, m.id, time, .12);
     things.push({ y: Math.round(y) + 2, draw: () => {
       if (dead) {  // quem caiu: as faíscas na cor do elemento voando e a nuvenzinha (o chefão, maior, com o tremor)
         const k = (time - m.end) / gone, col = (PET_EL[m.element] || PET_EL.rocha)[2], n = boss ? 12 : 6, r = boss ? 18 : 9;
@@ -11481,7 +11491,7 @@ function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho
   const ab = rp && (rp.boss_log || []).find(b => b[2] === 0 && time >= b[0] - .4 - lead(b) && time < b[0] + .5), atk = ab ? (time < ab[0] - lead(ab) ? 1 : 2) : 0;  // o ataque: 1 antes da hora (a antecipação), 2 depois
   const evId = rp?.tracks?.find(m => m.event)?.id;
   const hurt = !!rp && ((rp.combos_log || []).some(cb => time >= cb[0] && time < cb[0] + .18)
-    || (evId != null && D.hitAt?.has(evId) && time - D.hitAt.get(evId) < .1));
+    || (evId != null && petHitFlash(D, evId, time)));
   const M = rp ? petMomentAt(rp, time) : null, MF = M && PET_MOMENT_FX[boss.key];  // o momento dele (a Rainha, o da forma que veste)
   PET.moScene = M && MF?.scene ? () => MF.scene(c, W, M, t) : null;  // o que cobre a cena inteira vai por cima dos bichinhos (`petDefenseDraw`)
   PET.moGround = null;  // o que fica no chão (as raízes do Ent) vai por cima das coisas do pé dele e embaixo dos bichinhos

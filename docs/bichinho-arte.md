@@ -1062,6 +1062,11 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   pixels do aparelho por pixel da cena, e `petLiveFrame` desenhava sem essa escala: o poder, o combo e o golpe saíam
   encolhidos no canto de cima, e o dono via "o poder do Leiteiro não aparece". Tela nova que recebe desenho em
   coordenadas da cena aplica a densidade dela antes de desenhar.
+  **O clarão do acerto pisca e descansa** (`petHitFlash`, 03/12/2026). O corpo branco (`petBossCv` com `flash`) durava
+  0,1 s depois de cada golpe; com o Taku batendo umas 17 vezes por segundo, um clarão emendava no outro, e a Sombra
+  Faminta virou uma silhueta branca o tempo todo ("continua saindo errado"). Agora é um quadro de clarão e 0,6 s de
+  descanso, por alvo: o golpe continua se sentindo, e o desenho continua à vista. Vale para o chefão de evento, os chefões
+  do caminho e os monstrinhos.
 - **A cor esfria com a vida** (a rampa `petHot`: o branco, o claro, a cor e a sombra do elemento): as faíscas
   (`petSparks`, que saem do ponto, caem com o peso ou sobem, com `g` negativo, e deixam um rastro um tom mais frio), o
   chão queimado da Labareda (do amarelo ao marrom) e a própria coluna de fogo, que começa branca no miolo e termina
