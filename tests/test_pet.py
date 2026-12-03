@@ -2242,6 +2242,21 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
 
 
+def test_the_monsters_are_only_hit_after_they_walk_into_the_scene():
+    # o caminho da página começa fora da cena: o bichinho forte derrubava a leva antes de ela aparecer (03/12/2026)
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "vulcao"}
+    row = {"id": 1, "user_id": 1, "name": "X", "element": "raio", "seed": 1}
+    strong = petdefense.fighter(row, state, None, T0, True, "vulcao")
+    replay = petdefense.simulate("vulcao", 5, [strong], record=True)
+    falls = [t["keys"][-1][1] for t in replay["tracks"] if t["fate"] == "caiu"]
+    assert replay["passed"] and falls and min(falls) >= petdefense.ENTER["caminho"]  # todos caem já na cena
+    hit = {s[2] for s in replay["shots"] if s[3] > 0}
+    assert hit <= {t["id"] for t in replay["tracks"]}
+    # na sobrevivência o monstrinho já nasce na cena (a beira do círculo): o time morde desde o começo
+    surv = petdefense.simulate("bosque", 5, [petdefense.fighter(row, state | {"place": "bosque"}, None, T0, True, "bosque")], record=True)
+    assert surv["kills"] > 0
+
+
 def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_combo(monkeypatch):
     # o protegido (19/11/2026): do 1000 em diante, uns da leva não sentem o próprio elemento; o combo com um amigo passa
     guarded = lambda place, level: [m for m in petdefense.roster(place, level) if m.get("immune")]  # noqa: E731

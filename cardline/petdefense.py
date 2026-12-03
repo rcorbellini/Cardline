@@ -186,6 +186,11 @@ BOSS_LIVES = 5  # o chefão que chega na casa tira tantas vidas
 # `BOSS_HP`). Era 1e12, e o time que bate 1e11 por golpe o derrubava em meio segundo: o resto da rodada ficava parado
 SIEGE_HP = 1e300
 SOLO_K = .15  # o quanto do golpe comum e do poder chega no chefão de evento (o combo chega inteiro: vir em grupo compensa)
+# a entrada (03/12/2026, o dono: "os monstrinhos estão sendo derrotados antes de aparecer na tela"): o caminho da página
+# começa fora da cena (x = -0,05 da largura; no Forte, as tocas na beira), e o monstrinho só leva golpe, poder, combo ou
+# efeito depois que o centro dele entra (`ENTER`, o u da entrada; a régua é scripts/bichinho_entrada.py: até 4,5 no
+# caminho e 9,1 no Forte). Na Praça (o portão), na sobrevivência e no chefão de evento, ele já nasce na cena
+ENTER = {"caminho": 5.0, "forte": 10.0}
 HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da carapaça do tatu
 # o chefão de cada lugar: o mesmo bicho na defesa (a cada dez níveis) e no evento (gigante, a cada seis horas, com a vida
 # dividida por todo mundo). `skill` é o ataque dele (na defesa e, no evento, de longe), `every` de quantos em quantos segundos
@@ -788,6 +793,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
     tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
 
+    enter = 0.0 if surv or siege or place == "praca" else ENTER["forte" if fort else "caminho"]
+
     def spawn(m: dict, x: float, at: float, lane: int | None = None) -> None:
         nonlocal uid
         uid += 1
@@ -797,6 +804,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             one["shield_initial"] = one["shield"]
         else:
             one["shield_initial"] = 0
+        one["seen"] = one["x"] >= enter  # já na cena (fora dela, nada pega)
         if m.get("boss") or m.get("event"):  # o chefão: a conta para calibrar (petmetrics), sempre, mesmo sem a reprise
             one["bs"] = petmetrics.BossTally(m.get("key") or m["kind"], m["element"], m["hp"], at)
             tallies.append(one["bs"])
@@ -1170,6 +1178,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         return bool(m.get("immune")) and 0 <= i < len(posts) and posts[i][1]["element"] == m["immune"]
 
     def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> float:
+        if not m["seen"]:  # ainda fora da cena: o estouro e o raio não pegam
+            return 0.0
         blocked = None  # o tipo do acerto que o protegido segurou (a página desenha o golpe que voa e bate na bolha)
         if kind != 5 and not through and shielded(m, i):  # o protegido: o golpe não pega (a página mostra o acerto sem dano)
             dmg, kind, blocked = 0.0, 10, kind
@@ -1231,7 +1241,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O raio que salta: do alvo para o mais perto que ainda não levou, até `n` vezes."""
         done, at = [start["id"]], start
         for _ in range(n):
-            near = [m for m in active if m["hp"] > 0 and m["id"] not in done and mdist(m, at) <= CHAIN_REACH]
+            near = [m for m in active if m["hp"] > 0 and m["seen"] and m["id"] not in done and mdist(m, at) <= CHAIN_REACH]
             if not near:
                 break
             at = min(near, key=lambda m: (mdist(m, at), m["id"]))
@@ -1242,7 +1252,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     def affect(m: dict, fx: dict, base: float, i: int, k: float = 1.0, through: bool = False) -> None:
         """O efeito num monstrinho. `k` estica o tempo (o elemento forte dura mais; o poder, mais ainda). O protegido não
         sente o efeito de quem tem o elemento dele, menos o do combo (`through`)."""
-        if not through and shielded(m, i):
+        if (not through and shielded(m, i)) or not m["seen"]:
             return
         if "burn" in fx and not m.get("fireproof"):
             mark(m, "burn", t + fx["burn"][0] * k, base * fx["burn"][1], i)
@@ -1261,7 +1271,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O efeito em quem está em volta. O elemento pesa como no dano: contra quem ele vence, dura mais; contra quem
         o vence, menos (o combo pesa igual em todos)."""
         center = target["x"]
-        for m in [m for m in active if m["hp"] > 0 and mdist(m, target) <= radius]:
+        for m in [m for m in active if m["hp"] > 0 and m["seen"] and mdist(m, target) <= radius]:
             k = (_edge(src, m) if src else 1.0) * long
             affect(m, fx, base, i, k, src is None)  # sem `src` é o combo, que atravessa o protegido
             if src is not None and shielded(m, i):
@@ -1363,6 +1373,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["keys"].append([round(t, 1), round(m["x"], 1)])
             m["f"] = f
             m["x"] += m["speed"] * f * DT
+            m["seen"] = m["seen"] or m["x"] >= enter
             if hunt and m["x"] >= PATH - stop:
                 if record and not m.get("at_center"):
                     m["keys"].append([round(t, 1), PATH - stop])
@@ -1532,7 +1543,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             cool[i] = max(0.0, cool[i] - DT)
             if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i] or t < away[i] or pdown[i] is not None:
                 continue
-            near = [m for m in active if m["hp"] > 0 and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
+            near = [m for m in active if m["hp"] > 0 and m["seen"] and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
             if not near:
                 continue
             if hunt:
@@ -1597,7 +1608,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if hit["fx"] and (chance >= 1 or rng.random() < chance):
                 fx = dict(hit["fx"])
                 if fx.pop("chain", 0) and target["hp"] > 0:
-                    near = sorted((m for m in active if m["hp"] > 0 and m is not target and mdist(m, target) <= CHAIN_REACH / 2),
+                    near = sorted((m for m in active if m["hp"] > 0 and m["seen"] and m is not target and mdist(m, target) <= CHAIN_REACH / 2),
                                   key=lambda m: (mdist(m, target), m["id"]))
                     for m in near[:1 + f.get("chain_add", 0) // 2]:
                         hurt(m, dmg * petpower.BASIC_CHAIN, i, 6)

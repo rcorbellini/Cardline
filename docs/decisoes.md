@@ -3522,3 +3522,19 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   (na luta do chefão os bichinhos ficam no posto: o lento é no golpe); e o desenho do empurrão e do enroscado, que é do
   `bichinho-arte`, junto com o ponto onde o golpe e o combo acertam o chefão de evento (`petDefEventPoint`, hoje no pé
   dele, abaixo do manto do Kraken).
+
+## A entrada dos monstrinhos na defesa (03/12/2026, pedido do dono)
+
+- **O problema** (o dono: "os monstrinhos estão sendo derrotados antes de aparecer na tela"): o caminho da página começa
+  fora da cena (x = -0,05 da largura; no Forte, as tocas na beira), e o posto 1 (no u 16, com alcance perto de 30) já
+  alcançava o u 0. Medido com `scripts/bichinho_entrada.py`: 100% dos monstrinhos do #12 e 98% do #69 (os dois na Praia)
+  caíam fora da cena; 55% de todos os bichinhos vivos.
+- **A regra:** o monstrinho só leva golpe, poder, combo, raio ou efeito depois que o centro dele entra na cena
+  (`petdefense.ENTER`: u 5 no caminho, 10 no Forte; a entrada medida vai até 4,5 e 9,1, no celular e no computador). Na
+  Praça (o portão), na sobrevivência e no chefão de evento, ele nasce na cena. Degrau 1 da escada: nenhuma peça nova.
+- **O custo no muro:** de 0 a −10 níveis (o #69: 1.370 → 1.360, −0,7%; o #113: 669 → 666; os outros iguais).
+- **O fôlego da entrada** (a ideia do dono: uma vida extra que some em 2 a 3 s) **ficou para o dono decidir**, com a
+  medida: a vida dos monstrinhos comuns é ínfima perto do golpe (o #114, perto do muro: golpe 3×10²⁵, vida 4×10²¹), então
+  o fôlego pela vida do monstrinho não muda nada, nem com 3×. O fôlego pelo golpe do time (ou o escudo de golpes que já
+  existe, a semana dos "escudos") dá 1 a 2 s de luta à vista, mas segura cada monstrinho por tempo fixo, e quem bate num
+  alvo por vez deixa a leva passar: o muro do #114 cai de 640 para 83 (o escudo de 1 golpe, para 83; o de 2, para 4).
