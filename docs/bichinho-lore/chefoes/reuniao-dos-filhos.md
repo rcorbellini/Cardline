@@ -62,6 +62,7 @@ topo e o selo "×3" no pino do mapa. O acabamento do mesmo dia (as regras em `do
 | quem cai | o clarão, ele afundando em cinza no chão e a poeira; depois, afundado e apagado, com o X e a barra vazia |
 | cada grupo bate no seu | cada grupo na frente do irmão dele, de frente para ele, embaixo da faixa dos três, e o golpe, o poder e o combo indo no irmão de quem soltou |
 | cada bichinho escolhe com quem brigar | tocar num dos três na cena escolhe o foco (de novo, o Automático); a seta em cima dele marca em quem os seus batem |
+| o presente da mãe que dorme | um baú só por Reunião, o relicário de vinho-escuro da Rainha, com a coroa dela em cima e os três selos dos filhos (a prata do Escudo, o verde do Curandeiro, o vermelho do Golpe) na frente (`PET_LOOT_ART.reuniao`, 03/12/2026) |
 
 Falta: o golpe de longe e a pose de ataque dos dois irmãos que não são o do foco de quem olha (a reprise só traz o
 momento de um; pede o `petreunion.replay`).

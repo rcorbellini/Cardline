@@ -2838,6 +2838,21 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petlootcard .actions { margin-top: 14px; flex-wrap: wrap; }  /* os botões do baú podem quebrar a linha no celular */
 .petlootfrom { margin: 18px 0 6px; font-size: 15px; }
 .petlootlist li { align-items: center; }
+/* o baú da Reunião dos Filhos (03/12/2026): os três irmãos com o retrato do pino (o X em cima de quem caiu), a parte do
+   dano em barra, o ovo com a chance e o lendário. A coroa do baú passa da linha pequena: a `.tall` cresce para cima */
+.petlootimg.small.tall { height: 54px; }
+.petreulootbros { margin: 0; }
+.petreulootbros .petoptname { display: grid; gap: 3px; }
+.petreulootbros .petoptname b small { color: var(--muted); font-weight: 500; }
+.petreulootfig { position: relative; flex: none; width: 32px; height: 32px; }
+.petreulootfig img { display: block; image-rendering: pixelated; }
+.petreulootfig.fell img { filter: grayscale(.45) brightness(.85); }
+.petreulootfig i { position: absolute; right: -3px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(20 22 28 / .85); color: #fff; font-size: 10px; font-weight: 800; font-style: normal; line-height: 1; }
+.petreuloot-egg { display: flex; align-items: center; gap: 10px; }
+.petreuloot-egg .petoptname { flex: 1; min-width: 0; }
+.petreuloot-egg .petfood { flex: none; image-rendering: pixelated; }
+.petreulootlegend { margin: 0; }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinbossfig.called { --petring: #ffd24a; }

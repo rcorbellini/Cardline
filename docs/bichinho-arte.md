@@ -990,6 +990,20 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     com a borda em relevo e as espadas cruzadas gravadas, pendurado na fita azul em V com a listra branca; mais modesta,
     sem ouro, para a taça continuar sendo a maior honra). O azul da fita separa a medalha da corda vermelha da
     trouxinha. Uma só arte no pino (1:1) e na ficha (2×), e na linha pequena de "De onde veio".
+  - **O baú da Reunião dos Filhos** (03/12/2026; o dono: "o baú precisa vir um único baú com desenho diferente"). Um só por
+    Reunião (`kind 'reuniao'`), no lugar dela, quando ela acaba. A quarta silhueta de arca (`PET_LOOT_ART.reuniao`, 28×28):
+    o **relicário de vinho-escuro** (`PET_LOOT_WINE`, a cor da Rainha das Doze, que não é a de nenhum elemento nem de nenhum
+    filho), com a **tampa em degraus** (não a abaulada das arcas: de longe, a pilha diz qual é qual), as quinas e a faixa
+    de **nácar** (`PET_LOOT_NACAR`), a **coroa dela** em cima, de nácar com o coral na frente (o presente é da mãe), e na
+    frente **os três selos dos filhos** nas cores do papel, com a marca gravada: a prata do Escudo (`PET_LOOT_SILVER`, a
+    do escudo em cima da cabeça), o verde do Curandeiro (a cruz) e o vermelho do Golpe (o risco). A coroa é feita à mão,
+    pixel a pixel (aro de 9, três pontas, a do meio mais alta): esculpida, as pontas viravam pixels soltos. Aberto, a tampa
+    vai para trás como nas arcas e o ouro acende entre os selos. Entra na pilha como uma arca (`arca('reuniao')` desvia
+    para ele); a fresta do brilho é medida da altura do desenho (`cv.height - 12`), porque ele é 2 px mais alto. Na ficha,
+    o bloco mostra os três irmãos com o retrato do pino (o ✕ escuro em cima de quem caiu), "você estava lá", a parte do
+    dano em barra, o ovo com a chance ("Você estava em 2 das 3 quedas: 67% de chance do ovo") e, quando é da conta, a
+    linha do lendário da Reunião; na linha pequena de "De onde veio", "em N das 3 quedas" (a tela pequena cresce para
+    cima, `.tall`, para a coroa caber).
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
     onde veio", uma linha curta por baú. O equipamento leva uma seta verde (`.petup`, ▲) quando o nível do item passa o
@@ -1604,6 +1618,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   grama e as pedras, lê bem. Correção barata, se incomodar: o contorno de um pixel mais escuro só no ícone.
 
 ### Pendências de arte da Reunião dos Filhos (02/12/2026)
+
+- **O baú da Reunião no mapa e na cena com dados de verdade** (03/12/2026): conferido na folha (`PET_LOOT_ART`, a pilha
+  com as outras arcas) e na ficha com dados montados à mão; a primeira Reunião com o baú novo pede uma olhada no pino e na
+  abertura.
 
 - **Os golpes levados do chefão de evento** (o Dragão, o Escorpião, a Sombra, o Grifo) saem do pé certo, mas no tamanho do
   evento: o ponto da boca fica alguns pixels mais longe. Conferido só na Pedreira (o Golem, o Kraken e a Ave-trovão).
