@@ -503,6 +503,11 @@ class PetEggOpen(BaseModel):
     name: str | None = None  # o nome do bichinho que nasce (sem ele, o sugerido)
 
 
+class PetEggName(BaseModel):
+    pet_id: int  # o que nasceu na reserva
+    name: str
+
+
 class PetFuse(BaseModel):
     a: int  # os dois do salão (ou da reserva) que viram um ovo
     b: int
@@ -1581,6 +1586,13 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         result = pet_call(pet_mod.open_egg, c, me(), body.egg_id, body.name)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/eggs/name")
+    def pet_egg_name(body: PetEggName):
+        """O nome do bichinho que acabou de nascer na reserva (a chocadeira e a fusão: o nome vem depois da revelação)."""
+        c = con()
+        pet_call(pet_mod.rename_reserve, c, me(), body.pet_id, body.name)
+        return pet_mod.view(c, me(), viewer().user)
 
     @app.post("/api/pet/swap")
     def pet_swap(body: PetPick):

@@ -266,7 +266,8 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "plus": plus, "back": back, "up": up,
             "reserve": bool(living), "cost": cost, "talents": [petpower.TALENTS[k]["label"] for k in state["talents"]],
             "sprite": petart.sprite(seed, element, "filhote", poses=("idle", "happy"), body=state["body"], shiny=state["shiny"], rarity=rarity,
-                                    quirks=state["quirks"], origin=state["origin"])}
+                                    quirks=state["quirks"], origin=state["origin"]),
+            "egg": pet._egg(seed, element)}  # o ovo da fusão, para a abertura (a mesma da chocadeira)
 
 
 def view(con: sqlite3.Connection, user_id: int) -> dict:

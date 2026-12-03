@@ -2455,6 +2455,15 @@ def rename(con: sqlite3.Connection, user_id: int, name: str) -> None:
         con.execute("UPDATE pets SET name = ? WHERE id = ?", (_name(name), row["id"]))
 
 
+def rename_reserve(con: sqlite3.Connection, user_id: int, pet_id: int, name: str) -> None:
+    """O nome do que acabou de nascer na reserva (a chocadeira e a fusão: a pessoa vê quem nasceu e só então dá o nome)."""
+    row = con.execute(f"SELECT id FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (pet_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse bichinho não está na sua reserva.")
+    with con:
+        con.execute("UPDATE pets SET name = ? WHERE id = ?", (_name(name), pet_id))
+
+
 def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> None:
     """Aposenta o bichinho: ele vai para o salão, deixa os cristais e a linhagem (`petlegacy.farewell`), e o próximo
     herda parte das forças dele."""

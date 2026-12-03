@@ -3309,6 +3309,10 @@ def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_
     assert born["rarity"] == "comum" and born["name"] == "Selva" and born["sprite"] and "ovo selvagem" in diary(con, born["pet"], "born")[-1]
     with pytest.raises(ValueError):
         pet.open_egg(con, boss.id, laid["id"], None, now=T0 + 9 * HOUR)  # o mesmo ovo não abre duas vezes
+    pet.rename_reserve(con, boss.id, born["pet"], "Selvagem")  # o nome depois da revelação, na reserva
+    assert con.execute("SELECT name FROM pets WHERE id = ?", (born["pet"],)).fetchone()["name"] == "Selvagem"
+    with pytest.raises(LookupError):
+        pet.rename_reserve(con, boss.id, main, "Outro")  # o ativo não está na reserva: ele muda pelo nome de sempre
     assert "um cristal de memória" in diary(con, main, "trip")[-1] and not state_of(con, viajante).get("trip")
 
 
