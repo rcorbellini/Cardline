@@ -3300,9 +3300,15 @@ def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_
     crystals, stashed = petgear.mats(con, boss.id).get("cristal", 0), _stashed(con, boss.id)
     assert pet.sweep(con, now=T0 + 2 + 8 * HOUR) >= 1
     assert petgear.mats(con, boss.id)["cristal"] == crystals + 1 and state_of(con, main)["capsules"] == 1
-    assert _stashed(con, boss.id) == stashed + 1 and notes(con, boss.id)[-1] == "Brisa voltou da expedição."
-    egg = con.execute("SELECT id FROM pets WHERE user_id = ? ORDER BY id DESC LIMIT 1", (boss.id,)).fetchone()["id"]
-    assert state_of(con, egg)["rarity"] == "comum" and "ovo selvagem" in diary(con, egg, "born")[-1]
+    # o ovo selvagem fica guardado (03/12/2026, o dono: o ovo precisa ser aberto): ninguém nasce até abrir na chocadeira
+    assert _stashed(con, boss.id) == stashed and notes(con, boss.id)[-1] == "Brisa voltou da expedição."
+    [laid] = pet.eggs(con, boss.id)
+    assert laid["origin"] == "expedicao" and "rarity" not in laid and laid["egg"]["frames"]
+    born = pet.open_egg(con, boss.id, laid["id"], "Selva", now=T0 + 9 * HOUR)
+    assert _stashed(con, boss.id) == stashed + 1 and not pet.eggs(con, boss.id)
+    assert born["rarity"] == "comum" and born["name"] == "Selva" and born["sprite"] and "ovo selvagem" in diary(con, born["pet"], "born")[-1]
+    with pytest.raises(ValueError):
+        pet.open_egg(con, boss.id, laid["id"], None, now=T0 + 9 * HOUR)  # o mesmo ovo não abre duas vezes
     assert "um cristal de memória" in diary(con, main, "trip")[-1] and not state_of(con, viajante).get("trip")
 
 
@@ -4291,8 +4297,9 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     assert low["repeat"] is True and not low["gear"] and "po" not in low["mats"]
     big = fall(6, T0 + 30)  # na beira: o prêmio grande, com a pedra, a relíquia e o ovo do elemento do chefão
     assert not big.get("repeat") and big["mats"]["pedra"] == 1 and big["mats"]["po"] == petlair.po(6) and "ovo" in big["egg"]
-    egg = con.execute("SELECT element, state FROM pets WHERE user_id = ? AND stash IS NOT NULL", (boss.id,)).fetchone()
-    assert egg["element"] == "brasa"  # o ovo do Dragão de Brasa
+    egg = con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND origin = 'covil'", (boss.id,)).fetchone()  # guardado: abre na chocadeira
+    assert egg["element"] == "brasa" and egg["rarity"] is None and json.loads(egg["odds"]) == petlair.egg_odds(6)  # o do Dragão, a raridade ao abrir
+    assert pet.open_egg(con, boss.id, egg["id"], None, now=T0 + 31)["element"] == "brasa"
     stones = petgear.mats(con, boss.id)["pedra"]
     again = fall(8, T0 + 40)  # o melhor grau: a primeira vez da semana é cheia
     assert again["mats"].get("pedra") == 1
@@ -5678,8 +5685,8 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     mats = petgear.mats(con, boss.id)
     assert mats["frag:rainha"] == petlair.QUEEN_FRAGS and mats["cristal"] >= petlair.QUEEN_CRYSTALS
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind != 'reliquia' AND rarity = 'lendario' AND source = 'rainha'", (boss.id,)).fetchone()
-    egg = con.execute("SELECT state FROM pets WHERE user_id = ? AND stash IS NOT NULL", (boss.id,)).fetchone()
-    assert json.loads(egg["state"])["rarity"] == "lendario"  # o ovo dela é sempre lendário
+    egg = con.execute("SELECT id FROM pet_eggs WHERE user_id = ? AND origin = 'rainha'", (boss.id,)).fetchone()
+    assert pet.open_egg(con, boss.id, egg["id"], None)["rarity"] == "lendario"  # o ovo dela é sempre lendário, aberto na chocadeira
     assert 0 < petgear.mats(con, friend.id).get("frag:rainha", 0) <= petlair.QUEEN_FRAGS  # quem ajudou: os fragmentos dela, pela parte
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone()  # e a chance da relíquia
     # a lendária sobe de estrela com os fragmentos da Rainha das Doze
@@ -6410,13 +6417,16 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     box = json.loads(chests[0]["data"])
     assert [b["role"] for b in box["bros"]] == list(R.ORDER) and all(b["fell"] and b["present"] for b in box["bros"])
     assert box["present"] == 3 and box["egg_chance"] == 1 and box["egg"] and box["legend"]
-    egg = con.execute("SELECT state FROM pets WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user.id,)).fetchone()
-    assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
-    assert json.loads(egg["state"]).get("rarity", None) in (None, "raro", "epico", "lendario")
+    # o ovo fica guardado para a chocadeira, sem a raridade à vista; ao abrir, sai da tabela da Reunião (raro ou melhor)
+    [laid] = [e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]
+    assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs
     assert any("ovo" in t and "Rainha" in t for t in notes(con, user.id))
     # pagar de novo não paga duas vezes
     with con:
         petdefense.collect_boss(con, row_of(con, pid), state_of(con, pid), later + HOUR)
+    assert len([e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]) == 1
+    born = pet.open_egg(con, user.id, laid["id"], None, now=later + 2 * HOUR)
+    assert born["rarity"] in ("raro", "epico", "lendario") and born["origin_label"] == "da Reunião dos Filhos"
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
     # depois da Reunião, a página volta ao comum
     assert R.view(con, user.id, start + R.STAY + HOUR) is None or not R.view(con, user.id, start + R.STAY + HOUR)["now"]
@@ -6489,6 +6499,25 @@ def test_a_guaranteed_item_enters_a_full_gear_chest(settings, people):
                         (boss.id,))
         assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "raro"}, "teste", T0) is None
         assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "lendario"}, "teste", T0, force=True)
+
+
+def test_the_egg_chest_migrates(settings):
+    con = db.connect(settings.db_path)
+    con.execute("DROP TABLE pet_eggs")
+    con.execute("PRAGMA user_version = 74")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert {"origin", "seed", "odds", "hatched", "pet_id"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_eggs)")}
+
+
+def test_the_crystal_makes_a_chest_shine_like_a_legendary(settings, people):
+    """O cristal de memória (03/12/2026, o dono: "um dos itens mega importante [...] mais próximo de um item lendário"):
+    o baú que traz um cristal brilha como o lendário."""
+    from cardline import petchest
+    con, boss, *_ = people
+    assert petchest._tier(con, boss.id, {"mats": {"cristal": 1}}) == "lendario"
+    assert petchest._tier(con, boss.id, {"mats": {"po": 50}}) is None
 
 
 def test_the_reunion_presence_migrates(settings):

@@ -1711,9 +1711,9 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
                 state["coins"] += f["n"]
                 petgear.flow(con, row["user_id"], "moedas", f["n"], "expedicao")
                 bag["coins"] += f["n"]
-            elif kind == "ovo":
-                derive(con, row["user_id"], None, None, suggest(trip["seed"]), now, wild=trip["seed"], tx=False)
-                bag["egg"] = "Um ovo selvagem, na reserva"
+            elif kind == "ovo":  # o ovo selvagem fica guardado: abre na chocadeira do rancho
+                lay_egg(con, row["user_id"], now, trip["seed"], "expedicao", "selvagem da expedição")
+                bag["egg"] = "Um ovo selvagem, para abrir na chocadeira do rancho"
             got.append(_find_label(f))
         if trip.get("guard"):
             bag["guard"] = bool(trip["guard"]["passed"])
@@ -2169,6 +2169,43 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
     """Deriva um monstrinho (devolve o id dele): o gacha de uma pipeline (`derive`, com as cartas que o cardline escolhe)
     ou, sem pipeline e sem nenhum bichinho, o ovo do rancho."""
     return derive(con, user_id, run_id, cards, name, now)["pet"]
+
+
+def lay_egg(con: sqlite3.Connection, user_id: int, now: float, seed: int, origin: str, label: str, rarity: str | None = None,
+            odds_: dict[str, float] | None = None, element: str | None = None) -> int:
+    """Guarda um ovo (03/12/2026, o dono: "o ovo de recompensa precisa ser um ovo, e ele precisa ser aberto [...] no rancho,
+    numa chocadeira"): o bichinho só nasce quando a pessoa abre (`open_egg`). A raridade fixa (`rarity`) ou a tabela
+    (`odds_`), sorteada ao abrir, para a surpresa ficar na abertura. Grava dentro da transação de quem chama."""
+    cur = con.execute("INSERT INTO pet_eggs(user_id, at, origin, label, seed, rarity, odds, element) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      (user_id, now, origin, label, int(seed) & 0x7FFFFFFF, rarity, json.dumps(odds_) if odds_ else None, element))
+    return cur.lastrowid
+
+
+def eggs(con: sqlite3.Connection, user_id: int) -> list[dict]:
+    """Os ovos guardados da conta, para a chocadeira: de onde veio e o desenho do ovo (a raridade só aparece ao abrir)."""
+    return [{"id": r["id"], "origin": r["origin"], "label": r["label"], "at": r["at"], "egg": _egg(r["seed"], r["element"] or "neutro")}
+            for r in con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND hatched IS NULL ORDER BY at", (user_id,))]
+
+
+def open_egg(con: sqlite3.Connection, user_id: int, egg_id: int, name: str | None = None, now: float | None = None) -> dict:
+    """Abre um ovo guardado na chocadeira: sorteia a raridade (a tabela dele, com a semente dele: abrir de novo não muda) e o
+    bichinho nasce, para a reserva se já há um ativo (a reserva cheia não barra, como o ovo selvagem). Devolve o mesmo que o
+    gacha da pipeline (`derive`), para a revelação, com `origin_label`."""
+    now = _ts(now)
+    row = con.execute("SELECT * FROM pet_eggs WHERE id = ? AND user_id = ?", (egg_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse ovo não está na sua chocadeira.")
+    if row["hatched"] is not None:
+        raise ValueError("Esse ovo já foi aberto.")
+    rarity = row["rarity"]
+    if rarity is None and row["odds"]:
+        table = json.loads(row["odds"])
+        rarity = random.Random(zlib.crc32(f"ovo:{row['seed']}".encode())).choices(list(table), weights=list(table.values()))[0]
+    with con:
+        res = derive(con, user_id, None, None, (name or "").strip() or suggest(row["seed"]), now, wild=row["seed"], tx=False,
+                     rarity=rarity or "comum", element=row["element"], origin_label=f"de um ovo {row['label']}")
+        con.execute("UPDATE pet_eggs SET hatched = ?, pet_id = ? WHERE id = ?", (now, res["pet"], egg_id))
+    return res | {"origin_label": row["label"]}
 
 
 def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: list[str] | None, name: str, now: float | None = None,
@@ -3071,6 +3108,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     gone = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NOT NULL", (owner_id,)).fetchone()[0]
     gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX,
              "hall_total": gone, "hall_eggs": hall_eggs(con, owner_id),  # o salão inteiro e os ovos que ele só conta
+             "eggs": eggs(con, owner_id),  # os ovos guardados, para a chocadeira do rancho
              "legacy": petlegacy.view(con, owner_id), "dex": petdex.view(con, viewer)} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)

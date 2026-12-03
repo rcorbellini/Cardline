@@ -510,21 +510,18 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
     chance = min(1.0, n * EGG_STEP + 1e-9)
     chest.update(present=n, egg_chance=round(min(1.0, n * EGG_STEP), 3))
     rng = random.Random(zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode()))
-    if n and rng.random() < chance:
-        odds = egg_odds()
-        rarity = rng.choices(list(odds), weights=list(odds.values()))[0]
+    if n and rng.random() < chance:  # o ovo fica guardado: a raridade (a tabela da Reunião) e o bichinho saem ao abrir
+        rng.choices(list(egg_odds()), weights=list(egg_odds().values()))  # a sorte que a raridade gastava aqui: o resto não muda
         mother = petdefense.BOSSES[rng.choice(rv["trio"])]
-        seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}:{rarity}".encode())
-        egg = pet.derive(con, row["user_id"], None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity=rarity, element=mother.get("element"),
-                         origin_label="da Reunião dos Filhos")
+        seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode())
+        pet.lay_egg(con, row["user_id"], now, seed, "reuniao", "da Reunião dos Filhos", odds_=egg_odds(), element=mother.get("element"))
         petgear.give(con, row["user_id"], "cristal", CRYSTALS, SRC)
-        label = pet.MON_RARITIES[egg["rarity"]]["label"].lower()
         petchest._merge(chest, {"mats": {"cristal": CRYSTALS}})
-        chest.update(egg=f"Ovo {label}: {egg['name']}, na reserva", egg_rarity=egg["rarity"])
-        notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo {label} ({egg['name']}, na reserva) e {CRYSTALS} cristal de memória. "
+        chest.update(egg="Um ovo da Reunião, para abrir na chocadeira do rancho")
+        notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo para abrir na chocadeira do rancho e {CRYSTALS} cristal de memória. "
                    f"Você estava em {n} de {len(rv['slots'])} quedas.", link="#/inicio/bichinho?aba=lugares")
-        pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo {label} "
-                   f"({egg['name']}, na reserva) e {CRYSTALS} cristal de memória.", now)
+        pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo (para abrir na "
+                   f"chocadeira do rancho) e {CRYSTALS} cristal de memória.", now)
     elif n:
         pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião ({int(n * EGG_STEP * 100 + .5)}% de "
                    "chance do ovo), e desta vez o ovo não veio.", now)

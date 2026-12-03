@@ -322,13 +322,13 @@ def egg_odds(tier: int) -> dict[str, float]:
 
 
 def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: random.Random, now: float) -> str:
-    """O ovo do elemento do chefão (a Gosmatriz, sem elemento, dá um neutro): vai para a reserva, como o da Ilha."""
-    odds = egg_odds(tier)
-    rarity = rng.choices(list(odds), weights=list(odds.values()))[0]
+    """O ovo do elemento do chefão (a Gosmatriz, sem elemento, dá um neutro): fica guardado para abrir na chocadeira do rancho,
+    com a raridade do grau sorteada na abertura (03/12/2026, o dono: o ovo precisa ser aberto)."""
+    rng.random()  # a sorte que a raridade gastava aqui: os sorteios de depois continuam os mesmos
     seed = zlib.crc32(f"covil-ovo:{user_id}:{spec['key']}:{tier}:{now}".encode())
-    egg = pet.derive(con, user_id, None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity=rarity, element=spec["element"],
-                     origin_label=f"de um ovo d{'a' if spec.get('art') == 'a' else 'o'} {spec['label']}")
-    return f"um ovo {pet.MON_RARITIES[egg['rarity']]['label'].lower()} ({egg['name']}, na reserva)"
+    pet.lay_egg(con, user_id, now, seed, "covil", f"d{'a' if spec.get('art') == 'a' else 'o'} {spec['label']}", odds_=egg_odds(tier),
+                element=spec["element"])
+    return "um ovo para abrir na chocadeira do rancho"
 
 
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float,
@@ -529,10 +529,9 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     petgear.give(con, user_id, "pedra", 1)
     got += [f"{QUEEN_PO} de pó de forja", "uma pedra de proteção"]
     seed = zlib.crc32(f"ovo-rainha:{user_id}:{now}".encode())
-    egg = pet.derive(con, user_id, None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity="lendario",
-                     origin_label="de um ovo da Rainha das Doze")
-    got.append(f"um ovo lendário ({egg['name']}, na reserva)")
-    chest["egg"] = f"Um ovo lendário: {egg['name']}, na reserva"
+    pet.lay_egg(con, user_id, now, seed, "rainha", "da Rainha das Doze", rarity="lendario")  # sempre lendário: abre na chocadeira
+    got.append("um ovo lendário, para abrir na chocadeira do rancho")
+    chest["egg"] = "Um ovo lendário, para abrir na chocadeira do rancho"
     petchest.boss(con, user_id, place, "covil", now, chest)
     pet._event(con, row, "boss", f"A Rainha das Doze caiu {petdefense.IN[place]}! {row['name']} fez {round(share * 100)}% do dano e ganhou "
                f"{pet._names(got)}.", now)

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 74
+SCHEMA_VERSION = 75
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -669,6 +669,20 @@ CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.p
     PRIMARY KEY (rslot, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS pet_eggs (  -- os ovos guardados (pet.lay_egg): o bichinho só nasce quando a pessoa abre na chocadeira do rancho
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    at      REAL NOT NULL,     -- quando chegou
+    origin  TEXT NOT NULL,     -- reuniao | covil | rainha | expedicao
+    label   TEXT NOT NULL,     -- de onde veio, para a página e o diário ("da Reunião dos Filhos")
+    seed    INTEGER NOT NULL,  -- a semente do bichinho (o mesmo ovo, o mesmo bichinho)
+    rarity  TEXT,              -- a raridade fixa (o da Rainha é lendário) ou vazio: sorteada ao abrir pela tabela `odds`
+    odds    TEXT,              -- JSON: a tabela da raridade, sorteada ao abrir
+    element TEXT,              -- o elemento do ovo (o do chefão), ou vazio: neutro
+    hatched REAL,              -- quando foi aberto (vazio: guardado)
+    pet_id  INTEGER            -- o bichinho que nasceu
+);
+
 CREATE TABLE IF NOT EXISTS pet_decor (  -- os itens do rancho da conta (petranch.py): a máquina de cápsulas dá, o dono põe no rancho
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key     TEXT NOT NULL,              -- o item (petranch.ITEMS)
@@ -877,6 +891,7 @@ MIGRATIONS = {
     73: lambda con: None,  # a Reunião dos Filhos (pet_reunion nasce pelo SCHEMA)
     74: lambda con: (_add_column(con, "pet_reunion", "seen", "TEXT"),
                      _add_column(con, "pet_reunion", "legend", "INTEGER NOT NULL DEFAULT 0")),  # a presença nas quedas e o lendário
+    75: lambda con: None,  # os ovos guardados e a chocadeira do rancho (pet_eggs nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

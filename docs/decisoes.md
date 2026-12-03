@@ -3615,3 +3615,19 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   o irmão certo (`reuniao_fim`; antes gravava o chefão do lugar nos três); e a cura do Alento Arcano e do roubo de vida
   entra na reprise como a do Vigor (a barra mostrava a vida caindo e o bichinho de pé).
 
+## O ovo que se abre na chocadeira e o cristal lendário (03/12/2026, decisão do dono)
+
+- **O pedido:** "O ovo de recompensa precisa ser um ovo, e ele precisa ser aberto, não pode vir o bichinho se não acaba a
+  experiência de abrir e ver o que veio, precisa mudar isso lá no rancho pra ter uma chocadeira e usar ela pra abrir, algo
+  parecido mas melhorado do giro de lá, e todos bichos precisam nascer dessa forma ou ser usado outro item/mecanismo de
+  juntar, mas também precisa de experiência visual." E: "O cristal [...] a experiência visual de obter ele deve ser mais
+  próxima de um item lendário".
+- **Como ficou:** o ovo da Reunião, o do covil, o da Rainha e o selvagem da expedição viram um ovo guardado (`pet_eggs`,
+  esquema 75; `pet.lay_egg`). Abrir na chocadeira (`pet.open_egg`, `POST /api/pet/eggs/open`) sorteia a raridade (a
+  tabela de cada origem, fixa pela semente do ovo: abrir depois não muda nada) e faz nascer o bichinho, com a mesma revelação
+  do gacha da pipeline. O ovo da Rainha continua sempre lendário. Os ovos que já tinham nascido antes ficam como estão.
+- **O que continua igual:** o primeiro bichinho da conta (o ovo do rancho) e o gacha da pipeline já têm a tela de chocar. A
+  fusão é o outro jeito de juntar, e o `bichinho-arte` confere se a experiência visual dela está à altura.
+- **O cristal:** o baú que traz um cristal de memória brilha como o lendário (`petchest._tier`), e a chegada dele na
+  abertura é a do lendário (o desenho é do `bichinho-arte`).
+

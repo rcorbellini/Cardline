@@ -118,6 +118,8 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
         return "raro"
     if data.get("trip") and (data.get("egg") or (data.get("mats") or {}).get("cristal")):
         return "epico"  # a trouxinha brilha pelo ovo selvagem e pelo cristal de memória
+    if (data.get("mats") or {}).get("cristal"):  # o cristal de memória chega como o lendário (03/12/2026, o dono: "um dos itens mega importante")
+        return "lendario"
     if data.get("reunion") and data.get("egg"):  # o baú da Reunião: o ovo raro ou melhor brilha no mínimo como o épico
         return best if best == "lendario" else "epico"
     if data.get("days"):  # a liga: o néctar e a pedra dão brilho, como na trouxinha

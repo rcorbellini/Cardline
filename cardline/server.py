@@ -498,6 +498,11 @@ class PetPick(BaseModel):
     pet_id: int  # o monstrinho da reserva
 
 
+class PetEggOpen(BaseModel):
+    egg_id: int  # o ovo guardado (`pet_eggs`)
+    name: str | None = None  # o nome do bichinho que nasce (sem ele, o sugerido)
+
+
 class PetFuse(BaseModel):
     a: int  # os dois do salão (ou da reserva) que viram um ovo
     b: int
@@ -1567,6 +1572,14 @@ def create_app(settings: Settings) -> FastAPI:
         revelação)."""
         c = con()
         result = pet_call(pet_mod.derive, c, me(), body.run_id, None, body.name)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/eggs/open", status_code=201)
+    def pet_egg_open(body: PetEggOpen):
+        """A chocadeira do rancho: abre um ovo guardado. Devolve a tela e, em `result`, o que nasceu (como o gacha da
+        pipeline: a raridade, as estrelas, o brilho e o desenho da revelação) e de onde o ovo veio."""
+        c = con()
+        result = pet_call(pet_mod.open_egg, c, me(), body.egg_id, body.name)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.post("/api/pet/swap")
