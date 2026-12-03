@@ -3592,3 +3592,26 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
 - **A volta:** `called.slots` guarda os três irmãos, como a visita à fronteira (`pet.visit_home`): ele volta quando os três caem ou a Reunião acaba.
 - **Sem previsão:** a prévia da Reunião não traz a conta "o time derruba o chefão" (`team` nulo, sem aviso de "quase não ajudam"): cada irmão tem a vida dele e cada conta o foco dela, e a previsão de um chefão só não vale. Se pesar, é trabalho à parte.
 - **Na página:** o cartão da Reunião ganhou o botão "Chamar amigos" enquanto ela está no ar e de pé.
+
+## O prêmio da Reunião dos Filhos pela presença, num baú só (03/12/2026, decisão do dono)
+
+- **O que a primeira mostrou** (a avulsa de 03/12, 15h, na Pedreira; `scripts/bichinho_reuniao_luta.py`): os três caíram em
+  1h09 (o Curandeiro em 28 min, o Golpe em 41, o Escudo em 69). Seis contas bateram e três ganharam o ovo. O Leiteiro lutou
+  a Reunião inteira e ficou sem ovo: no Automático, a personalidade o pôs no Golpe enquanto o Curandeiro caía, e a regra
+  "bateu nos três" nunca o deixaria chegar lá. Cada irmão deixou uma arca igual à do chefão de evento, e o ovo vinha numa
+  arca sem brilho.
+- **A decisão:** "se você estiver presente no momento da queda de um boss você tem 33,333% de chance de conseguir o ovo,
+  se participar da queda dos 3 vai ser 100%, o baú precisa vir um único baú com desenho diferente, precisa ter um lendário
+  garantido que vai para alguém que estava presente".
+- **Como ficou:**
+  - **A presença:** cada rodada da conta na Reunião anota a hora (`pet_reunion.seen`, os trechos). Ela estava na queda se
+    uma rodada dela cobre a hora da queda (`was_there`). Quem saiu no meio só conta as quedas que viu.
+  - **O ovo e o cristal:** `EGG_STEP` (1/3) por queda, num sorteio só (fixo pela conta e pela Reunião).
+  - **O lendário:** um por Reunião, sorteado entre quem estava em alguma queda, com o peso das quedas que viu, e gravado uma
+    vez (`pet_reunion.legend`). Ele entra no baú de itens mesmo cheio, porque um garantido não pode virar pó.
+  - **O baú:** um só, `kind` "reuniao", que sai quando ela acaba (20 min depois da última queda). O prêmio de cada irmão
+    continua pela parte do dano de quem bateu nele. O desenho é do `bichinho-arte`.
+- **Junto:** o item que chega com o baú de itens cheio agora diz que foi desmontado; o resumo das lutas (`pet_fights`) grava
+  o irmão certo (`reuniao_fim`; antes gravava o chefão do lugar nos três); e a cura do Alento Arcano e do roubo de vida
+  entra na reprise como a do Vigor (a barra mostrava a vida caindo e o bichinho de pé).
+

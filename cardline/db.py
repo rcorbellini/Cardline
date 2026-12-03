@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 73
+SCHEMA_VERSION = 74
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -556,7 +556,7 @@ CREATE TABLE IF NOT EXISTS pet_fights (  -- as lutas de chefão, para calibrar (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     at       REAL NOT NULL,
     day      TEXT NOT NULL,
-    ctx      TEXT NOT NULL,     -- defesa | evento | chamado | rainha (a rodada) | evento_fim | chamado_fim | rainha_fim (a vida inteira)
+    ctx      TEXT NOT NULL,     -- defesa | evento | chamado | rainha (a rodada) | evento_fim | chamado_fim | rainha_fim | reuniao_fim (a vida inteira)
     place    TEXT NOT NULL,
     boss     TEXT NOT NULL,     -- a chave do chefão (petdefense.BOSSES) ou "rainha"
     level    INTEGER,           -- o nível da defesa ou o grau do chamado
@@ -663,7 +663,9 @@ CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.p
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     focus   TEXT,              -- em quem os bichinhos da conta batem: auto, escudo, cura ou golpe (vazio: o da última)
     warned  INTEGER NOT NULL DEFAULT 0,
-    paid    INTEGER NOT NULL DEFAULT 0,  -- o ovo e o cristal de quem bateu nos três já saíram
+    paid    INTEGER NOT NULL DEFAULT 0,  -- o baú da Reunião (o ovo, o cristal e o lendário) já saiu
+    seen    TEXT,                        -- JSON: os trechos [de, até] em que a conta lutou (quem estava em cada queda)
+    legend  INTEGER NOT NULL DEFAULT 0,  -- esta conta levou o lendário garantido da Reunião (um por Reunião)
     PRIMARY KEY (rslot, user_id)
 );
 
@@ -873,6 +875,8 @@ MIGRATIONS = {
     71: _pet_talent_tree,
     72: _pet_talent_tree,
     73: lambda con: None,  # a Reunião dos Filhos (pet_reunion nasce pelo SCHEMA)
+    74: lambda con: (_add_column(con, "pet_reunion", "seen", "TEXT"),
+                     _add_column(con, "pet_reunion", "legend", "INTEGER NOT NULL DEFAULT 0")),  # a presença nas quedas e o lendário
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

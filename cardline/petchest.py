@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-KINDS = ("defesa", "chefao", "covil", "trouxa", "liga")
+KINDS = ("defesa", "chefao", "covil", "trouxa", "liga", "reuniao")
 LEAGUE_PLACE = "arena"  # onde o prêmio da liga fica: a Arena, onde a liga se vê
 KEEP = 7 * 86400  # o baú aberto fica guardado uma semana, depois sai do banco
 FULL = (10, 40)  # quantos níveis enchem o caixote: até 9, pouco; até 39, a meio; de 40 em diante, cheio
@@ -68,6 +68,20 @@ def boss(con: sqlite3.Connection, user_id: int, place: str, kind: str, at: float
                 (user_id, place, kind, at, at, json.dumps(data)))
 
 
+def reunion(con: sqlite3.Connection, user_id: int, place: str, at: float, data: dict) -> None:
+    """O baú da Reunião dos Filhos (03/12/2026, o dono: "um único baú com desenho diferente"): um por conta e por Reunião,
+    com o prêmio dos três irmãos, o ovo e o lendário. Se já existe um fechado da mesma Reunião, o que chegou soma nele."""
+    for r in con.execute("SELECT id, data FROM pet_chests WHERE user_id = ? AND kind = 'reuniao' AND opened IS NULL", (user_id,)).fetchall():
+        old = json.loads(r["data"])
+        if old.get("rslot") == data.get("rslot"):
+            _merge(old, {k: v for k, v in data.items() if k not in ("bros", "rslot")})
+            old["bros"] = data.get("bros") or old.get("bros")
+            con.execute("UPDATE pet_chests SET updated = ?, data = ? WHERE id = ?", (at, json.dumps(old), r["id"]))
+            return
+    con.execute("INSERT INTO pet_chests(user_id, place, kind, at, updated, data) VALUES (?, ?, 'reuniao', ?, ?, ?)",
+                (user_id, place, at, at, json.dumps(data)))
+
+
 def bag(con: sqlite3.Connection, user_id: int, place: str, at: float, data: dict) -> None:
     """A trouxinha de uma expedição que voltou, no destino (`place`: trilha, ruinas ou ilha): uma por volta. Guarda o que
     ele trouxe e a história da viagem (o morador, o destino, o que aconteceu no caminho e o guardião)."""
@@ -104,6 +118,8 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
         return "raro"
     if data.get("trip") and (data.get("egg") or (data.get("mats") or {}).get("cristal")):
         return "epico"  # a trouxinha brilha pelo ovo selvagem e pelo cristal de memória
+    if data.get("reunion") and data.get("egg"):  # o baú da Reunião: o ovo raro ou melhor brilha no mínimo como o épico
+        return best if best == "lendario" else "epico"
     if data.get("days"):  # a liga: o néctar e a pedra dão brilho, como na trouxinha
         mats = data.get("mats") or {}
         return "epico" if mats.get("nectar") else "raro" if mats.get("pedra") else best
@@ -163,7 +179,7 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> di
         for g in gear:  # a seta: o nível passa o do item vestido no mesmo lugar (indiferente da raridade); lugar vazio conta
             g["worn_level"] = worn.get(g["kind"])
             g["upgrade"] = g["level"] > (g["worn_level"] or 0)
-    return {"row": row, "gear": gear, "gone": len([i for i in ids if i not in {g["id"] for g in gear}]),
+    return {"row": row, "gear": gear, "gone": len([i for i in ids if i not in {g["id"] for g in gear}]) + data.get("scrapped", 0),
             "relics": data.get("relics") or [], "looks": [petlook.LOOKS.get(k, {}).get("label", k) for k in data.get("looks") or []],
             "egg": data.get("egg")}
 
@@ -180,7 +196,7 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
         out.append({"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data, now),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
                                             "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
-                                            "streak") if k in data}})
+                                            "streak", "bros", "present", "egg_chance", "egg_rarity", "legend") if k in data}})
     rank_t = {None: 0, **{t: i + 1 for i, t in enumerate(TIERS)}}
     out.sort(key=lambda c: (c["kind"] != "defesa", c["kind"] == "trouxa", c["kind"] == "liga", rank_t.get(c["tier"], 0)))
     with con:

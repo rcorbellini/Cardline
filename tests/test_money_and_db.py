@@ -204,4 +204,4 @@ def test_the_reunion_table_is_born_when_migrating_from_schema_72(tmp_path):
         assert {"rslot", "user_id", "focus", "warned", "paid"} <= cols
         assert con.execute("SELECT COUNT(*) FROM pet_reunion").fetchone()[0] == 0
         assert con.execute("SELECT hp FROM pet_bosses WHERE slot = 9").fetchone()[0] == 10
-        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 73
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 73

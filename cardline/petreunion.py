@@ -25,12 +25,16 @@ multidão, `petdefense.crowd_k`).
 - **O foco:** cada conta escolhe em quem os bichinhos dela batem (`set_focus`): o Escudo, o Curandeiro, o Golpe ou o
   Automático, em que a personalidade decide (o valente vai no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo). Irmão
   caído, o bichinho vai no próximo vivo.
-- **O prêmio** (`settle`, pago com o do evento em `petdefense.collect_boss`): cada irmão que cai paga a quem bateu nele o
-  prêmio do chefão de evento (a experiência, o bolo, a cápsula, a pedra e os fragmentos da relíquia dele), com as moedas
-  da Reunião no lugar das do evento (não paga duas vezes), mais um item da tabela do chefão (`petgear.make` com a sorte do
-  chefão e a garantia do épico) e pó. Quem bateu nos três ganha ainda o ovo raro ou melhor (`EGG_ODDS`, a tabela
-  `pet.odds(EGG_POOL)` só do raro para cima, para a reserva) e `CRYSTALS` cristal. Tudo entra no fluxo com a origem
-  "reuniao". Os números estão medidos em `scripts/bichinho_reuniao.py`.
+- **O prêmio** (`settle`, pago com o do evento em `petdefense.collect_boss`; o formato de 03/12/2026, o dono): tudo num baú
+  só, o da Reunião (`petchest.reunion`, o `kind` "reuniao", com desenho próprio), quando ela acaba (`BOSS_SETTLE` depois da
+  última queda, ou do fim). Dentro, cada irmão que caiu paga a quem bateu nele o prêmio do chefão de evento (a experiência,
+  o bolo, a cápsula, a pedra e os fragmentos da relíquia dele), com as moedas da Reunião no lugar das do evento (não paga
+  duas vezes), mais um item da tabela do chefão (`petgear.make` com a sorte do chefão e a garantia do épico) e pó. O ovo
+  raro ou melhor (`EGG_ODDS`, a tabela `pet.odds(EGG_POOL)` só do raro para cima, para a reserva) e `CRYSTALS` cristal saem
+  pela presença: cada queda em que a conta estava lutando (`seen`, os trechos das rodadas dela) vale `EGG_STEP` de chance,
+  e as três, 100%. Um lendário por Reunião (`LEGEND`) é garantido: sai para uma conta que estava presente, sorteada com o
+  peso das quedas que ela viu, e entra no baú mesmo cheio. Tudo entra no fluxo com a origem "reuniao". Os números estão
+  medidos em `scripts/bichinho_reuniao.py`, e a luta refeita em `scripts/bichinho_reuniao_luta.py`.
 """
 
 from __future__ import annotations
@@ -79,8 +83,11 @@ AUTO = {"golpe": "valente", "cura": "carinhoso", "escudo": "teimoso"}  # no Auto
 FOCUS = ("auto",) + ORDER
 COINS = (1000, 2000)  # as moedas de cada irmão: a base e o quanto a parte do dano soma (no lugar das do evento)
 PO = (60, 60)  # o pó de cada irmão: a base e o quanto a parte do dano soma
-EGG_POOL = 30  # a tabela do ovo de quem bate nos três: `pet.odds(30)`, só do raro para cima
-CRYSTALS = 1
+EGG_POOL = 30  # a tabela do ovo da Reunião: `pet.odds(30)`, só do raro para cima
+EGG_STEP = 1 / 3  # a chance do ovo por queda em que a conta estava lutando (03/12/2026, o dono: "33,333% [...] nos 3 vai ser 100%")
+CRYSTALS = 1  # o cristal vem junto com o ovo
+SEEN_GAP = 2  # rodadas: um buraco maior que isso entre duas rodadas da conta abre outro trecho (ela saiu e voltou)
+SEEN_MAX = 40  # os trechos guardados por conta (uma Reunião normal tem um ou dois)
 SRC = "reuniao"
 
 
@@ -308,6 +315,7 @@ def play(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rv: di
     bros = brothers(con, rv, ts)
     if not any(b["alive"] for b in bros):
         return False
+    seen(con, rv, row["user_id"], ts)
     aim = targets(con, rv, fighters, bros)
     bro = bros[aim[0]]
     group = [f for f, k in zip(fighters, aim) if k == bro["k"]]
@@ -346,7 +354,8 @@ def hit(con: sqlite3.Connection, row: sqlite3.Row, rv: dict, bro: dict, points: 
             spec_ = petdefense.BOSSES[bro["place"]]
             for h in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (bro["slot"],)).fetchall():
                 notify.add(con, h["user_id"], "pet", f"Na Reunião dos Filhos, {petdefense.boss_the(spec_)} caiu {petdefense.IN[rv['place']]}! "
-                           f"O prêmio de quem bateu chega em uns {int(petdefense.BOSS_SETTLE // 60)} minutos.", link="#/inicio/bichinho?aba=lugares")
+                           "O prêmio vem num baú só, o da Reunião, quando ela acabar. Estar lutando em cada queda vale um terço do ovo.",
+                           link="#/inicio/bichinho?aba=lugares")
 
 
 # --- o prêmio -------------------------------------------------------------------------------------
@@ -358,32 +367,109 @@ def egg_odds() -> dict[str, float]:
     return {r: p / total for r, p in odds.items()}
 
 
-def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3.Row, now: float) -> bool:
-    """O prêmio de um irmão em que a conta bateu (quando o dano de todos já entrou) e, no último dos três, o de quem bateu
-    em todos. O que foi embora sem cair só deixa a linha no diário. Devolve se pagou ou anotou algo."""
-    rv, k = of_slot(hit_["slot"])
-    bro = petdefense.BOSSES[rv["trio"][k]]
-    where = petdefense.IN[rv["place"]]
-    if hit_["done"] is not None:
-        if now < hit_["done"] + petdefense.BOSS_SETTLE:
-            return False
-        total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit_["slot"],)).fetchone()[0] or 1.0
-        share = hit_["dmg"] / total
-        got = _pay(con, row, state, rv, k, share, hit_, now)
-        pet._event(con, row, "boss", f"Na Reunião dos Filhos, {petdefense.boss_the(bro)} caiu {where}! {row['name']} ajudou "
-                   f"({int(share * 100 + .5)}% do dano) e ganhou {pet._names(got)}.", now)
-    elif now >= datetime.fromisoformat(hit_["ends_at"]).timestamp():
-        left = int(hit_["hp"] / hit_["hp_max"] * 100 + .5)
-        pet._event(con, row, "boss", f"A Reunião dos Filhos acabou {where}: {petdefense.boss_the(bro)} voltou para a mãe com {left}% da vida.", now)
+def seen(con: sqlite3.Connection, rv: dict, user_id: int, ts: float) -> None:
+    """Anota que a conta lutou numa rodada em `ts` (`seen`: os trechos [de, até]); é o que diz se ela estava em cada queda."""
+    r = con.execute("SELECT seen FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rv["rslot"], user_id)).fetchone()
+    spans = json.loads(r["seen"]) if r and r["seen"] else []
+    gap = SEEN_GAP * petdefense.LEVEL_TIME
+    for span in spans:
+        if span[0] - gap <= ts <= span[1] + gap:
+            span[0], span[1] = min(span[0], ts), max(span[1], ts)
+            break
     else:
+        spans.append([ts, ts])
+    spans = sorted(spans)[-SEEN_MAX:]
+    con.execute("INSERT INTO pet_reunion(rslot, user_id, seen) VALUES (?, ?, ?) ON CONFLICT(rslot, user_id) DO UPDATE SET seen = excluded.seen",
+                (rv["rslot"], user_id, json.dumps([[round(x, 1), round(y, 1)] for x, y in spans])))
+
+
+def was_there(spans: list, done: float | None) -> bool:
+    """Se a conta estava lutando quando o irmão caiu: uma rodada dela cobre a queda (a rodada anda `LEVEL_TIME` para trás da
+    hora dela, e a última antes da queda do último irmão vem até uma rodada antes)."""
+    if done is None:
         return False
-    con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit_["slot"], row["user_id"]))
-    _bonus(con, row, state, rv, now)
+    step = petdefense.LEVEL_TIME
+    return any(a - step <= done <= b + step for a, b in spans)
+
+
+def presence(con: sqlite3.Connection, rv: dict, user_id: int) -> list[bool]:
+    """Para cada irmão (na ordem dos papéis), se a conta estava lutando quando ele caiu (False para quem não caiu)."""
+    r = con.execute("SELECT seen FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rv["rslot"], user_id)).fetchone()
+    spans = json.loads(r["seen"]) if r and r["seen"] else []
+    dones = [con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone() for s in rv["slots"]]
+    return [was_there(spans, d["done"] if d else None) for d in dones]
+
+
+def due(con: sqlite3.Connection, rv: dict) -> float:
+    """Quando o baú da Reunião sai: `BOSS_SETTLE` depois da última queda (os três caíram) ou do fim dela (o dano de todo
+    mundo e a presença de cada um já entraram na conta)."""
+    dones = [r["done"] if r else None for r in (con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone() for s in rv["slots"])]
+    last = max(dones) if all(d is not None for d in dones) else rv["end"]
+    return last + petdefense.BOSS_SETTLE
+
+
+def legend_to(con: sqlite3.Connection, rv: dict) -> int | None:
+    """A conta que leva o lendário garantido da Reunião: a escolhida uma vez (`legend`), sorteada entre quem estava em alguma
+    queda, com o peso das quedas que viu. None se nenhum irmão caiu."""
+    r = con.execute("SELECT user_id FROM pet_reunion WHERE rslot = ? AND legend = 1", (rv["rslot"],)).fetchone()
+    if r:
+        return r["user_id"]
+    weights = []
+    for u in con.execute("SELECT user_id FROM pet_reunion WHERE rslot = ? AND seen IS NOT NULL ORDER BY user_id", (rv["rslot"],)):
+        n = sum(presence(con, rv, u["user_id"]))
+        if n:
+            weights.append((u["user_id"], n))
+    if not weights:
+        return None
+    rng = random.Random(zlib.crc32(f"reuniao-lendario:{rv['rslot']}".encode()))
+    winner = rng.choices([u for u, _ in weights], weights=[n for _, n in weights])[0]
+    con.execute("UPDATE pet_reunion SET legend = 1 WHERE rslot = ? AND user_id = ?", (rv["rslot"], winner))
+    return winner
+
+
+def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3.Row, now: float) -> bool:
+    """O baú da Reunião da conta, uma vez, quando ela acaba (`due`): o prêmio de cada irmão em que ela bateu e que caiu, o
+    ovo pela presença nas quedas e, para a escolhida, o lendário. Todos os irmãos da conta saem juntos, no primeiro que
+    chega aqui; os outros já estão pagos. Devolve se pagou."""
+    rv, _ = of_slot(hit_["slot"])
+    if now < due(con, rv):
+        return False
+    if con.execute("SELECT paid FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (hit_["slot"], row["user_id"])).fetchone()["paid"]:
+        return False
+    where = petdefense.IN[rv["place"]]
+    there = presence(con, rv, row["user_id"])
+    chest: dict = {"rslot": rv["rslot"], "boss": "reuniao", "label": "Reunião dos Filhos", "reunion": True, "bros": []}
+    for k, slot in enumerate(rv["slots"]):
+        bro_spec = petdefense.BOSSES[rv["trio"][k]]
+        h = con.execute("SELECT h.*, b.done, b.hp, b.hp_max FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
+                        " WHERE h.slot = ? AND h.user_id = ?", (slot, row["user_id"])).fetchone()
+        b = con.execute("SELECT done, hp, hp_max FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+        fell = bool(b and b["done"] is not None)
+        part = {"boss": bro_spec["key"], "label": bro_spec["label"], "role": ORDER[k], "fell": fell, "present": there[k],
+                "share": 0.0, "place_rank": None, "of": None, "combos": 0}
+        if h is not None and not h["paid"]:
+            if fell:
+                total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (slot,)).fetchone()[0] or 1.0
+                share = h["dmg"] / total
+                gain, got = _pay(con, row, state, rv, k, share, h, now)
+                petchest._merge(chest, gain)
+                pos, of = petchest.rank(con, slot, row["user_id"])
+                part.update(share=round(share, 3), place_rank=pos, of=of, combos=h["combos"])
+                pet._event(con, row, "boss", f"Na Reunião dos Filhos, {petdefense.boss_the(bro_spec)} caiu {where}! {row['name']} ajudou "
+                           f"({int(share * 100 + .5)}% do dano) e ganhou {pet._names(got)}.", now)
+            else:
+                left = int(b["hp"] / b["hp_max"] * 100 + .5) if b else 100
+                pet._event(con, row, "boss", f"A Reunião dos Filhos acabou {where}: {petdefense.boss_the(bro_spec)} voltou para a mãe com {left}% da vida.", now)
+            con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (slot, row["user_id"]))
+        chest["bros"].append(part)
+    _crown(con, row, state, rv, there, chest, now)
+    petchest.reunion(con, row["user_id"], rv["place"], now, chest)
     return True
 
 
-def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: int, share: float, hit_: sqlite3.Row, now: float) -> list[str]:
-    """O prêmio de um irmão: o do chefão de evento (com as moedas da Reunião no lugar das dele), o item e o pó."""
+def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: int, share: float, hit_: sqlite3.Row, now: float) -> tuple[dict, list[str]]:
+    """O prêmio de um irmão: o do chefão de evento (com as moedas da Reunião no lugar das dele), o item e o pó. Devolve o
+    que entra no baú e os nomes para o diário."""
     place, key = rv["trio"][k], petdefense.BOSSES[rv["trio"][k]]["key"]
     coins, po = COINS[0] + int(COINS[1] * share), PO[0] + int(PO[1] * share)
     xp, frags = 60, 3 + int(12 * share + .5)
@@ -402,43 +488,59 @@ def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: in
     home = petdefense.BOSSES[place].get("element")
     item = petgear.make(rng, max(1, best), 1, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
     petgear.pity(con, row["user_id"], item)  # a garantia do épico, a mesma dos chefões da defesa
-    gear = []
+    gear, gone = [], 0
     item_id = petgear.add(con, row["user_id"], item, f"{SRC}:{place}:{rv['rslot']}", now, state)
     if item_id:
         gear.append(item_id)
         got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
-    pos, of = petchest.rank(con, hit_["slot"], row["user_id"])
-    petchest.boss(con, row["user_id"], rv["place"], "chefao", now, {
-        "boss": key, "label": petdefense.BOSSES[place]["label"], "reunion": True, "share": round(share, 3), "place_rank": pos, "of": of,
-        "combos": hit_["combos"], "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear,
-        "mats": {"po": po, "pedra": 1, f"frag:{key}": frags}})
-    return got
+    else:
+        gone = 1  # o baú de itens estava cheio: o item virou moedas e pó (o desmanche de sempre), e o baú da Reunião conta
+        got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}, desmontado: o baú de itens está cheio)")
+    return {"coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "scrapped": gone,
+            "mats": {"po": po, "pedra": 1, f"frag:{key}": frags}}, got
 
 
-def _bonus(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, now: float) -> None:
-    """O prêmio de quem bateu nos três, uma vez por Reunião: o ovo raro ou melhor (de um dos três, para a reserva) e o cristal."""
-    hits = con.execute(f"SELECT h.paid, b.done FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot WHERE h.user_id = ?"
-                       f" AND h.slot IN ({','.join('?' * len(rv['slots']))})", (row["user_id"], *rv["slots"])).fetchall()
-    if len(hits) < len(rv["slots"]) or not all(h["paid"] and h["done"] is not None for h in hits):
-        return
+def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, there: list[bool], chest: dict, now: float) -> None:
+    """O presente da Rainha, uma vez por Reunião: o ovo raro ou melhor (de um dos três, para a reserva) e o cristal, com
+    `EGG_STEP` de chance por queda em que a conta estava; e o lendário garantido, para a escolhida (`legend_to`)."""
     con.execute("INSERT INTO pet_reunion(rslot, user_id) VALUES (?, ?) ON CONFLICT(rslot, user_id) DO NOTHING", (rv["rslot"], row["user_id"]))
     if not con.execute("UPDATE pet_reunion SET paid = 1 WHERE rslot = ? AND user_id = ? AND paid = 0", (rv["rslot"], row["user_id"])).rowcount:
         return
+    n = sum(there)
+    chance = min(1.0, n * EGG_STEP + 1e-9)
+    chest.update(present=n, egg_chance=round(min(1.0, n * EGG_STEP), 3))
     rng = random.Random(zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode()))
-    odds = egg_odds()
-    rarity = rng.choices(list(odds), weights=list(odds.values()))[0]
-    mother = petdefense.BOSSES[rng.choice(rv["trio"])]
-    seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}:{rarity}".encode())
-    egg = pet.derive(con, row["user_id"], None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity=rarity, element=mother.get("element"),
-                     origin_label="da Reunião dos Filhos")
-    petgear.give(con, row["user_id"], "cristal", CRYSTALS, SRC)
-    label = pet.MON_RARITIES[egg["rarity"]]["label"].lower()
-    petchest.boss(con, row["user_id"], rv["place"], "chefao", now, {"boss": "reuniao", "label": "Reunião dos Filhos", "reunion": True,
-                                                                     "egg": egg["name"], "mats": {"cristal": CRYSTALS}})
-    notify.add(con, row["user_id"], "pet", f"Os três filhos caíram e a Rainha mandou um presente: um ovo {label} ({egg['name']}, na reserva) e "
-               f"{CRYSTALS} cristal de memória.", link="#/inicio/bichinho")
-    pet._event(con, row, "boss", f"{row['name']} bateu nos três filhos da Reunião, e a Rainha mandou um ovo {label} ({egg['name']}, na reserva) "
-               f"e {CRYSTALS} cristal de memória.", now)
+    if n and rng.random() < chance:
+        odds = egg_odds()
+        rarity = rng.choices(list(odds), weights=list(odds.values()))[0]
+        mother = petdefense.BOSSES[rng.choice(rv["trio"])]
+        seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}:{rarity}".encode())
+        egg = pet.derive(con, row["user_id"], None, None, pet.suggest(seed), now, wild=seed, tx=False, rarity=rarity, element=mother.get("element"),
+                         origin_label="da Reunião dos Filhos")
+        petgear.give(con, row["user_id"], "cristal", CRYSTALS, SRC)
+        label = pet.MON_RARITIES[egg["rarity"]]["label"].lower()
+        petchest._merge(chest, {"mats": {"cristal": CRYSTALS}})
+        chest.update(egg=f"Ovo {label}: {egg['name']}, na reserva", egg_rarity=egg["rarity"])
+        notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo {label} ({egg['name']}, na reserva) e {CRYSTALS} cristal de memória. "
+                   f"Você estava em {n} de {len(rv['slots'])} quedas.", link="#/inicio/bichinho?aba=lugares")
+        pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo {label} "
+                   f"({egg['name']}, na reserva) e {CRYSTALS} cristal de memória.", now)
+    elif n:
+        pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião ({int(n * EGG_STEP * 100 + .5)}% de "
+                   "chance do ovo), e desta vez o ovo não veio.", now)
+    if legend_to(con, rv) == row["user_id"]:
+        lrng = random.Random(zlib.crc32(f"reuniao-lendario-item:{rv['rslot']}".encode()))
+        place = lrng.choice(rv["trio"])
+        home = petdefense.BOSSES[place].get("element")
+        best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (row["user_id"],)).fetchone()[0] or 1
+        item = petgear.make(lrng, max(1, best), 1, home if lrng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
+        item["rarity"] = "lendario"
+        item = petgear.uniquify(item)
+        item_id = petgear.add(con, row["user_id"], item, f"{SRC}:lendario:{rv['rslot']}", now, state, force=True)
+        petchest._merge(chest, {"gear": [item_id], "legend": True})
+        notify.add(con, row["user_id"], "pet", f"A Rainha escolheu você entre quem estava na Reunião: {petgear.name(item)} (lendário), no baú da Reunião.",
+                   link="#/inicio/bichinho?aba=lugares")
+        pet._event(con, row, "boss", f"A Rainha escolheu {row['name']} entre quem estava na Reunião: {petgear.name(item)} (lendário).", now)
 
 
 # --- o aviso e a página ---------------------------------------------------------------------------
@@ -481,7 +583,10 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
            + [{"key": r, "label": ROLES[r]["label"], "text": ROLES[r]["text"]} for r in ORDER],
            "fighters": petdefense.crowd(con, rv["place"], now) if on else 0,
            "prize": {"each": f"cada irmão: o prêmio do chefão de evento, um item da tabela do chefão, {PO[0]} a {sum(PO)} de pó e {_br(COINS[0])} a {_br(sum(COINS))} moedas",
-                     "all": f"nos três: um ovo raro ou melhor e {CRYSTALS} cristal de memória"},
+                     "all": f"cada queda em que você estiver lutando vale {round(EGG_STEP * 100)}% do ovo raro ou melhor (nas três, 100%), com {CRYSTALS} cristal de memória",
+                     "legend": "um lendário garantido, sorteado entre quem estava nas quedas",
+                     "chest": "tudo num baú só, o da Reunião, quando ela acabar"},
+           "present": sum(presence(con, rv, user_id)) if user_id and on else 0,
            "bros": []}
     for b in bros:
         mine = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (b["slot"], user_id)).fetchone() if user_id else None

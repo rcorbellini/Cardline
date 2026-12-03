@@ -6401,7 +6401,15 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     flow = {r["res"]: r["gain"] for r in con.execute("SELECT res, SUM(gain) gain FROM pet_flow WHERE user_id = ? AND src = 'reuniao' GROUP BY res", (user.id,))}
     assert flow["moedas"] >= 3 * R.COINS[0] and flow["po"] >= 3 * R.PO[0] and flow["cristal"] == R.CRYSTALS
     assert state_of(con, pid)["coins"] >= before["coins"] + 3 * R.COINS[0]
-    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND source LIKE 'reuniao:%'", (user.id,)).fetchone()[0] == 3
+    # um item por irmão e o lendário garantido (só ela estava lutando: a outra dormia)
+    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND source LIKE 'reuniao:%'", (user.id,)).fetchone()[0] == 4
+    assert con.execute("SELECT rarity FROM pet_gear WHERE user_id = ? AND source LIKE 'reuniao:lendario:%'", (user.id,)).fetchone()[0] == "lendario"
+    # tudo num baú só, o da Reunião, com os três irmãos e a presença nas três quedas
+    chests = con.execute("SELECT kind, data FROM pet_chests WHERE user_id = ? AND data LIKE '%reunion%'", (user.id,)).fetchall()
+    assert [c["kind"] for c in chests] == ["reuniao"]
+    box = json.loads(chests[0]["data"])
+    assert [b["role"] for b in box["bros"]] == list(R.ORDER) and all(b["fell"] and b["present"] for b in box["bros"])
+    assert box["present"] == 3 and box["egg_chance"] == 1 and box["egg"] and box["legend"]
     egg = con.execute("SELECT state FROM pets WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user.id,)).fetchone()
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
     assert json.loads(egg["state"]).get("rarity", None) in (None, "raro", "epico", "lendario")
@@ -6412,6 +6420,87 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
     # depois da Reunião, a página volta ao comum
     assert R.view(con, user.id, start + R.STAY + HOUR) is None or not R.view(con, user.id, start + R.STAY + HOUR)["now"]
+
+
+def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to_someone_present(settings, people):
+    """O prêmio da Reunião (03/12/2026, o dono): "se você estiver presente no momento da queda de um boss você tem 33,333%
+    de chance de conseguir o ovo, se participar da queda dos 3 vai ser 100%, o baú precisa vir um único baú [...] precisa
+    ter um lendário garantido que vai para alguém que estava presente". Quem saiu no meio só conta as quedas que viu, e
+    quem bateu sem estar em nenhuma queda não concorre ao lendário."""
+    from cardline import petchest
+    from cardline import petreunion as R
+    con, *_ = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    falls = [start + 3000, start + 1200, start + 2000]  # o Escudo, o Curandeiro e o Golpe
+    (full, fid), (part, pid_), (late, lid) = _crowd_at(settings, con, rv["place"], 3, start)
+    with con:
+        for k, slot in enumerate(rv["slots"]):
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, ?, 0, 100, ?, ?, ?, 1)",
+                        (slot, rv["place"], petdefense._iso(start), petdefense._iso(rv["end"]), falls[k]))
+            for u, p_, dmg in ((full, fid, 50.0), (part, pid_, 30.0), (late, lid, 20.0)):
+                con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, 0)", (slot, u.id, p_, dmg))
+        # as rodadas de cada um: a primeira do começo ao fim; a segunda sai depois da queda do Curandeiro; a terceira bate
+        # entre as quedas, sem estar em nenhuma
+        for ts in range(int(start), int(falls[0]) + 1, 100):
+            R.seen(con, rv, full.id, ts)
+        for ts in range(int(start), int(falls[1]) + 100, 100):
+            R.seen(con, rv, part.id, ts)
+        for ts in range(int(falls[1]) + 300, int(falls[2]) - 300, 100):
+            R.seen(con, rv, late.id, ts)
+    assert R.presence(con, rv, full.id) == [True, True, True]
+    assert R.presence(con, rv, part.id) == [False, True, False]
+    assert R.presence(con, rv, late.id) == [False, False, False]
+    # antes do fim (a última queda mais a conta do dano), nada sai
+    early = R.due(con, rv) - 1
+    with con:
+        assert not petdefense.collect_boss(con, row_of(con, fid), state_of(con, fid), early)
+    later = R.due(con, rv) + 1
+    boxes = {}
+    for u, p_ in ((full, fid), (part, pid_), (late, lid)):
+        with con:
+            st = state_of(con, p_)
+            petdefense.collect_boss(con, row_of(con, p_), st, later)
+            pet._save(con, row_of(con, p_), st, later)
+            petdefense.collect_boss(con, row_of(con, p_), state_of(con, p_), later + HOUR)  # de novo: não paga duas vezes
+        rows = con.execute("SELECT kind, data FROM pet_chests WHERE user_id = ? AND kind = 'reuniao'", (u.id,)).fetchall()
+        assert len(rows) == 1  # um baú só, com os três irmãos
+        boxes[u.id] = json.loads(rows[0]["data"])
+        assert petchest.pending(con, u.id)[rv["place"]]["bosses"] == [{"kind": "reuniao", "tier": petchest._tier(con, u.id, boxes[u.id])}]
+    assert boxes[full.id]["present"] == 3 and boxes[full.id]["egg_chance"] == 1 and boxes[full.id]["egg"]
+    assert boxes[part.id]["present"] == 1 and boxes[part.id]["egg_chance"] == pytest.approx(1 / 3, abs=.001)
+    assert boxes[late.id].get("present", 0) == 0 and not boxes[late.id].get("egg")
+    assert all(len(b["bros"]) == 3 and all(x["fell"] for x in b["bros"]) for b in boxes.values())  # o prêmio de cada irmão continua pelo dano
+    # o lendário: um só, para quem estava em alguma queda
+    winners = [r["user_id"] for r in con.execute("SELECT user_id FROM pet_reunion WHERE rslot = ? AND legend = 1", (rv["rslot"],))]
+    assert len(winners) == 1 and winners[0] in (full.id, part.id)
+    legend = con.execute("SELECT user_id, rarity FROM pet_gear WHERE source = ?", (f"reuniao:lendario:{rv['rslot']}",)).fetchall()
+    assert [(r["user_id"], r["rarity"]) for r in legend] == [(winners[0], "lendario")] and boxes[winners[0]]["legend"]
+    assert petchest._tier(con, winners[0], boxes[winners[0]]) == "lendario"
+
+
+def test_a_guaranteed_item_enters_a_full_gear_chest(settings, people):
+    """O lendário garantido da Reunião não vira pó com o baú de itens cheio (`force`); o item comum vira, como sempre."""
+    con, boss, *_ = people
+    rng = random.Random(3)
+    with con:
+        for _ in range(petgear.chest(con, boss.id)):
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, pet_id) VALUES (?, 'elmo', 0, 'raro', 1, 1, 'x', NULL)",
+                        (boss.id,))
+        assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "raro"}, "teste", T0) is None
+        assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "lendario"}, "teste", T0, force=True)
+
+
+def test_the_reunion_presence_migrates(settings):
+    con = db.connect(settings.db_path)
+    con.execute("DROP TABLE pet_reunion")
+    con.execute("CREATE TABLE pet_reunion (rslot INTEGER NOT NULL, user_id INTEGER NOT NULL, focus TEXT, warned INTEGER NOT NULL DEFAULT 0,"
+                " paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (rslot, user_id))")
+    con.execute("PRAGMA user_version = 73")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert {"seen", "legend"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_reunion)")}
 
 
 def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings, people, monkeypatch):
