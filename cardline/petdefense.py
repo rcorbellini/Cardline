@@ -260,12 +260,14 @@ BOSS_TUNE: dict[str, dict] = {
     # mais e onda diminui a velocidade de ataque"). Tudo nele pega o golpe e deixa o poder passar:
     # - `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade, por 2,5 s; o poder e o combo
     #   não erram);
-    # - `push`: a onda joga todos para longe, e o golpe de perto não alcança por tantos segundos (o poder, de longe,
-    #   alcança, e os golpes no vazio carregam o poder; o Golpe firme que quebra a onda também segura o empurrão);
+    # - `push`: a onda vai além dos postos e joga todos para fora deles; tantos segundos até voltar andando (enroscado,
+    #   devagar), sem bater nem carregar o poder (o dono, 03/12/2026: "eles precisam volta pro posto pra atacar
+    #   novamente"). O Golpe firme que quebra a onda também segura o empurrão. Mais de 1 s pune todas as builds igual
+    #   (na fase 3, com 1,5 s, o arcano perde tanto quanto o golpe);
     # - `drag`: e volta enroscado, com o golpe tantas vezes mais devagar por tantos segundos (a peça da Nevasca, só no
     #   golpe: o poder carrega no ritmo de sempre).
-    # A medida (scripts/bichinho_chefao_builds.py, o evento, fase 1): o que cada build perde era tanque 28%, golpe 40%,
-    # arcano 33%; agora 32%, 50% e 30% (com a Nuvem de tinta deixando passar metade do poder)
+    # A medida (scripts/bichinho_chefao_builds.py, o evento, oito sementes): o que cada build perde era tanque 28%,
+    # golpe 40%, arcano 33% na fase 1; agora 40%, 46% e 33% (na fase 3, 60%, 63% e 56%)
     "kraken": {"ink": (.75, 4.0), "push": 1.0, "drag": (4.0, 2.0)},
 }
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
@@ -280,7 +282,7 @@ def strike_text(boss: dict) -> dict:
             "text": (f"A cada {every} s (pela fase), solta o poder do elemento num bichinho, cheio; os outros sentem um pouco. Quem tem Provocação puxa o golpe."
                      if one else f"A cada {every} s (pela fase), solta uma onda de poder que pega todos os bichinhos.")
             + (f" Sem ninguém com Provocação, o golpe sai {BOSS_TUNE[boss['key']]['bare']:g} vezes mais forte." if one and BOSS_TUNE.get(boss["key"], {}).get("bare", 1.0) > 1 else "")
-            + (f" A onda joga todos para longe ({BOSS_TUNE[boss['key']]['push']:g} s em que o golpe de perto não alcança) e eles voltam enroscados, com o golpe {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s (o poder não atrasa)."
+            + (f" A onda joga todos para longe (fora do posto, {BOSS_TUNE[boss['key']]['push']:g} s sem bater até voltar) e eles voltam enroscados, com o golpe {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s (o poder não atrasa)."
                if not one and BOSS_TUNE.get(boss["key"], {}).get("push") else "")
             + (f" A tinta dele faz errar {BOSS_TUNE[boss['key']]['ink'][0]:.0%} dos golpes por {BOSS_TUNE[boss['key']]['ink'][1]:g} s (o poder e o combo não erram)."
                if BOSS_TUNE.get(boss["key"], {}).get("ink") else "")
@@ -803,7 +805,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     slowk = [1.0] * len(posts)  # e quantas vezes mais devagar (cada um com o seu: na Reunião, a nevasca de um irmão de fora)
     blindk = [.5] * len(posts)  # o quanto erra quem está de tinta (metade; a tinta do Kraken, mais)
     slowg = [False] * len(posts)  # o lento só no golpe: o poder carrega no ritmo de sempre (a onda do Kraken, o anti-golpe)
-    away = [0.0] * len(posts)  # até quando o golpe de perto não alcança (o empurrão da onda do Kraken; o poder alcança)
+    away = [0.0] * len(posts)  # até quando está fora do posto (o empurrão da onda do Kraken): voltando, não bate nem carrega o poder
     brood: list[dict] = []  # as gosmas da ninhada
     moments: list[list] = []  # [início, fim, como acabou ("tempo", "resposta"), fim da janela]
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
@@ -1043,7 +1045,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for i in live:
                 if pdown[i] is not None:
                     continue
-                if wave.get("push"):  # jogado para longe: o golpe de perto não alcança até voltar; o poder, de longe, alcança
+                if wave.get("push"):  # jogado para fora do posto: só bate de novo quando voltar (andando devagar, enroscado)
                     ev_bs.held("push", i, max(0.0, t + wave["push"] - max(away[i], t)))
                     away[i] = max(away[i], t + wave["push"])
                     if record:
@@ -1522,7 +1524,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             boss_combo_turn()
         for i, (p, f) in enumerate(posts):  # bater
             cool[i] = max(0.0, cool[i] - DT)
-            if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i] or pdown[i] is not None:
+            if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i] or t < away[i] or pdown[i] is not None:
                 continue
             near = [m for m in active if m["hp"] > 0 and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
             if not near:
@@ -1553,7 +1555,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if len(group) >= 2:
                     together(group, target)
                 continue
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) or t < away[i] \
+            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
                 if record:

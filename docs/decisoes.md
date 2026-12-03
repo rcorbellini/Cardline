@@ -3509,12 +3509,13 @@ onda diminui a velocidade de ataque". Medido sozinho no evento (`scripts/bichinh
 perdia: tanque 28%, golpe 40%, arcano 33%.
 
 - **Sem peça nova, tudo no golpe:** a tinta é a cegueira de sempre com a força por chefão (`BOSS_TUNE["kraken"]["ink"]`:
-  75% de erro no golpe por 4 s, contra metade por 2,5 s); o empurrão deixa o golpe de perto sem alcance por 1 s (`push`;
-  o golpe no vazio ainda carrega o poder); o lento é a peça da Nevasca só no golpe (`drag`, a metade do ritmo por 4 s, e
+  75% de erro no golpe por 4 s, contra metade por 2,5 s); o empurrão joga todos para fora do posto, e por 1 s, até
+  voltarem, ninguém bate nem carrega o poder (`push`; o dono, 03/12: "eles precisam volta pro posto pra atacar
+  novamente"; com 1,5 s, na fase 3, o arcano já perde tanto quanto o golpe); o lento é a peça da Nevasca só no golpe (`drag`, a metade do ritmo por 4 s, e
   o poder carrega no ritmo de sempre); a Nuvem de tinta deixa passar metade do poder (era nada). O Golpe firme que quebra
   a onda segura o empurrão.
-- **Depois:** tanque 32%, golpe 50%, arcano 30%. Com os três mais fortes do banco, o Kraken tira 44% sozinho (era 29%) e
-  31% do trio (24%).
+- **Depois:** tanque 40%, golpe 46%, arcano 33% (oito sementes; na fase 3, 60%, 63% e 56%). Com os três mais fortes do
+  banco, o Kraken tira 43% sozinho (era 29%) e 35% do trio (24%).
 - **O que saiu:** o primeiro corte, no mesmo dia, fazia o empurrão como atordoar e a lentidão valia para o poder também:
   o Kraken punia as três builds igual (46/46/44%), o contrário da ideia.
 - **O que ficou de fora:** a defesa de dez em dez (o Kraken do caminho segue com a tinta de metade); o "movimento lento"

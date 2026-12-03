@@ -365,12 +365,14 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **O Kraken é o anti-golpe** (02/12/2026, o dono: "a ideia é deixar o kraken anti golpe, por isso a tinta faz eles
   errar mais e onda diminui a velocidade de ataque"). Sem peça nova (degrau 2, ligar o que existe), tudo nele pega o golpe
   e deixa o poder passar: a tinta de sempre (`blind`) com a força por chefão (`BOSS_TUNE["kraken"]["ink"]`: erra 75% do
-  golpe por 4 s; o poder e o combo não erram); o empurrão da onda (`push`: 1 s em que o golpe de perto não alcança, e o
-  golpe no vazio carrega o poder; o Golpe firme que quebra a onda segura); o enroscado é a peça da Nevasca só no golpe
+  golpe por 4 s; o poder e o combo não erram); o empurrão da onda (`push`: desde 03/12, a onda joga todos para fora do
+  posto, e por 1 s, até voltarem, ninguém bate nem carrega o poder; mais que isso pune as três builds igual; o Golpe firme
+  que quebra a onda segura); o enroscado é a peça da Nevasca só no golpe
   (`drag`: o golpe na metade do ritmo por 4 s, o poder no ritmo de sempre; cada posto guarda o seu ritmo, `slowk`, o que
   também corrige a Nevasca de um irmão de fora na Reunião); e a Nuvem de tinta deixa passar metade do poder (era nada).
   O que cada build perde sozinha no evento (`scripts/bichinho_chefao_builds.py`): era tanque 28%, golpe 40%, arcano 33%;
-  agora 32%, 50% e 30%. Com os três mais fortes do banco, 29% → 44% sozinho e 24% → 31% no trio. Um primeiro corte no
+  agora 40%, 46% e 33% (oito sementes; na fase 3, 60%, 63% e 56%). Com os três mais fortes do banco, 29% → 43% sozinho
+  e 24% → 35% no trio. Um primeiro corte no
   mesmo dia (o empurrão como atordoar, a lentidão no poder também) punia as três builds igual (46/46/44%) e saiu. A
   defesa de dez em dez fica como está.
 - **O covil tinha o chefão fora do alcance** (23/11/2026, a sugestão #14, `docs/bichinho-sugestoes/14-covil.md`): a luta de
