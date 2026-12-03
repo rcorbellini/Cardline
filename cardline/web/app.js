@@ -6006,15 +6006,18 @@ function petCharge(c, x, y, el, q, tk, el2 = null, spice = 0) {  // ele junta a 
   const r = Math.round(q * 2.5), oy = y - 26;
   petPool(c, k[1], x, oy, r + 1, r + 1); petPool(c, k[2], x, oy, r, r); petPx(c, '#ffffff', x - (r > 1 ? 1 : 0), oy - (r > 1 ? 1 : 0));
 }
+// o passo do rastro em pixels, na direção do voo: 1,5 px por gota, como era nos lugares baixos (o voo de uns 30 px). Antes
+// era uma fração da distância, e na Praça em pé (o voo de uns 90 px) as gotas ficavam soltas, longe da bola (03/12/2026)
+function petShotBack(sx, sy, tx, ty, d = 1.5) { const L = Math.hypot(tx - sx, ty - sy) || 1; return [(tx - sx) / L * d, (ty - sy) / L * d]; }
 const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstrinho (k de 0 a 1); `crit`: o crítico, maior
   brasa(c, sx, sy, tx, ty, k, tk, crit) {
-    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2;
-    for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#ffd27a' : '#e0563a', x - (tx - sx) * .05 * i + ((tk + i) % 3) - 1, y - (ty - sy) * .05 * i - i % 2);
+    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2, [bx, by] = petShotBack(sx, sy, tx, ty);
+    for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#ffd27a' : '#e0563a', x - bx * i + ((tk + i) % 3) - 1, y - by * i - i % 2);
     petPool(c, '#a8301e', x, y, r, r); petPool(c, '#e0563a', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffd27a', x, y);
   },
   mare(c, sx, sy, tx, ty, k, tk, crit) {
-    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2;
-    for (let i = 1; i <= 2; i++) petPx(c, '#bfe6ff', x - (tx - sx) * .06 * i, y - (ty - sy) * .06 * i + i);
+    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k, r = crit ? 3 : 2, [bx, by] = petShotBack(sx, sy, tx, ty, 1.8);
+    for (let i = 1; i <= 2; i++) petPx(c, '#bfe6ff', x - bx * i, y - by * i + i);
     petPool(c, '#2a5ea8', x, y, r, r); petPool(c, '#4a8ee0', x, y, r - 1 || 1, r - 1 || 1); petPx(c, '#ffffff', x - 1, y - 1);
   },
   folha(c, sx, sy, tx, ty, k, tk, crit) {  // a folha girando
@@ -6024,8 +6027,8 @@ const PET_SHOT_FX = {  // o golpe de todo dia, voando do bichinho até o monstri
   },
   raio(c, sx, sy, tx, ty, k, tk, crit) { if (k < .7) petBolt(c, sx, sy, tx, ty, tk, crit ? 1 : 0); },  // o raio não voa: acende de uma vez
   sombra(c, sx, sy, tx, ty, k, tk, crit) {
-    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k + Math.sin(k * 9) * 1.5, r = crit ? 3 : 2;
-    for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#5a2e8a' : '#8a50c0', x - (tx - sx) * .05 * i, y - (ty - sy) * .05 * i + Math.sin(k * 9 + i) * 2);
+    const x = sx + (tx - sx) * k, y = sy + (ty - sy) * k + Math.sin(k * 9) * 1.5, r = crit ? 3 : 2, [bx, by] = petShotBack(sx, sy, tx, ty);
+    for (let i = 1; i <= 3; i++) petPx(c, i % 2 ? '#5a2e8a' : '#8a50c0', x - bx * i, y - by * i + Math.sin(k * 9 + i) * 2);
     petPool(c, '#1e0e30', x, y, r, r); petPx(c, '#d0a0ff', x, y);
   },
   rocha(c, sx, sy, tx, ty, k, tk, crit) {  // a pedra vai em arco
@@ -10676,11 +10679,17 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       } });
       continue;
     }
+    // O golpe voa em 0,25 s e acerta em 0,15 s: a 8 quadros por segundo, eram dois quadros de voo e um de acerto, e na Praça
+    // em pé a bola pulava uns 45 px de um para o outro (o dono, 03/12/2026: "o golpe de fogo do leiteiro não aparece"). Ele
+    // vai na camada dos efeitos (uns 30 quadros por segundo, por cima do escuro da noite e do tempo), como o poder.
+    const [ix, iy] = m.event ? [mx, my] : petAlong(way(m), Math.min(petTrack(m, st + .25), 100));  // onde ele estará no acerto
+    const shoot = (k2, at, tk2) => at < .25 ? PET_SHOT_FX[el](k2, sx, sy, ix, iy - 8, at / .25, tk2, flag === 1)
+      : PET_HIT_FX[el](k2, ix, iy - 8, Math.min(1, (at - .25) / .15), tk2, flag === 1);
+    if (flag !== 3 && flag !== 6 && petLive(`s${st}:${slot}:${id}:${i}`, st, time, .4, (c2, p2, tk2) => shoot(c2, p2 * .4, tk2))) continue;
     things.push({ y: 998, draw: () => {
       if (flag === 3) { if (fly < 1) petPx(c, '#ffffff', mx + 4, my - 14 - Math.round(fly * 4), 3, 1); return; }
       if (flag === 6) { if (fly < 1) petBolt(c, mx - 6, my - 10, mx, my - 8, tick, 0); return; }  // a faísca que pulou para o vizinho
-      if (fly < 1) PET_SHOT_FX[el](c, sx, sy, mx, my - 8, fly, tick, flag === 1);
-      else PET_HIT_FX[el](c, mx, my - 8, Math.min(1, (time - st - .25) / .15), tick, flag === 1);
+      shoot(c, time - st, tick);
     } });
   }
   // os poderes: o desenho do elemento no ponto onde ele saiu (a Corrente sai do bichinho e salta de um em um)

@@ -1049,6 +1049,13 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   mesmo tamanho, a uns 30 quadros por segundo e só enquanto há um na tela; com "reduzir movimento", nada vai para a
   camada e o efeito se pinta na cena, como antes. A arena da luta já andava com o relógio contínuo. A vitrine dos poderes e
   dos combos sai a 24 quadros por segundo, a camada de verdade.
+  **O golpe de todo dia também vai na camada** (03/12/2026; o dono: "mesmo quando tem imune a sombra o golpe de fogo do
+  leiteiro não aparece"). Ele voa em 0,25 s e acerta em 0,15 s: a 8 quadros por segundo, eram dois quadros de voo e um
+  de acerto, e na Praça em pé (o voo de uns 90 px, o triplo dos lugares baixos) a bola pulava uns 45 px de um quadro
+  para o outro e virava um piscar. Quem bate pouco, como o Leiteiro, sumia. Na camada são de 4 a 6 quadros por golpe,
+  por cima do escuro da noite e do tempo. A regra: **efeito de menos de meio segundo vai na camada**, porque a 8 quadros
+  ele não chega a ser visto. O rastro do golpe usa um passo fixo em pixels na direção do voo (`petShotBack`, 1,5 px por
+  gota), e não uma fração da distância, que espalhava as gotas no voo longo.
 - **A cor esfria com a vida** (a rampa `petHot`: o branco, o claro, a cor e a sombra do elemento): as faíscas
   (`petSparks`, que saem do ponto, caem com o peso ou sobem, com `g` negativo, e deixam um rastro um tom mais frio), o
   chão queimado da Labareda (do amarelo ao marrom) e a própria coluna de fogo, que começa branca no miolo e termina
