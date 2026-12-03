@@ -180,9 +180,10 @@ const petSquare = (() => {
     return [[145, 739, '#ffe6a8', 10, 2], [958, 746, '#ffe6a8', 10, 5], [291, 433, '#bceae5', 8, 1]]
       .map(([x, y, color, r, seed]) => [sceneX(x, W), y * sy, color, r, seed]);
   }
-  // Pontos abertos ao lado do caminho. As levas continuam pelo eixo entre as duas alas. O primeiro fica à esquerda,
-  // junto do chafariz, perto da entrada, e o último ao lado dos pilares da saída (03/12/2026, pedido do dono).
-  const wavePosts = [[.40, 85], [.31, 146], [.68, 176], [.69, 242]];
+  // Pontos abertos ao lado do caminho. As levas continuam pelo eixo entre as duas alas. O primeiro fica à esquerda do
+  // portão de entrada, no gramado embaixo do muro (a ponta da copa o cobre e fica transparente), e o último ao lado dos
+  // pilares da saída (03/12/2026, pedido do dono).
+  const wavePosts = [[.36, 47], [.31, 146], [.68, 176], [.69, 242]];
   // Os oito primeiros cercam o chefão em duas fileiras, deixando a rosa dos ventos livre.
   const bossPosts = [[.32, 182], [.68, 182], [.22, 197], [.78, 197],
     [.36, 211], [.64, 211], [.24, 225], [.76, 225]];
