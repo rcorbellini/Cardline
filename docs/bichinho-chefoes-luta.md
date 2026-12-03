@@ -15,7 +15,7 @@ chefões. Isso vai contra uma trava do dono: "nada deve ser só visual" (24/11).
 Ao mesmo tempo, **a arena já resolve exatamente isso**: alcance de verdade, quatro posturas (avançar, guardar, cercar,
 recuar), a Provocação que chama quem está perto e o golpe de longe que erra mais.
 
-A recomendação é a **opção A**: o lugar passa a valer dentro da luta de cerco que já existe, ligando duas peças prontas
+A recomendação era a **opção A**; **o dono escolheu a B** (o estilo da arena), desenhada no fim: o lugar passa a valer dentro da luta de cerco que já existe, ligando duas peças prontas
 (o "de longe erra mais" da arena e a mordida pela vida da sobrevivência). A opção B, levar a luta do chefão para a arena,
 fica como direção, se o lugar provar que importa. Ela juntaria os quatro chefões num sistema só, mas pede rebalancear todos.
 
@@ -124,11 +124,76 @@ mostrar que o lugar ficou interessante e o custo da arena com 30 aguentar, ela �
 - **O tempo da luta:** o golpe de longe errando mais alonga a luta. A multidão (`crowd_k`) e a vida dos irmãos se
   conferem na etapa 1.
 
-## O que o dono decide
+## A escolha do dono (03/12/2026): a luta no estilo da arena
 
-1. A, B ou C (a recomendação é a A).
-2. Na A, o lugar sai do alcance da build ou da personalidade, por cima dele?
-3. O alvo das quedas: quantas um bichinho forte e um fraco deveriam ter numa Reunião de 1 h?
+"Gosto mais da ideia estilo arena, a personalidade lá já influencia na movimentação, mas mantém sempre atacando". E o que
+ele sentiu na primeira Reunião, cada ponto conferido com números (a mesma Reunião, refeita com as forças de agora):
+
+| O que o dono sentiu | O que a medida mostra | A causa |
+|---|---|---|
+| "o golpe em área do Kraken nem parece que empurrou e deixou os bichinhos lentos" | Empurra, sim: 28 empurrões e 28 lentidões por rodada no grupo dele. Mas o empurrão dura 1 s e a lentidão, 4 s | `BOSS_TUNE["kraken"]` (`push` 1,0, `drag` 4 s): curto demais para se ver |
+| "não acho que temos um grupo tão forte assim pra derrubar algo de 5h em 1h" | A régua calculou 149 min com 4 bichinhos no mesmo foco, e levou 69 | A vida é medida por um bichinho de referência (`scripts/bichinho_reuniao.py`). Os talentos e os efeitos dos itens passam por cima das forças igualadas |
+| "os poderes [...] dos chefes nem faziam cócega, mal derrubavam as contas fracas" | O maior golpe tira de 1% a 9% da vida do Taku, do Dante, da Bibi e do Brotinho; do Breu, 67% | O golpe é um número fixo (`boss_strike`: 6.000 na onda, 22.500 num só), igual para o forte e para o fraco |
+| "a ave [...] glass cannon tinha que dar monte de porrada pra tirar dano" | Os três irmãos têm a mesma vida (100 pontos) e sentem o dano pela mesma conta | A vida do chefão não é simulada: o dano vira pontos (`event_points`), e só a fraqueza ao combo e as auras mudam |
+| "o healer não parecia tá curando a ave" | A cura do Curandeiro é um desconto de 25% no dano que os irmãos sentem: nenhuma vida sobe na cena | A aura `curandeiro` em `boss_felt` |
+| "o cara que defende [...] em enrage full sendo tank caiu no mesmo tempo" | Sozinho e com fúria, o Escudo tira 20% da vida do Taku por rodada; com os três de pé, eram 38%. O Golpe firme corta o poder dele 22 vezes por rodada | O último fica "ferido" (+25% de dano levado). A fúria só apressa o ataque de longe, e o Escudo não tem vida a mais |
+| "a ordem pareceu pouco importar [...] a personalidade e build [...] e a de cada Boss também não" | — | Todos os pontos acima juntos: a vida igual, o golpe fixo, a cura invisível e o lugar que é só desenho |
+
+O que fica: as forças igualadas no evento (25–26/11, para quem é novo lutar junto), o foco da conta, o prêmio pela presença
+de 03/12 e a queda que não é perder (quem cai volta).
+
+### O desenho: a Reunião na areia (a opção B)
+
+A luta passa a ser a da arena (`petarena.brawl`, em tempo real, com o kit da defesa). Os bichinhos ficam todos de um lado,
+sem alianças entre eles, e os três irmãos do outro, como lutadores gigantes. Medido: 30 bichinhos na areia rodam 100 s de
+luta em 0,15 s. O que a arena já traz pronto:
+
+- o alcance de verdade: quem bate de longe fica longe e erra mais (`FAR_MISS`);
+- as posturas que a personalidade escolhe (o valente avança, o medroso cerca de longe), sempre atacando;
+- a Provocação, que chama quem está perto;
+- quem cai volta.
+
+O que cada irmão ganha, pelo papel e pela lore dele:
+
+| Papel | Na areia | O que pede de quem joga |
+|---|---|---|
+| **Escudo** | A vida maior, a guarda, provoca quem bate de perto e blinda os irmãos que estão perto dele | Derrubá-lo primeiro tira a blindagem, mas é o mais demorado |
+| **Curandeiro** | Cura os irmãos de verdade, em pulsos, com a vida subindo na barra. Vida média, fica atrás | Derrubá-lo primeiro para a cura e os combos (ele está nos dois pares) |
+| **Golpe** | O glass cannon: pouca vida e pouca defesa, mas bate muito e vai no de trás (o mais forte ou o de longe) | Derrubá-lo primeiro derruba menos gente |
+
+E as regras de chefão que fazem a ordem importar:
+
+- **O golpe pela vida do alvo:** cada golpe tira uma parte da vida, como a mordida da sobrevivência. A defesa, a guarda e o
+  tanque decidem quanto. O forte também sente, e o tanque passa a ser o papel de quem segura.
+- **A fúria de verdade:** cada irmão que cai deixa os outros mais fortes (o ritmo e o dano). O último fica em fúria
+  completa, o mais perigoso da luta, e o "ferido" sai.
+- **O efeito que se vê:** o empurrão e a lentidão do Kraken, a tinta e o atordoamento duram o bastante para aparecer.
+- **O combo dos chefões com aviso:** um pulso de aviso antes (o momento e a resposta, `MOMENTS`), e então ele dói de
+  verdade em quem ficou junto. O amontoado vira um erro, não o normal.
+- **A vida acompanha quem está lá:** a vida de cada irmão sai da força real dos presentes (o dano da arena deles), e não de
+  um bichinho de referência.
+
+### As etapas (cada uma num commit, medida antes e depois)
+
+1. **A régua primeiro:** um script que roda a Reunião na areia com os bichinhos reais e mede, para cada uma das seis
+   ordens de derrubada, o tempo, as quedas por bichinho e o dano por build (tanque, golpe, arcano). Nada muda no jogo. Só
+   segue se: a ordem mudar o resultado, nenhuma ordem vencer sempre e cada build tiver uma parte parecida.
+2. **Os irmãos na areia:** os papéis e as regras acima, num contexto de chefão da arena (`ctx` "pvm"), sem mexer na arena
+   de PvP (a bateria `scripts/arena_balance.py` confere).
+3. **A Reunião passa a usar a areia:** a vida, o prêmio, a presença e o foco continuam. A rodada de 100 s vira um trecho de
+   luta da arena.
+4. **A página:** a cena da Reunião desenhada a partir da reprise da arena, que já tem desenho, com os três gigantes (com o
+   `bichinho-arte`).
+5. **Depois, se a Reunião provar:** o chefão de evento comum, o chamado e a Rainha passam para a mesma luta. São os quatro
+   chefões num sistema só, o candidato a fusão do mapa. É outra decisão do dono.
+
+### O que o dono decide
+
+1. **O tempo-alvo:** com o grupo típico (4 a 6 contas como as de hoje), quanto deve durar? A recomendação é de 2 a 3 horas,
+   dentro da janela de 5: dá tempo de chegar, e as três quedas não ficam garantidas.
+2. **As quedas-alvo:** quantas por hora para um forte e para um fraco? A recomendação é de 2 a 5 para o forte e no máximo
+   15 para o fraco. Hoje são 0 e 69 em 14 rodadas.
+3. **Começar só pela Reunião** e levar os outros chefões depois (a recomendação), ou todos juntos?
 4. À parte: a base das moedas da Reunião (1.000 fixas contra 2.000 pela parte do dano) continua assim?
 
 [eng]: https://www.engadget.com/2011-04-01-ready-check-understanding-boss-positioning.html
