@@ -2093,7 +2093,7 @@ def test_the_retired_paint_and_hat_come_back_five_times_once(settings, people):
     assert state["coins"] == 100 + 5 * (500 + 260)
     assert state["look"] == {"rastro": "estrelas"} and petlook.owned(con, boss.id) == {"estrelas"}
     assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND text LIKE '%3.800 moedas%'", (boss.id,)).fetchone()[0] == 1
-    pet.view(con, boss.id, boss, now=T0 + 2)  # só uma vez
+    assert pet.view(con, boss.id, boss, now=T0 + 2)["pet"]["chest_cap"] == 60  # só uma vez; o botão do baú desenha o de 60
     assert state_of(con, pet_id)["coins"] == 100 + 3800
     assert petlook.sprite_args({"look": {"tinta": "tinta_noite", "chapeu": "cartola"}}) == {"trail": None}
 

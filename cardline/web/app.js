@@ -1512,6 +1512,7 @@ const PET_UNIQ_ART = {
 // e sobe de material: o de 80, de tábua e cintas de ferro com a fita rosa do ateliê; o de 100, de tampa redonda e ouro; o de
 // 120, de vinho, com a prata, as cantoneiras e o laço azul amarrado; o de 140, de veludo capitonê, moldura de ouro e a pedra na fechadura
 const PET_CHEST_ART = {
+  60: { w: 14, body: 7, lid: 4, round: 0, ink: '#24140a', wood: ['#3e2412', '#5c3a1f', '#7a5232', '#94683f', '#b8885a'], metal: ['#2e323c', '#4e5562', '#7a828f', '#a8b0bc'] },  // o de começo, de todo mundo: tábua e ferro, sem fita
   80: { w: 16, body: 8, lid: 4, round: 0, ink: '#24140a', wood: ['#4a2a14', '#6b4426', '#8a5f3a', '#a97c50', '#d0a46c'], metal: ['#2e323c', '#5a6270', '#8e97a6', '#c4cbd6'], ribbon: ['#b83a5e', '#e0587a', '#f8a0b4'] },
   100: { w: 18, body: 9, lid: 5, round: 1, ink: '#24140a', wood: ['#4a2a14', '#6b4426', '#8a5f3a', '#a97c50', '#d0a46c'], metal: ['#5a3608', '#a8701a', '#e0a830', '#ffe08a'], ribbon: ['#b83a5e', '#e0587a', '#f8a0b4'] },
   120: { w: 20, body: 9, lid: 6, round: 1, ink: '#1e070c', wood: ['#3a0e14', '#5e1a22', '#82303a', '#a54a50', '#cf7a78'], metal: ['#3e4656', '#7a8496', '#b4bccb', '#f2f5fa'], ribbon: ['#1f4fa8', '#3a7ae0', '#9cc4ff'], corners: 1, bow: 1 },
@@ -1572,14 +1573,16 @@ function petChestPaint(c, size) {
   else petPx(c, a.ink, lx + 1, ly + 1, 1, 2);  // o buraco da chave
 }
 const petChestUrls = new Map();
-function petChestImg(size) {  // o ícone do baú do ateliê, pintado uma vez
+const petChestOf = cap => Math.max(...Object.keys(PET_CHEST_ART).map(Number).filter(n => n <= Math.max(60, cap || 0)));  // o desenho do baú que a conta tem
+function petChestImg(size, px = 48) {  // o ícone do baú do ateliê, pintado uma vez
   if (!PET_CHEST_ART[size]) return '';
   if (!petChestUrls.has(size)) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 24;
     petChestPaint(cv.getContext('2d'), size);
     petChestUrls.set(size, cv.toDataURL());
   }
-  return `<img class="petmini petgearimg" src="${petChestUrls.get(size)}" alt="" width="48" height="48">`;
+  return px === 48 ? `<img class="petmini petgearimg" src="${petChestUrls.get(size)}" alt="" width="48" height="48">`
+    : `<img class="petchestico" src="${petChestUrls.get(size)}" alt="" width="${px}" height="${px}">`;
 }
 function petUniqCanvas(key) {  // o desenho do único novo (ou null), pintado uma vez
   const a = PET_UNIQ_ART[key];
@@ -11138,7 +11141,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const wk = p?.scene?.weather?.key, wdark = PET_WEATHER_DARK[wk] || 0;
   const dark = (petNight() ? .34 : 0) + (s.dark || 0) + wdark, lamps = [];  // o escuro da cena (a noite, o lugar e o tempo) e a luz de cada bichinho
   const lamp = Math.min(1, (petNight() ? 1 : 0) + ((s.dark || 0) + wdark) * PET_LAMP_DAY) * petLampFloor(s);  // a força da luz dele: de noite e no lugar escuro, menos no chão claro
-  const visibleActors = [];  // o seu e quem está caçando: a copa fica translúcida se passar na frente deles
+  const visibleActors = [];  // o seu e quem está no posto (os ajudantes também, 03/12/2026): a copa fica translúcida se passar na frente deles
   const clock = $('#pet-clock'), now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (clock && clock.textContent !== now) clock.textContent = now;
   if (!p) {  // o ovo, balançando no rancho
@@ -11245,7 +11248,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const ly = y + PET_LAMP_Y;
       if (!mod.hide && !fallen) lamps.push([x + 12, ly, a.me]);
       if (!mod.hide) PET.walkNext?.push([x + 12, Math.round(a.y) + PET_S]);
-      if (!mod.hide && (a.me || (hunting && atPost && !fallen))) visibleActors.push({ x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip });
+      if (!mod.hide && (a.me || (atPost && !fallen))) visibleActors.push({ x, y, foot: Math.round(a.y) + PET_S, rows: frames[fi], flip });
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         if (lamp && !mod.hide && !fallen) petLamp(c, x + 12, ly, lamp, a.me);
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, petShadowR(frames[fi]), 1); c.globalAlpha = 1;
@@ -12370,7 +12373,7 @@ function petGearHtml(p) {  // os lugares do equipamento, o que tudo junto soma e
       <button type="button" class="linkbtn danger" data-pet-loaddel="${i}" data-name="${esc(x.name)}">Apagar</button></span></li>`).join('')}</ul>`
       : `<p class="kvnote">Salve o que ${esc(p.name)} veste agora (até ${nint(p.loadouts_max)}) para trocar tudo de uma vez: um de tanque para segurar, um de golpe para a arena. Trocar de item é de graça; trocar de talento custa caro.</p>`}`;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item', 'itens')}</span>
-    <button type="button" class="btn ghost small" data-pet-chest>Abrir baú</button></div>
+    <button type="button" class="btn ghost small petchestbtn" data-pet-chest>${petChestImg(petChestOf(p.chest_cap), 24)}Abrir baú</button></div>
     <div class="petgearslots" role="group" aria-label="Os sete lugares do equipamento (o sétimo é a relíquia)">${cells}</div>
     <p class="kvnote petcommon petgearstats">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
     ${loads}

@@ -1025,6 +1025,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   veludo roxo capitonê (os botões em losango), com a moldura de ouro, a pedra turquesa na fechadura e o brilho em volta.
   Todos têm o contorno quase preto puxando o tom, a luz de cima e da esquerda (a coluna da esquerda e a beira da tampa um tom
   acima; a direita e a fresta, um abaixo) e a fechadura no meio, sobre a fresta. Pintados uma vez (`petChestImg`).
+  O botão "Abrir baú" do Equipamento mostra o baú que a conta tem (03/12/2026, o dono: "no botão de abrir baú precisa
+  por a arte do baú atual da pessoa"), em 24 px (`petChestOf(p.chest_cap)`). Quem não comprou nenhum tem o de 60, o de
+  começo: tábua mais escura e ferro, sem fita, menor que o de 80.
 - **O ateliê vende só o rastro** (03/12/2026; o dono: "remove a parte de chapéu e tintas, nos novos bichinhos isso não ficou
   legal, quem comprou devolve dinheiro*5"). A tinta mudava o tom de um corpo que, nos personagens de 384 px, é desenhado à mão
   com a rampa dele, e o chapéu cobria a crista e os penachos, a silhueta deles. O que se vende para o visual daqui em diante

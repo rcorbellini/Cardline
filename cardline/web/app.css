@@ -3041,6 +3041,8 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petchestop .petstone { grid-column: 1 / -1; margin: 0; padding: 3px 0 0 24px; }
 /* os sete lugares do equipamento, cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
+.petchestbtn { gap: 6px; padding-left: 8px; }
+.petchestbtn .petchestico { width: 24px; height: 24px; margin: -4px 0; flex: none; image-rendering: pixelated; }  /* o baú da conta, no desenho de 24 em 1 vez */
 .petgearslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
 @media (min-width: 640px) { .petgearslots { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .petgearslot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px 4px 6px; border: 0; border-radius: 14px;

@@ -3219,6 +3219,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}],  # o sétimo lugar: a relíquia dos chefões
                           "sets": petgear.sets_view(item)}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
+        pet["chest_cap"] = petgear.chest(con, owner_id)  # os lugares do baú da conta: o botão de abrir mostra o desenho dele
         names = {i["id"]: i for i in petgear.items(con, owner_id)}
         now_worn = sorted(i["id"] for i in item)
         pet["loadouts"] = [{"name": x["name"], "items": [petgear.name(names[i]) for i in x["items"] if i in names],
