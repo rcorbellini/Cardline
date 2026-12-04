@@ -1,7 +1,7 @@
 // A vida entre levas pertence à cena. A rodada e os postos continuam sendo os da defesa.
 const petIntent = (() => {
   const margin = 2, empty = new Map();
-  let active = null, lastRound = null, previousKind = null;
+  let active = null, lastRound = null;
   const ends = new WeakMap();
   function wavesEnd(replay) {
     if (!ends.has(replay)) {
@@ -49,15 +49,6 @@ const petIntent = (() => {
   }
   function available(a) { return a && !a.asleep && !a.busy && !a.plan; }
   const actorId = f => f.mine ? 'me' : f.pet;
-  function actions(a, t, mate) {
-    const acts = a.habits?.acts || {}, traits = a.habits?.traits || {};
-    if (t.kind === 'agua') return [['beber', .4 + (acts.agua || 0)]];
-    if (t.kind === 'borboleta') return [['borboleta', .15 + (acts.brincar || 0) + .6 * (traits.curioso || 0)]];
-    if (t.kind !== 'laranja') return [];
-    return [['comer', .2 + (acts.forragear || 0) + (traits.guloso || 0)],
-      ['examinar', .2 + (acts.explorar || 0) + .5 * (traits.curioso || 0)],
-      ['oferecer', mate ? .12 + (traits.carinhoso || 0) + .4 * (acts.social || 0) : 0]];
-  }
   function tendency(a, kind) {
     const t = a.habits?.traits || {};
     const keys = kind === 'beber' ? ['sereno', 'sensivel', 'curioso'] : kind === 'borboleta' ? ['curioso', 'sereno', 'arisco', 'mimado'] : ['teimoso'];
@@ -99,38 +90,29 @@ const petIntent = (() => {
     return { id:a.id, partner:kind === 'oferecer' ? mate.id : null, glance:style === 'mimado' ? mate?.id : null, target, kind, style, flip, parts,
       seconds:parts.reduce((sum, p) => sum + p.seconds, 0), hits:0 };
   }
-  function choose(frame, rng, left) {
-    const {actors, props, W, tick, data} = frame, choices = [];
-    const targets = petSquare.targets(props, W, tick, true);
-    const team = data.team.map(f => [actors.get(actorId(f)), f]).filter(([a,f]) => f.awake && available(a));
-    for (const [a, f] of team) {
-      const mate = team.map(([b]) => b).filter(b => b !== a).sort((b,c) => distance(feet(a), feet(b)) - distance(feet(a), feet(c)))[0];
-      // Seis laranjas num galho dão seis contatos possíveis, sem multiplicar a vontade de comer.
-      const variants = new Map();
-      for (const t of targets) for (const [kind, weight] of actions(a, t, mate)) {
-        if (!weight) continue;
-        const option = plan(a, f, t, kind, mate, W);
-        if (!option || option.seconds + margin > left) continue;
-        if (!variants.has(kind)) variants.set(kind, {weight, options:[]});
-        variants.get(kind).options.push(option);
-      }
-      for (const [kind, v] of variants) choices.push({weight:v.weight * (kind === previousKind ? .35 : 1), options:v.options});
+  function choose(frame, offer, left) {
+    const {actors, props, W, tick, data} = frame;
+    const member = id => data.team.find(f => f.pet === id && f.awake);
+    const f = member(offer.actor), a = f && actors.get(actorId(f));
+    if (!available(a)) return null;
+    const partner = member(offer.partner);
+    const mate = partner ? actors.get(actorId(partner)) : data.team.filter(m => m !== f && m.awake)
+      .map(m => actors.get(actorId(m))).filter(available).sort((b,c) => distance(feet(a), feet(b)) - distance(feet(a), feet(c)))[0];
+    const kind = offer.kind;
+    if (kind === 'oferecer' && (!partner || !available(mate) || mate === a)) return null;
+    if (kind === 'folha') {
+      const home = petSquare.post(W, f, false), origin = feet(a);
+      if (left < 1.25 + margin || distance(origin, [home[0] + 12, home[1] + 24]) > 2) return null;
+      const target = petSquare.nearLeaf?.(W, tick, ...origin);
+      return target && {id:a.id, partner:null, target, kind, style:'comum', flip:target.x < origin[0],
+        parts:[{phase:'watch', seconds:1.25, pose:'watch'}], hits:0};
     }
-    let roll = rng() * choices.reduce((sum,v) => sum + v.weight, 0);
-    for (const {weight, options} of choices) {
-      roll -= weight;
-      if (roll <= 0) return options[Math.floor(rng() * options.length)];
-    }
-    if (left >= 1.25 + margin) {
-      for (const [a, f] of team) {
-        const home = petSquare.post(W, f, false), origin = feet(a);
-        if (distance(origin, [home[0] + 12, home[1] + 24]) > 2) continue;
-        const target = petSquare.nearLeaf?.(W, tick, ...origin);
-        if (target) return {id:a.id, partner:null, target, kind:'folha', style:'comum', flip:target.x < origin[0],
-          parts:[{phase:'watch', seconds:1.25, pose:'watch'}], hits:0};
-      }
-    }
-    return null;
+    const targetKind = {beber:'agua', borboleta:'borboleta', comer:'laranja', examinar:'laranja', oferecer:'laranja'}[kind];
+    const options = petSquare.targets(props, W, tick, true).filter(t => t.kind === targetKind)
+      .map(t => plan(a, f, t, kind, mate, W)).filter(p => p && p.seconds + margin <= left);
+    if (!options.length) return null;
+    const rng = petRng(petHash('praca-alvo:' + offer.round + ':' + offer.actor));
+    return options[Math.floor(rng() * options.length)];
   }
   function finish(tick, immediate) {
     if (!active) return;
@@ -139,7 +121,7 @@ const petIntent = (() => {
   }
   function step(frame) {
     const {data:d, now, account, enabled, actors, props, W, tick} = frame;
-    if (!enabled || !d || d.place !== 'praca' || !Array.isArray(d.trophy) || d.trophy.length ||
+    if (!enabled || !d?.intent_offer || d.intent_offer.round !== d.since || d.place !== 'praca' || !Array.isArray(d.trophy) || d.trophy.length ||
         d.siege || d.reunion?.now || (d.boss && !d.boss.down && d.boss.place === 'praca') || !d.replay?.tracks?.length ||
         !d.team?.length || d.team.some(f => f.trophy) || !d.since || !Number.isFinite(now) ||
         !(now >= wavesEnd(d.replay) && now < d.round * d.replay_pace)) {
@@ -153,22 +135,27 @@ const petIntent = (() => {
         !available(actors.get(active.id)) ||
         (active.partner != null && (!available(actors.get(active.partner)) || !d.team.some(f => f.awake && actorId(f) === active.partner))))) finish(tick, true);
     if (round !== lastRound) {
-      lastRound = round;
-      const key = 'praca-intencao-' + owner, saved = store.get(key, null);
-      if (saved === round) return empty;
-      store.set(key, round);
-      const rng = petRng(petHash('praca:' + round));
-      if (rng() >= 1 / 3) return empty;
-      const next = choose(frame, rng, d.round - now / d.replay_pace);
+      const key = 'praca-intencao-' + owner;
+      if (store.get(key, null) === round) { lastRound = round; return empty; }
+      const next = choose(frame, d.intent_offer, d.round - now / d.replay_pace);
       if (next) {
+        lastRound = round;
+        store.set(key, round);
         active = {...next, start:now, last:now, round, props, W, tick};
-        previousKind = next.kind;
       }
     }
     if (!active) return empty;
     const p = active, a = actors.get(p.id), b = actors.get(p.partner);
     p.tick = tick; p.last = now;
     let elapsed = (now - p.start) / d.replay_pace;
+    // No movimento reduzido, respeita o mesmo trajeto e o mesmo tempo, com os bichinhos em repouso.
+    if (frame.still) {
+      if (elapsed >= p.parts.reduce((sum, part) => sum + part.seconds, 0)) {
+        finish(tick, true);
+        frame.complete?.(d.since);
+      }
+      return empty;
+    }
     for (const segment of p.parts) {
       const touchAt = segment.phase === 'follow' ? 0 : .5;
       if (segment.phase === 'reach' && p.target.kind === 'laranja' && !p.hits) {
@@ -220,7 +207,9 @@ const petIntent = (() => {
     const last = p.parts.at(-1);
     if (last.points) walkAt(a, last, 1);
     a.moving = false;
-    finish(tick, false); return empty;
+    finish(tick, false);
+    frame.complete?.(d.since);
+    return empty;
   }
   return {step, cancel: () => finish(undefined, true)};
 })();

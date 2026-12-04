@@ -11519,8 +11519,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     if ((p.scene.boss && !p.scene.boss.down) || D?.data.reunion?.now) PET.band = D?.data.reunion?.now ? PET_REU_FOOT + 1 : petEventFoot() + 1;  // o pé dos chefões: o alto do bichinho fica embaixo dele (02/12/2026, o dono)
     const now = D ? petDefTime() : 0, duty = D && now < D.data.replay.time + .5;  // na rodada, caça ou posto; depois, à toa
     const intentions = square ? petIntent.step({ data: D?.data, now, account: S.me?.user?.id ?? S.me?.user?.handle, actors: PET.actors,
-      props: PET.layout.props, W, night: petNight(), tick: t,
-      enabled: d.mine && moving && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
+      props: PET.layout.props, W, night: petNight(), tick: t, still: !moving, complete: petCompleteIntent,
+      enabled: d.mine && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
         && !(p.scene.boss && !p.scene.boss.down) && !(p.reunion?.now && p.reunion.place === key),
     }) : null;
     const hunting = duty && D.data.replay.hunter_paths;
@@ -12538,6 +12538,26 @@ function petPlaceImg(key) {  // um pedaço do lugar como imagem, para a lista de
   return `<img class="petmini petplaceimg" src="${petPlaceUrls.get(key)}" alt="" width="48" height="48">`;
 }
 
+async function petCompleteIntent(round) {
+  const owner = S.me?.user?.id ?? S.me?.user?.handle, pet = S.pet?.pet?.id;
+  const current = () => owner === (S.me?.user?.id ?? S.me?.user?.handle) && pet === S.pet?.pet?.id
+    && S.pet?.mine && PET.def?.data?.since === round && PET.def.place === 'praca';
+  const started = Date.now();
+  for (let attempt = 0; attempt < 2 && current(); attempt++) {
+    let reply;
+    try {
+      reply = await api('/api/pet/defense/intent', json({round}));
+    } catch {
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 600));
+      continue;
+    }
+    if (reply.result && current()) {
+      if (!PET.busy && !(PET.sayAt > started)) Object.assign(PET, {say:reply.result.text, sayAt:Date.now()});
+    }
+    if (current() && (reply.result || attempt > 0)) await loadPet(true);
+    break;
+  }
+}
 async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que não apaga o que o último cuidado respondeu há pouco
   PET.at = Date.now();
   try { S.pet = await api('/api/pet'); } catch (e) { if (!quiet || !S.pet) S.pet = { error: e.message }; }
