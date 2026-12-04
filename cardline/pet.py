@@ -1290,7 +1290,8 @@ def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: st
                text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} só voltam se refizer os talentos.")
 
 
-# O primeiro refazer da árvore é livre. O próximo refaz também as escolhas únicas e tem o preço de antes.
+# O primeiro refazer da árvore é livre. O próximo refaz também as escolhas únicas e tem o preço de antes. Quem já existia no
+# reset dos talentos (03/12/2026) tem ainda um refazer completo grátis (`completo`), que também devolve as escolhas únicas.
 RESPEC = {"coins": 650, "po": 2.5}  # por nível
 
 
@@ -1312,10 +1313,18 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, mode: str, n
         pettalents.reset(state)
         tree["free_reset"] = False
         return f"{name} refaz a árvore de graça. Os pontos liberados pelo nível voltaram para gastar."
-    if mode != "pago":
+    if mode not in ("pago", "completo"):
         raise ValueError("Escolha o tipo de refazer na ficha.")
+    if mode == "completo" and not tree.get("full_reset"):
+        raise ValueError("O refazer completo grátis deste bichinho já foi usado. Abra a ficha para ver o custo do próximo.")
     if not points and not state.get("paths"):
         raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
+    if mode == "completo":  # o presente do reset dos talentos (03/12/2026): como o pago, sem custo e sem dobrar o preço
+        tree["full_reset"] = False
+        pettalents.reset(state)
+        state["paths"], state["path_due"] = {}, []
+        _paths_due(con, row, state, now)
+        return f"{name} refaz a árvore e as escolhas únicas de graça. Os pontos voltaram para gastar e as escolhas abrem de novo."
     cost = respec_cost(state)
     have = petgear.mats(con, row["user_id"])
     short = [f"{cost['coins'] - state['coins']} moedas"] if state["coins"] < cost["coins"] else []

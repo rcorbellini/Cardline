@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 75
+SCHEMA_VERSION = 76
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -892,6 +892,7 @@ MIGRATIONS = {
     74: lambda con: (_add_column(con, "pet_reunion", "seen", "TEXT"),
                      _add_column(con, "pet_reunion", "legend", "INTEGER NOT NULL DEFAULT 0")),  # a presença nas quedas e o lendário
     75: lambda con: None,  # os ovos guardados e a chocadeira do rancho (pet_eggs nasce pelo SCHEMA)
+    76: _pet_talent_tree,  # o refazer completo grátis (pettalents.TREE_VERSION 4)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

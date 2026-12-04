@@ -13306,10 +13306,11 @@ function petTalentsHtml(p, mine) {
     ${paths ? `<details class="petmore" data-pet-fold="escolhas-unicas"><summary>Histórico das escolhas únicas</summary><ul class="petshoplist petpersona">${paths}</ul></details>` : ''}
     ${mine && tree && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
       ${tree.free_reset && tree.spent ? '<button type="button" class="btn ghost small" data-pet-respec="livre">Refazer árvore · grátis</button>' : ''}
-      <button type="button" class="btn ghost small" data-pet-respec="pago">Refazer árvore e escolhas únicas</button>
-      <small class="muted">${plural(T.respec.coins, 'moeda', 'moedas')} · ${nint(T.respec.po)} de pó de forja</small></div>` : ''}
+      ${tree.full_reset ? '<button type="button" class="btn ghost small" data-pet-respec="completo">Refazer árvore e escolhas únicas · grátis</button>'
+        : `<button type="button" class="btn ghost small" data-pet-respec="pago">Refazer árvore e escolhas únicas</button>
+      <small class="muted">${plural(T.respec.coins, 'moeda', 'moedas')} · ${nint(T.respec.po)} de pó de forja</small>`}</div>` : ''}
     <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As três trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos acrescentam pontos à base de combate e abrem os graus mais altos do talento. Alguns talentos têm versões no grau V. Complete o V e os dois atributos finais para liberar uma das seis escolhas únicas.</p>
-      <p class="kvnote">O refazer grátis devolve os pontos e guarda as escolhas únicas. O pago também permite escolher de novo. O preço dobra a cada vez.</p></details></section>`;
+      <p class="kvnote">O refazer grátis devolve os pontos e guarda as escolhas únicas. O pago também permite escolher de novo. O preço dobra a cada vez. Depois do reset dos talentos, cada bichinho que já existia ganhou um refazer completo grátis, que devolve os pontos e as escolhas únicas, sem mexer no preço do pago.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -15452,11 +15453,12 @@ async function petTalentChoice(btn) {
   petAct(btn.dataset.petTalentChoice, btn.dataset.arg, btn);
 }
 async function petRespec(btn) {  // refazer os talentos: confirma (com o preço) e refaz
-  const p = S.pet.pet, c = p.talents.respec, mode = btn.dataset.petRespec, free = mode === 'livre';
-  const title = free ? `Refazer a árvore de ${p.name} de graça?` : `Refazer a árvore e as escolhas únicas de ${p.name}?`;
+  const p = S.pet.pet, c = p.talents.respec, mode = btn.dataset.petRespec, free = mode === 'livre', full = mode === 'completo';
+  const title = free ? `Refazer a árvore de ${p.name} de graça?` : `Refazer a árvore e as escolhas únicas de ${p.name}${full ? ' de graça' : ''}?`;
   const text = free ? 'Os pontos da árvore voltam para você distribuir. Suas escolhas únicas ficam guardadas e voltam a valer conforme você completa os caminhos. Você pode usar o refazer grátis uma vez.'
+    : full ? 'Os pontos da árvore voltam para você distribuir, e as escolhas únicas abrem de novo conforme você completa os caminhos. É o presente do reset dos talentos: vale uma vez e não muda o preço do refazer pago.'
     : `Você recupera os pontos da árvore e pode escolher de novo conforme completa os caminhos. Custa ${plural(c.coins, 'moeda', 'moedas')} e ${nint(c.po)} de pó de forja. O próximo refazer pago custa o dobro.`;
-  if (!await ask(title, { text, ok: free ? 'Refazer de graça' : 'Refazer', danger: !free })) return;
+  if (!await ask(title, { text, ok: free || full ? 'Refazer de graça' : 'Refazer', danger: !free && !full })) return;
   petAct('refazer', mode, btn);
 }
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele

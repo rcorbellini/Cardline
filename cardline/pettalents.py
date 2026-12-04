@@ -16,7 +16,7 @@ GATES = {
     "3": (5, 7, "Último atributo"),
     "4": (5, 9, "Escolha única"),
 }
-TREE_VERSION = 3
+TREE_VERSION = 4  # a 4 (03/12/2026): um refazer completo grátis para quem já existia (`full_reset`)
 PATH_SLOTS = tuple(petpower.PATHS)
 BRANCHES = ("golpe", "tanque", "arcano")
 ATTRIBUTES = {"golpe": (("forca", "Força"), ("destreza", "Destreza")),
@@ -63,7 +63,7 @@ def description(key: str) -> str:
 
 
 def new_tree(migrated: bool = False) -> dict:
-    return {"version": TREE_VERSION, "free_reset": True, "migrated": migrated, "gates": {}, "variants": {}, "heritage": []}
+    return {"version": TREE_VERSION, "free_reset": True, "full_reset": migrated, "migrated": migrated, "gates": {}, "variants": {}, "heritage": []}
 
 
 def migrate(state: dict) -> None:
@@ -78,6 +78,10 @@ def migrate(state: dict) -> None:
         return
     if tree["version"] == 1:
         _migrate_gates(state, tree)
+    if tree["version"] < 4:
+        # o reset dos talentos (03/12/2026) deu só o refazer simples; quem já existia ganha um refazer completo grátis,
+        # que também devolve as escolhas únicas (o dono: "refazer árvore de escolha única pra todos")
+        tree["full_reset"] = True
     if tree["version"] < TREE_VERSION:
         tree["version"] = TREE_VERSION
         tree.pop("masteries", None)
@@ -326,7 +330,8 @@ def view(state: dict, level: int, nature: str) -> dict:
         branches.append({"key": build, "label": petpower.BUILDS[build], "spent": spent_here, "talents": talents})
     used = spent(state)
     return {"cap": CAP, "earned": earned(level), "available": points, "spent": used, "next": next_level(level, used),
-            "completed": completions(state), "migrated": tree.get("migrated", False), "free_reset": tree["free_reset"], "can_reset": bool(used), "branches": branches}
+            "completed": completions(state), "migrated": tree.get("migrated", False), "free_reset": tree["free_reset"],
+            "full_reset": tree.get("full_reset", False), "can_reset": bool(used), "branches": branches}
 
 
 def ranged(multiplier: float, distance: float, reach: float) -> float:
