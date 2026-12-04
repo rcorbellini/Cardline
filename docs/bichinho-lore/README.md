@@ -49,6 +49,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `lugares/ilha-distante.md`: a Ilha distante e o mar até ela, a expedição da noite.
 - `lugares/praca.md`: a Praça, onde os bichinhos se encontram (a cena em pé, v4).
 - `monstrinhos/gosma.md`: a Gosma, a cria da Gosmatriz (o primeiro monstrinho, no traço dos personagens novos desde 03/12/2026).
+- `monstrinhos/morcego.md`: o Morcego, o ladrão de cereja da Praça (a proposta do traço novo, 03/12/2026).
 
 ## O modelo
 

@@ -315,6 +315,17 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O blindado** é a placa de ferro afundada no alto dela, e **o furioso**, as três chamas, os dois na altura do corpo
     de cada quadro (`petGosmaTop`).
   - **A memória:** de 3 KB por quadro para até 78 KB na densidade 5; os quadros são pintados uma vez e guardados.
+- **Proposta (03/12/2026, espera o dono): o Morcego da Praça no traço novo**, o próximo depois da Gosma. A lore em
+  `docs/bichinho-lore/monstrinhos/morcego.md`: o ladrão de cereja das cerejeiras da Praça. Duas opções, no mesmo
+  caminho da Gosma (a densidade da cena, três quartos, o contorno seletivo grosso, a luz pela forma):
+  | | A (recomendada) | B |
+  |---|---|---|
+  | O corpo | o pelo marrom de morcego, o focinho de morcego de fruta, as orelhas grandes, o olho amarelo | o mesmo desenho, todo na cor do elemento |
+  | O elemento | na membrana das asas | no corpo e nas asas |
+  | A identidade | as duas cerejas agarradas nos pés | nenhuma peça própria |
+  Na A, o elemento ainda se lê de longe (a asa é a maior parte da silhueta), e o pelo neutro separa o Morcego dos
+  bichinhos de quem joga, que são todos da cor do elemento. Os olhos vermelhos e os caninos de hoje saem (lembram o
+  vampiro).
 - **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
   olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`). O modelo para os outros é a Gosmatriz (abaixo):
   a fase se lê na silhueta, a mecânica está desenhada no corpo e a habilidade tem a cena dela, com os três tempos.
