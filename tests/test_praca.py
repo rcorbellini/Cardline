@@ -71,3 +71,35 @@ console.log(JSON.stringify([places(false), places(true), petSquare.bossFoot]));
         assert all(abs(x + 12 - width / 2) > 24 for x, _, _ in event)
         assert all(y >= foot - 5 for _, y, _ in event)
         assert len({tuple(pt[:2]) for pt in event}) == len(event)
+
+
+def test_square_wind_moves_blocks_not_the_background():
+    """As plantas mexem em blocos (cada cacho no seu tempo) por cima da própria peça; a pedra e o muro não mexem."""
+    manifest, = ART.glob("cena-*.json")
+    plan = json.loads(manifest.read_text())
+    pieces = {part["id"]: part for part in plan["records"]}
+    with Image.open(ART / plan["atlas"]) as atlas:
+        alpha = atlas.getchannel("A")
+        for name in ("arvore-fonte", "arvore-media", "cerejeira", "arvore-frente", "folhas-frente", "moita-muro",
+                     "flores-fonte", "hortensias", "canteiro-dir", "estandarte"):
+            piece = pieces[name]
+            assert piece["parts"], name
+            if piece["kind"] in ("tree", "fruittree"):
+                assert len(piece["parts"]) >= 5, f"{name}: a copa tem de mexer em blocos"
+            _, _, w, h = piece["rect"]
+            for part in piece["parts"]:
+                u, v, pw, ph = part["rect"]
+                assert 0 <= u and u + pw <= atlas.width and 0 <= v and v + ph <= atlas.height
+                # o bloco é um pedaço da peça: fica dentro do retângulo dela
+                assert piece["x"] <= part["x"] and part["x"] + pw <= piece["x"] + w
+                assert piece["y"] <= part["y"] and part["y"] + ph <= piece["y"] + h
+                assert alpha.crop((u, v, u + pw, v + ph)).getbbox()
+                # no vento mais forte, o bloco anda pouco: a copa mexe, não voa (em px da pintura de 1536)
+                reach = max(sum(abs(amount) * abs(y - pivot) for pivot, amount, _, _ in part["sway"])
+                            for y in (part["y"], part["y"] + ph))
+                assert reach < 32, (name, reach)
+    # o muro, a pedra e o resto do cenário não balançam
+    for name in ("muro-baixo-1", "muro-baixo-2", "pedra-canteiro", "pedra-frente", "chafariz", "banco"):
+        assert "parts" not in pieces[name], name
+    tree = pieces["arvore-frente"]
+    assert all(0 <= fruit["part"] < len(tree["parts"]) for fruit in plan["fruits"])

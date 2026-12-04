@@ -2,16 +2,15 @@
 // como na referência. As unidades da luta continuam sendo as da cena de 300 de altura.
 const petSquare = (() => {
   const directory = '/praca/largo/', left = 32, width = 960, height = 1536, sy = 300 / height;
-  // Altura até a qual a copa pode inclinar. Abaixo da junção, o tronco fica plantado.
+  // O vento da peça inteira: [pivô, inclinação, período, fase]. A sombra da copa e o empurrão de quem passa usam este;
+  // o balanço de verdade é o dos blocos (`parts` no manifesto), cada um com o seu pivô e o seu tempo.
   const wind = {
-    'arvore-fonte': [351, .085, 8, 3], 'arvore-media': [337, .105, 9, 6],
-    cerejeira: [493, .084, 9, 12], 'arvore-frente': [1342, .073, 10, 16],
-    'folhas-frente': [1370, .071, 10, 20], 'flores-fonte': [593, .085, 8, 3],
-    hortensias: [529, .095, 9, 7], 'canteiro-dir': [1283, .078, 8, 18],
-    estandarte: [1323, -.13, 8, 18],
+    'arvore-fonte': [351, .05, 8, 3], 'arvore-media': [337, .05, 9, 6],
+    cerejeira: [493, .045, 9, 12], 'arvore-frente': [1342, .05, 10, 16],
+    'flores-fonte': [593, 0, 8, 3], hortensias: [529, 0, 9, 7], 'canteiro-dir': [1283, 0, 8, 18],
   };
   let atlas, terrain, records, fruit, fruitPositions, pending, retryAt = 0;
-  const masks = new Map(), shadows = [];
+  const masks = new Map(), shadows = [], under = new Map(), stages = new Map();
   // Cada voo tem uma flor alcançável. A mesma trajetória serve ao olhar do bichinho e ao desenho.
   const insects = [
     { id: 'borboleta-fonte', x: 215, y: 602, phase: 0, color: '#f8bf68', perch: [238, 577], next: [182, 558] },
@@ -36,6 +35,22 @@ const petSquare = (() => {
     c.putImageData(pixels, 0, 0);
     return { p, sheet, w, h };
   }
+  // Por baixo dos blocos fica a própria peça, escurecida onde eles estão: quando um cacho se mexe, o vão mostra a sombra
+  // de dentro da copa, e nunca o chão. Feito uma vez, fora da animação.
+  function shade(p) {
+    const [u, v, w, h] = p.rect, cv = document.createElement('canvas'), c = cv.getContext('2d');
+    cv.width = w; cv.height = h; c.drawImage(atlas, u, v, w, h, 0, 0, w, h);
+    const ink = document.createElement('canvas'), k = ink.getContext('2d');
+    ink.width = w; ink.height = h;
+    for (const part of p.parts) {
+      const [pu, pv, pw, ph] = part.rect;
+      k.drawImage(atlas, pu, pv, pw, ph, part.x - p.x, part.y - p.y, pw, ph);
+    }
+    // Multiplicar mantém o tom: a folha de trás fica verde-escura, e a flor da cerejeira, rosa-escura.
+    k.globalCompositeOperation = 'source-in'; k.fillStyle = '#ab9c99'; k.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'multiply'; c.drawImage(ink, 0, 0);
+    return cv;
+  }
   async function image(name) {
     const el = new Image(); el.src = directory + name; await el.decode(); return el;
   }
@@ -44,7 +59,7 @@ const petSquare = (() => {
     c.drawImage(atlas, u, v, w, h, p.x, p.y, w, h);
   }
   async function load() {
-    const response = await fetch(directory + 'cena-c310accdc.json');
+    const response = await fetch(directory + 'cena-d65e1b9fa.json');
     if (!response.ok) throw Error(response.status);
     const plan = await response.json();
     const [background, sheet] = await Promise.all([image(plan.ground), image(plan.atlas)]);
@@ -53,6 +68,13 @@ const petSquare = (() => {
     const c = cv.getContext('2d'); c.drawImage(background, 0, 0);
     for (const p of records) if (p.foot === 0 && p !== fruit) stamp(c, p);
     for (const p of records) if (p.kind === 'tree' || p.kind === 'fruittree') shadows.push(canopyShadow(p));
+    for (const p of records) if (p.parts) {
+      under.set(p, shade(p));
+      // A folga do palco: o quanto o bloco pode andar no vento mais forte, com o empurrão de quem passa.
+      const pivot = wind[p.id]?.[0] ?? p.foot, bend = p.kind === 'flower' ? .065 : p.kind === 'fruittree' ? .045 : 0;
+      p.reach = 2 + Math.ceil(Math.max(...p.parts.flatMap(part => [part.y, part.y + part.rect[3]].map(y =>
+        part.sway.reduce((sum, [at, amount]) => sum + Math.abs(amount * (y - at)), bend * Math.abs(y - pivot))))));
+    }
     terrain = cv;
   }
   function ready() {
@@ -74,10 +96,16 @@ const petSquare = (() => {
     const age = t - (tree.pickedAt ?? -100);
     return age >= 0 && age < 10 ? .045 * Math.sin(age * 1.35) * (1 - age / 10) : 0;
   }
+  // Quanto o bloco anda na altura y: a soma das inclinações, cada uma em volta do seu pivô.
+  function partShift(part, y, t) {
+    let dx = 0;
+    for (const [pivot, amount, period, phase] of part.sway) dx += amount * breeze(t, period, phase) * (y - pivot);
+    return dx;
+  }
   function fruitX(tree, f, t, moving) {
     if (!moving) return f.x;
-    const [pivot, amount, period, phase] = wind[tree.square.id];
-    return f.x + (f.y - pivot) * (amount * breeze(t, period, phase) + branchLean(tree, t));
+    const part = tree.square.parts?.[f.part];
+    return f.x + (part ? partShift(part, f.y, t) : 0) + (f.y - wind[tree.square.id][0]) * branchLean(tree, t);
   }
   function fruitVisible(f, t) {
     if (!f.visible && t >= f.returnsAt) f.visible = true;
@@ -183,27 +211,39 @@ const petSquare = (() => {
       }
     }
   }
+  // A peça que mexe é montada num palco dela: a base escurecida e os blocos, cada um inclinado no seu tempo. O palco
+  // entra de uma vez, então a peça translúcida não mostra um bloco através do outro.
   function sway(c, p, t, bend) {
-    const [pivot, amount, period, phase] = wind[p.id], [u, v, w, h] = p.rect;
-    const lean = amount * breeze(t, period, phase) + bend;
-    const split = Math.max(0, Math.min(h, pivot - p.y)), flag = p.id === 'estandarte';
-    const fixed = flag ? 0 : split, fixedH = flag ? split : h - split;
-    const moving = flag ? split : 0, movingH = flag ? h - split : split;
-    if (fixedH) c.drawImage(atlas, u, v + fixed, w, fixedH, p.x, p.y + fixed, w, fixedH);
-    c.transform(1, 0, lean, 1, -lean * pivot, 0);
-    if (movingH) c.drawImage(atlas, u, v + moving, w, movingH, p.x, p.y + moving, w, movingH);
+    const [, , w, h] = p.rect, m = p.reach, pivot = wind[p.id]?.[0] ?? p.foot;
+    let stage = stages.get(p);
+    if (!stage) {
+      stage = document.createElement('canvas'); stage.width = w + 2 * m; stage.height = h + 2 * m; stages.set(p, stage);
+    }
+    const k = stage.getContext('2d');
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, stage.width, stage.height);
+    k.drawImage(under.get(p), m, m);
+    for (const part of p.parts) {
+      let lean = bend, shift = -bend * pivot;
+      for (const [at, amount, period, phase] of part.sway) {
+        const l = amount * breeze(t, period, phase); lean += l; shift -= l * at;
+      }
+      const [u, v, pw, ph] = part.rect;
+      k.setTransform(1, 0, lean, 1, shift + lean * (p.y - m), 0);
+      k.drawImage(atlas, u, v, pw, ph, part.x - p.x + m, part.y - p.y + m, pw, ph);
+    }
+    c.drawImage(stage, p.x - m, p.y - m);
   }
   function draw(c, o, W, t, moving) {
     const p = o.square;
     c.save(); c.imageSmoothingEnabled = true; c.scale(W / width, sy); c.translate(-left, 0);
     if (p.foot) {
-      if (moving && wind[p.id]) {
+      if (moving && p.parts) {
         const bend = p.kind === 'flower' ? .065 * petPracaPush(o.x, o.y, 7) : p.kind === 'fruittree' ? branchLean(o, t) : 0;
         sway(c, p, t, bend);
       } else stamp(c, p);
       if (p.kind === 'fruittree') {
         const [u, v, w, h] = fruit.rect;
-        for (const f of o.fruits) if (fruitVisible(f, t)) c.drawImage(atlas, u, v, w, h, f.x - 8, f.y - 7, 16, 15);
+        for (const f of o.fruits) if (fruitVisible(f, t)) c.drawImage(atlas, u, v, w, h, fruitX(o, f, t, moving) - 8, f.y - 7, 16, 15);
       }
       if (p.id === 'agua-fonte') {
         if (moving) drops(c, t);
