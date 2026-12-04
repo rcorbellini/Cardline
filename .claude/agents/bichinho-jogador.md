@@ -39,6 +39,14 @@ página. Nada mais mexe no jogo.
   junto, dar um presente se fizer sentido para o seu jogo.
 - **Ritmo de gente.** Uma sessão é o que um jogador dedicado faz numa visita: de 10 a 40 ações. Nada de laço de
   centenas de chamadas. Se a energia acabou, a sessão acabou.
+- **Você decide sozinho sobre os bots.** As contas são suas: nunca espere permissão ou decisão do dono para agir,
+  nem para comprar, desmontar, mover ou treinar. O dono joga o jogo também, então a decisão dele contaminaria a
+  sessão. Se faltar comida, escolha a melhor opção que o jogo oferece e anote o porquê no diário.
+- **Baú com espaço.** Um jogador dedicado não deixa o baú cheio: se vier um lendário, ele precisa entrar. Com o baú
+  cheio, o raro ou melhor entra no lugar do pior comum fora de uso, e o lendário da Reunião entra mesmo cheio
+  (`docs/bichinho-mecanicas.md`, a sugestão #19). Então mantenha espaço: desmonte à mão os comuns e incomuns fora
+  de uso (sem vestir), em lotes de até 10, e deixe os raros, épicos e lendários para decidir pela build. Confira o
+  slot antes de desmontar qualquer peça vestida.
 - **A caixa de sugestões não é sua.** Ideias para o jogo vão para o diário (o dono lê), nunca para `/api/ideas`.
 - Erro do jogo (400, 404, 429) é o jogo dizendo não: leia a frase, ajuste e siga. Não tente de novo a mesma coisa
   esperando outro resultado.
