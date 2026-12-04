@@ -11518,11 +11518,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W, key) : null, posts = new Map();
     if ((p.scene.boss && !p.scene.boss.down) || D?.data.reunion?.now) PET.band = D?.data.reunion?.now ? PET_REU_FOOT + 1 : petEventFoot() + 1;  // o pé dos chefões: o alto do bichinho fica embaixo dele (02/12/2026, o dono)
     const now = D ? petDefTime() : 0, duty = D && now < D.data.replay.time + .5;  // na rodada, caça ou posto; depois, à toa
-    const intentions = square ? petIntent.step({ data: D?.data, now, account: S.me?.user?.id ?? S.me?.user?.handle, actors: PET.actors,
-      props: PET.layout.props, W, night: petNight(), tick: t, still: !moving, complete: petCompleteIntent,
-      enabled: d.mine && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
-        && !(p.scene.boss && !p.scene.boss.down) && !(p.reunion?.now && p.reunion.place === key),
-    }) : null;
+    const intentions = square ? petSquareIntentions(D, now, t, !moving, fx) : null;
     const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
       if (D.data.reunion?.now && f.bro != null) { posts.set(f.mine ? 'me' : f.pet, petReuPost(D, W, f)); continue; }  // a Reunião: na frente do irmão do grupo dele
@@ -12510,16 +12506,35 @@ function petShine(c, x, y, k) {  // as faíscas do brilhante: uma cruzinha que a
     petPx(c, '#fffbe0', x + dx - r, y + dy, 2 * r + 1, 1); petPx(c, '#fffbe0', x + dx, y + dy - r, 1, 2 * r + 1); petPx(c, '#ffffff', x + dx, y + dy);
   }
 }
+function petSquareIntentions(D, now, tick, still, fx) {
+  const d = S.pet, p = d.pet;
+  return petIntent.step({data:D?.data, now, account:S.me?.user?.id ?? S.me?.user?.handle, actors:PET.actors,
+    props:PET.layout.props, W:PET.layout.W, tick, still, complete:petCompleteIntent,
+    enabled:d.mine && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
+      && !(p.scene.boss && !p.scene.boss.down) && !(p.reunion?.now && p.reunion.place === p.scene.place)});
+}
 function petAnimate() {  // oito quadros por segundo, só com a cena à vista; com "reduzir movimento", um quadro parado
   petDraw();
-  if (PET.timer || calmMotion()) return;
+  if (PET.timer || (calmMotion() && S.pet?.pet?.scene.place !== 'praca')) return;
   PET.timer = setInterval(() => {
     if (document.hidden) return;
     if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { petIntent.cancel(); clearInterval(PET.timer); PET.timer = null; return; }
+    if (calmMotion()) {
+      // O desenho fica parado. Só o relógio do intervalo anda, inclusive se a leva terminou depois do último quadro.
+      const p = S.pet?.pet, D = PET.def;
+      if (!p || p.scene.place !== 'praca' || !S.pet.mine || !PET.layout?.square || !$('#pet-scene').parentElement.clientWidth || petTripOn()) {
+        petIntent.cancel();
+        return;
+      }
+      const now = petDefTime();
+      if (D?.place !== 'praca' || now >= D.data.round * D.data.replay_pace) { loadDefense(); return; }
+      petSquareIntentions(D, now, Math.floor(now * 8), true, PET.fx && Date.now() < PET.until);
+      return;
+    }
     PET.tick++;
     petDraw();
     petMapDraw();
-  }, 125);
+  }, calmMotion() ? 500 : 125);
 }
 const petPlaceUrls = new Map();
 function petPlaceImg(key) {  // um pedaço do lugar como imagem, para a lista de lugares

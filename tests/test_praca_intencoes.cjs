@@ -115,3 +115,18 @@ for (const kind of ['comer','examinar']) {
   for (;s.frame.now<96;s.frame.now+=.25) assert.equal(s.step().size,0);
   assert.equal(s.me.x,110);assert.deepEqual(s.ctx.touches,[]);assert.deepEqual(s.ctx.completed,[100]);
 }
+
+{
+  // Com movimento reduzido, o relógio da praça precisa continuar mesmo depois do primeiro quadro.
+  const app = require('node:fs').readFileSync(require('node:path').join(require('node:path').dirname(process.argv[2]),'app.js'),'utf8');
+  const animate = app.slice(app.indexOf('function petAnimate()'), app.indexOf('\n}', app.indexOf('function petAnimate()')) + 2);
+  const d = {place:'praca',data:{round:100,replay_pace:1}}, seen=[];
+  let poll, draws=0;
+  vm.runInNewContext(animate+'\npetAnimate();',{
+    S:{pet:{mine:true,pet:{scene:{place:'praca'}}}},PET:{def:d,layout:{square:true}},
+    petDraw:()=>draws++,calmMotion:()=>true,setInterval:fn=>{poll=fn;return 1;},currentView:()=>'resumo',homeTab:'bichinho',
+    $:()=>({parentElement:{clientWidth:320}}),document:{hidden:false},petTripOn:()=>false,petDefTime:()=>45,
+    petSquareIntentions:(...args)=>seen.push(args)
+  });
+  poll(); assert.equal(draws,1); assert.deepEqual(seen[0].slice(0,4),[d,45,360,true]);
+}
