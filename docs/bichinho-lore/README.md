@@ -36,6 +36,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/escorpiao-rei.md`: o Escorpião-rei, o chefão das Dunas.
 - `chefoes/grifo-da-tempestade.md`: o Grifo da tempestade, o chefão da Cidadela do céu.
 - `chefoes/devorador-do-abismo.md`: o Devorador do abismo, o chefão do Abismo.
+- `chefoes/sapo-rei.md`: o Sapo-rei, o chefão do Pântano (a identidade e a lama dele; o corpo espera o redesenho).
 - `chefoes/rainha-das-doze.md`: a Rainha das Doze, a mãe dos doze chefões (o chefão das doze relíquias).
 - `itens/chocadeira.md`: a Chocadeira do rancho, onde todo ovo do vale nasce (a redoma, a lamparina, a manivela e a abertura).
 - `itens/em-volta.md`: o que fica em volta do bichinho (as auras e as asas espectrais do ateliê).

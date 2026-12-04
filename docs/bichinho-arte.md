@@ -1486,6 +1486,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     (`petOpaqueBox`) ao lado. A Reunião continua no `petReuHit` (o pé menos 10), no tamanho menor dela.
   - **Um acerto precisa de um corpo que reage:** o clarão de um quadro no alvo, o anel no pé, as faíscas que caem
     (`petStrikeHit`) e o pedaço da vida que some fica branco um instante na barra antes de sumir (`petSurvivalDraw`).
+  A tabela abaixo é a de 30/11/2026; desde 04/12/2026 o golpe de cada um é o da regra seguinte ("O golpe de cada chefão,
+  o mesmo no covil e na Reunião"), e o poder do elemento no alvo saiu: o estouro é o de cada chefão.
   | Chefão | O golpe |
   |---|---|
   | Dragão de Brasa | a bola de fogo da boca (o sopro de sempre) e a Labareda no alvo; antes, a boca acende |
@@ -1503,6 +1505,64 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     segundos do lado (`petDownFx`). Meio segundo antes de voltar, a coluna de luz desce até ele (só 40 px, para não passar
     por cima do chefão); na volta, o clarão, o anel dourado no pé e as estrelinhas subindo (`petRiseFx`).
   - **No encontro**, o ícone `numso` (a seta que desce num bichinho) e o `onda` (os arcos sobre três).
+
+- **O golpe de cada chefão, o mesmo no covil e na Reunião** (04/12/2026; o dono, vendo a Reunião solta: "os golpes dos
+  chefes precisam ser especiais visualmente também, indiferente de onde tá sendo a batalha se é do covil de evento ou do
+  trio. Manda o agente de arte trabalhar olhando o que é o golpe e consultando o https://github.com/patch-gg/pixelfx de
+  referência"; e o rumo: "grande chance de esse modelo estilo arena ser nosso modelo final pra todos chefe, tanto covil
+  quanto de evento"). Antes, o covil desenhava o golpe em três pedaços que não conversavam (o ataque de longe de
+  `PET_BOSS_SKILL`, a entrega de `PET_BOSS_STRIKE` e o poder do elemento no alvo), e a Reunião, em outros (os riscos
+  genéricos do sopro e das raízes, a onda roxa da tinta, o anel de geada no pisão do Golem): quem dividia a regra dividia
+  o desenho. Agora cada chefão tem um golpe, o da identidade dele, numa função só, chamada pelos dois lugares no tamanho
+  de cada cena. As regras:
+  - **O código:** `PET_BOSS_MOVES[chave]` (`kind`, o golpe da regra; `early`, quando a carga começa; `lead`, quando ele
+    solta; `len`, quanto fica; `area`, se no covil é a onda em todos) com `draw(c, o, T, q, tk, layer)`. `petBossO` monta
+    quem solta (o pé, o tamanho, a fase, o lado, o ponto do próprio desenho de onde sai, `petBossSrc`, o achatado do chão e
+    a escala `s`: perto de 1 no covil e de 0,55 na Reunião); `T` são os alvos (o pé, o meio do corpo, o principal e a hora
+    em que a onda chega em cada um, `petBossAim`); `q` é o segundo em relação à hora da regra (a carga é negativa). As
+    camadas: `floor` (a marca no chão embaixo de quem apanha), `far` e `ground` (a metade de lá e a de cá da onda) e `air`
+    (o resto, na camada dos efeitos, `petLive`, andando com quem apanha na Reunião). `petBossMoveDraw` escolhe a camada e,
+    com "reduzir movimento", desenha só o anel parado no alvo. Quem chama: o covil em `petBossStrikeDraw` (o ataque de
+    longe do chefão de evento não se pinta mais à parte: o golpe dele já leva a carga e a entrega; o escuro da Sombra e do
+    Devorador, a cura do Ent nos monstrinhos e as crias da Gosmatriz continuam, porque pegam o lugar), a Reunião em
+    `petReuFreeDraw` e a vitrine na parte `golpes`. Levar ao modelo solto é passar o `o` e o `T` da arena: nada a redesenhar.
+  - **A cadeia de deixas** (a de 30/11 continua): a carga no ponto do corpo (a boca, a crista, o ferrão, o sifão, o punho,
+    a pata, a bengala, a lanterna), a entrega até o alvo e o estouro no alvo na hora da regra; o que fica no chão some
+    devagar (a mancha, a poça, a raiz, o chão queimado). A pose de soltar vem quando ele solta (`lead`) e a de carga dura a
+    carga dele (`petReuAct` lê o `early` do golpe na Reunião; o covil, o `D.strikeLead`). De área, o golpe sai quando a
+    onda sai (o pisão bate, a tinta voa), e cada um apanha quando a beira chega nele.
+  - **A rampa e a onda de cada um** (`PET_BOSS_LOOK`, `PET_BOSS_BITS`): a onda de área do covil e a onda de sempre do
+    Escudo e do Curandeiro na Reunião saem na rampa do chefão e levantam o que é dele (a pedra, o gelo, a areia, as folhas,
+    a tinta, a lama, a gelatina, as penas, a fumaça, as brasas da lanterna). No golpe da lore, cada alvo da onda leva
+    também o que é só dele (`PET_BOSS_GRAB`: as mãos de sombra, os dentes do chão, a laje de pedra, a espuma, a bola de
+    gelatina, o redemoinho). A onda de sempre (a cada 2,4 a 2,6 s) não leva esse extra: a identidade vai na cor e no que
+    ela levanta, e o desenho cheio fica para o golpe da lore.
+  - **O golpe de sempre do Golpe** (o porradeiro da Reunião, a cada 1,2 s, num só) é o de cada um (`PET_BOSS_MELEE`): as
+    garras que rasgam (`petClawRake`, da leitura do *claw swipe*: as marcas uma depois da outra, o miolo branco esfriando
+    pela rampa, fechando das pontas para o meio e deixando a cicatriz pontilhada, com a sombra embaixo para ler em
+    qualquer chão) em brasa no Dragão, em raio com a faísca na Ave-trovão, em vento com a pena no Grifo e em sombra na
+    Sombra; o Devorador morde (a boca de sombra é dele). No fim da arrancada, as mesmas garras maiores, o clarão e o choque
+    na rampa dele. O rastro do salto é o raio da Ave-trovão, o vento e as penas do Grifo e, nos outros, as cópias do corpo
+    na cor de cada um (o fogo do Dragão, o roxo da Sombra e do Devorador).
+  - **Quem divide a regra não divide o desenho:** o ferrão do Escorpião não é o sopro do Dragão, a lama do Sapo-rei não é a
+    tinta do Kraken, o pisão do Golem racha a pedra e o do Mamute é de gelo, a arrancada da Ave-trovão é o raio e a do
+    Grifo é o vento, o escuro da Sombra são as mãos e o do Devorador, os dentes.
+  | Chefão | O golpe (a regra) | Antes, no covil | Antes, na Reunião | Agora, nos dois |
+  |---|---|---|---|---|
+  | Dragão de Brasa | o sopro, num só (sem bater 2 s) | a bola de fogo da boca e a Labareda no alvo | três riscos genéricos até o mais perto; a mordida de sombra; o salto com as cópias vermelhas | as brasas entram na boca, a bola de fogo em arco, o clarão, a explosão com as chamas e a fumaça, e o chão queimado com as rachaduras de brasa esfriando; as fagulhas nos outros; as garras em brasa e o salto em fogo |
+  | Escorpião-rei | o ferrão, num só | o veneno do ferrão e a Labareda no alvo (lia como o fogo do Dragão) | os mesmos três riscos do Dragão; a onda na cor da brasa | a gota acende no ferrão, o bote, o veneno em arco (o risco grosso com a luz em volta), a picada (a estrela comprida que fura e o anel) e a mancha de veneno; a onda de sempre levanta a areia |
+  | Sapo-rei | a lama (erram metade); no evento, a língua num só | a tinta roxa genérica saindo do meio do topo, a língua e o Cipó no alvo | a onda roxa da tinta, a do Kraken | o papo enche de lama, as bolas em arco com o pingo atrás, a coroa de lama e a poça no pé; de longe, a língua em quem ele escolheu; a onda de sempre levanta torrões de lama; o chefão do caminho (de dez em dez) cospe a mesma lama (`petSapoLama`) |
+  | Kraken | a tinta, de área, que empurra | a tinta do sifão e a onda azul do elemento | a onda roxa | o manto enche, as bolas de tinta do sifão em cada um, a onda escura na rampa dele empurrando e a espuma em cada um |
+  | Ent Ancião | as raízes: num só no evento (e a seiva que cura os monstrinhos); na Reunião, prendem | a raiz por baixo do chão e o Cipó no alvo | dois riscos marrom e verde; a onda verde | a bengala acende, a raiz corre por baixo do chão até cada um levantando a terra, e as raízes furam o chão em volta dos pés (as de lá atrás dele), apertam com o estalo e o broto e se esfarelam em lascas de casca |
+  | Mamute de gelo | o pisão (atordoa os perto); no evento, o jato num só | as pontas de gelo, o jato da tromba e a Onda no alvo | as pontas de gelo e o anel de geada (o mesmo do Golem) | as patas batem quando a onda de gelo sai, as pontas estouram até cada um e os cacos voam; de longe, o jato gelado em quem ele escolheu |
+  | Golem Colossal | o pisão, de área | a rachadura até cada um e a onda cinza genérica | a rachadura e o anel de geada do Mamute | os punhos batem quando a onda de poeira e pedra sai, a rachadura acesa de brasa (o núcleo dele) corre até cada um, e a laje fura o chão do lado de cada um, racha acesa e desmorona |
+  | Ave-trovão | a arrancada; no evento, o raio num só | o raio da crista e a Corrente no alvo | o salto com as cópias vermelhas e o clarão vermelho; a mordida de sombra | a crista junta a carga e o raio cai (da crista no covil; do alto, no fim do mergulho, com o raio no caminho), o clarão, o chão rachado de luz e a Corrente pulando para os outros; as garras em raio com a faísca |
+  | Grifo da tempestade | a arrancada; no evento, de área | as fitas de vento até o alvo e a onda amarela do raio | o salto com as cópias vermelhas; a mordida de sombra | a faísca nas pontas das asas, as três fitas de vento com as penas e o redemoinho no alvo, e a onda de vento com as penas em todos; no mergulho, as linhas de vento; as garras em vento com a pena |
+  | Sombra Faminta | o escuro, de área (na Reunião, some) | a luz puxada para a boca, o apagão e a onda roxa genérica | a mordida de sombra e o salto vermelho | a luz de cada um corre para a boca dela, a onda de sombra e as mãos que sobem do chão em volta de cada um; o apagão continua; as garras de sombra e o salto roxo |
+  | Devorador do abismo | o escuro, de área | a boca que fecha sobre a cena e a onda roxa genérica | a mordida (a dele) e o salto roxo | a lanterna incha e puxa a luz de cada um, a onda escura com as brasas da lanterna e os dentes que sobem do chão e fecham em volta de cada um; a boca sobre a cena e a mordida continuam |
+  | Gosmatriz | a ninhada; no evento, de área | as crias no caminho e a onda perolada | a onda perolada e a ninhada | ela treme e incha (os anéis perolados e a carga no meio), a onda de geleia e a bola de gelatina que estoura em cada um; as crias continuam |
+  A folha de cada um (a carga, a entrega, o acerto e o que fica, no tamanho do covil e no da Reunião, e o GIF a 24 quadros
+  por segundo) sai da vitrine: `bichinho_vitrine.py --parte golpes`.
 
 ## 9. A conferência (QA de asset)
 
@@ -1714,12 +1774,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     parte do manequim (6 em diante), que sai 26 px para a esquerda, em celulares de 320 px; a 390 px aparece inteiro. O
     ferreiro já foi de .62 para .58 para liberar o cesto e as caixas. Caminho se incomodar: o manequim vira para dentro
     (em cima do balcão) ou o ferreiro vai mais para a esquerda.
-30. **O golpe dos chefões, o que ficou para depois** (30/11/2026): a tinta do Sapo-rei no evento (o ataque de longe,
-    não o golpe) ainda sai do meio do topo da cena (`PET_BOSS_FX.tinta`), e não da boca dele; o Mamute junta a carga
-    embaixo da cabeça enquanto a pose de antecipação levanta a tromba (a carga não sobe com ela); com "reduzir movimento",
-    o golpe se pinta na cena a 8 quadros, com as partículas (como o poder de antes), em vez de só o resultado. Caminho
-    barato para os três: a tinta sair de `petBossSpot(...).src`, a carga do Mamute seguir um ponto da tromba levantada, e
-    o golpe com "reduzir movimento" desenhar só o estouro no alvo.
+30. **O golpe dos chefões, o que ficou para depois** (30/11/2026; resolvido em 04/12/2026): a lama do Sapo-rei sai da boca
+    dele (o golpe de cada chefão, seção 8), e com "reduzir movimento" o golpe desenha só o anel parado no alvo. Com o
+    movimento reduzido, a cena da defesa fica parada (o relógio dela não anda), então nada do golpe aparece: é a regra de
+    antes, conferida de novo. O Mamute solta o jato da ponta da tromba levantada (a pose de golpe).
 
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
@@ -1764,9 +1822,9 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | As vidas | a de cada irmão em cima da cabeça, andando com ele (a marca do papel e as nove camadas; a moldura acende verde na cura), e as três do topo andam com a rodada (`petReuBarsLive`: a vida está no caminho de cada um). A de cada bichinho em cima da cabeça (14 px, o pedaço que a pancada levou fica branco meio segundo) |
   | O chamado do Escudo | o grito (três arcos grossos que abrem dos dois lados da cabeça e o "!" grande), o anel do alcance (`taunt_r`) que abre no chão na cor do Escudo e o laço até cada um que ele puxou: forte no grito, depois pontilhado andando até soltar, e o escudinho em cima da vida de quem está no agro |
   | A cura | a curandeira junta a luz verde, o fio de gelatina verde que ondula vai dela até quem recebe (com a gota correndo nele), as cruzes sobem, a moldura da barra acende verde, a ponta da barra brilha e o número verde sobe, na mesma unidade dos golpes dos bichinhos (`pts`: o "+1,2K" da cura e o "-1,3K" do Taku se comparam). Nela mesma, as gotas voltam para o corpo |
-  | O porradeiro | antes da arrancada, a mira em quem ele vai pular (o anel vermelho que fecha no pé e o "!"); o salto com três cópias do corpo na cor do perigo e o risco no chão; na pancada, o clarão, o choque e as faíscas, o número dourado e o tremor quando é o seu. A mordida do golpe de sempre é a boca de sombra que fecha em cima de quem levou |
+  | O porradeiro | antes da arrancada, a mira em quem ele vai pular (o anel vermelho que fecha no pé e o "!"); o salto com o rastro de cada um (as cópias do corpo na cor dele; o raio da Ave-trovão; o vento e as penas do Grifo) e o risco no chão; na pancada, as garras dele maiores, o clarão e o choque na rampa dele, o número dourado e o tremor quando é o seu. O golpe de sempre é o de cada um (as garras em brasa, em raio, em vento ou em sombra; a mordida do Devorador), desde 04/12/2026 |
   | O combo dos irmãos | o aviso no chão durante os 2 s, no raio da regra: o miolo vermelho ralo, o relógio laranja que enche do meio até a borda no estouro, o anel vermelho e dourado que gira e o "!" piscando na reta final. A metade de lá fica embaixo de quem está dentro e a de cá na frente (quem está no círculo se vê dentro dele). Os dois juntam a carga e soltam os feixes até o meio; no estouro, o combo dos elementos deles a 0,95 com o nome na faixa ("Combo dos irmãos: Estrela cadente!"), o choque em cada um que ficou e o número dourado; o tremor e o clarão vermelho só se pegar o seu |
-  | A onda e o golpe da lore | a onda abre do pé dele até o raio da regra (`wave_r` mais o tamanho dele), nas duas metades e no achatado do campo (`petReuWave`), na rampa do elemento (a Gosmatriz, perolada). O pisão: o anel de geada até o raio dele, e as pontas de gelo do Mamute até cada um (`petMamuteShards`). A tinta: a onda roxa e escura. O sopro: a rajada grossa até o mais perto. As raízes: o chão racha do pé dele até cada um |
+  | A onda e o golpe da lore | desde 04/12/2026, o golpe de cada um, o mesmo do covil (`PET_BOSS_MOVES`, a regra acima, "O golpe de cada chefão"). A onda de sempre abre do pé dele até o raio da regra (`wave_r` mais o tamanho dele), nas duas metades e no achatado do campo (`petReuWave`), na rampa dele e com o que ela levanta, 0,25 s antes da regra, e cada um apanha quando a beira chega |
   | O que fica no bichinho | durante todo o tempo que vale (`fx`, de t até `até`): atordoado (as estrelas tontas), sem bater (o X cinza), cego (a faixa escura nos olhos e as gotas roxas), preso (as raízes que sobem em volta do pé), empurrado (a poeira atrás do pé, o primeiro segundo, e a pose machucada) e lento (as gotas azuis e a água no pé) (`PET_REU_FX`) |
   | A ninhada | a bolsa dela incha, estoura (`petGosmaPop`) e as crias voam em arco até onde pousam; a cria anda aos pulinhos virada para o bichinho mais perto e estoura em pingos quando cai. Enquanto houver uma, a bolha de gelatina perolada em volta da mãe (ela sente a metade) |
   | O escuro | a névoa escura fecha em volta dele, e ele apaga a lanterna (`petDevoradorHide`); o golpe comum dos bichinhos atravessa o corpo apagado e segue, sumindo (o tiro 6 da reprise). Quem cai perto: o chão abre debaixo dele e o brilho corre até a lanterna (`petDevoradorCome`) |
@@ -1808,10 +1866,16 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **A Reunião solta, o que ficou** (03/12/2026): com sete bichinhos, a luta fica no terço de cima do largo, colada nos três
   (a regra põe todos a 5 de distância e o Golpe em cima de quem mais bate): o desenho afasta até 12 px, mas a multidão
   continua cheia. A distância mínima da regra (`petreunion.SEP`) subiu para 8, o tamanho do bichinho no campo (04/12, o
-  `bichinho-design`: a luta leva o mesmo tempo, 122 min contra 120); falta conferir na cena de terça. A cria da Gosmatriz nasce e morre em menos de 1 s com o Taku na sala (o poder em área
-  limpa a ninhada): a bolsa e o voo saem antes de ela pousar, mas o andar e a mordida quase não se veem. Os golpes da lore
-  dos outros trios (o sopro do Dragão e do Escorpião, a tinta do Kraken e do Sapo-rei, as raízes do Ent, a arrancada da Ave e
-  do Grifo) saem no desenho genérico, sem o desenho próprio de cada um, e as cenas baixas achatam o campo até ficarem em pé.
+  `bichinho-design`: a luta leva o mesmo tempo, 122 min contra 120); falta conferir na cena de terça. Os golpes de cada
+  irmão ganharam o desenho deles em 04/12/2026 (seção 8). As cenas baixas achatam o campo até ficarem em pé.
+- **A sala cheia esconde o golpe** (04/12/2026, nas capturas com a sala de 03/12): com sete bichinhos colados nos três, o
+  golpe de cada irmão passa por cima de muita gente e se lê pior que na folha; no covil, o combo dos bichinhos no chefão
+  (o Fogo-fátuo, o Vapor) cobre a carga na boca dele. Caminho barato, se o dono achar pouco: a carga do chefão com o
+  halo um pouco maior, e o combo dos outros mais ralo enquanto o chefão carrega.
+- **O desenho antigo da Reunião** (`petReunionStrikes`, `PET_REU_EMIT`, a faixa dos três parados) não é mais chamado: a
+  reprise da Reunião é a solta. Sai quando a luta solta virar a de todos os chefões.
+- **O golpe do momento** (`PET_MOMENT_STRIKE`, de 30 em 30 s no covil) continua o de 23/11/2026; não entrou nesta
+  rodada.
 - **O presságio na gruta** fica fraco: as cores do Escudo (rocha) e do Golpe (sombra) são as do próprio lugar.
 - **Os efeitos saem na camada de cima** (`petLive`), então nada da cena (a barra, a seta) passa por cima deles. O combo do
   grupo de quem olha já não cobre o irmão (03/12/2026, o véu de `PET_ON_BOSS`), mas ainda fica por cima da barra.
@@ -1893,6 +1957,18 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   do efeito, a carga que acelera e pulsa, a onda como faixa na metade de cá com a beira quente e o resto ralo no Bayer, a
   hora de cada alvo pela conta inversa da desaceleração, e o alvo que reage. A licença é MIT (Copyright (c) 2026 Patch e
   Hugo Duprez); como nada foi copiado, fica só a fonte aqui.
+  Em 04/12/2026, para o golpe de cada chefão, lida de novo (clonada à parte, no commit 5294518, de 12/11/2026; nada rodou
+  e nenhum código veio), olhando o que é cada golpe: os golpes encadeados (`moves/earth-stomp`, `moves/dash-strike`: a
+  carga para o lado contrário, a troca grande de silhueta no quadro em que solta, o congelar no contato e o golpe que
+  passa do ponto), o sopro (`fire/fire-breath`: quente na boca, esfriando para a borda), a picada (`melee/thrust`: a
+  estrela comprida na ponta e o anel que se solta dela), as garras (`melee/claw-swipe`: as marcas uma depois da outra,
+  brancas esfriando, fechando das pontas e deixando a cicatriz pontilhada), as raízes que prendem
+  (`nature/root-snare`: furam, enrolam, apertam com o estalo, seguram e se esfarelam), a laje que fura
+  (`nature/earth-spike`: sobe de uma vez com as lascas, racha e afunda), o golpe no chão (`impacts/ground-slam`), as
+  pontas de gelo (`ice/ice-spikes`), o respingo que estoura em coroa (`nature/acid-splash`), as mãos que sobem do chão
+  (`shadow/grasping-hands`) e o raio que cai (`lightning/lightning-strike`). O que virou regra está na seção 8, "O golpe de
+  cada chefão": a cadeia de deixas de cada um, o que fica atrás do alvo (as raízes de lá) e na frente, e a marca no chão
+  que some devagar. A regra de lá que vale para nós: "lines and light, not fills", o miolo branco e a borda de 1 px.
 - **As paletas:** [Slynyrd, Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (a rampa
   com até 20° de giro por passo, a saturação no meio, nunca 0% nem 100%) e a
   [lista de paletas da Lospec](https://lospec.com/palette-list).

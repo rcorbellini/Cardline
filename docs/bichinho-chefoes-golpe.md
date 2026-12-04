@@ -175,7 +175,8 @@ nenhum chefão: o lugar dele é no time.
 (a língua, a raiz, o jato; o Dragão, a Ave e o Escorpião pelo ataque de longe que já levava a coisa até o alvo), a onda
 no chão em todos, a bola que estoura quando o Golpe firme quebra, a queda e a volta, o pedaço da vida que some em branco
 e os dois ícones do encontro. O que é cada um e as regras estão em `docs/bichinho-arte.md`, seção 8, "O golpe que tira
-vida". A lista abaixo é o pedido de antes.
+vida". Em 04/12/2026, o golpe de cada chefão virou um desenho só, o mesmo no covil e na Reunião (a mesma seção, "O golpe de
+cada chefão"), e o poder do elemento no alvo saiu: o estouro é o de cada um. A lista abaixo é o pedido de antes.
 
 Os dados chegam na reprise (`GET /api/pet/defense` → `defense.replay`), desenhada em `petDefenseDraw` (`app.js`):
 

@@ -13,6 +13,9 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
 As partes que andam, poderes (o poder de cada elemento) e combos (os 28 pares), saem em folha (um quadro por coluna) e em
 GIF, a 24 quadros por segundo, como a camada dos efeitos.
 
+A parte golpes tira, de cada chefão, a folha e o GIF do golpe dele (`PET_BOSS_MOVES`), da carga ao estouro, no tamanho do
+covil e no da Reunião: `golpe-<chefão>.png` e `.gif`.
+
 As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, rainha (a Rainha das Doze com cada uma das 11 cabeças na frente, nas três fases), coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
 feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
@@ -37,7 +40,9 @@ from qa_shots import COOKIE, session  # noqa: E402
 from cardline import petunique  # noqa: E402
 
 PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "icones", "mapas", "barracas", "obra",
-         "poderes", "combos", "rastros", "emvolta")
+         "poderes", "combos", "rastros", "emvolta", "golpes")
+GOLPE_F = 44  # o golpe de cada chefão: 44 quadros a 24 por segundo, do começo da carga em diante
+GOLPE_KEYS = (0, 4, 8, 11, 14, 16, 18, 20, 23, 27, 32, 40)  # os quadros da folha: a carga, a entrega, o acerto e o que fica
 ANIM = {"poderes": 32, "combos": 39, "rastros": 24, "emvolta": 24}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
@@ -118,6 +123,44 @@ PAINT = r"""
     add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
   if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2], ['atelie', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
     add(`${key} ${from}>${from + 1} q${k}`, () => stall(c => petStallBuild(c, 32, 56, key, k, { from, to: from + 1, k })));
+  if (part === 'golpes') {  // o golpe de cada chefão (`PET_BOSS_MOVES`), o mesmo desenho no tamanho do covil (o chefão de evento, grande, e os três postos) e no da Reunião (o campo solto, o irmão em z 1,1): da carga ao que fica, a 24 quadros por segundo
+    const EL = { dragao: 'brasa', kraken: 'mare', ent: 'folha', avetrovao: 'raio', sombra: 'sombra', saporei: 'folha', mamute: 'mare', escorpiao: 'brasa', grifo: 'raio', devoradorrei: 'sombra', golem: 'rocha', reigosma: null };
+    const night = fundo === 'escuro';
+    const setup = (key, where) => {  // quem solta, os alvos, a onda e quando começa (a carga)
+      const mv = PET_BOSS_MOVES[key], covil = where === 'covil', z = covil ? 1.7 : 1.1, bx = covil ? 54 : 44, by = covil ? 60 : 54;
+      const o = petBossO(key, bx, by, z, 1, 1, EL[key], covil ? PET_WAVE_SY : .72, 0);
+      const T = (covil ? [[112, 102], [148, 88], [84, 118]] : [[100, 92], [134, 80], [76, 112]]).map(([px, py], i) => ({ x: px, y: py, top: py - 18, m: [px, py - (covil ? 12 : 9)], main: i === 0 }));
+      const TT = !covil && (mv.kind === 'sopro' || mv.kind === 'arrancada') ? [T[0]] : T;  // na Reunião, o sopro e a arrancada vão num só
+      if ((covil ? mv.area : mv.area || key === 'mamute') && !(!covil && mv.kind === 'arrancada')) {
+        const dist = t => Math.hypot(t.x - bx, (t.y - by) / o.sy), R = Math.max(...TT.map(dist)) + (covil ? 18 : 6);
+        petBossAim(o, TT, R, bx, by, covil ? Math.min(...TT.map(t => petWaveAt(R, dist(t)))) : .25);
+      }
+      if (covil && !mv.area) o.one = true;
+      if (!covil) Object.assign(o, { both: true, th: 9, dash: mv.kind === 'arrancada' });
+      return { mv, covil, z, bx, by, o, T, TT, from: -((o.R ? o.lead : 0) + mv.early) - .05 };
+    };
+    for (const key of Object.keys(PET_BOSS_MOVES)) for (const where of ['covil', 'reuniao']) for (let f = 0; f < 44; f++) add(`${key} ${where} ${f} ${(setup(key, where).from + f / 24).toFixed(2)}`, () => {
+      const W0 = 176, H0 = 124, cv = mk(W0, H0), x = cv.getContext('2d'), { mv, z, bx, by, o, T, TT, from } = setup(key, where), q = from + f / 24, tk = Math.floor((q + 3) * 8);
+      x.imageSmoothingEnabled = false;
+      x.fillStyle = night ? '#141626' : '#5d7a8c'; x.fillRect(0, 0, W0, 30); x.fillStyle = night ? '#2a3a2a' : '#6f9c48'; x.fillRect(0, 30, W0, H0 - 30);
+      const lead = o.R ? o.lead : mv.lead, atk = q < -lead - .4 ? 0 : q < -lead ? 1 : q < -lead + .45 ? 2 : 0;
+      petBossMoveDraw(x, o, TT, q, tk, 'far'); petBossMoveDraw(x, o, TT, q, tk, 'floor');
+      let ox = bx, oy = by;
+      if (o.dash) {  // a arrancada da Reunião: ele salta até o alvo, com o rastro de cada um
+        const u = q < -.2 ? 0 : q < 0 ? petOut((q + .2) / .2) : 1, ex = T[0].x - 16, ey = T[0].y - 6;
+        if (q >= -.2 && q < .15) (key === 'grifo' ? petGrifoDash : petAveDash)(x, petBossCv(key, z, 0, 1, 1, true, true, tk, EL[key]), bx, by, ex, ey, Math.min(1, (q + .2) / .2), tk);
+        ox = bx + (ex - bx) * u; oy = by + (ey - by) * u;
+      }
+      const body = petBossCv(key, z, 0, 1, 1, atk, false, tk, EL[key]);
+      x.drawImage(body, Math.round(ox - body.width / 2), Math.round(oy) - body.height + 2);
+      for (const t of T) {  // o bichinho, só o volume (a escala)
+        x.globalAlpha = .3; petDisc(x, '#000', t.x, t.y, 7, 2); x.globalAlpha = 1;
+        petPx(x, '#2a2430', t.x - 6, t.y - 16, 12, 16); petPx(x, '#5a5068', t.x - 5, t.y - 15, 10, 14); petPx(x, '#ffffff', t.x - 3, t.y - 12, 2, 2); petPx(x, '#ffffff', t.x + 1, t.y - 12, 2, 2);
+      }
+      petBossMoveDraw(x, o, TT, q, tk, 'ground'); petBossMoveDraw(x, o, TT, q, tk, 'air');
+      return cv;
+    });
+  }
   if (part in ANIM_JS) {  // cada quadro do efeito, a 8 por segundo, num chão de grama com dois monstrinhos de escala
     const F = ANIM_JS[part], rows = part === 'poderes' ? ['neutro', ...els].map(e => [e, e]) : [];
     if (part === 'combos') { const o = PET_COMBO_ORDER; for (let i = 0; i < o.length; i++) for (let j = i; j < o.length; j++) rows.push([o[i] + '+' + o[j], o[i], o[j]]); }
@@ -168,6 +211,22 @@ def save_anim(items: list[tuple[str, Image.Image]], frames: int, base: Path, sca
     print(f"{base}.png", f"{base}.gif", f"({len(rows)} efeitos, {frames} quadros)")
 
 
+def save_golpes(items: list[tuple[str, Image.Image]], out: Path) -> None:
+    """O golpe de cada chefão: a folha (a linha do covil e a da Reunião, com os quadros de `GOLPE_KEYS` e o segundo em
+    relação ao acerto) e o GIF a 24 quadros por segundo, os dois lugares lado a lado."""
+    by: dict[str, dict[str, list[tuple[str, Image.Image]]]] = {}
+    for name, im in items:
+        key, where, _, q = name.split(" ")
+        by.setdefault(key, {}).setdefault(where, []).append((f"{where} {float(q):+.2f} s".replace(".", ","), im))
+    ground = GROUNDS["escuro"]
+    for key, rows in by.items():
+        base = out / f"golpe-{key}"
+        compose([rows[where][k] for where in ("covil", "reuniao") for k in GOLPE_KEYS], 2, len(GOLPE_KEYS), ground).save(f"{base}.png")
+        shots = [compose([rows["covil"][k], rows["reuniao"][k]], 2, 2, ground) for k in range(GOLPE_F)]
+        shots[0].save(f"{base}.gif", save_all=True, append_images=shots[1:], duration=42, loop=0)
+        print(f"{base}.png", f"{base}.gif")
+
+
 # os únicos do petunique, para a parte "unicos" (a página só recebe os do baú de quem joga)
 UNIQ = [{"key": k, "kind": u["kind"], "shape": u["shape"], "colors": list(u["colors"]), "element": u["element"], "novo": k in petunique.NEW}
         for k, u in petunique.UNIQUES.items()]
@@ -204,6 +263,9 @@ async def run(a) -> None:
                 shots = [compose([(r[k][0].rsplit(" ", 1)[0], r[k][1]) for r in rows], 1, 4, GROUNDS["escuro"]) for k in range(24)]
                 shots[0].save(f"{base}.gif", save_all=True, append_images=shots[1:], duration=125, loop=0)
                 print(f"{base}.png", f"{base}.gif")
+                continue
+            if part == "golpes":  # uma folha e um GIF por chefão: a linha do covil e a da Reunião
+                save_golpes(items, out)
                 continue
             if part in ANIM:  # a folha com cada quadro na linha, e o GIF com todos andando juntos
                 save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)
