@@ -14397,7 +14397,7 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
       <p class="kvnote">O Elixir do avesso troca os dois de lugar no golpe, na roda, no poder, no lugar e no tempo; outro gole volta ao normal. Se outra afinidade passar a de agora, ela entra no lugar dela, e o de nascimento nunca sai. O boticário vende um por semana, a partir do nível ${nint(p.avesso.level)}.</p>
       <button type="button" class="btn ghost small" data-pet-act="avesso" data-write${p.avesso.have ? '' : ' disabled'}>${p.avesso.on ? 'Beber e voltar ao normal' : `Beber: ${esc(p.avesso.second)} na frente`}</button>` : ''}
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, às vezes os dois soltam juntos (35% das vezes; quando não, o amigo guarda o poder dele para depois): o combo soma a força dos dois e tem o efeito do par.</p></details></section>`;
 }
 // -- os ícones dos talentos e das escolhas únicas (9×9, em pixels): cada escolha tem o seu desenho, num medalhão na cor da
 //    raridade dela (o talento comum, o raro e o épico; a escolha única, dourada). É a cara de cada escolha, na oferta e na ficha

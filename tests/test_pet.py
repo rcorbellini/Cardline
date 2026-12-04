@@ -2308,6 +2308,7 @@ def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_com
     other = petdefense.fighter(row | {"element": "mare"}, state, None, T0, True, "pico")
     assert kills([other]) > 0  # outro elemento machuca
     friend = dict(raio, owner=False, lives=0, pet=2, rate=raio["rate"] * .7)  # um amigo de Raio, noutro ritmo (o combo pede o poder dele pela metade)
+    monkeypatch.setattr(petpower, "COMBO_CHANCE", 1.0)  # o combo sai sempre aqui: a pergunta é se ele atravessa
     assert kills([raio, friend]) > 0  # dois do mesmo elemento: só o combo passa, e passa
     monkeypatch.undo()
     assert petdefense.roster("pico", 1000) == petdefense.roster("pico", 1000)
@@ -2543,11 +2544,12 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     huge = petdefense.simulate("vulcao", 30, strong, record=True, event=ev, siege=True)
     assert huge["time"] >= petdefense.LEVEL_TIME - 1 and max(s[0] for s in huge["shots"]) > petdefense.LEVEL_TIME - 5
     assert huge["solo_dmg"] > alone["solo_dmg"] * 1e11
-    # em dois, sai combo, que chega inteiro (o golpe chega com o redutor): o par tira bem mais que o dobro de um sozinho
+    # em dois, sai combo (às vezes: `petpower.COMBO_CHANCE`), que chega inteiro (o golpe chega com o redutor): o par tira
+    # mais que o dobro de um sozinho
     two = one + [petdefense.fighter({"id": 2, "user_id": 2, "name": "Y", "element": "raio", "seed": 2}, state | {"place": "vulcao"}, None, T0, False, "vulcao")]
     pair = petdefense.simulate("vulcao", 30, two, event=ev, siege=True)
     felt = lambda r: r["combo_dmg"] + r["solo_dmg"] * petdefense.SOLO_K  # noqa: E731
-    assert pair["combo_dmg"] > 0 and felt(pair) > 2.5 * felt(alone)
+    assert pair["combo_dmg"] > 0 and felt(pair) > 2 * felt(alone)
     # o chefão fica no meio e todos alcançam: o primeiro posto (o do dono, o mais longe dele) também solta junto o
     # poder de quem está ao lado, mesmo com o alcance curto (Brasa e Raio: nenhum dos dois empurra o chefão para perto)
     hot = [petdefense.fighter({"id": i, "user_id": i, "name": "Z", "element": el, "seed": i}, state | {"place": "vulcao"}, None, T0, i == 1, "vulcao")
@@ -2959,6 +2961,66 @@ def test_each_element_has_its_power_and_two_together_make_a_combo(settings, peop
     view = pet.view(con, boss.id, boss, now=T0 + 2)
     assert view["pet"]["power"]["label"] == "Estrela" and len(view["pet"]["power"]["partners"]) == 6
     assert view["powers"]["combos"]["brasa+raio"]["label"] == "Plasma" and "poder" in view["pet"]["habits"]["acts"]
+
+
+def test_the_combo_comes_only_sometimes_and_whoever_powers_every_hit_joins_it(monkeypatch):
+    """O combo com chance (04/12/2026, o dono: o poder alterna entre o solo e o bombado). Com um amigo pela metade, o combo
+    sai em `petpower.COMBO_CHANCE` das vezes; quando o sorteio falha, ninguém solta junto e o amigo guarda a garra. O
+    sorteio é da rodada: a mesma rodada dá sempre o mesmo. Quem solta o poder a cada golpe (`every` 1) entra no combo dos
+    outros, menos no de outro igual a ele."""
+    from cardline import petreunion as R
+
+    s60 = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1) | {"place": "vulcao"}
+    two = [petdefense.fighter({"id": 1, "user_id": 1, "name": "X", "element": "mare", "seed": 1}, s60, None, T0, True, "vulcao"),
+           petdefense.fighter({"id": 2, "user_id": 2, "name": "Y", "element": "raio", "seed": 2}, s60, None, T0, False, "vulcao")]
+    ev = {"skill": "sopro", "phase": 1, "element": "brasa"}
+
+    def siege(chance, team):
+        monkeypatch.setattr(petpower, "COMBO_CHANCE", chance)
+        return petdefense.simulate("vulcao", 30, team, event=ev, siege=True)
+    always, never, some = (siege(c, two) for c in (1.0, 0.0, .35))
+    count = lambda r: sum(r["combos"].values())  # noqa: E731
+    assert count(never) == 0 and 0 < count(some) < count(always)
+    assert siege(.35, two) == some
+    # sem o combo, o amigo guarda a garra e solta o poder dele depois: os poderes continuam saindo
+    assert never["powers"] >= .8 * always["powers"]
+    # sozinho não há sorteio: a rodada é a mesma com qualquer chance
+    assert siege(0.0, two[:1]) == siege(1.0, two[:1])
+    # quem solta o poder a cada golpe está sempre pela metade para os outros, mas dois assim não se chamam a cada golpe
+    assert petdefense.half(0, 1, 8) and petdefense.half(5, 1, 8) and not petdefense.half(0, 1, 1)
+    assert petdefense.half(2, 4, 4) and not petdefense.half(1, 4, 4) and not petdefense.half(0, 4, 1)
+    spam = dict(two[1], every=1)
+    assert count(siege(1.0, [two[0], spam])) > 0 and count(siege(1.0, [dict(two[0], every=1), spam])) == 0
+    # na arena: o mesmo sorteio e a mesma regra de quem solta a cada golpe
+    st = pet._fresh(dict.fromkeys(pet.STATS, 150), T0, 1)
+
+    def arena(chance, every=None):
+        monkeypatch.setattr(petpower, "COMBO_CHANCE", chance)
+        total = 0
+        for k in range(6):
+            fs = [petarena.fighter({"id": i + 1, "user_id": i + 1, "name": f"P{i}", "element": e, "seed": 7 + i}, json.loads(json.dumps(st)), [], T0)
+                  for i, e in enumerate(("mare", "brasa", "raio"))]
+            if every:
+                fs[1]["every"] = every
+            total += len(petarena.brawl(fs, [0, 0, 2], T0, k)[1]["combos"])
+        return total
+    assert arena(0.0, 1) == 0 and arena(1.0, 1) > arena(.35, 1) > 0
+    # na Reunião, o combo dos bichinhos nos irmãos também sai às vezes (o dos irmãos fica como era)
+    monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+    trio = ("geleira", "praca", "abismo")
+    bros = [{"k": k, "slot": k, "place": pl, "key": petdefense.BOSSES[pl]["key"], "label": petdefense.BOSSES[pl]["label"],
+             "element": petdefense.BOSSES[pl].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": True}
+            for k, pl in enumerate(trio)]
+    room = [{"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
+             "splash": 60.0, "rate": 1.5, "reach": 18.0, "speed": 8.0, "armor": 40.0, "dex": 60.0, "crit": .1, "critdmg": 0.0, "every": 4,
+             "guard": 0.0, "thorns": 0.0, "regen": 0.0, "lifesteal": 0.0, "spell_heal": 0.0, "taunt": 0.0, "pref": .7, "brave": 0.0,
+             "awake": True} for i in range(6)]
+
+    def reunion(chance):
+        monkeypatch.setattr(petpower, "COMBO_CHANCE", chance)
+        res = R.fight([dict(p_) for p_ in room], [1] * 6, [False] * 6, [dict(b) for b in bros], "combo", 1.0)
+        return sum(len(p_["combos"]) for p_ in res["pets"])
+    assert reunion(0.0) == 0 and reunion(1.0) > reunion(.35) > 0
 
 
 def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
@@ -6372,7 +6434,7 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
                  "element": petdefense.BOSSES[p].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": k != down}
                 for k, p in enumerate(trio)]
 
-    pets = [one(0, dmg=300.0)] + [one(i) for i in range(1, 6)]  # o primeiro bate muito mais: a ameaça
+    pets = [one(0, dmg=600.0)] + [one(i) for i in range(1, 6)]  # o primeiro bate muito mais: a ameaça (o combo às vezes não sai)
     aim, auto = [1, 1, 1, 0, 2, 2], [False, False, False, True, True, True]
     res = R.fight(pets, aim, auto, bros(), "teste", 1.0, record=True)
     rp = res["replay"]

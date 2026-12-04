@@ -678,6 +678,16 @@ def _hunt_step(fighter: dict) -> tuple[float, float, float, float]:
     return HUNT_SPEED * DT * pace, reach, math.cos(angle), math.sin(angle)
 
 
+def half(charge: int, every: int, caller: int) -> bool:
+    """O amigo pronto para o combo de quem solta o poder a cada `caller` golpes: com o poder pela metade. Quem solta o
+    poder a cada golpe (`every` 1, o arcano com a garra no fim) está sempre pronto, menos para outro igual a ele: dois
+    assim chamariam um ao outro a cada golpe (o par de arcanos tirava 3,3 vezes o dano no chefão de evento, medido em
+    04/12/2026). Antes, a conta `charge % 1` dava sempre 0, e ele nunca entrava no combo de ninguém."""
+    if every <= 1:
+        return caller > 1
+    return charge % every >= max(1, every // 2)
+
+
 def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
     return "chefoes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:{f.get('miss', 0)}:"
@@ -699,7 +709,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
              lair: dict | None = None) -> dict:
     """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
     tira vidas. De tantos em tantos golpes sai o poder do elemento (`petpower`), e quem do time está com o poder pela
-    metade e alcança o mesmo ponto solta junto: o combo. O chefão do lugar ataca os postos (`BOSSES`, `skill`), e o chefão
+    metade e alcança o mesmo ponto às vezes solta junto (`petpower.COMBO_CHANCE`): o combo. O chefão do lugar ataca os postos (`BOSSES`, `skill`), e o chefão
     de evento, quando está no lugar (`event`: a habilidade e a fase), ataca de longe. Com `record`, guarda o caminho de
     cada monstrinho, cada golpe, cada poder, cada combo, os efeitos em cada um e os ataques nos postos, para a página
     reprisar. Com `siege` (o chefão de evento no lugar), não vem leva: o time bate nele a rodada inteira, de longe, e
@@ -718,6 +728,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     sig = signature(fighters)
     rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
     cut_rng = random.Random(zlib.crc32(f"corte:{place}:{level}:{sig}".encode()))  # à parte, para não mexer nos outros sorteios
+    combo_rng = random.Random(zlib.crc32(f"combo:{place}:{level}:{sig}".encode()))  # o sorteio do combo, também à parte
     fort = place in FORTS and not lair
     ring = fort or surv  # os dois em que os monstrinhos vêm de vários lados para o meio
     lanes, stop = (SURV_LANES, SURV_STOP) if surv else (LANES, CORE_R)
@@ -1600,16 +1611,18 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 hits[i] = (hits[i] + step) // f["every"] * f["every"]
             else:
                 hits[i] += step
-            if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, solta junto
+            if hits[i] % f["every"] == 0:  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
+                # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
+                # ficava fora dos combos com alcance menor que 26
+                ready = [j for j, (pj, g) in enumerate(posts)
+                         if j != i and g["awake"] and g["dmg"] > 0 and (not hunt or (pdown[j] is None and t >= stun[j])) and half(hits[j], g["every"], f["every"])
+                         and (target.get("event") or pdist(j, target) <= g["reach"] + petpower.JOIN_REACH)]
                 group = [i]
-                for j, (pj, g) in enumerate(posts):
-                    # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
-                    # ficava fora dos combos com alcance menor que 26
-                    if j != i and g["awake"] and g["dmg"] > 0 and (not hunt or (pdown[j] is None and t >= stun[j])) and hits[j] % g["every"] >= max(1, g["every"] // 2) \
-                            and (target.get("event") or pdist(j, target) <= g["reach"] + petpower.JOIN_REACH):
+                if ready and combo_rng.random() < petpower.COMBO_CHANCE:  # o sorteio falhou: o amigo guarda a garra
+                    for j in ready:
                         group.append(j)
                         hits[j] = 0
-                        cool[j] = max(cool[j], 1 / g["rate"])
+                        cool[j] = max(cool[j], 1 / posts[j][1]["rate"])
                 for j in group:
                     fire(j, target)
                 if len(group) >= 2:

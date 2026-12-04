@@ -410,7 +410,7 @@ BOSS_R = 6.0  # o tamanho de um irmão: o alcance conta até a borda dele
 BROOD_R = 2.0  # e o de uma cria
 SEP = 8.0  # a distância mínima entre dois bichinhos
 DOWN = 10.0  # quem cai volta tanto depois, pela entrada, com a vida cheia (o `petdefense.QUEEN_DOWN` de antes)
-PET_COMBO = (1.2, 1.5)  # dois poderes de bichinhos diferentes no mesmo irmão em tanto tempo fazem o combo, tanto mais forte
+PET_COMBO = (1.2, 1.5)  # dois poderes de bichinhos diferentes no mesmo irmão em tanto tempo fazem o combo (em `petpower.COMBO_CHANCE` das vezes), tanto mais forte
 TAUNT_EVERY, TAUNT_FOR, TAUNT_R = 12.0, 8.0, 35.0  # o Escudo chama quem está no Automático: de quanto em quanto, por quanto, até onde
 GUARD_R, GUARD_K = 18.0, .7  # o Escudo blinda os irmãos até tanto dele: eles sentem tanto do dano
 HEAL_EVERY, HEAL_K, HEAL_R, HEAL_SELF = 5.0, .25, 45.0, .5  # o Curandeiro fecha um quarto das feridas dos irmãos perto dele, à
@@ -492,6 +492,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     (`dealt`, no dano da luta), as quedas, a cura e os combos; por irmão, o quanto a cura devolveu do dano (`net`); e, com
     `record`, a reprise para a cena (o formato está em `docs/bichinho-chefoes-luta.md`)."""
     rng = random.Random(zlib.crc32(f"reuniao-luta:{salt}".encode()))
+    combo_rng = random.Random(zlib.crc32(f"reuniao-combo:{salt}".encode()))  # o sorteio do combo dos bichinhos, à parte
     W, H = FIELD
     lives = sorted(p["hp_max"] for p in pets) or [1.0]
     mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
@@ -727,6 +728,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if power:  # o poder, e o combo com o de outro bichinho no mesmo irmão
                 splash = p["splash"] * edge
                 mate = next((x for x in reversed(powers) if x[1] == g["k"] and x[2] != p["i"] and t - x[0] <= PET_COMBO[0]), None)
+                if mate and combo_rng.random() >= petpower.COMBO_CHANCE:  # o combo dos bichinhos sai às vezes, como na defesa
+                    mate = None
                 kind = 2
                 if mate:
                     ck = petpower.key(p["element"], mate[3])

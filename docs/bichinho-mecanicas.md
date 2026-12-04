@@ -223,6 +223,26 @@ Nada aqui se propõe desfazer sem o dono pedir.
 - **Os graus da defesa vêm com os marcos** (ideia e valores do dono, 30/11/2026): no 2.000, no 4.000 e no 6.000, os
   monstrinhos ganham a vida de 250, 550 e 900 níveis acima, e cada chefão traz mais um desafio. O nível exibido não
   muda. Eles compensam o poder dos itens, que com as seis peças no mesmo nível cresce mais que a vida (desde 04/12/2026 os seis tipos pesam igual, `petgear.WEIGHT`, com o mesmo total). Medida em `docs/bichinho-graus.md`.
+- **O combo sai às vezes** (04/12/2026, a ideia e a decisão são do dono: "o combo não ser em 100% das vezes [...]
+  alternar entre poder solo e bombado"; "não gosto de exceção, não precisa, a porcentagem vai fazer uma hora vir o
+  combo; hoje tá caindo muito rápido"). Com um amigo pela metade e no alcance, ele solta junto em 35% das vezes
+  (`petpower.COMBO_CHANCE`, o sorteio da rodada, `combo_rng`). Se o sorteio falha, o amigo guarda a garra e solta o dele
+  depois, sozinho. Vale na defesa, na arena e no combo dos bichinhos nos irmãos da Reunião; o combo dos irmãos fica como
+  era. **Sem exceção** no protegido e nos momentos de grupo (o Golem e o Kraken). Medido em
+  `scripts/bichinho_combo_chance.py` (antes → depois):
+  - **o chefão de evento demora mais** (o dono queria: "os chefões tão caindo tudo muito fácil"): 1,15× na dupla, 1,33×
+    no trio e 1,28× com seis; no trio, os combos por rodada vão de 43 para 22;
+  - **os momentos de grupo quebram menos** (no trio): o Golem, de 100% para 67% das vezes (4,9 s → 7,6 s); o Kraken, de
+    100% para 83% (3,6 s → 7,3 s);
+  - **o protegido pesa mais para quem joga com um elemento só** (o dono aceitou): o bichinho de Raio em casa com um gêmeo
+    passa 95% dos níveis de 1500 a 1999 com o combo sempre e **50%** agora; com dois gêmeos, de 100% para 65%. Do 2000 em
+    diante (um em dois), a dupla de um elemento só passa a não segurar (de 33% para 0%). Com um amigo de outro elemento,
+    nada muda;
+  - **o laço cresce mais devagar** (cresce com os combos: uns 2× mais lento); a arena quase não sente (o combo já era 7%
+    dos poderes, e a ajuda continua 56% do placar).
+  - **Quem solta o poder a cada golpe** (`every` 1, o arcano com a garra no fim) agora entra no combo dos outros: antes a
+    conta `hits % 1` dava sempre 0 e ele nunca entrava. Dois assim não se chamam (`petdefense.half`): o par de arcanos
+    tiraria 3,3× o dano no chefão de evento, e virava a única dupla que vale a pena.
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
 - **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
   (o Diablo, o Monster Rancher), porque é análise.
@@ -280,6 +300,7 @@ Para não repetir:
 | A Reunião solta, com o motor do jogo (`petreunion.fight`, 03/12/2026): a sala de uma Reunião (nivelada, com o foco de cada conta) contra o trio da próxima ou o daquela, rodada a rodada; o foco do dia, todos no Automático e as seis ordens; as quedas, a parte do dano, o maior golpe, a cura, os puxados pelo Escudo, as crias (quanto vivem, quem as derruba, a ninhada de pé) e o combo dos irmãos. Com `--calibrar`, o `HP_UNIT` que dá `--minutos`; com `--salas`, a ninhada na sala grande e na pequena (`docs/bichinho-chefoes-luta.md`) | `uv run python scripts/bichinho_reuniao_livre.py [--trio proxima\|sala] [--calibrar --minutos 120] [--ordens] [--salas]` |
 | Uma Reunião que já aconteceu, refeita rodada a rodada (03/12/2026): por fase (quem estava de pé, quem estava no lugar), as quedas de cada bichinho, o dano levado, a cura (o Alento, o roubo, o Vigor; a volta à parte) e quantas vezes cada um foi o alvo do golpe (o Provocar puxa?). As forças são as de agora; lê o banco só para ler | `uv run python scripts/bichinho_reuniao_luta.py [--rslot N] [--chegou PET:HH:MM] [--saiu PET:HH:MM]` |
 | A parte de cada conta no chefão de evento (a sugestão #13): a parte que cada uma grava hoje (a do time) contra a que saiu do posto dela (o golpe, o poder e a fatia do combo pelo `splash`), e quantas vezes o chefão sente o time | `uv run python scripts/bichinho_combo_parte.py [--lugar vulcao] [--nivel-min 1]` |
+| A chance do combo (`petpower.COMBO_CHANCE`, 04/12/2026): para cada chance, o dano no chefão de evento (dupla, trio e seis) e quanto ele dura, os combos por poder, o Golem e o Kraken (quanto dura o momento e quantas vezes quebra), as duplas de builds (o par de arcanos não pode dominar), o protegido no pior caso (um elemento só em casa, com gêmeos) e a arena (os combos e a ajuda no placar) | `uv run python scripts/bichinho_combo_chance.py [--chances 1,.5,.35] [--so evento,duplas,protegido,arena]` |
 | Chamar os amigos do laço no chefão de evento (a sugestão #18; `previa` é a prévia do jogo e `preco` a conta do Berrante contra a renda): o laço e os amigos ativos, os chefões que caíram e quem bateu; cada bichinho sozinho e com os amigos como ecos (a vida tirada e as rodadas até cair); os prêmios por dia, hoje e com o chamado | `uv run python scripts/bichinho_chamar_amigos.py (uso, luta, premio, preco ou previa --conta N) [--lugar vulcao] [--laco-min 2] [--max-amigos 2] [--moradores]` |
 | O sorteio do chefão de evento (o solto de antes contra o ciclo: a fatia de cada lugar, as seguidas, quantos repetem um dos três anteriores, o intervalo e o máximo numa semana) e, com `--banco`, os pontos por rodada de cada lugar no evento | `uv run python scripts/bichinho_evento_sorteio.py [--ciclos 2000] [--banco data/cardline.db]` |
 | Quem cada chefão pune: o quanto cada build (tanque, golpe, arcano) perde sozinha no evento contra o chefão inteiro, e a que mais perde (a identidade: o Kraken é o anti-golpe) | `uv run python scripts/bichinho_chefao_builds.py [--fase 3] [--garra tinta] [--chefao praia --ajuste 'kraken={"ink": [.75, 4]}']` |
@@ -334,7 +355,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   máximo uns 19 níveis. O protegido (abaixo) não alisa o penhasco: cria um segundo muro, o das vidas. Alisar o primeiro
   é outra conversa.
 - **O protegido está no ar** (19/11/2026, a ideia é do dono, e a regra do combo também): do 1000 em diante, uns da leva
-  não sentem o próprio elemento, e o combo atravessa (`petdefense.PROTECTED`, `docs/bichinho-imunes.md`). **Conferir em
+  não sentem o próprio elemento, e o combo atravessa (`petdefense.PROTECTED`, `docs/bichinho-imunes.md`). Desde
+  04/12/2026 o combo sai em 35% das vezes, também no protegido: o time de um elemento só segura menos (a trava "O combo
+  sai às vezes"). **Conferir em
   26/11:** se as contas do topo passaram a defender com amigo, ter mais vida ou trocar de lugar; e o selo no desenho, com
   o agente `bichinho-arte`.
 - **O ovo da despedida** (19/11/2026): os objetivos e a despedida nova estão no ar; quantos marcos da vida pedem o ovo

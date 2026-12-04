@@ -37,8 +37,8 @@
 - **O poder** custa garra (`petpower.garra`): cada golpe dá uma, e o preço sai dos talentos e das escolhas (8, e 6 na
   trilha do arcano). A inteligência deixa o poder mais forte, não mais frequente. Ele estoura em volta do alvo,
   atravessa a guarda e deixa o efeito grande do elemento; cada golpe que os talentos adiantam deixa o poder `FREQ_K`
-  mais fraco (o arcano solta muitos, cada um mais fraco). O parceiro com o poder pela metade que alcança o ponto solta
-  junto: o combo do par, mais forte com o laço, e o laço cresce.
+  mais fraco (o arcano solta muitos, cada um mais fraco). O parceiro com o poder pela metade que alcança o ponto às vezes
+  solta junto (`petpower.COMBO_CHANCE`): o combo do par, mais forte com o laço, e o laço cresce.
 - **Os efeitos, em segundos:** queimando, perde vida; molhado, anda e bate mais devagar; preso, não anda e a guarda não
   segura; atordoado, para; marcado, leva mais; rachado, defende menos; a Onda empurra e tira garra; o Ímã puxa todos
   para o meio. O preso e o atordoado têm tempo máximo; o que os talentos esticam além dele vira lentidão (`TRIP`), e o
@@ -280,6 +280,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     quando todos os que estão em pé são do mesmo time, os times se refazem na hora (`regroup`), com os caídos junto.
     Cada mudança de lado fica em `breaks`: [tempo, quem, o lado novo de cada um]."""
     rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
+    combo_rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:combo")  # à parte, para não mexer nos outros sorteios
     n = len(fighters)
     W, H = FIELD
     side = list(side)
@@ -534,13 +535,12 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         combos.append([round(t, 1), group, round(tx, 1), round(ty, 1), c["key"], tie, round(boom), hit])
 
     def power(i: int, target: int) -> None:
-        """O poder sai; os parceiros com o poder pela metade que alcançam o ponto soltam junto (o combo)."""
-        group = [i]
-        for j in alive():
-            g = fighters[j]
-            if j != i and side[j] == side[i] and not on(g, "stun") and g["charge"] >= max(1, every(g) // 2) \
-                    and dist(g, fighters[target]) <= reach(g) + petpower.JOIN_REACH:
-                group.append(j)
+        """O poder sai; os parceiros com o poder pela metade que alcançam o ponto às vezes soltam junto (o combo, em
+        `petpower.COMBO_CHANCE` das vezes; quando o sorteio falha, eles guardam a garra)."""
+        ready = [j for j in alive() if j != i and side[j] == side[i] and not on(fighters[j], "stun")
+                 and petdefense.half(fighters[j]["charge"], every(fighters[j]), every(fighters[i]))
+                 and dist(fighters[j], fighters[target]) <= reach(fighters[j]) + petpower.JOIN_REACH]
+        group = [i] + (ready if ready and combo_rng.random() < petpower.COMBO_CHANCE else [])
         for j in group:
             fighters[j]["charge"] = 0
             fighters[j]["cd"] = max(fighters[j]["cd"], .6)

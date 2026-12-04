@@ -3691,3 +3691,24 @@ mexer no balanceamento de hoje.
   subiu o covil tinha de vencer o grau I até o 29, mal pago, antes de chegar ao pó que precisa. Uma vez, cada conta tem os
   doze covis abertos até 2 graus abaixo do que equivale ao recorde da defesa (`petlair.open_to_wall`, `OPEN_BELOW`), sem
   baixar o melhor grau de ninguém. Daqui em diante, a escada volta a ser a de sempre.
+
+## O combo sai às vezes (04/12/2026, decisão do dono)
+
+O dono: "queria analisar a proposta do combo não ser em 100% das vezes quando o personagem soltar poder e o outro estar
+apto, a ideia é alternar entre poder solo e bombado em uma porcentagem mais baixa". Depois da medida: "hoje os chefões tão
+caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentagem vai fazer uma hora vir o combo".
+
+- **A regra** (`petpower.COMBO_CHANCE` = 0,35): quando um solta o poder e há amigo pela metade e no alcance, eles soltam
+  juntos em 35% das vezes. Se o sorteio falha, ninguém solta junto, e o amigo guarda a garra e solta o poder dele depois.
+  O sorteio é da rodada, à parte dos outros (`combo_rng`): a mesma rodada dá sempre o mesmo, e quem luta sozinho não
+  sorteia. Vale na defesa, na arena e no combo dos bichinhos nos irmãos da Reunião; o combo dos irmãos não muda.
+- **Sem exceção** no protegido nem nos momentos do Golem e do Kraken (a análise propunha o combo sempre nesses dois casos;
+  o dono recusou). O custo, aceito: o time de um elemento só contra o protegido segura menos (com um gêmeo, de 95% para
+  50% dos níveis de 1500 a 1999).
+- **O que muda, medido** (`scripts/bichinho_combo_chance.py`): o chefão de evento dura 1,15× na dupla, 1,33× no trio e
+  1,28× com seis; no trio, o Golem quebra em 67% das vezes (era 100%) e o Kraken em 83%; o laço cresce uns 2× mais
+  devagar; a arena quase não sente.
+- **O defeito do poder a cada golpe** (achado na medida): quem tem `every` 1 nunca entrava no combo, porque a conta
+  `hits % 1` dá sempre 0. Agora ele está sempre pronto para o combo dos outros (`petdefense.half`). Dois assim não se
+  chamam: com isso, o par de arcanos tiraria 3,3× o dano no chefão de evento (1,58 milhão por rodada contra 0,66 da melhor
+  dupla seguinte) e viraria a única dupla que vale a pena.

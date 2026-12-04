@@ -9,7 +9,9 @@ no `app.js`), e os combos de quando dois bichinhos soltam o poder juntos, perto 
   um monstrinho para outro, a Maldição marca (o marcado leva mais dano) e o Tremor atordoa e racha a casca. O
   bichinho sem elemento solta a Estrela, só o estouro.
 - **O combo:** quando um solta o poder, os amigos do time que já estão com o poder pela metade e alcançam o mesmo
-  ponto soltam junto (eles se chamam). Dois ou mais juntos fazem o combo: um estouro maior, que soma a força dos dois,
+  ponto às vezes soltam junto (eles se chamam): sai em `COMBO_CHANCE` das vezes (desde 04/12/2026, o dono: o poder
+  alterna entre o solo e o bombado; se o sorteio falha, o amigo guarda a garra e solta o dele depois, sozinho). Quem
+  solta o poder a cada golpe está sempre pela metade. Dois ou mais juntos fazem o combo: um estouro maior, que soma a força dos dois,
   com o efeito do par de elementos (Vapor, Incêndio, Choque d'água, Eclipse...). Dois do mesmo elemento fazem a
   Ressonância (o efeito em dobro); o sem elemento faz a Estrela cadente com qualquer um.
 
@@ -65,6 +67,7 @@ _PAIRS = {  # o par de elementos: o nome, o que faz e o efeito
 }
 ELEMENTS = ("brasa", "folha", "rocha", "raio", "mare", "sombra")
 COMBO_K = .6  # o estouro do combo: 60% da soma dos estouros de quem soltou junto
+COMBO_CHANCE = .35  # quando há amigo pela metade e no alcance, a chance de ele soltar junto (o combo); sem ela, o poder sai solo
 COMBO_RADIUS = 14.0  # o alcance do combo no caminho (o poder sozinho alcança `POWER_RADIUS`)
 JOIN_REACH = 8.0  # o poder alcança mais longe que o golpe: quem está até aqui além do alcance solta junto
 
