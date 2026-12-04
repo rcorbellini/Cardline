@@ -17,3 +17,12 @@ videos/
 # instruções do Claude só desta instalação (servidor de produção, contas)
 CLAUDE.local.md
 prod-runs
+
+# rascunhos e anexos das sessões (imagens do dono, provas de arte): ficam só neste PC
+work/
+.codex-attachments/
+# as cópias para o Codex (AGENTS.md, .codex/agents, .agents/skills) saem das do Claude, que são as que valem e entram no
+# git: CLAUDE.md, .claude/agents/ e .claude/skills/. Agente ou skill novo entra lá
+AGENTS.md
+.codex/
+.agents/
