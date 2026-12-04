@@ -13747,18 +13747,18 @@ function petRadarHtml(p) {
 const PET_STAT_INFO = {
   vida: 'Na arena, é a vida dele: aguenta mais golpes antes de cair. No Bosque e no Abismo também, porque lá os monstrinhos mordem o time. Nas outras defesas, cada 60 pontos dão uma vida a mais ao Primeiro Ovo.',
   forca: 'O dano de cada golpe, na defesa e na arena.',
-  inteligencia: 'A força do poder do elemento: o golpe que acerta todos em volta, fura a casca e traz o efeito do elemento.',
+  inteligencia: 'A força do poder do elemento, o golpe especial que sai de tantos em tantos golpes: acerta todos em volta e traz o efeito do elemento. Na defesa, ele passa pela casca dos monstrinhos blindados, que segura boa parte do golpe comum. Na arena, a defesa do outro segura menos o poder do que o golpe comum.',
   destreza: 'O alcance e a chance de crítico. Na arena, também a chance de acertar, contra a velocidade de quem leva.',
   velocidade: 'O ritmo: quantos golpes por segundo, na defesa e na arena. Na arena, ele também anda mais rápido e desvia mais dos golpes.',
   defesa: 'Segura parte do dano que ele leva na arena, no Bosque e no Abismo, e ainda aumenta um pouco a vida dele (cada ponto de defesa vale de um quarto a um terço de um ponto de vida). Na defesa, deixa mais lentos os monstrinhos perto dele.',
 };
-const PET_STAT_INFO_ALL = ' Treinar a força também deixa o mini jogo dela mais fácil.';
+const PET_STAT_INFO_ALL = label => ` Quanto mais ${label}, mais fácil fica o mini jogo de ${label}.`;
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
     ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : []),
     ...(s.tree_bonus ? [`+${nint(s.tree_bonus)} da árvore em combate`] : [])];
-  return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${PET_STAT_INFO[s.key] ? infoBtn(PET_STAT_INFO[s.key] + (mine ? PET_STAT_INFO_ALL : ''), `No que ${s.label.toLowerCase()} impacta`) : ''}</span>
+  return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${PET_STAT_INFO[s.key] ? infoBtn(PET_STAT_INFO[s.key] + (mine ? PET_STAT_INFO_ALL(s.label.toLowerCase()) : ''), `No que ${s.label.toLowerCase()} impacta`) : ''}</span>
     <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
     ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}</ul>`;
 }
