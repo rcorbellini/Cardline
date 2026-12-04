@@ -315,6 +315,19 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O blindado** é a placa de ferro afundada no alto dela, e **o furioso**, as três chamas, os dois na altura do corpo
     de cada quadro (`petGosmaTop`).
   - **A memória:** de 3 KB por quadro para até 78 KB na densidade 5; os quadros são pintados uma vez e guardados.
+- **O Morcego da Praça no traço novo, da prancha do dono** (04/12/2026; o dono, sobre a primeira proposta: "Ficou feio,
+  trabalhe em cima dessa referência"). A lore em `docs/bichinho-lore/monstrinhos/morcego.md`. No código, `petMorcegoCria`,
+  `PET_MORCEGO_EL` (o corpo, a membrana e o osso de cada elemento) e `petMaskLight` (a luz pela distância até a borda, de
+  qualquer máscara: o pintor de um monstrinho novo começa por ela). Os do traço novo ficam em `PET_MON_HD` (o pintor e
+  quantos quadros tem o movimento), e `petMonHD` liga só a espécie de sempre. As regras que saíram dele:
+  - **A referência do dono manda na forma**, e a regra da bíblia, no traço: a prancha deu a bola de pelo, as orelhas, os
+    olhos e as asas por elemento; a bíblia deu a densidade da cena, a luz de cima e da esquerda e o contorno seletivo.
+  - **Nada cobre a boca:** o tufo do peito, de primeira, virou uma grade de dentes no adulto e escondia os caninos no
+    filhote. Ficou só no gigante, abaixo da boca, com as pontas do pelo para baixo.
+  - **A chama é uma língua que afina e se inclina, com o miolo claro**, várias ao longo da beira: uma chama só, reta e de
+    cor chapada, lê como vela.
+  - **O gigante cresce em volta da cabeça e a asa cresce menos que o corpo** (`span`), para caber na caixa de 28.
+  - Os pontinhos de pelo espalhados no corpo viraram ruído: o pelo se lê pela beira serrilhada.
 - **Recusada (03/12/2026; o dono: "Ficou feio, trabalhe em cima dessa referência"): a proposta do Morcego da Praça no traço novo.** O que vale agora é a prancha do Morceguinho que ele mandou, descrita em `monstrinhos/morcego.md` ("O que mudou"). A proposta recusada, para registro: A lore em
   `docs/bichinho-lore/monstrinhos/morcego.md`: o ladrão de cereja das cerejeiras da Praça. Duas opções, no mesmo
   caminho da Gosma (a densidade da cena, três quartos, o contorno seletivo grosso, a luz pela forma):
@@ -1628,7 +1641,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 **Prioridade 3: a coerência do estilo**
 
-10. **Os monstrinhos são de outro estilo.** (Em andamento: a Gosma da Praça passou para o traço dos personagens novos em 03/12/2026, seção 2; o próximo é o Morcego, e depois os outros da Praça, um por vez.) Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
+10. **Os monstrinhos são de outro estilo.** (Em andamento: a Gosma (03/12/2026) e o Morcego (04/12/2026) da Praça já estão no traço dos personagens novos, seção 2; o próximo é o Besouro, e depois os outros da Praça, um por vez.) Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
    esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
    cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
    múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o

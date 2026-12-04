@@ -10628,7 +10628,168 @@ function petGosmaCria(D, el, f, b = 1, mad = false) {
   cvs.getContext('2d').putImageData(new ImageData(out, N, N), 0, 0);
   return cvs;
 }
-const petMonHD = (kind, species) => kind === 'gosma' && (!species || species === 'gosma');  // quem já está no traço novo
+// -- o Morcego, o morceguinho travesso da Praça (04/12/2026; a lore em docs/bichinho-lore/monstrinhos/morcego.md, a
+//    referência é a prancha do dono): a bola de pelo roxa com o tufo espetado, as orelhas enormes com o rosa por dentro,
+//    os olhos amarelos bravos, os caninos, o tufo lavanda no peito, os pés laranja e as asas de membrana com os ossos.
+//    O elemento muda as asas (e tinge um pouco o corpo). Pintado como a Gosma: na densidade da cena, a forma em unidades,
+//    a luz pela distância até a borda. 4 quadros de bater as asas (em cima, no meio, embaixo, no meio)
+const PET_MORCEGO_EL = {  // o corpo (o contorno e cinco tons), a membrana (cinco tons) e o osso da asa
+  rocha: { body: ['#1a0c26', '#2e1848', '#4a2a72', '#6a409c', '#8c5cc4', '#b088e4'], wing: ['#4a1030', '#8a2050', '#c03c6c', '#e8688c', '#ffa0b8'], bone: '#2e1240' },
+  brasa: { body: ['#1e0814', '#3a1020', '#5a1a30', '#7e2a40', '#a04050', '#c46070'], wing: ['#5a0c08', '#a02a10', '#d85018', '#ff8a2a', '#ffc860'], bone: '#3a0808' },
+  mare: { body: ['#0a1030', '#16285e', '#22448e', '#3466bc', '#4c8ce0', '#7cb8f4'], wing: ['#123c6c', '#2a6ab0', '#4aa0e0', '#8ad0f8', '#d6f6ff'], bone: '#0e2a50' },
+  raio: { body: ['#1a0c26', '#2e1848', '#4a2a72', '#6a409c', '#8c5cc4', '#b088e4'], wing: ['#24103a', '#422066', '#623494', '#8452bc', '#a878dc'], bone: '#f8c820' },
+  folha: { body: ['#141808', '#2a3014', '#40481e', '#5a6428', '#788434', '#9ca84a'], wing: ['#0c3412', '#1c6420', '#36962e', '#66c03e', '#aeea6c'], bone: '#0c3412' },
+  sombra: { body: ['#16081e', '#2a1040', '#46206a', '#663296', '#8a4cc0', '#b278e4'], wing: ['#26083c', '#521878', '#842cb6', '#b85ce8', '#eeb0ff'], bone: '#1e0630' },
+};
+function petMaskLight(mask, N, D, r) {  // a luz de cima e da esquerda numa forma qualquer: a distância até a borda vira o relevo
+  const n = N * N, dist = new Float32Array(n);
+  for (let i = 0; i < n; i++) dist[i] = mask[i] ? 1e4 : 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!dist[i]) continue;
+    let d = dist[i]; if (x) d = Math.min(d, dist[i - 1] + 1); if (y) { d = Math.min(d, dist[i - N] + 1); if (x) d = Math.min(d, dist[i - N - 1] + 1.414); if (x < N - 1) d = Math.min(d, dist[i - N + 1] + 1.414); }
+    if (!x || !y || x === N - 1) d = Math.min(d, 1); dist[i] = d; }
+  for (let y = N - 1; y >= 0; y--) for (let x = N - 1; x >= 0; x--) { const i = y * N + x; if (!dist[i]) continue;
+    let d = dist[i]; if (x < N - 1) d = Math.min(d, dist[i + 1] + 1); if (y < N - 1) { d = Math.min(d, dist[i + N] + 1); if (x < N - 1) d = Math.min(d, dist[i + N + 1] + 1.414); if (x) d = Math.min(d, dist[i + N - 1] + 1.414); }
+    dist[i] = d; }
+  let h = new Float32Array(n);
+  for (let i = 0; i < n; i++) h[i] = Math.sqrt(Math.min(1, dist[i] / D / r));
+  const rad = Math.max(1, Math.round(D * .6));
+  for (let pass = 0; pass < 2; pass++) {
+    const t = new Float32Array(n);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, m = 0; for (let k = -rad; k <= rad; k++) { const xx = x + k; if (xx >= 0 && xx < N) { s += h[y * N + xx]; m++; } } t[y * N + x] = s / m; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, m = 0; for (let k = -rad; k <= rad; k++) { const yy = y + k; if (yy >= 0 && yy < N) { s += t[yy * N + x]; m++; } } h[y * N + x] = s / m; }
+  }
+  const s = new Float32Array(n), L = [-.55, .6, .58], ln = Math.hypot(...L);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x; if (!mask[i]) continue;
+    const gx = (h[i + (x < N - 1 ? 1 : 0)] - h[i - (x ? 1 : 0)]) / 2, gy = (h[i + (y < N - 1 ? N : 0)] - h[i - (y ? N : 0)]) / 2;
+    const nx = -gx * D * 3, ny = gy * D * 3, nn = Math.hypot(nx, ny, 1);
+    s[i] = (nx * L[0] + ny * L[1] + L[2]) / nn / ln + ((x % 2) * 2 + (y % 2) - 1.5) * .018;
+  }
+  return { s, dist };
+}
+function petMorcegoCria(D, el, f, b = 1, mad = false) {
+  const P = PET_MORCEGO_EL[el] || PET_MORCEGO_EL.rocha, N = 28 * D, n = N * N, big = b > 1;
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const B = P.body.map(rgb), Wg = P.wing.map(rgb), BONE = rgb(P.bone);
+  const out = new Uint8ClampedArray(n * 4), put = (i, c, a = 255) => { out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = a; };
+  const ph = f % 4, bob = [0, .5, 1, .5][ph], o = 1 / D;
+  // a escala do gigante (o adulto da prancha) em volta do meio do corpo
+  const cx0 = 14, cy0 = (big ? 12 : 15.5) + bob,  // o gigante cresce em volta da cabeça, para as orelhas e os pés caberem
+    X = u => cx0 + (u - cx0) / b, Y = v => cy0 + (v - cy0) / b;  // do pixel para o desenho de tamanho 1
+  const U = new Float32Array(n), V = new Float32Array(n);
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { U[i] = X((x + .5) / D); V[i] = Y((y + .5) / D) - bob; }
+  const mask = fn => { const m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = fn(U[i], V[i]) ? 1 : 0; return m; };
+  const ell = (u, v, cx, cy, rx, ry, rot = 0) => { const c = Math.cos(rot), s = Math.sin(rot), du = u - cx, dv = v - cy, a = du * c + dv * s, bb = -du * s + dv * c; return (a / rx) ** 2 + (bb / ry) ** 2 <= 1; };
+  const inPoly = (u, v, pts) => { let r = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) r = !r; } return r; };
+  const seg = (u, v, a, c, w) => { const dx = c[0] - a[0], dy = c[1] - a[1], t = Math.max(0, Math.min(1, ((u - a[0]) * dx + (v - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(u - a[0] - dx * t, v - a[1] - dy * t) <= w; };
+  const tone = (s, k) => k[s < .3 ? 1 : s < .52 ? 2 : s < .74 ? 3 : 4];
+  const fill = (m, k, r, dark, lit) => {  // a peça com a luz, e o contorno seletivo: escuro embaixo e à direita, da cor da sombra em cima e à esquerda
+    const { s } = petMaskLight(m, N, D, r);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x; if (!m[i]) continue;
+      const edge = !x || !y || x === N - 1 || y === N - 1 || !m[i - 1] || !m[i + 1] || !m[i - N] || !m[i + N];
+      put(i, edge ? (lit && s[i] > .55 ? lit : dark) : tone(s[i], k));
+    }
+  };
+  // as asas: o ombro, o cotovelo, o pulso e três dedos; a beira em arcos entre um dedo e o outro
+  const WINGS = [  // [cotovelo, pulso, dedos..., a raiz no corpo] da asa de cá (à esquerda), em cima, no meio e embaixo
+    [[6.6, 10.4], [2.8, 7.2], [[.5, 11.6], [2.0, 15.6], [5.8, 17.2]], [10.2, 18.0]],
+    [[6.2, 13.0], [1.6, 12.0], [[.4, 16.2], [3.0, 19.0], [6.6, 19.2]], [10.2, 18.6]],
+    [[6.6, 16.2], [3.2, 19.4], [[3.8, 23.0], [6.8, 22.8], [9.2, 21.2]], [10.4, 19.0]]][[0, 1, 2, 1][ph]];
+  const span = big ? .72 : 1;  // no gigante, a asa cresce menos que o corpo: a caixa é de 28
+  const wing = side => {  // side -1: a de cá (à esquerda, maior); +1: a de lá (à direita, menor e mais escura)
+    const sh = side < 0 ? [10.6, 14.6] : [17.4, 14.4], k = side < 0 ? 1 : .86;
+    const T = ([u, v]) => { const du = (u - 10.6) * span * k, dv = (v - 14.6) * span * k; return side < 0 ? [sh[0] + du, sh[1] + dv] : [sh[0] - du, sh[1] + dv]; };
+    const [e, w, tips, root] = [T(WINGS[0]), T(WINGS[1]), WINGS[2].map(T), T(WINGS[3])];
+    const poly = [sh, e, w, tips[0]];
+    [...tips.slice(1), root].forEach((c, j) => { const a = tips[j], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; poly.push([mx + (w[0] - mx) * .28, my + (w[1] - my) * .28], c); });
+    return { sh, e, w, tips, root, poly };
+  };
+  const wl = [wing(1), wing(-1)];
+  for (const [j, g] of wl.entries()) {
+    const m = mask((u, v) => inPoly(u, v, g.poly) || seg(u, v, g.sh, g.e, .55) || seg(u, v, g.e, g.w, .5));
+    const k = j ? Wg : [Wg[0], Wg[0], Wg[1], Wg[2], Wg[3]];
+    fill(m, k, 2.6, Wg[0], null);
+    const bones = mask((u, v) => seg(u, v, g.sh, g.e, .45) || seg(u, v, g.e, g.w, .4) || g.tips.some(t => seg(u, v, g.w, t, Math.max(o * .6, .2))));
+    const boneCol = el === 'raio' ? BONE : j ? BONE : rgb(P.bone);
+    for (let i = 0; i < n; i++) if (bones[i] && m[i]) put(i, boneCol);
+    if (el === 'raio') for (let i = 0; i < n; i++) if (bones[i] && m[i] && ((U[i] * 3 + V[i] * 2) | 0) % 3 === 0) put(i, rgb('#fff4a0'));
+    for (let i = 0; i < n; i++) if (ell(U[i], V[i], g.w[0], g.w[1] - .5, .45, .55)) put(i, rgb('#f0e4d0'));  // a unha do pulso
+    // o elemento na asa
+    if (el === 'brasa') {  // as chamas lambendo a beira de cima e as pontas, que tremem
+      const pts = [[g.sh, g.e, .5], [g.sh, g.e, .9], [g.e, g.w, .4], [g.e, g.w, .9], [g.w, g.tips[0], .6]];
+      pts.forEach(([a, c, t], q) => {
+        const bx = a[0] + (c[0] - a[0]) * t, by = a[1] + (c[1] - a[1]) * t - .3, hh = 1.6 + ((ph + q) % 3) * .5, lean = ((q + ph) % 2 ? .5 : -.3);
+        for (let i = 0; i < n; i++) { const dv = V[i] - by; if (dv > .2 || dv < -hh - .3) continue;
+          const w = .95 * (1 + dv / hh), du = U[i] - bx - lean * (-dv / hh) ** 2;
+          if (Math.abs(du) < w + .3 && dv > -hh - .3) { if (Math.abs(du) < w && dv > -hh) put(i, rgb(Math.abs(du) < w * .45 && dv > -hh * .6 ? '#fff0a0' : dv > -hh * .4 ? '#ff8a2a' : '#ffc040')); else if (out[i * 4 + 3] === 0) put(i, rgb('#5a0c08')); } }
+      });
+    }
+    if (el === 'mare') for (const t of [g.w, ...g.tips.slice(0, 2)]) for (let i = 0; i < n; i++) {  // os cristais de água gelada nas pontas
+      const du = Math.abs(U[i] - t[0]), dv = V[i] - t[1];
+      if (du + Math.abs(dv + .9) * .5 < .7) put(i, du + Math.abs(dv + .9) * .5 < .45 ? rgb('#d6f6ff') : rgb('#2a6ab0'));
+    }
+    if (el === 'folha') for (const t of g.tips) for (let i = 0; i < n; i++) if (seg(U[i], V[i], g.w, t, o * .5 + .05) && m[i]) put(i, rgb('#aeea6c'));  // a nervura da folha
+    if (el === 'sombra') { const cx = (g.w[0] + g.tips[1][0] + g.root[0]) / 3, cy = (g.w[1] + g.tips[1][1] + g.root[1]) / 3;  // a runa em círculo
+      for (let i = 0; i < n; i++) { const d = Math.hypot(U[i] - cx, V[i] - cy); if (m[i] && ((d > 1.1 && d < 1.1 + Math.max(o, .3)) || d < .35)) put(i, rgb('#f6d0ff')); } }
+  }
+  // as orelhas: grandes, mais altas que a cabeça, com o rosa por dentro
+  const ears = [[9.4, 8.6, 2.5, 4.9, -.32, .9], [18.6, 8.2, 2.7, 5.2, .3, 1]];
+  for (const [ex, ey, rx, ry, rot, k] of ears) {
+    const m = mask((u, v) => ell(u, v, ex, ey, rx, ry, rot) && v < 14);
+    fill(m, k < 1 ? [B[0], B[1], B[2], B[3], B[4]] : B, 1.8, B[0], B[3]);
+    for (let i = 0; i < n; i++) if (m[i] && ell(U[i], V[i], ex + (rot > 0 ? -.2 : .2), ey + .5, rx * .58, ry * .7, rot)) {
+      const s = ell(U[i], V[i], ex + (rot > 0 ? -.35 : .35), ey + .9, rx * .4, ry * .52, rot);
+      put(i, rgb(s ? '#ff9cb4' : '#d8506e'));
+    }
+  }
+  // o corpo: a bola de pelo com os tufos na beira (mais na barriga e dos lados), e o tufo espetado no alto
+  const R0 = big ? 5.4 : 5.0;
+  const body = mask((u, v) => {
+    const du = u - 14, dv = v - 15.4, a = Math.atan2(dv, du), r = Math.hypot(du / R0, dv / R0);
+    const tuft = Math.abs(((a / (Math.PI * 2) * 22) % 1 + 1) % 1 - .5) * 2;  // o serrilhado do pelo
+    return r <= 1 + (dv > -2 ? .07 * tuft : .03 * tuft) ||
+      inPoly(u, v, [[12.4, 11.4], [12.6, 8.4], [14.0, 10.8]]) || inPoly(u, v, [[13.4, 10.8], [15.0, 6.6], [15.8, 11.0]]) || inPoly(u, v, [[15.2, 11.0], [17.2, 8.6], [16.8, 11.6]]);
+  });
+  fill(body, B, 3.2, B[0], B[2]);
+  // o tufo lavanda do peito (no adulto, a barba em zigue-zague)
+  if (big) {  // o adulto: o tufo lavanda no peito, redondo em cima e com as pontas do pelo para baixo
+    const tip = u => 1 - Math.abs(((u - 14.6) * 1.25 % 1 + 1.5) % 1 - .5) * 2;  // de 0 a 1: as pontas em zigue-zague
+    const chest = mask((u, v) => Math.abs(u - 14.6) < 2.6 && v > 18.2 + ((u - 14.6) / 2.6) ** 2 * .8 && v < 19.6 + tip(u) * .9 * (1 - ((u - 14.6) / 2.6) ** 2));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x; if (!chest[i]) continue;
+      const low = !chest[i + N], col = low ? '#7a5cae' : V[i] < 18.9 ? '#ece0fa' : U[i] > 15.6 ? '#b49ce0' : '#d0c0f0';
+      put(i, rgb(col));
+    }
+  }
+  // os pés laranja embaixo
+  for (const fx of [12.6, 16.0]) {
+    const m = mask((u, v) => ell(u, v, fx, 20.6, .85, .95) && !body[0]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!m[i] || body[i]) continue; const edge = !m[i - 1] || !m[i + 1] || !m[i + N]; put(i, edge ? B[0] : rgb(V[i] < 20.6 ? '#ff8a30' : '#c84a10')); }
+  }
+  // o rosto em três quartos: o centro à frente, o olho de cá maior; a sobrancelha brava desce para o meio
+  const eyes = [[12.4, 14.3, 1.75, 1.95, 1], [16.8, 14.2, 1.45, 1.8, -1]];
+  for (const [ex, ey, rx, ry, sl] of eyes) for (let i = 0; i < n; i++) {
+    const u = U[i] - ex, v = V[i] - ey; if ((u / (rx + o)) ** 2 + (v / (ry + o)) ** 2 > 1) continue;
+    const lid = -ry * .42 + sl * u * .55;  // acima da linha, a pálpebra
+    if (v < lid - o) continue;
+    if (v < lid + o * (D > 3 ? 1.5 : 1) || (u / rx) ** 2 + (v / ry) ** 2 > 1) { put(i, B[0]); continue; }
+    put(i, rgb(v > ry * .35 ? '#e8901a' : '#ffcc32'));
+    if (((u - rx * .12) / (rx * .5)) ** 2 + ((v - ry * .12) / (ry * .62)) ** 2 <= 1) put(i, rgb(mad ? '#c0101a' : '#1a0c18'));
+    if (Math.abs(u + rx * .1) < Math.max(o, .26) && Math.abs(v + ry * .05) < Math.max(o, .26)) put(i, [255, 255, 255]);
+  }
+  for (let i = 0; i < n; i++) {  // o nariz, a boca e os dois caninos
+    const u = U[i], v = V[i];
+    if (ell(u, v, 14.7, 16.0, .32, .22)) put(i, B[0]);
+    if (Math.abs(v - 16.8 + Math.abs(u - 14.8) * .2) <= o * .6 + .03 && Math.abs(u - 14.8) < 1.2) put(i, B[0]);
+    for (const fx of [14.2, 15.4]) if (v > 16.8 && v < 17.6 && Math.abs(u - fx) < (17.6 - v) * .4) put(i, rgb('#fbf6ee'));
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  cv.getContext('2d').putImageData(new ImageData(out, N, N), 0, 0);
+  return cv;
+}
+const PET_MON_HD = { gosma: { paint: petGosmaCria, frames: 8 }, morcego: { paint: petMorcegoCria, frames: 4 } };  // quem já está no traço novo: o pintor e quantos quadros tem o movimento
+const petMonHD = (kind, species) => !!PET_MON_HD[kind] && (!species || species === kind);  // só a espécie de sempre (a da Praça): as peles dos outros lugares continuam no corpo antigo
 // o monstrinho cabe sempre na caixa de 28 da cena: desenhe com petMonBlit (ou com a largura e a altura 28), porque o do
 // traço novo tem D pixels por unidade
 const petMonBlit = (c, cv, x, y) => c.drawImage(cv, x, y, 28, 28);
@@ -10639,13 +10800,14 @@ function petMonster(kind, element, mod, f, species = kind, d = 2) {  // o monstr
   if (!petMonCv.has(key)) {
     const k = PET_MON_RAMP[species] || PET_EL[element] || PET_EL.rocha;
     let cv, c;
-    if (hd) { cv = petGosmaCria(D, element, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); c = cv.getContext('2d'); c.setTransform(D, 0, 0, D, 0, 0); }
+    if (hd) { cv = PET_MON_HD[kind].paint(D, element, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); c = cv.getContext('2d'); c.setTransform(D, 0, 0, D, 0, 0); }
     else { cv = document.createElement('canvas'); c = cv.getContext('2d'); cv.width = cv.height = 28;
       (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); }
     if (species && species.includes('.')) petSkin(c, species, kind, f);
     // a Gosma do traço novo leva a placa e as chamas no alto dela (que sobe e desce com o pulo), no pixel dela
     const px = hd ? (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, Math.max(1, Math.round(w * D)) / D, Math.max(1, Math.round(h * D)) / D); } : (col, x, y, w, h) => px(col, x, y, w, h);
-    const top = hd ? petGosmaTop(f, mod === 'gigante' ? 1.3 : 1) : 9, q = hd ? 1 / D : 1, cx = hd ? 14 + PET_GOSMA_HOP[f % 8][2] * .6 : 14;
+    const gos = kind === 'gosma', top = hd ? (gos ? petGosmaTop(f, mod === 'gigante' ? 1.3 : 1) : 8.2 + [0, .5, 1, .5][f % 4]) : 9, q = hd ? 1 / D : 1,
+      cx = hd ? (gos ? 14 + PET_GOSMA_HOP[f % 8][2] * .6 : 14.6) : 14;  // no Morcego, a placa fica na testa, entre as orelhas
     if (mod === 'blindado' && hd) {  // a placa de ferro deitada em cima da cabeça, com a luz de cima e da esquerda e os rebites
       const y0 = top + 1.4, w0 = 7.5, x0 = cx - 4.2;  // afundada um pouco na gelatina, mais estreita que o corpo
       px('#1c2026', x0 + q, y0, w0 - 2 * q, 2.4); px('#1c2026', x0, y0 + q, w0, 2.4 - 2 * q);
@@ -11070,8 +11232,8 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         }
         if (hidden && !sunk && !dune) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
-        // a Gosma do traço novo anda aos pulinhos (8 quadros, cada uma no seu tempo) e é pintada na densidade da cena
-        const dens = petSceneDensity(c.canvas), f = petMonHD(m.kind, m.species) ? (calmMotion() ? 0 : (tick + m.id * 3) % 8) : (tick >> 1) % 2;
+        // os do traço novo (PET_MON_HD) andam no ritmo deles (a Gosma aos pulinhos, o Morcego batendo as asas), cada um no seu tempo, pintados na densidade da cena
+        const dens = petSceneDensity(c.canvas), f = petMonHD(m.kind, m.species) ? (calmMotion() ? 0 : (tick + m.id * 3) % PET_MON_HD[m.kind].frames) : (tick >> 1) % 2;
         const cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species, dens) : petMonster(m.kind, m.element, m.mod, f, m.species, dens);
         const shield = m.shield_hits && m.shield_hits.filter(at => at <= time).length < 2;
         const seal = (m.immune || shield) && rise >= 1 ? petSeal(m.kind, m.immune || m.element, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;

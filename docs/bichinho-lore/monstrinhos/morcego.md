@@ -1,4 +1,4 @@
-# O Morcego, o ladrão de cereja da Praça
+# O Morcego, o morceguinho travesso da Praça
 
 A lore e a identidade do Morcego da Praça. O modelo está no `README.md` desta pasta. No código: `petdefense.MONSTERS["morcego"]`
 (a regra), `PET_MON.morcego` (o desenho de hoje) e `PET_EL` (a cor). As espécies dos outros lugares (o Morcego-de-cinza, a
@@ -13,40 +13,37 @@ Gaivota-brava, a Mariposa…) têm a pele delas e não entram aqui.
 | O lugar | a Praça (os de sempre), o Forte e as levas da fronteira |
 | O desenho de hoje | de frente, num quadro de 28×28 com 1 pixel por unidade: as asas de membrana com os dedos, as orelhas com o rosa, os olhos vermelhos, os caninos, o corpo todo na cor do elemento |
 
-## A identidade (proposta, espera o dono)
+## A identidade
 
-O ladrão de cereja da Praça: rápido, atrevido e guloso. Mora no forro das casinhas atrás da Praça e desce de noite (e de
-dia, quando a defesa abre o portão) atrás da fruta das cerejeiras e da barraca. Não quer brigar: quer passar rápido com a
-fruta nos pés, e por isso ninguém o segura.
-
-## A lore (proposta)
-
-As cerejeiras da Praça foram plantadas para a festa da primavera e nunca pararam de florir, e onde tem fruta o ano todo
-tem morcego. Eles dormem de cabeça para baixo no forro das casinhas e, quando o portão de cima abre, descem em bando: um
-olho na cereja, outro no relicário. Quem pega uma cereja não larga mais, e voa com ela agarrada nos pés.
+O morceguinho travesso da Praça (da prancha do dono, 03/12/2026): ágil, curioso e atrevido. É uma bola de pelo com
+orelhas enormes, que mora no forro das casinhas atrás da Praça e desce em bando quando o portão de cima abre. Não quer
+brigar: quer passar rápido, e por isso ninguém o segura.
 
 ## A regra contada pela lore
 
 | A regra | Na lore |
 |---|---|
-| rápido e voa | quer passar com a fruta, não brigar |
+| rápido e voa | bate as asas sem parar e passa por cima de tudo |
 | a lentidão não pega | voa por cima do que prende quem anda |
-| pouca vida | é pequeno e leve: a cereja pesa mais que ele |
+| pouca vida | é uma bolinha de pelo |
+| o gigante | o adulto: maior, com o tufo lavanda no peito |
 
-## De onde sai cada parte do desenho (a opção A da proposta)
+## De onde sai cada parte do desenho (`petMorcegoCria`, 04/12/2026)
 
 | Traço da identidade | No desenho |
 |---|---|
-| bicho de fruta | o focinho comprido de morcego de fruta, as orelhas grandes e o olho amarelo de bicho da noite |
-| o ladrão de cereja | as duas cerejas da cerejeira da Praça agarradas nos pés |
-| atrevido | a sobrancelha que desce para o meio e o dentinho de fora |
-| a cor do elemento | na membrana das asas (o pelo é marrom, de morcego de verdade) |
-| rápido | a asa grande de cá, com o braço, o cotovelo, o pulso, a unha e os quatro dedos, e a de lá menor e mais escura |
+| a bola de pelo | o corpo redondo com a beira serrilhada e o tufo espetado no alto |
+| ouve tudo, curioso | as orelhas enormes, mais altas que a cabeça, com o rosa por dentro |
+| bravo e atrevido | os olhos amarelos grandes com a sobrancelha descendo para o meio, e os dois caninos |
+| rápido | as asas de membrana com o braço, o pulso, a unha e três dedos, a beira em arcos; 4 quadros batendo |
+| o elemento | nas asas (e um pouco no corpo): as chamas na beira (Brasa), os cristais nas pontas (Maré), os ossos de raio (Raio), as asas de folha com a nervura (Folha), a runa em círculo (Sombra), a membrana rosa (Rocha, o "normal" da prancha) |
+| o adulto (o gigante) | o tufo lavanda no peito, com as pontas do pelo para baixo |
 
 ## As âncoras (o que não muda sem o dono)
 
-- Ele é um morcego que voa, rápido, e a lentidão não pega.
-- Nada de capa, presas de vampiro grandes ou olhos vermelhos brilhando (o vampiro é de outros jogos).
+- Ele é o morceguinho da prancha: a bola de pelo, as orelhas enormes, os olhos amarelos bravos, os caninos e as asas
+  que mudam com o elemento.
+- Nada de capa nem de presas grandes de vampiro.
 
 ## O que mudou
 
@@ -65,4 +62,6 @@ olho na cereja, outro no relicário. Quem pega uma cereja não larga mais, e voa
   - a fase: o monstrinho normal usa o corpo do filhote ou do jovem (a bola com as asas pequenas) e o gigante, o do
     adulto (as asas grandes e a barba).
   O caminho no código é o da Gosma (`petGosmaCria`: a densidade da cena, a forma em unidades, a luz pela distância até a
-  borda), num `petMorcegoCria` novo ligado por `petMonHD`. Ainda não começou.
+  borda), num `petMorcegoCria` novo ligado por `petMonHD`.
+- **04/12/2026:** o Morcego da prancha entrou no jogo (`petMorcegoCria`). As expressões além da brava (rindo, assustado,
+  dormindo, apaixonado) ficam para quando a cena tiver o momento delas.
