@@ -149,3 +149,43 @@ def test_the_schema_77_database_gains_the_tokens_table(tmp_path):
         auth.new_token(con, user.id, "t", "bichinho", 30)
         raw.execute("DELETE FROM users WHERE id = ?", (user.id,))
     assert con.execute("SELECT COUNT(*) FROM api_tokens").fetchone()[0] == 0
+
+
+def test_the_diary_marks_what_the_owner_did_by_token_and_nothing_else(world):
+    client, con, boss, friend = world
+    made = create(client, con, friend)
+    born = client.post("/api/pet", json={"name": "Musgo"}, headers=bearer(made["token"]))  # o ovo do rancho, pelo token
+    assert born.status_code == 201, born.text
+    client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+    assert client.post("/api/pet", json={"name": "Brasa"}).status_code == 201  # o dono, pela página
+    boss_pet = client.get("/api/pet").json()["pet"]["id"]
+    client.cookies.clear()
+    # pelo token, a amiga torce pelo bichinho do dono: a linha cai no diário dele, sem a marca
+    assert client.post(f"/api/pet/{boss_pet}/cheer", headers=bearer(made["token"])).status_code < 400
+
+    def diary(user):
+        client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+        out = client.get("/api/pet").json()["diary"]
+        client.cookies.clear()
+        return out
+
+    mine = diary(friend)
+    assert mine and all(e["api"] for e in mine), mine  # nasceu pelo token: tudo o que a chamada gravou leva a marca
+    theirs = diary(boss)
+    assert len(theirs) >= 2 and not any(e["api"] for e in theirs), theirs  # a torcida da amiga não denuncia o programa
+    # olhar pelo token (GET) não marca nada, e a página do dono também não
+    client.get("/api/pet", headers=bearer(made["token"]))
+    client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+    client.post("/api/pet/act", json={"action": "comer", "arg": "racao"})
+    client.cookies.clear()
+    marks = [e["api"] for e in diary(friend)]
+    assert marks.count(False) == len(marks) - len(mine), marks  # as linhas novas, da página, sem a marca
+
+
+def test_the_schema_78_database_gains_the_diary_mark(tmp_path):
+    path = tmp_path / "antigo.db"
+    con = db.connect(path)
+    con.executescript("ALTER TABLE pet_events DROP COLUMN via; PRAGMA user_version = 78;")
+    con.close()
+    con = db.connect(path)
+    assert "via" in {r[1] for r in con.execute("PRAGMA table_info(pet_events)")}

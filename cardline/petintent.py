@@ -175,8 +175,9 @@ def complete(con: sqlite3.Connection, user: auth.User, round_start: float, now: 
                 st[key] = min(100, st[key] + points)
             pet._save(con, item, st, now)
             # O instante exato serve também ao limite das próximas 24 h.
-            con.execute("INSERT INTO pet_events(pet_id,user_id,at,kind,ref,text) VALUES(?,?,?,'intencao',?,?)",
-                        (item["id"], item["user_id"], datetime.fromtimestamp(now).astimezone().isoformat(), ref, text))
+            con.execute("INSERT INTO pet_events(pet_id,user_id,at,kind,ref,text,via) VALUES(?,?,?,'intencao',?,?,?)",
+                        (item["id"], item["user_id"], datetime.fromtimestamp(now).astimezone().isoformat(), ref, text,
+                         "api" if auth.api_action_by(item["user_id"]) else None))
         saved["paid"] = True
         petdefense.store(con, d, now)
     return {"text": text, "changes": changes}

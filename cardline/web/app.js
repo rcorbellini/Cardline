@@ -16559,11 +16559,14 @@ async function petMemory(btn) {  // a lembrança: confirma (é uma vez só) e es
   if (!await ask(`${p.name} lembra de ${btn.dataset.label}?`, { text: `É uma escolha só: os outros talentos de ${M.from} não voltam.`, ok: `Lembrar de ${btn.dataset.label}` })) return;
   petAct('lembranca', btn.dataset.petMemory, btn);
 }
+// a linha que veio de uma ação do seu programa (token de acesso): o terminal pequeno antes da hora. Só o dono vê o diário,
+// e só as ações dele por token ganham a marca (a de outra conta no seu diário não: ninguém vê quem joga por programa)
+const PET_API_ICON = '<svg class="petapi" viewBox="0 0 24 24" role="img" aria-label="Pelo token de acesso"><title>Pelo seu token de acesso (um programa agiu por você)</title><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7.5 10 2.5 2-2.5 2M12.5 14.5h4"/></svg>';
 function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas linhas (embaixo do Cuidar), com o link para o resto
   const all = d.diary || [], rows = (few ? all.slice(0, few) : all).map(e => {
     const fight = (e.link || '').match(/luta=(\d+)/), run = /^#\/pipelines\/\d+$/.test(e.link || '');
     const more = fight ? ` <button type="button" class="linkbtn" data-pet-luta="${fight[1]}">Ver a luta</button>` : run ? ` <a class="linkbtn" href="${esc(e.link)}">Ver a pipeline</a>` : '';
-    return `<li><span>${esc(e.text)}${more}</span><small title="${esc(dt(e.at))}">${ago(e.at)}</small></li>`;
+    return `<li><span>${esc(e.text)}${more}</span><small title="${esc(dt(e.at))}">${e.api ? PET_API_ICON : ''}${ago(e.at)}</small></li>`;
   }).join('');
   if (few) return rows ? `<section class="panel tradegroup petpane"><div class="blockhead"><h3>O que aconteceu</h3>${all.length > few
       ? '<button type="button" class="linkbtn" data-pettab="mais" data-petsub="diario">Ver o diário</button>' : ''}</div><ul class="petdiary">${rows}</ul></section>` : '';

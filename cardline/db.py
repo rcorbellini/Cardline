@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 78
+SCHEMA_VERSION = 79
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -490,6 +490,7 @@ CREATE TABLE IF NOT EXISTS pet_events (  -- o diário do bichinho; com `ref`, o 
     ref     TEXT,              -- run: "<pipeline>:<status>"; visit: "<quem visitou>:<dia>"
     text    TEXT,
     link    TEXT,              -- a tela que a linha abre (#/pipelines/12, #/inicio/bichinho?luta=3)
+    via     TEXT,              -- "api": gravada numa ação do dono por um token de acesso (o diário mostra o ícone)
     UNIQUE (pet_id, kind, ref)
 );
 
@@ -918,6 +919,7 @@ MIGRATIONS = {
     76: _pet_talent_tree,  # o refazer completo grátis (pettalents.TREE_VERSION 4)
     77: _equal_gear,  # os seis tipos de item com peso igual (petgear.WEIGHT) e o covil aberto até perto do muro
     78: lambda con: None,  # os tokens de acesso (api_tokens nasce pelo SCHEMA)
+    79: lambda con: _add_column(con, "pet_events", "via", "TEXT"),  # a linha do diário que veio de uma ação por token
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

@@ -1023,6 +1023,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   `bichinho`: `/api/pet…` e o sino (`/api/notifications`). A coleção, as pipelines, a conta, o compartilhamento, o
   admin e os próprios tokens respondem 403, o administrador não tem os poderes dele por um token, e o token age só na
   conta de quem o criou (sem `X-Cardline-Owner`). Ele não se renova com o uso, e revogar vale na hora. Até 10 por conta.
+  No diário do bichinho, o que uma ação do token gravou (POST, PATCH…; olhar não conta) ganha um terminal pequeno antes
+  da hora. Só nos seus bichinhos: a torcida ou o presente que o seu programa dá a outra conta aparece no diário dela
+  sem a marca.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
   `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
   (`admin_email`) fica com tudo o que existia antes das contas (e com o que a linha de comando cria) e é quem

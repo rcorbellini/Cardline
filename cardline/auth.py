@@ -68,6 +68,15 @@ class Viewer:
 
 
 CURRENT: ContextVar[Viewer | None] = ContextVar("cardline_viewer", default=None)
+API_ACTION: ContextVar[bool] = ContextVar("cardline_api_action", default=False)  # um token mudando algo (não um GET)
+
+
+def api_action_by(user_id: int) -> bool:
+    """A requisição é uma ação de `user_id` por um token de acesso (POST, PATCH…: olhar com GET não conta). O diário do
+    bichinho marca as linhas que ela grava nos bichinhos dele; nos de outra conta não, para ninguém ver quem joga por
+    programa."""
+    v = CURRENT.get()
+    return API_ACTION.get() and v is not None and v.scope is not None and v.user.id == user_id
 
 
 def _user(row) -> User:

@@ -1198,8 +1198,9 @@ def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
 def _event(con: sqlite3.Connection, row: sqlite3.Row, kind: str, text: str, now: float, ref: str | None = None,
            link: str | None = None) -> bool:
     """Uma linha do diário. Com `ref`, só entra uma vez (a mesma pipeline, a mesma visita do dia)."""
-    cur = con.execute("INSERT OR IGNORE INTO pet_events(pet_id, user_id, at, kind, ref, text, link) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      (row["id"], row["user_id"], _iso(now), kind, ref, text, link))
+    via = "api" if auth.api_action_by(row["user_id"]) else None
+    cur = con.execute("INSERT OR IGNORE INTO pet_events(pet_id, user_id, at, kind, ref, text, link, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      (row["id"], row["user_id"], _iso(now), kind, ref, text, link, via))
     return cur.rowcount > 0
 
 
@@ -3369,7 +3370,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           for r in petranch.residents(con, owner_id)],
             "sheets": _arena_sheets(con, row, state, owner_id, now)}
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
-        out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
+        out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"], "api": e["via"] == "api"} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
     elif viewer.id:
         me = active(con, viewer.id)

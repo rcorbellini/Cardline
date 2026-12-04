@@ -434,6 +434,8 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 - **Tokens de acesso** (04/12/2026): o grupo entre as Preferências e a Conta. Cada token é uma linha (o nome e, embaixo,
   o escopo, a validade e o último uso; "Revogar" à direita, que não desce no celular). O `.kvform` cria (o nome, a validade no
   seletor e "Criar"), e o token novo aparece uma vez, acima do formulário, num `code` com "Copiar".
+  No diário do bichinho (`petDiaryHtml`), a linha gravada por uma ação do token leva o terminal de 14 px (`PET_API_ICON`)
+  antes da hora, na cor dela: discreto, sem selo nem cor de destaque.
 - **Sem a cor do destaque no menu:** links de valor são cinza, o selo da câmera é neutro e "Compartilhar" é
   `ghost`. Nenhuma ação ali é a principal da página.
 

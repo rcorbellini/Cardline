@@ -882,9 +882,11 @@ class AuthGate:
         if view and view != str(user.id):
             return await JSONResponse({"detail": "Um token age só na conta de quem o criou."}, 403)(scope, receive, send)
         token = auth.CURRENT.set(auth.Viewer(user, user.id, scope_name))
+        acting = auth.API_ACTION.set(scope["method"] not in ("GET", "HEAD"))
         try:
             await self.app(scope, receive, send)
         finally:
+            auth.API_ACTION.reset(acting)
             auth.CURRENT.reset(token)
 
 
