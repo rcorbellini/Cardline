@@ -63,7 +63,7 @@ time encurta o intervalo e impede essas ações. A régua por ação e o limite 
 **Os arcos de tempo** que dão ritmo ao ciclo:
 - **De 3 em 3 horas:** o clima de cada lugar.
 - **De 6 em 6 horas:** o chefão de evento.
-- **Toda terça, das 19h às 24h:** a Reunião dos Filhos, no lugar do evento comum daquela hora (desde 02/12/2026), ou no escolhido para ela (`petreunion.HOSTS`: a de 08/12 na Praça).
+- **Toda terça, das 19h às 24h:** a Reunião dos Filhos, no lugar do evento comum daquela hora (desde 02/12/2026), ou no escolhido para ela (`petreunion.HOSTS`: a avulsa de 04/12, às 21h30, e a de 08/12, as duas na Praça). A avulsa (`EXTRA`) pode começar no meio da hora (`begin` acha o começo dela pela hora guardada no banco).
 - **Todo dia:** os limites (lutas, os fragmentos dos três primeiros chamados do covil, o guaraná do boticário, os presentes).
 - **Todo dia:** a liga (diária e sem divisões desde 23/11, a sugestão #11).
 - **Toda semana:** a mecânica dos chefões (a do covil vale também no de evento) e a pedra do ferreiro.

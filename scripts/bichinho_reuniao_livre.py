@@ -171,7 +171,7 @@ def main() -> None:
         if top is None:
             raise SystemExit("Nenhuma Reunião com dano no banco.")
         a.rslot = (top - R.BASE) // 4
-    rv = R.spec(R.next_start(now)) if a.trio == "proxima" else R.spec(a.rslot * 3600.0)
+    rv = R.spec(R.next_start(now)) if a.trio == "proxima" else R.spec(R.begin(a.rslot))
     pets, focus = room_of(con, a.rslot, rv["place"], now)
     trio = rv["trio"]
     print(f"# A Reunião solta: a sala de {a.rslot} ({len(pets)} bichinhos) contra {', '.join(petdefense.BOSSES[b]['label'] for b in trio)} "

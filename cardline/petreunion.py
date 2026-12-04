@@ -55,12 +55,13 @@ STAY = 5 * 3600.0  # quanto os três ficam no lugar
 TEASE = 48 * 3600.0  # o selo com a contagem no mapa, antes de começar
 WARN = 3600.0  # o aviso no sino e no celular, antes de começar
 WEEK = 7 * 86400.0
-# as Reuniões fora da terça, cada uma uma vez só (o começo, no horário de Brasília). 03/12/2026, o dono: "exclusivamente
-# vamos ter o evento amanhã também às 15h"
-EXTRA = ("2026-12-03T15:00:00-03:00",)
+# as Reuniões fora da terça, cada uma uma vez só (o começo, no horário de Brasília; pode cair no meio da hora). 03/12/2026, o
+# dono: "exclusivamente vamos ter o evento amanhã também às 15h"; 04/12/2026: "puxar essa sessão especial de teste pra hoje as
+# 21:30"
+EXTRA = ("2026-12-03T15:00:00-03:00", "2026-12-04T21:30:00-03:00")
 # o lugar escolhido para uma Reunião (o começo, no horário de Brasília), no lugar do sorteio do evento comum. 03/12/2026, o
 # dono: "vamos garantir que o próximo evento seja na praça pra ver como vai ficar no novo mapa"
-HOSTS = {"2026-12-08T19:00:00-03:00": "praca"}
+HOSTS = {"2026-12-04T21:30:00-03:00": "praca", "2026-12-08T19:00:00-03:00": "praca"}
 HP = 100.0  # a vida de cada irmão, em pontos do evento (o comum tem `petdefense.BOSS_HP`): calibrada em scripts/bichinho_reuniao.py
 GOLPE_K = 1.5  # o poder do Golpe, em vezes o do chefão de evento
 # o poder de todos e o combo dos chefões (03/12/2026, o dono: "eles tão sem animação? Ou tão sem poder? Podemos fazer eles
@@ -163,12 +164,21 @@ def slot_of(rslot: int, k: int) -> int:
     return BASE + rslot * 4 + k
 
 
+def begin(rslot: int) -> float:
+    """O começo da Reunião da hora `rslot`: a avulsa que começa nela (pode ser no meio da hora, como 21h30) ou a hora cheia."""
+    for when in EXTRA:
+        t = datetime.fromisoformat(when).timestamp()
+        if int(t // 3600) == rslot:
+            return t
+    return rslot * 3600.0
+
+
 def of_slot(slot: int) -> tuple[dict, int] | None:
     """A Reunião e o irmão (o índice do papel) de um `slot` de `pet_bosses`, ou None se ele não é da Reunião."""
     if slot < BASE:
         return None
     rslot, k = divmod(slot - BASE, 4)
-    return spec(rslot * 3600.0), k
+    return spec(begin(rslot)), k
 
 
 def at(ts: float) -> dict | None:
@@ -1152,7 +1162,8 @@ def warn(con: sqlite3.Connection, now: float) -> int:
 
 
 def _clock(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone(timedelta(hours=TZ))).strftime("%d/%m, %Hh")
+    local = datetime.fromtimestamp(ts, timezone(timedelta(hours=TZ)))
+    return local.strftime("%d/%m, %Hh") + (f"{local.minute:02d}" if local.minute else "")
 
 
 def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | None:

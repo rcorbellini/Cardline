@@ -6410,6 +6410,16 @@ def test_an_extra_reunion_comes_once_at_its_hour_and_the_tuesday_one_stays(monke
     assert rv["place"] == "praca" and rv["trio"][R.ORDER.index("cura")] == "praca"
     assert R.at(tuesday + HOUR)["place"] == "praca"
     assert R.spec(after)["place"] == drawn
+    # a avulsa pode começar no meio da hora (04/12/2026, o dono: "puxar essa sessão especial de teste pra hoje as 21:30"): o
+    # irmão guardado no banco (o `slot`, pela hora) volta para a mesma Reunião, com o começo, o fim, o lugar e o trio dela
+    half = at + 30 * 60
+    monkeypatch.setattr(R, "EXTRA", (datetime.fromtimestamp(half).astimezone().isoformat(),))
+    monkeypatch.setattr(R, "HOSTS", {datetime.fromtimestamp(half).astimezone().isoformat(): "praca"})
+    rv = R.spec(half)
+    back, k = R.of_slot(rv["slots"][2])
+    assert k == 2 and (back["start"], back["end"], back["place"], back["trio"]) == (half, half + R.STAY, "praca", rv["trio"])
+    assert R.at(half + 60)["start"] == half and R.at(half - 60) is None
+    assert R._clock(half).endswith("h30")
 
 
 def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):

@@ -3666,6 +3666,12 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   - **o rumo:** "grande chance de esse modelo estilo arena ser nosso modelo final pra todos chefe, tanto covil quanto de
     evento". A luta solta (`petreunion.fight`) é a candidata a substituir a luta de todos os chefões (o covil, o evento, o
     chamado, a Rainha) depois da terça. Até lá, nada muda no covil; o desenho de cada golpe já se faz para servir aos dois.
+- **A sessão de teste adiantada** (04/12/2026, o dono: "Consegue em vez de ser terça, puxar essa sessão especial de teste
+  pra hoje as 21:30?"): uma Reunião avulsa hoje, das 21h30 às 2h30, na Praça (`EXTRA` e `HOSTS`), no lugar do evento comum
+  das 22h (o das 16h às 19h não muda). O trio sai do sorteio da hora: Escorpião-rei (Escudo), Gosmatriz (Curandeiro) e
+  Ave-trovão (Golpe), que a sala de 03/12 derruba em cerca de 1h35. A de terça, 08/12, continua na Praça (Mamute,
+  Gosmatriz, Devorador), porque fora da Praça a cena da luta solta ainda fica achatada; voltar a terça ao sorteio é uma
+  linha. O prêmio é o de toda Reunião (o ovo pela presença e o lendário garantido).
 
 ## Os seis tipos de item com peso igual no Poder (04/12/2026, decisão do dono)
 
