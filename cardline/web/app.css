@@ -2330,6 +2330,20 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petresources details.petmore summary { display: grid; grid-template-columns: 8px 16px minmax(0, 1fr) auto; width: auto; gap: 8px; padding: 9px 16px; margin: 0; color: var(--text); }
 .petresources summary .petico { width: 14px; height: 14px; }
 .petresources details .kvnote { margin: 0; padding: 0 16px 10px 48px; }
+/* o manual do jogador (Mais → Manual, 04/12/2026): uma linha por seção, o título e o resumo; aberta, o texto em colunas de leitura */
+.petmanuallist > li > details { width: 100%; min-width: 0; }
+.petmanuallist details.petmore > summary { display: flex; width: 100%; margin: 0; padding: 10px 12px; border-radius: 12px; color: var(--text); }
+.petmanuallist details.petmore > summary::before { flex: none; }
+.petmanuallist summary > span { display: grid; gap: 2px; min-width: 0; }
+.petmanuallist summary b { font-size: 15px; }
+.petmanuallist summary small { font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.4; }
+.petmanualbody { padding: 2px 16px 14px 30px; font-size: 14px; line-height: 1.55; max-width: 72ch; overflow-wrap: anywhere; }
+.petmanualbody p, .petmanualbody ul { margin: 0 0 10px; }
+.petmanualbody ul { padding-left: 18px; }
+.petmanualbody li { margin: 0 0 6px; }
+.petmanualbody h4 { margin: 14px 0 6px; font-size: 14px; }
+.petmanualbody code { font-size: 12.5px; }
+.petmanualver { margin-top: 8px; font-size: 12px; }
 details.petresourcefold > summary { width: 100%; margin: 0; padding: 7px 8px; border-radius: 12px; color: var(--text); }
 .petresourcefold > summary > span { display: grid; gap: 4px; min-width: 0; }
 .petresourcefold > summary b { font-size: 16px; }

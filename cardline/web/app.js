@@ -1075,9 +1075,9 @@ function renderRankings() {
 // Mais. O que aparece embaixo é o do botão escolhido, e as sub-abas dele (`PET_SUBS`) separam o que antes rolava junto
 const PET_MODES = { cuidar: 'Cuidar', treino: 'Treinar', lugares: 'Lugares', ficha: 'Ficha', mais: 'Mais' };
 const PET_SUBS = { lugares: { mapa: 'Mapa', defesa: 'Defesa', chefao: 'Covil', turma: 'Turma' }, ficha: { resumo: 'Resumo', talentos: 'Talentos', itens: 'Itens', lacos: 'Laços' },
-  mais: { diario: 'Diário', album: 'Álbum' } };  // a Reserva e o Salão foram para o painel Bichinhos do Rancho (sugestão #10, 23/11/2026)
+  mais: { diario: 'Diário', album: 'Álbum', manual: 'Manual' } };  // a Reserva e o Salão foram para o painel Bichinhos do Rancho (sugestão #10, 23/11/2026)
 // o `?aba=` dos avisos; reserva, salão e bichinhos abrem o painel Bichinhos no Rancho (`PET_RANCH_ABA`, em `petRanchOpen`)
-const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['lugares', 'mapa'], diario: ['mais', 'diario'], album: ['mais', 'album'], salao: ['lugares', 'mapa'], bichinhos: ['lugares', 'mapa'], cuidar: ['cuidar'],
+const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['lugares', 'mapa'], diario: ['mais', 'diario'], album: ['mais', 'album'], manual: ['mais', 'manual'], salao: ['lugares', 'mapa'], bichinhos: ['lugares', 'mapa'], cuidar: ['cuidar'],
   mapa: ['lugares', 'mapa'], defesa: ['lugares', 'defesa'], chefao: ['lugares', 'chefao'], turma: ['lugares', 'turma'], talentos: ['ficha', 'talentos'], itens: ['ficha', 'itens'], lacos: ['ficha', 'lacos'] };  // o ?aba= dos avisos
 let petTab = store.get('pettab', 'cuidar');
 const petSub = Object.assign({ lugares: 'mapa', ficha: 'resumo', mais: 'diario' }, store.get('petsub', {}));
@@ -16624,6 +16624,23 @@ async function petMemory(btn) {  // a lembrança: confirma (é uma vez só) e es
 // a linha que veio de uma ação do seu programa (token de acesso): o terminal pequeno antes da hora. Só o dono vê o diário,
 // e só as ações dele por token ganham a marca (a de outra conta no seu diário não: ninguém vê quem joga por programa)
 const PET_API_ICON = '<svg class="petapi" viewBox="0 0 24 24" role="img" aria-label="Pelo token de acesso"><title>Pelo seu token de acesso (um programa agiu por você)</title><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7.5 10 2.5 2-2.5 2M12.5 14.5h4"/></svg>';
+// o manual do jogador (04/12/2026, o dono: "um manual pro jogador [...] nos '...' Mais"): as regras por seção, do
+// `GET /api/pet/manual` (petmanual.py, o mesmo texto que os programas leem). O HTML de cada seção vem pronto e escapado
+// do servidor; cada uma é um recolhível, aberto um de cada vez como a pessoa quiser (o `data-pet-fold` guarda o aberto)
+function petManualHtml() {
+  const m = S.petManual;
+  if (!m && !PET.manualAt) {
+    PET.manualAt = Date.now();
+    api('/api/pet/manual').then(r => { S.petManual = r; }, e => { S.petManual = { error: e.message }; PET.manualAt = 0; }).finally(() => renderPet());
+  }
+  const head = '<div class="blockhead"><h3>Manual</h3></div>';
+  if (!m || m.error) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${m?.error ? esc(m.error) : 'Carregando…'}</p></section>`;
+  return `<section class="panel tradegroup petpane petmanual">${head}<p class="kvnote">${esc(m.intro)}</p>
+    <ul class="slist listrows petmanuallist">${m.sections.map(x => `<li><details class="petmore" data-pet-fold="manual-${esc(x.key)}">
+      <summary><span><b>${esc(x.title)}</b><small>${esc(x.summary)}</small></span></summary>
+      <div class="petmanualbody">${x.html}</div></details></li>`).join('')}</ul>
+    <p class="kvnote petmanualver">Versão ${esc(m.version)}</p></section>`;
+}
 function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas linhas (embaixo do Cuidar), com o link para o resto
   const all = d.diary || [], rows = (few ? all.slice(0, few) : all).map(e => {
     const fight = (e.link || '').match(/luta=(\d+)/), run = /^#\/pipelines\/\d+$/.test(e.link || '');
@@ -16785,7 +16802,7 @@ function renderPet() {
   const expanded = new Set(Array.from(pane.querySelectorAll('details[data-pet-fold][open]'), el => el.dataset.petFold));
   const talentFocus = pane.querySelector('.pettalenttree button:focus')?.id;
   const changed = patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? '' : (petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
-    : petTab === 'mais' ? (sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.')) : petDiaryHtml(d))
+    : petTab === 'mais' ? (sub === 'album' ? petDexHtml(d) + (petAlbumHtml(d) || petEmptyHtml('Formas raras', 'Nenhuma forma rara ainda.')) : sub === 'manual' ? petManualHtml() : petDiaryHtml(d))
     : petCareHtml(p) + petGoalsHtml(p) + petDiaryHtml(d, 6)));
   if (changed && talentFocus) document.getElementById(talentFocus)?.focus({ preventScroll: true });
   if (changed && expanded.size) pane.querySelectorAll('details[data-pet-fold]').forEach(el => { el.open = expanded.has(el.dataset.petFold); });

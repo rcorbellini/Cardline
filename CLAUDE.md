@@ -32,7 +32,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
-   subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`).
+   subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`). E o
+   **manual do jogador** (`cardline/petmanual.py`, Mais → Manual e `GET /api/pet/manual`): `scripts/manual_bichinho.py
+   --conferir` aponta as seções cujo código mudou; revise, suba a `VERSION` e gere o `docs/manual-bichinho.md`.
 6. A resposta final é curta e organizada: o que mudou para quem usa, o que depende do dono (contas externas,
    decisões) e os commits.
 
@@ -99,7 +101,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
   aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
-  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho) e `petpower.py`
+  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petmanual.py`
+  (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
+  para os programas; revise a cada mudança de regra) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
   defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
@@ -216,6 +220,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
 - `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
+- `docs/manual-bichinho.md`: o manual do jogador (gerado do `cardline/petmanual.py`; é o que quem joga e os agentes
+  jogadores leem).
 - `docs/bichinho-mecanicas.md`: o mapa das mecânicas do bichinho (os sistemas, os recursos, as famílias, a escada do
   reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
 - `docs/bichinho-sugestoes/`: como se analisa cada sugestão da caixa do rancho (o processo e o registro, no `README.md`)

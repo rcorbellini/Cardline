@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.04.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.04.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -29,6 +29,11 @@ mesmas regras: o servidor decide o resultado, o programa só escolhe a ação.
 Crie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda
 chamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova
 com o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.
+
+## As regras do jogo
+O **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:
+`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa
+saber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.
 
 ## O ciclo de uma sessão
 1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar
@@ -74,6 +79,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`diary` (as últimas 30 linhas; o boletim da hora tem `kind` = `report` e os números em `data`). "
                           "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
+    ("GET", "/api/pet/manual"): ("Ler", "O manual do jogador",
+                                 "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "
+                                 "`formato=md` traz o manual inteiro em Markdown; sem ele, as seções em JSON, cada uma com o "
+                                 "que um programa precisa saber em `api`. Releia quando `version` mudar."),
     ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
                                   "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
                                   "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível)."),
@@ -157,8 +166,10 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
     "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
-    "talento": ("crescer", "a chave do talento oferecido (`pet.talents`)", "Gasta um ponto de talento."),
-    "atributo_talento": ("crescer", "a chave do atributo do caminho", "Libera o atributo de um caminho da árvore."),
+    "talento": ("crescer", "`chave:grau`, o grau que vai aprender (ex.: `brilho:3`); no grau V com duas versões, `chave:5:versao`",
+                "Gasta um ponto de talento. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º."),
+    "atributo_talento": ("crescer", "`chave:etapa:atributo`, a etapa de 1 a 4 e um dos dois atributos do ramo (ex.: `brilho:1:inteligencia`)",
+                         "Gasta um ponto: soma no atributo e destrava os graus seguintes do talento; o 4º completa o talento e libera a próxima escolha única."),
     "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),
     "refazer": ("crescer", "`livre` (o padrão) ou o modo oferecido", "Refaz os talentos."),
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),

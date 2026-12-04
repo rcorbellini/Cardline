@@ -1,0 +1,518 @@
+# O manual do Bichinho
+
+Versão 2026.12.04.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+
+## O começo
+
+_O primeiro dia, o elemento e as três builds._
+
+O bichinho é o monstrinho da sua conta: ele come, brinca, dorme, treina, defende os lugares do mapa, luta e um dia vai
+embora, deixando uma herança para o próximo. Quase tudo anda sozinho enquanto você está fora; a sua parte é cuidar,
+escolher e deixar ele no lugar certo.
+
+### O primeiro dia
+- **Choque o ovo.** Sem nenhum monstrinho, o ovo do rancho é de graça: só dar um nome. Cada pipeline de abertura ou de
+  cadastro também vira um monstrinho (veja *Ovos, reserva e despedida*).
+- **Escolha o elemento antes que ele escolha.** Ele nasce sem elemento. A primeira afinidade que chegar a
+  6 vira a **natureza** dele, para sempre. A comida de elemento dá 2 de afinidade, e a
+  rara dá 5. Até despertar, dê só a comida do elemento que você quer e a neutra
+  (Ração e Biscoito).
+- **Cuide das barras** (comida, alegria, energia e saúde) e **treine** as forças da sua build.
+- **Deixe ele num lugar com defesa** quando sair: é ali que ele ganha experiência, moedas e itens sozinho. No começo,
+  o lugar onde outros bichinhos fortes defendem rende muito mais do que defender sozinho.
+- **Feche os objetivos do dia**: os três juntos dão 1.000 moedas a mais.
+
+### As builds
+São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
+o **tanque** vence o **golpe**.
+- **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: Vida e Defesa.
+- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: Força e Destreza.
+- **Arcano:** o poder do elemento. Forças: Inteligência e Velocidade.
+
+A comida rara de cada elemento: Pimenta-dragão (Brasa), Fruta-estrela (Folha), Castanha-de-ferro (Rocha), Mel-trovão (Raio), Alga-lunar (Maré) e Amora-da-noite (Sombra).
+
+**Pelo token:** Sem monstrinho: `POST /api/pet` com `name`. A afinidade está em `pet.affinity`; a comida em `pet.items`.
+
+## As barras e os cuidados
+
+_Comida, alegria, energia, saúde e a personalidade._
+
+São quatro barras, de 0 a 100: **comida**, **alegria**, **energia** e **saúde**. Elas caem com o tempo, e cada
+cuidado mexe nelas.
+
+### Os cuidados
+- **Comer:** enche a comida. Ração nunca acaba; as outras vêm das pipelines, dos lugares e da feira. A comida
+  de elemento puxa a afinidade.
+- **Carinho:** alegria e vínculo. *Cafuné:* acalma. *Elogio:* o que mais ensina depois de um treino. *Cócegas:* agita: alegra muito e cansa um pouco. *Abraço:* aproxima e faz bem à saúde.
+- **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): Bola (velocidade), Cabo de guerra (força), Esconde-esconde (destreza), Enigma (inteligência), Dança (vida) e Guerra de almofadas (defesa). Gasta energia.
+- **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. *Olhar sério:* leve: só os sensíveis entendem. *Voz firme:* na medida para a maioria. *Castigo:* forte: ensina os cabeças-duras e machuca os sensíveis.
+- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar.
+
+O carinho e a brincadeira do mesmo tipo enjoam: o gosto volta em 2 horas. O elogio logo depois de um treino
+bom e a bronca logo depois de uma teima (até 10 minutos depois) são o que mais ensina.
+
+### A saúde
+- **Bem** (saúde a partir de 70): nada pesa.
+- **Abatido** (saúde a partir de 30): 25% menos experiência e 10% menos força na luta.
+- **Doente** (saúde a partir de 0): metade da experiência, a defesa pela metade e não luta.
+
+Ele adoece com fome e com tristeza (alegria abaixo de 20). **Doente e com fome, ele morre.** O remédio
+devolve 40 de saúde; o boticário vende 2 por dia, cada um pelo dobro do anterior.
+
+### A energia e o energético
+Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O Guaraná dá pique, mas **tira
+saúde** (6 a 12 cada um) e rende menos um atrás do outro;
+com a saúde abaixo de 20, cada energético tira um dia de vida. O boticário vende 3
+por dia, cada um pelo dobro do anterior (300, 600 e
+1.200 moedas). O Açaí enche a energia toda e tira
+12 a 24 de saúde.
+
+### A personalidade
+Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado. Ela fica mais forte no jovem e no
+adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
+humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos.
+
+**Pelo token:** `/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), `bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, a faixa da saúde em `pet.health_band`.
+
+## O elemento
+
+_A roda, a natureza, o segundo elemento e o clima._
+
+São seis elementos numa roda: cada um é forte contra os dois seguintes. A **natureza** (o primeiro elemento, que
+desperta com 6 de afinidade) nunca muda; ela dá a cor, a espécie e o ofício no rancho. No treino, a
+força que o elemento puxa rende 30% a mais, e a que ele segura rende 25% a menos.
+
+- **Brasa:** puxa força, segura defesa. Liga menos para a bronca e se inflama diante de um rival. Forte contra Folha e Rocha.
+- **Folha:** puxa vida, segura velocidade. Sente menos fome: a comida dele dura mais. Forte contra Rocha e Raio.
+- **Rocha:** puxa defesa, segura destreza. Aguenta a dor: adoece mais devagar. Forte contra Raio e Maré.
+- **Raio:** puxa velocidade, segura vida. Recupera a energia depressa, mas se entedia fácil. Forte contra Maré e Sombra.
+- **Maré:** puxa inteligência, segura força. Não se abala quando algo dá errado e repara em tudo o que é novo. Forte contra Sombra e Brasa.
+- **Sombra:** puxa destreza, segura inteligência. Fica bem sozinho: a alegria dele cai mais devagar. Forte contra Brasa e Folha.
+
+### O segundo elemento
+Com 3,6 de afinidade em outro elemento, ele ganha o **segundo elemento**, que soma no golpe e na
+roda (a força que ele puxa rende 12% a mais no treino). Outro elemento só toma o lugar quando passa o
+atual em 20%. Uma comida rara de outro elemento pode bastar: escolha o segundo com cuidado.
+
+### O Elixir do avesso
+O boticário no nível 6 vende o Elixir (20.000 moedas, um por semana por conta):
+um gole inverte o par, e o segundo elemento passa a liderar o golpe, a roda, o poder e o treino. Outro gole volta. A
+cor, a espécie, as formas e o ofício ficam com a natureza.
+
+### O clima
+Cada lugar tem o seu tempo, que muda a cada 3 horas e é o mesmo para todo mundo. Cada elemento gosta de
+uns tempos e não de outros: gostando, a alegria cai mais devagar, ele descansa melhor e bate mais forte na defesa.
+
+**Pelo token:** `/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira).
+
+## Treinar
+
+_O mini jogo, a teima, o Campo e o treinador._
+
+Seis forças: vida, força, inteligência, destreza, velocidade e defesa. O treino pede pelo menos 15 de energia e
+gasta 18 de energia e 8 de comida. Ele treina **onde está**, sem sair do lugar, então a defesa dele continua.
+
+### O mini jogo
+Cada força tem o seu. Uma nota a partir de 60% completa o treino; abaixo de 30% conta
+como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do foco dele. Você tem
+10 minutos para terminar.
+- **Força: Quebra-pedra.** Toque quando a barra estiver na faixa clara. São três golpes.
+- **Velocidade: Corrida.** Toque sem parar para ele cruzar a linha antes de o tempo acabar.
+- **Destreza: Pega-fruta.** Segure de um lado ou do outro (ou as setas) para ele andar até onde a fruta cai.
+- **Inteligência: Memória.** Veja a sequência acender e repita na mesma ordem.
+- **Defesa: Escudo.** Toque no lado de onde vem a pedra antes de ela chegar.
+- **Vida: Fôlego.** Segure para subir e solte para descer: mantenha a bolha dentro da faixa.
+
+### O que pesa no treino
+- **A obediência:** ele pode **teimar** (gasta 6 de energia e não treina) ou treinar a força em que tem mais talento.
+  Uma bronca logo depois da teima ensina; um elogio logo depois de um treino bom, também.
+- **O talento** de cada força (a semente dele e a raridade) e **o elemento** (a força puxada rende mais).
+- **A fase:** o treino rende filhote 120%, jovem 100%, adulto 80% e veterano 50%.
+- **O Campo de treino:** com amigos acordados lá, cada um soma 10% (até 2). Parado
+  no Campo, ele repete sozinho o último treino a cada 3 horas, até 4 por visita.
+
+### O treinador
+Na ficha, o treinador mede uma rodada de 30 segundos de **ataque** (o dano por segundo, os críticos, o poder) ou de
+**defesa** (o que ele leva, esquiva e segura), sem gastar nada. Use antes e depois de trocar um item ou um talento: o
+número de "poder do equipamento" sozinho não diz se a luta melhorou.
+
+**Pelo token:** `POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.
+
+## Níveis, fases e talentos
+
+_As fases, a árvore, os nós de atributo e as escolhas únicas._
+
+A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida.
+
+### As fases
+Filhote no nível 1, Jovem no nível 5, Adulto no nível 15 e Veterano no nível 35. Cada fase muda o
+corpo (a **forma**, pela força mais treinada) e o quanto o treino rende. Algumas combinações de elemento, forma e jeito
+despertam uma **forma rara**, que dá +10 em todas as forças.
+
+### Os talentos
+Um ponto a cada 5 níveis, até 80 pontos. A árvore tem três ramos (golpe, tanque e
+arcano), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
+somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus IV e V, o 3º (+7) vem depois do grau V e o 4º (+9) completa o talento.
+
+- **A trava do grau III:** para aprender o grau III de um talento, escolha antes o primeiro nó de atributo dele. Para
+  os graus IV e V, o segundo nó.
+- **O grau V** de alguns talentos tem duas versões: escolha uma.
+- **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: **O jeito de lutar** (Fúria, Guarda e Arcano); **O despertar do poder** (Estouro, Eco do elemento e Cadência); **O instinto** (Caçador, Vidente e Colosso); **A lenda** (Fênix, Ampulheta e Titã); **A ascensão** (Sol, Lua e Estrela-guia); **O mito** (Dragão, Oráculo e Montanha).
+- **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam 650 moedas e
+  2,5 de pó por nível, e o preço dobra a cada vez.
+- **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
+  3 opções).
+
+**Pelo token:** `/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, `chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: `brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (`livre`, `completo` ou `pago`), `lembranca`. A árvore em `pet.talents`.
+
+## Os lugares e a defesa
+
+_O mapa, a fronteira, a defesa que anda sozinha e os conjuntos._
+
+O mapa tem o vale (o Rancho, a Praça, o Campo de treino, a Feira, a Arena, o Forte e os lugares de cada elemento) e a
+fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia.
+
+- **Os lugares do elemento:** Vulcão (Brasa), Praia (Maré), Bosque (Folha), Pico (Raio), Gruta (Sombra) e Pedreira (Rocha). Cada um dá a comida do
+  elemento dele.
+- **Pântano** (nível 12): O brejo dos sapos e dos vagalumes, e o Sapo-rei.
+- **Geleira** (nível 20): Os pinguins e os iétis, e o Mamute de gelo.
+- **Dunas** (nível 30): Os escaravelhos e as múmias, e o Escorpião-rei.
+- **Cidadela do céu** (nível 45): As harpias e as nuvenzinhas, e o Grifo da tempestade.
+- **Abismo** (nível 60): As sombras-vivas e os devoradores, e o Devorador do abismo.
+
+### A defesa
+Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada
+100 segundos, por até 12 horas sem ninguém olhar. Cada rodada passada é um nível a mais, e
+cada nível rende experiência, moedas (até o nível 300), comida e, de vez em quando, pedra, néctar e
+guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
+
+- **O muro:** quando o time não passa mais do nível, ele **segura o recorde** e continua rendendo um pouco.
+- **O time:** os bichinhos dos amigos que estão no mesmo lugar defendem junto (até 3 ajudantes).
+  Sozinho, a defesa para cedo; com quem é forte, ela vai longe. Confira quem está em cada lugar antes de deixar o seu.
+- **Os postos:** no caminho e no Forte, você arruma quem fica em cada posto.
+- **Os tipos de mapa:** o caminho (de um lado ao outro), o Forte (o Primeiro Ovo no meio, quatro lados) e a caça
+  (Bosque e Abismo: os monstrinhos vêm de todo lado e mordem o time).
+- **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.
+- **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em
+  quando: ele some depois de aberto.
+
+### O conjunto de cada lugar
+O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4 e 6 peças do mesmo conjunto vestidas dão
+bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
+
+### O boletim
+O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas e perdidas, os monstrinhos que passaram e o que
+rendeu; no chefão, o dano e as quedas; na Arena, os pontos. É o retorno do que você mudou.
+
+**Pelo token:** `/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do `diary` com `kind` `report`.
+
+## O equipamento
+
+_Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú._
+
+Seis tipos, um em cada parte do corpo: elmo (cabeça, defesa), óculos (olhos, inteligência), lenço (pescoço, destreza), amuleto (peito, vida), luvas (mãos, força) e botas (pés, velocidade). Cinco raridades: comum, incomum, raro, épico e lendário. O item multiplica o golpe e amplia as forças
+treinadas; os seis tipos pesam igual, então suba todos e não só um. O item do mesmo elemento dele rende
+15% a mais.
+
+### De onde vêm
+O chefão da defesa (de 10 em 10 níveis), o covil, o chefão de evento, a Reunião, as pipelines e o ferreiro da feira. O
+item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chefão sem nenhum
+épico, vem um épico.
+
+### Melhorar
+- **Forjar (refinar):** do +1 ao +15. Até o +5 nunca falha; depois, a chance é
+  +6 90%, +7 80%, +8 70%, +9 60%, +10 50%, +11 40%, +12 30%, +13 20%, +14 15% e +15 10%. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
+  (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó.
+- **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
+  conjunto ficam. Pede pó e moedas.
+- **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.
+- **Efeito:** troca o efeito único de um item por 3 cristais.
+- **Relíquia:** cada chefão tem a sua; ela sobe até 5 estrelas com os fragmentos dele
+  (300 vezes as estrelas que ela já tem por estrela).
+- **Desmontar:** vira moedas e pó (comum 1, incomum 3, raro 8, épico 20 e lendário 50 de pó pela raridade). O item refinado devolve só metade do pó do refino.
+
+### O baú
+Cabem 60 itens; o ateliê vende baús maiores: 80 lugares (ateliê 3, 80.000 moedas), 100 lugares (ateliê 5, 200.000 moedas), 120 lugares (ateliê 7, 400.000 moedas) e 140 lugares (ateliê 9, 750.000 moedas). **Com o baú cheio**, o comum ou incomum novo é
+desmontado na hora, e o raro ou melhor entra no lugar do pior comum ou incomum que ninguém veste. Sem nenhum assim, o novo
+é desmontado. O lendário garantido da Reunião entra mesmo cheio. Mantenha espaço: desmonte os comuns e incomuns que
+sobram.
+
+### Os equipamentos salvos
+Até 3 conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
+rancho também vestem itens; cada item fica num bichinho só.
+
+**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
+
+## A feira
+
+_As quatro barracas, o que cada nível abre e o ferreiro._
+
+Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem.
+
+- **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, uma por dia; no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia.
+- **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia.
+- **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção, uma por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário.
+- **Ateliê** (Mestra Agulha): Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também. O que cada nível abre: no 3, o baú de 80 lugares (uma vez por conta); no 5, o baú de 100 lugares (uma vez por conta); no 7, o baú de 120 lugares (uma vez por conta); no 9, o baú de 140 lugares (uma vez por conta).
+
+### Subir as barracas
+Cada barraca sobe até o nível 10, pagando moedas (5.000 no 2, 12.000 no 3 e 25.000 no 4
+… até 360.000 no 10) e um material: o ferreiro pede de pó de forja, a quitanda,
+comidas raras (de qualquer elemento), e o boticário, remédios. O nível da barraca vai até um a cada 15 níveis do
+bichinho. As barracas são da conta: valem para os próximos bichinhos também.
+
+### O ferreiro
+O estoque muda todo dia (4 itens, do tamanho dele); o lendário não se vende. O Berrante sai daqui
+(4.500 e 12.000 moedas, 2 por dia). Antes de comprar pelo nível,
+confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem.
+
+**Pelo token:** `GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), `encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `elixir`, `estilo`.
+
+## Os chefões
+
+_O de evento, o Berrante, o covil e a Rainha das Doze._
+
+Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
+Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
+dano, uns 20 minutos depois da queda (no sino e no baú do lugar).
+
+- **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Relíquia: Geleia da Gosmatriz (tanque).
+- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Relíquia: Coração do Dragão (golpe).
+- **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra. Relíquia: Tentáculo do Kraken (tanque).
+- **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Relíquia: Raiz do Ent Ancião (tanque).
+- **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Relíquia: Pena da Ave-trovão (golpe).
+- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Relíquia: Véu da Sombra Faminta (golpe).
+- **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Relíquia: Língua do Sapo-rei (golpe).
+- **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Relíquia: Presa do Mamute (tanque).
+- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Relíquia: Ferrão do Escorpião-rei (golpe).
+- **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Relíquia: Pluma do Grifo (arcano).
+- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Relíquia: Boca do Devorador (arcano).
+- **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Relíquia: Núcleo do Golem (tanque).
+
+### O chefão de evento
+A cada 6 horas um chefão aparece num lugar do mapa e fica até 3 horas ou até cair.
+Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
+acordado lá entra no time. De 30 em 30 segundos ele faz o **momento** dele, e a resposta certa passa. As respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Ele
+também bate: quem cai fica 10 segundos fora e volta. Os
+primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+
+**O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
+viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
+
+### O covil
+Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
+1 hora; quem está no lugar bate junto. O chamado custa comida: 8 da comida comum do lugar
+e a rara do elemento do chefão (1 no grau I, 7 no X,
+12 no L; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
+grau seguinte.
+
+- **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
+- **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
+- Quem ajudou leva fragmentos pela parte do dano.
+- Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
+
+### A Rainha das Doze
+Com as doze relíquias de chefão na 5ª estrela (elas somem), chame a Rainha. Ela fica
+3 horas em três fases, cada uma na forma de um chefão, imune ao elemento dele nos primeiros
+20 minutos. Quem chamou leva um lendário, 750 fragmentos dela,
+10 cristais, 200 de pó, um ovo lendário garantido e 10% de
+chance de uma das três relíquias lendárias (só dela).
+
+**Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em `POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `voltar_chamado` sai.
+
+## A Reunião dos Filhos
+
+_Toda terça à noite: três chefões juntos, o foco e o ovo._
+
+Toda **terça, das 19h à meia-noite**, três filhos da Rainha descem juntos, um de cada papel, no lugar do
+chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas antes, e o sino avisa
+1 hora antes.
+
+- **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa).
+- **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida.
+- **Golpe:** O poder dele sai 1,5 vezes mais forte.
+
+### O foco
+Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
+decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
+10 segundos.
+
+### O prêmio
+Tudo vem num baú só, o da Reunião, quando ela acaba. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
+(1.000 + 2.000 × a sua parte) e pó (60 +
+60 × a sua parte) e um item da tabela dele.
+- **O ovo pela presença:** cada queda em que você estava lutando vale 33,33% de chance de um ovo
+  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
+- **Um lendário garantido por Reunião**, sorteado entre quem estava, com o peso das quedas que viu. Ele entra no baú
+  mesmo cheio.
+
+**Pelo token:** `POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.
+
+## A Arena e a liga
+
+_Os desafios, a Arena contínua, a liga do dia e o troféu._
+
+### Desafiar
+Toque num bichinho e desafie: 5 desafios por dia, até 3 contra o mesmo. Quem é desafiado
+nunca perde nada. Doente demais (saúde abaixo de 30), ele não luta.
+
+### A Arena contínua
+Quem está na Arena luta sozinho, um ciclo a cada 3 minutos: quem cai volta em 10 segundos, e
+nos últimos 20 segundos a areia fecha; o último em pé leva o bônus. Os pontos do placar: o abate 3, a ajuda 2, o abate de um aliado 1 e o último em pé 3 (o
+abate é o último golpe; quem soltou junto o combo que derrubou leva a ajuda). Um morador do rancho pode lutar pela conta
+no lugar do seu (o ativo continua defendendo).
+
+### A liga
+É diária, sem divisões. Os desafios dão pontos (vitória 3, derrota 1), e a Arena também:
+um a cada 20 ciclos lutados e um a cada 300 do placar (até 5 da Arena
+no dia cheio). Cada ponto paga 20 moedas e 1 de pó, até
+15 pontos no dia, e cada ponto da Arena paga mais 30 moedas e
+1,5 de pó. O dia cheio (10 pontos) soma no contador da conta: uma pedra a cada
+3 e um néctar a cada 10.
+
+### O troféu
+O 1º do dia entre quem lutou junto (com pelo menos 20 ciclos) leva o troféu: no dia seguinte, a
+defesa dele e a de quem defende junto anda mais depressa.
+
+**Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador. A liga em `GET /api/pet/ranch`.
+
+## O rancho e as expedições
+
+_A máquina, os moradores, as viagens e a chocadeira._
+
+A casa dele: lá ele descansa e sara mais depressa, sozinho.
+
+### A máquina e os itens do rancho
+A máquina sorteia um item do rancho por 2.000 moedas (comum 50%, incomum 30%, raro 14%, épico 5% e lendário 1%). A **cápsula** (dos chefões e das expedições)
+é uma volta grátis. O item repetido sobe uma estrela. Os itens postos no rancho dão o efeito deles em casa: descanso,
+comida, alegria, colheita, saúde.
+
+### Os moradores
+Até 3 bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
+elemento e rende por dia; ele sobe de nível até 10 abaixo do ativo e pode lutar na Arena pela conta.
+
+### As expedições
+Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
+- **Trilha da mata** (2 h): Perto e rápida: moedas, comida e, às vezes, a comida rara. O guardião: o Ouriço da toca.
+- **Ruínas antigas** (4 h): Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende. O guardião: o guardião de pedra.
+- **Ilha distante** (8 h): A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem. O guardião: o Caranguejo das pedras.
+
+O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
+morador com os itens que ele veste.
+
+### A chocadeira
+Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na
+**chocadeira do rancho** (o painel Bichinhos). A raridade já está decidida no ovo: abrir depois não muda. O bichinho
+nasce na reserva.
+
+**Pelo token:** `/api/pet/act`: `rancho` (`capsula`, `girar` ou a arrumação de um item), `morador` (`por:ID`, `tirar:ID`), `expedicao` (`destino:ID`, ex.: `trilha:12`). Os ovos em `eggs` (a tela); abra com `POST /api/pet/eggs/open` (`egg_id`, `name`).
+
+## Ovos, reserva e despedida
+
+_Nascer, a reserva, a herança, a fusão e o Monstrodex._
+
+### Nascer
+Cada pipeline de abertura ou de cadastro choca um ovo uma vez. O cardline escolhe as cartas, e as que ficam de fora
+puxam a sorte: uma pipeline grande dá mais chance de raro, épico e lendário. A chance de nascer **brilhante** é de 1 em
+40 (o dobro com carta rara na pipeline). Com um ativo, o novo vai para a reserva.
+
+### A reserva
+Cabem 12, e o tempo não passa para eles. Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
+comidas são da conta e andam com o ativo.
+
+### A vida e a despedida
+Ele vive de 45 a 80 dias (mais com a raridade e o néctar). Vai embora de velhice, de doença
+(fome ou tristeza) ou pela despedida, que você escolhe. Quem se vai fica no **salão** e deixa a herança:
+- **Os cristais de memória**, pela raridade e pelo nível, e 2 por marco da vida cumprido.
+- **A linhagem:** 1% nas forças por ponto, até 30.
+- **A volta rápida:** o próximo ganha o dobro de experiência até 70% do nível do último
+  (85% se ele cumpriu todos os marcos da vida).
+- **A lembrança:** um talento dele, para o próximo nascer sabendo.
+
+Quem sai da reserva pela despedida deixa só cristais (do raro para cima, já no nível 1).
+
+### A fusão
+Dois do salão viram um ovo, com fragmentos de chefões (7 por estrela dos dois). O filho começa com parte
+das forças de cada um e pode subir de raridade.
+
+### O Monstrodex
+Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbum). Os marcos: 25 espécies, 10 cristais de memória; 50 espécies, 5 cápsulas da máquina do rancho; 75 espécies, uma vaga a mais de morador no rancho; 100 espécies, o amuleto brilhante: o dobro da chance de brilhante.
+
+**Pelo token:** `POST /api/pet` com `run_id`; `POST /api/pet/swap`, `/release`, `/retire`, `/fuse`; `POST /api/pet/eggs/name`.
+
+## Os objetivos e o relógio
+
+_Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
+
+### Os objetivos
+- **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Terminar 1 pipeline, Mandar 1 expedição e Girar a máquina no rancho 1 vez): 250 moedas e 10 de experiência cada,
+  e 1.000 a mais pelos três.
+- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Terminar 3 pipelines, Cuidar dele 25 vezes e Girar a máquina no rancho 5 vezes): 30 de pó cada, e uma pedra pelos três.
+- **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau X de um covil e Viver 30 dias. Cada um vale 2 cristais na despedida.
+
+### O relógio do jogo
+- A defesa: uma rodada a cada 100 segundos, até 12 horas sem ninguém olhar.
+- A Arena: um ciclo a cada 3 minutos.
+- O clima: muda a cada 3 horas.
+- O chefão de evento: a cada 6 horas.
+- A Reunião dos Filhos: toda terça, das 19h à meia-noite.
+- O dia vira à meia-noite (horário de Brasília): os limites, a liga, os objetivos e o estoque do ferreiro.
+- A semana: a mecânica dos chefões, o prêmio grande do covil e a pedra do ferreiro.
+
+Olhar não faz o jogo andar mais depressa: o tempo conta sozinho, e a página faz a conta quando você volta.
+
+**Pelo token:** Os objetivos em `pet.goals`.
+
+## Os outros bichinhos
+
+_Carinho, brincar, presentes, laços e defender junto._
+
+Nos lugares aparecem os bichinhos das contas que você pode ver (até 6 por cena). Toque num deles para:
+- **Fazer carinho** (torcer): um por dia em cada um.
+- **Brincar junto:** no mesmo lugar, uma vez por dia em cada par.
+- **Dar um presente:** uma comida da sua sacola, um por dia em cada um.
+- **Desafiar:** veja *A Arena e a liga*.
+
+### Os laços
+Defender e lutar junto fazem combos, e os combos fazem os laços: Conhecidos (3 combos), Parceiros (12 combos) e Inseparáveis (40 combos). Cada nível de laço deixa o combo dos dois
+15% mais forte, e o amigo de laço Parceiros ou mais pode ser chamado com o Berrante.
+
+### Defender junto
+Os amigos no mesmo lugar entram no seu time da defesa, e você no deles. É o que mais faz a defesa render no começo:
+um bichinho forte no lugar leva o time a níveis que o seu não passaria sozinho.
+
+### A caixa de sugestões
+No rancho, mande ideias para o jogo e vote nas dos outros. A equipe responde com a decisão.
+
+**Pelo token:** `POST /api/pet/{id}/cheer`, `/play`, `/gift` (`item`), `/battle`. Quem está onde: `GET /api/pet/ranch` e `pet.scene.others`.
+
+## Os recursos
+
+_De onde vem e para que serve cada coisa que a conta guarda._
+
+- **Moedas.** Vem de: A defesa (até o nível 300), as pipelines, as lutas, os chefões e a ajuda aos amigos. Serve para: A feira, a forja, o elevar, a máquina do rancho e o refazer.
+- **Pó de forja.** Vem de: Desmontar itens (mais na raridade alta), o covil e a liga. Serve para: Refinar, elevar e refazer os talentos.
+- **Pedra de proteção.** Vem de: O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (uma a cada 3 dias cheios). Serve para: Segurar o item na forja do +10 em diante e refazer os talentos.
+- **Cristal de memória.** Vem de: Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião). Serve para: Trocar o efeito de um item, o cubo e o presente aos amigos.
+- **Néctar dourado.** Vem de: A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga (um a cada 10 dias cheios). Serve para: Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho).
+- **Fragmentos de relíquia.** Vem de: O chefão de evento e o covil, de cada chefão. Serve para: Subir as estrelas da relíquia do mesmo chefão e fundir bichinhos.
+- **Cápsulas.** Vem de: Os chefões e as expedições de longe. Serve para: Uma volta grátis na máquina do rancho.
+
+As moedas e a sacola são da conta e andam com o ativo. O pó, a pedra, o cristal, o néctar, os
+fragmentos e as barracas da feira são da conta: ficam para os próximos.
+
+**Pelo token:** As moedas em `pet.coins`; o resto em `GET /api/pet/gear`.
+
+## Jogar por um programa
+
+_O token de acesso, o contrato e este manual._
+
+Dá para jogar por um programa, pelas mesmas regras da página: o servidor decide o resultado, o programa só escolhe a
+ação.
+
+- Crie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*, e mande `Authorization: Bearer cl_…`.
+- O contrato (as rotas, o que cada uma faz e o formato de cada ação) está em `GET /api/pet/openapi`.
+- Este manual está em `GET /api/pet/manual` (JSON, por seção) e `GET /api/pet/manual?formato=md` (o texto inteiro).
+- Releia os dois quando o `version` mudar.
+- O que o programa faz aparece no diário marcado como feito pelo token.

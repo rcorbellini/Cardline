@@ -603,6 +603,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   gasta o desafio do dia, e vencer vale o dobro na liga. A reprise diz **por que perdeu** (o triângulo dos jeitos, o
   elemento, os itens, o treino) e o que tentar. Os **equipamentos salvos** (até 3, no painel do equipamento) vestem
   tudo de uma vez: um de tanque, um de golpe, para trocar de jeito sem refazer os talentos.
+- **Manual** (Mais → Manual): as regras do jogo por seção (o começo, as barras, o elemento, o treino, os talentos, os
+  lugares e a defesa, o equipamento, a feira, os chefões, a Reunião, a Arena, o rancho, os ovos, os objetivos, os
+  amigos e os recursos), cada uma um recolhível. Os números vêm das constantes do jogo, então acompanham o balanço. É o
+  mesmo texto que os programas leem em `GET /api/pet/manual` (veja os tokens de acesso), e a cópia revisada fica em
+  `docs/manual-bichinho.md`.
 - **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados. Cada
   hora da defesa, da caça, do chefão e da Arena vira um **boletim** (uma linha que se refaz enquanto a hora corre): na
   defesa, as rodadas passadas e perdidas e em que nível, os monstrinhos abatidos, os que passaram e as vidas que eles
@@ -1035,7 +1040,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   da hora. Só nos seus bichinhos: a torcida ou o presente que o seu programa dá a outra conta aparece no diário dela
   sem a marca. **O contrato** (OpenAPI 3.1) está em `GET /api/pet/openapi`, alcançável pelo próprio token: as rotas do
   escopo, o que cada uma faz e quando usar, o catálogo das ações do `/api/pet/act` com o formato do `arg`, os erros e
-  os números do boletim. Quando `info.version` muda, o programa relê. O `/openapi.json` e o `/docs` automáticos do
+  os números do boletim. Quando `info.version` muda, o programa relê. **As regras** estão no manual do jogador, também
+  alcançável pelo token: `GET /api/pet/manual` (as seções em JSON, cada uma com o que um programa precisa saber em
+  `api`) ou `GET /api/pet/manual?formato=md` (o texto inteiro). O `/openapi.json` e o `/docs` automáticos do
   FastAPI não existem mais (mostravam a todos as rotas do administrador). O que o tempo jogou sozinho (o boletim da hora, a defesa, a volta da viagem) nunca leva a marca, mesmo
   quando foi a chamada do token que fez a conta andar.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
@@ -1256,6 +1263,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
+| GET | `/api/pet/manual` | o manual do jogador do bichinho (o mesmo de Mais → Manual): as seções com o texto em Markdown e em HTML e o que um programa precisa saber (`api`); `?formato=md` devolve o manual inteiro em Markdown |
 | GET | `/api/pet/openapi` | o contrato das automações do bichinho (OpenAPI 3.1, recortado para o escopo `bichinho` dos tokens): as rotas, o que fazer, as ações do `/api/pet/act` e o boletim; a cópia revisada fica em `docs/openapi-bichinho.json` (`scripts/openapi_bichinho.py`) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |

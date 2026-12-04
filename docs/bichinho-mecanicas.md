@@ -2,7 +2,9 @@
 
 O inventário do jogo do bichinho: os sistemas, os recursos (de onde vêm e para onde vão), as famílias em que o jogo já
 se repete, a regra de reaproveitar antes de criar e as decisões do dono que não se desfazem. É o documento do agente
-`bichinho-design` (`.claude/agents/bichinho-design.md`), e quem propõe uma mecânica nova começa por aqui.
+`bichinho-design` (`.claude/agents/bichinho-design.md`), e quem propõe uma mecânica nova começa por aqui. **Não é o guia
+de quem joga:** esse é o manual do jogador (`cardline/petmanual.py`, Mais → Manual, `GET /api/pet/manual`,
+`docs/manual-bichinho.md`). Mecânica que muda para o jogador muda também a seção dela no manual.
 
 Os números mudam toda semana e não ficam aqui: a busca das alavancas
 (`uv run python scripts/bichinho_alavancas.py --busca TERMO`) mostra cada constante com o comentário e o arquivo:linha, e

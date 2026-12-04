@@ -7,7 +7,8 @@ e o sino), e o servidor recusa qualquer outra, então ele não faz nada que um j
     uv run python scripts/bichinho_jogar.py painel tanque            # o resumo para decidir (o bichinho, os outros, o evento…)
     uv run python scripts/bichinho_jogar.py painel tanque --json     # o mesmo, em JSON (--secao bau: só uma parte)
     uv run python scripts/bichinho_jogar.py ver tanque bau           # uma tela inteira, sem os desenhos (pet, bau, feira,
-                                                                     #   defesa, covil, rancho, visual, sino, outro ID, luta ID)
+                                                                     #   defesa, covil, rancho, visual, sino, outro ID, luta ID,
+                                                                     #   openapi, manual)
     uv run python scripts/bichinho_jogar.py ovo tanque Musgo         # o ovo do rancho (a conta sem nenhum monstrinho)
     uv run python scripts/bichinho_jogar.py agir tanque comer racao  # um /api/pet/act (o cuidado, ir, comprar, vestir…)
     uv run python scripts/bichinho_jogar.py treinar tanque vida      # treina com o mini jogo jogado por uma mão humana
@@ -40,7 +41,8 @@ ACCOUNTS = ROOT / "data" / "bots" / "contas.json"
 ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?)$")
 SCREENS = {"pet": "/api/pet", "bau": "/api/pet/gear", "feira": "/api/pet/feira", "defesa": "/api/pet/defense",
            "covil": "/api/pet/lair", "rancho": "/api/pet/ranch", "visual": "/api/pet/looks", "sino": "/api/notifications",
-           "openapi": "/api/pet/openapi"}  # o contrato do jogo (inteiro: o texto dele é o que ensina)
+           "openapi": "/api/pet/openapi",  # o contrato do jogo (inteiro: o texto dele é o que ensina)
+           "manual": "/api/pet/manual"}  # o manual do jogador (as regras de cada sistema), impresso em Markdown
 HEAVY = {"sprite", "sprites", "palette", "egg", "brain", "hsl", "colors", "shape", "art", "frames", "figure", "trace", "rhythm",
          "dex", "album", "learned_net"}  # os desenhos e a rede por dentro: a página desenha, o jogador não lê
 HAND = (.45, .45, .12)  # a mão humana no mini jogo: a nota média é a + b × facilidade, com este desvio
@@ -434,6 +436,12 @@ def main() -> None:
             route = {"outro": f"/api/pet/{a.id}", "luta": f"/api/pet/battles/{a.id}"}.get(a.tela) or SCREENS.get(a.tela)
             if route is None:
                 raise SystemExit(f"Tela desconhecida: {a.tela}. As telas: {', '.join(SCREENS)}, outro ID, luta ID.")
+            if a.tela == "manual":  # o mesmo texto da página (Mais → Manual), com o que o programa precisa saber
+                m = call(bot, "GET", route)
+                print(f"# O manual do Bichinho (versão {m['version']})\n")
+                for s in m["sections"]:
+                    print(f"## {s['title']}\n\n{s['md']}\n" + (f"\n**Pelo token:** {s['api']}\n" if s["api"] else ""))
+                return
             out = call(bot, "GET", route) if a.tela == "openapi" else slim(call(bot, "GET", route))
         elif a.cmd == "ovo":
             out = slim(act(bot, "POST", "/api/pet", {"name": a.nome}).get("result"))

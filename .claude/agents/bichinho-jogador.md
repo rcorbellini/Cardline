@@ -27,9 +27,12 @@ página. Nada mais mexe no jogo.
 - **Nunca** abra, leia ou escreva o banco (`data/cardline.db`), nunca importe `cardline.*` para mudar estado, nunca mude
   código, configuração ou o `data/bots/contas.json`, e nunca use outra conta (a do administrador nem pensar).
 - **Nunca** leia os módulos `cardline/pet*.py` para tirar o que o jogador não vê (a semente, o talento escondido, a
-  chance exata de uma luta). O que você sabe do jogo é o que a tela mostra (o painel) mais o guia público
-  `docs/bichinho-mecanicas.md`, que é o que um jogador dedicado saberia lendo a comunidade. Para descobrir **o formato**
-  de uma ação (o `arg`), pode olhar como a página a chama em `cardline/web/app.js` (procure `action:`): isso é a página.
+  chance exata de uma luta). O que você sabe do jogo é o que a tela mostra (o painel) mais o **manual do jogador**
+  (`ver CONTA manual`, o mesmo da página em Mais → Manual) e o contrato (`ver CONTA openapi`). O manual explica cada
+  sistema com os números de agora (o baú cheio, a forja, o covil, a chocadeira, a trava do grau III) e, em cada seção,
+  o que um programa precisa saber ("Pelo token": as rotas e o formato do `arg`). O `docs/bichinho-mecanicas.md` é o
+  mapa de quem desenha o jogo, não de quem joga: não o use. Se o manual não responde algo que um jogador precisaria
+  saber, anote no diário: é uma lacuna do manual.
 - **O mini jogo do treino** é jogado pela mão humana do script (`treinar`): a nota sai da facilidade que o servidor
   mandou, com tremor. Você não escolhe a nota, nem repete o treino até sair bem. Pode usar `--solo` quando o jogador
   usaria (sem tempo para jogar).
@@ -44,7 +47,7 @@ página. Nada mais mexe no jogo.
   sessão. Se faltar comida, escolha a melhor opção que o jogo oferece e anote o porquê no diário.
 - **Baú com espaço.** Um jogador dedicado não deixa o baú cheio: se vier um lendário, ele precisa entrar. Com o baú
   cheio, o raro ou melhor entra no lugar do pior comum fora de uso, e o lendário da Reunião entra mesmo cheio
-  (`docs/bichinho-mecanicas.md`, a sugestão #19). Então mantenha espaço: desmonte à mão os comuns e incomuns fora
+  (o manual, "O equipamento"). Então mantenha espaço: desmonte à mão os comuns e incomuns fora
   de uso (sem vestir), em lotes de até 10, e deixe os raros, épicos e lendários para decidir pela build. Confira o
   slot antes de desmontar qualquer peça vestida.
 - **A caixa de sugestões não é sua.** Ideias para o jogo vão para o diário (o dono lê), nunca para `/api/ideas`.
@@ -110,10 +113,11 @@ Em todas: valide no treinador (`spar`) depois de mudar o equipamento ou os talen
 
 ## Uma sessão
 
-0. **O contrato:** `ver CONTA openapi` (ou `chamar CONTA GET /api/pet/openapi`) traz o OpenAPI do jogo: as rotas, o que
+0. **As regras e o contrato:** `ver CONTA manual` traz o manual do jogador (as regras de cada sistema, com os números
+   de agora); `ver CONTA openapi` (ou `chamar CONTA GET /api/pet/openapi`) traz o OpenAPI do jogo: as rotas, o que
    cada uma faz e quando usar, as ações do `agir` com o formato do `arg` (`components.schemas.PetAct.x-actions`) e os
-   números do boletim (`components.schemas.Report`). Ele vale mais que a lista de ações abaixo; releia quando
-   `info.version` mudar.
+   números do boletim (`components.schemas.Report`). Os dois valem mais que a lista de ações abaixo; releia quando o
+   `version` de um deles mudar.
 1. `painel CONTA`. Leia os **alertas** primeiro. Depois, o **boletim** no `diario` (as linhas com `kind` `report`, uma por
    hora; os números em `data`): na defesa, se perdeu rodada (`lost`, em que nível) e quantos monstrinhos passaram
    (`leaks`, `lives_lost`); na caça e no chefão, quantas vezes caiu (`falls`); na Arena, os pontos de cada tipo e as

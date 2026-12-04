@@ -1,0 +1,667 @@
+"""O manual do jogador do bichinho (04/12/2026, o dono: "um manual pro jogador [...] nos '...' Mais pros jogadores consultar
+e expor eles via rota pros agente").
+
+É o único lugar oficial das regras para quem joga: a página mostra em Mais → Manual, e os programas leem em
+`GET /api/pet/manual` (JSON, com o HTML de cada seção) ou `GET /api/pet/manual?formato=md` (o texto inteiro). O
+`docs/bichinho-mecanicas.md` continua sendo o mapa de quem desenha o jogo; este é o de quem joga.
+
+Os números saem das constantes do jogo (os f-strings abaixo), então um preço ou um limite que muda aparece sozinho. O
+texto não: cada seção diz de que módulos ela fala (`sources`), e `scripts/manual_bichinho.py --conferir` lista os
+commits nesses módulos desde a última revisão do manual. Mudou o jogo, revise a seção, suba `VERSION` e rode
+`scripts/manual_bichinho.py` (a rotina de publicação, em `docs/operacao.md`, pede isso). O `docs/manual-bichinho.md`
+é a cópia no git, para o diff mostrar o que mudou para quem joga."""
+from __future__ import annotations
+
+import html
+import math
+import re
+
+from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import petranch, petreunion, petshop, pettalents
+
+VERSION = "2026.12.04.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+PATH = "/api/pet/manual"
+
+
+# --- os números no jeito de escrever da página -------------------------------------------------------
+
+def _n(x: float) -> str:
+    """1.000, 2,5, 0,5: o número como a página escreve."""
+    if float(x).is_integer():
+        return f"{int(x):,}".replace(",", ".")
+    return f"{x:,.2f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _pct(x: float) -> str:
+    return f"{_n(round(x * 100, 2))}%"
+
+
+def _and(words: list[str]) -> str:
+    words = list(words)
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " e " + words[-1]
+
+
+def _h(seconds: float) -> str:
+    """O tempo em horas, minutos ou segundos, na unidade em que ele é redondo."""
+    if seconds >= 3600 and seconds % 1800 == 0:
+        return f"{_n(seconds / 3600)} {'hora' if seconds == 3600 else 'horas'}"
+    if seconds >= 60 and seconds % 60 == 0:
+        return f"{_n(seconds / 60)} {'minuto' if seconds == 60 else 'minutos'}"
+    return f"{_n(seconds)} segundos"
+
+
+EL = {k: e["label"] for k, e in pet.ELEMENTS.items()}
+ST = pet.STAT_LABELS
+FOOD = {k: i["label"] for k, i in pet.ITEMS.items()}
+
+
+def _beats(element: str) -> list[str]:
+    i = pet.WHEEL.index(element)
+    return [EL[pet.WHEEL[(i + 1) % 6]], EL[pet.WHEEL[(i + 2) % 6]]]
+
+
+# --- as seções ------------------------------------------------------------------------------------
+# Cada seção: a chave, o título, a linha que resume, o texto (o Markdown curto da página: parágrafos, listas com "- ",
+# "### " para os subtítulos, **negrito** e `código`), o que um programa precisa saber a mais (`api`) e os módulos de que
+# ela fala (`sources`, para o --conferir).
+
+def _comeco() -> str:
+    rare = {e: FOOD[k] for e, k in pet.RARE_OF.items()}
+    return f"""\
+O bichinho é o monstrinho da sua conta: ele come, brinca, dorme, treina, defende os lugares do mapa, luta e um dia vai
+embora, deixando uma herança para o próximo. Quase tudo anda sozinho enquanto você está fora; a sua parte é cuidar,
+escolher e deixar ele no lugar certo.
+
+### O primeiro dia
+- **Choque o ovo.** Sem nenhum monstrinho, o ovo do rancho é de graça: só dar um nome. Cada pipeline de abertura ou de
+  cadastro também vira um monstrinho (veja *Ovos, reserva e despedida*).
+- **Escolha o elemento antes que ele escolha.** Ele nasce sem elemento. A primeira afinidade que chegar a
+  {_n(pet.AFF_MIN)} vira a **natureza** dele, para sempre. A comida de elemento dá {_n(pet.ITEM_AFF)} de afinidade, e a
+  rara dá {_n(pet.ITEMS['fruta_estrela']['aff'])}. Até despertar, dê só a comida do elemento que você quer e a neutra
+  ({FOOD['racao']} e {FOOD['biscoito']}).
+- **Cuide das barras** (comida, alegria, energia e saúde) e **treine** as forças da sua build.
+- **Deixe ele num lugar com defesa** quando sair: é ali que ele ganha experiência, moedas e itens sozinho. No começo,
+  o lugar onde outros bichinhos fortes defendem rende muito mais do que defender sozinho.
+- **Feche os objetivos do dia**: os três juntos dão {_n(petgoals.DAY_BONUS)} moedas a mais.
+
+### As builds
+São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
+o **tanque** vence o **golpe**.
+- **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: {ST['vida']} e {ST['defesa']}.
+- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: {ST['forca']} e {ST['destreza']}.
+- **Arcano:** o poder do elemento. Forças: {ST['inteligencia']} e {ST['velocidade']}.
+
+A comida rara de cada elemento: {_and([f"{rare[e]} ({EL[e]})" for e in pet.WHEEL])}."""
+
+
+def _barras() -> str:
+    bands = "\n".join(f"- **{label}** (saúde a partir de {_n(at)}): {text + '.' if text else 'nada pesa.'}"
+                      for at, _, _, label, text in pet.HEALTH_BANDS)
+    pets = " ".join(f"*{c['label']}:* {c['text'][0].lower() + c['text'][1:]}" for c in pet.PETTING.values())
+    scolds = " ".join(f"*{c['label']}:* {c['text'][0].lower() + c['text'][1:]}" for c in pet.SCOLDS.values())
+    plays = _and([f"{p['label']} ({ST[p['stat']].lower()})" for p in pet.PLAYS.values()])
+    return f"""\
+São quatro barras, de 0 a 100: **comida**, **alegria**, **energia** e **saúde**. Elas caem com o tempo, e cada
+cuidado mexe nelas.
+
+### Os cuidados
+- **Comer:** enche a comida. {FOOD['racao']} nunca acaba; as outras vêm das pipelines, dos lugares e da feira. A comida
+  de elemento puxa a afinidade.
+- **Carinho:** alegria e vínculo. {pets}
+- **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): {plays}. Gasta energia.
+- **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. {scolds}
+- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar.
+
+O carinho e a brincadeira do mesmo tipo enjoam: o gosto volta em {_h(pet.REPEAT)}. O elogio logo depois de um treino
+bom e a bronca logo depois de uma teima (até {_h(pet.JUDGE)} depois) são o que mais ensina.
+
+### A saúde
+{bands}
+
+Ele adoece com fome e com tristeza (alegria abaixo de {_n(pet.SAD)}). **Doente e com fome, ele morre.** O remédio
+devolve {_n(pet.REMEDY)} de saúde; o boticário vende {_n(pet.MED_DAY)} por dia, cada um pelo dobro do anterior.
+
+### A energia e o energético
+Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O {FOOD['guarana']} dá pique, mas **tira
+saúde** ({_n(pet.BOOST_HEALTH['guarana'])} a {_n(2 * pet.BOOST_HEALTH['guarana'])} cada um) e rende menos um atrás do outro;
+com a saúde abaixo de {_n(pet.BOOST_LIFE)}, cada energético tira um dia de vida. O boticário vende {_n(pet.BOOST_DAY)}
+por dia, cada um pelo dobro do anterior ({_n(pet.ITEMS['guarana']['price'])}, {_n(2 * pet.ITEMS['guarana']['price'])} e
+{_n(4 * pet.ITEMS['guarana']['price'])} moedas). O {FOOD['acai']} enche a energia toda e tira
+{_n(pet.BOOST_HEALTH['acai'])} a {_n(2 * pet.BOOST_HEALTH['acai'])} de saúde.
+
+### A personalidade
+Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado. Ela fica mais forte no jovem e no
+adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
+humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos."""
+
+
+def _elemento() -> str:
+    rows = "\n".join(f"- **{EL[e]}:** puxa {ST[pet.ELEMENTS[e]['pull']].lower()}, segura "
+                     f"{ST[pet.ELEMENTS[e]['damp']].lower()}. {pet.ELEMENTS[e]['text']} Forte contra {_and(_beats(e))}."
+                     for e in pet.WHEEL)
+    return f"""\
+São seis elementos numa roda: cada um é forte contra os dois seguintes. A **natureza** (o primeiro elemento, que
+desperta com {_n(pet.AFF_MIN)} de afinidade) nunca muda; ela dá a cor, a espécie e o ofício no rancho. No treino, a
+força que o elemento puxa rende {_pct(pet.PULL - 1)} a mais, e a que ele segura rende {_pct(1 - pet.DAMP)} a menos.
+
+{rows}
+
+### O segundo elemento
+Com {_n(pet.AFF_SECOND_MIN)} de afinidade em outro elemento, ele ganha o **segundo elemento**, que soma no golpe e na
+roda (a força que ele puxa rende {_pct(pet.PULL2 - 1)} a mais no treino). Outro elemento só toma o lugar quando passa o
+atual em {_pct(pet.AFF_SWAP - 1)}. Uma comida rara de outro elemento pode bastar: escolha o segundo com cuidado.
+
+### O Elixir do avesso
+O boticário no nível {petshop.ELIXIR_LEVEL} vende o Elixir ({_n(petshop.ELIXIR_PRICE)} moedas, um por semana por conta):
+um gole inverte o par, e o segundo elemento passa a liderar o golpe, a roda, o poder e o treino. Outro gole volta. A
+cor, a espécie, as formas e o ofício ficam com a natureza.
+
+### O clima
+Cada lugar tem o seu tempo, que muda a cada {_h(pet.WEATHER_STEP)} e é o mesmo para todo mundo. Cada elemento gosta de
+uns tempos e não de outros: gostando, a alegria cai mais devagar, ele descansa melhor e bate mais forte na defesa."""
+
+
+def _treino() -> str:
+    games = "\n".join(f"- **{ST[s]}: {g['label']}.** {g['how']}" for s, g in pet.GAMES.items())
+    stages = _and([f"{label.lower()} {_pct(k)}" for _, label, _, k in pet.STAGES])
+    return f"""\
+Seis forças: {_and([ST[s].lower() for s in pet.STATS])}. O treino pede pelo menos {_n(pet.TRAIN_ENERGY)} de energia e
+gasta 18 de energia e 8 de comida. Ele treina **onde está**, sem sair do lugar, então a defesa dele continua.
+
+### O mini jogo
+Cada força tem o seu. Uma nota a partir de {_pct(pet.GAME_DONE)} completa o treino; abaixo de {_pct(pet.GAME_FAIL)} conta
+como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do foco dele. Você tem
+{_h(pet.GAME_TIME)} para terminar.
+{games}
+
+### O que pesa no treino
+- **A obediência:** ele pode **teimar** (gasta 6 de energia e não treina) ou treinar a força em que tem mais talento.
+  Uma bronca logo depois da teima ensina; um elogio logo depois de um treino bom, também.
+- **O talento** de cada força (a semente dele e a raridade) e **o elemento** (a força puxada rende mais).
+- **A fase:** o treino rende {stages}.
+- **O Campo de treino:** com amigos acordados lá, cada um soma {_pct(pet.TOGETHER_K)} (até {pet.TOGETHER_MAX}). Parado
+  no Campo, ele repete sozinho o último treino a cada {_h(pet.DRILL_EVERY)}, até {pet.DRILLS} por visita.
+
+### O treinador
+Na ficha, o treinador mede uma rodada de 30 segundos de **ataque** (o dano por segundo, os críticos, o poder) ou de
+**defesa** (o que ele leva, esquiva e segura), sem gastar nada. Use antes e depois de trocar um item ou um talento: o
+número de "poder do equipamento" sozinho não diz se a luta melhorou."""
+
+
+def _crescer() -> str:
+    g = pettalents.GATES
+    gates = (f"o 1º (+{g['1'][1]}) abre o grau III, o 2º (+{g['2'][1]}) abre os graus IV e V, o 3º (+{g['3'][1]}) vem depois do "
+             f"grau V e o 4º (+{g['4'][1]}) completa o talento")
+    paths = "; ".join(f"**{p['label']}** ({_and([o['label'] for o in p['options'].values()])})" for p in petpower.PATHS.values())
+    rar = "; ".join(f"{r['label'].lower()} {r['stars']}★" + (f", +{r['days']} dias de vida" if r['days'] else "")
+                    for r in pet.MON_RARITIES.values())
+    return f"""\
+A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}.
+
+### As fases
+{_and([f"{label} no nível {lvl}" for (_, label, _, _), lvl in zip(pet.STAGES, pet.STAGE_LEVELS)])}. Cada fase muda o
+corpo (a **forma**, pela força mais treinada) e o quanto o treino rende. Algumas combinações de elemento, forma e jeito
+despertam uma **forma rara**, que dá +{pet.RARE_GAIN} em todas as forças.
+
+### Os talentos
+Um ponto a cada {pettalents.MILESTONES[0]} níveis, até {pettalents.CAP} pontos. A árvore tem três ramos (golpe, tanque e
+arcano), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
+somam no atributo do ramo: {gates}.
+
+- **A trava do grau III:** para aprender o grau III de um talento, escolha antes o primeiro nó de atributo dele. Para
+  os graus IV e V, o segundo nó.
+- **O grau V** de alguns talentos tem duas versões: escolha uma.
+- **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: {paths}.
+- **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam {_n(pet.RESPEC['coins'])} moedas e
+  {_n(pet.RESPEC['po'])} de pó por nível, e o preço dobra a cada vez.
+- **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
+  {petlegacy.MEMORY} opções)."""
+
+
+def _lugares() -> str:
+    region = sorted((p for p in pet.PLACES.values() if p.get("region")), key=lambda p: p["min"])
+    valley = [pet.PLACES[k] for k in ("vulcao", "praia", "bosque", "pico", "gruta", "pedreira")]
+    regions = "\n".join(f"- **{p['label']}** (nível {p['min']}): {p['teaser']}" for p in region)
+    sets = _and([f"{pet.PLACES[k]['label']} ({v['build']})" for k, v in petgear.SETS.items()])
+    return f"""\
+O mapa tem o vale (o Rancho, a Praça, o Campo de treino, a Feira, a Arena, o Forte e os lugares de cada elemento) e a
+fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia.
+
+- **Os lugares do elemento:** {_and([f"{p['label']} ({EL[p['element']]})" for p in valley])}. Cada um dá a comida do
+  elemento dele.
+{regions}
+
+### A defesa
+Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada
+{_h(petdefense.LEVEL_TIME)}, por até {_h(petdefense.CAP)} sem ninguém olhar. Cada rodada passada é um nível a mais, e
+cada nível rende experiência, moedas (até o nível {petdefense.COIN_TOP}), comida e, de vez em quando, pedra, néctar e
+guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
+
+- **O muro:** quando o time não passa mais do nível, ele **segura o recorde** e continua rendendo um pouco.
+- **O time:** os bichinhos dos amigos que estão no mesmo lugar defendem junto (até {petdefense.HELPERS} ajudantes).
+  Sozinho, a defesa para cedo; com quem é forte, ela vai longe. Confira quem está em cada lugar antes de deixar o seu.
+- **Os postos:** no caminho e no Forte, você arruma quem fica em cada posto.
+- **Os tipos de mapa:** o caminho (de um lado ao outro), o Forte (o Primeiro Ovo no meio, quatro lados) e a caça
+  ({_and([pet.PLACES[p]['label'] for p in petdefense.SURVIVAL])}: os monstrinhos vêm de todo lado e mordem o time).
+- **Os marcos:** {_and([_n(m) for m in petdefense.MILESTONES])} em cada lugar dão uma peça a resgatar.
+- **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em
+  quando: ele some depois de aberto.
+
+### O conjunto de cada lugar
+O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4 e 6 peças do mesmo conjunto vestidas dão
+bônus. O conjunto segue o estilo do lugar, não o elemento: {sets}.
+
+### O boletim
+O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas e perdidas, os monstrinhos que passaram e o que
+rendeu; no chefão, o dano e as quedas; na Arena, os pontos. É o retorno do que você mudou."""
+
+
+def _equipamento() -> str:
+    kinds = _and([f"{k['label'].lower()} ({k['part'].lower()}, {ST[k['stat']].lower()})" for k in petgear.KINDS.values()])
+    rar = _and([r["label"].lower() for r in petgear.RARITIES.values()])
+    chance = _and([f"+{lvl} {_pct(c)}" for lvl, c in sorted(petgear.REFINE_CHANCE.items())])
+    po = _and([f"{petgear.RARITIES[r]['label'].lower()} {petgear.PO[r]}" for r in petgear.PO])
+    cube = _and([f"{petgear.RARITIES[r]['label'].lower()} {c}" for r, c in petgear.CUBE_COST.items()])
+    chests = _and([f"{n} lugares (ateliê {lvl}, {_n(price)} moedas)" for n, (lvl, price) in petshop.CHESTS.items()])
+    return f"""\
+Seis tipos, um em cada parte do corpo: {kinds}. Cinco raridades: {rar}. O item multiplica o golpe e amplia as forças
+treinadas; os seis tipos pesam igual, então suba todos e não só um. O item do mesmo elemento dele rende
+{_pct(petgear.MATCH - 1)} a mais.
+
+### De onde vêm
+O chefão da defesa (de 10 em 10 níveis), o covil, o chefão de evento, a Reunião, as pipelines e o ferreiro da feira. O
+item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {petgear.PITY} itens de chefão sem nenhum
+épico, vem um épico.
+
+### Melhorar
+- **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
+  {chance}. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
+  ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó.
+- **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
+  conjunto ficam. Pede pó e moedas.
+- **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: {cube}.
+- **Efeito:** troca o efeito único de um item por {petlegacy.EFFECT_COST} cristais.
+- **Relíquia:** cada chefão tem a sua; ela sobe até {petgear.STARS_MAX} estrelas com os fragmentos dele
+  ({_n(petgear.STAR_FRAG)} vezes as estrelas que ela já tem por estrela).
+- **Desmontar:** vira moedas e pó ({po} de pó pela raridade). O item refinado devolve só metade do pó do refino.
+
+### O baú
+Cabem {petgear.CHEST} itens; o ateliê vende baús maiores: {chests}. **Com o baú cheio**, o comum ou incomum novo é
+desmontado na hora, e o raro ou melhor entra no lugar do pior comum ou incomum que ninguém veste. Sem nenhum assim, o novo
+é desmontado. O lendário garantido da Reunião entra mesmo cheio. Mantenha espaço: desmonte os comuns e incomuns que
+sobram.
+
+### Os equipamentos salvos
+Até {pet.LOADOUTS} conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
+rancho também vestem itens; cada item fica num bichinho só."""
+
+
+def _feira() -> str:
+    stalls = []
+    for key in petshop.SHOPS:
+        s = pet.STALLS[key]
+        opens = "; ".join(f"no {lvl}, {text}" for lvl, text in sorted(petshop.UNLOCKS.get(key, {}).items()))
+        stalls.append(f"- **{s['label']}** ({s['who']}): {s['text']}" + (f" O que cada nível abre: {opens}." if opens else ""))
+    stalls = "\n".join(stalls)
+    mat = {k: v[2] for k, v in petshop.MATERIAL.items() if v}
+    return f"""\
+Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem.
+
+{stalls}
+
+### Subir as barracas
+Cada barraca sobe até o nível {petshop.TOP}, pagando moedas ({_and([f"{_n(c)} no {lvl}" for lvl, c in list(petshop.COINS.items())[:3]])}
+… até {_n(petshop.COINS[petshop.TOP])} no {petshop.TOP}) e um material: o ferreiro pede {mat['ferreiro']}, a quitanda,
+{mat['quitanda']}, e o boticário, {mat['boticario']}. O nível da barraca vai até um a cada {petshop.CAP_EVERY} níveis do
+bichinho. As barracas são da conta: valem para os próximos bichinhos também.
+
+### O ferreiro
+O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O Berrante sai daqui
+({_and([_n(p) for p in petshop.BERRANTE_PRICES])} moedas, {petshop.BERRANTE_DAY} por dia). Antes de comprar pelo nível,
+confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem."""
+
+
+def _chefoes() -> str:
+    bosses = "\n".join(f"- **{b['label']}** ({pet.PLACES[p]['label']}{', ' + EL[b['element']] if b.get('element') else ''}): "
+                       f"{b['text']} Relíquia: {petgear.RELICS[b['key']]['label']} ({petgear.RELICS[b['key']]['build']})."
+                       for p, b in petdefense.BOSSES.items())
+    answers = _and(list(petdefense.ANSWERS.values()))
+    return f"""\
+Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
+Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
+dano, uns {_h(petdefense.BOSS_SETTLE)} depois da queda (no sino e no baú do lugar).
+
+{bosses}
+
+### O chefão de evento
+A cada {_h(petdefense.BOSS_EVERY)} um chefão aparece num lugar do mapa e fica até {_h(petdefense.BOSS_STAY)} ou até cair.
+Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
+acordado lá entra no time. De 30 em 30 segundos ele faz o **momento** dele, e a resposta certa passa. As respostas: {answers}. Ele
+também bate: quem cai fica {_n(petdefense.QUEEN_DOWN)} segundos fora e volta. Os
+primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+
+**O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
+viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
+
+### O covil
+Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
+{_h(petlair.STAY)}; quem está no lugar bate junto. O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
+e a rara do elemento do chefão ({petlair.rare_food(1)} no grau I, {petlair.rare_food(10)} no X,
+{petlair.rare_food(50)} no L; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
+grau seguinte.
+
+- **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
+- **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
+- Quem ajudou leva fragmentos pela parte do dano.
+- Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
+
+### A Rainha das Doze
+Com as doze relíquias de chefão na {petgear.STARS_MAX}ª estrela (elas somem), chame a Rainha. Ela fica
+{_h(petlair.QUEEN_STAY)} em três fases, cada uma na forma de um chefão, imune ao elemento dele nos primeiros
+{_h(petdefense.QUEEN_IMMUNE)}. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
+{petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_PO} de pó, um ovo lendário garantido e {_pct(petlair.QUEEN_RELIC)} de
+chance de uma das três relíquias lendárias (só dela)."""
+
+
+def _reuniao() -> str:
+    roles = "\n".join(f"- **{r['label']}:** {r['text']}" for r in petreunion.ROLES.values())
+    return f"""\
+Toda **terça, das {petreunion.HOUR}h à meia-noite**, três filhos da Rainha descem juntos, um de cada papel, no lugar do
+chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreunion.TEASE)} antes, e o sino avisa
+{_h(petreunion.WARN)} antes.
+
+{roles}
+
+### O foco
+Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
+decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
+{_n(petreunion.DOWN)} segundos.
+
+### O prêmio
+Tudo vem num baú só, o da Reunião, quando ela acaba. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
+({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte) e pó ({_n(petreunion.PO[0])} +
+{_n(petreunion.PO[1])} × a sua parte) e um item da tabela dele.
+- **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo
+  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
+- **Um lendário garantido por Reunião**, sorteado entre quem estava, com o peso das quedas que viu. Ele entra no baú
+  mesmo cheio."""
+
+
+def _arena() -> str:
+    label = {"abate": "o abate", "ajuda": "a ajuda", "time": "o abate de um aliado", "ultimo": "o último em pé"}
+    pts = _and([f"{label.get(k, k)} {v}" for k, v in petarena.POINTS.items()])
+    return f"""\
+### Desafiar
+Toque num bichinho e desafie: {pet.BATTLES_DAY} desafios por dia, até {pet.RIVAL_DAY} contra o mesmo. Quem é desafiado
+nunca perde nada. Doente demais (saúde abaixo de {pet.ROUND_MIN_HEALTH}), ele não luta.
+
+### A Arena contínua
+Quem está na Arena luta sozinho, um ciclo a cada {_h(pet.ROUND_EVERY)}: quem cai volta em {_n(pet.RESPAWN)} segundos, e
+nos últimos {_n(petarena.CLOSE)} segundos a areia fecha; o último em pé leva o bônus. Os pontos do placar: {pts} (o
+abate é o último golpe; quem soltou junto o combo que derrubou leva a ajuda). Um morador do rancho pode lutar pela conta
+no lugar do seu (o ativo continua defendendo).
+
+### A liga
+É diária, sem divisões. Os desafios dão pontos (vitória {petleague.WIN}, derrota {petleague.LOSS}), e a Arena também:
+um a cada {pet.ARENA_HOUR} ciclos lutados e um a cada {pet.ARENA_PER_POINT} do placar (até {pet.ARENA_LEAGUE_MAX} da Arena
+no dia cheio). Cada ponto paga {petleague.PER_POINT['coins']} moedas e {petleague.PER_POINT['po']} de pó, até
+{petleague.CAP} pontos no dia, e cada ponto da Arena paga mais {pet.ARENA_PAY['coins']} moedas e
+{_n(pet.ARENA_PAY['po'])} de pó. O dia cheio ({petleague.FULL} pontos) soma no contador da conta: uma pedra a cada
+{petleague.STONE_EVERY} e um néctar a cada {petleague.NECTAR_EVERY}.
+
+### O troféu
+O 1º do dia entre quem lutou junto (com pelo menos {pet.ARENA_PRESENCE} ciclos) leva o troféu: no dia seguinte, a
+defesa dele e a de quem defende junto anda mais depressa."""
+
+
+def _rancho() -> str:
+    odds = _and([f"{petranch.RARITIES[r].lower()} {_pct(c)}" for r, c in petranch.ODDS.items()])
+    trips = "\n".join(f"- **{t['label']}** ({t['hours']} h): {t['text']}" + (f" O guardião: {pet.TRIP_GUARD[k]['label']}." if k in pet.TRIP_GUARD else "")
+                      for k, t in pet.TRIPS.items())
+    return f"""\
+A casa dele: lá ele descansa e sara mais depressa, sozinho.
+
+### A máquina e os itens do rancho
+A máquina sorteia um item do rancho por {_n(petranch.PRICE)} moedas ({odds}). A **cápsula** (dos chefões e das expedições)
+é uma volta grátis. O item repetido sobe uma estrela. Os itens postos no rancho dão o efeito deles em casa: descanso,
+comida, alegria, colheita, saúde.
+
+### Os moradores
+Até {petranch.RESIDENTS} bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
+elemento e rende por dia; ele sobe de nível até {petranch.RES_GAP} abaixo do ativo e pode lutar na Arena pela conta.
+
+### As expedições
+Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
+{trips}
+
+O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
+morador com os itens que ele veste.
+
+### A chocadeira
+Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na
+**chocadeira do rancho** (o painel Bichinhos). A raridade já está decidida no ovo: abrir depois não muda. O bichinho
+nasce na reserva."""
+
+
+def _ovos() -> str:
+    dex = "; ".join(f"{n} espécies, {text}" for n, _, _, text in petdex.MILESTONES)
+    return f"""\
+### Nascer
+Cada pipeline de abertura ou de cadastro choca um ovo uma vez. O cardline escolhe as cartas, e as que ficam de fora
+puxam a sorte: uma pipeline grande dá mais chance de raro, épico e lendário. A chance de nascer **brilhante** é de 1 em
+{round(1 / pet.SHINY_RATE)} (o dobro com carta rara na pipeline). Com um ativo, o novo vai para a reserva.
+
+### A reserva
+Cabem {pet.RESERVE}, e o tempo não passa para eles. Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
+comidas são da conta e andam com o ativo.
+
+### A vida e a despedida
+Ele vive de {pet.SPAN_DAYS[0]} a {pet.SPAN_DAYS[1]} dias (mais com a raridade e o néctar). Vai embora de velhice, de doença
+(fome ou tristeza) ou pela despedida, que você escolhe. Quem se vai fica no **salão** e deixa a herança:
+- **Os cristais de memória**, pela raridade e pelo nível, e {petgoals.LIFE_CRYSTALS} por marco da vida cumprido.
+- **A linhagem:** {_pct(petlegacy.LINEAGE_K)} nas forças por ponto, até {petlegacy.LINEAGE_MAX}.
+- **A volta rápida:** o próximo ganha o dobro de experiência até {_pct(petlegacy.CATCHUP)} do nível do último
+  ({_pct(petlegacy.CATCHUP_FULL)} se ele cumpriu todos os marcos da vida).
+- **A lembrança:** um talento dele, para o próximo nascer sabendo.
+
+Quem sai da reserva pela despedida deixa só cristais (do raro para cima, já no nível 1).
+
+### A fusão
+Dois do salão viram um ovo, com fragmentos de chefões ({petlegacy.FUSE_K} por estrela dos dois). O filho começa com parte
+das forças de cada um e pode subir de raridade.
+
+### O Monstrodex
+Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbum). Os marcos: {dex}."""
+
+
+def _objetivos() -> str:
+    daily = _and([t.format(n=n) for t, n in petgoals.DAILY.values()])
+    weekly = _and([t.format(n=n) for t, n in petgoals.WEEKLY.values()])
+    life = _and(list(petgoals.LIFE.values()))
+    return f"""\
+### Os objetivos
+- **Do dia** ({petgoals.PICK} sorteados entre: {daily}): {petgoals.DAY_COINS} moedas e {petgoals.DAY_XP} de experiência cada,
+  e {_n(petgoals.DAY_BONUS)} a mais pelos três.
+- **Da semana** ({petgoals.PICK} sorteados entre: {weekly}): {petgoals.WEEK_PO} de pó cada, e uma pedra pelos três.
+- **Da vida:** {life}. Cada um vale {petgoals.LIFE_CRYSTALS} cristais na despedida.
+
+### O relógio do jogo
+- A defesa: uma rodada a cada {_h(petdefense.LEVEL_TIME)}, até {_h(petdefense.CAP)} sem ninguém olhar.
+- A Arena: um ciclo a cada {_h(pet.ROUND_EVERY)}.
+- O clima: muda a cada {_h(pet.WEATHER_STEP)}.
+- O chefão de evento: a cada {_h(petdefense.BOSS_EVERY)}.
+- A Reunião dos Filhos: toda terça, das {petreunion.HOUR}h à meia-noite.
+- O dia vira à meia-noite (horário de Brasília): os limites, a liga, os objetivos e o estoque do ferreiro.
+- A semana: a mecânica dos chefões, o prêmio grande do covil e a pedra do ferreiro.
+
+Olhar não faz o jogo andar mais depressa: o tempo conta sozinho, e a página faz a conta quando você volta."""
+
+
+def _amigos() -> str:
+    bonds = _and([f"{label} ({n} combos)" for n, label in pet.BONDS])
+    return f"""\
+Nos lugares aparecem os bichinhos das contas que você pode ver (até {pet.NEIGHBORS} por cena). Toque num deles para:
+- **Fazer carinho** (torcer): um por dia em cada um.
+- **Brincar junto:** no mesmo lugar, uma vez por dia em cada par.
+- **Dar um presente:** uma comida da sua sacola, um por dia em cada um.
+- **Desafiar:** veja *A Arena e a liga*.
+
+### Os laços
+Defender e lutar junto fazem combos, e os combos fazem os laços: {bonds}. Cada nível de laço deixa o combo dos dois
+{_pct(pet.BOND_K)} mais forte, e o amigo de laço Parceiros ou mais pode ser chamado com o Berrante.
+
+### Defender junto
+Os amigos no mesmo lugar entram no seu time da defesa, e você no deles. É o que mais faz a defesa render no começo:
+um bichinho forte no lugar leva o time a níveis que o seu não passaria sozinho.
+
+### A caixa de sugestões
+No rancho, mande ideias para o jogo e vote nas dos outros. A equipe responde com a decisão."""
+
+
+def _recursos() -> str:
+    return "\n".join(f"- **{label}.** Vem de: {src} Serve para: {use}" for _, label, src, use in pet.RESOURCES) + f"""
+
+As moedas e a sacola são da conta e andam com o ativo. O pó, a pedra, o cristal, o néctar, os
+fragmentos e as barracas da feira são da conta: ficam para os próximos."""
+
+
+def _automacao() -> str:
+    return """\
+Dá para jogar por um programa, pelas mesmas regras da página: o servidor decide o resultado, o programa só escolhe a
+ação.
+
+- Crie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*, e mande `Authorization: Bearer cl_…`.
+- O contrato (as rotas, o que cada uma faz e o formato de cada ação) está em `GET /api/pet/openapi`.
+- Este manual está em `GET /api/pet/manual` (JSON, por seção) e `GET /api/pet/manual?formato=md` (o texto inteiro).
+- Releia os dois quando o `version` mudar.
+- O que o programa faz aparece no diário marcado como feito pelo token."""
+
+
+SECTIONS: list[dict] = [
+    {"key": "comeco", "title": "O começo", "summary": "O primeiro dia, o elemento e as três builds.", "body": _comeco,
+     "api": "Sem monstrinho: `POST /api/pet` com `name`. A afinidade está em `pet.affinity`; a comida em `pet.items`.",
+     "sources": ("pet", "petgoals")},
+    {"key": "barras", "title": "As barras e os cuidados", "summary": "Comida, alegria, energia, saúde e a personalidade.",
+     "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
+     "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
+     "a faixa da saúde em `pet.health_band`.", "sources": ("pet", "petbrain")},
+    {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
+     "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira).", "sources": ("pet", "petshop")},
+    {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,
+     "api": "`POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. "
+     "O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.", "sources": ("pet", "petarena")},
+    {"key": "crescer", "title": "Níveis, fases e talentos", "summary": "As fases, a árvore, os nós de atributo e as escolhas únicas.",
+     "body": _crescer, "api": "`/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, "
+     "`chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: "
+     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (`livre`, `completo` ou `pago`), `lembranca`. "
+     "A árvore em `pet.talents`.", "sources": ("pet", "pettalents", "petpower", "petlegacy")},
+    {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
+     "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
+     "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
+     "`diary` com `kind` `report`.", "sources": ("pet", "petdefense", "petgear", "petchest", "petreport")},
+    {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú.",
+     "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
+     "`forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
+     "`salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.", "sources": ("petgear", "petunique", "petlegacy", "petshop")},
+    {"key": "feira", "title": "A feira", "summary": "As quatro barracas, o que cada nível abre e o ferreiro.", "body": _feira,
+     "api": "`GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), "
+     "`encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `elixir`, `estilo`.",
+     "sources": ("petshop", "pet", "petlook")},
+    {"key": "chefoes", "title": "Os chefões", "summary": "O de evento, o Berrante, o covil e a Rainha das Doze.", "body": _chefoes,
+     "api": "O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em "
+     "`POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; "
+     "`voltar_chamado` sai.", "sources": ("petdefense", "petlair", "petcall", "petgear")},
+    {"key": "reuniao", "title": "A Reunião dos Filhos", "summary": "Toda terça à noite: três chefões juntos, o foco e o ovo.",
+     "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.",
+     "sources": ("petreunion", "petchest")},
+    {"key": "arena", "title": "A Arena e a liga", "summary": "Os desafios, a Arena contínua, a liga do dia e o troféu.",
+     "body": _arena, "api": "`POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, "
+     "`voltar:ID`) põe um morador. A liga em `GET /api/pet/ranch`.", "sources": ("pet", "petarena", "petleague")},
+    {"key": "rancho", "title": "O rancho e as expedições", "summary": "A máquina, os moradores, as viagens e a chocadeira.",
+     "body": _rancho, "api": "`/api/pet/act`: `rancho` (`capsula`, `girar` ou a arrumação de um item), `morador` (`por:ID`, "
+     "`tirar:ID`), `expedicao` (`destino:ID`, ex.: `trilha:12`). Os ovos em `eggs` (a tela); abra com `POST /api/pet/eggs/open` "
+     "(`egg_id`, `name`).", "sources": ("petranch", "pet")},
+    {"key": "ovos", "title": "Ovos, reserva e despedida", "summary": "Nascer, a reserva, a herança, a fusão e o Monstrodex.",
+     "body": _ovos, "api": "`POST /api/pet` com `run_id`; `POST /api/pet/swap`, `/release`, `/retire`, `/fuse`; "
+     "`POST /api/pet/eggs/name`.", "sources": ("pet", "petlegacy", "petdex")},
+    {"key": "objetivos", "title": "Os objetivos e o relógio", "summary": "Os objetivos do dia, da semana e da vida, e o ritmo do jogo.",
+     "body": _objetivos, "api": "Os objetivos em `pet.goals`.", "sources": ("petgoals", "petdefense", "pet")},
+    {"key": "amigos", "title": "Os outros bichinhos", "summary": "Carinho, brincar, presentes, laços e defender junto.",
+     "body": _amigos, "api": "`POST /api/pet/{id}/cheer`, `/play`, `/gift` (`item`), `/battle`. Quem está onde: "
+     "`GET /api/pet/ranch` e `pet.scene.others`.", "sources": ("pet", "petcall")},
+    {"key": "recursos", "title": "Os recursos", "summary": "De onde vem e para que serve cada coisa que a conta guarda.",
+     "body": _recursos, "api": "As moedas em `pet.coins`; o resto em `GET /api/pet/gear`.", "sources": ("pet",)},
+    {"key": "automacao", "title": "Jogar por um programa", "summary": "O token de acesso, o contrato e este manual.",
+     "body": _automacao, "api": "", "sources": ("petopenapi", "auth")},
+]
+
+
+# --- a saída ---------------------------------------------------------------------------------------
+
+def _inline(text: str) -> str:
+    text = html.escape(text, quote=False)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"(?<![\w*])\*([^*]+)\*(?![\w*])", r"<i>\1</i>", text)
+
+
+def to_html(md: str) -> str:
+    """O Markdown curto das seções em HTML: parágrafos, listas, subtítulos, negrito, itálico e código. Tudo escapado."""
+    out, para, items = [], [], []
+
+    def flush() -> None:
+        if para:
+            out.append(f"<p>{_inline(' '.join(para))}</p>")
+            para.clear()
+        if items:
+            out.append("<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+
+    for line in md.splitlines():
+        s = line.strip()
+        if not s:
+            flush()
+        elif s.startswith("### "):
+            flush()
+            out.append(f"<h4>{_inline(s[4:])}</h4>")
+        elif s.startswith("- "):
+            if para:
+                flush()
+            items.append(s[2:])
+        elif items and line.startswith("  "):
+            items[-1] += " " + s  # a continuação do item
+        else:
+            if items:
+                flush()
+            para.append(s)
+    flush()
+    return "".join(out)
+
+
+def sections() -> list[dict]:
+    """As seções prontas: o texto em Markdown e em HTML, e o que um programa precisa saber."""
+    out = []
+    for s in SECTIONS:
+        md = s["body"]().strip()
+        out.append({"key": s["key"], "title": s["title"], "summary": s["summary"], "md": md, "html": to_html(md), "api": s["api"]})
+    return out
+
+
+INTRO = ("O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio "
+         "jogo.")
+
+
+def data() -> dict:
+    return {"version": VERSION, "intro": INTRO, "sections": sections()}
+
+
+def markdown() -> str:
+    """O manual inteiro em Markdown, para quem lê por programa (e a cópia do git, `docs/manual-bichinho.md`)."""
+    parts = [f"# O manual do Bichinho\n\nVersão {VERSION}. {INTRO}\n"]
+    for s in sections():
+        parts.append(f"## {s['title']}\n\n_{s['summary']}_\n\n{s['md']}\n")
+        if s["api"]:
+            parts.append(f"**Pelo token:** {s['api']}\n")
+    return "\n".join(parts)

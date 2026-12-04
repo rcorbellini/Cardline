@@ -20,6 +20,17 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    rode `scripts/openapi_bichinho.py` e commite o `docs/openapi-bichinho.json` junto: é pela versão que o programa sabe
    que precisa reler o contrato. Os testes já barram rota sem texto, ação fora do catálogo e o arquivo velho; o texto
    certo, só a revisão garante.
+   **Revise o manual do jogador** (Mais → Manual na página, `GET /api/pet/manual` para os programas):
+
+   ```bash
+   uv run python scripts/manual_bichinho.py --conferir
+   ```
+
+   Ele lista, por seção, os commits nos módulos do bichinho depois da última revisão do manual (o último commit em
+   `cardline/petmanual.py`). Leia cada seção apontada: os números vêm das constantes e se acertam sozinhos, mas a regra
+   descrita em palavras não (um limite novo, um sistema que mudou de jeito, uma ação nova). Corrija o que ficou falso,
+   suba `petmanual.VERSION` (mesmo sem mudar o texto: é o que marca a revisão), rode `scripts/manual_bichinho.py` e
+   commite o `docs/manual-bichinho.md` junto. Mecânica nova que um jogador precisa saber ganha texto na seção dela.
 2. **Espere a fila esvaziar.** Reiniciar no meio de uma pipeline a deixa "interrompida" (ela continua depois, mas
    perde o passo em andamento):
 

@@ -21,6 +21,8 @@ dela.
 - [ ] Mudou o bichinho (rota, corpo, ação do `/api/pet/act`, número do boletim, regra que um programa precisa saber)? O
       contrato das automações acompanha: texto revisado em `cardline/petopenapi.py`, `VERSION` nova e
       `scripts/openapi_bichinho.py` rodado (`docs/operacao.md`, passo 1).
+- [ ] Mudou uma regra do bichinho? O manual do jogador acompanha: `scripts/manual_bichinho.py --conferir`, a seção
+      revisada em `cardline/petmanual.py`, `VERSION` nova e o `docs/manual-bichinho.md` gerado de novo.
 - [ ] Nada de `data/` no `git status`.
 
 ## Servidor de teste

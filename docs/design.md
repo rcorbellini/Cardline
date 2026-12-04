@@ -1762,6 +1762,16 @@ no painel da fala.
 - **Conferido:** 390 e 320 px (sem rolagem lateral), com o bichinho de verdade (cópia local), e a cena nas larguras de
   150, 195 e 330.
 
+### O manual do jogador (Mais → Manual, 04/12/2026, pedido do dono)
+
+- Uma linha por seção (`.petmanuallist`, no padrão das listas do bichinho): o título em negrito e o resumo de uma linha
+  embaixo, com a seta do `details.petmore` à esquerda. Aberta, o texto da seção, com subtítulos (`h4`), listas e
+  negrito, numa coluna de no máximo 72 caracteres, para a leitura longa não esticar no computador.
+- Várias abertas ao mesmo tempo, e o `data-pet-fold` guarda as abertas quando a tela se redesenha (o bichinho
+  atualiza sozinho).
+- O HTML de cada seção vem pronto do servidor (`petmanual.to_html`, que escapa tudo antes): a página não interpreta
+  Markdown. Sem tabelas no texto: no celular, lista lê melhor.
+
 ### Chamar amigos no chefão do evento (24/11/2026, a sugestão #18)
 
 **Chamar amigos** no cartão do chefão abre o diálogo do Berrante (`petCallOpen`, `.petcall`). O cabeçalho mostra o

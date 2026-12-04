@@ -52,6 +52,7 @@ from . import petreunion as pet_reunion_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
 from . import petopenapi
+from . import petmanual
 from . import petlegacy
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
@@ -1617,6 +1618,16 @@ def create_app(settings: Settings) -> FastAPI:
         """O contrato das automações do bichinho (OpenAPI 3.1): as rotas que o token do escopo alcança, o que cada uma
         faz e quando usar, o catálogo das ações e os números do boletim."""
         return petopenapi.spec(app)
+
+    @app.get(petmanual.PATH)
+    def pet_manual(formato: str = "json"):
+        """O manual do jogador do bichinho, por seção (o texto em Markdown e em HTML, e o que um programa precisa saber).
+        Com `formato=md`, o manual inteiro em Markdown. A página mostra em Mais → Manual."""
+        if formato == "md":
+            return Response(petmanual.markdown(), media_type="text/markdown; charset=utf-8")
+        if formato != "json":
+            raise HTTPException(400, "Use formato=json ou formato=md.")
+        return petmanual.data()
 
     @app.post("/api/pet", status_code=201)
     def pet_hatch(body: PetBody):
