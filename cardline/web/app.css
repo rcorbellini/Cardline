@@ -3229,6 +3229,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petdiary li:last-child { border-bottom: 0; padding-bottom: 0; }
 .petdiary li > span { min-width: 0; overflow-wrap: anywhere; }
 .petdiary small { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.petdiary .petreport b { font-weight: 600; }  /* o boletim da hora: a cabeça em negrito */
 .petdiary .linkbtn { font-size: 13px; margin-left: 4px; white-space: nowrap; }
 .petdiary .petapi { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }  /* a ação veio do token de acesso: discreto, na cor da hora */

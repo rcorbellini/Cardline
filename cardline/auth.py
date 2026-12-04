@@ -23,6 +23,7 @@ import secrets
 import shutil
 import unicodedata
 import urllib.parse
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -69,6 +70,17 @@ class Viewer:
 
 CURRENT: ContextVar[Viewer | None] = ContextVar("cardline_viewer", default=None)
 API_ACTION: ContextVar[bool] = ContextVar("cardline_api_action", default=False)  # um token mudando algo (não um GET)
+
+
+@contextmanager
+def idle():
+    """O tempo jogando sozinho (a defesa que anda, o ciclo da Arena) dentro de uma requisição: o que ele grava não é ação
+    de ninguém, nem quando a conta anda numa ação por token."""
+    token = API_ACTION.set(False)
+    try:
+        yield
+    finally:
+        API_ACTION.reset(token)
 
 
 def api_action_by(user_id: int) -> bool:

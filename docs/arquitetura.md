@@ -197,7 +197,7 @@ vídeo pronto, e onde cada coisa mora.
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pet_looks` | o visual do bichinho que a conta comprou ou ganhou (`petlook.py`): a tinta, o chapéu, o rastro |
 | `pet_bosses`, `pet_boss_hits` | o chefão de evento de cada trecho de seis horas (a vida que sobra, quando caiu) e o que cada conta bateu nele, com os combos e se já recebeu o prêmio |
-| `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
+| `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia; o boletim da hora, `kind` `report`, `petreport.py`, guarda os números em `data` e se refaz por cima a cada conta); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
 `data/cardline-antes-v<N>.db`.

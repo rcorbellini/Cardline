@@ -16628,12 +16628,15 @@ function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas li
   const all = d.diary || [], rows = (few ? all.slice(0, few) : all).map(e => {
     const fight = (e.link || '').match(/luta=(\d+)/), run = /^#\/pipelines\/\d+$/.test(e.link || '');
     const more = fight ? ` <button type="button" class="linkbtn" data-pet-luta="${fight[1]}">Ver a luta</button>` : run ? ` <a class="linkbtn" href="${esc(e.link)}">Ver a pipeline</a>` : '';
-    return `<li><span>${esc(e.text)}${more}</span><small title="${esc(dt(e.at))}">${e.api ? PET_API_ICON : ''}${ago(e.at)}</small></li>`;
+    // o boletim da hora (petreport): a cabeça ("Das 14h às 15h na defesa da Praça") em negrito, os números depois
+    const cut = e.kind === 'report' ? (e.text || '').indexOf(': ') : -1;
+    const body = cut > 0 ? `<b>${esc(e.text.slice(0, cut))}:</b> ${esc(e.text.slice(cut + 2))}` : esc(e.text);
+    return `<li${cut > 0 ? ' class="petreport"' : ''}><span>${body}${more}</span><small title="${esc(dt(e.at))}">${e.api ? PET_API_ICON : ''}${ago(e.at)}</small></li>`;
   }).join('');
   if (few) return rows ? `<section class="panel tradegroup petpane"><div class="blockhead"><h3>O que aconteceu</h3>${all.length > few
       ? '<button type="button" class="linkbtn" data-pettab="mais" data-petsub="diario">Ver o diário</button>' : ''}</div><ul class="petdiary">${rows}</ul></section>` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Diário</h3></div>
-    ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as viagens, as visitas e as lutas.</p>'}</section>`;
+    ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as viagens, as visitas, as lutas e o boletim de cada hora da defesa, dos chefões e da Arena.</p>'}</section>`;
 }
 // -- o gacha: uma pipeline de abertura ou de cadastro vira um monstrinho. Escolhem-se de 1 a 3 cartas dela: elas decidem
 //    qual monstrinho sai (as mesmas cartas dão o mesmo em qualquer conta); as que ficam de fora puxam a raridade e o

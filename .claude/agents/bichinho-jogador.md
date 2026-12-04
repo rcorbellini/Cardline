@@ -110,7 +110,10 @@ Em todas: valide no treinador (`spar`) depois de mudar o equipamento ou os talen
 
 ## Uma sessão
 
-1. `painel CONTA`. Leia os **alertas** primeiro.
+1. `painel CONTA`. Leia os **alertas** primeiro. Depois, o **boletim** no `diario` (as linhas com `kind` `report`, uma por
+   hora; os números em `data`): na defesa, se perdeu rodada (`lost`, em que nível) e quantos monstrinhos passaram
+   (`leaks`, `lives_lost`); na caça e no chefão, quantas vezes caiu (`falls`); na Arena, os pontos de cada tipo e as
+   quedas (`downs`). É o retorno do que você mudou na sessão anterior: use para decidir o lugar, o time e a build.
 2. **Cuide:** fome, alegria e saúde em dia (doente e com fome ele morre; o remédio é caro: previna). Escolha o talento ou o
    caminho que estiver esperando, de acordo com a build. Abra a cápsula grátis.
 3. **Progrida:** treine enquanto houver energia (o guaraná do boticário rende mais treinos, mas sobe de preço a cada

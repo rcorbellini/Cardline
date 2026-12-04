@@ -603,7 +603,13 @@ bichinhos dos outros e, sem cuidado, **morre**.
   gasta o desafio do dia, e vencer vale o dobro na liga. A reprise diz **por que perdeu** (o triângulo dos jeitos, o
   elemento, os itens, o treino) e o que tentar. Os **equipamentos salvos** (até 3, no painel do equipamento) vestem
   tudo de uma vez: um de tanque, um de golpe, para trocar de jeito sem refazer os talentos.
-- **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados.
+- **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados. Cada
+  hora da defesa, da caça, do chefão e da Arena vira um **boletim** (uma linha que se refaz enquanto a hora corre): na
+  defesa, as rodadas passadas e perdidas e em que nível, os monstrinhos abatidos, os que passaram e as vidas que eles
+  tiraram, os chefões da defesa vencidos e o que rendeu; na caça (Bosque e Abismo), em quantas rodadas ele caiu e quantos
+  monstrinhos ficaram de pé; contra o chefão, quantas vezes ele caiu e quanto do dano do time foi dele; na Arena, os
+  ciclos, os pontos e de onde vieram (abate, ajuda, time, último em pé) e quantas vezes caiu. O `GET /api/pet` manda os
+  mesmos números em `diary[].data`, para um programa ler sem interpretar o texto.
 - **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
   e **Desafiar**.
 
@@ -1025,7 +1031,8 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   conta de quem o criou (sem `X-Cardline-Owner`). Ele não se renova com o uso, e revogar vale na hora. Até 10 por conta.
   No diário do bichinho, o que uma ação do token gravou (POST, PATCH…; olhar não conta) ganha um terminal pequeno antes
   da hora. Só nos seus bichinhos: a torcida ou o presente que o seu programa dá a outra conta aparece no diário dela
-  sem a marca.
+  sem a marca. O que o tempo jogou sozinho (o boletim da hora, a defesa, a volta da viagem) nunca leva a marca, mesmo
+  quando foi a chamada do token que fez a conta andar.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
   `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
   (`admin_email`) fica com tudo o que existia antes das contas (e com o que a linha de comando cria) e é quem

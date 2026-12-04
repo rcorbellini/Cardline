@@ -1,6 +1,7 @@
 """Os tokens de acesso: um programa age pela pessoa com `Authorization: Bearer`, só nas rotas do escopo, só na conta
 dela, sem os poderes do administrador, e para de valer na hora em que vence ou é revogado."""
 
+import json
 import sqlite3
 
 import pytest
@@ -189,3 +190,23 @@ def test_the_schema_78_database_gains_the_diary_mark(tmp_path):
     con.close()
     con = db.connect(path)
     assert "via" in {r[1] for r in con.execute("PRAGMA table_info(pet_events)")}
+
+
+def test_what_the_time_played_by_itself_never_carries_the_mark(world):
+    """O boletim da defesa (e tudo o que a conta do tempo grava) é o tempo jogando: quando uma ação por token faz a conta
+    andar, a linha da ação leva a marca e o boletim, não."""
+    client, con, boss, friend = world
+    made = create(client, con, friend)
+    assert client.post("/api/pet", json={"name": "Musgo"}, headers=bearer(made["token"])).status_code == 201
+    pet_id = con.execute("SELECT id FROM pets WHERE user_id = ?", (friend.id,)).fetchone()[0]
+    with con:  # bem cuidado, para obedecer e defender
+        state = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pet_id,)).fetchone()[0])
+        state.update(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), pet_id))
+    assert client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}, headers=bearer(made["token"])).status_code < 400
+    with con:  # uma hora se passou na praça
+        con.execute("UPDATE pet_defense SET since = since - 3600 WHERE user_id = ? AND place = 'praca'", (friend.id,))
+    assert client.post("/api/pet/act", json={"action": "carinho"}, headers=bearer(made["token"])).status_code < 400
+    rows = con.execute("SELECT kind, via FROM pet_events WHERE pet_id = ? AND kind = 'report'", (pet_id,)).fetchall()
+    assert rows and all(r["via"] is None for r in rows)
+    assert con.execute("SELECT COUNT(*) FROM pet_events WHERE pet_id = ? AND via = 'api'", (pet_id,)).fetchone()[0] > 0

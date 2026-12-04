@@ -48,7 +48,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import pettalents
+from . import petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -3144,7 +3144,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [], "album": album(con, owner_id) if mine else None,
                 "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX} | gacha
     if mine:
-        with con:
+        with con, auth.idle():  # a conta do tempo (a defesa, a volta da viagem, o que ele fez sozinho) não é ação de ninguém
             if _plaza_changed(con, row):
                 return view(con, owner_id, viewer, now)
             raw = json.loads(row["state"])
@@ -3370,7 +3370,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           for r in petranch.residents(con, owner_id)],
             "sheets": _arena_sheets(con, row, state, owner_id, now)}
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
-        out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"], "api": e["via"] == "api"} for e in con.execute(
+        out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"], "api": e["via"] == "api",
+                         **({"data": json.loads(e["data"])} if e["data"] else {})} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
     elif viewer.id:
         me = active(con, viewer.id)
@@ -5048,7 +5049,8 @@ def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
     out = []
     for group in groups:
         if len({r["user_id"] for r, _, _ in group}) >= 2 and max((st.get("arena") or {}).get("at", 0.0) for _, st, _ in group) <= now - ROUND_EVERY:
-            out.append(_round(con, group, now))
+            with auth.idle():  # o ciclo é o tempo jogando, mesmo quando a conta anda numa ação por token
+                out.append(_round(con, group, now))
     return out
 
 
@@ -5087,6 +5089,12 @@ def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]]
                            "points": acts[i]["pontos"]}
         cst["arena"]["day"] = day
         cst["joy"] = _clamp(cst.get("joy", 50) + 3)
+        for i, (r, st, resident) in enumerate(people):  # o boletim da hora: o ciclo, os pontos de cada jeito e as quedas
+            target = active(con, r["user_id"]) if resident else r  # o morador luta pela conta: o diário que se lê é o do ativo
+            if target is not None:
+                petreport.add(con, target, "arena", ARENA, now, {
+                    "cycles": 1, "points": acts[i]["pontos"], **{k: acts[i][k] for k in petarena.POINTS},
+                    "downs": sum(1 for _, who in replay.get("downs", []) if who == i), "fighter": r["name"] if resident else None})
         if first:  # o troféu é do campeão do dia (24/11/2026), não mais de quem ficou em pé por último num ciclo
             others = _names([r["name"] for j, (r, _, _) in enumerate(people) if j != champ])
             _event(con, crow, "battle", f"{crow['name']} foi o último em pé na arena contra {others}.", now, f"campeao:{day}", link=link)

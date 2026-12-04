@@ -41,7 +41,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower, pettalents
+from . import auth, feed, notify, pet, petchest, petgear, petlegacy, petlook, petmetrics, petpower, petreport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -1702,7 +1702,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     if lair:  # no covil, passa quem derruba o chefão (com alguém de pé)
         downed = all(m["hp"] <= 0 for m in (tracks if record else active) if m.get("boss")) and nxt > 0 and not any(m.get("boss") for m in active)
         lives = lives if downed else 0
+    falls_by = [0] * len(posts)  # quantas vezes cada um caiu (as quedas com volta e quem acabou no chão)
+    for _, i, _ in out_log:
+        falls_by[i] += 1
+    for i, d in enumerate(pdown):
+        falls_by[i] += d is not None
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
+           "falls_by": falls_by,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
            "solo_dmg": round(solo[0], 1),
@@ -2321,7 +2327,25 @@ def round_time(con: sqlite3.Connection, fighters: list[dict], now: float, ended:
 def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> tuple[dict | None, bool]:
     """Leva a defesa do lugar onde ele está até `now`: as rodadas que couberam desde a última conta (até `CAP`). Muda o
     estado do bichinho (as moedas, a comida, a experiência), e quem chama grava. Devolve a defesa (None no rancho) e se
-    algo mudou no bichinho."""
+    algo mudou no bichinho. As rodadas viram o boletim da hora no diário (`petreport`). É o tempo jogando: nada do que
+    ela grava no diário leva a marca do token, mesmo quando a conta anda numa ação por token."""
+    tally = petreport.Tally()
+    with auth.idle():
+        out = _advance(con, row, state, now, tally)
+        tally.flush(con, row)
+    return out
+
+
+def _round_counts(res: dict) -> dict:
+    """Os números de uma rodada das levas para o boletim: os monstrinhos (os abatidos e os que passaram ou ficaram de pé),
+    as vidas que eles tiraram, as quedas (a do bichinho é a do posto 0) e os combos."""
+    falls = res.get("falls_by") or [0]
+    return {"rounds": 1, "won": int(res["passed"]), "lost": int(not res["passed"]), "monsters": res["kills"] + res["leaks"],
+            "kills": res["kills"], "leaks": res["leaks"], "lives_lost": 0 if res["survival"] else res["lives_max"] - res["lives"],
+            "falls": falls[0], "team_falls": sum(falls), "combos": sum(res["combos"].values())}
+
+
+def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, tally: petreport.Tally) -> tuple[dict | None, bool]:
     place = state["place"]
     if place not in OF or state["dead"]:
         return None, False
@@ -2372,26 +2396,33 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                     continue  # a participação dos vizinhos conta nas rodadas das contas deles
                 level = EVENT_LEVEL if ev["synced"] else d["level"]
                 sig_r = f"{ctx}:{ev['slot']}:{level}:{ev['key']}:{ev['phase']}:{ev['fury']}:{ev.get('immune')}:{bool(ev.get('arcane'))}:" + signature(siege_team)
-                if st.get("siege", {}).get("sig") != sig_r:
+                if st.get("siege", {}).get("sig") != sig_r or "falls" not in st["siege"]:
                     res = simulate(place, level, siege_team, event=ev, siege=True)
                     _combos(con, row, state, siege_team, res, place, at)
                     _measure(con, row, place, level, siege_team, res, at, ev)
+                    falls = res.get("falls_by") or [0]
                     st["siege"] = {"sig": sig_r, "combo": res["combo_dmg"], "combos": sum(res["combos"].values()), "by": res["combo_by"],
-                                   "solo": res["solo_dmg"], "own": res["own"]}
+                                   "solo": res["solo_dmg"], "own": res["own"], "falls": falls[0], "team_falls": sum(falls)}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],
                                    "solo": round(res["solo_dmg"])}] + st.get("log", []))[:LOG]
                 sg, k = st["siege"], T / LEVEL_TIME  # a rodada mais curta não tira mais vida do chefão por hora
                 _boss_hit(con, row, place, sg["combo"], sg["combos"], at, sg["by"], sg["solo"], own=sg["own"], pace=k)
+                boss = present(con, place, at) or {}
+                tally.add("chefao", place, at, rounds=1, falls=sg["falls"], team_falls=sg["team_falls"], combos=sg["own"]["combos"],
+                          dealt=sg["own"]["solo"] + sg["own"]["combo"], team_dealt=sg["solo"] + sg["combo"],
+                          label=boss_the(boss) + (f" no grau {_roman(boss['tier'])}" if boss.get("tier") else "") if boss else None)
                 changed = True
                 continue
             challenge = special(d["level"])
             round_sig = f"levas2:{sig}" if challenge and {"rapidos", "regeneracao", "longa"} & set(challenge["keys"]) else sig
-            if st.get("fail") == [d["level"], round_sig] and (not fast or "fail_time" in st):  # este time já não passou deste nível: segura o último, sem simular de novo
+            coins, gear = state["coins"], len(_away(d)["gear"])
+            if st.get("fail") == [d["level"], round_sig] and (not fast or "fail_time" in st) and "fail_res" in st:  # este time já não passou deste nível: segura o último, sem simular de novo
                 at = cursor + (round_time(con, fighters, now, st["fail_time"]) if fast else T)
                 if at > now:
                     break
                 cursor = at
                 changed |= _farm(con, row, state, d, 1, at)
+                tally.add("defesa", place, at, **st["fail_res"], coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear)
                 continue
             res = simulate(place, d["level"], fighters)
             at = cursor + (round_time(con, fighters, now, res["time"]) if fast else T)
@@ -2402,15 +2433,22 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
             _measure(con, row, place, d["level"], fighters, res, at)
             st["log"] = ([{"level": res["level"], "passed": res["passed"], "lives": res["lives"], "lives_max": res["lives_max"],
                            "at": _iso(at), "combos": sum(res["combos"].values())}] + st.get("log", []))[:LOG]
+            counts = _round_counts(res) | {"map": map_type(place)}
             if res["passed"]:
                 _reward(con, row, state, d, fighters, at)
+                counts |= {"from": d["level"], "to": d["level"]}
+                if d["level"] % 10 == 0:
+                    counts |= {"bosses": 1, "boss_last": d["level"]}
                 d["best"] = max(d["best"], d["level"])
                 d["level"] += 1
                 st.pop("fail", None)
                 st.pop("fail_time", None)
+                st.pop("fail_res", None)
             else:
-                st["fail"], st["fail_time"] = [d["level"], round_sig], res["time"]
+                counts |= {"lost_from": d["level"], "lost_to": d["level"]}
+                st["fail"], st["fail_time"], st["fail_res"] = [d["level"], round_sig], res["time"], counts
                 _farm(con, row, state, d, 1, at)
+            tally.add("defesa", place, at, **counts, coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear)
             changed = True
         d["since"] = cursor
     else:
@@ -2528,9 +2566,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         petgear.give(con, row["user_id"], "pedra", 1)
         chest["mats"]["pedra"] = 1
         pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou uma pedra de proteção (segura o item na forja).", at)
-    petchest.defense(con, row["user_id"], place, at, level=level, best=d["best"], **chest)
-    if boss:
-        pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
+    petchest.defense(con, row["user_id"], place, at, level=level, best=d["best"], **chest)  # o chefão vencido vai no boletim da hora (petreport)
     day = datetime.fromtimestamp(at).date().isoformat()
     for f in fighters[1:]:
         con.execute("INSERT INTO pet_assists(helper_pet, helper_user, owner_user, place, day, levels) VALUES (?, ?, ?, ?, ?, 1)"
