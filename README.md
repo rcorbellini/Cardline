@@ -1031,7 +1031,10 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   conta de quem o criou (sem `X-Cardline-Owner`). Ele não se renova com o uso, e revogar vale na hora. Até 10 por conta.
   No diário do bichinho, o que uma ação do token gravou (POST, PATCH…; olhar não conta) ganha um terminal pequeno antes
   da hora. Só nos seus bichinhos: a torcida ou o presente que o seu programa dá a outra conta aparece no diário dela
-  sem a marca. O que o tempo jogou sozinho (o boletim da hora, a defesa, a volta da viagem) nunca leva a marca, mesmo
+  sem a marca. **O contrato** (OpenAPI 3.1) está em `GET /api/pet/openapi`, alcançável pelo próprio token: as rotas do
+  escopo, o que cada uma faz e quando usar, o catálogo das ações do `/api/pet/act` com o formato do `arg`, os erros e
+  os números do boletim. Quando `info.version` muda, o programa relê. O `/openapi.json` e o `/docs` automáticos do
+  FastAPI não existem mais (mostravam a todos as rotas do administrador). O que o tempo jogou sozinho (o boletim da hora, a defesa, a volta da viagem) nunca leva a marca, mesmo
   quando foi a chamada do token que fez a conta andar.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
   `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
@@ -1251,6 +1254,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
+| GET | `/api/pet/openapi` | o contrato das automações do bichinho (OpenAPI 3.1, recortado para o escopo `bichinho` dos tokens): as rotas, o que fazer, as ações do `/api/pet/act` e o boletim; a cópia revisada fica em `docs/openapi-bichinho.json` (`scripts/openapi_bichinho.py`) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
 | POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `vender` (uma comida para a quitanda, do nível 3 dela, só na feira), `bau` (o baú maior do ateliê, `80` ou `100`, só na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (`chave:grau`, com `:variante` quando o V tem escolha), `atributo_talento` (`chave:nó:atributo`), `refazer` (`livre` ou `pago`), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |

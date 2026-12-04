@@ -30,7 +30,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
    (veja Segurança).
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
-   (`docs/operacao.md` e `CLAUDE.local.md`).
+   (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
+   automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
+   subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`).
 6. A resposta final é curta e organizada: o que mudou para quem usa, o que depende do dono (contas externas,
    decisões) e os commits.
 
@@ -97,7 +99,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
   aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
-  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`) e `petpower.py`
+  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
   defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:

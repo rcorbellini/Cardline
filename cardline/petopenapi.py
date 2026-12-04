@@ -1,0 +1,268 @@
+"""O OpenAPI das automações do bichinho (04/12/2026, o dono: "fazer um openapi pras automações consultar e saber o que
+fazer"). É o contrato de quem joga por um token de acesso do escopo `bichinho`: só as rotas que o token alcança
+(`auth.TOKEN_SCOPES`), cada uma com o que faz e quando usar, o catálogo das ações do `/api/pet/act` e os números do
+boletim da hora no diário (`petreport`).
+
+O esqueleto (os caminhos, os métodos, os corpos) sai do próprio FastAPI, então rota nova aparece sozinha; o texto de
+cada uma é escrito aqui (`GUIDE`, `ACTIONS`). Os testes (`tests/test_petopenapi.py`) barram rota do escopo sem texto,
+ação do `pet.act` fora do catálogo e o arquivo `docs/openapi-bichinho.json` diferente do que o código gera: mudou o
+jogo, revise o texto, suba `VERSION` e rode `scripts/openapi_bichinho.py` (a rotina de publicação, em
+`docs/operacao.md`, pede isso)."""
+from __future__ import annotations
+
+import copy
+import re
+
+from fastapi.openapi.utils import get_openapi
+
+from . import auth
+
+VERSION = "2026.12.04"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+SCOPE = "bichinho"
+PATH = "/api/pet/openapi"
+
+INTRO = """\
+O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas
+mesmas regras: o servidor decide o resultado, o programa só escolhe a ação.
+
+## Entrar
+Crie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda
+chamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova
+com o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.
+
+## O ciclo de uma sessão
+1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar
+   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).
+2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**
+   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:
+   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da
+   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token.
+3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se
+   compra na feira).
+4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao
+   chefão, lute na Arena.
+5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as
+   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.
+
+## As respostas
+Quase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros
+vêm como `{"detail": "a frase para a pessoa"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o
+quê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.
+
+## O tempo
+As horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de
+evento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não
+faz o jogo andar mais depressa.
+"""
+
+TAGS = [
+    {"name": "Ler", "description": "A tela, o diário e o que dá para ver."},
+    {"name": "Cuidar", "description": "As barras, o treino e o crescimento."},
+    {"name": "Lugares e defesa", "description": "Onde ele está, a defesa que anda sozinha e os baús dela."},
+    {"name": "Chefões", "description": "O covil, a Rainha, o Berrante e a Reunião dos Filhos."},
+    {"name": "Outras contas", "description": "Torcer, brincar, presentear e desafiar."},
+    {"name": "Monstrinhos da conta", "description": "Nascer, a reserva, a fusão e a despedida."},
+    {"name": "Sino", "description": "Os avisos da conta."},
+]
+
+# (método, caminho) -> (tag, resumo, quando usar). Toda rota que o token alcança precisa estar aqui (o teste confere).
+GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
+    ("GET", "/api/pet"): ("Ler", "A tela do bichinho, com o diário e o boletim",
+                          "Comece toda sessão por aqui. Traz o ativo (`pet`), a reserva, o salão, os ovos, os baús e o "
+                          "`diary` (as últimas 30 linhas; o boletim da hora tem `kind` = `report` e os números em `data`). "
+                          "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho."),
+    ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
+    ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
+                                  "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
+                                  "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível)."),
+    ("POST", "/api/pet/defense/post"): ("Lugares e defesa", "Arrumar o time nos postos",
+                                        "Só nos lugares com posto (o caminho e o Forte). `slot` de 0 a 3; `pet` é o seu ou o de "
+                                        "um ajudante (sem ele, o seu). Use quando o boletim mostrar monstrinhos passando."),
+    ("POST", "/api/pet/defense/intent"): ("Lugares e defesa", "Concluir a interação sorteada na Praça",
+                                          "Quando a tela da defesa oferecer uma interação no intervalo entre levas, mande o "
+                                          "`round` dela."),
+    ("POST", "/api/pet/defense/claim"): ("Lugares e defesa", "Resgatar a peça de um marco da defesa",
+                                         "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
+    ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
+                                       "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão."),
+    ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos e a relíquia."),
+    ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",
+                                "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão "
+                                "mostra que o time derruba (poucas quedas, boa parte do dano)."),
+    ("POST", "/api/pet/lair/rainha"): ("Chefões", "Chamar a Rainha das Doze", "Gasta as doze relíquias com todas as estrelas."),
+    ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 19h às 24h)",
+                                        "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem."),
+    ("GET", "/api/pet/chamado"): ("Chefões", "A prévia do Berrante",
+                                  "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Só leitura."),
+    ("POST", "/api/pet/chamado"): ("Chefões", "Tocar o Berrante",
+                                   "Mande o `ver` da prévia que você leu: se algo mudou, 409 com a prévia nova, sem gastar."),
+    ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`."),
+    ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
+    ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
+    ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),
+    ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário)."),
+    ("GET", "/api/pet/{pet_id}"): ("Outras contas", "O bichinho de outra conta", "O que dá para ver dele e o que o seu pode fazer com ele."),
+    ("POST", "/api/pet"): ("Monstrinhos da conta", "Nascer",
+                           "Sem nenhum monstrinho: o ovo do rancho (só `name`). Com `run_id`, uma pipeline vira monstrinho "
+                           "(com um ativo, ele vai para a reserva)."),
+    ("PATCH", "/api/pet"): ("Monstrinhos da conta", "Mudar o nome do ativo", "Um nome que uma pessoa daria."),
+    ("POST", "/api/pet/eggs/open"): ("Monstrinhos da conta", "Abrir um ovo guardado", "A chocadeira do rancho; o bichinho nasce na reserva."),
+    ("POST", "/api/pet/eggs/name"): ("Monstrinhos da conta", "Dar nome ao que nasceu na reserva", "Depois da chocadeira e da fusão."),
+    ("POST", "/api/pet/swap"): ("Monstrinhos da conta", "Trazer um da reserva", "O ativo vai para a reserva."),
+    ("POST", "/api/pet/release"): ("Monstrinhos da conta", "Despedir um da reserva", "Ele vai para o salão e deixa cristais. Não volta."),
+    ("POST", "/api/pet/fuse"): ("Monstrinhos da conta", "Fundir dois do salão", "Viram um ovo; custa fragmentos de chefões."),
+    ("POST", "/api/pet/retire"): ("Monstrinhos da conta", "Despedir o ativo", "Ele vai para o salão e deixa a herança. Não volta: só com motivo."),
+    ("POST", "/api/pet/act"): ("Cuidar", "Uma ação: cuidar, ir, comprar, equipar, o rancho",
+                               "A ação mais usada. O catálogo de `action` e do formato de `arg` está no esquema `PetAct` "
+                               "(`x-actions`). A resposta é a tela de novo, com o que aconteceu em `result`."),
+    ("POST", "/api/pet/train"): ("Cuidar", "Treinar uma força",
+                                 "Gasta energia, e ele pode teimar. Com `solo: true` a nota sai do foco dele, sem o mini jogo; "
+                                 "sem, `result.game` traz o mini jogo, terminado em `/api/pet/train/finish`."),
+    ("POST", "/api/pet/train/finish"): ("Cuidar", "Terminar o mini jogo", "Mande o `token` do começo e a nota de 0 a 1."),
+    ("POST", "/api/pet/spar"): ("Cuidar", "Medir com o treinador",
+                                "`ataque` ou `defesa`: uma rodada simulada, sem gastar nem render. Use para comparar antes e "
+                                "depois de trocar item ou talento."),
+    ("POST", "/api/pet/{pet_id}/cheer"): ("Outras contas", "Torcer por um bichinho", "Uma por dia em cada um."),
+    ("POST", "/api/pet/{pet_id}/play"): ("Outras contas", "Brincar junto", "No mesmo lugar, uma vez por dia em cada par."),
+    ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "Da sua sacola; um presente por dia em cada um."),
+    ("POST", "/api/pet/{pet_id}/battle"): ("Outras contas", "Desafiar",
+                                           "5 desafios por dia, até 3 contra o mesmo. Quem é desafiado nunca perde nada."),
+    ("GET", "/api/notifications"): ("Sino", "Os avisos", "Fome, a volta da expedição, o chefão, o placar da Arena."),
+    ("POST", "/api/notifications/read"): ("Sino", "Marcar os avisos como lidos", "Depois de ler."),
+}
+
+# A ação do `/api/pet/act`: grupo, o `arg` e o que ela faz. Toda ação que `pet.act` entende precisa estar aqui.
+ACTIONS: dict[str, tuple[str, str, str]] = {
+    "comer": ("cuidar", "a comida da sacola (`pet.items`), ou `nectar`", "Enche a comida; a do elemento puxa a afinidade."),
+    "carinho": ("cuidar", "`cafune`, `elogio`, `cocegas` ou `abraco`", "Alegria e vínculo. O elogio logo depois de um treino bom ensina."),
+    "bronca": ("cuidar", "`olhar`, `voz` ou `castigo`", "Respeito; a bronca logo depois de uma teima ensina. Forte demais machuca."),
+    "brincar": ("cuidar", "a brincadeira (`pet.cares`)", "Alegria e prática."),
+    "descansar": ("cuidar", "—", "Dorme e recupera a energia."),
+    "acordar": ("cuidar", "—", "Acorda antes da hora."),
+    "treinar": ("cuidar", "a força (`pet.stats`)", "O treino sem o mini jogo (igual a `/api/pet/train` com `solo`)."),
+    "ir": ("lugares", "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",
+           "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho."),
+    "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo (o Berrante) e volta para onde estava."),
+    "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)", "Só com ele na feira. Remédios e energéticos têm limite por dia e dobram de preço."),
+    "vender": ("feira", "a comida", "A quitanda compra de volta pelo preço mostrado."),
+    "ferreiro": ("feira", "o id do estoque do dia", "Compra um equipamento do ferreiro."),
+    "investir": ("feira", "a barraca", "Sobe o nível da barraca."),
+    "encomenda": ("feira", "`tipo:gema` (opções depois de `:`)", "Encomenda um item de conjunto."),
+    "aposta": ("feira", "o tipo", "Sorteia um item no ferreiro."),
+    "pedra_ferreiro": ("feira", "—", "A pedra de proteção do ferreiro (uma por semana)."),
+    "berrante": ("feira", "—", "Compra o Berrante (dois por dia)."),
+    "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
+    "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),
+    "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
+    "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
+    "talento": ("crescer", "a chave do talento oferecido (`pet.talents`)", "Gasta um ponto de talento."),
+    "atributo_talento": ("crescer", "a chave do atributo do caminho", "Libera o atributo de um caminho da árvore."),
+    "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),
+    "refazer": ("crescer", "`livre` (o padrão) ou o modo oferecido", "Refaz os talentos."),
+    "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
+    "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
+    "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),
+    "forjar": ("equipamento", "`ID` ou `ID:pedra` (a pedra segura o item se falhar)", "Refina o item (+1); pode falhar."),
+    "desmontar": ("equipamento", "`ID` ou `ID,ID,ID`", "Desmonta em moedas e pó."),
+    "elevar": ("equipamento", "o id do item", "Sobe o nível do item, com pó."),
+    "cubo": ("equipamento", "o id do item", "Três do mesmo tipo e raridade, com cristais, viram a raridade seguinte."),
+    "efeito": ("equipamento", "o id do item", "Troca o efeito único, com cristais."),
+    "estrela": ("equipamento", "o id da relíquia", "Sobe uma estrela da relíquia, com fragmentos."),
+    "salvar_equipamento": ("equipamento", "o nome (até 24 letras)", "Salva o que ele veste (até 3)."),
+    "usar_equipamento": ("equipamento", "o índice do salvo (0, 1, 2)", "Veste o salvo de uma vez."),
+    "apagar_equipamento": ("equipamento", "o índice do salvo", "Apaga o salvo."),
+    "rancho": ("rancho", "`capsula` (a grátis), `girar` (2.000 moedas) ou a arrumação de um item", "A máquina e os itens do rancho."),
+    "morador": ("rancho", "`por:ID` ou `tirar:ID`", "Põe um da reserva para morar no rancho, ou tira."),
+    "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)", "Manda um morador numa expedição."),
+    "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta."),
+}
+
+SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
+          ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
+          ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
+          ("POST", "/api/pet/lair"), ("POST", "/api/pet/lair/rainha"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
+
+REPORT_FIELDS = {
+    "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",
+    "place": "o lugar", "hour": "o começo da hora (segundos desde 1970)",
+    "map": "defesa: `passagem` (o caminho), `centro` (o Forte) ou `sobrevivencia` (a caça)",
+    "rounds": "defesa e chefão: as rodadas da hora", "won": "defesa: as rodadas passadas (cada uma é um nível a mais)",
+    "lost": "defesa: as rodadas perdidas (segurando o muro)", "from": "defesa: o primeiro nível passado", "to": "defesa: o último nível passado",
+    "lost_from": "defesa: o menor nível em que perdeu", "lost_to": "defesa: o maior nível em que perdeu",
+    "monsters": "defesa: os monstrinhos que vieram", "kills": "defesa: os abatidos",
+    "leaks": "defesa: os que passaram pela defesa (na caça, os que ficaram de pé no fim)",
+    "lives_lost": "defesa: as vidas que os que passaram tiraram", "falls": "defesa (caça) e chefão: as quedas do seu bichinho",
+    "team_falls": "as quedas do time inteiro, com as do seu", "combos": "os combos",
+    "bosses": "defesa: os chefões da defesa (de dez em dez níveis) vencidos", "boss_last": "defesa: o nível do último chefão vencido",
+    "coins": "defesa: as moedas que rendeu", "items": "defesa: os itens que caíram",
+    "label": "chefão: quem (e o grau)", "dealt": "chefão: o dano do seu bichinho", "team_dealt": "chefão: o dano do time",
+    "cycles": "arena: os ciclos lutados", "points": "arena: os pontos", "abate": "arena: os abates (3 pontos cada)",
+    "ajuda": "arena: as ajudas (2 cada)", "time": "arena: os abates de um aliado (1 cada)", "ultimo": "arena: as vezes último em pé (3 cada)",
+    "downs": "arena: as quedas", "fighter": "arena: o morador que lutou pela conta (sem ele, o ativo)",
+}
+
+
+def _reachable(path: str) -> bool:
+    """Se o token do escopo alcança o caminho (as partes `{x}` valem como um número)."""
+    return bool(auth.TOKEN_SCOPES[SCOPE].fullmatch(re.sub(r"\{[^}]+\}", "1", path)))
+
+
+def routes(app) -> list[tuple[str, str]]:
+    """As rotas da API que o token do escopo alcança, (método, caminho)."""
+    out = []
+    for r in app.routes:
+        path = getattr(r, "path", "")
+        if path.startswith("/api/") and _reachable(path):
+            out += [(m, path) for m in sorted(getattr(r, "methods", ()) or ()) if m != "HEAD"]
+    return sorted(set(out))
+
+
+def spec(app) -> dict:
+    """O contrato: o OpenAPI do FastAPI, recortado para o escopo e com o texto de cada rota e de cada ação."""
+    keep = [r for r in app.routes if getattr(r, "path", "").startswith("/api/") and _reachable(r.path)]
+    doc = copy.deepcopy(get_openapi(title="Bichinho do cardline: a API das automações", version=VERSION, routes=keep,
+                                    description=INTRO, tags=TAGS))
+    doc["servers"] = [{"url": "https://cardline.com.br"}]
+    doc.setdefault("components", {})["securitySchemes"] = {"token": {
+        "type": "http", "scheme": "bearer", "description": "O token de acesso do escopo bichinho (Perfil → Tokens de acesso)."}}
+    doc["security"] = [{"token": []}]
+    schemas = doc["components"].setdefault("schemas", {})
+    schemas["Error"] = {"type": "object", "properties": {"detail": {"type": "string", "description": "a frase para a pessoa"}}}
+    schemas["Report"] = {"type": "object", "description": "Os números do boletim da hora (só os que a hora teve).",
+                         "properties": {k: {"type": "string" if k in ("what", "place", "map", "label", "fighter") else "number",
+                                            "description": v} for k, v in REPORT_FIELDS.items()}}
+    schemas["DiaryEntry"] = {"type": "object", "properties": {
+        "at": {"type": "string", "format": "date-time"}, "kind": {"type": "string", "description": "`report` é o boletim da hora"},
+        "text": {"type": "string"}, "link": {"type": ["string", "null"]},
+        "api": {"type": "boolean", "description": "gravada por uma ação do seu token"},
+        "data": {"$ref": "#/components/schemas/Report"}}}
+    schemas["PetScreen"] = {"type": "object", "additionalProperties": True,
+                            "description": "A tela do bichinho (os campos mais usados; há outros).", "properties": {
+        "mine": {"type": "boolean"}, "diary": {"type": "array", "items": {"$ref": "#/components/schemas/DiaryEntry"}},
+        "pet": {"type": ["object", "null"], "additionalProperties": True, "properties": {
+            k: {"description": v} for k, v in {
+                "id": "o número do ativo", "name": "o nome", "level": "o nível", "place": "onde está", "needs": "as barras",
+                "health_band": "a faixa da saúde", "stats": "as forças", "coins": "as moedas", "items": "a sacola",
+                "talents": "a árvore e o que está oferecido", "gear": "o que veste", "goals": "os objetivos do dia, da semana e da vida",
+                "places": "os lugares, abertos ou não, com a defesa de cada um", "trips": "os destinos de expedição",
+                "arena_board": "o placar da Arena do dia", "event": "o chefão de evento de agora", "asleep": "se está dormindo"}.items()}},
+        "result": {"description": "o que a ação fez (nas respostas das ações)"}}}
+    act = schemas.get("PetAct")
+    if act:
+        act["properties"]["action"]["enum"] = sorted(ACTIONS)
+        act["properties"]["action"]["description"] = "a ação; o `arg` de cada uma está em `x-actions`"
+        act["x-actions"] = {k: {"grupo": g, "arg": a, "faz": t} for k, (g, a, t) in sorted(ACTIONS.items())}
+    errors = {"400": "falta algo ou a regra não deixa", "401": "token inválido, vencido ou revogado",
+              "403": "fora do escopo do token", "404": "não existe para você", "429": "o limite do dia acabou"}
+    for path, ops in doc["paths"].items():
+        for method, op in ops.items():
+            tag, summary, when = GUIDE.get((method.upper(), path), ("Ler", op.get("summary", ""), ""))
+            op.update(tags=[tag], summary=summary, description=(when + ("\n\n" + op["description"] if op.get("description") else "")).strip())
+            resp = op.setdefault("responses", {})
+            if (method.upper(), path) in SCREEN:
+                for code in ("200", "201"):
+                    if code in resp:
+                        resp[code]["content"] = {"application/json": {"schema": {"$ref": "#/components/schemas/PetScreen"}}}
+            for code, text in errors.items():
+                resp.setdefault(code, {"description": text, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}})
+    return doc

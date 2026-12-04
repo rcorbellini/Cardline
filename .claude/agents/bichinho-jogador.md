@@ -110,6 +110,10 @@ Em todas: valide no treinador (`spar`) depois de mudar o equipamento ou os talen
 
 ## Uma sessão
 
+0. **O contrato:** `ver CONTA openapi` (ou `chamar CONTA GET /api/pet/openapi`) traz o OpenAPI do jogo: as rotas, o que
+   cada uma faz e quando usar, as ações do `agir` com o formato do `arg` (`components.schemas.PetAct.x-actions`) e os
+   números do boletim (`components.schemas.Report`). Ele vale mais que a lista de ações abaixo; releia quando
+   `info.version` mudar.
 1. `painel CONTA`. Leia os **alertas** primeiro. Depois, o **boletim** no `diario` (as linhas com `kind` `report`, uma por
    hora; os números em `data`): na defesa, se perdeu rodada (`lost`, em que nível) e quantos monstrinhos passaram
    (`leaks`, `lives_lost`); na caça e no chefão, quantas vezes caiu (`falls`); na Arena, os pontos de cada tipo e as

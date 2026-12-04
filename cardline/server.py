@@ -51,6 +51,7 @@ from . import petlair as pet_lair_mod
 from . import petreunion as pet_reunion_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
+from . import petopenapi
 from . import petlegacy
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
@@ -1062,7 +1063,9 @@ def create_app(settings: Settings) -> FastAPI:
         yield
         stop.set()
 
-    app = FastAPI(title="cardline", lifespan=lifespan)
+    # sem o /openapi.json e o /docs automáticos: eles mostravam a todos as rotas do administrador; o contrato das
+    # automações é o recortado, em /api/pet/openapi (petopenapi)
+    app = FastAPI(title="cardline", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
     app.add_middleware(AuthGate, settings=settings)
     app.add_middleware(CacheRules)  # por fora: vale também para as recusas do porteiro
     app.add_middleware(CanonicalHost, settings=settings)
@@ -1608,6 +1611,12 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_view():
         """O bichinho da conta mostrada. Na do próprio dono, a leitura passa para ele as pipelines que terminaram."""
         return pet_mod.view(con(), owner(), viewer().user)
+
+    @app.get(petopenapi.PATH)
+    def pet_openapi():
+        """O contrato das automações do bichinho (OpenAPI 3.1): as rotas que o token do escopo alcança, o que cada uma
+        faz e quando usar, o catálogo das ações e os números do boletim."""
+        return petopenapi.spec(app)
 
     @app.post("/api/pet", status_code=201)
     def pet_hatch(body: PetBody):

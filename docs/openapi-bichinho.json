@@ -1,0 +1,4092 @@
+{
+ "components": {
+  "schemas": {
+   "DiaryEntry": {
+    "properties": {
+     "api": {
+      "description": "gravada por uma ação do seu token",
+      "type": "boolean"
+     },
+     "at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "data": {
+      "$ref": "#/components/schemas/Report"
+     },
+     "kind": {
+      "description": "`report` é o boletim da hora",
+      "type": "string"
+     },
+     "link": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "Error": {
+    "properties": {
+     "detail": {
+      "description": "a frase para a pessoa",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "PetAct": {
+    "properties": {
+     "action": {
+      "description": "a ação; o `arg` de cada uma está em `x-actions`",
+      "enum": [
+       "acordar",
+       "apagar_equipamento",
+       "aposta",
+       "arena_morador",
+       "atributo_talento",
+       "avesso",
+       "bau",
+       "berrante",
+       "brincar",
+       "bronca",
+       "caminho",
+       "carinho",
+       "comer",
+       "comprar",
+       "cubo",
+       "descansar",
+       "desmontar",
+       "efeito",
+       "elevar",
+       "elixir",
+       "encomenda",
+       "estilo",
+       "estrela",
+       "expedicao",
+       "ferreiro",
+       "forjar",
+       "investir",
+       "ir",
+       "lembranca",
+       "morador",
+       "pedra_ferreiro",
+       "rancho",
+       "refazer",
+       "salvar_equipamento",
+       "talento",
+       "tirar",
+       "treinar",
+       "usar_equipamento",
+       "vender",
+       "vestir",
+       "voltar_chamado"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "arg": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Arg"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "PetAct",
+    "type": "object",
+    "x-actions": {
+     "acordar": {
+      "arg": "—",
+      "faz": "Acorda antes da hora.",
+      "grupo": "cuidar"
+     },
+     "apagar_equipamento": {
+      "arg": "o índice do salvo",
+      "faz": "Apaga o salvo.",
+      "grupo": "equipamento"
+     },
+     "aposta": {
+      "arg": "o tipo",
+      "faz": "Sorteia um item no ferreiro.",
+      "grupo": "feira"
+     },
+     "arena_morador": {
+      "arg": "`ir:ID` ou `voltar:ID`",
+      "faz": "Põe um morador para lutar na Arena pela conta, ou o traz de volta.",
+      "grupo": "rancho"
+     },
+     "atributo_talento": {
+      "arg": "a chave do atributo do caminho",
+      "faz": "Libera o atributo de um caminho da árvore.",
+      "grupo": "crescer"
+     },
+     "avesso": {
+      "arg": "—",
+      "faz": "Bebe o Elixir: o par de elementos se inverte; outro gole volta.",
+      "grupo": "cuidar"
+     },
+     "bau": {
+      "arg": "o tamanho (80, 100, 120, 140)",
+      "faz": "Aumenta o baú de equipamentos, uma vez por tamanho.",
+      "grupo": "feira"
+     },
+     "berrante": {
+      "arg": "—",
+      "faz": "Compra o Berrante (dois por dia).",
+      "grupo": "feira"
+     },
+     "brincar": {
+      "arg": "a brincadeira (`pet.cares`)",
+      "faz": "Alegria e prática.",
+      "grupo": "cuidar"
+     },
+     "bronca": {
+      "arg": "`olhar`, `voz` ou `castigo`",
+      "faz": "Respeito; a bronca logo depois de uma teima ensina. Forte demais machuca.",
+      "grupo": "cuidar"
+     },
+     "caminho": {
+      "arg": "a escolha única oferecida (`pet.talents.path_offer`)",
+      "faz": "A escolha única a cada dez pontos.",
+      "grupo": "crescer"
+     },
+     "carinho": {
+      "arg": "`cafune`, `elogio`, `cocegas` ou `abraco`",
+      "faz": "Alegria e vínculo. O elogio logo depois de um treino bom ensina.",
+      "grupo": "cuidar"
+     },
+     "comer": {
+      "arg": "a comida da sacola (`pet.items`), ou `nectar`",
+      "faz": "Enche a comida; a do elemento puxa a afinidade.",
+      "grupo": "cuidar"
+     },
+     "comprar": {
+      "arg": "o item da quitanda ou do boticário (`/api/pet/feira`)",
+      "faz": "Só com ele na feira. Remédios e energéticos têm limite por dia e dobram de preço.",
+      "grupo": "feira"
+     },
+     "cubo": {
+      "arg": "o id do item",
+      "faz": "Três do mesmo tipo e raridade, com cristais, viram a raridade seguinte.",
+      "grupo": "equipamento"
+     },
+     "descansar": {
+      "arg": "—",
+      "faz": "Dorme e recupera a energia.",
+      "grupo": "cuidar"
+     },
+     "desmontar": {
+      "arg": "`ID` ou `ID,ID,ID`",
+      "faz": "Desmonta em moedas e pó.",
+      "grupo": "equipamento"
+     },
+     "efeito": {
+      "arg": "o id do item",
+      "faz": "Troca o efeito único, com cristais.",
+      "grupo": "equipamento"
+     },
+     "elevar": {
+      "arg": "o id do item",
+      "faz": "Sobe o nível do item, com pó.",
+      "grupo": "equipamento"
+     },
+     "elixir": {
+      "arg": "—",
+      "faz": "Compra o Elixir do avesso (boticário 6, um por semana).",
+      "grupo": "feira"
+     },
+     "encomenda": {
+      "arg": "`tipo:gema` (opções depois de `:`)",
+      "faz": "Encomenda um item de conjunto.",
+      "grupo": "feira"
+     },
+     "estilo": {
+      "arg": "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)",
+      "faz": "Só aparência.",
+      "grupo": "feira"
+     },
+     "estrela": {
+      "arg": "o id da relíquia",
+      "faz": "Sobe uma estrela da relíquia, com fragmentos.",
+      "grupo": "equipamento"
+     },
+     "expedicao": {
+      "arg": "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)",
+      "faz": "Manda um morador numa expedição.",
+      "grupo": "rancho"
+     },
+     "ferreiro": {
+      "arg": "o id do estoque do dia",
+      "faz": "Compra um equipamento do ferreiro.",
+      "grupo": "feira"
+     },
+     "forjar": {
+      "arg": "`ID` ou `ID:pedra` (a pedra segura o item se falhar)",
+      "faz": "Refina o item (+1); pode falhar.",
+      "grupo": "equipamento"
+     },
+     "investir": {
+      "arg": "a barraca",
+      "faz": "Sobe o nível da barraca.",
+      "grupo": "feira"
+     },
+     "ir": {
+      "arg": "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",
+      "faz": "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho.",
+      "grupo": "lugares"
+     },
+     "lembranca": {
+      "arg": "o talento herdado oferecido (`pet.memory.options`)",
+      "faz": "Aprende um talento do bichinho anterior.",
+      "grupo": "crescer"
+     },
+     "morador": {
+      "arg": "`por:ID` ou `tirar:ID`",
+      "faz": "Põe um da reserva para morar no rancho, ou tira.",
+      "grupo": "rancho"
+     },
+     "pedra_ferreiro": {
+      "arg": "—",
+      "faz": "A pedra de proteção do ferreiro (uma por semana).",
+      "grupo": "feira"
+     },
+     "rancho": {
+      "arg": "`capsula` (a grátis), `girar` (2.000 moedas) ou a arrumação de um item",
+      "faz": "A máquina e os itens do rancho.",
+      "grupo": "rancho"
+     },
+     "refazer": {
+      "arg": "`livre` (o padrão) ou o modo oferecido",
+      "faz": "Refaz os talentos.",
+      "grupo": "crescer"
+     },
+     "salvar_equipamento": {
+      "arg": "o nome (até 24 letras)",
+      "faz": "Salva o que ele veste (até 3).",
+      "grupo": "equipamento"
+     },
+     "talento": {
+      "arg": "a chave do talento oferecido (`pet.talents`)",
+      "faz": "Gasta um ponto de talento.",
+      "grupo": "crescer"
+     },
+     "tirar": {
+      "arg": "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador",
+      "faz": "Tira o item.",
+      "grupo": "equipamento"
+     },
+     "treinar": {
+      "arg": "a força (`pet.stats`)",
+      "faz": "O treino sem o mini jogo (igual a `/api/pet/train` com `solo`).",
+      "grupo": "cuidar"
+     },
+     "usar_equipamento": {
+      "arg": "o índice do salvo (0, 1, 2)",
+      "faz": "Veste o salvo de uma vez.",
+      "grupo": "equipamento"
+     },
+     "vender": {
+      "arg": "a comida",
+      "faz": "A quitanda compra de volta pelo preço mostrado.",
+      "grupo": "feira"
+     },
+     "vestir": {
+      "arg": "o id do item; `ID@MORADOR` veste num morador",
+      "faz": "Veste (troca o que está no lugar).",
+      "grupo": "equipamento"
+     },
+     "voltar_chamado": {
+      "arg": "—",
+      "faz": "Sai do chamado de um amigo (o Berrante) e volta para onde estava.",
+      "grupo": "lugares"
+     }
+    }
+   },
+   "PetBody": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "PetBody",
+    "type": "object"
+   },
+   "PetCall": {
+    "properties": {
+     "pets": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Pets",
+      "type": "array"
+     },
+     "understood": {
+      "default": false,
+      "title": "Understood",
+      "type": "boolean"
+     },
+     "ver": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ver"
+     }
+    },
+    "required": [
+     "pets"
+    ],
+    "title": "PetCall",
+    "type": "object"
+   },
+   "PetChest": {
+    "properties": {
+     "place": {
+      "title": "Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "place"
+    ],
+    "title": "PetChest",
+    "type": "object"
+   },
+   "PetEggName": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "pet_id": {
+      "title": "Pet Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pet_id",
+     "name"
+    ],
+    "title": "PetEggName",
+    "type": "object"
+   },
+   "PetEggOpen": {
+    "properties": {
+     "egg_id": {
+      "title": "Egg Id",
+      "type": "integer"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "required": [
+     "egg_id"
+    ],
+    "title": "PetEggOpen",
+    "type": "object"
+   },
+   "PetFocus": {
+    "properties": {
+     "focus": {
+      "title": "Focus",
+      "type": "string"
+     }
+    },
+    "required": [
+     "focus"
+    ],
+    "title": "PetFocus",
+    "type": "object"
+   },
+   "PetFuse": {
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "integer"
+     },
+     "b": {
+      "title": "B",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "a",
+     "b",
+     "name"
+    ],
+    "title": "PetFuse",
+    "type": "object"
+   },
+   "PetGift": {
+    "properties": {
+     "item": {
+      "title": "Item",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item"
+    ],
+    "title": "PetGift",
+    "type": "object"
+   },
+   "PetIntentComplete": {
+    "properties": {
+     "round": {
+      "title": "Round",
+      "type": "number"
+     }
+    },
+    "required": [
+     "round"
+    ],
+    "title": "PetIntentComplete",
+    "type": "object"
+   },
+   "PetLair": {
+    "properties": {
+     "place": {
+      "title": "Place",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "place",
+     "tier"
+    ],
+    "title": "PetLair",
+    "type": "object"
+   },
+   "PetMilestone": {
+    "properties": {
+     "level": {
+      "title": "Level",
+      "type": "integer"
+     },
+     "place": {
+      "title": "Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "place",
+     "level"
+    ],
+    "title": "PetMilestone",
+    "type": "object"
+   },
+   "PetPatch": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "PetPatch",
+    "type": "object"
+   },
+   "PetPick": {
+    "properties": {
+     "pet_id": {
+      "title": "Pet Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pet_id"
+    ],
+    "title": "PetPick",
+    "type": "object"
+   },
+   "PetPost": {
+    "properties": {
+     "pet": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pet"
+     },
+     "slot": {
+      "title": "Slot",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "slot"
+    ],
+    "title": "PetPost",
+    "type": "object"
+   },
+   "PetScreen": {
+    "additionalProperties": true,
+    "description": "A tela do bichinho (os campos mais usados; há outros).",
+    "properties": {
+     "diary": {
+      "items": {
+       "$ref": "#/components/schemas/DiaryEntry"
+      },
+      "type": "array"
+     },
+     "mine": {
+      "type": "boolean"
+     },
+     "pet": {
+      "additionalProperties": true,
+      "properties": {
+       "arena_board": {
+        "description": "o placar da Arena do dia"
+       },
+       "asleep": {
+        "description": "se está dormindo"
+       },
+       "coins": {
+        "description": "as moedas"
+       },
+       "event": {
+        "description": "o chefão de evento de agora"
+       },
+       "gear": {
+        "description": "o que veste"
+       },
+       "goals": {
+        "description": "os objetivos do dia, da semana e da vida"
+       },
+       "health_band": {
+        "description": "a faixa da saúde"
+       },
+       "id": {
+        "description": "o número do ativo"
+       },
+       "items": {
+        "description": "a sacola"
+       },
+       "level": {
+        "description": "o nível"
+       },
+       "name": {
+        "description": "o nome"
+       },
+       "needs": {
+        "description": "as barras"
+       },
+       "place": {
+        "description": "onde está"
+       },
+       "places": {
+        "description": "os lugares, abertos ou não, com a defesa de cada um"
+       },
+       "stats": {
+        "description": "as forças"
+       },
+       "talents": {
+        "description": "a árvore e o que está oferecido"
+       },
+       "trips": {
+        "description": "os destinos de expedição"
+       }
+      },
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "result": {
+      "description": "o que a ação fez (nas respostas das ações)"
+     }
+    },
+    "type": "object"
+   },
+   "PetSpar": {
+    "properties": {
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "title": "PetSpar",
+    "type": "object"
+   },
+   "PetTrain": {
+    "properties": {
+     "solo": {
+      "default": false,
+      "title": "Solo",
+      "type": "boolean"
+     },
+     "stat": {
+      "title": "Stat",
+      "type": "string"
+     }
+    },
+    "required": [
+     "stat"
+    ],
+    "title": "PetTrain",
+    "type": "object"
+   },
+   "PetTrainEnd": {
+    "properties": {
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "score"
+    ],
+    "title": "PetTrainEnd",
+    "type": "object"
+   },
+   "Report": {
+    "description": "Os números do boletim da hora (só os que a hora teve).",
+    "properties": {
+     "abate": {
+      "description": "arena: os abates (3 pontos cada)",
+      "type": "number"
+     },
+     "ajuda": {
+      "description": "arena: as ajudas (2 cada)",
+      "type": "number"
+     },
+     "boss_last": {
+      "description": "defesa: o nível do último chefão vencido",
+      "type": "number"
+     },
+     "bosses": {
+      "description": "defesa: os chefões da defesa (de dez em dez níveis) vencidos",
+      "type": "number"
+     },
+     "coins": {
+      "description": "defesa: as moedas que rendeu",
+      "type": "number"
+     },
+     "combos": {
+      "description": "os combos",
+      "type": "number"
+     },
+     "cycles": {
+      "description": "arena: os ciclos lutados",
+      "type": "number"
+     },
+     "dealt": {
+      "description": "chefão: o dano do seu bichinho",
+      "type": "number"
+     },
+     "downs": {
+      "description": "arena: as quedas",
+      "type": "number"
+     },
+     "falls": {
+      "description": "defesa (caça) e chefão: as quedas do seu bichinho",
+      "type": "number"
+     },
+     "fighter": {
+      "description": "arena: o morador que lutou pela conta (sem ele, o ativo)",
+      "type": "string"
+     },
+     "from": {
+      "description": "defesa: o primeiro nível passado",
+      "type": "number"
+     },
+     "hour": {
+      "description": "o começo da hora (segundos desde 1970)",
+      "type": "number"
+     },
+     "items": {
+      "description": "defesa: os itens que caíram",
+      "type": "number"
+     },
+     "kills": {
+      "description": "defesa: os abatidos",
+      "type": "number"
+     },
+     "label": {
+      "description": "chefão: quem (e o grau)",
+      "type": "string"
+     },
+     "leaks": {
+      "description": "defesa: os que passaram pela defesa (na caça, os que ficaram de pé no fim)",
+      "type": "number"
+     },
+     "lives_lost": {
+      "description": "defesa: as vidas que os que passaram tiraram",
+      "type": "number"
+     },
+     "lost": {
+      "description": "defesa: as rodadas perdidas (segurando o muro)",
+      "type": "number"
+     },
+     "lost_from": {
+      "description": "defesa: o menor nível em que perdeu",
+      "type": "number"
+     },
+     "lost_to": {
+      "description": "defesa: o maior nível em que perdeu",
+      "type": "number"
+     },
+     "map": {
+      "description": "defesa: `passagem` (o caminho), `centro` (o Forte) ou `sobrevivencia` (a caça)",
+      "type": "string"
+     },
+     "monsters": {
+      "description": "defesa: os monstrinhos que vieram",
+      "type": "number"
+     },
+     "place": {
+      "description": "o lugar",
+      "type": "string"
+     },
+     "points": {
+      "description": "arena: os pontos",
+      "type": "number"
+     },
+     "rounds": {
+      "description": "defesa e chefão: as rodadas da hora",
+      "type": "number"
+     },
+     "team_dealt": {
+      "description": "chefão: o dano do time",
+      "type": "number"
+     },
+     "team_falls": {
+      "description": "as quedas do time inteiro, com as do seu",
+      "type": "number"
+     },
+     "time": {
+      "description": "arena: os abates de um aliado (1 cada)",
+      "type": "number"
+     },
+     "to": {
+      "description": "defesa: o último nível passado",
+      "type": "number"
+     },
+     "ultimo": {
+      "description": "arena: as vezes último em pé (3 cada)",
+      "type": "number"
+     },
+     "what": {
+      "description": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",
+      "type": "string"
+     },
+     "won": {
+      "description": "defesa: as rodadas passadas (cada uma é um nível a mais)",
+      "type": "number"
+     }
+    },
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "token": {
+    "description": "O token de acesso do escopo bichinho (Perfil → Tokens de acesso).",
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token.\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
+  "title": "Bichinho do cardline: a API das automações",
+  "version": "2026.12.04"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/notifications": {
+   "get": {
+    "description": "Fome, a volta da expedição, o chefão, o placar da Arena.\n\nOs avisos de quem entrou (pipeline que terminou, mudança numa negociação) e quantos não foram lidos.",
+    "operationId": "notifications_list_api_notifications_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Os avisos",
+    "tags": [
+     "Sino"
+    ]
+   }
+  },
+  "/api/notifications/read": {
+   "post": {
+    "description": "Depois de ler.",
+    "operationId": "notifications_read_api_notifications_read_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Marcar os avisos como lidos",
+    "tags": [
+     "Sino"
+    ]
+   }
+  },
+  "/api/pet": {
+   "get": {
+    "description": "Comece toda sessão por aqui. Traz o ativo (`pet`), a reserva, o salão, os ovos, os baús e o `diary` (as últimas 30 linhas; o boletim da hora tem `kind` = `report` e os números em `data`). Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho.\n\nO bichinho da conta mostrada. Na do próprio dono, a leitura passa para ele as pipelines que terminaram.",
+    "operationId": "pet_view_api_pet_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "A tela do bichinho, com o diário e o boletim",
+    "tags": [
+     "Ler"
+    ]
+   },
+   "patch": {
+    "description": "Um nome que uma pessoa daria.",
+    "operationId": "pet_rename_api_pet_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Mudar o nome do ativo",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   },
+   "post": {
+    "description": "Sem nenhum monstrinho: o ovo do rancho (só `name`). Com `run_id`, uma pipeline vira monstrinho (com um ativo, ele vai para a reserva).\n\nO gacha: o cardline escolhe as cartas da pipeline e elas viram um monstrinho (com um ativo, ele vai para a\nreserva). Devolve a tela e, em `result`, o que saiu (as cartas, a raridade, as estrelas, o brilho e o desenho da\nrevelação).",
+    "operationId": "pet_hatch_api_pet_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Nascer",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/act": {
+   "post": {
+    "description": "A ação mais usada. O catálogo de `action` e do formato de `arg` está no esquema `PetAct` (`x-actions`). A resposta é a tela de novo, com o que aconteceu em `result`.\n\nUm cuidado (comer, carinho, bronca, brincar, descansar, acordar), uma ida a um lugar ou uma compra na loja.\nDevolve a tela de novo, com o que aconteceu em `result`.",
+    "operationId": "pet_act_api_pet_act_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetAct"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Uma ação: cuidar, ir, comprar, equipar, o rancho",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/battles/{battle_id}": {
+   "get": {
+    "description": "A reprise e o placar de uma luta da Arena (o `link` da linha do diário).",
+    "operationId": "pet_battle_view_api_pet_battles__battle_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "battle_id",
+      "required": true,
+      "schema": {
+       "title": "Battle Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Uma luta guardada",
+    "tags": [
+     "Ler"
+    ]
+   }
+  },
+  "/api/pet/chamado": {
+   "get": {
+    "description": "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Só leitura.\n\nA prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto\najuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores).",
+    "operationId": "pet_call_preview_api_pet_chamado_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "pets",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pets"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "A prévia do Berrante",
+    "tags": [
+     "Chefões"
+    ]
+   },
+   "post": {
+    "description": "Mande o `ver` da prévia que você leu: se algo mudou, 409 com a prévia nova, sem gastar.\n\nToca o Berrante: chama os amigos marcados, tudo ou nada. Se o que a pessoa viu mudou, responde 409 com a prévia nova e\nnão gasta nada.",
+    "operationId": "pet_call_go_api_pet_chamado_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetCall"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Tocar o Berrante",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/chests/open": {
+   "post": {
+    "description": "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão.\n\nAbre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já\nestava no bolso; abrir só mostra e tira o baú do chão.",
+    "operationId": "pet_chest_open_api_pet_chests_open_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetChest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Abrir os baús de um lugar",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense": {
+   "get": {
+    "description": "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível).\n\nA defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora.",
+    "operationId": "pet_defense_api_pet_defense_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "A defesa de onde ele está",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense/claim": {
+   "post": {
+    "description": "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados.\n\nResgata a peça lendária de um nível vencido na defesa da conta.",
+    "operationId": "pet_defense_claim_api_pet_defense_claim_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetMilestone"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Resgatar a peça de um marco da defesa",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense/intent": {
+   "post": {
+    "description": "Quando a tela da defesa oferecer uma interação no intervalo entre levas, mande o `round` dela.\n\nConclui a interação que a defesa sorteou para este intervalo da Praça.",
+    "operationId": "pet_defense_intent_api_pet_defense_intent_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetIntentComplete"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Concluir a interação sorteada na Praça",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense/post": {
+   "post": {
+    "description": "Só nos lugares com posto (o caminho e o Forte). `slot` de 0 a 3; `pet` é o seu ou o de um ajudante (sem ele, o seu). Use quando o boletim mostrar monstrinhos passando.\n\nArruma o time na defesa de onde o bichinho de quem entrou está: leva `pet` (sem ele, o próprio) para o posto\n`slot`, e quem estava lá troca de lugar com ele. Só nos lugares com posto (o caminho e o Forte). Devolve a defesa\nde novo, com o time arrumado, e o que mudou em `result`.",
+    "operationId": "pet_defense_post_api_pet_defense_post_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetPost"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Arrumar o time nos postos",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/eggs/name": {
+   "post": {
+    "description": "Depois da chocadeira e da fusão.\n\nO nome do bichinho que acabou de nascer na reserva (a chocadeira e a fusão: o nome vem depois da revelação).",
+    "operationId": "pet_egg_name_api_pet_eggs_name_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetEggName"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Dar nome ao que nasceu na reserva",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/eggs/open": {
+   "post": {
+    "description": "A chocadeira do rancho; o bichinho nasce na reserva.\n\nA chocadeira do rancho: abre um ovo guardado. Devolve a tela e, em `result`, o que nasceu (como o gacha da\npipeline: a raridade, as estrelas, o brilho e o desenho da revelação) e de onde o ovo veio.",
+    "operationId": "pet_egg_open_api_pet_eggs_open_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetEggOpen"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Abrir um ovo guardado",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/feira": {
+   "get": {
+    "description": "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`).\n\nA feira de quem entrou: as barracas, o que cada uma vende e o estoque do dia do ferreiro (comprar vai pelo\n`/api/pet/act`, com `comprar`, `estilo` ou `ferreiro`, e só com o bichinho lá).",
+    "operationId": "pet_market_api_pet_feira_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "A feira",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/fuse": {
+   "post": {
+    "description": "Viram um ovo; custa fragmentos de chefões.\n\nA fusão: dois do salão (ou da reserva) viram um ovo, por fragmentos de chefões.",
+    "operationId": "pet_fuse_api_pet_fuse_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetFuse"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Fundir dois do salão",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/gear": {
+   "get": {
+    "description": "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`.\n\nO baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`).",
+    "operationId": "pet_gear_api_pet_gear_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "O baú de equipamentos",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/lair": {
+   "get": {
+    "description": "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos e a relíquia.\n\nO covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, os chamados, o chefão no campo e a relíquia.",
+    "operationId": "pet_lair_api_pet_lair_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "O covil",
+    "tags": [
+     "Chefões"
+    ]
+   },
+   "post": {
+    "description": "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão mostra que o time derruba (poucas quedas, boa parte do dano).\n\nChama o chefão do lugar onde o seu está, no grau escolhido: ele chega no campo e fica uma hora; devolve a tela de novo.",
+    "operationId": "pet_lair_fight_api_pet_lair_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetLair"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Chamar o chefão do lugar num grau",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/lair/rainha": {
+   "post": {
+    "description": "Gasta as doze relíquias com todas as estrelas.\n\nChama a Rainha das Doze ao lugar onde o seu está, com as doze relíquias de chefão com todas as estrelas.",
+    "operationId": "pet_lair_queen_api_pet_lair_rainha_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Chamar a Rainha das Doze",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/looks": {
+   "get": {
+    "description": "Só aparência; não muda a força.\n\nA vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`).",
+    "operationId": "pet_looks_api_pet_looks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "A vitrine do visual",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/openapi": {
+   "get": {
+    "description": "Leia quando `info.version` mudar: rota, ação ou campo novo.\n\nO contrato das automações do bichinho (OpenAPI 3.1): as rotas que o token do escopo alcança, o que cada uma\nfaz e quando usar, o catálogo das ações e os números do boletim.",
+    "operationId": "pet_openapi_api_pet_openapi_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Este contrato",
+    "tags": [
+     "Ler"
+    ]
+   }
+  },
+  "/api/pet/ranch": {
+   "get": {
+    "description": "Para achar com quem brincar, a quem presentear e quem desafiar.\n\nOs bichinhos das contas que quem entrou pode ver.",
+    "operationId": "pet_ranch_api_pet_ranch_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Os bichinhos que a conta vê, e a liga do dia",
+    "tags": [
+     "Ler"
+    ]
+   }
+  },
+  "/api/pet/release": {
+   "post": {
+    "description": "Ele vai para o salão e deixa cristais. Não volta.\n\nA despedida de um monstrinho da reserva (ou do rancho): ele vai para o salão e deixa cristais pelo que viveu.",
+    "operationId": "pet_release_api_pet_release_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetPick"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Despedir um da reserva",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/retire": {
+   "post": {
+    "description": "Ele vai para o salão e deixa a herança. Não volta: só com motivo.\n\nA despedida do ativo: ele vai para o salão e deixa os cristais, a linhagem e a herança para o próximo.",
+    "operationId": "pet_retire_api_pet_retire_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Despedir o ativo",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/reuniao/foco": {
+   "post": {
+    "description": "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem.\n\nEscolhe em quem os bichinhos da conta batem na Reunião dos Filhos (a de agora ou a próxima); devolve a tela de novo.",
+    "operationId": "pet_reunion_focus_api_pet_reuniao_foco_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetFocus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "O foco na Reunião dos Filhos (terça, 19h às 24h)",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/spar": {
+   "post": {
+    "description": "`ataque` ou `defesa`: uma rodada simulada, sem gastar nem render. Use para comparar antes e depois de trocar item ou talento.\n\nValidar o ataque ou a defesa com o treinador do campo: a rodada é simulada na hora (não gasta nem rende nada)\ne volta em `result`, com a reprise e a medida de segundo em segundo.",
+    "operationId": "pet_spar_api_pet_spar_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetSpar"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Medir com o treinador",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/swap": {
+   "post": {
+    "description": "O ativo vai para a reserva.\n\nTraz um monstrinho da reserva para o rancho (o ativo vai para a reserva).",
+    "operationId": "pet_swap_api_pet_swap_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetPick"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Trazer um da reserva",
+    "tags": [
+     "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/train": {
+   "post": {
+    "description": "Gasta energia, e ele pode teimar. Com `solo: true` a nota sai do foco dele, sem o mini jogo; sem, `result.game` traz o mini jogo, terminado em `/api/pet/train/finish`.\n\nManda treinar. Se ele obedece, `result.game` traz o mini jogo, que a página joga e termina em\n`/api/pet/train/finish`; se teima, acabou.",
+    "operationId": "pet_train_api_pet_train_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetTrain"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Treinar uma força",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/train/finish": {
+   "post": {
+    "description": "Mande o `token` do começo e a nota de 0 a 1.\n\nO fim do mini jogo: a nota decide o quanto a força sobe e o que a rede dele aprende.",
+    "operationId": "pet_train_finish_api_pet_train_finish_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetTrainEnd"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetScreen"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Terminar o mini jogo",
+    "tags": [
+     "Cuidar"
+    ]
+   }
+  },
+  "/api/pet/{pet_id}": {
+   "get": {
+    "description": "O que dá para ver dele e o que o seu pode fazer com ele.\n\nO bichinho de outra conta, tocado na cena: o que dá para ver dele e o que o seu pode fazer com ele.",
+    "operationId": "pet_glance_api_pet__pet_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pet_id",
+      "required": true,
+      "schema": {
+       "title": "Pet Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "O bichinho de outra conta",
+    "tags": [
+     "Outras contas"
+    ]
+   }
+  },
+  "/api/pet/{pet_id}/battle": {
+   "post": {
+    "description": "5 desafios por dia, até 3 contra o mesmo. Quem é desafiado nunca perde nada.\n\nDesafia o bichinho de outra conta: a luta é simulada na hora e fica guardada para a reprise.",
+    "operationId": "pet_battle_api_pet__pet_id__battle_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pet_id",
+      "required": true,
+      "schema": {
+       "title": "Pet Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Desafiar",
+    "tags": [
+     "Outras contas"
+    ]
+   }
+  },
+  "/api/pet/{pet_id}/cheer": {
+   "post": {
+    "description": "Uma por dia em cada um.",
+    "operationId": "pet_cheer_api_pet__pet_id__cheer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pet_id",
+      "required": true,
+      "schema": {
+       "title": "Pet Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Torcer por um bichinho",
+    "tags": [
+     "Outras contas"
+    ]
+   }
+  },
+  "/api/pet/{pet_id}/gift": {
+   "post": {
+    "description": "Da sua sacola; um presente por dia em cada um.\n\nDar uma comida da sua sacola para o bichinho de outra conta (um presente por dia em cada um).",
+    "operationId": "pet_gift_api_pet__pet_id__gift_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pet_id",
+      "required": true,
+      "schema": {
+       "title": "Pet Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetGift"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Dar uma comida de presente",
+    "tags": [
+     "Outras contas"
+    ]
+   }
+  },
+  "/api/pet/{pet_id}/play": {
+   "post": {
+    "description": "No mesmo lugar, uma vez por dia em cada par.\n\nBrincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par).",
+    "operationId": "pet_play_api_pet__pet_id__play_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pet_id",
+      "required": true,
+      "schema": {
+       "title": "Pet Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Brincar junto",
+    "tags": [
+     "Outras contas"
+    ]
+   }
+  }
+ },
+ "security": [
+  {
+   "token": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://cardline.com.br"
+  }
+ ],
+ "tags": [
+  {
+   "description": "A tela, o diário e o que dá para ver.",
+   "name": "Ler"
+  },
+  {
+   "description": "As barras, o treino e o crescimento.",
+   "name": "Cuidar"
+  },
+  {
+   "description": "Onde ele está, a defesa que anda sozinha e os baús dela.",
+   "name": "Lugares e defesa"
+  },
+  {
+   "description": "O covil, a Rainha, o Berrante e a Reunião dos Filhos.",
+   "name": "Chefões"
+  },
+  {
+   "description": "Torcer, brincar, presentear e desafiar.",
+   "name": "Outras contas"
+  },
+  {
+   "description": "Nascer, a reserva, a fusão e a despedida.",
+   "name": "Monstrinhos da conta"
+  },
+  {
+   "description": "Os avisos da conta.",
+   "name": "Sino"
+  }
+ ]
+}

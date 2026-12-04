@@ -39,7 +39,8 @@ ACCOUNTS = ROOT / "data" / "bots" / "contas.json"
 # as rotas que a página usa no jogo: o bichinho, os outros, as lutas, o covil, a feira, e o sino (para ver o que aconteceu)
 ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?)$")
 SCREENS = {"pet": "/api/pet", "bau": "/api/pet/gear", "feira": "/api/pet/feira", "defesa": "/api/pet/defense",
-           "covil": "/api/pet/lair", "rancho": "/api/pet/ranch", "visual": "/api/pet/looks", "sino": "/api/notifications"}
+           "covil": "/api/pet/lair", "rancho": "/api/pet/ranch", "visual": "/api/pet/looks", "sino": "/api/notifications",
+           "openapi": "/api/pet/openapi"}  # o contrato do jogo (inteiro: o texto dele é o que ensina)
 HEAVY = {"sprite", "sprites", "palette", "egg", "brain", "hsl", "colors", "shape", "art", "frames", "figure", "trace", "rhythm",
          "dex", "album", "learned_net"}  # os desenhos e a rede por dentro: a página desenha, o jogador não lê
 HAND = (.45, .45, .12)  # a mão humana no mini jogo: a nota média é a + b × facilidade, com este desvio
@@ -433,7 +434,7 @@ def main() -> None:
             route = {"outro": f"/api/pet/{a.id}", "luta": f"/api/pet/battles/{a.id}"}.get(a.tela) or SCREENS.get(a.tela)
             if route is None:
                 raise SystemExit(f"Tela desconhecida: {a.tela}. As telas: {', '.join(SCREENS)}, outro ID, luta ID.")
-            out = slim(call(bot, "GET", route))
+            out = call(bot, "GET", route) if a.tela == "openapi" else slim(call(bot, "GET", route))
         elif a.cmd == "ovo":
             out = slim(act(bot, "POST", "/api/pet", {"name": a.nome}).get("result"))
         elif a.cmd == "agir":

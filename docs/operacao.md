@@ -8,6 +8,18 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
 
 1. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. O serviço roda a
    pasta do projeto, então o que está no disco é o que vai ao ar.
+   **Revise o contrato das automações** (o OpenAPI que os programas com token leem em `GET /api/pet/openapi`):
+
+   ```bash
+   uv run python scripts/openapi_bichinho.py --conferir
+   ```
+
+   Mudou alguma rota do bichinho ou do sino, um corpo, uma ação do `/api/pet/act`, um número do boletim ou o jeito de
+   jogar? Mesmo com o `--conferir` em dia, leia o texto de `cardline/petopenapi.py` (`INTRO`, `GUIDE`, `ACTIONS`,
+   `REPORT_FIELDS`) e corrija o que ficou falso (um limite, um preço, um formato de `arg`). Depois suba a `VERSION`,
+   rode `scripts/openapi_bichinho.py` e commite o `docs/openapi-bichinho.json` junto: é pela versão que o programa sabe
+   que precisa reler o contrato. Os testes já barram rota sem texto, ação fora do catálogo e o arquivo velho; o texto
+   certo, só a revisão garante.
 2. **Espere a fila esvaziar.** Reiniciar no meio de uma pipeline a deixa "interrompida" (ela continua depois, mas
    perde o passo em andamento):
 

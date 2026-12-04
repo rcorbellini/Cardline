@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from cardline import auth, db, pet, petarena, petdefense, petlair, petreport
+from cardline import auth, db, pet, petarena, petdefense, petlair, petopenapi, petreport
 from cardline.config import Settings
 
 pytestmark = pytest.mark.contas
@@ -33,6 +33,8 @@ def patch_state(con, pet_id, **changes) -> None:
 
 def reports(con, pet_id, what=None) -> list[dict]:
     rows = con.execute("SELECT ref, text, data, via FROM pet_events WHERE pet_id = ? AND kind = 'report' ORDER BY id", (pet_id,)).fetchall()
+    for r in rows:  # todo número do boletim está descrito no contrato das automações
+        assert set(json.loads(r["data"])) <= set(petopenapi.REPORT_FIELDS), set(json.loads(r["data"])) - set(petopenapi.REPORT_FIELDS)
     out = [{"ref": r["ref"], "text": r["text"], "via": r["via"]} | json.loads(r["data"]) for r in rows]
     return [r for r in out if what in (None, r["what"])]
 
