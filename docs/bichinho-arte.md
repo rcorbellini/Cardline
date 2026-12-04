@@ -282,6 +282,24 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
   silhueta: as placas e a chama no Vulcão, as pinças na Praia, a neve no Pico, os cristais na Gruta. O monstrinho tem de
   ler como inimigo ao lado do bichinho: o contorno mais escuro, os olhos bravos (`petMonFace`).
+- **Proposta (03/12/2026, espera o dono): os monstrinhos no traço dos personagens novos, a começar pela Gosma** (o dono:
+  "Escolha um monstrinho e traz uma proposta de melhoria visual pra ele, pra se encaixar melhor na nova identidade visual
+  do jogo (taku, leiteiro, Bibi, Dante, cena da praça)"). A lore está em `docs/bichinho-lore/monstrinhos/gosma.md`. O que
+  separa os monstrinhos do resto hoje é a **densidade do pixel**: na Praça, a pintura tem uns 5 pixels por unidade da
+  cena, e os personagens de 384 px, uns 16 (reduzidos na tela); a Gosma tem 1. No celular (2 px de tela por unidade, com a
+  densidade 3), cada pixel dela mede 6 pixels do aparelho, e o Taku ao lado tem detalhe de 1: são os *mixels* da seção 1,
+  na mesma cena. A proposta:
+  | O quê | Hoje | Na proposta |
+  |---|---|---|
+  | A densidade | 1 pixel por unidade (28×28) | 3 por unidade (84×84 na mesma caixa de 28, pé em (14, 26)), desenhada no canvas como hoje e copiada (`petMonster`) |
+  | A vista | de frente | três quartos, virada para onde anda (a regra dos bichos desde 19/11/2026) |
+  | O contorno | fino, igual em volta | grosso do lado da sombra (como o do Taku), da cor da sombra em cima e à esquerda |
+  | O volume | `petVol` (elipse) | a luz pela forma (a distância até a borda), cinco tons das rampas da mãe (`PET_GOSMA_RAMPS`), a luz que atravessa embaixo |
+  | A identidade | uma gosma qualquer | a cria da Gosmatriz: a gelatina da mãe, o caroço turvo por dentro, a ponta de gel caindo para trás |
+  | O rosto | o sorriso | os olhos em três quartos, teimosos, e o sorriso torto com o dentinho; calma, brava e machucada |
+  | O movimento | 2 quadros | o pulinho de 8 quadros a 8 por segundo (parado, achata, estica, no ar, no ar, estica, achata, parado) |
+  O rascunho é de Python, só para a decisão. A versão do jogo se ajusta à mão (o rosto um pouco maior, os cachos de
+  pixel), e o custo de memória sobe 9 vezes por quadro pintado (de 3 KB para 28 KB; uns 40 quadros por cena, 1,1 MB).
 - **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
   olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`). O modelo para os outros é a Gosmatriz (abaixo):
   a fase se lê na silhueta, a mecânica está desenhada no corpo e a habilidade tem a cena dela, com os três tempos.
