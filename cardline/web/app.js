@@ -5922,7 +5922,38 @@ function petVeil(c, keep, draw) {  // desenha o efeito inteiro numa tela à part
 // o poder e o combo que acertam o chefão (o de evento, o chamado, a Rainha e os irmãos da Reunião) saem menores e meio
 // transparentes, para o corpo dele continuar à vista (03/12/2026, o dono: "Combo pode parecer mais transparente, um pouco
 // menor sim"); nos monstrinhos do caminho, como sempre
-const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .7] };  // [a escala, a opacidade]
+// (04/12/2026, o dono: "O que acho que precisa de transparência talvez seja o golpe normal ou na defesa ainda, porque o
+// combo em chefe me pareceu bom de transparência do jeito que tá"): o golpe de todo dia no chefão também passa pelo véu, e o
+// chefão do lugar (o que anda no caminho da defesa) leva o mesmo véu do de evento, que antes ele não tinha (o poder cheio
+// cobria o corpo inteiro dele)
+const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .6], shot: .65, small: .8 };  // [a escala, a opacidade]; shot: a opacidade do golpe e do acerto; small: a escala a mais no chefão do lugar (o corpo dele tem a metade do de evento)
+// -- o acerto espalhado pelo corpo do chefão (04/12/2026, o dono: "Os golpes podem não sair exatamente bem um em cima do
+//    outro? Exemplo bater um pouco deslocado do centro pra evitar de ter muito overlap de poder no mesmo lugar?"): cada golpe,
+//    poder e combo que acerta um chefão (o de evento, o chamado, a Rainha, os irmãos da Reunião e o chefão do lugar) bate num
+//    ponto do corpo dele, sorteado da semente do golpe (a hora e quem soltou, `petHitSeed`). O ponto é o mesmo em todos os
+//    quadros e na camada dos efeitos (fica guardado), cai sempre num pixel do corpo (a silhueta parada da fase 1, com 2 px de
+//    corpo em volta) e vai até `PET_SPREAD` da largura e da altura do corpo a partir do meio de antes; fora do corpo, ele
+//    volta para perto do meio. Nos monstrinhos do caminho, nada muda: o poder é em área, e o lugar dele é o do acerto
+const PET_SPREAD = [.3, .22], PET_SPREAD_AT = new Map(), PET_ALPHA = new WeakMap();
+const petHitSeed = (t, who, kind) => Math.round(t * 100) * 37 + (who | 0) * 7 + kind * 3 + 1;  // kind: 0 o golpe, 2 o poder, 5 o combo
+function petSpread(id, seed, cv, cx, cy, box = null) {  // [dx, dy] do acerto a partir do meio (cx, cy, na tela `cv` do corpo parado); sem `cv` (a Rainha), só a caixa [_, _, w, h]
+  if (PET_SPREAD_AT.has(id)) return PET_SPREAD_AT.get(id);
+  const [, , bw, bh] = box || petOpaqueBox(cv), u = petN(seed, 71) * 2 - 1, v = petN(seed, 72) * 2 - 1;
+  let a = cv && PET_ALPHA.get(cv);
+  if (cv && !a) PET_ALPHA.set(cv, a = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data);
+  const solid = (x, y) => !cv || [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]].every(([i, j]) => {
+    const X = Math.round(x + i), Y = Math.round(y + j);
+    return X >= 0 && Y >= 0 && X < cv.width && Y < cv.height && a[(Y * cv.width + X) * 4 + 3] > 200;
+  });
+  let out = [0, 0];
+  for (const k of [1, .7, .45, .2]) {
+    const d = [Math.round(u * bw * PET_SPREAD[0] * k), Math.round(v * bh * PET_SPREAD[1] * k)];
+    if (solid(cx + d[0], cy + d[1])) { out = d; break; }
+  }
+  if (PET_SPREAD_AT.size > 600) PET_SPREAD_AT.clear();
+  PET_SPREAD_AT.set(id, out);
+  return out;
+}
 function petRing(c, x, y, r, sy, col, lit = null, half = 0, brk = 0, seed = 0) {  // o anel achatado no chão; `lit`, a cor do lado da luz (em cima e à esquerda); half -1 só a metade de lá, 1 a de cá; brk, quanto falta (em pedaços)
   if (r < 1) return;
   const n = Math.max(16, Math.round(r * 7));
@@ -11320,6 +11351,25 @@ function petDefEventPoint(D, W) {
   const dir = D.eventBossDir || Q.dir, [dx, dy] = petQueenPoint(Q.z, dir, Q.f, Q.phase);
   return [Q.x + dx + dir * Math.round(Q.z), Q.y + dy + 8];
 }
+function petEventSpread(D, W, seed) {  // o acerto espalhado no chefão de evento (`petSpread`); na Rainha, na caixa do corpo, sem a silhueta
+  const boss = S.pet?.pet?.scene?.boss;
+  if (!boss) return [0, 0];
+  if (boss.queen) { const Q = PET.queenAt; return Q ? petSpread(`q:${seed}`, seed, null, 0, 0, [0, 0, 40 * Q.z * .7, 33 * Q.z * .6]) : [0, 0]; }
+  const z = W >= 240 ? 2 : 1.7, dir = D?.eventBossDir || PET_EVENT_DIR[boss.key] || 1, cv = petBossCv(boss.key || 'reigosma', z, 0, 1, dir, 0, false, 0, boss.element);
+  const [px, py] = petDefEventPoint(D, W), x0 = Math.round(W / 2 - cv.width / 2), y0 = petEventFoot() - cv.height;
+  return petSpread(`e:${boss.key}:${z}:${seed}`, seed, cv, px - x0, py - 8 - y0);
+}
+function petBroSpread(W, k, seed) {  // no irmão k da Reunião (a de três na faixa de cima)
+  const b = PET.def?.data?.reunion?.bros?.[k];
+  if (!b) return [0, 0];
+  const z = W >= 240 ? 1.25 : 1.05, dir = PET.reuFace?.[k] ?? (k < 1 ? 1 : -1), cv = petBossCv(b.key, z, 0, 1, dir, 0, false, 0, null);
+  const [hx, hy] = petReuHit(W, k), x0 = Math.round(petReuX(W, k) - cv.width / 2), y0 = PET_REU_FOOT - cv.height;
+  return petSpread(`r:${k}:${b.key}:${z}:${seed}`, seed, cv, hx - x0, hy - 8 - y0);
+}
+function petTrackSpread(m, dir, seed) {  // no chefão do lugar, que anda no caminho (o acerto de antes: 8 acima do pé)
+  const d = dir < 0 ? -1 : 1, cv = petBossCv(m.kind, 1, 0, 1, d, 0, false, 0, m.element);
+  return petSpread(`m:${m.id}:${m.kind}:${seed}`, seed, cv, cv.width >> 1, cv.height - 11);
+}
 function petDefPowerSpot(D, road, W, [time, slot, px, , hops]) {
   const bro = D.data.reunion && D.data.team[slot]?.bro;
   if (px < 0 && bro != null) return petReuHit(W, bro);  // a Reunião: o poder e o combo vão no irmão do foco de quem soltou
@@ -11687,7 +11737,10 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7 || (flag !== 10 && time - st > .4)) continue;  // só o golpe que bate na bolha dura mais
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
-    const [mx, my] = m.event ? (D.data.reunion && m.bro != null ? petReuHit(W, m.bro) : evAt) : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
+    const [mx0, my0, md] = m.event ? (D.data.reunion && m.bro != null ? petReuHit(W, m.bro) : evAt) : petAlong(way(m), Math.min(petTrack(m, Math.min(time, st + .25)), 100));
+    const big = m.event || (m.boss && PET_BOSS_ART[m.kind]), sd = petHitSeed(st, slot, 0);  // no chefão: o acerto espalhado pelo corpo e o golpe no véu (`PET_ON_BOSS.shot`)
+    const [ox, oy] = flag === 10 || !big ? [0, 0] : m.event ? (D.data.reunion && m.bro != null ? petBroSpread(W, m.bro, sd) : petEventSpread(D, W, sd)) : petTrackSpread(m, md, sd);
+    const mx = mx0 + ox, my = my0 + oy, sk = big ? PET_ON_BOSS.shot : 1;
     const launch = petDefSpot(D, road, W, id, st);
     const [fx, fy] = petDefFootAt(D, road, W, slot, st, a);
     const flip = petFaceDir(fx, launch?.[0], a.flip ? -1 : 1) < 0;
@@ -11707,9 +11760,9 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     // O golpe voa em 0,25 s e acerta em 0,15 s: a 8 quadros por segundo, eram dois quadros de voo e um de acerto, e na Praça
     // em pé a bola pulava uns 45 px de um para o outro (o dono, 03/12/2026: "o golpe de fogo do leiteiro não aparece"). Ele
     // vai na camada dos efeitos (uns 30 quadros por segundo, por cima do escuro da noite e do tempo), como o poder.
-    const [ix, iy] = m.event ? [mx, my] : petAlong(way(m), Math.min(petTrack(m, st + .25), 100));  // onde ele estará no acerto
-    const shoot = (k2, at, tk2) => at < .25 ? PET_SHOT_FX[el](k2, sx, sy, ix, iy - 8, at / .25, tk2, flag === 1)
-      : PET_HIT_FX[el](k2, ix, iy - 8, Math.min(1, (at - .25) / .15), tk2, flag === 1);
+    const [ix, iy] = m.event ? [mx, my] : petAlong(way(m), Math.min(petTrack(m, st + .25), 100)).map((v, k) => v + (k === 0 ? ox : k === 1 ? oy : 0));  // onde ele estará no acerto
+    const shoot = (k2, at, tk2) => petVeil(k2, sk, k3 => at < .25 ? PET_SHOT_FX[el](k3, sx, sy, ix, iy - 8, at / .25, tk2, flag === 1)
+      : PET_HIT_FX[el](k3, ix, iy - 8, Math.min(1, (at - .25) / .15), tk2, flag === 1));
     if (flag !== 3 && flag !== 6 && petLive(`s${st}:${slot}:${id}:${i}`, st, time, .4, (c2, p2, tk2) => shoot(c2, p2 * .4, tk2))) continue;
     things.push({ y: 998, draw: () => {
       if (flag === 3) { if (fly < 1) petPx(c, '#ffffff', mx + 4, my - 14 - Math.round(fly * 4), 3, 1); return; }
@@ -11728,9 +11781,11 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       continue;
     }
     if (time < pt || time >= pt + 1.3) continue;
-    const rb = d.reunion && px < 0 ? d.team[slot]?.bro : null, [gx, gy] = rb != null ? [petReuX(W, rb), PET_REU_FOOT + 2] : aim(px, hops, pt, slot), pp = (time - pt) / 1.3;
-    const ps = rb == null ? (px < 0 ? PET_ON_BOSS.power[0] : 1) : rb === d.team.find(f => f.mine)?.bro ? .8 : .55;  // na Reunião, no chão do irmão: o do seu grupo maior, o dos outros dois menor (são três lutas numa cena)
-    const pk = px < 0 ? PET_ON_BOSS.power[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
+    const rb = d.reunion && px < 0 ? d.team[slot]?.bro : null, [gx0, gy0, gd] = rb != null ? [petReuX(W, rb), PET_REU_FOOT + 2] : aim(px, hops, pt, slot), pp = (time - pt) / 1.3;
+    const tm = px >= 0 && byId.get(hops?.[0]), onBoss = px < 0 || !!(tm?.boss && PET_BOSS_ART[tm.kind]), sd = petHitSeed(pt, slot, 2);  // o chefão do lugar também é chefão
+    const [ox, oy] = rb != null ? petBroSpread(W, rb, sd) : px < 0 ? petEventSpread(D, W, sd) : onBoss ? petTrackSpread(tm, gd, sd) : [0, 0], gx = gx0 + ox, gy = gy0 + oy;  // espalhado pelo corpo (`petSpread`)
+    const ps = rb == null ? (onBoss ? PET_ON_BOSS.power[0] * (px < 0 ? 1 : PET_ON_BOSS.small) : 1) : rb === d.team.find(f => f.mine)?.bro ? .8 : .55;  // na Reunião, no chão do irmão: o do seu grupo maior, o dos outros dois menor (são três lutas numa cena)
+    const pk = onBoss ? PET_ON_BOSS.power[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
     if (!D.shook.has(`${pt}:${slot}`) && pp < .15) { D.shook.add(`${pt}:${slot}`); if (ps > .6) petScreen(el); }  // o tremor só no poder do seu grupo
     const chain = (hops || []).slice(1).map(id => spot(id, pt)).filter(Boolean);
     const [fx, fy] = a ? petDefFootAt(D, road, W, slot, pt, a) : [];
@@ -11750,7 +11805,9 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`);
       if (!d.reunion || d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro) petComboScreen(e1, e2);  // na Reunião, o tremor e o clarão só no combo do seu grupo
     }
-    const reu = !!D.data.reunion, [gx, gy] = reu ? [aim(cx, hops, ct, group[0])[0], PET_REU_FOOT + 2] : aim(cx, hops, ct), pp = (time - ct) / 1.6, zk = (!reu ? 1.3 : d.team[group[0]]?.bro === d.team.find(f => f.mine)?.bro ? .75 : .5) * (cx < 0 && !reu ? PET_ON_BOSS.combo[0] : 1);  // na Reunião, o combo estoura no chão do irmão e menor: são três lutas numa cena, e o corpo dele continua à vista
+    const tm = cx >= 0 && byId.get(hops?.[0]), onBoss = cx < 0 || !!(tm?.boss && PET_BOSS_ART[tm.kind]), sd = petHitSeed(ct, group[0], 5), rb = d.team[group[0]]?.bro;  // o chefão do lugar também é chefão
+    const reu = !!D.data.reunion, [gx0, gy0, gd] = reu ? [aim(cx, hops, ct, group[0])[0], PET_REU_FOOT + 2] : aim(cx, hops, ct), pp = (time - ct) / 1.6, zk = (!reu ? 1.3 : rb === d.team.find(f => f.mine)?.bro ? .75 : .5) * (onBoss && !reu ? PET_ON_BOSS.combo[0] * (cx < 0 ? 1 : PET_ON_BOSS.small) : 1);  // na Reunião, o combo estoura no chão do irmão e menor: são três lutas numa cena, e o corpo dele continua à vista
+    const [ox, oy] = !onBoss ? [0, 0] : reu && cx < 0 && rb != null ? petBroSpread(W, rb, sd) : cx < 0 ? petEventSpread(D, W, sd) : petTrackSpread(tm, gd, sd), gx = gx0 + ox, gy = gy0 + oy;  // espalhado pelo corpo (`petSpread`)
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
     things.push({ y: 997, draw: () => {
       if (pp < .35) for (const slot of group) {
@@ -11758,11 +11815,11 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (a) petRay(c, Math.round(a.x) + 12, Math.round(a.y) + 10, Math.round(gx), Math.round(gy) - 6, col);
       }
       const ax = Math.round(gx), ay = Math.round(gy);
-      const ck = cx < 0 ? PET_ON_BOSS.combo[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
+      const ck = onBoss ? PET_ON_BOSS.combo[1] : 1;  // no chefão, meio transparente (`PET_ON_BOSS`)
       if (!petLive(`c${ct}`, ct, time, 1.6, (c2, p2, tk2) => petVeil(c2, ck, c3 => petComboFx(c3, ax, ay, p2, tk2, e1, e2, zk)))) petVeil(c, ck, c3 => petComboFx(c3, ax, ay, pp, tick, e1, e2, zk));
       const boss = S.pet?.pet?.scene?.boss;
       if (boss && !boss.down && pp < .6) {  // o combo acerta o chefão de evento: o raio até ele e o dano
-        const [tx, ty] = petDefEventPoint(D, W);
+        const [tx, ty] = petDefEventPoint(D, W).map((v, k) => v + (k ? oy : ox));  // no ponto do corpo onde o combo bateu
         for (const d2 of [-1, 0, 1]) petRay(c, Math.round(gx) + d2, Math.round(gy) - 6, tx + d2, ty, d2 ? (PET_EL[e1] || ['', '', '#fff6c0'])[2] : '#ffffff');
         c.globalAlpha = 1 - pp; petDisc(c, '#ffffff', tx, ty, 6, 4); c.globalAlpha = 1;
         if (boom) petText(c, `-${petDamage(boom)}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
@@ -13334,7 +13391,11 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   const top = i => { const a = actorOf(i); return a ? Math.round(a.y) + petTopRow(a.sprite) : 0; };
   const mid = i => { const a = actorOf(i); return a ? [Math.round(a.x) + 12, Math.round(a.y) + 14] : null; };  // onde o golpe acerta o bichinho
   const cria = (j, at) => { const s = rp.brood?.[j]; return s ? pt(...petReuAt(s.track, at)).map(Math.round) : null; };
-  const aimAt = (g, at) => g >= 10 ? (cria(g - 10, at) || [0, 0]).map((v, a) => a ? v - 6 : v) : L[g] && !L[g].gone ? [L[g].mx, L[g].my] : null;  // onde o golpe acerta o irmão ou a cria
+  const aimAt = (g, at, sd = null) => g >= 10 ? (cria(g - 10, at) || [0, 0]).map((v, a) => a ? v - 6 : v) : L[g] && !L[g].gone ? [L[g].mx, L[g].my].map((v, a) => v + (sd == null ? 0 : spreadL(g, sd)[a])) : null;  // onde o golpe acerta o irmão (espalhado pelo corpo, com a semente `sd`) ou a cria
+  function spreadL(g, sd) {  // o acerto espalhado pelo corpo do irmão g (`petSpread`), na silhueta dele parado
+    const l = L[g], cv = petBossCv(l.B.key, l.z, 0, 1, l.dir, 0, false, 0, l.v.el ?? null);
+    return petSpread(`f:${g}:${l.B.key}:${l.z}:${sd}`, sd, cv, l.mx - l.x, l.my - l.y);
+  }
   const R0 = rp.boss_r ?? 6;
   // a virada da rodada: de onde cada um vem (o fim da rodada anterior, se a pessoa estava olhando)
   D.fallen = new Set(); D.hurt = new Set(); D.shook ||= new Set(); D.reuSaid ||= new Set();
@@ -13439,8 +13500,9 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const el = PET_SHOT_FX[f.element] ? f.element : 'neutro', [fx, fy] = foot(i), q = time - st;
     if (kind === 2 || kind === 5) { if (q >= -.35 && q < (me(i) ? 1.1 : .8)) powers.push(sh); return; }
     if (q < 0 || q > .45) return;
-    const hit = aimAt(g, Math.min(time, st + .25));
+    const hit = aimAt(g, Math.min(time, st + .25), petHitSeed(st, i, 0));
     if (!hit) return;
+    const sk = g < 10 ? PET_ON_BOSS.shot : 1;  // no irmão, o golpe no véu; na cria, como no monstrinho
     const [tx, ty] = hit, flip = petFaceDir(fx, tx, a.flip ? -1 : 1) < 0;
     const [sx, sy] = petLayers.projectile(a.sprite, kind === 1 ? 1 : 0, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 11];
     if (kind === 6) {  // no escuro: o golpe atravessa o corpo apagado e segue, sumindo
@@ -13453,7 +13515,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       else things.push({ y: 998, draw: () => petPx(c, '#ffffff', tx + 6, ty - 10 - Math.round((q - .25) * 20), 3, 1) });
       return;
     }
-    const shoot = (k2, at, tk2) => at < .25 ? PET_SHOT_FX[el](k2, sx, sy, tx, ty, at / .25, tk2, kind === 1) : PET_HIT_FX[el](k2, tx, ty, Math.min(1, (at - .25) / .15), tk2, kind === 1);
+    const shoot = (k2, at, tk2) => petVeil(k2, sk, k3 => at < .25 ? PET_SHOT_FX[el](k3, sx, sy, tx, ty, at / .25, tk2, kind === 1) : PET_HIT_FX[el](k3, tx, ty, Math.min(1, (at - .25) / .15), tk2, kind === 1));
     if (q <= .4 && !petLive(`rs${st}:${i}:${n}`, st, time, .4, (c2, p2, tk2) => shoot(c2, p2 * .4, tk2)) && q <= .4) things.push({ y: 998, draw: () => shoot(c, q, tick) });
     if (me(i) && kind === 1 && q >= .25) things.push({ y: 998, draw: () => petText(c, `${petDamage(dmg)}`, tx + 8, ty - 14 - Math.round((q - .25) * 20), '#ffe066') });
   });
@@ -13462,10 +13524,10 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   const others = powers.filter(sh => !me(sh[1])).slice(-2);
   for (const sh of [...powers.filter(sh => me(sh[1])), ...others]) {
     const [st, i, g, kind, dmg] = sh, a = actorOf(i), f = d.team[i], q = time - st, el = f.element || 'neutro';
-    const [fx, fy] = foot(i), hit = aimAt(g, st);
+    const [fx, fy] = foot(i), sd = petHitSeed(st, i, kind), hit = aimAt(g, st, sd);
     if (!hit) continue;
     if (q < 0) { things.push({ y: fy + 1, draw: () => petCharge(c, fx, fy, el, (q + .35) / .35, tick) }); continue; }
-    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2, big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .55 : big ? .6 : .45;  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
+    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2 + spreadL(g, sd)[1], big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .55 : big ? .6 : .45;  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
     const flip = petFaceDir(fx, gx, a.flip ? -1 : 1) < 0, from = el === 'raio' ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 8];
     if (big && !D.shook.has(`p${st}`) && pp < .15) { D.shook.add(`p${st}`); petScreen(el); }
     if (kind === 5) {  // o combo dos bichinhos: o par é quem soltou o poder no mesmo irmão logo antes

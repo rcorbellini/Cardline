@@ -1401,13 +1401,35 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 - **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino (o sumiço é o pontilhado do `petFade`). A transparência vale para a sombra de
   contato, o halo de luz (em degraus de elipse, como a luz do bichinho), a névoa e a coisa que passa na frente do seu
   (inteira, de uma vez).
-- **O poder e o combo no chefão saem menores e meio transparentes** (03/12/2026; o dono: "Combo pode parecer mais
-  transparente, um pouco menor sim"). Com um time forte sai um combo a cada 1,2 s, e o desenho dele (o Abismo, a nuvem
-  escura) fica centrado no meio do corpo: o Kraken do covil sumia atrás dele quase o tempo todo. Quando o alvo é o chefão
-  de evento, o chamado, a Rainha ou um irmão da Reunião (o `px < 0` do registro), o efeito inteiro passa por um véu
-  (`petVeil`: pinta numa tela à parte e põe na cena com uma opacidade só, de uma vez, como a coisa que passa na frente do
-  seu) e a escala cai (`PET_ON_BOSS`: o combo a 80% e 60% de opacidade; o poder a 85% e 70%). Na Reunião, a escala já era
-  menor e só entra o véu. Nos monstrinhos do caminho, nada muda: lá o efeito é a leitura do acerto.
+- **O poder, o combo e o golpe no chefão saem menores e meio transparentes** (03/12/2026; o dono: "Combo pode parecer
+  mais transparente, um pouco menor sim"; 04/12/2026: "O que acho que precisa de transparência talvez seja o golpe normal
+  ou na defesa ainda, porque o combo em chefe me pareceu bom de transparência do jeito que tá"). Com um time forte sai um
+  combo a cada 1,2 s, e o desenho dele (o Abismo, a nuvem escura) ficava no meio do corpo: o Kraken do covil sumia atrás
+  dele quase o tempo todo. Quando o alvo é um chefão, o efeito inteiro passa por um véu (`petVeil`: pinta numa tela à parte
+  e põe na cena com uma opacidade só, de uma vez, como a coisa que passa na frente do seu) e a escala cai (`PET_ON_BOSS`).
+  Os chefões são o de evento, o chamado, a Rainha, um irmão da Reunião (o `px < 0` do registro) e, desde 04/12, o chefão
+  do lugar, que anda no caminho da defesa (o `hops[0]` do registro é um `m.boss`).
+  - O combo fica a 80% da escala e 60% de opacidade (o dono achou bom; não mexer sem ele).
+  - O poder fica a 85% da escala e 60% de opacidade (era 70% até 04/12).
+  - O golpe de todo dia (o tiro que voa e o acerto) fica a 65% de opacidade. Antes ele não tinha véu, e uma rajada de seis
+    postos virava uma mancha no meio do corpo.
+  - No chefão do lugar, a escala do poder e do combo cai mais 20% (`PET_ON_BOSS.small`), porque o corpo dele tem a metade
+    do de evento. Antes ele levava o poder cheio, que cobria o corpo inteiro: o quanto o efeito muda a cor do corpo caiu de
+    uns 40% para uns 20% na rajada medida.
+  - Na Reunião, a escala já era menor e só entra o véu. Nos monstrinhos do caminho, nada muda: lá o efeito é a leitura do
+    acerto.
+- **O acerto se espalha pelo corpo do chefão** (04/12/2026; o dono: "Os golpes podem não sair exatamente bem um em cima
+  do outro? Exemplo bater um pouco deslocado do centro pra evitar de ter muito overlap de poder no mesmo lugar?"). Cada
+  golpe, poder e combo que acerta um chefão bate num ponto do corpo, não no meio (`petSpread`, com os atalhos
+  `petEventSpread`, `petBroSpread`, `petTrackSpread` e o `spreadL` da Reunião solta).
+  - O ponto vem da semente do golpe: a hora e quem soltou (`petHitSeed`). Ele fica guardado, então é o mesmo em todos os
+    quadros e na camada dos efeitos (`petLive`), e o número do dano vai junto.
+  - O ponto cai sempre dentro da silhueta: o pixel e mais 2 px em volta, no corpo parado da fase 1. Ele vai até 30% da
+    largura e 22% da altura do corpo a partir do meio de antes (`PET_SPREAD`). Fora do corpo, ele volta para perto do
+    meio, em quatro passos.
+  - Na Rainha, que não tem uma tela só, vale a caixa do corpo, sem a silhueta.
+  - Nos monstrinhos do caminho, nada muda: o poder é em área, e o lugar dele é o do acerto. Numa rodada medida de seis
+    bichinhos, dois poderes caíram juntos (a menos de 0,6 s e 8% do caminho) só 2 vezes em 30.
 - **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
   ficam como estão (`petBossCv`). Antes, o clarão de todo chefão virava uma mancha branca no chão.
 - **O protegido e a bolha** (19/11/2026, a regra do nível 1000 em `docs/bichinho-imunes.md`): o monstrinho que não
