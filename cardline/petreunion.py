@@ -13,8 +13,9 @@ está no lugar bate nas rodadas da defesa (`petdefense.advance` chama `play`), e
 multidão, `petdefense.crowd_k`).
 
 - **Quando:** toda `DAY` (terça), das `HOUR` (19h, horário de Brasília) por `STAY` (5 h), no lugar do evento comum que
-  cairia nessa janela (`replaces`). O lugar é o do evento que sai (`host`). O dia e a hora são constantes: o dono mediu o
-  movimento das contas (o pico é das 21h às 24h; a terça à noite é a segunda janela mais cheia).
+  cairia nessa janela (`replaces`). O lugar é o do evento que sai (`host`), ou o escolhido para aquela Reunião
+  (`HOSTS`). O dia e a hora são constantes: o dono mediu o movimento das contas (o pico é das 21h às 24h; a terça à noite
+  é a segunda janela mais cheia).
 - **O anúncio:** `TEASE` (48 h) antes, o mapa mostra o selo com a contagem e os três; `WARN` (1 h) antes, o aviso no sino
   e no celular (`warn`, na varredura).
 - **Os papéis** (`ROLES`, pela lore de cada filho): o **Escudo** deixa os irmãos com o Blindado (o golpe e o poder perdem
@@ -55,6 +56,9 @@ WEEK = 7 * 86400.0
 # as Reuniões fora da terça, cada uma uma vez só (o começo, no horário de Brasília). 03/12/2026, o dono: "exclusivamente
 # vamos ter o evento amanhã também às 15h"
 EXTRA = ("2026-12-03T15:00:00-03:00",)
+# o lugar escolhido para uma Reunião (o começo, no horário de Brasília), no lugar do sorteio do evento comum. 03/12/2026, o
+# dono: "vamos garantir que o próximo evento seja na praça pra ver como vai ficar no novo mapa"
+HOSTS = {"2026-12-08T19:00:00-03:00": "praca"}
 HP = 100.0  # a vida de cada irmão, em pontos do evento (o comum tem `petdefense.BOSS_HP`): calibrada em scripts/bichinho_reuniao.py
 GOLPE_K = 1.5  # o poder do Golpe, em vezes o do chefão de evento
 # o poder de todos e o combo dos chefões (03/12/2026, o dono: "eles tão sem animação? Ou tão sem poder? Podemos fazer eles
@@ -118,7 +122,10 @@ def replaces(slot: int) -> bool:
 
 
 def host(start: float) -> str:
-    """O lugar da Reunião: o do evento comum que ela tira."""
+    """O lugar da Reunião: o escolhido para ela (`HOSTS`) ou o do evento comum que ela tira."""
+    for when, place in HOSTS.items():
+        if abs(datetime.fromisoformat(when).timestamp() - start) < 1:
+            return place
     first = int(start // petdefense.BOSS_EVERY)
     for slot in range(first - 1, first + int(STAY // petdefense.BOSS_EVERY) + 2):
         if replaces(slot):

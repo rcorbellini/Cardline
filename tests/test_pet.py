@@ -6339,6 +6339,15 @@ def test_an_extra_reunion_comes_once_at_its_hour_and_the_tuesday_one_stays(monke
     assert R.at(at + R.STAY) is None or R.at(at + R.STAY)["start"] != at
     # passada a avulsa, volta a da terça
     assert R.next_start(at + R.STAY) == tuesday
+    # o lugar escolhido para uma Reunião (03/12/2026, o dono: "garantir que o próximo evento seja na praça") vale só para
+    # ela: o dono da Praça entra como o Curandeiro, e a Reunião seguinte volta ao sorteio
+    after = R.next_start(tuesday + R.STAY)
+    drawn = R.spec(after)["place"]
+    monkeypatch.setattr(R, "HOSTS", {datetime.fromtimestamp(tuesday).astimezone().isoformat(): "praca"})
+    rv = R.spec(tuesday)
+    assert rv["place"] == "praca" and rv["trio"][R.ORDER.index("cura")] == "praca"
+    assert R.at(tuesday + HOUR)["place"] == "praca"
+    assert R.spec(after)["place"] == drawn
 
 
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):

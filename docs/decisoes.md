@@ -3631,3 +3631,14 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
 - **O cristal:** o baú que traz um cristal de memória brilha como o lendário (`petchest._tier`), e a chegada dele na
   abertura é a do lendário (o desenho é do `bichinho-arte`).
 
+
+## A próxima Reunião dos Filhos na Praça, nivelada e solta (03/12/2026, decisão do dono)
+
+- **O pedido:** "Vamos nivelar e executar mas vamos garantir que o próximo evento seja na praça pra ver como vai ficar no
+  novo mapa". O dono respondeu às três perguntas do simulado (`docs/bichinho-chefoes-luta.md`): a Reunião segue nivelada
+  (as forças do evento, `petdefense.EVENT_STATS` e `EVENT_LEVEL`), a luta solta vai para o jogo, e o tamanho do golpe dos
+  irmãos se acerta vendo a cena.
+- **O lugar:** a Reunião de 08/12/2026, às 19h, fica na Praça (`petreunion.HOSTS`), no lugar do sorteio do evento comum
+  (seria o Bosque). A Praça é o único lugar em pé hoje, o formato para o qual as outras cenas vão. O dono da Praça entra como
+  o Curandeiro, e o trio fica Mamute de gelo (Escudo), Gosmatriz (Curandeiro) e Devorador do abismo (Golpe). As Reuniões
+  seguintes voltam ao sorteio.
