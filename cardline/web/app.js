@@ -12726,12 +12726,22 @@ function petRadarHtml(p) {
       <polygon points="${poly(S6.map(s => s.value))}" class="petradarbase"/>${labels}</svg>
     <figcaption class="kvnote">${hasBonus ? '<span class="petradarkey base"></span>treino <span class="petradarkey bonus"></span>em combate · ' : ''}${even ? 'As forças estão parelhas.' : `O forte: ${esc(strong[0].label.toLowerCase())} e ${esc(strong[1].label.toLowerCase())}; o fraco: ${esc(strong[n - 1].label.toLowerCase())}.`}</figcaption></figure>`;
 }
+// o "i" de cada força: no que ela pesa (as contas de `petdefense.defender`, `petarena.fighter` e `pet.ease`)
+const PET_STAT_INFO = {
+  vida: 'Na arena e na sobrevivência, é a vida dele: aguenta mais golpes antes de cair. Na defesa, cada 60 pontos dão uma vida a mais à casa.',
+  forca: 'O dano de cada golpe, na defesa, na arena e na sobrevivência.',
+  inteligencia: 'A força do poder do elemento: o golpe que acerta todos em volta, fura a casca e traz o efeito do elemento.',
+  destreza: 'O alcance e a chance de crítico. Na arena, também a chance de acertar, contra a velocidade de quem leva.',
+  velocidade: 'O ritmo: quantos golpes por segundo. Na arena, também o quanto ele corre e se esquiva. À toa, ele corre mais.',
+  defesa: 'Segura parte do dano que ele leva na arena e na sobrevivência, e soma um pouco na vida. Na defesa, deixa mais lentos os monstrinhos em volta dele.',
+};
+const PET_STAT_INFO_ALL = ' Treinar a força também deixa o mini jogo dela mais fácil.';
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
     ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : []),
     ...(s.tree_bonus ? [`+${nint(s.tree_bonus)} da árvore em combate`] : [])];
-  return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}</span>
+  return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${PET_STAT_INFO[s.key] ? infoBtn(PET_STAT_INFO[s.key] + (mine ? PET_STAT_INFO_ALL : ''), `No que ${s.label.toLowerCase()} impacta`) : ''}</span>
     <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
     ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}</ul>`;
 }
