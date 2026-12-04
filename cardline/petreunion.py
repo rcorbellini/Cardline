@@ -702,6 +702,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS
             if rng.random() > petarena.hit_chance(p["dex"], 60.0) * (1 - far) * (.5 if on(p, "blind") else 1.0):
                 log["errou"] += 1
+                if record:  # o erro, para a cena (o sopro do golpe que passou longe; o cego, a tinta): não muda a luta
+                    rec["shots"].append([round(t, 1), p["i"], g["k"] if "kit" in g else 10 + g["j"], 3, 0])
                 continue
             p["hits"] += 1
             crit = rng.random() < p["crit"]
@@ -747,6 +749,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     p["healed"] += gain
             if amount <= 0:
                 log["no escuro"] += 1
+                if record:  # o golpe comum que atravessa quem sumiu no escuro, para a cena
+                    rec["shots"].append([round(t, 1), p["i"], g["k"], 6, 0])
                 continue
             felt_ = bro_hurt(g, amount, p)
             p["threat"] += felt_
@@ -923,9 +927,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         for a in P + B + S:
             if not a["keys"] or a["keys"][-1][0] < t:
                 key(a, True)
-        rec.update(free=True, time=round(t, 1), field=list(FIELD), mid=round(mid),
+        # para a cena: o tamanho de um irmão, o alcance da blindagem e o do chamado (o raio dos golpes conta até a borda
+        # dele); de cada irmão, o raio da onda e o do golpe da lore, e os pontos de vida por unidade de dano (`pts`: a cura
+        # vira o mesmo número dos golpes)
+        rec.update(free=True, time=round(t, 1), field=list(FIELD), mid=round(mid), boss_r=BOSS_R, guard_r=GUARD_R, taunt_r=TAUNT_R,
                    tracks=[p["keys"] for p in P], hp_max=[round(p["hp_max"]) for p in P],
                    bros=[{"k": b["k"], "role": b["role"], "key": b["key"], "skill": b["skill"], "skill_label": b["sk"]["label"], "down": False,
+                          "wave_r": b["kit"]["atk"][2], "skill_r": b["sk"]["r"], "pts": b["pts"],
                           "track": b["keys"]} if b else {"k": x["k"], "role": x["role"], "key": x["key"], "down": True, "track": []}
                          for x in bros for b in [next((y for y in B if y["k"] == x["k"]), None)]],
                    brood=[{"j": s["j"], "of": s["of"], "born": round(s["born"], 1), "down": round(s["down"], 1) if s["down"] is not None else None,

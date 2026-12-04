@@ -1748,6 +1748,34 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | O combo dos chefões | o anel de runas vermelho e dourado no chão (`petReuRunes`), que fecha na antecipação de 0,8 s enquanto os dois juntam a carga; os feixes grossos dos dois até o meio, o clarão, o combo a 0,95 (o dos bichinhos fica entre 0,5 e 0,75), o choque vermelho em cada atingido, o tremor e o clarão vermelho, mais fortes quando pega o seu grupo. Quem cai por ele leva o clarão, o choque de 20 px e as lascas vermelhas |
   | O pino | as três silhuetas em 20 px (`petReunionPinFigs`): no anúncio, pretas com o contorno na cor de cada um (o vale sabe que vêm, não quem); quando chegam, o desenho com o anel vermelho do evento, e quem caiu, cinza. O selo tem a coroa apagada da mãe que sonha e a hora curta ("1d", "9h", "agora"), vermelho escuro no anúncio e o do evento depois; perto da beira direita, a pílula cresce para dentro |
 
+- **A Reunião solta** (03/12/2026; a luta em `docs/bichinho-chefoes-luta.md`, "A luta solta no jogo"). O dono, depois da
+  primeira Reunião, na Pedreira: "todos se embolaram no mesmo lugar", "o golpe em área do kraken nem parece que empurrou e
+  deixou os bichinhos lentos", "O healer não parecia tá curando", "O cara que defende mesmo [...] caiu no mesmo tempo que os
+  outros", "virou monte de coisa flat, sem personalidade"; e o pedido: "solta os chefes estilo arena também e solta os bichos
+  estilo arena, onde tem dois times". A reprise da luta solta (`replay.free`) traz o campo em pé (70 × 110), o caminho de
+  cada um e cada golpe com quem deu e quem levou, e a cena só desenha (`petReuFreeDraw`). A tabela de cima continua valendo
+  para a reprise antiga (o chefão de evento, o chamado e a Rainha); na Reunião, vale esta:
+  | O quê | Como |
+  |---|---|
+  | O campo | de ponta a ponta na largura (8 px de margem) e, na Praça em pé, do alto do largo (y 96, o pé dos irmãos) até a entrada (y 264, acima dos botões redondos do celular): a luta fica no largo da rosa dos ventos, e quem volta sobe pelo caminho de baixo (`petReuField`). O achatado do campo (0,6 a 0,7) é o do chão pintado: o octógono do largo tem 0,6. Nas cenas baixas (108), o campo achata até elas ficarem em pé |
+  | Os três | andam pelo caminho deles, com o corpo em z 1,1 na Praça, o pé na ordem da profundidade (12 px à frente, para quem encosta neles ficar atrás do corpo: o Devorador é baixo e sumia atrás dos bichinhos) e o contorno de 1 px na cor do papel por cima da multidão (`petReuRim`, a 70%): o corpo continua lido com os bichinhos na frente. Furioso, o contorno é vermelho e pisca. Viram para o alvo do golpe deles ou para o bichinho mais perto; a pose de carga antes de cada golpe, cura, chamado e ninhada (`petReuAct`), e a de soltar depois |
+  | Ninguém embolado | o corpo desenhado é maior que o tamanho na regra (o irmão tem 6 de raio, o bichinho fica a 5 do outro), então só o desenho afasta: os bichinhos colados se separam na elipse de 15 × 7 px, quem está dentro do pé de um irmão sai para a beira dele, nunca mais que 12 px do lugar da regra; dois irmãos colados se afastam até 14 px (`petReuFrame`). Quem sai do aviso do combo de uma vez, na regra, corre até o lado de fora em 0,35 s, com o "!" e a poeira |
+  | O seu e o foco | o anel no chão de cada bichinho na cor do irmão em que ele bate (o cinza do Escudo, o verde do Curandeiro, o vermelho do Golpe); o seu, dourado e maior, com a moldura dourada na vida. A seta em cima da barra do irmão do seu foco, como antes |
+  | As vidas | a de cada irmão em cima da cabeça, andando com ele (a marca do papel e as nove camadas; a moldura acende verde na cura), e as três do topo andam com a rodada (`petReuBarsLive`: a vida está no caminho de cada um). A de cada bichinho em cima da cabeça (14 px, o pedaço que a pancada levou fica branco meio segundo) |
+  | O chamado do Escudo | o grito (três arcos grossos que abrem dos dois lados da cabeça e o "!" grande), o anel do alcance (`taunt_r`) que abre no chão na cor do Escudo e o laço até cada um que ele puxou: forte no grito, depois pontilhado andando até soltar, e o escudinho em cima da vida de quem está no agro |
+  | A cura | a curandeira junta a luz verde, o fio de gelatina verde que ondula vai dela até quem recebe (com a gota correndo nele), as cruzes sobem, a moldura da barra acende verde, a ponta da barra brilha e o número verde sobe, na mesma unidade dos golpes dos bichinhos (`pts`: o "+1,2K" da cura e o "-1,3K" do Taku se comparam). Nela mesma, as gotas voltam para o corpo |
+  | O porradeiro | antes da arrancada, a mira em quem ele vai pular (o anel vermelho que fecha no pé e o "!"); o salto com três cópias do corpo na cor do perigo e o risco no chão; na pancada, o clarão, o choque e as faíscas, o número dourado e o tremor quando é o seu. A mordida do golpe de sempre é a boca de sombra que fecha em cima de quem levou |
+  | O combo dos irmãos | o aviso no chão durante os 2 s, no raio da regra: o miolo vermelho ralo, o relógio laranja que enche do meio até a borda no estouro, o anel vermelho e dourado que gira e o "!" piscando na reta final. A metade de lá fica embaixo de quem está dentro e a de cá na frente (quem está no círculo se vê dentro dele). Os dois juntam a carga e soltam os feixes até o meio; no estouro, o combo dos elementos deles a 0,95 com o nome na faixa ("Combo dos irmãos: Estrela cadente!"), o choque em cada um que ficou e o número dourado; o tremor e o clarão vermelho só se pegar o seu |
+  | A onda e o golpe da lore | a onda abre do pé dele até o raio da regra (`wave_r` mais o tamanho dele), nas duas metades e no achatado do campo (`petReuWave`), na rampa do elemento (a Gosmatriz, perolada). O pisão: o anel de geada até o raio dele, e as pontas de gelo do Mamute até cada um (`petMamuteShards`). A tinta: a onda roxa e escura. O sopro: a rajada grossa até o mais perto. As raízes: o chão racha do pé dele até cada um |
+  | O que fica no bichinho | durante todo o tempo que vale (`fx`, de t até `até`): atordoado (as estrelas tontas), sem bater (o X cinza), cego (a faixa escura nos olhos e as gotas roxas), preso (as raízes que sobem em volta do pé), empurrado (a poeira atrás do pé, o primeiro segundo, e a pose machucada) e lento (as gotas azuis e a água no pé) (`PET_REU_FX`) |
+  | A ninhada | a bolsa dela incha, estoura (`petGosmaPop`) e as crias voam em arco até onde pousam; a cria anda aos pulinhos virada para o bichinho mais perto e estoura em pingos quando cai. Enquanto houver uma, a bolha de gelatina perolada em volta da mãe (ela sente a metade) |
+  | O escuro | a névoa escura fecha em volta dele, e ele apaga a lanterna (`petDevoradorHide`); o golpe comum dos bichinhos atravessa o corpo apagado e segue, sumindo (o tiro 6 da reprise). Quem cai perto: o chão abre debaixo dele e o brilho corre até a lanterna (`petDevoradorCome`) |
+  | O golpe dos bichinhos | o do elemento voa e acerta como na defesa; o erro (o tiro 3) passa ao lado e solta o sopro branco. O poder: o do seu a 0,5 e 60%; o dos outros a 0,35 e 45%, e só os dois mais novos (com sete na sala, o Curandeiro virava uma nuvem de fogo e de Maldição). O combo dos bichinhos com o par que soltou no mesmo irmão logo antes |
+  | A queda e a volta | quem cai fica deitado onde caiu, apagado, com o baque, o relógio no chão e os segundos que faltam; meio segundo antes da volta, a luz desce na entrada, embaixo, e ele levanta lá (`petRiseFx`). O irmão que cai no meio da rodada leva a queda dele (a poça da Gosmatriz, o Mamute ajoelhando, a lanterna do Devorador apagando) e o tremor; quem já tinha caído fica nos restos, no lugar dele |
+  | A linha da luta | o último acontecimento grande, curto, com o primeiro nome de cada irmão ("Mamute chamou 4 bichinhos.", "Saia do círculo vermelho!", "Devorador pulou em Taku!", "Taku caiu. Volta em 10 s."); sem nada, "Reunião · 7 de pé". No celular, a pílula desce para baixo das três barras do topo, e a do foco sobe para baixo do chip dos objetivos (embaixo fica o menu redondo) |
+  | A virada da rodada | a regra começa cada rodada com todos nos lugares de começo: quem estava olhando vê cada um andar do fim da rodada anterior até lá em 1,2 s |
+  | Reduzir movimento | sem os voos, o tremor, o clarão e a camada rápida; as poses, os anéis e os números ficam |
+
 ### Pendências do ateliê (03/12/2026)
 
 - **O chapéu e a tinta adormecidos no código.** Saíram da loja e do corpo, mas continuam lá: as camadas `hat` e os
@@ -1776,8 +1804,14 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 - **Os golpes levados do chefão de evento** (o Dragão, o Escorpião, a Sombra, o Grifo) saem do pé certo, mas no tamanho do
   evento: o ponto da boca fica alguns pixels mais longe. Conferido só na Pedreira (o Golem, o Kraken e a Ave-trovão).
-- **A Praça em pé no celular** (`PET_TALL`): o pé dos três e os postos usam as alturas da cena comum. Não foi conferida,
-  porque a Reunião não caiu na Praça nas cópias.
+- **A Praça em pé no celular**: conferida em 03/12/2026 com a Reunião solta (390, 320 e 1200 px).
+- **A Reunião solta, o que ficou** (03/12/2026): com sete bichinhos, a luta fica no terço de cima do largo, colada nos três
+  (a regra põe todos a 5 de distância e o Golpe em cima de quem mais bate): o desenho afasta até 12 px, mas a multidão
+  continua cheia. Caminho barato: subir a distância mínima da regra (`petreunion.SEP`) para uns 8, o tamanho do bichinho no
+  campo (é do `bichinho-design`). A cria da Gosmatriz nasce e morre em menos de 1 s com o Taku na sala (o poder em área
+  limpa a ninhada): a bolsa e o voo saem antes de ela pousar, mas o andar e a mordida quase não se veem. Os golpes da lore
+  dos outros trios (o sopro do Dragão e do Escorpião, a tinta do Kraken e do Sapo-rei, as raízes do Ent, a arrancada da Ave e
+  do Grifo) saem no desenho genérico, sem o desenho próprio de cada um, e as cenas baixas achatam o campo até ficarem em pé.
 - **O presságio na gruta** fica fraco: as cores do Escudo (rocha) e do Golpe (sombra) são as do próprio lugar.
 - **Os efeitos saem na camada de cima** (`petLive`), então nada da cena (a barra, a seta) passa por cima deles. O combo do
   grupo de quem olha já não cobre o irmão (03/12/2026, o véu de `PET_ON_BOSS`), mas ainda fica por cima da barra.

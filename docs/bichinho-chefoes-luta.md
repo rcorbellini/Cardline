@@ -386,9 +386,9 @@ bichinho em `tracks` e em `team`.
 |---|---|
 | `tracks[i]` | O caminho do bichinho: `[t, x, y, vida de 0 a 1]` a cada 0,6 s e nos pulos |
 | `pets[i]` | `{pet, bro, auto}`: o irmão do foco dele e se está no Automático |
-| `bros[k]` | `{k, role, key, skill, skill_label, down, track}`: o caminho do irmão `[t, x, y, vida em pontos de 100]`. `down` é o irmão que já tinha caído |
+| `bros[k]` | `{k, role, key, skill, skill_label, down, wave_r, skill_r, pts, track}`: o caminho do irmão `[t, x, y, vida em pontos de 100]`. `down` é o irmão que já tinha caído. `wave_r` e `skill_r` são o raio da onda e o do golpe da lore (0 é um alvo só); `pts`, os pontos de vida por unidade de dano (a cena mostra a cura no mesmo número dos golpes) |
 | `brood[j]` | A cria `j`: `{of, born, down, track}` |
-| `shots` | O golpe de um bichinho: `[t, i, alvo, tipo, dano]`. O alvo é o irmão `k`, ou `10 + j` para a cria. O tipo: 0 golpe, 1 crítico, 2 poder, 5 combo |
+| `shots` | O golpe de um bichinho: `[t, i, alvo, tipo, dano]`. O alvo é o irmão `k`, ou `10 + j` para a cria. O tipo: 0 golpe, 1 crítico, 2 poder, 5 combo, 3 errou e 6 atravessou quem sumiu no escuro (os dois sem dano, só para a cena) |
 | `hits` | O golpe de um irmão: `[t, de onde, tipo, [[i, dano], ...]]`. De onde: `k`, `-1` (o combo dos irmãos) ou `10 + j` (a cria). Os tipos: `golpe`, `onda`, `arrancada`, `combo`, `cria`, e o golpe da lore (`pisao`, `sopro`, `tinta`, `raiz`) |
 | `heals` | `[t, quem cura, quem recebe, pontos]` |
 | `taunts` | `[t, k, [i...], até]`: o Escudo chamou esses |
@@ -399,6 +399,7 @@ bichinho em `tracks` e em `team`.
 | `eats` | `[t, k, i, pontos]`: quem some comeu quem caiu |
 | `broods` | `[t, k, [j...]]`: a ninhada |
 | `downs`, `ups`, `bro_downs` | `[t, i]` e `[t, k]`: quem caiu e quem voltou |
+| `boss_r`, `guard_r`, `taunt_r` | O tamanho de um irmão (os raios dos golpes contam até a borda dele), o alcance da blindagem do Escudo e o do chamado |
 
 ### O que o dono decide (depois de ver na terça)
 

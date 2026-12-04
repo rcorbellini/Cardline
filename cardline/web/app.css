@@ -2959,6 +2959,11 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petreufocus .petico { width: 11px; }
 .petreufocus span { margin-left: 2px; font-size: 14px; line-height: 1; opacity: .8; }
 .petscene:has(.petreufocus) .pethudlow { right: 132px; }  /* o nome do combo embaixo não passa por baixo da pílula do foco */
+/* na Praça em pé, no celular (03/12/2026, a Reunião solta): embaixo fica o menu redondo, então a pílula do foco sobe para
+   logo abaixo do chip dos objetivos (como a dos postos), e a linha da luta desce para baixo das três barras do topo */
+.pettall .petscene .petreufocus { top: 72px; bottom: auto; }
+.pettall .petscene:has(.petreubars) .pethudlow { top: 50px; right: 8px; max-width: calc(100% - 16px); }
+@media (min-width: 960px) { .pettallwide .pettall .petscene .petreufocus { top: auto; bottom: 8px; } }
 /* o selo no pino: a coroa apagada da mãe que sonha e quando (vermelho escuro no anúncio, vermelho do evento quando chegam), e
    os três em 20 px em .petpinfigs: silhuetas com o contorno na cor de cada um no anúncio, o desenho com o anel vermelho depois */
 .petpinreu { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; padding: 0 5px; border-radius: 999px; background: #7a2430; font-style: normal;

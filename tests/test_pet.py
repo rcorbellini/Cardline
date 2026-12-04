@@ -6634,6 +6634,13 @@ def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings
     assert rp["free"] and {f["bro"] for f in view["team"]} == {2}
     assert {h[1] for h in rp["hits"]} >= {0, 1, 2} and rp["tells"]
     assert all(i < len(view["team"]) for h in rp["hits"] for i, _ in h[3])
+    # o que a cena precisa para desenhar (a cena solta, 03/12/2026): o tamanho de um irmão e o alcance da blindagem e do
+    # chamado; de cada irmão, o raio da onda e o do golpe da lore e os pontos por unidade de dano (a cura vira o mesmo número
+    # dos golpes); o erro (3) e o golpe que atravessa o escuro (6) entram como tiros sem dano, em ordem de tempo
+    assert (rp["boss_r"], rp["guard_r"], rp["taunt_r"]) == (R.BOSS_R, R.GUARD_R, R.TAUNT_R)
+    assert all(b["pts"] > 0 and b["wave_r"] >= 0 and b["skill_r"] >= 0 for b in rp["bros"] if not b["down"])
+    assert all(s[4] == 0 for s in rp["shots"] if s[3] in (3, 6))
+    assert [s[0] for s in rp["shots"]] == sorted(s[0] for s in rp["shots"])
 
 
 def test_the_reunion_in_the_square_shows_the_free_fight(settings, people, monkeypatch):
