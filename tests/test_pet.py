@@ -6636,6 +6636,21 @@ def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings
     assert all(i < len(view["team"]) for h in rp["hits"] for i, _ in h[3])
 
 
+def test_the_reunion_in_the_square_shows_the_free_fight(settings, people, monkeypatch):
+    """A Reunião de terça (08/12/2026) é na Praça, onde a defesa também oferece os gestos do intervalo (`petintent`): a
+    reprise da luta solta (os caminhos em listas, não em monstrinhos) não abre a pausa dos gestos, e a defesa responde com
+    ela, sem gesto oferecido."""
+    from datetime import datetime, timezone
+    from cardline import petreunion as R
+    con, *_ = people
+    start = R.next_start(T0)
+    monkeypatch.setattr(R, "HOSTS", {datetime.fromtimestamp(start, timezone.utc).isoformat(): "praca"})
+    assert R.spec(start)["place"] == "praca"
+    (user, _), _ = _crowd_at(settings, con, "praca", 2, start)
+    view = petdefense.view(con, user, start + petdefense.LEVEL_TIME + 1)["defense"]
+    assert view["replay"]["free"] and view["reunion"]["now"] and view["intent_offer"] is None
+
+
 def test_the_account_arranges_its_own_team_on_the_posts_of_the_place(settings, people, monkeypatch):
     """A arrumação do time (02/12/2026, o dono: "seleciona o personagem e seleciona o local, ou quando não tem nenhum
     selecionando é o próprio que vai"): nos lugares com posto, a conta escolhe o posto de cada um do time dela; quem

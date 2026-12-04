@@ -30,7 +30,7 @@ CAPTIONS = {
 def _starts(since: float, replay: dict) -> float:
     """Inclui a queda do último monstrinho exatamente como a cena. Um replay de chefe não abre a pausa."""
     tracks = replay.get("tracks") or []
-    if not tracks or any(m.get("event") for m in tracks):
+    if not tracks or replay.get("free") or any(m.get("event") for m in tracks):  # a Reunião solta (os caminhos em listas) também é de chefe
         return float("inf")
     end = replay["time"] + .5
     for track in tracks:
