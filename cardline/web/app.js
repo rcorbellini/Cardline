@@ -10805,7 +10805,7 @@ function petMonster(kind, element, mod, f, species = kind, d = 2) {  // o monstr
       (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); }
     if (species && species.includes('.')) petSkin(c, species, kind, f);
     // a Gosma do traço novo leva a placa e as chamas no alto dela (que sobe e desce com o pulo), no pixel dela
-    const px = hd ? (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, Math.max(1, Math.round(w * D)) / D, Math.max(1, Math.round(h * D)) / D); } : (col, x, y, w, h) => px(col, x, y, w, h);
+    const px = hd ? (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, Math.max(1, Math.round(w * D)) / D, Math.max(1, Math.round(h * D)) / D); } : (col, x, y, w, h) => petPx(c, col, x, y, w, h);
     const gos = kind === 'gosma', top = hd ? (gos ? petGosmaTop(f, mod === 'gigante' ? 1.3 : 1) : 8.2 + [0, .5, 1, .5][f % 4]) : 9, q = hd ? 1 / D : 1,
       cx = hd ? (gos ? 14 + PET_GOSMA_HOP[f % 8][2] * .6 : 14.6) : 14;  // no Morcego, a placa fica na testa, entre as orelhas
     if (mod === 'blindado' && hd) {  // a placa de ferro deitada em cima da cabeça, com a luz de cima e da esquerda e os rebites
