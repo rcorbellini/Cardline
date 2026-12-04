@@ -1129,6 +1129,16 @@ def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
                        (user_id,)).fetchone()
 
 
+def _plaza_changed(con: sqlite3.Connection, row: sqlite3.Row) -> bool:
+    """No autosave da Praça, proteja a leitura que será gravada junto às intenções de outras contas."""
+    if row["place"] != "praca":
+        return False
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    latest = active(con, row["user_id"])
+    return latest is None or latest["id"] != row["id"] or latest["state"] != row["state"]
+
+
 def _stored(row: sqlite3.Row, now: float) -> dict:
     """O estado como está guardado, no formato atual, sem andar o tempo (o salão)."""
     return _upgrade(row, json.loads(row["state"]), now)
@@ -3125,6 +3135,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX} | gacha
     if mine:
         with con:
+            if _plaza_changed(con, row):
+                return view(con, owner_id, viewer, now)
             raw = json.loads(row["state"])
             fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != pettalents.TREE_VERSION
             gift = _starter(con, row, now)

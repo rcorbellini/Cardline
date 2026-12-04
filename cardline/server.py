@@ -46,6 +46,7 @@ from . import ideas as ideas_mod
 from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
+from . import petintent as pet_intent_mod
 from . import petlair as pet_lair_mod
 from . import petreunion as pet_reunion_mod
 from . import petchest as pet_chest_mod
@@ -529,6 +530,10 @@ class PetChest(BaseModel):
 class PetPost(BaseModel):
     pet: int | None = None  # sem ele, o bichinho de quem entrou
     slot: int
+
+
+class PetIntentComplete(BaseModel):
+    round: float
 
 
 class PetMilestone(BaseModel):
@@ -1672,6 +1677,11 @@ def create_app(settings: Settings) -> FastAPI:
         c, now = con(), time.time()
         result = pet_call(pet_defense_mod.set_post, c, me(), body.pet, body.slot, now)
         return pet_call(pet_defense_mod.view, c, viewer().user, now) | {"result": result}
+
+    @app.post("/api/pet/defense/intent")
+    def pet_defense_intent(body: PetIntentComplete):
+        """Conclui a interação que a defesa sorteou para este intervalo da Praça."""
+        return {"result": pet_call(pet_intent_mod.complete, con(), viewer().user, body.round, time.time())}
 
     @app.post("/api/pet/defense/claim")
     def pet_defense_claim(body: PetMilestone):

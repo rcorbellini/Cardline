@@ -37,6 +37,12 @@ lugar para o próximo problema aparecer.
   perde nada.
 - Toda proposta diz a qual pilar ela serve. Se não serve a nenhum, é candidata a não existir.
 
+Na Praça, as pausas entre levas permitem cuidados espontâneos. Os hábitos e as necessidades pesam na escolha.
+O chafariz recupera energia, a laranja alimenta e explorar a fruta também traz alegria. Na partilha, quem oferece
+ganha alegria e quem come ganha comida. Seguir a borboleta ou acompanhar uma folha traz alegria. A defesa sorteia a
+oportunidade, confere os participantes na conclusão e registra o ganho de cada um no diário. O troféu da Arena no
+time encurta o intervalo e impede essas ações. A régua por ação e o limite por bichinho ficam em `petintent.py`.
+
 ## 2. O ciclo central
 
 1. **Nascer:** a pipeline vira um ovo. O cardline escolhe as cartas, e o servidor sorteia a raridade e o brilho.

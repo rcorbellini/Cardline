@@ -2650,6 +2650,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         return {"defense": None, "records": records(con, user.id, now)}
     row, state = found
     with con:
+        if pet._plaza_changed(con, row):
+            return view(con, user, now)
         before = pet.stage_of(state["xp"])[0]
         d, changed = advance(con, row, state, now)
         changed |= collect(con, row, state, now)
@@ -2713,7 +2715,11 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     people: dict = {}
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
+    from . import petintent
+    intent_blocked = bool(ev or rv or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
+    intent = petintent.offer(con, user.id, d, fighters, replay, intent_blocked, now)
     return {"defense": {
+        "intent_offer": intent,
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "special": None if ev or rv else special(d["level"]), "next_special": next_special(d["level"], bool(ev or rv)), "grade": grade_view(d["level"]),
         "since": d["since"], "now": now, "round": T, "pace": pace, "replay_since": replay_since, "replay_pace": replay_pace,
