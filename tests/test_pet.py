@@ -2104,7 +2104,7 @@ def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_part
     item = {"kind": "luvas", "shape": 2, "rarity": "comum", "level": 10, "element": "brasa", "seed": 3}
     assert petgear.name(item) == "Manoplas de couro da Brasa" and petgear.name(item | {"element": None}) == "Manoplas de couro"
     assert petgear.power(item | {"level": 20}) > petgear.power(item) and petgear.power(item | {"rarity": "raro"}) > petgear.power(item)
-    assert petgear.power(item, "brasa") == pytest.approx(petgear.power(item) * petgear.MATCH)  # a pedra combina com o elemento
+    assert petgear.power(item, "brasa") == pytest.approx(petgear.power(item) * petgear.MATCH ** petgear.WEIGHT)  # a pedra combina com o elemento
     # o item amplia o treino (17/11/2026): a porcentagem pela raridade, não pelo nível; o refino soma um pouco
     assert petgear.pct(item) == {"forca": petgear.PCT["comum"]} and petgear.pct(item | {"level": 900}) == petgear.pct(item)
     assert petgear.pct(item | {"rarity": "epico"})["forca"] > petgear.pct(item | {"rarity": "raro"})["forca"] > petgear.pct(item)["forca"]

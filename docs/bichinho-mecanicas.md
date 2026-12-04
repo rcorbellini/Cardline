@@ -222,7 +222,7 @@ Nada aqui se propõe desfazer sem o dono pedir.
   prêmio continua disponível para resgate.
 - **Os graus da defesa vêm com os marcos** (ideia e valores do dono, 30/11/2026): no 2.000, no 4.000 e no 6.000, os
   monstrinhos ganham a vida de 250, 550 e 900 níveis acima, e cada chefão traz mais um desafio. O nível exibido não
-  muda. Eles compensam o `LOADOUT_K`, que faz as sete peças crescerem mais que a vida. Medida em `docs/bichinho-graus.md`.
+  muda. Eles compensam o poder dos itens, que com as seis peças no mesmo nível cresce mais que a vida (desde 04/12/2026 os seis tipos pesam igual, `petgear.WEIGHT`, com o mesmo total). Medida em `docs/bichinho-graus.md`.
 - **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
 - **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
   (o Diablo, o Monster Rancher), porque é análise.

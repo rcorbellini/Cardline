@@ -111,6 +111,40 @@ def level(tier: int) -> int:
     return FIRST + STEP * (tier - 1)
 
 
+# o bônus da troca dos pesos dos itens (04/12/2026, o dono: o pó vem do covil, "desde que [seja] viável pra ele ir farmando e
+# subindo seus itens"; "como bônus dessa mudança e não como constância"): quem já segurou a defesa num nível alto não sobe a
+# escada do grau I. Uma vez só, o covil de cada chefão abre até tantos graus abaixo do que equivale ao recorde da defesa
+OPEN_BELOW = 2
+
+
+def open_to_wall(con: sqlite3.Connection, now: float) -> list[dict]:
+    """Abre o covil de cada conta até `OPEN_BELOW` graus abaixo do que equivale ao melhor recorde dela na defesa, nos doze
+    chefões, sem baixar o melhor grau de ninguém. Uma linha no diário do bichinho ativo conta. Devolve o que abriu."""
+    out = []
+    for user_id, wall in con.execute("SELECT user_id, MAX(best) FROM pet_defense WHERE user_id IN (SELECT id FROM users)"
+                                     " GROUP BY user_id ORDER BY user_id").fetchall():
+        tier = (int(wall or 0) - FIRST) // STEP + 1 - OPEN_BELOW
+        if tier < 1:
+            continue
+        opened = 0
+        for spec in bosses().values():
+            had = con.execute("SELECT best FROM pet_lairs WHERE user_id = ? AND boss = ?", (user_id, spec["key"])).fetchone()
+            if had and had[0] >= tier:
+                continue
+            opened += 1
+            con.execute("INSERT INTO pet_lairs(user_id, boss, best) VALUES (?, ?, ?)"
+                        " ON CONFLICT(user_id, boss) DO UPDATE SET best = MAX(best, excluded.best)", (user_id, spec["key"], tier))
+        if opened:
+            row = con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NULL ORDER BY id DESC LIMIT 1",
+                              (user_id,)).fetchone()
+            if row:
+                pet._event(con, row, "boss", f"O covil abriu até o grau {roman(tier)} em {opened} chefões, pelo recorde de"
+                           f" {wall} na defesa: o pó de forja do grau alto já está ao alcance para subir todos os itens.",
+                           now, ref="covil-aberto")
+        out.append({"user": user_id, "wall": wall, "tier": tier, "opened": opened})
+    return out
+
+
 def tier_hp(place: str, tier: int) -> float:
     """A vida do chefão no grau: `ROUNDS` rodadas de quem segura o muro no nível dele (a mesma em todo lugar)."""
     return ROUNDS * SIEGE_K * petdefense.hp_at(level(tier))

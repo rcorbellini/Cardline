@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 76
+SCHEMA_VERSION = 77
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -810,6 +810,17 @@ def _pet_talent_tree(con: sqlite3.Connection) -> None:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
 
 
+
+def _equal_gear(con: sqlite3.Connection) -> None:
+    """A troca dos pesos dos itens (04/12/2026): o nível de equilíbrio nos vestidos e o covil aberto até perto do muro."""
+    import time
+
+    from . import petgear, petlair
+
+    now = time.time()
+    petgear.equalize(con, now)
+    petlair.open_to_wall(con, now)
+
 MIGRATIONS = {
     3: lambda con: _add_column(con, "runs", "kind", "TEXT NOT NULL DEFAULT 'abertura'"),
     4: _set_icon_columns,
@@ -893,6 +904,7 @@ MIGRATIONS = {
                      _add_column(con, "pet_reunion", "legend", "INTEGER NOT NULL DEFAULT 0")),  # a presença nas quedas e o lendário
     75: lambda con: None,  # os ovos guardados e a chocadeira do rancho (pet_eggs nasce pelo SCHEMA)
     76: _pet_talent_tree,  # o refazer completo grátis (pettalents.TREE_VERSION 4)
+    77: _equal_gear,  # os seis tipos de item com peso igual (petgear.WEIGHT) e o covil aberto até perto do muro
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

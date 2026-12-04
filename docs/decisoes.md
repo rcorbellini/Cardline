@@ -3666,3 +3666,28 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   - **o rumo:** "grande chance de esse modelo estilo arena ser nosso modelo final pra todos chefe, tanto covil quanto de
     evento". A luta solta (`petreunion.fight`) é a candidata a substituir a luta de todos os chefões (o covil, o evento, o
     chamado, a Rainha) depois da terça. Até lá, nada muda no covil; o desenho de cada golpe já se faz para servir aos dois.
+
+## Os seis tipos de item com peso igual no Poder (04/12/2026, decisão do dono)
+
+O dono: "quero que todos tenham peso igual, pra que todos tenham que subir o lvl de cada item e não apenas de um", sem
+mexer no balanceamento de hoje.
+
+- **A regra** (`petgear.power`, `WEIGHT`): cada um dos seis tipos multiplica o poder por `poder ** 0,233`, e o lugar vazio
+  conta como 1. É `(1 + 5 × 0,08) ÷ 6`: os seis no mesmo nível dão o mesmo poder da regra antiga (o mais forte inteiro e
+  cada um dos outros a `LOADOUT_K`), então o muro, os graus e a arena seguem calibrados. A relíquia continua fora do poder.
+  Subir qualquer item rende o mesmo; antes, só o melhor valia (0,08 contra 1).
+- **A troca não muda o Poder de ninguém** (`petgear.equalize`, migração 77, uma vez): para cada bichinho, o nível de
+  equilíbrio é o menor piso que, nos seis tipos, deixa o Poder novo pelo menos igual ao antigo. Os vestidos abaixo dele
+  sobem até ele (raridade, refino e efeito ficam), os de cima ficam, e cada lugar vazio ganha um comum nesse nível que não
+  soma nas forças (`petgear.GIFT`). No ensaio com a cópia do banco de 04/12, os 16 bichinhos com itens ficaram com o mesmo
+  Poder (dois com +1 pelo nível inteiro) e o piso ficou de 86 a 591 níveis abaixo do melhor item de cada um.
+- **Medidas que descartaram as outras formas:** dar peso igual sem a troca derrubaria todos de 150 a 900 níveis do muro
+  (os itens vestidos vão do 25 ao 2.959 no mesmo bichinho); subir tudo ao nível do melhor daria de +44 a +480; mudar o peso
+  aos poucos pediria de 3 mil a 20 mil de pó por bichinho, contra 650 a 3,7 mil guardados.
+- **O pó vem do covil** (o dono: o ouro pela defesa e o pó pelo covil, "desde que ambas sejam viável pra ele ir farmando e
+  subindo seus itens"). Subir os seis +60 níveis por dia custa ~1.500 de pó no nível 2.700, ~600 no 1.300 e ~200 no 650:
+  de 1 a 5 vitórias no grau que o muro de cada um alcança. O desmanche continua fixo pela raridade.
+- **O covil aberto, como bônus da troca** ("como bônus dessa mudança e não como constância"): a conta forte que nunca
+  subiu o covil tinha de vencer o grau I até o 29, mal pago, antes de chegar ao pó que precisa. Uma vez, cada conta tem os
+  doze covis abertos até 2 graus abaixo do que equivale ao recorde da defesa (`petlair.open_to_wall`, `OPEN_BELOW`), sem
+  baixar o melhor grau de ninguém. Daqui em diante, a escada volta a ser a de sempre.

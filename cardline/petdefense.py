@@ -397,7 +397,7 @@ SPECIALS = (
 # os graus da defesa (30/11/2026, a ideia do dono: "de 2k em 2k dá um bump considerável na força, o personagem já vai
 # ganhar um presente", como os tormentos do Diablo). Nos marcos (`MILESTONES`, onde sai a lendária do lugar), os
 # monstrinhos passam a ter a vida de tantos níveis acima (o número na tela não muda) e cada chefão traz um desafio a
-# mais. O porquê: com as sete peças vestidas, o poder dos itens cresce ~9% por nível (o `LOADOUT_K` soma as outras), mais
+# mais. O porquê: com as sete peças vestidas, o poder dos itens cresce ~9% por nível (os seis tipos com peso igual, `petgear.WEIGHT`), mais
 # que os 7,5% da vida (`GROWTH`), e o muro ficava 13% acima do nível de onde os itens caíram. O salto devolve a
 # distância a cada marco: com o equipamento do grau, entra-se nele com pouca folga e para-se na porta do próximo
 # (medida em docs/bichinho-graus.md). Cresce de propósito: a folga dos itens cresce com o nível

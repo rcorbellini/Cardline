@@ -2,9 +2,9 @@
 raridade e um nível. O baú é da conta: os itens ficam quando o bichinho morre ou se aposenta, e o próximo usa.
 
 - **Os seis lugares** (16/11/2026; antes era um item por vez): a cabeça, os olhos, o pescoço, o peito, as mãos e os pés,
-  um item de cada tipo. As forças somam as de todos. O poder (o que multiplica o golpe na defesa) é o do item mais forte,
-  e cada um dos outros soma um pouco (`LOADOUT_K`): quem usava um item só continua igual, e encher os lugares empurra o
-  muro. Vestir um item troca só o do mesmo tipo.
+  um item de cada tipo. As forças somam as de todos. O poder (o que multiplica o golpe na defesa) pesa os seis tipos
+  igual (`WEIGHT`, desde 04/12/2026): o Poder cresce quando todos sobem juntos, e não só o melhor. Vestir um item troca só
+  o do mesmo tipo.
 - **O efeito único** (`EFFECTS`): o épico e o lendário trazem um, sorteado pela semente do item, que muda o jeito de ele
   defender (bate mais forte, mais rápido, o poder sai antes, mais vidas na casa). É o que faz o item raro ser diferente, e
   não só um número maior.
@@ -42,7 +42,13 @@ KINDS = {  # o tipo: o nome, o lugar no corpo, a força principal e os três des
     "luvas": {"label": "Luvas", "part": "Mãos", "stat": "forca", "shapes": ("Luvas", "Braçadeiras", "Manoplas")},
     "botas": {"label": "Botas", "part": "Pés", "stat": "velocidade", "shapes": ("Botas", "Sandálias", "Grevas")},
 }
-LOADOUT_K = .08  # o poder dos outros itens vestidos, além do mais forte: cada um multiplica por poder ** LOADOUT_K
+LOADOUT_K = .08  # a regra do poder até 04/12/2026: o mais forte inteiro e cada um dos outros a poder ** LOADOUT_K (`power_before`)
+# o poder dos vestidos desde 04/12/2026 (o dono: "quero que todos tenham peso igual, pra que todos tenham que subir o lvl de
+# cada item e não apenas de um"): cada um dos seis tipos multiplica por poder ** WEIGHT. Os seis no mesmo nível dão o mesmo
+# poder da regra de antes, então o muro, os graus e a arena seguem calibrados. Na troca, os itens de quem já jogava subiram
+# ao nível de equilíbrio, que deixa o Poder de cada um como estava (`equalize`); um lugar vazio pesa como um item sem poder
+WEIGHT = (1 + LOADOUT_K * (len(KINDS) - 1)) / len(KINDS)
+GIFT = "troca:pesos"  # a origem do comum que a troca pôs nos lugares vazios: ele não soma nas forças (`pct`)
 # o efeito único do épico e do lendário: o nome, o que faz e o que muda na defesa (o mesmo vocabulário dos talentos,
 # `petpower.mods`). O épico tira de um grupo, o lendário de outro, mais forte
 EFFECTS = {
@@ -488,6 +494,8 @@ def pct(item) -> dict[str, float]:
             for stat, v in pct(one).items():
                 total[stat] = total.get(stat, 0.0) + v
         return total
+    if item["rarity"] == "comum" and _col(item, "source") == GIFT:  # o comum da troca dos pesos só segura o poder
+        return {}
     k = PCT[item["rarity"]] * (1 + REFINE_STAT * refine_of(item))
     main = KINDS[item["kind"]]["stat"]
     out = {main: k}
@@ -519,15 +527,62 @@ def _one_power(item, element: str | None = None) -> float:
 
 
 def power(item, element: str | None = None) -> float:
-    """O peso do item na defesa: cresce com o nível como os monstrinhos, e mais no bichinho do mesmo elemento. Com a
-    lista dos vestidos, o do mais forte, e cada um dos outros soma um pouco (`LOADOUT_K`)."""
+    """O peso dos itens na defesa: cada um cresce com o nível como os monstrinhos, e mais no bichinho do mesmo elemento.
+    Os seis tipos pesam igual (`WEIGHT`): o poder é o produto de cada um elevado a ele, e o lugar vazio conta como 1."""
     items = _many(item)
     if not items:
         return 1.0
-    values = sorted((_one_power(i, element) for i in items), reverse=True)
-    out = values[0]
-    for v in values[1:]:
-        out *= max(1.0, v) ** LOADOUT_K
+    return math.prod(max(1.0, _one_power(i, element)) ** WEIGHT for i in items)
+
+
+def power_before(item, element: str | None = None) -> float:
+    """O poder pela regra até 04/12/2026 (o mais forte inteiro e cada um dos outros a `LOADOUT_K`): só a troca usa."""
+    values = sorted((_one_power(i, element) for i in _many(item)), reverse=True)
+    if not values:
+        return 1.0
+    return values[0] * math.prod(max(1.0, v) ** LOADOUT_K for v in values[1:])
+
+
+def equalize(con: sqlite3.Connection, now: float) -> list[dict]:
+    """A troca dos pesos (04/12/2026), uma vez: cada bichinho que veste algum item ganha o nível de equilíbrio, o menor
+    que, como piso nos seis tipos, deixa o Poder novo pelo menos igual ao de antes. Os vestidos abaixo dele sobem até ele
+    (a raridade, o refino e o efeito ficam), os de cima ficam, e cada lugar vazio ganha um comum nele, sem bônus nas forças
+    (`GIFT`). A relíquia não entra no poder. Uma linha no diário conta o que mudou. Devolve o que fez, bichinho a bichinho."""
+    from . import pet
+    out = []
+    rows = con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND id IN (SELECT pet_id FROM pet_gear WHERE pet_id IS NOT NULL"
+                       f" AND kind != '{RELIC}') ORDER BY id").fetchall()
+    for row in rows:
+        items = [dict(i) for i in worn(con, row["id"]) if i["kind"] != RELIC]
+        el, before = row["element"], power_before(items, row["element"])
+        have = {i["kind"] for i in items}
+
+        def at(floor: int) -> list[dict]:
+            return ([dict(i, level=max(i["level"], floor)) for i in items]
+                    + [{"kind": k, "rarity": "comum", "level": floor, "element": None} for k in KINDS if k not in have])
+
+        lo, hi = 0, LEVEL_MAX
+        while hi - lo > 1:  # o menor piso que não deixa ninguém mais fraco
+            mid = (lo + hi) // 2
+            lo, hi = (mid, hi) if power(at(mid), el) < before else (lo, mid)
+        raised = [i for i in items if i["level"] < hi]
+        for i in raised:
+            con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (hi, i["id"]))
+        rng = random.Random(f"pesos:{row['id']}")
+        gifts = [k for k in KINDS if k not in have]
+        for k in gifts:
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, pet_id, found_at, source)"
+                        " VALUES (?, ?, ?, 'comum', ?, NULL, ?, ?, ?, ?)",
+                        (row["user_id"], k, rng.randrange(3), hi, rng.randrange(2 ** 31), row["id"], _iso(now), GIFT))
+        if raised or gifts:
+            parts = ([f"{len(raised)} {'item subiu' if len(raised) == 1 else 'itens subiram'} ao nível {hi}"] if raised else []) + \
+                    ([f"{len(gifts)} {'lugar vazio ganhou' if len(gifts) == 1 else 'lugares vazios ganharam'} um comum nesse nível,"
+                      " que segura o poder e não soma nas forças"] if gifts else [])
+            pet._event(con, row, "gear", f"Os seis tipos de item agora pesam igual no Poder: o Poder cresce quando todos sobem"
+                       f" juntos. Para {row['name']} não perder força, {' e '.join(parts)}. O Poder dele ficou em"
+                       f" {rating(power(worn(con, row['id']), el))}.", now, ref="pesos-iguais")
+        out.append({"pet": row["id"], "before": rating(before), "after": rating(power(worn(con, row["id"]), el)),
+                    "floor": hi, "raised": len(raised), "gifts": len(gifts)})
     return out
 
 
