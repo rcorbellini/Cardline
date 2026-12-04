@@ -6448,7 +6448,8 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
         for pid_ in (pid, oid):
             with con:
                 petdefense.advance(con, row_of(con, pid_), state_of(con, pid_), t + k * petdefense.LEVEL_TIME)
-        if all(r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])):
+        done = [r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])]
+        if len(done) == 3 and all(done):
             break
     downs = {r["slot"]: r["done"] for r in con.execute(f"SELECT slot, done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])}
     assert len(downs) == 3 and all(downs.values())
@@ -6623,15 +6624,16 @@ def test_every_living_brother_strikes_and_neighbors_combo_like_the_pets(settings
     # com o Curandeiro caído, nenhum combo dos chefões
     quiet = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, team, event=R.group_event(bros[2], [bros[0], dict(bros[1], alive=False), bros[2]], {2}), siege=True)
     assert not quiet["boss_combos"]
-    # na página: duas contas no Golpe; a reprise traz os golpes dos três, cada um com a origem, e o combo
+    # na página (a luta solta, desde 03/12): duas contas no Golpe; os três batem mesmo assim (o Curandeiro fica na ponta do
+    # alcance dele, e não parado atrás), o combo dos vizinhos avisa, e cada golpe diz em quem caiu
     (user, pid), (other, oid) = _crowd_at(settings, con, rv["place"], 2, start)
     for u in (user, other):
         R.set_focus(con, u.id, "golpe", start - HOUR)
     view = petdefense.view(con, user, start + petdefense.LEVEL_TIME + 1)["defense"]
     rp = view["replay"]
-    assert {f["bro"] for f in view["team"]} == {2}
-    assert {b[6] for b in rp["boss_log"] if b[1] != "combo"} >= {0, 1, 2} and rp["boss_combos"] and rp["moments_bro"]
-    assert all(j < len(view["team"]) for b in rp["boss_log"] for j in b[3])
+    assert rp["free"] and {f["bro"] for f in view["team"]} == {2}
+    assert {h[1] for h in rp["hits"]} >= {0, 1, 2} and rp["tells"]
+    assert all(i < len(view["team"]) for h in rp["hits"] for i, _ in h[3])
 
 
 def test_the_account_arranges_its_own_team_on_the_posts_of_the_place(settings, people, monkeypatch):

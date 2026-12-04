@@ -424,12 +424,13 @@ SLOW, PUSH = .4, 6.0  # a lentidão e o empurrão da onda
 DASH = (8.0, .38)  # a arrancada do Golpe: de quanto em quanto e quanto da vida do meio, em quem mais ameaça
 THREAT_FADE = .98  # a ameaça (o dano nos irmãos) de cada bichinho se apaga tanto por passo: vale o de uns 10 s para trás
 QUICK = {"grifo": .75}  # o Grifo dá arrancadas mais vezes (a lore dele)
-BROOD = {"max": 6, "hp": .35, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida e
-# o golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
+BROOD = {"max": 6, "hp": 4.0, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida
+# (em golpes do bichinho do meio: a sala pequena também passa por elas) e o golpe (da vida do meio); enquanto houver uma, a
+# mãe sente a metade
 SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
 EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
-HP_UNIT = 3_200_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
-# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12, com a tinta do Kraken, pede 3,9 milhões)
+HP_UNIT = 3_700_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
+# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12 cai em 1h45 com ela)
 
 # o kit de cada papel: a vida (em vezes `HP_UNIT`), o quanto sente, o alcance, os passos, o golpe de sempre (de quanto em
 # quanto, quanto da vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada
@@ -494,6 +495,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     W, H = FIELD
     lives = sorted(p["hp_max"] for p in pets) or [1.0]
     mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
+    blows = sorted(p["dmg"] + p["splash"] / p["every"] for p in pets) or [1.0]
+    blow = blows[(len(blows) - 1) // 2]  # o golpe do bichinho do meio: a régua da vida das crias
     t, step = 0.0, 0
     B: list[dict] = []
     for b in bros:
@@ -811,14 +814,14 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 else:
                     tgt = min(up, key=lambda p: dist(p, b))
                 b["target"] = tgt["i"]
-            if kit["move"] in ("front", "hunt"):
-                d = dist(b, tgt) - BOSS_R
-                if d > kit["reach"] * .8:
-                    stride = kit["speed"] * DT * (FURY_STEP if fz else 1.0)
-                    b["x"] += (tgt["x"] - b["x"]) / max(1e-6, d + BOSS_R) * stride
-                    b["y"] += (tgt["y"] - b["y"]) / max(1e-6, d + BOSS_R) * stride
-            elif b["y"] > 14.0:  # o Curandeiro volta para trás dos irmãos
-                b["y"] = max(14.0, b["y"] - kit["speed"] * DT)
+            d = dist(b, tgt) - BOSS_R
+            stride = kit["speed"] * DT * (FURY_STEP if fz else 1.0)
+            if d > kit["reach"] * (.9 if kit["move"] == "back" else .8):  # vai até alcançar
+                b["x"] += (tgt["x"] - b["x"]) / max(1e-6, d + BOSS_R) * stride
+                b["y"] += (tgt["y"] - b["y"]) / max(1e-6, d + BOSS_R) * stride
+            elif kit["move"] == "back" and d < kit["reach"] * .6:  # o Curandeiro fica na ponta do alcance, longe de quem chega
+                b["x"] -= (tgt["x"] - b["x"]) / max(1e-6, d + BOSS_R) * stride
+                b["y"] -= (tgt["y"] - b["y"]) / max(1e-6, d + BOSS_R) * stride
             # o golpe de sempre
             b["cd"] -= DT
             if b["cd"] <= 0:
@@ -849,7 +852,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     born = []
                     for _ in range(min(3, BROOD["max"] - sum(1 for s in S if s["down"] is None))):
                         s = {"j": len(S), "of": b["k"], "x": b["x"] + rng.uniform(-8, 8), "y": b["y"] + 8 + rng.uniform(0, 6),
-                             "hp": BROOD["hp"] * mid, "top": BROOD["hp"] * mid, "cd": 1.0, "down": None, "born": t}
+                             "hp": BROOD["hp"] * blow, "top": BROOD["hp"] * blow, "cd": 1.0, "down": None, "born": t}
                         s["keys"] = [[round(t, 1), round(s["x"], 1), round(s["y"], 1), 1.0]]
                         S.append(s)
                         born.append(s["j"])

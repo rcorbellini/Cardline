@@ -317,7 +317,7 @@ que a cura devolveu, como pontos de vida (`HP_UNIT`, com a regra da multidão).
 | Irmão | O papel (`KITS`) | O golpe dele, pela lore (`SKILLS`) |
 |---|---|---|
 | Mamute de gelo (Escudo) | 1,8 de vida, sente 60% do dano, vai na frente. A cada 12 s, chama por 8 s quem está no Automático até 35 de distância. Blinda os irmãos até 18 dele (eles sentem 70%) | O pisão: a cada 10 s, 8% da vida do bichinho do meio em quem está a 18, e 2 s atordoado |
-| Gosmatriz (Curandeiro) | Fica atrás. A cada 5 s fecha um quarto das feridas dos irmãos perto dela, no mais ferido (nela mesma, a metade), com a vida subindo na barra | A ninhada: a cada 12 s, até três crias (no máximo seis de pé), que batem em quem está perto. Enquanto houver uma, ela sente a metade. O poder em área limpa as crias |
+| Gosmatriz (Curandeiro) | Fica na ponta do alcance dela, longe de quem chega. A cada 5 s fecha um quarto das feridas dos irmãos perto dela, no mais ferido (nela mesma, a metade), com a vida subindo na barra | A ninhada: a cada 12 s, até três crias (no máximo seis de pé), cada uma com a vida de 4 golpes do bichinho do meio, que batem em quem está perto. Enquanto houver uma, ela sente a metade. O poder em área limpa as crias |
 | Devorador do abismo (Golpe) | 0,6 de vida, sente 130%. Bate a cada 1,2 s (13% da vida do meio) em **quem mais bateu nos irmãos nos últimos segundos** (a ameaça). A cada 8 s, a arrancada (38%) em quem mais ameaça | O escuro: a cada 10 s some por 3 s (só o poder e o combo acertam) e come quem cai perto dele (meio ponto de vida) |
 
 O resto do kit:
@@ -338,39 +338,43 @@ O resto do kit:
   O dano foi do tanque para o porradeiro, que é quem tem de doer.
 - **O Curandeiro primeiro era uma armadilha** (o Escudo o blindava de longe e ele se curava inteiro). A blindagem ficou mais
   curta (18), e nele mesmo a cura sai pela metade, mas continua à vista.
+- **O Curandeiro parado atrás podia passar a rodada sem bater**, e o dono já tinha reclamado de chefão sem poder ("eles tão
+  sem animação? Ou tão sem poder?"). Agora ele fica na ponta do alcance dele.
+- **As crias tinham a vida medida pela vida dos bichinhos:** uma sala pequena passava a rodada nas crias e nunca chegava na
+  mãe. A vida delas passou a ser medida pelo golpe da sala (4 golpes do bichinho do meio).
 
 ### A régua (`scripts/bichinho_reuniao_livre.py --ordens`)
 
-A sala de 03/12 (6 bichinhos, nivelados, com o foco de cada conta naquele dia) contra o trio da Praça, `HP_UNIT` 3,2 milhões.
+A sala de 03/12 (6 bichinhos, nivelados, com o foco de cada conta naquele dia) contra o trio da Praça, `HP_UNIT` 3,7 milhões.
 Os números mudam alguns minutos de uma vez para outra, porque a fome e o humor são lidos na hora.
 
 | | Taku | Dante | Breu | Leiteiro | Bibi | Brotinho |
 |---|---|---|---|---|---|---|
 | O foco | Curandeiro | Curandeiro | Automático | Automático | Curandeiro | Automático |
-| A parte do dano | 73% | 21% | 2% | 2% | 1% | 1% |
-| Quedas por hora | 7,8 | 0 | 21 | 60 | 0 | 13 |
+| A parte do dano | 71% | 24% | 2% | 1% | 1% | 1% |
+| Quedas por hora | 9,5 | 0,5 | 23 | 60 | 0 | 12 |
 | O maior golpe (da vida dele) | 11% | 45% | 68% | 34% | 6% | 14% |
-| Puxado pelo Escudo | — | — | 458 | 420 | — | 487 |
+| Puxado pelo Escudo | — | — | 510 | 457 | — | 536 |
 
-- **As quedas dos irmãos:** a Gosmatriz aos 28 min, o Devorador aos 45 e o Mamute aos 108. Todos no Automático: 127 min.
-- **O dano dos irmãos nos bichinhos:** a onda 34%, o pisão 32%, o golpe 16%, a arrancada 11%, o combo dos irmãos 8%.
-- **A cura à vista:** a Gosmatriz recuperou 15 pontos (de 100) enquanto caía; o escuro comeu 19.
-- **O combo dos irmãos:** 220 acertos em bichinhos; 97 saíram a tempo.
-- **O trio de 03/12** (Golem, Kraken, Ave), com o mesmo `HP_UNIT`, cai em 88 min: a tinta do Kraken pede 3,9 milhões para as
-  mesmas 2 h.
+- **As quedas dos irmãos:** a Gosmatriz aos 30 min, o Devorador aos 50 e o Mamute aos 120. Todos no Automático: 135 min.
+- **O dano dos irmãos nos bichinhos:** a onda 33%, o pisão 32%, o golpe 16%, a arrancada 11%, o combo dos irmãos 9%.
+- **A cura à vista:** a Gosmatriz recuperou 15 pontos (de 100) enquanto caía; o escuro comeu 22.
+- **O combo dos irmãos:** 275 acertos em bichinhos; 114 saíram a tempo. As crias: 420 na luta.
+- **O trio de 03/12** (Golem, Kraken, Ave), com o mesmo `HP_UNIT`, cai em 103 min.
 
 | A ordem (todos na mesma) | O tempo | As quedas dos bichinhos |
 |---|---|---|
-| Escudo → Curandeiro → Golpe | 118 min | 287 |
-| Escudo → Golpe → Curandeiro | 108 min | 176 |
-| Curandeiro → Escudo → Golpe | 120 min | 336 |
-| Curandeiro → Golpe → Escudo | 107 min | 184 |
-| **Golpe → Escudo → Curandeiro** | **103 min** | **166** |
-| Golpe → Curandeiro → Escudo | 103 min | 181 |
+| Escudo → Curandeiro → Golpe | 142 min | 372 |
+| Escudo → Golpe → Curandeiro | 137 min | 267 |
+| Curandeiro → Escudo → Golpe | 132 min | 366 |
+| **Curandeiro → Golpe → Escudo** | **118 min** | 226 |
+| Golpe → Escudo → Curandeiro | 133 min | 286 |
+| Golpe → Curandeiro → Escudo | 120 min | **217** |
 
-A lição que a ordem ensina é derrubar o porradeiro cedo: deixar o Golpe por último custa de 15 a 20 min e quase o dobro das
-quedas. As quatro ordens que tiram o Golpe cedo ficam a 5 min uma da outra, e nenhuma vence sempre. O dano segue
-concentrado nos talentos (o Taku faz 73%), e os tanques continuam sem número de quanto seguraram.
+A ordem ensina a deixar o tanque por último e derrubar o porradeiro cedo. Gastar o começo no Escudo custa até 25 min e de
+40% a 70% mais quedas, e deixar o Golpe de pé até o fim custa as quedas. As duas melhores ficam a 2 min uma da outra, uma
+mais rápida e a outra com menos quedas, e nenhuma vence sempre. O dano segue concentrado nos talentos (o Taku faz 71%), e os
+tanques continuam sem número de quanto seguraram.
 
 ### A reprise (para a cena)
 
@@ -400,7 +404,7 @@ bichinho em `tracks` e em `team`.
 
 1. **O tamanho dos golpes:** os fracos que ficam no Automático caem de 13 a 60 vezes por hora, puxados pelo Escudo. O Taku
    cai 8 vezes por hora, pelo porradeiro. Ver na cena e dizer se dói o bastante ou se dói demais.
-2. **O tempo:** com a sala de 03/12, cerca de 1h45. Mais gente encurta pouco (a regra da multidão).
+2. **O tempo:** com a sala de 03/12, cerca de 2 h. Mais gente encurta pouco (a regra da multidão).
 3. **Depois da terça:** aposentar a luta antiga e levar a nova ao chefão de evento, ao chamado e à Rainha (a etapa 5).
 
 [eng]: https://www.engadget.com/2011-04-01-ready-check-understanding-boss-positioning.html
