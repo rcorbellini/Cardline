@@ -41,7 +41,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta
 
-from . import auth, pet, petchest, petdefense, petgear, petgoals, petreunion
+from . import auth, feed, pet, petchest, petdefense, petgear, petgoals, petreunion
 
 TIERS = 10  # o grau X: daqui em diante a pedra e a relíquia param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
@@ -295,6 +295,22 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
             "stay": STAY, "first": FIRST, "step": STEP, "queen": queen_view(con, user_id, here, now)}
 
 
+def tell_here(con: sqlite3.Connection, user: auth.User, place: str, slot: int, what: str, until: float, now: float) -> int:
+    """O chamado entra no diário de quem está no lugar (04/12/2026, o dono: "quando alguém chama o covil no mapa que você
+    tá, acho importante isso tá visível lá"): o bichinho ativo de cada outra conta que está lá, uma linha por chamado.
+    Quem chamou aparece pelo @ só para quem pode ver a conta dele; para os outros, "Alguém". Devolve quantos souberam."""
+    told = 0
+    for other in con.execute("SELECT * FROM pets WHERE place = ? AND user_id != ? AND retired_at IS NULL AND stash IS NULL",  # o ativo (a reserva e os moradores têm `stash`)
+                             (place, user.id)).fetchall():
+        viewer = auth.get_user(con, other["user_id"])
+        sees = viewer is not None and user.id in feed.visible(con, viewer)
+        who = (f"@{user.handle}" if user.handle else user.name) if sees else "Alguém"
+        told += pet._event(con, other, "boss", f"{who} chamou {what} {petdefense.IN[place]}, onde {other['name']} está: fica até "
+                                                f"{datetime.fromtimestamp(until).strftime('%Hh%M')}, e quem estiver lá bate junto e "
+                                                f"ganha pela parte do dano.", now, ref=f"chamado:{slot}")
+    return told
+
+
 def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
     """Chama o chefão do lugar onde o seu está, no grau escolhido: ele come a comida do grau (`cost`) e chega no campo por
     `STAY` segundos. O prêmio sai quando ele cai (`settle`)."""
@@ -345,6 +361,7 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))  # quem chamou recebe, mesmo sem bater
         _save(con, user.id, spec["key"], r)
         pet._event(con, row, "boss", text, now)
+        tell_here(con, user, place, slot, f"{petdefense.boss_the(spec)} no grau {roman(tier)}", now + STAY, now)
         pet._save(con, row, state, now)
     return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
             "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent}
@@ -519,6 +536,7 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                     (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + QUEEN_STAY), user.id, now, now + QUEEN_STAY, now))
         con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))
         pet._event(con, row, "boss", text, now)
+        tell_here(con, user, place, slot, "a Rainha das Doze", now + QUEEN_STAY, now)
         pet._save(con, row, state, now)
     return {"text": text, "hp": hp, "ends_at": petdefense._iso(now + QUEEN_STAY), "place": place}
 

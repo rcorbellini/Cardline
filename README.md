@@ -608,7 +608,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   defesa, as rodadas passadas e perdidas e em que nível, os monstrinhos abatidos, os que passaram e as vidas que eles
   tiraram, os chefões da defesa vencidos e o que rendeu; na caça (Bosque e Abismo), em quantas rodadas ele caiu e quantos
   monstrinhos ficaram de pé; contra o chefão, quantas vezes ele caiu e quanto do dano do time foi dele; na Arena, os
-  ciclos, os pontos e de onde vieram (abate, ajuda, time, último em pé) e quantas vezes caiu. O `GET /api/pet` manda os
+  ciclos, os pontos e de onde vieram (abate, ajuda, time, último em pé) e quantas vezes caiu. Quando **outra conta
+  chama o covil** (ou a Rainha) no lugar onde o seu está, o diário dele conta quem chamou, o chefão, o grau e até que
+  horas ele fica (quem não pode ver a conta de quem chamou lê "Alguém"). O `GET /api/pet` manda os
   mesmos números em `diary[].data`, para um programa ler sem interpretar o texto.
 - **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
   e **Desafiar**.

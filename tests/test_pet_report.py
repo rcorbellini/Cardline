@@ -2,6 +2,7 @@
 do que aconteceu, para quem joga (e o programa que joga por um token) saber como foi."""
 
 import json
+from datetime import datetime
 
 import pytest
 
@@ -217,3 +218,32 @@ def test_the_time_playing_by_itself_is_nobodys_action(world, monkeypatch):
         auth.CURRENT.reset(viewer)
     marks = {r["text"]: r["via"] for r in con.execute("SELECT text, via FROM pet_events WHERE pet_id = ? AND text IN ('Da defesa.', 'Sozinho.', 'A ação.')", (pid,))}
     assert marks == {"A ação.": "api", "Da defesa.": None, "Sozinho.": None}
+
+
+def test_a_lair_call_shows_in_the_diary_of_everyone_at_the_place(world, monkeypatch):
+    """Quem chama o covil (ou a Rainha) num lugar: o bichinho de cada outra conta que está lá ganha a linha no diário, com
+    quem chamou, o chefão, o grau e até que horas ele fica. Quem não pode ver a conta de quem chamou lê "Alguém"; quem
+    está em outro lugar não fica sabendo; a linha não se repete."""
+    con, caller, b = world
+    c = auth.upsert_user(con, "terceira@teste.dev", "Terceira Dias")
+    d = auth.upsert_user(con, "longe@teste.dev", "Longe Reis")
+    auth.set_profile(con, caller.id, public=False)  # perfil fechado: só quem recebeu o compartilhamento vê quem é
+    auth.share(con, caller.id, b.email)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
+    ids = {}
+    for u, name, place in ((caller, "Gota", "praca"), (b, "Brasa", "praca"), (c, "Folha", "praca"), (d, "Pedra", "vulcao")):
+        ids[u.id] = pet.hatch(con, u.id, None, name, now=T0)
+        patch_state(con, ids[u.id], **WELL)
+        pet.act(con, u.id, "ir", place, now=T0)
+    patch_state(con, ids[caller.id], items={"biscoito": 80, "amora_noite": 60})
+    petlair.summon(con, caller, "praca", 1, T0 + 20)
+
+    def told(uid):
+        return [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref LIKE 'chamado:%'", (ids[uid],))]
+
+    until = datetime.fromtimestamp(T0 + 20 + petlair.STAY).strftime("%Hh%M")
+    assert told(b.id) == [f"@dono chamou a Gosmatriz no grau I na Praça, onde Brasa está: fica até {until}, e quem estiver lá bate "
+                          f"junto e ganha pela parte do dano."]
+    assert len(told(c.id)) == 1 and told(c.id)[0].startswith("Alguém chamou a Gosmatriz no grau I na Praça, onde Folha está")
+    assert told(d.id) == [] and told(caller.id) == []  # em outro lugar, nada; quem chamou já tem a linha dele
+    assert petlair.tell_here(con, caller, "praca", -1, "a Gosmatriz", T0 + HOUR, T0 + 30) == 0  # o mesmo chamado não se repete
