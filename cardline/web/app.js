@@ -11308,8 +11308,8 @@ function petHud2(text) {  // a linha da defesa: por cima da cena e, no computado
   for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) if (el.textContent !== text) el.textContent = text;
 }
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
-  passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até a casa; quem passa tira vidas. O poder em área (o arcano) limpa as levas.'],
-  centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o cristal, que eles mordem até cair. É o lugar de ir em grupo.'],
+  passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até o Primeiro Ovo; quem chega tira vidas dele. O poder em área (o arcano) limpa as levas.'],
+  centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o Primeiro Ovo, que eles mordem até rachar. É o lugar de ir em grupo.'],
   sobrevivencia: ['Sobrevivência', 'Cada bichinho acordado persegue os monstrinhos no próprio ritmo. As levas vêm de todos os lados e mordem de perto. Passa quem chega ao fim com alguém de pé.'],
 };
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
@@ -12728,12 +12728,12 @@ function petRadarHtml(p) {
 }
 // o "i" de cada força: no que ela pesa (as contas de `petdefense.defender`, `petarena.fighter` e `pet.ease`)
 const PET_STAT_INFO = {
-  vida: 'Na arena e na sobrevivência, é a vida dele: aguenta mais golpes antes de cair. Na defesa, cada 60 pontos dão uma vida a mais à casa.',
-  forca: 'O dano de cada golpe, na defesa, na arena e na sobrevivência.',
+  vida: 'Na arena, é a vida dele: aguenta mais golpes antes de cair. No Bosque e no Abismo também, porque lá os monstrinhos mordem o time. Nas outras defesas, cada 60 pontos dão uma vida a mais ao Primeiro Ovo.',
+  forca: 'O dano de cada golpe, na defesa e na arena.',
   inteligencia: 'A força do poder do elemento: o golpe que acerta todos em volta, fura a casca e traz o efeito do elemento.',
   destreza: 'O alcance e a chance de crítico. Na arena, também a chance de acertar, contra a velocidade de quem leva.',
-  velocidade: 'O ritmo: quantos golpes por segundo. Na arena, também o quanto ele corre e se esquiva. À toa, ele corre mais.',
-  defesa: 'Segura parte do dano que ele leva na arena e na sobrevivência, e soma um pouco na vida. Na defesa, deixa mais lentos os monstrinhos em volta dele.',
+  velocidade: 'O ritmo: quantos golpes por segundo, na defesa e na arena. Na arena, ele também anda mais rápido e desvia mais dos golpes.',
+  defesa: 'Segura parte do dano que ele leva na arena, no Bosque e no Abismo, e ainda aumenta um pouco a vida dele (cada ponto de defesa vale de um quarto a um terço de um ponto de vida). Na defesa, deixa mais lentos os monstrinhos perto dele.',
 };
 const PET_STAT_INFO_ALL = ' Treinar a força também deixa o mini jogo dela mais fácil.';
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
@@ -13025,7 +13025,7 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
   const rows = w.partners.map(x => `<li><span class="petoptname"><b>${esc(x.label)}</b><small>Com ${esc(x.element_label)}. ${esc(x.text)}</small></span>
     ${done[x.key] ? `<span class="kindchip num">${plural(done[x.key], 'vez', 'vezes')}</span>` : ''}</li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Poder: ${esc(w.label)}</h3></div>
-    <p class="kvnote">${esc(w.text)} Na defesa, sai de tantos em tantos golpes (a inteligência encurta a espera); à toa, ele treina.</p>
+    <p class="kvnote">${esc(w.text)} Na defesa, sai de tantos em tantos golpes (a inteligência deixa o poder mais forte; os talentos adiantam ou atrasam); à toa, ele treina.</p>
     ${w.spice ? `<p class="kvnote">${w.spice.on
       ? `Tempero: como arcano, o poder leva o efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}): ${nint(w.spice.share)}% na defesa e ${nint(w.spice.arena)}% na arena.`
       : `Tempero: se ele pender para o arcano (mais talentos de arcano que de tanque ou de golpe), o poder leva o efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}): ${nint(w.spice.share)}% na defesa e ${nint(w.spice.arena)}% na arena.`}</p>` : ''}
@@ -14086,7 +14086,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p></details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência a força do poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele (os monstrinhos perto andam mais devagar) e a vida, ${d.survival
-        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O poder sai a cada 8 golpes (6 para quem segue o arcano), e os talentos adiantam ou atrasam. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
+        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas do Primeiro Ovo'}. O poder sai a cada 8 golpes (6 para quem segue o arcano), e os talentos adiantam ou atrasam. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
 }
 // -- a liga do dia da arena (petleague.py, diária e sem divisões desde 23/11/2026), em cima da Turma: os pontos de hoje, o
 //    prêmio que eles valem, o dia cheio e a tabela de hoje entre quem se vê (sem prêmio por posição)

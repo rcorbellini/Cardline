@@ -56,7 +56,7 @@ EFFECTS = {
                "mod": {"dmg": 1.25, "splash": 1.25}},
     "tormenta": {"label": "Olho da tormenta", "rarity": "lendario", "text": "Bate 20% mais rápido e o poder sai um golpe antes.",
                  "mod": {"rate": 1.2, "every": -1}},
-    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
+    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais no Primeiro Ovo, e a lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
                 "mod": {"lives": 4, "slow": 2.0}},
     "gemeo": {"label": "Golpe gêmeo", "rarity": "lendario", "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico.",
               "mod": {"double": .25, "crit": .1}},

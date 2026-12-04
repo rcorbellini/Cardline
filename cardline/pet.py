@@ -417,8 +417,8 @@ PLACES = {
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá castanhas."},
     "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem está aqui luta sem parar, um ciclo a cada 3 minutos. Quem cai volta, e "
                                         "o último em pé quando a areia fecha leva o bônus. Um morador do rancho pode lutar no lugar do seu, e quem desafia também luta aqui."},
-    "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
-                                        "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
+    "forte": {"label": "Forte", "text": "O Primeiro Ovo no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o Ovo. "
+                                        "Sozinho, ele segura o Ovo de perto; os amigos, nas pontas, seguram os lados mais longe."},
 }
 # a feira: a loja deixou de ser um botão e virou um lugar. Comprar pede que ele esteja lá (ir não gasta energia), e cada
 # barraca vende uma coisa: as comidas e os remédios saem de ITEMS, o estilo do petlook e o equipamento do petgear (o

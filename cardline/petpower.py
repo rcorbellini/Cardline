@@ -232,12 +232,12 @@ PATHS = {
     30: {"label": "O instinto", "options": {
         "cacador": {"label": "Caçador", "text": "Quinze pontos a mais de crítico, um golpe em dez sai dobrado e o golpe quebra a concentração do outro às vezes.", "mod": {"crit": .15, "double": .1, "disrupt": .15}},
         "vidente": {"label": "Vidente", "build": "arcano", "text": "O poder estoura 40% mais longe e o efeito do elemento dura 50% mais.", "mod": {"radius": 1.4, "fx": 1.5}},
-        "colosso": {"label": "Colosso", "build": "tanque", "text": "12% mais vida, devolve 6% do dano que leva e seis vidas a mais na casa.",
+        "colosso": {"label": "Colosso", "build": "tanque", "text": "12% mais vida, devolve 6% do dano que leva e seis vidas a mais no Primeiro Ovo.",
                     "mod": {"lives": 6, "hp": 1.12, "thorns": .06}}}},
     40: {"label": "A lenda", "options": {
         "fenix": {"label": "Fênix", "text": "O golpe e o poder saem 20% mais fortes.", "mod": {"dmg": 1.2, "splash": 1.2}},
         "ampulheta": {"label": "Ampulheta", "text": "Bate 20% mais rápido, e o poder sai um golpe antes.", "mod": {"rate": 1.2, "every": -1}},
-        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50% (na defesa, só no movimento; na arena, no movimento e no ataque).",
+        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais no Primeiro Ovo e a lentidão em volta cresce 50% (na defesa, só no movimento; na arena, no movimento e no ataque).",
                  "mod": {"lives": 5, "slow": 1.5, "guard": .07, "hp": 1.08}}}},
     50: {"label": "A ascensão", "options": {
         "sol": {"label": "Sol", "text": "O golpe sai 30% mais forte.", "mod": {"dmg": 1.3}},
@@ -246,7 +246,7 @@ PATHS = {
     60: {"label": "O mito", "options": {
         "dragao": {"label": "Dragão", "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais.", "mod": {"dmg": 1.25, "fx": 1.3}},
         "oraculo": {"label": "Oráculo", "text": "O poder sai dois golpes antes.", "mod": {"every": -2}},
-        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
+        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas a mais no Primeiro Ovo e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
                      "mod": {"lives": 8, "slow": 2.0, "guard": .08, "thorns": .08, "hp": 1.1}}}},
 }
 # as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
