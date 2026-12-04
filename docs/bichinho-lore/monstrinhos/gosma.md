@@ -38,7 +38,7 @@ Quando cai, vira poça e escorre de volta para a toca: a matriz guarda tudo, e u
 | a cor do elemento | a cor do que a mãe comeu por último |
 | as crias da Gosmatriz no chefão | são as mesmas gosmas, saindo das bolsas na hora |
 
-## De onde sai cada parte do desenho (proposta de 03/12/2026, a opção A)
+## De onde sai cada parte do desenho (a opção A, aprovada e aplicada em 03/12/2026)
 
 | Traço da identidade | No desenho |
 |---|---|
@@ -55,3 +55,9 @@ Quando cai, vira poça e escorre de volta para a toca: a matriz guarda tudo, e u
 - A ponta de gel cai para trás e fica baixa. Nunca a gota em pé com a ponta para cima e o sorriso grande: é a cara de um
   monstrinho famoso de outro jogo.
 - Nada de coroa, chifre ou bolsa nas costas (a coroa copiava jogos famosos; as bolsas são da mãe).
+
+## O que mudou
+
+- **03/12/2026:** a Gosma saiu da bola de frente com o sorriso (1 pixel por unidade) para a cria da Gosmatriz no traço dos
+  personagens novos (`petGosmaCria`, a regra na bíblia, seção 2). O dono, entre a opção A (a cria, com a identidade) e a
+  B (só o traço novo): "A pode fazer".

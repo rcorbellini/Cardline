@@ -7572,7 +7572,8 @@ function petGosmaBirth(c, cv, x, y, dir, k, p) {  // a cria que pousa: achatada 
   if (p < .4) { petDisc(c, k[0], x, y - 1, 5, 1); petPx(c, k[2], x - 3, y - 1, 7, 1); petPx(c, k[3], x - 2, y - 2, 2, 1); return; }
   const d0 = Math.round((1 - (p - .4) / .6) * 9);
   c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1);
-  c.drawImage(cv, 0, 0, 28, 26 - d0, -14, y - 25 + d0, 28, 26 - d0);
+  const z = cv.width / 28;  // o do traço novo tem z pixels por unidade
+  c.drawImage(cv, 0, 0, cv.width, (26 - d0) * z, -14, y - 25 + d0, 28, 26 - d0);
   c.restore();
 }
 function petGosmaFall(c, x, y, k, el, seed) {  // a queda dela: a gelatina vira poça, os pingos se espalham e a poça seca
@@ -10517,15 +10518,145 @@ function petSkin(c, species, kind, f) {  // as peças do lugar por cima do corpo
   if (!parts || !A) return;
   for (const p of parts) PET_PARTS[p](c, PET_PART_AT[p] ? A.top : A, f);
 }
-function petMonster(kind, element, mod, f, species = kind) {  // o monstrinho pintado uma vez por espécie, elemento, jeito e quadro
-  const key = `${species || kind}:${element}:${mod || ''}:${f}`;
+// -- a Gosma, a cria da Gosmatriz (03/12/2026; a lore está em docs/bichinho-lore/monstrinhos/gosma.md). O traço dos
+//    personagens novos: pintada na densidade da cena (D pixels por unidade, de 2 a 5) na mesma caixa de 28, em três
+//    quartos e virada para onde anda, com a gelatina da mãe (PET_GOSMA_RAMPS), o caroço turvo por dentro, o contorno
+//    grosso do lado da sombra e a ponta de gel que cai para trás. Anda aos pulinhos: 8 quadros a 8 por segundo
+//    (parado, achata, estica, no ar, no ar, estica, achata, parado). A forma toda é medida em unidades da cena, então
+//    sai igual em qualquer densidade; só o tamanho do pixel muda
+const PET_GOSMA_HOP = [  // a largura, a altura, a inclinação para a frente, o comprimento da ponta, a poça atrás e a altura do pulo
+  [7.6, 11.8, .9, 1.0, 1.0, 0], [9.0, 9.2, .5, .7, 1.25, 0], [6.4, 14.0, 1.6, 1.4, .7, 0], [7.0, 12.8, 1.3, 1.6, 0, 2],
+  [7.0, 12.8, 1.3, 1.6, 0, 3], [6.4, 14.0, 1.6, 1.4, .7, 1], [9.0, 9.2, .5, .7, 1.25, 0], [7.6, 11.8, .9, 1.0, 1.0, 0]];
+const petGosmaTop = (f, b = 1) => { const p = PET_GOSMA_HOP[f % 8]; return 26 - p[5] - p[1] * b - .6 * b; };  // o alto do corpo dela, em unidades da cena (sem a ponta)
+function petGosmaCria(D, el, f, b = 1, mad = false) {
+  const R = PET_GOSMA_RAMPS[el] || PET_GOSMA_RAMPS.neutro, N = 28 * D, n = N * N;
+  const [W0, H0, lean, tip, pool, lift] = PET_GOSMA_HOP[f % 8], W = W0 * b, H = H0 * b;
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const K = R.map(rgb), WHITE = rgb('#fbf6ee'), PUPIL = mad ? rgb('#c0101a') : rgb('#1a1424'), MOUTH = rgb('#7a1830');
+  const U = new Float32Array(n), V = new Float32Array(n), body = new Uint8Array(n), puddle = new Uint8Array(n);
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+    const u = (x + .5) / D - 14, v = 26 - lift - (y + .5) / D; U[i] = u; V[i] = v;
+    const t = Math.min(1, Math.max(0, v / H)), c = lean * t * t, w = W * Math.sqrt(Math.max(0, 1 - t * t)) * (1 + .12 * (1 - t)) * (lift && v < 1.6 ? Math.sqrt(Math.max(0, v + .1) / 1.7) : 1);  // no ar, o fundo arredonda
+    let inB = v >= 0 && v <= H && Math.abs(u - c) <= w;
+    for (let s = 0; s < 9 && !inB; s++) {  // a ponta: sobe e cai para trás, afinando (no pulo ela atrasa)
+      const a = s / 8, pu = lean * .8 - a * (1.6 + tip * 1.3) * b, pv = H - .9 * b + Math.sin(a * Math.PI * .85) * (1 + tip * .8) * b, r = (1.5 * (1 - a) + .35) * b;
+      inB = (u - pu) ** 2 + (v - pv) ** 2 <= r * r;
+    }
+    body[i] = inB ? 1 : 0;
+    if (!inB && pool && (((u + 1.2) / (W + 2.2 * pool)) ** 2 + ((v - .15) / .95) ** 2 <= 1 || ((u + W + 2.6 * pool) / 1.1) ** 2 + ((v - .1) / .6) ** 2 <= 1)) puddle[i] = 1;
+  }
+  // o volume pela distância até a borda (a chanfrada de dois passes), suavizada: serve para qualquer forma
+  const dist = new Float32Array(n);
+  for (let i = 0; i < n; i++) dist[i] = body[i] ? 1e4 : 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!dist[i]) continue;
+    let d = dist[i]; if (x) d = Math.min(d, dist[i - 1] + 1); if (y) { d = Math.min(d, dist[i - N] + 1); if (x) d = Math.min(d, dist[i - N - 1] + 1.414); if (x < N - 1) d = Math.min(d, dist[i - N + 1] + 1.414); }
+    if (!x || !y || x === N - 1) d = Math.min(d, 1); dist[i] = d; }
+  for (let y = N - 1; y >= 0; y--) for (let x = N - 1; x >= 0; x--) { const i = y * N + x; if (!dist[i]) continue;
+    let d = dist[i]; if (x < N - 1) d = Math.min(d, dist[i + 1] + 1); if (y < N - 1) { d = Math.min(d, dist[i + N] + 1); if (x < N - 1) d = Math.min(d, dist[i + N + 1] + 1.414); if (x) d = Math.min(d, dist[i + N - 1] + 1.414); }
+    dist[i] = d; }
+  let hgt = new Float32Array(n);
+  for (let i = 0; i < n; i++) hgt[i] = Math.sqrt(Math.min(1, dist[i] / D / 3.2));
+  const rad = Math.max(1, Math.round(D * .6));
+  for (let pass = 0; pass < 2; pass++) {  // o borrão em caixa, duas vezes (quase a gaussiana)
+    const tmp = new Float32Array(n);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, m = 0; for (let k = -rad; k <= rad; k++) { const xx = x + k; if (xx >= 0 && xx < N) { s += hgt[y * N + xx]; m++; } } tmp[y * N + x] = s / m; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, m = 0; for (let k = -rad; k <= rad; k++) { const yy = y + k; if (yy >= 0 && yy < N) { s += tmp[yy * N + x]; m++; } } hgt[y * N + x] = s / m; }
+  }
+  const out = new Uint8ClampedArray(n * 4), put = (i, col, a = 255) => { out[i * 4] = col[0]; out[i * 4 + 1] = col[1]; out[i * 4 + 2] = col[2]; out[i * 4 + 3] = a; };
+  const mix = (i, col, k) => { for (let j = 0; j < 3; j++) out[i * 4 + j] = Math.round(out[i * 4 + j] * (1 - k) + col[j] * k); };
+  const L = [-.55, .6, .58], ln = Math.hypot(...L), A = 228;  // a gelatina deixa ver um pouco do chão
+  const cu = -1.4 + lean * .2, cv = H * .33;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, u = U[i], v = V[i];
+    if (!body[i]) continue;
+    const gx = (hgt[i + (x < N - 1 ? 1 : 0)] - hgt[i - (x ? 1 : 0)]) / 2, gy = (hgt[i + (y < N - 1 ? N : 0)] - hgt[i - (y ? N : 0)]) / 2;
+    let nx = -gx * D * 3, ny = gy * D * 3, nz = 1; const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
+    const s = (nx * L[0] + ny * L[1] + nz * L[2]) / ln + (v / H - .5) * .25 + ((x % 2) * 2 + (y % 2) - 1.5) * .018;
+    put(i, K[s < .3 ? 1 : s < .52 ? 2 : s < .74 ? 3 : 4], A);
+    const t = Math.min(1, v / H), c = lean * t * t, dd = dist[i] / D;
+    if (dd <= 1.2 && v < H * .38 && u > -W * .55) put(i, K[7], A);  // a luz que atravessa: a meia-lua por dentro da borda de baixo
+    else {
+      const e = ((u - cu) / (2.4 * b)) ** 2 + ((v - cv) / (1.9 * b)) ** 2;  // o caroço turvo que ela trouxe da mãe
+      if (e < 1) mix(i, K[1], .55);
+      if (e < .45) mix(i, K[0], .7);
+      if (((u - cu - .9 * b) / (.55 * b)) ** 2 + ((v - cv - .8 * b) / (.4 * b)) ** 2 < 1) mix(i, K[3], .6);
+    }
+    for (const [bu, bv, br] of [[2.3, .26, .85], [-3.1, .64, .55], [.4, .14, .4]]) {  // as bolhas subindo
+      const r = br * b, d = Math.hypot(u - bu * b, v - bv * H);
+      if (d < r) { put(i, K[d < r * .5 ? 4 : 5], 240); if (Math.hypot(u - bu * b + r * .35, v - bv * H - r * .35) < r * .3) put(i, K[6]); }
+    }
+    if (dd > .45 && dd < 1.25 && s > .74 && u < c + .3 && v > H * .5) put(i, K[6]);  // o brilho em arco, no alto e à esquerda
+    else if (dd > .45 && dd < 1 && s > .66 && v > H * .55 && u < c + .8) put(i, K[5], out[i * 4 + 3]);
+  }
+  for (let i = 0; i < n; i++) if (puddle[i]) put(i, K[V[i] > .55 ? 5 : 3], V[i] > .55 ? 170 : 150);  // a poça: fina, clara e transparente
+  // o contorno: escuro e grosso do lado da sombra, da cor da sombra em cima e à esquerda (o seletivo)
+  const solid = i => body[i] || puddle[i], thick = Math.max(1, Math.round(D * .6));
+  const near = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !solid(yy * N + xx)) return true; } return false; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x; if (!solid(i)) continue;
+    const u = U[i], v = V[i], t = Math.min(1, Math.max(0, v / H)), lit = u < lean * t * t - .2 && v > H * .45;
+    if (near(x, y, 1)) put(i, K[lit ? 1 : 0]);
+    else if (!lit && u >= lean * t * t - .2 && near(x, y, thick)) put(i, K[0]);
+    else if (body[i] && v < 1 && (puddle[i - 1] || puddle[i + 1] || puddle[i + N])) put(i, K[1]);  // a dobra onde o corpo encontra a poça
+  }
+  // o rosto em três quartos: o centro à frente, o olho de lá mais estreito, a pálpebra cortando o alto para o meio (a
+  // teimosia) e o sorriso torto com o dentinho
+  const fcx = 1.6 + lean * .55, fcy = H * .6, o = 1 / D;
+  const eye = (ex, rx, ry, slope) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, u = U[i] - ex, v = V[i] - fcy;
+    const e = (u / (rx + o)) ** 2 + (v / (ry + o)) ** 2; if (e > 1) continue;
+    const lid = ry * (.1 + .45 * slope * u / rx);
+    if (v > lid + o) continue;
+    if (v > lid - o * (D > 3 ? 1.5 : .5) || (u / rx) ** 2 + (v / ry) ** 2 > 1) { put(i, K[0]); continue; }
+    put(i, WHITE);
+    const pu = u - rx * .35, pv = v + ry * .15;
+    if ((pu / (rx * .55)) ** 2 + (pv / (ry * .62)) ** 2 <= 1) put(i, PUPIL);
+    if (Math.abs(pu + rx * .12) < Math.max(o, .25) && Math.abs(pv - ry * .22) < Math.max(o, .25)) put(i, [255, 255, 255]);
+  } };
+  eye(fcx + 1.6, 1.15, 1.5, 1); eye(fcx - 1.4, .8, 1.4, -1);
+  const mu = fcx + .9, mv = fcy - 2.5;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, u = U[i] - mu, v = V[i] - mv;
+    if (Math.abs(u) <= 1.2 && Math.abs(v) <= o * .99 + .01) put(i, K[0]);  // o risco da boca
+    else if (u >= -1.6 && u < -1.2 && v > 0 && v < .6) put(i, K[0]);  // o canto que sobe
+    else if (v < 0 && (u / .95) ** 2 + (v / .75) ** 2 <= 1) {
+      const rim = (u / .95) ** 2 + (v / .75) ** 2 > (D > 2 ? .45 : .6);
+      put(i, rim ? K[0] : u > .25 && v > -.45 ? WHITE : MOUTH);
+    }
+  }
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = N;
+  cvs.getContext('2d').putImageData(new ImageData(out, N, N), 0, 0);
+  return cvs;
+}
+const petMonHD = (kind, species) => kind === 'gosma' && (!species || species === 'gosma');  // quem já está no traço novo
+// o monstrinho cabe sempre na caixa de 28 da cena: desenhe com petMonBlit (ou com a largura e a altura 28), porque o do
+// traço novo tem D pixels por unidade
+const petMonBlit = (c, cv, x, y) => c.drawImage(cv, x, y, 28, 28);
+function petMonster(kind, element, mod, f, species = kind, d = 2) {  // o monstrinho pintado uma vez por espécie, elemento, jeito, quadro e densidade (a do traço novo)
+  const hd = petMonHD(kind, species), D = hd ? Math.min(5, Math.max(2, Math.round(d))) : 1;
+  if (!hd) f %= 2;
+  const key = `${species || kind}:${element}:${mod || ''}:${f}:${D}`;
   if (!petMonCv.has(key)) {
-    const cv = document.createElement('canvas'), c = cv.getContext('2d'), k = PET_MON_RAMP[species] || PET_EL[element] || PET_EL.rocha;
-    cv.width = cv.height = 28;
-    (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso');
+    const k = PET_MON_RAMP[species] || PET_EL[element] || PET_EL.rocha;
+    let cv, c;
+    if (hd) { cv = petGosmaCria(D, element, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); c = cv.getContext('2d'); c.setTransform(D, 0, 0, D, 0, 0); }
+    else { cv = document.createElement('canvas'); c = cv.getContext('2d'); cv.width = cv.height = 28;
+      (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); }
     if (species && species.includes('.')) petSkin(c, species, kind, f);
-    if (mod === 'blindado') { petPx(c, '#2a2e36', 9, 9, 10, 2); petPx(c, '#9aa4b2', 10, 9, 8, 1); }
-    if (mod === 'furioso') for (const x of [10, 14, 18]) { petPx(c, '#f08a2c', x, 4 + (f ? 1 : 0), 1, 2); petPx(c, '#ffd24a', x, 3 + (f ? 1 : 0)); }
+    // a Gosma do traço novo leva a placa e as chamas no alto dela (que sobe e desce com o pulo), no pixel dela
+    const px = hd ? (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, Math.max(1, Math.round(w * D)) / D, Math.max(1, Math.round(h * D)) / D); } : (col, x, y, w, h) => px(col, x, y, w, h);
+    const top = hd ? petGosmaTop(f, mod === 'gigante' ? 1.3 : 1) : 9, q = hd ? 1 / D : 1, cx = hd ? 14 + PET_GOSMA_HOP[f % 8][2] * .6 : 14;
+    if (mod === 'blindado' && hd) {  // a placa de ferro deitada em cima da cabeça, com a luz de cima e da esquerda e os rebites
+      const y0 = top + 1.4, w0 = 7.5, x0 = cx - 4.2;  // afundada um pouco na gelatina, mais estreita que o corpo
+      px('#1c2026', x0 + q, y0, w0 - 2 * q, 2.4); px('#1c2026', x0, y0 + q, w0, 2.4 - 2 * q);
+      px('#5a6470', x0 + q, y0 + q, w0 - 2 * q, 2.4 - 2 * q); px('#3a424e', x0 + q, y0 + 1.6, w0 - 2 * q, .8 - q);
+      px('#9aa4b2', x0 + 2 * q, y0 + q, w0 * .6, Math.max(q, .5)); px('#dce2e8', x0 + 2 * q, y0 + q, 1.2, q);
+      for (const dx of [1, w0 - 1.7]) px('#2a2e36', x0 + dx, y0 + 1, Math.max(q, .6), Math.max(q, .6));
+    } else if (mod === 'blindado') { px('#2a2e36', 9, 9, 10, 2); px('#9aa4b2', 10, 9, 8, 1); }
+    if (mod === 'furioso') for (const x of hd ? [cx - 3, cx, cx + 3] : [10, 14, 18]) {
+      const y = hd ? top - 5 + (f % 2) * .5 : 4 + (f ? 1 : 0);
+      px('#f08a2c', x, y, 1, 2); px('#ffd24a', x, y - (hd ? .5 : 1), hd ? .67 : 1, 1);
+    }
     petMonCv.set(key, cv);
   }
   return petMonCv.get(key);
@@ -10533,10 +10664,10 @@ function petMonster(kind, element, mod, f, species = kind) {  // o monstrinho pi
 const PET_MON_LABEL = { gosma: 'Gosma', morcego: 'Morcego', besouro: 'Besouro', fantasma: 'Assombração', cogumelo: 'Cogumelo', cogumelinho: 'Cogumelinho',
   lesma: 'Lesma de cristal', curandeira: 'Curandeira', tatu: 'Tatu-escudo' };
 const petMonFlash = new Map();
-function petMonsterWhite(kind, element, mod, f, species = kind) {  // a silhueta branca do monstrinho: o clarão do golpe que acabou de acertar
-  const key = `${species || kind}:${element}:${mod || ''}:${f}`;
+function petMonsterWhite(kind, element, mod, f, species = kind, d = 2) {  // a silhueta branca do monstrinho: o clarão do golpe que acabou de acertar
+  const key = `${species || kind}:${element}:${mod || ''}:${f}:${d}`;
   if (!petMonFlash.has(key)) {
-    const src = petMonster(kind, element, mod, f, species), cv = document.createElement('canvas'), c = cv.getContext('2d');
+    const src = petMonster(kind, element, mod, f, species, d), cv = document.createElement('canvas'), c = cv.getContext('2d');
     cv.width = src.width; cv.height = src.height; c.drawImage(src, 0, 0);
     c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#ffffff'; c.fillRect(0, 0, cv.width, cv.height);
     petMonFlash.set(key, cv);
@@ -10550,11 +10681,12 @@ const petSealCv = new Map();
 function petSeal(kind, element, mod, species, flip, lit) {  // {back, front, cx, cy, rx, ry}: duas telas de 36 px, com o monstrinho a 4 px da beira
   const key = `${species || kind}:${element}:${mod || ''}:${flip ? 1 : 0}:${lit ? 1 : 0}`;
   if (!petSealCv.has(key)) {
-    const src = petMonster(kind, element, mod, 0, species), px = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, M = 4;
+    const src = petMonster(kind, element, mod, 0, species), px = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, M = 4, z = src.width / 28;
     let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
     for (let j = 0; j < src.height; j++) for (let i = 0; i < src.width; i++) if (px[(j * src.width + i) * 4 + 3] > 40) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-    if (flip) [x0, x1] = [src.width - 1 - x1, src.width - 1 - x0];
-    const k = PET_EL[element] || PET_EL.rocha, mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = src.width + 2 * M; return cv; };
+    [x0, x1, y0, y1] = [Math.floor(x0 / z), Math.floor(x1 / z), Math.floor(y0 / z), Math.floor(y1 / z)];  // em unidades da cena
+    if (flip) [x0, x1] = [27 - x1, 27 - x0];
+    const k = PET_EL[element] || PET_EL.rocha, mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 28 + 2 * M; return cv; };
     const back = mk(), front = mk(), b = back.getContext('2d'), f = front.getContext('2d');
     const cx = M + Math.round((x0 + x1) / 2), cy = M + Math.round((y0 + y1) / 2), rx = Math.min(cx - 1, back.width - 2 - cx, Math.ceil((x1 - x0 + 1) / 2) + 2), ry = Math.min(cy - 1, Math.ceil((y1 - y0 + 1) / 2) + 2);
     b.globalAlpha = .22; petDisc(b, k[3], cx, cy, rx - 1, ry - 1);  // o miolo da bolha, clarinho
@@ -10938,12 +11070,14 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         }
         if (hidden && !sunk && !dune) { c.globalAlpha = .35; for (let i = 0; i < 4; i++) petDisc(c, '#3a2264', x - 8 + i * 5, y - 10 - ((tick + i * 3) % 8), 3, 2); }
       } else {
-        const f = (tick >> 1) % 2, cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species) : petMonster(m.kind, m.element, m.mod, f, m.species);
+        // a Gosma do traço novo anda aos pulinhos (8 quadros, cada uma no seu tempo) e é pintada na densidade da cena
+        const dens = petSceneDensity(c.canvas), f = petMonHD(m.kind, m.species) ? (calmMotion() ? 0 : (tick + m.id * 3) % 8) : (tick >> 1) % 2;
+        const cv = flash ? petMonsterWhite(m.kind, m.element, m.mod, f, m.species, dens) : petMonster(m.kind, m.element, m.mod, f, m.species, dens);
         const shield = m.shield_hits && m.shield_hits.filter(at => at <= time).length < 2;
         const seal = (m.immune || shield) && rise >= 1 ? petSeal(m.kind, m.immune || m.element, m.mod, m.species, dir < 0, time - (D.sealAt.get(m.id) ?? -9) < .2) : null, sx0 = Math.round(x) - 18, sy0 = Math.round(y) - 29;
         if (seal) c.drawImage(seal.back, sx0, sy0);  // o protegido: o miolo da bolha atrás dele
         if (rise < 1) petGosmaBirth(c, cv, Math.round(x), Math.round(y), dir, PET_EL[m.element] || PET_EL.rocha, rise);
-        else { c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, -14, Math.round(y) - 25); c.restore(); }
+        else { c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); petMonBlit(c, cv, -14, Math.round(y) - 25); c.restore(); }
         if (seal) { c.drawImage(seal.front, sx0, sy0); petSealGlint(c, seal, sx0, sy0, tick + m.id * 5); }  // e o anel na frente
         if (shield) for (let i = 0; i < 2 - m.shield_hits.filter(at => at <= time).length; i++) petPx(c, '#ffffff', Math.round(x) - 2 + i * 3, Math.round(y) - (br ? 25 : 22), 2, 2);  // com o fôlego, sobe acima da linha azul
       }
@@ -11228,9 +11362,10 @@ function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que
   const key = `${kind}:${element}`;
   if (!petMonUrls.has(key)) {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = 24;
-    if (PET_BOSS_ART[kind]) PET_BOSS_ART[kind](cv.getContext('2d'), 12, 23, PET_BOSS_MINI[kind] || .62, 0, { dir: 1, phase: 1, tick: 0, el: element });  // a Gosmatriz sem elemento fica perolada
-    else { const base = kind.includes('.') ? kind.split('.')[1] : kind; cv.getContext('2d').drawImage(petMonster(base, element, null, 0, kind), -2, -3); }  // a espécie do lugar ("vulcao.gosma")
+    cv.width = cv.height = 48;  // 2 pixels por unidade: a Gosma do traço novo cabe inteira; os outros dobram
+    const c = cv.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
+    if (PET_BOSS_ART[kind]) PET_BOSS_ART[kind](c, 12, 23, PET_BOSS_MINI[kind] || .62, 0, { dir: 1, phase: 1, tick: 0, el: element });  // a Gosmatriz sem elemento fica perolada
+    else { const base = kind.includes('.') ? kind.split('.')[1] : kind; petMonBlit(c, petMonster(base, element, null, 0, kind, 2), -2, -3); }  // a espécie do lugar ("vulcao.gosma")
     petMonUrls.set(key, cv.toDataURL());
   }
   return `<img class="petmini" src="${petMonUrls.get(key)}" alt="" width="48" height="48">`;
@@ -16693,7 +16828,7 @@ function petTripEvent(S, ev) {
     S.act(30, k => ({ pose: k < 8 ? 'watch' : k < 12 ? 'attack' : k < 22 ? (k % 4 < 2 ? 'attack' : 'idle') : 'happy',
       front: (c, x, y, W2, top) => {
         const mx = foe(k), my = y + 23, cv = petMonster(kind, mel, '', (k >> 1) % 2, sp);
-        if (mx < W2 + 16) { if (k >= 15 && k < 18) c.globalAlpha = .55; c.drawImage(cv, Math.round(mx - 14), my - 26); c.globalAlpha = 1; }
+        if (mx < W2 + 16) { if (k >= 15 && k < 18) c.globalAlpha = .55; petMonBlit(c, cv, Math.round(mx - 14), my - 26); c.globalAlpha = 1; }
         if (k >= 10 && k < 15) PET_SHOT_FX[el](c, x + 18, y + 12, mx, my - 10, (k - 10) / 5, k, false);
         if (k >= 15 && k < 19) PET_HIT_FX[el]?.(c, mx, my - 10, (k - 15) / 4);
         if (k >= 22 && k < 28) petBalloon(c, 'star', x + 12, top, W2, '#e8b020');
@@ -16716,7 +16851,7 @@ function petTripFriend(S, fx, from = S.R.W + 14) {  // o carinhoso e o bichinho 
   S.act(30, k => ({ pose: k < 8 ? 'watch' : k < 24 ? 'happy' : 'idle', flip: false,
     front: (c, x, y, W, top) => {
       const mx = k < 8 ? from + (fx - from) * (k / 8) : k < 24 ? fx : fx + (k - 24) * 5, cv = petMonster(kind, el, '', (k >> 1) % 2, sp);
-      c.save(); c.translate(Math.round(mx) + 14, 0); c.scale(-1, 1); c.drawImage(cv, 0, y - 3); c.restore();  // virado para ele
+      c.save(); c.translate(Math.round(mx) + 14, 0); c.scale(-1, 1); petMonBlit(c, cv, 0, y - 3); c.restore();  // virado para ele
       if (k >= 10 && k < 26) for (let h = 0; h < 2; h++) { const u = (k - 10 + h * 6) % 12; petGlyph(c, PET_GLYPHS.heart, Math.round((x + 12 + mx) / 2) - 2 + h * 4, top - 2 - u, '#e0344d'); }
     } }));
 }

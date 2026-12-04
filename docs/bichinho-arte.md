@@ -282,7 +282,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
   silhueta: as placas e a chama no Vulcão, as pinças na Praia, a neve no Pico, os cristais na Gruta. O monstrinho tem de
   ler como inimigo ao lado do bichinho: o contorno mais escuro, os olhos bravos (`petMonFace`).
-- **Proposta (03/12/2026, espera o dono): os monstrinhos no traço dos personagens novos, a começar pela Gosma** (o dono:
+- **Os monstrinhos no traço dos personagens novos, a começar pela Gosma** (aplicado em 03/12/2026, a opção A; o dono: "A
+  pode fazer, e depois já vamos pro próximo da praça"; o pedido:
   "Escolha um monstrinho e traz uma proposta de melhoria visual pra ele, pra se encaixar melhor na nova identidade visual
   do jogo (taku, leiteiro, Bibi, Dante, cena da praça)"). A lore está em `docs/bichinho-lore/monstrinhos/gosma.md`. O que
   separa os monstrinhos do resto hoje é a **densidade do pixel**: na Praça, a pintura tem uns 5 pixels por unidade da
@@ -298,8 +299,22 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | A identidade | uma gosma qualquer | a cria da Gosmatriz: a gelatina da mãe, o caroço turvo por dentro, a ponta de gel caindo para trás |
   | O rosto | o sorriso | os olhos em três quartos, teimosos, e o sorriso torto com o dentinho; calma, brava e machucada |
   | O movimento | 2 quadros | o pulinho de 8 quadros a 8 por segundo (parado, achata, estica, no ar, no ar, estica, achata, parado) |
-  O rascunho é de Python, só para a decisão. A versão do jogo se ajusta à mão (o rosto um pouco maior, os cachos de
-  pixel), e o custo de memória sobe 9 vezes por quadro pintado (de 3 KB para 28 KB; uns 40 quadros por cena, 1,1 MB).
+  **Como ficou no código** (`petGosmaCria`, `PET_GOSMA_HOP`, `petMonHD`, `petMonBlit`):
+  - **A densidade é a da cena**, não fixa: a Gosma é pintada com D pixels por unidade (`petSceneDensity`, de 2 a 5: 2 nos
+    lugares baixos, até 5 na Praça em pé), então cada pixel dela é um pixel do aparelho e nada é ampliado nem reduzido.
+    Toda a forma é medida em unidades (o corpo, a ponta, a poça, o caroço, as bolhas, o brilho, os olhos e a boca), e só
+    o tamanho do pixel muda. O volume sai da distância até a borda (a chanfrada, suavizada), que serve para qualquer forma.
+  - **O monstrinho cabe sempre na caixa de 28:** quem desenha usa `petMonBlit(c, cv, x, y)` (ou a largura e a altura 28),
+    porque o do traço novo tem 28·D pixels. `petSeal` mede a caixa em unidades, `petGosmaBirth` recorta pela escala, e a
+    miniatura da lista (`petMonImg`) é de 48 com 2 pixels por unidade.
+  - **O pulinho:** 8 quadros (`(tick + id·3) % 8`, cada gosma no seu tempo); com "reduzir movimento", o quadro parado.
+    Quem só passa 0 e 1 (a expedição, a vitrine) tem o parado e o achatado.
+  - **Só a Gosma da Praça** (a espécie `gosma` sem lugar, que também aparece no Forte e nas levas da fronteira) está no
+    traço novo. As peles dos outros lugares (o Magmazinho, a Água-viva…) continuam no corpo antigo, porque as peças delas
+    (`PET_SKINS`) são de 28×28.
+  - **O blindado** é a placa de ferro afundada no alto dela, e **o furioso**, as três chamas, os dois na altura do corpo
+    de cada quadro (`petGosmaTop`).
+  - **A memória:** de 3 KB por quadro para até 78 KB na densidade 5; os quadros são pintados uma vez e guardados.
 - **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
   olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`). O modelo para os outros é a Gosmatriz (abaixo):
   a fase se lê na silhueta, a mecânica está desenhada no corpo e a habilidade tem a cena dela, com os três tempos.
@@ -1562,7 +1577,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 **Prioridade 3: a coerência do estilo**
 
-10. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
+10. **Os monstrinhos são de outro estilo.** (Em andamento: a Gosma da Praça passou para o traço dos personagens novos em 03/12/2026, seção 2; o próximo é o Morcego, e depois os outros da Praça, um por vez.) Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
    esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
    cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
    múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o
