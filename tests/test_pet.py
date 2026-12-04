@@ -6397,6 +6397,16 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
         got = [n for h in r["hits"] if h[1] == 0 and h[2] == "onda" for _, n in h[3]]
         return sum(got) / len(got)
     assert wave(angry) > wave(rp) * 1.2
+    # as crias vivem à vista (04/12/2026, o dono: "as crias podem ter mais vidas"): a vida delas sai do dano da sala inteira,
+    # então nem o bichinho muito forte as estoura no primeiro golpe, nem a sala fraca passa a rodada nelas
+    monkeypatch.setattr(R, "HP_UNIT", 50_000_000.0)  # a mãe de pé a rodada inteira: a cria só estoura pelos bichinhos
+
+    def blows(room: list[dict]) -> float:
+        """Quantos golpes (os que acertam) cada cria que estourou levou, na mediana."""
+        r = R.fight(room, [1] * len(room), [False] * len(room), bros(), "crias", 1.0, record=True)["replay"]
+        got = sorted(sum(1 for x in r["shots"] if x[2] == 10 + s["j"] and x[3] != 3) for s in r["brood"] if s["down"] is not None)
+        return got[len(got) // 2]
+    assert blows([one(0, dmg=3000.0)] + [one(i) for i in range(1, 6)]) >= 6 and blows([one(i) for i in range(6)]) >= 6  # eram 3
 
 
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):

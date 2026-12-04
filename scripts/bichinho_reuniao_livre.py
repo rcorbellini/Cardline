@@ -17,6 +17,7 @@ sorteio entre as contas (no jogo, cada conta simula a rodada dela). Lê o banco 
 
     uv run python scripts/bichinho_reuniao_livre.py                       # a próxima Reunião, com a sala da última
     uv run python scripts/bichinho_reuniao_livre.py --calibrar --minutos 120 --ordens
+    uv run python scripts/bichinho_reuniao_livre.py --salas                # a ninhada na sala grande e na pequena
 """
 
 from __future__ import annotations
@@ -48,13 +49,14 @@ def room_of(con: sqlite3.Connection, rslot: int, place: str, now: float) -> tupl
 def reunion(pets: list[dict], focus: dict[int, str], trio: list[str], salt: str, order: list[int] | None = None) -> dict:
     """Uma Reunião inteira, rodada a rodada. `order`: todos na mesma ordem de derrubada; sem ela, o foco de cada conta."""
     bros = [{"k": k, "slot": k, "place": b, "key": petdefense.BOSSES[b]["key"], "label": petdefense.BOSSES[b]["label"],
-             "element": petdefense.BOSSES[b].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": True, "done": None}
+             "element": petdefense.BOSSES[b].get("element"), "role": R.ROLE_OF[b], "hp": R.HP, "hp_max": R.HP, "alive": True, "done": None}
             for k, b in enumerate(trio)]
     crowd = petdefense.crowd_k(len(pets))
     auto = [focus.get(p["user"], "auto") == "auto" for p in pets]
     tot = [collections.Counter() for _ in pets]
     log = collections.Counter()
     biggest = [0.0] * len(pets)
+    brood: list[float] = []
     t, n = 0.0, 0
     while t < R.STAY and any(b["alive"] for b in bros):
         alive = [b["k"] for b in bros if b["alive"]]
@@ -68,6 +70,7 @@ def reunion(pets: list[dict], focus: dict[int, str], trio: list[str], salt: str,
             aim.append(next(j for j in list(range(k, 3)) + list(range(k)) if j in alive))
         res = R.fight(pets, aim, [a and not order for a in auto], bros, f"{salt}:{n}", crowd)
         log.update(res["log"])
+        brood += res["brood"]
         for b in bros:
             if not b["alive"]:
                 continue
@@ -81,7 +84,7 @@ def reunion(pets: list[dict], focus: dict[int, str], trio: list[str], salt: str,
             biggest[i] = max(biggest[i], p["biggest"])
         t += petdefense.LEVEL_TIME
         n += 1
-    return {"t": t, "bros": bros, "tot": tot, "biggest": biggest, "log": log, "auto": auto}
+    return {"t": t, "bros": bros, "tot": tot, "biggest": biggest, "log": log, "auto": auto, "brood": brood}
 
 
 def took(res: dict) -> float:
@@ -112,6 +115,42 @@ def show(title: str, pets: list[dict], focus: dict[int, str], res: dict, verbose
           + (f"; o que o escuro comeu: {lg['comeu']:.0f}" if lg["comeu"] else ""))
     print(f"- o combo dos irmãos: {lg['no combo']} acertos em bichinhos, {lg['saiu do combo']} saíram a tempo; as crias: {lg['crias']};"
           f" os combos dos bichinhos: {lg['combos']}; no escuro (o golpe que não acertou): {lg['no escuro']}")
+    crias(res)
+
+
+def crias(res: dict) -> None:
+    """A ninhada da Gosmatriz: quanto cada cria vive (do nascer ao estourar, ou ao fim da rodada), quem a derruba (o golpe
+    nela ou o poder em área) e quanto da luta a mãe passou protegida (enquanto houver uma, ela sente a metade)."""
+    life, lg = sorted(res["brood"]), res["log"]
+    if not life:
+        print("- as crias: nenhuma nasceu")
+        return
+    print(f"- as crias: {len(life)}, vivem {statistics.median(life):.1f} s (a mediana; {sum(x < 1 for x in life) / len(life) * 100:.0f}% menos de 1 s,"
+          f" {sum(x >= 3 for x in life) / len(life) * 100:.0f}% 3 s ou mais); derrubadas no golpe {lg['crias no golpe']}, na área {lg['crias na área']};"
+          f" a ninhada de pé {lg['ninhada de pé'] / max(1.0, res['t']) * 100:.0f}% da luta")
+
+
+def dps(p: dict) -> float:
+    return p["rate"] * (p["dmg"] + p["splash"] / p["every"])
+
+
+def salas(pets: list[dict]) -> None:
+    """A ninhada pelo tamanho da sala: só a Gosmatriz, todos mirando nela (as crias no caminho), na sala inteira e em pedaços
+    dela, do mais forte (pelo dano por segundo) ao mais fraco. A sala pequena não pode passar a luta nas crias."""
+    by = sorted(pets, key=dps, reverse=True)
+    rooms = {"a sala inteira": pets, f"o mais forte sozinho ({by[0]['name']})": by[:1], f"o mais fraco sozinho ({by[-1]['name']})": by[-1:],
+             "o mais forte e os três mais fracos": by[:1] + by[-3:], "os quatro mais fracos": by[-4:]}
+    print("\n| a sala (só a Gosmatriz) | ela cai em | a cria vive (mediana) | menos de 1 s | a ninhada de pé |\n|---|---|---|---|---|")
+    for name, room in rooms.items():
+        took_, life, stand = [], [], []
+        for s in range(3):
+            res = reunion(room, {}, ["praca"], f"sala:{name}:{s}", [0])
+            took_.append(took(res))
+            life += res["brood"]
+            stand.append(res["log"]["ninhada de pé"] / res["t"])
+        life.sort()
+        print(f"| {name} | {statistics.median(took_) / 60:.0f} min | {statistics.median(life) if life else 0:.1f} s |"
+              f" {sum(x < 1 for x in life) / max(1, len(life)) * 100:.0f}% | {statistics.mean(stand) * 100:.0f}% |")
 
 
 def main() -> None:
@@ -122,6 +161,7 @@ def main() -> None:
     ap.add_argument("--minutos", type=float, default=120.0, help="com --calibrar: o tempo que a luta da sala, com o foco do dia, deve levar")
     ap.add_argument("--calibrar", action="store_true", help="acha o HP_UNIT que faz a luta levar --minutos (sem ela, usa o do jogo)")
     ap.add_argument("--ordens", action="store_true", help="também as seis ordens, com todos na mesma")
+    ap.add_argument("--salas", action="store_true", help="também a ninhada pelo tamanho da sala (só a Gosmatriz)")
     a = ap.parse_args()
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -155,6 +195,8 @@ def main() -> None:
             res = reunion(pets, {}, trio, "ordem", list(order))
             names = " → ".join(R.ROLES[R.ORDER[k]]["label"] for k in order)
             print(f"| {names} | {took(res) / 60:.0f} min | {sum(c['falls'] for c in res['tot'])} |")
+    if a.salas:
+        salas(pets)
 
 
 if __name__ == "__main__":

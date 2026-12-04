@@ -317,7 +317,7 @@ que a cura devolveu, como pontos de vida (`HP_UNIT`, com a regra da multidão).
 | Irmão | O papel (`KITS`) | O golpe dele, pela lore (`SKILLS`) |
 |---|---|---|
 | Mamute de gelo (Escudo) | 1,8 de vida, sente 60% do dano, vai na frente. A cada 12 s, chama por 8 s quem está no Automático até 35 de distância. Blinda os irmãos até 18 dele (eles sentem 70%) | O pisão: a cada 10 s, 8% da vida do bichinho do meio em quem está a 18, e 2 s atordoado |
-| Gosmatriz (Curandeiro) | Fica na ponta do alcance dela, longe de quem chega. A cada 5 s fecha um quarto das feridas dos irmãos perto dela, no mais ferido (nela mesma, a metade), com a vida subindo na barra | A ninhada: a cada 12 s, até três crias (no máximo seis de pé), cada uma com a vida de 4 golpes do bichinho do meio, que batem em quem está perto. Enquanto houver uma, ela sente a metade. O poder em área limpa as crias |
+| Gosmatriz (Curandeiro) | Fica na ponta do alcance dela, longe de quem chega. A cada 5 s fecha um quarto das feridas dos irmãos perto dela, no mais ferido (nela mesma, a metade), com a vida subindo na barra | A ninhada: a cada 12 s, até três crias (no máximo seis de pé), cada uma com a vida de 2,5 s do dano da sala inteira, que batem em quem está perto. Enquanto houver uma, ela sente a metade. O poder em área limpa as crias |
 | Devorador do abismo (Golpe) | 0,6 de vida, sente 130%. Bate a cada 1,2 s (13% da vida do meio) em **quem mais bateu nos irmãos nos últimos segundos** (a ameaça). A cada 8 s, a arrancada (38%) em quem mais ameaça | O escuro: a cada 10 s some por 3 s (só o poder e o combo acertam) e come quem cai perto dele (meio ponto de vida) |
 
 O resto do kit:
@@ -344,6 +344,41 @@ O resto do kit:
   (`SEP`) subiu para 8. A luta leva o mesmo tempo (122 min contra 120) e as ordens não mudam.
 - **As crias tinham a vida medida pela vida dos bichinhos:** uma sala pequena passava a rodada nas crias e nunca chegava na
   mãe. A vida delas passou a ser medida pelo golpe da sala (4 golpes do bichinho do meio).
+- **As crias estouravam antes de aparecer** (04/12/2026, o dono, vendo as capturas: "não dá pra ser assim, as crias podem ter
+  mais vidas"): com 4 golpes do bichinho do meio, o Taku (410 por golpe) e o Dante (411 de poder em área a cada golpe)
+  estouravam cada uma de uma vez. A vida delas passou a ser medida pelo dano por segundo da sala inteira (`BROOD["hp"]`, 2,5
+  s), o degrau "ajustar um número": a ninhada toma o mesmo pedaço da luta na sala forte e na fraca, e nenhum bichinho forte
+  as estoura no primeiro golpe. A medida (`scripts/bichinho_reuniao_livre.py`, que agora mostra as crias), com a sala de
+  03/12 contra o trio da Praça, no mesmo instante:
+
+  | | Antes (4 golpes do meio) | Agora (2,5 s da sala) |
+  |---|---|---|
+  | Quanto vive uma cria (a mediana) | 0,4 s | 3,8 s |
+  | Crias que estouram em menos de 1 s | 94% | 0% |
+  | A ninhada de pé (da luta) | 1% | 15% |
+  | A Gosmatriz cai aos | 28 min | 48 min |
+  | O trio cai em | 108 min | 127 min |
+  | Quedas por hora (Taku, Breu, Leiteiro, Brotinho) | 12, 31, 80, 14 | 14, 29, 77, 17 |
+  | O dano das crias nos bichinhos | 0% | 1% |
+
+  Pelo tamanho da sala (`--salas`: só a Gosmatriz, todos mirando nela; a sala de 03/12 e pedaços dela, pelo dano por
+  segundo):
+
+  | A sala | Ela cai em (antes → agora) | A cria vive | A ninhada de pé |
+  |---|---|---|---|
+  | A sala inteira | 20 → 30 min | 0,2 → 3,2 s | 2% → 32% |
+  | O mais forte sozinho | 37 → 40 min | 2,0 → 3,0 s | 17% → 25% |
+  | O mais fraco sozinho | não cai em 5 h, nas duas | 10 → 5,2 s | 91% → 60% |
+  | O mais forte e os três mais fracos | 48 → 87 min | 0,4 → 3,6 s | 2% → 56% |
+  | Os quatro mais fracos | não cai em 5 h, nas duas | 1,4 → 4,8 s | 15% → 50% |
+
+  A sala fraca ficava presa nas crias e agora fica menos. O preço está na sala misturada: as crias andam até o bichinho mais
+  perto, que costuma ser um fraco, e o forte só as pega quando elas entram no alcance dele; ali a mãe leva quase o dobro do
+  tempo. Na Reunião inteira, o trio leva 19 min a mais. As ordens ficam na mesma posição (derrubar a mãe primeiro, depois o porradeiro e o tanque por
+  último é a melhor: 123 min; a segunda, Curandeiro → Escudo → Golpe, 130; a melhor que não começa pela mãe, 138). Antes a
+  diferença entre começar pela mãe e pelo porradeiro era de 2 min; agora é de 15, porque deixar a mãe de pé deixa a ninhada
+  no caminho. O trio voltou para perto das 2 h calibradas (os bichinhos da sala ficaram mais fortes desde 03/12: antes da
+  mudança, a luta já tinha caído para 108 min).
 
 ### A régua (`scripts/bichinho_reuniao_livre.py --ordens`)
 

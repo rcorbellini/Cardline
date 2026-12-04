@@ -3655,3 +3655,14 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
 
   O tamanho dos golpes fica para o dono acertar vendo a cena, como ele pediu. A luta antiga continua só nas réguas antigas
   até a terça provar a nova.
+- **Depois das capturas** (04/12/2026, o dono):
+  - o tamanho dos golpes fica como está até ele ver a percepção na terça ("vou ver a percepção no próximo, por hora não
+    altera");
+  - as crias vivem mais ("as crias podem ter mais vidas"): a vida delas sai do dano por segundo da sala inteira (2,5 s), e
+    não mais de 4 golpes do bichinho do meio. Cada uma vive cerca de 4 s em vez de 0,4, e o trio cai em 127 min em vez de
+    108 (a medida em `docs/bichinho-chefoes-luta.md`);
+  - os golpes dos chefões precisam ser especiais no desenho, no covil e na Reunião ("indiferente de onde tá sendo a
+    batalha"), com o pixelfx de referência: é do `bichinho-arte`;
+  - **o rumo:** "grande chance de esse modelo estilo arena ser nosso modelo final pra todos chefe, tanto covil quanto de
+    evento". A luta solta (`petreunion.fight`) é a candidata a substituir a luta de todos os chefões (o covil, o evento, o
+    chamado, a Rainha) depois da terça. Até lá, nada muda no covil; o desenho de cada golpe já se faz para servir aos dois.

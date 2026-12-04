@@ -424,9 +424,9 @@ SLOW, PUSH = .4, 6.0  # a lentidão e o empurrão da onda
 DASH = (8.0, .38)  # a arrancada do Golpe: de quanto em quanto e quanto da vida do meio, em quem mais ameaça
 THREAT_FADE = .98  # a ameaça (o dano nos irmãos) de cada bichinho se apaga tanto por passo: vale o de uns 10 s para trás
 QUICK = {"grifo": .75}  # o Grifo dá arrancadas mais vezes (a lore dele)
-BROOD = {"max": 6, "hp": 4.0, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida
-# (em golpes do bichinho do meio: a sala pequena também passa por elas) e o golpe (da vida do meio); enquanto houver uma, a
-# mãe sente a metade
+BROOD = {"max": 6, "hp": 2.5, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida
+# (em segundos do dano da sala inteira: na sala de 03/12, cada uma vive uns 4 s, e a sala pequena não passa a luta nelas) e o
+# golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
 SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
 EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
 HP_UNIT = 3_700_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
@@ -495,8 +495,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     W, H = FIELD
     lives = sorted(p["hp_max"] for p in pets) or [1.0]
     mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
-    blows = sorted(p["dmg"] + p["splash"] / p["every"] for p in pets) or [1.0]
-    blow = blows[(len(blows) - 1) // 2]  # o golpe do bichinho do meio: a régua da vida das crias
+    dps = sum(p["rate"] * (p["dmg"] + p["splash"] / p["every"]) for p in pets if p.get("awake", True)) or 1.0  # o dano por
+    # segundo da sala inteira: a régua da vida das crias (a ninhada toma o mesmo pedaço da luta da sala grande e da pequena)
     t, step = 0.0, 0
     B: list[dict] = []
     for b in bros:
@@ -715,6 +715,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         s["hp"] -= amount if s is g else p["splash"]
                         if s["hp"] <= 0:
                             s["down"] = t
+                            log["crias no golpe" if s is g else "crias na área"] += 1
                             if record:
                                 key(s, True)
                 if record:
@@ -741,6 +742,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         s["hp"] -= p["splash"]
                         if s["hp"] <= 0:
                             s["down"] = t
+                            log["crias na área"] += 1
                             if record:
                                 key(s, True)
                 if p["spell_heal"]:
@@ -763,6 +765,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         powers = [x for x in powers if t - x[0] <= PET_COMBO[0]]
         up = [p for p in P if p["down"] is None and not p["out"]]
         # --- as crias ---
+        if any(s["down"] is None for s in S):
+            log["ninhada de pé"] += DT
         for s in S:
             if s["down"] is not None or not up:
                 continue
@@ -856,7 +860,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     born = []
                     for _ in range(min(3, BROOD["max"] - sum(1 for s in S if s["down"] is None))):
                         s = {"j": len(S), "of": b["k"], "x": b["x"] + rng.uniform(-8, 8), "y": b["y"] + 8 + rng.uniform(0, 6),
-                             "hp": BROOD["hp"] * blow, "top": BROOD["hp"] * blow, "cd": 1.0, "down": None, "born": t}
+                             "hp": BROOD["hp"] * dps, "top": BROOD["hp"] * dps, "cd": 1.0, "down": None, "born": t}
                         s["keys"] = [[round(t, 1), round(s["x"], 1), round(s["y"], 1), 1.0]]
                         S.append(s)
                         born.append(s["j"])
@@ -918,7 +922,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def _net(b: dict) -> float:
         return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
 
-    out = {"t": t, "mid": mid, "log": log, "net": [1.0, 1.0, 1.0], "bros": B,
+    out = {"t": t, "mid": mid, "log": log, "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
            "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "healed": p["healed"],
                      "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
     for b in B:
