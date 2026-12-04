@@ -2667,8 +2667,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     from . import petreunion
     rv = petreunion.live(con, d["place"], now)
     ev = None if rv else event_for(con, d["place"], now)
-    if rv:  # a Reunião dos Filhos: os três ao mesmo tempo, cada grupo no irmão do foco, numa reprise só
-        replay, fighters = petreunion.replay(con, user.id, rv, team(con, row, state, now, "evento"), now)
+    if rv:  # a Reunião dos Filhos: a luta solta da sala contra os três, numa reprise só (`petreunion.scene`)
+        replay, fighters = petreunion.scene(con, row, state, rv, team(con, row, state, now, "evento"), now)
     else:
         if ev:
             fighters = team(con, row, state, now, "evento" if ev["synced"] else "pvm")
@@ -2698,18 +2698,6 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                 steps.append([at, total])
         scale = (event_points(total) * crowd_k(crowd(con, d["place"], now)) / total if ev["synced"] and total else 1) * T / LEVEL_TIME
         meter = {"starts_at": _iso(boss["start"]), "steps": [[t, value * scale] for t, value in steps]}
-    if rv and fighters and fighters[0]["awake"]:  # a barra do irmão do foco anda com os golpes da conta, como no de evento
-        bro = rv["bros"][fighters[0]["bro"]]
-        steps, total = [], 0.0
-        for at, pair, amount in replay.pop("impacts"):
-            felt = petreunion.felt(bro, rv["bros"], 0, {pair: amount} if pair else None, 0 if pair else amount)
-            if felt > 0:
-                total += felt
-                steps.append([at, total])
-        scale = (event_points(total) * crowd_k(crowd(con, d["place"], now)) / total if total else 1) * T / LEVEL_TIME
-        meter = {"starts_at": _iso(rv["start"]), "bro": fighters[0]["bro"], "steps": [[t, value * scale] for t, value in steps]}
-    elif rv:
-        replay.pop("impacts", None)
     people: dict = {}
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []

@@ -287,6 +287,122 @@ E **com a vida fixa** (a mesma da sala nivelada): sem nivelar, o grupo derruba o
 3. Seguir para a etapa 2 (os irmãos soltos no jogo, com estes kits) com a cena no formato da Praça, junto com o
    `bichinho-arte`.
 
+## A luta solta no jogo (03/12/2026, "vamos nivelar e executar")
+
+O dono respondeu às três perguntas do simulado: a Reunião segue **nivelada**, a luta solta **vai para o jogo**, e a próxima
+Reunião (terça, 08/12, às 19h) fica **na Praça** (`petreunion.HOSTS`), para ele ver a cena no mapa novo e acertar o tamanho
+dos golpes vendo. O trio dela: o **Mamute de gelo** (Escudo), a **Gosmatriz** (Curandeiro, a dona da Praça) e o
+**Devorador do abismo** (Golpe).
+
+### A escada
+
+Parou em **estender**: o motor é o do simulado, que já tinha a aprovação do dono, e entrou na Reunião. As peças que já existiam:
+- as forças da arena (`petarena.fighter`), com o nivelamento do evento (`EVENT_STATS`, `EVENT_LEVEL`);
+- o "de longe erra mais" (`FAR_MISS`), a chance de acertar e a defesa da arena;
+- a roda dos elementos e a fraqueza ao combo (`petdefense.weakness`);
+- o time do evento (`petdefense.team`) e a regra da multidão (`crowd_k`);
+- o foco, a presença, o prêmio e a vida em pontos (100 por irmão) da Reunião;
+- o golpe de cada chefão (`BOSSES[...]["skill"]`), que deixa de ser só texto.
+
+A luta antiga continua no código (`petdefense.simulate` com `extra` e `boss_combo`), sem uso no jogo, só para as réguas
+antigas. Ela sai depois da terça, se a nova provar.
+
+### Como fica (`petreunion.fight`)
+
+A cada rodada (100 s), a sala luta um trecho no campo em pé (70 × 110, como a Praça). Na sala estão o bichinho da conta e
+os acordados das contas que ela vê no lugar, com as forças da arena niveladas (`brawler`), todos sempre atacando. A
+personalidade decide a distância. Cada conta simula a rodada dela e leva o dano do próprio bichinho em cada irmão, menos o
+que a cura devolveu, como pontos de vida (`HP_UNIT`, com a regra da multidão).
+
+| Irmão | O papel (`KITS`) | O golpe dele, pela lore (`SKILLS`) |
+|---|---|---|
+| Mamute de gelo (Escudo) | 1,8 de vida, sente 60% do dano, vai na frente. A cada 12 s, chama por 8 s quem está no Automático até 35 de distância. Blinda os irmãos até 18 dele (eles sentem 70%) | O pisão: a cada 10 s, 8% da vida do bichinho do meio em quem está a 18, e 2 s atordoado |
+| Gosmatriz (Curandeiro) | Fica atrás. A cada 5 s fecha um quarto das feridas dos irmãos perto dela, no mais ferido (nela mesma, a metade), com a vida subindo na barra | A ninhada: a cada 12 s, até três crias (no máximo seis de pé), que batem em quem está perto. Enquanto houver uma, ela sente a metade. O poder em área limpa as crias |
+| Devorador do abismo (Golpe) | 0,6 de vida, sente 130%. Bate a cada 1,2 s (13% da vida do meio) em **quem mais bateu nos irmãos nos últimos segundos** (a ameaça). A cada 8 s, a arrancada (38%) em quem mais ameaça | O escuro: a cada 10 s some por 3 s (só o poder e o combo acertam) e come quem cai perto dele (meio ponto de vida) |
+
+O resto do kit:
+- **O combo dos irmãos vizinhos:** a cada 24 s, avisa 2 s antes e cai no bolo mais cheio (30% da vida do meio, mais 35% por
+  irmão de porrada de pé). Quem vê a tempo sai; o lento e o valente saem menos.
+- **A fúria:** cada irmão caído deixa os outros 35% mais fortes e 20% mais rápidos. O último fica em fúria completa.
+- **A queda:** quem cai volta 10 s depois, pela entrada.
+- **Os outros golpes da lore**, para os próximos trios: o sopro (o mais perto fica 2 s sem bater), a tinta (erra a metade
+  por 3 s; a do Kraken também empurra), as raízes (presos por 2,5 s) e a arrancada (a Ave e o Grifo, mais vezes).
+
+### O que mudou do simulado, medido
+
+- **O Devorador comia 3 pontos por queda e ficava imortal** (com os fracos caindo, ele se curava mais do que perdia). Passou
+  a meio ponto.
+- **O Golpe ia sempre no de mais longe**, o Breu (183 quedas por hora). Os fortes não caíam nunca. Agora ele vai em quem mais
+  ameaça: o Taku e o Dante passam a sentir o porradeiro.
+- **O Escudo fazia 76% do dano** e derrubá-lo antes do Golpe vencia no tempo e nas quedas, a "única coisa que vale a pena".
+  O dano foi do tanque para o porradeiro, que é quem tem de doer.
+- **O Curandeiro primeiro era uma armadilha** (o Escudo o blindava de longe e ele se curava inteiro). A blindagem ficou mais
+  curta (18), e nele mesmo a cura sai pela metade, mas continua à vista.
+
+### A régua (`scripts/bichinho_reuniao_livre.py --ordens`)
+
+A sala de 03/12 (6 bichinhos, nivelados, com o foco de cada conta naquele dia) contra o trio da Praça, `HP_UNIT` 3,2 milhões.
+Os números mudam alguns minutos de uma vez para outra, porque a fome e o humor são lidos na hora.
+
+| | Taku | Dante | Breu | Leiteiro | Bibi | Brotinho |
+|---|---|---|---|---|---|---|
+| O foco | Curandeiro | Curandeiro | Automático | Automático | Curandeiro | Automático |
+| A parte do dano | 73% | 21% | 2% | 2% | 1% | 1% |
+| Quedas por hora | 7,8 | 0 | 21 | 60 | 0 | 13 |
+| O maior golpe (da vida dele) | 11% | 45% | 68% | 34% | 6% | 14% |
+| Puxado pelo Escudo | — | — | 458 | 420 | — | 487 |
+
+- **As quedas dos irmãos:** a Gosmatriz aos 28 min, o Devorador aos 45 e o Mamute aos 108. Todos no Automático: 127 min.
+- **O dano dos irmãos nos bichinhos:** a onda 34%, o pisão 32%, o golpe 16%, a arrancada 11%, o combo dos irmãos 8%.
+- **A cura à vista:** a Gosmatriz recuperou 15 pontos (de 100) enquanto caía; o escuro comeu 19.
+- **O combo dos irmãos:** 220 acertos em bichinhos; 97 saíram a tempo.
+- **O trio de 03/12** (Golem, Kraken, Ave), com o mesmo `HP_UNIT`, cai em 88 min: a tinta do Kraken pede 3,9 milhões para as
+  mesmas 2 h.
+
+| A ordem (todos na mesma) | O tempo | As quedas dos bichinhos |
+|---|---|---|
+| Escudo → Curandeiro → Golpe | 118 min | 287 |
+| Escudo → Golpe → Curandeiro | 108 min | 176 |
+| Curandeiro → Escudo → Golpe | 120 min | 336 |
+| Curandeiro → Golpe → Escudo | 107 min | 184 |
+| **Golpe → Escudo → Curandeiro** | **103 min** | **166** |
+| Golpe → Curandeiro → Escudo | 103 min | 181 |
+
+A lição que a ordem ensina é derrubar o porradeiro cedo: deixar o Golpe por último custa de 15 a 20 min e quase o dobro das
+quedas. As quatro ordens que tiram o Golpe cedo ficam a 5 min uma da outra, e nenhuma vence sempre. O dano segue
+concentrado nos talentos (o Taku faz 73%), e os tanques continuam sem número de quanto seguraram.
+
+### A reprise (para a cena)
+
+`petdefense.view` traz, durante a Reunião, `replay` com `free: true` (`petreunion.scene`). Os tempos vão de 0 a `time`
+(100 s), e o campo é `field` (70 de largura, 110 de altura; y cresce para baixo, os irmãos em cima). `i` é a posição do
+bichinho em `tracks` e em `team`.
+
+| Chave | O que traz |
+|---|---|
+| `tracks[i]` | O caminho do bichinho: `[t, x, y, vida de 0 a 1]` a cada 0,6 s e nos pulos |
+| `pets[i]` | `{pet, bro, auto}`: o irmão do foco dele e se está no Automático |
+| `bros[k]` | `{k, role, key, skill, skill_label, down, track}`: o caminho do irmão `[t, x, y, vida em pontos de 100]`. `down` é o irmão que já tinha caído |
+| `brood[j]` | A cria `j`: `{of, born, down, track}` |
+| `shots` | O golpe de um bichinho: `[t, i, alvo, tipo, dano]`. O alvo é o irmão `k`, ou `10 + j` para a cria. O tipo: 0 golpe, 1 crítico, 2 poder, 5 combo |
+| `hits` | O golpe de um irmão: `[t, de onde, tipo, [[i, dano], ...]]`. De onde: `k`, `-1` (o combo dos irmãos) ou `10 + j` (a cria). Os tipos: `golpe`, `onda`, `arrancada`, `combo`, `cria`, e o golpe da lore (`pisao`, `sopro`, `tinta`, `raiz`) |
+| `heals` | `[t, quem cura, quem recebe, pontos]` |
+| `taunts` | `[t, k, [i...], até]`: o Escudo chamou esses |
+| `tells` | `[t, estouro, x, y, raio, [k, k], combo, nome]`: o aviso do combo dos irmãos |
+| `fx` | `[t, i, efeito, até]`: `stun`, `disarm`, `blind`, `root`, `push` (com lentidão) |
+| `dashes` | `[t, k, x0, y0, x1, y1, i]`: a arrancada |
+| `hides` | `[t, k, até]`: o irmão no escuro |
+| `eats` | `[t, k, i, pontos]`: quem some comeu quem caiu |
+| `broods` | `[t, k, [j...]]`: a ninhada |
+| `downs`, `ups`, `bro_downs` | `[t, i]` e `[t, k]`: quem caiu e quem voltou |
+
+### O que o dono decide (depois de ver na terça)
+
+1. **O tamanho dos golpes:** os fracos que ficam no Automático caem de 13 a 60 vezes por hora, puxados pelo Escudo. O Taku
+   cai 8 vezes por hora, pelo porradeiro. Ver na cena e dizer se dói o bastante ou se dói demais.
+2. **O tempo:** com a sala de 03/12, cerca de 1h45. Mais gente encurta pouco (a regra da multidão).
+3. **Depois da terça:** aposentar a luta antiga e levar a nova ao chefão de evento, ao chamado e à Rainha (a etapa 5).
+
 [eng]: https://www.engadget.com/2011-04-01-ready-check-understanding-boss-positioning.html
 [bz]: https://us.forums.blizzard.com/en/wow/t/why-are-raids-so-melee-unfriendly/845805
 [bw]: https://blizzardwatch.com/2019/01/15/melee-problem-uldir-solve/

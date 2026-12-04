@@ -3642,3 +3642,14 @@ perdia: tanque 28%, golpe 40%, arcano 33%.
   (seria o Bosque). A Praça é o único lugar em pé hoje, o formato para o qual as outras cenas vão. O dono da Praça entra como
   o Curandeiro, e o trio fica Mamute de gelo (Escudo), Gosmatriz (Curandeiro) e Devorador do abismo (Golpe). As Reuniões
   seguintes voltam ao sorteio.
+- **A luta:** a Reunião passa à luta solta (`petreunion.fight`), com o kit de cada papel e o golpe de cada filho pela lore,
+  nivelada como o evento. A régua (`scripts/bichinho_reuniao_livre.py`) usa o mesmo motor. Com a sala de 03/12, o trio da
+  Praça cai em cerca de 1h45. Os ajustes em cima do simulado aprovado, com o porquê de cada um, estão em
+  `docs/bichinho-chefoes-luta.md`:
+  - o Golpe vai em quem mais ameaça, e não no de mais longe, porque os fortes nunca caíam;
+  - o dano passou do Escudo para o Golpe, porque derrubar o Escudo primeiro vencia sempre;
+  - o Devorador come meio ponto por queda (com 3, ficava imortal);
+  - a cura do Curandeiro nele mesmo sai pela metade, porque derrubá-lo primeiro era uma armadilha.
+
+  O tamanho dos golpes fica para o dono acertar vendo a cena, como ele pediu. A luta antiga continua só nas réguas antigas
+  até a terça provar a nova.

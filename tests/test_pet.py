@@ -6350,6 +6350,55 @@ def test_an_extra_reunion_comes_once_at_its_hour_and_the_tuesday_one_stays(monke
     assert R.spec(after)["place"] == drawn
 
 
+def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
+    """A luta solta da Reunião (03/12/2026, o dono: "solta os chefes estilo arena também e solta os bichos estilo arena";
+    "se vier chefe que cura precisa ser visível [...] se vier chefe tank ele precisa aguentar porrada e até puxar agro pra
+    ele as vezes e quem tiver no automático fica lá no agro"): cada irmão faz o papel dele no campo, à vista na reprise."""
+    from collections import Counter
+
+    from cardline import petreunion as R
+    monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+
+    def one(i: int, **kw) -> dict:
+        return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
+                "splash": 60.0, "rate": 1.5, "reach": 18.0, "speed": 8.0, "armor": 40.0, "dex": 60.0, "crit": .1, "critdmg": 0.0, "every": 4,
+                "guard": 0.0, "thorns": 0.0, "regen": 0.0, "lifesteal": 0.0, "spell_heal": 0.0, "taunt": 0.0, "pref": .7, "brave": 0.0,
+                "awake": True} | kw
+
+    trio = ("geleira", "praca", "abismo")  # o Mamute (Escudo), a Gosmatriz (Curandeiro) e o Devorador (Golpe)
+
+    def bros(down: int | None = None) -> list[dict]:
+        return [{"k": k, "slot": k, "place": p, "key": petdefense.BOSSES[p]["key"], "label": petdefense.BOSSES[p]["label"],
+                 "element": petdefense.BOSSES[p].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": k != down}
+                for k, p in enumerate(trio)]
+
+    pets = [one(0, dmg=300.0)] + [one(i) for i in range(1, 6)]  # o primeiro bate muito mais: a ameaça
+    aim, auto = [1, 1, 1, 0, 2, 2], [False, False, False, True, True, True]
+    res = R.fight(pets, aim, auto, bros(), "teste", 1.0, record=True)
+    rp = res["replay"]
+    assert rp["free"] and len(rp["tracks"]) == len(pets) and all(len(b["track"]) > 10 for b in rp["bros"])
+    # o tanque chama só quem está no Automático
+    assert rp["taunts"] and all(set(x[2]) <= {3, 4, 5} for x in rp["taunts"])
+    # o Curandeiro cura à vista: a vida de um irmão sobe na reprise
+    assert rp["heals"] and all(h[1] == 1 and h[3] > 0 for h in rp["heals"])
+    # o porradeiro vai em quem mais ameaça: a arrancada cai mais no que bate mais
+    assert Counter(d[6] for d in rp["dashes"]).most_common(1)[0][0] == 0
+    # o combo dos irmãos avisa antes e cai no bolo, `TELL` segundos depois
+    assert rp["tells"] and all(x[1] - x[0] == pytest.approx(R.TELL) for x in rp["tells"])
+    assert all(any(x[1] <= h[0] < x[1] + R.DT * 1.5 for x in rp["tells"]) for h in rp["hits"] if h[1] == -1)
+    # a Gosmatriz solta a ninhada (as crias lutam do lado dos irmãos) e o Devorador some no escuro
+    assert rp["broods"] and rp["brood"] and rp["hides"]
+    # quem cai volta pela entrada
+    assert rp["downs"] and rp["ups"] and all(any(u[1] == d[1] and u[0] >= d[0] + R.DOWN - R.DT for u in rp["ups"]) for d in rp["downs"] if d[0] < rp["time"] - R.DOWN - 1)
+    # a fúria: com o Golpe caído, a onda do Escudo pesa mais
+    angry = R.fight(pets, [1, 1, 1, 0, 0, 0], auto, bros(down=2), "teste", 1.0, record=True)["replay"]
+
+    def wave(r: dict) -> float:
+        got = [n for h in r["hits"] if h[1] == 0 and h[2] == "onda" for _, n in h[3]]
+        return sum(got) / len(got)
+    assert wave(angry) > wave(rp) * 1.2
+
+
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):
     """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 19h às 24h, três chefões ao mesmo tempo no
     lugar do evento comum daquela hora. Cada um tem o papel dele (o Escudo blinda os irmãos, o Curandeiro os cura, o Golpe
@@ -6368,12 +6417,6 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     # o evento comum daquela hora sai para ela entrar
     assert petdefense.boss_at(start + HOUR) is None and R.at(start + HOUR)["place"] == rv["place"]
     assert any(petdefense.boss_at(start - k * HOUR) for k in range(1, 6))
-    # as auras: o Escudo vivo blinda o Golpe; caído, o Golpe sente o golpe inteiro
-    bros = [{"k": k, "slot": s, "role": r, "place": p, "alive": True, "hp": 10, "hp_max": 10} for k, (r, p, s) in enumerate(zip(R.ORDER, rv["trio"], rv["slots"]))]
-    blind = R.felt(bros[2], bros, 0, None, 1000)
-    bare = R.felt(bros[2], [dict(bros[0], alive=False)] + bros[1:], 0, None, 1000)
-    assert blind < bare and not R.event_of(bros[2], bros)["fury"] and R.event_of(bros[2], [dict(bros[0], alive=False)] + bros[1:])["fury"]
-    assert R.event_of(bros[2], bros)["arcane"] == pytest.approx(R.GOLPE_K * petdefense.boss_strike(petdefense.BOSSES[rv["trio"][2]]["key"])["arcane"])
     # o anúncio: 48 h antes, o selo no mapa com os três; antes disso, nada
     (user, pid), (other, oid) = _crowd_at(settings, con, rv["place"], 2, start - 3 * HOUR)
     assert R.view(con, user.id, start - R.TEASE - HOUR) is None
@@ -6390,18 +6433,23 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     R.set_focus(con, user.id, "golpe", start - HOUR)
     assert R.focus_of(con, rv["rslot"], user.id) == "golpe" and R.focus_of(con, rv["rslot"], other.id) == "auto"
     # a luta: com pouca vida, os três caem um depois do outro, e o bichinho passa para o próximo vivo
-    monkeypatch.setattr(R, "HP", .01)
+    me = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), start, rv["place"])
+    monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 120)  # o Golpe cai na primeira rodada
     patch_state(con, oid, sleep_until=start + R.STAY)  # a outra dorme: a conta derruba os três sozinha, na ordem dos papéis
     for pid_, u in ((pid, user), (oid, other)):
         with con:
             petdefense.arrive(con, u.id, rv["place"], start)
     view = petdefense.view(con, user, start + petdefense.LEVEL_TIME + 1)["defense"]
     assert view["reunion"]["now"] and view["team"][0]["bro"] in (0, 1, 2) and view["siege"]
+    # a cena é a luta solta: o caminho de cada bichinho e de cada irmão, com a vida dele
+    assert view["replay"]["free"] and len(view["replay"]["tracks"]) == len(view["team"]) and len(view["replay"]["bros"]) == 3
     t = start + petdefense.LEVEL_TIME + 1
-    for k in range(6):
+    for k in range(40):
         for pid_ in (pid, oid):
             with con:
                 petdefense.advance(con, row_of(con, pid_), state_of(con, pid_), t + k * petdefense.LEVEL_TIME)
+        if all(r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])):
+            break
     downs = {r["slot"]: r["done"] for r in con.execute(f"SELECT slot, done FROM pet_bosses WHERE slot IN ({','.join('?' * 3)})", rv["slots"])}
     assert len(downs) == 3 and all(downs.values())
     hit = {r["slot"] for r in con.execute("SELECT slot FROM pet_boss_hits WHERE user_id = ?", (user.id,))}

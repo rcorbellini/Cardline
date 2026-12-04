@@ -40,13 +40,15 @@ multidão, `petdefense.crowd_k`).
 
 from __future__ import annotations
 
+import collections
 import json
+import math
 import random
 import sqlite3
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from . import notify, pet, petchest, petdefense, petgear
+from . import notify, pet, petarena, petchest, petdefense, petgear, petpower
 
 DAY, HOUR, TZ = 1, 19, -3  # a terça (segunda é 0), às 19h, no horário de Brasília (UTC-3)
 STAY = 5 * 3600.0  # quanto os três ficam no lugar
@@ -310,9 +312,23 @@ def targets(con: sqlite3.Connection, rv: dict, fighters: list[dict], bros: list[
 
 # --- a rodada -------------------------------------------------------------------------------------
 
+def autos(con: sqlite3.Connection, rv: dict, fighters: list[dict]) -> list[bool]:
+    """Quem está no Automático (o foco da conta dele): são esses que o Escudo chama e que ficam no agro dele."""
+    focus: dict[int, str] = {}
+    return [focus.setdefault(f["user"], focus_of(con, rv["rslot"], f["user"])) == "auto" for f in fighters]
+
+
+def _sig(rv: dict, bros: list[dict], aim: list[int], auto: list[bool], pets: list[dict]) -> str:
+    """A rodada em poucas letras: a mesma sala, com os mesmos irmãos de pé (a vida de quinto em quinto) e o mesmo foco, dá a
+    mesma luta, e a conta não simula de novo."""
+    return (f"reuniao3:{rv['rslot']}:" + ",".join(f"{int(b['alive'])}{int(b['hp'] / HP * 5)}" for b in bros)
+            + f":{aim}:{[int(x) for x in auto]}:" + ";".join(f"{p['pet']}:{p['hp_max']:.0f}:{p['dmg']:.1f}:{p['splash']:.1f}:{p['rate']:.3f}:"
+                                                              f"{p['reach']:.1f}:{p['element']}:{int(p['awake'])}" for p in pets))
+
+
 def play(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rv: dict, ts: float, T: float, cache: dict) -> bool:
-    """Uma rodada da conta na Reunião: o bichinho dela bate no irmão do foco, junto com quem bate no mesmo (o combo só sai
-    entre quem mira o mesmo), e a parte dele tira a vida do irmão, como no chefão de evento. Devolve se algo mudou."""
+    """Uma rodada da conta na Reunião: a luta solta da sala (`fight`), e o dano do bichinho dela em cada irmão (menos o que a
+    cura devolveu) tira a vida dele, com a regra da multidão. Devolve se algo mudou."""
     place = rv["place"]
     if "team" not in cache:
         cache["team"] = petdefense.team(con, row, state, ts, "evento")
@@ -323,22 +339,31 @@ def play(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rv: di
     if not any(b["alive"] for b in bros):
         return False
     seen(con, rv, row["user_id"], ts)
-    aim = targets(con, rv, fighters, bros)
-    bro = bros[aim[0]]
-    group = [f for f, k in zip(fighters, aim) if k == bro["k"]]
-    ev = group_event(bro, bros, set(aim))
+    if "room" not in cache:
+        cache["room"] = room(con, fighters, row, state, ts)
+    pets = cache["room"]
+    aim, auto = targets(con, rv, pets, bros), autos(con, rv, pets)
+    crowd = petdefense.crowd_k(petdefense.crowd(con, place, ts))
     st = d["state"]
-    sig = (f"reuniao2:{bro['slot']}:{ev['phase']}:{ev['fury']}:{','.join(str(b['alive']) for b in bros)}:{sorted(set(aim))}:"
-           + ",".join(f"{x['bro']}:{x['phase']}" for x in ev["extra"]) + ":" + petdefense.signature(group))
+    sig = _sig(rv, bros, aim, auto, pets)
     if st.get("reunion", {}).get("sig") != sig:
-        res = petdefense.simulate(place, petdefense.EVENT_LEVEL, group, event=ev, siege=True)
-        petdefense._combos(con, row, state, group, res, place, ts)
-        st["reunion"] = {"sig": sig, "own": res["own"]}
-        st["log"] = ([{"level": d["level"], "siege": True, "reunion": True, "at": petdefense._iso(ts), "combos": res["own"]["combos"],
-                       "solo": int(res["solo_dmg"])}] + st.get("log", []))[:petdefense.LOG]
+        res = fight(pets, aim, auto, bros, f"{rv['rslot']}:{row['user_id']}:{int(ts // petdefense.LEVEL_TIME)}", crowd)
+        mine = res["pets"][0]
+        kinds = collections.Counter(ck for ck, _ in mine["combos"])
+        petdefense._combos(con, row, state, fighters, {"combos": dict(kinds), "mates": dict(collections.Counter(m for _, m in mine["combos"])),
+                                                        "combo_pets": {ck: sorted({row["id"], *(m for c, m in mine["combos"] if c == ck)}) for ck in kinds}},
+                           place, ts)
+        st["reunion"] = {"sig": sig, "own": {"dealt": [round(x, 2) for x in mine["dealt"]], "net": [round(x, 4) for x in res["net"]],
+                                             "combos": len(mine["combos"]), "falls": mine["falls"]}}
+        st["log"] = ([{"level": d["level"], "siege": True, "reunion": True, "at": petdefense._iso(ts), "combos": len(mine["combos"]),
+                       "falls": mine["falls"], "solo": int(sum(mine["dealt"]))}] + st.get("log", []))[:petdefense.LOG]
     own = st["reunion"]["own"]
-    points = petdefense.event_points(felt(bro, bros, own["combo"], own["by"], own["solo"])) * petdefense.crowd_k(petdefense.crowd(con, place, ts))
-    hit(con, row, rv, bro, points * T / petdefense.LEVEL_TIME, own["combos"], ts)
+    total = sum(own["dealt"]) or 1.0
+    for b in bros:
+        dealt = own["dealt"][b["k"]]
+        if b["alive"] and dealt > 0:
+            points = dealt * own["net"][b["k"]] * HP * crowd / (HP_UNIT * KITS[b["role"]]["hp"]) * T / petdefense.LEVEL_TIME
+            hit(con, row, rv, b, points, round(own["combos"] * dealt / total), ts)
     return True
 
 
@@ -363,6 +388,547 @@ def hit(con: sqlite3.Connection, row: sqlite3.Row, rv: dict, bro: dict, points: 
                 notify.add(con, h["user_id"], "pet", f"Na Reunião dos Filhos, {petdefense.boss_the(spec_)} caiu {petdefense.IN[rv['place']]}! "
                            "O prêmio vem num baú só, o da Reunião, quando ela acabar. Estar lutando em cada queda vale um terço do ovo.",
                            link="#/inicio/bichinho?aba=lugares")
+
+
+# --- a luta solta (03/12/2026, a escolha do dono) -------------------------------------------------
+# O dono: "solta os chefes estilo arena também e solta os bichos estilo arena, onde tem dois times, os dos chefes e seus
+# summons (quando tem) e o time dos bichinhos"; "se eles ficam em lugar de combo dos chefes e tem um chefe que é porradeiro
+# precisa doer, se vier mais chefes de porrada precisa doer mais ainda. Se vier chefe que cura precisa ser visível ele
+# curando ele mesmo ou os outros, se vier chefe tank ele precisa aguentar porrada e até puxar agro pra ele as vezes e quem
+# tiver no automático fica lá no agro". E: "vamos nivelar". A régua é scripts/bichinho_reuniao_livre.py, com este motor.
+#
+# Cada rodada (`petdefense.LEVEL_TIME`) é um trecho da luta no campo em pé da Praça (`FIELD`): os irmãos de pé em cima, com
+# a vida de agora, e os bichinhos da sala (o bichinho da conta e os acordados das contas que ela vê no lugar, como no evento)
+# com as forças da arena niveladas (`brawler`). Os bichinhos sempre atacam, e a personalidade só decide a distância. Cada
+# irmão tem o kit do papel (`KITS`) e o golpe dele, pela lore (`SKILLS`, do `skill` de `petdefense.BOSSES`). O golpe dos
+# irmãos se mede pela vida do bichinho do meio da sala, então o forte aguenta mais e o fraco cai mais.
+
+FIELD = (70.0, 110.0)  # a largura e a altura do campo: em pé, como a Praça
+DT = .2
+KEY_EVERY = 3  # de quantos em quantos passos o caminho de cada um entra na reprise (fora os pulos, que entram na hora)
+BOSS_R = 6.0  # o tamanho de um irmão: o alcance conta até a borda dele
+BROOD_R = 2.0  # e o de uma cria
+SEP = 5.0  # a distância mínima entre dois bichinhos
+DOWN = 10.0  # quem cai volta tanto depois, pela entrada, com a vida cheia (o `petdefense.QUEEN_DOWN` de antes)
+PET_COMBO = (1.2, 1.5)  # dois poderes de bichinhos diferentes no mesmo irmão em tanto tempo fazem o combo, tanto mais forte
+TAUNT_EVERY, TAUNT_FOR, TAUNT_R = 12.0, 8.0, 35.0  # o Escudo chama quem está no Automático: de quanto em quanto, por quanto, até onde
+GUARD_R, GUARD_K = 18.0, .7  # o Escudo blinda os irmãos até tanto dele: eles sentem tanto do dano
+HEAL_EVERY, HEAL_K, HEAL_R, HEAL_SELF = 5.0, .25, 45.0, .5  # o Curandeiro fecha um quarto das feridas dos irmãos perto dele, à
+# vista, no mais ferido; nele mesmo, a metade disso (a lore: ele cura os irmãos)
+PAIR_EVERY, PAIR_FIRST, TELL, PAIR_R, PAIR_K = 24.0, 12.0, 2.0, 12.0, .30  # o combo dos irmãos vizinhos: o ritmo, o primeiro,
+# o aviso, o raio e o dano (da vida do bichinho do meio)
+PUNCH_K = .35  # cada irmão de porrada de pé deixa o combo dos irmãos tanto mais forte
+FURY_DMG, FURY_RATE, FURY_STEP = 1.35, .8, 1.6  # por irmão caído: o dano dos vivos, o tempo entre os golpes e os passos
+ESCAPE = .55  # a chance de sair do combo no aviso, para o mais rápido (o lento e o valente, menos)
+SLOW, PUSH = .4, 6.0  # a lentidão e o empurrão da onda
+DASH = (8.0, .38)  # a arrancada do Golpe: de quanto em quanto e quanto da vida do meio, em quem mais ameaça
+THREAT_FADE = .98  # a ameaça (o dano nos irmãos) de cada bichinho se apaga tanto por passo: vale o de uns 10 s para trás
+QUICK = {"grifo": .75}  # o Grifo dá arrancadas mais vezes (a lore dele)
+BROOD = {"max": 6, "hp": .35, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida e
+# o golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
+SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
+EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
+HP_UNIT = 3_200_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
+# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12, com a tinta do Kraken, pede 3,9 milhões)
+
+# o kit de cada papel: a vida (em vezes `HP_UNIT`), o quanto sente, o alcance, os passos, o golpe de sempre (de quanto em
+# quanto, quanto da vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada
+KITS = {
+    "escudo": {"hp": 1.8, "taken": .6, "reach": 10.0, "speed": 3.5, "atk": (2.4, .04, 14.0), "move": "front", "punch": False},
+    "cura": {"hp": 1.0, "taken": 1.0, "reach": 24.0, "speed": 3.5, "atk": (2.6, .05, 22.0), "move": "back", "punch": False},
+    "golpe": {"hp": .6, "taken": 1.3, "reach": 8.0, "speed": 9.0, "atk": (1.2, .13, 0.0), "move": "hunt", "punch": True},
+}
+# o golpe de cada filho, pela lore (`petdefense.BOSSES[...]["skill"]`): de quanto em quanto, quanto da vida do meio, o raio (0:
+# o bichinho mais perto) e o efeito, por quanto tempo
+SKILLS = {
+    "pisao": {"every": 10.0, "k": .08, "r": 18.0, "fx": "stun", "secs": 2.0, "label": "o pisão"},
+    "sopro": {"every": 8.0, "k": .20, "r": 0.0, "fx": "disarm", "secs": 2.0, "label": "o sopro"},
+    "tinta": {"every": 9.0, "k": .08, "r": 22.0, "fx": "blind", "secs": 3.0, "label": "a tinta"},
+    "raiz": {"every": 9.0, "k": .06, "r": 20.0, "fx": "root", "secs": 2.5, "label": "as raízes"},
+    "arrancada": {"every": DASH[0], "k": DASH[1], "r": 0.0, "fx": "dash", "secs": 0.0, "label": "a arrancada"},
+    "some": {"every": 10.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 3.0, "label": "o escuro"},
+    "divide": {"every": 12.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},
+}
+FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado"}
+
+
+def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str) -> dict:
+    """O bichinho na luta solta: as forças da arena (`petarena.fighter`, o kit da defesa com as regras da arena), niveladas
+    como no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`). A
+    personalidade decide a distância: o valente cola, o sensível fica na ponta do alcance."""
+    stats = state["stats"]
+    total = sum(stats.values()) or 1
+    lv = state | {"stats": {k: round(petdefense.EVENT_STATS * v / total) for k, v in stats.items()}}
+    f = petarena.fighter(row, lv, [dict(i, level=petdefense.EVENT_LEVEL) for i in (items or ())], now, place, "pvm")
+    traits = pet.personality(row["seed"], lv)
+    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
+            "hp_max": float(f["hp_max"]), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],
+            "armor": f["armor"], "dex": f["dex"], "crit": min(.75, f["crit"]), "critdmg": f.get("critdmg", 0.0), "every": max(1, round(f["every"])),
+            "guard": min(.6, f.get("guard", 0.0)), "thorns": f.get("thorns", 0.0), "regen": f.get("regen", 0.0),
+            "lifesteal": f.get("lifesteal", 0.0), "spell_heal": f.get("spell_heal", 0.0), "taunt": f.get("taunt", 0.0),
+            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0)}
+
+
+def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
+    """A sala da rodada: cada bichinho do time do evento (`petdefense.team` com "evento", na mesma ordem: o da conta primeiro)
+    como lutador da luta solta (`brawler`), com o acordado."""
+    out = []
+    for i, f in enumerate(fighters):
+        if i == 0:
+            r, st = row, state
+        else:
+            r = con.execute("SELECT * FROM pets WHERE id = ?", (f["pet"],)).fetchone()
+            st = pet._open(r, now)
+        out.append(brawler(r, st, petgear.worn(con, f["pet"]), now, state["place"]) | {"awake": f["awake"]})
+    return out
+
+
+def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], salt: str, crowd: float = 1.0,
+          length: float = petdefense.LEVEL_TIME, record: bool = False) -> dict:
+    """Um trecho da luta solta (uma rodada): os bichinhos (`brawler`; `aim`, o irmão de cada um; `auto`, quem está no
+    Automático) contra os irmãos de pé (`brothers`, com a vida de agora, em pontos). `crowd` é a regra da multidão
+    (`petdefense.crowd_k`): o dano vira pontos de vida do irmão com ela. Devolve, por bichinho, o dano em cada irmão
+    (`dealt`, no dano da luta), as quedas, a cura e os combos; por irmão, o quanto a cura devolveu do dano (`net`); e, com
+    `record`, a reprise para a cena (o formato está em `docs/bichinho-chefoes-luta.md`)."""
+    rng = random.Random(zlib.crc32(f"reuniao-luta:{salt}".encode()))
+    W, H = FIELD
+    lives = sorted(p["hp_max"] for p in pets) or [1.0]
+    mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
+    t, step = 0.0, 0
+    B: list[dict] = []
+    for b in bros:
+        if not b["alive"]:
+            continue
+        spec_ = petdefense.BOSSES[b["place"]]
+        kit, sk = KITS[b["role"]], SKILLS[spec_["skill"]]
+        top = HP_UNIT * kit["hp"]
+        x, y = W * (.2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
+        quick = QUICK.get(b["key"], 1.0)
+        B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": spec_["skill"],
+                  "push": bool((petdefense.BOSS_TUNE.get(b["key"]) or {}).get("push")), "pts": HP * crowd / top,
+                  "hp": float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
+                  "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
+                  "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and spec_["skill"] != "arrancada" else None,
+                  "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0,
+                  "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
+    P: list[dict] = []
+    for i, p in enumerate(pets):
+        bx = W * (.2 + .3 * aim[i])
+        x = min(W - 3.0, max(3.0, bx + rng.uniform(-14, 14)))
+        y = min(H - 6.0, 20.0 + BOSS_R + p["reach"] * p["pref"] + rng.uniform(0, 16))
+        P.append(dict(p, i=i, aim=aim[i], auto=auto[i], x=x, y=y, hp=p["hp_max"] if p.get("awake", True) else 0.0,
+                      down=None if p.get("awake", True) else -1e9, out=not p.get("awake", True), cd=rng.uniform(0, .8), hits=0, pulled=0.0, fx={},
+                      push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], taken=0.0, healed=0.0, falls=0, biggest=0.0, pulls=0, combos=[],
+                      keys=[[0.0, round(x, 1), round(y, 1), 1.0 if p.get("awake", True) else 0.0]]))
+    S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
+    rec = {"shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
+           "dashes": [], "bro_downs": [], "broods": []} if record else None
+    powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
+    tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
+    pair_cd = PAIR_FIRST
+    log = collections.Counter()
+
+    def alive() -> list[dict]:
+        return [b for b in B if b["down"] is None]
+
+    def fury() -> int:
+        return sum(1 for b in bros if not b["alive"]) + sum(1 for b in B if b["down"] is not None)
+
+    def dist(a: dict, b: dict) -> float:
+        return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+    def on(p: dict, kind: str) -> bool:
+        return p["fx"].get(kind, 0.0) > t
+
+    def key(a: dict, force: bool = False) -> None:
+        """O ponto do caminho na reprise: [tempo, x, y, vida] (a do irmão em pontos; a do bichinho e a da cria, de 0 a 1)."""
+        if record and (force or step % KEY_EVERY == 0):
+            life = a["hp"] if "kit" in a else a["hp"] / (a.get("hp_max") or a.get("top") or 1.0)
+            a["keys"].append([round(t, 1), round(a["x"], 1), round(a["y"], 1), round(max(0.0, life), 2)])
+
+    def fall(p: dict) -> None:
+        p["falls"] += 1
+        p["down"], p["hp"] = t, 0.0
+        log["quedas"] += 1
+        if record:
+            key(p, True)
+            rec["downs"].append([round(t, 1), p["i"]])
+        for b in alive():  # quem some come quem cai perto
+            if b["skill"] == "some" and dist(b, p) <= EAT_R:
+                gain = min(HP - b["hp"], EAT_K * HP)
+                b["hp"] += gain
+                b["healed"] += gain
+                log["comeu"] += gain
+                if record:
+                    rec["eats"].append([round(t, 1), b["k"], p["i"], round(gain, 3)])
+
+    def hurt(p: dict, amount: float, kind: str) -> float:
+        amount *= (1 - p["guard"]) * petarena.through(p["armor"], kind != "golpe", amount / max(1.0, p["hp_max"]) * 100)
+        p["hp"] -= amount
+        p["taken"] += amount
+        p["biggest"] = max(p["biggest"], amount / p["hp_max"])
+        log[f"dano:{kind}"] += amount
+        if p["hp"] <= 0:
+            fall(p)
+        return amount
+
+    def strike(src: int, kind: str, targets_: list[dict], amount: float, fx: str | None = None, secs: float = 0.0) -> None:
+        """O golpe de um irmão (`src`, -1 o combo do par, 10 + j uma cria) em vários: o dano e o efeito, na reprise."""
+        got = []
+        for p in targets_:
+            if p["down"] is not None:
+                continue
+            got.append([p["i"], round(hurt(p, amount, kind))])
+            if fx and p["down"] is None:
+                if fx == "push":
+                    p["push"], p["fx"]["slow"] = 1.0, t + 4.0
+                else:
+                    p["fx"][fx] = t + secs
+                if record:
+                    rec["fx"].append([round(t, 1), p["i"], fx, round(t + (1.0 if fx == "push" else secs), 1)])
+        if record and got:
+            rec["hits"].append([round(t, 1), src, kind, got])
+
+    def bro_hurt(b: dict, amount: float, p: dict) -> float:
+        """O dano de um bichinho num irmão: o que ele sente (o papel, a blindagem do Escudo, a ninhada), em pontos de vida."""
+        amount *= b["kit"]["taken"]
+        esc = next((x for x in alive() if x["role"] == "escudo"), None)
+        if esc and esc is not b and dist(b, esc) <= GUARD_R:
+            amount *= GUARD_K
+        if b["skill"] == "divide" and any(s["down"] is None and s["of"] == b["k"] for s in S):
+            amount *= BROOD["guard"]
+        p["dealt"][b["k"]] += amount
+        lost = amount * b["pts"]
+        b["hp"] = max(0.0, b["hp"] - lost)
+        b["taken"] += lost
+        b["wound"] += lost
+        if b["hp"] <= 0 and b["down"] is None:  # caiu nesta rodada: os outros ficam furiosos (a queda de verdade é a do banco)
+            b["down"] = t
+            for s in S:
+                if s["of"] == b["k"] and s["down"] is None:
+                    s["down"] = t
+            if record:
+                key(b, True)
+                rec["bro_downs"].append([round(t, 1), b["k"]])
+        return amount
+
+    def goal(p: dict):
+        """Em quem o bichinho bate agora: o Escudo, se ele chamou; a cria que está no caminho; ou o irmão dele."""
+        live = alive()
+        if not live:
+            return None
+        esc = next((b for b in live if b["role"] == "escudo"), None)
+        if esc and p["pulled"] > t:
+            return esc
+        mine = next((b for b in live if b["k"] == p["aim"]), None)
+        if mine is None:  # o irmão dele caiu nesta rodada: o próximo de pé, na ordem dos papéis
+            mine = next(b for j in list(range(p["aim"], 3)) + list(range(p["aim"])) for b in live if b["k"] == j)
+        if S and (p["auto"] or mine["skill"] == "divide"):
+            near = [s for s in S if s["down"] is None and dist(p, s) - BROOD_R <= p["reach"]]
+            if near:
+                return min(near, key=lambda s: dist(p, s))
+        return mine
+
+    def dash(b: dict, up_: list[dict], amount: float) -> None:
+        """A arrancada: o irmão pula no bichinho mais longe e bate nele."""
+        far = max(up_, key=lambda p: (p["threat"], dist(p, b), -p["i"]))
+        x0, y0 = b["x"], b["y"]
+        key(b, True)
+        b["x"], b["y"] = far["x"], max(6.0, far["y"] - BOSS_R)
+        key(b, True)
+        if record:
+            rec["dashes"].append([round(t, 1), b["k"], round(x0, 1), round(y0, 1), round(b["x"], 1), round(b["y"], 1), far["i"]])
+        b["target"] = far["i"]
+        strike(b["k"], "arrancada", [far], amount)
+
+    while t < length - 1e-9 and alive():
+        t = round(t + DT, 6)
+        step += 1
+        fz = fury()
+        dmg_k, rate_k = FURY_DMG ** fz, FURY_RATE ** fz
+        # --- os bichinhos ---
+        for p in P:
+            if p["out"]:
+                continue
+            if p["down"] is not None:
+                if t >= p["down"] + DOWN:
+                    p.update(down=None, hp=p["hp_max"], x=W / 2 + rng.uniform(-15, 15), y=H - 4.0, fx={}, push=0.0)
+                    if record:
+                        key(p, True)
+                        rec["ups"].append([round(t, 1), p["i"]])
+                continue
+            p["threat"] *= THREAT_FADE
+            if p["regen"]:
+                before = p["hp"]
+                p["hp"] = min(p["hp_max"], p["hp"] + p["hp_max"] * p["regen"] * DT)
+                p["healed"] += p["hp"] - before
+            g = goal(p)
+            if g is None:
+                break
+            if p["push"]:  # empurrado pela onda: vai para trás, sem bater
+                p["y"] = min(H - 2.0, p["y"] + PUSH * DT * 2)
+                p["push"] = max(0.0, p["push"] - DT)
+                key(p)
+                continue
+            if on(p, "stun"):
+                key(p)
+                continue
+            edge_r = BOSS_R if "kit" in g else BROOD_R
+            if not on(p, "root"):
+                gap = dist(p, g) - edge_r
+                want = p["reach"] * p["pref"]
+                stride = p["speed"] * (1 - (SLOW if on(p, "slow") else 0.0)) * DT
+                if gap > want or gap < want * .6:
+                    d = max(1e-6, dist(p, g))
+                    sign = 1 if gap > want else -1
+                    p["x"] += (g["x"] - p["x"]) / d * min(stride, abs(gap - want)) * sign
+                    p["y"] += (g["y"] - p["y"]) / d * min(stride, abs(gap - want)) * sign
+                for q in P:  # ninguém em cima do outro
+                    if q is not p and q["down"] is None:
+                        d = dist(p, q)
+                        if d < SEP:
+                            p["x"] += (p["x"] - q["x"]) / max(d, .1) * (SEP - d) * .3
+                            p["y"] += (p["y"] - q["y"]) / max(d, .1) * (SEP - d) * .3
+                p["x"], p["y"] = min(W - 2.0, max(2.0, p["x"])), min(H - 2.0, max(18.0, p["y"]))
+            key(p)
+            p["cd"] -= DT
+            gap = dist(p, g) - edge_r
+            if p["cd"] > 0 or gap > p["reach"] or on(p, "disarm"):
+                continue
+            p["cd"] += 1 / p["rate"]
+            far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS
+            if rng.random() > petarena.hit_chance(p["dex"], 60.0) * (1 - far) * (.5 if on(p, "blind") else 1.0):
+                log["errou"] += 1
+                continue
+            p["hits"] += 1
+            crit = rng.random() < p["crit"]
+            power = p["hits"] % p["every"] == 0
+            if "kit" not in g:  # a cria: o golpe e o poder nela, e o poder pega as outras em volta
+                amount = p["dmg"] * (2 + p["critdmg"] if crit else 1.0) + (p["splash"] if power else 0.0)
+                for s in S:
+                    if s["down"] is None and (s is g or (power and dist(s, g) <= SPLASH_R)):
+                        s["hp"] -= amount if s is g else p["splash"]
+                        if s["hp"] <= 0:
+                            s["down"] = t
+                            if record:
+                                key(s, True)
+                if record:
+                    rec["shots"].append([round(t, 1), p["i"], 10 + g["j"], 2 if power else 1 if crit else 0, round(amount)])
+                continue
+            edge = petarena.EDGE[pet.edge(p["element"], g["element"])]
+            basic = 0.0 if g["hide"] > t else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
+            amount, kind = basic * edge, 1 if crit else 0
+            if power:  # o poder, e o combo com o de outro bichinho no mesmo irmão
+                splash = p["splash"] * edge
+                mate = next((x for x in reversed(powers) if x[1] == g["k"] and x[2] != p["i"] and t - x[0] <= PET_COMBO[0]), None)
+                kind = 2
+                if mate:
+                    ck = petpower.key(p["element"], mate[3])
+                    splash *= PET_COMBO[1] * petdefense.weakness(g["element"], ck, 3 if len(alive()) == 1 else 1)
+                    p["combos"].append((ck, P[mate[2]]["pet"]))
+                    P[mate[2]]["combos"].append((ck, p["pet"]))
+                    log["combos"] += 1
+                    kind = 5
+                powers.append((t, g["k"], p["i"], p["element"]))
+                amount += splash
+                for s in S:  # o poder em área limpa a ninhada em volta do alvo
+                    if s["down"] is None and dist(s, g) <= SPLASH_R + BOSS_R:
+                        s["hp"] -= p["splash"]
+                        if s["hp"] <= 0:
+                            s["down"] = t
+                            if record:
+                                key(s, True)
+                if p["spell_heal"]:
+                    gain = min(p["hp_max"] - p["hp"], splash * p["spell_heal"])
+                    p["hp"] += gain
+                    p["healed"] += gain
+            if amount <= 0:
+                log["no escuro"] += 1
+                continue
+            felt_ = bro_hurt(g, amount, p)
+            p["threat"] += felt_
+            if p["lifesteal"]:
+                gain = min(p["hp_max"] - p["hp"], felt_ * p["lifesteal"])
+                p["hp"] += gain
+                p["healed"] += gain
+            if record:
+                rec["shots"].append([round(t, 1), p["i"], g["k"], kind, round(felt_)])
+        powers = [x for x in powers if t - x[0] <= PET_COMBO[0]]
+        up = [p for p in P if p["down"] is None and not p["out"]]
+        # --- as crias ---
+        for s in S:
+            if s["down"] is not None or not up:
+                continue
+            tgt = min(up, key=lambda p: dist(p, s))
+            d = dist(s, tgt)
+            if d > BROOD["reach"]:
+                s["x"] += (tgt["x"] - s["x"]) / d * BROOD["speed"] * DT
+                s["y"] += (tgt["y"] - s["y"]) / d * BROOD["speed"] * DT
+            key(s)
+            s["cd"] -= DT
+            if s["cd"] <= 0 and d <= BROOD["reach"] + 1:
+                s["cd"] = BROOD["every"]
+                strike(10 + s["j"], "cria", [tgt], BROOD["hit"] * mid * dmg_k)
+        # --- os irmãos ---
+        for b in alive():
+            if not up:
+                break
+            kit = b["kit"]
+            if b["role"] == "escudo":  # o tanque chama quem está no Automático
+                b["taunt"] -= DT
+                if b["taunt"] <= 0:
+                    b["taunt"] = TAUNT_EVERY
+                    pulled = [p for p in up if p["auto"] and dist(p, b) <= TAUNT_R]
+                    for p in pulled:
+                        p["pulled"] = t + TAUNT_FOR
+                        p["pulls"] += 1
+                    log["puxados"] += len(pulled)
+                    if record and pulled:
+                        rec["taunts"].append([round(t, 1), b["k"], [p["i"] for p in pulled], round(t + TAUNT_FOR, 1)])
+            if b["role"] == "cura":  # o Curandeiro fecha as feridas, à vista
+                b["heal"] -= DT
+                if b["heal"] <= 0:
+                    b["heal"] = HEAL_EVERY
+                    near = [x for x in alive() if dist(x, b) <= HEAL_R]
+                    low = min(near, key=lambda x: x["hp"])  # o mais ferido; nele mesmo, a cura sai pela metade
+                    gain = min(HP - low["hp"], sum(x["wound"] for x in near) * HEAL_K * (HEAL_SELF if low is b else 1.0))
+                    for x in near:
+                        x["wound"] = 0.0
+                    if gain > 0:
+                        low["hp"] += gain
+                        low["healed"] += gain
+                        log[f"cura:{low['role']}"] += gain
+                        if record:
+                            rec["heals"].append([round(t, 1), b["k"], low["k"], round(gain, 3)])
+            # o andar: o tanque vai no alvo, o Curandeiro fica atrás, o Golpe caça quem está mais longe
+            tgt = P[b["target"]] if b["target"] is not None and P[b["target"]]["down"] is None else None
+            if kit["move"] == "hunt" or tgt is None:
+                taunters = [p for p in up if p["taunt"] and dist(p, b) <= kit["reach"] * petarena.TAUNT_REACH + BOSS_R]
+                if taunters:
+                    tgt = max(taunters, key=lambda p: (p["taunt"], -p["i"]))
+                elif kit["move"] == "hunt":  # quem mais bateu nos irmãos agora há pouco (a ameaça)
+                    tgt = max(up, key=lambda p: (p["threat"], -p["i"]))
+                else:
+                    tgt = min(up, key=lambda p: dist(p, b))
+                b["target"] = tgt["i"]
+            if kit["move"] in ("front", "hunt"):
+                d = dist(b, tgt) - BOSS_R
+                if d > kit["reach"] * .8:
+                    stride = kit["speed"] * DT * (FURY_STEP if fz else 1.0)
+                    b["x"] += (tgt["x"] - b["x"]) / max(1e-6, d + BOSS_R) * stride
+                    b["y"] += (tgt["y"] - b["y"]) / max(1e-6, d + BOSS_R) * stride
+            elif b["y"] > 14.0:  # o Curandeiro volta para trás dos irmãos
+                b["y"] = max(14.0, b["y"] - kit["speed"] * DT)
+            # o golpe de sempre
+            b["cd"] -= DT
+            if b["cd"] <= 0:
+                b["cd"] = kit["atk"][0] * rate_k
+                hurt_k = kit["atk"][1] * mid * dmg_k
+                if not kit["atk"][2]:
+                    if dist(b, tgt) - BOSS_R <= kit["reach"]:
+                        strike(b["k"], "golpe", [tgt], hurt_k)
+                else:
+                    hit_ = [p for p in up if dist(b, p) - BOSS_R <= kit["atk"][2]]
+                    strike(b["k"], "onda", hit_, hurt_k)
+                    for p in hit_:  # os espinhos devolvem um pouco
+                        if p["thorns"] and p["down"] is None:
+                            bro_hurt(b, p["thorns"] * hurt_k * .1, p)
+            # o golpe dele (a lore) e a arrancada do Golpe
+            b["big"] -= DT
+            if b["big"] <= 0:
+                sk = b["sk"]
+                b["big"] = sk["every"] * rate_k * (b["quick"] if sk["fx"] == "dash" else 1.0)
+                live_up = [p for p in up if p["down"] is None]
+                if sk["fx"] == "dash" and live_up:
+                    dash(b, live_up, sk["k"] * mid * dmg_k)
+                elif sk["fx"] == "hide":
+                    b["hide"] = t + sk["secs"]
+                    if record:
+                        rec["hides"].append([round(t, 1), b["k"], round(t + sk["secs"], 1)])
+                elif sk["fx"] == "brood":
+                    born = []
+                    for _ in range(min(3, BROOD["max"] - sum(1 for s in S if s["down"] is None))):
+                        s = {"j": len(S), "of": b["k"], "x": b["x"] + rng.uniform(-8, 8), "y": b["y"] + 8 + rng.uniform(0, 6),
+                             "hp": BROOD["hp"] * mid, "top": BROOD["hp"] * mid, "cd": 1.0, "down": None, "born": t}
+                        s["keys"] = [[round(t, 1), round(s["x"], 1), round(s["y"], 1), 1.0]]
+                        S.append(s)
+                        born.append(s["j"])
+                    log["crias"] += len(born)
+                    if record and born:
+                        rec["broods"].append([round(t, 1), b["k"], born])
+                elif sk["r"]:
+                    hit_ = [p for p in live_up if dist(b, p) - BOSS_R <= sk["r"]]
+                    strike(b["k"], b["skill"], hit_, sk["k"] * mid * dmg_k, sk["fx"], sk["secs"])
+                    if b["push"]:  # o Kraken: a tinta também empurra e deixa lento
+                        for p in hit_:
+                            if p["down"] is None:
+                                p["push"], p["fx"]["slow"] = 1.0, t + 4.0
+                                if record:
+                                    rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
+                elif live_up:
+                    near = min(live_up, key=lambda p: dist(p, b))
+                    strike(b["k"], b["skill"], [near], sk["k"] * mid * dmg_k, sk["fx"], sk["secs"])
+            if b["dash"] is not None:
+                b["dash"] -= DT
+                if b["dash"] <= 0:
+                    b["dash"] = DASH[0] * rate_k * b["quick"]
+                    live_up = [p for p in up if p["down"] is None]
+                    if live_up:
+                        dash(b, live_up, DASH[1] * mid * dmg_k)
+            b["x"], b["y"] = min(W - 4.0, max(4.0, b["x"])), min(H - 4.0, max(6.0, b["y"]))
+            key(b)
+
+        # --- o combo dos irmãos vizinhos: avisa e cai no bolo ---
+        if tell and t >= tell[0]:
+            _, cx, cy, force, pair, ck = tell
+            hit_ = [p for p in P if p["down"] is None and not p["out"] and math.hypot(p["x"] - cx, p["y"] - cy) <= PAIR_R]
+            strike(-1, "combo", hit_, force)
+            log["no combo"] += len(hit_)
+            tell = None
+        pairs = [pr for pr in PAIRS if all(any(b["k"] == k for b in alive()) for k in pr)]
+        if pairs and not tell:
+            pair_cd -= DT
+            if pair_cd <= 0:
+                pair_cd = PAIR_EVERY * (.75 if fz else 1.0)
+                up = [p for p in P if p["down"] is None and not p["out"]]
+                if up:
+                    center = max(up, key=lambda p: (sum(1 for q in up if dist(p, q) <= PAIR_R), -p["i"]))
+                    punch = sum(1 for b in alive() if b["kit"]["punch"])
+                    pair = pairs[int(t // PAIR_EVERY) % len(pairs)]
+                    els = [next(b["element"] for b in B if b["k"] == k) for k in pair]
+                    ck = petpower.key(*els)
+                    tell = (t + TELL, center["x"], center["y"], PAIR_K * mid * (1 + PUNCH_K * punch) * dmg_k, pair, ck)
+                    if record:
+                        rec["tells"].append([round(t, 1), round(t + TELL, 1), round(center["x"], 1), round(center["y"], 1), PAIR_R, list(pair), ck,
+                                             petpower.combo(*els)["label"]])
+                    for p in up:  # quem vê o aviso a tempo sai do raio
+                        if math.hypot(p["x"] - center["x"], p["y"] - center["y"]) <= PAIR_R and not on(p, "stun") and not on(p, "root") \
+                                and rng.random() < ESCAPE * min(1.0, p["speed"] / 10) * (1 - .5 * p["brave"]):
+                            p["x"] = min(W - 2.0, max(2.0, p["x"] + PAIR_R * (1 if p["x"] >= center["x"] else -1)))
+                            key(p, True)
+                            log["saiu do combo"] += 1
+
+    def _net(b: dict) -> float:
+        return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
+
+    out = {"t": t, "mid": mid, "log": log, "net": [1.0, 1.0, 1.0], "bros": B,
+           "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "healed": p["healed"],
+                     "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
+    for b in B:
+        out["net"][b["k"]] = _net(b)
+    if record:
+        for a in P + B + S:
+            if not a["keys"] or a["keys"][-1][0] < t:
+                key(a, True)
+        rec.update(free=True, time=round(t, 1), field=list(FIELD), mid=round(mid),
+                   tracks=[p["keys"] for p in P], hp_max=[round(p["hp_max"]) for p in P],
+                   bros=[{"k": b["k"], "role": b["role"], "key": b["key"], "skill": b["skill"], "skill_label": b["sk"]["label"], "down": False,
+                          "track": b["keys"]} if b else {"k": x["k"], "role": x["role"], "key": x["key"], "down": True, "track": []}
+                         for x in bros for b in [next((y for y in B if y["k"] == x["k"]), None)]],
+                   brood=[{"j": s["j"], "of": s["of"], "born": round(s["born"], 1), "down": round(s["down"], 1) if s["down"] is not None else None,
+                           "track": s["keys"]} for s in S])
+        out["replay"] = rec
+    return out
 
 
 # --- o prêmio -------------------------------------------------------------------------------------
@@ -606,70 +1172,14 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
     return out
 
 
-def replay(con: sqlite3.Connection, user_id: int, rv: dict, fighters: list[dict], ts: float) -> tuple[dict, list[dict]]:
-    """A rodada de agora para a página: uma simulação por irmão (cada grupo bate no dele) juntada numa só, com os postos de
-    todos, para que ninguém fique parado. Os golpes, os momentos e os combos dos três vêm todos, com o irmão de origem
-    (`boss_log[6]`, `moments_bro`, `boss_combos`); o mesmo golpe que pega vários grupos (a onda, o combo) vira uma entrada
-    só, com todos os que levaram. Devolve a reprise e o time na ordem dela."""
+def scene(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, fighters: list[dict], ts: float) -> tuple[dict, list[dict]]:
+    """A rodada de agora para a página: a luta solta da sala, com a reprise (`fight` com `record`), e o time na mesma ordem,
+    com o irmão de cada um (`bro`)."""
     bros = rv["bros"]
-    aim = targets(con, rv, fighters, bros)
-    order = sorted(range(len(fighters)), key=lambda i: (aim[i] != aim[0], aim[i], i))  # o grupo de quem olha primeiro
-    team = [dict(fighters[i], bro=aim[i]) for i in order]
-    merged: dict = {}
-    base = 0
-    for k in sorted(set(aim), key=lambda k: (k != aim[0], k)):
-        group = [f for f in team if f["bro"] == k]
-        bro = bros[k]
-        res = petdefense.simulate(rv["place"], petdefense.EVENT_LEVEL, group, record=True, event=group_event(bro, bros, set(aim)), siege=True)
-        offset = (k + 1) * 100_000
-        remap = lambda mid: mid + offset if isinstance(mid, int) and mid >= 0 else mid  # noqa: E731
-        lead = not merged
-        if lead:
-            merged = {key: value for key, value in res.items() if key not in ("shots", "powers_log", "combos_log", "bites", "post_fx", "post_out",
-                                                                               "post_hp", "post_downs", "tracks", "impacts", "boss_log", "moments",
-                                                                               "moments_x", "boss_combos")}
-            merged.update(shots=[], powers_log=[], combos_log=[], bites=[], post_fx=[], post_out=[], post_hp=[], post_downs=[], tracks=[], impacts=[],
-                          moments=res["moments"], boss_log=[], moments_bro=[], boss_combos=[])
-            logs: dict = {}
-            seen_mo: set = set()
-        merged["shots"] += [[s[0], s[1] + base, remap(s[2]), *s[3:]] for s in res["shots"]]
-        merged["powers_log"] += [[p[0], p[1] + base, *p[2:]] for p in res["powers_log"]]
-        merged["combos_log"] += [[c[0], [j + base for j in c[1]], *c[2:]] for c in res["combos_log"]]
-        merged["bites"] += [[b[0], remap(b[1]), b[2] + base, *b[3:]] for b in res["bites"]]
-        merged["post_fx"] += [[f[0], f[1], f[2], f[3] + base] for f in res["post_fx"]]
-        merged["post_out"] += [[o[0], o[1] + base, o[2]] for o in res.get("post_out", [])]
-        merged["post_hp"] += res.get("post_hp") or [0] * len(group)
-        merged["post_downs"] += res.get("post_downs") or []
-        for m in res["tracks"]:
-            merged["tracks"].append(dict(m, id=remap(m["id"]), bro=k))  # o irmão de cada grupo (o do foco vem primeiro)
-        if lead:
-            merged["impacts"] = res.get("impacts", [])
-        for b in res["boss_log"]:  # o golpe de cada irmão, uma vez só, com todos os que levaram
-            if b[2] != 0:
-                continue
-            src = b[6] if len(b) > 6 else k
-            tag = (b[0], b[1], str(src))
-            hit = [j + base for j in b[3]]
-            if tag in logs:
-                logs[tag][3] = sorted(set(logs[tag][3]) | set(hit))
-            else:
-                logs[tag] = [b[0], b[1], 0, hit, b[4], (b[5] + base) if len(b) > 5 and isinstance(b[5], int) else None, src, *b[7:]]
-        for m in res["moments"]:
-            if (m[0], k) not in seen_mo:
-                seen_mo.add((m[0], k))
-                merged["moments_bro"].append([*m, k])
-        for m in res["moments_x"]:
-            if (m[0], m[2]) not in seen_mo:
-                seen_mo.add((m[0], m[2]))
-                merged["moments_bro"].append([m[0], m[1], "fora", m[1], m[2]])
-        for c in res["boss_combos"]:
-            old = next((x for x in merged["boss_combos"] if x[0] == c[0]), None)
-            if old:
-                old[4] = sorted(set(old[4]) | {j + base for j in c[4]})
-            else:
-                merged["boss_combos"].append([c[0], c[1], c[2], c[3], sorted(j + base for j in c[4])])
-        base += len(group)
-    merged["boss_log"] = list(logs.values()) if merged else []
-    for key in ("shots", "powers_log", "combos_log", "bites", "post_fx", "post_out", "boss_log", "moments_bro", "boss_combos"):
-        merged[key].sort(key=lambda e: e[0])
-    return merged, team
+    pets = room(con, fighters, row, state, ts)
+    aim, auto = targets(con, rv, pets, bros), autos(con, rv, pets)
+    crowd = petdefense.crowd_k(petdefense.crowd(con, rv["place"], ts))
+    res = fight(pets, aim, auto, bros, f"{rv['rslot']}:{row['user_id']}:{int(ts // petdefense.LEVEL_TIME)}", crowd, record=True)
+    replay = res["replay"]
+    replay["pets"] = [{"pet": p["pet"], "bro": aim[i], "auto": auto[i]} for i, p in enumerate(pets)]
+    return replay, [dict(f, bro=aim[i]) for i, f in enumerate(fighters)]
