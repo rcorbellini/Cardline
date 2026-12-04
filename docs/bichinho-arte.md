@@ -1560,9 +1560,14 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Grifo da tempestade | a arrancada; no evento, de área | as fitas de vento até o alvo e a onda amarela do raio | o salto com as cópias vermelhas; a mordida de sombra | a faísca nas pontas das asas, as três fitas de vento com as penas e o redemoinho no alvo, e a onda de vento com as penas em todos; no mergulho, as linhas de vento; as garras em vento com a pena |
   | Sombra Faminta | o escuro, de área (na Reunião, some) | a luz puxada para a boca, o apagão e a onda roxa genérica | a mordida de sombra e o salto vermelho | a luz de cada um corre para a boca dela, a onda de sombra e as mãos que sobem do chão em volta de cada um; o apagão continua; as garras de sombra e o salto roxo |
   | Devorador do abismo | o escuro, de área | a boca que fecha sobre a cena e a onda roxa genérica | a mordida (a dele) e o salto roxo | a lanterna incha e puxa a luz de cada um, a onda escura com as brasas da lanterna e os dentes que sobem do chão e fecham em volta de cada um; a boca sobre a cena e a mordida continuam |
-  | Gosmatriz | a ninhada; no evento, de área | as crias no caminho e a onda perolada | a onda perolada e a ninhada | ela treme e incha (os anéis perolados e a carga no meio), a onda de geleia e a bola de gelatina que estoura em cada um; as crias continuam |
+  | Gosmatriz | a ninhada; no evento, de área | as crias no caminho e a onda perolada | a onda perolada e a ninhada | ela treme e incha (os anéis perolados e a carga no meio), a onda de geleia e a bola de gelatina que estoura em cada um; as crias continuam (a seguir) |
   A folha de cada um (a carga, a entrega, o acerto e o que fica, no tamanho do covil e no da Reunião, e o GIF a 24 quadros
   por segundo) sai da vitrine: `bichinho_vitrine.py --parte golpes`.
+- **As crias da Gosmatriz na Reunião** (04/12/2026; o dono: "elas morrem em menos de um segundo e quase não se veem"; com a
+  vida de 2,5 s do dano da sala, do `bichinho-design`, cada uma vive uns 3,8 s). Voam da bolsa que estoura até onde pousam,
+  levantam da poça (`petGosmaBirth`, recortadas no chão, sem esticar o pixel), andam aos pulinhos viradas para o bichinho
+  mais perto, piscam brancas quando o golpe de alguém chega nelas (o tiro, 0,25 s depois de sair) com a barrinha da vida
+  em cima (a do caminho delas; aparece depois do primeiro golpe) e estouram em pingos, com a poça que some.
 
 ## 9. A conferência (QA de asset)
 
@@ -1826,7 +1831,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | O combo dos irmãos | o aviso no chão durante os 2 s, no raio da regra: o miolo vermelho ralo, o relógio laranja que enche do meio até a borda no estouro, o anel vermelho e dourado que gira e o "!" piscando na reta final. A metade de lá fica embaixo de quem está dentro e a de cá na frente (quem está no círculo se vê dentro dele). Os dois juntam a carga e soltam os feixes até o meio; no estouro, o combo dos elementos deles a 0,95 com o nome na faixa ("Combo dos irmãos: Estrela cadente!"), o choque em cada um que ficou e o número dourado; o tremor e o clarão vermelho só se pegar o seu |
   | A onda e o golpe da lore | desde 04/12/2026, o golpe de cada um, o mesmo do covil (`PET_BOSS_MOVES`, a regra acima, "O golpe de cada chefão"). A onda de sempre abre do pé dele até o raio da regra (`wave_r` mais o tamanho dele), nas duas metades e no achatado do campo (`petReuWave`), na rampa dele e com o que ela levanta, 0,25 s antes da regra, e cada um apanha quando a beira chega |
   | O que fica no bichinho | durante todo o tempo que vale (`fx`, de t até `até`): atordoado (as estrelas tontas), sem bater (o X cinza), cego (a faixa escura nos olhos e as gotas roxas), preso (as raízes que sobem em volta do pé), empurrado (a poeira atrás do pé, o primeiro segundo, e a pose machucada) e lento (as gotas azuis e a água no pé) (`PET_REU_FX`) |
-  | A ninhada | a bolsa dela incha, estoura (`petGosmaPop`) e as crias voam em arco até onde pousam; a cria anda aos pulinhos virada para o bichinho mais perto e estoura em pingos quando cai. Enquanto houver uma, a bolha de gelatina perolada em volta da mãe (ela sente a metade) |
+  | A ninhada | a bolsa dela incha, estoura (`petGosmaPop`) e as crias voam em arco até onde pousam; a cria levanta da poça, anda aos pulinhos virada para o bichinho mais perto, pisca branca no golpe com a barrinha da vida em cima e estoura em pingos quando cai (a regra acima, "As crias da Gosmatriz na Reunião"). Enquanto houver uma, a bolha de gelatina perolada em volta da mãe (ela sente a metade) |
   | O escuro | a névoa escura fecha em volta dele, e ele apaga a lanterna (`petDevoradorHide`); o golpe comum dos bichinhos atravessa o corpo apagado e segue, sumindo (o tiro 6 da reprise). Quem cai perto: o chão abre debaixo dele e o brilho corre até a lanterna (`petDevoradorCome`) |
   | O golpe dos bichinhos | o do elemento voa e acerta como na defesa; o erro (o tiro 3) passa ao lado e solta o sopro branco. O poder: o do seu a 0,5 e 60%; o dos outros a 0,35 e 45%, e só os dois mais novos (com sete na sala, o Curandeiro virava uma nuvem de fogo e de Maldição). O combo dos bichinhos com o par que soltou no mesmo irmão logo antes |
   | A queda e a volta | quem cai fica deitado onde caiu, apagado, com o baque, o relógio no chão e os segundos que faltam; meio segundo antes da volta, a luz desce na entrada, embaixo, e ele levanta lá (`petRiseFx`). O irmão que cai no meio da rodada leva a queda dele (a poça da Gosmatriz, o Mamute ajoelhando, a lanterna do Devorador apagando) e o tremor; quem já tinha caído fica nos restos, no lugar dele |
@@ -1866,8 +1871,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **A Reunião solta, o que ficou** (03/12/2026): com sete bichinhos, a luta fica no terço de cima do largo, colada nos três
   (a regra põe todos a 5 de distância e o Golpe em cima de quem mais bate): o desenho afasta até 12 px, mas a multidão
   continua cheia. A distância mínima da regra (`petreunion.SEP`) subiu para 8, o tamanho do bichinho no campo (04/12, o
-  `bichinho-design`: a luta leva o mesmo tempo, 122 min contra 120); falta conferir na cena de terça. Os golpes de cada
-  irmão ganharam o desenho deles em 04/12/2026 (seção 8). As cenas baixas achatam o campo até ficarem em pé.
+  `bichinho-design`: a luta leva o mesmo tempo, 122 min contra 120); falta conferir na cena de terça. As crias e os golpes
+  de cada irmão ganharam o desenho deles em 04/12/2026 (seção 8). As cenas baixas achatam o campo até ficarem em pé.
 - **A sala cheia esconde o golpe** (04/12/2026, nas capturas com a sala de 03/12): com sete bichinhos colados nos três, o
   golpe de cada irmão passa por cima de muita gente e se lê pior que na folha; no covil, o combo dos bichinhos no chefão
   (o Fogo-fátuo, o Vapor) cobre a carga na boca dele. Caminho barato, se o dono achar pouco: a carga do chefão com o

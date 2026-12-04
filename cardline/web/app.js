@@ -13054,6 +13054,17 @@ function petReuBubble(c, l, t) {  // a ninhada guarda a mãe (enquanto houver um
     c.globalAlpha = .7; petPx(c, -Math.cos(a) - Math.sin(a) > .6 ? '#ffffff' : PET_REU_PEARL[2], px, py); c.globalAlpha = 1;
   }
 }
+const PET_SMALL_EDGE = new WeakMap();
+function petSmallEdge(cv, w, h, ink) {  // o contorno de 1 px da cena de um desenho do traço novo (que tem mais pixels que a cena): reduz para w × h e tira a beira, numa cor
+  let m = PET_SMALL_EDGE.get(cv);
+  if (!m) PET_SMALL_EDGE.set(cv, m = {});
+  if (!m[ink]) {
+    const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const x = t.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, w, h);
+    m[ink] = petCvTint(petCvEdge(t), ink);
+  }
+  return m[ink];
+}
 const PET_CV_EDGE = new WeakMap();
 function petCvEdge(cv) {  // a linha de 1 px em volta do corpo pintado (por fora, só onde é opaco do lado), guardada junto da tela
   let e = PET_CV_EDGE.get(cv);
@@ -13340,7 +13351,8 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const brood = l.B.skill === 'divide' && (rp.brood || []).some(s => s.of === l.k && time >= s.born && (s.down == null || time < s.down));
     things.push({ y: l.fy + 12, draw: () => { petReuBody(c, l, D, time, tick); if (guard && !l.hide) petReuShell(c, l, tick); if (brood) petReuBubble(c, l, tick); } }, { y: 993, draw: () => petReuRim(c, l, tick) });  // o pé 12 px à frente: quem encosta nele fica atrás do corpo (o Devorador é baixo e sumia atrás deles)
   }
-  // -- as crias da ninhada: andam no caminho delas aos pulinhos, viradas para o bichinho mais perto, e estouram quando caem
+  // -- as crias da ninhada: levantam da poça onde pousaram, andam no caminho delas aos pulinhos, viradas para o bichinho mais
+  //    perto, piscam brancas no golpe com a barrinha da vida em cima, e estouram quando caem
   const dens = petSceneDensity(c.canvas);
   for (const s of rp.brood || []) {
     if (time < s.born || (s.down != null && time >= s.down + .6)) continue;
@@ -13353,7 +13365,20 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     let near = null, best = 1e9;
     d.team.forEach((f, i) => { const p = foot(i); if (p && !D.fallen.has(i)) { const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < best) { best = dd; near = p; } } });
     const f0 = calm ? 0 : (tick + s.j * 3) % 8, cv = petMonster('gosma', null, null, f0, 'gosma', dens), dir = near && near[0] < x ? -1 : 1;
-    things.push({ y, draw: () => { c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); petMonBlit(c, cv, -14, y - 25); c.restore(); } });
+    const kj = petReuKey(s.track, time), left = kj < 0 ? 1 : s.track[kj][3], born = time - s.born;
+    let hitAt = null;  // o golpe do bichinho chega nela 0,25 s depois de sair
+    petReuWin(rp.shots, time - .5, time - .2, ([st, , g, kind]) => { if (g === 10 + s.j && kind !== 3 && kind !== 6) hitAt = st + .25; });
+    const flash = hitAt != null && time >= hitAt && time - hitAt < .13;
+    things.push({ y, draw: () => {
+      if (born < .45 && !calm) petGosmaBirth(c, cv, x, y, dir, PET_REU_PEARL, born / .45);  // levanta da poça onde pousou
+      else { c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); petMonBlit(c, cv, -14, y - 25); if (flash) { c.globalAlpha = .75; petMonBlit(c, petCvTint(cv, '#ffffff'), -14, y - 25); c.globalAlpha = 1; } c.restore(); }
+    } }, { y: 993, draw: () => {  // por cima da multidão (ela nasce no pé da mãe, onde a sala se junta): o contorno perolado, como o dos irmãos, e a barrinha
+      if (born >= .45 || calm) { c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); c.globalAlpha = flash ? 1 : .8; petMonBlit(c, petSmallEdge(cv, 28, 28, flash ? '#ffffff' : PET_REU_PEARL[2]), -14, y - 25); c.restore(); }
+      if (left < .995 && born >= .45) {  // a barrinha: aparece depois do primeiro golpe
+        c.globalAlpha = .75; petPx(c, '#000000', x - 5, y - 19, 10, 4); c.globalAlpha = 1;
+        petPx(c, '#2a2a34', x - 4, y - 18, 8, 2); petPx(c, left > .5 ? '#6ad06a' : left > .25 ? '#f2c14e' : '#e04a3a', x - 4, y - 18, Math.max(1, Math.round(8 * left)), 2);
+      }
+    } });
   }
   // -- cada bichinho: o anel do foco no chão (o seu, dourado), a vida em cima, o que o golpe deixou nele, a queda e a volta
   const life = D.reuLife ||= {};
@@ -13440,7 +13465,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const [fx, fy] = foot(i), hit = aimAt(g, st);
     if (!hit) continue;
     if (q < 0) { things.push({ y: fy + 1, draw: () => petCharge(c, fx, fy, el, (q + .35) / .35, tick) }); continue; }
-    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2, big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = big ? .5 : .35, keep = g >= 10 ? 1 : big ? .6 : .45;
+    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2, big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .55 : big ? .6 : .45;  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
     const flip = petFaceDir(fx, gx, a.flip ? -1 : 1) < 0, from = el === 'raio' ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 8];
     if (big && !D.shook.has(`p${st}`) && pp < .15) { D.shook.add(`p${st}`); petScreen(el); }
     if (kind === 5) {  // o combo dos bichinhos: o par é quem soltou o poder no mesmo irmão logo antes
