@@ -117,7 +117,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
     e depois. Pedido do dono (18/11/2026): parar de criar algo 100% novo para cada problema.
   - **O visual do bichinho passa pelo agente `bichinho-arte`** (`docs/bichinho-arte.md`).
 - Contas:
-  - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;
+  - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento, `prefs` e os tokens de acesso (`TOKEN_SCOPES`:
+    a lista das rotas que cada escopo alcança; o `AuthGate.with_token` confere);
   - `accounts.py`: excluir a conta;
   - `plans.py`: planos, limites do dia e a versão do termo.
 - Dados: `db.py` (esquema e migrações), `jobs.py`, `games.py` (tudo o que muda por jogo),

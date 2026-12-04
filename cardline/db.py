@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 77
+SCHEMA_VERSION = 78
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -334,6 +334,18 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS api_tokens (  -- os tokens de acesso que a pessoa cria no Perfil (um programa age por ela)
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,          -- o nome que a pessoa deu, para saber onde ele está em uso
+    token_hash TEXT NOT NULL UNIQUE,   -- sha256 do token: o valor só aparece uma vez, na criação
+    scope      TEXT NOT NULL,          -- o que ele alcança (auth.TOKEN_SCOPES): hoje só "bichinho"
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,          -- não se renova com o uso: venceu, acabou
+    last_used  TEXT                    -- o último uso, gravado de 5 em 5 minutos no máximo
+);
+CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
 
 CREATE TABLE IF NOT EXISTS shares (  -- quem pode ver os dados de quem (só ver)
     owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -905,6 +917,7 @@ MIGRATIONS = {
     75: lambda con: None,  # os ovos guardados e a chocadeira do rancho (pet_eggs nasce pelo SCHEMA)
     76: _pet_talent_tree,  # o refazer completo grátis (pettalents.TREE_VERSION 4)
     77: _equal_gear,  # os seis tipos de item com peso igual (petgear.WEIGHT) e o covil aberto até perto do muro
+    78: lambda con: None,  # os tokens de acesso (api_tokens nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

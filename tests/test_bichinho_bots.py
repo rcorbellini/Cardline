@@ -1,5 +1,5 @@
 """As contas sintéticas do bichinho (scripts/bichinho_contas.py) e o controle delas (scripts/bichinho_jogar.py): as
-contas nascem uma vez, abertas e fora dos rankings, e o jogador só passa pelas rotas do jogo, com a sessão dele."""
+contas nascem uma vez, abertas e fora dos rankings, e o jogador só passa pelas rotas do jogo, com o token de acesso dele (escopo bichinho)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def script(name: str):
 
 @pytest.fixture
 def game(tmp_path, monkeypatch):
-    """O app de verdade, em memória: o `call` do jogador fala com ele pelo TestClient, com o cookie da conta."""
+    """O app de verdade, em memória: o `call` do jogador fala com ele pelo TestClient, com o token da conta."""
     contas, jogar = script("bichinho_contas"), script("bichinho_jogar")
     settings = Settings(root=tmp_path)
     with TestClient(create_app(settings)) as client:
@@ -41,8 +41,8 @@ def game(tmp_path, monkeypatch):
         def call(bot, method, route, body=None):
             if not jogar.ALLOWED.match(route.split("?")[0]):
                 raise SystemExit("rota de fora do jogo")
-            client.cookies.set(auth.COOKIE, bot["token"])
-            r = client.request(method, route, json=body if method != "GET" else None)
+            r = client.request(method, route, json=body if method != "GET" else None,
+                               headers={"Authorization": f"Bearer {bot['token']}"})
             if r.status_code >= 400:
                 raise jogar.GameError(r.status_code, r.json().get("detail", ""))
             return r.json()
@@ -60,11 +60,17 @@ def test_the_three_accounts_are_born_once_open_and_out_of_the_rankings(game):
         row = con.execute("SELECT handle, public, ranked, plan FROM users WHERE id = ?", (bot["user_id"],)).fetchone()
         assert (row["handle"], row["public"], row["ranked"]) == (contas.BOTS[key]["handle"], 1, 0)
         assert "bot" not in (row["handle"] + auth.get_user(con, bot["user_id"]).name).lower()  # não dá para ver que é sintética
-        assert auth.session_user(con, bot["token"]).id == bot["user_id"]
-    again = contas.create(con, False, "http://teste", bots)  # rodar de novo não cria outra conta nem troca a sessão
+        user, scope = auth.token_user(con, bot["token"])
+        assert (user.id, scope) == (bot["user_id"], "bichinho")
+    again = contas.create(con, False, "http://teste", bots)  # rodar de novo não cria outra conta nem troca o token
     assert {k: (b["user_id"], b["token"]) for k, b in again.items()} == {k: (b["user_id"], b["token"]) for k, b in bots.items()}
     fresh = contas.create(con, True, "http://teste", bots)
     assert fresh["tanque"]["token"] != bots["tanque"]["token"]
+    assert auth.token_user(con, bots["tanque"]["token"]) is None  # o antigo para de valer: um token só por conta
+    # o arquivo de antes guardava a sessão do cookie: vira token, e a sessão morre
+    old = auth.new_session(con, bots["golpe"]["user_id"])
+    moved = contas.create(con, False, "http://teste", {**fresh, "golpe": {**fresh["golpe"], "token": old}})
+    assert moved["golpe"]["token"].startswith(auth.TOKEN_PREFIX) and auth.session_user(con, old) is None
 
 
 def test_the_player_hatches_cares_trains_and_reads_the_panel(game):

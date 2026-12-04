@@ -1,0 +1,151 @@
+"""Os tokens de acesso: um programa age pela pessoa com `Authorization: Bearer`, só nas rotas do escopo, só na conta
+dela, sem os poderes do administrador, e para de valer na hora em que vence ou é revogado."""
+
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import auth, db, notify
+from cardline.config import Settings
+from cardline.server import create_app
+
+pytestmark = pytest.mark.contas  # aqui o login é o de verdade
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-12-04"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-12-04"))
+    return Settings(root=tmp_path, admin_email="dono@teste.dev")
+
+
+@pytest.fixture
+def world(settings):
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    friend = auth.upsert_user(con, "amiga@teste.dev", "Amiga Souza")
+    with TestClient(create_app(settings)) as client:
+        yield client, con, boss, friend
+
+
+def bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def create(client, con, user, **body) -> dict:
+    """Cria pela página (com a sessão), como no Perfil, e tira o cookie: daí em diante só o token fala."""
+    client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+    r = client.post("/api/tokens", json={"name": "Meu agente", **body})
+    client.cookies.clear()
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_the_token_plays_the_pet_as_its_owner_and_nothing_else(world):
+    client, con, boss, friend = world
+    notify.add(con, friend.id, "pet", "O Musgo sentiu fome.")
+    notify.add(con, boss.id, "pet", "Do dono, não da amiga.")
+    made = create(client, con, friend)
+    assert made["token"].startswith(auth.TOKEN_PREFIX) and made["scope"] == "bichinho" and made["last_used"] is None
+    # o banco guarda só a impressão digital: o valor não está em lugar nenhum dele
+    assert con.execute("SELECT COUNT(*) FROM api_tokens WHERE token_hash = ?", (made["token"],)).fetchone()[0] == 0
+
+    # o valor atravessa o fio: o token é a amiga (o sino dela, não o do dono) e age por ela
+    bell = client.get("/api/notifications", headers=bearer(made["token"]))
+    assert bell.status_code == 200 and [n["text"] for n in bell.json()["items"]] == ["O Musgo sentiu fome."]
+    assert client.post("/api/notifications/read", headers=bearer(made["token"])).json() == {"unread": 0}
+    assert notify.unread(con, friend.id) == 0 and notify.unread(con, boss.id) == 1
+    pet = client.get("/api/pet", headers=bearer(made["token"]))
+    assert pet.status_code == 200 and pet.json()["mine"]
+    used = con.execute("SELECT last_used FROM api_tokens WHERE id = ?", (made["id"],)).fetchone()[0]
+    assert used is not None  # o último uso aparece no Perfil
+
+    # fora do escopo, nada: nem a coleção, nem a conta, nem o /api/auth (que a página usa sem o gate)
+    for method, path in (("GET", "/api/collection"), ("GET", "/api/runs"), ("DELETE", "/api/account"),
+                         ("GET", "/api/shares"), ("GET", "/api/auth/me"), ("POST", "/api/auth/logout"),
+                         ("GET", "/api/tokens"), ("GET", "/api/admin/users"), ("GET", "/api/profiles/amiga")):
+        r = client.request(method, path, headers=bearer(made["token"]))
+        assert r.status_code == 403 and "escopo bichinho" in r.json()["detail"], (method, path)
+    assert auth.get_user(con, friend.id) is not None  # a exclusão da conta não passou
+
+    # só a conta de quem criou: o X-Cardline-Owner de outra pessoa é recusado
+    other = client.get("/api/pet", headers={**bearer(made["token"]), "X-Cardline-Owner": str(boss.id)})
+    assert other.status_code == 403
+    # e o cookie continua valendo como sempre, sem token
+    client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+    assert client.get("/api/collection").status_code == 200
+
+
+def test_a_wrong_expired_or_revoked_token_stops_at_once(world):
+    client, con, boss, friend = world
+    made = create(client, con, friend, days=30)
+    assert client.get("/api/pet", headers=bearer(made["token"])).status_code == 200
+    for wrong in ("", "cl_inventado", made["token"] + "x", made["token"][3:]):
+        assert client.get("/api/pet", headers=bearer(wrong)).status_code == 401
+    # o cookie de uma sessão também não serve como token
+    assert client.get("/api/pet", headers=bearer(auth.new_session(con, friend.id))).status_code == 401
+
+    with con:  # venceu ontem: não se renova com o uso
+        con.execute("UPDATE api_tokens SET expires_at = '2020-01-01T00:00:00+00:00' WHERE id = ?", (made["id"],))
+    r = client.get("/api/pet", headers=bearer(made["token"]))
+    assert r.status_code == 401 and "vencido" in r.json()["detail"]
+
+    second = create(client, con, friend)
+    client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+    listed = client.get("/api/tokens").json()["tokens"]
+    assert [(t["name"], t["expired"]) for t in listed] == [("Meu agente", False), ("Meu agente", True)]
+    assert all("token" not in t and "token_hash" not in t for t in listed)  # o valor nunca volta
+    assert client.delete(f"/api/tokens/{second['id']}").status_code == 200
+    client.cookies.clear()
+    assert client.get("/api/pet", headers=bearer(second["token"])).status_code == 401  # revogado vale na hora
+
+
+def test_only_the_page_manages_tokens_and_only_its_own(world):
+    client, con, boss, friend = world
+    made = create(client, con, friend)
+    client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+    assert client.delete(f"/api/tokens/{made['id']}").status_code == 404  # o de outra conta é como se não existisse
+    assert client.get("/api/tokens").json()["tokens"] == []
+    for body, msg in (({"name": "  "}, "nome"), ({"name": "x", "days": 7}, "validade"),
+                      ({"name": "x", "scope": "colecao"}, "escopo")):
+        r = client.post("/api/tokens", json=body)
+        assert r.status_code == 400 and msg in r.json()["detail"]
+    for i in range(auth.TOKEN_LIMIT):
+        assert client.post("/api/tokens", json={"name": f"t{i}"}).status_code == 201
+    full = client.post("/api/tokens", json={"name": "um a mais"})
+    assert full.status_code == 400 and "Revogue" in full.json()["detail"]
+    # o cookie e o token juntos: vale o token, e ele não cria outro token
+    client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+    assert client.post("/api/tokens", json={"name": "x"}, headers=bearer(made["token"])).status_code == 403
+
+
+def test_the_admin_token_has_no_admin_powers(world, settings):
+    client, con, boss, friend = world
+    made = create(client, con, boss)
+    r = client.get("/api/admin/users", headers=bearer(made["token"]))
+    assert r.status_code == 403  # a barreira de fora: o admin não está no escopo
+    # e a de dentro: com um token na mão, o dono não é administrador nem se uma rota do escopo perguntar
+    assert auth.is_admin(con, settings, boss)
+    token = auth.CURRENT.set(auth.Viewer(boss, boss.id, "bichinho"))
+    try:
+        assert not auth.is_admin(con, settings, boss)
+    finally:
+        auth.CURRENT.reset(token)
+
+
+def test_the_schema_77_database_gains_the_tokens_table(tmp_path):
+    path = tmp_path / "antigo.db"
+    con = db.connect(path)
+    con.executescript("DROP TABLE api_tokens; PRAGMA user_version = 77;")
+    con.close()
+    con = db.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    cols = {r[1] for r in con.execute("PRAGMA table_info(api_tokens)")}
+    assert {"user_id", "name", "token_hash", "scope", "expires_at", "last_used"} <= cols
+    with sqlite3.connect(path) as raw:  # a conta excluída leva os tokens junto
+        raw.execute("PRAGMA foreign_keys = ON")
+        user = auth.upsert_user(con, "x@teste.dev", "X")
+        auth.new_token(con, user.id, "t", "bichinho", 30)
+        raw.execute("DELETE FROM users WHERE id = ?", (user.id,))
+    assert con.execute("SELECT COUNT(*) FROM api_tokens").fetchone()[0] == 0

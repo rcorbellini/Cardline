@@ -523,6 +523,12 @@ class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
 
 
+class AccessTokenBody(BaseModel):
+    name: str
+    scope: str = "bichinho"
+    days: int = 90
+
+
 class PetChest(BaseModel):
     place: str  # o lugar dos baús a abrir
 
@@ -823,16 +829,23 @@ SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|cro
 
 class AuthGate:
     """Toda a API, menos /api/auth, exige uma sessão. O cabeçalho X-Cardline-Owner mostra os dados de quem
-    compartilhou com o usuário, e aí só leitura: qualquer ação é recusada."""
+    compartilhou com o usuário, e aí só leitura: qualquer ação é recusada.
+
+    Com `Authorization: Bearer`, quem entra é um token de acesso (`with_token`): vale mais que o cookie, e fora do
+    escopo dele a resposta é 403, inclusive no /api/auth."""
 
     def __init__(self, app, settings: Settings):
         self.app, self.settings = app, settings
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not path.startswith("/api/") or path.startswith(("/api/auth/", "/api/profiles/")):
+        if scope["type"] != "http" or not path.startswith("/api/"):
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+        if headers.get("authorization", "")[:7].lower() == "bearer ":  # um token de acesso: antes de tudo, até do /api/auth
+            return await self.with_token(scope, receive, send, path, headers)
+        if path.startswith(("/api/auth/", "/api/profiles/")):
+            return await self.app(scope, receive, send)
         con = db.connect(self.settings.db_path)
         user = auth.request_user(con, self.settings, session_cookie(headers.get("cookie")))
         view = headers.get("x-cardline-owner", "")
@@ -850,6 +863,25 @@ class AuthGate:
                 return await JSONResponse({"detail": "Essa coleção não foi compartilhada com você."}, 403)(scope, receive, send)
             owner = int(view)
         token = auth.CURRENT.set(auth.Viewer(user, owner))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            auth.CURRENT.reset(token)
+
+    async def with_token(self, scope, receive, send, path: str, headers: dict):
+        """Um programa agindo pela pessoa: só nas rotas do escopo do token, e só na conta dela."""
+        found = auth.token_user(db.connect(self.settings.db_path), headers["authorization"][7:].strip())
+        if found is None:
+            return await JSONResponse({"detail": "Token inválido, vencido ou revogado. Crie outro no Perfil."},
+                                      401)(scope, receive, send)
+        user, scope_name = found
+        if not auth.token_allows(scope_name, path):
+            return await JSONResponse({"detail": f"Este token é do escopo {scope_name} e não alcança {path}."},
+                                      403)(scope, receive, send)
+        view = headers.get("x-cardline-owner", "")
+        if view and view != str(user.id):
+            return await JSONResponse({"detail": "Um token age só na conta de quem o criou."}, 403)(scope, receive, send)
+        token = auth.CURRENT.set(auth.Viewer(user, user.id, scope_name))
         try:
             await self.app(scope, receive, send)
         finally:
@@ -4537,6 +4569,34 @@ def create_app(settings: Settings) -> FastAPI:
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(auth.COOKIE, path="/")
         return resp
+
+    def page_only() -> int:
+        """As rotas que só a página usa (os tokens): um token nunca cria, vê nem revoga outro."""
+        v = viewer()
+        if v.scope is not None:
+            raise HTTPException(403, "Os tokens se gerenciam só pela página, no Perfil.")
+        return v.user.id
+
+    @app.get("/api/tokens")
+    def tokens_list():
+        """Os tokens de acesso de quem entrou (o nome, o escopo, a validade e o último uso; o valor nunca)."""
+        return {"tokens": auth.tokens(con(), page_only()), "scopes": list(auth.TOKEN_SCOPES), "days": list(auth.TOKEN_DAYS)}
+
+    @app.post("/api/tokens", status_code=201)
+    def token_create(body: AccessTokenBody):
+        """Cria um token. O valor vem só nesta resposta: o banco guarda a impressão digital dele (sha256)."""
+        try:
+            token, meta = auth.new_token(con(), page_only(), body.name, body.scope, body.days)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"token": token, **meta}
+
+    @app.delete("/api/tokens/{token_id}")
+    def token_revoke(token_id: int):
+        """Revoga: o token para de valer na hora."""
+        if not auth.revoke_token(con(), page_only(), token_id):
+            raise HTTPException(404, "Token não encontrado.")
+        return {"tokens": auth.tokens(con(), viewer().user.id)}
 
     @app.get("/api/shares")
     def shares_list():

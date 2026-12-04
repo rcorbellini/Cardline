@@ -431,6 +431,9 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   desce.
 - **Booleano é chave, escolha é seletor.** As duas ficam à direita da linha, do mesmo jeito. A chave ligada é verde
   (`--on`); o seletor marcado é a lente neutra. Os formulários dos diálogos seguem o mesmo jeito (veja "Campos e formulários").
+- **Tokens de acesso** (04/12/2026): o grupo entre as Preferências e a Conta. Cada token é uma linha (o nome e, embaixo,
+  o escopo, a validade e o último uso; "Revogar" à direita, que não desce no celular). O `.kvform` cria (o nome, a validade no
+  seletor e "Criar"), e o token novo aparece uma vez, acima do formulário, num `code` com "Copiar".
 - **Sem a cor do destaque no menu:** links de valor são cinza, o selo da câmera é neutro e "Compartilhar" é
   `ghost`. Nenhuma ação ali é a principal da página.
 

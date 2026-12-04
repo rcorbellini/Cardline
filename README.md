@@ -1017,6 +1017,12 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   **Entrar com o Google** mostra um código: abra google.com/device, entre com a conta e digite o código (o mesmo
   fluxo da conexão do YouTube). A sessão dura 30 dias, se renova enquanto a página é usada e vale só no endereço
   em que você entrou.
+- **Tokens de acesso** (menu da foto → Tokens de acesso): para um programa seu (um agente, um script) jogar o bichinho
+  por você. Dê um nome e a validade (30 dias, 90 dias ou 1 ano) e copie o token na hora: ele começa com `cl_` e não
+  aparece de novo (o banco guarda só o sha256). O programa manda `Authorization: Bearer <token>` e alcança só o escopo
+  `bichinho`: `/api/pet…` e o sino (`/api/notifications`). A coleção, as pipelines, a conta, o compartilhamento, o
+  admin e os próprios tokens respondem 403, o administrador não tem os poderes dele por um token, e o token age só na
+  conta de quem o criou (sem `X-Cardline-Owner`). Ele não se renova com o uso, e revogar vale na hora. Até 10 por conta.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
   `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
   (`admin_email`) fica com tudo o que existia antes das contas (e com o que a linha de comando cria) e é quem
@@ -1208,7 +1214,9 @@ mas um site de vídeos com muito acesso precisaria de outro caminho.
 ### API
 
 Toda a API, menos `/api/auth/*` e `/api/profiles/*`, exige a sessão (o cookie `cardline_sessao`) e responde só com
-os dados de quem entrou. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você ou
+os dados de quem entrou. Um token de acesso (`Authorization: Bearer cl_…`, criado no menu da foto) vale no lugar da
+sessão, só nas rotas do escopo dele (`bichinho`: `/api/pet…` e `/api/notifications…`); fora delas, inclusive no
+`/api/auth`, a resposta é 403. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você ou
 tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página do perfil usa).
 
 | Método | Rota | Para quê |
@@ -1217,6 +1225,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/auth/google` | entrar pelo botão (no endereço público): vai para a escolha da conta no Google, que volta para `/api/auth/google/callback` e abre a sessão |
 | POST | `/api/auth/start`, `/api/auth/poll` | entrar pelo código: pede o código para google.com/device; `{"id": "…"}` pergunta se já foi digitado e, quando foi, abre a sessão |
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
+| GET / POST / DELETE | `/api/tokens`, `/api/tokens/{id}` | os tokens de acesso (só com a sessão da página): a lista sem o valor; `{"name": "…", "days": 90, "scope": "bichinho"}` cria e devolve o `token` uma vez; `DELETE` revoga na hora |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}`, `/api/shares/user/{id}` | com quem você compartilha (`{"email": "…"}` adiciona; o que veio de uma negociação vem como `{"user": {…}}`, sem o e-mail, e sai por `user/{id}`) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
 | PATCH | `/api/profile` | `{"handle": "rafael", "name": "Rafael", "public": true, "ranked": true}`: o endereço, o nome que aparece, se o perfil é público e se aparece nos rankings |

@@ -219,6 +219,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
     - O cabeçalho `X-Cardline-Owner` mostra os dados de outra conta, só com `GET`, se ela for pública ou tiver
       compartilhado.
     - Sem sessão, só as rotas de `PUBLIC_READ` de um perfil público.
+    - Com `Authorization: Bearer cl_…`, quem entra é um token de acesso (`with_token`, antes até do `/api/auth`):
+      só as rotas do escopo (`auth.TOKEN_SCOPES`, uma lista do que pode), só a conta de quem criou, e o `Viewer` leva o
+      `scope`, então `auth.is_admin` responde não. As rotas `/api/tokens` (criar, listar, revogar) só aceitam a sessão.
 - **Páginas:**
   - `/` leva quem entrou para `/@nome` (302); sem sessão, é a entrada.
   - `/@nome` é a mesma página com `data-profile`.

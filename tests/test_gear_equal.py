@@ -96,7 +96,7 @@ def test_the_migration_makes_the_switch_on_the_real_database(settings, people):
     con.close()
     with db.connect(settings.db_path) as con:  # o banco de antes da troca: a migração 77 roda na subida
         worn = petgear.worn(con, pid)
-        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 77
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert len(worn) == 6 and before <= petgear.power(worn) < before * petgear.GROWTH ** 6
         assert con.execute("SELECT MIN(best) FROM pet_lairs WHERE user_id = ?", (boss.id,)).fetchone()[0] == \
             (1500 - petlair.FIRST) // petlair.STEP + 1 - petlair.OPEN_BELOW

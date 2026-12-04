@@ -51,7 +51,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|ideas|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|tokens|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|ideas|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   // o administrador mexe na pipeline de outra pessoa: o que muda vai como ele (sem o cabeçalho de "ver como"), o resto vai com ele
   const own = OWN.test(path) || (S.me?.admin && /^(POST|PUT|PATCH|DELETE)$/i.test(opts.method || 'GET') && /^\/api\/runs\/\d+/.test(path));
@@ -28038,6 +28038,55 @@ function renderShares() {  // o e-mail que você digitou, ou a conta com quem ne
       `<button class="linkbtn" data-unshare="${esc(x.email)}" aria-label="Parar de compartilhar com ${esc(x.email)}">Remover</button>`)).join('')
     : setRow('<span class="muted">Ninguém ainda</span>', ''));
 }
+// ---- os tokens de acesso, no menu da foto: um programa (um agente, um script) joga o bichinho por você, só pelas rotas
+// do jogo. O valor aparece uma vez, na criação; depois, só o nome, a validade e o último uso ----
+const TOKEN_SCOPE = { bichinho: 'Bichinho' };
+const tokenDay = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function tokensSection() {
+  return `<section>${kvHead('Tokens de acesso' + infoBtn('Um token deixa um programa seu (um agente, um script) cuidar, treinar e lutar com o seu bichinho e ler o sino, com o cabeçalho "Authorization: Bearer" e o token. Ele não alcança a coleção, as pipelines, a conta nem o compartilhamento, e não se renova: vence na data escolhida. Revogue o que não usa mais.', 'O que um token de acesso faz'))}<div class="kv">
+      <div class="rows" id="token-list"></div>
+      <div class="tokennew" id="token-new" hidden></div>
+      <form class="kvform" id="token-form"><input id="token-name" placeholder="nome (onde ele vai rodar)" maxlength="40"
+          autocomplete="off" required aria-label="Nome do token"><select id="token-days" aria-label="Validade">
+          <option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="365">1 ano</option></select>
+        <button class="btn ghost small" id="token-add">Criar</button></form></div>
+    <p class="error" id="token-error" hidden></p></section>`;
+}
+function renderTokens() {
+  const box = $('#token-list');
+  if (!box || !S.tokens) return;
+  patch(box, S.tokens.length ? S.tokens.map(t => setRow(`<span class="tokenrow"><b>${esc(t.name)}</b><small class="muted${t.expired ? ' down' : ''}">${esc(TOKEN_SCOPE[t.scope] || t.scope)} · ${t.expired ? 'venceu' : 'vence'} em ${tokenDay(t.expires_at)} · ${t.last_used ? `usado ${ago(t.last_used)}` : 'nunca usado'}</small></span>`,
+    `<button type="button" class="linkbtn" data-token-revoke="${t.id}" aria-label="${esc(`Revogar o token ${t.name}`)}">${t.expired ? 'Remover' : 'Revogar'}</button>`)).join('')
+    : setRow('<span class="muted">Nenhum token</span>', ''));
+}
+async function loadTokens() {
+  const fail = msg => { if ($('#token-error')) { $('#token-error').textContent = msg; $('#token-error').hidden = !msg; } };
+  try { S.tokens = (await api('/api/tokens')).tokens; renderTokens(); } catch (e) { fail(e.message); }
+  $('#token-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#token-add').disabled = true;
+    try {
+      const t = await api('/api/tokens', json({ name: $('#token-name').value, days: +$('#token-days').value, scope: 'bichinho' }));
+      S.tokens = [t, ...S.tokens.filter(x => x.id !== t.id)];
+      $('#token-name').value = '';
+      $('#token-new').innerHTML = `<p class="kvnote">Copie agora: o token <b>${esc(t.name)}</b> não aparece de novo.</p>
+        <div class="tokenvalue"><code id="token-value">${esc(t.token)}</code><button type="button" class="btn ghost small" id="token-copy">Copiar</button></div>`;
+      $('#token-new').hidden = false;
+      $('#token-copy').onclick = async e => { if (await copyText(t.token)) e.target.textContent = 'Copiado'; };
+      fail('');
+      renderTokens();
+    } catch (e) { fail(e.message); }
+    $('#token-add').disabled = false;
+  };
+  $('#token-list').onclick = async ev => {
+    const b = ev.target.closest('[data-token-revoke]');
+    if (!b) return;
+    const t = S.tokens.find(x => x.id === +b.dataset.tokenRevoke);
+    if (!t.expired && !await ask(`Revogar o token "${t.name}"?`, { ok: 'Revogar', danger: true, text: 'Ele para de valer na hora: o programa que usa este token perde o acesso.' })) return;
+    try { S.tokens = (await api(`/api/tokens/${t.id}`, { method: 'DELETE' })).tokens; $('#token-new').hidden = true; fail(''); renderTokens(); }
+    catch (e) { fail(e.message); }
+  };
+}
 // o plano no menu da foto: a cota pode ainda não ter chegado (a Coleção não pede), então chega depois e preenche
 const usageRow = (label, used, limit) => {  // o uso de um limite: "1 de 2" e a barra, que fica vermelha quando acaba
   const full = used >= limit;
@@ -28085,6 +28134,7 @@ function openAccount() {
         <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span><span class="chev" aria-hidden="true">›</span></a></div>`).join('')}
     </div></section>` : ''}
     ${prefsSection()}
+    ${tokensSection()}
     <section>${kvHead('Conta')}<div class="kv">
       <div class="rows" id="acct-plan">${planRow()}</div>
       ${S.me.admin ? setRow('Painel', '<a href="#/admin" data-close>Admin e sets ›</a>', 'adminlink') : ''}
@@ -28093,6 +28143,7 @@ function openAccount() {
     ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button>${infoBtn('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os selados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram. Antes de excluir, o cardline pede para você confirmar.', 'O que a exclusão apaga')}</div></div></section>`}
   </div>`;
   renderShares();
+  loadTokens();
   if (!S.me.admin) loadQuota().then(() => {  // o uso de hoje, sempre fresco ao abrir
     if (!$('#acct-plan')) return;
     patch($('#acct-plan'), planRow());

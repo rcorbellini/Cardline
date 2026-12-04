@@ -1556,6 +1556,16 @@ a.netbadge:hover { background: var(--panel-2); }
 .shareuser { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
 .shareuser > span { display: grid; min-width: 0; }
 .shareuser b { font-weight: 600; }
+#token-list > div { flex-wrap: nowrap; }  /* o Revogar fica à direita, e o nome e a validade quebram por dentro */
+#token-list .k { flex: 1; }
+.tokenrow { display: grid; min-width: 0; text-align: left; }
+.tokenrow b { font-weight: 600; overflow-wrap: anywhere; }
+.tokenrow small.down { color: var(--down); }
+.tokennew { padding: 8px 0 10px; border-bottom: .5px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.tokennew .kvnote { margin: 0 0 6px; }
+.tokenvalue { display: flex; align-items: center; gap: 8px; }
+.tokenvalue code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--text) 6%, transparent); user-select: all; }
 .shareemail { overflow-wrap: anywhere; }
 .kv a.viewitem { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
 .kv a.viewitem > span:not(.chev) { display: grid; flex: 1; min-width: 0; }

@@ -60,6 +60,7 @@ class Viewer:
 
     user: User
     owner: int
+    scope: str | None = None  # veio de um token de acesso: só alcança o que o escopo dele cobre (TOKEN_SCOPES)
 
     @property
     def readonly(self) -> bool:
@@ -205,6 +206,9 @@ def admin(con, settings: Settings, create: bool = True) -> User | None:
 
 
 def is_admin(con, settings: Settings, user: User) -> bool:
+    """O administrador, só quando entrou pela página: um token de acesso nunca tem os poderes dele."""
+    if (v := CURRENT.get()) is not None and v.scope is not None:
+        return False
     boss = admin(con, settings, create=False)
     return boss is not None and boss.id == user.id
 
@@ -451,6 +455,82 @@ def end_session(con, token: str | None) -> None:
     if token:
         with con:
             con.execute("DELETE FROM sessions WHERE token_hash = ?", (_hash(token),))
+
+
+# --- tokens de acesso -----------------------------------------------------------------------------
+# Um programa (um agente, um script) age pela pessoa com `Authorization: Bearer <token>`, só nas rotas do escopo.
+# Diferente da sessão, o token não se renova com o uso, nunca chega à conta, aos compartilhamentos, ao admin nem a
+# outro token, e só age na conta dele (sem o X-Cardline-Owner).
+
+TOKEN_PREFIX = "cl_"  # reconhecível num vazamento (e pelos varredores de segredo)
+TOKEN_SCOPES = {  # o escopo e as rotas que ele alcança, por lista do que pode: rota nova fica de fora até entrar aqui
+    "bichinho": re.compile(r"/api/(pet(/[\w/-]*)?|notifications(/read)?)"),
+}
+TOKEN_DAYS = (30, 90, 365)
+TOKEN_LIMIT = 10  # por conta, contando os vencidos que ainda não foram removidos
+TOKEN_NAME = 40
+
+
+def _token_json(row, now: datetime) -> dict:
+    return {"id": row["id"], "name": row["name"], "scope": row["scope"], "created_at": row["created_at"],
+            "expires_at": row["expires_at"], "last_used": row["last_used"],
+            "expired": datetime.fromisoformat(row["expires_at"]) < now}
+
+
+def tokens(con, user_id: int) -> list[dict]:
+    """Os tokens da conta, só o que ajuda a reconhecer cada um: o valor nunca volta."""
+    now = datetime.now().astimezone()
+    rows = con.execute("SELECT * FROM api_tokens WHERE user_id = ? ORDER BY id DESC", (user_id,)).fetchall()
+    return [_token_json(r, now) for r in rows]
+
+
+def new_token(con, user_id: int, name: str, scope: str, days: int) -> tuple[str, dict]:
+    """Cria o token e devolve o valor (a única vez que ele aparece) com os dados dele."""
+    name = " ".join((name or "").split())[:TOKEN_NAME]
+    if not name:
+        raise ValueError("Dê um nome ao token, para saber onde ele está em uso.")
+    if scope not in TOKEN_SCOPES:
+        raise ValueError("Esse escopo não existe.")
+    if days not in TOKEN_DAYS:
+        raise ValueError("A validade é de 30 dias, 90 dias ou 1 ano.")
+    if con.execute("SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", (user_id,)).fetchone()[0] >= TOKEN_LIMIT:
+        raise ValueError(f"Você já tem {TOKEN_LIMIT} tokens. Revogue um que não usa mais para criar outro.")
+    token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    now = datetime.now().astimezone()
+    with con:
+        cur = con.execute("INSERT INTO api_tokens(user_id, name, token_hash, scope, created_at, expires_at)"
+                          " VALUES (?, ?, ?, ?, ?, ?)",
+                          (user_id, name, _hash(token), scope, now.isoformat(timespec="seconds"),
+                           (now + timedelta(days=days)).isoformat(timespec="seconds")))
+    row = con.execute("SELECT * FROM api_tokens WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return token, _token_json(row, now)
+
+
+def revoke_token(con, user_id: int, token_id: int) -> bool:
+    """Apaga o token: ele para de valer na hora. Só o dono revoga (o de outra conta é como se não existisse)."""
+    with con:
+        return con.execute("DELETE FROM api_tokens WHERE id = ? AND user_id = ?", (token_id, user_id)).rowcount > 0
+
+
+def token_user(con, token: str | None) -> tuple[User, str] | None:
+    """O dono e o escopo de um token válido (existe e não venceu), ou nada."""
+    if not token or not token.startswith(TOKEN_PREFIX):
+        return None
+    row = con.execute("SELECT t.id AS token_id, t.scope, t.expires_at, t.last_used, u.* FROM api_tokens t"
+                      " JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?", (_hash(token),)).fetchone()
+    now = datetime.now().astimezone()
+    if row is None or datetime.fromisoformat(row["expires_at"]) < now:
+        return None
+    if not row["last_used"] or row["last_used"] < (now - timedelta(minutes=5)).isoformat(timespec="seconds"):
+        with con:  # o último uso, de 5 em 5 minutos no máximo, para não gravar a cada chamada
+            con.execute("UPDATE api_tokens SET last_used = ? WHERE id = ?",
+                        (now.isoformat(timespec="seconds"), row["token_id"]))
+    return _user(row), row["scope"]
+
+
+def token_allows(scope: str, path: str) -> bool:
+    rule = TOKEN_SCOPES.get(scope)
+    return bool(rule and rule.fullmatch(path))
 
 
 # --- compartilhar ------------------------------------------------------------------------------

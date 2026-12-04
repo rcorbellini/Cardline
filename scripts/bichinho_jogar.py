@@ -1,8 +1,8 @@
 """O controle das contas sintéticas do bichinho: ver o jogo e jogar, só pelas rotas que a página usa.
 
 O agente `bichinho-jogador` joga com as contas criadas por `scripts/bichinho_contas.py`. Tudo passa pelo servidor,
-com a sessão da conta, como no navegador: o script não abre o banco e só chama as rotas do jogo (`/api/pet…` e o
-sino), então ele não faz nada que um jogador não faria.
+com o token de acesso da conta (escopo `bichinho`): o script não abre o banco e só chama as rotas do jogo (`/api/pet…`
+e o sino), e o servidor recusa qualquer outra, então ele não faz nada que um jogador não faria.
 
     uv run python scripts/bichinho_jogar.py painel tanque            # o resumo para decidir (o bichinho, os outros, o evento…)
     uv run python scripts/bichinho_jogar.py painel tanque --json     # o mesmo, em JSON (--secao bau: só uma parte)
@@ -36,9 +36,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ACCOUNTS = ROOT / "data" / "bots" / "contas.json"
-COOKIE = "cardline_sessao"
 # as rotas que a página usa no jogo: o bichinho, os outros, as lutas, o covil, a feira, e o sino (para ver o que aconteceu)
-ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?|auth/me)$")
+ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?)$")
 SCREENS = {"pet": "/api/pet", "bau": "/api/pet/gear", "feira": "/api/pet/feira", "defesa": "/api/pet/defense",
            "covil": "/api/pet/lair", "rancho": "/api/pet/ranch", "visual": "/api/pet/looks", "sino": "/api/notifications"}
 HEAVY = {"sprite", "sprites", "palette", "egg", "brain", "hsl", "colors", "shape", "art", "frames", "figure", "trace", "rhythm",
@@ -65,12 +64,12 @@ def load(key: str, path: Path = ACCOUNTS) -> dict:
 
 
 def call(bot: dict, method: str, route: str, body: dict | None = None):
-    """Uma chamada com a sessão da conta, como a página faz. Erro do jogo vira `GameError` com o que ele disse."""
+    """Uma chamada com o token da conta, nas rotas que a página usa. Erro do jogo vira `GameError` com o que ele disse."""
     if not ALLOWED.match(route.split("?")[0]):
         raise SystemExit(f"{route} não é uma rota do jogo: o jogador só usa {ALLOWED.pattern}.")
     data = json.dumps(body).encode() if body is not None else (b"{}" if method != "GET" else None)
     req = urllib.request.Request(bot["url"].rstrip("/") + route, data=data, method=method,
-                                 headers={"Cookie": f"{COOKIE}={bot['token']}", "Content-Type": "application/json",
+                                 headers={"Authorization": f"Bearer {bot['token']}", "Content-Type": "application/json",
                                           "User-Agent": "cardline-bot"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -392,7 +391,7 @@ def train(bot: dict, stat: str, solo: bool, rng: random.Random) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--contas", type=Path, default=ACCOUNTS, help="o arquivo das sessões (padrão: data/bots/contas.json)")
+    p.add_argument("--contas", type=Path, default=ACCOUNTS, help="o arquivo dos tokens (padrão: data/bots/contas.json)")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("painel", help="o resumo para decidir")
     s.add_argument("conta")

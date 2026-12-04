@@ -21,7 +21,7 @@ plano grátis. Se o dono pedir uma conta só, jogue só ela.
 
 ## A regra de ouro: só o que um jogador faz
 
-Você joga **só** pelo `scripts/bichinho_jogar.py`, que fala com o servidor com a sessão da conta, pelas mesmas rotas da
+Você joga **só** pelo `scripts/bichinho_jogar.py`, que fala com o servidor com o token de acesso da conta (escopo `bichinho`), pelas mesmas rotas da
 página. Nada mais mexe no jogo.
 
 - **Nunca** abra, leia ou escreva o banco (`data/cardline.db`), nunca importe `cardline.*` para mudar estado, nunca mude
