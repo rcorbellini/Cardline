@@ -1807,8 +1807,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **A Praça em pé no celular**: conferida em 03/12/2026 com a Reunião solta (390, 320 e 1200 px).
 - **A Reunião solta, o que ficou** (03/12/2026): com sete bichinhos, a luta fica no terço de cima do largo, colada nos três
   (a regra põe todos a 5 de distância e o Golpe em cima de quem mais bate): o desenho afasta até 12 px, mas a multidão
-  continua cheia. Caminho barato: subir a distância mínima da regra (`petreunion.SEP`) para uns 8, o tamanho do bichinho no
-  campo (é do `bichinho-design`). A cria da Gosmatriz nasce e morre em menos de 1 s com o Taku na sala (o poder em área
+  continua cheia. A distância mínima da regra (`petreunion.SEP`) subiu para 8, o tamanho do bichinho no campo (04/12, o
+  `bichinho-design`: a luta leva o mesmo tempo, 122 min contra 120); falta conferir na cena de terça. A cria da Gosmatriz nasce e morre em menos de 1 s com o Taku na sala (o poder em área
   limpa a ninhada): a bolsa e o voo saem antes de ela pousar, mas o andar e a mordida quase não se veem. Os golpes da lore
   dos outros trios (o sopro do Dragão e do Escorpião, a tinta do Kraken e do Sapo-rei, as raízes do Ent, a arrancada da Ave e
   do Grifo) saem no desenho genérico, sem o desenho próprio de cada um, e as cenas baixas achatam o campo até ficarem em pé.

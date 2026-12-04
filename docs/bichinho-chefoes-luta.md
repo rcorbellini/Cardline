@@ -340,6 +340,8 @@ O resto do kit:
   curta (18), e nele mesmo a cura sai pela metade, mas continua à vista.
 - **O Curandeiro parado atrás podia passar a rodada sem bater**, e o dono já tinha reclamado de chefão sem poder ("eles tão
   sem animação? Ou tão sem poder?"). Agora ele fica na ponta do alcance dele.
+- **Os bichinhos ficavam colados** (a 5 um do outro, e cada um tem cerca de 10 de largura no campo): a distância mínima
+  (`SEP`) subiu para 8. A luta leva o mesmo tempo (122 min contra 120) e as ordens não mudam.
 - **As crias tinham a vida medida pela vida dos bichinhos:** uma sala pequena passava a rodada nas crias e nunca chegava na
   mãe. A vida delas passou a ser medida pelo golpe da sala (4 golpes do bichinho do meio).
 
