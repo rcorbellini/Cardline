@@ -47,3 +47,22 @@ olho na cereja, outro no relicário. Quem pega uma cereja não larga mais, e voa
 
 - Ele é um morcego que voa, rápido, e a lentidão não pega.
 - Nada de capa, presas de vampiro grandes ou olhos vermelhos brilhando (o vampiro é de outros jogos).
+
+## O que mudou
+
+- **03/12/2026:** o dono recusou as opções A e B ("Ficou feio, trabalhe em cima dessa referência") e mandou uma prancha
+  do Morceguinho (fora do git: `~/.claude/uploads/7390d133-a69e-4ad3-92a2-3306bf945f14/e7076bae-image.webp`). O ladrão
+  de cereja sai; a identidade fica a da prancha: ágil, curioso e travesso. O que tirar dela para o desenho:
+  - o corpo redondo e peludo (a bola com os tufos na beira), roxo, com o tufo de pelo espetado no alto da cabeça;
+  - as orelhas enormes, mais altas que o corpo, com o rosa por dentro e a beira escura;
+  - os olhos grandes amarelos com a pupila escura e a sobrancelha brava descendo para o meio, os dois caninos brancos;
+  - o tufo lavanda no peito (no adulto, a "barba" em zigue-zague);
+  - as asas de membrana rosa com os ossos roxo-escuros e a beira em arcos; os pés laranja;
+  - o elemento muda as asas (e tinge um pouco o corpo): as chamas na beira (Brasa), os cristais e as gotas (Maré),
+    os raios em zigue-zague (Raio), as asas de folha com a nervura (Folha), as runas em círculo (Sombra); a Rocha fica
+    com a asa de pedra;
+  - as expressões: bravo (o padrão na defesa), rindo, assustado, dormindo e apaixonado;
+  - a fase: o monstrinho normal usa o corpo do filhote ou do jovem (a bola com as asas pequenas) e o gigante, o do
+    adulto (as asas grandes e a barba).
+  O caminho no código é o da Gosma (`petGosmaCria`: a densidade da cena, a forma em unidades, a luz pela distância até a
+  borda), num `petMorcegoCria` novo ligado por `petMonHD`. Ainda não começou.

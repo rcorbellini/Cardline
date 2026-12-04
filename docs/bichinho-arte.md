@@ -315,7 +315,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **O blindado** é a placa de ferro afundada no alto dela, e **o furioso**, as três chamas, os dois na altura do corpo
     de cada quadro (`petGosmaTop`).
   - **A memória:** de 3 KB por quadro para até 78 KB na densidade 5; os quadros são pintados uma vez e guardados.
-- **Proposta (03/12/2026, espera o dono): o Morcego da Praça no traço novo**, o próximo depois da Gosma. A lore em
+- **Recusada (03/12/2026; o dono: "Ficou feio, trabalhe em cima dessa referência"): a proposta do Morcego da Praça no traço novo.** O que vale agora é a prancha do Morceguinho que ele mandou, descrita em `monstrinhos/morcego.md` ("O que mudou"). A proposta recusada, para registro: A lore em
   `docs/bichinho-lore/monstrinhos/morcego.md`: o ladrão de cereja das cerejeiras da Praça. Duas opções, no mesmo
   caminho da Gosma (a densidade da cena, três quartos, o contorno seletivo grosso, a luz pela forma):
   | | A (recomendada) | B |
@@ -736,12 +736,52 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   centrais. O atlas e o manifesto em `cardline/web/praca/largo/` guardam o recorte de cada peça, sua posição
   no quadro, a altura do pé e o ponto de aproximação. A rua, o piso do largo, a rosa e o canal ficam sob os atores.
   Banco, chafariz, árvores e os dois lados dos portões são ordenados pelos pés junto dos bichinhos e monstros.
-  Em `petsquare.js`, a copa inclina a partir de uma junção fixa e os frutos acompanham o ramo. A pedra da fonte
+  Em `petsquare.js`, a copa mexe em blocos (veja abaixo) e os frutos acompanham o cacho deles. A pedra da fonte
   fica firme enquanto os jatos formam anéis na bacia e a espuma desce pelo canal. A sombra projetada acompanha a copa.
   Folhas e pétalas caem das árvores, e as borboletas de dia e mariposas à noite voam entre os canteiros. A prova de oclusão usa o mesmo bichinho dos dois lados da bacia.
   Para beber e colher, os cinco corpos modulares mantêm o apoio no chão. A animação projeta o contato real
   da boca ou do punho no plano da cena, inclusive quando o personagem está virado para a esquerda. O ramo
   solta a fruta nesse quadro. No restante da ação ela acompanha a mão ou a boca de quem a segura.
+  - **O recorte é por elemento, com o fundo no chão** (03/12/2026). O dono: "Precisa arrumar tudo, ser feito um recorte
+    mais fino, elementos por elementos. Na parte inferior esquerda tem uma pedra balançando com vento... A árvore pode
+    ser em blocos e cada um movimenta de forma adequada, precisa fazer um a um" (a referência foi um vídeo de outro jogo
+    com a árvore em camadas: o tronco numa, cada cacho noutra; só a técnica, nada do desenho). As peças tinham saído de
+    polígonos largos e levavam o muro, a pedra, o caminho, a casa e a grama, que balançavam junto e sumiam quando a peça
+    ficava translúcida. As regras:
+    - **A peça que mexe é só a planta (ou o pano).** O que era fundo vai para o chão, parado, ou para a peça que ele é,
+      na mesma ordem: o muro de baixo volta para `muro-baixo-1` e `muro-baixo-2`; a pedra do canteiro da direita virou
+      a peça `pedra-canteiro`, com o pé dela; a moita alta atrás do muro (`moita-muro`, pé 1330) se separou das folhas da
+      frente. A cena parada fica igual à de antes (a diferença é só a da compressão), menos a sombra das copas, que agora
+      cai também no fundo que antes era da peça (era um halo claro em volta de cada uma).
+    - **A ferramenta é `scripts/praca_recorte.py`** (lê a pintura publicada em `REV` e grava o chão, o atlas e o
+      manifesto com o nome pelo sha256). Cada peça tem a regra de cor do fundo (a grama tem o azul alto para o tom dela; a
+      folha acesa é verde-limão, quase sem azul) e os polígonos à mão: `keep` (força planta), `drop` (força fundo),
+      `zones` (um trecho com outra regra, como o muro atrás do tronco) e `cut` (dentro da planta, o que tem a cor do
+      fundo). A copa clara da `arvore-media` e os canteiros têm a cor da grama: o contorno é à mão e encosta na linha
+      escura da beira pelo GrabCut (`snap`). `--prova PASTA` grava, de cada peça, o corte sobre a grade, os polígonos e os
+      blocos pintados.
+    - **As árvores em blocos** (`parts` no manifesto: o retângulo no atlas, a posição e o vento como uma lista de
+      `[pivô, inclinação, período, fase]` somados). Cada bloco leva o vento da árvore inteira (do pé dela) e o do cacho (do
+      galho dele): a ponta de cima mexe mais, e o de baixo e o de perto do tronco, menos. Os blocos saem do divisor de
+      águas pelo escuro entre os cachos, a partir de uma semente à mão por cacho, e o pedaço solto vai para o cacho mais
+      perto. O tronco, os galhos (o marrom) e o musgo e o líquen do tronco (o polígono `still`) ficam parados na base. As
+      árvores têm de 5 a 8 blocos; os canteiros, de 2 a 5 (a samambaia, as flores, as folhas); o estandarte, a vara parada
+      e o pano.
+    - **Sem buraco e sem emenda:** por baixo dos blocos fica a própria peça, escurecida por multiplicação (`#ab9c99`)
+      onde eles estão. Quando um cacho anda, o vão mostra a sombra de dentro da copa (verde-escura no verde, rosa-escura
+      na cerejeira), nunca o chão. A peça é montada num palco dela (a folga é o quanto o bloco pode andar) e entra de uma
+      vez: translúcida, um bloco não aparece através do outro. Parada, é um desenho só (a peça inteira).
+    - **A medida:** no vento mais forte, a ponta anda até uns 24 px da pintura (uns 5 da cena); a árvore inteira inclina
+      `.035`, e o cacho 1,6 vez a inclinação da semente. A tabela `wind` do `petsquare.js` ficou só para a sombra da copa
+      e para o pivô do empurrão de quem passa no canteiro.
+    - **O que não deu certo:** a regra de cor sozinha comia a folha acesa (o verde-limão e a grama clara diferem pouco:
+      os cachos claros ficaram à mão); o divisor de águas sem limite mandava pedaços de um cacho para o outro lado da copa
+      (andavam 30 px); a caixa em volta da semente deixava emendas retas entre o bloco e a folha parada; o escurecido com
+      tinta azul-petróleo virava cinza na cerejeira (passou a multiplicar).
+    - **O que ficou:** o chão escondido embaixo das copas continua sendo a grama inventada da pintura (só aparece com a
+      peça translúcida); sobram pontinhos de musgo da pedra no canteiro da direita e um fio de pedra na beira do
+      estandarte; e os blocos são uma cópia comprimida à parte, então a cor deles muda poucos tons em relação à peça
+      parada.
 - **A Praça v5: as peças do dono (01/12/2026).** O dono mandou um zip com uma base de 928×1648 e 34 peças geradas por IA
   (`cardline_praca.zip`) e pediu: "trabalhe em cima dos itens enviado no zip, mas mantenha animação iluminação, quero as
   árvore mexendo, cada uma com seu padrão de movimento, quero matinhos mexendo quando personagem passa por ele. Quero menos
