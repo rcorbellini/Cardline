@@ -3028,6 +3028,7 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petstats li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3ch, auto) auto; gap: 12px; align-items: center; }
 .petstats.ro li { grid-template-columns: minmax(0, 1fr) minmax(3ch, auto); }
 .petstats li > b { text-align: right; }
+.petstats .petpowerrow { padding-top: 10px; border-top: 1px solid var(--line); }  /* o poder dos itens, separado das seis forças que se treinam */
 .petstatname { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
 .petstatname small { font-size: 12px; color: var(--muted); }
 .petstatname small > span { white-space: nowrap; }

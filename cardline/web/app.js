@@ -13752,6 +13752,7 @@ const PET_STAT_INFO = {
   velocidade: 'O ritmo: quantos golpes por segundo, na defesa e na arena. Na arena, ele também anda mais rápido e desvia mais dos golpes.',
   defesa: 'Segura parte do dano que ele leva na arena, no Bosque e no Abismo, e ainda aumenta um pouco a vida dele (cada ponto de defesa vale de um quarto a um terço de um ponto de vida). Na defesa, deixa mais lentos os monstrinhos perto dele.',
 };
+const PET_POWER_INFO = 'O poder dos itens que ele veste. Sai do item mais forte (a raridade, o nível e o refino; mais ainda se o item for do elemento dele), e cada um dos outros soma um pouco. Na defesa, multiplica o golpe, o poder do elemento e, no Bosque e no Abismo, a vida dele: cada 10 a mais é 10 vezes mais forte, na mesma escala dos monstrinhos de cada nível. Na arena, aumenta bastante a vida e um pouco o golpe e o poder.';
 const PET_STAT_INFO_ALL = label => ` Quanto mais ${label}, mais fácil fica o mini jogo de ${label}.`;
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
@@ -13760,7 +13761,8 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
     ...(s.tree_bonus ? [`+${nint(s.tree_bonus)} da árvore em combate`] : [])];
   return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${PET_STAT_INFO[s.key] ? infoBtn(PET_STAT_INFO[s.key] + (mine ? PET_STAT_INFO_ALL(s.label.toLowerCase()) : ''), `No que ${s.label.toLowerCase()} impacta`) : ''}</span>
     <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
-    ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}</ul>`;
+    ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}${mine && p.loadout
+    ? `<li class="petpowerrow"><span class="petstatname"><span>Poder${infoBtn(PET_POWER_INFO, 'No que o poder impacta')}</span><small>${p.gear?.length ? `dos ${plural(p.gear.length, 'item', 'itens')} que ele veste` : 'sem itens: vista algum no Equipamento'}</small></span><b class="num">${nint(p.loadout.rating)}</b><span></span></li>` : ''}</ul>`;
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
 const petGearEffect = g => g.unique ? petUniqueHtml(g.unique) : g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '';
