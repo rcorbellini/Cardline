@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -229,9 +229,9 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.
 - **Efeito:** troca o efeito único de um item por 3 cristais.
 - **Trocar a pedra (só o lendário):** a pedra é o elemento do item: ela dá os 15% a mais e liga a
-  **ressonância** do único no bichinho do mesmo elemento. O único continua o mesmo. Cada tentativa gasta
-  20 da comida rara do elemento novo (a do bichinho ativo), 2 cristais e moedas, e dá
-  certo 50% das vezes. Na falha, o item **se parte**
+  **ressonância** do único no bichinho do mesmo elemento. O único continua o mesmo. A pedra nova **sai sorteada** entre
+  as outras cinco. Cada tentativa gasta 20 da comida rara do elemento da pedra **de agora** (a do bichinho
+  ativo), 2 cristais e moedas, e dá certo 50% das vezes. Na falha, o item **se parte**
   50% das vezes, a não ser com **10 pedras de proteção**, gastas na tentativa.
 - **Relíquia:** cada chefão tem a sua; ela sobe até 5 estrelas com os fragmentos dele
   (300 vezes as estrelas que ela já tem por estrela).
@@ -247,7 +247,7 @@ sobram.
 Até 3 conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
 rancho também vestem itens; cada item fica num bichinho só.
 
-**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID:elemento` ou `ID:elemento:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
+**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
 
 ## A feira
 

@@ -643,10 +643,11 @@ def refine_info(item) -> dict | None:
 
 
 # trocar a pedra do lendário (05/12/2026, a ideia do dono; docs/bichinho-pedra-lendario.md): a pedra (`element`) é o engaste
-# do único e manda na ressonância dele (`petunique.mods`); o único fica o mesmo, com a lore. A forja troca a pedra com a
-# comida rara do elemento novo (do bichinho ativo), cristais e as moedas do refino do +10, com o risco dele: dá certo
-# tantas vezes quanto o +10 (`REFINE_CHANCE`) e, na falha, parte o item metade das vezes (`BREAK`), a não ser com as pedras
-# de proteção. Na média, a troca que dá certo gasta 40 comidas raras, 4 cristais e 20 pedras de proteção
+# do único e manda na ressonância dele (`petunique.mods`); o único fica o mesmo, com a lore. A forja troca a pedra por uma
+# **sorteada** entre as outras cinco (o dono: "é aleatório"), com a comida rara do elemento **atual** da pedra (do bichinho
+# ativo), cristais e as moedas do refino do +10, com o risco dele: dá certo tantas vezes quanto o +10 (`REFINE_CHANCE`) e,
+# na falha, parte o item metade das vezes (`BREAK`), a não ser com as pedras de proteção. Na média, cada troca que dá certo
+# gasta 40 comidas raras, 4 cristais e 20 pedras; acertar um elemento escolhido leva ~5 trocas (scripts/bichinho_pedra.py)
 GEM_FOOD, GEM_CRYSTALS, GEM_GUARD = 20, 2, 10
 
 
@@ -654,7 +655,9 @@ def gem_info(item) -> dict | None:
     """Trocar a pedra deste item: o que pede e o risco (só o lendário único; None no resto)."""
     if item["kind"] == RELIC or item["rarity"] != "lendario" or not unique_of(item):
         return None
-    return {"food": GEM_FOOD, "crystals": GEM_CRYSTALS, "guard": GEM_GUARD, "chance": REFINE_CHANCE[REFINE_BREAK], "break": BREAK,
+    now = item["element"] or petunique.UNIQUES[unique_of(item)]["element"]  # a pedra de agora (o único sem pedra: a da lore)
+    return {"food": GEM_FOOD, "food_of": now, "crystals": GEM_CRYSTALS, "guard": GEM_GUARD, "chance": REFINE_CHANCE[REFINE_BREAK], "break": BREAK,
+            "pool": [e for e in GEMS if e != item["element"]],
             "coins": round((20 + 6 * REFINE_BREAK ** 2) * RARITIES[item["rarity"]]["power"])}
 
 

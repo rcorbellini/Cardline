@@ -277,6 +277,15 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     só no lendário, e o rastro comprado vem antes. As outras peças não têm momento próprio: o lugar delas é o golpe, e
     isso fica com as pendências da reprise.
   Para conferir: `bichinho_vitrine.py --parte unicos` (os 20 lado a lado) e, no corpo, `tests/test_petunique_arte.py`.
+  - **A pedra trocada na forja muda só a pedra** (05/12/2026; o dono: "o item também deveria ao menos mudar a cor pra
+    ficar coerente com o novo elemento"). Quem o único é não muda: o corpo, o material e o brilho do material ficam (os
+    Punhos de Magma continuam com o magma nas frestas, a bota da carapaça com as frestas em brasa). Testado e descartado:
+    trocar o `X`/`Y` da paleta inteira, que pintava o magma de azul e a grama das Sandálias do Vento de vermelho. O que
+    segue a pedra (`g.element`, e não `g.unique.element`): a marca do canto de cima à direita, trocada pelo desenho do
+    elemento novo (`petUniqMark` acha a marca, `PET_GEM_GLYPH` diz de qual único vem cada uma e ela entra alinhada pela
+    direita e pelo alto da antiga, sem pintar por cima do corpo), e a aura (`H`, na cor de `PET_GEM_TINT`), que é o que
+    se lê no celular. O desenho fica em cache por único e por pedra (`petUniqCanvas(chave, pedra)`). No corpo de 24×24, a
+    pedra já vinha do `petgear.colors` (a quarta cor, `GEM`): os três pixels de joia do traço seguem a pedra nova.
 - **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
 - **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
   cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a

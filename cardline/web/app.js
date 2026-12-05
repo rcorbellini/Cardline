@@ -1610,21 +1610,52 @@ function petChestImg(size, px = 48) {  // o ícone do baú do ateliê, pintado u
   return px === 48 ? `<img class="petmini petgearimg" src="${petChestUrls.get(size)}" alt="" width="48" height="48">`
     : `<img class="petchestico" src="${petChestUrls.get(size)}" alt="" width="${px}" height="${px}">`;
 }
-function petUniqCanvas(key) {  // o desenho do único novo (ou null), pintado uma vez
+// a pedra do lendário se troca na forja (05/12/2026, o dono: "o item também deveria ao menos mudar a cor pra ficar coerente
+// com o novo elemento"). Quem o único é não muda: o corpo, o material e a silhueta ficam (os Punhos de Magma continuam de
+// magma, e o brilho do corpo é do material). Mudam a marca do canto (a pedra encaixada: o desenho e a cor do elemento
+// novo) e a aura em volta (H), que é o que se lê no celular
+const PET_GEM_TINT = { brasa: ['#ff5a3a', '#ffd08a'], mare: ['#3ab4ff', '#c8f0ff'], folha: ['#5adc5a', '#d9f99d'],
+  raio: ['#ffe23a', '#fff7b0'], sombra: ['#c45aff', '#ecc8ff'], rocha: ['#5ae2d2', '#d4fff8'] };
+const PET_GEM_GLYPH = { brasa: 'punhos_magma', mare: 'sandalias_mare', folha: 'raiz_antiga', raio: 'oculos_grifo', sombra: 'veu_lua', rocha: 'elmo_montanha' };  // de quem vem a marca de cada elemento
+function petUniqMark(rows) {  // os pixels da marca no canto de cima à direita: o X e o Y, e o contorno que não encosta no corpo
+  const at = (x, y) => rows[y]?.[x] || '.', body = ch => !'.HoXY'.includes(ch), out = [];
+  for (let y = 0; y <= 6; y++) for (let x = 15; x < 24; x++) {
+    const ch = at(x, y);
+    if (ch === 'X' || ch === 'Y') out.push([x, y, ch]);
+    else if (ch === 'o' && [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].some(([dx, dy]) => 'XY'.includes(at(x + dx, y + dy)) && x + dx >= 15 && y + dy <= 6)
+      && ![[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => body(at(x + dx, y + dy)))) out.push([x, y, ch]);
+  }
+  return out;
+}
+function petUniqCanvas(key, gem) {  // o desenho do único novo (ou null), pintado uma vez por pedra
   const a = PET_UNIQ_ART[key];
   if (!a) return null;
-  if (!a.cv) { a.cv = document.createElement('canvas'); a.cv.width = a.cv.height = 24;
-    const c = a.cv.getContext('2d'); a.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (a.c[ch]) petPx(c, a.c[ch], x, y); })); }
-  return a.cv;
+  const own = a.c.X, tint = PET_GEM_TINT[gem], cvs = a.cvs || (a.cvs = {});
+  const id = tint && tint[0] !== own ? gem : '';
+  if (!cvs[id]) {
+    const cv = cvs[id] = document.createElement('canvas'); cv.width = cv.height = 24;
+    let rows = a.rows, c = a.c;
+    if (id) {  // a pedra trocada: apaga a marca da lore e encaixa a do elemento novo no mesmo canto, com a aura da cor dele
+      const grid = rows.map(r => [...r]), old = petUniqMark(rows), glyph = petUniqMark(PET_UNIQ_ART[PET_GEM_GLYPH[gem]].rows);
+      old.forEach(([x, y]) => { grid[y][x] = '.'; });
+      const dx = Math.max(...old.map(p => p[0])) - Math.max(...glyph.map(p => p[0])), dy = Math.min(...old.map(p => p[1])) - Math.min(...glyph.map(p => p[1]));
+      glyph.forEach(([x, y, ch]) => { const r = grid[y + dy]; if (r && '.H'.includes(r[x + dx] ?? '#')) r[x + dx] = { X: 'G', Y: 'J' }[ch] || ch; });
+      rows = grid.map(r => r.join(''));
+      c = { ...a.c, G: tint[0], J: tint[1], H: tint[0] + (a.c.H.slice(7) || '60') };  // o brilho do corpo (o magma, a lente) é do material: fica
+    }
+    const ctx = cv.getContext('2d'); rows.forEach((row, y) => [...row].forEach((ch, x) => { if (c[ch]) petPx(ctx, c[ch], x, y); }));
+  }
+  return cvs[id];
 }
 function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura do bichinho (o único ganha a marca do elemento e a moldura)
   const art = g.unique && PET_UNIQ_ART[g.unique.key];
-  if (art) {  // o lendário novo: o desenho dele, com a marca e a aura no próprio desenho
-    if (!art.url) art.url = petUniqCanvas(g.unique.key).toDataURL();
-    return `<img class="petmini petgearimg unico lenda" src="${art.url}" alt="" width="48" height="48">`;
+  if (art) {  // o lendário novo: o desenho dele, com a marca e a aura da pedra que está encaixada nele
+    const gem = g.element || g.unique.element, urls = art.urls || (art.urls = {});
+    if (!urls[gem]) urls[gem] = petUniqCanvas(g.unique.key, gem).toDataURL();
+    return `<img class="petmini petgearimg unico lenda" src="${urls[gem]}" alt="" width="48" height="48">`;
   }
-  const mark = g.unique ? PET_UNIQ_MARK[g.unique.element] : null;
-  const key = `${g.kind}:${g.shape}:${g.colors.join()}:${g.unique?.element || ''}:${g.relic || ''}`;
+  const mark = g.unique ? PET_UNIQ_MARK[g.element || g.unique.element] : null;  // a marca é a da pedra (ela se troca na forja)
+  const key = `${g.kind}:${g.shape}:${g.colors.join()}:${g.unique ? g.element || g.unique.element : ''}:${g.relic || ''}`;
   if (!petGearUrls.has(key)) {
     const cv = document.createElement('canvas'), c = cv.getContext('2d');
     cv.width = cv.height = 12;

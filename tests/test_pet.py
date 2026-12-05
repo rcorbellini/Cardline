@@ -6932,47 +6932,49 @@ def test_the_aura_or_wings_go_around_him_with_the_trail(settings, people):
     assert pet.view(con, boss.id, boss, now=T0 + 7)["pet"]["sprite"]["veil"] is None
 
 
-def test_the_legendary_gem_swap_moves_the_resonance_and_can_break_without_the_guard(settings, people, monkeypatch):
-    """Trocar a pedra do lendário (o dono, 05/12/2026): a pedra manda na ressonância, o único continua o mesmo; gasta a
-    comida rara do elemento novo, cristais e moedas; na falha, as pedras de proteção seguram, e sem elas o item parte."""
+def test_the_legendary_gem_swap_draws_a_new_gem_moves_the_resonance_and_can_break_without_the_guard(settings, people, monkeypatch):
+    """Trocar a pedra do lendário (o dono, 05/12/2026): a pedra nova sai sorteada entre as outras, nunca a mesma, e manda na
+    ressonância; o único continua o mesmo. Paga com a comida rara do elemento da pedra de agora, cristais e moedas; na
+    falha, as pedras de proteção seguram, e sem elas o item parte."""
     con, boss, *_ = people
     gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    el, other = "mare", "brasa"
+    el, now_gem = "mare", "brasa"
     with con:
         con.execute("UPDATE pets SET element = ? WHERE id = ?", (el, gota))
-    patch_state(con, gota, coins=100_000, items={pet.RARE_OF[el]: 3 * petgear.GEM_FOOD})
+    patch_state(con, gota, coins=100_000, items={pet.RARE_OF[now_gem]: 2 * petgear.GEM_FOOD})
     with con:
         petgear.give(con, boss.id, "cristal", 3 * petgear.GEM_CRYSTALS)
         petgear.give(con, boss.id, "pedra", petgear.GEM_GUARD)
         item = petgear.uniquify({"kind": "luvas", "shape": 0, "rarity": "lendario", "level": 50, "element": None, "seed": 3})
         assert item["element"] == petunique.UNIQUES[item["effect"]]["element"]  # o único nasce com a pedra da lore
-        item_id = petgear.add(con, boss.id, item | {"element": other}, "teste", T0)
+        item_id = petgear.add(con, boss.id, item | {"element": now_gem}, "teste", T0)
     key = petgear.effect(petgear.own(con, boss.id, item_id))
-    res = petunique.UNIQUES[key]["res"]
-    assert len(petgear.effect_mods(petgear.own(con, boss.id, item_id), "pvp", el)) == len(petunique.mods(key, "pvp", None))  # sem ressonância
+    res = petunique.scale(petunique.UNIQUES[key]["res"], petunique.STRENGTH)
+    assert res not in petgear.effect_mods(petgear.own(con, boss.id, item_id), "pvp", el)  # a pedra da Brasa num bichinho da Maré
     # a falha protegida: o item fica, a pedra não muda, e as dez pedras se vão
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    out = pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}:proteger", now=T0 + 1)
-    assert "seguraram" in out["text"] and petgear.own(con, boss.id, item_id)["element"] == other
+    out = pet.act(con, boss.id, "trocar_pedra", f"{item_id}:proteger", now=T0 + 1)
+    assert "seguraram" in out["text"] and petgear.own(con, boss.id, item_id)["element"] == now_gem
     assert petgear.mats(con, boss.id)["pedra"] == 0
-    # dá certo: a pedra nova liga a ressonância no bichinho desse elemento, e o único é o mesmo
-    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
-    pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}", now=T0 + 2)
+    # dá certo: a pedra nova sai do sorteio entre as outras cinco (aqui, a Maré), e liga a ressonância; o único é o mesmo
+    pool = petgear.gem_info(petgear.own(con, boss.id, item_id))["pool"]
+    assert now_gem not in pool and len(pool) == len(petgear.GEMS) - 1
+    rolls = iter((0.0, (pool.index(el) + .5) / len(pool)))
+    monkeypatch.setattr(petgear, "ROLL", lambda: next(rolls))
+    pet.act(con, boss.id, "trocar_pedra", str(item_id), now=T0 + 2)
     after = petgear.own(con, boss.id, item_id)
     assert after["element"] == el and petgear.effect(after) == key
-    assert petunique.scale(res, petunique.STRENGTH) in petgear.effect_mods(after, "pvp", el)
+    assert res in petgear.effect_mods(after, "pvp", el)
     assert petgear.colors(after)[3] == petgear.GEMS[el]  # a cor da pedra segue o elemento
-    st = state_of(con, gota)
-    assert st["items"][pet.RARE_OF[el]] == petgear.GEM_FOOD and petgear.mats(con, boss.id)["cristal"] == petgear.GEM_CRYSTALS
-    with pytest.raises(ValueError, match="já tem"):
-        pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}", now=T0 + 3)
-    with pytest.raises(ValueError, match="pede"):  # sem a comida rara do elemento, não troca
-        pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{other}", now=T0 + 3)
+    assert state_of(con, gota)["items"][pet.RARE_OF[now_gem]] == 0  # pagou com a comida da pedra de antes
+    assert petgear.mats(con, boss.id)["cristal"] == petgear.GEM_CRYSTALS
+    with pytest.raises(ValueError, match="pede"):  # a próxima troca paga com a comida da Maré, que ele não tem
+        pet.act(con, boss.id, "trocar_pedra", str(item_id), now=T0 + 3)
     # a falha sem proteção, no azar: o lendário se parte
-    patch_state(con, gota, items={pet.RARE_OF[other]: petgear.GEM_FOOD})
+    patch_state(con, gota, items={pet.RARE_OF[el]: petgear.GEM_FOOD})
     rolls = iter((.99, 0.0))  # falha, e no sorteio da quebra, parte
     monkeypatch.setattr(petgear, "ROLL", lambda: next(rolls))
-    out = pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{other}", now=T0 + 4)
+    out = pet.act(con, boss.id, "trocar_pedra", str(item_id), now=T0 + 4)
     assert "partiu" in out["text"] and not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (item_id,)).fetchone()
 
 

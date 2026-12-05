@@ -3731,9 +3731,13 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
 - **A conversão, uma vez (esquema 81):** a pedra de cada único vira o elemento da lore dele, e o único novo nasce com
   ela; quem tinha a ressonância segue com ela (nenhum vestido tinha a pedra combinando). O cubo que leva ao lendário põe a
   pedra do único novo; o "trocar o efeito" mantém a pedra (o engaste é do item).
-- **O custo** (o dono: 2 cristais e "50 e 50"): por tentativa, 20 da comida rara do elemento novo, 2 cristais e as moedas
-  do refino do +10; dá certo 50% das vezes e, na falha, parte o item 50% das vezes, a não ser com 10 pedras de proteção.
-  Na média, 40 comidas raras, 4 cristais e 20 pedras por troca. É o ralo da pedra de proteção e da comida rara, que só
-  cresciam.
+- **O custo** (o dono: 2 cristais e "50 e 50"): por tentativa, 20 da comida rara, 2 cristais e as moedas do refino do
+  +10; dá certo 50% das vezes e, na falha, parte o item 50% das vezes, a não ser com 10 pedras de proteção. É o ralo da
+  pedra de proteção e da comida rara, que só cresciam.
+- **A pedra nova é sorteada, e a comida é a do elemento de agora** (05/12/2026, o dono, corrigindo a primeira versão, que
+  deixava escolher: "não era pra ser assim, de selecionar o que quer, é aleatório e a comida é a do próprio elemento
+  atual"). O sorteio é entre as outras cinco, nunca a mesma. Chegar a um elemento escolhido leva, na média, 10 tentativas
+  com a proteção (p10 2, p90 22): 20 cristais, 200 comidas e 100 pedras. Sem a proteção, o item parte antes em 71% das
+  vezes (`scripts/bichinho_pedra.py`).
 - **A cor:** a quarta cor do único (a pedra) vem da pedra do item. O desenho próprio de cada lendário (a marca e a aura)
   fica com o `bichinho-arte`.

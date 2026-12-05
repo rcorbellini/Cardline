@@ -1,7 +1,11 @@
 # Trocar a pedra do lendário (04/12/2026, a ideia do dono)
 
 **Decidido em 05/12/2026:** a opção B, 2 cristais por tentativa e 50% de dar certo com 50% de partir na falha. No jogo
-desde o esquema 81 (`petgear.gem_info`, a ação `trocar_pedra`).
+desde o esquema 81 (`petgear.gem_info`, a ação `trocar_pedra`). **Corrigido no mesmo dia pelo dono:** a pedra nova sai
+**sorteada** entre as outras cinco (não se escolhe), e a comida rara é a do elemento da pedra **de agora**. Com isso,
+chegar a um elemento escolhido leva ~10 tentativas com a proteção (p10 2, p90 22): 20 cristais, 200 comidas e 100
+pedras; sem a proteção, o item parte antes em 71% das vezes (`scripts/bichinho_pedra.py`). Onde o texto abaixo fala
+em escolher o elemento e pagar com a comida dele, vale esta correção.
 
 O dono: "trocar o elemento de um item lendário, exemplo o bônus de planta pelo bônus de fogo, imagino que deveria gastar
 uma boa quantia de fruta do novo elemento, uns cristais e deveria ter chance de quebrar o item com opção de usar o item

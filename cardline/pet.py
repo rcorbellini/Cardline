@@ -3672,7 +3672,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"O cubo juntou três: {label} virou {petgear.name(new)} ({info['to_label'].lower()}), no nível {info['level']}.")
         return
-    if action == "trocar_pedra":  # a pedra do lendário (05/12/2026, a ideia do dono): "ID:elemento" ou "ID:elemento:proteger"
+    if action == "trocar_pedra":  # a pedra do lendário (05/12/2026, a ideia do dono): "ID" ou "ID:proteger"; a pedra nova é sorteada
         _gem_swap(con, row, state, item, label, flag, out)
         return
     if action == "efeito":  # trocar o efeito, por cristais: o lendário vira o outro único do tipo dele; o épico sorteia outro efeito de épico
@@ -3752,22 +3752,18 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
 
 
 def _gem_swap(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item, label: str, flag: str, out: dict) -> None:
-    """Trocar a pedra do lendário (`petgear.gem_info`; docs/bichinho-pedra-lendario.md): gasta a comida rara do elemento
-    novo (do bichinho ativo), os cristais e as moedas, e dá certo com a chance do +10 do refino. Na falha, o item parte
-    metade das vezes, a não ser com as pedras de proteção (`proteger`), que seguram e se gastam só nessa tentativa."""
+    """Trocar a pedra do lendário (`petgear.gem_info`; docs/bichinho-pedra-lendario.md): gasta a comida rara do elemento da
+    pedra de agora (do bichinho ativo), os cristais e as moedas, e dá certo com a chance do +10 do refino; a pedra nova sai
+    sorteada entre as outras. Na falha, o item parte metade das vezes, a não ser com as pedras de proteção (`proteger`),
+    que seguram e se gastam só nessa tentativa."""
     info = petgear.gem_info(item)
     if info is None:
         raise ValueError("Só o lendário único troca a pedra.")
-    to, _, guard = flag.partition(":")
-    if to not in petgear.GEMS:
-        raise ValueError("Escolha o elemento da pedra nova.")
-    if to == item["element"]:
-        raise ValueError(f"{label} já tem a pedra {petgear.OF_ELEMENT[to]}.")
-    guard = guard == "proteger"
-    food = RARE_OF[to]
+    guard = flag == "proteger"
+    food = RARE_OF[info["food_of"]]
     items = state.setdefault("items", {})
     if items.get(food, 0) < info["food"]:
-        raise ValueError(f"A pedra {petgear.OF_ELEMENT[to]} pede {info['food']} de {ITEMS[food]['label']} "
+        raise ValueError(f"Trocar a pedra {petgear.OF_ELEMENT[info['food_of']]} pede {info['food']} de {ITEMS[food]['label']} "
                          f"(tem {items.get(food, 0)}). Ela vem das pipelines, das expedições e do rancho.")
     if state["coins"] < info["coins"]:
         raise ValueError(f"Faltam moedas: trocar a pedra custa {info['coins']}.")
@@ -3781,8 +3777,10 @@ def _gem_swap(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item, labe
     items[food] -= info["food"]
     state["coins"] -= info["coins"]
     petgear.flow(con, row["user_id"], "moedas", -info["coins"], "trocar_pedra")
-    of = petgear.OF_ELEMENT[to]
     if petgear.ROLL() < info["chance"]:
+        pool = info["pool"]
+        to = pool[min(len(pool) - 1, int(petgear.ROLL() * len(pool)))]
+        of = petgear.OF_ELEMENT[to]
         con.execute("UPDATE pet_gear SET element = ? WHERE id = ?", (to, item["id"]))
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"A pedra encaixou: {label} agora tem a pedra {of}, e a ressonância vale "
                                                              f"num bichinho {of}.")

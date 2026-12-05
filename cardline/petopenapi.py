@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.05.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.05.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -180,8 +180,8 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "elevar": ("equipamento", "o id do item", "Sobe o nível do item, com pó."),
     "cubo": ("equipamento", "o id do item", "Três do mesmo tipo e raridade, com cristais, viram a raridade seguinte."),
     "efeito": ("equipamento", "o id do item", "Troca o efeito único, com cristais."),
-    "trocar_pedra": ("equipamento", "`ID:elemento` ou `ID:elemento:proteger` (os elementos e a comida rara em `GET /api/pet/gear`, `gems`)",
-                     "Troca a pedra do lendário (a ressonância segue a pedra), com a comida rara, cristais e moedas; pode falhar, e sem a proteção (10 pedras) pode partir o item."),
+    "trocar_pedra": ("equipamento", "`ID` ou `ID:proteger` (o custo em `GET /api/pet/gear`, `items[].gem`; a comida rara de cada elemento em `gems`)",
+                     "Troca a pedra do lendário por uma sorteada entre as outras (a ressonância segue a pedra), com a comida rara do elemento da pedra de agora, cristais e moedas; pode falhar, e sem a proteção (10 pedras) pode partir o item."),
     "estrela": ("equipamento", "o id da relíquia", "Sobe uma estrela da relíquia, com fragmentos."),
     "salvar_equipamento": ("equipamento", "o nome (até 24 letras)", "Salva o que ele veste (até 3)."),
     "usar_equipamento": ("equipamento", "o índice do salvo (0, 1, 2)", "Veste o salvo de uma vez."),
