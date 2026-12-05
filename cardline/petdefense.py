@@ -2107,7 +2107,8 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
     elementos), a fraqueza dele pesa. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois.
 
     No periódico sincronizado, a parte individual vira pontos e desconta a mesma quantia da vida. No chamado e nos
-    eventos legados a vida perde o dano do time inteiro. O ritmo da rodada ajusta o resultado final."""
+    eventos legados a vida perde o dano que vem em `dmg`/`by`/`solo`: na luta ao vivo (`petlive`), a parte da conta, e a
+    rodada soma as partes de todos uma vez só. O ritmo da rodada ajusta o resultado final."""
     boss = present(con, place, at)
     if boss is None:
         return

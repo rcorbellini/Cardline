@@ -3779,9 +3779,11 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   nível do chamado (o do meio da sala, em vez do de cada conta).
 - **A virada:** o chefão que já tinha dano no modelo de antes começa ao vivo na rodada de agora, sem refazer as rodadas
   que as contas já contaram.
-- **Em aberto:** no chamado do covil e na Rainha, cada conta tira da vida o time dela inteiro (o dela e os ajudantes que
-  ela vê). Com dois amigos que se veem no lugar, o dano do grupo conta duas vezes. A luta ao vivo manteve essa conta para
-  não mudar o equilíbrio sem decisão; contar uma vez só deixaria o covil em grupo até duas ou três vezes mais lento.
+- **Decidido depois, no mesmo dia (o dono):** no chamado do covil e na Rainha, cada conta tirava da vida o time dela inteiro
+  (o dela e os ajudantes que ela vê), e com amigos que se veem o dano do grupo contava duas, três ou quatro vezes. O dono:
+  "se ele tem 500 de vida, o meu personagem bateu 350, outro 50 e outro 100, ele foi derrotado; como é sessão única ao vivo
+  deveria ser algo assim". Agora a vida cai a soma do que cada bichinho tirou, uma vez só, e cada conta fica com a parte
+  dela. Sozinho, nada muda; em grupo, o covil e a Rainha caem mais devagar que antes (o dano deixou de contar repetido).
 - **Mais cara e só depois do +15, com o refino até o +50** (05/12/2026, o dono: "faz o número de pedra ir subindo conforme
   o lvl então, ficou muito barato e só libera essa opção depois do +15"; "tira a trava do +15 e deixa por hora até o +50";
   o preço escolhido: "o próprio + em pedras"). O teto do refino foi do +15 ao +50 (`REFINE_MAX`); do +16 em diante a

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.15"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -371,7 +371,7 @@ grau seguinte.
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
-- Quem ajudou leva fragmentos pela parte do dano.
+- Quem ajudou leva fragmentos pela parte do dano. A vida dele cai a soma do que cada bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
 
 ### A Rainha das Doze

@@ -259,8 +259,8 @@ def _doing(con: sqlite3.Connection, fr: sqlite3.Row, st: dict, now: float) -> st
 def _forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, boss: dict, life: dict, left: float,
               able: list[dict], chosen: list[dict]) -> tuple[dict, dict]:
     """O que o time tira do chefão até ele ir embora, sem os amigos e com os marcados, e quanto cada um que pode vir tiraria
-    sozinho. É a conta da rodada (`petdefense.forecast`, o time de cada conta e o redutor do chefão): a vida do chefão perde a
-    de cada conta que bate nele, por rodada. Cada fração é da vida que sobra agora."""
+    sozinho. É a conta da rodada (`petdefense.forecast`, a parte de cada conta e o redutor do chefão): a vida do chefão perde a
+    soma das partes de quem bate nele, por rodada. Cada fração é da vida que sobra agora."""
     place, hp = boss["place"], life["hp"]
     world = _world(con, place, now, row, state)
 

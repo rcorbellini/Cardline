@@ -14,9 +14,9 @@ inteira (a cena pulava, e o dano contava como se o foco novo valesse desde o com
   troca de foco da Reunião (`foco`). A luta é refeita com elas, e o que veio antes de cada uma sai igual (os dois motores
   guardam o sorteio de quem entra à parte): a cena não pula, e o dano conta do segundo da ação em diante.
 - **O fechamento** (`_close`): quando a rodada acaba, a luta com todas as ações é a de verdade, uma vez só. Na Reunião, a
-  vida de cada irmão é a do fim da luta e a queda sai no segundo em que ele caiu na cena; nos chefões, a conta de cada
-  conta é a de antes (`petdefense._boss_hit`: no de evento, os pontos do bichinho dela com a regra da multidão; no chamado e
-  na Rainha, o time dela, o dono e os ajudantes que ele vê). O que é de cada bichinho (o diário, os combos, o boletim) entra
+  vida de cada irmão é a do fim da luta e a queda sai no segundo em que ele caiu na cena; nos chefões, cada conta grava a
+  parte do bichinho dela (`petdefense._boss_hit`: no de evento, os pontos com a regra da multidão; no chamado e na Rainha,
+  o dano dele, e a vida cai a soma das partes, uma vez só). O que é de cada bichinho (o diário, os combos, o boletim) entra
   quando a conta dele anda (`credit`, em `petdefense.advance`).
 - **O aviso** (`bump`, `version`): cada ação e cada fechamento sobem a versão do lugar, e a página, que escuta por SSE
   (`GET /api/pet/ao-vivo`), busca a luta de novo. Como o passado não muda, ela continua do mesmo segundo.
@@ -33,7 +33,7 @@ import sqlite3
 import threading
 import zlib
 
-from . import auth, feed, notify, pet, petchronicle, petdefense, petgear, petreunion
+from . import notify, pet, petchronicle, petdefense, petgear, petreunion
 
 L = petdefense.LEVEL_TIME  # o tempo de uma rodada
 STEP = petdefense.DT  # o passo das duas lutas: a ação entra no começo de um passo
@@ -242,8 +242,8 @@ def forecast(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, no
         own = _sum([res["by_post"][i] for i in mine])
         felt = petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"])
         return petdefense.event_points(felt) * petdefense.crowd_k(len(members)) * length / L
-    team = _sum([res["by_post"][i] for i in _group(con, row["user_id"], members, mine)])
-    return petdefense.boss_felt(boss, room["ev"]["phase"], aff, team["combo"], team["by"] or None, team["solo"]) * length / L
+    own = _sum([res["by_post"][i] for i in mine])  # o chamado e a Rainha: o que o bichinho dela tirou, somado uma vez
+    return petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"]) * length / L
 
 
 def recorded(F: dict, row: sqlite3.Row) -> dict:
@@ -389,24 +389,12 @@ def _sum(parts: list[dict]) -> dict:
     return out
 
 
-def _group(con: sqlite3.Connection, user_id: int, members: list[dict], mine: list[int]) -> list[int]:
-    """No chamado e na Rainha, o time da conta como era antes (`petdefense.team` com "pvm"): o bichinho dela e até
-    `petdefense.HELPERS` dos que ela vê no lugar (primeiro os que ela chamou, depois os de quem ela segue, depois os mais
-    fortes). Cada conta tirava a vida do time dela inteiro; a sala de todos mantém essa conta."""
-    user = auth.get_user(con, user_id)
-    ids = (feed.visible(con, user) - {user_id}) if user else set()
-    close = feed.following(con, user_id)
-    seen_pets: set[int] = set()
-    helpers = []
-    for j, f in enumerate(members):
-        if f["user"] in ids and f["pet"] not in seen_pets:
-            seen_pets.add(f["pet"])
-            helpers.append((f.get("called_by") != user_id, f["user"] not in close, -f["dmg"] * f["rate"], f["pet"], j))
-    return mine + [h[-1] for h in sorted(helpers)[:petdefense.HELPERS]]
-
-
 def _close_boss(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res: dict) -> dict:
-    """O chefão: cada conta grava a parte dela como antes (`petdefense._boss_hit`), com a luta de todos."""
+    """O chefão: cada conta grava a parte do bichinho dela (`petdefense._boss_hit`), com a luta de todos. No de evento, os
+    pontos dela com a regra da multidão; no chamado e na Rainha, o dano que ele tirou, e a vida cai a soma das partes, uma vez
+    só (05/12/2026, o dono: "se ele tem 500 de vida, o meu personagem bateu 350, outro 50 e outro 100, ele foi derrotado").
+    Antes, cada conta tirava o time dela inteiro (ela e os ajudantes que ela via), e o dano de quem se via contava várias
+    vezes."""
     place, members, by_post = F["place"], a["fighters"], res["by_post"]
     at_ = row["t0"] + row["length"] - 1e-3  # o último instante da rodada (o chefão vai embora no fim dela)
     pace = row["length"] / L
@@ -418,12 +406,8 @@ def _close_boss(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
         if prow is None:
             continue
         own = _sum([by_post[i] for i in idx])
-        if a["ev"]["synced"]:
-            petdefense._boss_hit(con, prow, place, own["combo"], own["combos"], at_, own["by"] or None, own["solo"], own=own, pace=pace,
-                                 crowd_n=a["crowd"])
-        else:
-            team = _sum([by_post[i] for i in _group(con, u, members, idx)])
-            petdefense._boss_hit(con, prow, place, team["combo"], team["combos"], at_, team["by"] or None, team["solo"], own=own, pace=pace)
+        petdefense._boss_hit(con, prow, place, own["combo"], own["combos"], at_, own["by"] or None, own["solo"], own=own, pace=pace,
+                             crowd_n=a["crowd"] if a["ev"]["synced"] else None)
     if members:
         first = con.execute("SELECT * FROM pets WHERE id = ?", (members[0]["pet"],)).fetchone()
         if first is not None:
@@ -578,10 +562,8 @@ def meter(con: sqlite3.Connection, F: dict, live: dict) -> dict:
         users.setdefault(f["user"], []).append(i)
     total = 0.0
     for u, idx in users.items():
-        if a["ev"]["synced"]:
-            total += petdefense.event_points(felt(_sum([by_post[i] for i in idx]))) * petdefense.crowd_k(a["crowd"])
-        else:
-            total += felt(_sum([by_post[i] for i in _group(con, u, members, idx)]))
+        own = felt(_sum([by_post[i] for i in idx]))
+        total += petdefense.event_points(own) * petdefense.crowd_k(a["crowd"]) if a["ev"]["synced"] else own
     total *= live["length"] / L
     marks: dict[float, float] = {}
     for t, pair, amount, _ in res.get("impacts_all", []):  # o peso de cada golpe é o que o chefão sente dele

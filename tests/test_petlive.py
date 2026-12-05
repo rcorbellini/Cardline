@@ -308,3 +308,27 @@ def test_the_arena_cycle_is_live_who_arrives_joins_on_the_second_and_the_score_c
     for pid in (apid, cpid):
         assert state_of(con, pid)["arena"]["battle"] == bid
     assert pet.close_cycles(con, T0 + 2 * pet.ROUND_EVERY) == []  # fecha uma vez só
+
+
+def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settings, monkeypatch):
+    """O covil na luta de todos (05/12/2026, o dono: "se ele tem 500 de vida, o meu personagem bateu 350, outro 50 e outro
+    100, ele foi derrotado"): a vida do chamado cai a soma do que cada bichinho tirou, uma vez só, mesmo com três contas que
+    se veem (antes, cada uma tirava o time dela inteiro, e o dano de quem se via contava três vezes). Cada conta fica com a
+    parte dela, e a barra da página termina na mesma conta."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    people = crowd(con, "praca", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)  # perfis abertos: todas se veem
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-7, 'praca', 1e6, 1e6, ?, ?, ?, 1, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + HOUR), people[0][0].id, T0, T0 + HOUR))
+    v = petdefense.view(con, people[0][0], T0 + 50)["defense"]
+    assert v["live"]["fight"] == "chefao:-7" and len(v["team"]) == 3
+    with con:
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -7").fetchall())
+    assert set(hits) == {u.id for u, _ in people} and all(v_ > 0 for v_ in hits.values())
+    left = con.execute("SELECT hp FROM pet_bosses WHERE slot = -7").fetchone()["hp"]
+    assert 1e6 - left == pytest.approx(sum(hits.values()), rel=1e-9)  # a soma das partes, uma vez
+    assert 1e6 - left == pytest.approx(v["boss_meter"]["steps"][-1][1], rel=1e-6)  # o que a barra mostrou
+    for u, pid in people:  # a prévia de cada conta é a parte dela
+        assert petdefense.forecast(con, row_of(con, pid), state_of(con, pid), T0 + L + 1) > 0
