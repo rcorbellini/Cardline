@@ -1,8 +1,9 @@
-"""A intenção que aparece no intervalo tem consequência real, limitada uma vez pela rodada e por bichinho."""
+"""A intenção que aparece no intervalo tem consequência real e pequena, paga uma vez por rodada, sem limite por dia."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from threading import Barrier
 import json
+import random
 import sqlite3
 
 import pytest
@@ -56,6 +57,7 @@ def test_each_gesture_changes_the_actual_needs_and_writes_each_diary(square, mon
     before = {pid: pet._open(con.execute("SELECT * FROM pets WHERE id=?", (pid,)).fetchone(), now) for pid in ids}
     result = petintent.complete(con, users[0], since, now)
     assert result and users[0].name in result["text"] and "recuperou" in result["text"]
+    assert "+0," in result["say"] and "recuperou" not in result["say"]
     beneficiaries = ids if kind == "oferecer" else ids[:1]
     assert [c["pet"] for c in result["changes"]] == beneficiaries
     for pid, gains, change in zip(beneficiaries, petintent.GAINS[kind], result["changes"], strict=True):
@@ -85,7 +87,7 @@ def test_round_rolls_once_including_an_empty_roll_and_after_the_trophy_leaves(sq
     assert petdefense.view(con, users[1], T0 + 3)["defense"]["intent_offer"] is None
 
 
-@pytest.mark.parametrize("why", ["trofeu", "evento", "reuniao", "mudou", "sono", "aliado_saiu", "cheia"])
+@pytest.mark.parametrize("why", ["trofeu", "evento", "reuniao", "mudou", "sono", "aliado_saiu"])
 def test_the_server_rechecks_the_team_and_needs_before_a_share(square, monkeypatch, why):
     con, _, users, ids = square
     since, now = set_offer(square, "oferecer", monkeypatch)
@@ -101,10 +103,7 @@ def test_the_server_rechecks_the_team_and_needs_before_a_share(square, monkeypat
         pid = ids[0] if why == "mudou" else ids[1]
         row = con.execute("SELECT * FROM pets WHERE id=?", (pid,)).fetchone()
         state = pet._open(row, now)
-        if why == "cheia":
-            state["food"] = 100
-        else:
-            state["place"] = "rancho"
+        state["place"] = "rancho"
         with con:
             pet._save(con, row, state, now)
     assert petintent.complete(con, users[0], since, now) is None
@@ -123,17 +122,40 @@ def test_round_clock_and_the_last_monster_including_boss_death(square, monkeypat
     assert petintent.complete(con, users[0], since, since + 62.3)
 
 
-def test_third_visit_counts_across_accounts_and_expires_exactly_one_day_later(square, monkeypatch):
+def test_no_daily_limit_and_a_full_bar_still_plays_the_scene(square, monkeypatch):
     con, _, users, ids = square
-    since, now = set_offer(square, "oferecer", monkeypatch)
-    for i, ago in enumerate((petintent.WINDOW - .25, 200, 150)):
-        at = datetime.fromtimestamp(now - ago).astimezone().isoformat()
+    for i in range(5):  # cinco cenas de hoje no diário: a próxima ainda paga
         with con:
             con.execute("INSERT INTO pet_events(pet_id,user_id,at,kind,ref,text) VALUES(?,?,?,'intencao',?,?)",
-                        (ids[1], users[1].id, at, f"praca:outra:{i}", "Visita"))
-    assert petintent.complete(con, users[0], since, now) is None
-    assert petintent.complete(con, users[0], since, now + .25)
-    assert len(journal(con, ids[1])) == 4
+                        (ids[1], users[1].id, datetime.fromtimestamp(T0 - 60 * i).astimezone().isoformat(), f"praca:outra:{i}", "Visita"))
+    since, now = set_offer(square, "oferecer", monkeypatch)
+    row = con.execute("SELECT * FROM pets WHERE id=?", (ids[0],)).fetchone()
+    state = pet._open(row, now)
+    state["joy"] = 100
+    with con:
+        pet._save(con, row, state, now)
+    result = petintent.complete(con, users[0], since, now)
+    assert [c["needs"] for c in result["changes"]] == [{}, {"food": .15}]
+    assert result["say"].endswith("(Duda +0,15 de saciedade)")
+    assert len(journal(con, ids[0])) == 1 and len(journal(con, ids[1])) == 6
+
+
+def test_no_gesture_takes_over_and_energy_stays_far_below_natural_recovery():
+    """Com qualquer hábito e necessidade, nenhuma ação passa de ~40%, e beber em 24 h não vale um guaraná (35)."""
+    rng = random.Random(7)
+    worst_share, worst_energy = 0.0, 0.0
+    for _ in range(2000):
+        habits = {"acts": {k: rng.uniform(0, 3) for k in ("agua", "forragear", "explorar", "social", "brincar")},
+                  "traits": {k: rng.uniform(0, 1.5) for k in ("guloso", "curioso", "carinhoso", "sereno")}}
+        state = {k: rng.uniform(0, 100) for k in ("food", "energy", "joy")}
+        w = petintent._weights(habits, state)
+        w.pop("folha")  # só nas pausas curtas
+        total = sum(w.values())
+        worst_share = max(worst_share, max(w.values()) / total)
+        worst_energy = max(worst_energy, w["beber"] / total)
+    assert worst_share < .4
+    per_day = 24 * 36 / 3 * worst_energy * petintent.GAINS["beber"][0]["energy"]
+    assert per_day < 35
 
 
 def test_two_connections_cannot_pay_twice_and_fractions_stop_at_full(square, monkeypatch):
@@ -141,7 +163,7 @@ def test_two_connections_cannot_pay_twice_and_fractions_stop_at_full(square, mon
     since, now = set_offer(square, "beber", monkeypatch)
     row = con.execute("SELECT * FROM pets WHERE id=?", (ids[0],)).fetchone()
     state = pet._open(row, now)
-    state["energy"] = 99.5
+    state["energy"] = 99.8
     with con:
         pet._save(con, row, state, now)
     gate = Barrier(2)
@@ -160,7 +182,7 @@ def test_two_connections_cannot_pay_twice_and_fractions_stop_at_full(square, mon
         results = [f.result() for f in calls]
     assert results.count(None) == 1
     payment = next(r for r in results if r is not None)
-    assert "0,5 de energia" in payment["text"] and payment["changes"][0]["needs"] == {"energy": .5}
+    assert "0,2 de energia" in payment["text"] and payment["changes"][0]["needs"] == {"energy": .2}
     assert len(journal(con, ids[0])) == 1
 
 
@@ -177,7 +199,7 @@ def test_autosave_reloads_if_another_connection_changed_the_pet(square, monkeypa
         petdefense.view(con, users[0], now)
         pet.view(con, users[0].id, users[0], now)
         st = pet._open(pet.active(con, users[0].id), now)
-        assert st["energy"] == pytest.approx(pet._open(stale, now)["energy"] + 2)
+        assert st["energy"] == pytest.approx(pet._open(stale, now)["energy"] + petintent.GAINS["beber"][0]["energy"])
         assert len(journal(con, ids[0])) == 1
     finally:
         c.close()

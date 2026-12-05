@@ -42,8 +42,11 @@ lugar para o próximo problema aparecer.
 Na Praça, as pausas entre levas permitem cuidados espontâneos. Os hábitos e as necessidades pesam na escolha.
 O chafariz recupera energia, a laranja alimenta e explorar a fruta também traz alegria. Na partilha, quem oferece
 ganha alegria e quem come ganha comida. Seguir a borboleta ou acompanhar uma folha traz alegria. A defesa sorteia a
-oportunidade, confere os participantes na conclusão e registra o ganho de cada um no diário. O troféu da Arena no
-time encurta o intervalo e impede essas ações. A régua por ação e o limite por bichinho ficam em `petintent.py`.
+oportunidade (~1 em cada 3 rodadas), confere os participantes na conclusão e registra cada ação no diário. Não há
+limite por dia (04/12/2026): o ganho é que é pequeno (0,05 a 0,25 por ação) e os pesos têm a mesma base, com o hábito e
+a necessidade somando até +50%. Assim, com a Praça aberta 24 h, a energia fica em ~20% da recuperação natural, e a
+saciedade e a alegria só caem mais devagar. A cena sai mesmo com a barra cheia, sem ganho. O troféu da Arena no time
+encurta o intervalo e impede essas ações. A régua por ação e os pesos ficam em `petintent.py`.
 
 ## 2. O ciclo central
 

@@ -1,4 +1,8 @@
-"""As intenções entre levas da Praça. A oferta e o efeito pertencem à rodada da conta."""
+"""As intenções entre levas da Praça. A oferta e o efeito pertencem à rodada da conta.
+
+Sem limite por dia: a cena sai em ~1 de cada 3 rodadas, e o ganho de cada uma é pequeno. Com a Praça aberta 24 h, a
+energia fica em ~20% da recuperação natural (menos de um guaraná por dia), e a saciedade e a alegria só caem mais
+devagar, sem parar de cair (pedido do dono, 04/12/2026; números do `bichinho-design`)."""
 from __future__ import annotations
 
 import random
@@ -7,15 +11,14 @@ from datetime import datetime
 
 from . import auth, pet, petdefense, petreunion
 
-LIMIT = 3
-WINDOW = 24 * pet.HOUR
 MARGIN = 2.0
 SHORT = 12.0
 # Cada dicionário é o ganho de um participante. Na oferta, primeiro quem dá, depois quem come.
 GAINS = {
-    "beber": ({"energy": 2},), "comer": ({"food": 2},), "examinar": ({"food": 1, "joy": 1},),
-    "oferecer": ({"joy": 1}, {"food": 2}), "borboleta": ({"joy": 2},), "folha": ({"joy": 1},),
+    "beber": ({"energy": .25},), "comer": ({"food": .15},), "examinar": ({"food": .05, "joy": .05},),
+    "oferecer": ({"joy": .05}, {"food": .15}), "borboleta": ({"joy": .1},), "folha": ({"joy": .05},),
 }
+BARS = {"energy": "energia", "food": "saciedade", "joy": "alegria"}
 MIN_ACTION = {"beber": 1.0, "comer": 1.0, "examinar": 1.5, "oferecer": 2.0, "borboleta": 1.0, "folha": 1.25}
 CAPTIONS = {
     "beber": "{a} bebeu água no chafariz da Praça.",
@@ -53,16 +56,9 @@ def _team_states(con: sqlite3.Connection, fighters: list[dict], now: float) -> d
         if row is None:
             continue
         state = pet._open(row, now)
-        if _ready(state, now) and _has_room(con, row["id"], now):
+        if _ready(state, now):
             states[row["id"]] = (row, state)
     return states
-
-
-def _has_room(con: sqlite3.Connection, pet_id: int, now: float) -> bool:
-    # As três entradas mais recentes do próprio diário incluem as de quando ele visitou outra conta.
-    rows = con.execute("SELECT at FROM pet_events WHERE pet_id=? AND kind='intencao' ORDER BY id DESC LIMIT ?",
-                       (pet_id, LIMIT))
-    return sum(datetime.fromisoformat(r[0]).timestamp() > now - WINDOW for r in rows) < LIMIT
 
 
 def _changes(state: dict, gains: dict) -> dict:
@@ -72,14 +68,17 @@ def _changes(state: dict, gains: dict) -> dict:
 
 
 def _weights(habits: dict, state: dict) -> dict:
+    """A mesma base para todas: o hábito e a necessidade somam até +50%, então nenhuma passa de ~40% das cenas."""
     acts, traits = habits["acts"], habits["traits"]
     hungry, tired, sad = (max(0, 100 - state[k]) / 100 for k in ("food", "energy", "joy"))
-    return {"beber": (.4 + acts.get("agua", 0)) * (.25 + tired),
-            "comer": (.2 + acts.get("forragear", 0) + traits.get("guloso", 0)) * (.25 + hungry),
-            "examinar": (.2 + acts.get("explorar", 0) + .5 * traits.get("curioso", 0)) * (.25 + max(sad, hungry)),
-            "oferecer": .12 + traits.get("carinhoso", 0) + .4 * acts.get("social", 0),
-            "borboleta": (.15 + acts.get("brincar", 0) + .6 * traits.get("curioso", 0)) * (.25 + sad),
-            "folha": .3 + traits.get("sereno", 0) + traits.get("curioso", 0)}
+    act = lambda key, top: min(acts.get(key, 0), top) / top  # noqa: E731
+    trait = lambda key: min(traits.get(key, 0), 1)  # noqa: E731
+    return {"beber": 1 + .5 * act("agua", 2.1) + .5 * tired,
+            "comer": 1 + .25 * act("forragear", 1.8) + .25 * trait("guloso") + .5 * hungry,
+            "examinar": 1 + .25 * act("explorar", 1.2) + .25 * trait("curioso") + .5 * max(sad, hungry),
+            "oferecer": 1 + .5 * trait("carinhoso") + .5 * act("social", 2.1),
+            "borboleta": 1 + .25 * act("brincar", 2.3) + .25 * trait("curioso") + .5 * sad,
+            "folha": 1 + .5 * trait("sereno") + .5 * trait("curioso")}
 
 
 def _pick(con, user_id, since, fighters, left, now):
@@ -90,11 +89,12 @@ def _pick(con, user_id, since, fighters, left, now):
     choices, weights = [], []
     for actor, (row, state) in states.items():
         for kind, weight in _weights(pet.habits(row, state, now), state).items():
-            if (left < SHORT) != (kind == "folha") or not _changes(state, GAINS[kind][0]):
+            # A cena sai mesmo com a barra cheia (o ganho fica no que couber): senão beber sobraria sozinho.
+            if (left < SHORT) != (kind == "folha"):
                 continue
             partner = None
             if kind == "oferecer":
-                others = [i for i, (_, s) in states.items() if i != actor and _changes(s, GAINS[kind][1])]
+                others = [i for i, _ in states.items() if i != actor]
                 if not others:
                     continue
                 partner = rng.choice(others)
@@ -159,13 +159,15 @@ def complete(con: sqlite3.Connection, user: auth.User, round_start: float, now: 
         if any(i not in states for i in ids):
             return None
         changes = [{"pet": i, "needs": _changes(states[i][1], gains)} for i, gains in zip(ids, GAINS[kind], strict=True)]
-        if not all(c["needs"] for c in changes):
-            return None
-        text = CAPTIONS[kind].format(a=states[ids[0]][0]["name"], b=states[ids[-1]][0]["name"])
-        bars = {"energy": "energia", "food": "saciedade", "joy": "alegria"}
+        caption = CAPTIONS[kind].format(a=states[ids[0]][0]["name"], b=states[ids[-1]][0]["name"])
+        text, short = caption, []
         for change in changes:
-            gains = " e ".join(f"{v:g} de {bars[k]}".replace(".", ",") for k, v in change["needs"].items())
-            text += f" {states[change['pet']][0]['name']} recuperou {gains}."
+            if not change["needs"]:
+                continue
+            gains = [f"{v:g} de {BARS[k]}".replace(".", ",") for k, v in change["needs"].items()]
+            name = states[change['pet']][0]['name']
+            text += f" {name} recuperou {' e '.join(gains)}."
+            short.append(("" if len(changes) == 1 else f"{name} ") + ", ".join(f"+{g}" for g in gains))
         ref = f"praca:{user.id}:{round_start}"
         if con.execute("SELECT 1 FROM pet_events WHERE pet_id=? AND kind='intencao' AND ref=?", (ids[0], ref)).fetchone():
             return None
@@ -174,10 +176,11 @@ def complete(con: sqlite3.Connection, user: auth.User, round_start: float, now: 
             for key, points in change["needs"].items():
                 st[key] = min(100, st[key] + points)
             pet._save(con, item, st, now)
-            # O instante exato serve também ao limite das próximas 24 h.
+            # Uma entrada por ação e por participante, mesmo sem ganho (pedido do dono, 04/12/2026).
             con.execute("INSERT INTO pet_events(pet_id,user_id,at,kind,ref,text,via) VALUES(?,?,?,'intencao',?,?,?)",
                         (item["id"], item["user_id"], datetime.fromtimestamp(now).astimezone().isoformat(), ref, text,
                          "api" if auth.api_action_by(item["user_id"]) else None))
         saved["paid"] = True
         petdefense.store(con, d, now)
-    return {"text": text, "changes": changes}
+    # `say`: a fala da cena, com o ganho discreto; o diário guarda o texto inteiro.
+    return {"text": text, "say": caption + (f" ({'; '.join(short)})" if short else ""), "changes": changes}

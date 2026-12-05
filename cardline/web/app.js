@@ -13953,7 +13953,7 @@ async function petCompleteIntent(round) {
       continue;
     }
     if (reply.result && current()) {
-      if (!PET.busy && !(PET.sayAt > started)) Object.assign(PET, {say:reply.result.text, sayAt:Date.now()});
+      if (!PET.busy && !(PET.sayAt > started)) Object.assign(PET, {say:reply.result.say || reply.result.text, sayAt:Date.now()});
     }
     if (current() && (reply.result || attempt > 0)) await loadPet(true);
     break;
