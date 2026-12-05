@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -224,7 +224,7 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Forjar (refinar):** do +1 ao +50. Até o +5 nunca falha; depois, a chance é
   +6 90%, +7 80%, +8 70%, +9 60%, +10 50%, +11 40%, +12 30%, +13 20%, +14 15% e do +15 ao +50 10%. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
   (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Depois do +15,
-  o bônus nas forças para de crescer (só o poder sobe), e dá para marcar **"Não voltar"**: se falhar, tantas pedras de
+  dá para marcar **"Não voltar"**: se falhar, tantas pedras de
   proteção quanto o + que se tenta (o +16, 16; o +50, 50) seguram o + de agora (só se gastam na falha).
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.

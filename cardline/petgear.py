@@ -256,10 +256,9 @@ GROWTH = 1.06  # o quanto o poder cresce por nível (era 1,07; o monstrinho cres
 # +5 nunca falha; do +6 ao +9 a falha volta um; do +10 em diante a falha pode partir o item (metade das vezes), a não ser
 # com a pedra de proteção (só dos chefões). O desmanche dá o pó que a forja pede, mais na raridade alta
 # o teto do refino subiu do +15 para o +50 (05/12/2026, o dono: "tira a trava do +15 e deixa por hora até o +50"). Do +16
-# em diante a chance fica na do +15 (10%) e só o poder cresce: o bônus nas forças para no +15 (`REFINE_STAT_TOP`), para a
-# arena e o treino não mudarem com o refino novo
+# em diante a chance fica na do +15 (10%), e a regra é a mesma de antes: cada + soma no poder e nas forças (o dono: "mudar
+# a regra no meio do caminho não é legal")
 REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 50, 5, 10
-REFINE_STAT_TOP = 15
 REFINE_K, REFINE_STAT = .08, .05  # o poder vezes 1,08 e os bônus 5% a mais, a cada +
 REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
 REFINE_CHANCE.update({n: REFINE_CHANCE[15] for n in range(16, REFINE_MAX + 1)})  # do +16 ao +50, a do +15
@@ -510,7 +509,7 @@ def pct(item) -> dict[str, float]:
         return total
     if item["rarity"] == "comum" and _col(item, "source") == GIFT:  # o comum da troca dos pesos só segura o poder
         return {}
-    k = PCT[item["rarity"]] * (1 + REFINE_STAT * min(refine_of(item), REFINE_STAT_TOP))
+    k = PCT[item["rarity"]] * (1 + REFINE_STAT * refine_of(item))
     main = KINDS[item["kind"]]["stat"]
     out = {main: k}
     rest = [s for s in STATS if s != main]

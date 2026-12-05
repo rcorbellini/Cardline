@@ -7022,7 +7022,7 @@ def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
 def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settings, people, monkeypatch):
     """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50, e depois do +15, marcada, a falha gasta tantas
     pedras quanto o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta
-    como antes. Antes do +16 ela não vale. Do +16 em diante só o poder cresce: o bônus nas forças para no +15."""
+    como antes. Antes do +16 ela não vale. Do +16 em diante a regra é a mesma: o poder e as forças crescem."""
     con, boss, *_ = people
     gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, gota, coins=10_000_000)
@@ -7044,7 +7044,7 @@ def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settin
     monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
     pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
     assert item()["refine"] == 16 and stones() == 100  # deu certo: nada se gasta
-    assert petgear.pct(item()) == at15[0] and petgear.power(item()) > at15[1]  # só o poder cresce depois do +15
+    assert petgear.pct(item())["forca"] > at15[0]["forca"] and petgear.power(item()) > at15[1]  # a mesma regra depois do +15
     assert petgear.refine_info(item())["guard"] == 17
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
     out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 3)  # as duas: uma segura o item, 17 seguram o +

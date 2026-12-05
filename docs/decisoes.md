@@ -3786,8 +3786,10 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   o lvl então, ficou muito barato e só libera essa opção depois do +15"; "tira a trava do +15 e deixa por hora até o +50";
   o preço escolhido: "o próprio + em pedras"). O teto do refino foi do +15 ao +50 (`REFINE_MAX`); do +16 em diante a
   chance fica na do +15 (10%), e "Não voltar" vale só ali, custando o + que se tenta (o +16, 16 pedras; o +50, 50). Do +6
-  ao +15 a falha volta um +, como antes. Decisão minha, dentro do pedido: depois do +15 **só o poder cresce** (o bônus
-  nas forças para no +15, `REFINE_STAT_TOP`), para a arena e o treino não mudarem com o refino novo.
+  ao +15 a falha volta um +, como antes. Depois do +15 a regra é a mesma de antes: cada + soma no
+  poder e nas forças. Uma primeira versão parava as forças no +15, e o dono recusou no mesmo dia: "o poder é
+  majoritariamente ligado ao lvl, atributos é ligado ao refino; mudar a regra no meio do caminho não é legal". O bônus do
+  lendário nas forças vai de 60% das forças treinadas (sem refino) a 105% no +15, 135% no +25 e 210% no +50.
 - **O que custa e o que vale** (`scripts/bichinho_refino.py`, lendário): do +15 ao +16, ~10 tentativas, ~2.400 de pó e
   ~160 pedras; ao +20, ~50 tentativas, ~13 mil de pó e ~850 pedras; ao +50, ~340 tentativas, ~170 mil de pó e ~10 mil
   pedras. Sem a proteção, do +15 em diante a falha (90%) volta mais do que o acerto sobe, e ninguém chega. No poder, cada
