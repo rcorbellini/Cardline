@@ -153,7 +153,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
-| Cena em pé (a Praça e o Bosque) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
+| Cena em pé (a Praça, o Bosque e o Forte) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
 | Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
@@ -858,8 +858,18 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     puxadas para o amarelo.
   - **O Bosque em pé:** a floresta de três planos no alto, a roda das fadas no meio, e no chão o toco, os pinheiros e as
     árvores dos dois lados, o tronco caído, as amoras, os cogumelos e a lagoinha embaixo.
+  - **O Forte em pé** (05/12/2026; o dono: "Pode fazer o forte"): a muralha no alto, o cristal no meio do chão
+    (`petFortC`: em pé, a metade da altura, não os .58 da cena baixa) com os quatro caminhos das beiradas, os dois
+    braseiros ladeando o cristal, o arsenal (o cavalete e os barris) no canto de cima e o treino (o boneco, o escudo
+    de alvo, os caixotes e a bandeira) nos de baixo. O sol na pedra é creme (`s.sun`): o amarelo do Bosque virava mancha
+    de sujeira no cascalho. A sombra do fundo sai do tom escuro do chão de cada lugar.
+  - **A defesa do meio acompanha a altura:** o bichinho caçando no Forte e na sobrevivência se espalha pela meia altura
+    do campo (`petMidRy`, 112 em pé), a mesma de onde os monstrinhos vêm. Com os 26 da cena baixa, no Bosque em pé ele
+    ficava colado no meio enquanto os monstrinhos chegavam do alto.
+  - **A moldura do lado some em pé nos dois tipos de frente:** o mato e as pedras empilhadas (`petFront`) ficam só nos
+    cantos de baixo.
   - **A conferência:** a vitrine (`--parte cenas`) desenha agora cada lugar em pé na altura dele (188 × 300); a aba no
-    celular (390 e 320) e no computador (1200), nos dois temas, com a defesa do Bosque andando, e a Praça igual.
+    celular (390 e 320) e no computador (1200), nos dois temas, com a defesa do Bosque e a do Forte andando, e a Praça igual.
 - **A Praça em pé (v4, 30/11/2026)**; a lore em `docs/bichinho-lore/lugares/praca.md`. O dono: "tudo precisa ser muito
   mas muito mais detalhado do que tá agora... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e
   "precisa ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir
@@ -1823,7 +1833,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     dele (o golpe de cada chefão, seção 8), e com "reduzir movimento" o golpe desenha só o anel parado no alvo. Com o
     movimento reduzido, a cena da defesa fica parada (o relógio dela não anda), então nada do golpe aparece: é a regra de
     antes, conferida de novo. O Mamute solta o jato da ponta da tromba levantada (a pose de golpe).
-31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque em pé é o desenho de sempre
+31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque e o Forte em pé são o desenho de sempre
     esticado. O chão continua com o pontilhado de pixels soltos e os tufinhos de 1 px (a regra da Praça é nada de pixel
     solto), as coisas do lado (`side`) são cortadas pela beira, e o chefão de evento ainda para no pé 62, no alto da
     cena (a Praça tem o `bossFoot` dela). Os próximos lugares entram do mesmo jeito; o chão de cada um fica para o
