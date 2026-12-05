@@ -29,7 +29,7 @@ COOKIE = "cardline_sessao"
 def session(root: Path, account: str) -> tuple[str, str]:
     """O cookie e o endereço: a cópia (pasta com `token`) ou o servidor de teste (`tokens.json`)."""
     if (root / "token").exists():
-        return (root / "token").read_text().strip(), "http://127.0.0.1:8766"
+        return (root / "token").read_text().strip(), f"http://127.0.0.1:{os.environ.get('CARDLINE_COPIA_PORT', '8766')}"  # outra sessão pode ocupar a 8766: suba a cópia com --port
     port = os.environ.get("CARDLINE_QA_PORT", "8765")  # outra sessão pode ocupar a 8765: suba o servidor com --port e exporte esta
     return json.loads((root / "tokens.json").read_text())[account], f"http://127.0.0.1:{port}"
 
