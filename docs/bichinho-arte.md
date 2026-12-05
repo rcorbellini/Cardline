@@ -153,7 +153,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
-| Cena em pé (a Praça, o Bosque, o Forte e a Gruta) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
+| Cena em pé (a Praça, o Bosque, o Forte, a Gruta e a Arena) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
 | Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
@@ -872,6 +872,14 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     caminho na altura toda (de 70 a 230; o guardado leva a altura na chave). As peças ficam nos vãos entre as voltas: o
     lago, os cristais, os cogumelos que brilham e as tochas. A luz no chão é a dos cristais (`sun: '#8be8e0'`), mais
     fraca no lugar escuro: o sol amarelo não entra numa caverna.
+  - **A Arena em pé** (05/12/2026; o dono: "Faz a arena antes"): o lugar e o ciclo de agora ("Ver a arena", que entra
+    no lugar da cena) ficam em pé. No meio do chão, o círculo de areia batida onde se luta (`petArenaRing`,
+    `petArenaRingAt`): a areia rastelada mais escura, a beira de terra com o claro em cima e dezesseis estacas com a
+    corda baixa. Os enfeites soltos não nascem dentro dele; o material de luta fica embaixo. A luta do servidor é um campo
+    de 100 × 30: esticado para a altura toda, todo mundo andaria quase só na vertical. Em pé, ele cabe no círculo
+    (128 × 56 px, um pouco mais fundo que os 30 px da cena baixa), e a reprise no diálogo continua baixa.
+  - **O chão e a moldura guardados conferem a altura** (`petGround`, `petFront`): num celular de 376 px a cena baixa e a
+    em pé têm a mesma largura (188), e a reprise baixa da Arena pegava o chão em pé guardado.
   - **O tempo acompanha a altura** (`PET_WEATHER_FX`): a chuva, a neve, o vento, a névoa e as nuvens têm a quantidade
     multiplicada pela altura sobre 108. A névoa da cena baixa eram quatro faixas, e em pé ela parava no alto.
   - **A moldura do lado some em pé nos dois tipos de frente:** o mato e as pedras empilhadas (`petFront`) ficam só nos
@@ -1841,7 +1849,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     dele (o golpe de cada chefão, seção 8), e com "reduzir movimento" o golpe desenha só o anel parado no alvo. Com o
     movimento reduzido, a cena da defesa fica parada (o relógio dela não anda), então nada do golpe aparece: é a regra de
     antes, conferida de novo. O Mamute solta o jato da ponta da tromba levantada (a pose de golpe).
-31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque, o Forte e a Gruta em pé são o desenho de sempre
+31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque, o Forte, a Gruta e a Arena em pé são o desenho de sempre
     esticado. O chão continua com o pontilhado de pixels soltos e os tufinhos de 1 px (a regra da Praça é nada de pixel
     solto), as coisas do lado (`side`) são cortadas pela beira, e o chefão de evento ainda para no pé 62, no alto da
     cena (a Praça tem o `bossFoot` dela). Os próximos lugares entram do mesmo jeito; o chão de cada um fica para o

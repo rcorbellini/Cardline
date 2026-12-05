@@ -2180,7 +2180,8 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
   arena: { ground: ['#c9a66c', '#b8945c', '#dcbb86'], leaf: ['#1f4127', '#34743f', '#4b9a55', '#72c067', '#9fdc84'], wood: ['#3e2716', '#6b4a2c', '#8a5f3a', '#a97c50'],
            stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#e0344d', '#f2c14e', '#3a7ae0', '#4ab05a'],
            back: ['flag', 'torch', 'flag', 'torch'], side: ['barrel', 'torch', 'crate'], decor: ['tuft', 'rock', 'tuft'], features: [],
-           life: 'dust', backdrop: 'arquibancada' },
+           life: 'dust', backdrop: 'arquibancada', ring: true,
+           tall: [['barrel', .22, 226], ['crate', .3, 240], ['rack', .74, 230], ['barrel', .66, 244]] },  // em pé: o círculo da luta no meio (petArenaRing), as tochas nos cantos dele e o material de luta embaixo
   forte: { ground: ['#8f8a7c', '#7f7a6c', '#a39e90'], leaf: ['#1f3a24', '#2f5a34', '#3f7a44', '#5f9a5a', '#8fc07a'], wood: ['#2e1e10', '#4a3220', '#5f4126', '#7e5a38'],
            stone: ['#2e2c30', '#56525a', '#7c7882', '#a8a4ae', '#d2ced8'], bloom: ['#c0453d', '#3a7ae0', '#f2c14e'], back: ['flag', 'torch', 'flag', 'boulder'],
            side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'muralha', gravel: true, sun: '#fff6dc',
@@ -2503,7 +2504,7 @@ const PET_PLATFORMS = {  // a plataforma redonda: a borda, o tampo e o desenho d
   },
 };
 function petFront(key, W) {  // a moldura da frente: as beiradas mais escuras, o terreno dos lados e a faixa de baixo, guardada numa tela
-  if (PET.front?.key === key && PET.front.W === W) return PET.front.cv;
+  if (PET.front?.key === key && PET.front.W === W && PET.front.cv.height === PET_H) return PET.front.cv;  // a altura também (a Arena em pé e a reprise baixa podem ter a mesma largura)
   const s = PET_SCENES[key] || PET_SCENES.rancho, cv = document.createElement('canvas'), c = cv.getContext('2d'), rnd = petRng(petHash(key) * 7 + W), H = PET_H;
   cv.width = W; cv.height = H;
   const kind = s.front || 'mato';
@@ -4459,7 +4460,7 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
 function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, do fundo para a frente (no rancho, os itens postos nos lugares deles)
   if (key === 'praca' && PET_TALL[key]) PET_PRACA_ALL.forEach(petPracaArt);  // as figuras do zip começam a chegar
   if (key === 'praca' && PET_TALL[key]) return PET_PRACA_SPOTS.map(([kind, fx, y, v], i) => ({ kind, x: Math.round(fx * W), y, r: v / 3 + .05, spot: i }));  // a Praça em pé: cada peça no lugar dela
-  const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W);
+  const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W), ring = PET_H > 108 && s.ring ? petArenaRingAt(W) : null;
   const pick = list => list[Math.floor(rnd() * list.length)];
   const slots = key === 'rancho' ? PET_DECOR_SLOTS.map(([fx, y]) => [fx * W, y]) : [];
   const stalls = key === 'feira' ? Object.values(PET_STALL_AT).map(([fx, y]) => [fx * W, y]) : [];  // a frente das barracas fica livre
@@ -4468,6 +4469,7 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
     if (key === 'rancho' && !feat && Math.abs(x - W * PET_HATCH_AT[0]) < 14 && y > PET_HATCH_AT[1] - 26 && y < PET_HATCH_AT[1] + 10) return;  // o chão da chocadeira fica livre
     if ((key === 'rancho' && !feat && petDirtNear(W, x, y)) || (PET_ROADS[key] && petNearRoad(W, x, y, key)) || slots.some(([sx, sy]) => Math.abs(sx - x) < 14 && Math.abs(sy - y) < 12)) return;
     if (P && ((x - P.x) / (P.rx + 6)) ** 2 + ((y - P.y) / (P.ry + 8)) ** 2 < 1) return;  // a plataforma do meio fica livre
+    if (ring && ((x - ring.x) / (ring.rx + 6)) ** 2 + ((y - ring.y) / (ring.ry + 10)) ** 2 < 1) return;  // o círculo da luta, na Arena em pé, também
     if (petLootKeepOff(key, W, x, y)) return;  // o chão do caixote e da pilha de arcas também
     if (!kind.startsWith('banca_') && stalls.some(([sx, sy]) => Math.abs(sx - x) < 24 && y > sy - 40 && y < sy + 14)) return;
     props.push({ kind, x: Math.round(x), y: Math.round(y), r });
@@ -4857,7 +4859,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -5439,7 +5441,7 @@ const PET_FLOORS = {  // o chão de cada lugar, além do pontilhado: o que dá a
   },
 };
 function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminho, a água), guardado numa tela à parte
-  if (PET.ground?.key === key && PET.ground.W === W && (!PET_TALL[key] || PET.ground.night === petNight())) return PET.ground.cv;  // a Praça refaz o chão quando vira a noite (as sombras do sol somem)
+  if (PET.ground?.key === key && PET.ground.W === W && PET.ground.cv.height === PET_H && (!PET_TALL[key] || PET.ground.night === petNight())) return PET.ground.cv;  // a Praça refaz o chão quando vira a noite (as sombras do sol somem)
   const s = PET_SCENES[key] || PET_SCENES.rancho, cv = document.createElement('canvas'), rnd = petRng(petHash(key) * 3 + W);
   cv.width = W; cv.height = PET_H;
   if (key === 'praca' && PET_TALL[key]) { petPracaGround(cv.getContext('2d'), W, s, rnd); PET.ground = { key, W, cv, night: petNight() }; return cv; }  // a Praça em pé (v4)
@@ -5472,6 +5474,7 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
     c.drawImage(petRockCv(1 + Math.floor(rnd() * 500), w, w - 1, s.rocks), x, y);
   }
   if (PET_H > 108) petTallShade(c, W, s, rnd);  // a cena em pé: a sombra da mata do fundo e as manchas de sol no chão
+  if (PET_H > 108 && s.ring) petArenaRing(c, W, s);  // a Arena em pé: o círculo de areia batida onde se luta
   const plat = petPlatformAt(key, W);
   if (plat) PET_PLATFORMS[s.platform](c, plat, s, rnd);
   if (key === 'rancho') PET_FLOORS.rancho(c, W, s, rnd);
@@ -5511,6 +5514,22 @@ function petTallShade(c, W, s, rnd) {  // a profundidade da cena em pé que não
     petDisc(c, sun, x, y, r, Math.round(r * .45)); petDisc(c, sun, x + Math.round(r * .4), y - 2, Math.round(r * .6), Math.round(r * .3));
   }
   c.globalAlpha = 1;
+}
+const petArenaRingAt = W => ({ x: Math.round(W / 2), y: petMidY(), rx: Math.round(W / 2) - 12, ry: 48 });  // o círculo da luta na Arena em pé (a luta ao vivo cabe nele)
+function petArenaRing(c, W, s) {  // a areia batida e rastelada, mais escura, a beira de terra com o claro em cima, e as estacas com a corda baixa
+  const R = petArenaRingAt(W), [base, dark, light] = s.ground;
+  petDisc(c, petMix(dark, '#000000', .35), R.x, R.y + 1, R.rx + 2, R.ry + 2); petDisc(c, light, R.x, R.y - 1, R.rx + 1, R.ry + 1);
+  petDisc(c, dark, R.x, R.y, R.rx, R.ry);
+  for (let y = R.y - R.ry + 3; y < R.y + R.ry - 2; y += 4) {  // as marcas do rastelo: riscos deitados, interrompidos, dentro do círculo
+    const half = Math.floor(R.rx * Math.sqrt(Math.max(0, 1 - ((y - R.y) / R.ry) ** 2))) - 4;
+    for (let x = R.x - half; x < R.x + half; x += 9) petPx(c, petMix(dark, '#000000', .15), x + (y >> 2) % 3, y, 6, 1);
+  }
+  for (let a = 0; a < 16; a++) {  // as estacas, com a corda entre elas (a de trás mais fina, a da frente na sombra)
+    const t = a / 16 * Math.PI * 2, x = R.x + Math.round(Math.cos(t) * (R.rx + 1)), y = R.y + Math.round(Math.sin(t) * (R.ry + 1));
+    petPx(c, s.wood[0], x - 1, y - 5, 3, 6); petPx(c, s.wood[3], x - 1, y - 5, 1, 5); petPx(c, s.wood[2], x, y - 5, 1, 1);
+    const t2 = (a + 1) / 16 * Math.PI * 2, x2 = R.x + Math.round(Math.cos(t2) * (R.rx + 1)), y2 = R.y + Math.round(Math.sin(t2) * (R.ry + 1)), n = Math.max(Math.abs(x2 - x), 1);
+    for (let k = 1; k < n; k++) petPx(c, '#e8d8b0', Math.round(x + (x2 - x) * k / n), Math.round(y + (y2 - y) * k / n) - 3 + (k > 1 && k < n - 1 ? 1 : 0), 1, 1);
+  }
 }
 function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho; a em pé (H maior) tem a largura do celular
   PET_H = H;
@@ -15357,7 +15376,7 @@ function petArenaStill() {  // sem ciclo para ver: a areia vazia, com a frase do
     <p class="petsay">${esc(me ? `${me.name} espera o próximo ciclo: ele sai em até ${nint(p.arena_board.rules.every / 60)} minutos, quando outra conta que você vê tiver alguém na Arena.`
       : 'Ninguém da sua conta está na Arena. Escolha quem luta no cartão da Arena, embaixo do mapa.')}</p></div>`);
   const cv = host.querySelector('canvas'), previous = cv.width;
-  const { W } = petFit(cv);
+  const { W } = petFit(cv, PET_TALL.arena || 108);  // em pé, como o lugar
   if (!changed && previous === W * petSceneDensity(cv)) return;
   const c = cv.getContext('2d'), s = PET_SCENES.arena;
   c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H);
@@ -19833,11 +19852,12 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     $('#dlgbody').onclick = null;
     if (!$('#dlg').open) $('#dlg').showModal();
   }
-  const cv = $r('#pet-arena'), c = cv.getContext('2d'), H = PET_H, s = PET_SCENES[place];
+  const tallH = opt.host && PET_TALL[place] || 0;  // o ciclo de agora no lugar da cena: a Arena em pé, como o lugar (a reprise no diálogo continua baixa)
+  const cv = $r('#pet-arena'), c = cv.getContext('2d'), H = tallH || 108, s = PET_SCENES[place];
   const copy = src => { const k = document.createElement('canvas'); k.width = src.width; k.height = src.height; k.getContext('2d').drawImage(src, 0, 0); return k; };
   let W, ground, front, props;
   const fit = () => {
-    const width = petFit(cv).W;
+    const width = petFit(cv, H).W;
     if (width === W) return false;
     W = width;
     ground = copy(petGround(place, W)); front = copy(petFront(place, W));  // a cena de trás guarda a cópia dela
@@ -19847,7 +19867,9 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   };
   fit();
   const X0 = 18, Y0 = 50, Y1 = H - 28;  // onde ficam os pés: a areia entre a arquibancada e a moldura da frente
-  const px = ([x, y]) => [Math.round(X0 + (W - 2 * X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
+  const ring = tallH ? petArenaRingAt(W) : null;  // em pé, a luta fica dentro do círculo de areia batida (o fundo do campo, 30, vira 56 px: um pouco mais fundo que o da cena baixa)
+  const px = ([x, y]) => ring ? [Math.round(ring.x - 64 + 128 * x / R.field[0]), Math.round(ring.y - 28 + 56 * y / R.field[1])]
+    : [Math.round(X0 + (W - 2 * X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
   const at = (i, t) => px(petArenaAt(R.tracks[i], Math.min(t, downSince(i, t))));
   const shotDelay = kind => [0, 1, 3, 8].includes(kind) ? .25 : 0;  // o golpe comum voa antes de acertar
   const A = { base: performance.now(), speed: 1, raf: 0, shake: null, flash: null, said: '', seen: new Set() };
