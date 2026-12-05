@@ -252,14 +252,17 @@ OF_ELEMENT = {"brasa": "da Brasa", "mare": "da Maré", "folha": "da Folha", "rai
               "rocha": "da Rocha"}
 GROWTH = 1.06  # o quanto o poder cresce por nível (era 1,07; o monstrinho cresce 1,075: o item sozinho não acompanha mais)
 # a forja (16/11/2026, o dono: "desmanchar itens e forjar melhoria com chance de perder o item conforme vai melhorando"):
-# o refino vai do +1 ao +15, separado do nível (o de onde o item caiu). Cada + multiplica o poder e soma nos bônus; até o
+# o refino vai do +1 ao +15, separado do nível (o de onde o item caiu). Cada + soma nos bônus das forças (o poder vem só do nível); até o
 # +5 nunca falha; do +6 ao +9 a falha volta um; do +10 em diante a falha pode partir o item (metade das vezes), a não ser
 # com a pedra de proteção (só dos chefões). O desmanche dá o pó que a forja pede, mais na raridade alta
 # o teto do refino subiu do +15 para o +50 (05/12/2026, o dono: "tira a trava do +15 e deixa por hora até o +50"). Do +16
 # em diante a chance fica na do +15 (10%), e a regra é a mesma de antes: cada + soma no poder e nas forças (o dono: "mudar
 # a regra no meio do caminho não é legal")
 REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 50, 5, 10
-REFINE_K, REFINE_STAT = .08, .05  # o poder vezes 1,08 e os bônus 5% a mais, a cada +
+# cada + soma 5% nos bônus das forças. Até 05/12/2026 cada + também multiplicava o poder por 1,08 (o +15, ×3,17, como 20
+# níveis do item); o dono tirou, sem compensar quem já tinha refinado: "vamos remover o ganho de poder no refino, não precisa
+# compensar". O poder vem do nível (o elevar), as forças vêm do refino
+REFINE_STAT = .05
 REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
 REFINE_CHANCE.update({n: REFINE_CHANCE[15] for n in range(16, REFINE_MAX + 1)})  # do +16 ao +50, a do +15
 BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedra)
@@ -535,7 +538,7 @@ def refine_of(item) -> int:
 
 
 def _one_power(item, element: str | None = None) -> float:
-    value = RARITIES[item["rarity"]]["power"] * GROWTH ** item["level"] * (1 + REFINE_K) ** refine_of(item)
+    value = RARITIES[item["rarity"]]["power"] * GROWTH ** item["level"]  # o refino não pesa no poder (desde 05/12/2026)
     return value * (MATCH if element and item["element"] == element else 1.0)
 
 

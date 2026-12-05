@@ -2113,7 +2113,7 @@ def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_part
     assert petgear.bonus(item, {"forca": 200}) == {"forca": 20}
     assert len(petgear.pct(item | {"rarity": "lendario"})) == 1 + petgear.RARITIES["lendario"]["extras"]
     assert petgear.scrap_value(item) > 0 and petgear.scrap_po(item | {"rarity": "lendario"}) > petgear.scrap_po(item)
-    assert petgear.power(item | {"refine": 5}) > petgear.power(item) and petgear.name(item | {"refine": 5}).endswith(" +5")
+    assert petgear.power(item | {"refine": 5}) == petgear.power(item) and petgear.name(item | {"refine": 5}).endswith(" +5")  # o refino não pesa no poder (05/12/2026)
     rolls = [petgear.roll_rarity(random.Random(n)) for n in range(4000)]
     assert rolls.count("comum") > rolls.count("incomum") > rolls.count("raro") > rolls.count("epico") > rolls.count("lendario") > 0
     assert "comum" not in {petgear.roll_rarity(random.Random(n), 1) for n in range(500)}  # com sorte (carta rara, chefão)
@@ -2158,7 +2158,7 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
         petgear.give(con, boss.id, "po", nxt["po"])
     pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 3)
     forged = next(i for i in pet.chest(con, boss.id, now=T0 + 3)["items"] if i["id"] == found["id"])
-    assert forged["refine"] == 1 and forged["level"] == found["level"] and forged["power"] > found["power"] and state_of(con, pet_id)["coins"] == 0
+    assert forged["refine"] == 1 and forged["level"] == found["level"] and forged["power"] == found["power"] and state_of(con, pet_id)["coins"] == 0
     assert "virou" in pet.act(con, boss.id, "desmontar", str(gift["id"]), now=T0 + 4)["text"]
     assert state_of(con, pet_id)["coins"] == gift["scrap"] and pet.chest(con, boss.id, now=T0 + 4)["mats"]["po"] == gift["scrap_po"]
     pet.hatch(con, third.id, None, "Trovão", now=T0)
@@ -7051,7 +7051,7 @@ def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settin
     monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
     pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
     assert item()["refine"] == 16 and stones() == 100  # deu certo: nada se gasta
-    assert petgear.pct(item())["forca"] > at15[0]["forca"] and petgear.power(item()) > at15[1]  # a mesma regra depois do +15
+    assert petgear.pct(item())["forca"] > at15[0]["forca"] and petgear.power(item()) == at15[1]  # o refino soma nas forças, nunca no poder
     assert petgear.refine_info(item())["guard"] == 17
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
     out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 3)  # as duas: uma segura o item, 17 seguram o +

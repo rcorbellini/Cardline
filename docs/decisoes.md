@@ -3811,3 +3811,14 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
 - **O que não muda:** quem luta junto (as contas que se veem, até seis), os pontos, a liga e o troféu. Os lutadores do
   ciclo aberto ficam na memória do servidor; depois de reiniciar no meio de um ciclo, ele fecha com a última luta guardada
   e sem o aprendizado daquele ciclo.
+
+## O refino não soma mais no poder (05/12/2026, decisão do dono)
+
+- **A regra:** cada + do refino soma 5% no bônus das forças do item e mais nada; o poder do item vem só do nível (o
+  elevar). Antes, cada + também multiplicava o poder por 1,08 (o +15, ×3,17, o mesmo que 20 níveis do item). O dono: "o
+  poder é majoritariamente ligado ao lvl, atributos é ligado ao refino", e depois "vamos remover o ganho de poder no
+  refino, não precisa compensar".
+- **Sem conversão, por decisão do dono:** os itens refinados perderam o poder do refino. Medido antes da troca (banco só
+  leitura): os três bichinhos mais refinados perdem de 10 a 12 níveis do muro (o maior muro é o 3.039), os outros de 0
+  a 6. O refino segue valendo na defesa e nos chefões pelas forças (no +15 das luvas lendárias, ~3,4 níveis do muro pela
+  força, contra os ~3,7 que o poder dava).

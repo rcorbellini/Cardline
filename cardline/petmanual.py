@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -276,7 +276,8 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 épico, vem um épico.
 
 ### Melhorar
-- **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
+- **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Cada + soma {_pct(petgear.REFINE_STAT)} no bônus das forças do item
+  (o poder do item vem só do nível). Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
   {chance}. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
   ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Depois do +{petgear.REGRESS_FROM - 1},
   dá para marcar **"Não voltar"**: se falhar, tantas pedras de
