@@ -153,7 +153,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
-| Cena em pé (a Praça) | 300 de altura, de 150 a 200 de largura (180 no computador) | o chão anda do muro de cima (22) ao de baixo | `PET_TALL`, `petFit(cv, H)` |
+| Cena em pé (a Praça e o Bosque) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
 | Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
@@ -842,6 +842,24 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **A luz da noite** continua igual: o escuro por cima e a luz da lanterna de cada lampião (achada nas peças: 29 e 32 px
     acima do pé), a da fonte e a dos pilares dos portões.
   - **Tudo para** com "reduzir movimento".
+- **Os outros lugares no formato da Praça: o Bosque primeiro (04/12/2026).** O dono: "Vamos trabalhar nos outros mapas pra
+  eles ficarem no mesmo formato da praça, por hora não precisa de redesign total visual, apenas uma mexida mais simples pra
+  fica no formato da praça, vamos começar pelo bosque". O formato é a cena em pé (300 de altura) com a tela da Praça: as
+  pílulas por cima, os botões redondos soltos embaixo, o painel preso no celular e o cartão do lado no computador. O
+  desenho continua o de sempre, esticado para a altura nova; só a Praça é pintada.
+  - **Entrar no formato é uma linha:** o lugar ganha a altura em `PET_TALL`. O que era da Praça e estava preso em
+    `PET_TALL[key]` (a pintura `petSquare`, o chão e as peças do zip, o muro, as pétalas e as luzes) passou a perguntar
+    `key === 'praca'`; o resto (a tela, o chão, o caminho, a defesa) já lê o `PET_H`.
+  - **O que a cena em pé muda no desenho de sempre:** a sobrevivência e a plataforma ficam no meio do chão (`petMidY`,
+    150), com os dezesseis caminhos indo das beiradas (meia altura de 112); os enfeites soltos mantêm a densidade
+    (`W / 10` vezes a altura sobre 108); as peças fixas vêm da lista `tall` do lugar (as do 108 ficavam todas em cima);
+    a moldura de moitas (`petFront`) fica só nos cantos de baixo, com a beira livre como na Praça; e o chão ganha
+    profundidade (`petTallShade`): três degraus de sombra ondulada junto à mata do fundo e seis manchas de sol largas,
+    puxadas para o amarelo.
+  - **O Bosque em pé:** a floresta de três planos no alto, a roda das fadas no meio, e no chão o toco, os pinheiros e as
+    árvores dos dois lados, o tronco caído, as amoras, os cogumelos e a lagoinha embaixo.
+  - **A conferência:** a vitrine (`--parte cenas`) desenha agora cada lugar em pé na altura dele (188 × 300); a aba no
+    celular (390 e 320) e no computador (1200), nos dois temas, com a defesa do Bosque andando, e a Praça igual.
 - **A Praça em pé (v4, 30/11/2026)**; a lore em `docs/bichinho-lore/lugares/praca.md`. O dono: "tudo precisa ser muito
   mas muito mais detalhado do que tá agora... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e
   "precisa ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir
@@ -1805,6 +1823,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     dele (o golpe de cada chefão, seção 8), e com "reduzir movimento" o golpe desenha só o anel parado no alvo. Com o
     movimento reduzido, a cena da defesa fica parada (o relógio dela não anda), então nada do golpe aparece: é a regra de
     antes, conferida de novo. O Mamute solta o jato da ponta da tromba levantada (a pose de golpe).
+31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque em pé é o desenho de sempre
+    esticado. O chão continua com o pontilhado de pixels soltos e os tufinhos de 1 px (a regra da Praça é nada de pixel
+    solto), as coisas do lado (`side`) são cortadas pela beira, e o chefão de evento ainda para no pé 62, no alto da
+    cena (a Praça tem o `bossFoot` dela). Os próximos lugares entram do mesmo jeito; o chão de cada um fica para o
+    redesenho, quando o dono pedir.
 
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem

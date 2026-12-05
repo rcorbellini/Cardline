@@ -78,15 +78,17 @@ PAINT = r"""
     });
   }
   if (part === 'cenas') for (const key of Object.keys(PET_SCENES)) add(key, () => {
-    const c = mk(W, PET_H), x = c.getContext('2d'), s = PET_SCENES[key];
-    PET.ground = null;
-    x.drawImage(petGround(key, W), 0, 0);
-    for (const o of petLayout(key, W).sort((a, b) => a.y - b.y)) {
+    PET_H = PET_TALL[key] || 108; PET.layout = { key };  // a cena em pé (a Praça, o Bosque) tem a altura dela; a largura é a do celular
+    const w = PET_TALL[key] ? 188 : W, c = mk(w, PET_H), x = c.getContext('2d'), s = PET_SCENES[key];
+    PET.ground = null; PET.front = null;
+    x.drawImage(petGround(key, w), 0, 0);
+    for (const o of petLayout(key, w).sort((a, b) => a.y - b.y)) {
       if (o.decor) PET_DECOR_ART[o.kind](x, o.x, o.y, null);
       else if (PET_LIVE.has(o.kind)) PET_PROPS[o.kind](x, o.x, o.y, s, o.r, 0);
       else x.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60);
     }
-    if (s.front) x.drawImage(petFront(key, W), 0, 0);
+    if (s.front) x.drawImage(petFront(key, w), 0, 0);
+    PET_H = 108;
     return c;
   });
   if (part === 'salas') for (const [to, types] of Object.entries(PET_TRIP_TYPES)) for (const type of types) for (let v = 0; v < 3; v++)
