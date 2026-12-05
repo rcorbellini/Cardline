@@ -2222,7 +2222,8 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
   pedreira: { ground: ['#c2b08c', '#ae9c78', '#d6c7a6'], leaf: ['#3a4a22', '#5f773c', '#7f9a52', '#a3bd6f', '#c8dc94'], wood: ['#3a2814', '#5a3e22', '#6b4a2c', '#8a6640'],
               stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#f2c14e'], back: ['boulder', 'blocks', 'pile', 'bush', 'pickaxe'],
               side: ['boulder', 'pile', 'crate'], decor: ['pile', 'rock', 'tuft', 'pickaxe'], features: [['minecart', .66, 40], ['crate', .9, 100], ['blocks', .12, 104]],
-              life: 'dust', backdrop: 'paredao', gravel: true },
+              life: 'dust', backdrop: 'paredao', gravel: true, sun: '#fff0c8', tallDecor: ['rock', 'tuft', 'rock', 'tuft', 'pile'],
+              tall: [['minecart', .66, 40], ['blocks', .1, 136], ['pickaxe', .6, 98], ['pile', .5, 176], ['crate', .9, 190], ['boulder', .1, 236], ['blocks', .4, 236]] },  // em pé: nos vãos dos degraus
 };
 // -- o v2 das pedras: a pedra facetada (faces planas, cada uma com a sua inclinação, acesas pela luz de cima e da esquerda),
 //    com o contorno seletivo, as rachaduras com o brilho, as pintas e, perto da lava, a borda acesa. Guardada numa tela
@@ -4511,7 +4512,8 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   if (s.back.length) for (let x = 6 + rnd() * 8; x < W + 6; x += 18 + rnd() * 10) add(pick(s.back), x, backY + rnd() * 7);  // a fileira do fundo
   const sides = (PET_H > 108 && s.tallSide) || s.side;  // em pé, a fila dos lados é longa: o lugar pode trocar o que repete demais (o boneco de neve do Pico)
   if (sides.length) for (const side of [0, 1]) for (let y = backY + 26 + rnd() * 10; y < PET_H - 4; y += 22 + rnd() * 14) add(pick(sides), side ? W - 5 - rnd() * 5 : 5 + rnd() * 5, y);
-  for (let i = 0; i < W / 10 * PET_H / 108; i++) add(pick(s.decor), 12 + rnd() * (W - 24), backY + 16 + rnd() * (PET_H - backY - 18));  // na cena em pé, a mesma densidade
+  const loose = (PET_H > 108 && s.tallDecor) || s.decor;  // em pé, o lugar pode trocar o enfeite que repete demais (a picareta da Pedreira)
+  for (let i = 0; i < W / 10 * PET_H / 108; i++) add(pick(loose), 12 + rnd() * (W - 24), backY + 16 + rnd() * (PET_H - backY - 18));  // na cena em pé, a mesma densidade
   for (const [kind, fx, y] of (PET_H > 108 && s.tall) || s.features || []) add(kind, fx * W, y, true);  // a cena em pé tem as peças dela (o chão é quase o triplo)
   if (s.fence) for (let x = W * .5; x < W - 14; x += 12) add('fence', x, 44);
   if (grave) add('grave', W * .5 - 22, 70);
@@ -4893,7 +4895,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300, pico: 300, praia: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300, pico: 300, praia: 300, pedreira: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -7118,7 +7120,8 @@ const PET_PATHS = {
     tall: [[-.05, .22], [.76, .22], [.76, .38], [.24, .38], [.24, .54], [.76, .54], [.76, .7], [.24, .7], [.24, .84], [1.05, .84]] },  // em pé: a trilha desce a encosta em mais voltas
   gruta: { pts: [[-.05, .82], [.3, .82], [.36, .5], [.64, .5], [.7, .82], [1.05, .82]], curve: true, mat: 'cristal',
     tall: [[-.05, .2], [.28, .2], [.36, .36], [.7, .36], [.78, .52], [.5, .6], [.24, .6], [.2, .76], [.48, .84], [1.05, .84]] },  // em pé: desce em zigue-zague da boca da gruta até embaixo
-  pedreira: { pts: [[-.05, .48], [.32, .48], [.32, .64], [.62, .64], [.62, .8], [1.05, .8]], mat: 'cascalho' },
+  pedreira: { pts: [[-.05, .48], [.32, .48], [.32, .64], [.62, .64], [.62, .8], [1.05, .8]], mat: 'cascalho',
+    tall: [[-.05, .22], [.4, .22], [.4, .38], [.78, .38], [.78, .54], [.22, .54], [.22, .7], [.6, .7], [.6, .84], [1.05, .84]] },  // em pé: desce em degraus, como as bancadas da pedreira
   pantano: { pts: [[-.05, .7], [.2, .5], [.42, .78], [.64, .52], [.84, .76], [1.05, .58]], curve: true, mat: 'deque' },
   geleira: { pts: [[-.05, .8], [.4, .8], [.4, .5], [1.05, .5]], mat: 'neve' },
   dunas: { pts: [[-.05, .6], [.25, .78], [.5, .52], [.75, .78], [1.05, .58]], curve: true, mat: 'areia' },
