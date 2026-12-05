@@ -2175,7 +2175,8 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
   gruta: { ground: ['#3d3554', '#322b46', '#4b4266'], leaf: ['#15122a', '#2a2440', '#4b4266', '#6a5f8c', '#8c80b0'], wood: ['#120f20', '#2a2440', '#3a3254', '#4e4570'],
            stone: ['#1c182a', '#35304a', '#514869', '#73698f', '#968cb4'], bloom: ['#8be8e0', '#c79bf2', '#7fb4ff'], back: ['spike', 'crystal', 'spike', 'boulder'],
            side: ['crystal', 'torch', 'rock'], decor: ['glowshroom', 'rock', 'puddle', 'glowshroom'], features: [['cavepool', .64, 104], ['torch', .9, 58]],
-           dark: .12, life: 'glow', backdrop: 'teto', moss: true },
+           dark: .12, life: 'glow', backdrop: 'teto', moss: true, sun: '#8be8e0',
+           tall: [['torch', .9, 58], ['crystal', .7, 84], ['cavepool', .18, 152], ['glowshroom', .56, 138], ['crystal', .1, 232], ['torch', .36, 212]] },  // em pé: nos vãos entre as voltas do caminho; a luz é a dos cristais
   arena: { ground: ['#c9a66c', '#b8945c', '#dcbb86'], leaf: ['#1f4127', '#34743f', '#4b9a55', '#72c067', '#9fdc84'], wood: ['#3e2716', '#6b4a2c', '#8a5f3a', '#a97c50'],
            stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#e0344d', '#f2c14e', '#3a7ae0', '#4ab05a'],
            back: ['flag', 'torch', 'flag', 'torch'], side: ['barrel', 'torch', 'crate'], decor: ['tuft', 'rock', 'tuft'], features: [],
@@ -2426,11 +2427,11 @@ function petPlatformAt(key, W) {  // onde fica a plataforma do meio: nos lugares
   if (!s?.platform) return null;
   if (key === 'praca' && PET_TALL[key]) return { x: Math.round(W * .5), y: 155, rx: 20, ry: 9 };  // a rosa fica no meio do largo chanfrado
   if (!PET_ROADS[key] || PET_FORTS.has(key) || PET_SURVIVAL.has(key)) return { x: Math.round(W * .5), y: petMidY(), rx: PET_H > 108 ? 22 : 18, ry: PET_H > 108 ? 11 : 9 };
-  const id = `${key}:${W}`;
+  const id = `${key}:${W}:${PET_H}`;
   if (petPlats.has(id)) return petPlats.get(id);
   const road = petRoad(W, key);
   let best = null;  // o ponto do chão mais longe do caminho (a elipse é mais larga que alta)
-  for (let y = 56; y <= 80; y += 2) for (let x = Math.round(W * .18); x <= W * .82; x += 3) {
+  for (let y = PET_H > 108 ? 70 : 56; y <= (PET_H > 108 ? 230 : 80); y += 2) for (let x = Math.round(W * .18); x <= W * .82; x += 3) {  // em pé, a altura toda do chão
     let m = 99;
     for (const [sx, sy] of road.samples) { const d = Math.hypot((sx - x) / 2, sy - y); if (d < m) m = d; }
     if (!best || m > best.m) best = { x, y, m };
@@ -4856,7 +4857,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300, forte: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -5503,7 +5504,7 @@ function petTallShade(c, W, s, rnd) {  // a profundidade da cena em pé que não
     c.globalAlpha = a;
     for (let x = 0; x < W; x += 2) { const h = 14 + Math.round(Math.sin(x / 9 + y0) * 2 + Math.sin(x / 4.3) * 1.2); petPx(c, petMix(s.ground[1], '#000000', .65), x, y0, 2, h); }
   }
-  c.globalAlpha = .16;
+  c.globalAlpha = s.dark ? .1 : .16;  // no lugar escuro (a gruta), a luz é mais fraca
   for (let i = 0; i < 6; i++) {
     const x = Math.round(W * (.12 + rnd() * .76)), y = 80 + Math.round(rnd() * 150), r = 9 + Math.floor(rnd() * 8);
     const sun = s.sun || '#f2e88a';  // a luz puxa para o amarelo; na pedra, um creme mais claro (o amarelo virava mancha de sujeira)
@@ -7058,7 +7059,8 @@ const PET_PATHS = {
   praia: { pts: [[-.05, .74], [.18, .58], [.38, .8], [.58, .6], [.78, .8], [1.05, .62]], curve: true, mat: 'deque' },
   bosque: { pts: [[-.05, .56], [.13, .8], [.29, .5], [.45, .8], [.61, .5], [.77, .8], [.91, .54], [1.05, .62]], curve: true, mat: 'terra' },
   pico: { pts: [[-.05, .48], [.76, .48], [.76, .66], [.24, .66], [.24, .82], [1.05, .82]], mat: 'neve' },
-  gruta: { pts: [[-.05, .82], [.3, .82], [.36, .5], [.64, .5], [.7, .82], [1.05, .82]], curve: true, mat: 'cristal' },
+  gruta: { pts: [[-.05, .82], [.3, .82], [.36, .5], [.64, .5], [.7, .82], [1.05, .82]], curve: true, mat: 'cristal',
+    tall: [[-.05, .2], [.28, .2], [.36, .36], [.7, .36], [.78, .52], [.5, .6], [.24, .6], [.2, .76], [.48, .84], [1.05, .84]] },  // em pé: desce em zigue-zague da boca da gruta até embaixo
   pedreira: { pts: [[-.05, .48], [.32, .48], [.32, .64], [.62, .64], [.62, .8], [1.05, .8]], mat: 'cascalho' },
   pantano: { pts: [[-.05, .7], [.2, .5], [.42, .78], [.64, .52], [.84, .76], [1.05, .58]], curve: true, mat: 'deque' },
   geleira: { pts: [[-.05, .8], [.4, .8], [.4, .5], [1.05, .5]], mat: 'neve' },
@@ -7096,7 +7098,7 @@ function petRoad(W, key) {  // o caminho em pixels, com o comprimento acumulado 
   }
   const path = PET_PATHS[key] || PET_PATHS.praca;
   const road = fort ? { W, fort, lanes: petFortLanes().map(l => line(l)), pts: [], center: [Math.round(petFortC()[0] * W), Math.round(petFortC()[1] * PET_H)], mat: 'calcada' }
-    : { W, fort, mat: path.mat, ...line(path.pts, path.curve, path.round) };
+    : { W, fort, mat: path.mat, ...line((PET_H > 108 && path.tall) || path.pts, path.curve, path.round) };  // a cena em pé tem o traçado dela
   road.samples = [];  // os pontos do meio do caminho, de meio em meio pixel (para a pintura e para saber o que está perto)
   for (const ln of petLines(road)) for (let d = 0; d <= ln.len; d += .5) {
     const [x, y] = petAlong(ln, d / ln.len * 100), [x2, y2] = petAlong(ln, Math.min(100, (d + 1) / ln.len * 100)), tl = Math.hypot(x2 - x, y2 - y) || 1;
@@ -11930,21 +11932,21 @@ function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que
 }
 
 const PET_WEATHER_FX = {  // o tempo do lugar, por cima da cena (igual para todo mundo; muda a cada três horas)
-  chuva(c, W, t, H) { c.globalAlpha = .55; for (let i = 0; i < 46; i++) petPx(c, '#9fc8f0', (i * 37 + t * 3) % (W + 20) - 10, (i * 53 + t * 7) % (H + 10) - 5, 1, 3); c.globalAlpha = 1; },
+  chuva(c, W, t, H) { c.globalAlpha = .55; for (let i = 0; i < Math.round(46 * H / 108); i++) petPx(c, '#9fc8f0', (i * 37 + t * 3) % (W + 20) - 10, (i * 53 + t * 7) % (H + 10) - 5, 1, 3); c.globalAlpha = 1; },
   tempestade(c, W, t, H) {
     c.globalAlpha = .6; for (let i = 0; i < 80; i++) petPx(c, '#9fc8f0', (i * 37 + t * 4) % (W + 20) - 10, (i * 41 + t * 9) % (H + 10) - 5, 1, 4);
     c.globalAlpha = 1;
     if (t % 70 < 2) { c.globalAlpha = .3; petPx(c, '#ffffff', 0, 0, W, H); c.globalAlpha = 1; petBolt(c, (t * 13) % W, 0, (t * 13) % W + 6, 44, t, 0); }
   },
-  neve(c, W, t, H) { for (let i = 0; i < 34; i++) { const z = i % 3 ? 1 : 2; petPx(c, '#ffffff', (i * 41 + Math.round(Math.sin((t + i * 7) / 9) * 3) + W) % W, (i * 29 + t) % H, z, z); } },
-  nevoa(c, W, t, H) { c.globalAlpha = .16; for (let i = 0; i < 4; i++) petPx(c, '#eef2f6', ((t >> 1) + i * W / 3) % (W + 90) - 90, 18 + i * 22, 90, 7); c.globalAlpha = 1; },
+  neve(c, W, t, H) { for (let i = 0; i < Math.round(34 * H / 108); i++) { const z = i % 3 ? 1 : 2; petPx(c, '#ffffff', (i * 41 + Math.round(Math.sin((t + i * 7) / 9) * 3) + W) % W, (i * 29 + t) % H, z, z); } },
+  nevoa(c, W, t, H) { c.globalAlpha = .16; for (let i = 0, n = Math.round(4 * H / 108); i < n; i++) petPx(c, '#eef2f6', ((t >> 1) + i * W / 3) % (W + 90) - 90, 18 + i * 22, 90, 7); c.globalAlpha = 1; },  // na cena em pé, mais faixas, descendo a cena toda
   calor(c, W, t, H) {
     c.globalAlpha = .06; petPx(c, '#ff8a3a', 0, 0, W, H); c.globalAlpha = .25;
     for (let i = 0; i < 8; i++) for (let x = 0; x < W; x += 7) petPx(c, '#ffd8a0', x + Math.round(Math.sin((x + t * 2 + i * 9) / 6) * 1.5), 34 + i * 9, 3, 1);
     c.globalAlpha = 1;
   },
-  vento(c, W, t, H) { c.globalAlpha = .5; for (let i = 0; i < 9; i++) petPx(c, '#ffffff', (i * 67 + t * 9) % (W + 30) - 30, (i * 23 + 7) % H, 7, 1); c.globalAlpha = 1; },
-  nublado(c, W, t, H) { c.globalAlpha = .07; petPx(c, '#30364a', 0, 0, W, H); for (let i = 0; i < 3; i++) petDisc(c, '#20263a', ((t >> 1) + i * W / 2.5) % (W + 60) - 30, 30 + i * 25, 26, 7); c.globalAlpha = 1; },
+  vento(c, W, t, H) { c.globalAlpha = .5; for (let i = 0; i < Math.round(9 * H / 108); i++) petPx(c, '#ffffff', (i * 67 + t * 9) % (W + 30) - 30, (i * 23 + 7) % H, 7, 1); c.globalAlpha = 1; },
+  nublado(c, W, t, H) { c.globalAlpha = .07; petPx(c, '#30364a', 0, 0, W, H); for (let i = 0; i < Math.round(3 * H / 108); i++) petDisc(c, '#20263a', ((t >> 1) + i * W / 2.5) % (W + 60) - 30, 30 + i * 25, 26, 7); c.globalAlpha = 1; },
   sol(c, W, t, H) { c.globalAlpha = .1; for (let i = 0; i < 5; i++) petRay(c, W - 6, -4, W - 70 - i * 18, 50 + i * 6, '#fff6c0'); c.globalAlpha = 1; },
 };
 // -- a leitura do bichinho na cena (18/11/2026): ele é o herói, e no escuro e atrás das coisas ele sumia. Medido em
