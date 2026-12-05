@@ -2134,7 +2134,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
                     " ON CONFLICT(slot) DO UPDATE SET peak = MAX(COALESCE(peak, 0), excluded.peak)",
                     (boss["slot"], place, BOSS_HP, BOSS_HP, _iso(boss["start"]), _iso(boss["end"]), team))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
-    if done is not None and at >= done:
+    if done is not None and at > done:  # na mesma hora da queda ainda conta: na luta ao vivo, a rodada da queda é de todos
         return
     con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
                 " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",

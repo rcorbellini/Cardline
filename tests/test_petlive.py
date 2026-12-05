@@ -191,6 +191,25 @@ def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(setti
     assert hits[ana.id] == pytest.approx(petdefense.event_points(felt) * petdefense.crowd_k(3))
 
 
+def test_everyone_in_the_round_where_the_boss_falls_gets_their_part(settings, monkeypatch):
+    """A rodada da queda é de todos (05/12/2026, achado na produção: o chamado do covil caiu numa rodada com três contas, e
+    só a primeira da lista ficou com a parte, porque as outras gravavam na mesma hora da queda). Quem lutou nela leva a
+    parte dele, e a vida e a hora da queda não mudam por isso."""
+    con = db.connect(settings.db_path)
+    boss = {"slot": 12, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
+    people = crowd(con, "vulcao", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)
+    with con:  # quase caindo: a primeira conta da rodada já derruba
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v) VALUES (12, 'vulcao', 1e-9, ?, ?, ?, 1)",
+                    (petdefense.BOSS_HP, petdefense._iso(T0), petdefense._iso(T0 + 3 * HOUR)))
+    with con:
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
+    life = petdefense.boss_life(con, boss)
+    assert life["hp"] == 0 and life["done"] == pytest.approx(T0 + L - 1e-3)
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 12").fetchall())
+    assert set(hits) == {u.id for u, _ in people} and all(v > 0 for v in hits.values())
+
+
 def test_the_live_fight_starts_now_when_the_old_model_already_hit_it(settings, monkeypatch):
     """A virada: o chefão que já tinha dano gravado no modelo de antes começa ao vivo na rodada de agora, sem refazer as
     rodadas que as contas já contaram; um chefão novo começa do começo."""
