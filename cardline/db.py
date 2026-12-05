@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 80
+SCHEMA_VERSION = 81
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -825,6 +825,13 @@ def _pet_talent_tree(con: sqlite3.Connection) -> None:
 
 
 
+def _unique_gems(con: sqlite3.Connection) -> None:
+    """A pedra do lendário (05/12/2026): a de cada único vira o elemento da lore dele (`petgear.unique_gems`)."""
+    from . import petgear
+
+    petgear.unique_gems(con)
+
+
 def _equal_gear(con: sqlite3.Connection) -> None:
     """A troca dos pesos dos itens (04/12/2026): o nível de equilíbrio nos vestidos e o covil aberto até perto do muro."""
     import time
@@ -922,6 +929,7 @@ MIGRATIONS = {
     78: lambda con: None,  # os tokens de acesso (api_tokens nasce pelo SCHEMA)
     79: lambda con: _add_column(con, "pet_events", "via", "TEXT"),  # a linha do diário que veio de uma ação por token
     80: lambda con: _add_column(con, "pet_events", "data", "TEXT"),  # os números do boletim da hora (petreport)
+    81: _unique_gems,  # a pedra do lendário manda na ressonância: a de cada único vira o elemento da lore dele
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

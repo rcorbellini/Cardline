@@ -6899,3 +6899,65 @@ def test_the_aura_or_wings_go_around_him_with_the_trail(settings, people):
     pet.act(con, boss.id, "estilo", "usar:asas_luz", now=T0 + 5)
     pet.act(con, boss.id, "estilo", "tirar:aura", now=T0 + 6)
     assert pet.view(con, boss.id, boss, now=T0 + 7)["pet"]["sprite"]["veil"] is None
+
+
+def test_the_legendary_gem_swap_moves_the_resonance_and_can_break_without_the_guard(settings, people, monkeypatch):
+    """Trocar a pedra do lendário (o dono, 05/12/2026): a pedra manda na ressonância, o único continua o mesmo; gasta a
+    comida rara do elemento novo, cristais e moedas; na falha, as pedras de proteção seguram, e sem elas o item parte."""
+    con, boss, *_ = people
+    gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    el, other = "mare", "brasa"
+    with con:
+        con.execute("UPDATE pets SET element = ? WHERE id = ?", (el, gota))
+    patch_state(con, gota, coins=100_000, items={pet.RARE_OF[el]: 3 * petgear.GEM_FOOD})
+    with con:
+        petgear.give(con, boss.id, "cristal", 3 * petgear.GEM_CRYSTALS)
+        petgear.give(con, boss.id, "pedra", petgear.GEM_GUARD)
+        item = petgear.uniquify({"kind": "luvas", "shape": 0, "rarity": "lendario", "level": 50, "element": None, "seed": 3})
+        assert item["element"] == petunique.UNIQUES[item["effect"]]["element"]  # o único nasce com a pedra da lore
+        item_id = petgear.add(con, boss.id, item | {"element": other}, "teste", T0)
+    key = petgear.effect(petgear.own(con, boss.id, item_id))
+    res = petunique.UNIQUES[key]["res"]
+    assert len(petgear.effect_mods(petgear.own(con, boss.id, item_id), "pvp", el)) == len(petunique.mods(key, "pvp", None))  # sem ressonância
+    # a falha protegida: o item fica, a pedra não muda, e as dez pedras se vão
+    monkeypatch.setattr(petgear, "ROLL", lambda: .99)
+    out = pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}:proteger", now=T0 + 1)
+    assert "seguraram" in out["text"] and petgear.own(con, boss.id, item_id)["element"] == other
+    assert petgear.mats(con, boss.id)["pedra"] == 0
+    # dá certo: a pedra nova liga a ressonância no bichinho desse elemento, e o único é o mesmo
+    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
+    pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}", now=T0 + 2)
+    after = petgear.own(con, boss.id, item_id)
+    assert after["element"] == el and petgear.effect(after) == key
+    assert petunique.scale(res, petunique.STRENGTH) in petgear.effect_mods(after, "pvp", el)
+    assert petgear.colors(after)[3] == petgear.GEMS[el]  # a cor da pedra segue o elemento
+    st = state_of(con, gota)
+    assert st["items"][pet.RARE_OF[el]] == petgear.GEM_FOOD and petgear.mats(con, boss.id)["cristal"] == petgear.GEM_CRYSTALS
+    with pytest.raises(ValueError, match="já tem"):
+        pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{el}", now=T0 + 3)
+    with pytest.raises(ValueError, match="pede"):  # sem a comida rara do elemento, não troca
+        pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{other}", now=T0 + 3)
+    # a falha sem proteção, no azar: o lendário se parte
+    patch_state(con, gota, items={pet.RARE_OF[other]: petgear.GEM_FOOD})
+    rolls = iter((.99, 0.0))  # falha, e no sorteio da quebra, parte
+    monkeypatch.setattr(petgear, "ROLL", lambda: next(rolls))
+    out = pet.act(con, boss.id, "trocar_pedra", f"{item_id}:{other}", now=T0 + 4)
+    assert "partiu" in out["text"] and not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (item_id,)).fetchone()
+
+
+def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
+    """A conversão (esquema 81): a pedra de cada único vira o elemento da lore dele, e o lendário comum fica como está."""
+    path = tmp_path / "antigo.db"
+    db.connect(path).close()
+    raw = sqlite3.connect(path)
+    raw.executescript("""
+        INSERT INTO users(id, email, name, created_at) VALUES (7, 'x@teste.dev', 'X', '2026-12-01');
+        INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, effect, found_at) VALUES
+            (7, 'luvas', 2, 'lendario', 10, 'folha', 1, 'punhos_magma', '2026-12-01'),
+            (7, 'luvas', 1, 'epico', 10, 'folha', 2, NULL, '2026-12-01');
+        PRAGMA user_version = 80;""")
+    raw.close()
+    con = db.connect(path)
+    gems = [r[0] for r in con.execute("SELECT element FROM pet_gear ORDER BY seed")]
+    assert gems == ["brasa", "folha"] and con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 81
+    db.connect(path).close()  # pode rodar de novo

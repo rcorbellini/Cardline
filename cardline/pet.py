@@ -3665,11 +3665,15 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         elif info["to"] == "lendario":  # o lendário vira um único do tipo dele
             effect = petunique.pick(item["kind"], item["seed"], item["element"])
             shape = petunique.UNIQUES[effect]["shape"] if effect else shape
-        con.execute("UPDATE pet_gear SET rarity = ?, level = ?, effect = COALESCE(?, effect), shape = ? WHERE id = ?",
-                    (info["to"], info["level"], effect, shape, item["id"]))
+        gem = petunique.UNIQUES[effect]["element"] if info["to"] == "lendario" and effect in petunique.UNIQUES else item["element"]
+        con.execute("UPDATE pet_gear SET rarity = ?, level = ?, effect = COALESCE(?, effect), shape = ?, element = ? WHERE id = ?",
+                    (info["to"], info["level"], effect, shape, gem, item["id"]))
         new = petgear.own(con, row["user_id"], item["id"])
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"O cubo juntou três: {label} virou {petgear.name(new)} ({info['to_label'].lower()}), no nível {info['level']}.")
+        return
+    if action == "trocar_pedra":  # a pedra do lendário (05/12/2026, a ideia do dono): "ID:elemento" ou "ID:elemento:proteger"
+        _gem_swap(con, row, state, item, label, flag, out)
         return
     if action == "efeito":  # trocar o efeito, por cristais: o lendário vira o outro único do tipo dele; o épico sorteia outro efeito de épico
         old = petgear.effect(item)
@@ -3745,6 +3749,51 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         state["coins"] += value
         petgear.scrapped(con, row["user_id"], item["source"], value, po)
         out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
+
+
+def _gem_swap(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item, label: str, flag: str, out: dict) -> None:
+    """Trocar a pedra do lendário (`petgear.gem_info`; docs/bichinho-pedra-lendario.md): gasta a comida rara do elemento
+    novo (do bichinho ativo), os cristais e as moedas, e dá certo com a chance do +10 do refino. Na falha, o item parte
+    metade das vezes, a não ser com as pedras de proteção (`proteger`), que seguram e se gastam só nessa tentativa."""
+    info = petgear.gem_info(item)
+    if info is None:
+        raise ValueError("Só o lendário único troca a pedra.")
+    to, _, guard = flag.partition(":")
+    if to not in petgear.GEMS:
+        raise ValueError("Escolha o elemento da pedra nova.")
+    if to == item["element"]:
+        raise ValueError(f"{label} já tem a pedra {petgear.OF_ELEMENT[to]}.")
+    guard = guard == "proteger"
+    food = RARE_OF[to]
+    items = state.setdefault("items", {})
+    if items.get(food, 0) < info["food"]:
+        raise ValueError(f"A pedra {petgear.OF_ELEMENT[to]} pede {info['food']} de {ITEMS[food]['label']} "
+                         f"(tem {items.get(food, 0)}). Ela vem das pipelines, das expedições e do rancho.")
+    if state["coins"] < info["coins"]:
+        raise ValueError(f"Faltam moedas: trocar a pedra custa {info['coins']}.")
+    mats = petgear.mats(con, row["user_id"])
+    if guard and mats.get("pedra", 0) < info["guard"]:
+        raise ValueError(f"A proteção pede {info['guard']} pedras de proteção (tem {mats.get('pedra', 0)}).")
+    if not petgear.take(con, row["user_id"], "cristal", info["crystals"], "trocar_pedra"):
+        raise ValueError(f"Trocar a pedra pede {info['crystals']} cristais de memória. Eles vêm dos bichinhos que vão para o salão.")
+    if guard:
+        petgear.take(con, row["user_id"], "pedra", info["guard"])
+    items[food] -= info["food"]
+    state["coins"] -= info["coins"]
+    petgear.flow(con, row["user_id"], "moedas", -info["coins"], "trocar_pedra")
+    of = petgear.OF_ELEMENT[to]
+    if petgear.ROLL() < info["chance"]:
+        con.execute("UPDATE pet_gear SET element = ? WHERE id = ?", (to, item["id"]))
+        out.update(pose="happy", fx={"kind": "vestir"}, text=f"A pedra encaixou: {label} agora tem a pedra {of}, e a ressonância vale "
+                                                             f"num bichinho {of}.")
+    elif not guard and petgear.ROLL() < info["break"]:
+        con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+        petgear.gone(con, row["user_id"], item["source"], "partiu")
+        out.update(pose="sad", text=f"A pedra não encaixou, e {label} se partiu.")
+        _event(con, row, "gear", f"Na forja, o {label} se partiu trocando a pedra.", state.get("at") or 0)
+    else:
+        held = f" As {info['guard']} pedras de proteção seguraram." if guard else ""
+        out.update(pose="sad", text=f"A pedra não encaixou: {label} ficou como estava.{held}")
 
 
 def _scrap_many(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str, out: dict) -> None:
@@ -4052,7 +4101,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "salvar_equipamento",
+    if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo", "comprar", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
@@ -4081,7 +4130,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -4561,6 +4610,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
             "top": petgear.cap(level_of(state["xp"]), stamp) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
+            "gems": [{"element": e, "label": ELEMENTS[e]["label"], "of": petgear.OF_ELEMENT[e], "food": RARE_OF[e], "food_label": ITEMS[RARE_OF[e]]["label"],
+                      "have": (state.get("items") or {}).get(RARE_OF[e], 0) if state else 0} for e in petgear.GEMS],  # a pedra do lendário: a comida rara de cada elemento
             "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
             + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}
 

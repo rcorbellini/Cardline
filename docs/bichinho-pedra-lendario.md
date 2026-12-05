@@ -1,5 +1,8 @@
 # Trocar a pedra do lendário (04/12/2026, a ideia do dono)
 
+**Decidido em 05/12/2026:** a opção B, 2 cristais por tentativa e 50% de dar certo com 50% de partir na falha. No jogo
+desde o esquema 81 (`petgear.gem_info`, a ação `trocar_pedra`).
+
 O dono: "trocar o elemento de um item lendário, exemplo o bônus de planta pelo bônus de fogo, imagino que deveria gastar
 uma boa quantia de fruta do novo elemento, uns cristais e deveria ter chance de quebrar o item com opção de usar o item
 que evita de quebrar gastando uns 10 deles por tentativa, mas acho que o item também deveria ao menos mudar a cor pra

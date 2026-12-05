@@ -2171,7 +2171,8 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
             tall: [['stump', .86, 66], ['tree', .27, 98], ['pine', .76, 118], ['berrybush', .16, 176], ['log', .62, 196], ['tree', .84, 214], ['mushroom', .38, 222], ['pond', .5, 246], ['pine', .1, 132], ['berrybush', .9, 164], ['tree', .2, 238]] },  // em pé: o mato fecha dos lados e no meio, e a roda das fadas fica no meio
   pico: { ground: ['#c9d1d8', '#b3bcc5', '#e3e8ec'], leaf: ['#18302a', '#2a4d41', '#3d6b5a', '#5e8f7c', '#f4f7fa'], wood: ['#2e241c', '#4a3a2c', '#5a4636', '#76604c'],
           stone: ['#3e444c', '#69717b', '#8f98a3', '#c5ccd4', '#eef1f4'], bloom: ['#f2d14e'], back: ['boulder', 'icecrystal', 'pine', 'boulder', 'icecrystal', 'snowman'], side: ['rock', 'pine', 'snowman'],
-          decor: ['snow', 'icecrystal', 'rock', 'snow'], features: [['cabin', .14, 46], ['frozenpond', .62, 104]], storm: true, life: 'snow', backdrop: 'montanhas', drifts: true },
+          decor: ['snow', 'icecrystal', 'rock', 'snow'], features: [['cabin', .14, 46], ['frozenpond', .62, 104]], storm: true, life: 'snow', backdrop: 'montanhas', drifts: true, sun: '#ffffff',
+          tall: [['cabin', .88, 56], ['pine', .1, 92], ['snowman', .9, 140], ['icecrystal', .1, 186], ['pine', .9, 186], ['boulder', .1, 238]] },  // em pé: nas pontas das voltas da trilha, a cabana no alto
   gruta: { ground: ['#3d3554', '#322b46', '#4b4266'], leaf: ['#15122a', '#2a2440', '#4b4266', '#6a5f8c', '#8c80b0'], wood: ['#120f20', '#2a2440', '#3a3254', '#4e4570'],
            stone: ['#1c182a', '#35304a', '#514869', '#73698f', '#968cb4'], bloom: ['#8be8e0', '#c79bf2', '#7fb4ff'], back: ['spike', 'crystal', 'spike', 'boulder'],
            side: ['crystal', 'torch', 'rock'], decor: ['glowshroom', 'rock', 'puddle', 'glowshroom'], features: [['cavepool', .64, 104], ['torch', .9, 58]],
@@ -4859,7 +4860,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300, pico: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -7077,7 +7078,8 @@ const PET_PATHS = {
   vulcao: { pts: [[-.05, .5], [.16, .5], [.3, .8], [.5, .8], [.62, .52], [.8, .52], [.9, .76], [1.05, .76]], curve: true, mat: 'basalto' },
   praia: { pts: [[-.05, .74], [.18, .58], [.38, .8], [.58, .6], [.78, .8], [1.05, .62]], curve: true, mat: 'deque' },
   bosque: { pts: [[-.05, .56], [.13, .8], [.29, .5], [.45, .8], [.61, .5], [.77, .8], [.91, .54], [1.05, .62]], curve: true, mat: 'terra' },
-  pico: { pts: [[-.05, .48], [.76, .48], [.76, .66], [.24, .66], [.24, .82], [1.05, .82]], mat: 'neve' },
+  pico: { pts: [[-.05, .48], [.76, .48], [.76, .66], [.24, .66], [.24, .82], [1.05, .82]], mat: 'neve',
+    tall: [[-.05, .22], [.76, .22], [.76, .38], [.24, .38], [.24, .54], [.76, .54], [.76, .7], [.24, .7], [.24, .84], [1.05, .84]] },  // em pé: a trilha desce a encosta em mais voltas
   gruta: { pts: [[-.05, .82], [.3, .82], [.36, .5], [.64, .5], [.7, .82], [1.05, .82]], curve: true, mat: 'cristal',
     tall: [[-.05, .2], [.28, .2], [.36, .36], [.7, .36], [.78, .52], [.5, .6], [.24, .6], [.2, .76], [.48, .84], [1.05, .84]] },  // em pé: desce em zigue-zague da boca da gruta até embaixo
   pedreira: { pts: [[-.05, .48], [.32, .48], [.32, .64], [.62, .64], [.62, .8], [1.05, .8]], mat: 'cascalho' },
@@ -14256,7 +14258,7 @@ function petChestBlocks() {  // a visão em blocos do baú, lembrada neste apare
   try { return localStorage.getItem('cardline.petchest.blocks') === '1'; } catch { return false; }
 }
 async function petChest(kind = null, itemId = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, gemTo = null, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
   const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
@@ -14299,6 +14301,17 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
           cube.ready ? `Consome outras duas peças do mesmo tipo e raridade · ${plural(cube.cost, 'cristal', 'cristais')} · fica no nível ${nint(cube.level)}.`
             : `Pede outras duas peças do mesmo tipo e raridade (tem ${nint(cube.mates.length)}) e ${plural(cube.cost, 'cristal', 'cristais')}.`,
           action(i, 'cubo', 'Subir raridade', cube.ready && (data.mats.cristal || 0) >= cube.cost && data.pet)) : '')
+        + (i.gem ? (() => {  // a pedra do lendário (05/12/2026): o elemento novo, a comida rara dele, os cristais e a proteção
+          const g = i.gem, opts = (data.gems || []).filter(e => e.element !== i.element), sel = opts.find(e => e.element === gemTo) || opts[0];
+          const ok = sel && sel.have >= g.food && (data.mats.cristal || 0) >= g.crystals && data.coins >= g.coins && data.pet;
+          return operation('cristal', 'Trocar a pedra', `${i.element ? `Hoje: a pedra ${esc((data.gems || []).find(e => e.element === i.element)?.of || '')}. ` : ''}A ressonância vale no bichinho do elemento da pedra. `
+            + `${nint(g.food)} de ${esc(sel?.food_label || 'comida rara')} (tem ${nint(sel?.have || 0)}) · ${plural(g.crystals, 'cristal', 'cristais')} · ${plural(g.coins, 'moeda', 'moedas')} · `
+            + `${Math.round(g.chance * 100)}% de chance; se falhar, pode partir o item.`,
+            action(i, 'trocar_pedra', 'Trocar', ok),
+            `<label class="switchrow petstone"><span>Pedra nova</span><select data-gem-to>${opts.map(e => `<option value="${e.element}"${e === sel ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select></label>
+            <label class="switchrow petstone"><input type="checkbox" data-gem-guard${gemGuard && data.mats.pedra >= g.guard ? ' checked' : ''}${data.mats.pedra >= g.guard ? '' : ' disabled'}>
+            <span>Proteger com ${nint(g.guard)} pedras se falhar (tem ${nint(data.mats.pedra)})</span></label>`);
+        })() : '')
         + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${plural(data.effect_cost, 'cristal', 'cristais')}.`,
           action(i, 'efeito', 'Trocar', (data.mats.cristal || 0) >= data.effect_cost && data.pet)) : '')
         + operation('item', 'Desmontar a peça', `Recebe ${plural(i.scrap, 'moeda', 'moedas')} e ${nint(i.scrap_po)} de pó.`,
@@ -14400,8 +14413,13 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
   const entry = itemId == null ? '' : `.petchestlist [data-gear-open="${itemId}"]`;
   draw(entry);
   if (entry && $('#dlg').open) $(entry)?.scrollIntoView({ block: 'nearest' });
+  $('#dlgbody').onchange = ev => {  // a pedra nova do lendário: o custo muda com a comida rara do elemento
+    const to = ev.target.closest('[data-gem-to]');
+    if (to) { gemTo = to.value; draw(`[data-gem-to]`); }
+  };
   $('#dlgbody').onclick = async ev => {
     if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
+    if (ev.target.closest('[data-gem-guard]')) { gemGuard = ev.target.closest('[data-gem-guard]').checked; return; }
     const box = ev.target.closest('[data-pick]');
     if (box) { box.checked ? pick.add(+box.dataset.pick) : pick.delete(+box.dataset.pick); draw(); return; }
     if (ev.target.closest('[data-pick-on]:not([disabled])')) { pick = new Set(); open = null; draw(); return; }
@@ -14437,6 +14455,15 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     if (!item) return;
     if (act.dataset.gear === 'cubo' && !await ask(`Subir ${item.name} para ${item.cube.to_label.toLowerCase()}?`, { text: `Os outros dois do mesmo tipo e raridade somem do baú. Custa ${plural(item.cube.cost, 'cristal', 'cristais')} de memória.`, ok: 'Subir' })) return;
     if (act.dataset.gear === 'efeito' && !await ask(`Trocar o efeito de ${item.name}?`, { text: `${item.effect.label} sai, e entra outro efeito ${item.rarity_label.toLowerCase()}, sorteado. Custa ${nint(data.effect_cost)} cristais de memória.`, ok: 'Trocar' })) return;
+    let gemArg = '';
+    if (act.dataset.gear === 'trocar_pedra') {
+      const to = act.closest('.petchestop')?.querySelector('[data-gem-to]')?.value, e = (data.gems || []).find(x => x.element === to), g = item.gem;
+      if (!e) return;
+      const guard = gemGuard && data.mats.pedra >= g.guard;
+      if (!await ask(`Trocar a pedra de ${item.name}?`, { text: `A pedra nova é ${e.of}: a ressonância passa a valer num bichinho ${e.of}. Gasta ${nint(g.food)} de ${e.food_label}, ${plural(g.crystals, 'cristal', 'cristais')} e ${plural(g.coins, 'moeda', 'moedas')}, e dá certo ${Math.round(g.chance * 100)}% das vezes. ${guard ? `Se falhar, ${nint(g.guard)} pedras de proteção seguram o item.` : 'Se falhar, o item pode se partir e sumir do baú.'}`,
+        ok: 'Trocar', danger: !guard })) return;
+      gemArg = `${item.id}:${to}${guard ? ':proteger' : ''}`;
+    }
     if (act.dataset.gear === 'elevar' && !await ask(`Elevar ${item.name} até o nível ${nint(item.elevate.to)}?`, { text: `${item.elevate.fuel_name} vira o combustível e some do baú. Custa ${nint(item.elevate.po)} de pó e ${plural(item.elevate.coins, 'moeda', 'moedas')}.`, ok: 'Elevar' })) return;
     if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
     let useStone = false;
@@ -14456,7 +14483,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     act.disabled = true;
     const body = $('#dlgbody'), keep = body.scrollTop;
     const W = wearer(), on = W && !W.active && ['vestir', 'tirar'].includes(act.dataset.gear) ? `@${W.id}` : '';  // no morador escolhido
-    const arg = useStone ? `${act.dataset.id}:pedra` : `${act.dataset.id}${on}`;
+    const arg = gemArg || (useStone ? `${act.dataset.id}:pedra` : `${act.dataset.id}${on}`);
     try {
       S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg }));
       petSay(S.pet.result);

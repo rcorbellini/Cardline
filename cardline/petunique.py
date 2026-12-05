@@ -151,14 +151,16 @@ def scale(mod: dict, k: float) -> dict:
     return {n: (1 + (v - 1) * k if n in MULT else round(v * k) if n in WHOLE else v * k) for n, v in mod.items()}
 
 
-def mods(key: str, ctx: str | None, element: str | None) -> list[dict]:
-    """O que o único muda neste contexto: o de sempre, o do contexto e, no bichinho do mesmo elemento, a ressonância."""
+def mods(key: str, ctx: str | None, element: str | None, gem: str | None = None) -> list[dict]:
+    """O que o único muda neste contexto: o de sempre, o do contexto e, no bichinho do elemento da pedra, a ressonância.
+    Desde 05/12/2026 (a ideia do dono, docs/bichinho-pedra-lendario.md) é a pedra do item (`gem`, o `pet_gear.element`)
+    que manda na ressonância, e ela se troca na forja; sem pedra, vale o elemento da lore."""
     u = UNIQUES[key]
     k = STRENGTH
     out = [scale(u["mod"], k)]
     if ctx in u["ctx"]:
         out.append(scale(u["ctx"][ctx], k))
-    if element and element == u["element"]:
+    if element and element == (gem or u["element"]):
         out.append(scale(u["res"], k))
     return out
 

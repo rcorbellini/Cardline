@@ -3718,3 +3718,22 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   `hits % 1` dá sempre 0. Agora ele está sempre pronto para o combo dos outros (`petdefense.half`). Dois assim não se
   chamam: com isso, o par de arcanos tiraria 3,3× o dano no chefão de evento (1,58 milhão por rodada contra 0,66 da melhor
   dupla seguinte) e viraria a única dupla que vale a pena.
+
+## Trocar a pedra do lendário (05/12/2026, ideia e decisão do dono)
+
+- **O pedido** (04/12/2026): "trocar o elemento de um item lendário, exemplo o bônus de planta pelo bônus de fogo [...]
+  gastar uma boa quantia de fruta do novo elemento, uns cristais e deveria ter chance de quebrar o item com opção de usar
+  o item que evita de quebrar gastando uns 10 deles por tentativa [...] mudar a cor pra ficar coerente". A análise está em
+  `docs/bichinho-pedra-lendario.md`.
+- **O que troca é a pedra, não o único** (a opção B, escolhida pelo dono): a pedra do item (`pet_gear.element`) passa a
+  mandar na ressonância (`petunique.mods`), e o único fica o mesmo, com o nome, a lore e o efeito. O "trocar o único pelo
+  do elemento" não serve: nem todo tipo tem um único de cada elemento.
+- **A conversão, uma vez (esquema 81):** a pedra de cada único vira o elemento da lore dele, e o único novo nasce com
+  ela; quem tinha a ressonância segue com ela (nenhum vestido tinha a pedra combinando). O cubo que leva ao lendário põe a
+  pedra do único novo; o "trocar o efeito" mantém a pedra (o engaste é do item).
+- **O custo** (o dono: 2 cristais e "50 e 50"): por tentativa, 20 da comida rara do elemento novo, 2 cristais e as moedas
+  do refino do +10; dá certo 50% das vezes e, na falha, parte o item 50% das vezes, a não ser com 10 pedras de proteção.
+  Na média, 40 comidas raras, 4 cristais e 20 pedras por troca. É o ralo da pedra de proteção e da comida rara, que só
+  cresciam.
+- **A cor:** a quarta cor do único (a pedra) vem da pedra do item. O desenho próprio de cada lendário (a marca e a aura)
+  fica com o `bichinho-arte`.

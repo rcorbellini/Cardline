@@ -357,7 +357,7 @@ def uniquify(item: dict) -> dict:
     if item["rarity"] == "lendario" and not unique_of(item):
         key = petunique.pick(item["kind"], item["seed"], item.get("element"))
         if key:
-            item.update(effect=key, shape=petunique.UNIQUES[key]["shape"])
+            item.update(effect=key, shape=petunique.UNIQUES[key]["shape"], element=petunique.UNIQUES[key]["element"])
     return item
 
 
@@ -444,7 +444,8 @@ def effect_mods(item, ctx: str | None = None, element: str | None = None) -> lis
     for i in _many(item):
         key = effect(i)
         if key in petunique.UNIQUES:
-            out += petunique.mods(key, ctx, element)
+            gem = _col(i, "element")
+            out += petunique.mods(key, ctx, element, None if gem is _MISSING else gem)
         elif key in EFFECTS:
             out.append(EFFECTS[key]["mod"])
     return out + [relic_mod(r) for r in relics(item)] + set_mods(item)
@@ -471,8 +472,10 @@ def colors(item) -> list[str]:
     if item["kind"] == RELIC:
         return list(RELIC_COLORS)
     key = unique_of(item)
-    if key:  # o único tem as cores dele
-        return list(petunique.UNIQUES[key]["colors"])
+    if key:  # o único tem as cores dele; a pedra é a do engaste (05/12/2026: ela se troca na forja)
+        own = petunique.UNIQUES[key]["colors"]
+        gem = _col(item, "element")
+        return [*own[:3], GEMS.get(None if gem is _MISSING else gem, own[3])]
     _, dark, base, light = material(item)
     return [dark, base, light, GEMS.get(item["element"], GEM_NONE)]
 
@@ -541,6 +544,16 @@ def power_before(item, element: str | None = None) -> float:
     if not values:
         return 1.0
     return values[0] * math.prod(max(1.0, v) ** LOADOUT_K for v in values[1:])
+
+
+def unique_gems(con: sqlite3.Connection) -> int:
+    """A pedra manda na ressonância (05/12/2026), uma vez: a pedra de cada único vira o elemento da lore dele, para quem
+    tinha a ressonância não a perder (nenhum vestido tinha a pedra combinando). Devolve quantos mudaram."""
+    n = 0
+    for key, u in petunique.UNIQUES.items():
+        n += con.execute("UPDATE pet_gear SET element = ? WHERE effect = ? AND rarity = 'lendario' AND kind != ?"
+                         " AND COALESCE(element, '') != ?", (u["element"], key, RELIC, u["element"])).rowcount
+    return n
 
 
 def equalize(con: sqlite3.Connection, now: float) -> list[dict]:
@@ -627,6 +640,22 @@ def refine_info(item) -> dict | None:
     risk = "nada" if n <= REFINE_SAFE else "volta" if n < REFINE_BREAK else "quebra"
     return {"to": n, "chance": REFINE_CHANCE.get(n, 1.0), "po": PO_COST[item["rarity"]] * n,
             "coins": round((20 + 6 * n * n) * RARITIES[item["rarity"]]["power"]), "risk": risk}
+
+
+# trocar a pedra do lendário (05/12/2026, a ideia do dono; docs/bichinho-pedra-lendario.md): a pedra (`element`) é o engaste
+# do único e manda na ressonância dele (`petunique.mods`); o único fica o mesmo, com a lore. A forja troca a pedra com a
+# comida rara do elemento novo (do bichinho ativo), cristais e as moedas do refino do +10, com o risco dele: dá certo
+# tantas vezes quanto o +10 (`REFINE_CHANCE`) e, na falha, parte o item metade das vezes (`BREAK`), a não ser com as pedras
+# de proteção. Na média, a troca que dá certo gasta 40 comidas raras, 4 cristais e 20 pedras de proteção
+GEM_FOOD, GEM_CRYSTALS, GEM_GUARD = 20, 2, 10
+
+
+def gem_info(item) -> dict | None:
+    """Trocar a pedra deste item: o que pede e o risco (só o lendário único; None no resto)."""
+    if item["kind"] == RELIC or item["rarity"] != "lendario" or not unique_of(item):
+        return None
+    return {"food": GEM_FOOD, "crystals": GEM_CRYSTALS, "guard": GEM_GUARD, "chance": REFINE_CHANCE[REFINE_BREAK], "break": BREAK,
+            "coins": round((20 + 6 * REFINE_BREAK ** 2) * RARITIES[item["rarity"]]["power"])}
 
 
 def pity(con: sqlite3.Connection, user_id: int, item: dict) -> None:
@@ -767,7 +796,8 @@ def describe(item, element: str | None = None) -> dict:
             "effect": ({"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"], "build": EFFECTS[fx].get("build")} if fx in EFFECTS else
                        {"key": fx, "label": petunique.UNIQUES[fx]["label"], "text": petunique.UNIQUES[fx]["lore"], "build": petunique.UNIQUES[fx]["build"]}
                        if uk else None),
-            "unique": petunique.describe(uk, mod_text) | {"of": OF_ELEMENT[petunique.UNIQUES[uk]["element"]]} if uk else None,
+            "unique": petunique.describe(uk, mod_text) | {"of": OF_ELEMENT[item["element"] or petunique.UNIQUES[uk]["element"]]} if uk else None,
+            "gem": gem_info(item),
             "name": name(item), "rarity": item["rarity"], "level": item["level"],
             "rarity_label": "Lendário único" if uk else RARITIES[item["rarity"]]["label"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
