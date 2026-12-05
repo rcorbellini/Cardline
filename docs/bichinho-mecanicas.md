@@ -429,6 +429,12 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   investir em qualquer trilha e cobra dois nós de atributo para percorrer os cinco graus. A migração devolve o saldo
   de quem já jogava, e o primeiro refazer da árvore é gratuito.
 
+- **A pedra do lendário** (04/12/2026, a ideia do dono; `docs/bichinho-pedra-lendario.md`): o lendário tem dois
+  elementos, a pedra (`pet_gear.element`, o × 1,15 do poder) e o do único (a ressonância), e a pedra não aparece no
+  desenho. Dos 13 únicos vestidos, 3 têm a ressonância e nenhum a pedra combinando. A proposta (trocar a pedra na forja,
+  com a comida rara, o cristal e o risco do refino +10, a proteção de 10 pedras; a pedra passa a mandar na ressonância)
+  dá ralo à pedra de proteção e à comida rara, que só crescem. Espera o dono.
+
 ## 10. Como este mapa se mantém
 
 - **Mecânica nova, aposentada ou fundida:** a tabela da seção 3 e a família da seção 4 mudam no mesmo commit.

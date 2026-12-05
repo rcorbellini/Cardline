@@ -106,8 +106,13 @@ const petLayers = (() => {
   // Os tiros vêm ordenados pelo motor. O quadro de extensão do golpe coincide com a saída do projétil.
   const tracks = new WeakMap();
   function action(kind) { return kind === 2 ? 'power' : kind === 1 ? 'critical' : 'attack'; }
+  function modelDirectory(look) {
+    // Reprises anteriores à adoção do Veterano guardam a pasta do primeiro Dante.
+    const model = look.model.replace(/^dante(?=\/|$)/, 'dante-veterano');
+    return '/pets/' + model + '/';
+  }
   function timing(look, kind) {
-    const m = manifests.get('/pets/' + look.model + '/')?.value;
+    const m = manifests.get(modelDirectory(look))?.value;
     const seq = m?.animations[action(kind)];
     if (!seq) return null;
     const ms = seq.frameDurationMs || m.frameDurationMs;
@@ -167,7 +172,7 @@ const petLayers = (() => {
   const gestureBeats = [0, .16, .44, .78, 1, 1, .54, .12];
   function gestureGeometry(m, pose) {
     const spec = gestures[m.species];
-    if (!spec || (pose !== 'drink' && pose !== 'pick')) return null;
+    if (m.animations[pose] || !spec || (pose !== 'drink' && pose !== 'pick')) return null;
     const base = m.animations.watch, a = (base.frameData || m.frames)[base.frames[0]].anchors;
     const age = ['child', 'young', 'adult'].indexOf(m.stage);
     const xy = p => [p.x ?? p[0], p.y ?? p[1]];
@@ -179,12 +184,21 @@ const petLayers = (() => {
     return { base, hand, contact, shoulder, angle, dx: dx * factor, dy: dy * factor };
   }
   function contactOffset(sprite, pose, flip) {
-    const m = manifests.get('/pets/' + sprite?.modular?.model + '/')?.value;
-    const g = m && gestureGeometry(m, pose);
-    if (!g) return null;
+    const look = sprite?.modular;
+    const m = look && manifests.get(modelDirectory(look))?.value;
+    if (!m) return null;
+    const seq = m.animations[pose];
+    let target;
+    if (seq?.contactFrame != null) {
+      const frame = (seq.frameData || m.frames)[seq.frames[seq.contactFrame]];
+      target = frame.anchorOverrides?.[look.element2]?.contact || frame.anchors.contact;
+    } else {
+      const g = gestureGeometry(m, pose);
+      if (g) target = [g.contact[0] + g.dx, g.contact[1] + g.dy];
+    }
+    if (!target) return null;
     const scale = PET_S * (m.sceneScale || 1) / m.frameSize;
-    return [(g.contact[0] + g.dx - m.origin[0]) * scale * (flip ? -1 : 1),
-      (g.contact[1] + g.dy - m.origin[1]) * scale];
+    return [(target[0] - m.origin[0]) * scale * (flip ? -1 : 1), (target[1] - m.origin[1]) * scale];
   }
   // Deforma a silhueta ao redor das juntas. Cabeça e focinho giram juntos; o peso chega a zero
   // na sola ou rodilha. Ao colher com a mão o movimento termina no ombro, sem deslocar a cabeça.
@@ -241,7 +255,7 @@ const petLayers = (() => {
     return out;
   }
   function resolve(look, pose, elapsed, effects, trophyColor) {
-    const dir = '/pets/' + look.model + '/';
+    const dir = modelDirectory(look);
     const manifest = resource(manifests, dir, async () => {
       const res = await fetch(dir + 'manifest.json');
       if (!res.ok) throw Error(res.status);
@@ -275,7 +289,9 @@ const petLayers = (() => {
         const region = sequence.skinMask || manifest.skinMask;
         mask = region && dir + region;
       }
-      return [texture(dir + layer.src, colors, mask), layer.mask && texture(dir + layer.mask)];
+      // A afinidade pode ter sua própria anatomia em todos os quadros da pose.
+      const src = layer.elementSources?.[look.element2] || layer.src;
+      return [texture(dir + src, colors, mask), layer.mask && texture(dir + layer.mask)];
     });
     if (assets.some(([img, mask], i) => !img || (layers[i].mask && !mask))) return null;
     const size = manifest.frameSize, pad = manifest.padding || 48;
@@ -333,8 +349,10 @@ const petLayers = (() => {
       gold.fillStyle = trophyColor;
       gold.fillRect(0, 0, shade.width, shade.height);
     }
-    const weight = gestureBeats[beat], anchors = g ? { ...frame.anchors,
-      contact: [g.contact[0] + g.dx*weight, g.contact[1] + g.dy*weight] } : frame.anchors;
+    const joints = frame.anchorOverrides?.[look.element2];
+    const bodyAnchors = joints ? { ...frame.anchors, ...joints } : frame.anchors;
+    const weight = gestureBeats[beat], anchors = g ? { ...bodyAnchors,
+      contact: [g.contact[0] + g.dx*weight, g.contact[1] + g.dy*weight] } : bodyAnchors;
     const painted = g ? gestureFrame(cv, pad, g, weight) : cv;
     if (floatingCard) {
       const cc = painted.getContext('2d');
@@ -384,9 +402,9 @@ const petLayers = (() => {
   function fruitPoint(sprite, x, y, flip, eating) {
     const contact = point(sprite, 'contact', x, y, flip);
     if (contact) return contact;
-    const m = manifests.get('/pets/' + sprite.modular.model + '/')?.value;
+    const m = manifests.get(modelDirectory(sprite.modular))?.value;
     if (!m) return null;
-    if (!eating && ['taku', 'dante', 'leiteiro'].includes(m.species)) return point(sprite, 'handRight', x, y, flip);
+    if (!eating && (m.animations.pick || ['taku', 'dante', 'leiteiro'].includes(m.species))) return point(sprite, 'handRight', x, y, flip);
     const mouth = point(sprite, 'mouth', x, y, flip);
     if (mouth) return mouth;
     const g = gestureGeometry(m, 'drink'), frame = shown.get(sprite.modular);
