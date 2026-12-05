@@ -255,15 +255,21 @@ GROWTH = 1.06  # o quanto o poder cresce por nível (era 1,07; o monstrinho cres
 # o refino vai do +1 ao +15, separado do nível (o de onde o item caiu). Cada + multiplica o poder e soma nos bônus; até o
 # +5 nunca falha; do +6 ao +9 a falha volta um; do +10 em diante a falha pode partir o item (metade das vezes), a não ser
 # com a pedra de proteção (só dos chefões). O desmanche dá o pó que a forja pede, mais na raridade alta
-REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 15, 5, 10
+# o teto do refino subiu do +15 para o +50 (05/12/2026, o dono: "tira a trava do +15 e deixa por hora até o +50"). Do +16
+# em diante a chance fica na do +15 (10%) e só o poder cresce: o bônus nas forças para no +15 (`REFINE_STAT_TOP`), para a
+# arena e o treino não mudarem com o refino novo
+REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 50, 5, 10
+REFINE_STAT_TOP = 15
 REFINE_K, REFINE_STAT = .08, .05  # o poder vezes 1,08 e os bônus 5% a mais, a cada +
 REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
+REFINE_CHANCE.update({n: REFINE_CHANCE[15] for n in range(16, REFINE_MAX + 1)})  # do +16 ao +50, a do +15
 BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedra)
-# a pedra contra a volta (05/12/2026, o dono: "proteger com pedra a regressiva no refinamento é outro checkbox e custa 5 em
-# caso de falha"): na falha do +6 em diante, tantas pedras de proteção seguram o + de agora; só se gastam se falhar. Com ela
-# e com a da quebra, o lendário vai do +5 ao +15 em ~35 tentativas, ~6.600 de pó e ~150 pedras; sem ela, ~6.600 tentativas
-# e ~1 milhão de pó (scripts/bichinho_refino.py)
-REGRESS_GUARD = 5
+# a pedra contra a volta (05/12/2026, o dono: "proteger com pedra a regressiva no refinamento é outro checkbox"): na falha,
+# pedras de proteção seguram o + de agora; só se gastam se falhar. Estreou do +6 em diante por 5 pedras, e no mesmo dia o
+# dono a achou barata: ela libera depois do +15 (`REGRESS_FROM`) e custa o + de destino em pedras (o +16, 16; o +50, 50).
+# Com 10% de chance, cada + do +16 em diante leva ~10 tentativas: do +15 ao +50, ~10 mil pedras e ~170 mil de pó no
+# lendário (scripts/bichinho_refino.py)
+REGRESS_FROM = 16
 PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó que o desmanche dá, pela raridade
 # o desmanche do item refinado devolve só esta parte do pó que o refino gastou (19/11/2026). Antes dava o PO vezes (1 + o
 # refino), mais que o refino custava: o lendário ia ao +1 por 15 de pó e desmontava com 50 a mais, e refinar para
@@ -504,7 +510,7 @@ def pct(item) -> dict[str, float]:
         return total
     if item["rarity"] == "comum" and _col(item, "source") == GIFT:  # o comum da troca dos pesos só segura o poder
         return {}
-    k = PCT[item["rarity"]] * (1 + REFINE_STAT * refine_of(item))
+    k = PCT[item["rarity"]] * (1 + REFINE_STAT * min(refine_of(item), REFINE_STAT_TOP))
     main = KINDS[item["kind"]]["stat"]
     out = {main: k}
     rest = [s for s in STATS if s != main]
@@ -645,7 +651,7 @@ def refine_info(item) -> dict | None:
     risk = "nada" if n <= REFINE_SAFE else "volta" if n < REFINE_BREAK else "quebra"
     return {"to": n, "chance": REFINE_CHANCE.get(n, 1.0), "po": PO_COST[item["rarity"]] * n,
             "coins": round((20 + 6 * n * n) * RARITIES[item["rarity"]]["power"]), "risk": risk,
-            "guard": REGRESS_GUARD if risk != "nada" else None}  # as pedras que seguram o + na falha
+            "guard": n if n >= REGRESS_FROM else None}  # as pedras que seguram o + na falha (o + de destino)
 
 
 # trocar a pedra do lendário (05/12/2026, a ideia do dono; docs/bichinho-pedra-lendario.md): a pedra (`element`) é o engaste

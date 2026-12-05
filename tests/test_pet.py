@@ -7020,30 +7020,39 @@ def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
 
 
 def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settings, people, monkeypatch):
-    """A pedra contra a volta (o dono, 05/12/2026): marcada, a falha do +6 em diante gasta as pedras e o item fica no + de
-    agora; dando certo, não gasta nada; sem pedras bastantes, volta como antes. Junto com a da quebra, as duas valem."""
+    """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50, e depois do +15, marcada, a falha gasta tantas
+    pedras quanto o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta
+    como antes. Antes do +16 ela não vale. Do +16 em diante só o poder cresce: o bônus nas forças para no +15."""
     con, boss, *_ = people
     gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, gota, coins=1_000_000)
+    patch_state(con, gota, coins=10_000_000)
     with con:
-        petgear.give(con, boss.id, "po", 10_000)
-        petgear.give(con, boss.id, "pedra", petgear.REGRESS_GUARD + 1)
+        petgear.give(con, boss.id, "po", 100_000)
+        petgear.give(con, boss.id, "pedra", 100)
         item_id = petgear.add(con, boss.id, {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 50, "element": None, "seed": 3},
                               "teste", T0)
         con.execute("UPDATE pet_gear SET refine = 6 WHERE id = ?", (item_id,))
-    refine = lambda: petgear.own(con, boss.id, item_id)["refine"]
-    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)
-    assert refine() == 7 and petgear.mats(con, boss.id)["pedra"] == petgear.REGRESS_GUARD + 1  # deu certo: nada se gasta
+    item = lambda: petgear.own(con, boss.id, item_id)
+    stones = lambda: petgear.mats(con, boss.id)["pedra"]
+    assert petgear.refine_info(item())["guard"] is None
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    out = pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
-    assert refine() == 7 and "seguraram o +7" in out["text"] and petgear.mats(con, boss.id)["pedra"] == 1
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 3)  # sem as cinco, volta um
-    assert refine() == 6 and petgear.mats(con, boss.id)["pedra"] == 1
-    # do +10 em diante, as duas juntas: a pedra da quebra segura o item, e as cinco seguram o +
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)  # antes do +16, a falha volta um, sem gastar
+    assert item()["refine"] == 5 and stones() == 100
     with con:
-        con.execute("UPDATE pet_gear SET refine = 10 WHERE id = ?", (item_id,))
-        petgear.give(con, boss.id, "pedra", petgear.REGRESS_GUARD)
-    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 4)
-    assert refine() == 10 and petgear.mats(con, boss.id)["pedra"] == 0 and "segurou o item" in out["text"]
-    assert petgear.refine_info(petgear.own(con, boss.id, item_id))["guard"] == petgear.REGRESS_GUARD
+        con.execute("UPDATE pet_gear SET refine = 15 WHERE id = ?", (item_id,))
+    at15 = (petgear.pct(item()), petgear.power(item()))
+    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
+    assert item()["refine"] == 16 and stones() == 100  # deu certo: nada se gasta
+    assert petgear.pct(item()) == at15[0] and petgear.power(item()) > at15[1]  # só o poder cresce depois do +15
+    assert petgear.refine_info(item())["guard"] == 17
+    monkeypatch.setattr(petgear, "ROLL", lambda: .99)
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 3)  # as duas: uma segura o item, 17 seguram o +
+    assert item()["refine"] == 16 and stones() == 100 - 1 - 17 and "seguraram o +16" in out["text"]
+    with con:
+        con.execute("UPDATE pet_mats SET n = 10 WHERE user_id = ? AND key = 'pedra'", (boss.id,))
+    pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 4)  # sem as 17, a pedra da quebra segura e ele volta um
+    assert item()["refine"] == 15 and stones() == 9
+    with con:
+        con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (petgear.REFINE_MAX, item_id))
+    assert petgear.refine_info(item()) is None

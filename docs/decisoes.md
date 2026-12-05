@@ -3782,3 +3782,14 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
 - **Em aberto:** no chamado do covil e na Rainha, cada conta tira da vida o time dela inteiro (o dela e os ajudantes que
   ela vê). Com dois amigos que se veem no lugar, o dano do grupo conta duas vezes. A luta ao vivo manteve essa conta para
   não mudar o equilíbrio sem decisão; contar uma vez só deixaria o covil em grupo até duas ou três vezes mais lento.
+- **Mais cara e só depois do +15, com o refino até o +50** (05/12/2026, o dono: "faz o número de pedra ir subindo conforme
+  o lvl então, ficou muito barato e só libera essa opção depois do +15"; "tira a trava do +15 e deixa por hora até o +50";
+  o preço escolhido: "o próprio + em pedras"). O teto do refino foi do +15 ao +50 (`REFINE_MAX`); do +16 em diante a
+  chance fica na do +15 (10%), e "Não voltar" vale só ali, custando o + que se tenta (o +16, 16 pedras; o +50, 50). Do +6
+  ao +15 a falha volta um +, como antes. Decisão minha, dentro do pedido: depois do +15 **só o poder cresce** (o bônus
+  nas forças para no +15, `REFINE_STAT_TOP`), para a arena e o treino não mudarem com o refino novo.
+- **O que custa e o que vale** (`scripts/bichinho_refino.py`, lendário): do +15 ao +16, ~10 tentativas, ~2.400 de pó e
+  ~160 pedras; ao +20, ~50 tentativas, ~13 mil de pó e ~850 pedras; ao +50, ~340 tentativas, ~170 mil de pó e ~10 mil
+  pedras. Sem a proteção, do +15 em diante a falha (90%) volta mais do que o acerto sobe, e ninguém chega. No poder, cada
+  + depois do +15 vale ~0,24 nível do muro por peça: uma peça no +50 é ~9 níveis; as seis, ~52. O +50 é a meta de anos
+  das contas que mais jogam; o +20 é a de semanas.

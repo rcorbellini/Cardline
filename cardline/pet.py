@@ -3741,10 +3741,9 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             petgear.gone(con, row["user_id"], item["source"], "partiu")
             out.update(pose="sad", text=f"A forja falhou, e {label} se partiu.")
             _event(con, row, "gear", f"Na forja, o {label} se partiu tentando o +{n}.", state.get("at") or 0)
-        elif "volta" in flags and petgear.take(con, row["user_id"], "pedra", petgear.REGRESS_GUARD):  # a volta protegida: fica no + de agora
+        elif "volta" in flags and info["guard"] and petgear.take(con, row["user_id"], "pedra", info["guard"]):  # a volta protegida: fica no + de agora
             held = " a pedra de proteção segurou o item, e" if info["risk"] == "quebra" and protected else ""
-            out.update(pose="sad", text=f"A forja falhou:{held} {petgear.REGRESS_GUARD} pedras seguraram o +{n - 1}." if n - 1
-                       else f"A forja falhou:{held} {petgear.REGRESS_GUARD} pedras seguraram o refino.")
+            out.update(pose="sad", text=f"A forja falhou:{held} {info['guard']} pedras seguraram o +{n - 1}.")
         else:
             con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n - 2, item["id"]))
             held = " A pedra de proteção segurou." if info["risk"] == "quebra" and protected else ""
