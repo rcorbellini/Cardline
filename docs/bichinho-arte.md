@@ -153,7 +153,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
 | Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
 | Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
-| Cena em pé (a Praça, o Bosque, o Forte, a Gruta e a Arena) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
+| Cena em pé (a Praça, o Bosque, o Forte, a Gruta, a Arena e o Pico) | 300 de altura, 188 de largura (ampliada até 480 px no celular e 540 no computador) | o chão anda de 22 (a Praça, do muro de cima) ou 44 (os outros, do pé da mata do fundo) até 254; o meio fica em 150 | `PET_TALL`, `petFit(cv, H)`, `petMidY` |
 | Mapa | 120 de altura | | `PET_MAP_H` |
 | Sala da expedição | 108 de altura, a largura da cena | o caminho na linha 72 (6 para cada lado); o pé dele na 73 | `PET_TRIP_PY`, `PET_TRIP_FOOT`, `petTripRoom` |
 | Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
@@ -887,6 +887,11 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - **A conferência:** a vitrine (`--parte cenas`) desenha agora cada lugar em pé na altura dele (188 × 300); a aba no
     celular (390 e 320) e no computador (1200), nos dois temas, com a defesa do Bosque e a do Forte andando, e a Praça igual.
 - **A Praça em pé (v4, 30/11/2026)**; a lore em `docs/bichinho-lore/lugares/praca.md`. O dono: "tudo precisa ser muito
+  - **O Pico em pé** (05/12/2026; o dono: "Pico"): a trilha de neve batida desce a encosta em quatro voltas retas (o
+    `tall` do caminho), da toca na beira esquerda, no alto, até a saída embaixo à direita. A cabana fica na ponta de uma
+    volta, à esquerda (no alto à direita ela caía no chão reservado ao baú de achados), o lago congelado (a plataforma)
+    no vão da direita e um boneco de neve no meio. Os lados em pé têm a lista deles (`tallSide`): na fila longa, o boneco
+    de neve sorteado entre três saía quatro vezes empilhado.
   mas muito mais detalhado do que tá agora... quero plantas do gramado mexendo, árvore com blocos mexendo separado"; e
   "precisa ter elementos de fundo e elementos da frente pro bichinho passar ao fundo, mais pra frente ele deve interagir
   com esses elementos, então eles precisam de fato ser algo separado do fundo". As referências: uma praça em pé com muros
@@ -1849,7 +1854,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     dele (o golpe de cada chefão, seção 8), e com "reduzir movimento" o golpe desenha só o anel parado no alvo. Com o
     movimento reduzido, a cena da defesa fica parada (o relógio dela não anda), então nada do golpe aparece: é a regra de
     antes, conferida de novo. O Mamute solta o jato da ponta da tromba levantada (a pose de golpe).
-31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque, o Forte, a Gruta e a Arena em pé são o desenho de sempre
+31. **Os lugares em pé que não são a Praça ainda usam o chão de 108** (04/12/2026): o Bosque, o Forte, a Gruta, a Arena e o Pico em pé são o desenho de sempre
     esticado. O chão continua com o pontilhado de pixels soltos e os tufinhos de 1 px (a regra da Praça é nada de pixel
     solto), as coisas do lado (`side`) são cortadas pela beira, e o chefão de evento ainda para no pé 62, no alto da
     cena (a Praça tem o `bossFoot` dela). Os próximos lugares entram do mesmo jeito; o chão de cada um fica para o

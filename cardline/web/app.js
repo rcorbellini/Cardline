@@ -2172,7 +2172,7 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
   pico: { ground: ['#c9d1d8', '#b3bcc5', '#e3e8ec'], leaf: ['#18302a', '#2a4d41', '#3d6b5a', '#5e8f7c', '#f4f7fa'], wood: ['#2e241c', '#4a3a2c', '#5a4636', '#76604c'],
           stone: ['#3e444c', '#69717b', '#8f98a3', '#c5ccd4', '#eef1f4'], bloom: ['#f2d14e'], back: ['boulder', 'icecrystal', 'pine', 'boulder', 'icecrystal', 'snowman'], side: ['rock', 'pine', 'snowman'],
           decor: ['snow', 'icecrystal', 'rock', 'snow'], features: [['cabin', .14, 46], ['frozenpond', .62, 104]], storm: true, life: 'snow', backdrop: 'montanhas', drifts: true, sun: '#ffffff',
-          tall: [['cabin', .88, 56], ['pine', .1, 92], ['snowman', .9, 140], ['icecrystal', .1, 186], ['pine', .9, 186], ['boulder', .1, 238]] },  // em pé: nas pontas das voltas da trilha, a cabana no alto
+          tallSide: ['rock', 'pine', 'boulder', 'pine'], tall: [['cabin', .1, 152], ['pine', .1, 92], ['snowman', .5, 186], ['icecrystal', .1, 196], ['boulder', .1, 238]] },  // em pé: nas pontas das voltas da trilha, a cabana no alto
   gruta: { ground: ['#3d3554', '#322b46', '#4b4266'], leaf: ['#15122a', '#2a2440', '#4b4266', '#6a5f8c', '#8c80b0'], wood: ['#120f20', '#2a2440', '#3a3254', '#4e4570'],
            stone: ['#1c182a', '#35304a', '#514869', '#73698f', '#968cb4'], bloom: ['#8be8e0', '#c79bf2', '#7fb4ff'], back: ['spike', 'crystal', 'spike', 'boulder'],
            side: ['crystal', 'torch', 'rock'], decor: ['glowshroom', 'rock', 'puddle', 'glowshroom'], features: [['cavepool', .64, 104], ['torch', .9, 58]],
@@ -4477,7 +4477,8 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   };
   const backY = s.backY || 30;
   if (s.back.length) for (let x = 6 + rnd() * 8; x < W + 6; x += 18 + rnd() * 10) add(pick(s.back), x, backY + rnd() * 7);  // a fileira do fundo
-  if (s.side.length) for (const side of [0, 1]) for (let y = backY + 26 + rnd() * 10; y < PET_H - 4; y += 22 + rnd() * 14) add(pick(s.side), side ? W - 5 - rnd() * 5 : 5 + rnd() * 5, y);
+  const sides = (PET_H > 108 && s.tallSide) || s.side;  // em pé, a fila dos lados é longa: o lugar pode trocar o que repete demais (o boneco de neve do Pico)
+  if (sides.length) for (const side of [0, 1]) for (let y = backY + 26 + rnd() * 10; y < PET_H - 4; y += 22 + rnd() * 14) add(pick(sides), side ? W - 5 - rnd() * 5 : 5 + rnd() * 5, y);
   for (let i = 0; i < W / 10 * PET_H / 108; i++) add(pick(s.decor), 12 + rnd() * (W - 24), backY + 16 + rnd() * (PET_H - backY - 18));  // na cena em pé, a mesma densidade
   for (const [kind, fx, y] of (PET_H > 108 && s.tall) || s.features || []) add(kind, fx * W, y, true);  // a cena em pé tem as peças dela (o chão é quase o triplo)
   if (s.fence) for (let x = W * .5; x < W - 14; x += 12) add('fence', x, 44);
