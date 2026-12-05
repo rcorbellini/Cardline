@@ -2108,7 +2108,7 @@ três fases, lado a lado e no mesmo chão, antes de ganhar a escala dela.
 
 No Bípede de Brasa, a afinidade altera as placas que já existem no dorso. Cresce de uma a três placas e chega à cauda no jovem. As lâminas de Folha têm nervuras, Maré tem raios ligados por uma membrana, Sombra forma ganchos e Rocha cresce em estratos. Raio tem faces amarelas irregulares e abre a ponta da cauda em duas. Os punhos ficam livres durante o golpe.
 
-O Dante usa peças rígidas com juntas articuladas. O apoio muda por rotação de quadril, joelho e tornozelo. Os encaixes da crista, das placas e da cauda seguem a parte que os carrega.
+O primeiro desenho do Dante, o dragão de placas dorsais e cauda articulada, ficou guardado. Em 04/12/2026 o dono adotou o guerreiro de crista vermelha e capa que avaliou na Praça. A afinidade secundária modifica a anatomia da cabeça e dos membros nas três idades. Ela é desenhada no próprio quadro corporal de cada pose. A Praça usa o focinho para beber e a mão para colher, com o alcance medido em cada idade. [Dante](bichinho-lore/bichinhos/dante.md)
 
 O Leiteiro e a Bibi também usam peças articuladas. As pedras do Leiteiro conservam o peso pelo apoio no chão e pelo tempo de preparação. A Bibi tem movimento secundário nas barbatanas e na cauda. Cada uma tem seus próprios pivôs e encaixes.
 

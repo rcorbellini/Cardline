@@ -320,7 +320,7 @@ O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Ranking
 
 ### O bichinho
 
-A Bolota de Raio, o Bípede de Brasa, o Golem de Brasa e a Bolota de Maré têm três corpos de 384×384 pixels. A afinidade modifica a anatomia. As quatro espécies mantêm o corpo à vista quando equipam itens de combate. [Padrão de personagens e animação](docs/bichinho-personagens.md)
+A Bolota de Raio, o Bípede de Brasa, o Golem de Brasa e a Bolota de Maré têm três corpos de 384×384 pixels. A afinidade modifica a anatomia. No Bípede de Brasa, o Dante, ela muda o desenho da cabeça e dos membros desde a fase de filhote. Na Praça ele abaixa o focinho para beber e estende a mão para colher. As quatro espécies mantêm o corpo à vista quando equipam itens de combate. [Padrão de personagens e animação](docs/bichinho-personagens.md)
 
 Cada conta tem um bichinho no estilo dos jogos de 16 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
 nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os

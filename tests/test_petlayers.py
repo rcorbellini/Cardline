@@ -291,3 +291,47 @@ def test_serpente_slithers_and_releases_from_the_focinho_with_linked_mutations()
                     x, y = (i % 4) * 384, (i // 4) * 384
                     left, top, right, floor = sheet.crop((x, y, x + 384, y + 384)).getbbox()
                     assert 0 < left < right < 384 and 0 < top < floor == 365, (subdir, pose, i)
+
+
+def test_dante_reaches_the_square_with_the_drawn_hand_and_mouth_at_each_age():
+    for age in ("child", "young", ""):
+        folder = ART.parent / "dante-veterano" / age
+        manifest = json.loads((folder / "manifest.json").read_text())
+        assert manifest["species"] == "dante-veterano"
+        for pose, joint in (("pick", "handRight"), ("drink", "mouth")):
+            clip = manifest["animations"][pose]
+            at = clip["contactFrame"]
+            assert at * clip.get("frameDurationMs", manifest["frameDurationMs"]) == 500
+            frames = [clip["frameData"][i]["anchors"] for i in clip["frames"]]
+            assert frames[at]["contact"] == frames[at][joint] == frames[at+1]["contact"]
+            assert frames[at]["contact"] != frames[0]["contact"]
+            if pose == "pick":
+                assert frames[at][joint][1] < frames[0][joint][1]
+            else:
+                assert frames[at][joint][1] > frames[0][joint][1]
+        # O dragão anterior ainda pode ser atribuído a outra espécie no futuro.
+        assert (ART.parent / "dante" / age / "body.png").is_file()
+    assert petart.MODULAR_SPECIES[("bipede", "brasa")] == "dante-veterano"
+
+
+def test_dante_affinities_replace_the_body_in_motion():
+    from PIL import ImageChops
+    from cardline import petpower
+
+    affinities = set(petpower.ELEMENTS) - {"brasa"}
+    for age in ("child", "young", ""):
+        folder = ART.parent / "dante-veterano" / age
+        plan = json.loads((folder / "manifest.json").read_text())
+        base = next(layer for layer in plan["layers"] if layer["id"] == "base")
+        for pose, clip in plan["animations"].items():
+            body = base | clip.get("overrides", {}).get("base", {})
+            assert set(body["elementSources"]) == affinities
+            with Image.open(folder / body["src"]) as neutral:
+                for element, src in body["elementSources"].items():
+                    with Image.open(folder / src) as variant:
+                        assert variant.mode == "RGBA" and variant.size == neutral.size
+                        if pose in ("idle", "walk", "drink", "pick", "defeat"):
+                            # Uma afinidade muda a silhueta por dentro e por fora, inclusive quando a cabeça gira.
+                            a, b = neutral.getchannel("A"), variant.getchannel("A")
+                            assert ImageChops.subtract(a, b).getbbox(), (age, pose, element)
+                            assert ImageChops.subtract(b, a).getbbox(), (age, pose, element)
