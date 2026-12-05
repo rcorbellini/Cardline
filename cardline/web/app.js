@@ -5596,7 +5596,9 @@ function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estã
   const p = d.pet, cast = new Map(), rnd = Math.random;
   const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
     ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o, habits: o.habits, element: o.element })),
-    ...(p.scene.residents || []).map(o => ({ id: 1e6 + o.id, sprite: o.sprite, asleep: false, resident: o, habits: o.habits, element: o.element }))];  // os moradores do rancho (o id é número: entra na conta do ritmo de cada um)
+    ...(p.scene.residents || []).map(o => ({ id: 1e6 + o.id, sprite: o.sprite, asleep: false, resident: o, habits: o.habits, element: o.element })),  // os moradores do rancho (o id é número: entra na conta do ritmo de cada um)
+    ...(PET.def?.place === p.scene.place ? PET.def.data.team || [] : []).filter(f => f.anon && f.look && !p.scene.others.some(o => o.id === f.pet))
+      .map(f => ({ id: f.pet, sprite: f.look.sprite, asleep: false, anon: true, habits: f.look.habits, element: f.look.element }))];  // a luta ao vivo: quem luta sem nome
   for (const a of list) {
     const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
     cast.set(a.id, Object.assign(old, a));
@@ -11467,7 +11469,12 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
     const r = await api('/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
-    PET.def = d ? { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place } : null;
+    // a luta ao vivo: a mesma rodada com uma ação nova (alguém entrou, saiu ou trocou o foco) tem o mesmo passado, então a
+    // cena continua do mesmo segundo, com o que ela já mostrou (o tremor, as vidas, o último golpe desenhado)
+    const same = d && PET.def && prev?.live && d.live && PET.def.place === d.place && prev.replay_since === d.replay_since;
+    PET.def = !d ? null : same ? Object.assign(PET.def, { data: d, base: performance.now(), offset: d.now - d.replay_since })
+      : { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place };
+    petLiveCast(d);
     const p = S.pet?.pet, boss = p?.scene?.boss;
     const bossChanged = d && d.place === p?.scene.place
       && (d.boss?.starts_at !== boss?.starts_at || d.boss?.down !== boss?.down);
@@ -11479,7 +11486,44 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   } catch (e) { S.def = { error: e.message }; PET.def = null; }
   PET.defBusy = false;
   if (!PET.defAt) return loadDefense();
+  petLiveSync();
   if (petTab === 'lugares') renderPet();
+}
+// A luta ao vivo (05/12/2026, o dono: "ambos ver a mesma", "gosto da ideia do SSE"): com a Reunião ou um chefão no lugar,
+// todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
+// embora, troca o foco), a versão sobe e a página busca a luta de novo: o passado é o mesmo, então a cena segue do mesmo
+// segundo. Fora da luta, da aba ou com a página escondida, a conexão fecha.
+const PET_AOVIVO = { es: null, ver: null };
+function petLiveSync() {
+  const on = !document.hidden && !!S.pet?.mine && currentView() === 'resumo' && homeTab === 'bichinho' && !!PET.def?.data?.live
+    && typeof EventSource === 'function';
+  if (on && !PET_AOVIVO.es) {
+    const es = PET_AOVIVO.es = new EventSource('/api/pet/ao-vivo');
+    es.addEventListener('luta', ev => {
+      let v;
+      try { v = JSON.parse(ev.data); } catch { return; }
+      const ver = `${v.place}:${v.ver}`;
+      if (PET_AOVIVO.ver !== null && PET_AOVIVO.ver !== ver) loadDefense(true);  // o primeiro aviso só diz onde a conversa começa
+      PET_AOVIVO.ver = ver;
+    });
+  } else if (!on && PET_AOVIVO.es) {
+    PET_AOVIVO.es.close();
+    PET_AOVIVO.es = PET_AOVIVO.ver = null;
+  }
+}
+document.addEventListener('visibilitychange', petLiveSync);
+function petLiveCast(d) {  // quem luta sem que a conta o veja (de outra conta, sem seguir): entra na cena sem nome, com o desenho dele
+  const asked = PET.liveAsked ||= new Set(), fresh = (d?.team || []).filter(f => !f.anon && !f.mine && !PET.actors.has(f.pet) && !asked.has(f.pet));
+  if (fresh.length && d.live) {  // chegou alguém que a cena ainda não tem: o desenho dele vem com o bichinho (`scene.others`), uma vez
+    fresh.forEach(f => asked.add(f.pet));
+    loadPet(true);
+  }
+  for (const f of d?.team || []) {
+    if (!f.anon || !f.look || PET.actors.has(f.pet)) continue;
+    const W = PET.layout?.W || 188;
+    PET.actors.set(f.pet, { id: f.pet, sprite: f.look.sprite, habits: f.look.habits, element: f.look.element, asleep: false, anon: true,
+      x: 14 + Math.random() * (W - 52), y: PET_FLOOR.top + Math.random() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: 0, flip: Math.random() < .5 });
+  }
 }
 // O relicário do Primeiro Ovo (03/12/2026; o dono: "colocar ele no contexto... algo que a rainha das doze está tentando
 // obter enviando leva de monstros e chefe"): a casca do ovo dela, guardada em cada lugar com defesa
@@ -12137,6 +12181,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const intentions = square ? petSquareIntentions(D, now, t, !moving, fx) : null;
     const hunting = duty && D.data.replay.hunter_paths;
     if (duty) for (const [slot, f] of D.data.team.entries()) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
+      if ((f.join && now < f.join) || (f.leave != null && now >= f.leave)) continue;  // a luta ao vivo: quem chega no meio entra no segundo dele, e quem vai embora sai
       if (free) {  // a Reunião solta: o pé no caminho que a luta guardou (caído, onde caiu)
         if (!f.awake) continue;
         const id = f.mine ? 'me' : f.pet, a = PET.actors.get(id), at = petReuFrame(D, W, now, t).feet.get(slot);
@@ -13981,7 +14026,7 @@ function petAnimate() {  // oito quadros por segundo, só com a cena à vista; c
   if (PET.timer || (calmMotion() && S.pet?.pet?.scene.place !== 'praca')) return;
   PET.timer = setInterval(() => {
     if (document.hidden) return;
-    if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { petIntent.cancel(); clearInterval(PET.timer); PET.timer = null; return; }
+    if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { petIntent.cancel(); clearInterval(PET.timer); PET.timer = null; petLiveSync(); return; }
     if (calmMotion()) {
       // O desenho fica parado. Só o relógio do intervalo anda, inclusive se a leva terminou depois do último quadro.
       const p = S.pet?.pet, D = PET.def;
@@ -15584,7 +15629,9 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   const r = S.def, d = r?.defense, of = PET_OF[p.scene.place] || '';
   const head = `<div class="blockhead"><h3>Defesa ${esc(of)}</h3>${d ? `<span class="kindchip">nível ${nint(d.level)}</span>` : ''}</div>`;
   if (!d) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
-  const team = d.team.map(f => `<li>${esc(f.name)} <small>${esc([f.power_label, ...(f.mood ? [f.mood.toLowerCase()] : []), ...(f.mine ? [] : [`de ${petOwner(f.owner)}`]), ...(f.awake ? [] : ['dormindo'])].filter(Boolean).join(' · '))}</small></li>`).join('');
+  const anon = d.team.filter(f => f.anon).length;  // a luta ao vivo: os de quem você não vê lutam sem nome, numa linha só
+  const team = d.team.filter(f => !f.anon).map(f => `<li>${esc(f.name)} <small>${esc([f.power_label, ...(f.mood ? [f.mood.toLowerCase()] : []), ...(f.mine ? [] : [`de ${petOwner(f.owner)}`]), ...(f.awake ? [] : ['dormindo'])].filter(Boolean).join(' · '))}</small></li>`).join('')
+    + (anon ? `<li>${plural(anon, 'bichinho', 'bichinhos')} <small>de outras contas</small></li>` : '');
   const log = d.log.slice(0, 10).map(l => l.siege
     ? `<span class="petlog boss" title="no chefão de evento${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ', sem combo'}">chefão${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`
     : `<span class="petlog${l.passed ? '' : ' no'}" title="${l.passed ? 'passou' : 'não passou'}${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ''}">${nint(l.level)}${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`).join('');
@@ -20533,6 +20580,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     }
     const res = PET.actors.get(best)?.resident;  // o morador não é de outra pessoa: o toque só diz quem é e o que faz
     if (res) { PET.say = `${res.name} mora no rancho. ${res.job}.`; PET.sayAt = Date.now(); best = null; if (PET.pick) PET.pick = null; renderPet(); petDraw(); return; }
+    if (PET.actors.get(best)?.anon) { PET.say = 'Um bichinho de outra conta, lutando aqui junto com o seu.'; PET.sayAt = Date.now(); if (PET.pick) PET.pick = null; renderPet(); petDraw(); return; }  // a luta ao vivo: de quem você não vê, sem nome nem cartão
     if (best !== PET.pick) { PET.pick = best; PET.gmenu = false; PET.focusSay = null; renderPet(); petDraw(); if (best) petGlance(best); }
     if (best || !S.pet.mine) return;
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;

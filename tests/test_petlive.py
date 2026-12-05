@@ -1,0 +1,242 @@
+"""A luta ao vivo (`petlive`, 05/12/2026): a Reunião dos Filhos e os chefões (o de evento, o chamado do covil e a Rainha)
+viram uma luta só por lugar, a mesma para todo mundo, com as ações no segundo exato e o aviso por SSE."""
+import json
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import auth, db, pet, petdefense, petgear, petlive, petreunion as R
+from cardline.config import Settings
+from cardline.server import create_app
+
+pytestmark = pytest.mark.contas  # cada conta entra com a própria sessão
+
+T0 = 1_800_000_000.0
+HOUR = 3600.0
+L = petdefense.LEVEL_TIME
+WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    return Settings(root=tmp_path, admin_email="dono@teste.dev")
+
+
+@pytest.fixture(autouse=True)
+def _fresh(monkeypatch):
+    """A memória da luta ao vivo (as versões e as reprises) é do processo: cada teste começa do zero."""
+    monkeypatch.setattr(petlive, "_VER", {})
+    monkeypatch.setattr(petlive, "_REPLAYS", type(petlive._REPLAYS)())
+
+
+def state_of(con, pid) -> dict:
+    return json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+
+
+def row_of(con, pid):
+    return con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+
+
+def patch_state(con, pid, **changes) -> None:
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state_of(con, pid) | changes), pid))
+
+
+def crowd(con, place: str, names: list[tuple[str, bool]], now: float) -> list[tuple]:
+    """Uma conta por nome (pública ou não), cada uma com um bichinho acordado no lugar."""
+    out = []
+    for name, public in names:
+        u = auth.upsert_user(con, f"{name.lower()}@teste.dev", f"{name} Teste")
+        auth.set_profile(con, u.id, public=public)
+        pid = pet.hatch(con, u.id, None, f"Bicho de {name}", now=now)
+        patch_state(con, pid, **WELL, place=place)
+        with con:
+            con.execute("UPDATE pets SET place = ? WHERE id = ?", (place, pid))
+            petdefense.arrive(con, u.id, place, now)
+        out.append((u, pid))
+    return out
+
+
+def before(rep: dict, keys: tuple, t: float, n: int | None = None) -> dict:
+    """O que a reprise mostra antes do segundo `t` (das trilhas, as dos `n` primeiros: quem entrou depois tem a dele)."""
+    out = {k: [e for e in rep.get(k, []) if e[0] < t - 1e-9] for k in keys}
+    if "tracks" in rep and isinstance(rep["tracks"][0], list):
+        out["tracks"] = [[k for k in tr if k[0] < t - 1e-9] for tr in rep["tracks"][:n]]
+    return out
+
+
+REU_KEYS = ("shots", "hits", "heals", "taunts", "tells", "fx", "downs", "ups", "dashes", "broods")
+BOSS_KEYS = ("shots", "powers_log", "combos_log", "bites", "boss_log")
+
+
+def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(settings, monkeypatch):
+    """A Reunião ao vivo: as duas contas no lugar veem a mesma luta (a mesma ordem e a mesma reprise, com quem a conta não vê
+    sem nome); a troca de foco no meio da rodada vale do segundo seguinte em diante, e o que já passou na rodada fica igual
+    (a cena não pula); quem chega no meio entra no segundo dele e quem vai embora sai. Quando a rodada acaba, a luta com
+    todas as ações vale uma vez só, mesmo com as duas contas andando."""
+    con = db.connect(settings.db_path)
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    place = rv["place"]
+    (ana, apid), (bia, bpid) = crowd(con, place, [("Ana", True), ("Bia", False)], start - HOUR)  # a Bia tem o perfil fechado
+    me = R.brawler(row_of(con, apid), state_of(con, apid), petgear.worn(con, apid), start, place)
+    monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 4000)  # ninguém cai nesta rodada
+    t = start + 30
+    va, vb = petdefense.view(con, ana, t)["defense"], petdefense.view(con, bia, t)["defense"]
+    # uma luta só: a mesma rodada, a mesma ordem e a mesma reprise para as duas
+    assert va["live"]["fight"] == vb["live"]["fight"] == f"reuniao:{rv['rslot']}"
+    assert va["replay_since"] == vb["replay_since"] == start and va["round"] == L and va["replay_pace"] == 1.0
+    assert [f["pet"] for f in va["team"]] == [f["pet"] for f in vb["team"]] == sorted([apid, bpid])
+    assert va["replay"]["tracks"] == vb["replay"]["tracks"]
+    # cada uma vê o seu como dela; a Ana não vê a Bia (perfil fechado): o bichinho dela luta sem nome, com o desenho
+    mine = {f["pet"]: f for f in va["team"]}
+    assert mine[apid]["mine"] and not mine[bpid]["mine"] and mine[bpid]["anon"] and mine[bpid]["name"] == "" and mine[bpid]["owner"] is None
+    assert mine[bpid]["look"]["sprite"] and mine[bpid]["look"]["element"]
+    assert not {f["pet"]: f for f in vb["team"]}[apid].get("anon")  # a Bia vê a Ana (perfil aberto)
+    # a troca de foco no segundo 30: o passado da rodada fica igual, e o dano dela muda dali em diante
+    ver = petlive.version(place)
+    R.set_focus(con, ana.id, "golpe", t)
+    assert petlive.version(place) > ver  # quem escuta a luta (SSE) busca de novo
+    after = petdefense.view(con, ana, t + 1)["defense"]
+    assert before(after["replay"], REU_KEYS, 30.0) == before(va["replay"], REU_KEYS, 30.0)
+    assert after["replay"]["aims"] and after["replay"]["aims"][0][0] == pytest.approx(30.2)
+    assert {f["pet"]: f for f in after["team"]}[apid]["bro"] == 2  # o Golpe
+    # quem chega no meio (um bichinho de outra conta, que viaja para lá no segundo 50) entra no segundo dele
+    cai = auth.upsert_user(con, "cai@teste.dev", "Cai Teste")
+    auth.set_profile(con, cai.id, public=True)
+    cpid = pet.hatch(con, cai.id, None, "Bicho do Cai", now=start - HOUR)
+    patch_state(con, cpid, **WELL)
+    with con:
+        pet._travel(con, row_of(con, cpid), state := state_of(con, cpid), place, start + 50)
+        pet._save(con, row_of(con, cpid), state, start + 50)
+    joined = petdefense.view(con, ana, start + 51)["defense"]
+    new = {f["pet"]: f for f in joined["team"]}[cpid]
+    assert new["join"] == pytest.approx(50.2) and joined["replay"]["joins"] == [[50.2, len(joined["team"]) - 1]]
+    assert before(joined["replay"], REU_KEYS, 50.0, 2) == before(after["replay"], REU_KEYS, 50.0, 2)
+    # e quem vai embora sai no segundo seguinte
+    with con:
+        pet._travel(con, row_of(con, cpid), state := state_of(con, cpid), "rancho", start + 70)
+        pet._save(con, row_of(con, cpid), state, start + 70)
+    gone = petdefense.view(con, ana, start + 71)["defense"]
+    assert {f["pet"]: f for f in gone["team"]}[cpid]["leave"] == pytest.approx(70.2)
+    # a rodada acaba: as duas contas andam, e a luta de todos vale uma vez só
+    with con:
+        for pid in (apid, bpid):
+            petdefense.advance(con, row_of(con, pid), state_of(con, pid), start + L + 1)
+        for pid in (apid, bpid):  # andar de novo não conta de novo
+            petdefense.advance(con, row_of(con, pid), state_of(con, pid), start + L + 2)
+    hits = {r["user_id"]: r["dmg"] for r in con.execute("SELECT user_id, SUM(dmg) dmg FROM pet_boss_hits GROUP BY user_id")}
+    assert set(hits) == {ana.id, bia.id, cai.id} and all(v > 0 for v in hits.values())
+    closed = con.execute("SELECT closed, result FROM pet_live WHERE fight = ? AND idx = 0", (f"reuniao:{rv['rslot']}",)).fetchone()
+    assert closed["closed"] and set(json.loads(closed["result"])["pets"]) == {str(apid), str(bpid), str(cpid)}
+    # a vida de cada irmão é a do fim da luta, e o Golpe (o foco da Ana desde o segundo 30) perdeu mais que o Escudo
+    life = [con.execute("SELECT hp FROM pet_bosses WHERE slot = ?", (s,)).fetchone()["hp"] for s in rv["slots"]]
+    assert all(hp < R.HP for hp in life)
+    # as duas estiveram na rodada: a presença de cada uma conta a hora do fim dela
+    assert all(json.loads(con.execute("SELECT seen FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rv["rslot"], u.id)).fetchone()["seen"])
+               for u in (ana, bia))
+    # o diário de cada bichinho ganha a linha da rodada (uma só)
+    for pid, u in ((apid, ana), (bpid, bia)):
+        log = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (u.id, place)).fetchone()["state"])["log"]
+        assert sum(1 for x in log if x.get("reunion")) == 1
+
+
+def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(settings, monkeypatch):
+    """O chefão de evento ao vivo: a sala é de todos (uma luta só, com a parte de cada bichinho), e cada conta grava o que o
+    bichinho dela tirou, com a regra da multidão da sala; a vida do chefão cai a soma das contas, uma vez por rodada. Quem
+    chega no meio entra no segundo dele, sem mudar o que já passou, e a barra da página termina na mesma conta do
+    fechamento."""
+    con = db.connect(settings.db_path)
+    boss = {"slot": 9, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
+    people = crowd(con, "vulcao", [("Ana", True), ("Bia", True), ("Duda", False)], T0 - HOUR)
+    (ana, apid), (bia, bpid), (duda, dpid) = people
+    v = petdefense.view(con, ana, T0 + 20)["defense"]
+    assert v["siege"] and v["live"]["fight"] == "chefao:9" and v["replay_since"] == T0
+    assert [f["pet"] for f in v["team"]] == sorted(p for _, p in people)
+    assert {f["pet"]: f for f in v["team"]}[dpid]["anon"]  # a Duda tem o perfil fechado
+    meter = v["boss_meter"]["steps"]
+    assert meter and meter[-1][1] > 0
+    # quem chega no meio entra no segundo dele, e o que já passou na rodada fica igual
+    eva = auth.upsert_user(con, "eva@teste.dev", "Eva Teste")
+    auth.set_profile(con, eva.id, public=True)
+    epid = pet.hatch(con, eva.id, None, "Bicho da Eva", now=T0 - HOUR)
+    patch_state(con, epid, **WELL)
+    with con:
+        pet._travel(con, row_of(con, epid), state := state_of(con, epid), "vulcao", T0 + 40)
+        pet._save(con, row_of(con, epid), state, T0 + 40)
+    w = petdefense.view(con, ana, T0 + 41)["defense"]
+    assert {f["pet"]: f for f in w["team"]}[epid]["join"] == pytest.approx(40.2)
+    assert before(w["replay"], BOSS_KEYS, 40.0) == before(v["replay"], BOSS_KEYS, 40.0)
+    assert w["replay"]["post_moves"] == [[pytest.approx(40.2), len(w["team"]) - 1, "entra"]]
+    expected = w["boss_meter"]["steps"][-1][1]  # o que a barra mostra no fim da rodada
+    # a rodada acaba: cada conta anda (em qualquer ordem), e a conta de todos sai uma vez
+    with con:
+        for pid in (dpid, apid, bpid, epid, apid):
+            petdefense.advance(con, row_of(con, pid), state_of(con, pid), T0 + L + 1)
+    life = petdefense.boss_life(con, boss)
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 9").fetchall())
+    assert set(hits) == {ana.id, bia.id, duda.id, eva.id}
+    assert life["hp"] == pytest.approx(petdefense.BOSS_HP - sum(hits.values()))
+    assert petdefense.BOSS_HP - life["hp"] == pytest.approx(expected, rel=1e-6)  # a barra da página bateu com o fechamento
+    # a parte de cada um é a do bichinho dele na luta de todos, com a regra da multidão da sala do começo (três)
+    result = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = 'chefao:9' AND idx = 0").fetchone()["result"])
+    mine = result["pets"][str(apid)]
+    aff = petdefense._boss_affixes(petdefense.present(con, "vulcao", T0 + 1), {"synced": True}, T0)
+    felt = petdefense.boss_felt(petdefense.present(con, "vulcao", T0 + 1), 1, aff, mine["combo"], mine["by"] or None, mine["solo"])
+    assert hits[ana.id] == pytest.approx(petdefense.event_points(felt) * petdefense.crowd_k(3))
+
+
+def test_the_live_fight_starts_now_when_the_old_model_already_hit_it(settings, monkeypatch):
+    """A virada: o chefão que já tinha dano gravado no modelo de antes começa ao vivo na rodada de agora, sem refazer as
+    rodadas que as contas já contaram; um chefão novo começa do começo."""
+    con = db.connect(settings.db_path)
+    boss = {"slot": 11, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
+    [(ana, apid)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
+    with con:
+        petdefense._boss_hit(con, row_of(con, apid), "vulcao", 1.0, 1, T0 + 50)  # uma rodada do modelo de antes
+    F = petlive.at(con, "vulcao", T0 + 10 * L + 5)
+    with con:
+        row = petlive.ensure(con, F, T0 + 10 * L + 5)
+    assert row["idx"] == 10
+    assert con.execute("SELECT MIN(idx) FROM pet_live").fetchone()[0] == 10
+    with con:  # a conta que estava atrás só anda: as rodadas de antes da virada não contam de novo
+        petdefense.advance(con, row_of(con, apid), state_of(con, apid), T0 + 11 * L + 1)
+    assert con.execute("SELECT COUNT(*) FROM pet_live WHERE closed IS NOT NULL").fetchone()[0] == 1
+
+
+def test_the_live_fight_stream_tells_the_page_when_the_fight_changes(settings, monkeypatch):
+    """O SSE (`GET /api/pet/ao-vivo`): na conexão, o lugar e a versão; a cada ação ao vivo, a versão nova. A página busca a
+    luta de novo quando ela muda."""
+    monkeypatch.setattr("cardline.server.LIVE_STREAM", .6)
+    monkeypatch.setattr("cardline.server.LIVE_TICK", .05)
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pid = pet.hatch(con, ana.id, None, "Gota", now=T0)
+    with con:
+        con.execute("UPDATE pets SET place = 'vulcao' WHERE id = ?", (pid,))
+    petlive.bump("vulcao")
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, ana.id))
+        with client.stream("GET", "/api/pet/ao-vivo") as r:
+            assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+            assert r.headers["cache-control"] == "no-store"  # nunca num cache: o Cloudflare está na frente
+            text = "".join(r.iter_text())
+    assert "event: luta" in text and '"place": "vulcao"' in text and '"ver": 1' in text
+
+
+def test_the_live_rounds_migrate(settings):
+    """O esquema 82: as rodadas da luta ao vivo (`pet_live`)."""
+    path = settings.db_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    old = sqlite3.connect(path)
+    old.execute("PRAGMA user_version = 81")
+    old.close()
+    con = db.connect(path)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(pet_live)")}
+    assert {"fight", "idx", "place", "t0", "length", "room", "inputs", "closed", "result"} <= cols

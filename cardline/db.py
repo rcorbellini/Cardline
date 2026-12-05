@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 81
+SCHEMA_VERSION = 82
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -672,6 +672,19 @@ CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão
     PRIMARY KEY (slot, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS pet_live (  -- a luta ao vivo (petlive.py): cada rodada da luta de um lugar, a mesma para todo mundo
+    fight   TEXT NOT NULL,     -- a luta: "reuniao:<rslot>" (a Reunião dos Filhos) ou "chefao:<slot>" (o de evento, o chamado e a Rainha)
+    idx     INTEGER NOT NULL,  -- a rodada, contada do começo da luta
+    place   TEXT NOT NULL,
+    t0      REAL NOT NULL,     -- quando a rodada começa (segundos desde 1970)
+    length  REAL NOT NULL,     -- quanto ela dura
+    room    TEXT NOT NULL,     -- JSON: quem estava no lugar quando ela abriu, com as forças daquela hora, e o estado da luta
+    inputs  TEXT NOT NULL DEFAULT '[]',  -- JSON: as ações ao vivo, cada uma no segundo dela (quem entra, quem sai, o foco)
+    closed  REAL,              -- quando ela fechou (a vida dos chefões e o dano de cada conta já foram gravados)
+    result  TEXT,              -- JSON: a parte de cada bichinho, para o diário de cada conta
+    PRIMARY KEY (fight, idx)
+);
+
 CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.py) de cada conta: o foco, o aviso de uma hora antes e o prêmio dos três
     rslot   INTEGER NOT NULL,  -- a hora em que a Reunião começa (segundos desde 1970 / 3600)
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -930,6 +943,7 @@ MIGRATIONS = {
     79: lambda con: _add_column(con, "pet_events", "via", "TEXT"),  # a linha do diário que veio de uma ação por token
     80: lambda con: _add_column(con, "pet_events", "data", "TEXT"),  # os números do boletim da hora (petreport)
     81: _unique_gems,  # a pedra do lendário manda na ressonância: a de cada único vira o elemento da lore dele
+    82: lambda con: None,  # a luta ao vivo (pet_live nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

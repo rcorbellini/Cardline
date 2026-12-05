@@ -197,6 +197,7 @@ vídeo pronto, e onde cada coisa mora.
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pet_looks` | o visual do bichinho que a conta comprou ou ganhou (`petlook.py`): a tinta, o chapéu, o rastro |
 | `pet_bosses`, `pet_boss_hits` | o chefão de evento de cada trecho de seis horas (a vida que sobra, quando caiu) e o que cada conta bateu nele, com os combos e se já recebeu o prêmio |
+| `pet_live` | a luta ao vivo (`petlive.py`): cada rodada da Reunião e dos chefões, a mesma para todos no lugar, com a sala de quando ela abriu, as ações ao vivo (quem entrou, saiu ou trocou o foco), quando fechou e a parte de cada bichinho; fica dois dias |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia; o boletim da hora, `kind` `report`, `petreport.py`, guarda os números em `data` e se refaz por cima a cada conta); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
@@ -366,6 +367,14 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   (empaca). Na cena, os `habits` de cada bichinho (`pet.habits`) dão os pesos das atividades à toa.
 - **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
   quem o elemento favoreceu. A página só reprisa.
+- **A luta ao vivo** (`petlive.py`, 05/12/2026): a Reunião, o chefão de evento, o chamado do covil e a Rainha andam em
+  rodadas de todos (`pet_live`), não mais uma por conta. A rodada abre com a sala do lugar; quem chega, quem sai e a troca
+  de foco entram como ações no passo seguinte (`join`, `leave`, `focus`, chamados por `petdefense.arrive`/`leave` e
+  `petreunion.set_focus`), e os dois motores (`petreunion.fight` e `petdefense.simulate` com `shared`) refazem a rodada
+  sem mudar o que veio antes. A rodada fecha uma vez só (`_close`), na primeira conta, página ou varredura que passar do
+  fim dela; o que é de cada bichinho entra quando a conta dele anda (`credit`, em `petdefense._advance`). A página escuta
+  `GET /api/pet/ao-vivo` (SSE, assíncrono, com um comentário a cada 25 s para o Cloudflare) e busca a defesa de novo a
+  cada versão (`petlive.bump`, na memória do servidor).
 
 ## A página
 

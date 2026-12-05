@@ -1,0 +1,619 @@
+"""A luta ao vivo (05/12/2026, o pedido do dono): a Reunião dos Filhos, o chefão de evento, o chamado do covil e a Rainha
+das Doze viram uma luta só por lugar, a mesma para todo mundo, e as ações entram no segundo exato.
+
+O dono: "pra coisas estilo arena e batalha dos 3 deveria ser mais ao vivo"; e, escolhendo: "ambos ver a mesma", "gosto da
+ideia do SSE", "e faz pra os chefes e covis e rainha dos 12 ficar nesse novo modelo". Antes, cada conta simulava a rodada
+dela, com o sorteio dela: duas pessoas no mesmo lugar viam lutas diferentes, e trocar o foco no meio refazia a rodada
+inteira (a cena pulava, e o dano contava como se o foco novo valesse desde o começo).
+
+- **A rodada é de todos:** a luta de um lugar anda em rodadas de `petdefense.LEVEL_TIME` contadas do começo dela, e cada
+  rodada é uma linha de `pet_live` (`fight`, `idx`). O sorteio é o da rodada, não o de uma conta.
+- **A sala** é tirada quando a rodada abre (`_room`): todo bichinho acordado no lugar, de todas as contas, com as forças
+  daquela hora (o que muda no meio vale na rodada seguinte). Quem a conta não pode ver aparece sem nome (`petdefense.view`).
+- **As ações ao vivo** (`inputs`), cada uma no segundo dela: quem chega entra (`entra`), quem vai embora sai (`sai`) e a
+  troca de foco da Reunião (`foco`). A luta é refeita com elas, e o que veio antes de cada uma sai igual (os dois motores
+  guardam o sorteio de quem entra à parte): a cena não pula, e o dano conta do segundo da ação em diante.
+- **O fechamento** (`_close`): quando a rodada acaba, a luta com todas as ações é a de verdade, uma vez só. Na Reunião, a
+  vida de cada irmão é a do fim da luta e a queda sai no segundo em que ele caiu na cena; nos chefões, a conta de cada
+  conta é a de antes (`petdefense._boss_hit`: no de evento, os pontos do bichinho dela com a regra da multidão; no chamado e
+  na Rainha, o time dela, o dono e os ajudantes que ele vê). O que é de cada bichinho (o diário, os combos, o boletim) entra
+  quando a conta dele anda (`credit`, em `petdefense.advance`).
+- **O aviso** (`bump`, `version`): cada ação e cada fechamento sobem a versão do lugar, e a página, que escuta por SSE
+  (`GET /api/pet/ao-vivo`), busca a luta de novo. Como o passado não muda, ela continua do mesmo segundo.
+- **A virada:** a luta que já tinha dano no modelo de antes começa ao vivo na rodada de agora (`_first`), sem refazer as
+  rodadas que as contas já contaram. As rodadas ficam guardadas `KEEP` e saem depois.
+"""
+
+from __future__ import annotations
+
+import collections
+import json
+import math
+import sqlite3
+import threading
+import zlib
+
+from . import auth, feed, notify, pet, petdefense, petgear, petreunion
+
+L = petdefense.LEVEL_TIME  # o tempo de uma rodada
+STEP = petdefense.DT  # o passo das duas lutas: a ação entra no começo de um passo
+KEEP = 2 * 86400.0  # quanto as rodadas ficam guardadas
+REPLAYS = 12  # as reprises guardadas na memória (cada visita do lugar pede a mesma)
+
+_LOCK = threading.RLock()  # só para o que fica na memória (as versões, as reprises): o banco cuida das rodadas
+_VER: dict[str, int] = {}
+_REPLAYS: collections.OrderedDict = collections.OrderedDict()
+
+
+# --- o aviso -------------------------------------------------------------------------------------
+
+def bump(place: str) -> None:
+    """A luta deste lugar mudou (uma ação ao vivo, uma rodada que fechou): a página que escuta busca de novo."""
+    with _LOCK:
+        _VER[place] = _VER.get(place, 0) + 1
+
+
+def version(place: str) -> int:
+    return _VER.get(place, 0)
+
+
+# --- a luta de cada lugar ------------------------------------------------------------------------
+
+def at(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
+    """A luta ao vivo deste lugar em `ts`: a Reunião dos Filhos, se algum irmão está de pé; senão o chefão que está lá (o de
+    evento, o chamado do covil ou a Rainha), se ele não caiu. None sem nenhuma."""
+    rv = petreunion.live(con, place, ts)
+    if rv:
+        return {"key": f"reuniao:{rv['rslot']}", "kind": "reuniao", "place": place, "start": rv["start"], "end": rv["end"], "rv": rv}
+    ev = petdefense.event_for(con, place, ts)
+    if ev is None:
+        return None
+    boss = petdefense.present(con, place, ts)
+    return {"key": f"chefao:{boss['slot']}", "kind": "chefao", "place": place, "start": boss["start"], "end": boss["end"],
+            "boss": boss, "synced": bool(ev["synced"])}
+
+
+def index(F: dict, ts: float) -> int:
+    return max(0, int((ts - F["start"]) // L))
+
+
+def last(F: dict) -> int:
+    return max(0, math.ceil((F["end"] - F["start"]) / L - 1e-9) - 1)
+
+
+def bounds(F: dict, idx: int) -> tuple[float, float]:
+    t0 = F["start"] + idx * L
+    return t0, max(STEP, min(L, F["end"] - t0))
+
+
+def _get(con: sqlite3.Connection, F: dict, idx: int) -> sqlite3.Row | None:
+    return con.execute("SELECT * FROM pet_live WHERE fight = ? AND idx = ?", (F["key"], idx)).fetchone()
+
+
+def _here(state: dict, place: str, ts: float) -> bool:
+    """Se o bichinho luta no lugar: vivo, lá, fora da expedição e acordado."""
+    return not state["dead"] and not state.get("trip") and state.get("place") == place and not pet.asleep(state, ts)
+
+
+def _alive(con: sqlite3.Connection, F: dict, ts: float) -> bool:
+    """Se a luta ainda está de pé em `ts` (algum irmão, ou o chefão)."""
+    if F["kind"] == "reuniao":
+        return petreunion.live(con, F["place"], ts) is not None
+    return petdefense.event_for(con, F["place"], ts - 1e-3) is not None
+
+
+def _started(con: sqlite3.Connection, F: dict) -> bool:
+    """Se a luta já tinha dano antes de entrar no modelo ao vivo."""
+    slots = F["rv"]["slots"] if F["kind"] == "reuniao" else [F["boss"]["slot"]]
+    return con.execute(f"SELECT 1 FROM pet_boss_hits WHERE slot IN ({','.join('?' * len(slots))}) LIMIT 1", slots).fetchone() is not None
+
+
+# --- a sala --------------------------------------------------------------------------------------
+
+def _member(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now: float) -> dict:
+    """O bichinho como lutador desta luta: o da luta solta na Reunião, o da defesa (o kit do evento ou o de verdade) no
+    chefão. Com o que a página mostra dele e, no chamado, quem o chamou (o time de cada conta)."""
+    items = petgear.worn(con, row["id"])
+    if F["kind"] == "reuniao":
+        m = petreunion.brawler(row, state, items, now, F["place"])
+        m |= {"awake": True, "auto_k": petreunion.ORDER.index(petreunion.auto_role(row["seed"], state, row["id"]))}
+    else:
+        m = petdefense.fighter(row, state, items, now, False, F["place"], "evento" if F["synced"] else "pvm")
+    called = state.get("called") or {}
+    m["called_by"] = called.get("by") if (called.get("until") or 0) > now else None
+    m.setdefault("user", row["user_id"])
+    return m
+
+
+def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
+    """Quem luta quando a rodada abre (todo bichinho acordado no lugar, na ordem do número dele) e o estado da luta."""
+    place, members = F["place"], []
+    for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? ORDER BY id", (place,)).fetchall():
+        st = pet._open(r, now)
+        if _here(st, place, now if now < t0 + L else t0):  # a rodada de agora: acordado agora; a de antes: no começo dela
+            members.append(_member(con, F, r, st, now))
+    if F["kind"] == "reuniao":
+        rv = F["rv"]
+        focus: dict[str, str] = {}
+        for m in members:
+            focus.setdefault(str(m["user"]), petreunion.focus_of(con, rv["rslot"], m["user"]))
+        return {"pets": members, "focus": focus, "bros": petreunion.brothers(con, rv, t0), "crowd": petdefense.crowd_k(len(members))}
+    ev = petdefense.event_for(con, place, t0) or petdefense.event_for(con, place, now)
+    if ev["synced"]:
+        level = petdefense.EVENT_LEVEL
+    else:  # o chamado: o nível de defesa do meio da sala no lugar (cada conta usava o dela)
+        users = sorted({m["user"] for m in members})
+        levels = sorted(r[0] for r in con.execute(f"SELECT level FROM pet_defense WHERE place = ? AND user_id IN ({','.join('?' * len(users))})",
+                                                     (place, *users))) if users else []
+        level = levels[(len(levels) - 1) // 2] if levels else 1
+    return {"fighters": members, "ev": ev, "level": level, "crowd": len(members)}
+
+
+def _thaw(m: dict) -> dict:
+    """O lutador que voltou do JSON: o laço é por número de bichinho (o JSON guarda a chave como texto)."""
+    m = dict(m)
+    if m.get("bonds"):
+        m["bonds"] = {int(k): v for k, v in m["bonds"].items()}
+    return m
+
+
+def _aim(focus: str, auto_k: int, alive: list[int]) -> int:
+    """O irmão do foco (no Automático, o da personalidade); o caído passa para o próximo de pé, na ordem dos papéis."""
+    k = auto_k if focus == "auto" else petreunion.ORDER.index(focus)
+    n = len(petreunion.ORDER)
+    return next((j for j in [*range(k, n), *range(k)] if j in alive), k) if alive else k
+
+
+def _args(F: dict, row: sqlite3.Row) -> dict:
+    """A sala e as ações da rodada como o motor quer: quem entrou vai no fim da lista, com o segundo dele."""
+    room, inputs = json.loads(row["room"]), json.loads(row["inputs"])
+    moves: list[tuple] = []
+    if F["kind"] == "reuniao":
+        pets = [_thaw(p) for p in room["pets"]]
+        focus = {int(u): f for u, f in room["focus"].items()}
+        alive = [b["k"] for b in room["bros"] if b["alive"]]
+        for e in inputs:
+            if e[1] == "entra":
+                pets.append(_thaw(e[2]) | {"join": e[0]})
+                focus.setdefault(e[2]["user"], e[3])
+            elif e[1] == "sai":
+                i = max((j for j, p in enumerate(pets) if p["pet"] == e[2]), default=None)
+                if i is not None:
+                    moves.append((e[0], "sai", i))
+            elif e[1] == "foco":
+                k = petreunion.ORDER.index(e[3]) if e[3] != "auto" else 0
+                moves.append((e[0], "foco", e[2], _aim(e[3], k, alive), e[3] == "auto"))
+        start = {}  # o foco de cada conta quando o bichinho dela entra na rodada (o do começo, ou o que ela trouxe)
+        for p in pets:
+            start[p["pet"]] = focus.get(p["user"], "auto")
+        aim = [_aim(start[p["pet"]], p["auto_k"], alive) for p in pets]
+        auto = [start[p["pet"]] == "auto" for p in pets]
+        return {"pets": pets, "aim": aim, "auto": auto, "bros": room["bros"], "crowd": room["crowd"], "inputs": moves, "members": pets}
+    fighters = [_thaw(f) for f in room["fighters"]]
+    for e in inputs:
+        if e[1] == "entra":
+            fighters.append(_thaw(e[2]) | {"awake": False, "join": e[0]})
+            moves.append((e[0], "entra", len(fighters) - 1))
+        elif e[1] == "sai":
+            i = max((j for j, f in enumerate(fighters) if f["pet"] == e[2]), default=None)
+            if i is not None:
+                moves.append((e[0], "sai", i))
+    return {"fighters": fighters, "ev": room["ev"], "level": room["level"], "crowd": room["crowd"], "inputs": moves, "members": fighters}
+
+
+def _salt(F: dict, idx: int, members: list[dict]) -> str:
+    """O sorteio da rodada. Na Reunião, um por rodada (como antes, a hora da rodada). No chefão, o da sala do começo (como
+    antes era o do time): a mesma sala dá a mesma luta, e a prévia do chamado (`forecast`) faz a mesma conta."""
+    if F["kind"] == "reuniao":
+        return f"{F['key']}:{idx}"
+    return f"{F['key']}:" + petdefense.signature([m for m in members if not m.get("join")])
+
+
+def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
+    """A rodada com todas as ações que ela tem até agora."""
+    a = _args(F, row)
+    salt = _salt(F, row["idx"], a["members"])
+    if F["kind"] == "reuniao":
+        return petreunion.fight(a["pets"], a["aim"], a["auto"], a["bros"], salt, a["crowd"], row["length"], record, a["inputs"])
+    return petdefense.simulate(F["place"], a["level"], a["fighters"], record, event=a["ev"], siege=True, seed=salt, inputs=a["inputs"], shared=True)
+
+
+def forecast(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now: float, extra: tuple = ()) -> float:
+    """O quanto a vida do chefão cai numa rodada pela conta de `row` (a prévia do chamado): a sala do lugar agora, com ele
+    e com os bichinhos de `extra` (que ainda não estão lá), na mesma luta e na mesma conta do fechamento, sem gravar nada."""
+    t0, length = bounds(F, index(F, now))
+    room = _room(con, F, t0, now)
+    members = list(room["fighters"])
+    have = {m["pet"] for m in members}
+    if row["id"] not in have and _here(state, F["place"], now):
+        members.append(_member(con, F, row, state, now))
+    for r, s in extra:
+        if r["id"] not in have:
+            members.append(_member(con, F, r, s, now))
+    members = [_thaw(m) for m in sorted(json.loads(json.dumps(members)), key=lambda m: m["pet"])]  # como a sala guardada
+    mine = [i for i, m in enumerate(members) if m["pet"] == row["id"]]
+    if not mine:
+        return 0.0
+    res = petdefense.simulate(F["place"], room["level"], members, event=room["ev"], siege=True, seed=_salt(F, 0, members), shared=True)
+    boss = F["boss"]
+    life = petdefense.boss_life(con, boss)
+    aff = petdefense._boss_affixes(boss, life, now)
+    if room["ev"]["synced"]:
+        own = _sum([res["by_post"][i] for i in mine])
+        felt = petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"])
+        return petdefense.event_points(felt) * petdefense.crowd_k(len(members)) * length / L
+    team = _sum([res["by_post"][i] for i in _group(con, row["user_id"], members, mine)])
+    return petdefense.boss_felt(boss, room["ev"]["phase"], aff, team["combo"], team["by"] or None, team["solo"]) * length / L
+
+
+def recorded(F: dict, row: sqlite3.Row) -> dict:
+    """A rodada com a reprise, guardada na memória enquanto as ações dela não mudam."""
+    key = (F["key"], row["idx"], zlib.crc32(row["room"].encode()), row["inputs"])  # a sala entra na chave: outra sala, outra luta
+    with _LOCK:
+        if key in _REPLAYS:
+            _REPLAYS.move_to_end(key)
+            return _REPLAYS[key]
+    res = _run(F, row, True)
+    with _LOCK:
+        _REPLAYS[key] = res
+        while len(_REPLAYS) > REPLAYS:
+            _REPLAYS.popitem(last=False)
+    return res
+
+
+def left_at(a: dict) -> dict[int, float]:
+    """Quando cada lutador saiu (o índice: o segundo)."""
+    return {e[2]: e[0] for e in a["inputs"] if e[1] == "sai"}
+
+
+# --- abrir, fechar e andar ------------------------------------------------------------------------
+
+def _open(con: sqlite3.Connection, F: dict, idx: int, now: float) -> sqlite3.Row:
+    t0, length = bounds(F, idx)
+    con.execute("INSERT OR IGNORE INTO pet_live(fight, idx, place, t0, length, room) VALUES (?, ?, ?, ?, ?, ?)",
+                (F["key"], idx, F["place"], t0, length, json.dumps(_room(con, F, t0, now))))
+    return _get(con, F, idx)
+
+
+def _first(con: sqlite3.Connection, F: dict, now: float) -> int:
+    """A primeira rodada desta luta no modelo ao vivo: a primeira guardada; numa luta nova, o começo dela (até `CAP` para
+    trás); numa que já tinha dano no modelo de antes, a de agora."""
+    got = con.execute("SELECT MIN(idx) FROM pet_live WHERE fight = ?", (F["key"],)).fetchone()[0]
+    if got is not None:
+        return got
+    con.execute("DELETE FROM pet_live WHERE t0 < ?", (now - KEEP,))  # as rodadas velhas saem quando uma luta nova começa
+    cur = min(index(F, now), last(F))
+    return cur if _started(con, F) else max(0, cur - int(petdefense.CAP // L))
+
+
+def _upto(con: sqlite3.Connection, F: dict, idx: int, now: float) -> sqlite3.Row | None:
+    """Fecha, em ordem, as rodadas antes de `idx` e devolve a `idx` (aberta se preciso). None se a luta acabou antes dela
+    ou se ela é de antes do modelo ao vivo."""
+    first = _first(con, F, now)
+    if idx < first:
+        return None
+    top = con.execute("SELECT MAX(idx) FROM pet_live WHERE fight = ? AND closed IS NOT NULL", (F["key"],)).fetchone()[0]
+    for i in range(first if top is None else top + 1, idx):
+        row = _get(con, F, i) or _open(con, F, i, now)
+        _close(con, F, row, now)
+        t0, length = bounds(F, i)
+        if not _alive(con, F, t0 + length):
+            return None
+    return _get(con, F, idx) or _open(con, F, idx, now)
+
+
+def ensure(con: sqlite3.Connection, F: dict, now: float) -> sqlite3.Row | None:
+    """A rodada de agora, com as de antes fechadas; None se a luta acabou. Sem trava no processo: abrir é `INSERT OR IGNORE`
+    e fechar é uma vez só (`_close`); quem chega junto espera a escrita do outro no banco."""
+    return _upto(con, F, min(index(F, now), last(F)), now)
+
+
+def passed(con: sqlite3.Connection, F: dict, cursor: float, now: float) -> tuple[float, dict | None] | None:
+    """Para a conta que anda: a rodada da luta onde `cursor` está (a primeira, se a luta começa depois), fechada. Devolve o
+    fim dela e o resultado (None se não houve rodada ao vivo nela), ou None se ela ainda não acabou."""
+    idx = min(index(F, cursor), last(F))
+    t0, length = bounds(F, idx)
+    end = t0 + length
+    if end > now:
+        return None
+    row = _upto(con, F, idx, now)
+    if row is None:
+        return end, None
+    if row["closed"] is None:
+        _close(con, F, row, now)
+        row = _get(con, F, idx)
+    return end, json.loads(row["result"]) if row["result"] else None
+
+
+def _close(con: sqlite3.Connection, F: dict, row: sqlite3.Row, now: float) -> None:
+    """A rodada acabou: a luta com todas as ações vale, uma vez só."""
+    if row["closed"] is not None or not con.execute("UPDATE pet_live SET closed = ? WHERE fight = ? AND idx = ? AND closed IS NULL",
+                                                    (now, F["key"], row["idx"])).rowcount:
+        return
+    a, res = _args(F, row), _run(F, row)
+    result = _close_reunion(con, F, row, a, res) if F["kind"] == "reuniao" else _close_boss(con, F, row, a, res)
+    con.execute("UPDATE pet_live SET result = ? WHERE fight = ? AND idx = ?", (json.dumps(result), F["key"], row["idx"]))
+    bump(F["place"])
+
+
+def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res: dict) -> dict:
+    """A Reunião: cada irmão fica com a vida do fim da luta e cai no segundo em que caiu nela; a parte de cada conta em cada
+    um (o dano dela, menos o que a cura devolveu) vai para o prêmio, e quem lutou fica na presença de cada queda."""
+    rv, t0 = F["rv"], row["t0"]
+    end = t0 + row["length"]
+    B = {b["k"]: b for b in res["bros"]}
+    part: dict[int, list[float]] = collections.defaultdict(lambda: [0.0] * len(petreunion.ORDER))
+    combos: collections.Counter = collections.Counter()
+    pet_of: dict[int, int] = {}
+    for p, r in zip(a["pets"], res["pets"]):
+        for k, dealt in enumerate(r["dealt"]):
+            if k in B and dealt > 0:
+                part[p["user"]][k] += dealt * res["net"][k] * B[k]["pts"]
+        combos[p["user"]] += len(r["combos"])
+        pet_of[p["user"]] = p["pet"]
+    for k, b in B.items():
+        slot = rv["slots"][k]
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, 0)"
+                    " ON CONFLICT(slot) DO NOTHING", (slot, rv["place"], petreunion.HP, petreunion.HP, petdefense._iso(rv["start"]), petdefense._iso(rv["end"])))
+        for u, pts in part.items():
+            if pts[k] <= 0:
+                continue
+            total = sum(pts) or 1.0
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
+                        " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
+                        (slot, u, pet_of[u], pts[k], round(combos[u] * pts[k] / total)))
+            con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (pts[k], slot))
+        con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = ? AND done IS NULL", (max(0.0, b["hp"]), slot))
+        if b["down"] is not None and con.execute("UPDATE pet_bosses SET hp = 0, done = ? WHERE slot = ? AND done IS NULL",
+                                                 (t0 + b["down"], slot)).rowcount:
+            spec_ = petdefense.BOSSES[rv["trio"][k]]
+            for h in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (slot,)).fetchall():
+                notify.add(con, h["user_id"], "pet", f"Na Reunião dos Filhos, {petdefense.boss_the(spec_)} caiu {petdefense.IN[rv['place']]}! "
+                           "O prêmio vem num baú só, o da Reunião, quando ela acabar. Estar lutando em cada queda vale um terço do ovo.",
+                           link="#/inicio/bichinho?aba=lugares")
+    for u in sorted({p["user"] for p in a["pets"]}):
+        petreunion.seen(con, rv, u, end)
+    return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
+                     for p, r in zip(a["pets"], res["pets"])},
+            "names": {str(p["pet"]): p["name"] for p in a["pets"]}}
+
+
+def _sum(parts: list[dict]) -> dict:
+    out = {"solo": 0.0, "combo": 0.0, "by": collections.Counter(), "combos": 0}
+    for b in parts:
+        out["solo"] += b["solo"]
+        out["combo"] += b["combo"]
+        out["by"].update(b["by"])
+        out["combos"] += b["combos"]
+    out["by"] = dict(out["by"])
+    return out
+
+
+def _group(con: sqlite3.Connection, user_id: int, members: list[dict], mine: list[int]) -> list[int]:
+    """No chamado e na Rainha, o time da conta como era antes (`petdefense.team` com "pvm"): o bichinho dela e até
+    `petdefense.HELPERS` dos que ela vê no lugar (primeiro os que ela chamou, depois os de quem ela segue, depois os mais
+    fortes). Cada conta tirava a vida do time dela inteiro; a sala de todos mantém essa conta."""
+    user = auth.get_user(con, user_id)
+    ids = (feed.visible(con, user) - {user_id}) if user else set()
+    close = feed.following(con, user_id)
+    seen_pets: set[int] = set()
+    helpers = []
+    for j, f in enumerate(members):
+        if f["user"] in ids and f["pet"] not in seen_pets:
+            seen_pets.add(f["pet"])
+            helpers.append((f.get("called_by") != user_id, f["user"] not in close, -f["dmg"] * f["rate"], f["pet"], j))
+    return mine + [h[-1] for h in sorted(helpers)[:petdefense.HELPERS]]
+
+
+def _close_boss(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res: dict) -> dict:
+    """O chefão: cada conta grava a parte dela como antes (`petdefense._boss_hit`), com a luta de todos."""
+    place, members, by_post = F["place"], a["fighters"], res["by_post"]
+    at_ = row["t0"] + row["length"] - 1e-3  # o último instante da rodada (o chefão vai embora no fim dela)
+    pace = row["length"] / L
+    users: dict[int, list[int]] = {}
+    for i, f in enumerate(members):
+        users.setdefault(f["user"], []).append(i)
+    for u, idx in users.items():
+        prow = con.execute("SELECT * FROM pets WHERE id = ?", (members[idx[0]]["pet"],)).fetchone()
+        if prow is None:
+            continue
+        own = _sum([by_post[i] for i in idx])
+        if a["ev"]["synced"]:
+            petdefense._boss_hit(con, prow, place, own["combo"], own["combos"], at_, own["by"] or None, own["solo"], own=own, pace=pace,
+                                 crowd_n=a["crowd"])
+        else:
+            team = _sum([by_post[i] for i in _group(con, u, members, idx)])
+            petdefense._boss_hit(con, prow, place, team["combo"], team["combos"], at_, team["by"] or None, team["solo"], own=own, pace=pace)
+    if members:
+        first = con.execute("SELECT * FROM pets WHERE id = ?", (members[0]["pet"],)).fetchone()
+        if first is not None:
+            petdefense._measure(con, first, place, a["level"], members, res, at_, a["ev"])
+    team_ = _sum(by_post)
+    return {"pets": {str(f["pet"]): by_post[i] | {"user": f["user"]} for i, f in enumerate(members)},
+            "names": {str(f["pet"]): f["name"] for f in members}, "combo_pets": res.get("combo_pets", {}),
+            "team": {"solo": round(team_["solo"], 1), "combo": round(team_["combo"], 1), "combos": team_["combos"],
+                     "falls": sum(b["falls"] for b in by_post)}}
+
+
+def credit(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: dict, result: dict, ts: float,
+           tally=None) -> bool:
+    """O que a rodada fechada deixa no bichinho da conta, quando ela anda: os combos (o laço e a primeira vez de cada um), a
+    linha do diário e o boletim da hora. Nada, se ele não lutou nela."""
+    mine = result["pets"].get(str(row["id"]))
+    if mine is None:
+        return False
+    place, st = F["place"], d["state"]
+    names = [{"pet": int(k), "name": v} for k, v in result.get("names", {}).items()]
+    if F["kind"] == "reuniao":
+        kinds = collections.Counter(ck for ck, _ in mine["combos"])
+        pets_of = {ck: sorted({row["id"], *(m for c, m in mine["combos"] if c == ck)}) for ck in kinds}
+        petdefense._combos(con, row, state, names, {"combos": dict(kinds), "mates": dict(collections.Counter(m for _, m in mine["combos"])),
+                                                    "combo_pets": pets_of}, place, ts)
+        st["log"] = ([{"level": d["level"], "siege": True, "reunion": True, "at": petdefense._iso(ts), "combos": len(mine["combos"]),
+                       "falls": mine["falls"], "solo": int(sum(mine["dealt"]))}] + st.get("log", []))[:petdefense.LOG]
+        tally = st.get("reunion_tally")  # as quedas do bichinho na Reunião, rodada a rodada (o relato do diário, `petreunion.chronicle`)
+        if not tally or tally.get("rslot") != F["rv"]["rslot"]:
+            tally = st["reunion_tally"] = {"rslot": F["rv"]["rslot"], "falls": 0.0}
+        tally["falls"] = round(tally["falls"] + mine["falls"], 3)
+        return True
+    petdefense._combos(con, row, state, names, {"combos": mine["kinds"], "mates": {int(k): v for k, v in mine["mates"].items()},
+                                                "combo_pets": result.get("combo_pets", {})}, place, ts)
+    st["log"] = ([{"level": d["level"], "siege": True, "at": petdefense._iso(ts), "combos": mine["combos"], "solo": round(mine["solo"])}]
+                 + st.get("log", []))[:petdefense.LOG]
+    if tally is not None:
+        boss = F["boss"]
+        team = result["team"]
+        tally.add("chefao", place, ts, rounds=1, falls=mine["falls"], team_falls=team["falls"], combos=mine["combos"],
+                  dealt=mine["solo"] + mine["combo"], team_dealt=team["solo"] + team["combo"],
+                  label=petdefense.boss_the(boss) + (f" no grau {petdefense._roman(boss['tier'])}" if boss.get("tier") else ""))
+    return True
+
+
+# --- as ações ao vivo -----------------------------------------------------------------------------
+
+def _snap(row: sqlite3.Row, now: float) -> float | None:
+    """O segundo da rodada em que a ação entra: o passo seguinte ao de agora (None se a rodada já acabou)."""
+    rel = now - row["t0"]
+    if rel >= row["length"] - 1e-6:
+        return None
+    return round(min(row["length"], max(STEP, (math.floor(rel / STEP + 1e-9) + 1) * STEP)), 6)  # o passo depois do que a tela já mostrou
+
+
+def _in(F: dict, row: sqlite3.Row, pet_id: int) -> bool:
+    """Se o bichinho está lutando na rodada agora (estava na sala ou entrou, e não saiu depois)."""
+    a = _args(F, row)
+    idx = [i for i, m in enumerate(a["members"]) if m["pet"] == pet_id]
+    return bool(idx) and idx[-1] not in left_at(a)
+
+
+def _add(con: sqlite3.Connection, F: dict, now: float, entry: list) -> bool:
+    """Põe a ação na rodada de agora, no fim da lista dela (no próprio banco: duas ações juntas não se perdem)."""
+    row = ensure(con, F, now)
+    if row is None or row["closed"] is not None:
+        return False
+    t = _snap(row, now)
+    if t is None:
+        return False
+    if not con.execute("UPDATE pet_live SET inputs = json_insert(inputs, '$[#]', json(?)) WHERE fight = ? AND idx = ? AND closed IS NULL",
+                       (json.dumps([t, *entry]), F["key"], row["idx"])).rowcount:
+        return False
+    bump(F["place"])
+    return True
+
+
+def join(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, now: float) -> bool:
+    """O bichinho chegou no lugar durante a luta: entra na rodada de agora, no segundo seguinte."""
+    F = at(con, place, now)
+    if F is None or not _here(state, place, now):
+        return False
+    cur = ensure(con, F, now)
+    if cur is None or _in(F, cur, row["id"]):
+        return False
+    entry = ["entra", _member(con, F, row, state, now)]
+    if F["kind"] == "reuniao":
+        entry.append(petreunion.focus_of(con, F["rv"]["rslot"], row["user_id"]))
+    return _add(con, F, now, entry)
+
+
+def leave(con: sqlite3.Connection, row: sqlite3.Row, place: str, now: float) -> bool:
+    """O bichinho foi embora (viajou, foi para a reserva): sai da luta no segundo seguinte."""
+    F = at(con, place, now)
+    if F is None:
+        return False
+    cur = ensure(con, F, now)
+    if cur is None or not _in(F, cur, row["id"]):
+        return False
+    return _add(con, F, now, ["sai", row["id"]])
+
+
+def focus(con: sqlite3.Connection, user_id: int, choice: str, now: float) -> bool:
+    """A conta trocou o foco na Reunião: os bichinhos dela que estão na luta mudam de irmão no segundo seguinte."""
+    found = pet._living(con, user_id, now)
+    if found is None:
+        return False
+    row, state = found
+    F = at(con, state["place"], now)
+    if F is None or F["kind"] != "reuniao":
+        return False
+    cur = ensure(con, F, now)
+    if cur is None or not _in(F, cur, row["id"]):
+        return False
+    return _add(con, F, now, ["foco", user_id, choice])
+
+
+# --- a cena -------------------------------------------------------------------------------------
+
+def scene(con: sqlite3.Connection, F: dict, now: float) -> dict | None:
+    """A rodada de agora para a página: a reprise com as ações até agora, os lutadores na ordem dela (com quando cada um
+    entrou e saiu) e, no chefão, a vida que a rodada tira (a mesma conta do fechamento)."""
+    row = ensure(con, F, now)
+    if row is None:
+        return None
+    a, res = _args(F, row), recorded(F, row)
+    joins = {i: m["join"] for i, m in enumerate(a["members"]) if m.get("join")}
+    out = {"t0": row["t0"], "length": row["length"], "members": a["members"], "joins": joins, "leaves": left_at(a), "args": a, "res": res}
+    if F["kind"] == "reuniao":
+        aims = list(a["aim"])
+        for e in a["inputs"]:  # o foco de agora (a troca já feita nesta rodada)
+            if e[1] == "foco" and e[0] <= now - row["t0"] + 1e-6:
+                for i, m in enumerate(a["members"]):
+                    if m["user"] == e[2]:
+                        aims[i] = m["auto_k"] if e[4] else e[3]
+        out["aims"] = aims
+    return out
+
+
+def meter(con: sqlite3.Connection, F: dict, live: dict) -> dict:
+    """A vida que o chefão perde na rodada de agora, segundo a segundo (a barra da página): a mesma conta do fechamento
+    (cada conta como antes), espalhada pelos golpes e combos de todos na hora em que caem."""
+    boss, a, res = F["boss"], live["args"], live["res"]
+    life = petdefense.boss_life(con, boss)
+    stage = petdefense.phase(life)
+    aff = petdefense._boss_affixes(boss, life, live["t0"])
+
+    def felt(part: dict) -> float:
+        return petdefense.boss_felt(boss, stage, aff, part["combo"], part["by"] or None, part["solo"])
+
+    members, by_post = a["fighters"], res["by_post"]
+    users: dict[int, list[int]] = {}
+    for i, f in enumerate(members):
+        users.setdefault(f["user"], []).append(i)
+    total = 0.0
+    for u, idx in users.items():
+        if a["ev"]["synced"]:
+            total += petdefense.event_points(felt(_sum([by_post[i] for i in idx]))) * petdefense.crowd_k(a["crowd"])
+        else:
+            total += felt(_sum([by_post[i] for i in _group(con, u, members, idx)]))
+    total *= live["length"] / L
+    marks: dict[float, float] = {}
+    for t, pair, amount, _ in res.get("impacts_all", []):  # o peso de cada golpe é o que o chefão sente dele
+        marks[round(t * 2) / 2] = marks.get(round(t * 2) / 2, 0.0) + petdefense.boss_felt(boss, stage, aff, 0, {pair: amount} if pair else None,
+                                                                                          0 if pair else amount)
+    raw = sum(marks.values()) or 1.0
+    steps, acc = [], 0.0
+    for t in sorted(marks):
+        acc += marks[t]
+        steps.append([t, acc / raw * total])
+    return {"starts_at": petdefense._iso(boss["start"]), "steps": steps}
+
+
+LOOKS: collections.OrderedDict = collections.OrderedDict()
+
+
+def look(con: sqlite3.Connection, pet_id: int, now: float) -> dict | None:
+    """O desenho de um bichinho de quem a conta não vê, para ele aparecer na luta sem nome nem dono: o sprite, o elemento e
+    os hábitos (a página anda com ele como com os outros). Guardado por algumas horas, como o resto da cena."""
+    r = con.execute("SELECT * FROM pets WHERE id = ?", (pet_id,)).fetchone()
+    if r is None:
+        return None
+    key = (pet_id, r["updated_at"], int(now // 3600))
+    if key in LOOKS:
+        return LOOKS[key]
+    st = pet._open(r, now)
+    out = {"id": r["id"], "element": r["element"], "sprite": pet._sprite(r, st, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry")),
+           "habits": pet.habits(r, st, now)}
+    with _LOCK:
+        LOOKS[key] = out
+        while len(LOOKS) > 64:
+            LOOKS.popitem(last=False)
+    return out

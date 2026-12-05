@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -339,6 +339,10 @@ Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do 
 Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
 dano, uns {_h(petdefense.BOSS_SETTLE)} depois da queda (no sino e no baú do lugar).
 
+**A luta é ao vivo e a mesma para todos:** cada rodada ({_h(petdefense.LEVEL_TIME)}) é uma só para quem está no lugar, e
+todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
+passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
+
 {bosses}
 
 ### O chefão de evento
@@ -384,7 +388,7 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreuni
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
 decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
-{_n(petreunion.DOWN)} segundos.
+{_n(petreunion.DOWN)} segundos. A troca vale do segundo seguinte em diante: o que já passou na rodada fica como foi.
 
 ### O prêmio
 Tudo vem num baú só, o da Reunião, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois da queda do último irmão (se algum

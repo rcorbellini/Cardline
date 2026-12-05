@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.05.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.05.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -85,7 +85,15 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                  "que um programa precisa saber em `api`. Releia quando `version` mudar."),
     ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
                                   "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
-                                  "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível)."),
+                                  "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). "
+                                  "Com a Reunião ou um chefão no lugar vem `live`: a rodada é a mesma para todos (`replay_since` é "
+                                  "o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e "
+                                  "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu."),
+    ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
+                                  "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
+                                  "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "
+                                  "novo quando `ver` mudar. A conexão fecha sozinha em 10 minutos; reconecte. Opcional: quem lê a "
+                                  "defesa de tempos em tempos não precisa dele."),
     ("POST", "/api/pet/defense/post"): ("Lugares e defesa", "Arrumar o time nos postos",
                                         "Só nos lugares com posto (o caminho e o Forte). `slot` de 0 a 3; `pet` é o seu ou o de "
                                         "um ajudante (sem ele, o seu). Use quando o boletim mostrar monstrinhos passando."),
@@ -102,7 +110,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "mostra que o time derruba (poucas quedas, boa parte do dano)."),
     ("POST", "/api/pet/lair/rainha"): ("Chefões", "Chamar a Rainha das Doze", "Gasta as doze relíquias com todas as estrelas."),
     ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 19h às 24h)",
-                                        "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem."),
+                                        "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
+                                        "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi)."),
     ("GET", "/api/pet/chamado"): ("Chefões", "A prévia do Berrante",
                                   "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Só leitura."),
     ("POST", "/api/pet/chamado"): ("Chefões", "Tocar o Berrante",

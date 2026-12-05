@@ -3752,3 +3752,33 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   ela, ~35 tentativas, ~6.600 de pó e ~150 pedras (p90 250). Do +5 ao +9, de 895 para 629 de pó e 7 pedras. O +15 passa
   a ser uma meta de semanas, paga em pedras (entram ~7 a 14 por dia nas contas ativas), e a pedra, que só se acumulava,
   ganha o segundo ralo junto com a troca da pedra do lendário.
+
+## A luta ao vivo: uma luta só por lugar, com as ações no segundo exato (05/12/2026, pedido e decisões do dono)
+
+- **O pedido:** "pra coisas estilo arena e batalha dos 3 deveria ser mais ao vivo"; a ideia por trás é ter poções de
+  bônus curto (até 2 minutos), que só fazem sentido aplicadas "na hora". Antes, cada conta simulava a rodada dela, com o
+  sorteio dela: duas pessoas no mesmo lugar viam lutas diferentes, e trocar o foco no meio da rodada refazia a rodada
+  inteira (medido com a sala real da última Reunião: 5 de 6 bichinhos pulavam de lugar na tela, e o dano contava como se o
+  foco novo valesse desde o começo).
+- **As escolhas do dono:** "ambos ver a mesma" (a opção A: uma luta por lugar, igual para todos), o aviso por SSE, e o
+  mesmo modelo para os chefões de evento, o covil e a Rainha das Doze. A Arena fica para depois (um ciclo custa 1,7 s de
+  simulação, e o resultado dela hoje é gravado no começo do ciclo).
+- **Como ficou** (`cardline/petlive.py`): cada rodada é uma linha de `pet_live` (esquema 82), com a sala tirada quando ela
+  abre (todo bichinho acordado no lugar, de todas as contas) e as ações ao vivo (quem entra, quem sai, a troca de foco),
+  cada uma no passo seguinte ao da ação. A luta é refeita com elas e o que veio antes fica igual (os dois motores guardam o
+  sorteio de quem entra à parte), então a cena não pula. Quando a rodada acaba, ela fecha uma vez só: na Reunião, a vida de
+  cada irmão é a do fim da luta e a queda sai no segundo em que ele caiu; nos chefões, cada conta grava a parte dela pela
+  conta de antes. A página escuta `GET /api/pet/ao-vivo` (SSE, com um comentário a cada 25 s para o Cloudflare não
+  cortar) e busca a luta de novo a cada versão.
+- **Quem a conta não vê** (perfil fechado e sem seguir) luta junto, sem nome nem dono: só o desenho dele aparece. A
+  política de privacidade diz isso desde 05/12/2026, e as rodadas ficam guardadas dois dias.
+- **O equilíbrio ficou o de antes:** o chefão de evento continua pelos pontos do bichinho de cada conta com a regra da
+  multidão; o chamado do covil e a Rainha continuam pelo time de cada conta (o dono e até `HELPERS` ajudantes que ela
+  vê), agora tirado da luta de todos. O sorteio do chefão é o da sala (como antes era o do time), e a prévia do Berrante
+  (`forecast`) faz a mesma conta do fechamento. O que muda é só quem está na luta (todos, não só quem a conta vê) e o
+  nível do chamado (o do meio da sala, em vez do de cada conta).
+- **A virada:** o chefão que já tinha dano no modelo de antes começa ao vivo na rodada de agora, sem refazer as rodadas
+  que as contas já contaram.
+- **Em aberto:** no chamado do covil e na Rainha, cada conta tira da vida o time dela inteiro (o dela e os ajudantes que
+  ela vê). Com dois amigos que se veem no lugar, o dano do grupo conta duas vezes. A luta ao vivo manteve essa conta para
+  não mudar o equilíbrio sem decisão; contar uma vez só deixaria o covil em grupo até duas ou três vezes mais lento.

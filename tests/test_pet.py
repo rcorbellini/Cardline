@@ -4253,12 +4253,11 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     shown = petdefense.boss_view(con, T0 + 60, boss.id, place="praca")
     assert shown["moment"]["label"] == petdefense.MOMENTS["reigosma"]["label"] and shown["moment"]["answer_label"]  # a página explica o momento
     assert shown["called"] == {"tier": 1, "roman": "I", "mine": True} and shown["hp_max"] == round(petlair.tier_hp("praca", 1))
-    # O replay começa no chamado, mesmo quando a rodada de defesa já está em andamento.
+    # a luta ao vivo começa no chamado: a rodada de todos conta da chegada dele, inteira, mesmo com a leva da defesa em
+    # andamento (a mesma rodada para quem está no lugar)
     d = petdefense.view(con, boss, T0 + 60)["defense"]
-    assert d["since"] == T0 and d["replay_since"] == T0 + 21
-    assert (d["since"] + d["round"] - d["replay_since"]) * d["replay_pace"] == pytest.approx(petdefense.LEVEL_TIME)
-    assert d["boss"]["hp"] == d["boss"]["hp_max"]
-    assert d["replay_since"] > T0 + 20  # até os golpes de tempo zero esperam a entrada
+    assert d["replay_since"] == T0 + 20 and d["round"] == petdefense.LEVEL_TIME and d["replay_pace"] == 1.0
+    assert d["boss"]["hp"] == d["boss"]["hp_max"] and d["live"]["fight"].startswith("chefao:")
     # quem mais está no lugar bate junto; o chefão cai, e o prêmio sai depois da conta de todo mundo
     with con:
         petdefense._boss_hit(con, row_of(con, fid), "praca", 1.0, 1, T0 + 100)
@@ -6083,11 +6082,17 @@ def test_forecast_matches_points_debited_for_a_full_event_round(settings, people
     pet.act(con, user.id, "ir", "praca", now=T0)
     row, st = row_of(con, pid), state_of(con, pid)
     at = T0 + petdefense.LEVEL_TIME
-    forecast = petdefense.forecast(con, row, st, at)
-    with con:
+    with con:  # a primeira rodada: ele chegou com ela aberta e entrou no segundo seguinte (a luta ao vivo)
         petdefense.advance(con, row, st, at)
+    before = petdefense.boss_life(con, boss)["hp"]
+    assert before < petdefense.BOSS_HP
+    petdefense.view(con, user, at)  # a página abre a rodada de agora, com a sala de agora
+    row, st = row_of(con, pid), state_of(con, pid)
+    forecast = petdefense.forecast(con, row, st, at)  # a prévia é a mesma luta e a mesma conta do fechamento
+    with con:
+        petdefense.advance(con, row, st, at + petdefense.LEVEL_TIME)
     assert forecast > 0
-    assert petdefense.boss_life(con, boss)["hp"] == pytest.approx(petdefense.BOSS_HP - forecast)
+    assert petdefense.boss_life(con, boss)["hp"] == pytest.approx(before - forecast)
     first = petdefense.boss_view(con, at)["event_affixes"]
     assert first == petdefense.boss_view(con, at + HOUR)["event_affixes"]
     assert len(set(first["keys"])) == 2
@@ -6107,8 +6112,8 @@ def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_th
     pet.act(con, user.id, "ir", "praca", now=T0)
     row, st = row_of(con, pid), state_of(con, pid)
     called_damage = petdefense.forecast(con, row, st, T0 + 2*dt)
-    with con:
-        petdefense.advance(con, row, st, T0 + 2*dt)
+    with con:  # as duas rodadas do periódico e a primeira do chamado, que chega quando o periódico vai embora
+        petdefense.advance(con, row, st, T0 + 3*dt)
     hits = dict(con.execute("SELECT slot, dmg FROM pet_boss_hits"))
     assert 0 < hits[7] < petdefense.BOSS_HP
     assert hits[-99] == pytest.approx(called_damage)

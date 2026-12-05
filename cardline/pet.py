@@ -1831,7 +1831,7 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
             got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}, que não se vende")
     text = f"{name} voltou de {spec['label'].lower()}: {_names(got)}." + "".join(f" {line[0].upper()}{line[1:]}." for line in lines)
     state["trip"] = None
-    petdefense.arrive(con, row["user_id"], state["place"], now)  # a defesa de onde ele estava volta a contar
+    petdefense.arrive(con, row["user_id"], state["place"], now, row, state)  # a defesa de onde ele estava volta a contar
     _event(con, row, "trip", text, now)
     notify.add(con, row["user_id"], "pet", f"{name} voltou da expedição.", link="#/inicio/bichinho")
     return True
@@ -4037,7 +4037,7 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     state.pop("called", None)  # quem foi chamado para o chefão e sai por conta dele está onde decidiu: ninguém o puxa de volta
     state.pop("visit", None)  # e quem visitava a fronteira no chefão de evento também
     state["place"], state["stay"] = dest, {"at": now, "finds": 0}
-    petdefense.arrive(con, row["user_id"], dest, now)
+    petdefense.arrive(con, row["user_id"], dest, now, row, state)
     _stim(state, "novidade", .6, now)
 
 

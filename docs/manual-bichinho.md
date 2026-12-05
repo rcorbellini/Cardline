@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -283,6 +283,10 @@ Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do 
 Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
 dano, uns 20 minutos depois da queda (no sino e no baú do lugar).
 
+**A luta é ao vivo e a mesma para todos:** cada rodada (100 segundos) é uma só para quem está no lugar, e
+todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
+passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
+
 - **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Relíquia: Geleia da Gosmatriz (tanque).
 - **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Relíquia: Coração do Dragão (golpe).
 - **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra. Relíquia: Tentáculo do Kraken (tanque).
@@ -343,7 +347,7 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas ant
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
 decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
-10 segundos.
+10 segundos. A troca vale do segundo seguinte em diante: o que já passou na rodada fica como foi.
 
 ### O prêmio
 Tudo vem num baú só, o da Reunião, 20 minutos depois da queda do último irmão (se algum

@@ -7,6 +7,7 @@ banco e a página acompanha por polling. Se o servidor cair, os runs em andament
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
 import dataclasses
@@ -35,7 +36,8 @@ from pathlib import Path
 from http.cookies import SimpleCookie
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -49,6 +51,7 @@ from . import petdefense as pet_defense_mod
 from . import petintent as pet_intent_mod
 from . import petlair as pet_lair_mod
 from . import petreunion as pet_reunion_mod
+from . import petlive as pet_live_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
 from . import petopenapi
@@ -73,6 +76,9 @@ from .video import ffmpeg_exe, probe
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
+# a luta ao vivo por SSE (`/api/pet/ao-vivo`): quanto uma conexão dura (o navegador volta sozinho), o comentário que a
+# mantém viva no Cloudflare (que corta em 100 s parada), de quanto em quanto tempo ela olha a versão e o lugar
+LIVE_STREAM, LIVE_BEAT, LIVE_TICK, LIVE_PLACE = 600.0, 25.0, .5, 15.0
 ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
 ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
          "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
@@ -1722,6 +1728,43 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.get("/api/pet/ao-vivo")
+    async def pet_live_stream(request: Request):
+        """A luta ao vivo do lugar onde o bichinho de quem entrou está, por SSE (`text/event-stream`): um evento `luta` a cada
+        mudança (uma ação ao vivo, uma rodada que fechou, a mudança de lugar), com a versão, e a página busca a defesa de
+        novo (`GET /api/pet/defense`). Fecha sozinho depois de `LIVE_STREAM` segundos (o navegador volta sozinho) e manda um
+        comentário a cada `LIVE_BEAT`: o Cloudflare corta a conexão parada em 100 s."""
+        uid = me()
+
+        def where() -> str | None:
+            c = con()
+            try:
+                r = pet_mod.active(c, uid)
+                return r["place"] if r else None
+            finally:
+                c.close()
+
+        async def events():
+            start = beat = looked = time.monotonic()
+            place, last = await run_in_threadpool(where), None
+            yield "retry: 3000\n\n"
+            while time.monotonic() - start < LIVE_STREAM:
+                if await request.is_disconnected():
+                    return
+                now_m = time.monotonic()
+                if now_m - looked > LIVE_PLACE:  # ele pode ter mudado de lugar
+                    place, looked = await run_in_threadpool(where), now_m
+                ver = (place, pet_live_mod.version(place) if place else 0)
+                if ver != last:
+                    last, beat = ver, now_m
+                    yield f"event: luta\ndata: {json.dumps({'place': place, 'ver': ver[1]})}\n\n"
+                elif now_m - beat > LIVE_BEAT:
+                    beat = now_m
+                    yield ": ping\n\n"
+                await asyncio.sleep(LIVE_TICK)
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
     @app.post("/api/pet/defense/post")
     def pet_defense_post(body: PetPost):
