@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.04.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -329,9 +329,9 @@ Toda **terça, das 19h à meia-noite**, três filhos da Rainha descem juntos, um
 chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas antes, e o sino avisa
 1 hora antes.
 
-- **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa).
-- **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida.
-- **Golpe:** O poder dele sai 1,5 vezes mais forte.
+- **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais.
+- **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai.
+- **Golpe:** O poder dele sai 1,5 vezes mais forte. Furioso, bate mais forte e solta o poder mais vezes.
 
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade

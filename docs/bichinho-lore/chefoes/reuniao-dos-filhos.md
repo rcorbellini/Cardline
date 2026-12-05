@@ -42,6 +42,7 @@ mais novo, e um cristal de memória.
 | O papel de cada um (`ROLE_OF`): o Escudo (a Pedreira, a Geleira, as Dunas), o Curandeiro (o Bosque, a Praia, o Pântano, a Praça) e o Golpe (o Vulcão, o Pico, a Cidadela, a Gruta, o Abismo) | os de casca e de peso seguram; os de raiz, de água e de gosma refazem; os de fogo, de raio e de sombra batem |
 | O Escudo vivo deixa os irmãos com o Blindado; o Curandeiro vivo, com o Curandeiro; o Golpe solta o poder 1,5 vez mais forte | cada um protege os irmãos do jeito dele |
 | Quem cai deixa os outros furiosos (o Furioso: atacam duas vezes mais depressa); o último fica ferido | irmão que vê o outro cair não perdoa |
+| Por cima da fúria de todos, a fúria do papel, a cada irmão caído (05/12/2026): o Curandeiro cura 1,5 vez mais (2,25 com dois caídos), o Escudo sente 80% do dano e a blindagem dele deixa passar 90% do que deixava, e o Golpe bate 1,2 vez mais forte e solta o poder em 85% do tempo (`FURY_HEAL`, `FURY_TANK`, `FURY_HIT`, `FURY_POWER`) | cada irmão, quando vê o outro cair, faz com mais raiva o que já sabia fazer |
 | O foco de cada conta, com o Automático pela personalidade (o valente no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo) | cada bichinho escolhe com quem brigar |
 | O ovo raro ou melhor e o cristal para quem bateu nos três | o presente da mãe que dorme |
 | Todo irmão de pé bate, mesmo sem ninguém batendo nele: o golpe num só no grupo mais perto, a onda em todos (03/12/2026) | irmão não fica olhando o outro apanhar |

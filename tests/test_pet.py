@@ -6481,6 +6481,57 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
     assert blows([one(0, dmg=3000.0)] + [one(i) for i in range(1, 6)]) >= 6 and blows([one(i) for i in range(6)]) >= 6  # eram 3
 
 
+def test_the_reunion_fury_of_each_role_adds_on_top_and_changes_nothing_while_all_three_stand(monkeypatch):
+    """A fúria de cada papel (04/12/2026, o dono: "não mexe no que já faz hoje, pq tá legal, só vamos dar um extra no
+    enrage, fazer a cura curar mais e se cair mais um vai curar ainda mais, o tank também e o que bate [...] o que importa
+    nele é o dps"): com os três de pé, a luta é a mesma de antes; a cada irmão caído, o Curandeiro cura mais, o Escudo sente
+    menos e o Golpe tira mais vida por segundo. Cada extra é provado desligando-o (o valor 1) na mesma luta."""
+    from cardline import petreunion as R
+    monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+
+    def one(i: int, **kw) -> dict:
+        return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
+                "splash": 60.0, "rate": 1.5, "reach": 18.0, "speed": 8.0, "armor": 40.0, "dex": 60.0, "crit": .1, "critdmg": 0.0, "every": 4,
+                "guard": 0.0, "thorns": 0.0, "regen": 0.0, "lifesteal": 0.0, "spell_heal": 0.0, "taunt": 0.0, "pref": .7, "brave": 0.0,
+                "awake": True} | kw
+
+    trio = ("geleira", "praca", "pico")  # o Mamute (Escudo), a Gosmatriz (Curandeiro) e a Ave-trovão (Golpe)
+
+    def bros(*down: int) -> list[dict]:
+        return [{"k": k, "slot": k, "place": p, "key": petdefense.BOSSES[p]["key"], "label": petdefense.BOSSES[p]["label"],
+                 "element": petdefense.BOSSES[p].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": k not in down}
+                for k, p in enumerate(trio)]
+
+    pets = [one(i) for i in range(6)]
+
+    def fight(aim: list[int], *down: int, **off) -> dict:
+        with monkeypatch.context() as m:
+            for k, v in off.items():
+                m.setattr(R, k, v)
+            return R.fight([dict(p) for p in pets], aim, [False] * 6, bros(*down), "furia", 1.0, record=True)
+
+    # com os três de pé, nada muda: a mesma luta com a fúria dos papéis desligada
+    off = {"FURY_HEAL": 1.0, "FURY_TANK": (1.0, 1.0), "FURY_HIT": 1.0, "FURY_POWER": 1.0}
+    aim = [0, 0, 1, 1, 2, 2]
+    assert fight(aim)["replay"] == fight(aim, **off)["replay"]
+
+    # o Curandeiro: com o Golpe caído cura mais, e com o Escudo também caído (ele sozinho), mais ainda
+    def healed(*down: int, **o) -> float:
+        return sum(h[3] for h in fight([0, 0, 0, 2, 2, 2] if 0 not in down else [2] * 6, *down, **o)["replay"]["heals"])
+    assert healed(2) > healed(2, FURY_HEAL=1.0) * 1.3
+    assert healed(0, 2) > healed(0, 2, FURY_HEAL=1.0) * 1.8  # 1,5 × 1,5
+
+    # o Escudo: com o Curandeiro caído, sente menos do mesmo dano
+    def shield_taken(**o) -> float:
+        return next(b for b in fight([0] * 6, 1, **o)["bros"] if b["role"] == "escudo")["taken"]
+    assert shield_taken() < shield_taken(FURY_TANK=(1.0, 1.0)) * .9
+
+    # o Golpe: com o Escudo caído, tira mais vida dos bichinhos (o dano e o poder mais vezes)
+    def golpe_dealt(**o) -> float:
+        return sum(n for h in fight([1] * 6, 0, **o)["replay"]["hits"] if h[1] == 2 for _, n in h[3])
+    assert golpe_dealt() > golpe_dealt(FURY_HIT=1.0, FURY_POWER=1.0) * 1.15
+
+
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):
     """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 19h às 24h, três chefões ao mesmo tempo no
     lugar do evento comum daquela hora. Cada um tem o papel dele (o Escudo blinda os irmãos, o Curandeiro os cura, o Golpe

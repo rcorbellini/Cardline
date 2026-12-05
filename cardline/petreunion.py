@@ -22,7 +22,9 @@ multidão, `petdefense.crowd_k`).
   40%, o combo passa); o **Curandeiro** deixa os irmãos com o Curandeiro (fecham um quarto de cada ferida); o **Golpe**
   solta o poder `GOLPE_K` vezes mais forte. Os modificadores são os do covil (`petlair.AFFIXES`), presos a um irmão.
 - **Quando um cai:** os vivos ficam furiosos (o Furioso do covil: atacam de longe duas vezes mais depressa); o último que
-  sobra fica também ferido (a fase 3: +25% de dano levado).
+  sobra fica também ferido (a fase 3: +25% de dano levado). Na luta solta, a fúria de todos (`FURY_DMG`, `FURY_RATE`,
+  `FURY_STEP`) e, por cima, a de cada papel, por irmão caído: o Curandeiro cura mais (`FURY_HEAL`), o Escudo sente menos e
+  blinda mais (`FURY_TANK`) e o Golpe bate mais forte e solta o poder mais vezes (`FURY_HIT`, `FURY_POWER`).
 - **O foco:** cada conta escolhe em quem os bichinhos dela batem (`set_focus`): o Escudo, o Curandeiro, o Golpe ou o
   Automático, em que a personalidade decide (o valente vai no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo). Irmão
   caído, o bichinho vai no próximo vivo.
@@ -77,9 +79,9 @@ LAG = (.25, .5, .75)  # a hora do golpe de cada irmão na rodada (em vezes o rit
 BASE = 10_000_000  # o `slot` de cada irmão em `pet_bosses`: BASE + hora do começo × 4 + o papel (longe dos trechos e dos chamados)
 ORDER = ("escudo", "cura", "golpe")
 ROLES = {
-    "escudo": {"label": "Escudo", "aura": "blindado", "text": "Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa)."},
-    "cura": {"label": "Curandeiro", "aura": "curandeiro", "text": "Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida."},
-    "golpe": {"label": "Golpe", "aura": None, "text": "O poder dele sai " + f"{GOLPE_K:g}".replace(".", ",") + " vezes mais forte."},
+    "escudo": {"label": "Escudo", "aura": "blindado", "text": "Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais."},
+    "cura": {"label": "Curandeiro", "aura": "curandeiro", "text": "Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai."},
+    "golpe": {"label": "Golpe", "aura": None, "text": "O poder dele sai " + f"{GOLPE_K:g}".replace(".", ",") + " vezes mais forte. Furioso, bate mais forte e solta o poder mais vezes."},
 }
 # o papel de cada filho, pela lore dele: os de casca e de peso seguram, os de raiz, de água e de gosma refazem, e os de
 # fogo, de raio e de sombra batem
@@ -429,6 +431,12 @@ PAIR_EVERY, PAIR_FIRST, TELL, PAIR_R, PAIR_K = 24.0, 12.0, 2.0, 12.0, .30  # o c
 # o aviso, o raio e o dano (da vida do bichinho do meio)
 PUNCH_K = .35  # cada irmão de porrada de pé deixa o combo dos irmãos tanto mais forte
 FURY_DMG, FURY_RATE, FURY_STEP = 1.35, .8, 1.6  # por irmão caído: o dano dos vivos, o tempo entre os golpes e os passos
+# a fúria de cada papel, por cima da de todos (04/12/2026, o dono: "não mexe no que já faz hoje, [...] só vamos dar um extra
+# no enrage, fazer a cura curar mais e se cair mais um vai curar ainda mais, o tank também e o que bate [...] o que importa
+# nele é o dps"). Tudo por irmão caído, multiplicando: com dois caídos, o quadrado.
+FURY_HEAL = 1.5  # a cura do Curandeiro rende tanto mais
+FURY_TANK = (.8, .9)  # o Escudo sente tanto do dano nele, e a blindagem dele nos irmãos deixa passar tanto do que deixava
+FURY_HIT, FURY_POWER = 1.2, .85  # o Golpe: todo golpe dele tanto mais forte, e o poder (o da lore e a arrancada) a cada tanto do tempo
 ESCAPE = .55  # a chance de sair do combo no aviso, para o mais rápido (o lento e o valente, menos)
 SLOW, PUSH = .4, 6.0  # a lentidão e o empurrão da onda
 DASH = (8.0, .38)  # a arrancada do Golpe: de quanto em quanto e quanto da vida do meio, em quem mais ameaça
@@ -606,9 +614,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
         """O dano de um bichinho num irmão: o que ele sente (o papel, a blindagem do Escudo, a ninhada), em pontos de vida."""
         amount *= b["kit"]["taken"]
+        fz = fury()
+        if b["role"] == "escudo":
+            amount *= FURY_TANK[0] ** fz
         esc = next((x for x in alive() if x["role"] == "escudo"), None)
         if esc and esc is not b and dist(b, esc) <= GUARD_R:
-            amount *= GUARD_K
+            amount *= GUARD_K * FURY_TANK[1] ** fz
         if b["skill"] == "divide" and any(s["down"] is None and s["of"] == b["k"] for s in S):
             amount *= BROOD["guard"]
         p["dealt"][b["k"]] += amount
@@ -798,6 +809,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if not up:
                 break
             kit = b["kit"]
+            bdmg, brate = (dmg_k * FURY_HIT ** fz, rate_k) if b["role"] == "golpe" else (dmg_k, rate_k)  # a fúria do Golpe
             if b["role"] == "escudo":  # o tanque chama quem está no Automático
                 b["taunt"] -= DT
                 if b["taunt"] <= 0:
@@ -815,7 +827,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     b["heal"] = HEAL_EVERY
                     near = [x for x in alive() if dist(x, b) <= HEAL_R]
                     low = min(near, key=lambda x: x["hp"])  # o mais ferido; nele mesmo, a cura sai pela metade
-                    gain = min(HP - low["hp"], sum(x["wound"] for x in near) * HEAL_K * (HEAL_SELF if low is b else 1.0))
+                    gain = min(HP - low["hp"], sum(x["wound"] for x in near) * HEAL_K * FURY_HEAL ** fz * (HEAL_SELF if low is b else 1.0))
                     for x in near:
                         x["wound"] = 0.0
                     if gain > 0:
@@ -846,8 +858,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             # o golpe de sempre
             b["cd"] -= DT
             if b["cd"] <= 0:
-                b["cd"] = kit["atk"][0] * rate_k
-                hurt_k = kit["atk"][1] * mid * dmg_k
+                b["cd"] = kit["atk"][0] * brate
+                hurt_k = kit["atk"][1] * mid * bdmg
                 if not kit["atk"][2]:
                     if dist(b, tgt) - BOSS_R <= kit["reach"]:
                         strike(b["k"], "golpe", [tgt], hurt_k)
@@ -861,10 +873,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             b["big"] -= DT
             if b["big"] <= 0:
                 sk = b["sk"]
-                b["big"] = sk["every"] * rate_k * (b["quick"] if sk["fx"] == "dash" else 1.0)
+                b["big"] = sk["every"] * brate * (FURY_POWER ** fz if b["role"] == "golpe" else 1.0) * (b["quick"] if sk["fx"] == "dash" else 1.0)
                 live_up = [p for p in up if p["down"] is None]
                 if sk["fx"] == "dash" and live_up:
-                    dash(b, live_up, sk["k"] * mid * dmg_k)
+                    dash(b, live_up, sk["k"] * mid * bdmg)
                 elif sk["fx"] == "hide":
                     b["hide"] = t + sk["secs"]
                     if record:
@@ -882,7 +894,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         rec["broods"].append([round(t, 1), b["k"], born])
                 elif sk["r"]:
                     hit_ = [p for p in live_up if dist(b, p) - BOSS_R <= sk["r"]]
-                    strike(b["k"], b["skill"], hit_, sk["k"] * mid * dmg_k, sk["fx"], sk["secs"])
+                    strike(b["k"], b["skill"], hit_, sk["k"] * mid * bdmg, sk["fx"], sk["secs"])
                     if b["push"]:  # o Kraken: a tinta também empurra e deixa lento
                         for p in hit_:
                             if p["down"] is None:
@@ -891,14 +903,14 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                     rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
                 elif live_up:
                     near = min(live_up, key=lambda p: dist(p, b))
-                    strike(b["k"], b["skill"], [near], sk["k"] * mid * dmg_k, sk["fx"], sk["secs"])
+                    strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg, sk["fx"], sk["secs"])
             if b["dash"] is not None:
                 b["dash"] -= DT
                 if b["dash"] <= 0:
-                    b["dash"] = DASH[0] * rate_k * b["quick"]
+                    b["dash"] = DASH[0] * brate * FURY_POWER ** fz * b["quick"]
                     live_up = [p for p in up if p["down"] is None]
                     if live_up:
-                        dash(b, live_up, DASH[1] * mid * dmg_k)
+                        dash(b, live_up, DASH[1] * mid * bdmg)
             b["x"], b["y"] = min(W - 4.0, max(4.0, b["x"])), min(H - 4.0, max(6.0, b["y"]))
             key(b)
 
