@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -277,7 +277,9 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 ### Melhorar
 - **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
   {chance}. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
-  ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó.
+  ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +6 em diante, marque
+  também **"Não voltar"**: se falhar, {petgear.REGRESS_GUARD} pedras de proteção seguram o + de agora (só se gastam na
+  falha).
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: {cube}.
@@ -574,7 +576,7 @@ SECTIONS: list[dict] = [
      "`diary` com `kind` `report`.", "sources": ("pet", "petdefense", "petgear", "petchest", "petreport")},
     {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
-     "`forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
+     "`forjar` (`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
      "`salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.", "sources": ("petgear", "petunique", "petlegacy", "petshop")},
     {"key": "feira", "title": "A feira", "summary": "As quatro barracas, o que cada nível abre e o ferreiro.", "body": _feira,
      "api": "`GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), "

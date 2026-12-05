@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -223,7 +223,9 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 ### Melhorar
 - **Forjar (refinar):** do +1 ao +15. Até o +5 nunca falha; depois, a chance é
   +6 90%, +7 80%, +8 70%, +9 60%, +10 50%, +11 40%, +12 30%, +13 20%, +14 15% e +15 10%. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
-  (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó.
+  (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +6 em diante, marque
+  também **"Não voltar"**: se falhar, 5 pedras de proteção seguram o + de agora (só se gastam na
+  falha).
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.
@@ -247,7 +249,7 @@ sobram.
 Até 3 conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
 rancho também vestem itens; cada item fica num bichinho só.
 
-**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID` ou `ID:pedra`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
+**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
 
 ## A feira
 

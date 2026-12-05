@@ -14292,7 +14292,7 @@ function petChestBlocks() {  // a visão em blocos do baú, lembrada neste apare
   try { return localStorage.getItem('cardline.petchest.blocks') === '1'; } catch { return false; }
 }
 async function petChest(kind = null, itemId = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, back = false, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
   const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
@@ -14324,9 +14324,11 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       const next = i.next, elevate = i.elevate, cube = i.cube;
       const protection = next?.risk === 'quebra' ? `<label class="switchrow petstone"><input type="checkbox" data-gear-stone${stone && data.mats.pedra ? ' checked' : ''}${data.mats.pedra ? '' : ' disabled'}>
         <span>Usar pedra se falhar (tem ${nint(data.mats.pedra)})</span></label>` : '';
+      const backGuard = next?.guard ? `<label class="switchrow petstone"><input type="checkbox" data-gear-back${back && data.mats.pedra >= next.guard ? ' checked' : ''}${data.mats.pedra >= next.guard ? '' : ' disabled'}>
+        <span>Não voltar: ${nint(next.guard)} pedras, só se falhar</span></label>` : '';  // a pedra contra a volta (05/12/2026, o dono)
       return operation('po', next ? `Refinar para +${nint(next.to)}` : 'Refino máximo',
         next ? `${Math.round(next.chance * 100)}% de chance · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')} · ${esc(PET_RISK[next.risk])}` : `Esta peça já está no +${nint(data.refine.max)}.`,
-        action(i, 'forjar', 'Refinar', next && canSpend(next)), protection)
+        action(i, 'forjar', 'Refinar', next && canSpend(next)), protection + backGuard)
         + operation('subir', elevate ? `Elevar até o nível ${nint(elevate.to)}` : 'Elevar o nível',
           elevate ? `${nint(elevate.po)} de pó · ${plural(elevate.coins, 'moeda', 'moedas')}. Consome ${esc(elevate.fuel_name)}. O refino e o efeito ficam.`
             : `Precisa de uma peça do mesmo lugar, de nível maior, comum, incomum ou rara e fora de uso.${data.pulls?.[i.kind]?.length ? ` Onde cai mais: ${esc(petAnd(data.pulls[i.kind]))}.` : ''}`,
@@ -14448,6 +14450,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
   if (entry && $('#dlg').open) $(entry)?.scrollIntoView({ block: 'nearest' });
   $('#dlgbody').onclick = async ev => {
     if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
+    if (ev.target.closest('[data-gear-back]')) { back = ev.target.closest('[data-gear-back]').checked; return; }
     if (ev.target.closest('[data-gem-guard]')) { gemGuard = ev.target.closest('[data-gem-guard]').checked; return; }
     const box = ev.target.closest('[data-pick]');
     if (box) { box.checked ? pick.add(+box.dataset.pick) : pick.delete(+box.dataset.pick); draw(); return; }
@@ -14493,14 +14496,17 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     }
     if (act.dataset.gear === 'elevar' && !await ask(`Elevar ${item.name} até o nível ${nint(item.elevate.to)}?`, { text: `${item.elevate.fuel_name} vira o combustível e some do baú. Custa ${nint(item.elevate.po)} de pó e ${plural(item.elevate.coins, 'moeda', 'moedas')}.`, ok: 'Elevar' })) return;
     if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
-    let useStone = false;
+    let useStone = false, useBack = false;
     if (act.dataset.gear === 'forjar') {
       const next = item.next, quick = act.hasAttribute('data-gear-quick');
       useStone = next.risk === 'quebra' && data.mats.pedra > 0 && (stone || quick);
+      useBack = !!next.guard && back && data.mats.pedra >= next.guard + (useStone ? 1 : 0);
       if ((quick && next.risk !== 'nada') || (next.risk === 'quebra' && !useStone)) {
         const chance = `${Math.round(next.chance * 100)}% de chance · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')}.`;
-        const protection = useStone ? 'Se falhar, usa uma pedra de proteção.' : next.risk === 'quebra'
-          ? 'Se falhar, o item pode se partir e sumir do baú.' : 'Se falhar, volta um nível de refino.';
+        const keep = useBack ? ` e ${nint(next.guard)} pedras seguram o +${nint(next.to - 1)}` : '';
+        const protection = useStone ? `Se falhar, usa uma pedra de proteção${keep}.` : next.risk === 'quebra'
+          ? `Se falhar, o item pode se partir e sumir do baú${useBack ? `; se não partir, ${nint(next.guard)} pedras seguram o +${nint(next.to - 1)}` : ''}.`
+            : useBack ? `Se falhar, ${nint(next.guard)} pedras seguram o +${nint(next.to - 1)}.` : 'Se falhar, volta um nível de refino.';
         if (!await ask(`Refinar ${item.name} para +${nint(next.to)}?`, { text: `${chance} ${protection}`,
           ok: useStone ? 'Refinar com pedra' : 'Refinar', danger: next.risk === 'quebra' && !useStone })) return;
       }
@@ -14510,7 +14516,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     act.disabled = true;
     const body = $('#dlgbody'), keep = body.scrollTop;
     const W = wearer(), on = W && !W.active && ['vestir', 'tirar'].includes(act.dataset.gear) ? `@${W.id}` : '';  // no morador escolhido
-    const arg = gemArg || (useStone ? `${act.dataset.id}:pedra` : `${act.dataset.id}${on}`);
+    const arg = gemArg || (useStone || useBack ? `${act.dataset.id}${useStone ? ':pedra' : ''}${useBack ? ':volta' : ''}` : `${act.dataset.id}${on}`);
     try {
       S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg }));
       petSay(S.pet.result);

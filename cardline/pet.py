@@ -3730,15 +3730,21 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         state["coins"] -= info["coins"]
         petgear.flow(con, row["user_id"], "moedas", -info["coins"], "refino")
         n = info["to"]
+        flags = set(flag.split(":")) if flag else set()  # "pedra" segura a quebra; "volta" segura o + (05/12/2026, o dono)
+        protected = False
         if petgear.ROLL() < info["chance"]:
             con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n, item["id"]))
             out.update(pose="happy", text=f"A forja deu certo: {label} foi para o +{n}.", fx={"kind": "vestir"})
-        elif info["risk"] == "quebra" and not (protected := flag == "pedra" and petgear.take(con, row["user_id"], "pedra", 1)) \
+        elif info["risk"] == "quebra" and not (protected := "pedra" in flags and petgear.take(con, row["user_id"], "pedra", 1)) \
                 and petgear.ROLL() < petgear.BREAK:
             con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
             petgear.gone(con, row["user_id"], item["source"], "partiu")
             out.update(pose="sad", text=f"A forja falhou, e {label} se partiu.")
             _event(con, row, "gear", f"Na forja, o {label} se partiu tentando o +{n}.", state.get("at") or 0)
+        elif "volta" in flags and petgear.take(con, row["user_id"], "pedra", petgear.REGRESS_GUARD):  # a volta protegida: fica no + de agora
+            held = " a pedra de proteção segurou o item, e" if info["risk"] == "quebra" and protected else ""
+            out.update(pose="sad", text=f"A forja falhou:{held} {petgear.REGRESS_GUARD} pedras seguraram o +{n - 1}." if n - 1
+                       else f"A forja falhou:{held} {petgear.REGRESS_GUARD} pedras seguraram o refino.")
         else:
             con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n - 2, item["id"]))
             held = " A pedra de proteção segurou." if info["risk"] == "quebra" and protected else ""

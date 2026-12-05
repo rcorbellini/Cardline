@@ -6994,3 +6994,33 @@ def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
     gems = [r[0] for r in con.execute("SELECT element FROM pet_gear ORDER BY seed")]
     assert gems == ["brasa", "folha"] and con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 81
     db.connect(path).close()  # pode rodar de novo
+
+
+def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settings, people, monkeypatch):
+    """A pedra contra a volta (o dono, 05/12/2026): marcada, a falha do +6 em diante gasta as pedras e o item fica no + de
+    agora; dando certo, não gasta nada; sem pedras bastantes, volta como antes. Junto com a da quebra, as duas valem."""
+    con, boss, *_ = people
+    gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, gota, coins=1_000_000)
+    with con:
+        petgear.give(con, boss.id, "po", 10_000)
+        petgear.give(con, boss.id, "pedra", petgear.REGRESS_GUARD + 1)
+        item_id = petgear.add(con, boss.id, {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 50, "element": None, "seed": 3},
+                              "teste", T0)
+        con.execute("UPDATE pet_gear SET refine = 6 WHERE id = ?", (item_id,))
+    refine = lambda: petgear.own(con, boss.id, item_id)["refine"]
+    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)
+    assert refine() == 7 and petgear.mats(con, boss.id)["pedra"] == petgear.REGRESS_GUARD + 1  # deu certo: nada se gasta
+    monkeypatch.setattr(petgear, "ROLL", lambda: .99)
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
+    assert refine() == 7 and "seguraram o +7" in out["text"] and petgear.mats(con, boss.id)["pedra"] == 1
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 3)  # sem as cinco, volta um
+    assert refine() == 6 and petgear.mats(con, boss.id)["pedra"] == 1
+    # do +10 em diante, as duas juntas: a pedra da quebra segura o item, e as cinco seguram o +
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 10 WHERE id = ?", (item_id,))
+        petgear.give(con, boss.id, "pedra", petgear.REGRESS_GUARD)
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 4)
+    assert refine() == 10 and petgear.mats(con, boss.id)["pedra"] == 0 and "segurou o item" in out["text"]
+    assert petgear.refine_info(petgear.own(con, boss.id, item_id))["guard"] == petgear.REGRESS_GUARD

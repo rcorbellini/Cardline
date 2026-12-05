@@ -3741,3 +3741,14 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   vezes (`scripts/bichinho_pedra.py`).
 - **A cor:** a quarta cor do único (a pedra) vem da pedra do item. O desenho próprio de cada lendário (a marca e a aura)
   fica com o `bichinho-arte`.
+
+## A pedra contra a volta do refino (05/12/2026, pedido do dono)
+
+- **O pedido:** "proteger com pedra a regressiva no refinamento é outro checkbox e custa 5 em caso de falha". Na forja, do
+  +6 em diante, "Não voltar": se a tentativa falha, 5 pedras de proteção seguram o + de agora; dando certo, nada se gasta.
+  Vale junto com a pedra da quebra (do +10 em diante): uma segura o item, as cinco seguram o + (`petgear.REGRESS_GUARD`).
+- **O que muda, medido** (`scripts/bichinho_refino.py`, o lendário com a pedra da quebra sempre): do +5 ao +15, sem a
+  proteção nova, ~6.600 tentativas e ~1 milhão de pó (na prática não se chegava: o maior refino do jogo é o +13); com
+  ela, ~35 tentativas, ~6.600 de pó e ~150 pedras (p90 250). Do +5 ao +9, de 895 para 629 de pó e 7 pedras. O +15 passa
+  a ser uma meta de semanas, paga em pedras (entram ~7 a 14 por dia nas contas ativas), e a pedra, que só se acumulava,
+  ganha o segundo ralo junto com a troca da pedra do lendário.
