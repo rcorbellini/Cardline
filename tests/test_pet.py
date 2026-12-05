@@ -5,6 +5,7 @@ import math
 import json
 import colorsys
 import random
+import re
 from collections import Counter
 import sqlite3
 
@@ -2568,6 +2569,9 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     life = petdefense.boss_life(con, fixed)
     hit = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()
     assert 0 < hit["dmg"] and hit["combos"] == 0 and life["hp"] == pytest.approx(petdefense.BOSS_HP - hit["dmg"])
+    # as quedas do bichinho nesta luta, rodada a rodada, para o relato do diário (`petchronicle`): na conta da defesa, pelo slot
+    st_ = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = 'vulcao'", (boss_user.id,)).fetchone()[0])
+    assert "chefao:3" in st_["boss_falls"] and st_["boss_falls"]["chefao:3"] >= 0
     # ele foi embora: as levas voltam de onde pararam
     later = petdefense.view(con, boss_user, T0 + 3 * HOUR + 10 * petdefense.LEVEL_TIME)["defense"]
     assert not later["siege"] and later["level"] > 1
@@ -3505,12 +3509,18 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     after = state_of(con, mine)
     assert after["coins"] == coins + 60 + round(240 * 700 / 1300) and after["items"]["bolo"] >= 1
     assert petgear.mats(con, boss_user.id).get("nectar", 0) == 0  # o chefão de evento não dá mais néctar (17/11/2026)
-    assert "caiu" in diary(con, mine, "boss")[-1] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
-    assert "54% do dano" in diary(con, mine, "boss")[-1]
+    assert "caiu" in diary(con, mine, "boss")[-2] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
+    assert "54% do dano" in diary(con, mine, "boss")[-2]
+    # o relato da luta, logo depois do prêmio (05/12/2026, o dono: "deveria ser semelhante ao que fez pros três aqui [...]
+    # pra qualquer outro chefe"): quantos lutaram, a queda com a hora, quem mais bateu, quem mais fez combos e a parte dele
+    tale = diary(con, mine, "boss")[-1]
+    assert tale.startswith("O relato da Gosmatriz na Praça") and "2 bichinhos lutaram." in tale and "A queda: a Gosmatriz às " in tale
+    assert "Quem mais bateu: Fogo (54% do dano) e Raio (46% do dano)." in tale and "Quem mais fez combos: Fogo (7) e Raio (6)." in tale
+    assert tale.endswith("Fogo: 54% do dano, 7 combos.")
     assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
     assert view["pet"]["event"]["total"] == 1300
     pet.view(con, boss_user.id, boss_user, now=settled + 100)
-    assert len(diary(con, mine, "boss")) == 1  # o prêmio é uma vez só
+    assert len(diary(con, mine, "boss")) == 2  # o prêmio e o relato, uma vez só
     # o que foi embora sem cair só deixa a linha no diário, depois da janela
     other = {"slot": 8, "place": "praia", "start": T0 + DAY, "end": T0 + DAY + 3 * HOUR, **petdefense.BOSSES["praia"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: other if other["start"] <= ts < other["end"] else None)
@@ -3518,7 +3528,9 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
         petdefense._boss_hit(con, row_of(con, theirs), "praia", 100.0, 1, T0 + DAY + 60)
     patch_state(con, theirs, **WELL, at=T0 + DAY + 4 * HOUR)
     pet.view(con, third.id, third, now=T0 + DAY + 4 * HOUR)
-    assert "foi embora" in diary(con, theirs, "boss")[-1]
+    assert "foi embora" in diary(con, theirs, "boss")[-2]
+    left = re.search(r"com (\d+)% da vida", diary(con, theirs, "boss")[-2]).group(1)
+    assert f"No fim, o Kraken foi embora com {left}% da vida." in diary(con, theirs, "boss")[-1]  # o relato bate com o aviso
 
 
 def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(settings, people, monkeypatch):
@@ -4274,6 +4286,11 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     pet.view(con, friend.id, friend, now=T0 + 200 + petdefense.BOSS_SETTLE + 10)
     relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
     assert relic["effect"] == "reigosma" and petgear.refine_of(relic) == 1
+    # o relato no diário dos dois (05/12/2026): quem chamou e o grau, quantos lutaram e quem mais bateu
+    for p_ in (pid, fid):
+        [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref LIKE 'relato:%'", (p_,))]
+        assert tale.startswith("O relato da Gosmatriz na Praça") and "chamado no grau I por Gota." in tale and "2 bichinhos lutaram." in tale
+        assert "Quem mais bateu: Gota (100% do dano) e Brasa (menos de 1% do dano)." in tale
     # quem chamou leva o prêmio do grau; quem ajudou, só os fragmentos (o grau e a relíquia são de quem chamou)
     assert petgear.mats(con, friend.id).get("frag:reigosma", 0) >= 3
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
@@ -6624,11 +6641,12 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref = ?", (pid, f"reuniao-relato:{rv['rslot']}"))]
     order = [petdefense.boss_the(petdefense.BOSSES[rv["trio"][k]]) for k in sorted(range(3), key=lambda k: downs[rv["slots"][k]])]
     assert tale.index(order[0]) < tale.index(order[1]) < tale.index(order[2]) and "Os três caíram em" in tale
-    assert f"Quem mais bateu: {name} (" in tale and f"O lendário da Rainha foi para {name}." in tale
-    tally = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["reunion_tally"]
+    assert "1 bichinho lutou." in tale and "Quem mais bateu" not in tale  # sozinho, sem ranking: a parte dele fecha o relato
+    assert f"O lendário da Rainha foi para {name}." in tale and f"{name}: 100% do dano" in tale
+    tally = {"rslot": rv["rslot"], "falls": json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["boss_falls"][f"reuniao:{rv['rslot']}"]}
     rounds = [e["falls"] for e in json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["log"] if e.get("reunion")]
     assert tally["rslot"] == rv["rslot"] and max(rounds) > 0 and tally["falls"] >= sum(rounds)  # cada rodada soma, mesmo sem simular de novo
-    assert f"Quem mais caiu: {name} ({int(tally['falls'] + .5)} vezes)." in tale
+    assert tale.endswith(f"caiu {int(tally['falls'] + .5)} vezes.")
     # o ovo fica guardado para a chocadeira, sem a raridade à vista; ao abrir, sai da tabela da Reunião (raro ou melhor)
     [laid] = [e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs
@@ -6679,7 +6697,7 @@ def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to
     with con:
         for u, n in ((full, 7.4), (part, 2.2)):
             d = con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (u.id, rv["place"])).fetchone()
-            st_ = (json.loads(d["state"]) if d else {}) | {"reunion_tally": {"rslot": rv["rslot"], "falls": n}}
+            st_ = (json.loads(d["state"]) if d else {}) | {"boss_falls": {f"reuniao:{rv['rslot']}": n}}
             con.execute("INSERT INTO pet_defense(user_id, place, state, updated_at) VALUES (?, ?, ?, '') ON CONFLICT(user_id, place)"
                         " DO UPDATE SET state = excluded.state", (u.id, rv["place"], json.dumps(st_)))
     early = R.due(con, rv) - 1

@@ -33,7 +33,7 @@ import sqlite3
 import threading
 import zlib
 
-from . import auth, feed, notify, pet, petdefense, petgear, petreunion
+from . import auth, feed, notify, pet, petchronicle, petdefense, petgear, petreunion
 
 L = petdefense.LEVEL_TIME  # o tempo de uma rodada
 STEP = petdefense.DT  # o passo das duas lutas: a ação entra no começo de um passo
@@ -451,15 +451,13 @@ def credit(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: d
                                                     "combo_pets": pets_of}, place, ts)
         st["log"] = ([{"level": d["level"], "siege": True, "reunion": True, "at": petdefense._iso(ts), "combos": len(mine["combos"]),
                        "falls": mine["falls"], "solo": int(sum(mine["dealt"]))}] + st.get("log", []))[:petdefense.LOG]
-        tally = st.get("reunion_tally")  # as quedas do bichinho na Reunião, rodada a rodada (o relato do diário, `petreunion.chronicle`)
-        if not tally or tally.get("rslot") != F["rv"]["rslot"]:
-            tally = st["reunion_tally"] = {"rslot": F["rv"]["rslot"], "falls": 0.0}
-        tally["falls"] = round(tally["falls"] + mine["falls"], 3)
+        petchronicle.count_falls(st, F["key"], mine["falls"])  # as quedas do bichinho nesta luta (o relato do diário)
         return True
     petdefense._combos(con, row, state, names, {"combos": mine["kinds"], "mates": {int(k): v for k, v in mine["mates"].items()},
                                                 "combo_pets": result.get("combo_pets", {})}, place, ts)
     st["log"] = ([{"level": d["level"], "siege": True, "at": petdefense._iso(ts), "combos": mine["combos"], "solo": round(mine["solo"])}]
                  + st.get("log", []))[:petdefense.LOG]
+    petchronicle.count_falls(st, F["key"], mine["falls"])  # as quedas do bichinho nesta luta (o relato do diário)
     if tally is not None:
         boss = F["boss"]
         team = result["team"]
