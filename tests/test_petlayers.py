@@ -149,26 +149,26 @@ def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
             assert plan["origin"] == [192,365] and plan["frameSize"] == 384
             assert plan["showEquipment"] is False and plan["stage"] == age
             layers = plan["layers"]
-            assert {layer["when"]["element2"] for layer in layers if "element2" in layer.get("when", {})} == (
-                set(petpower.ELEMENTS) - {element}
-            )
+            base = next(layer for layer in layers if layer["id"] == "base")
+            attached = {layer["when"]["element2"] for layer in layers if "element2" in layer.get("when", {})}
+            assert attached | set(base.get("elementSources", {})) == set(petpower.ELEMENTS) - {element}
             assert set(petart.POSES) <= plan["animations"].keys()
             used_anchors = {layer["anchor"] for layer in layers if "anchor" in layer}
             for name, seq in plan["animations"].items():
                 frames = seq.get("frameData", plan["frames"])
                 assert all(used_anchors <= frames[i]["anchors"].keys() for i in seq["frames"])
-                source = seq.get("overrides", {}).get("base", {}).get("src", "body.png")
+                source = seq.get("overrides", {}).get("base", {}).get("src", base["src"])
                 with Image.open(folder / source) as sheet:
-                    assert sheet.mode == "RGBA" and sheet.width == 384 * 4
+                    assert sheet.has_transparency_data and sheet.width == 384 * 4
                     assert sheet.height == 384 * ((max(seq["frames"]) // 4) + 1)
                     if name == "idle":
-                        assert sheet.crop((0,0,384,384)).getbbox()[3] == 365
+                        assert sheet.crop((0,0,384,384)).convert("RGBA").getbbox()[3] == 365
                 if name in ("attack", "power", "critical"):
                     release = seq["releaseFrame"]
                     assert frames[release]["anchors"]["projectile"] != frames[0]["anchors"]["projectile"]
             for layer in layers:
                 with Image.open(folder / layer["src"]) as source:
-                    assert source.mode == "RGBA"
+                    assert source.has_transparency_data
 
 
 def test_appearance_variant_coverage():
@@ -309,7 +309,7 @@ def test_dante_reaches_the_square_with_the_drawn_hand_and_mouth_at_each_age():
                 assert frames[at][joint][1] < frames[0][joint][1]
             else:
                 assert frames[at][joint][1] > frames[0][joint][1]
-        # O dragão anterior ainda pode ser atribuído a outra espécie no futuro.
+        # A arte de origem do dragão continua disponível para reconstruir o Bípede de Rocha.
         assert (ART.parent / "dante" / age / "body.png").is_file()
     assert petart.MODULAR_SPECIES[("bipede", "brasa")] == "dante-veterano"
 
@@ -335,3 +335,36 @@ def test_dante_affinities_replace_the_body_in_motion():
                             a, b = neutral.getchannel("A"), variant.getchannel("A")
                             assert ImageChops.subtract(a, b).getbbox(), (age, pose, element)
                             assert ImageChops.subtract(b, a).getbbox(), (age, pose, element)
+
+
+def test_rock_dragon_keeps_affinities_in_the_body_throughout_each_animation():
+    from PIL import ImageChops
+    from cardline import petpower
+
+    assert petart.MODULAR_SPECIES[("bipede", "rocha")] == "dragao-rocha"
+    for age in ("child", "young", ""):
+        folder = ART.parent / "dragao-rocha" / age
+        plan = json.loads((folder / "manifest.json").read_text())
+        assert plan["species"] == "dragao-rocha"
+        base = next(layer for layer in plan["layers"] if layer["id"] == "base")
+        conditions = [layer.get("when", {}) for layer in plan["layers"]]
+        assert all("element2" not in condition for condition in conditions)
+        assert {c["rare"] for c in conditions if "rare" in c} == {"placas", "punhos"}
+        if not age:
+            veteran = next(layer for layer in plan["layers"] if layer["id"] == "veteran")
+            assert veteran["anchor"] == "plate1"
+            assert set(veteran["elementSources"]) == set(petpower.ELEMENTS) - {"rocha"}
+            assert all((folder / src).is_file() for src in veteran["elementSources"].values())
+        for pose, seq in plan["animations"].items():
+            body = base | seq.get("overrides", {}).get("base", {})
+            assert set(body["elementSources"]) == set(petpower.ELEMENTS) - {"rocha"}
+            with Image.open(folder / body["src"]) as sheet:
+                size = sheet.size
+                if pose in ("idle", "run", "attack"):
+                    neutral = sheet.convert("RGBA").getchannel("A")
+            for element, src in body["elementSources"].items():
+                with Image.open(folder / src) as variant:
+                    assert variant.size == size and variant.has_transparency_data
+                    if pose in ("idle", "run", "attack"):
+                        silhouette = variant.convert("RGBA").getchannel("A")
+                        assert ImageChops.difference(neutral, silhouette).getbbox(), (age, pose, element)

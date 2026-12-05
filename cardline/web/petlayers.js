@@ -164,7 +164,7 @@ const petLayers = (() => {
   // Os deslocamentos são da autoria de 384 px. A projeção na cena usa a mesma escala do desenho.
   const gestures = {
     taku:    { mouth: [[230, 315], [253, 288], [248, 267]], drink: [20, 28], pick: [32, -49] },
-    dante:   { mouth: [[252, 228], [287, 184], [326, 140]], drink: [29, 46], pick: [35, -55] },
+    'dragao-rocha': { mouth: [[252, 228], [287, 184], [326, 140]], drink: [29, 46], pick: [35, -55] },
     leiteiro:{ mouth: [[234, 280], [252, 225], [236, 230]], drink: [15, 26], pick: [24, -41] },
     bibi:    { mouth: [[235, 305], [273, 277], [309, 265]], drink: [16, 26], pick: [26, -19] },
     silvao:  { drink: [24, 58], pick: [22, -40] },
@@ -176,7 +176,7 @@ const petLayers = (() => {
     const base = m.animations.watch, a = (base.frameData || m.frames)[base.frames[0]].anchors;
     const age = ['child', 'young', 'adult'].indexOf(m.stage);
     const xy = p => [p.x ?? p[0], p.y ?? p[1]];
-    const hand = pose === 'pick' && ['taku', 'dante', 'leiteiro'].includes(m.species);
+    const hand = pose === 'pick' && ['taku', 'dragao-rocha', 'leiteiro'].includes(m.species);
     const contact = hand ? xy(a.handRight) : a.mouth ? xy(a.mouth) : spec.mouth[age];
     const [dx, dy] = spec[pose], factor = [.65, .85, 1][age];
     const shoulder = hand && xy(a.shoulderRight);
@@ -404,7 +404,7 @@ const petLayers = (() => {
     if (contact) return contact;
     const m = manifests.get(modelDirectory(sprite.modular))?.value;
     if (!m) return null;
-    if (!eating && (m.animations.pick || ['taku', 'dante', 'leiteiro'].includes(m.species))) return point(sprite, 'handRight', x, y, flip);
+    if (!eating && (m.animations.pick || ['taku', 'dragao-rocha', 'leiteiro'].includes(m.species))) return point(sprite, 'handRight', x, y, flip);
     const mouth = point(sprite, 'mouth', x, y, flip);
     if (mouth) return mouth;
     const g = gestureGeometry(m, 'drink'), frame = shown.get(sprite.modular);

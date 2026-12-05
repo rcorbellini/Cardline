@@ -2680,6 +2680,7 @@ def uses_native_sprite(body: str, element: str) -> bool:
 
 MODULAR_SPECIES = {
     ("bipede", "brasa"): "dante-veterano",
+    ("bipede", "rocha"): "dragao-rocha",
     ("golem", "brasa"): "leiteiro",
     ("bolota", "mare"): "bibi",
     ("serpente", "sombra"): "silvao",

@@ -28,4 +28,4 @@ Cada afinidade tem seus próprios quadros de cabeça, peito e membros. O focinho
 
 Na beira da água, Dante dobra o corpo para alcançar a bacia com o focinho. Na árvore, a mão alcança a laranja e a acompanha na retirada. O fruto passa da mão ao focinho quando ele come. A distância até a peça é medida no quadro de contato de cada idade e espelhada quando ele vira.
 
-O desenho anterior do dragão, com placas dorsais e cauda articuladas, está guardado em `cardline/web/pets/dante/`, junto com as fases jovem e filhote. A escolha da espécie que o receberá fica com o dono.
+O [Bípede de Rocha](bipede-de-rocha.md) herdou as placas dorsais, a cauda articulada e o movimento do primeiro desenho de Dante.
