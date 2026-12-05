@@ -374,7 +374,10 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   sem mudar o que veio antes. A rodada fecha uma vez só (`_close`), na primeira conta, página ou varredura que passar do
   fim dela; o que é de cada bichinho entra quando a conta dele anda (`credit`, em `petdefense._advance`). A página escuta
   `GET /api/pet/ao-vivo` (SSE, assíncrono, com um comentário a cada 25 s para o Cloudflare) e busca a defesa de novo a
-  cada versão (`petlive.bump`, na memória do servidor).
+  cada versão (`petlive.bump`, na memória do servidor). A Arena segue o mesmo jeito no `pet.py`: o ciclo abre com a luta
+  guardada (`_round`), quem chega ou sai no meio entra como ação 2 s à frente (`arena_join`, `arena_leave`, com
+  `petarena.brawl` refazendo a luta), e o placar sai no fim (`close_cycles`, na agenda); a página escuta
+  `/api/pet/ao-vivo?lugar=arena`.
 
 ## A página
 

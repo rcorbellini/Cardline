@@ -11496,22 +11496,28 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
 // embora, troca o foco), a versão sobe e a página busca a luta de novo: o passado é o mesmo, então a cena segue do mesmo
 // segundo. Fora da luta, da aba ou com a página escondida, a conexão fecha.
-const PET_AOVIVO = { es: null, ver: null };
+const PET_AOVIVO = { es: null, ver: null, url: null };
 function petLiveSync() {
-  const on = !document.hidden && !!S.pet?.mine && currentView() === 'resumo' && homeTab === 'bichinho' && !!PET.def?.data?.live
-    && typeof EventSource === 'function';
-  if (on && !PET_AOVIVO.es) {
-    const es = PET_AOVIVO.es = new EventSource('/api/pet/ao-vivo');
+  const page = !document.hidden && !!S.pet?.mine && currentView() === 'resumo' && homeTab === 'bichinho' && typeof EventSource === 'function';
+  const arena = page && !!$('#pet-arenalive');  // o ciclo de agora da Arena à vista (05/12/2026: a arena ao vivo)
+  const url = arena ? '/api/pet/ao-vivo?lugar=arena' : page && PET.def?.data?.live ? '/api/pet/ao-vivo' : null;
+  if (PET_AOVIVO.es && PET_AOVIVO.url !== url) {
+    PET_AOVIVO.es.close();
+    PET_AOVIVO.es = PET_AOVIVO.ver = null;
+  }
+  if (url && !PET_AOVIVO.es) {
+    const es = PET_AOVIVO.es = new EventSource(url);
+    PET_AOVIVO.url = url;
     es.addEventListener('luta', ev => {
       let v;
       try { v = JSON.parse(ev.data); } catch { return; }
       const ver = `${v.place}:${v.ver}`;
-      if (PET_AOVIVO.ver !== null && PET_AOVIVO.ver !== ver) loadDefense(true);  // o primeiro aviso só diz onde a conversa começa
+      if (PET_AOVIVO.ver !== null && PET_AOVIVO.ver !== ver) {  // o primeiro aviso só diz onde a conversa começa
+        if (v.place === 'arena') petArenaLive(true);
+        else loadDefense(true);
+      }
       PET_AOVIVO.ver = ver;
     });
-  } else if (!on && PET_AOVIVO.es) {
-    PET_AOVIVO.es.close();
-    PET_AOVIVO.es = PET_AOVIVO.ver = null;
   }
 }
 document.addEventListener('visibilitychange', petLiveSync);
@@ -15524,11 +15530,13 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
     ${petDockHtml(p)}`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
-async function petArenaLive() {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo
+async function petArenaLive(force = false) {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo
+  // `force`: alguém chegou ou foi embora (o SSE da Arena): a luta refeita toca do mesmo segundo (o passado dela é o mesmo)
   const host = $('#pet-arenalive');
+  petLiveSync();
   if (!host || ARENA_LIVE.busy) return;
   const id = +host.dataset.battle;
-  if (ARENA_LIVE.id === id && ARENA_LIVE.host === host) return;
+  if (!force && ARENA_LIVE.id === id && ARENA_LIVE.host === host) return;
   ARENA_LIVE.busy = true;
   let f = null;
   try { f = await api(`/api/pet/battles/${id}`); } catch (e) { host.innerHTML = `<p class="kvnote">${esc(e.message)}</p>`; }
@@ -19943,6 +19951,8 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     return d !== Infinity && ups.some(([ut, j]) => j === i && ut > d && ut <= t) ? Infinity : d;
   };
   const lastUp = (i, t) => { let u = -1; for (const [ut, j] of ups) if (j === i && ut <= t) u = ut; return u; };
+  // a arena ao vivo (05/12/2026): quem chegou no meio do ciclo aparece no segundo em que chegou, e quem foi embora some
+  const absent = (i, t) => (R.joins || []).some(([jt, j]) => j === i && t < jt) || (R.leaves || []).some(([lt, j]) => j === i && t >= lt);
   const root = opt.host || $('#dlgbody');  // no lugar (`host`, o ciclo de agora da Arena) ou no diálogo
   root.innerHTML = `<div class="editcard petfight${opt.host ? ' petarenalivebox' : ''}">
     ${opt.host ? '' : '<button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>'}
@@ -20030,14 +20040,15 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     if (shake) c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake));
     c.drawImage(ground, 0, 0);
     const things = props.map(o => ({ y: o.y, draw: PET_LIVE.has(o.kind) ? () => PET_PROPS[o.kind](c, o.x, o.y, s, o.r, calmMotion() ? 0 : tick) : () => c.drawImage(petPropCanvas(o.kind, place, s, o.r), o.x - 32, o.y - 60) }));
-    const spot = F.map((_, i) => at(i, time));
+    const spot = F.map((_, i) => R.tracks[i].length ? at(i, time) : [-99, -99]);
     F.forEach((x, i) => {  // cada um: o anel do lado, a sombra, a pose, a vida em cima e o que o efeito deixou nele
+      if (absent(i, time)) return;
       const [fx, fy] = spot[i], dAt = downSince(i, time), down = dAt <= time, won = over && f.winners.includes(i);
       const prev = at(i, Math.max(0, time - .2)), moving = !down && !over && Math.hypot(prev[0] - fx, prev[1] - fy) > .4;
       const stance = R.stances.filter(st => st[1] === i && st[0] <= time).at(-1)?.[2] || 'ataca';
       const pose = over ? (won ? 'happy' : 'sad') : down ? 'sad' : time - hurtAt[i] < .2 ? 'hurt' : time - shotAt[i] < .25 ? 'attack'
         : stance === 'defende' ? 'guard' : moving ? 'walk' : 'idle';
-      const foes = F.map((_, j) => j).filter(j => team.sides[j] !== team.sides[i] && downSince(j, time) === Infinity);
+      const foes = F.map((_, j) => j).filter(j => team.sides[j] !== team.sides[i] && downSince(j, time) === Infinity && !absent(j, time));
       const near = foes.sort((a, b) => Math.hypot(spot[a][0] - fx, spot[a][1] - fy) - Math.hypot(spot[b][0] - fx, spot[b][1] - fy))[0];
       const cue = !over && !down && pose !== 'hurt' && petLayers.cue(x.sprite, R.shots, i, time);
       const spell = !over && !down && petCastAim(R.powers, i, time);
@@ -20151,6 +20162,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       if (num.textContent !== text) num.textContent = text;
       el.querySelector('.petstatbar i').style.width = `${hp[i] / R.hp_max[i] * 100}%`;
       el.classList.toggle('down', downSince(i, time) <= time);
+      el.hidden = absent(i, time);  // quem ainda não chegou (ou já foi embora) fica fora da lista
       const dot = el.querySelector('.petside');
       if (dot.style.getPropertyValue('--c') !== team.colors[i]) dot.style.setProperty('--c', team.colors[i]);
     });
@@ -30008,6 +30020,7 @@ async function refresh(collectionToo = false) {
     if (currentView() === 'resumo' && homeTab === 'bichinho' && Date.now() - PET.at > 30e3 && !PET.busy && !document.hidden) loadPet(true);  // a fome e o sono andam
     if (['resumo', 'colecao'].includes(currentView())) S.sealed = await api(`/api/sealed?game=${S.game}`);
     renderAll();
+    petLiveSync();  // a luta ao vivo fora de vista: a conexão fecha
   } catch (e) { console.warn(e); }
   if (S.loggedOut) return;
   timer = setTimeout(refresh, prevActive.size || S.jobs.some(active) ? 1500 : 8000);

@@ -1730,14 +1730,17 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
 
     @app.get("/api/pet/ao-vivo")
-    async def pet_live_stream(request: Request):
+    async def pet_live_stream(request: Request, lugar: str | None = None):
         """A luta ao vivo do lugar onde o bichinho de quem entrou está, por SSE (`text/event-stream`): um evento `luta` a cada
         mudança (uma ação ao vivo, uma rodada que fechou, a mudança de lugar), com a versão, e a página busca a defesa de
-        novo (`GET /api/pet/defense`). Fecha sozinho depois de `LIVE_STREAM` segundos (o navegador volta sozinho) e manda um
-        comentário a cada `LIVE_BEAT`: o Cloudflare corta a conexão parada em 100 s."""
+        novo (`GET /api/pet/defense`). Com `lugar=arena`, a Arena (o ciclo de agora, onde pode lutar um morador): a página
+        busca o ciclo de novo (`GET /api/pet/battles/{id}`). Fecha sozinho depois de `LIVE_STREAM` segundos (o navegador volta
+        sozinho) e manda um comentário a cada `LIVE_BEAT`: o Cloudflare corta a conexão parada em 100 s."""
         uid = me()
 
         def where() -> str | None:
+            if lugar == pet_mod.ARENA:
+                return lugar
             c = con()
             try:
                 r = pet_mod.active(c, uid)

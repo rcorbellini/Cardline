@@ -5253,6 +5253,9 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     out = pet.act(con, third.id, "ir", "arena", now=T0 + 180)  # o segundo chega: o ciclo sai na hora
     fight = pet.battle_json(con, out["round"], boss)
     assert [f["name"] for f in fight["fighters"]] == ["Gota", "Brasa"] and len(fight["winners"]) == 1 and fight["cycle"]
+    assert not fight["scores"]  # a arena ao vivo: o placar sai quando o ciclo acaba
+    assert pet.close_cycles(con, T0 + 180 + 60) == [] and pet.close_cycles(con, T0 + 180 + pet.ROUND_EVERY) == [out["round"]]
+    fight = pet.battle_json(con, out["round"], boss)
     R = fight["replay"]
     assert R["time"] >= pet.ROUND_FIGHT - 1 or len({i for _, i in R["downs"]}) == 1  # a luta segue até a areia fechar
     assert all(t <= pet.ROUND_FIGHT for t, _ in R["ups"]) and all(any(u[1] == i and u[0] > d for u in R["ups"])
@@ -5276,6 +5279,7 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     assert pet.arena_round(con, T0 + 180 + 60) == []
     again = pet.arena_round(con, T0 + 180 + pet.ROUND_EVERY + 60)
     assert len(again) == 1
+    assert pet.close_cycles(con, T0 + 180 + 2 * pet.ROUND_EVERY + 60) == again  # o segundo fecha no fim dele
     day = petleague.bounds(T0)
     tally = pet.arena_tally(con, *day)
     assert tally[boss.id]["ciclos"] == 2 and tally[boss.id]["pontos"] == sum(
@@ -5303,6 +5307,7 @@ def test_the_arena_cycle_runs_by_itself_with_respawns_and_scores_the_day(setting
     pet.act(con, boss.id, "ir", "rancho", now=T0 + 180 + 2 * pet.ROUND_EVERY)
     pet.arena_post(con, boss.id, "ir", rid, T0 + 180 + 2 * pet.ROUND_EVERY)
     assert pet.arena_round(con, T0 + 180 + 3 * pet.ROUND_EVERY)
+    pet.close_cycles(con, T0 + 180 + 4 * pet.ROUND_EVERY)
     mine = pet.arena_tally(con, *day)[boss.id]
     assert {p["name"]: p["ciclos"] for p in mine["pets"]} == {"Gota": 2, "Rio": 1} and mine["ciclos"] == 3
     assert mine["pontos"] == sum(p["pontos"] for p in mine["pets"]) and mine["abate"] == sum(p["abate"] for p in mine["pets"])
@@ -5410,6 +5415,7 @@ def test_old_cycles_lose_the_replay_keep_the_score_and_go_after_a_week(settings,
         t += pet.ROUND_EVERY + 30
         made += pet.arena_round(con, t)
     assert len(made) == 4
+    assert pet.close_cycles(con, t + pet.ROUND_EVERY) == made[-1:]  # o último fecha no fim dele (a arena ao vivo)
     pet.battle_json(con, first, boss)  # o primeiro do dia (o do troféu) guarda a reprise
     kept = {r["id"] for r in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.replay') IS NOT NULL AND json_extract(log, '$.paid') IS NOT 1")}
     # A primeira vitória de cada lutador tem reprise guardada e fica fora desta lista.
@@ -5456,8 +5462,9 @@ def test_a_resident_fights_in_the_arena_with_his_items_and_leaves_the_job(settin
     snaps = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (out["round"],)).fetchone()["log"])["fighters"]
     assert next(f for f in snaps if f["name"] == "Lutador")["gear"] and state_of(con, main)["place"] != "arena"
     assert any(f["name"] == "Lutador" for f in fight["fighters"])
-    # o placar do dia mostra quem lutou (o morador), não o ativo da conta (o dono, 23/11/2026)
-    board = pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["arena_board"]
+    # o placar do dia mostra quem lutou (o morador), não o ativo da conta (o dono, 23/11/2026), quando o ciclo fecha
+    assert pet.close_cycles(con, T0 + 10 + pet.ROUND_EVERY) == [out["round"]]
+    board = pet.view(con, boss.id, boss, now=T0 + 11 + pet.ROUND_EVERY)["pet"]["arena_board"]
     assert [p["name"] for p in next(x for x in board["table"] if x["me"])["pets"]] == ["Lutador"] and board["fighter"]["name"] == "Lutador"
     with pytest.raises(ValueError, match="Arena"):
         pet.act(con, boss.id, "expedicao", f"trilha:{res}", now=T0 + 20)

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.05.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.05.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -92,8 +92,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "
-                                  "novo quando `ver` mudar. A conexão fecha sozinha em 10 minutos; reconecte. Opcional: quem lê a "
-                                  "defesa de tempos em tempos não precisa dele."),
+                                  "novo quando `ver` mudar. Com `lugar=arena`, a Arena: quem chegou ou saiu do ciclo de agora; busque "
+                                  "o ciclo (`pet.arena_round.battle`) em `GET /api/pet/battles/{id}`. A conexão fecha sozinha em 10 "
+                                  "minutos; reconecte. Opcional: quem lê de tempos em tempos não precisa dele."),
     ("POST", "/api/pet/defense/post"): ("Lugares e defesa", "Arrumar o time nos postos",
                                         "Só nos lugares com posto (o caminho e o Forte). `slot` de 0 a 3; `pet` é o seu ou o de "
                                         "um ajudante (sem ele, o seu). Use quando o boletim mostrar monstrinhos passando."),
@@ -120,7 +121,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
     ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),
-    ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário)."),
+    ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário). "
+                                              "No ciclo de agora (`live`), o placar vem vazio até o ciclo acabar, e a reprise "
+                                              "traz quem chegou e saiu no meio (`replay.joins`, `replay.leaves`)."),
     ("GET", "/api/pet/{pet_id}"): ("Outras contas", "O bichinho de outra conta", "O que dá para ver dele e o que o seu pode fazer com ele."),
     ("POST", "/api/pet"): ("Monstrinhos da conta", "Nascer",
                            "Sem nenhum monstrinho: o ovo do rancho (só `name`). Com `run_id`, uma pipeline vira monstrinho "

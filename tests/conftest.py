@@ -28,3 +28,16 @@ def isolate_pet_metrics():
     # Cada teste usa seu próprio banco e suas próprias contas.
     from cardline import petmetrics
     petmetrics.drop_pending()
+
+
+@pytest.fixture(autouse=True)
+def isolate_live_fights():
+    # A luta ao vivo guarda na memória do processo os ciclos abertos da Arena, as versões e as reprises: cada teste tem o
+    # banco dele, e os números das lutas se repetem entre bancos.
+    from cardline import pet, petlive
+    pet.ARENA_LIVE.clear()
+    petlive._VER.clear()
+    petlive._REPLAYS.clear()
+    petlive.LOOKS.clear()
+    yield
+    pet.ARENA_LIVE.clear()

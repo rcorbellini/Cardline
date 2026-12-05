@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -383,6 +383,10 @@ Quem está na Arena luta sozinho, um ciclo a cada 3 minutos: quem cai volta em 1
 nos últimos 20 segundos a areia fecha; o último em pé leva o bônus. Os pontos do placar: o abate 3, a ajuda 2, o abate de um aliado 1 e o último em pé 3 (o
 abate é o último golpe; quem soltou junto o combo que derrubou leva a ajuda). Um morador do rancho pode lutar pela conta
 no lugar do seu (o ativo continua defendendo).
+
+**Ao vivo:** quem chega na Arena no meio de um ciclo de contas que se veem entra nele 2 segundos
+depois, e quem vai embora sai; o que já passou não muda. Com a areia quase fechando, ele espera o próximo. O placar, o
+último em pé e o boletim saem quando o ciclo acaba.
 
 ### A liga
 É diária, sem divisões. Os desafios dão pontos (vitória 3, derrota 1), e a Arena também:

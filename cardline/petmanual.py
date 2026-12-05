@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -424,6 +424,10 @@ Quem está na Arena luta sozinho, um ciclo a cada {_h(pet.ROUND_EVERY)}: quem ca
 nos últimos {_n(petarena.CLOSE)} segundos a areia fecha; o último em pé leva o bônus. Os pontos do placar: {pts} (o
 abate é o último golpe; quem soltou junto o combo que derrubou leva a ajuda). Um morador do rancho pode lutar pela conta
 no lugar do seu (o ativo continua defendendo).
+
+**Ao vivo:** quem chega na Arena no meio de um ciclo de contas que se veem entra nele {_n(pet.ARENA_LEAD)} segundos
+depois, e quem vai embora sai; o que já passou não muda. Com a areia quase fechando, ele espera o próximo. O placar, o
+último em pé e o boletim saem quando o ciclo acaba.
 
 ### A liga
 É diária, sem divisões. Os desafios dão pontos (vitória {petleague.WIN}, derrota {petleague.LOSS}), e a Arena também:

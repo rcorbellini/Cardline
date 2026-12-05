@@ -156,6 +156,7 @@ def test_the_arena_hour_tells_the_cycles_the_points_by_kind_and_the_falls(world)
     battles = [pet.act(con, b.id, "ir", "arena", now=T0 + 60)["round"]]  # o segundo chega: o ciclo sai na hora
     battles += pet.arena_round(con, T0 + 60 + pet.ROUND_EVERY)
     assert len(battles) == 2
+    assert pet.close_cycles(con, T0 + 60 + 2 * pet.ROUND_EVERY) == battles[1:]  # o boletim conta o ciclo quando ele fecha
     for user, pid in zip((a, b), ids):
         rows = reports(con, pid, "arena")
         logs = [json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (bid,)).fetchone()[0]) for bid in battles]

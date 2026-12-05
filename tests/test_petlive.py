@@ -259,3 +259,52 @@ def test_the_live_rounds_migrate(settings):
     con = db.connect(path)
     cols = {r[1] for r in con.execute("PRAGMA table_info(pet_live)")}
     assert {"fight", "idx", "place", "t0", "length", "room", "inputs", "closed", "result"} <= cols
+
+
+def test_the_arena_cycle_is_live_who_arrives_joins_on_the_second_and_the_score_comes_at_the_end(settings, monkeypatch):
+    """A Arena ao vivo (05/12/2026): o ciclo abre com a luta, e quem chega no meio (de uma conta que todos veem) entra
+    `ARENA_LEAD` segundos à frente, sem mudar o que já passou; quem vai embora sai. Quem não é visto espera o próximo ciclo,
+    e quem chega com a areia quase fechando também. O placar, o aprendizado e o boletim saem quando o ciclo acaba, com quem
+    entrou no meio."""
+    con = db.connect(settings.db_path)
+    people = []
+    for name, public in (("Ana", True), ("Bia", True), ("Cid", True), ("Duda", False), ("Eva", True)):
+        u = auth.upsert_user(con, f"{name.lower()}@teste.dev", f"{name} Teste")
+        auth.set_profile(con, u.id, public=public)
+        pid = pet.hatch(con, u.id, None, f"Bicho de {name}", now=T0 - HOUR)
+        patch_state(con, pid, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
+        people.append((u, pid))
+    (ana, apid), (bia, bpid), (cid, cpid), (duda, dpid), (eva, epid) = people
+    pet.act(con, ana.id, "ir", "arena", now=T0)
+    bid = pet.act(con, bia.id, "ir", "arena", now=T0)["round"]
+    first = pet.battle_json(con, bid, ana)
+    assert first["live"] and not first["scores"] and len(first["fighters"]) == 2
+    # o Cid chega no segundo 40: entra no 42, e o que já passou fica igual
+    ver = petlive.version("arena")
+    pet.act(con, cid.id, "ir", "arena", now=T0 + 40)
+    assert petlive.version("arena") > ver  # quem olha a Arena busca o ciclo de novo
+    joined = pet.battle_json(con, bid, cid)  # ele também vê o ciclo
+    R0, R1 = first["replay"], joined["replay"]
+    assert [f["name"] for f in joined["fighters"]] == ["Bicho de Ana", "Bicho de Bia", "Bicho de Cid"]
+    assert R1["joins"] == [[pytest.approx(42.0), 2]]
+    keys = ("shots", "powers", "combos", "fx", "downs", "ups", "breaks", "stances")
+    assert before(R1, keys, 42.0, 2) == before(R0, keys, 42.0, 2)
+    assert state_of(con, cpid)["arena"]["battle"] == bid
+    # a Duda (perfil fechado) não entra: ninguém a vê; espera o próximo ciclo
+    pet.act(con, duda.id, "ir", "arena", now=T0 + 50)
+    assert len(pet.battle_json(con, bid, ana)["fighters"]) == 3
+    # a Bia vai embora no segundo 100: sai no 102
+    pet.act(con, bia.id, "ir", "rancho", now=T0 + 100)
+    left = pet.battle_json(con, bid, ana)["replay"]["leaves"]
+    assert left and left[0][1] == 1 and left[0][0] == pytest.approx(102.2)
+    # a Eva chega com a areia quase fechando: espera o próximo ciclo
+    pet.act(con, eva.id, "ir", "arena", now=T0 + pet.ROUND_FIGHT - 1)
+    assert len(pet.battle_json(con, bid, ana)["fighters"]) == 3
+    # o ciclo acaba: o placar sai com os três (a Bia lutou até sair), e o boletim de cada um conta o ciclo
+    assert pet.close_cycles(con, T0 + pet.ROUND_EVERY) == [bid]
+    done = pet.battle_json(con, bid, ana)
+    assert set(done["scores"]) == {str(ana.id), str(bia.id), str(cid.id)} and not json.loads(
+        con.execute("SELECT log FROM pet_battles WHERE id = ?", (bid,)).fetchone()["log"]).get("open")
+    for pid in (apid, cpid):
+        assert state_of(con, pid)["arena"]["battle"] == bid
+    assert pet.close_cycles(con, T0 + 2 * pet.ROUND_EVERY) == []  # fecha uma vez só

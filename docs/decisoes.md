@@ -3795,3 +3795,19 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   pedras. Sem a proteção, do +15 em diante a falha (90%) volta mais do que o acerto sobe, e ninguém chega. No poder, cada
   + depois do +15 vale ~0,24 nível do muro por peça: uma peça no +50 é ~9 níveis; as seis, ~52. O +50 é a meta de anos
   das contas que mais jogam; o +20 é a de semanas.
+
+## A Arena ao vivo (05/12/2026, pedido do dono)
+
+- **O pedido:** "e vamos fazer na arena", depois da luta ao vivo dos chefões. A Arena já era uma luta só por grupo (as
+  contas que se veem), mas o ciclo de 3 minutos era simulado e gravado inteiro no começo: quem chegava no meio esperava o
+  próximo, e quem ia embora continuava lutando na reprise.
+- **Como ficou:** o ciclo abre com a luta simulada e guardada (a página toca do segundo em que ele está), e o placar, o
+  último em pé, o aprendizado da rede, o laço e o boletim saem no fim dele (`pet.close_cycles`). Quem chega na Arena no
+  meio de um ciclo de contas que ele vê e que o veem entra nele `ARENA_LEAD` (2 s) à frente, sozinho (as alianças são as do
+  começo); quem vai embora sai do mesmo jeito. Com a areia quase fechando, ele espera o próximo, como antes. A luta é
+  refeita (1,3 s com seis) sem mudar o que já passou, a reprise guardada troca e a página, que escuta o SSE da Arena
+  (`/api/pet/ao-vivo?lugar=arena`), toca a nova do mesmo segundo: os 2 s à frente fazem a reprise nova chegar antes da
+  mudança, e a cena não pula.
+- **O que não muda:** quem luta junto (as contas que se veem, até seis), os pontos, a liga e o troféu. Os lutadores do
+  ciclo aberto ficam na memória do servidor; depois de reiniciar no meio de um ciclo, ele fecha com a última luta guardada
+  e sem o aprendizado daquele ciclo.

@@ -268,7 +268,7 @@ def allies(side: list[int]) -> list[list[int]]:
 
 
 def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: float = TIME, last: bool = False,
-          hunt: bool = True, respawn: float | None = None) -> tuple[list[int], dict]:
+          hunt: bool = True, respawn: float | None = None, inputs: tuple | list = ()) -> tuple[list[int], dict]:
     """A luta de todos contra todos, em tempo real, até `limit` segundos. Devolve quem venceu e a reprise: o caminho de
     cada um, os jeitos que a rede escolheu, cada golpe, cada poder, cada combo, os efeitos e quem caiu. Com `last`, vai até
     sobrar um (a aliança se desfaz quando só sobram aliados, e a areia fecha depois do tempo); sem ele, para no lado que
@@ -278,20 +278,31 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     Com `respawn` (a arena contínua, 23/11/2026), quem cai antes do tempo volta depois de tantos segundos, com a vida cheia,
     num ponto sorteado da areia (`ups` na reprise); depois do tempo, a areia fecha e ninguém volta. Enquanto há volta,
     quando todos os que estão em pé são do mesmo time, os times se refazem na hora (`regroup`), com os caídos junto.
-    Cada mudança de lado fica em `breaks`: [tempo, quem, o lado novo de cada um]."""
-    rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:arena")
-    combo_rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in fighters)}:{salt}:combo")  # à parte, para não mexer nos outros sorteios
+    Cada mudança de lado fica em `breaks`: [tempo, quem, o lado novo de cada um].
+
+    A arena ao vivo (05/12/2026): o lutador com `join` chega nesse segundo (num ponto sorteado só para ele) e `inputs` traz
+    quem vai embora, `(t, "sai", i)`. Até o segundo de cada um, a luta sai igual à de sem ele: quem chega depois não entra no
+    sorteio do começo, no tamanho da areia nem na troca dos times, e fica fora da luta (sem cair) até chegar."""
+    base = [f for f in fighters if not f.get("join")] or fighters  # quem está na areia no começo
+    rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in base)}:{salt}:arena")
+    combo_rng = random.Random(f"{':'.join(str(f['row']['seed']) for f in base)}:{salt}:combo")  # à parte, para não mexer nos outros sorteios
     n = len(fighters)
     W, H = FIELD
     side = list(side)
-    zoom = max(1.0, max(f["reach"] for f in fighters) / ZOOM)  # a areia cabe o maior alcance da luta: o número de ninguém muda
+    zoom = max(1.0, max(f["reach"] for f in base) / ZOOM)  # a areia cabe o maior alcance da luta: o número de ninguém muda
     spots = list(SPOTS)
     if not hunt:
         rng.shuffle(spots)
     for i, f in enumerate(fighters):
         x, y = f.get("spot") or spots[i % len(spots)]
-        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=rng.uniform(.3, .8), back=False, stance="ataca", guards=0, target=None, mood={},
-                 next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0, breath=0.0, pain=0.0, combos={}, down=None)
+        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
+                 guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
+                 breath=0.0, pain=0.0, combos={}, down=None, out=False)
+        if f.get("join"):  # ainda não chegou: fora da luta, sem contar como queda
+            f.update(hp=0.0, down=-1e9, out=True, keys=[])
+    events = sorted([(f["join"], "entra", i) for i, f in enumerate(fighters) if f.get("join")] + [tuple(e) for e in inputs], key=lambda e: e[0])
+    joins: list[list] = []  # [tempo, quem]: quem chegou no meio (a arena ao vivo)
+    leaves: list[list] = []  # [tempo, quem]: quem foi embora no meio
     talent_memory: list[dict] = [{} for _ in fighters]
     shots: list[list] = []
     powers: list[list] = []
@@ -734,7 +745,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         (`pacts`, então sempre sobram dois lados entre eles) e os caídos também, para quando voltarem. Os lados novos não
         repetem nenhum de antes. Devolve todos e o lado novo de cada um."""
         base, moved, new = max(side) + 1, [], []
-        for group in (live, [i for i in range(n) if i not in live]):
+        for group in (live, [i for i in range(n) if i not in live and not fighters[i]["out"]]):  # quem não está na areia fica de fora
             if not group:
                 continue
             sub = pacts([fighters[i] for i in group], salt * 1024 + len(breaks) + 1, None)
@@ -744,9 +755,24 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         return moved, new
 
     while t < end:
+        while events and events[0][0] <= t + 1e-6:  # quem chega e quem vai embora neste segundo
+            e = events.pop(0)
+            f = fighters[e[2]]
+            if e[1] == "entra" and f["out"]:
+                jr = random.Random(f"{salt}:{f['row']['seed']}:{e[0]}:entra")  # o ponto de quem chega, à parte do sorteio da luta
+                x, y = jr.choice(SPOTS)
+                f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, out=False, charge=f["every"] // 2, cd=jr.uniform(.3, .8), back=False,
+                         stance="ataca", target=None, next=t)
+                talent_memory[e[2]].clear()
+                f["keys"].append([round(t, 1), round(x, 1), round(y, 1)])
+                joins.append([round(t, 1), e[2]])
+            elif e[1] == "sai" and not f["out"]:
+                f.update(hp=0.0, down=-1e9, out=True, target=None)
+                f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
+                leaves.append([round(t, 1), e[2]])
         if respawn is not None and t < limit:  # quem caiu volta, inteiro, num ponto sorteado (depois do tempo, não volta mais)
             for i, f in enumerate(fighters):
-                if f["hp"] <= 0 and f["down"] is not None and t >= f["down"] + respawn - 1e-6:
+                if f["hp"] <= 0 and f["down"] is not None and not f["out"] and t >= f["down"] + respawn - 1e-6:
                     x, y = rng.choice(SPOTS)
                     f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=f["every"] // 2, cd=rng.uniform(.3, .8), back=False,
                              stance="ataca", target=None, next=t, breath=0.0, pain=0.0)
@@ -858,6 +884,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     left = alive()
     replay = {"time": round(t, 1), "field": list(FIELD), "tracks": [f["keys"] for f in fighters], "stances": stance_log, "shots": shots,
               "powers": powers, "combos": combos, "fx": marks, "downs": downs, "ups": ups, "breaks": breaks, "close": limit if last else None,
+              "joins": joins, "leaves": leaves,
               "hp": [round(f["hp"]) for f in fighters], "hp_max": [f["hp_max"] for f in fighters]}
     if last:  # o campeão: o último em pé; caíram juntos, quem caiu por último (no empate, a sorte); no fim, a mais vida
         if not left:
@@ -911,13 +938,15 @@ def combat(replay: dict, n: int) -> list[dict]:
         mine = [s for s in stances if s[1] == i]
         for a, b in zip(mine, mine[1:] + [[end, i, None]]):
             out[i]["stance"][a[2]] += max(0.0, b[0] - a[0])
-        life = sorted([(t, 1) for t, j in replay.get("downs", []) if j == i] + [(t, 0) for t, j in replay.get("ups", []) if j == i])
-        since, alive = 0.0, 0.0
+        joined = [t for t, j in replay.get("joins", []) if j == i]  # quem chegou no meio vive desde que chegou, e quem saiu, até sair
+        life = sorted([(t, 1) for t, j in replay.get("downs", []) if j == i] + [(t, 0) for t, j in replay.get("ups", []) if j == i]
+                      + [(t, 0) for t in joined] + [(t, 2) for t, j in replay.get("leaves", []) if j == i])
+        since, alive = (None if joined else 0.0), 0.0
         for t, down in life:
             if down and since is not None:
                 alive += t - since
                 since = None
-                out[i]["downs"] += 1
+                out[i]["downs"] += down == 1
             elif not down:
                 since = t
         out[i]["alive"] = alive + (end - since if since is not None else 0.0)
