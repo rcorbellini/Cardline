@@ -14292,7 +14292,7 @@ function petChestBlocks() {  // a visão em blocos do baú, lembrada neste apare
   try { return localStorage.getItem('cardline.petchest.blocks') === '1'; } catch { return false; }
 }
 async function petChest(kind = null, itemId = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, gemTo = null, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
   const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
@@ -14335,15 +14335,14 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
           cube.ready ? `Consome outras duas peças do mesmo tipo e raridade · ${plural(cube.cost, 'cristal', 'cristais')} · fica no nível ${nint(cube.level)}.`
             : `Pede outras duas peças do mesmo tipo e raridade (tem ${nint(cube.mates.length)}) e ${plural(cube.cost, 'cristal', 'cristais')}.`,
           action(i, 'cubo', 'Subir raridade', cube.ready && (data.mats.cristal || 0) >= cube.cost && data.pet)) : '')
-        + (i.gem ? (() => {  // a pedra do lendário (05/12/2026): o elemento novo, a comida rara dele, os cristais e a proteção
-          const g = i.gem, opts = (data.gems || []).filter(e => e.element !== i.element), sel = opts.find(e => e.element === gemTo) || opts[0];
-          const ok = sel && sel.have >= g.food && (data.mats.cristal || 0) >= g.crystals && data.coins >= g.coins && data.pet;
-          return operation('cristal', 'Trocar a pedra', `${i.element ? `Hoje: a pedra ${esc((data.gems || []).find(e => e.element === i.element)?.of || '')}. ` : ''}A ressonância vale no bichinho do elemento da pedra. `
-            + `${nint(g.food)} de ${esc(sel?.food_label || 'comida rara')} (tem ${nint(sel?.have || 0)}) · ${plural(g.crystals, 'cristal', 'cristais')} · ${plural(g.coins, 'moeda', 'moedas')} · `
+        + (i.gem ? (() => {  // a pedra do lendário (05/12/2026): sorteada entre as outras; paga com a comida rara do elemento da pedra de agora
+          const g = i.gem, food = (data.gems || []).find(e => e.element === g.food_of);
+          const ok = food && food.have >= g.food && (data.mats.cristal || 0) >= g.crystals && data.coins >= g.coins && data.pet;
+          return operation('cristal', 'Trocar a pedra', `Hoje: a pedra ${esc(food?.of || '')}. A nova sai sorteada entre as outras ${nint(g.pool.length)}, e a ressonância vale no bichinho do elemento dela. `
+            + `${nint(g.food)} de ${esc(food?.food_label || 'comida rara')} (tem ${nint(food?.have || 0)}) · ${plural(g.crystals, 'cristal', 'cristais')} · ${plural(g.coins, 'moeda', 'moedas')} · `
             + `${Math.round(g.chance * 100)}% de chance; se falhar, pode partir o item.`,
             action(i, 'trocar_pedra', 'Trocar', ok),
-            `<label class="switchrow petstone"><span>Pedra nova</span><select data-gem-to>${opts.map(e => `<option value="${e.element}"${e === sel ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select></label>
-            <label class="switchrow petstone"><input type="checkbox" data-gem-guard${gemGuard && data.mats.pedra >= g.guard ? ' checked' : ''}${data.mats.pedra >= g.guard ? '' : ' disabled'}>
+            `<label class="switchrow petstone"><input type="checkbox" data-gem-guard${gemGuard && data.mats.pedra >= g.guard ? ' checked' : ''}${data.mats.pedra >= g.guard ? '' : ' disabled'}>
             <span>Proteger com ${nint(g.guard)} pedras se falhar (tem ${nint(data.mats.pedra)})</span></label>`);
         })() : '')
         + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${plural(data.effect_cost, 'cristal', 'cristais')}.`,
@@ -14447,10 +14446,6 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
   const entry = itemId == null ? '' : `.petchestlist [data-gear-open="${itemId}"]`;
   draw(entry);
   if (entry && $('#dlg').open) $(entry)?.scrollIntoView({ block: 'nearest' });
-  $('#dlgbody').onchange = ev => {  // a pedra nova do lendário: o custo muda com a comida rara do elemento
-    const to = ev.target.closest('[data-gem-to]');
-    if (to) { gemTo = to.value; draw(`[data-gem-to]`); }
-  };
   $('#dlgbody').onclick = async ev => {
     if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
     if (ev.target.closest('[data-gem-guard]')) { gemGuard = ev.target.closest('[data-gem-guard]').checked; return; }
@@ -14491,12 +14486,10 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     if (act.dataset.gear === 'efeito' && !await ask(`Trocar o efeito de ${item.name}?`, { text: `${item.effect.label} sai, e entra outro efeito ${item.rarity_label.toLowerCase()}, sorteado. Custa ${nint(data.effect_cost)} cristais de memória.`, ok: 'Trocar' })) return;
     let gemArg = '';
     if (act.dataset.gear === 'trocar_pedra') {
-      const to = act.closest('.petchestop')?.querySelector('[data-gem-to]')?.value, e = (data.gems || []).find(x => x.element === to), g = item.gem;
-      if (!e) return;
-      const guard = gemGuard && data.mats.pedra >= g.guard;
-      if (!await ask(`Trocar a pedra de ${item.name}?`, { text: `A pedra nova é ${e.of}: a ressonância passa a valer num bichinho ${e.of}. Gasta ${nint(g.food)} de ${e.food_label}, ${plural(g.crystals, 'cristal', 'cristais')} e ${plural(g.coins, 'moeda', 'moedas')}, e dá certo ${Math.round(g.chance * 100)}% das vezes. ${guard ? `Se falhar, ${nint(g.guard)} pedras de proteção seguram o item.` : 'Se falhar, o item pode se partir e sumir do baú.'}`,
+      const g = item.gem, food = (data.gems || []).find(x => x.element === g.food_of), guard = gemGuard && data.mats.pedra >= g.guard;
+      if (!await ask(`Trocar a pedra de ${item.name}?`, { text: `A pedra nova sai sorteada entre as outras ${nint(g.pool.length)}, e a ressonância passa a valer no bichinho do elemento dela. Gasta ${nint(g.food)} de ${food?.food_label || 'comida rara'}, ${plural(g.crystals, 'cristal', 'cristais')} e ${plural(g.coins, 'moeda', 'moedas')}, e dá certo ${Math.round(g.chance * 100)}% das vezes. ${guard ? `Se falhar, ${nint(g.guard)} pedras de proteção seguram o item.` : 'Se falhar, o item pode se partir e sumir do baú.'}`,
         ok: 'Trocar', danger: !guard })) return;
-      gemArg = `${item.id}:${to}${guard ? ':proteger' : ''}`;
+      gemArg = `${item.id}${guard ? ':proteger' : ''}`;
     }
     if (act.dataset.gear === 'elevar' && !await ask(`Elevar ${item.name} até o nível ${nint(item.elevate.to)}?`, { text: `${item.elevate.fuel_name} vira o combustível e some do baú. Custa ${nint(item.elevate.po)} de pó e ${plural(item.elevate.coins, 'moeda', 'moedas')}.`, ok: 'Elevar' })) return;
     if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
