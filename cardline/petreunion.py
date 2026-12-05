@@ -38,6 +38,9 @@ multidão, `petdefense.crowd_k`).
   e as três, 100%. Um lendário por Reunião (`LEGEND`) é garantido: sai para uma conta que estava presente, sorteada com o
   peso das quedas que ela viu, e entra no baú mesmo cheio. Tudo entra no fluxo com a origem "reuniao". Os números estão
   medidos em `scripts/bichinho_reuniao.py`, e a luta refeita em `scripts/bichinho_reuniao_luta.py`.
+- **O relato** (`chronicle`, 05/12/2026): com o baú, o diário de cada um que lutou ganha a Reunião inteira: as quedas com
+  a hora, quem mais bateu, quem mais caiu (a conta das rodadas, `reunion_tally` no estado da defesa), quem mais fez combos,
+  quem levou o lendário e a parte da conta.
 """
 
 from __future__ import annotations
@@ -370,6 +373,12 @@ def play(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rv: di
         st["log"] = ([{"level": d["level"], "siege": True, "reunion": True, "at": petdefense._iso(ts), "combos": len(mine["combos"]),
                        "falls": mine["falls"], "solo": int(sum(mine["dealt"]))}] + st.get("log", []))[:petdefense.LOG]
     own = st["reunion"]["own"]
+    # a conta das quedas do bichinho da conta na Reunião, rodada a rodada (o relato do diário, `chronicle`): a luta de uma
+    # rodada inteira caiu `falls` vezes, e este trecho é `T` dela
+    tally = st.get("reunion_tally")
+    if not tally or tally.get("rslot") != rv["rslot"]:
+        tally = st["reunion_tally"] = {"rslot": rv["rslot"], "falls": 0.0}
+    tally["falls"] = round(tally["falls"] + own.get("falls", 0) * T / petdefense.LEVEL_TIME, 3)
     total = sum(own["dealt"]) or 1.0
     for b in bros:
         dealt = own["dealt"][b["k"]]
@@ -1077,7 +1086,76 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
         chest["bros"].append(part)
     _crown(con, row, state, rv, there, chest, now)
     petchest.reunion(con, row["user_id"], rv["place"], now, chest)
+    pet._event(con, row, "boss", chronicle(con, rv, row["user_id"]), now, ref=f"reuniao-relato:{rv['rslot']}")
     return True
+
+
+def _names_pt(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
+
+
+def _span(secs: float) -> str:
+    m = int(secs // 60 + .5)
+    return f"{m} min" if m < 60 else f"{m // 60}h{m % 60:02d}"
+
+
+def chronicle(con: sqlite3.Connection, rv: dict, user_id: int | None = None) -> str:
+    """O relato da Reunião para o diário de cada um que lutou (05/12/2026, o dono: "no diário precisa tá bem completo as
+    informações do que aconteceu, quem foi que deu mais dano, quem mais caiu, quem levou o lendário"): as quedas, com a
+    hora e o tempo de luta, quem mais bateu, quem mais caiu, quem mais fez combos, quem levou o lendário e, para a conta
+    `user_id`, a parte dela. As quedas de cada bichinho vêm da conta da rodada (`reunion_tally`, no estado da defesa)."""
+    where = petdefense.IN[rv["place"]]
+    bros = []
+    for k, slot in enumerate(rv["slots"]):
+        b = con.execute("SELECT done, hp, hp_max FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+        bros.append((petdefense.BOSSES[rv["trio"][k]], b["done"] if b else None, (b["hp"] / b["hp_max"]) if b else 1.0))
+    fell = sorted((x for x in bros if x[1] is not None), key=lambda x: x[1])
+    stood = [x for x in bros if x[1] is None]
+    clock = lambda ts: _clock(ts).split(", ")[1]  # noqa: E731
+    out = [f"O relato da Reunião dos Filhos {where} ({_clock(rv['start'])}):"]
+    rows = con.execute("SELECT h.user_id, h.pet_id, h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id"
+                       f" WHERE h.slot IN ({','.join('?' * len(rv['slots']))}) ORDER BY h.rowid", rv["slots"]).fetchall()
+    who: dict[int, dict] = {}
+    for r in rows:
+        w = who.setdefault(r["user_id"], {"name": r["name"], "dmg": 0.0, "combos": 0, "falls": None})
+        w["name"] = r["name"] or w["name"]
+        w["dmg"] += r["dmg"]
+        w["combos"] += r["combos"]
+    for uid, w in who.items():
+        d = con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (uid, rv["place"])).fetchone()
+        tally = (json.loads(d["state"]) if d and d["state"] else {}).get("reunion_tally") or {}
+        if tally.get("rslot") == rv["rslot"]:
+            w["falls"] = int(tally.get("falls", 0) + .5)
+    if who:
+        out.append(f"{len(who)} bichinhos lutaram.")
+    if fell:
+        drops = [f"{petdefense.boss_the(spec)} às {clock(done)} ({_span(done - rv['start'])} de luta)" for spec, done, _ in fell]
+        out.append(f"As quedas: {_names_pt(drops)}.")
+    if stood:
+        left = [f"{petdefense.boss_the(spec)} voltou para a mãe com {int(hp * 100 + .5)}% da vida" for spec, _, hp in stood]
+        out.append(f"No fim, {_names_pt(left)}.")
+    elif fell:
+        out.append(f"Os três caíram em {_span(fell[-1][1] - rv['start'])}.")
+    total = sum(w["dmg"] for w in who.values()) or 1.0
+    top = sorted(who.values(), key=lambda w: -w["dmg"])[:3]
+    if top and top[0]["dmg"] > 0:
+        out.append("Quem mais bateu: " + _names_pt([f"{w['name']} ({int(w['dmg'] / total * 100 + .5)}% do dano)" for w in top if w["dmg"] > 0]) + ".")
+    falls = sorted((w for w in who.values() if w["falls"]), key=lambda w: -w["falls"])[:3]
+    if falls:
+        out.append("Quem mais caiu: " + _names_pt([f"{w['name']} ({w['falls']} {'vez' if w['falls'] == 1 else 'vezes'})" for w in falls]) + ".")
+    combos = sorted((w for w in who.values() if w["combos"]), key=lambda w: -w["combos"])[:3]
+    if combos:
+        out.append("Quem mais fez combos: " + _names_pt([f"{w['name']} ({_br(w['combos'])})" for w in combos]) + ".")
+    winner = legend_to(con, rv)
+    if winner is not None:
+        out.append(f"O lendário da Rainha foi para {who.get(winner, {}).get('name') or 'um bichinho que estava lá'}.")
+    me = who.get(user_id) if user_id is not None else None
+    if me:
+        mine = f"{me['name']}: {int(me['dmg'] / total * 100 + .5)}% do dano, {_br(me['combos'])} combos"
+        if me["falls"] is not None:
+            mine += f", caiu {me['falls']} {'vez' if me['falls'] == 1 else 'vezes'}"
+        out.append(mine + ".")
+    return " ".join(out)
 
 
 def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: int, share: float, hit_: sqlite3.Row, now: float) -> tuple[dict, list[str]]:

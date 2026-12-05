@@ -6612,6 +6612,18 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     box = json.loads(chests[0]["data"])
     assert [b["role"] for b in box["bros"]] == list(R.ORDER) and all(b["fell"] and b["present"] for b in box["bros"])
     assert box["present"] == 3 and box["egg_chance"] == 1 and box["egg"] and box["legend"]
+    # o relato no diário (05/12/2026, o dono: "no diário precisa tá bem completo [...] quem foi que deu mais dano, quem mais
+    # caiu, quem levou o lendário"): as quedas na ordem, quem mais bateu, o lendário e a parte da conta; as quedas de cada
+    # bichinho vêm da conta das rodadas, guardada no estado da defesa dela
+    name = row_of(con, pid)["name"]
+    [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref = ?", (pid, f"reuniao-relato:{rv['rslot']}"))]
+    order = [petdefense.boss_the(petdefense.BOSSES[rv["trio"][k]]) for k in sorted(range(3), key=lambda k: downs[rv["slots"][k]])]
+    assert tale.index(order[0]) < tale.index(order[1]) < tale.index(order[2]) and "Os três caíram em" in tale
+    assert f"Quem mais bateu: {name} (" in tale and f"O lendário da Rainha foi para {name}." in tale
+    tally = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["reunion_tally"]
+    rounds = [e["falls"] for e in json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["log"] if e.get("reunion")]
+    assert tally["rslot"] == rv["rslot"] and max(rounds) > 0 and tally["falls"] >= sum(rounds)  # cada rodada soma, mesmo sem simular de novo
+    assert f"Quem mais caiu: {name} ({int(tally['falls'] + .5)} vezes)." in tale
     # o ovo fica guardado para a chocadeira, sem a raridade à vista; ao abrir, sai da tabela da Reunião (raro ou melhor)
     [laid] = [e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs
@@ -6620,6 +6632,7 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     with con:
         petdefense.collect_boss(con, row_of(con, pid), state_of(con, pid), later + HOUR)
     assert len([e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]) == 1
+    assert con.execute("SELECT COUNT(*) FROM pet_events WHERE ref = ?", (f"reuniao-relato:{rv['rslot']}",)).fetchone()[0] == 1
     born = pet.open_egg(con, user.id, laid["id"], None, now=later + 2 * HOUR)
     assert born["rarity"] in ("raro", "epico", "lendario") and born["origin_label"] == "da Reunião dos Filhos"
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
@@ -6657,6 +6670,13 @@ def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to
     assert R.presence(con, rv, part.id) == [False, True, False]
     assert R.presence(con, rv, late.id) == [False, False, False]
     # antes do fim (a última queda mais a conta do dano), nada sai
+    # as quedas de cada bichinho, como `play` as conta rodada a rodada (no estado da defesa da conta, no lugar)
+    with con:
+        for u, n in ((full, 7.4), (part, 2.2)):
+            d = con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (u.id, rv["place"])).fetchone()
+            st_ = (json.loads(d["state"]) if d else {}) | {"reunion_tally": {"rslot": rv["rslot"], "falls": n}}
+            con.execute("INSERT INTO pet_defense(user_id, place, state, updated_at) VALUES (?, ?, ?, '') ON CONFLICT(user_id, place)"
+                        " DO UPDATE SET state = excluded.state", (u.id, rv["place"], json.dumps(st_)))
     early = R.due(con, rv) - 1
     with con:
         assert not petdefense.collect_boss(con, row_of(con, fid), state_of(con, fid), early)
@@ -6682,6 +6702,17 @@ def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to
     legend = con.execute("SELECT user_id, rarity FROM pet_gear WHERE source = ?", (f"reuniao:lendario:{rv['rslot']}",)).fetchall()
     assert [(r["user_id"], r["rarity"]) for r in legend] == [(winners[0], "lendario")] and boxes[winners[0]]["legend"]
     assert petchest._tier(con, winners[0], boxes[winners[0]]) == "lendario"
+    # o relato, igual no diário de todos, com a parte de cada um no fim
+    names = {u.id: row_of(con, p_)["name"] for u, p_ in ((full, fid), (part, pid_), (late, lid))}
+    tales = {u.id: con.execute("SELECT text FROM pet_events WHERE user_id = ? AND ref = ?", (u.id, f"reuniao-relato:{rv['rslot']}")).fetchone()[0]
+             for u in (full, part, late)}
+    for uid, tale in tales.items():
+        assert "3 bichinhos lutaram." in tale
+        assert f"Quem mais bateu: {names[full.id]} (50% do dano), {names[part.id]} (30% do dano) e {names[late.id]} (20% do dano)." in tale
+        assert f"Quem mais caiu: {names[full.id]} (7 vezes) e {names[part.id]} (2 vezes)." in tale
+        assert f"O lendário da Rainha foi para {names[winners[0]]}." in tale
+    assert tales[part.id].endswith(f"{names[part.id]}: 30% do dano, 0 combos, caiu 2 vezes.")
+    assert tales[late.id].endswith(f"{names[late.id]}: 20% do dano, 0 combos.")  # sem a conta das rodadas, o relato não inventa
 
 
 def test_a_guaranteed_item_enters_a_full_gear_chest(settings, people):
