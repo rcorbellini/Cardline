@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.05.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -380,13 +380,17 @@ decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros.
 {_n(petreunion.DOWN)} segundos.
 
 ### O prêmio
-Tudo vem num baú só, o da Reunião, quando ela acaba. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
+Tudo vem num baú só, o da Reunião, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois da queda do último irmão (se algum
+ficar de pé até a meia-noite, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois do fim). Nada sai antes, nem na queda de
+cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
 ({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte) e pó ({_n(petreunion.PO[0])} +
 {_n(petreunion.PO[1])} × a sua parte) e um item da tabela dele.
 - **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo
   raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
-- **Um lendário garantido por Reunião**, sorteado entre quem estava, com o peso das quedas que viu. Ele entra no baú
-  mesmo cheio."""
+- **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o
+  peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
+  lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
+- Se nenhum irmão cair, não há prêmio, ovo nem lendário."""
 
 
 def _arena() -> str:

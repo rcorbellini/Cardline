@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.05.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -339,13 +339,17 @@ decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros.
 10 segundos.
 
 ### O prêmio
-Tudo vem num baú só, o da Reunião, quando ela acaba. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
+Tudo vem num baú só, o da Reunião, 20 minutos depois da queda do último irmão (se algum
+ficar de pé até a meia-noite, 20 minutos depois do fim). Nada sai antes, nem na queda de
+cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
 (1.000 + 2.000 × a sua parte) e pó (60 +
 60 × a sua parte) e um item da tabela dele.
 - **O ovo pela presença:** cada queda em que você estava lutando vale 33,33% de chance de um ovo
   raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
-- **Um lendário garantido por Reunião**, sorteado entre quem estava, com o peso das quedas que viu. Ele entra no baú
-  mesmo cheio.
+- **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o
+  peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
+  lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
+- Se nenhum irmão cair, não há prêmio, ovo nem lendário.
 
 **Pelo token:** `POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.
 
