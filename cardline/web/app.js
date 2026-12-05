@@ -2182,7 +2182,9 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
            life: 'dust', backdrop: 'arquibancada' },
   forte: { ground: ['#8f8a7c', '#7f7a6c', '#a39e90'], leaf: ['#1f3a24', '#2f5a34', '#3f7a44', '#5f9a5a', '#8fc07a'], wood: ['#2e1e10', '#4a3220', '#5f4126', '#7e5a38'],
            stone: ['#2e2c30', '#56525a', '#7c7882', '#a8a4ae', '#d2ced8'], bloom: ['#c0453d', '#3a7ae0', '#f2c14e'], back: ['flag', 'torch', 'flag', 'boulder'],
-           side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'muralha', gravel: true },
+           side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'muralha', gravel: true, sun: '#fff6dc',
+           tall: [['rack', .2, 88], ['barrel', .33, 102], ['dummy', .66, 186], ['brasero', .34, 128], ['brasero', .66, 128], ['crate', .2, 204], ['barrel', .29, 214],
+             ['shieldwall', .77, 206], ['flag', .86, 238], ['boulder', .3, 246]] },  // em pé: o arsenal e o treino nos quatro cantos, e os dois braseiros ladeando o cristal
   pedreira: { ground: ['#c2b08c', '#ae9c78', '#d6c7a6'], leaf: ['#3a4a22', '#5f773c', '#7f9a52', '#a3bd6f', '#c8dc94'], wood: ['#3a2814', '#5a3e22', '#6b4a2c', '#8a6640'],
               stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#f2c14e'], back: ['boulder', 'blocks', 'pile', 'bush', 'pickaxe'],
               side: ['boulder', 'pile', 'crate'], decor: ['pile', 'rock', 'tuft', 'pickaxe'], features: [['minecart', .66, 40], ['crate', .9, 100], ['blocks', .12, 104]],
@@ -2520,7 +2522,7 @@ function petFront(key, W) {  // a moldura da frente: as beiradas mais escuras, o
     for (let x = 2; x < W; x += 7 + Math.floor(rnd() * 6)) rock(x, H - 1, 4 + Math.floor(rnd() * 3), ramp);
     if (kind === 'mato') for (let x = 6; x < W; x += 11 + Math.floor(rnd() * 9)) petPx(c, s.bloom[Math.floor(rnd() * s.bloom.length)], x, H - 6, 1, 1);
   }
-  if (kind === 'lava' || kind === 'rochas' || kind === 'neve') for (const side of [0, 1]) for (let y = 40; y < H - 6; y += 7 + Math.floor(rnd() * 4)) {  // os lados: as pedras empilhadas
+  if (kind === 'lava' || kind === 'rochas' || kind === 'neve') for (const side of [0, 1]) for (let y = H > 108 ? H - 44 : 40; y < H - 6; y += 7 + Math.floor(rnd() * 4)) {  // os lados: as pedras empilhadas
     const w = 10 + Math.floor(rnd() * 7), h = 8 + Math.floor(rnd() * 4), x = side ? W - w + 4 + Math.floor(rnd() * 3) : -4 - Math.floor(rnd() * 3);
     c.drawImage(petRockCv(1 + Math.floor(rnd() * 900), w, h, s.rocks || 'pedra', { sharp: 1, ...(s.rocks === 'gelo' ? { cap: 'neve' } : {}) }), x, y);
   }
@@ -4854,7 +4856,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -5499,12 +5501,13 @@ function petTallShade(c, W, s, rnd) {  // a profundidade da cena em pé que não
   // (a beira de cada degrau ondula, sem pixel solto) e o sol entra em manchas largas pelo meio, puxadas para o amarelo
   for (const [y0, a] of [[27, .3], [40, .2], [54, .1]]) {
     c.globalAlpha = a;
-    for (let x = 0; x < W; x += 2) { const h = 14 + Math.round(Math.sin(x / 9 + y0) * 2 + Math.sin(x / 4.3) * 1.2); petPx(c, '#0c2414', x, y0, 2, h); }
+    for (let x = 0; x < W; x += 2) { const h = 14 + Math.round(Math.sin(x / 9 + y0) * 2 + Math.sin(x / 4.3) * 1.2); petPx(c, petMix(s.ground[1], '#000000', .65), x, y0, 2, h); }
   }
   c.globalAlpha = .16;
   for (let i = 0; i < 6; i++) {
     const x = Math.round(W * (.12 + rnd() * .76)), y = 80 + Math.round(rnd() * 150), r = 9 + Math.floor(rnd() * 8);
-    petDisc(c, '#f2e88a', x, y, r, Math.round(r * .45)); petDisc(c, '#f2e88a', x + Math.round(r * .4), y - 2, Math.round(r * .6), Math.round(r * .3));
+    const sun = s.sun || '#f2e88a';  // a luz puxa para o amarelo; na pedra, um creme mais claro (o amarelo virava mancha de sujeira)
+    petDisc(c, sun, x, y, r, Math.round(r * .45)); petDisc(c, sun, x + Math.round(r * .4), y - 2, Math.round(r * .6), Math.round(r * .3));
   }
   c.globalAlpha = 1;
 }
@@ -7044,8 +7047,9 @@ const PET_CHEST_AT = [.33, 47];  // o baú do rancho, ao lado da casa (x em fra�
 // o Forte: quatro caminhos, das beiradas até o cristal no meio (o servidor anda de 0 a 100 do lado de fora até o meio)
 const PET_FORTS = new Set(['forte']);
 const PET_SURVIVAL = new Set(['bosque', 'abismo']);  // a sobrevivência (petdefense.SURVIVAL): as levas vêm de todos os lados e mordem o time, no meio
-const PET_FORT_C = [.5, .58];  // o cristal, em frações da cena
-const PET_FORT_LANES = [[[.5, -.05], PET_FORT_C], [[1.05, .58], PET_FORT_C], [[.5, 1.05], PET_FORT_C], [[-.05, .58], PET_FORT_C]];
+const petFortC = () => [.5, PET_H > 108 ? .5 : .58];  // o cristal, em frações da cena (em pé, no meio do chão: petMidY)
+const petFortLanes = () => { const C = petFortC(); return [[[.5, -.05], C], [[1.05, C[1]], C], [[.5, 1.05], C], [[-.05, C[1]], C]]; };
+const petMidRy = () => PET_H > 108 ? 112 : 26;  // a meia altura do campo da defesa do meio (o Forte e a sobrevivência): até onde os monstrinhos vêm
 // o traçado de cada lugar (em frações da cena) e o material dele; `curve` arredonda as curvas (Catmull-Rom). O servidor
 // só conta a distância andada (0 a 100): o formato é da página, e cada lugar tem o seu
 const PET_PATHS = {
@@ -7084,14 +7088,14 @@ function petRoad(W, key) {  // o caminho em pixels, com o comprimento acumulado 
     return { pts, acc, len: acc.at(-1) };
   };
   if (PET_SURVIVAL.has(key)) {  // a sobrevivência: dezesseis caminhos retos, das beiradas até o time no meio (o chão não pinta caminho)
-    const cx = Math.round(W / 2), cy = petMidY(), rx = W / 2 - 4, ry = PET_H > 108 ? 112 : 26;
+    const cx = Math.round(W / 2), cy = petMidY(), rx = W / 2 - 4, ry = petMidRy();
     const road = { W, survival: true, pts: [], center: [cx, cy], samples: [], mat: null,
       lanes: Array.from({ length: 16 }, (_, k) => line([[(cx + Math.cos(k * Math.PI / 8) * rx) / W, (cy + Math.sin(k * Math.PI / 8) * ry) / PET_H], [cx / W, cy / PET_H]])) };
     petRoads.set(id, road);
     return road;
   }
   const path = PET_PATHS[key] || PET_PATHS.praca;
-  const road = fort ? { W, fort, lanes: PET_FORT_LANES.map(l => line(l)), pts: [], center: [Math.round(PET_FORT_C[0] * W), Math.round(PET_FORT_C[1] * PET_H)], mat: 'calcada' }
+  const road = fort ? { W, fort, lanes: petFortLanes().map(l => line(l)), pts: [], center: [Math.round(petFortC()[0] * W), Math.round(petFortC()[1] * PET_H)], mat: 'calcada' }
     : { W, fort, mat: path.mat, ...line(path.pts, path.curve, path.round) };
   road.samples = [];  // os pontos do meio do caminho, de meio em meio pixel (para a pintura e para saber o que está perto)
   for (const ln of petLines(road)) for (let d = 0; d <= ln.len; d += .5) {
@@ -11293,7 +11297,7 @@ function petDefHunterAt(D, road, W, slot, time) {
   // Separa os bichinhos que chegam juntos ao alvo.
   const angle = slot * 2.4, spread = Math.min(21, 8 * Math.sqrt(slot));
   return [Math.max(0, Math.min(W - PET_S, road.center[0] + x * (W / 2 - 4) / D.data.path - 12 + Math.cos(angle) * spread)),
-    road.center[1] + y * 26 / D.data.path - PET_S + 1 + Math.sin(angle) * spread * .65];
+    road.center[1] + y * petMidRy() / D.data.path - PET_S + 1 + Math.sin(angle) * spread * .65];
 }
 function petDefFootAt(D, road, W, slot, time, a) {
   const [x, y] = petDefHunterAt(D, road, W, slot, time) || [a.x, a.y];
@@ -20453,7 +20457,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (PET_CHEST_AT[1] - 5)) < 12) { petChest(); return; }
     if (p.scene.place === 'rancho' && Math.abs(x - W * PET_HATCH_AT[0]) < 12 && y > PET_HATCH_AT[1] - 26 && y < PET_HATCH_AT[1] + 3) { petHatchery(); return; }  // a chocadeira: os ovos
     if (petLootHit(p.scene.place, W, x, y)) { petLootOpen(p.scene.place); return; }  // o caixote ou a pilha: abre os baús daqui
-    if (p.scene.place === 'forte' && Math.hypot(x - W * PET_FORT_C[0], y - PET_H * PET_FORT_C[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
+    if (p.scene.place === 'forte' && Math.hypot(x - W * petFortC()[0], y - PET_H * petFortC()[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
     if (!me && boss && y < 62 && Math.abs(x - W / 2) < 40) { petEncounterOpen(p.scene.place); return; }
     const go = me ? ['cuidar'] : PET_OF[p.scene.place] && PET_ROADS[p.scene.place] && petNearRoad(W, x, y, p.scene.place) ? ['lugares', 'defesa'] : null;
     if (go && (go[0] !== petTab || (go[1] && go[1] !== petSub[go[0]]))) { petGo(...go); renderPet(); if (petTab === 'lugares') loadRanch(); }
