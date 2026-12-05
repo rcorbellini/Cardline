@@ -3784,6 +3784,9 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   "se ele tem 500 de vida, o meu personagem bateu 350, outro 50 e outro 100, ele foi derrotado; como é sessão única ao vivo
   deveria ser algo assim". Agora a vida cai a soma do que cada bichinho tirou, uma vez só, e cada conta fica com a parte
   dela. Sozinho, nada muda; em grupo, o covil e a Rainha caem mais devagar que antes (o dano deixou de contar repetido).
+  Se em grupo ficar lento demais, a saída é tirar vida dos chefões, nunca dar bônus de grupo (o dono: "se ficar muito lento
+  não damos bônus algum, só tiramos vida dos chefes"): o grau do covil (`petlair.tier_hp`, `ROUNDS`) e a Rainha
+  (`QUEEN_ROUNDS`), medindo antes, um chefão por vez.
 - **Mais cara e só depois do +15, com o refino até o +50** (05/12/2026, o dono: "faz o número de pedra ir subindo conforme
   o lvl então, ficou muito barato e só libera essa opção depois do +15"; "tira a trava do +15 e deixa por hora até o +50";
   o preço escolhido: "o próprio + em pedras"). O teto do refino foi do +15 ao +50 (`REFINE_MAX`); do +16 em diante a
