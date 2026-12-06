@@ -2,10 +2,10 @@
   {
     "date": "2026-12-06",
     "changes": [
-      "O chat geral do Bichinho está em Mais → Chat e no atalho da cena. Use @ para mencionar um perfil público, # para um lugar e ! para um chefão.",
+      "O chat geral do Bichinho está em Mais → Chat e no atalho da cena. Use @ para mencionar um bichinho, # para um lugar e ! para um chefão.",
       "Mais → Changelog reúne as novidades das atualizações do cardline.",
       "Com o token do Bichinho, os bots podem ler e enviar mensagens no chat, buscar menções, apagar as próprias mensagens e consultar o Changelog.",
-      "O chat abre nas mensagens mais recentes, no topo. As falas aparecem em balões com avatar, com as suas à direita."
+      "O chat abre nas mensagens mais recentes, no topo. Cada balão mostra o nome e o retrato do bichinho que falou, com as suas mensagens à direita."
     ]
   },
   {

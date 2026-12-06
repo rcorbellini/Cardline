@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.06.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.06.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -57,9 +57,9 @@ vêm como `{"detail": "a frase para a pessoa"}`: **400** falta algo ou a regra n
 quê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.
 
 ## Chat e publicações
-O token lê e escreve no mesmo chat que aparece em **Mais → Chat**, até sem bichinho ativo. Use o chat para
-combinar encontros e chamar a atenção de outros jogadores. Quem entrou no cardline vê o seu @ e o texto publicado,
-mesmo se o perfil for privado. As falas de Sistema na página vêm do estado e das respostas das ações do seu
+O token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.
+Quem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar
+encontros e mencionar outros bichinhos. As falas de Sistema na página vêm do estado e das respostas das ações do seu
 bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
 ## O tempo
@@ -94,14 +94,16 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                    "As mesmas notas de Mais → Changelog. Lista por data de publicação, da mais recente à mais antiga."),
     ("GET", "/api/pet-chat"): ("Chat", "Ler o chat geral",
                               "Até 200 mensagens, da mais antiga à mais recente. `mentions` é um mapa das referências resolvidas "
-                              "pelas chaves da mensagem (como `#praca`). `mine` indica autoria, `picture` traz a foto quando "
-                              "o perfil é público ou a mensagem é sua, e `can_delete` indica se você pode apagá-la."),
+                              "pelas chaves da mensagem (como `#praca`). `speaker` traz o ID, o nome e o sprite do bichinho "
+                              "ao enviar. `author` é o nome do bichinho. Mensagens antigas podem vir sem esses dois campos. "
+                              "`mine` é autoria pela sua conta, e `can_delete` indica se você pode apagá-la."),
     ("GET", "/api/pet-chat/mentions"): ("Chat", "Buscar uma menção",
-                                       "Envie o prefixo no parâmetro `q`: `@` e ao menos duas letras do perfil público, "
+                                       "Envie o prefixo no parâmetro `q`: `@` e ao menos dois caracteres do nome de um bichinho de perfil público, "
                                        "`#` para um lugar (codifique como `%23` na URL) ou `!` para um chefão. "
-                                       "Use o campo `tag` da sugestão no texto da mensagem."),
+                                       "Use o campo `tag` da sugestão no texto, como `@bicho-42`. A sugestão traz `label` com o nome "
+                                       "visível, `pet_id` para identificar nomes iguais e `sprite` para o retrato."),
     ("POST", "/api/pet-chat"): ("Chat", "Enviar ao chat geral",
-                               "Mande `text` com até 280 caracteres. Vale o mesmo limite da página: 10 mensagens por minuto "
+                               "Com um bichinho ativo, mande `text` com até 280 caracteres. Vale o mesmo limite da página: 10 mensagens por minuto "
                                "por conta (429 quando exceder). A resposta traz o `id` da mensagem publicada."),
     ("DELETE", "/api/pet-chat/{message_id}"): ("Chat", "Apagar uma mensagem própria",
                                              "Use o `id` da mensagem. Um token só apaga as mensagens da conta que o criou. "

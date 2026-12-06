@@ -1,16 +1,18 @@
-"""A conversa geral do Bichinho e as referências aos perfis, lugares e chefões."""
+"""A conversa geral do Bichinho e as menções a bichinhos, lugares e chefões."""
 
+import json
 import re
 import sqlite3
 import time
 import unicodedata
 
-from . import pet, petdefense
+from . import pet, petdefense, petgear
 
 MAX_TEXT = 280
 HISTORY = 200
 BURST = 10
 TAG = re.compile(r"(?<![\w@#!])([@#!][a-zA-Z0-9][a-zA-Z0-9_-]{0,29})(?![\w-])")
+PET_TAG = re.compile(r"@bicho-([1-9][0-9]{0,17})")
 
 
 def catalog() -> list[dict]:
@@ -28,43 +30,54 @@ def _fold(value: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", value.casefold()) if not unicodedata.combining(c))
 
 
-def _person(handle: str) -> dict:
-    return {"tag": f"@{handle}", "label": f"@{handle}", "kind": "Pessoa", "handle": handle}
+def _portrait(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> dict:
+    sprite = pet._sprite(row, state, ("idle",), petgear.worn(con, row["id"]))
+    if sprite.get("modular"):
+        return {"modular": sprite["modular"]}
+    frames = sprite["frames"]
+    return {"palette": sprite["palette"], "frames": [(frames if isinstance(frames, list) else frames["idle"])[0]]}
+
+
+def _mention(row: sqlite3.Row) -> dict:
+    return {"tag": f"@bicho-{row['id']}", "label": f"@{row['name']}", "kind": "Bichinho", "pet_id": row["id"],
+            "text": pet.ELEMENTS[row["element"]]["label"]}
 
 
 def suggest(con: sqlite3.Connection, query: str) -> list[dict]:
     prefix, q = query[0], _fold(query[1:].lstrip())
     if prefix == "@":
-        if not re.fullmatch(r"[a-z0-9_-]{2,30}", q):
+        if len(q) < 2:
             return []
-        like = q.replace("_", "\\_") + "%"
-        rows = con.execute("SELECT handle FROM users WHERE public = 1 AND handle LIKE ? ESCAPE '\\' "
-                           "ORDER BY handle LIMIT 6", (like,))
-        return [_person(row["handle"]) for row in rows]
+        con.create_function("chat_fold", 1, _fold, deterministic=True)
+        rows = con.execute("SELECT p.* FROM pets p JOIN users u ON p.user_id = u.id WHERE u.public = 1 "
+                           "AND p.retired_at IS NULL AND p.stash IS NULL AND instr(chat_fold(p.name), ?) = 1 "
+                           "ORDER BY chat_fold(p.name), p.id LIMIT 6", (q,)).fetchall()
+        now = time.time()
+        return [_mention(row) | {"sprite": _portrait(con, row, pet._stored(row, now))} for row in rows]
     return [item for item in catalog() if item["tag"].startswith(prefix)
             and (q in _fold(item["label"]) or q in item["tag"][1:])][:6]
 
 
 def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
-    rows = con.execute(
-        "SELECT c.*, u.handle, u.public, u.photo, u.picture FROM pet_chat c JOIN users u ON u.id = c.user_id"
-        " WHERE c.text IS NOT NULL ORDER BY c.id DESC LIMIT ?", (HISTORY,)).fetchall()
-    tags = {m[1].lower() for row in rows for m in TAG.finditer(row["text"])}
-    people = [tag[1:] for tag in tags if tag.startswith("@")]
+    rows = con.execute("SELECT * FROM pet_chat WHERE text IS NOT NULL ORDER BY id DESC LIMIT ?", (HISTORY,)).fetchall()
+    tags = {m[1].lower() for row in rows if row["speaker"] for m in TAG.finditer(row["text"])}
+    pets = [int(match[1]) for tag in tags if (match := PET_TAG.fullmatch(tag))]
     refs = {item["tag"]: item for item in catalog()}
     # Consulte em lotes para respeitar o limite de parâmetros do SQLite em bancos antigos.
-    for i in range(0, len(people), 500):
-        batch = people[i:i + 500]
+    for i in range(0, len(pets), 500):
+        batch = pets[i:i + 500]
         params = ",".join("?" for _ in batch)
-        for row in con.execute(f"SELECT handle FROM users WHERE public = 1 AND handle COLLATE NOCASE IN ({params})", batch):
-            person = _person(row["handle"])
-            refs[person["tag"].lower()] = person
+        for row in con.execute(f"SELECT p.id, p.name, p.element FROM pets p JOIN users u ON p.user_id = u.id "
+                               f"WHERE u.public = 1 AND p.id IN ({params})", batch):
+            ref = _mention(row)
+            refs[ref["tag"]] = ref
     messages = []
     for row in reversed(rows):
         mine = row["user_id"] == user_id
-        picture = (row["photo"] or row["picture"]) if mine or row["public"] else None
-        mentions = {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"])) if tag in refs}
-        messages.append({"id": row["id"], "author": row["handle"], "picture": picture, "mine": mine,
+        speaker = json.loads(row["speaker"]) if row["speaker"] else None
+        mentions = {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"]))
+                    if tag in refs and (speaker or not tag.startswith("@"))}
+        messages.append({"id": row["id"], "author": speaker["name"] if speaker else None, "speaker": speaker, "mine": mine,
                          "text": row["text"], "at": row["created_at"], "can_delete": mine or admin, "mentions": mentions})
     return messages
 
@@ -82,7 +95,13 @@ def send(con: sqlite3.Connection, user_id: int, text: str) -> int:
                             (user_id, now - 60)).fetchone()[0]
         if count >= BURST:
             raise PermissionError("Muitas mensagens seguidas. Espere um minuto para enviar outra.")
-        cursor = con.execute("INSERT INTO pet_chat(user_id, text, created_at) VALUES (?, ?, ?)", (user_id, text, now))
+        row = pet.active(con, user_id)
+        state = pet._open(row, now) if row else None
+        if not state or state["dead"]:
+            raise ValueError("Choque um ovo ou escolha um bichinho ativo para conversar.")
+        speaker = {"id": row["id"], "name": row["name"], "sprite": _portrait(con, row, state)}
+        cursor = con.execute("INSERT INTO pet_chat(user_id, text, created_at, speaker) VALUES (?, ?, ?, ?)",
+                             (user_id, text, now, json.dumps(speaker, ensure_ascii=False)))
         con.execute("DELETE FROM pet_chat WHERE id <= (SELECT id FROM pet_chat ORDER BY id DESC LIMIT 1 OFFSET ?) "
                     "AND created_at <= ?", (HISTORY, now - 60))
         return cursor.lastrowid
@@ -96,4 +115,4 @@ def remove(con: sqlite3.Connection, message_id: int, user_id: int, admin: bool) 
         if row["user_id"] != user_id and not admin:
             raise PermissionError("Você só pode apagar as suas mensagens.")
         # Tire o texto e conserve o horário para o limite de envio contar também a mensagem apagada.
-        con.execute("UPDATE pet_chat SET text = NULL WHERE id = ?", (message_id,))
+        con.execute("UPDATE pet_chat SET text = NULL, speaker = NULL WHERE id = ?", (message_id,))

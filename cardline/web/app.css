@@ -4253,7 +4253,8 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 #pet-chat-log > li { flex: none; }
 .petchatentry { display: flex; align-items: flex-start; gap: 6px; align-self: flex-start; min-width: 0; max-width: 82%; }
 .petchatentry.mine { align-self: flex-end; }
-.avatar.petchatavatar { flex: none; width: 32px; height: 32px; font-size: 13px; }
+.petchatavatar { flex: none; width: 32px; height: 32px; display: grid; place-items: center; object-fit: contain;
+  border-radius: 50%; image-rendering: pixelated; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .petchatbubble { min-width: 0; padding: 7px 10px; border-radius: 14px; border-start-start-radius: 4px;
   background: color-mix(in srgb, var(--text) 7%, transparent); }
 .mine > .petchatbubble { border-start-start-radius: 14px; border-start-end-radius: 4px;
@@ -4267,17 +4268,17 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 #pet-chat-log .linkbtn, #pet-chat-log a { color: inherit; text-decoration: underline; font-size: inherit; display: inline; }
 @media (max-width: 520px) {
   .petchatentry { max-width: 94%; }
-  .avatar.petchatavatar { width: 26px; height: 26px; font-size: 12px; }
+  .petchatavatar { width: 26px; height: 26px; }
 }
 .petchatcompose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .petchatcompose input { width: 100%; min-width: 0; }
 .petchatcompose > * { min-height: 44px; }
 .petchatpanel .kvnote { margin: 5px 0; }
 .petchatsuggestions:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 4px; }
-.petchatsuggestions button { display: grid; align-content: center; gap: 2px; min-width: 0; min-height: 40px; padding: 4px 8px; border: 0;
+.petchatsuggestions button { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 40px; padding: 4px 8px; border: 0;
   border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .petchatsuggestions button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
-.petchatsuggestions small { color: var(--muted); }
+.petchatsuggestions small { display: block; color: var(--muted); }
 
 #pet-bar { scroll-margin-block: 12px 80px; }
 .petmoresub button { white-space: nowrap; }

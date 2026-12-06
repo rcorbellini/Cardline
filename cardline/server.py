@@ -508,16 +508,23 @@ class PetChatBody(BaseModel):
 class PetChatMention(BaseModel):
     tag: str
     label: str
-    kind: Literal["Pessoa", "Lugar", "Chefão"]
-    handle: str | None = None
+    kind: Literal["Bichinho", "Lugar", "Chefão"]
+    pet_id: int | None = None
+    sprite: dict | None = None
     place: str | None = None
     text: str | None = None
 
 
+class PetChatSpeaker(BaseModel):
+    id: int
+    name: str
+    sprite: dict
+
+
 class PetChatMessage(BaseModel):
     id: int
-    author: str | None = None
-    picture: str | None = Field(default=None, description="Foto do autor quando o perfil é público ou a mensagem é sua.")
+    author: str | None = Field(default=None, description="Nome do bichinho no momento do envio.")
+    speaker: PetChatSpeaker | None = Field(default=None, description="Identidade e retrato do bichinho no momento do envio.")
     mine: bool = Field(description="A conta autenticada escreveu a mensagem.")
     text: str
     at: float = Field(description="Horário do envio em segundos Unix.")
@@ -1789,7 +1796,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/pet-chat/mentions", response_model=PetChatSuggestions, response_model_exclude_none=True)
     def pet_chat_mentions(q: str = ""):
-        """Sugere perfis públicos, lugares ou chefões pelo começo da menção."""
+        """Sugere bichinhos de perfis públicos, lugares ou chefões pelo começo da menção."""
         if not q or q[0] not in "@#!" or len(q) > 60:
             return {"mentions": []}
         with contextlib.closing(con()) as c:

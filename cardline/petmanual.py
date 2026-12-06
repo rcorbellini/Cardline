@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -233,11 +233,11 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 {regions}
 
 ### Chat do Bichinho
-Abra **Mais → Chat** ou toque em **Chat** junto da cena para conversar de qualquer lugar do jogo. Digite **@** e pelo
-menos duas letras do perfil público, **#** para um lugar ou **!** para um chefão, e escolha uma sugestão.
-A menção abre o perfil, o mapa ou os detalhes do chefão. Os avisos de **Sistema** são só seus. Ao enviar uma
-mensagem, seu @ aparece para quem entrou no cardline. Veja as novidades do jogo em **Mais → Changelog**.
-Na página, as mensagens mais recentes ficam no topo. Suas falas aparecem à direita e as das outras pessoas à esquerda.
+Abra **Mais → Chat** ou toque em **Chat** junto da cena. Você pode ler sem bichinho ativo. Para escrever, escolha um
+bichinho ou choque um ovo. A conversa mostra o nome e o retrato do bichinho que falou.
+Digite **@** e pelo menos duas letras do nome de um bichinho de perfil público, **#** para um lugar ou **!** para um
+chefão, e escolha uma sugestão. Os avisos de **Sistema** são só seus. Veja as novidades em **Mais → Changelog**.
+As mensagens mais recentes ficam no topo. As falas que você enviou aparecem à direita e as outras à esquerda.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada

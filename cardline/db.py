@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 83
+SCHEMA_VERSION = 84
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -734,7 +734,8 @@ CREATE TABLE IF NOT EXISTS pet_chat (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     text       TEXT,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    speaker    TEXT  -- nome e retrato do bichinho no momento do envio
 );
 CREATE INDEX IF NOT EXISTS pet_chat_user_at ON pet_chat(user_id, created_at);
 
@@ -953,6 +954,7 @@ MIGRATIONS = {
     81: _unique_gems,  # a pedra do lendário manda na ressonância: a de cada único vira o elemento da lore dele
     82: lambda con: None,  # a luta ao vivo (pet_live nasce pelo SCHEMA)
     83: lambda con: None,  # o chat (pet_chat nasce pelo SCHEMA)
+    84: lambda con: _add_column(con, "pet_chat", "speaker", "TEXT"),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 
