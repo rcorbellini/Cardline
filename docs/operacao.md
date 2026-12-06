@@ -6,9 +6,16 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
 
 ## Publicar uma mudança
 
-1. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. O serviço roda a
-   pasta do projeto, então o que está no disco é o que vai ao ar.
-   **Revise o contrato das automações** (o OpenAPI que os programas com token leem em `GET /api/pet/openapi`):
+1. **Atualize o Changelog.** Antes do commit, edite [cardline/web/bichinho-changelog.json](../cardline/web/bichinho-changelog.json).
+   Registre as mudanças que quem usa vai perceber, em frases curtas. Use a data da publicação no formato
+   `AAAA-MM-DD`. Se já houver uma entrada para a data, acrescente as mudanças nela. Caso contrário, adicione uma
+   entrada no topo. Valide com `uv run python -m json.tool cardline/web/bichinho-changelog.json` e inclua o arquivo no commit.
+2. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. Na instalação
+   com versão isolada, prepare a cópia do commit conforme `CLAUDE.local.md`.
+   **Teste pelo token e revise o contrato das automações.** Toda função nova ou alterada do Bichinho que a página oferece
+   ao jogador também precisa estar disponível pelo token do escopo `bichinho`. Use rotas `/api/pet/…` para funções
+   novas. Exercite as operações com `Authorization: Bearer`, sem cookie de sessão. Documente as rotas, entradas e
+   respostas no OpenAPI servido em `GET /api/pet/openapi`:
 
    ```bash
    uv run python scripts/openapi_bichinho.py --conferir
@@ -31,7 +38,7 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    descrita em palavras não (um limite novo, um sistema que mudou de jeito, uma ação nova). Corrija o que ficou falso,
    suba `petmanual.VERSION` (mesmo sem mudar o texto: é o que marca a revisão), rode `scripts/manual_bichinho.py` e
    commite o `docs/manual-bichinho.md` junto. Mecânica nova que um jogador precisa saber ganha texto na seção dela.
-2. **Espere a fila esvaziar.** Reiniciar no meio de uma pipeline a deixa "interrompida" (ela continua depois, mas
+3. **Espere a fila esvaziar.** Reiniciar no meio de uma pipeline a deixa "interrompida" (ela continua depois, mas
    perde o passo em andamento):
 
    ```bash
@@ -43,7 +50,7 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    ```
 
    As duas listas precisam estar vazias. Se não estiverem, espere: monitore até esvaziar, sem `sleep` longo.
-3. **Mudou o `SCHEMA_VERSION`?** Faça o backup antes de reiniciar, pela API de backup do SQLite (copiar o arquivo
+4. **Mudou o `SCHEMA_VERSION`?** Faça o backup antes de reiniciar, pela API de backup do SQLite (copiar o arquivo
    com o servidor no ar pode pegar o banco pela metade):
 
    ```bash
@@ -55,7 +62,7 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    print(chk.execute('PRAGMA user_version').fetchone()[0], chk.execute('PRAGMA integrity_check').fetchone()[0])"
    ```
 
-4. **Reinicie e confira:**
+5. **Reinicie e confira:**
 
    ```bash
    systemctl --user restart cardline && sleep 5 && systemctl --user is-active cardline
@@ -63,11 +70,12 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    ```
 
    A migração roda na subida. Para conferir: `PRAGMA user_version` igual ao novo `SCHEMA_VERSION`.
-5. **Confira o que mudou, ao vivo** (abaixo). Se der errado, veja o `data/servidor.log`.
+6. **Confira o que mudou, ao vivo** (abaixo). Abra **Bichinho → Mais → Changelog** e confira a entrada da publicação.
+   Se der errado, veja o `data/servidor.log`.
 
-Mudou só a página (`app.js`, `app.css`, `index.html`)? Ela já sai atualizada sem reiniciar: o HTML é `no-cache` e
-pede o CSS e o JS por um endereço com a versão do arquivo, que muda junto. Reinicie mesmo assim se o servidor mudou
-junto. Logos e ícones (`/brand/`, `icon-*.png`) ficam um dia em cache: um logo novo pode levar esse tempo.
+Se o serviço lê a pasta de trabalho, uma mudança só em `app.js`, `app.css` ou `index.html` aparece sem reiniciar.
+O HTML é `no-cache` e pede o CSS e o JS por um endereço com a versão do arquivo. Na instalação isolada, reinicie
+depois de apontar para a cópia nova do commit. Logos e ícones (`/brand/`, `icon-*.png`) ficam um dia em cache.
 
 ## Conferir ao vivo com uma sessão temporária
 

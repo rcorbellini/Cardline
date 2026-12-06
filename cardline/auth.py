@@ -485,7 +485,7 @@ def end_session(con, token: str | None) -> None:
 
 TOKEN_PREFIX = "cl_"  # reconhecível num vazamento (e pelos varredores de segredo)
 TOKEN_SCOPES = {  # o escopo e as rotas que ele alcança, por lista do que pode: rota nova fica de fora até entrar aqui
-    "bichinho": re.compile(r"/api/(pet(/[\w/-]*)?|notifications(/read)?)"),
+    "bichinho": re.compile(r"/api/(pet(/[\w/-]*)?|pet-chat(/(mentions|[0-9]+))?|notifications(/read)?)"),
 }
 TOKEN_DAYS = (30, 90, 365)
 TOKEN_LIMIT = 10  # por conta, contando os vencidos que ainda não foram removidos

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.05.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.06.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -56,6 +56,12 @@ Quase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com
 vêm como `{"detail": "a frase para a pessoa"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o
 quê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.
 
+## Chat e publicações
+O token lê e escreve no mesmo chat que aparece em **Mais → Chat**, até sem bichinho ativo. Use o chat para
+combinar encontros e chamar a atenção de outros jogadores. Quem entrou no cardline vê o seu @ e o texto publicado,
+mesmo se o perfil for privado. As falas de Sistema na página vêm do estado e das respostas das ações do seu
+bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
+
 ## O tempo
 As horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de
 evento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não
@@ -70,6 +76,7 @@ TAGS = [
     {"name": "Outras contas", "description": "Torcer, brincar, presentear e desafiar."},
     {"name": "Monstrinhos da conta", "description": "Nascer, a reserva, a fusão e a despedida."},
     {"name": "Sino", "description": "Os avisos da conta."},
+    {"name": "Chat", "description": "A conversa geral do Bichinho e as menções."},
 ]
 
 # (método, caminho) -> (tag, resumo, quando usar). Toda rota que o token alcança precisa estar aqui (o teste confere).
@@ -83,6 +90,21 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                  "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "
                                  "`formato=md` traz o manual inteiro em Markdown; sem ele, as seções em JSON, cada uma com o "
                                  "que um programa precisa saber em `api`. Releia quando `version` mudar."),
+    ("GET", "/api/pet/changelog"): ("Ler", "O histórico de publicações",
+                                   "As mesmas notas de Mais → Changelog. Lista por data de publicação, da mais recente à mais antiga."),
+    ("GET", "/api/pet-chat"): ("Chat", "Ler o chat geral",
+                              "Até 200 mensagens, da mais antiga à mais recente. `mentions` é um mapa das referências resolvidas "
+                              "pelas chaves da mensagem (como `#praca`), e `can_delete` indica se você pode apagar a mensagem."),
+    ("GET", "/api/pet-chat/mentions"): ("Chat", "Buscar uma menção",
+                                       "Envie o prefixo no parâmetro `q`: `@` e ao menos duas letras do perfil público, "
+                                       "`#` para um lugar (codifique como `%23` na URL) ou `!` para um chefão. "
+                                       "Use o campo `tag` da sugestão no texto da mensagem."),
+    ("POST", "/api/pet-chat"): ("Chat", "Enviar ao chat geral",
+                               "Mande `text` com até 280 caracteres. Vale o mesmo limite da página: 10 mensagens por minuto "
+                               "por conta (429 quando exceder). A resposta traz o `id` da mensagem publicada."),
+    ("DELETE", "/api/pet-chat/{message_id}"): ("Chat", "Apagar uma mensagem própria",
+                                             "Use o `id` da mensagem. Um token só apaga as mensagens da conta que o criou. "
+                                             "A resposta de sucesso traz `deleted: true`."),
     ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
                                   "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
                                   "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). "

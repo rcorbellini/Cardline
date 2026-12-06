@@ -61,3 +61,44 @@ def test_chat_migrates_keeps_rate_limit_after_deletion_and_cascades(tmp_path):
             petchat.send(con, user.id, "Mensagem a mais")
         con.execute("DELETE FROM users WHERE id = ?", (user.id,))
         assert con.execute("SELECT COUNT(*) FROM pet_chat").fetchone()[0] == 0
+
+
+def test_chat_and_changelog_work_with_the_bichinho_token(tmp_path):
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    bot = auth.upsert_user(con, "ana@teste.dev", "Ana Souza")
+    token, _ = auth.new_token(con, bot.id, "Agente", "bichinho", 30)
+    boss_token, _ = auth.new_token(con, boss.id, "Agente", "bichinho", 30)
+    headers = {"Authorization": f"Bearer {token}"}
+    boss_headers = {"Authorization": f"Bearer {boss_token}"}
+    path = "/api/pet-chat"
+
+    with TestClient(create_app(settings)) as client:
+        contract = client.get("/api/pet/openapi", headers=headers).json()["paths"]
+        for route, methods in ((path, {"get", "post"}), (f"{path}/mentions", {"get"}),
+                               (f"{path}/{{message_id}}", {"delete"}), ("/api/pet/changelog", {"get"})):
+            assert set(contract[route]) == methods
+
+        changelog = client.get("/api/pet/changelog", headers=headers)
+        assert changelog.status_code == 200
+        entries = changelog.json()
+        dates = [entry["date"] for entry in entries]
+        assert dates == sorted(set(dates), reverse=True)
+        assert all(entry["changes"] for entry in entries)
+
+        suggestions = client.get(f"{path}/mentions", headers=headers, params={"q": "#praç"})
+        assert suggestions.status_code == 200
+        tag = suggestions.json()["mentions"][0]["tag"]
+        posted = client.post(path, headers=headers, json={"text": f"Vamos para {tag}?"})
+        assert posted.status_code == 201
+        message_id = posted.json()["id"]
+        message, = client.get(path, headers=headers).json()["messages"]
+        assert message["id"] == message_id and message["can_delete"] and message["author"] == bot.handle
+        assert message["mentions"][tag]["label"] == "Praça"
+
+        # Pelo token, até a conta administrativa age só nas próprias mensagens.
+        assert not client.get(path, headers=boss_headers).json()["messages"][0]["can_delete"]
+        assert client.delete(f"{path}/{message_id}", headers=boss_headers).status_code == 403
+        assert client.delete(f"{path}/{message_id}", headers=headers).json() == {"deleted": True}
+        assert client.get(path, headers=headers).json()["messages"] == []

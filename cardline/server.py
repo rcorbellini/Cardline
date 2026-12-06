@@ -31,8 +31,9 @@ import urllib.request
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 from http.cookies import SimpleCookie
 
@@ -502,6 +503,42 @@ class CommentBody(BaseModel):
 
 class PetChatBody(BaseModel):
     text: str = Field(max_length=petchat.MAX_TEXT)
+
+
+class PetChatMention(BaseModel):
+    tag: str
+    label: str
+    kind: Literal["Pessoa", "Lugar", "Chefão"]
+    handle: str | None = None
+    place: str | None = None
+    text: str | None = None
+
+
+class PetChatMessage(BaseModel):
+    id: int
+    author: str | None = None
+    text: str
+    at: float = Field(description="Horário do envio em segundos Unix.")
+    can_delete: bool
+    mentions: dict[str, PetChatMention]
+
+
+class PetChatHistory(BaseModel):
+    messages: list[PetChatMessage]
+
+
+class PetChatSuggestions(BaseModel):
+    mentions: list[PetChatMention]
+
+
+class PetChatSent(BaseModel):
+    sent: bool
+    id: int
+
+
+class PetChangelogEntry(BaseModel):
+    date: date
+    changes: list[str]
 
 
 class PetBody(BaseModel):
@@ -1735,14 +1772,20 @@ def create_app(settings: Settings) -> FastAPI:
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
 
-    @app.get("/api/pet-chat")
-    def pet_chat():
-        """O histórico recente do chat geral para quem entrou com a própria conta."""
-        user = viewer().user
-        with contextlib.closing(con()) as c:
-            return {"messages": petchat.recent(c, user.id, auth.is_admin(c, settings, user))}
+    @app.get("/api/pet/changelog", response_model=list[PetChangelogEntry])
+    def pet_changelog():
+        """As notas de publicação de Mais → Changelog, da mais recente à mais antiga."""
+        return json.loads((WEB / "bichinho-changelog.json").read_text(encoding="utf-8"))
 
-    @app.get("/api/pet-chat/mentions")
+    @app.get("/api/pet-chat", response_model=PetChatHistory, response_model_exclude_none=True)
+    def pet_chat():
+        """O histórico recente do chat geral, lido com a sessão ou o token."""
+        v = viewer()
+        with contextlib.closing(con()) as c:
+            admin = v.scope is None and auth.is_admin(c, settings, v.user)
+            return {"messages": petchat.recent(c, v.user.id, admin)}
+
+    @app.get("/api/pet-chat/mentions", response_model=PetChatSuggestions, response_model_exclude_none=True)
     def pet_chat_mentions(q: str = ""):
         """Sugere perfis públicos, lugares ou chefões pelo começo da menção."""
         if not q or q[0] not in "@#!" or len(q) > 60:
@@ -1750,25 +1793,26 @@ def create_app(settings: Settings) -> FastAPI:
         with contextlib.closing(con()) as c:
             return {"mentions": petchat.suggest(c, q)}
 
-    @app.post("/api/pet-chat", status_code=201)
+    @app.post("/api/pet-chat", status_code=201, response_model=PetChatSent)
     def pet_chat_send(body: PetChatBody):
         """Publica uma mensagem no chat geral em nome de quem entrou."""
         try:
             with contextlib.closing(con()) as c:
-                petchat.send(c, me(), body.text)
+                message_id = petchat.send(c, me(), body.text)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except PermissionError as e:
             raise HTTPException(429, str(e)) from e
-        return {"sent": True}
+        return {"sent": True, "id": message_id}
 
     @app.delete("/api/pet-chat/{message_id}")
-    def pet_chat_remove(message_id: int):
+    def pet_chat_remove(message_id: int) -> dict[str, bool]:
         """Apaga a mensagem de quem escreveu ou pela moderação."""
-        user = viewer().user
+        v = viewer()
         try:
             with contextlib.closing(con()) as c:
-                petchat.remove(c, message_id, user.id, auth.is_admin(c, settings, user))
+                admin = v.scope is None and auth.is_admin(c, settings, v.user)
+                petchat.remove(c, message_id, v.user.id, admin)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except PermissionError as e:

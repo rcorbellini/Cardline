@@ -389,6 +389,201 @@
     "title": "PetCall",
     "type": "object"
    },
+   "PetChangelogEntry": {
+    "properties": {
+     "changes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "date",
+     "changes"
+    ],
+    "title": "PetChangelogEntry",
+    "type": "object"
+   },
+   "PetChatBody": {
+    "properties": {
+     "text": {
+      "maxLength": 280,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "PetChatBody",
+    "type": "object"
+   },
+   "PetChatHistory": {
+    "properties": {
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/PetChatMessage"
+      },
+      "title": "Messages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "messages"
+    ],
+    "title": "PetChatHistory",
+    "type": "object"
+   },
+   "PetChatMention": {
+    "properties": {
+     "handle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Handle"
+     },
+     "kind": {
+      "enum": [
+       "Pessoa",
+       "Lugar",
+       "Chefão"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place"
+     },
+     "tag": {
+      "title": "Tag",
+      "type": "string"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "required": [
+     "tag",
+     "label",
+     "kind"
+    ],
+    "title": "PetChatMention",
+    "type": "object"
+   },
+   "PetChatMessage": {
+    "properties": {
+     "at": {
+      "description": "Horário do envio em segundos Unix.",
+      "title": "At",
+      "type": "number"
+     },
+     "author": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author"
+     },
+     "can_delete": {
+      "title": "Can Delete",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "mentions": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/PetChatMention"
+      },
+      "title": "Mentions",
+      "type": "object"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "at",
+     "can_delete",
+     "mentions"
+    ],
+    "title": "PetChatMessage",
+    "type": "object"
+   },
+   "PetChatSent": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sent",
+     "id"
+    ],
+    "title": "PetChatSent",
+    "type": "object"
+   },
+   "PetChatSuggestions": {
+    "properties": {
+     "mentions": {
+      "items": {
+       "$ref": "#/components/schemas/PetChatMention"
+      },
+      "title": "Mentions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "mentions"
+    ],
+    "title": "PetChatSuggestions",
+    "type": "object"
+   },
    "PetChest": {
     "properties": {
      "place": {
@@ -908,9 +1103,9 @@
   }
  },
  "info": {
-  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
+  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## Chat e publicações\nO token lê e escreve no mesmo chat que aparece em **Mais → Chat**, até sem bichinho ativo. Use o chat para\ncombinar encontros e chamar a atenção de outros jogadores. Quem entrou no cardline vê o seu @ e o texto publicado,\nmesmo se o perfil for privado. As falas de Sistema na página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.05.6"
+  "version": "2026.12.06.1"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -1303,6 +1498,359 @@
     "summary": "Nascer",
     "tags": [
      "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet-chat": {
+   "get": {
+    "description": "Até 200 mensagens, da mais antiga à mais recente. `mentions` é um mapa das referências resolvidas pelas chaves da mensagem (como `#praca`), e `can_delete` indica se você pode apagar a mensagem.\n\nO histórico recente do chat geral, lido com a sessão ou o token.",
+    "operationId": "pet_chat_api_pet_chat_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetChatHistory"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Ler o chat geral",
+    "tags": [
+     "Chat"
+    ]
+   },
+   "post": {
+    "description": "Mande `text` com até 280 caracteres. Vale o mesmo limite da página: 10 mensagens por minuto por conta (429 quando exceder). A resposta traz o `id` da mensagem publicada.\n\nPublica uma mensagem no chat geral em nome de quem entrou.",
+    "operationId": "pet_chat_send_api_pet_chat_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetChatBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetChatSent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Enviar ao chat geral",
+    "tags": [
+     "Chat"
+    ]
+   }
+  },
+  "/api/pet-chat/mentions": {
+   "get": {
+    "description": "Envie o prefixo no parâmetro `q`: `@` e ao menos duas letras do perfil público, `#` para um lugar (codifique como `%23` na URL) ou `!` para um chefão. Use o campo `tag` da sugestão no texto da mensagem.\n\nSugere perfis públicos, lugares ou chefões pelo começo da menção.",
+    "operationId": "pet_chat_mentions_api_pet_chat_mentions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PetChatSuggestions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Buscar uma menção",
+    "tags": [
+     "Chat"
+    ]
+   }
+  },
+  "/api/pet-chat/{message_id}": {
+   "delete": {
+    "description": "Use o `id` da mensagem. Um token só apaga as mensagens da conta que o criou. A resposta de sucesso traz `deleted: true`.\n\nApaga a mensagem de quem escreveu ou pela moderação.",
+    "operationId": "pet_chat_remove_api_pet_chat__message_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Pet Chat Remove Api Pet Chat  Message Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Apagar uma mensagem própria",
+    "tags": [
+     "Chat"
     ]
    }
   },
@@ -1772,6 +2320,82 @@
     "summary": "Tocar o Berrante",
     "tags": [
      "Chefões"
+    ]
+   }
+  },
+  "/api/pet/changelog": {
+   "get": {
+    "description": "As mesmas notas de Mais → Changelog. Lista por data de publicação, da mais recente à mais antiga.\n\nAs notas de publicação de Mais → Changelog, da mais recente à mais antiga.",
+    "operationId": "pet_changelog_api_pet_changelog_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PetChangelogEntry"
+         },
+         "title": "Response Pet Changelog Api Pet Changelog Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "O histórico de publicações",
+    "tags": [
+     "Ler"
     ]
    }
   },
@@ -4283,6 +4907,10 @@
   {
    "description": "Os avisos da conta.",
    "name": "Sino"
+  },
+  {
+   "description": "A conversa geral do Bichinho e as menções.",
+   "name": "Chat"
   }
  ]
 }

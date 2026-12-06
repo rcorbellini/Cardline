@@ -65,7 +65,7 @@ def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
             for row in reversed(rows)]
 
 
-def send(con: sqlite3.Connection, user_id: int, text: str) -> None:
+def send(con: sqlite3.Connection, user_id: int, text: str) -> int:
     text = " ".join(text.split())
     if not text:
         raise ValueError("Escreva uma mensagem.")
@@ -78,9 +78,10 @@ def send(con: sqlite3.Connection, user_id: int, text: str) -> None:
                             (user_id, now - 60)).fetchone()[0]
         if count >= BURST:
             raise PermissionError("Muitas mensagens seguidas. Espere um minuto para enviar outra.")
-        con.execute("INSERT INTO pet_chat(user_id, text, created_at) VALUES (?, ?, ?)", (user_id, text, now))
+        cursor = con.execute("INSERT INTO pet_chat(user_id, text, created_at) VALUES (?, ?, ?)", (user_id, text, now))
         con.execute("DELETE FROM pet_chat WHERE id <= (SELECT id FROM pet_chat ORDER BY id DESC LIMIT 1 OFFSET ?) "
                     "AND created_at <= ?", (HISTORY, now - 60))
+        return cursor.lastrowid
 
 
 def remove(con: sqlite3.Connection, message_id: int, user_id: int, admin: bool) -> None:

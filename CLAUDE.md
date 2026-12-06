@@ -21,6 +21,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    O resto você decide e conta na resposta.
 2. Implemente com testes. O que muda na página segue `docs/design.md` (a skill `layout` traz o roteiro) e você
    confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
+   Toda função do Bichinho disponível a quem joga pela página também precisa funcionar pelo token do escopo
+   `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
 3. Rode `uv run -q pytest -q`: todos passando (são ~420, levam ~2 min).
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior

@@ -9,7 +9,7 @@ O `--conferir` olha duas coisas:
    manual (o último commit que mudou `cardline/petmanual.py`). Cada um é uma regra que pode ter mudado: leia a seção,
    corrija o texto se precisar e suba `petmanual.VERSION` (mesmo sem mudar o texto: é o que marca a revisão).
 
-A rotina de publicação (`docs/operacao.md`, passo 1) pede para rodar o `--conferir` antes de publicar."""
+A rotina de publicação (`docs/operacao.md`, passo 2) pede para rodar o `--conferir` antes de publicar."""
 
 from __future__ import annotations
 

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -233,10 +233,10 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 {regions}
 
 ### Chat do Bichinho
-Abra **Chat** junto da cena para conversar com outras pessoas, de qualquer lugar do jogo. Digite **@** e pelo
+Abra **Mais → Chat** ou toque em **Chat** junto da cena para conversar de qualquer lugar do jogo. Digite **@** e pelo
 menos duas letras do perfil público, **#** para um lugar ou **!** para um chefão, e escolha uma sugestão.
 A menção abre o perfil, o mapa ou os detalhes do chefão. Os avisos de **Sistema** são só seus. Ao enviar uma
-mensagem, seu @ aparece para quem entrou no cardline.
+mensagem, seu @ aparece para quem entrou no cardline. Veja as novidades do jogo em **Mais → Changelog**.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada
@@ -593,7 +593,10 @@ SECTIONS: list[dict] = [
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
-     "`diary` com `kind` `report`.", "sources": ("pet", "petdefense", "petgear", "petchest", "petreport")},
+     "`diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê, `POST /api/pet-chat` envia com `text` e devolve o ID, "
+     "`GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma "
+     "mensagem sua. As notas de publicação estão em `GET /api/pet/changelog`.",
+     "sources": ("pet", "petdefense", "petgear", "petchest", "petreport", "petchat")},
     {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
      "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "

@@ -1,0 +1,19 @@
+[
+  {
+    "date": "2026-12-06",
+    "changes": [
+      "O chat geral do Bichinho está em Mais → Chat e no atalho da cena. Use @ para mencionar um perfil público, # para um lugar e ! para um chefão.",
+      "Mais → Changelog reúne as novidades das atualizações do cardline.",
+      "Com o token do Bichinho, os bots podem ler e enviar mensagens no chat, buscar menções, apagar as próprias mensagens e consultar o Changelog."
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "changes": [
+      "As lutas de chefão e da Reunião dos Filhos passam ao vivo para quem está no lugar. Quem lutou recebe o relato no Diário.",
+      "Na Arena, quem chega com a rodada em andamento já pode entrar na luta.",
+      "A vida do chefão do Covil e da Rainha das Doze cai pela soma do dano que cada participante causou.",
+      "A Arena, a Praia, o Pico, a Gruta, o Forte e a Pedreira ganharam a cena em pé da Praça."
+    ]
+  }
+]

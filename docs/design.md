@@ -1793,8 +1793,12 @@ com **Tirar de lá** como `.linkbtn`.
 
 - **Chat do Bichinho:** a prévia de uma linha usa o lugar da fala da cena, com o botão Chat sempre à mão e um ×
   que fecha a prévia. Na Praça em pé, ela fica no balão no celular e na ficha lateral no computador. O histórico
-  abre no fluxo da página, antes dos cuidados, e rola dentro do painel. O campo e a lista ficam fora do HTML que
-  a cena atualiza. Pessoa, lugar e chefão aparecem como menções sublinhadas, com o tipo na sugestão.
+  abre em **Mais → Chat**, abaixo do seletor de sub-abas, e rola dentro do painel. O atalho da cena abre a mesma aba.
+  O campo e a lista ficam fora do HTML que a cena atualiza, e o rascunho fica ao voltar de outra aba. Pessoa, lugar e
+  chefão aparecem como menções sublinhadas, com o tipo na sugestão.
+- **Mais → Changelog:** um painel com as mudanças em listas, agrupadas pela data da publicação, da mais recente à
+  mais antiga. O seletor de Mais usa recuos menores a 320 px para manter as cinco opções visíveis. Sem bichinho
+  ativo, a tela do ovo oferece Chat e Changelog junto do atalho da cena.
 - **A Praça em pé** (30/11/2026; o dono mandou uma referência de cena de jogo de celular e aprovou o arranjo em quatro
   rodadas de proposta). Na Praça, a cena é um retrato de 300 de altura. No celular, os botões redondos ficam soltos por
   cima da parte de baixo da cena (sem faixa de fundo), o lugar, a hora e a defesa ficam em cima, à esquerda, e o painel do
