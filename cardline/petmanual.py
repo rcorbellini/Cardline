@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -237,6 +237,7 @@ Abra **Mais → Chat** ou toque em **Chat** junto da cena para conversar de qual
 menos duas letras do perfil público, **#** para um lugar ou **!** para um chefão, e escolha uma sugestão.
 A menção abre o perfil, o mapa ou os detalhes do chefão. Os avisos de **Sistema** são só seus. Ao enviar uma
 mensagem, seu @ aparece para quem entrou no cardline. Veja as novidades do jogo em **Mais → Changelog**.
+Na página, as mensagens mais recentes ficam no topo. Suas falas aparecem à direita e as das outras pessoas à esquerda.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada

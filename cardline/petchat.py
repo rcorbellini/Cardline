@@ -47,7 +47,7 @@ def suggest(con: sqlite3.Connection, query: str) -> list[dict]:
 
 def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
     rows = con.execute(
-        "SELECT c.*, u.handle FROM pet_chat c JOIN users u ON u.id = c.user_id"
+        "SELECT c.*, u.handle, u.public, u.photo, u.picture FROM pet_chat c JOIN users u ON u.id = c.user_id"
         " WHERE c.text IS NOT NULL ORDER BY c.id DESC LIMIT ?", (HISTORY,)).fetchall()
     tags = {m[1].lower() for row in rows for m in TAG.finditer(row["text"])}
     people = [tag[1:] for tag in tags if tag.startswith("@")]
@@ -59,10 +59,14 @@ def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
         for row in con.execute(f"SELECT handle FROM users WHERE public = 1 AND handle COLLATE NOCASE IN ({params})", batch):
             person = _person(row["handle"])
             refs[person["tag"].lower()] = person
-    return [{"id": row["id"], "author": row["handle"], "text": row["text"], "at": row["created_at"],
-             "can_delete": admin or row["user_id"] == user_id,
-             "mentions": {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"])) if tag in refs}}
-            for row in reversed(rows)]
+    messages = []
+    for row in reversed(rows):
+        mine = row["user_id"] == user_id
+        picture = (row["photo"] or row["picture"]) if mine or row["public"] else None
+        mentions = {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"])) if tag in refs}
+        messages.append({"id": row["id"], "author": row["handle"], "picture": picture, "mine": mine,
+                         "text": row["text"], "at": row["created_at"], "can_delete": mine or admin, "mentions": mentions})
+    return messages
 
 
 def send(con: sqlite3.Connection, user_id: int, text: str) -> int:

@@ -517,6 +517,8 @@ class PetChatMention(BaseModel):
 class PetChatMessage(BaseModel):
     id: int
     author: str | None = None
+    picture: str | None = Field(default=None, description="Foto do autor quando o perfil é público ou a mensagem é sua.")
+    mine: bool = Field(description="A conta autenticada escreveu a mensagem.")
     text: str
     at: float = Field(description="Horário do envio em segundos Unix.")
     can_delete: bool

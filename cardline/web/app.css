@@ -4248,13 +4248,27 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .petchatline.pettallsay { padding: 0 4px; }
 #pet-chat-body { scroll-margin-block: 12px 80px; }
 #pet-chat-feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#pet-chat-log { list-style: none; padding: 0 6px 0 0; margin: 0 0 8px; max-height: min(260px, 36dvh); overflow: auto; overscroll-behavior: contain; }
-#pet-chat-log li { padding: 6px 0; border-bottom: 1px solid var(--line); }
-#pet-chat-log li > p { margin: 1px 0; overflow-wrap: anywhere; }
-#pet-chat-log .petchatsystem > p, .petchatmeta { color: var(--muted); }
-.petchatmeta { display: flex; align-items: baseline; gap: 8px; font-size: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
+#pet-chat-log { display: flex; flex-direction: column; gap: 10px; list-style: none; padding: 10px 5px 2px; margin: 8px 0 0;
+  border-top: 1px solid var(--line); max-height: min(340px, 39dvh); overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
+#pet-chat-log > li { flex: none; }
+.petchatentry { display: flex; align-items: flex-start; gap: 6px; align-self: flex-start; min-width: 0; max-width: 82%; }
+.petchatentry.mine { align-self: flex-end; }
+.avatar.petchatavatar { flex: none; width: 32px; height: 32px; font-size: 13px; }
+.petchatbubble { min-width: 0; padding: 7px 10px; border-radius: 14px; border-start-start-radius: 4px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.mine > .petchatbubble { border-start-start-radius: 14px; border-start-end-radius: 4px;
+  background: color-mix(in srgb, var(--text) 12%, transparent); }
+.petchatbubble p, .petchatsystem p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.petchatsystem { align-self: center; text-align: center; max-width: 92%; font-size: .86em; color: var(--muted); }
+.petchatsystem .petchatmeta { justify-content: center; }
+.petchatmeta { display: flex; align-items: baseline; gap: 3px 8px; font-size: 12px; flex-wrap: wrap; overflow-wrap: anywhere; color: var(--muted); }
+.petchatbubble .petchatmeta b { color: var(--text); }
 .petchatmeta [data-chat-delete] { margin-left: auto; }
 #pet-chat-log .linkbtn, #pet-chat-log a { color: inherit; text-decoration: underline; font-size: inherit; display: inline; }
+@media (max-width: 520px) {
+  .petchatentry { max-width: 94%; }
+  .avatar.petchatavatar { width: 26px; height: 26px; font-size: 12px; }
+}
 .petchatcompose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .petchatcompose input { width: 100%; min-width: 0; }
 .petchatcompose > * { min-height: 44px; }

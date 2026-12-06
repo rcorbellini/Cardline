@@ -12,7 +12,7 @@ def test_chat_shares_messages_and_respects_profile_visibility_and_moderation(tmp
     settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
     con = db.connect(settings.db_path)
     boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
-    ana = auth.upsert_user(con, "ana@teste.dev", "Ana Souza")
+    ana = auth.upsert_user(con, "ana@teste.dev", "Ana Souza", picture="https://example.invalid/ana.png")
     bia = auth.upsert_user(con, "bia@teste.dev", "Bia Lima")
     auth.set_profile(con, bia.id, handle="bia_lima", public=True)
     auth.set_profile(con, ana.id, public=False)
@@ -32,11 +32,14 @@ def test_chat_shares_messages_and_respects_profile_visibility_and_moderation(tmp
         assert message["author"] == ana.handle
         assert message["text"] == "@bia_lima #praca !rainha <oi> #inventado"
         assert set(message["mentions"]) == {"@bia_lima", "#praca", "!rainha"}
-        assert message["can_delete"]
+        assert message["mine"] and message["can_delete"]
+        assert message["picture"] == ana.picture
         url = f"{path}/{message['id']}"
 
         client.cookies.set(auth.COOKIE, auth.new_session(con, bia.id))
-        assert not client.get(path).json()["messages"][0]["can_delete"]
+        received = client.get(path).json()["messages"][0]
+        assert not received["mine"] and not received["can_delete"]
+        assert "picture" not in received
         assert client.delete(url).status_code == 403
         auth.set_profile(con, bia.id, public=False)
         assert "@bia_lima" not in client.get(path).json()["messages"][0]["mentions"]
@@ -67,7 +70,7 @@ def test_chat_and_changelog_work_with_the_bichinho_token(tmp_path):
     settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
     con = db.connect(settings.db_path)
     boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
-    bot = auth.upsert_user(con, "ana@teste.dev", "Ana Souza")
+    bot = auth.upsert_user(con, "ana@teste.dev", "Ana Souza", picture="https://example.invalid/ana.png")
     token, _ = auth.new_token(con, bot.id, "Agente", "bichinho", 30)
     boss_token, _ = auth.new_token(con, boss.id, "Agente", "bichinho", 30)
     headers = {"Authorization": f"Bearer {token}"}
@@ -98,7 +101,9 @@ def test_chat_and_changelog_work_with_the_bichinho_token(tmp_path):
         assert message["mentions"][tag]["label"] == "Praça"
 
         # Pelo token, até a conta administrativa age só nas próprias mensagens.
-        assert not client.get(path, headers=boss_headers).json()["messages"][0]["can_delete"]
+        received = client.get(path, headers=boss_headers).json()["messages"][0]
+        assert not received["mine"] and not received["can_delete"]
+        assert received["picture"] == bot.picture
         assert client.delete(f"{path}/{message_id}", headers=boss_headers).status_code == 403
         assert client.delete(f"{path}/{message_id}", headers=headers).json() == {"deleted": True}
         assert client.get(path, headers=headers).json()["messages"] == []

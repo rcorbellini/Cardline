@@ -4,7 +4,8 @@
     "changes": [
       "O chat geral do Bichinho está em Mais → Chat e no atalho da cena. Use @ para mencionar um perfil público, # para um lugar e ! para um chefão.",
       "Mais → Changelog reúne as novidades das atualizações do cardline.",
-      "Com o token do Bichinho, os bots podem ler e enviar mensagens no chat, buscar menções, apagar as próprias mensagens e consultar o Changelog."
+      "Com o token do Bichinho, os bots podem ler e enviar mensagens no chat, buscar menções, apagar as próprias mensagens e consultar o Changelog.",
+      "O chat abre nas mensagens mais recentes, no topo. As falas aparecem em balões com avatar, com as suas à direita."
     ]
   },
   {

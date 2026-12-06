@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.06.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.06.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -94,7 +94,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                    "As mesmas notas de Mais → Changelog. Lista por data de publicação, da mais recente à mais antiga."),
     ("GET", "/api/pet-chat"): ("Chat", "Ler o chat geral",
                               "Até 200 mensagens, da mais antiga à mais recente. `mentions` é um mapa das referências resolvidas "
-                              "pelas chaves da mensagem (como `#praca`), e `can_delete` indica se você pode apagar a mensagem."),
+                              "pelas chaves da mensagem (como `#praca`). `mine` indica autoria, `picture` traz a foto quando "
+                              "o perfil é público ou a mensagem é sua, e `can_delete` indica se você pode apagá-la."),
     ("GET", "/api/pet-chat/mentions"): ("Chat", "Buscar uma menção",
                                        "Envie o prefixo no parâmetro `q`: `@` e ao menos duas letras do perfil público, "
                                        "`#` para um lugar (codifique como `%23` na URL) ou `!` para um chefão. "

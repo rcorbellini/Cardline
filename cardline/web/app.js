@@ -14168,7 +14168,6 @@ const PET_CHAT = { user: null, shown: false, messages: [], system: [], seq: 0, a
 const PET_CHAT_PANEL = `<section class="panel tradegroup petpane petchatpanel" aria-label="Chat do Bichinho">
   <div class="blockhead"><h3>Chat do Bichinho</h3></div>
   <p id="pet-chat-state" class="kvnote" role="status" hidden></p>
-  <ol id="pet-chat-log" aria-label="Mensagens recentes" tabindex="0"></ol>
   <form id="pet-chat-form">
     <p class="kvnote">Quem entrou no cardline pode ler suas mensagens e ver seu @.</p>
     <div class="petchatcompose"><input id="pet-chat-text" aria-label="Mensagem" required maxlength="280" autocomplete="off" placeholder="Mensagem" aria-describedby="pet-chat-hint">
@@ -14177,6 +14176,7 @@ const PET_CHAT_PANEL = `<section class="panel tradegroup petpane petchatpanel" a
     <div id="pet-chat-suggestions" class="petchatsuggestions" role="group" aria-label="Sugestões de menção" hidden></div>
     <p id="pet-chat-error" class="error" role="alert" hidden></p>
   </form>
+  <ol id="pet-chat-log" aria-label="Mensagens, das mais recentes às mais antigas" tabindex="0"></ol>
 </section>`;
 const petChatActive = () => currentView() === 'resumo' && homeTab === 'bichinho' && !RO() && !!S.me?.user && !!S.pet?.mine && !S.pet.error;
 const petChatSelected = () => petTab === 'mais' && petSub.mais === 'chat' && !PET.pick;
@@ -14198,6 +14198,29 @@ function petChatText(message) {
   }
   return html + esc(message.text.slice(end));
 }
+function petChatEntry(m) {
+  const stamp = new Date(m.at * 1000);
+  const time = `<time datetime="${stamp.toISOString()}" title="${esc(dt(stamp))}">${esc(stamp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</time>`;
+  if (m.id == null) return `<li class="petchatsystem" data-chat-entry="system-${m.at}">
+    <div class="petchatmeta"><b>Sistema</b>${time}</div><p>${esc(m.text)}</p></li>`;
+  const author = m.author ? '@' + m.author : 'Conta';
+  const photo = avatar({ name: m.author || author, picture: m.picture }, 'petchatavatar');
+  return `<li class="petchatentry${m.mine ? ' mine' : ''}" data-chat-entry="${m.id}">
+    ${m.mine ? '' : photo}<div class="petchatbubble"><div class="petchatmeta"><b>${esc(author)}</b>${time}
+      ${m.can_delete ? `<button class="linkbtn" type="button" data-chat-delete="${m.id}" aria-label="Apagar mensagem de ${esc(author)}">Apagar</button>` : ''}</div>
+    <p>${petChatText(m)}</p></div>${m.mine ? photo : ''}</li>`;
+}
+function petChatLog(log, html) {
+  if (log._html === html) return;
+  const scroll = log.scrollTop;
+  const y = log.getBoundingClientRect().top;
+  // Quando alguém lê mensagens antigas, as novas entram acima sem mover a linha que a pessoa está lendo.
+  const anchor = scroll > 12 && Array.from(log.children).find(row => row.getBoundingClientRect().bottom > y);
+  const offset = anchor ? anchor.getBoundingClientRect().top - y : 0;
+  patch(log, html);
+  const line = anchor && log.querySelector(`[data-chat-entry="${CSS.escape(anchor.dataset.chatEntry || '')}"]`);
+  log.scrollTop = line ? log.scrollTop + line.getBoundingClientRect().top - y - offset : scroll > 12 ? scroll : 0;
+}
 function petChatDraw() {
   const host = $('#pet-chat-body');
   if (!host || !petChatActive()) return;
@@ -14217,17 +14240,13 @@ function petChatDraw() {
   if (!shown) return;
   patch(host, PET_CHAT_PANEL);
   const log = $('#pet-chat-log');
-  const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
-  const list = [...C.messages, ...C.system].sort((a, b) => a.at - b.at);
-  const lines = list.map(m => `<li class="${m.id == null ? 'petchatsystem' : ''}"><div class="petchatmeta">
-    <b>${m.id == null ? 'Sistema' : '@' + esc(m.author)}</b><time datetime="${new Date(m.at * 1000).toISOString()}">${new Date(m.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
-    ${m.can_delete ? `<button class="linkbtn" type="button" data-chat-delete="${m.id}" aria-label="Apagar mensagem de @${esc(m.author)}">Apagar</button>` : ''}</div>
-    <p>${petChatText(m)}</p></li>`).join('');
+  const lines = [...C.messages, ...C.system].sort((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0))
+    .map(petChatEntry).join('');
   const status = $('#pet-chat-state');
   status.hidden = !C.readError;
   status.textContent = C.readError ? 'O chat está fora do ar. Tentando atualizar…' : '';
   const hint = C.loaded ? 'Ainda não há mensagens.' : 'Carregando mensagens…';
-  if (patch(log, lines || `<li class="kvnote">${esc(hint)}</li>`) && nearEnd) log.scrollTop = log.scrollHeight;
+  petChatLog(log, lines || `<li class="kvnote">${esc(hint)}</li>`);
 }
 async function petChatRead() {
   if (!petChatActive() || document.hidden) return;
@@ -14276,7 +14295,10 @@ function petChatRender(d) {
     C.shown = shown;
     clearTimeout(C.timer);
     C.timer = null;
-    if (shown) petChatRead();
+    if (shown) {
+      $('#pet-chat-log').scrollTop = 0;
+      petChatRead();
+    }
   } else if (Date.now() - C.at > 20000) petChatRead();
   petChatSchedule();
 }
@@ -14331,7 +14353,8 @@ $('#home-bichinho').addEventListener('submit', async ev => {
   button.disabled = true;
   try {
     await api('/api/pet-chat', json({ text }));
-    if (input.value === text) { input.value = ''; $('#pet-chat-suggestions').hidden = true; }
+    if (input.isConnected && input.value === text) { input.value = ''; $('#pet-chat-suggestions').hidden = true; }
+    if (input.isConnected && petChatSelected()) $('#pet-chat-log').scrollTop = 0;
     petChatRead();
   } catch (e) {
     if (form.isConnected) petChatError(e.message);
@@ -20696,6 +20719,9 @@ $('#home-bichinho').addEventListener('click', ev => {
     renderPet();
     if (petTab === 'lugares') loadRanch();
     if (petTab === 'lugares' && petSub.lugares === 'chefao') loadLair();
+    if (sub?.dataset.petsub === 'chat' && $('#pet-chat-log').getBoundingClientRect().top > innerHeight - 140) {
+      $('#pet-bar').scrollIntoView({ block: 'start' });
+    }
     if (tab && mode === 'mais') $('#pet-bar').scrollIntoView({ block: 'nearest' });
     if (tab && !tab.closest('.petdock')) $('#pet-content').scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
     return;

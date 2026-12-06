@@ -1796,6 +1796,10 @@ com **Tirar de lá** como `.linkbtn`.
   abre em **Mais → Chat**, abaixo do seletor de sub-abas, e rola dentro do painel. O atalho da cena abre a mesma aba.
   O campo e a lista ficam fora do HTML que a cena atualiza, e o rascunho fica ao voltar de outra aba. Pessoa, lugar e
   chefão aparecem como menções sublinhadas, com o tipo na sugestão.
+  **Mensagens recentes no topo:** o campo de envio fica logo acima da conversa. Quando entram mensagens novas,
+  quem está lendo uma antiga continua na mesma linha. O chat de mesa do Loreforge (spec 074) serviu de referência
+  para os avatares fora dos balões, com mensagens próprias à direita, as das outras pessoas à esquerda e os
+  avisos de Sistema centralizados. Os balões usam preenchimentos rasos e o avatar de conta do cardline.
 - **Mais → Changelog:** um painel com as mudanças em listas, agrupadas pela data da publicação, da mais recente à
   mais antiga. O seletor de Mais usa recuos menores a 320 px para manter as cinco opções visíveis. Sem bichinho
   ativo, a tela do ovo oferece Chat e Changelog junto do atalho da cena.
