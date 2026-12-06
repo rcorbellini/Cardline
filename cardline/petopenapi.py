@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.06.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.06.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -129,7 +129,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/defense/claim"): ("Lugares e defesa", "Resgatar a peça de um marco da defesa",
                                          "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
-                                       "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão."),
+                                       "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
+                                       "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos e a relíquia."),
     ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",
                                 "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão "
@@ -287,11 +288,23 @@ def spec(app) -> dict:
     schemas["Report"] = {"type": "object", "description": "Os números do boletim da hora (só os que a hora teve).",
                          "properties": {k: {"type": "string" if k in ("what", "place", "map", "label", "fighter") else "number",
                                             "description": v} for k, v in REPORT_FIELDS.items()}}
+    schemas["ReunionContribution"] = {"type": "object", "properties": {
+        "name": {"type": ["string", "null"], "description": "Nome do bichinho quando visível à conta que lê."},
+        "mine": {"type": "boolean", "description": "A contribuição da conta que lê."},
+        "damage": {"type": "number", "description": "Dano creditado aos três irmãos, descontada a cura deles."},
+        "damage_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fração do dano creditado ao grupo."},
+        "taken": {"type": ["number", "null"], "description": "Vida perdida após a defesa. Nulo nos registros antigos."},
+        "healed": {"type": ["number", "null"], "description": "Vida recuperada pelo próprio bichinho. Nulo nos registros antigos."},
+        "combos": {"type": "integer", "description": "Combos realizados (nos registros antigos, apenas os combos creditados com dano)."},
+        "falls": {"type": ["integer", "null"], "description": "Quedas nas rodadas fechadas. Nulo nos registros antigos."},
+    }}
     schemas["DiaryEntry"] = {"type": "object", "properties": {
         "at": {"type": "string", "format": "date-time"}, "kind": {"type": "string", "description": "`report` é o boletim da hora"},
         "text": {"type": "string"}, "link": {"type": ["string", "null"]},
         "api": {"type": "boolean", "description": "gravada por uma ação do seu token"},
-        "data": {"$ref": "#/components/schemas/Report"}}}
+        "data": {"$ref": "#/components/schemas/Report"},
+        "contributions": {"type": "array", "description": "Presente no relato da Reunião dos Filhos.",
+                          "items": {"$ref": "#/components/schemas/ReunionContribution"}}}}
     schemas["PetScreen"] = {"type": "object", "additionalProperties": True,
                             "description": "A tela do bichinho (os campos mais usados; há outros).", "properties": {
         "mine": {"type": "boolean"}, "diary": {"type": "array", "items": {"$ref": "#/components/schemas/DiaryEntry"}},

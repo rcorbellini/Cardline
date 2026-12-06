@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 84
+SCHEMA_VERSION = 85
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -693,8 +693,10 @@ CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.p
     paid    INTEGER NOT NULL DEFAULT 0,  -- o baú da Reunião (o ovo, o cristal e o lendário) já saiu
     seen    TEXT,                        -- JSON: os trechos [de, até] em que a conta lutou (quem estava em cada queda)
     legend  INTEGER NOT NULL DEFAULT 0,  -- esta conta levou o lendário garantido da Reunião (um por Reunião)
+    combat  TEXT,                        -- JSON: dano recebido, autocura, combos e quedas nas rodadas fechadas
     PRIMARY KEY (rslot, user_id)
 );
+CREATE INDEX IF NOT EXISTS pet_reunion_user ON pet_reunion(user_id);
 
 CREATE TABLE IF NOT EXISTS pet_eggs (  -- os ovos guardados (pet.lay_egg): o bichinho só nasce quando a pessoa abre na chocadeira do rancho
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -955,6 +957,7 @@ MIGRATIONS = {
     82: lambda con: None,  # a luta ao vivo (pet_live nasce pelo SCHEMA)
     83: lambda con: None,  # o chat (pet_chat nasce pelo SCHEMA)
     84: lambda con: _add_column(con, "pet_chat", "speaker", "TEXT"),
+    85: lambda con: _add_column(con, "pet_reunion", "combat", "TEXT"),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

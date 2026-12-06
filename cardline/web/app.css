@@ -2895,6 +2895,12 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petreuloot-egg .petoptname { flex: 1; min-width: 0; }
 .petreuloot-egg .petfood { flex: none; image-rendering: pixelated; }
 .petreulootlegend { margin: 0; }
+.petreucontrib { min-width: 0; margin-block: 6px; overflow-wrap: anywhere; }
+.petreucontrib p { margin: 4px 0; }
+.petreucontrib details.petmore summary { width: fit-content; max-width: 100%; min-height: 44px; margin: 0; }
+.petreucontrib details.petmore summary::before { flex: none; }
+.petlootlist li.petlootfromreunion { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+.petlootfromreunion > .petreucontrib { grid-column: 1 / -1; }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinbossfig.called { --petring: #ffd24a; }
@@ -3239,10 +3245,10 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petpane .petcommon { margin: 0 0 12px; }
 .petpane .petlate { margin: 10px 0 12px; }  /* o aviso de quem chegou depois da queda: a barra de vida vem logo abaixo */
 .petdiary { list-style: none; margin: 0; padding: 0; }
-.petdiary li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.petdiary li:last-child { border-bottom: 0; padding-bottom: 0; }
-.petdiary li > span { min-width: 0; overflow-wrap: anywhere; }
-.petdiary small { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.petdiary > li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.petdiary > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.petdiary > li > div { min-width: 0; overflow-wrap: anywhere; }
+.petdiary > li > small { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .petdiary .petreport b { font-weight: 600; }  /* o boletim da hora: a cabeça em negrito */
 .petdiary .linkbtn { font-size: 13px; margin-left: 4px; white-space: nowrap; }
 .petdiary .petapi { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor;

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.06.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.06.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -374,7 +374,9 @@ cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
   lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
 - **O relato:** quando o baú sai, o diário de cada um que lutou conta a Reunião inteira: a hora de cada queda, quem mais
-  bateu, quem mais caiu, quem mais fez combos, quem levou o lendário e a sua parte.
+  bateu, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
+  para ver a parte do dano, a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas
+  de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
 - Se nenhum irmão cair, não há prêmio, ovo nem lendário.
 
 **Pelo token:** `POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.

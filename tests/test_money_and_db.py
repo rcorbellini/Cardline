@@ -205,3 +205,17 @@ def test_the_reunion_table_is_born_when_migrating_from_schema_72(tmp_path):
         assert con.execute("SELECT COUNT(*) FROM pet_reunion").fetchone()[0] == 0
         assert con.execute("SELECT hp FROM pet_bosses WHERE slot = 9").fetchone()[0] == 10
         assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 73
+
+
+def test_the_reunion_combat_migration_keeps_earlier_results(tmp_path):
+    import sqlite3
+    path = tmp_path / "reuniao.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pet_reunion (rslot INTEGER, user_id INTEGER, paid INTEGER, seen TEXT,"
+                    " PRIMARY KEY (rslot, user_id))")
+        old.execute("INSERT INTO pet_reunion VALUES (500000, 1, 1, '[[1, 2]]')")
+        old.execute("PRAGMA user_version = 84")
+    with db.connect(path) as con:
+        assert tuple(con.execute("SELECT paid, seen, combat FROM pet_reunion").fetchone()) == (1, "[[1, 2]]", None)
+        db.MIGRATIONS[85](con)  # pode rodar outra vez
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 85

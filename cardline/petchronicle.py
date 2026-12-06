@@ -61,7 +61,7 @@ def _times(n: int) -> str:
 
 
 def tale(con: sqlite3.Connection, slots: list[int], place: str, start: float, title: str, key: str, user_id: int | None = None,
-         legend_user: int | None = None, names: dict[int, str] | None = None) -> str:
+         legend_user: int | None = None, names: dict[int, str] | None = None, visible: set[int] | None = None) -> str:
     """O relato da luta com os chefões `slots` (um só, ou os três irmãos) `place`, desde `start`. `title` abre o relato
     ("O relato do Kraken na Praia"), `key` é a chave da conta de quedas, `legend_user` a conta que levou o lendário (a
     Reunião), `names` o nome com artigo de um chefão que não é o do lugar (a Rainha das Doze, os irmãos da Reunião) e `user_id` a conta que lê (a
@@ -82,6 +82,8 @@ def tale(con: sqlite3.Connection, slots: list[int], place: str, start: float, ti
         w["combos"] += r["combos"]
     for uid, w in who.items():
         w["falls"] = falls_of(con, uid, place, key)
+        if visible is not None and uid not in visible:
+            w["name"] = "Bichinho de perfil fechado"
     out = [f"{title} ({day}, {clock(start)}):"]
     first = by_slot.get(slots[0])
     if first is not None and first["owner"] is not None:

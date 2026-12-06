@@ -2246,6 +2246,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
         pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
         changed = True
+    petreunion.chronicle_support(con, row, now)
     return changed
 
 

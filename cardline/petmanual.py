@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -416,7 +416,9 @@ cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
   lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
 - **O relato:** quando o baú sai, o diário de cada um que lutou conta a Reunião inteira: a hora de cada queda, quem mais
-  bateu, quem mais caiu, quem mais fez combos, quem levou o lendário e a sua parte.
+  bateu, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
+  para ver a parte do dano, a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas
+  de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
 - Se nenhum irmão cair, não há prêmio, ovo nem lendário."""
 
 

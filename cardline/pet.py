@@ -3375,9 +3375,14 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           for r in petranch.residents(con, owner_id)],
             "sheets": _arena_sheets(con, row, state, owner_id, now)}
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
-        out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"], "api": e["via"] == "api",
-                         **({"data": json.loads(e["data"])} if e["data"] else {})} for e in con.execute(
-            "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
+        out["diary"] = []
+        for e in con.execute("SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY)):
+            entry = {"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"], "api": e["via"] == "api"}
+            if e["data"]:
+                entry["data"] = json.loads(e["data"])
+            if e["kind"] == "boss" and (e["ref"] or "").startswith("reuniao-relato:"):
+                entry["contributions"] = petreunion.contributions(con, int(e["ref"].split(":")[1]), owner_id)
+            out["diary"].append(entry)
     elif viewer.id:
         me = active(con, viewer.id)
         block = _fight_block(con, me, _open(me, now) if me else None, row, state, now)

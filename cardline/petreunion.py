@@ -53,7 +53,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from . import notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower
+from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower
 
 DAY, HOUR, TZ = 1, 19, -3  # a terça (segunda é 0), às 19h, no horário de Brasília (UTC-3)
 STAY = 5 * 3600.0  # quanto os três ficam no lugar
@@ -524,8 +524,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
     def hurt(p: dict, amount: float, kind: str) -> float:
         amount *= (1 - p["guard"]) * petarena.through(p["armor"], kind != "golpe", amount / max(1.0, p["hp_max"]) * 100)
+        p["taken"] += min(p["hp"], amount)
         p["hp"] -= amount
-        p["taken"] += amount
         p["biggest"] = max(p["biggest"], amount / p["hp_max"])
         log[f"dano:{kind}"] += amount
         if p["hp"] <= 0:
@@ -955,6 +955,41 @@ def seen(con: sqlite3.Connection, rv: dict, user_id: int, ts: float) -> None:
                 (rv["rslot"], user_id, json.dumps([[round(x, 1), round(y, 1)] for x, y in spans])))
 
 
+def record_combat(con: sqlite3.Connection, rslot: int, user_id: int, round_stats: dict) -> None:
+    """Acumula a rodada fechada para que o relatório sobreviva à limpeza das reprises."""
+    row = con.execute("SELECT combat FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rslot, user_id)).fetchone()
+    previous = json.loads(row["combat"]) if row["combat"] else {}
+    stats = {k: previous.get(k, 0) + round_stats[k] for k in ("taken", "healed", "combos", "falls")}
+    stats["pet"] = round_stats["pet"]
+    con.execute("UPDATE pet_reunion SET combat = ? WHERE rslot = ? AND user_id = ?", (json.dumps(stats), rslot, user_id))
+
+
+def contributions(con: sqlite3.Connection, rslot: int, user_id: int) -> list[dict]:
+    """A parte de cada conta na Reunião. Nos registros antigos só há o dano creditado e os combos dele."""
+    slots = [slot_of(rslot, k) for k in range(len(ORDER))]
+    players = {}
+    for h in con.execute("SELECT user_id, pet_id, dmg, combos FROM pet_boss_hits WHERE slot IN (?, ?, ?) ORDER BY slot", slots):
+        player = players.setdefault(h["user_id"], {"pet": h["pet_id"], "damage": 0.0, "combos": 0})
+        player["damage"] += h["dmg"]
+        player["combos"] += h["combos"]
+    for r in con.execute("SELECT user_id, combat FROM pet_reunion WHERE rslot = ? AND combat IS NOT NULL", (rslot,)):
+        players.setdefault(r["user_id"], {"damage": 0.0}).update(json.loads(r["combat"]))
+    if user_id not in players:
+        return []
+    visible = feed.visible(con, auth.get_user(con, user_id))
+    total = sum(p["damage"] for p in players.values())
+    result = []
+    for uid, player in sorted(players.items(), key=lambda entry: (-entry[1]["damage"], entry[0])):
+        name = con.execute("SELECT name FROM pets WHERE id = ?", (player["pet"],)).fetchone() if uid in visible else None
+        dmg = player["damage"]
+        result.append({"name": name["name"] if name else None, "mine": uid == user_id,
+                       "damage": round(dmg, 2), "damage_share": dmg / total if total else 0.0,
+                       "taken": round(player["taken"], 2) if "taken" in player else None,
+                       "healed": round(player["healed"], 2) if "healed" in player else None,
+                       "combos": player["combos"], "falls": player.get("falls")})
+    return result
+
+
 def was_there(spans: list, done: float | None) -> bool:
     """Se a conta estava lutando quando o irmão caiu: uma rodada dela cobre a queda (a rodada anda `LEVEL_TIME` para trás da
     hora dela, e a última antes da queda do último irmão vem até uma rodada antes)."""
@@ -1020,13 +1055,13 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
         part = {"boss": bro_spec["key"], "label": bro_spec["label"], "role": ORDER[k], "fell": fell, "present": there[k],
                 "share": 0.0, "place_rank": None, "of": None, "combos": 0}
         if h is not None and not h["paid"]:
+            total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (slot,)).fetchone()[0] or 1.0
+            share = h["dmg"] / total
+            pos, of = petchest.rank(con, slot, row["user_id"])
+            part.update(share=share, place_rank=pos, of=of, combos=h["combos"])
             if fell:
-                total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (slot,)).fetchone()[0] or 1.0
-                share = h["dmg"] / total
                 gain, got = _pay(con, row, state, rv, k, share, h, now)
                 petchest._merge(chest, gain)
-                pos, of = petchest.rank(con, slot, row["user_id"])
-                part.update(share=round(share, 3), place_rank=pos, of=of, combos=h["combos"])
                 pet._event(con, row, "boss", f"Na Reunião dos Filhos, {petdefense.boss_the(bro_spec)} caiu {where}! {row['name']} ajudou "
                            f"({int(share * 100 + .5)}% do dano) e ganhou {pet._names(got)}.", now)
             else:
@@ -1052,9 +1087,26 @@ def _span(secs: float) -> str:
 def chronicle(con: sqlite3.Connection, rv: dict, user_id: int | None = None) -> str:
     """O relato da Reunião no diário de cada um que lutou (`petchronicle.tale`, o mesmo de todo chefão): as quedas dos
     três, quem mais bateu, quem mais caiu, quem mais fez combos, quem levou o lendário e a parte da conta."""
+    viewer = auth.get_user(con, user_id) if user_id is not None else None
     return petchronicle.tale(con, rv["slots"], rv["place"], rv["start"], f"O relato da Reunião dos Filhos {petdefense.IN[rv['place']]}",
                              f"reuniao:{rv['rslot']}", user_id, legend_user=legend_to(con, rv),
-                             names={slot: petdefense.boss_the(petdefense.BOSSES[rv["trio"][k]]) for k, slot in enumerate(rv["slots"])})
+                             names={slot: petdefense.boss_the(petdefense.BOSSES[rv["trio"][k]]) for k, slot in enumerate(rv["slots"])},
+                             visible=feed.visible(con, viewer) if viewer else None)
+
+
+def chronicle_support(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> None:
+    """Entrega o relato também a quem lutou sem tirar vida dos irmãos."""
+    slots = con.execute(
+        "SELECT r.rslot FROM pet_reunion r WHERE r.user_id = ? AND r.combat IS NOT NULL AND r.paid = 0"
+        " AND NOT EXISTS (SELECT 1 FROM pet_boss_hits h WHERE h.user_id = r.user_id"
+        " AND h.slot BETWEEN ? + r.rslot * 4 AND ? + r.rslot * 4 + 2)"
+        " AND NOT EXISTS (SELECT 1 FROM pet_events e WHERE e.pet_id = ? AND e.kind = 'boss' AND e.ref = 'reuniao-relato:' || r.rslot)",
+        (row["user_id"], BASE, BASE, row["id"]),
+    ).fetchall()
+    for r in slots:
+        rv = spec(begin(r["rslot"]))
+        if now >= due(con, rv):
+            pet._event(con, row, "boss", chronicle(con, rv, row["user_id"]), now, ref=f"reuniao-relato:{rv['rslot']}")
 
 
 def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: int, share: float, hit_: sqlite3.Row, now: float) -> tuple[dict, list[str]]:

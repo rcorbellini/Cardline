@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petdefense, petgear, petlive, petreunion as R
+from cardline import auth, db, pet, petchest, petdefense, petgear, petlive, petreunion as R
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -131,8 +131,14 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
             petdefense.advance(con, row_of(con, pid), state_of(con, pid), start + L + 2)
     hits = {r["user_id"]: r["dmg"] for r in con.execute("SELECT user_id, SUM(dmg) dmg FROM pet_boss_hits GROUP BY user_id")}
     assert set(hits) == {ana.id, bia.id, cai.id} and all(v > 0 for v in hits.values())
-    closed = con.execute("SELECT closed, result FROM pet_live WHERE fight = ? AND idx = 0", (f"reuniao:{rv['rslot']}",)).fetchone()
+    closed = con.execute("SELECT * FROM pet_live WHERE fight = ? AND idx = 0", (f"reuniao:{rv['rslot']}",)).fetchone()
     assert closed["closed"] and set(json.loads(closed["result"])["pets"]) == {str(apid), str(bpid), str(cpid)}
+    replay = petlive._run(petlive.at(con, place, start + 1), closed)
+    report = R.contributions(con, rv["rslot"], ana.id)
+    assert sum(p["damage_share"] for p in report) == pytest.approx(1)
+    assert sum(p["taken"] for p in report) == pytest.approx(sum(p["taken"] for p in replay["pets"]), abs=.02)
+    assert sum(p["healed"] for p in report) == pytest.approx(sum(p["healed"] for p in replay["pets"]), abs=.02)
+    assert {p["name"] for p in report} == {"Bicho de Ana", "Bicho do Cai", None}
     # a vida de cada irmão é a do fim da luta, e o Golpe (o foco da Ana desde o segundo 30) perdeu mais que o Escudo
     life = [con.execute("SELECT hp FROM pet_bosses WHERE slot = ?", (s,)).fetchone()["hp"] for s in rv["slots"]]
     assert all(hp < R.HP for hp in life)
@@ -143,6 +149,45 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
     for pid, u in ((apid, ana), (bpid, bia)):
         log = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (u.id, place)).fetchone()["state"])["log"]
         assert sum(1 for x in log if x.get("reunion")) == 1
+
+
+def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings, monkeypatch):
+    """O token vê o mesmo grupo nos dois painéis, inclusive quem participou sem dano e o que já existia antes."""
+    con = db.connect(settings.db_path)
+    rv = R.spec(R.next_start(T0))
+    place = rv["place"]
+    now = rv["end"] + petdefense.BOSS_SETTLE + 1
+    monkeypatch.setattr("cardline.server.time.time", lambda: now)
+    (ana, apid), (bia, bpid) = crowd(con, place, [("Ana", True), ("Bia", False)], now - 60)
+    with con:
+        for slot in rv["slots"]:
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 20, 100, ?, ?)",
+                        (slot, place, petdefense._iso(rv["start"]), petdefense._iso(rv["end"])))
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos, paid) VALUES (?, ?, ?, 80, 2, 1)",
+                        (slot, ana.id, apid))
+        R.seen(con, rv, bia.id, rv["end"])
+        for _ in range(2):
+            R.record_combat(con, rv["rslot"], bia.id, {"pet": bpid, "taken": 75, "healed": 50, "combos": 1, "falls": 2})
+        # Este baú e o relato vieram de uma versão que só registrava dano.
+        petchest.reunion(con, ana.id, place, now - 1, {"rslot": rv["rslot"], "coins": 200})
+        ref = f"reuniao-relato:{rv['rslot']}"
+        pet._event(con, row_of(con, apid), "boss", "O relato da Reunião dos Filhos.", now - 1, ref=ref)
+        petdefense.collect_boss(con, row_of(con, bpid), state_of(con, bpid), now)
+        petdefense.collect_boss(con, row_of(con, bpid), state_of(con, bpid), now)
+    assert con.execute("SELECT COUNT(*) FROM pet_events WHERE pet_id = ? AND ref = ?", (bpid, ref)).fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM pet_chests WHERE user_id = ?", (bia.id,)).fetchone()[0] == 0
+    token, _ = auth.new_token(con, ana.id, "Relato", "bichinho", 30)
+    with TestClient(create_app(settings), headers={"Authorization": f"Bearer {token}"}) as client:
+        page = client.get("/api/pet")
+        assert page.status_code == 200
+        diary = next(e["contributions"] for e in page.json()["diary"] if "contributions" in e)
+        chest = client.post("/api/pet/chests/open", json={"place": place})
+        assert chest.status_code == 200
+        assert next(c for c in chest.json()["chests"] if c["kind"] == "reuniao")["contributions"] == diary
+    assert diary == [
+        {"name": "Bicho de Ana", "mine": True, "damage": 240, "damage_share": 1, "taken": None, "healed": None, "combos": 6, "falls": None},
+        {"name": None, "mine": False, "damage": 0, "damage_share": 0, "taken": 150, "healed": 100, "combos": 2, "falls": 4},
+    ]
 
 
 def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(settings, monkeypatch):

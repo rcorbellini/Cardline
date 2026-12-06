@@ -343,14 +343,17 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
     end = t0 + row["length"]
     B = {b["k"]: b for b in res["bros"]}
     part: dict[int, list[float]] = collections.defaultdict(lambda: [0.0] * len(petreunion.ORDER))
-    combos: collections.Counter = collections.Counter()
-    pet_of: dict[int, int] = {}
+    combat: dict[int, dict] = {}
     for p, r in zip(a["pets"], res["pets"]):
         for k, dealt in enumerate(r["dealt"]):
             if k in B and dealt > 0:
                 part[p["user"]][k] += dealt * res["net"][k] * B[k]["pts"]
-        combos[p["user"]] += len(r["combos"])
-        pet_of[p["user"]] = p["pet"]
+        stats = combat.setdefault(p["user"], {"taken": 0.0, "healed": 0.0, "combos": 0, "falls": 0})
+        stats["pet"] = p["pet"]
+        stats["taken"] += r["taken"]
+        stats["healed"] += r["healed"]
+        stats["combos"] += len(r["combos"])
+        stats["falls"] += r["falls"]
     for k, b in B.items():
         slot = rv["slots"][k]
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, 0)"
@@ -361,7 +364,7 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
             total = sum(pts) or 1.0
             con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
                         " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
-                        (slot, u, pet_of[u], pts[k], round(combos[u] * pts[k] / total)))
+                        (slot, u, combat[u]["pet"], pts[k], round(combat[u]["combos"] * pts[k] / total)))
             con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (pts[k], slot))
         con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = ? AND done IS NULL", (max(0.0, b["hp"]), slot))
         if b["down"] is not None and con.execute("UPDATE pet_bosses SET hp = 0, done = ? WHERE slot = ? AND done IS NULL",
@@ -371,8 +374,9 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
                 notify.add(con, h["user_id"], "pet", f"Na Reunião dos Filhos, {petdefense.boss_the(spec_)} caiu {petdefense.IN[rv['place']]}! "
                            "O prêmio vem num baú só, o da Reunião, quando ela acabar. Estar lutando em cada queda vale um terço do ovo.",
                            link="#/inicio/bichinho?aba=lugares")
-    for u in sorted({p["user"] for p in a["pets"]}):
+    for u, stats in combat.items():
         petreunion.seen(con, rv, u, end)
+        petreunion.record_combat(con, rv["rslot"], u, stats)
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]}}

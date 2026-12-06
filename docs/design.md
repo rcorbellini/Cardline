@@ -2147,6 +2147,9 @@ aqui fica a história de cada tela.
   Praça em pé, abaixo das pílulas do topo, porque embaixo fica o menu redondo) abre um anel em cada posto, com o número
   (40 px ou mais: no Forte, no celular, os postos ficam a 42 px um do outro), e a barra de quem vai mover, com o seu
   marcado. Tocar no anel leva quem está marcado; depois da troca, a marca volta para o seu. "Pronto" fecha.
+- **No baú da Reunião e no Diário**, "Seu combate" traz os números da conta. "Contribuição do grupo" abre a lista de
+  participantes, com uma linha por conta e as métricas em texto que quebra no celular. A ficha que junta vários baús
+  também mostra esse relatório.
 - **O balão** em cima do bichinho mostra o que ele quer ou sente (fome, sono, carinho), em desenho, sem texto: a frase
   fica embaixo da cena (`.petsay`, com a altura de duas linhas para a tela não pular). É a resposta de cada toque, e
   por isso os cuidados não abrem aviso.

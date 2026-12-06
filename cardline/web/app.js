@@ -3850,11 +3850,28 @@ function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do q
   return `<i class="petup" role="img" title="${esc(text)}" aria-label="${esc(text)}">▲</i>`;
 }
 const PET_REU_ROLE_LABEL = { escudo: 'o Escudo', cura: 'o Curandeiro', golpe: 'o Golpe' };
+const petReuShare = share => share > 0 && share < .01 ? 'menos de 1%' : `${nint(Math.round(share * 100))}%`;
+function petReuContributions(players, compact = false, fold = '') {
+  if (!players?.length) return '';
+  const stats = p => [
+    `${petReuShare(p.damage_share)} do dano aos chefões`,
+    ...(p.taken == null ? [] : [`${nint(p.taken)} de dano recebido`, `${nint(p.healed)} de autocura`]),
+    plural(p.combos, 'combo', 'combos'),
+    ...(p.falls == null ? [] : [plural(p.falls, 'queda', 'quedas')]),
+  ].join(' · ');
+  const mine = players.find(p => p.mine);
+  const personal = mine ? `<p class="kvnote"><b>Seu combate</b> · ${esc(stats(mine))}</p>` : '';
+  if (compact) return `<div class="petreucontrib">${personal}</div>`;
+  const rows = players.map(p => `<li><span class="petoptname"><b>${esc(p.name || (p.mine ? 'Seu bichinho' : 'Bichinho de perfil fechado'))}${p.mine && p.name ? ' · você' : ''}</b><small>${esc(stats(p))}</small></span></li>`).join('');
+  const note = players.some(p => p.taken == null) ? '<p class="kvnote">Os registros antigos têm a parte do dano e os combos creditados na época.</p>' : '<p class="kvnote">Dano recebido é a vida perdida após a defesa. Autocura é a vida recuperada pelo próprio bichinho.</p>';
+  return `<div class="petreucontrib">${personal}<details class="petmore"${fold ? ` data-pet-fold="${esc(fold)}"` : ''}><summary>Contribuição do grupo · ${nint(players.length)}</summary>
+    <ul class="petshoplist petlootlist">${rows}</ul>${note}</details></div>`;
+}
 function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (caiu, você estava lá, a sua parte do dano), a chance do ovo e o lendário
   const bros = (ch.bros || []).map(b => {
     petBossPinImg({ key: b.boss }, place);
     const url = petBossPinUrls.get(`${b.boss}:${petPlaceEl(place) || null}`), pct = Math.round((b.share || 0) * 100);
-    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(pct ? [`${pct}% do dano`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['você não bateu nele']),
+    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(b.place_rank ? [`${pct ? petReuShare(b.share) : 'menos de 1%'} do dano`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['sem dano registrado']),
       ...(b.combos ? [plural(b.combos, 'combo', 'combos')] : [])];
     return `<li><span class="petreulootfig${b.fell ? ' fell' : ''}"><img src="${url}" alt="" width="32" height="32">${b.fell ? '<i aria-hidden="true">✕</i>' : ''}</span><span class="petoptname"><b>${esc(b.label)}<small> · ${esc(PET_REU_ROLE_LABEL[b.role] || '')}</small></b>
       <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua parte do dano n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
@@ -3863,7 +3880,7 @@ function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (
   const egg = `<div class="petreuloot-egg">${petTripFindImg({ kind: 'ovo' })}<span class="petoptname"><b>${esc(ch.egg ? 'Um ovo para abrir na chocadeira' : n ? 'O ovo não veio desta vez' : 'Sem chance do ovo')}</b>
     <small>${esc(n ? `Você estava em ${n} das 3 quedas: ${pct}% de chance do ovo` : 'Você não estava em nenhuma queda: cada queda em que o seu time luta vale um terço do ovo')}</small></span></div>`;  // sem a raridade: ela só aparece quando ele nasce, na chocadeira
   const legend = ch.legend ? `<p class="kvnote petreulootlegend"><b>O lendário da Reunião é seu.</b> Um só por Reunião, sorteado entre quem estava lá.</p>` : '';
-  return `<ul class="petshoplist petlootlist petreulootbros">${bros}</ul>${egg}${legend}`;
+  return `${petReuContributions(ch.contributions)}<ul class="petshoplist petlootlist petreulootbros">${bros}</ul>${egg}${legend}`;
 }
 function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: um bloco por baú (o caixote primeiro, a arca de melhor prêmio por último)
   const canScrap = g => g.kind !== 'reliquia' && g.pet_id == null;
@@ -3927,8 +3944,9 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
         : ch.kind === 'trouxa' ? [ch.trip || where, petLootWhen(ch.at)] : ch.kind === 'reuniao' ? [ch.present ? `em ${ch.present} das 3 quedas` : 'em nenhuma queda', ...(ch.egg ? ['o ovo veio'] : []), petLootWhen(ch.at)] : ch.kind === 'defesa' ? [ch.levels ? `do nível ${nint(ch.from)} ao ${nint(ch.to)}` : 'segurando o muro', `desde ${petLootWhen(ch.at)}`]
         : [`${Math.round((ch.share || 0) * 100)}% do dano`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
       const top = ch.gear.at(-1);
-      return `<li>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
-        <small>${esc(say.join(' · '))}${top ? ` ${petRarChip(top.rarity, top.rarity_label)}` : ''}</small></span></li>`;
+      const contribution = ch.kind === 'reuniao' ? petReuContributions(ch.contributions) : '';
+      return `<li${contribution ? ' class="petlootfromreunion"' : ''}>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
+        <small>${esc(say.join(' · '))}${top ? ` ${petRarChip(top.rarity, top.rarity_label)}` : ''}</small></span>${contribution}</li>`;
     }).join('');
     return `${row(all)}${gear(all)}${notes(all)}${crystal(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
   };
@@ -17069,7 +17087,7 @@ function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas li
     // o boletim da hora (petreport): a cabeça ("Das 14h às 15h na defesa da Praça") em negrito, os números depois
     const cut = e.kind === 'report' ? (e.text || '').indexOf(': ') : -1;
     const body = cut > 0 ? `<b>${esc(e.text.slice(0, cut))}:</b> ${esc(e.text.slice(cut + 2))}` : esc(e.text);
-    return `<li${cut > 0 ? ' class="petreport"' : ''}><span>${body}${more}</span><small title="${esc(dt(e.at))}">${e.api ? PET_API_ICON : ''}${ago(e.at)}</small></li>`;
+    return `<li${cut > 0 ? ' class="petreport"' : ''}><div>${body}${more}${petReuContributions(e.contributions, Boolean(few), e.text)}</div><small title="${esc(dt(e.at))}">${e.api ? PET_API_ICON : ''}${ago(e.at)}</small></li>`;
   }).join('');
   if (few) return rows ? `<section class="panel tradegroup petpane"><div class="blockhead"><h3>O que aconteceu</h3>${all.length > few
       ? '<button type="button" class="linkbtn" data-pettab="mais" data-petsub="diario">Ver o diário</button>' : ''}</div><ul class="petdiary">${rows}</ul></section>` : '';
