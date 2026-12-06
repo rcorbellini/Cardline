@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.06.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.06.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -191,7 +191,9 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "ir": ("lugares", "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",
            "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho."),
     "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo (o Berrante) e volta para onde estava."),
-    "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)", "Só com ele na feira. Remédios e energéticos têm limite por dia e dobram de preço."),
+    "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
+                "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
+                "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente."),
     "vender": ("feira", "a comida", "A quitanda compra de volta pelo preço mostrado."),
     "ferreiro": ("feira", "o id do estoque do dia", "Compra um equipamento do ferreiro."),
     "investir": ("feira", "a barraca", "Sobe o nível da barraca."),
@@ -226,7 +228,8 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "apagar_equipamento": ("equipamento", "o índice do salvo", "Apaga o salvo."),
     "rancho": ("rancho", "`capsula` (a grátis), `girar` (2.000 moedas) ou a arrumação de um item", "A máquina e os itens do rancho."),
     "morador": ("rancho", "`por:ID` ou `tirar:ID`", "Põe um da reserva para morar no rancho, ou tira."),
-    "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)", "Manda um morador numa expedição."),
+    "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)",
+                  "Manda um morador numa expedição. `pet.trips[].gives` mostra as chances base. Na Trilha, `kind=remedio` indica o remédio comum."),
     "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta."),
 }
 

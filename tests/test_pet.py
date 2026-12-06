@@ -3347,6 +3347,36 @@ def test_the_trip_plan_lays_out_the_rooms_and_puts_each_find_in_one(monkeypatch)
     assert "visual" not in {f["kind"] for f in pet.trip_plan(3, "trilha", calm, 1, 2, None, looks=())["finds"]}
 
 
+def test_the_trail_brings_medicine_and_all_trips_can_bring_rare_food(settings, people, monkeypatch):
+    from cardline import petchest
+
+    chances = {"trilha": .25, "ruinas": .45, "ilha": .65}
+    for key, chance in chances.items():
+        gives = {f["kind"]: f["chance"] for f in pet.trip_gives(key)}
+        assert gives["rara"] == chance
+        assert gives.get("remedio") == (.20 if key == "trilha" else None)
+
+    con, boss, *_ = people
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
+    seed = next(n for n in range(100) if random.Random(f"{n}:remedio").random() < .20)
+    monkeypatch.setattr(pet.secrets, "randbits", lambda _: seed)
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={})
+    resident = _resident(con, boss.id, main, "Faísca", "brasa", T0 + 1, seed=1)
+    pet.act(con, boss.id, "expedicao", f"trilha:{resident}", now=T0 + 2)
+    trip = state_of(con, resident)["trip"]
+    [found] = [f for f in trip["finds"] if f["kind"] == "remedio"]
+    assert found["n"] == 1 and found["key"] == "remedio" and not found.get("end")
+    seen = pet.view(con, boss.id, boss, now=T0 + 2 + found["room"] * pet.TRIP_ROOM)["pet"]["expeditions"][0]
+    assert any(f["label"] == "1 remédio" for f in seen["rooms"][found["room"]]["finds"])
+    pet.view(con, boss.id, boss, now=trip["end"] + 1)
+    [bag] = petchest.open_place(con, boss.id, "trilha", trip["end"] + 1)
+    assert any(f.get("food") == "remedio" and f["n"] == 1 for f in bag["row"])
+    pet.view(con, boss.id, boss, now=trip["end"] + 2)
+    assert state_of(con, main)["items"]["remedio"] == 1
+
+
 def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_back(settings, people, monkeypatch):
     """Só a Ilha traz, com sorte, um cristal de memória e um ovo selvagem (o ovo do rancho: comum, sem carta), para a
     reserva. A varredura do servidor traz o morador de volta e avisa, mesmo sem ninguém abrir. Mandar uma expedição conta
@@ -5061,22 +5091,38 @@ def test_the_farewell_gives_the_next_one_a_memory_and_a_catch_up_by_the_life_it_
 
 
 def test_medicine_is_expensive_and_few_a_day_so_energy_keeps_costing_health(settings, people):
-    """O remédio caro e pouco (19/11/2026, o dono: "o problema é ter remédio a fácil custo e fácil acesso"): o boticário
-    vende `MED_DAY` remédios por dia, juntos, cada um o dobro do anterior, e a feira mostra o preço de agora."""
+    """O comum tem cota própria. O forte e o tônico dividem estoque e preço entre eles."""
     con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Doente", now=T0)
-    patch_state(con, pid, **WELL, place="feira", coins=100_000, items={})
+    patch_state(con, pid, **WELL, place="feira", coins=100_000, items={}, xp=pet.xp_for(50), level=50)
+    with con:
+        petgear.give(con, boss.id, "loja:boticario", 5)
     price = pet.ITEMS["remedio"]["price"]
+    strong = pet.ITEMS["remedio_forte"]["price"]
+    tonic = pet.ITEMS["tonico"]["price"]
     assert price >= 10 * 45  # era 45
     pet.act(con, boss.id, "comprar", "remedio", now=T0 + 1)
-    shown = next(i for s in pet.market(con, boss.id, now=T0 + 2)["stalls"] if s["key"] == "boticario" for i in s["items"] if i["key"] == "remedio")
-    assert shown["price"] == 2 * price and not shown["sold"]  # o segundo do dia, o dobro
-    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 3)
+    pet.act(con, boss.id, "comprar", "remedio_forte", now=T0 + 2)
+
+    def stock(now):
+        stall = next(s for s in pet.market(con, boss.id, now=now)["stalls"] if s["key"] == "boticario")
+        return {i["key"]: i for i in stall["items"]}
+
+    shown = stock(T0 + 3)
+    assert shown["remedio"]["price"] == 2 * price and not shown["remedio"]["sold"]
+    assert shown["tonico"]["price"] == 2 * tonic and not shown["tonico"]["sold"]
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 4)
+    shown = stock(T0 + 5)
+    assert shown["remedio"]["sold"] and not shown["tonico"]["sold"]
     with pytest.raises(pet.Limit, match=f"só vende {pet.MED_DAY} remédios"):
-        pet.act(con, boss.id, "comprar", "remedio", now=T0 + 4)
-    assert state_of(con, pid)["coins"] == 100_000 - 3 * price and state_of(con, pid)["items"]["remedio"] == 2
-    pet.act(con, boss.id, "comprar", "remedio", now=T0 + DAY)  # no outro dia, volta ao preço de um
-    assert state_of(con, pid)["coins"] == 100_000 - 4 * price
+        pet.act(con, boss.id, "comprar", "remedio", now=T0 + 5)
+    pet.act(con, boss.id, "comprar", "tonico", now=T0 + 6)
+    with pytest.raises(pet.Limit, match="remédio forte e tônico"):
+        pet.act(con, boss.id, "comprar", "remedio_forte", now=T0 + 7)
+    assert state_of(con, pid)["coins"] == 100_000 - 3 * price - strong - 2 * tonic
+    assert state_of(con, pid)["items"]["remedio"] == 2
+    shown = stock(T0 + DAY)
+    assert all(not shown[k]["sold"] and shown[k]["price"] == pet.ITEMS[k]["price"] for k in pet.MEDS)
 
 
 def test_all_three_goals_of_the_day_pay_a_bonus(settings, people, monkeypatch):

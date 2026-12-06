@@ -148,13 +148,13 @@ TRIPS = {
     # a Trilha traz moedas de verdade (23/11/2026, o dono: "ele não tá sobrando"): a conta que mais joga gasta tudo na
     # feira (`petshop.COINS`: 329 mil já postos nas barracas, e faltam uns 2,9 milhões para as três no nível 10). 600 a
     # 1.000 por viagem; três por dia, uns 10% do que ela ganha
-    "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .15, "look": 0.0,
-               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, a comida rara.",
+    "trilha": {"label": "Trilha da mata", "hours": 2, "coins": (600, 1000), "xp": 12, "rare": .25, "remedy": .20, "look": 0.0,
+               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: moedas, comida e, às vezes, uma comida rara ou um remédio.",
                "end": {"coins": (800, 1200), "po": 20}},
-    "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .3, "look": .05, "capsule": .2, "po": 90,
+    "ruinas": {"label": "Ruínas antigas", "hours": 4, "coins": (18, 32), "xp": 28, "rare": .45, "look": .05, "capsule": .2, "po": 90,
                "food": ("amora", "castanha", "mel"), "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende.",
                "end": {"po": 60, "capsule": .5, "crystal": .05}},
-    "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .5, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,
+    "ilha": {"label": "Ilha distante", "hours": 8, "coins": (40, 70), "xp": 60, "rare": .65, "look": .15, "capsule": .4, "crystal": .05, "egg": .01,
              "food": ("alga", "pimenta", "fruta"),
              "text": "A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem.",
              "end": {"coins": (2000, 3000), "po": 80, "crystal": .2, "egg": .04}},
@@ -322,7 +322,8 @@ BOOST_DAY = 3  # quantos guaranás o boticário vende por dia, cada um o dobro d
 # o remédio de fácil acesso quebrava a trava da energia (19/11/2026, o dono: "coisas que dão energia precisam tirar saúde,
 # para evitar treino infinito; o problema é ter remédio a fácil custo e fácil acesso, assim como os itens de energia"):
 # um remédio de 45 moedas pagava de 3 a 6 guaranás. Agora os três remédios custam caro (o remédio, 600; era 45; o forte,
-# 1.500; o tônico, 2.000) e o boticário vende `MED_DAY` por dia, juntos, cada um o dobro do anterior. O guaraná foi de 35
+# 1.500; o tônico, 2.000). O boticário vende `MED_DAY` por dia em cada cota: a do comum e a do forte com o tônico.
+# Cada compra dobra o preço dentro da sua cota. O guaraná foi de 35
 # para 300 (dobrando: 300, 600 e 1.200 no dia)
 MED_DAY = 2
 HEALTH_BANDS = ((70, 1.0, 1.0, "Bem", ""), (30, .75, .9, "Abatido", "25% menos experiência e 10% menos força na luta"),
@@ -1473,6 +1474,8 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         finds.append({"kind": "po", "key": None, "n": round(spec["po"] * scale)})
     if rng.random() < spec["rare"] * luck * scale:  # a comida rara de um elemento (o açaí não: a energia é escassa)
         finds.append({"kind": "rara", "key": rng.choice(sorted(RARE_OF.values())), "n": 1})
+    if spec.get("remedy") and random.Random(f"{seed}:remedio").random() < spec["remedy"] * scale:
+        finds.append({"kind": "remedio", "key": "remedio", "n": 1})
     if random.Random(f"{seed}:capsula").random() < spec.get("capsule", 0) * luck * scale:
         finds.append({"kind": "capsula", "key": None, "n": 1})
     if looks and rng.random() < spec["look"] * luck:
@@ -1628,7 +1631,8 @@ def trip_gives(key: str) -> list[dict]:
         out.append({"kind": "moedas", "label": f"{t['coins'][0]:,} a {t['coins'][1]:,} moedas".replace(",", "."), "chance": 1.0})
     if t.get("po"):
         out.append({"kind": "po", "label": f"{t['po']} de pó de forja", "chance": 1.0})
-    for kind, field, label in (("rara", "rare", "a comida rara"), ("capsula", "capsule", "uma cápsula"), ("visual", "look", "o visual que não se vende"),
+    for kind, field, label in (("rara", "rare", "a comida rara"), ("remedio", "remedy", "um remédio"),
+                               ("capsula", "capsule", "uma cápsula"), ("visual", "look", "o visual que não se vende"),
                                ("cristal", "crystal", "um cristal de memória"), ("ovo", "egg", "um ovo selvagem")):
         if t.get(field):
             out.append({"kind": kind, "label": label, "chance": t[field]})
@@ -1671,7 +1675,7 @@ def _trip_due(con: sqlite3.Connection, user_id: int, now: float) -> bool:
 
 def _find_label(f: dict) -> str:
     kind = f["kind"]
-    if kind in ("comida", "rara"):
+    if kind in ("comida", "rara", "remedio"):
         return f"{f['n']} {ITEMS[f['key']]['label'].lower()}"
     if kind == "visual":
         return f"o visual {petlook.LOOKS[f['key']]['label'].lower()}, que não se vende"
@@ -1713,7 +1717,7 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         bag: dict = {"coins": trip["coins"], "xp": gained, "trip": TRIPS[trip["to"]]["label"], "pet": r["name"], "lines": lines}
         for f in trip["finds"]:
             kind = f["kind"]
-            if kind in ("comida", "rara"):
+            if kind in ("comida", "rara", "remedio"):
                 state["items"][f["key"]] = state["items"].get(f["key"], 0) + f["n"]
                 bag.setdefault("items", {})[f["key"]] = bag.get("items", {}).get(f["key"], 0) + f["n"]
             elif kind == "capsula":
@@ -3916,10 +3920,15 @@ def _at_market(row: sqlite3.Row, state: dict) -> None:
         raise ValueError(f"A loja fica na Feira: leve {row['name']} até lá (ir não gasta energia).")
 
 
+def _medicine_field(key: str) -> str:
+    """O estoque do remédio comum é separado. O contador antigo fica na cota dos outros até virar o dia."""
+    return "remedies" if key == "remedio" else "meds"
+
+
 def _boost_k(state: dict, key: str, now: float) -> int:
     """O quanto o energético ou o remédio custa a mais agora: o dobro a cada um já comprado hoje (o preço que a página
     mostra)."""
-    field, top = ("boosts", BOOST_DAY) if key in ENERGY_ITEMS else ("meds", MED_DAY) if key in MEDS else (None, 1)
+    field, top = ("boosts", BOOST_DAY) if key in ENERGY_ITEMS else (_medicine_field(key), MED_DAY) if key in MEDS else (None, 1)
     if field is None:
         return 1
     bought = state.get(field) if (state.get(field) or {}).get("day") == _day(now) else {"n": 0}
@@ -3927,10 +3936,10 @@ def _boost_k(state: dict, key: str, now: float) -> int:
 
 
 def _boost_sold(con: sqlite3.Connection, user_id: int, state: dict, key: str, now: float) -> bool:
-    """Se o energético acabou hoje no boticário: os três do dia (o guaraná e o açaí juntos) ou o açaí do nível dele."""
+    """Se o remédio ou o energético acabou hoje no boticário, pelo limite da sua cota ou do açaí."""
     if key in MEDS:
-        meds = state.get("meds") if (state.get("meds") or {}).get("day") == _day(now) else {"n": 0}
-        return meds["n"] >= MED_DAY
+        meds = state.get(_medicine_field(key)) or {}
+        return meds.get("day") == _day(now) and meds["n"] >= MED_DAY
     if key not in ENERGY_ITEMS:
         return False
     bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
@@ -4194,16 +4203,20 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             if arg == "acai" and bought.get("acai", 0) >= petshop.acai_day(petshop.level(con, user_id, "boticario")):
                 raise Limit("O boticário já vendeu o açaí de hoje. Amanhã tem mais (e mais um com ele no nível 9).")
             cost = (extra.get(arg) or spec["price"]) * 2 ** bought["n"]
-        if arg in MEDS:  # os remédios: poucos por dia, juntos, cada um o dobro do anterior
+        if arg in MEDS:
             day = _day(now)
-            meds = state.get("meds") if (state.get("meds") or {}).get("day") == day else {"day": day, "n": 0}
+            field = _medicine_field(arg)
+            meds = state.get(field) or {}
+            if meds.get("day") != day:
+                meds = {"day": day, "n": 0}
             if meds["n"] >= MED_DAY:
-                raise Limit(f"O boticário só vende {MED_DAY} remédios por dia (o remédio, o forte e o tônico juntos). Amanhã tem mais.")
-            cost = (extra.get(arg) or spec["price"]) * 2 ** meds["n"]
+                group = "remédios comuns" if arg == "remedio" else "unidades entre remédio forte e tônico"
+                raise Limit(f"O boticário só vende {MED_DAY} {group} por dia. Amanhã tem mais.")
+            cost *= 2 ** meds["n"]
         if state["coins"] < cost:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
         if arg in MEDS:
-            state["meds"] = meds | {"n": meds["n"] + 1}
+            state[field] = meds | {"n": meds["n"] + 1}
         if arg in ENERGY_ITEMS:
             state["boosts"] = bought | {"n": bought["n"] + 1} | ({"acai": bought.get("acai", 0) + 1} if arg == "acai" else {})
         state["coins"] -= cost

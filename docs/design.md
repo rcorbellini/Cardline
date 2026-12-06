@@ -2057,6 +2057,7 @@ aqui fica a história de cada tela.
   com o que rendem, as horas que levam para ele (já com a personalidade) e a energia, e **Mandar** (`ghost`). Longe, o
   painel mostra para onde ele foi, quando volta e uma barra do caminho; ele some da cena (`petCast` não o põe), os
   botões do cuidado ficam desligados e a frase de baixo diz quando ele volta.
+  No mapa, o prêmio de remédio usa o mesmo ícone da feira. A sala e a trouxinha mostram esse ícone quando ele é achado.
 - **Os laços** (12/11/2026): o painel "Laços" da ficha (só do dono) lista os parceiros, com o nível do laço num
   `kindchip`, e os rivais, com o placar. Na cena, o parceiro perto do seu ganha de vez em quando um coração entre os
   dois, e o rival, a veia; à toa, os rivais se provocam (`PET_PAIRS.provocar`: a cara brava, o pé batendo e a veia) e os

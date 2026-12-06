@@ -19573,7 +19573,7 @@ const PET_TRIP_FINDS = {
 };
 const petTripFindCvs = new Map();
 function petTripFindCv(f) {  // o desenho do achado: a comida é a de sempre; o resto, o da expedição
-  if (f.kind === 'comida' || f.kind === 'rara') return petFood(f.key);
+  if (f.kind === 'comida' || f.kind === 'rara' || f.kind === 'remedio') return petFood(f.key);
   const key = f.kind === 'visual' ? (PET_TRIP_FINDS[f.key] ? f.key : 'explorador') : f.kind;
   if (!petTripFindCvs.has(key)) {
     const d = PET_TRIP_FINDS[key] || PET_TRIP_FINDS.capsula, cv = petTripCanvas(12, 12), c = cv.getContext('2d');
@@ -19750,6 +19750,7 @@ function petTripGuardSay(t, x) {  // quanto o guardião do destino segura esse m
 const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorminhoco: 'Dorminhoco: cochila no caminho', curioso: 'Curioso: demora mais e acha mais coisa rara' };
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
   comida: ['Comida', () => petFoodImg('castanha')], rara: ['Rara', () => petFoodImg('fruta_estrela')], capsula: ['Cápsula', () => petTripFindImg({ kind: 'capsula' })],
+  remedio: ['Remédio', () => petFoodImg('remedio')],
   visual: ['Visual', () => petTripFindImg({ kind: 'visual', key: 'explorador' })], cristal: ['Cristal', () => petTripFindImg({ kind: 'cristal' })],
   ovo: ['Ovo', () => petTripFindImg({ kind: 'ovo' })], po: ['Pó', () => petTripFindImg({ kind: 'po' })], moedas: ['Moedas', () => petIcon('moeda')] };  // o nome curto no chip; o inteiro ("o visual que não se vende") no toque e no leitor de tela
 const petTripOften = ch => ch >= .95 ? '' : ch >= .4 ? 'muitas vezes' : ch >= .12 ? 'às vezes' : ch >= .03 ? 'com sorte' : 'muito raro';  // a chance em palavras, sem o número cru

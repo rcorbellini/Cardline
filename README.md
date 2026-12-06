@@ -506,7 +506,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 25 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e
   com a saúde abaixo de 20 tira um dia de vida; o boticário vende 3 por dia, cada um o dobro). A saúde abaixo de 70
-  tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. **Carinho:** cafuné, elogio, cócegas
+  tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. O Boticário vende dois remédios comuns por dia e tem outra cota de duas compras para o remédio forte e o tônico juntos. **Carinho:** cafuné, elogio, cócegas
   e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
   mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
   de festa (épico) e o néctar dourado (lendário: saúde cheia e dias de vida, 3, 2 e 1 nos três primeiros de cada
@@ -550,7 +550,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina), a Feira (onde se compra) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá, de tempos em tempos, a
   comida de lá (ficar lá não dá afinidade: ela só vem do que se escolhe, a comida, as cartas e o rancho). Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
   bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
-  quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Fora do rancho aparecem na cena os bichinhos das contas que
+  quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Todas podem trazer comida rara, e a Trilha da mata também pode trazer um remédio comum. Fora do rancho aparecem na cena os bichinhos das contas que
   você pode ver e que estão no mesmo lugar. **Tocar num deles troca o card para ele**: o nome, as barras, o nível, o
   equipamento, as forças e os talentos, e os botões redondos viram o que o seu pode fazer com ele: **Carinho** (um por
   dia), **Brincar** (os dois no mesmo lugar: alegra os dois e cansa um pouco o seu, uma vez por dia em cada par),

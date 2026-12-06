@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -119,7 +119,8 @@ bom e a bronca logo depois de uma teima (até {_h(pet.JUDGE)} depois) são o que
 {bands}
 
 Ele adoece com fome e com tristeza (alegria abaixo de {_n(pet.SAD)}). **Doente e com fome, ele morre.** O remédio
-devolve {_n(pet.REMEDY)} de saúde; o boticário vende {_n(pet.MED_DAY)} por dia, cada um pelo dobro do anterior.
+comum devolve {_n(pet.REMEDY)} de saúde. O Boticário vende até {_n(pet.MED_DAY)} comuns por dia e tem uma cota
+separada de {_n(pet.MED_DAY)} compras para o remédio forte e o tônico juntos. A segunda compra de cada cota custa o dobro.
 
 ### A energia e o energético
 Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O {FOOD['guarana']} dá pique, mas **tira
@@ -469,6 +470,11 @@ elemento e rende por dia; ele sobe de nível até {petranch.RES_GAP} abaixo do a
 ### As expedições
 Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
 {trips}
+
+Para um morador de uma estrela sem efeito de personalidade, a chance de trazer uma comida rara é de
+{_pct(pet.TRIPS['trilha']['rare'])} na Trilha, {_pct(pet.TRIPS['ruinas']['rare'])} nas Ruínas e
+{_pct(pet.TRIPS['ilha']['rare'])} na Ilha. A Trilha também tem {_pct(pet.TRIPS['trilha']['remedy'])} de chance de
+trazer um remédio comum, em um sorteio separado. Moradores sensíveis voltam mais cedo e têm menos chance de achá-lo.
 
 O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
 morador com os itens que ele veste.

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.06.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.06.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -57,7 +57,8 @@ bom e a bronca logo depois de uma teima (até 10 minutos depois) são o que mais
 - **Doente** (saúde a partir de 0): metade da experiência, a defesa pela metade e não luta.
 
 Ele adoece com fome e com tristeza (alegria abaixo de 20). **Doente e com fome, ele morre.** O remédio
-devolve 40 de saúde; o boticário vende 2 por dia, cada um pelo dobro do anterior.
+comum devolve 40 de saúde. O Boticário vende até 2 comuns por dia e tem uma cota
+separada de 2 compras para o remédio forte e o tônico juntos. A segunda compra de cada cota custa o dobro.
 
 ### A energia e o energético
 Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O Guaraná dá pique, mas **tira
@@ -427,9 +428,14 @@ elemento e rende por dia; ele sobe de nível até 10 abaixo do ativo e pode luta
 
 ### As expedições
 Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
-- **Trilha da mata** (2 h): Perto e rápida: moedas, comida e, às vezes, a comida rara. O guardião: o Ouriço da toca.
+- **Trilha da mata** (2 h): Perto e rápida: moedas, comida e, às vezes, uma comida rara ou um remédio. O guardião: o Ouriço da toca.
 - **Ruínas antigas** (4 h): Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende. O guardião: o guardião de pedra.
 - **Ilha distante** (8 h): A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem. O guardião: o Caranguejo das pedras.
+
+Para um morador de uma estrela sem efeito de personalidade, a chance de trazer uma comida rara é de
+25% na Trilha, 45% nas Ruínas e
+65% na Ilha. A Trilha também tem 20% de chance de
+trazer um remédio comum, em um sorteio separado. Moradores sensíveis voltam mais cedo e têm menos chance de achá-lo.
 
 O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
 morador com os itens que ele veste.
