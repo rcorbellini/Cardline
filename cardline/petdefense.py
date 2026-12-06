@@ -1932,6 +1932,7 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
 # e a Escama, 57; o tanque treinado em vida e defesa, 780. Com 70 por golpe (o dano: 70 mordidas a cada 6 s), o de golpe cai
 # de uma vez, o tanque treinado aguenta uns 13 golpes, e a sobra derruba o de golpe a cada três. O tanque vale mais que um
 # terceiro atacante: em três horas, dois de golpe tiram 27% da vida dela; dois e o tanque, 116%; três de golpe, 86%
+QUEEN_LABEL = "Rainha das Doze"
 QUEEN_IMMUNE = 1200.0
 QUEEN_DOWN = 10.0
 QUEEN_EVERY, QUEEN_ARCANE, QUEEN_SPLASH = 6.0, 70.0, .15
@@ -1954,7 +1955,7 @@ def queen_spec(slot: int, n: int, since: float, at: float) -> dict:
     imunidade ao elemento dele nos primeiros 20 minutos da fase."""
     form = BOSSES[queen_form(slot, n)]
     shield = at < since + QUEEN_IMMUNE
-    return {**form, "label": "Rainha das Doze", "art": "a", "queen": True, "as": form["label"], "queen_phase": n,
+    return {**form, "label": QUEEN_LABEL, "art": "a", "queen": True, "as": form["label"], "queen_phase": n,
             "immune": form["element"] if shield else None, "form_element": form["element"], "immune_until": since + QUEEN_IMMUNE if shield else None,
             "arcane": QUEEN_ARCANE * hp_at(_queen_level()) * ATK_K}
 

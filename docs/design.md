@@ -720,6 +720,9 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- [DisclosureGroup, Apple](https://developer.apple.com/documentation/SwiftUI/DisclosureGroup): um rótulo fixo abre e recolhe o conteúdo do Chat do Bichinho.
+
+
 - Bichos virtuais (lidos em 10/11/2026, em enciclopédias e guias, sem abrir os jogos), para o bichinho: Tamagotchi (os
   medidores de fome e de alegria em poucos segmentos, o chamado de atenção, a disciplina, e os erros de cuidado que
   decidem a evolução; [Wikipedia](https://en.wikipedia.org/wiki/Tamagotchi),
@@ -1788,6 +1791,10 @@ com **Tirar de lá** como `.linkbtn`.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
+- **Chat do Bichinho:** a prévia de uma linha usa o lugar da fala da cena, com o botão Chat sempre à mão e um ×
+  que fecha a prévia. Na Praça em pé, ela fica no balão no celular e na ficha lateral no computador. O histórico
+  abre no fluxo da página, antes dos cuidados, e rola dentro do painel. O campo e a lista ficam fora do HTML que
+  a cena atualiza. Pessoa, lugar e chefão aparecem como menções sublinhadas, com o tipo na sugestão.
 - **A Praça em pé** (30/11/2026; o dono mandou uma referência de cena de jogo de celular e aprovou o arranjo em quatro
   rodadas de proposta). Na Praça, a cena é um retrato de 300 de altura. No celular, os botões redondos ficam soltos por
   cima da parte de baixo da cena (sem faixa de fundo), o lugar, a hora e a defesa ficam em cima, à esquerda, e o painel do

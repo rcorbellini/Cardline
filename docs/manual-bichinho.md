@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.05.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.06.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -180,6 +180,12 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 - **Dunas** (nível 30): Os escaravelhos e as múmias, e o Escorpião-rei.
 - **Cidadela do céu** (nível 45): As harpias e as nuvenzinhas, e o Grifo da tempestade.
 - **Abismo** (nível 60): As sombras-vivas e os devoradores, e o Devorador do abismo.
+
+### Chat do Bichinho
+Abra **Chat** junto da cena para conversar com outras pessoas, de qualquer lugar do jogo. Digite **@** e pelo
+menos duas letras do perfil público, **#** para um lugar ou **!** para um chefão, e escolha uma sugestão.
+A menção abre o perfil, o mapa ou os detalhes do chefão. Os avisos de **Sistema** são só seus. Ao enviar uma
+mensagem, seu @ aparece para quem entrou no cardline.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada

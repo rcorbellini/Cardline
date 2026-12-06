@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.05.15"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.06.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -231,6 +231,12 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 - **Os lugares do elemento:** {_and([f"{p['label']} ({EL[p['element']]})" for p in valley])}. Cada um dá a comida do
   elemento dele.
 {regions}
+
+### Chat do Bichinho
+Abra **Chat** junto da cena para conversar com outras pessoas, de qualquer lugar do jogo. Digite **@** e pelo
+menos duas letras do perfil público, **#** para um lugar ou **!** para um chefão, e escolha uma sugestão.
+A menção abre o perfil, o mapa ou os detalhes do chefão. Os avisos de **Sistema** são só seus. Ao enviar uma
+mensagem, seu @ aparece para quem entrou no cardline.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada

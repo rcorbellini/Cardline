@@ -4233,3 +4233,35 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .petpostbar .pethudchip[aria-pressed="true"] { background: rgb(255 255 255 / .9); color: #12141c; }
 .petpostbar .petpostsdone { margin-left: 4px; }
 .pettall .petpostbar { top: 72px; bottom: auto; }
+
+/* Na Praça em pé, a prévia ocupa o lugar do balão. Só o histórico fica na coluna de conteúdo. */
+#pet-chat-extra:empty { display: none; }
+#pet-chat-extra:not(:empty) { padding-inline: 12px; }
+.petchatline { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.petchatline:not(.pettallsay) { margin-block: 4px; border-bottom: 1px solid var(--line); }
+.petchatline button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.petchatline [data-chat-toggle] { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding-inline: 4px; text-align: left; }
+.petchatline [data-chat-toggle]:hover b { text-decoration: underline; }
+.petchatline [data-chat-preview] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86em; }
+.petchatline:not(.pettallsay) [data-chat-preview] { color: var(--muted); }
+.petchatline [data-chat-dismiss] { flex: none; min-width: 36px; min-height: 36px; font-size: 18px; }
+.petchatline.pettallsay { padding: 0 4px; }
+#pet-chat-body { scroll-margin-block: 12px 80px; }
+#pet-chat-feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.petchatpanel [data-chat-close] { margin-inline-start: auto; }
+#pet-chat-log { list-style: none; padding: 0 6px 0 0; margin: 0 0 8px; max-height: min(260px, 36dvh); overflow: auto; overscroll-behavior: contain; }
+#pet-chat-log li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+#pet-chat-log li > p { margin: 1px 0; overflow-wrap: anywhere; }
+#pet-chat-log .petchatsystem > p, .petchatmeta { color: var(--muted); }
+.petchatmeta { display: flex; align-items: baseline; gap: 8px; font-size: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.petchatmeta [data-chat-delete] { margin-left: auto; }
+#pet-chat-log .linkbtn, #pet-chat-log a { color: inherit; text-decoration: underline; font-size: inherit; display: inline; }
+.petchatcompose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.petchatcompose input { width: 100%; min-width: 0; }
+.petchatcompose > * { min-height: 44px; }
+.petchatpanel .kvnote { margin: 5px 0; }
+.petchatsuggestions:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 4px; }
+.petchatsuggestions button { display: grid; align-content: center; gap: 2px; min-width: 0; min-height: 40px; padding: 4px 8px; border: 0;
+  border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.petchatsuggestions button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.petchatsuggestions small { color: var(--muted); }

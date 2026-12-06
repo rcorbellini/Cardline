@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import contextlib
 import dataclasses
 import functools
 import hashlib
@@ -41,10 +42,11 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import ideas as ideas_mod
+from . import petchat
 from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
@@ -496,6 +498,10 @@ class ReactionBody(BaseModel):
 
 class CommentBody(BaseModel):
     text: str
+
+
+class PetChatBody(BaseModel):
+    text: str = Field(max_length=petchat.MAX_TEXT)
 
 
 class PetBody(BaseModel):
@@ -1728,6 +1734,46 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.get("/api/pet-chat")
+    def pet_chat():
+        """O histórico recente do chat geral para quem entrou com a própria conta."""
+        user = viewer().user
+        with contextlib.closing(con()) as c:
+            return {"messages": petchat.recent(c, user.id, auth.is_admin(c, settings, user))}
+
+    @app.get("/api/pet-chat/mentions")
+    def pet_chat_mentions(q: str = ""):
+        """Sugere perfis públicos, lugares ou chefões pelo começo da menção."""
+        if not q or q[0] not in "@#!" or len(q) > 60:
+            return {"mentions": []}
+        with contextlib.closing(con()) as c:
+            return {"mentions": petchat.suggest(c, q)}
+
+    @app.post("/api/pet-chat", status_code=201)
+    def pet_chat_send(body: PetChatBody):
+        """Publica uma mensagem no chat geral em nome de quem entrou."""
+        try:
+            with contextlib.closing(con()) as c:
+                petchat.send(c, me(), body.text)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(429, str(e)) from e
+        return {"sent": True}
+
+    @app.delete("/api/pet-chat/{message_id}")
+    def pet_chat_remove(message_id: int):
+        """Apaga a mensagem de quem escreveu ou pela moderação."""
+        user = viewer().user
+        try:
+            with contextlib.closing(con()) as c:
+                petchat.remove(c, message_id, user.id, auth.is_admin(c, settings, user))
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        return {"deleted": True}
 
     @app.get("/api/pet/ao-vivo")
     async def pet_live_stream(request: Request, lugar: str | None = None):

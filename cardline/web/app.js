@@ -14163,6 +14163,214 @@ function petCareHtml(p) {
       p.asleep ? '<button type="button" data-pet-act="acordar" aria-pressed="false">Acordar</button>' : `<button type="button" data-pet-act="descansar" aria-pressed="false"${p.trip ? ' disabled' : ''}>Dormir</button>`}</div>
     ${p.asleep ? `<p class="kvnote petcommon">${esc(p.name)} está dormindo: acorde-o para cuidar.</p>` : p.trip ? '' : petMenuHtml(p, care)}</section>`;
 }
+// O painel fica fora dos trechos atualizados pela cena, para a conversa conservar o campo e a rolagem.
+const PET_CHAT = { user: null, open: false, messages: [], system: [], seq: 0, at: 0, timer: null, last: '', dismissed: '' };
+const PET_CHAT_PANEL = `<section class="panel tradegroup petpane petchatpanel" aria-label="Chat do Bichinho">
+  <div class="blockhead"><h3>Chat do Bichinho</h3><button type="button" class="iconbtn" data-chat-close aria-label="Recolher o chat">×</button></div>
+  <p id="pet-chat-state" class="kvnote" role="status" hidden></p>
+  <ol id="pet-chat-log" aria-label="Mensagens recentes" tabindex="0"></ol>
+  <form id="pet-chat-form">
+    <p class="kvnote">Quem entrou no cardline pode ler suas mensagens e ver seu @.</p>
+    <div class="petchatcompose"><input id="pet-chat-text" aria-label="Mensagem" required maxlength="280" autocomplete="off" placeholder="Mensagem" aria-describedby="pet-chat-hint">
+      <button class="btn" type="submit">Enviar</button></div>
+    <p id="pet-chat-hint" class="kvnote">@ pessoa · # lugar · ! chefão</p>
+    <div id="pet-chat-suggestions" class="petchatsuggestions" role="group" aria-label="Sugestões de menção" hidden></div>
+    <p id="pet-chat-error" class="error" role="alert" hidden></p>
+  </form>
+</section>`;
+const petChatActive = () => currentView() === 'resumo' && homeTab === 'bichinho' && !RO() && !!S.me?.user && !!S.pet?.mine && !S.pet.error;
+function petChatLine(tall = false) {
+  return `<div class="petchatline${tall ? ' pettallsay' : ''}">
+    <button type="button" data-chat-toggle aria-controls="pet-chat-body" aria-expanded="false"><b>Chat</b><span data-chat-preview hidden></span></button>
+    <button type="button" data-chat-dismiss aria-label="Fechar a prévia do chat" hidden>×</button></div>`;
+}
+function petChatText(message) {
+  const tag = /(?<![\p{L}\p{N}_@#!])[@#!][a-zA-Z0-9][a-zA-Z0-9_-]{0,29}(?![\p{L}\p{N}_-])/gu;
+  let html = '', end = 0;
+  for (const m of message.text.matchAll(tag)) {
+    const key = m[0].toLowerCase(), ref = message.mentions?.[key];
+    if (!ref) continue;
+    html += esc(message.text.slice(end, m.index));
+    html += ref.handle ? `<a href="/@${encodeURIComponent(ref.handle)}#/inicio/bichinho">${esc(ref.label)}</a>`
+      : `<button type="button" class="linkbtn" data-chat-ref="${esc(key)}" data-chat-message="${message.id}">${esc(ref.label)}</button>`;
+    end = m.index + m[0].length;
+  }
+  return html + esc(message.text.slice(end));
+}
+function petChatDraw() {
+  const host = $('#pet-chat-body');
+  if (!host || !petChatActive()) return;
+  const C = PET_CHAT, latest = C.messages.at(-1), system = C.system.at(-1);
+  const preview = latest && (!system || latest.at > system.at) ? latest : system;
+  const key = preview && `${preview.author}:${preview.id ?? preview.at}`;
+  document.querySelectorAll('[data-chat-toggle]').forEach(button => {
+    button.setAttribute('aria-expanded', String(C.open));
+    const show = !C.open && !!key && key !== C.dismissed;
+    if (show) button.dataset.previewKey = key;
+    else delete button.dataset.previewKey;
+    const span = button.querySelector('[data-chat-preview]');
+    span.hidden = button.nextElementSibling.hidden = !show;
+    span.textContent = show ? `${preview.id == null ? 'Sistema' : '@' + preview.author} · ${preview.text}` : '';
+  });
+  host.hidden = !C.open;
+  if (!C.open) return;
+  patch(host, PET_CHAT_PANEL);
+  const log = $('#pet-chat-log');
+  const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
+  const list = [...C.messages, ...C.system].sort((a, b) => a.at - b.at);
+  const lines = list.map(m => `<li class="${m.id == null ? 'petchatsystem' : ''}"><div class="petchatmeta">
+    <b>${m.id == null ? 'Sistema' : '@' + esc(m.author)}</b><time datetime="${new Date(m.at * 1000).toISOString()}">${new Date(m.at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
+    ${m.can_delete ? `<button class="linkbtn" type="button" data-chat-delete="${m.id}" aria-label="Apagar mensagem de @${esc(m.author)}">Apagar</button>` : ''}</div>
+    <p>${petChatText(m)}</p></li>`).join('');
+  const status = $('#pet-chat-state');
+  status.hidden = !C.readError;
+  status.textContent = C.readError ? 'O chat está fora do ar. Tentando atualizar…' : '';
+  const hint = C.loaded ? 'Ainda não há mensagens.' : 'Carregando mensagens…';
+  if (patch(log, lines || `<li class="kvnote">${esc(hint)}</li>`) && nearEnd) log.scrollTop = log.scrollHeight;
+}
+async function petChatRead() {
+  if (!petChatActive() || document.hidden) return;
+  const C = PET_CHAT, seq = ++C.seq;
+  C.at = Date.now();
+  try {
+    const data = await api('/api/pet-chat');
+    if (C.seq !== seq) return;
+    C.messages = data.messages; C.loaded = true; C.readError = '';
+  } catch (e) {
+    if (C.seq !== seq) return;
+    C.readError = e.message;
+  }
+  petChatDraw();
+}
+function petChatSchedule() {
+  const C = PET_CHAT;
+  if (C.timer) return;
+  C.timer = setTimeout(() => {
+    C.timer = null;
+    if (!petChatActive()) return;
+    petChatRead();
+    petChatSchedule();
+  }, C.open ? 5000 : 20000);
+}
+function petChatRender(d) {
+  const host = $('#pet-chat-body'), C = PET_CHAT;
+  if (!petChatActive()) { host.hidden = true; $('#pet-chat-feedback').textContent = ''; return; }
+  if (C.user !== S.me.user.id) {
+    Object.assign(C, { user: S.me.user.id, open: false, messages: [], system: [], seq: C.seq + 1,
+      loaded: false, readError: '', at: 0, last: '', mood: '', dismissed: '' });
+    patch(host, '');
+    $('#pet-chat-feedback').textContent = '';
+  }
+  const p = d.pet, mood = p ? `${p.id}:${p.mood.text}` : '';
+  const last = PET.say && p ? `${p.id}:${PET.sayAt}:${PET.say}` : '';
+  const message = last && last !== C.last ? PET.say : mood && mood !== C.mood ? p.mood.text : '';
+  if (message) {
+    C.system = [...C.system.slice(-19), { text: message, at: Date.now() / 1000 }];
+    $('#pet-chat-feedback').textContent = message;
+  }
+  Object.assign(C, { last, mood });
+  petChatDraw();
+  if (Date.now() - C.at > 20000) petChatRead();
+  petChatSchedule();
+}
+function petChatError(message) {
+  const error = $('#pet-chat-error');
+  if (error) { error.textContent = message; error.hidden = !message; }
+}
+function petChatOpen(open) {
+  const C = PET_CHAT;
+  C.open = open;
+  petChatDraw();
+  if (open) {
+    const host = $('#pet-chat-body');
+    $('#pet-chat-log').scrollTop = $('#pet-chat-log').scrollHeight;
+    if (host.getBoundingClientRect().bottom > window.innerHeight - 68) host.scrollIntoView({ block: 'start' });
+    petChatRead();
+  } else {
+    document.querySelector('[data-chat-toggle]')?.focus();
+  }
+  clearTimeout(C.timer); C.timer = null;
+  petChatSchedule();
+}
+function petChatWord(input) {
+  if (input.selectionStart !== input.selectionEnd) return null;
+  const end = input.selectionStart;
+  if (/^[\p{L}\p{N}_-]/u.test(input.value.slice(end))) return null;
+  const match = input.value.slice(0, end).match(/(?:^|\s)([@#!][\p{L}\p{N}_-]*)$/u);
+  return match ? { word: match[1], start: end - match[1].length, end } : null;
+}
+let petChatSuggestTimer;
+function petChatSuggest(input) {
+  clearTimeout(petChatSuggestTimer);
+  const target = $('#pet-chat-suggestions'), active = petChatWord(input);
+  target.hidden = true;
+  if (!active || (active.word[0] === '@' && active.word.length < 3)) return;
+  petChatSuggestTimer = setTimeout(async () => {
+    try {
+      const { mentions } = await api(`/api/pet-chat/mentions?q=${encodeURIComponent(active.word)}`);
+      if (!PET_CHAT.open || !input.isConnected || petChatWord(input)?.word !== active.word) return;
+      patch(target, mentions.map(m => `<button type="button" data-chat-insert="${esc(m.tag)}"><b>${esc(m.label)}</b><small>${esc(m.kind)}</small></button>`).join(''));
+      target.hidden = !mentions.length;
+    } catch { /* A conversa continua aceitando menções digitadas sem as sugestões. */ }
+  }, 170);
+}
+$('#home-bichinho').addEventListener('input', ev => {
+  if (ev.target.id === 'pet-chat-text') petChatSuggest(ev.target);
+});
+$('#home-bichinho').addEventListener('keydown', ev => {
+  if (ev.target.id !== 'pet-chat-text') return;
+  const list = $('#pet-chat-suggestions');
+  if (ev.key === 'Escape') { clearTimeout(petChatSuggestTimer); list.hidden = true; }
+  if (ev.key === 'ArrowDown' && !list.hidden) { ev.preventDefault(); list.querySelector('button')?.focus(); }
+});
+$('#home-bichinho').addEventListener('submit', async ev => {
+  if (ev.target.id !== 'pet-chat-form') return;
+  ev.preventDefault();
+  const form = ev.target, input = $('#pet-chat-text'), button = form.querySelector('[type="submit"]'), text = input.value;
+  if (button.disabled) return;
+  petChatError('');
+  button.disabled = true;
+  try {
+    await api('/api/pet-chat', json({ text }));
+    if (input.value === text) { input.value = ''; $('#pet-chat-suggestions').hidden = true; }
+    petChatRead();
+  } catch (e) {
+    if (form.isConnected) petChatError(e.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+$('#home-bichinho').addEventListener('click', async ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.matches('[data-chat-toggle], [data-chat-close]')) petChatOpen(!PET_CHAT.open);
+  if (b.matches('[data-chat-dismiss]')) {
+    PET_CHAT.dismissed = b.previousElementSibling.dataset.previewKey;
+    petChatDraw();
+    b.previousElementSibling.focus();
+  }
+  if (b.dataset.chatInsert) {
+    const input = $('#pet-chat-text'), part = petChatWord(input);
+    if (!part) return;
+    const tag = b.dataset.chatInsert + ' ';
+    if (input.value.length - (part.end - part.start) + tag.length > input.maxLength) return;
+    input.setRangeText(tag, part.start, part.end, 'end');
+    $('#pet-chat-suggestions').hidden = true;
+    input.focus();
+  }
+  if (b.dataset.chatDelete && await ask('Apagar esta mensagem?', { ok: 'Apagar', danger: true })) {
+    try { await api(`/api/pet-chat/${b.dataset.chatDelete}`, { method: 'DELETE' }); petChatRead(); }
+    catch (e) { petChatError(e.message); }
+  }
+  if (b.dataset.chatRef) {
+    const ref = PET_CHAT.messages.find(m => m.id === +b.dataset.chatMessage)?.mentions[b.dataset.chatRef];
+    if (!ref) return;
+    if (ref.kind === 'Lugar' && S.pet.pet) { petEncounterOpen(ref.place); return; }
+    const place = ref.place && S.pet.pet?.places.find(p => p.key === ref.place);
+    notice(ref.label, [place?.label, ref.text]);
+  }
+});
+
 function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e o menu
   const p = d.pet, pick = p.scene.others.find(o => o.id === PET.pick);
   const picked = pick ? `<div class="petpick"><span class="petpickname"><b>${esc(pick.name)}</b><small>${petSpans([`de ${petOwner(pick.owner)}`, ...petLine(pick)])}</small></span>
@@ -14173,7 +14381,7 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e o menu
       <button type="button" class="btn" data-pet-cheer="${p.id}"${p.can_cheer ? '' : ' disabled'}>${p.can_cheer ? 'Fazer carinho' : 'Carinho feito hoje'}</button>
       <button type="button" class="btn ghost" data-pet-fight="${p.id}"${p.can_fight ? '' : ' disabled'}>Desafiar</button></div>
     ${p.fight_block ? `<p class="kvnote">${esc(p.fight_block)}</p>` : ''}` : '';
-  return `<p class="petsay${PET.say ? ' response' : ''}" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
+  return `${petChatActive() ? petChatLine() : `<p class="petsay${PET.say ? ' response' : ''}" role="status">${esc(PET.say || p.mood.text)}</p>`}${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
     ${p.health_band?.text ? `<p class="kvnote petcommon"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}. O energético tira saúde; comida, alegria e remédio devolvem.</p>` : ''}
     ${petXpHtml(p, d.mine)}
@@ -14182,7 +14390,7 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e o menu
 function petTallOverHtml(d) {  // por cima da cena em pé (celular): a frase dele num balão escuro e discreto, que se fecha no ×, e os botões redondos, soltos, embaixo
   const p = d.pet, say = PET.say || p.mood.text;  // fechada, a frase some até ele dizer outra
   const bubble = say && say !== PET.sayOff ? `<p class="petsay pettallsay${PET.say ? ' response' : ''}" role="status"><span>${esc(say)}</span><button type="button" class="pettallsayx" data-pet-sayoff="${esc(say)}" aria-label="Fechar a mensagem">×</button></p>` : '';
-  return `${bubble}${d.mine ? petDockHtml(p) : ''}`;
+  return `${petChatActive() ? petChatLine(true) : bubble}${d.mine ? petDockHtml(p) : ''}`;
 }
 document.addEventListener('click', ev => {  // o × do balão da cena em pé
   const b = ev.target.closest('[data-pet-sayoff]'); if (!b) return;
@@ -16885,7 +17093,7 @@ function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, 
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
   <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><canvas id="pet-fxl" class="petfxl" aria-hidden="true"></canvas><div class="petstalls" id="pet-stalls"></div><div class="pethud" id="pet-hud"></div><div id="pet-bossbar"></div><div id="pet-posts"></div>
     <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div><div class="pettallover" id="pet-over"></div></div>
-  <div id="pet-arenaview" hidden></div><div id="pet-under"></div></section>`;
+  <div id="pet-arenaview" hidden></div><div id="pet-chat-extra"></div><div id="pet-under"></div></section>`;
 function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
   const p = d?.mine && d.pet;
   if (!p?.level) return;
@@ -16900,16 +17108,17 @@ function renderPet() {
   petXpWatch(d);
   if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
   if (!$('#pet-top')) {
-    box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-side"></div><div id="pet-bar"></div><div id="pet-pane"></div></div>';
+    box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-content"><div id="pet-side"></div><div id="pet-chat-body" hidden></div><div id="pet-chat-feedback" role="status"></div><div id="pet-bar"></div><div id="pet-pane"></div></div>';
     watchWidth($('#pet-top'), () => { petDraw(); petArenaStill(); });  // também ao girar o celular com movimento reduzido
     matchMedia('(min-width: 960px)').addEventListener('change', () => { if ($('#pet-top')) renderPet(); });  // a Praça em pé muda de arranjo entre o celular e o computador
   }
   const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
   if (!d?.pet || d.error) box.classList.remove('petwide', 'pet-talent-open');
-  if (!d || d.error) { patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
+  if (!d || d.error) { $('#pet-chat-body').hidden = true; patch($('#pet-side'), ''); patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
   patch($('#pet-tip'), d.mine && d.pet ? petMemoryHtml(d.pet) : '');
   PET.stale = true;
   if (!d.pet) {
+    patch($('#pet-side'), '');
     PET.actors = new Map(); PET.menu = PET.pick = null;
     patch(bar, '');
     if (!d.mine && !d.hall.length) { patch(top, `<p class="empty">@${esc(S.viewAs?.handle)} ainda não tem um bichinho.</p>`); patch(pane, ''); return; }
@@ -16918,6 +17127,8 @@ function renderPet() {
     patch($('#pet-head'), `<div class="pethead"><div class="petname"><b>${d.mine ? 'Choque um ovo' : 'Sem bichinho agora'}</b>
       <small>${d.mine ? 'O bichinho nasce de uma pipeline sua.' : `@${esc(S.viewAs?.handle)} ainda não chocou o próximo ovo.`}</small></div></div>`);
     patch($('#pet-hud'), petHudHtml(d));
+    patch($('#pet-chat-extra'), petChatActive() ? petChatLine() : '');
+    petChatRender(d);
     patch($('#pet-under'), `<p class="petsay">${gone ? `${esc(gone.name)} ${petFate(gone)}. ${d.mine ? 'O próximo ovo herda um décimo das forças dele.' : ''}`
       : 'As cores das cartas dão a natureza dele (o elemento que não muda), e o booster inteiro, as forças do começo.'}</p>`);
     $('#pet-scene').setAttribute('aria-label', gone ? `O rancho, com a lembrança de ${gone.name}` : 'O ovo escolhido, no rancho');
@@ -16947,12 +17158,14 @@ function renderPet() {
   card.classList.toggle('pettall', tall); box.classList.toggle('pettallwide', wide);
   patch($('#pet-side'), wide ? petTallSideHtml(d) : '');
   patch($('#pet-over'), tall && !wide ? petTallOverHtml(d) : '');
+  patch($('#pet-chat-extra'), petChatActive() && (focus || trip || arena) ? petChatLine() : '');
   patch($('#pet-head'), tall ? '' : focus ? petFocusHeadHtml(focus, PET.glance?.id === focus.id ? PET.glance.data : null) : trip ? petTripHeadHtml(d, trip) : arena ? petArenaHeadHtml(p) : petHeadHtml(d));
   patch($('#pet-hud'), wide ? '' : trip ? petTripHudHtml(trip) : petHudHtml(d));
   patch($('#pet-bossbar'), trip ? '' : petBossBarHtml(p));
   patch($('#pet-stalls'), trip ? '' : petStallsHtml(d));
   patch($('#pet-under'), wide ? '' : tall ? petTallUnderHtml(d) : focus ? petFocusHtml(d, focus) : trip ? petTripUnderHtml(d, trip) : arena ? petArenaUnderHtml(d) : petUnderHtml(d));
   $('#pet-scene').setAttribute('aria-label', trip ? petTripLabel(trip) : `${p.scene.label}: ${p.mood.text}${p.scene.others.length ? ` Com ${petAnd(p.scene.others.map(o => o.name))}.` : ''}`);
+  petChatRender(d);
   const subs = d.mine && !focus ? PET_SUBS[petTab] : null, sub = subs ? petSub[petTab] : null;  // as sub-abas do botão escolhido (Lugares, Ficha, Mais)
   box.classList.toggle('pet-talent-open', petTab === 'ficha' && sub === 'talentos');
   patch(bar, subs ? `<div class="toolbar feedbar"><div class="seg" role="group" aria-label="${esc(PET_MODES[petTab])}">${
