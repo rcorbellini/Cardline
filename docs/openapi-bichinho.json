@@ -195,7 +195,7 @@
      },
      "comprar": {
       "arg": "o item da quitanda ou do boticário (`/api/pet/feira`)",
-      "faz": "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente.",
+      "faz": "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda), cada uma pelo triplo da anterior; `items[].daily` diz o limite do dia e `items[].left` quantas ainda há.",
       "grupo": "feira"
      },
      "cubo": {
@@ -250,7 +250,7 @@
      },
      "ferreiro": {
       "arg": "o id do estoque do dia",
-      "faz": "Compra um equipamento do ferreiro.",
+      "faz": "Compra um equipamento do ferreiro. `smith[].upgrade` diz se o nível passa o do item vestido no mesmo lugar (`smith[].worn_level`).",
       "grupo": "feira"
      },
      "forjar": {
@@ -1217,7 +1217,7 @@
  "info": {
   "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. As falas de Sistema na página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.06.5"
+  "version": "2026.12.07.1"
  },
  "openapi": "3.1.0",
  "paths": {

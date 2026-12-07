@@ -5,10 +5,12 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
 - **O nível de cada barraca** (a quitanda, o boticário e o ferreiro), de 1 a 10, é da conta (`pet_mats`, chave
   `loja:<barraca>`). Sobe com moedas e um material da barraca (`invest`), e só até o que o bichinho de agora deixa
   (`cap`: um a cada 15 níveis dele). Com recursos sobrando, o bichinho novo não leva a barraca ao topo.
-- **O ferreiro**: o estoque cresce (4 a 8), a raridade melhora (o épico de 2% a perto de 13%); a encomenda (nível 3,
+- **O ferreiro**: o estoque cresce (4 a 8), o nível varia em volta do que o bichinho veste (`smith_level`), a raridade melhora (o épico de 2% a perto de 13%); a encomenda (nível 3,
   o tipo; nível 5, também a pedra); a pedra de proteção (nível 7, uma por semana); e **a aposta** (nível 8 a 10, como a
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
-- **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia. E compra de volta
+- **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8). O bolo é um por dia; a rara, três de
+  cada por dia, cada compra o triplo da anterior (500, 1.500, 4.500), e no nível 9 uma quarta (13.500) (07/12/2026, o
+  dono: "triplicando o valor a cada nova compra (isso não impacta no valor de revenda)"). E compra de volta
   as comidas que ela vende. No nível 3, paga 30% do preço nas comuns e raras e 15% nas épicas. No 7, 70% e 30%.
 - **O ateliê** (23/11/2026, o dono): sobe só com moedas. No nível 3 vende o baú de 80 lugares; no 5, o de 100; no 7, o
   de 120; no 9, o de 140 (os dois últimos de 03/12/2026, o dono: "vamos criar de 120, 140 e redistribuir eles nos lvl do
@@ -42,8 +44,9 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
-    "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, uma por dia",
-                 7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia"},
+    "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior)",
+                 7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia",
+                 9: "a quarta comida rara de cada elemento por dia"},
     "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)",
                7: "o baú de 120 lugares (uma vez por conta)", 9: "o baú de 140 lugares (uma vez por conta)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
@@ -52,7 +55,9 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
 }
 ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
 ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
-RARE_PRICE, CAKE_PRICE = 500, 3_000
+RARE_PRICE, CAKE_PRICE = 500, 3_000  # o preço base (o da primeira do dia e o da venda de volta)
+RARE_DAY = {5: 3, 9: 4}  # quantas de cada comida rara a quitanda vende por dia, pelo nível dela
+RARE_STEP = 3  # cada compra da mesma rara no dia custa o triplo da anterior (a venda de volta fica no `RARE_PRICE`)
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
@@ -155,13 +160,40 @@ def odds(lvl: int) -> dict[str, float]:
     return {"comum": common, "incomum": max(0.0, 100 - common - rare - epic), "raro": rare, "epico": epic}
 
 
-def stock(user_id: int, day: str, item_level: int, lvl: int) -> list[dict]:
-    """O estoque do dia: o mesmo o dia todo, do teto do item, mais itens e melhores com o nível do ferreiro."""
+# o nível do que o ferreiro faz (07/12/2026, o dono: "hoje praticamente todos estão vindo como upgrade; faz uma
+# porcentagem só vir, alterna mais os níveis"). Ele fazia tudo no teto do item (12 × o nível do bichinho), e os bichinhos
+# vestem de 30% a 100% do teto (a mediana, 52%), então quase tudo passava o vestido. Agora o nível parte do que o bichinho
+# veste no mesmo lugar: com a chance `SMITH_UP` (`ORDER_UP` na encomenda), entre o vestido e o teto; senão, entre
+# `SMITH_LOW` do vestido e ele (não passa). O lugar vazio sempre ganha a seta: perto do teto, como antes
+SMITH_UP = .3
+ORDER_UP = .5  # a encomenda é paga e do tipo escolhido: metade das vezes vale a troca
+SMITH_LOW = .7
+SMITH_FLOOR = .25  # quem veste abaixo disto do teto (o item do começo) é tratado como o lugar vazio: o ferreiro não faz sucata
+
+
+def smith_level(rng: random.Random, top: int, worn: int | None, up: float = SMITH_UP) -> int:
+    """O nível de um item do ferreiro: passa o vestido no mesmo lugar (`worn`) com a chance `up`, até o teto; senão fica
+    entre `SMITH_LOW` do vestido e ele. Sorteia sempre dois números, para o resto do estoque não mudar com o vestido."""
+    roll, u = rng.random(), rng.random()
+    top = max(1, int(top))
+    if not worn or worn < top * SMITH_FLOOR:  # o lugar vazio (ou quase): qualquer item é melhor
+        return max(1, round(top * (.85 + .15 * u)))
+    if worn < top and roll < up:
+        return worn + 1 + int(u * (top - worn))
+    hi = max(1, min(worn, top))
+    lo = max(1, int(hi * SMITH_LOW))
+    return min(hi, lo + int(u * (hi - lo + 1)))
+
+
+def stock(user_id: int, day: str, item_level: int, lvl: int, worn: dict[str, int] | None = None) -> list[dict]:
+    """O estoque do dia: o mesmo o dia todo (o tipo, a raridade e a pedra), mais itens e melhores com o nível do ferreiro.
+    O nível parte do que o bichinho veste em cada lugar (`worn`, o tipo -> o nível): só uma parte passa (`smith_level`)."""
     rng = random.Random(f"ferreiro:{user_id}:{day}")
     o = odds(lvl)
     out = []
     for _ in range(stock_size(lvl)):
-        item = petgear.make(rng, max(1, item_level + rng.randint(-2, 3)))
+        item = petgear.make(rng, item_level)
+        item["level"] = smith_level(rng, item_level, (worn or {}).get(item["kind"]))
         item["rarity"] = rng.choices(list(o), list(o.values()))[0]
         out.append(petgear.uniquify(item) | {"source": "ferreiro"})
     return out
@@ -182,7 +214,7 @@ def order_price(item_level: int) -> int:
 
 
 def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, element: str | None,
-          item_level: int, now: float, set_key: str = "praca") -> dict:
+          item_level: int, now: float, set_key: str = "praca", worn: int | None = None) -> dict:
     """Um item por dia do tipo e conjunto escolhidos. No nível 5 também se pode escolher a pedra."""
     lvl = level(con, row["user_id"], "ferreiro")
     if lvl < 3:
@@ -200,7 +232,7 @@ def order(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, ele
     rng = random.Random(f"encomenda:{row['user_id']}:{day}")
     o = odds(lvl)
     item = petgear.make(rng, item_level, 0, element if element in petgear.GEMS else None)
-    item.update(kind=kind, rarity=rng.choices(list(o), list(o.values()))[0])
+    item.update(kind=kind, rarity=rng.choices(list(o), list(o.values()))[0], level=smith_level(rng, item_level, worn, ORDER_UP))
     item.pop("effect", None)  # a raridade final da encomenda vai só até épico
     price = order_price(item_level)
     if state["coins"] < price:
@@ -346,8 +378,23 @@ def sell(con: sqlite3.Connection, row: sqlite3.Row, state: dict, item: str) -> t
 
 
 def daily_items() -> set[str]:
-    """As comidas da quitanda de nível alto: uma de cada por dia."""
+    """As comidas da quitanda de nível alto, com limite por dia (`day_limit`)."""
     return set(pet.RARE_OF.values()) | {"bolo"}
+
+
+def rare_day(lvl: int) -> int:
+    """Quantas de cada comida rara a quitanda desse nível vende por dia (0 antes do nível 5)."""
+    return max([n for need, n in RARE_DAY.items() if lvl >= need], default=0)
+
+
+def day_limit(con: sqlite3.Connection, user_id: int, key: str) -> int:
+    """Quantas dessa comida de nível alto a quitanda vende por dia: a rara pelo nível, o bolo uma."""
+    return rare_day(level(con, user_id, "quitanda")) if key in pet.RARE_OF.values() else 1
+
+
+def day_k(key: str, bought: int) -> int:
+    """O quanto a comida de nível alto custa a mais pelas já compradas hoje: a rara triplica a cada uma, o bolo não muda."""
+    return RARE_STEP ** bought if key in pet.RARE_OF.values() else 1
 
 
 # --- o Elixir do avesso (o boticário) --------------------------------------------------------------

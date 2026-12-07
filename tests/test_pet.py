@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petshop, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -2015,7 +2015,8 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do teto do item (5 × o nível dele: o 12 dá 60), e o lendário não se vende
     assert far["smith"] == pet.market(con, boss.id, now=T0 + 60)["smith"] and len(far["smith"]) == petgear.STOCK
     assert all(i["set"]["key"] in petgear.SETS for i in far["smith"])
-    assert all(petgear.CAP_K * 12 - 2 <= i["level"] <= petgear.CAP_K * 12 + 3 for i in far["smith"])  # do teto do nível 12
+    assert all(.85 * petgear.CAP_K * 12 - 1 <= i["level"] <= petgear.CAP_K * 12 for i in far["smith"])  # perto do teto do nível 12 (nada vestido)
+    assert all(i["upgrade"] for i in far["smith"])  # o lugar vazio (ou o item do começo) ganha a seta
     days = [i for d in range(30) for i in petgear.stock(boss.id, f"2027-01-{d + 1:02d}", 20)]
     assert len({(i["kind"], i["level"]) for i in days}) > 20 and not any(i["rarity"] == "lendario" for i in days)
     with pytest.raises(ValueError, match="A loja fica na Feira"):
@@ -4634,7 +4635,7 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
             petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
         assert state["coins"] - before == coins
     top = petgear.CAP_K * 20  # o teto do nível 20
-    assert all(top - 5 <= i["level"] <= top + 3 for i in pet._smith_stock(con, row, state, T0))
+    assert all(.85 * top - 1 <= i["level"] <= top for i in pet._smith_stock(con, row, state, T0))  # sem nada vestido, perto do teto
 
 
 
@@ -4839,13 +4840,21 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     patch_state(con, pid, health=10.0)
     out = pet.act(con, boss.id, "comer", "remedio_forte", now=T0 + 41)
     assert state_of(con, pid)["health"] >= 90 and "+80 de saúde" in out["text"]
-    # a quitanda no nível 5 vende a comida rara, uma por dia
+    # a quitanda no nível 5 vende a comida rara, três de cada por dia, cada uma o triplo da anterior (07/12/2026)
     for n in range(2, 6):
         pet.act(con, boss.id, "investir", "quitanda", now=T0 + 42 + n)
-    coins = state_of(con, pid)["coins"]
-    pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
-    assert state_of(con, pid)["coins"] == coins - 500
-    with pytest.raises(pet.Limit, match="uma vez por dia"):
+    for paid in (500, 1_500, 4_500):
+        coins = state_of(con, pid)["coins"]
+        quit = next(x for x in pet.market(con, boss.id, now=T0 + 50)["stalls"] if x["key"] == "quitanda")
+        pepper = next(x for x in quit["items"] if x["key"] == "pimenta_dragao")
+        assert pepper["price"] == paid and pepper["daily"] == 3 and not pepper["sold"]
+        pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
+        assert state_of(con, pid)["coins"] == coins - paid
+    quit = next(x for x in pet.market(con, boss.id, now=T0 + 50)["stalls"] if x["key"] == "quitanda")
+    pepper = next(x for x in quit["items"] if x["key"] == "pimenta_dragao")
+    assert pepper["left"] == 0 and pepper["sold"]
+    assert next(x for x in quit["items"] if x["key"] == "mel_trovao")["price"] == 500  # a conta é de cada rara
+    with pytest.raises(pet.Limit, match="3 vezes por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
     # a rara usa o preço novo na compra e na recompra; as épicas têm outra taxa
     assert pet.ITEMS["iguaria"]["rarity"] == "epica"
@@ -4869,6 +4878,10 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     pet.act(con, boss.id, "vender", "pimenta_dragao", now=T0 + 51.95)
     assert state_of(con, pid)["coins"] == coins + 350
     assert state_of(con, pid)["items"]["iguaria"] == 0
+    # no nível 9 da quitanda, uma quarta rara de cada por dia, pelo triplo de novo; a venda de volta segue no preço base
+    assert [petshop.rare_day(n) for n in (4, 5, 8, 9, 10)] == [0, 3, 3, 4, 4]
+    assert [petshop.RARE_PRICE * petshop.day_k("pimenta_dragao", n) for n in range(4)] == [500, 1_500, 4_500, 13_500]
+    assert petshop.day_k("bolo", 3) == 1 and petshop.food_prices()["pimenta_dragao"] == petshop.RARE_PRICE
     # o ateliê sobe só com moedas e vende o baú maior (23/11/2026): o de 80 no nível 3, o de 100 no 5, uma vez por conta
     assert petgear.chest(con, boss.id) == petgear.CHEST == 60
     with pytest.raises(ValueError, match="nível 3 do ateliê"):
@@ -7109,3 +7122,42 @@ def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settin
     with con:
         con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (petgear.REFINE_MAX, item_id))
     assert petgear.refine_info(item()) is None
+
+
+def test_the_smith_varies_the_level_around_what_the_pet_wears_and_marks_the_upgrade(settings, people):
+    """O ferreiro (07/12/2026, o dono: "hoje praticamente todos estão vindo como upgrade; faz uma porcentagem só vir"):
+    o nível parte do que o bichinho veste no mesmo lugar, só uma parte passa, e a loja e a encomenda mostram a seta."""
+    import random
+    top, worn = 1_200, 600
+    levels = [petshop.smith_level(random.Random(i), top, worn) for i in range(4_000)]
+    share = sum(lv > worn for lv in levels) / len(levels)
+    assert abs(share - petshop.SMITH_UP) < .03 and max(levels) <= top and min(levels) >= int(worn * petshop.SMITH_LOW)
+    assert len(set(levels)) > 300  # alterna os níveis
+    order = [petshop.smith_level(random.Random(i), top, worn, petshop.ORDER_UP) for i in range(4_000)]
+    assert abs(sum(lv > worn for lv in order) / len(order) - petshop.ORDER_UP) < .03
+    assert all(petshop.smith_level(random.Random(i), top, top) <= top for i in range(200))  # no teto, nada passa
+    assert all(petshop.smith_level(random.Random(i), top, w) > .84 * top for i in range(200) for w in (None, 1, 299))  # o lugar vazio (ou o item do começo), perto do teto
+    # o resto do estoque (o tipo, a raridade) não muda com o que ele veste
+    a, b = petshop.stock(1, "2027-01-01", top, 5), petshop.stock(1, "2027-01-01", top, 5, {k: 900 for k in petgear.KINDS})
+    assert [(i["kind"], i["rarity"], i["seed"]) for i in a] == [(i["kind"], i["rarity"], i["seed"]) for i in b]
+    # a loja e a encomenda levam a seta
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Malho", now=T0)
+    patch_state(con, pid, coins=10_000_000, xp=pet.xp_for(100), place=pet.SHOP)
+    cap = petgear.CAP_K * 100
+    with con:
+        for n, kind in enumerate(petgear.KINDS):
+            item_id = petgear.add(con, boss.id, petgear.make(random.Random(n), cap // 2) | {"kind": kind, "level": cap // 2}, "teste", T0)
+            con.execute("UPDATE pet_gear SET pet_id = ? WHERE id = ?", (pid, item_id))
+    smith = pet.market(con, boss.id, now=T0)["smith"]
+    assert all(i["worn_level"] == cap // 2 and i["upgrade"] == (i["level"] > cap // 2) for i in smith)
+    assert all(cap // 2 * petshop.SMITH_LOW - 1 <= i["level"] <= cap for i in smith)
+    with con:
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'loja:ferreiro', 3)", (boss.id,))
+    got = pet.act(con, boss.id, "encomenda", "luvas::praca", now=T0 + 1)["order_item"]
+    assert got["worn_level"] == cap // 2 and got["upgrade"] == (got["level"] > cap // 2)
+
+
+def test_the_acai_has_the_epic_color_without_changing_where_it_comes_from():
+    """O açaí (07/12/2026, o dono: "o efeito dele é forte pra ficar como raro"): a cor de épico; a chance de achar é a mesma."""
+    assert pet.ITEMS["acai"]["rarity"] == "epica" and "acai" not in pet.RARE_OF.values() and "acai" not in petshop.food_prices()

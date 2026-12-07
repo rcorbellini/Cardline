@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.06.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -334,7 +334,9 @@ Cada barraca sobe até o nível {petshop.TOP}, pagando moedas ({_and([f"{_n(c)} 
 bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 
 ### O ferreiro
-O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O Berrante sai daqui
+O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
+que o bichinho veste no mesmo lugar: uns {_pct(petshop.SMITH_UP)} passam (a seta verde ▲), e os outros ficam entre
+{_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O Berrante sai daqui
 ({_and([_n(p) for p in petshop.BERRANTE_PRICES])} moedas, {petshop.BERRANTE_DAY} por dia). Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem."""
 

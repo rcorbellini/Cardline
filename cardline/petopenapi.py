@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.06.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -194,9 +194,11 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo (o Berrante) e volta para onde estava."),
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
                 "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
-                "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente."),
+                "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
+                "A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda), cada uma pelo triplo da anterior; "
+                "`items[].daily` diz o limite do dia e `items[].left` quantas ainda há."),
     "vender": ("feira", "a comida", "A quitanda compra de volta pelo preço mostrado."),
-    "ferreiro": ("feira", "o id do estoque do dia", "Compra um equipamento do ferreiro."),
+    "ferreiro": ("feira", "o id do estoque do dia", "Compra um equipamento do ferreiro. `smith[].upgrade` diz se o nível passa o do item vestido no mesmo lugar (`smith[].worn_level`)."),
     "investir": ("feira", "a barraca", "Sobe o nível da barraca."),
     "encomenda": ("feira", "`tipo:gema` (opções depois de `:`)", "Encomenda um item de conjunto."),
     "aposta": ("feira", "o tipo", "Sorteia um item no ferreiro."),

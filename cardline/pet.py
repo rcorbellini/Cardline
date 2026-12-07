@@ -288,7 +288,7 @@ ITEMS = {
                     "gain": {"destreza": 3}, "text": "Só nasce na lua nova. Muita afinidade com a Sombra e mais destreza."},
     "castanha_ferro": {"label": "Castanha-de-ferro", "food": 20, "joy": 16, "price": 0, "element": "rocha", "rarity": "rara", "aff": 5,
                        "gain": {"defesa": 3}, "text": "Quase quebra o dente. Muita afinidade com a Rocha e mais defesa."},
-    "acai": {"label": "Açaí", "food": 10, "joy": 12, "energy": 100, "price": 0, "rarity": "rara",
+    "acai": {"label": "Açaí", "food": 10, "joy": 12, "energy": 100, "price": 0, "rarity": "epica",  # a cor de épico (07/12/2026, o dono: "o efeito dele é forte"); a chance de achar não muda
              "text": "Enche a energia toda, sem enjoar. Vem dos chefões da defesa e das pipelines com carta rara."},
     "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 15,
              "text": "A alegria fica cheia e ele ganha experiência."},
@@ -3951,6 +3951,14 @@ def _boost_sold(con: sqlite3.Connection, user_id: int, state: dict, key: str, no
     return bought["n"] >= BOOST_DAY or (key == "acai" and bought.get("acai", 0) >= petshop.acai_day(petshop.level(con, user_id, "boticario")))
 
 
+def _day_left(con: sqlite3.Connection, user_id: int, today: dict, key: str) -> dict:
+    """O limite por dia da comida de nível alto da quitanda e quantas ainda vende hoje (`daily` 0 é a sem limite)."""
+    if key not in petshop.daily_items():
+        return {"daily": 0, "left": None}
+    top = petshop.day_limit(con, user_id, key)
+    return {"daily": top, "left": max(0, top - today["n"].get(key, 0))}
+
+
 def _smith_sold(state: dict, day: str) -> list[int]:
     """O que o ferreiro já vendeu hoje (o estoque é do dia: amanhã vem outro)."""
     smith = state.get("smith") or {}
@@ -3959,7 +3967,17 @@ def _smith_sold(state: dict, day: str) -> list[int]:
 
 def _smith_stock(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
     level = level_of(state["xp"])  # o ferreiro vende do teto do item (da temporada 1 em diante): mais caro e mais útil (o combustível do elevar)
-    return petshop.stock(row["user_id"], _day(now), petgear.cap(level, now) or level, petshop.level(con, row["user_id"], "ferreiro"))
+    return petshop.stock(row["user_id"], _day(now), petgear.cap(level, now) or level, petshop.level(con, row["user_id"], "ferreiro"), _worn_levels(con, row))
+
+
+def _worn_levels(con: sqlite3.Connection, row: sqlite3.Row) -> dict[str, int]:
+    """O nível do que o bichinho veste em cada lugar (a régua do ferreiro e da seta de melhor)."""
+    return {g["kind"]: g["level"] for g in petgear.worn(con, row["id"]) if g["kind"] in petgear.KINDS}
+
+
+def _up_mark(item: dict, worn: dict[str, int]) -> dict:
+    """A seta: o nível passa o do item vestido no mesmo lugar (o lugar vazio conta), como no baú."""
+    return {"worn_level": worn.get(item["kind"]), "upgrade": item["level"] > (worn.get(item["kind"]) or 0)}
 
 
 def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float, out: dict) -> None:
@@ -3999,9 +4017,9 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
         stall = {"key": key, "label": st["label"], "who": st["who"], "text": st["text"]}
         if "items" in st:
             extra = petshop.extra_items(con, user_id, key)  # o que o nível da barraca abre
-            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": (extra.get(k) or ITEMS[k]["price"]) * _boost_k(state, k, now),
-                               "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"), "daily": k in petshop.daily_items(),
-                               "sold": bool(today["n"].get(k)) if k in petshop.daily_items() else _boost_sold(con, user_id, state, k, now),
+            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": (extra.get(k) or ITEMS[k]["price"]) * _boost_k(state, k, now) * petshop.day_k(k, today["n"].get(k, 0)),
+                               "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"), **_day_left(con, user_id, today, k),
+                               "sold": _day_left(con, user_id, today, k)["left"] == 0 if k in petshop.daily_items() else _boost_sold(con, user_id, state, k, now),
                                "taste": taste_label(taste(seed, el, k)) if k not in MEDS else None}
                               for k in [*st["items"], *[x for x in extra if x not in st["items"]]] if not ITEMS[k].get("shop") or k in extra]
         if key == "quitanda":  # o que ela compra de volta (do nível 3), com quantos ele tem
@@ -4012,7 +4030,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             stall["sell_rate"] = petshop.sell_rate(shop_level)
             stall["sell_epic_rate"] = petshop.sell_rate(shop_level, epic=True)
         stalls.append(stall)
-    smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold}
+    worn = _worn_levels(con, row)
+    smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold} | _up_mark(item, worn)
              for i, item in enumerate(_smith_stock(con, row, state, now))]
     item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
     smith_lv = petshop.level(con, user_id, "ferreiro")
@@ -4178,14 +4197,15 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         else:
             kind, _, options = (arg or "").partition(":")
             gem, _, set_key = options.partition(":")
-            got = (petshop.order(con, row, state, kind, gem or None, item_level, now, set_key or "praca") if action == "encomenda"
+            worn = _worn_levels(con, row)
+            got = (petshop.order(con, row, state, kind, gem or None, item_level, now, set_key or "praca", worn.get(kind)) if action == "encomenda"
                    else petshop.gamble(con, row, state, kind, item_level, now))
             label = petgear.RARITIES[got["rarity"]]["label"].lower()
             petmetrics.count(con, row["user_id"], "feira", f"{action}:{got['rarity']}", 1, got["price"])
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
-            out["order_item" if action == "encomenda" else "gamble_item"] = petgear.describe(got, _element(row, state))
+            out["order_item" if action == "encomenda" else "gamble_item"] = petgear.describe(got, _element(row, state)) | _up_mark(got, worn)
             if got["rarity"] == "lendario":
                 _event(con, row, "gear", f"A aposta no ferreiro deu um lendário: {petgear.name(got)}!", now)
     elif action == "comprar":
@@ -4195,11 +4215,13 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError("Isso não está à venda (ou a barraca ainda não chegou no nível que vende).")
         _at_market(row, state)
         cost = extra.get(arg) or spec["price"]
-        if arg in petshop.daily_items():  # as comidas raras da quitanda: uma de cada por dia
+        if arg in petshop.daily_items():  # as comidas de nível alto da quitanda: a rara (3 de cada por dia, 4 no nível 9, cada uma o triplo) e o bolo (um)
             d = petshop.daily(state, _day(now))
-            if d["n"].get(arg):
-                raise Limit(f"A quitanda vende {spec['label'].lower()} uma vez por dia. Amanhã tem mais.")
-            d["n"][arg] = 1
+            bought, top = d["n"].get(arg, 0), petshop.day_limit(con, user_id, arg)
+            if bought >= top:
+                raise Limit(f"A quitanda vende {spec['label'].lower()} {'uma vez' if top == 1 else f'{top} vezes'} por dia. Amanhã tem mais.")
+            cost *= petshop.day_k(arg, bought)
+            daily_buy = (d, bought + 1)
         if arg in ENERGY_ITEMS:  # o pique: poucos por dia, cada um o dobro do anterior
             day = _day(now)
             bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == day else {"day": day, "n": 0}
@@ -4224,6 +4246,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             state[field] = meds | {"n": meds["n"] + 1}
         if arg in ENERGY_ITEMS:
             state["boosts"] = bought | {"n": bought["n"] + 1} | ({"acai": bought.get("acai", 0) + 1} if arg == "acai" else {})
+        if arg in petshop.daily_items():
+            daily_buy[0]["n"][arg] = daily_buy[1]
         state["coins"] -= cost
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
