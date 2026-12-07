@@ -434,6 +434,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   investir em qualquer trilha e cobra dois nós de atributo para percorrer os cinco graus. A migração devolve o saldo
   de quem já jogava, e o primeiro refazer da árvore é gratuito.
 
+- **O rodízio desmonta o resto** (07/12/2026, a sugestão #44, `docs/bichinho-sugestoes/44-rodizio.md`): o Trazer manda o
+  ativo sempre para a reserva parada, e virar ativo tira o morador da Arena sem `arena_leave`. Uma conta fez 57 idas e
+  voltas em 14 dias: subir, crescer, treinar e acordar só acontecem no ativo (a #45 e a #47). A régua:
+  `scripts/bichinho_rodizio.py`. A proposta (trocar de lugar) espera o dono.
+
 ## 10. Como este mapa se mantém
 
 - **Mecânica nova, aposentada ou fundida:** a tabela da seção 3 e a família da seção 4 mudam no mesmo commit.
