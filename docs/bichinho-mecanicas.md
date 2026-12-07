@@ -64,6 +64,11 @@ encurta o intervalo e impede essas ações. A régua por ação e os pesos ficam
    reserva, desde 23/11, a sugestão #10). A herança (o cristal, a linhagem, a volta rápida e a fusão) ajuda o próximo
    bichinho; quem sai da reserva deixa só cristais, pelo que viveu e pelos marcos da vida, que o morador também alcança subindo no rancho (`petlegacy.leaves`). A tela de tudo isso é o painel
    Bichinhos do Rancho (o ativo, quem trabalha, quem descansa, o derivar, o salão e a fusão; `petBichosHtml`).
+   **A troca do ativo** (07/12/2026, a sugestão #44): Trocar põe um da reserva ou do rancho como o ativo, e o ativo fica no
+   lugar dele (a reserva, a vaga do rancho ou o posto da Arena; `pet.swap`). A primeira troca de cada bichinho no dia é
+   grátis; depois, `SWAP_BASE` (2.500 moedas) dobrando, um ralo de moedas (`pet_flow`, origem `troca`). As cotas do dia
+   (`DAY_QUOTAS` e os objetivos) andam com o ativo (`pet.carry_quotas`). A ficha de quem não é o ativo se lê sem trocar
+   (`pet.glance`, `mine: true`).
 
 **Os arcos de tempo** que dão ritmo ao ciclo:
 - **De 3 em 3 horas:** o clima de cada lugar.
@@ -318,6 +323,7 @@ Para não repetir:
 | O guardião de cada destino pela meta do dono (o golpe por segundo de cada bichinho com os melhores itens da conta e as salas em cada calibração; a sugestão #11) | `uv run python scripts/bichinho_expedicoes.py --guardiao` |
 | A arena como lugar: o uso das rodadas e da liga, a hora na arena contra a defesa e o ofício, e quem venceria as rodadas entre os bichinhos de verdade (a sugestão #11) | `uv run python scripts/bichinho_arena.py [--rodadas 200] [--itens] [--pontos]` (o morador vestido; os pontos por abate, ajuda, time e último em pé) |
 | A fusão: quantas fusões levam do comum ao lendário (a média, o p10 e o p90, os fragmentos, as fusões por degrau e o "+" no fim) | `uv run python scripts/bichinho_fusao.py` |
+| O rodízio: as trocas, o morar, o tirar e a Arena de cada conta, o vai e vem (o morador que vira o ativo e volta em minutos) e os toques com a troca de lugar (a sugestão #44) | `uv run python scripts/bichinho_rodizio.py [--dias 14]` |
 | Quem vai para o salão e por onde (solto, aposentado, morto, fundido; as rajadas de soltar), a reserva e os moradores de hoje e o que cada um deixaria ao sair, hoje e pelo que viveu (a sugestão #10) | `uv run python scripts/bichinho_salao.py [--niveis 1,10,20,50]` |
 | Os únicos (os lendários): o espelho (cada um contra o mesmo bichinho sem o efeito), o triângulo dos jeitos com cada um (a build que vira), o muro no lugar do elemento e o arcano de longe (os talentos de alcance com o Cachecol de Musgo) | `uv run python scripts/bichinho_unicos.py [--so arena\|triangulo\|muro\|longe] [--cruzado]` |
 | O refino com as pedras: as tentativas, o pó e as pedras do +A ao +B, com e sem a pedra contra a volta (do +16 em diante, o + de destino em pedras, desde 05/12) | `uv run python scripts/bichinho_refino.py [--de 5] [--ate 15] [--raridade lendario]` |
@@ -436,10 +442,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   investir em qualquer trilha e cobra dois nós de atributo para percorrer os cinco graus. A migração devolve o saldo
   de quem já jogava, e o primeiro refazer da árvore é gratuito.
 
-- **O rodízio desmonta o resto** (07/12/2026, a sugestão #44, `docs/bichinho-sugestoes/44-rodizio.md`): o Trazer manda o
-  ativo sempre para a reserva parada, e virar ativo tira o morador da Arena sem `arena_leave`. Uma conta fez 57 idas e
-  voltas em 14 dias, a maioria só para ler a ficha (a energia, o XP), que só o ativo mostra; o `glance` já é essa ficha. A régua:
-  `scripts/bichinho_rodizio.py`. A proposta (trocar de lugar) espera o dono.
+- **O rodízio desmontava o resto** (07/12/2026, a sugestão #44, `docs/bichinho-sugestoes/44-rodizio.md`): feito em
+  07/12 (a ficha sem trocar, a troca de lugar com custo, as cotas da conta, a reserva para a Arena num toque). **Conferir
+  em 14/12** com `scripts/bichinho_rodizio.py`: o vai e vem deve cair perto de zero, e as moedas da origem `troca` no
+  `pet_flow` dizem se o custo morde (um ralo pequeno é o esperado).
 
 ## 10. Como este mapa se mantém
 

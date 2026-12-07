@@ -1,6 +1,7 @@
 # Sugestão #44: o rodízio entre o ativo, o rancho, a reserva e a Arena (análise, 07/12/2026)
 
-**Status na caixa:** Em análise (07/12/2026). Chegou com 1 gostei e nenhum não gostei, no mesmo dia que a #43 (o
+**Status na caixa:** Vamos fazer (07/12/2026): a etapa 0 e a opção A, com a troca grátis por bichinho por dia e depois
+2.500 moedas dobrando (o dono). Conferir em 14/12 com a mesma régua. Chegou com 1 gostei e nenhum não gostei, no mesmo dia que a #43 (o
 descanso de quem viaja ou luta), a #45 (treinar o morador sem virar ativo) e a #47 (acordar sem virar ativo): as quatro
 nascem da mesma dor, o vai e vem.
 

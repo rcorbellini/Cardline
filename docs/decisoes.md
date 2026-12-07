@@ -3924,3 +3924,28 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   a 3 vezes o tempo do cerco (a mediana, 1,5 com dois e 1,2 com três), e o amigo mais fraco (dois graus ou mais abaixo) só
   cai e não tira nada, como no cerco. **O dono decidiu (07/12/2026): deixar como está**, o grupo como soma, sem tirar vida do grau (empurrar a beira
   um grau pede de 3 a 7 amigos iguais, contra 2 a 5 no cerco).
+
+## A troca do ativo tem preço, e as cotas do dia são da conta (07/12/2026, a sugestão #44 da caixa e decisões do dono)
+
+- **O pedido:** a sugestão #44 da caixa pedia uma gestão mais simples (virar ativo, ir para o rancho, a reserva ou a Arena
+  de qualquer lugar) e apontava o defeito: virar ativo tirava o morador da Arena sem avisar. A análise do
+  `bichinho-design` está em `docs/bichinho-sugestoes/44-rodizio.md`.
+- **O que a medida mostrou:** uma conta fez 57 idas e voltas em 14 dias, e o dono contou o porquê: "eles usam pra poder ler
+  os dados do personagem, como ele tá de energia, XP etc., coisa que só tão conseguindo com personagem ativo". E as cotas
+  do dia moravam no bichinho, com o bolso na conta: cada troca comprava mais 3 energéticos para o principal e pagava de
+  novo os objetivos do dia (uma conta fechou 8 num dia, com 5 bichinhos).
+- **Como ficou (o dono escolheu a etapa 0 e a opção A):**
+  - a ficha de um bichinho seu fora do ativo se lê sem trocar (`GET /api/pet/{id}`, `mine: true`);
+  - Trocar: quem entra vira o ativo, e o ativo fica no lugar dele (a reserva, a vaga do rancho ou o posto da Arena); a
+    Arena não fica mais sem lutador, e quem sai dela sai do ciclo ao vivo na hora (também no Tirar);
+  - da reserva para a Arena num toque, se houver vaga;
+  - as cotas do dia (os energéticos, os remédios, a feira com limite, o ferreiro e os objetivos do dia e da semana) andam
+    com o ativo na troca, juntando pelo maior.
+- **O preço (o dono: "um de graça por bichinho por dia e cada swap seguinte vai tendo custo exponencial", e "vamos
+  começar com a base em 2.5k já tem um livre pro dia"):** a primeira troca de cada bichinho no dia é grátis; depois,
+  2.500 moedas, dobrando a cada troca do mesmo bichinho (`pet.SWAP_FREE`, `pet.SWAP_BASE`). Só a troca do ativo paga.
+  A troca só sai com o preço que a pessoa (ou o agente) viu (`cost`), e o preço mudado responde 409.
+- **O que ficou de fora:** o ativo sair sem ninguém no lugar (a opção B): o bolso, a comida dos moradores e o efeito dos
+  itens do rancho moram nele. Treinar, acordar e fazer crescer o morador sem virar ativo (a #45 e a #47) passam pela
+  energia e ficam para outra análise.
+
