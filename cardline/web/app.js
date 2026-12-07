@@ -63,6 +63,7 @@ async function api(path, opts = {}) {
     const d = body?.detail;
     const err = new Error(typeof d === 'string' ? d : d?.message || r.statusText);
     err.detail = d;
+    err.status = r.status;  // o 409 de "o preço mudou" (a troca do ativo) pede recarregar, não só avisar
     throw err;
   }
   return body;
@@ -14743,19 +14744,24 @@ function petFocusHtml(d, o) {  // o painel de baixo do bichinho tocado: as barra
       ${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>Sai da sacola de ${esc(g.me)} e vai para a de ${esc(g.name)}.</small></span>
       <span class="petoptside">${petRarChip(x.rarity, x.rarity_label)}<span class="num">tem ${nint(x.n)}</span></span></button>`).join('')}
     <p class="petmenufoot">Um presente por dia em cada bichinho. O dono dele recebe o aviso.</p></div>` : '';
-  const top = Math.max(60, ...g.stats.map(x => x.value + x.bonus)) * 1.1;
-  const stats = `<ul class="petfocusstats">${g.stats.map(x => `<li><span>${esc(x.label)}</span><b class="num">${nint(x.value)}${x.bonus ? `<small class="petbonus">+${nint(x.bonus)}</small>` : ''}</b>
-      <span class="petstatbar"><i style="width:${((x.value + x.bonus) / top * 100).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
-  const gear = g.gear.length ? `<ul class="petshoplist petfocusgear">${g.gear.map(x => `<li class="${petRar(x.rarity)}">${petGearImg(x)}<span class="petoptname"><b>${esc(x.name)}</b>
-      <small>${petRarChip(x.rarity, x.rarity_label)} ${petSpans([x.part.toLowerCase(), `nível ${nint(x.level)}`, ...x.bonus.map(b => `+${nint(b.value)}% de ${b.label}`)])}</small>${petGearDetails(x)}</span></li>`).join('')}</ul>`
-    : `<p class="kvnote petcommon">${esc(g.name)} não está usando nada.</p>`;
   const extra = [`Poder: ${g.power.label}`, ...(g.combo ? [`com ${p.name}, o combo ${g.combo}`] : []), ...(g.bond_label ? [`laço: ${g.bond_label.toLowerCase()}`] : []), ...(g.rival ? ['é rival dele'] : []),
     `${plural(g.wins, 'vitória', 'vitórias')} e ${plural(g.losses, 'derrota', 'derrotas')}`];
   return `${bar}<p class="petsay" role="status">${esc(PET.focusSay || g.mood)}</p>
     <div class="petneeds">${petMeter('Comida', g.needs.food)}${petMeter('Alegria', g.needs.joy)}${petMeter('Energia', g.needs.energy)}${petMeter('Saúde', g.needs.health)}</div>
     ${petXpHtml(g)}
     ${dock}${gifts}${why.length ? `<p class="kvnote petfocuswhy">${why.map(esc).join(' ')}</p>` : ''}
-    <div class="petfocusmore">${kvHead('Equipamento')}${gear}
+    ${petGlanceMore(g, extra)}`;
+}
+// o equipamento, as forças e os talentos de um bichinho que não é o ativo: o de outra conta (petFocusHtml) e o seu fora do
+// ativo (petSheet, a sugestão #44: ver a ficha sem trocar)
+function petGlanceMore(g, extra) {
+  const top = Math.max(60, ...g.stats.map(x => x.value + x.bonus)) * 1.1;
+  const stats = `<ul class="petfocusstats">${g.stats.map(x => `<li><span>${esc(x.label)}</span><b class="num">${nint(x.value)}${x.bonus ? `<small class="petbonus">+${nint(x.bonus)}</small>` : ''}</b>
+      <span class="petstatbar"><i style="width:${((x.value + x.bonus) / top * 100).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
+  const gear = g.gear.length ? `<ul class="petshoplist petfocusgear">${g.gear.map(x => `<li class="${petRar(x.rarity)}">${petGearImg(x)}<span class="petoptname"><b>${esc(x.name)}</b>
+      <small>${petRarChip(x.rarity, x.rarity_label)} ${petSpans([x.part.toLowerCase(), `nível ${nint(x.level)}`, ...x.bonus.map(b => `+${nint(b.value)}% de ${b.label}`)])}</small>${petGearDetails(x)}</span></li>`).join('')}</ul>`
+    : `<p class="kvnote petcommon">${esc(g.name)} não está usando nada.</p>`;
+  return `<div class="petfocusmore">${kvHead('Equipamento')}${gear}
       ${kvHead('Forças')}${stats}
       ${g.talents.length || g.paths?.length ? `${kvHead('Talentos')}<p class="pettalentchips">${(g.paths || []).map(t => `<span class="pettalentchip" title="${esc(t.text)}">${petSkillBadge(t.key, 'unico')}${esc(t.label)}</span>`).join('')}${g.talents.map(t => `<span class="pettalentchip" title="${esc(t.text)}">${petSkillBadge(t.key, t.tier, t.rank > 1 ? ['', 'I', 'II', 'III'][t.rank] : '')}${esc(t.label)}</span>`).join('')}</p>` : ''}
       <p class="kvnote">${extra.map(esc).join(' · ')}</p></div>`;
@@ -16739,11 +16745,18 @@ function petMarks(id) {  // o diálogo dos marcos de um bichinho do painel (o at
 }
 const petAway = x => x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>`
   : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : '';
+// a troca do ativo (07/12/2026, a sugestão #44): "Trocar" com o preço da hora embaixo (a primeira de cada um no dia é grátis)
+const petSwapPrice = x => x.swap_cost ? `${petIcon('moeda')}${nint(x.swap_cost)}` : 'grátis hoje';
+const petSwapBtn = x => !S.pet?.pet ? `<button type="button" class="btn ghost small" data-pet-swap="${x.id}">Trazer</button>`  // sem o ativo, ele só vem
+  : `<span class="petswapcell"><button type="button" class="btn ghost small" data-pet-swap="${x.id}"
+  aria-label="Trocar por ${esc(x.name)}, ${x.swap_cost ? plural(x.swap_cost, 'moeda', 'moedas') : 'grátis hoje'}">Trocar</button><small class="num">${petSwapPrice(x)}</small></span>`;
 function petBichosHtml(d, { derive = true } = {}) {
   const p = d.pet, R = p?.residents, reserve = d.reserve || [], pulls = d.pulls || [], L = d.legacy;
   const byId = new Map(reserve.map(r => [r.id, r])), free = new Set(R && R.list.length < R.room ? R.free.map(x => x.id) : []);
-  const row = (x, body, acts) => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo">${body}</span></span>${acts ? `<span class="rowacts">${acts}</span>` : ''}</li>`;
-  const title = x => `<span class="rtitle"><b>${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}</b>${x.stars ? petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`) : ''}</span>`;
+  // quem não é o ativo abre a ficha só para ler no toque no desenho ou no nome (a sugestão #44: antes, trocava-se o ativo só para ver)
+  const row = (x, body, acts, sheet = false) => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${sheet ? `<button type="button" class="petglanceimg" data-pet-sheet="${x.id}" tabindex="-1" aria-hidden="true">${petImg(x.sprite)}</button>` : petImg(x.sprite)}<span class="rinfo">${body}</span></span>${acts ? `<span class="rowacts">${acts}</span>` : ''}</li>`;
+  const title = (x, sheet = false) => { const name = `${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}`;
+    return `<span class="rtitle">${sheet ? `<button type="button" class="linkbtn petglancename" data-pet-sheet="${x.id}" aria-label="Ver a ficha de ${esc(x.name)}"><b>${name}</b></button>` : `<b>${name}</b>`}${x.stars ? petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`) : ''}</span>`; };
   // o ativo: o Mudar o nome embaixo do nome, o Despedir no fim da linha (a ação mais cara do jogo, separada)
   const active = p ? `${kvHead('Ativo')}<ul class="slist listrows petreserve petwho">${row(p, `${title(p)}
       <small>${petSpans([`nível ${nint(p.level?.n || 1)}`, p.stage_label, petElement(p)])}</small>
@@ -16751,20 +16764,21 @@ function petBichosHtml(d, { derive = true } = {}) {
     '<button type="button" class="linkbtn danger" data-pet-retire>Despedir</button>')}</ul>` : '';
   // quem trabalha: os moradores (com o ativo, a lista do servidor; sem ele, os da reserva que têm ofício)
   const workers = R ? R.list.map(x => ({ ...byId.get(x.id), ...x })) : reserve.filter(r => r.job);
-  const work = workers.map(x => row(x, `${title(x)}
+  const work = workers.map(x => row(x, `${title(x, !!byId.get(x.id))}
       ${petAway(x) || `<small>${petSpans([x.job === true ? 'morador' : x.job || 'morador'])}</small>`}
       <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [...(x.energy != null ? [`energia ${nint(x.energy)}`] : []), petLeft(x.leaves)])])}</small>
       ${x.life ? `<small>${petMarksBtn(x.life, x.id)}</small>` : ''}`,
     x.trip ? petIconButton(petIcon('trouxa'), 'Ver a viagem', `data-pet-tripopen="${esc(x.trip.to)}"`)
-      : x.arena ? petIconButton(petIcon('desafiar'), 'Ver a arena', 'data-pet-arenaopen')  // o "Trazer de volta" fica no cartão da Arena
-      : x.away ? '' : `${R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}${x.leaves != null ? petBye(x) : ''}`)).join('');
-  // quem descansa na reserva: trazer (vira o ativo), pôr para morar ou despedir; com muitos, os de baixo dobram
+      : x.away && !x.arena ? ''  // na Arena ele troca (o ativo assume o posto); o "Trazer de volta" fica no cartão da Arena
+      : `${byId.get(x.id) ? petSwapBtn(x) : ''}${x.arena ? petIconButton(petIcon('desafiar'), 'Ver a arena', 'data-pet-arenaopen')
+        : R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}`, !!byId.get(x.id))).join('');  // o Despedir fica na ficha
+  // quem descansa na reserva: trocar (vira o ativo) e pôr para morar na linha; a Arena e o Despedir, na ficha. Com muitos, os de baixo dobram
   const resting = reserve.filter(r => !r.job), FEW = 4;
-  const rest = resting.map(r => row(r, `${title(r)}
+  const rest = resting.map(r => row(r, `${title(r, true)}
       <small>${petSpans([`nível ${nint(r.level || 1)}`, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
       <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>
       <small>${petMarksBtn(r.life, r.id)}</small>`,
-    r.away ? '' : `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Morar</button>` : ''}${petBye(r)}`));
+    r.away ? '' : `${petSwapBtn(r)}${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Morar</button>` : ''}`, true));
   const full = reserve.length >= d.reserve_max;
   const eggs = d.hall_eggs || 0, lived = Math.max(d.hall.length, (d.hall_total || 0) - eggs), gone = lived + eggs;
   const left = h => h.fused ? 'virou fusão' : h.legacy?.crystals ? `deixou ${plural(h.legacy.crystals, 'cristal', 'cristais')}` : '';
@@ -17135,7 +17149,7 @@ function petHatchShow(res, { wait = false, origin = '', line = null, naming = nu
     $('#pet-revtitle').textContent = `${R.name}: ${R.rarity_label} ${PET_STARS(R.stars)}`;
     $('#pet-revline').textContent = line ? line(R) : `${R.shiny ? 'Brilhante! ' : ''}${R.species_label ? `${R.species_label}. ` : ''}${R.cards?.length ? `Nasceu de ${petAnd(R.cards)}. ` : ''}${R.element_label ? `Elemento ${R.element_label}. ` : ''}${origin || R.origin_label ? `${origin || R.origin_label}. ` : ''}${R.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
     if (naming) { $('#pet-revname').hidden = false; $('#pet-ename').value = R.name; }
-    $('#pet-revacts').innerHTML = R.reserve ? `<button type="button" class="btn" data-pet-swap="${R.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-rev-close>Deixar na reserva</button>`
+    $('#pet-revacts').innerHTML = R.reserve ? `<button type="button" class="btn" data-pet-swap="${R.pet}">Trocar com o ativo</button><button type="button" class="btn ghost" data-rev-close>Deixar na reserva</button>`
       : `<button type="button" class="btn" data-rev-close>${naming ? 'Pronto' : 'Ver'}</button>`;
   };
   const start = r => { R = r; P = plan(); if (r.egg) art = petEggArt(r); T = petEggTones(r.egg || r.sprite); go = calm ? performance.now() - 99e3 : Math.max(performance.now(), t0 + 900); if (calm) frame(); };
@@ -17147,7 +17161,10 @@ function petHatchShow(res, { wait = false, origin = '', line = null, naming = nu
     const swap = ev.target.closest('[data-pet-swap]'), close = ev.target.closest('[data-rev-close]');
     if (!swap && !close) return;
     if (naming && !await petEggName(R, $('#pet-ename').value)) return;
-    if (swap) { try { S.pet = await api('/api/pet/swap', json({ pet_id: +swap.dataset.petSwap })); PET.actors = new Map(); PET.def = S.def = null; } catch (e) { notice(e.message); } }
+    if (swap) {  // quem acabou de nascer nunca trocou hoje: a troca é grátis, e o ativo vai para a reserva
+      try { S.pet = await api('/api/pet/swap', json({ pet_id: +swap.dataset.petSwap, cost: 0 })); PET.actors = new Map(); PET.def = S.def = null; if (S.pet.swap?.text) Object.assign(PET, { say: S.pet.swap.text, sayAt: Date.now() }); }
+      catch (e) { notice(e.message); }
+    }
     $('#dlg').close(); renderPet();
   };
   return { go: start };
@@ -17455,10 +17472,65 @@ async function petDerive() {  // o diálogo do gacha: a pipeline (o cardline esc
     }
   };
 }
+// a troca do ativo (a sugestão #44): ele vira o ativo, e o ativo de agora fica no lugar dele (a reserva, a vaga do rancho ou a
+// Arena). O alerta diz para onde o ativo vai e o preço; o POST leva o preço que a página mostrou, e o 409 (mudou) recarrega
 async function petSwap(id) {
-  try { S.pet = await api('/api/pet/swap', json({ pet_id: id })); PET.actors = new Map(); PET.def = S.def = null; petGo('ficha', 'resumo'); }
-  catch (e) { notice(e.message); }
+  const a = S.pet?.pet, x = (S.pet?.reserve || []).find(r => r.id === id);
+  if (!x) return;
+  const cost = a ? x.swap_cost || 0 : 0;
+  if (a) {
+    const where = { reserva: `${a.name} vai para a reserva, com o tempo parado.`, rancho: `${a.name} fica na vaga de ${x.name}, no rancho.`,
+      arena: `${a.name} vai lutar na Arena no lugar de ${x.name}.` }[x.swap_to] || '';
+    const price = cost ? `A primeira troca de cada bichinho no dia é grátis; esta custa ${plural(cost, 'moeda', 'moedas')}.` : 'Grátis: é a primeira troca dele hoje.';
+    if (!await ask(`Trocar por ${x.name}?`, { text: [where, price], ok: cost ? `Pagar ${nint(cost)} e trocar` : 'Trocar' })) return;
+  }
+  try {
+    const r = await api('/api/pet/swap', json({ pet_id: id, cost }));
+    S.pet = r; PET.actors = new Map(); PET.def = S.def = null; petGo('ficha', 'resumo');
+    if (r.swap?.text) Object.assign(PET, { say: r.swap.text, sayAt: Date.now() });
+  } catch (e) {
+    if (e.status === 409) { await notice('O preço da troca mudou', e.message); await loadPet(); return; }
+    notice(e.message);
+  }
   renderPet();
+}
+// a ficha de um bichinho seu que não é o ativo, só para ler (a sugestão #44, a etapa 0): as barras, o nível, o que ele veste e
+// as forças, com o Trocar no fim e as ações que saíram da linha (a Arena, o Morar, o Tirar e o Despedir)
+async function petSheet(id) {
+  const d = S.pet, r = (d?.reserve || []).find(x => x.id === id);
+  if (!r) return;
+  const R = d.pet?.residents, res = R?.list.find(x => x.id === id), x = { ...r, ...res };
+  const free = !!R && R.list.length < R.room && R.free.some(f => f.id === id);
+  const fighter = R?.list.some(y => y.arena) || d.pet?.scene?.place === 'arena';  // um lutador por conta: com alguém na Arena, o botão some
+  const shell = body => `<div class="editcard petglancedlg"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <div class="petglancehead">${petImg(r.sprite)}<div><h2>${esc(r.name)}${r.plus ? ` +${nint(r.plus)}` : ''}</h2>
+      <small>${petSpans([r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])} ${petRarChip(r.rarity, `${r.rarity_label} ${PET_STARS(r.stars)}`)}</small></div></div>${body}</div>`;
+  $('#dlgbody').innerHTML = shell('<p class="kvnote" role="status">Carregando…</p>');
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = ev => {
+    const b = ev.target.closest('[data-pet-swap], [data-pet-act], [data-pet-release]');
+    if (!b) return;
+    $('#dlg').close();
+    if (b.dataset.petSwap) petSwap(+b.dataset.petSwap);
+    else if (b.dataset.petAct) petAct(b.dataset.petAct, b.dataset.arg);
+    else petRelease(b);
+  };
+  if (!$('#dlg').open) $('#dlg').showModal();
+  let g;
+  try { g = await api(`/api/pet/${id}`); } catch (e) { if ($('#dlg').open) $('#dlgbody').innerHTML = shell(`<p class="kvnote">${esc(e.message)}</p>`); return; }
+  if (!$('#dlg').open || !$('#dlgbody .petglancedlg')) return;
+  const ghost = (attrs, label) => `<button type="button" class="btn ghost" ${attrs}>${label}</button>`;
+  const acts = x.trip || x.away && !x.arena ? [] : x.arena ? [`<button type="button" class="btn" data-pet-swap="${id}">${g.swap_cost ? `Trocar por ${petIcon('moeda')}${nint(g.swap_cost)}` : 'Trocar, grátis hoje'}</button>`] : [
+    ...(res && !x.arena ? [ghost(`data-pet-act="morador" data-arg="tirar:${id}"`, 'Tirar')] : []),
+    ...(!res && free ? [ghost(`data-pet-act="morador" data-arg="por:${id}"`, 'Morar')] : []),
+    ...(!fighter && (res || free) ? [ghost(`data-pet-act="arena_morador" data-arg="ir:${id}"`, `${petIcon('desafiar')}Arena`)] : []),
+    ...(d.pet ? [`<button type="button" class="btn" data-pet-swap="${id}">${g.swap_cost ? `Trocar por ${petIcon('moeda')}${nint(g.swap_cost)}` : 'Trocar, grátis hoje'}</button>`] : [])];
+  const extra = [`Poder: ${g.power.label}`, `${plural(g.wins, 'vitória', 'vitórias')} e ${plural(g.losses, 'derrota', 'derrotas')}`];
+  $('#dlgbody').innerHTML = shell(`<p class="kvnote" role="status">${esc(g.mood)}</p>
+    <div class="petneeds">${petMeter('Comida', g.needs.food)}${petMeter('Alegria', g.needs.joy)}${petMeter('Energia', g.needs.energy)}${petMeter('Saúde', g.needs.health)}</div>
+    ${petXpHtml(g)}<p class="kvnote">${esc(g.waits)}</p>
+    ${petGlanceMore(g, extra)}
+    ${acts.length || r.leaves != null && !x.trip && !x.arena ? `<div class="petglanceacts">${r.leaves != null && !x.trip && !x.arena ? petBye(r) : ''}<span class="petglancebtns">${acts.join('')}</span></div>` : ''}`);
 }
 async function petRelease(btn) {  // a despedida de quem está na reserva: deixa só cristais, pelo que viveu
   const name = btn.dataset.name, n = +btn.dataset.leaves;
@@ -21129,6 +21201,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-hatchery]')) { petHatchery(); return; }
   const swap = hit('[data-pet-swap]'), free = hit('[data-pet-release]');
   if (swap) { petSwap(+swap.dataset.petSwap); return; }
+  const sheet = hit('[data-pet-sheet]');
+  if (sheet) { petSheet(+sheet.dataset.petSheet); return; }
   if (free) { petRelease(free); return; }
   if (disc) { PET.disc = disc.dataset.petDisc ? +disc.dataset.petDisc : null; PET.name = null; renderPet(); return; }  // outro ovo, outro nome sugerido
   if (cheer) { petCheer(+cheer.dataset.petCheer, cheer); return; }

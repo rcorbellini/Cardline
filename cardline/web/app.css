@@ -2310,6 +2310,23 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petbichos .slist.listrows { margin-bottom: 0; }
 .petreserve .rinfo > small > span { white-space: normal; }  /* o ofício é uma frase longa: quebra (o `nowrap` do .rinfo a estendia para fora) */
 .petranch .rtitle b, .petreserve .rtitle b { white-space: normal; overflow-wrap: anywhere; }
+/* a troca do ativo e a ficha só para ler (a sugestão #44, 07/12/2026): o desenho e o nome de quem não é o ativo abrem a
+   ficha; o nome fica com a cor do texto e um sublinhado discreto (é um toque, mas não a ação da linha) */
+.petglanceimg { display: block; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 12px; }
+.petglancename { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); text-underline-offset: 3px; text-align: left; }
+.petswapcell { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.petswapcell > small { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.petswapcell .petico { width: 10px; flex: none; }
+.petglancehead { display: flex; align-items: center; gap: 12px; margin-right: 36px; }
+.petglancehead .petmini { width: 56px; height: 56px; flex: none; }
+.petglancehead h2 { margin: 0 0 2px; }
+.petglancehead small { color: var(--muted); font-size: 13px; }
+.petglancedlg .petxp { margin: 0; }
+.petglancedlg .petfocusmore .kvhead:first-child { margin-top: 4px; }
+.petglanceacts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-top: 4px; }
+.petglancebtns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.petglancebtns .btn { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.petglancebtns .petico { width: 14px; flex: none; }
 /* o painel Bichinhos do rancho (sugestão #10, 23/11/2026): o que cada um deixa ao se despedir, de relance, com o cristal */
 .petleaves { display: inline-flex; align-items: center; gap: 5px; }
 .petleaves .petico { width: 10px; flex: none; }
@@ -3348,7 +3365,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
   .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
   .petranch > li > .petrow, .petreserve > li > .petrow { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding-right: 4px; }
-  .petranch .petrow > .petmini, .petreserve .petrow > .petmini { width: 24px; height: 24px; border-radius: 6px; }
+  .petranch .petrow > .petmini, .petreserve .petrow > .petmini, .petreserve .petglanceimg > .petmini { width: 24px; height: 24px; border-radius: 6px; }
   .petranch .rowacts, .petreserve .rowacts { margin: 0 10px 0 4px; gap: 4px 6px; }
   .petreserve .rowacts { flex-direction: column; align-items: flex-end; }
   .petreserve .rowacts .btn.small:not(.peticonbtn) { padding-inline: 7px; }
