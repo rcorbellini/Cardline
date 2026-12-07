@@ -377,3 +377,39 @@ def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settin
     assert 1e6 - left == pytest.approx(v["boss_meter"]["steps"][-1][1], rel=1e-6)  # o que a barra mostrou
     for u, pid in people:  # a prévia de cada conta é a parte dela
         assert petdefense.forecast(con, row_of(con, pid), state_of(con, pid), T0 + L + 1) > 0
+
+
+def test_command_is_shared_across_rounds_and_only_its_owner_can_change_it(settings, monkeypatch):
+    con = db.connect(settings.db_path)
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    place = rv["place"]
+    (ana, _), (bia, _) = crowd(con, place, [("Ana", True), ("Bia", True)], start - HOUR)
+    monkeypatch.setattr(R, "HP_UNIT", 1e10)
+    with con:
+        petgear.give(con, ana.id, petlive.COMMAND_ITEM, 1)
+        petgear.give(con, bia.id, petlive.COMMAND_ITEM, 1)
+    t = start + 30
+    F = petlive.at(con, place, t)
+    petlive.set_command(con, ana.id, "cura", t)
+    assert not petgear.mats(con, ana.id).get(petlive.COMMAND_ITEM)
+    with pytest.raises(ValueError, match="já tem um alvo"):
+        petlive.set_command(con, bia.id, "golpe", t)
+    assert petgear.mats(con, bia.id)[petlive.COMMAND_ITEM] == 1
+    assert petlive.scene(con, F, t)["command"] is None
+    scene = petlive.scene(con, F, start + L + 2)
+    assert scene["command"] == {"role": "cura", "by": ana.id}
+    assert scene["aims"] == [R.ORDER.index("cura")] * 2
+
+    # Se o alvo marcado cai, a ordem desaparece do fim da rodada e não volta na próxima.
+    a = scene["args"]
+    bros = [b | {"hp": 1e-12} if b["role"] == "cura" else b for b in a["bros"]]
+    res = R.fight(a["pets"], a["aim"], a["auto"], bros, "queda do alvo", command=a["command"])
+    assert next(b for b in res["bros"] if b["role"] == "cura")["down"] is not None
+    assert res["command"] is None
+
+    petlive.set_command(con, ana.id, "golpe", start + L + 5)
+    assert petlive.scene(con, F, start + L + 7)["command"]["role"] == "golpe"
+    petlive.set_command(con, ana.id, "auto", start + L + 8)
+    assert petlive.scene(con, F, start + L + 10)["command"] is None
+    assert R.focus_of(con, rv["rslot"], ana.id) == "auto"

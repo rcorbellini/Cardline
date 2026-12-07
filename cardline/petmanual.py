@@ -16,10 +16,10 @@ import html
 import math
 import re
 
-from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -237,7 +237,7 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 Abra **Mais → Chat** ou toque em **Chat** junto da cena. Você pode ler sem bichinho ativo. Para escrever, escolha um
 bichinho ou choque um ovo. A conversa mostra o nome e o retrato do bichinho que falou.
 Digite **@** e pelo menos duas letras do nome de um bichinho de perfil público, **#** para um lugar ou **!** para um
-chefão, e escolha uma sugestão. Os avisos de **Sistema** são só seus. Veja as novidades em **Mais → Changelog**.
+chefão, e escolha uma sugestão. Os avisos de **Sistema** ficam em **Mais → Diário**, na página que você está usando. Veja as novidades em **Mais → Changelog**.
 As mensagens mais recentes ficam no topo. As falas que você enviou aparecem à direita e as outras à esquerda.
 Para mostrar um equipamento ou uma relíquia, toque em **Mencionar item** ou digite **%** e parte do nome.
 Selecione uma peça sua, equipada ou guardada no baú, e envie. Quem tocar na menção abre a ficha atual da peça.
@@ -252,6 +252,10 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O muro:** quando o time não passa mais do nível, ele **segura o recorde** e continua rendendo um pouco.
 - **O time:** os bichinhos dos amigos que estão no mesmo lugar defendem junto (até {petdefense.HELPERS} ajudantes).
   Sozinho, a defesa para cedo; com quem é forte, ela vai longe. Confira quem está em cada lugar antes de deixar o seu.
+- **Berrante de reforço:** no muro, use **Chamar reforços** na Defesa. Podem vir até {petdefense.HELPERS} amigos de laço
+  Parceiros ou maior. Cada um pausa a própria defesa e ajuda a sua até o time vencer {petcall.REINFORCE_LEVELS} níveis
+  ou passar {_n(petcall.REINFORCE_TIME / 60)} minutos. Você pode dispensar os reforços e cada amigo pode voltar antes.
+  A ida e a volta de quem foi chamado ficam nos Diários.
 - **Os postos:** no caminho e no Forte, você arruma quem fica em cada posto.
 - **Os tipos de mapa:** o caminho (de um lado ao outro), o Forte (o Primeiro Ovo no meio, quatro lados) e a caça
   ({_and([pet.PLACES[p]['label'] for p in petdefense.SURVIVAL])}: os monstrinhos vêm de todo lado e mordem o time).
@@ -340,7 +344,8 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns {_pct(petshop.SMITH_UP)} passam (a seta verde ▲), e os outros ficam entre
 {_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O Berrante sai daqui
-({_and([_n(p) for p in petshop.BERRANTE_PRICES])} moedas, {petshop.BERRANTE_DAY} por dia). Antes de comprar pelo nível,
+({_and([_n(p) for p in petshop.BERRANTE_PRICES])} moedas, {petshop.BERRANTE_DAY} por dia). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
+{_n(petshop.HORNS['berrante_reforco'][1])} moedas cada. Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem."""
 
 
@@ -408,6 +413,10 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreuni
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
 decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
 {_n(petreunion.DOWN)} segundos. A troca vale do segundo seguinte em diante: o que já passou na rodada fica como foi.
+
+Na aba **Defesa**, use o **Berrante de comando** enquanto houver dois ou mais irmãos vivos. Todos na luta miram no irmão
+escolhido, inclusive quem entrar depois. Quem tocou pode trocar ou liberar o alvo sem gastar outro berrante. Quando o
+alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferência da sua conta.
 
 ### O prêmio
 Tudo vem num baú só, o da Reunião, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois da queda do último irmão (se algum
@@ -619,14 +628,14 @@ SECTIONS: list[dict] = [
      "`salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.", "sources": ("petgear", "petunique", "petlegacy", "petshop")},
     {"key": "feira", "title": "A feira", "summary": "As quatro barracas, o que cada nível abre e o ferreiro.", "body": _feira,
      "api": "`GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), "
-     "`encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `elixir`, `estilo`.",
+     "`encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `berrante_reforco`, `berrante_comando`, `elixir`, `estilo`.",
      "sources": ("petshop", "pet", "petlook")},
     {"key": "chefoes", "title": "Os chefões", "summary": "O de evento, o Berrante, o covil e a Rainha das Doze.", "body": _chefoes,
      "api": "O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em "
      "`POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; "
-     "`voltar_chamado` sai.", "sources": ("petdefense", "petlair", "petcall", "petgear")},
+     "`defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.", "sources": ("petdefense", "petlair", "petcall", "petgear")},
     {"key": "reuniao", "title": "A Reunião dos Filhos", "summary": "Toda terça à noite: três chefões juntos, o foco e o ovo.",
-     "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.",
+     "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`.",
      "sources": ("petreunion", "petchest")},
     {"key": "arena", "title": "A Arena e a liga", "summary": "Os desafios, a Arena contínua, a liga do dia e o troféu.",
      "body": _arena, "api": "`POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, "

@@ -20,6 +20,9 @@ Só é chamável quem está na defesa normal de um lugar (decisão do dono, 24/1
 expedição ou num chefão. Por isso a volta é simples: o que ele fazia (defender o lugar) é o que volta a fazer. O estado
 fica no JSON do bichinho (`called` no do amigo, `call` no de quem chamou, `called_off` no de quem se tirou), então o
 esquema não muda.
+
+O Berrante de reforço reaproveita a seleção e a viagem no muro da defesa. A meta fica no estado da defesa de quem
+chamou e no de quem veio. A própria defesa do visitante espera, e só quem chamou recebe a ajuda.
 """
 
 from __future__ import annotations
@@ -34,6 +37,10 @@ from . import auth, feed, notify, pet, petdefense, petgear, petshop
 
 MIN_BOND = 2  # o laço mínimo do amigo que vem: Parceiros (12 combos juntos)
 HELP_STRONG, HELP_SOME, HELP_LITTLE = .20, .01, .0001  # a fração da vida que sobra que cada veredito pede (forte, ajuda, pouco)
+REINFORCE_LEVELS = 5
+REINFORCE_TIME = 30 * 60
+REINFORCE_ITEM = "berrante_reforco"
+
 REFUND_RULE = "O berrante volta se todos saírem antes da primeira rodada (100 segundos)."
 
 
@@ -108,7 +115,9 @@ def _why_not(con: sqlite3.Connection, caller: auth.User, friend: sqlite3.Row, st
             return "já foi chamado e já está lá"
         return "ainda está voltando de um chamado"
     if st.get("called_off") == boss["slot"]:
-        return "se tirou deste chefão"
+        return "saiu deste chamado" if "goal" in boss else "se tirou deste chefão"
+    if st.get("visit"):
+        return "está visitando outro lugar"
     if st.get("trip"):
         return "está em expedição"
     if place == pet.ARENA:
@@ -117,8 +126,9 @@ def _why_not(con: sqlite3.Connection, caller: auth.User, friend: sqlite3.Row, st
         return "já está lá"
     if place not in petdefense.OF:
         return f"não está defendendo um lugar (está {pet._at(place)})"
-    live = petdefense.present(con, place, now)
-    if live is not None and (petdefense.boss_life(con, live)["done"] is None or petdefense.boss_life(con, live)["done"] > now):
+    from . import petlive
+    live = petlive.at(con, place, now)
+    if live and petlive._alive(con, live, now):
         return "está em outro chefão"
     if pet.locked_for(st, boss["place"]) and not petdefense.event_open(con, boss["place"], now):  # o de evento abre a fronteira
         return f"ainda não pode ir {pet._to(boss['place'])}: abre no nível {pet.PLACES[boss['place']]['min']}"
@@ -185,31 +195,9 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
                    "ends_at": petdefense._iso(boss["end"]), "hp": round(life["hp"]), "hp_max": round(life["hp_max"]),
                    "hp_pct": round(100 * life["hp"] / max(1.0, life["hp_max"]), 2), "time_left_min": round(left / 60),
                    "rounds_left": int(left // petdefense.LEVEL_TIME), "down": life["done"] is not None}
-    # os amigos de laço (os de laço Parceiros ou mais, vivos e de outra conta)
-    friends = []
-    for key, tie in (state.get("bonds") or {}).items():
-        level = pet.bond_level(tie.get("combos", 0))
-        fr = con.execute("SELECT * FROM pets WHERE id = ?", (int(key),)).fetchone()
-        if level < MIN_BOND or fr is None or fr["retired_at"] is not None or fr["user_id"] == user_id:
-            continue
-        st = pet._open(fr, now)
-        why = "está na reserva" if fr["stash"] is not None else _why_not(con, caller, fr, st, boss, now)
-        other = auth.get_user(con, fr["user_id"])
-        item = petgear.worn(con, fr["id"])
-        fighter = petdefense.fighter(fr, _fresh(fr, st, place), item, now, False, place, "evento" if life["synced"] else "pvm")
-        if why is None and fighter["dmg"] <= 0:
-            why = "não pode lutar agora"
-        friends.append({"pet": fr["id"], "name": fr["name"], "handle": other.handle if other else None, "user": fr["user_id"],
-                        "level": pet.level_of(st["xp"]), "element": fr["element"], "element_label": pet.ELEMENTS[fr["element"]]["label"],
-                        "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
-                        "bond": {"level": level, "label": pet.bond_label(level), "combos": tie.get("combos", 0)},
-                        "doing": _doing(con, fr, st, now), "can": why is None, "why_not": why,
-                        "_row": fr, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})
-    friends.sort(key=lambda f: (not f["can"], -f["bond"]["level"], -f["_power"], f["pet"]))
-    able = [f for f in friends if f["can"]]
-    chosen = [f for f in able if f["pet"] in picks][:petdefense.HELPERS] if picks is not None else able[:petdefense.HELPERS]
+    friends = _friends(con, row, state, caller, boss, now, "evento" if life["synced"] else "pvm")
+    able, chosen = _select(friends, picks)
     for f in friends:
-        f["comes"] = f in chosen
         f["leaves"] = (f"larga a defesa {pet._from(f['_state']['place'])} e vai para {pet._to(place)} até as {_hhmm(boss['end'])}; volta sozinho"
                        if f["can"] else None)
     out["selected"] = [f["pet"] for f in chosen]
@@ -228,9 +216,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     else:
         for f in friends:
             f["help"] = None
-    for f in friends:
-        f.pop("_row"), f.pop("_state"), f.pop("_power")
-    out["friends"] = friends
+    out["friends"] = _public_friends(friends)
     if not able:
         out["why_not"].append("Nenhum amigo seu pode vir agora.")
     elif not chosen:
@@ -242,6 +228,42 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     out["caller_ok"] = caller_ok
     out["need_ack"] = bool(out["team"] and out["team"]["verdict"] in ("pouco", "nada"))
     return out
+
+
+def _friends(con: sqlite3.Connection, row: sqlite3.Row, state: dict, caller: auth.User, boss: dict, now: float, ctx: str | None) -> list[dict]:
+    friends = []
+    for key, tie in (state.get("bonds") or {}).items():
+        level = pet.bond_level(tie.get("combos", 0))
+        fr = con.execute("SELECT * FROM pets WHERE id = ?", (int(key),)).fetchone()
+        if level < MIN_BOND or fr is None or fr["retired_at"] is not None or fr["user_id"] == row["user_id"]:
+            continue
+        st = pet._open(fr, now)
+        why = "está na reserva" if fr["stash"] is not None else _why_not(con, caller, fr, st, boss, now)
+        other = auth.get_user(con, fr["user_id"])
+        item = petgear.worn(con, fr["id"])
+        fighter = petdefense.fighter(fr, _fresh(fr, st, boss["place"]), item, now, False, boss["place"], ctx)
+        if why is None and fighter["dmg"] <= 0:
+            why = "não pode lutar agora"
+        friends.append({"pet": fr["id"], "name": fr["name"], "handle": other.handle if other else None, "user": fr["user_id"],
+                        "level": pet.level_of(st["xp"]), "element": fr["element"], "element_label": pet.ELEMENTS[fr["element"]]["label"],
+                        "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
+                        "bond": {"level": level, "label": pet.bond_label(level), "combos": tie.get("combos", 0)},
+                        "doing": _doing(con, fr, st, now), "can": why is None, "why_not": why,
+                        "_row": fr, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})
+    friends.sort(key=lambda f: (not f["can"], -f["bond"]["level"], -f["_power"], f["pet"]))
+    return friends
+
+
+def _select(friends: list[dict], picks: list[int] | None) -> tuple[list[dict], list[dict]]:
+    able = [f for f in friends if f["can"]]
+    chosen = [f for f in able if picks is None or f["pet"] in picks][:petdefense.HELPERS]
+    for f in friends:
+        f["comes"] = f in chosen
+    return able, chosen
+
+
+def _public_friends(friends: list[dict]) -> list[dict]:
+    return [{k: v for k, v in f.items() if not k.startswith("_")} for f in friends]
 
 
 def _doing(con: sqlite3.Connection, fr: sqlite3.Row, st: dict, now: float) -> str:
@@ -351,7 +373,7 @@ def _bring(con: sqlite3.Connection, pet_id: int, me: auth.User, boss: dict, now:
     o dono dele. A gravação só pega se ninguém mexeu nele agora: senão desfaz tudo (o berrante também)."""
     fr = con.execute("SELECT * FROM pets WHERE id = ? AND " + pet.LIVE, (pet_id,)).fetchone()
     if fr is None:
-        raise Stale("Alguém da sua lista saiu.", preview(con, me.id, now))
+        raise Stale("Alguém da sua lista saiu.", (reinforce_preview if "goal" in boss else preview)(con, me.id, now))
     st = pet._open(fr, now)
     before = pet.stage_of(st["xp"])[0]
     origin = st["place"]
@@ -359,13 +381,20 @@ def _bring(con: sqlite3.Connection, pet_id: int, me: auth.User, boss: dict, now:
     st["called"] = {"by": me.id, "by_handle": f"@{me.handle}", "slot": boss["slot"], "place": boss["place"], "from": origin, "at": now, "until": boss["end"]}
     if boss.get("reunion"):
         st["called"]["slots"] = boss["slots"]  # os três irmãos: a volta é quando os três caem (como a visita à fronteira)
+    if "goal" in boss:
+        st["called"].update(goal=boss["goal"], host=boss["host"])
     pet._grow(con, fr, st, before, now)
     if not con.execute("UPDATE pets SET state = ?, updated_at = ?, place = ? WHERE id = ? AND state = ?",
                        (json.dumps(st), pet._iso(now), st["place"], fr["id"], fr["state"])).rowcount:
-        raise Stale("Alguém da sua lista mexeu no bichinho agora: veja de novo quem vem.", preview(con, me.id, now))
-    until = "os três caírem ou a Reunião acabar" if boss.get("reunion") else "o chefão cair ou ir embora"
-    text = (f"@{me.handle} chamou {fr['name']} para {petdefense.boss_the(boss)} {petdefense.IN[boss['place']]}. Ele fica até {until} "
-            f"(às {_hhmm(boss['end'])}) e volta sozinho para {pet._to(origin)}. O prêmio é o de quem foi sozinho.")
+        raise Stale("Alguém da sua lista mexeu no bichinho agora: veja de novo quem vem.",
+                    (reinforce_preview if "goal" in boss else preview)(con, me.id, now))
+    if "goal" in boss:
+        text = (f"@{me.handle} tocou o Berrante de reforço e chamou {fr['name']} para reforçar a defesa {petdefense.IN[boss['place']]}. "
+                f"Ele volta para {pet._to(origin)} quando a equipe vencer o nível {boss['goal']} ou às {_hhmm(boss['end'])}.")
+    else:
+        until = "os três caírem ou a Reunião acabar" if boss.get("reunion") else "o chefão cair ou ir embora"
+        text = (f"@{me.handle} chamou {fr['name']} para {petdefense.boss_the(boss)} {petdefense.IN[boss['place']]}. Ele fica até {until} "
+                f"(às {_hhmm(boss['end'])}) e volta sozinho para {pet._to(origin)}. O prêmio é o de quem foi sozinho.")
     pet._event(con, fr, "call", text, now)
     notify.add(con, fr["user_id"], "pet", text, link="#/inicio/bichinho")
     return fr["name"]
@@ -380,6 +409,15 @@ def home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     c = state.get("called")
     if not c:
         return False
+    if "goal" in c:
+        reason = reinforce_reason(con, c, now)
+        if reason:
+            if now >= c["until"]:
+                _settle_reinforcement(con, c, now)
+                reason = reinforce_reason(con, c, now)
+            return_reinforcement(con, row, state, now, reason)
+            return True
+        return False
     slots = c.get("slots")  # a Reunião: os três irmãos
     if slots:
         dones = [r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * len(slots))})", slots)]
@@ -390,10 +428,10 @@ def home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     if not fell and now < (c.get("until") or 0):
         return False
     back = c["from"] if c.get("from") in pet.PLACES else "praca"
-    pet._travel(con, row, state, back, now)
+    pet._travel(con, row, state, back, now, call_return=True)
     who = "os três filhos da Reunião" if slots else petdefense.boss_the(petdefense.BOSSES[c['place']])
     gone = ("caíram" if fell else "foram embora") if slots else ("caiu" if fell else "foi embora")
-    pet._event(con, row, "call", f"{row['name']} voltou para {pet._to(back)}: {who} {gone}.", now)
+    note_departure(con, row, c, f"{row['name']} voltou para {pet._to(back)}: {who} {gone}.", now)
     return True
 
 
@@ -404,8 +442,11 @@ def take_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float
     c = state.get("called")
     if not c:
         raise ValueError(f"{row['name']} não foi chamado por ninguém.")
+    if "goal" in c:
+        _settle_reinforcement(con, c, now)
+        return {"text": return_reinforcement(con, row, state, now, "o dono pediu a volta"), "pose": "walk"}
     back = c["from"] if c.get("from") in pet.PLACES else "praca"
-    pet._travel(con, row, state, back, now)
+    pet._travel(con, row, state, back, now, call_return=True)
     state["called_off"] = c["slot"]
     text = f"{row['name']} voltou para {pet._to(back)}. Neste chefão ele não é chamado de novo."
     pet._event(con, row, "call", text, now)
@@ -439,3 +480,186 @@ def _refund(con: sqlite3.Connection, friend: sqlite3.Row, c: dict, now: float) -
         return False
     petgear.give(con, c["by"], "berrante", 1, "chamado_devolvido")
     return True
+
+
+def reinforce_preview(con: sqlite3.Connection, user_id: int, now: float | None = None, picks: list[int] | None = None) -> dict:
+    """Seleciona os reforços de um muro da defesa, sem mover ninguém."""
+    from . import petlive
+
+    now = pet._ts(now)
+    row, state = pet._mine(con, user_id, now)
+    place = state["place"]
+    cost = petshop.horn_stock(con, user_id, state, now)[REINFORCE_ITEM] | {"item": REINFORCE_ITEM}
+    out = {"defense": None, "cost": cost, "friends": [], "can_call": False, "caller_ok": False, "why_not": [], "selected": [], "ver": None}
+    if place not in petdefense.OF or state.get("trip") or pet.asleep(state, now) or state.get("called"):
+        out["why_not"].append("Leve seu bichinho acordado para a própria defesa antes de chamar reforços.")
+        return out
+    live = petlive.at(con, place, now)
+    if live and petlive._alive(con, live, now):
+        out["why_not"].append("Espere a luta com o chefão terminar para chamar reforços para a defesa.")
+        return out
+    d = petdefense.load(con, user_id, place, now)
+    if reinforcements(con, d, now):
+        out["why_not"].append("Você já tem reforços nesta defesa.")
+        return out
+    if d["state"].get("fail", [None])[0] != d["level"]:
+        out["why_not"].append("Chame reforços quando a defesa estiver segurando um nível que ainda não conseguiu vencer.")
+        return out
+    # O identificador acompanha o muro. Quem pediu a volta não é chamado de novo para o mesmo nível.
+    goal = d["level"] + REINFORCE_LEVELS - 1
+    slot = f"defesa:{row['id']}:{place}:{d['level']}"
+    target = {"place": place, "slot": slot, "goal": goal}
+    friends = _friends(con, row, state, auth.get_user(con, user_id), target, now, None)
+    able, chosen = _select(friends, picks)
+    ver = hashlib.sha1(json.dumps([slot, [(f["pet"], f["_state"]["place"]) for f in chosen]]).encode()).hexdigest()[:16]
+    out.update(caller_ok=True, defense={"place": place, "place_label": pet.PLACES[place]["label"], "level": d["level"], "goal": goal},
+               friends=_public_friends(friends), selected=[f["pet"] for f in chosen], ver=ver)
+    if not able:
+        out["why_not"].append("Nenhum amigo seu pode vir agora.")
+    elif not chosen:
+        out["why_not"].append("Marque pelo menos um amigo.")
+    if not cost["have"]:
+        out["why_not"].append("Compre um Berrante de reforço no Ferreiro, na Feira.")
+    out["can_call"] = not out["why_not"]
+    return out
+
+
+def reinforce(con: sqlite3.Connection, user_id: int, picks: list[int], ver: str | None, now: float | None = None) -> dict:
+    now = pet._ts(now)
+    if not 1 <= len(picks) <= petdefense.HELPERS or len(picks) != len(set(picks)):
+        raise ValueError(f"Marque de um a {petdefense.HELPERS} amigos diferentes.")
+    with con:
+        # Começa a escrita antes da prévia para dois chamados simultâneos não levarem o mesmo amigo.
+        con.execute("UPDATE pets SET updated_at = updated_at WHERE user_id = ? AND " + pet.LIVE, (user_id,))
+        pv = reinforce_preview(con, user_id, now, picks)
+        if not pv["caller_ok"]:
+            raise Stale(pv["why_not"][0], pv)
+        if ver != pv["ver"] or sorted(picks) != sorted(pv["selected"]):
+            raise Stale("O muro ou os amigos mudaram. Confira a prévia antes de tocar o berrante.", pv)
+        row, state = pet._mine(con, user_id, now)
+        before = pet.stage_of(state["xp"])[0]
+        d, fought = petdefense.advance(con, row, state, now)
+        if d["level"] != pv["defense"]["level"]:
+            raise ValueError("O time já venceu esse nível. Veja a situação da defesa antes de chamar.")
+        if not petgear.take(con, user_id, REINFORCE_ITEM, 1, "chamado_defesa"):
+            raise ValueError("Compre um Berrante de reforço no Ferreiro, na Feira.")
+        place, goal = d["place"], pv["defense"]["goal"]
+        slot = f"defesa:{row['id']}:{place}:{d['level']}"
+        target = {"place": place, "slot": slot, "goal": goal, "end": now + REINFORCE_TIME, "host": row["id"]}
+        caller = auth.get_user(con, user_id)
+        names = [_bring(con, pid, caller, target, now) for pid in picks]
+        d["state"]["reinforcement"] = target | {"pets": picks}
+        d["since"] = now  # o time novo só vale para as rodadas que começam depois da chegada
+        petdefense.store(con, d, now)
+        if fought:
+            pet._grow(con, row, state, before, now)
+            pet._save(con, row, state, now)
+        text = (f"{row['name']} chamou {pet._names(names)} com o Berrante de reforço para a defesa {petdefense.IN[place]}. "
+                f"Voltam ao vencer o nível {goal} ou às {_hhmm(target['end'])}.")
+        pet._event(con, row, "call", text, now)
+    return {"text": text, "called": names}
+
+
+def reinforcements(con: sqlite3.Connection, d: dict, now: float) -> list[tuple]:
+    group = d["state"].get("reinforcement")
+    if not group or d["best"] >= group["goal"] or now >= group["end"]:
+        return []
+    return _visitors(con, group, now)
+
+
+def _visitors(con: sqlite3.Connection, group: dict, now: float) -> list[tuple]:
+    out = []
+    for pid in group["pets"]:
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND " + pet.LIVE, (pid,)).fetchone()
+        if row is None:
+            continue
+        state = pet._open(row, now)
+        if not state["dead"] and (state.get("called") or {}).get("slot") == group["slot"]:
+            out.append((row, state))
+    return out
+
+
+def reinforce_reason(con: sqlite3.Connection, c: dict, now: float) -> str | None:
+    d = petdefense.load(con, c["by"], c["place"], now)
+    if d["best"] >= c["goal"]:
+        return f"a equipe venceu o nível {c['goal']}"
+    if now >= c["until"]:
+        return "o tempo do reforço acabou"
+    host = pet.active(con, c["by"])
+    if host is None or host["id"] != c["host"] or host["place"] != c["place"]:
+        return "quem chamou saiu da defesa"
+    from . import petlive
+    live = petlive.at(con, c["place"], now)
+    if live and petlive._alive(con, live, now):
+        return "começou uma luta com chefão"
+    return None
+
+
+def _settle_reinforcement(con: sqlite3.Connection, called: dict, now: float) -> None:
+    """Conta as rodadas em que o visitante ainda ajudava antes de ele voltar por conta própria."""
+    until = min(now, called["until"])
+    found = pet._living(con, called["by"], until)
+    if found is None:
+        return
+    row, state = found
+    if row["id"] != called["host"] or state["place"] != called["place"]:
+        return
+    before = pet.stage_of(state["xp"])[0]
+    _, changed = petdefense.advance(con, row, state, until, return_visitors=False)
+    if changed:
+        pet._grow(con, row, state, before, until)
+        pet._save(con, row, state, until)
+
+
+def note_departure(con: sqlite3.Connection, row: sqlite3.Row, called: dict, text: str, now: float) -> None:
+    pet._event(con, row, "call", text, now)
+    if host := called.get("host"):
+        caller = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ?", (host, called["by"])).fetchone()
+    else:
+        caller = pet.active(con, called["by"])
+    if caller is not None:
+        pet._event(con, caller, "call", text, now)
+
+
+def return_reinforcement(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, reason: str | None = None) -> str:
+    c = state["called"]
+    reason = reason or reinforce_reason(con, c, now)
+    back = c["from"]
+    pet._travel(con, row, state, back, now, call_return=True)
+    state["called_off"] = c["slot"]
+    text = f"{row['name']} voltou para {pet._to(back)}: {reason}."
+    note_departure(con, row, c, text, now)
+    return text
+
+
+def finish_reinforcements(con: sqlite3.Connection, d: dict, now: float, reason: str) -> list[str]:
+    group = d["state"].pop("reinforcement", None)
+    names = []
+    if group:
+        for row, state in _visitors(con, group, now):
+            return_reinforcement(con, row, state, now, reason)
+            pet._save(con, row, state, now)
+            names.append(row["name"])
+    return names
+
+
+def dismiss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> dict:
+    if state["place"] not in petdefense.OF:
+        raise ValueError("Só é possível dispensar os reforços na defesa que os chamou.")
+    with con:
+        con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ?", (row["id"],))
+        row, state = pet._mine(con, row["user_id"], now)
+        d = petdefense.load(con, row["user_id"], state["place"], now)
+        group = d["state"].get("reinforcement")
+        if not group or group["host"] != row["id"] or not _visitors(con, group, now):
+            raise ValueError("Você não tem reforços nesta defesa.")
+        before = pet.stage_of(state["xp"])[0]
+        d, changed = petdefense.advance(con, row, state, now)
+        names = finish_reinforcements(con, d, now, "quem chamou dispensou os reforços")
+        if names:
+            d["since"] = now
+            petdefense.store(con, d, now)
+        if changed:
+            pet._grow(con, row, state, before, now)
+            pet._save(con, row, state, now)
+    return {"text": "Os reforços voltaram para casa.", "pose": "walk"}

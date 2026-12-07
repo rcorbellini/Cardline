@@ -625,7 +625,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.COMBAT_MODS}}
 
 
-def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = ()) -> list[dict]:
+def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = (), *, reinforcement: bool = True) -> list[dict]:
     """Quem defende: o bichinho do dono e os bichinhos acordados das contas que ele pode
     ver e que estão no mesmo lugar (primeiro os que ele chamou com o Berrante, depois os de quem ele segue, depois os mais
     fortes). Na caça e no chefão de evento (`ctx` "evento", sem limite desde 02/12/2026) todos entram. `extra` traz os bichinhos da prévia do chamado, como se já estivessem no lugar."""
@@ -643,7 +643,10 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx
     for other, theirs in pool:
         if theirs["dead"] or pet.asleep(theirs, now) or theirs.get("trip"):  # quem está na expedição não ajuda
             continue
-        mine = (theirs.get("called") or {}).get("by") == row["user_id"] and (theirs["called"].get("until") or 0) > now  # o que ele chamou
+        called = theirs.get("called") or {}
+        mine = called.get("by") == row["user_id"] and (called.get("until") or 0) > now
+        if "goal" in called and (not reinforcement or ctx is not None or not mine or called["host"] != row["id"]):
+            continue
         helpers.append((not mine, fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx)))
     helpers.sort(key=lambda h: (h[0], h[1]["user"] not in close, -h[1]["dmg"] * h[1]["rate"], h[1]["pet"]))
     out += [f for _, f in (helpers if (place in SURVIVAL and ctx is None) or ctx == "evento" else helpers[:HELPERS])]
@@ -2345,6 +2348,9 @@ def leave(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
     """O bichinho vai embora: a defesa de lá anda até agora e para, e ele sai da luta ao vivo de lá no segundo seguinte."""
     d, _ = advance(con, row, state, now)
     if d is not None:
+        if d["state"].get("reinforcement"):
+            from . import petcall
+            petcall.finish_reinforcements(con, d, now, "quem chamou saiu da defesa")
         d["since"] = None
         store(con, d, now)
     from . import petlive
@@ -2367,14 +2373,15 @@ def round_time(con: sqlite3.Connection, fighters: list[dict], now: float, ended:
     return LEVEL_TIME * TROPHY_ROUND if ended is None else min(LEVEL_TIME * TROPHY_ROUND, ended * TROPHY_ROUND + TROPHY_PAUSE)
 
 
-def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> tuple[dict | None, bool]:
+def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
+            *, return_visitors: bool = True) -> tuple[dict | None, bool]:
     """Leva a defesa do lugar onde ele está até `now`: as rodadas que couberam desde a última conta (até `CAP`). Muda o
     estado do bichinho (as moedas, a comida, a experiência), e quem chama grava. Devolve a defesa (None no rancho) e se
     algo mudou no bichinho. As rodadas viram o boletim da hora no diário (`petreport`). É o tempo jogando: nada do que
     ela grava no diário leva a marca do token, mesmo quando a conta anda numa ação por token."""
     tally = petreport.Tally()
     with auth.idle():
-        out = _advance(con, row, state, now, tally)
+        out = _advance(con, row, state, now, tally, return_visitors=return_visitors)
         tally.flush(con, row)
     return out
 
@@ -2388,12 +2395,13 @@ def _round_counts(res: dict) -> dict:
             "falls": falls[0], "team_falls": sum(falls), "combos": sum(res["combos"].values())}
 
 
-def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, tally: petreport.Tally) -> tuple[dict | None, bool]:
+def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, tally: petreport.Tally,
+             *, return_visitors: bool = True) -> tuple[dict | None, bool]:
     place = state["place"]
     if place not in OF or state["dead"]:
         return None, False
     d = load(con, row["user_id"], place, now)
-    if state.get("trip"):  # longe, na expedição: a defesa daqui espera ele voltar
+    if state.get("trip") or "goal" in (state.get("called") or {}):  # em expedição ou reforçando a defesa de outra conta
         return d, False
     if d["since"] is None:
         d["since"] = now
@@ -2402,7 +2410,9 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     d["since"] = max(d["since"], now - CAP)
     if now - d["since"] < TROPHY_PAUSE:  # nem a rodada mais curta coube
         return d, False
-    fighters = team(con, row, state, now)
+    group = d["state"].get("reinforcement")
+    fighting_with_help = bool(group and d["best"] < group["goal"] and d["since"] < group["end"])
+    fighters = team(con, row, state, d["since"] if fighting_with_help else now, reinforcement=fighting_with_help)
     fast = trophy(con, fighters, now)
     T = round_time(con, fighters, now)  # a rodada sem simulação (o chefão de evento), e o teto de todas
     if not fast and now - d["since"] < T:
@@ -2416,6 +2426,15 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
             sig = "caca2:" + sig + ":" + ",".join(str(f["hunt_pace"]) for f in fighters)
         cursor = d["since"]
         while cursor + (TROPHY_PAUSE if fast else T) <= now:  # cada rodada no tempo dela (com o troféu, depende de quando a leva acaba)
+            if fighting_with_help and (d["best"] >= group["goal"] or cursor >= group["end"]):
+                fighting_with_help = False
+                fighters = team(con, row, state, now, reinforcement=False)
+                fast, T = trophy(con, fighters, now), round_time(con, fighters, now)
+                sig = signature(fighters)
+                if place in SURVIVAL:
+                    sig = "caca2:" + sig + ":" + ",".join(str(f["hunt_pace"]) for f in fighters)
+                if cursor + (TROPHY_PAUSE if fast else T) > now:
+                    break
             at = cursor + T
             live = petlive.at(con, place, cursor) or petlive.at(con, place, at)  # a luta ao vivo (a Reunião, o chefão de evento, o chamado, a Rainha): as levas param
             if live:
@@ -2466,6 +2485,10 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
         d["since"] = cursor
     else:
         d["since"] += int((now - d["since"]) // T) * T  # dormindo: o tempo passa sem rodadas
+    if return_visitors and group and (d["best"] >= group["goal"] or now >= group["end"]):
+        from . import petcall
+        reason = f"a equipe venceu o nível {group['goal']}" if d["best"] >= group["goal"] else "o tempo do reforço acabou"
+        petcall.finish_reinforcements(con, d, now, reason)
     store(con, d, now)
     return d, changed
 
@@ -2711,11 +2734,14 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if found is None:
         return {"defense": None, "records": records(con, user.id, now)}
     row, state = found
+    from . import petcall
     with con:
         if pet._plaza_changed(con, row):
             return view(con, user, now)
         before = pet.stage_of(state["xp"])[0]
+        returned = "goal" in (state.get("called") or {}) and petcall.home(con, row, state, now)
         d, changed = advance(con, row, state, now)
+        changed |= returned
         changed |= collect(con, row, state, now)
         away = d["state"].pop("away", None) if d else None
         if d and away:
@@ -2725,7 +2751,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
             pet._save(con, row, state, now)
     if d is None:
         return {"defense": None, "records": records(con, user.id, now)}
-    fighters = team(con, row, state, now)
+    visitors = petcall.reinforcements(con, d, now)
+    fighters = team(con, row, state, now, reinforcement=bool(visitors))
     T = round_time(con, fighters, now)
     holders = pet.arena_holders(con, now)
     from . import petlive, petreunion
@@ -2757,10 +2784,12 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     from . import petintent
-    intent_blocked = bool(live or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
+    intent_blocked = bool(live or "goal" in (state.get("called") or {}) or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
     intent = petintent.offer(con, user.id, d, fighters, replay, intent_blocked, now)
     out = {"defense": {
         "intent_offer": intent,
+        "reinforcement": {"goal": d["state"]["reinforcement"]["goal"], "until": _iso(d["state"]["reinforcement"]["end"]),
+                          "pets": [r["id"] for r, _ in visitors]} if visitors else None,
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "special": None if ev or rv else special(d["level"]), "next_special": next_special(d["level"], bool(ev or rv)), "grade": grade_view(d["level"]),
         "since": d["since"], "now": now, "round": T, "pace": pace, "replay_since": replay_since, "replay_pace": replay_pace,
@@ -2789,6 +2818,14 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
         "bestiary": bestiary(d["level"], d["place"]),
     }, "records": records(con, user.id, now)}
+    if rv:
+        command = live["command"]
+        elapsed = now - live["t0"]
+        for b in live["res"]["bros"]:
+            if b["down"] is not None and b["down"] <= elapsed:
+                out["defense"]["reunion"]["bros"][b["k"]]["down"] = True
+        out["defense"]["reunion"]["command"] = ({"role": command["role"], "mine": command["by"] == user.id} if command else None)
+        out["defense"]["reunion"]["command_have"] = petgear.mats(con, user.id).get(petlive.COMMAND_ITEM, 0)
     if live:  # a luta de todos: quem a conta não vê aparece sem nome, e cada um diz quando entrou e saiu da rodada
         visible = (feed.visible(con, user) if user.id else set()) | {user.id}
         out["defense"]["live"] = {"fight": F["key"], "ver": petlive.version(d["place"])}

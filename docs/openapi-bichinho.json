@@ -72,6 +72,8 @@
        "avesso",
        "bau",
        "berrante",
+       "berrante_comando",
+       "berrante_reforco",
        "brincar",
        "bronca",
        "caminho",
@@ -81,6 +83,7 @@
        "cubo",
        "descansar",
        "desmontar",
+       "dispensar_reforcos",
        "efeito",
        "elevar",
        "elixir",
@@ -168,6 +171,16 @@
       "faz": "Compra o Berrante (dois por dia).",
       "grupo": "feira"
      },
+     "berrante_comando": {
+      "arg": "—",
+      "faz": "Compra um Berrante de comando, com cota de um por dia.",
+      "grupo": "feira"
+     },
+     "berrante_reforco": {
+      "arg": "—",
+      "faz": "Compra um Berrante de reforço, com cota de um por dia.",
+      "grupo": "feira"
+     },
      "brincar": {
       "arg": "a brincadeira (`pet.cares`)",
       "faz": "Alegria e prática.",
@@ -212,6 +225,11 @@
       "arg": "`ID` ou `ID,ID,ID`",
       "faz": "Desmonta em moedas e pó.",
       "grupo": "equipamento"
+     },
+     "dispensar_reforcos": {
+      "arg": "—",
+      "faz": "Manda os reforços da defesa voltarem ao lugar de origem.",
+      "grupo": "lugares"
      },
      "efeito": {
       "arg": "o id do item",
@@ -335,7 +353,7 @@
      },
      "voltar_chamado": {
       "arg": "—",
-      "faz": "Sai do chamado de um amigo (o Berrante) e volta para onde estava.",
+      "faz": "Sai do chamado de um amigo e volta para onde estava.",
       "grupo": "lugares"
      }
     }
@@ -366,6 +384,11 @@
    },
    "PetCall": {
     "properties": {
+     "defense": {
+      "default": false,
+      "title": "Defense",
+      "type": "boolean"
+     },
      "pets": {
       "items": {
        "type": "integer"
@@ -1381,9 +1404,9 @@
   }
  },
  "info": {
-  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. As falas de Sistema na página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
+  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.07.2"
+  "version": "2026.12.07.3"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -2517,7 +2540,7 @@
   },
   "/api/pet/chamado": {
    "get": {
-    "description": "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Só leitura.\n\nA prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto\najuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores).",
+    "description": "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Use `defense=true` para a prévia de reforços da defesa travada. Só leitura.\n\nA prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto\najuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores).",
     "operationId": "pet_call_preview_api_pet_chamado_get",
     "parameters": [
      {
@@ -2534,6 +2557,16 @@
         }
        ],
        "title": "Pets"
+      }
+     },
+     {
+      "in": "query",
+      "name": "defense",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Defense",
+       "type": "boolean"
       }
      }
     ],
@@ -2613,7 +2646,7 @@
     ]
    },
    "post": {
-    "description": "Mande o `ver` da prévia que você leu: se algo mudou, 409 com a prévia nova, sem gastar.\n\nToca o Berrante: chama os amigos marcados, tudo ou nada. Se o que a pessoa viu mudou, responde 409 com a prévia nova e\nnão gasta nada.",
+    "description": "Mande `pets` e o `ver` da prévia. Se algo mudou, 409 com a prévia nova, sem gastar. `defense: true` usa um Berrante de reforço no muro.\n\nToca o Berrante: chama os amigos marcados, tudo ou nada. Se o que a pessoa viu mudou, responde 409 com a prévia nova e\nnão gasta nada.",
     "operationId": "pet_call_go_api_pet_chamado_post",
     "requestBody": {
      "content": {
@@ -2871,7 +2904,7 @@
   },
   "/api/pet/defense": {
    "get": {
-    "description": "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). Com a Reunião ou um chefão no lugar vem `live`: a rodada é a mesma para todos (`replay_since` é o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e `team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu.\n\nA defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora.",
+    "description": "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). Com a Reunião ou um chefão no lugar vem `live`: a rodada é a mesma para todos (`replay_since` é o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e `team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. `reinforcement` indica a meta, o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, e `reunion.command_have` mostra quantos Berrantes de comando você tem.\n\nA defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora.",
     "operationId": "pet_defense_api_pet_defense_get",
     "responses": {
      "200": {
@@ -4320,6 +4353,96 @@
     "summary": "Despedir o ativo",
     "tags": [
      "Monstrinhos da conta"
+    ]
+   }
+  },
+  "/api/pet/reuniao/comando": {
+   "post": {
+    "description": "Na Reunião ao vivo, mande `focus` igual a `escudo`, `cura` ou `golpe`. Começar uma ordem requer dois irmãos vivos e gasta um Berrante de comando. Só quem tocou pode trocar o alvo ou liberar com `auto`, sem gastar outro. A ordem acaba na queda do alvo. As preferências individuais ficam guardadas.",
+    "operationId": "pet_reunion_command_api_pet_reuniao_comando_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetFocus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Mirar com o Berrante de comando",
+    "tags": [
+     "Chefões"
     ]
    }
   },

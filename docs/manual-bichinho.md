@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -186,7 +186,7 @@ fronteira, que abre com o nível dele. Ir de um lugar a outro não gasta energia
 Abra **Mais → Chat** ou toque em **Chat** junto da cena. Você pode ler sem bichinho ativo. Para escrever, escolha um
 bichinho ou choque um ovo. A conversa mostra o nome e o retrato do bichinho que falou.
 Digite **@** e pelo menos duas letras do nome de um bichinho de perfil público, **#** para um lugar ou **!** para um
-chefão, e escolha uma sugestão. Os avisos de **Sistema** são só seus. Veja as novidades em **Mais → Changelog**.
+chefão, e escolha uma sugestão. Os avisos de **Sistema** ficam em **Mais → Diário**, na página que você está usando. Veja as novidades em **Mais → Changelog**.
 As mensagens mais recentes ficam no topo. As falas que você enviou aparecem à direita e as outras à esquerda.
 Para mostrar um equipamento ou uma relíquia, toque em **Mencionar item** ou digite **%** e parte do nome.
 Selecione uma peça sua, equipada ou guardada no baú, e envie. Quem tocar na menção abre a ficha atual da peça.
@@ -201,6 +201,10 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O muro:** quando o time não passa mais do nível, ele **segura o recorde** e continua rendendo um pouco.
 - **O time:** os bichinhos dos amigos que estão no mesmo lugar defendem junto (até 3 ajudantes).
   Sozinho, a defesa para cedo; com quem é forte, ela vai longe. Confira quem está em cada lugar antes de deixar o seu.
+- **Berrante de reforço:** no muro, use **Chamar reforços** na Defesa. Podem vir até 3 amigos de laço
+  Parceiros ou maior. Cada um pausa a própria defesa e ajuda a sua até o time vencer 5 níveis
+  ou passar 30 minutos. Você pode dispensar os reforços e cada amigo pode voltar antes.
+  A ida e a volta de quem foi chamado ficam nos Diários.
 - **Os postos:** no caminho e no Forte, você arruma quem fica em cada posto.
 - **Os tipos de mapa:** o caminho (de um lado ao outro), o Forte (o Primeiro Ovo no meio, quatro lados) e a caça
   (Bosque e Abismo: os monstrinhos vêm de todo lado e mordem o time).
@@ -284,10 +288,11 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 O estoque muda todo dia (4 itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns 30% passam (a seta verde ▲), e os outros ficam entre
 70% do vestido e ele; na encomenda, 50% passam. O lugar vazio sempre ganha a seta. O Berrante sai daqui
-(4.500 e 12.000 moedas, 2 por dia). Antes de comprar pelo nível,
+(4.500 e 12.000 moedas, 2 por dia). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
+4.500 moedas cada. Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem.
 
-**Pelo token:** `GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), `encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `elixir`, `estilo`.
+**Pelo token:** `GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), `encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `berrante_reforco`, `berrante_comando`, `elixir`, `estilo`.
 
 ## Os chefões
 
@@ -348,7 +353,7 @@ Com as doze relíquias de chefão na 5ª estrela (elas somem), chame a Rainha. E
 10 cristais, 200 de pó, um ovo lendário garantido e 10% de
 chance de uma das três relíquias lendárias (só dela).
 
-**Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em `POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `voltar_chamado` sai.
+**Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em `POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.
 
 ## A Reunião dos Filhos
 
@@ -367,6 +372,10 @@ Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** 
 decide). Derrubar o Escudo e o Curandeiro primeiro tira a proteção dos outros. Quem cai volta em
 10 segundos. A troca vale do segundo seguinte em diante: o que já passou na rodada fica como foi.
 
+Na aba **Defesa**, use o **Berrante de comando** enquanto houver dois ou mais irmãos vivos. Todos na luta miram no irmão
+escolhido, inclusive quem entrar depois. Quem tocou pode trocar ou liberar o alvo sem gastar outro berrante. Quando o
+alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferência da sua conta.
+
 ### O prêmio
 Tudo vem num baú só, o da Reunião, 20 minutos depois da queda do último irmão (se algum
 ficar de pé até a meia-noite, 20 minutos depois do fim). Nada sai antes, nem na queda de
@@ -384,7 +393,7 @@ cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
   de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
 - Se nenhum irmão cair, não há prêmio, ovo nem lendário.
 
-**Pelo token:** `POST /api/pet/reuniao/foco` com `auto`, `escudo`, `cura` ou `golpe`.
+**Pelo token:** `POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`.
 
 ## A Arena e a liga
 

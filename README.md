@@ -608,7 +608,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   amigos e os recursos), cada uma um recolhível. Os números vêm das constantes do jogo, então acompanham o balanço. É o
   mesmo texto que os programas leem em `GET /api/pet/manual` (veja os tokens de acesso), e a cópia revisada fica em
   `docs/manual-bichinho.md`.
-- **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados. Cada
+- **Berrantes:** no muro da Defesa, chame até três amigos com o **Berrante de reforço**. Eles voltam após cinco níveis
+  vencidos, 30 minutos ou retirada antecipada. O **Berrante de comando** põe o grupo inteiro no mesmo alvo na
+  Reunião dos Filhos, até o alvo cair ou quem tocou trocar ou liberar. O Ferreiro vende os dois.
+- **Diário e salão:** o diário guarda o que aconteceu (só você vê), incluindo as idas e voltas por Berrante. Os avisos
+  de Sistema aparecem ali durante a sessão do navegador. O salão mostra os bichinhos que morreram ou se aposentaram. Cada
   hora da defesa, da caça, do chefão e da Arena vira um **boletim** (uma linha que se refaz enquanto a hora corre): na
   defesa, as rodadas passadas e perdidas e em que nível, os monstrinhos abatidos, os que passaram e as vidas que eles
   tiraram, os chefões da defesa vencidos e o que rendeu; na caça (Bosque e Abismo), em quantas rodadas ele caiu e quantos
@@ -1275,8 +1279,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet/{id}` | o bichinho de outra conta, tocado na cena: as barras, o nível, as forças, o equipamento, os talentos e o poder, e o que o seu pode fazer com ele (`actions`, com o motivo quando não pode) e a sua sacola (`bag`) para o presente |
 | POST | `/api/pet/{id}/play` | brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par; 429 depois). Devolve a tela dele e `result` |
 | POST | `/api/pet/{id}/gift` | `{"item": "pimenta_dragao"}`: uma comida da sua sacola para a dele (um presente por dia em cada um; 429 depois) |
-| GET | `/api/pet/chamado` | a prévia do chamado de amigos no chefão do evento (só leitura): o chefão, o custo (o Berrante), cada amigo de laço (quem vem, quem não pode e por quê, o que larga, quanto ajuda) e se o time derruba; `?pets=1,2` são os marcados |
-| POST | `/api/pet/chamado` | toca o Berrante: `{pets, ver, understood}`, tudo ou nada; 409 com a prévia nova se algo mudou desde a prévia (nada é gasto). O "Tirar de lá" vai pelo `/api/pet/act` (`voltar_chamado`) e o Berrante se compra pelo mesmo (`berrante`, na Feira) |
+| GET | `/api/pet/chamado` | a prévia do chamado de amigos no chefão do evento (só leitura): o chefão, o custo (o Berrante), cada amigo de laço (quem vem, quem não pode e por quê, o que larga, quanto ajuda) e se o time derruba; `?pets=1,2` são os marcados. `?defense=true` mostra a prévia de reforços no muro da Defesa |
+| POST | `/api/pet/chamado` | toca o Berrante: `{pets, ver, understood}`, tudo ou nada; 409 com a prévia nova se algo mudou desde a prévia (nada é gasto). O "Tirar de lá" vai pelo `/api/pet/act` (`voltar_chamado`) e o Berrante se compra pelo mesmo (`berrante`, na Feira). Envie `defense: true` para chamar reforços. Na Feira, compre com `berrante_reforco` ou `berrante_comando`. Use `dispensar_reforcos` para mandá-los de volta |
+| POST | `/api/pet/reuniao/comando` | `{"focus": "cura"}` mira nesse irmão pelo grupo inteiro e gasta um Berrante de comando na primeira ordem. Quem tocou pode trocar para outro irmão vivo ou liberar com `auto` |
 | GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
 | GET | `/api/pet/looks` | a vitrine do estilo: o que fica em volta (as auras e as asas) e os rastros, o que a conta tem e o que ele usa (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |

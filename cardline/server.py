@@ -643,6 +643,7 @@ class PetCall(BaseModel):
     pets: list[int]  # os bichinhos dos amigos marcados
     ver: str | None = None  # a marca da prévia que a pessoa viu
     understood: bool = False  # o "entendi": eles quase não ajudam
+    defense: bool = False  # usa o Berrante de reforço no muro da defesa
 
 
 class PetAct(BaseModel):
@@ -1947,6 +1948,12 @@ def create_app(settings: Settings) -> FastAPI:
         pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
         return pet_mod.view(c, me(), viewer().user)
 
+    @app.post("/api/pet/reuniao/comando")
+    def pet_reunion_command(body: PetFocus):
+        c = con()
+        result = pet_call(pet_live_mod.set_command, c, me(), body.focus, time.time())
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
     @app.post("/api/pet/lair/rainha")
     def pet_lair_queen():
         """Chama a Rainha das Doze ao lugar onde o seu está, com as doze relíquias de chefão com todas as estrelas."""
@@ -1965,14 +1972,14 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_call(pet_mod.wardrobe, con(), me())
 
     @app.get("/api/pet/chamado")
-    def pet_call_preview(pets: str | None = None):
+    def pet_call_preview(pets: str | None = None, defense: bool = False):
         """A prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto
         ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores)."""
         try:
             picks = [int(x) for x in pets.split(",") if x.strip()] if pets is not None else None
         except ValueError:
             raise HTTPException(400, "Os amigos marcados vêm pelo número do bichinho.") from None
-        return pet_call(petcall_mod.preview, con(), me(), None, picks)
+        return pet_call(petcall_mod.reinforce_preview if defense else petcall_mod.preview, con(), me(), None, picks)
 
     @app.post("/api/pet/chamado")
     def pet_call_go(body: PetCall):
@@ -1980,7 +1987,10 @@ def create_app(settings: Settings) -> FastAPI:
         não gasta nada."""
         c = con()
         try:
-            result = pet_call(petcall_mod.call, c, me(), body.pets, body.ver, body.understood)
+            if body.defense:
+                result = pet_call(petcall_mod.reinforce, c, me(), body.pets, body.ver)
+            else:
+                result = pet_call(petcall_mod.call, c, me(), body.pets, body.ver, body.understood)
         except petcall_mod.Stale as e:
             raise HTTPException(409, {"message": str(e), "preview": e.preview}) from e
         push_job.wake()  # o aviso dos amigos chamados vai para o celular deles

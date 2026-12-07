@@ -67,6 +67,30 @@ BERRANTE_HIGH_LEVEL = 4
 BERRANTE_DAY = len(BERRANTE_PRICES)  # os do nível baixo; `berrante_prices(lvl)` diz os de cada nível
 
 
+HORNS = {"berrante_reforco": ("Berrante de reforço", 4_500), "berrante_comando": ("Berrante de comando", 4_500)}
+
+
+def horn_stock(con: sqlite3.Connection, user_id: int, state: dict, now: float) -> dict:
+    bought = daily(state, pet._day(now))["n"]
+    mats = petgear.mats(con, user_id)
+    return {key: {"label": label, "price": price if not bought.get(key) else None, "have": mats.get(key, 0)}
+            for key, (label, price) in HORNS.items()}
+
+
+def buy_horn(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: float) -> int:
+    label, price = HORNS[key]
+    bought = daily(state, pet._day(now))["n"]
+    if bought.get(key):
+        raise pet.Limit(f"O {label} de hoje acabou. Amanhã tem outro.")
+    if state["coins"] < price:
+        raise ValueError(f"Faltam moedas para comprar o {label}: custa {price}.")
+    state["coins"] -= price
+    bought[key] = 1
+    petgear.flow(con, row["user_id"], "moedas", -price, key)
+    petgear.give(con, row["user_id"], key, 1, "comprado")
+    return price
+
+
 def berrante_prices(lvl: int) -> tuple[int, ...]:
     """Os preços do Berrante do dia, na ordem, pelo nível do ferreiro: o limite de venda é o tamanho da lista."""
     return BERRANTE_HIGH if lvl >= BERRANTE_HIGH_LEVEL else BERRANTE_PRICES

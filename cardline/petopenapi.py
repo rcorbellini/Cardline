@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -59,7 +59,7 @@ quê), **404** não existe para você, **409** o que você viu mudou (o Berrante
 ## Chat e publicações
 O token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.
 Quem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar
-encontros e mencionar outros bichinhos. As falas de Sistema na página vêm do estado e das respostas das ações do seu
+encontros e mencionar outros bichinhos. As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu
 bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
 ## O tempo
@@ -119,7 +119,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). "
                                   "Com a Reunião ou um chefão no lugar vem `live`: a rodada é a mesma para todos (`replay_since` é "
                                   "o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e "
-                                  "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu."),
+                                  "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. `reinforcement` indica a meta, "
+                                  "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
+                                  "e `reunion.command_have` mostra quantos Berrantes de comando você tem."),
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "
@@ -145,10 +147,15 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 19h às 24h)",
                                         "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
                                         "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi)."),
+    ("POST", "/api/pet/reuniao/comando"): ("Chefões", "Mirar com o Berrante de comando",
+                                           "Na Reunião ao vivo, mande `focus` igual a `escudo`, `cura` ou `golpe`. "
+                                           "Começar uma ordem requer dois irmãos vivos e gasta um Berrante de comando. "
+                                           "Só quem tocou pode trocar o alvo ou liberar com `auto`, sem gastar outro. "
+                                           "A ordem acaba na queda do alvo. As preferências individuais ficam guardadas."),
     ("GET", "/api/pet/chamado"): ("Chefões", "A prévia do Berrante",
-                                  "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Só leitura."),
+                                  "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Use `defense=true` para a prévia de reforços da defesa travada. Só leitura."),
     ("POST", "/api/pet/chamado"): ("Chefões", "Tocar o Berrante",
-                                   "Mande o `ver` da prévia que você leu: se algo mudou, 409 com a prévia nova, sem gastar."),
+                                   "Mande `pets` e o `ver` da prévia. Se algo mudou, 409 com a prévia nova, sem gastar. `defense: true` usa um Berrante de reforço no muro."),
     ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
@@ -197,7 +204,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "treinar": ("cuidar", "a força (`pet.stats`)", "O treino sem o mini jogo (igual a `/api/pet/train` com `solo`)."),
     "ir": ("lugares", "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",
            "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho."),
-    "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo (o Berrante) e volta para onde estava."),
+    "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo e volta para onde estava."),
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
                 "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
                 "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
@@ -209,6 +216,9 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "encomenda": ("feira", "`tipo:gema` (opções depois de `:`)", "Encomenda um item de conjunto."),
     "aposta": ("feira", "o tipo", "Sorteia um item no ferreiro."),
     "pedra_ferreiro": ("feira", "—", "A pedra de proteção do ferreiro (uma por semana)."),
+    "dispensar_reforcos": ("lugares", "—", "Manda os reforços da defesa voltarem ao lugar de origem."),
+    "berrante_reforco": ("feira", "—", "Compra um Berrante de reforço, com cota de um por dia."),
+    "berrante_comando": ("feira", "—", "Compra um Berrante de comando, com cota de um por dia."),
     "berrante": ("feira", "—", "Compra o Berrante (dois por dia)."),
     "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),

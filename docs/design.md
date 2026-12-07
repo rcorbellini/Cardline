@@ -1789,6 +1789,13 @@ botão. Enquanto a seleção recalcula a prévia, o botão fica desabilitado. Se
 prévia nova e a mensagem aparece no rodapé. **A faixa do amigo chamado** fica no cartão do encontro (`.petcalled`),
 com **Tirar de lá** como `.linkbtn`.
 
+### Os berrantes de reforço e de comando
+
+**Chamar reforços** aparece junto do time na Defesa em um muro. Abre o mesmo diálogo do Berrante, com o nível do muro
+e o nível da volta no cabeçalho. A faixa do time mostra a meta e a ação **Dispensar reforços**. Quem foi chamado vê a
+mesma faixa com **Tirar de lá**. Na Reunião, a Defesa tem os alvos do **Berrante de comando**. A mira da cena indica o
+alvo do grupo enquanto o comando vale. O Ferreiro usa o chifre da família ao lado dos nomes completos.
+
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 - **Chat do Bichinho:** a prévia de uma linha usa o lugar da fala da cena, com o botão Chat sempre à mão e um ×
@@ -1798,9 +1805,8 @@ com **Tirar de lá** como `.linkbtn`.
   chefão aparecem como menções sublinhadas, com o tipo na sugestão.
   **Mensagens recentes no topo:** o campo de envio fica logo acima da conversa. Quando entram mensagens novas,
   quem está lendo uma antiga continua na mesma linha. O chat de mesa do Loreforge (spec 074) serviu de referência
-  para os avatares fora dos balões, com mensagens próprias à direita, as das outras pessoas à esquerda e os
-  avisos de Sistema centralizados. Os balões usam preenchimentos rasos e o nome e o sprite do bichinho no envio.
-  O histórico anterior ao registro de autoria usa um marcador neutro. Quem está sem ativo pode ler.
+  para os avatares fora dos balões, com mensagens próprias à direita, as das outras pessoas à esquerda. Os balões usam preenchimentos rasos e o nome e o sprite do bichinho no envio.
+  O histórico anterior ao registro de autoria usa um marcador neutro. Quem está sem ativo pode ler. Os avisos de Sistema aparecem no Diário, com texto e horário.
   **Menção de item:** o atalho junto ao campo insere `%` e mostra as peças da conta, com ícone, nível, refino ou
   estrelas. A menção sublinhada abre um diálogo de leitura com o ícone, os dados atuais e os efeitos da peça,
   usando a arte e os componentes do baú. Se ela sair do baú, o diálogo explica que a peça ficou indisponível.

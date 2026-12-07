@@ -1923,7 +1923,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
                 if _trips_back(con, row, state, now):  # a volta do morador avisa o dono mesmo sem ele abrir
                     sent += 1
-                petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
+                petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
                 visit_home(con, row, state, now)  # e o da visita à fronteira
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
@@ -2376,7 +2376,9 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
         if living:
             cur, state = living
             petdefense.leave(con, cur, state, now)
-            state.pop("called", None)  # quem sai do ativo deixa o chamado
+            called = state.pop("called", None)
+            if called:
+                petcall.note_departure(con, cur, called, f"{cur['name']} saiu do chamado e foi para a reserva.", now)
             state["frozen_at"] = now
             purse_stow(con, user_id, state)
             _save(con, cur, state, now)
@@ -3179,7 +3181,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
                 moved = True
             before = stage_of(state["xp"])[0]
-            moved |= petcall.home(con, row, state, now)  # o chefão do chamado acabou: ele volta para o lugar de onde veio
+            moved |= petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
             moved |= visit_home(con, row, state, now)  # e o da visita à fronteira
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
@@ -4039,6 +4041,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.chest(con, user_id),
             "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
+            "horns": petshop.horn_stock(con, user_id, state, now),
             "berrante": {"price": petshop.berrante_price(state, _day(now), smith_lv), "left": len(petshop.berrante_prices(smith_lv)) - today["n"].get("berrante", 0),
                          "day": len(petshop.berrante_prices(smith_lv)), "prices": list(petshop.berrante_prices(smith_lv)), "have": petgear.mats(con, user_id).get("berrante", 0),
                          "high_level": petshop.BERRANTE_HIGH_LEVEL, "high_prices": list(petshop.BERRANTE_HIGH)},
@@ -4060,17 +4063,21 @@ def _called_view(state: dict, now: float) -> dict | None:
     if not c:
         return None
     return {"by": c["by_handle"], "place": c["place"], "from": c["from"], "from_label": PLACES.get(c["from"], PLACES["praca"])["label"],
-            "until": _iso(c["until"]), "slot": c["slot"]}
+            "until": _iso(c["until"]), "slot": c["slot"], "goal": c.get("goal")}
 
 
-def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:
+def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float, *, call_return: bool = False) -> None:
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa. Na Arena, ele sai do ciclo de agora ou entra nele no meio (`arena_join`)."""
     old = state["place"]
     petdefense.leave(con, row, state, now)
     if old == ARENA and dest != ARENA:
         arena_leave(con, row, now)
-    state.pop("called", None)  # quem foi chamado para o chefão e sai por conta dele está onde decidiu: ninguém o puxa de volta
+    called = state.pop("called", None)
+    if called and not call_return:
+        if "goal" in called:
+            state["called_off"] = called["slot"]
+        petcall.note_departure(con, row, called, f"{row['name']} saiu do chamado e foi para {_to(dest)}.", now)
     state.pop("visit", None)  # e quem visitava a fronteira no chefão de evento também
     state["place"], state["stay"] = dest, {"at": now, "finds": 0}
     petdefense.arrive(con, row["user_id"], dest, now, row, state)
@@ -4142,6 +4149,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             state["home"] = petranch.placed(con, row["user_id"])
             _save(con, row, state, now)
         return out
+    if action == "dispensar_reforcos":
+        return petcall.dismiss(con, row, state, now)
     trip = state.get("trip")
     if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo", "comprar", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
@@ -4177,6 +4186,16 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
+    if action in ("berrante_reforco", "berrante_comando"):
+        with con:
+            con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ?", (row["id"],))
+            row, state = _mine(con, user_id, now)
+            _at_market(row, state)
+            cost = petshop.buy_horn(con, row, state, action, now)
+            petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            _save(con, row, state, now)
+        return {"pose": "happy", "fx": {"kind": "vestir"},
+                "text": f"Comprado no ferreiro: {petshop.HORNS[action][0]}, por {cost} moedas."}
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state)
         _smith_buy(con, row, state, arg, now, out)

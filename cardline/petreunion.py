@@ -429,7 +429,8 @@ def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state:
 
 
 def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], salt: str, crowd: float = 1.0,
-          length: float = petdefense.LEVEL_TIME, record: bool = False, inputs: tuple | list = ()) -> dict:
+          length: float = petdefense.LEVEL_TIME, record: bool = False, inputs: tuple | list = (),
+          command: dict | None = None) -> dict:
     """Um trecho da luta solta (uma rodada): os bichinhos (`brawler`; `aim`, o irmão de cada um; `auto`, quem está no
     Automático) contra os irmãos de pé (`brothers`, com a vida de agora, em pontos). `crowd` é a regra da multidão
     (`petdefense.crowd_k`): o dano vira pontos de vida do irmão com ela. Devolve, por bichinho, o dano em cada irmão
@@ -551,6 +552,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
         """O dano de um bichinho num irmão: o que ele sente (o papel, a blindagem do Escudo, a ninhada), em pontos de vida."""
+        nonlocal command
         amount *= b["kit"]["taken"]
         fz = fury()
         if b["role"] == "escudo":
@@ -567,6 +569,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         b["wound"] += lost
         if b["hp"] <= 0 and b["down"] is None:  # caiu nesta rodada: os outros ficam furiosos (a queda de verdade é a do banco)
             b["down"] = t
+            if command and command["role"] == b["role"]:
+                command = None
             for s in S:
                 if s["of"] == b["k"] and s["down"] is None:
                     s["down"] = t
@@ -580,6 +584,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         live = alive()
         if not live:
             return None
+        if command:
+            chosen = next((b for b in live if b["role"] == command["role"]), None)
+            if chosen is not None:
+                return chosen
         esc = next((b for b in live if b["role"] == "escudo"), None)
         if esc and p["pulled"] > t:
             return esc
@@ -622,6 +630,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if record:
                     key(p, True)
                     rec["leaves"].append([round(t, 1), p["i"]])
+            elif e[1] == "ordem":
+                command = e[2]
             elif e[1] == "foco":
                 for p in P:
                     if p.get("user") == e[2]:
@@ -906,7 +916,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def _net(b: dict) -> float:
         return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
 
-    out = {"t": t, "mid": mid, "log": log, "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
+    out = {"t": t, "mid": mid, "log": log, "command": command, "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
            "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "healed": p["healed"],
                      "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
     for b in B:

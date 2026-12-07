@@ -92,7 +92,8 @@ def _get(con: sqlite3.Connection, F: dict, idx: int) -> sqlite3.Row | None:
 
 def _here(state: dict, place: str, ts: float) -> bool:
     """Se o bichinho luta no lugar: vivo, lá, fora da expedição e acordado."""
-    return not state["dead"] and not state.get("trip") and state.get("place") == place and not pet.asleep(state, ts)
+    return (not state["dead"] and not state.get("trip") and "goal" not in (state.get("called") or {})
+            and state.get("place") == place and not pet.asleep(state, ts))
 
 
 def _alive(con: sqlite3.Connection, F: dict, ts: float) -> bool:
@@ -180,6 +181,8 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
                 i = max((j for j, p in enumerate(pets) if p["pet"] == e[2]), default=None)
                 if i is not None:
                     moves.append((e[0], "sai", i))
+            elif e[1] == "ordem":
+                moves.append(tuple(e))
             elif e[1] == "foco":
                 k = petreunion.ORDER.index(e[3]) if e[3] != "auto" else 0
                 moves.append((e[0], "foco", e[2], _aim(e[3], k, alive), e[3] == "auto"))
@@ -188,7 +191,7 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
             start[p["pet"]] = focus.get(p["user"], "auto")
         aim = [_aim(start[p["pet"]], p["auto_k"], alive) for p in pets]
         auto = [start[p["pet"]] == "auto" for p in pets]
-        return {"pets": pets, "aim": aim, "auto": auto, "bros": room["bros"], "crowd": room["crowd"], "inputs": moves, "members": pets}
+        return {"pets": pets, "aim": aim, "auto": auto, "bros": room["bros"], "crowd": room["crowd"], "inputs": moves, "members": pets, "command": room.get("command")}
     fighters = [_thaw(f) for f in room["fighters"]]
     for e in inputs:
         if e[1] == "entra":
@@ -214,7 +217,7 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
     a = _args(F, row)
     salt = _salt(F, row["idx"], a["members"])
     if F["kind"] == "reuniao":
-        return petreunion.fight(a["pets"], a["aim"], a["auto"], a["bros"], salt, a["crowd"], row["length"], record, a["inputs"])
+        return petreunion.fight(a["pets"], a["aim"], a["auto"], a["bros"], salt, a["crowd"], row["length"], record, a["inputs"], a["command"])
     return petdefense.simulate(F["place"], a["level"], a["fighters"], record, event=a["ev"], siege=True, seed=salt, inputs=a["inputs"], shared=True)
 
 
@@ -270,8 +273,13 @@ def left_at(a: dict) -> dict[int, float]:
 
 def _open(con: sqlite3.Connection, F: dict, idx: int, now: float) -> sqlite3.Row:
     t0, length = bounds(F, idx)
+    room = _room(con, F, t0, now)
+    if F["kind"] == "reuniao" and idx:
+        previous = _get(con, F, idx - 1)
+        if previous and previous["result"]:
+            room["command"] = json.loads(previous["result"]).get("command")
     con.execute("INSERT OR IGNORE INTO pet_live(fight, idx, place, t0, length, room) VALUES (?, ?, ?, ?, ?, ?)",
-                (F["key"], idx, F["place"], t0, length, json.dumps(_room(con, F, t0, now))))
+                (F["key"], idx, F["place"], t0, length, json.dumps(room)))
     return _get(con, F, idx)
 
 
@@ -379,7 +387,7 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
         petreunion.record_combat(con, rv["rslot"], u, stats)
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
                      for p, r in zip(a["pets"], res["pets"])},
-            "names": {str(p["pet"]): p["name"] for p in a["pets"]}}
+            "names": {str(p["pet"]): p["name"] for p in a["pets"]}, "command": res["command"]}
 
 
 def _sum(parts: list[dict]) -> dict:
@@ -527,6 +535,65 @@ def focus(con: sqlite3.Connection, user_id: int, choice: str, now: float) -> boo
     return _add(con, F, now, ["foco", user_id, choice])
 
 
+# --- o comando do grupo ----------------------------------------------------------------------------
+
+COMMAND_ITEM = "berrante_comando"
+
+
+def command_at(a: dict, res: dict, elapsed: float) -> dict | None:
+    """A última ordem que já entrou e cujo alvo ainda está de pé naquele segundo."""
+    command = a["command"]
+    for e in a["inputs"]:
+        if e[0] <= elapsed and e[1] == "ordem":
+            command = e[2]
+    if command:
+        k = petreunion.ORDER.index(command["role"])
+        if any(b["k"] == k and (b["down"] is None or b["down"] > elapsed) for b in res["bros"]):
+            return command
+    return None
+
+
+def set_command(con: sqlite3.Connection, user_id: int, choice: str, now: float) -> dict:
+    if choice not in petreunion.FOCUS:
+        raise ValueError("Escolha um irmão vivo ou libere o foco do grupo.")
+    with con:
+        con.execute("UPDATE pets SET updated_at = updated_at WHERE user_id = ? AND " + pet.LIVE, (user_id,))
+        row, state = pet._mine(con, user_id, now)
+        F = at(con, state["place"], now)
+        if not F or F["kind"] != "reuniao" or not _here(state, F["place"], now):
+            raise ValueError("Entre na luta da Reunião dos Filhos para usar o Berrante de comando.")
+        cur = ensure(con, F, now)
+        if cur is None or not _in(F, cur, row["id"]):
+            raise ValueError("Espere seu bichinho entrar na luta.")
+        snap = _snap(cur, now)
+        if snap is None:
+            raise ValueError("A rodada está fechando. Tente na próxima.")
+        a, res = _args(F, cur), recorded(F, cur)
+        # Inclui a ordem já aceita para o mesmo passo, para que dois toques simultâneos não gastem dois itens.
+        held = command_at(a, res, snap)
+        if held and held["by"] != user_id:
+            raise ValueError("O grupo já tem um alvo. Quem tocou o berrante pode trocar ou liberar o foco.")
+        if choice == "auto":
+            if not held:
+                raise ValueError("O grupo está sem foco de comando.")
+            command = None
+            text = "O foco do grupo foi liberado."
+        else:
+            living = {b["role"] for b in res["bros"] if b["down"] is None or b["down"] > snap}
+            if choice not in living or (not held and len(living) < 2):
+                raise ValueError("Escolha um irmão vivo enquanto a batalha tiver mais de um alvo.")
+            if held and held["role"] == choice:
+                return {"text": "O grupo já está mirando nesse alvo."}
+            if not held and not petgear.take(con, user_id, COMMAND_ITEM, 1, "foco_grupo"):
+                raise ValueError("Compre um Berrante de comando no Ferreiro, na Feira.")
+            command = {"role": choice, "by": user_id}
+            text = f"O grupo agora mira no {petreunion.ROLES[choice]['label']}."
+        if not _add(con, F, now, ["ordem", command]):
+            raise ValueError("A rodada está fechando. Tente na próxima.")
+        pet._event(con, row, "call", text, now)
+    return {"text": text}
+
+
 # --- a cena -------------------------------------------------------------------------------------
 
 def scene(con: sqlite3.Connection, F: dict, now: float) -> dict | None:
@@ -545,6 +612,11 @@ def scene(con: sqlite3.Connection, F: dict, now: float) -> dict | None:
                 for i, m in enumerate(a["members"]):
                     if m["user"] == e[2]:
                         aims[i] = m["auto_k"] if e[4] else e[3]
+        elapsed = now - row["t0"] + 1e-6
+        command = command_at(a, res, elapsed)
+        if command:
+            aims = [petreunion.ORDER.index(command["role"])] * len(aims)
+        out["command"] = command
         out["aims"] = aims
     return out
 
