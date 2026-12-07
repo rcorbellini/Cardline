@@ -2447,10 +2447,11 @@ for (const [k, v] of Object.entries(PET_V2)) if (PET_SCENES[k]) Object.assign(PE
 PET_SCENES.rancho.v2rocks = false; PET_SCENES.rancho.front = 'quintal';  // o chão do rancho leva as pedrinhas claras da trilha (`PET_FLOORS.rancho`), não as escuras
 // o Vulcão e a Praia, pelas referências: o chão de basalto roxo com as rachaduras acesas, o vulcão em erupção e a cascata
 // de lava no fundo, os estandartes e o caldeirão; a cabana de praia com o toldo listrado e as pranchas
-Object.assign(PET_SCENES.vulcao, { ground: ['#4e3c46', '#3f3038', '#604a54'], backdrop: 'vulcao2', cracks: false, cracks2: true,
+Object.assign(PET_SCENES.vulcao, { ground: ['#4e3c46', '#3f3038', '#604a54'], backdrop: 'vulcao2', cracks: false, cracks2: true, sun: '#ff7a2a',
   back: ['boulder', 'brasero', 'boulder', 'obsidian', 'fernred', 'boulder'], side: ['rock', 'vent', 'brasero', 'boulder'],
   decor: ['fernred', 'rock', 'bones', 'ember', 'pebble', 'fernred'], rails: true,
-  features: [['lava', .2, 84], ['lava', .7, 86], ['cauldron', .9, 76], ['minecart', .29, 44], ['banner', .2, 30], ['brasero', .62, 42]] });
+  features: [['lava', .2, 84], ['lava', .7, 86], ['cauldron', .9, 76], ['minecart', .29, 44], ['banner', .2, 30], ['brasero', .62, 42]],
+  tall: [['minecart', .29, 44], ['banner', .2, 30], ['brasero', .5, 104], ['lava', .14, 150], ['lava', .5, 172], ['cauldron', .9, 226], ['brasero', .1, 236]] });  // em pé: nos vãos das curvas
 Object.assign(PET_SCENES.praia, { back: ['palm', 'palm', 'umbrella', 'rock'], side: ['palm', 'rock', 'umbrella'],
   features: [['pier', .72, 24], ['boat', .3, 18], ['cabana', .1, 48]],
   tall: [['pier', .72, 24], ['boat', .3, 18], ['cabana', .12, 126], ['sandcastle', .64, 112], ['palm', .9, 170], ['crab', .5, 188], ['umbrella', .78, 226], ['palm', .1, 236]] });  // em pé: nos vãos da passarela
@@ -4913,7 +4914,7 @@ function petRcFront(c, W, H, rnd) {  // a moldura do rancho (v3): moitas grandes
 //    esses elementos, então eles precisam de fato ser algo separado do fundo". A cena é em pé (PET_TALL: 300 de altura,
 //    a largura da tela), o caminho da defesa desce do portão de cima ao de baixo, e cada coisa da praça é uma peça
 //    separada (`petPracaSpots`), pintada pelo pé, com nome: o bichinho passa atrás do que está mais embaixo.
-const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300, pico: 300, praia: 300, pedreira: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
+const PET_TALL = { praca: 300, bosque: 300, forte: 300, gruta: 300, arena: 300, pico: 300, praia: 300, pedreira: 300, vulcao: 300 };  // os lugares em pé e a altura da cena deles (os outros seguem com PET_H de 108). A Praça é pintada (petSquare); os outros usam o desenho de sempre esticado (`petTallSpread`)
 const PET_PRACA_ROAD = [  // coordenadas da pintura: do portão alto, pela direita da fonte e pelo eixo do largo
   [550, 145], [549, 197], [512, 235], [464, 275], [451, 316], [470, 350], [527, 386],
   [589, 422], [605, 458], [587, 493], [548, 528], [517, 565], [508, 613], [508, 790],
@@ -7130,7 +7131,8 @@ const petMidRy = () => PET_H > 108 ? 112 : 26;  // a meia altura do campo da def
 // só conta a distância andada (0 a 100): o formato é da página, e cada lugar tem o seu
 const PET_PATHS = {
   praca: { pts: PET_PRACA_ROAD, round: true, mat: 'tijolo', hw: 8 },  // o caminho largo do zip do dono: a borda e duas fileiras de tijolos  // em pé (v4): do portão de cima ao de baixo
-  vulcao: { pts: [[-.05, .5], [.16, .5], [.3, .8], [.5, .8], [.62, .52], [.8, .52], [.9, .76], [1.05, .76]], curve: true, mat: 'basalto' },
+  vulcao: { pts: [[-.05, .5], [.16, .5], [.3, .8], [.5, .8], [.62, .52], [.8, .52], [.9, .76], [1.05, .76]], curve: true, mat: 'basalto',
+    tall: [[-.05, .24], [.2, .24], [.34, .42], [.66, .42], [.8, .56], [.6, .68], [.3, .66], [.18, .78], [.4, .86], [1.05, .84]] },  // em pé: as lajes descem a encosta em curvas, entre as poças de lava
   praia: { pts: [[-.05, .74], [.18, .58], [.38, .8], [.58, .6], [.78, .8], [1.05, .62]], curve: true, mat: 'deque',
     tall: [[-.05, .26], [.3, .24], [.7, .3], [.78, .44], [.5, .52], [.22, .58], [.2, .7], [.5, .8], [1.05, .82]] },  // em pé: a passarela serpenteia pela areia, do canto do mar até embaixo
   bosque: { pts: [[-.05, .56], [.13, .8], [.29, .5], [.45, .8], [.61, .5], [.77, .8], [.91, .54], [1.05, .62]], curve: true, mat: 'terra' },
