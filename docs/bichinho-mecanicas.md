@@ -436,7 +436,7 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 
 - **O rodízio desmonta o resto** (07/12/2026, a sugestão #44, `docs/bichinho-sugestoes/44-rodizio.md`): o Trazer manda o
   ativo sempre para a reserva parada, e virar ativo tira o morador da Arena sem `arena_leave`. Uma conta fez 57 idas e
-  voltas em 14 dias: subir, crescer, treinar e acordar só acontecem no ativo (a #45 e a #47). A régua:
+  voltas em 14 dias, a maioria só para ler a ficha (a energia, o XP), que só o ativo mostra; o `glance` já é essa ficha. A régua:
   `scripts/bichinho_rodizio.py`. A proposta (trocar de lugar) espera o dono.
 
 ## 10. Como este mapa se mantém

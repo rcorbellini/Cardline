@@ -19,6 +19,12 @@ contra os da regra "trocar de lugar".
 - **O volume vem de outro lugar.** Uma conta fez 77 trocas em 14 dias (86 movimentos num dia só) e 57 delas foram o vai e
   vem: o morador entra, sai em minutos e volta a morar. No meio, ele cresce (o nível, a forma, os marcos, que no rancho
   ficam acumulados até ele virar o ativo), treina ou acorda. Isso é a #45 e a #47, e passa pela energia (uma trava).
+- **A causa do vai e vem é ler a ficha** (o dono, 07/12/2026: "eles usam pra poder ler os dados do personagem, como ele
+  tá de energia, XP etc., coisa que só tão conseguindo com personagem ativo"). Bate com o diário: em 46 das 63 idas e
+  voltas nada acontece no meio. A ficha já existe para o bichinho de outra conta (`pet.glance`, `GET /api/pet/{id}`: as
+  barras, o nível e o XP, as forças, o equipamento e os talentos) e recusa os da própria conta (`_visible`). Abrir essa
+  mesma ficha, só para ler, nos moradores e na reserva acaba com três toques por olhada sem mexer em regra nenhuma. É a
+  etapa 0 (degrau 3), vem antes da troca de lugar e não espera a #45 e a #47.
 - **A recomendação (opção A) para no degrau 3, sem criar nada:** o "Trazer" vira **Trocar**: quem sai do ativo fica no
   lugar de quem entrou (a reserva, a vaga do rancho com o ofício, ou o posto da Arena). E a reserva vai à Arena num toque,
   quando há vaga. Conserta o defeito, tira de 1 a 2 toques de cada rodízio e não muda nenhum número do jogo.
@@ -159,6 +165,10 @@ O `arena_leave` no `swap` e no "Tirar", e a confirmação do Trazer avisando "Pi
 
 ## As etapas
 
+0. **Ver a ficha do morador e da reserva:** o `glance` aceita os bichinhos da própria conta fora do ativo, só
+   para ler (o estado guardado, sem as ações de brincar, dar presente e lutar), e diz o que espera a vez de ativo ("cresce
+   quando virar o ativo", os talentos para ensinar). A linha do morador e da reserva abre a ficha. Teste pela página e pelo
+   token (`GET /api/pet/{id}`), o OpenAPI e o manual. É clareza: não muda número nem regra.
 1. O defeito: o `arena_leave` no `swap` e no `petranch.place` (tirar), com o teste (ele sai do ciclo ao vivo).
 2. O `swap` troca de lugar (o `job` e o `arena_post` passam para quem sai), com os testes dos três casos (reserva, rancho,
    Arena), o OpenAPI (o texto do `/api/pet/swap`), o manual ("Os ovos e a reserva") e o mapa.
@@ -175,7 +185,7 @@ O `arena_leave` no `swap` e no "Tirar", e a confirmação do Trazer avisando "Pi
 
 ## O que o dono decide
 
-1. **A opção:** A (trocar de lugar), B (a matriz livre) ou C (só o defeito).
+1. **A opção:** A (trocar de lugar), B (a matriz livre) ou C (só o defeito). A etapa 0 (ler a ficha) vale em qualquer uma.
 2. **A #45 e a #47:** analisar juntas na sequência (treinar, acordar e crescer o morador sem virar ativo). Elas mexem na
    energia, então vêm com a auditoria de todas as fontes.
 
