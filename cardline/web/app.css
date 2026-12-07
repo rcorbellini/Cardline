@@ -4285,6 +4285,14 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
   border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .petchatsuggestions button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .petchatsuggestions small { display: block; color: var(--muted); }
+.petchatsuggestions.items:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.petchatsuggestions .petgearimg { width: 28px; height: 28px; flex: none; }
+#dlg:has(.petchatitemcard) { width: min(500px, calc(100% - 32px)); }
+.petchatitemcard h2 { overflow-wrap: anywhere; padding-right: 32px; }
+.petchatitemhead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.petchatitemhead .petgearimg { display: block; width: 48px; height: 48px; }
+.petchatitemhead p, .petchatitembonus { margin: 4px 0; }
+.petchatitemhead p span { white-space: nowrap; }
 
 #pet-bar { scroll-margin-block: 12px 80px; }
 .petmoresub button { white-space: nowrap; }

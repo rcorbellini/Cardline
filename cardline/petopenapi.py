@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -99,12 +99,18 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                               "`mine` é autoria pela sua conta, e `can_delete` indica se você pode apagá-la."),
     ("GET", "/api/pet-chat/mentions"): ("Chat", "Buscar uma menção",
                                        "Envie o prefixo no parâmetro `q`: `@` e ao menos dois caracteres do nome de um bichinho de perfil público, "
-                                       "`#` para um lugar (codifique como `%23` na URL) ou `!` para um chefão. "
+                                       "`#` para um lugar (codifique como `%23` na URL), `!` para um chefão ou `%` para uma "
+                                       "peça do seu baú (codifique como `%25`). Após `%`, escreva parte do nome para filtrar. "
                                        "Use o campo `tag` da sugestão no texto, como `@bicho-42`. A sugestão traz `label` com o nome "
-                                       "visível, `pet_id` para identificar nomes iguais e `sprite` para o retrato."),
+                                       "visível, `pet_id` para identificar nomes iguais e `sprite` para o retrato. Para uma peça, "
+                                       "a sugestão traz `item_id` e `item` com a ficha."),
     ("POST", "/api/pet-chat"): ("Chat", "Enviar ao chat geral",
                                "Com um bichinho ativo, mande `text` com até 280 caracteres. Vale o mesmo limite da página: 10 mensagens por minuto "
-                               "por conta (429 quando exceder). A resposta traz o `id` da mensagem publicada."),
+                               "por conta (429 quando exceder). Para compartilhar um equipamento ou uma relíquia, inclua a `tag` "
+                               "sugerida (`%item-ID`). O servidor exige que a peça seja sua. A resposta traz o `id` da mensagem publicada."),
+    ("GET", "/api/pet-chat/{message_id}/items/{item_id}"): ("Chat", "Ver uma peça compartilhada",
+                                                            "Passe o ID da mensagem e o `item_id` da menção. Abre a ficha atual "
+                                                            "daquela peça. Se a mensagem for apagada ou a peça sair do baú, retorna 404."),
     ("DELETE", "/api/pet-chat/{message_id}"): ("Chat", "Apagar uma mensagem própria",
                                              "Use o `id` da mensagem. Um token só apaga as mensagens da conta que o criou. "
                                              "A resposta de sucesso traz `deleted: true`."),

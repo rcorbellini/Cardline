@@ -1,4 +1,4 @@
-"""A conversa geral do Bichinho e as menções a bichinhos, lugares e chefões."""
+"""A conversa geral do Bichinho e as menções a bichinhos, lugares, chefões e itens."""
 
 import json
 import re
@@ -11,8 +11,12 @@ from . import pet, petdefense, petgear
 MAX_TEXT = 280
 HISTORY = 200
 BURST = 10
-TAG = re.compile(r"(?<![\w@#!])([@#!][a-zA-Z0-9][a-zA-Z0-9_-]{0,29})(?![\w-])")
+TAG = re.compile(r"(?<![\w@#!%])([@#!%][a-zA-Z0-9][a-zA-Z0-9_-]{0,29})(?![\w-])")
 PET_TAG = re.compile(r"@bicho-([1-9][0-9]{0,17})")
+ITEM_TAG = re.compile(r"%item-([1-9][0-9]{0,17})")
+# A ficha compartilhada traz a aparência e os atributos de uma peça. Os dados do baú ficam na conta.
+ITEM_FIELDS = ("id", "name", "kind", "part", "level", "refine", "stars", "rarity", "rarity_label", "shape", "colors",
+               "element", "relic", "unique", "effect", "set", "bonus", "rating")
 
 
 def catalog() -> list[dict]:
@@ -43,8 +47,31 @@ def _mention(row: sqlite3.Row) -> dict:
             "text": pet.ELEMENTS[row["element"]]["label"]}
 
 
-def suggest(con: sqlite3.Connection, query: str) -> list[dict]:
+def _item_view(row: sqlite3.Row) -> dict:
+    details = petgear.describe(row)
+    return {key: details[key] for key in ITEM_FIELDS if key in details}
+
+
+def shared_item(con: sqlite3.Connection, message_id: int, item_id: int) -> dict:
+    """Só a mensagem que compartilhou a peça autoriza esta leitura."""
+    if not (0 < message_id < 2**63 and 0 < item_id < 2**63):
+        raise LookupError("Esta peça compartilhada não está mais disponível.")
+    row = con.execute(
+        "SELECT g.* FROM pet_chat c JOIN pet_gear g ON g.user_id = c.user_id AND g.id = ?"
+        " WHERE c.id = ? AND c.text IS NOT NULL AND json_extract(c.speaker, ?) IS NOT NULL",
+        (item_id, message_id, f'$.shared_items."{item_id}"')).fetchone()
+    if row is None:
+        raise LookupError("Esta peça compartilhada não está mais disponível.")
+    return _item_view(row)
+
+
+def suggest(con: sqlite3.Connection, query: str, user_id: int) -> list[dict]:
     prefix, q = query[0], _fold(query[1:].lstrip())
+    if prefix == "%":
+        rows = [row for row in petgear.items(con, user_id) if q in _fold(petgear.name(row))]
+        rows.sort(key=lambda row: (row["pet_id"] is not None, row["level"], petgear.refine_of(row), row["id"]), reverse=True)
+        return [{"tag": f"%item-{row['id']}", "label": petgear.name(row), "kind": "Item", "item_id": row["id"],
+                 "item": _item_view(row)} for row in rows[:6]]
     if prefix == "@":
         if len(q) < 2:
             return []
@@ -75,8 +102,11 @@ def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
     for row in reversed(rows):
         mine = row["user_id"] == user_id
         speaker = json.loads(row["speaker"]) if row["speaker"] else None
+        shared = speaker.pop("shared_items", {}) if speaker else {}
         mentions = {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"]))
                     if tag in refs and (speaker or not tag.startswith("@"))}
+        mentions.update({f"%item-{key}": {"tag": f"%item-{key}", "label": label, "kind": "Item", "item_id": int(key)}
+                         for key, label in shared.items()})
         messages.append({"id": row["id"], "author": speaker["name"] if speaker else None, "speaker": speaker, "mine": mine,
                          "text": row["text"], "at": row["created_at"], "can_delete": mine or admin, "mentions": mentions})
     return messages
@@ -100,6 +130,12 @@ def send(con: sqlite3.Connection, user_id: int, text: str) -> int:
         if not state or state["dead"]:
             raise ValueError("Choque um ovo ou escolha um bichinho ativo para conversar.")
         speaker = {"id": row["id"], "name": row["name"], "sprite": _portrait(con, row, state)}
+        keys = dict.fromkeys(match[1] for m in TAG.finditer(text) if (match := ITEM_TAG.fullmatch(m[1].lower())))
+        if keys:
+            try:
+                speaker["shared_items"] = {key: petgear.name(petgear.own(con, user_id, int(key))) for key in keys}
+            except LookupError as e:
+                raise ValueError("Esse item não está no seu baú. Escolha uma peça sua para compartilhar.") from e
         cursor = con.execute("INSERT INTO pet_chat(user_id, text, created_at, speaker) VALUES (?, ?, ?, ?)",
                              (user_id, text, now, json.dumps(speaker, ensure_ascii=False)))
         con.execute("DELETE FROM pet_chat WHERE id <= (SELECT id FROM pet_chat ORDER BY id DESC LIMIT 1 OFFSET ?) "

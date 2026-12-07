@@ -505,14 +505,37 @@ class PetChatBody(BaseModel):
     text: str = Field(max_length=petchat.MAX_TEXT)
 
 
+class PetChatItem(BaseModel):
+    id: int
+    name: str
+    kind: str
+    part: str
+    level: int
+    refine: int
+    stars: int | None = None
+    rarity: str
+    rarity_label: str
+    shape: int
+    colors: list[str]
+    element: str | None = None
+    relic: str | None = None
+    unique: dict | None = None
+    effect: dict | None = None
+    set: dict | None = None
+    bonus: list[dict]
+    rating: int
+
+
 class PetChatMention(BaseModel):
     tag: str
     label: str
-    kind: Literal["Bichinho", "Lugar", "Chefão"]
+    kind: Literal["Bichinho", "Lugar", "Chefão", "Item"]
     pet_id: int | None = None
     sprite: dict | None = None
     place: str | None = None
     text: str | None = None
+    item_id: int | None = None
+    item: PetChatItem | None = None
 
 
 class PetChatSpeaker(BaseModel):
@@ -1796,11 +1819,20 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/pet-chat/mentions", response_model=PetChatSuggestions, response_model_exclude_none=True)
     def pet_chat_mentions(q: str = ""):
-        """Sugere bichinhos de perfis públicos, lugares ou chefões pelo começo da menção."""
-        if not q or q[0] not in "@#!" or len(q) > 60:
+        """Sugere bichinhos, lugares, chefões ou peças da conta pelo prefixo da menção."""
+        if not q or q[0] not in "@#!%" or len(q) > 60:
             return {"mentions": []}
         with contextlib.closing(con()) as c:
-            return {"mentions": petchat.suggest(c, q)}
+            return {"mentions": petchat.suggest(c, q, me())}
+
+    @app.get("/api/pet-chat/{message_id}/items/{item_id}", response_model=PetChatItem, response_model_exclude_none=True)
+    def pet_chat_item(message_id: int, item_id: int):
+        """A ficha atual de uma peça que ainda está disponível na mensagem que a compartilhou."""
+        try:
+            with contextlib.closing(con()) as c:
+                return petchat.shared_item(c, message_id, item_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
 
     @app.post("/api/pet-chat", status_code=201, response_model=PetChatSent)
     def pet_chat_send(body: PetChatBody):

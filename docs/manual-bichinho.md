@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -188,6 +188,9 @@ bichinho ou choque um ovo. A conversa mostra o nome e o retrato do bichinho que 
 Digite **@** e pelo menos duas letras do nome de um bichinho de perfil público, **#** para um lugar ou **!** para um
 chefão, e escolha uma sugestão. Os avisos de **Sistema** são só seus. Veja as novidades em **Mais → Changelog**.
 As mensagens mais recentes ficam no topo. As falas que você enviou aparecem à direita e as outras à esquerda.
+Para mostrar um equipamento ou uma relíquia, toque em **Mencionar item** ou digite **%** e parte do nome.
+Selecione uma peça sua, equipada ou guardada no baú, e envie. Quem tocar na menção abre a ficha atual da peça.
+Se você apagar a mensagem ou a peça sair do baú, a ficha fica indisponível.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada
@@ -213,7 +216,7 @@ bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vul
 O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas e perdidas, os monstrinhos que passaram e o que
 rendeu; no chefão, o dano e as quedas; na Arena, os pontos. É o retorno do que você mudou.
 
-**Pelo token:** `/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do `diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê, `POST /api/pet-chat` envia com `text` e devolve o ID, `GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma mensagem sua. As notas de publicação estão em `GET /api/pet/changelog`.
+**Pelo token:** `/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do `diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê, `POST /api/pet-chat` envia com `text` e devolve o ID, `GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma mensagem sua. Para compartilhar uma peça, procure com `q=%25` e o nome, e envie a `tag` da sugestão. A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. As notas de publicação estão em `GET /api/pet/changelog`.
 
 ## O equipamento
 

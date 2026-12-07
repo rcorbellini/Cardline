@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petchat
+from cardline import auth, db, pet, petchat, petgear
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -122,3 +122,57 @@ def test_chat_and_changelog_work_with_the_bichinho_token(tmp_path):
         assert client.delete(f"{path}/{message_id}", headers=boss_headers).status_code == 403
         assert client.delete(f"{path}/{message_id}", headers=headers).json() == {"deleted": True}
         assert client.get(path, headers=headers).json()["messages"] == []
+
+
+def test_chat_item_mentions_share_the_current_piece_and_only_through_the_message(tmp_path):
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "ana@teste.dev", "Ana Souza")
+    bia = auth.upsert_user(con, "bia@teste.dev", "Bia Lima")
+    auth.set_profile(con, ana.id, public=False)
+    pet.derive(con, ana.id, None, None, "Bibi")
+    pet.derive(con, bia.id, None, None, "Faísca")
+    spec = {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 6}
+    with con:
+        item_id = petgear.add(con, ana.id, spec, "defesa:pedreira:40", 1)
+        other = petgear.add(con, bia.id, spec, "teste", 1)
+        legacy = con.execute("INSERT INTO pet_chat(user_id, text, created_at) VALUES (?, ?, 1)",
+                             (ana.id, f"%item-{item_id}")).lastrowid
+    ana_token, _ = auth.new_token(con, ana.id, "Agente", "bichinho", 30)
+    bia_token, _ = auth.new_token(con, bia.id, "Agente", "bichinho", 30)
+    sender = {"Authorization": f"Bearer {ana_token}"}
+    reader = {"Authorization": f"Bearer {bia_token}"}
+    path = "/api/pet-chat"
+
+    with TestClient(create_app(settings)) as client:
+        tags = client.get(path + "/mentions", params={"q": "%"}, headers=sender).json()["mentions"]
+        tag = next(t for t in tags if t["item_id"] == item_id)
+        assert {t["item_id"] for t in tags} <= {row["id"] for row in petgear.items(con, ana.id)}
+        assert tag["tag"] == f"%item-{item_id}" and tag["item"]["level"] == 40
+        tags = client.get(path + "/mentions", params={"q": "%"}, headers=reader).json()["mentions"]
+        assert other in {t["item_id"] for t in tags} <= {row["id"] for row in petgear.items(con, bia.id)}
+        assert client.post(path, headers=sender, json={"text": f"%item-{other}"}).status_code == 400
+        assert client.get(f"{path}/{legacy}/items/{item_id}", headers=reader).status_code == 404
+
+        sent = client.post(path, headers=sender, json={"text": f"Olha {tag['tag']}"})
+        message_id = sent.json()["id"]
+        href = f"{path}/{message_id}/items/{item_id}"
+        message = client.get(path, headers=reader).json()["messages"][-1]
+        assert message["mentions"][tag["tag"]]["item_id"] == item_id
+        assert "shared_items" not in message["speaker"] and "item" not in message["mentions"][tag["tag"]]
+        assert client.get(href).status_code == 401
+        assert client.get(f"{path}/{message_id}/items/{other}", headers=reader).status_code == 404
+        item = client.get(href, headers=reader).json()
+        assert item["level"] == 40 and not {"source", "pet_id", "next", "scrap"} & item.keys()
+        with con:
+            con.execute("UPDATE pet_gear SET refine = 3, level = 44 WHERE id = ?", (item_id,))
+        item = client.get(href, headers=reader).json()
+        assert item["level"] == 44 and item["refine"] == 3
+
+        removed = client.post(path, headers=sender, json={"text": tag["tag"]}).json()["id"]
+        assert client.delete(f"{path}/{removed}", headers=sender).status_code == 200
+        assert client.get(f"{path}/{removed}/items/{item_id}", headers=reader).status_code == 404
+        with con:
+            con.execute("DELETE FROM pet_gear WHERE id = ?", (item_id,))
+        assert client.get(href, headers=reader).status_code == 404
+        assert tag["tag"] in client.get(path, headers=reader).json()["messages"][-1]["mentions"]

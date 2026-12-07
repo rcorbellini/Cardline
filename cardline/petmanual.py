@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -239,6 +239,9 @@ bichinho ou choque um ovo. A conversa mostra o nome e o retrato do bichinho que 
 Digite **@** e pelo menos duas letras do nome de um bichinho de perfil público, **#** para um lugar ou **!** para um
 chefão, e escolha uma sugestão. Os avisos de **Sistema** são só seus. Veja as novidades em **Mais → Changelog**.
 As mensagens mais recentes ficam no topo. As falas que você enviou aparecem à direita e as outras à esquerda.
+Para mostrar um equipamento ou uma relíquia, toque em **Mencionar item** ou digite **%** e parte do nome.
+Selecione uma peça sua, equipada ou guardada no baú, e envie. Quem tocar na menção abre a ficha atual da peça.
+Se você apagar a mensagem ou a peça sair do baú, a ficha fica indisponível.
 
 ### A defesa
 Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda sozinho**, uma rodada a cada
@@ -606,7 +609,9 @@ SECTIONS: list[dict] = [
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
      "`diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê, `POST /api/pet-chat` envia com `text` e devolve o ID, "
      "`GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma "
-     "mensagem sua. As notas de publicação estão em `GET /api/pet/changelog`.",
+     "mensagem sua. Para compartilhar uma peça, procure com `q=%25` e o nome, e envie a `tag` da sugestão. "
+     "A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. "
+     "As notas de publicação estão em `GET /api/pet/changelog`.",
      "sources": ("pet", "petdefense", "petgear", "petchest", "petreport", "petchat")},
     {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "

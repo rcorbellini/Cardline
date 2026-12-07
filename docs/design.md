@@ -1801,6 +1801,9 @@ com **Tirar de lá** como `.linkbtn`.
   para os avatares fora dos balões, com mensagens próprias à direita, as das outras pessoas à esquerda e os
   avisos de Sistema centralizados. Os balões usam preenchimentos rasos e o nome e o sprite do bichinho no envio.
   O histórico anterior ao registro de autoria usa um marcador neutro. Quem está sem ativo pode ler.
+  **Menção de item:** o atalho junto ao campo insere `%` e mostra as peças da conta, com ícone, nível, refino ou
+  estrelas. A menção sublinhada abre um diálogo de leitura com o ícone, os dados atuais e os efeitos da peça,
+  usando a arte e os componentes do baú. Se ela sair do baú, o diálogo explica que a peça ficou indisponível.
 - **Mais → Changelog:** um painel com as mudanças em listas, agrupadas pela data da publicação, da mais recente à
   mais antiga. O seletor de Mais usa recuos menores a 320 px para manter as cinco opções visíveis. Sem bichinho
   ativo, a tela do ovo oferece Chat e Changelog junto do atalho da cena.
