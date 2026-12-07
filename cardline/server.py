@@ -587,6 +587,10 @@ class PetPick(BaseModel):
     pet_id: int  # o monstrinho da reserva
 
 
+class PetSwap(PetPick):
+    cost: int | None = None  # o preço da troca que a pessoa viu (`swap_cost`); com preço, a troca só sai se bater
+
+
 class PetEggOpen(BaseModel):
     egg_id: int  # o ovo guardado (`pet_eggs`)
     name: str | None = None  # o nome do bichinho que nasce (sem ele, o sugerido)
@@ -1750,11 +1754,15 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_mod.view(c, me(), viewer().user)
 
     @app.post("/api/pet/swap")
-    def pet_swap(body: PetPick):
-        """Traz um monstrinho da reserva para o rancho (o ativo vai para a reserva)."""
+    def pet_swap(body: PetSwap):
+        """Troca de lugar: o monstrinho vira o ativo, e o ativo fica no lugar dele (a reserva, a vaga do rancho ou a Arena).
+        A primeira troca de cada um no dia é grátis; depois, `cost` precisa ser o `swap_cost` da hora (409 se mudou)."""
         c = con()
-        pet_call(pet_mod.swap, c, me(), body.pet_id)
-        return pet_mod.view(c, me(), viewer().user)
+        try:
+            done = pet_call(pet_mod.swap, c, me(), body.pet_id, None, body.cost)
+        except pet_mod.PriceChanged as e:
+            raise HTTPException(409, str(e)) from e
+        return pet_mod.view(c, me(), viewer().user) | {"swap": done}
 
     @app.post("/api/pet/release")
     def pet_release(body: PetPick):

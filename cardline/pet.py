@@ -495,6 +495,20 @@ class Limit(Exception):
     """O limite do dia (desafios, carinho no bichinho de alguém)."""
 
 
+class PriceChanged(Exception):
+    """O preço mudou entre o que a pessoa (ou o agente) viu e o toque: a rota responde 409 com o preço novo."""
+
+
+# a troca do ativo (07/12/2026, a sugestão #44 da caixa e o dono: "um de graça por bichinho por dia e cada swap seguinte
+# vai tendo custo exponencial", com a base em 2,5 mil): conta quem entra como o ativo, no dia; a primeira de cada bichinho
+# é grátis, e cada uma depois dela custa `SWAP_BASE` vezes o dobro. Morar, tirar, a Arena e ler a ficha não pagam.
+SWAP_FREE, SWAP_BASE = 1, 2_500
+# as cotas do dia que andam com o ativo na troca (o bolso é da conta, então a cota também é): os energéticos e os
+# remédios do boticário, a feira com limite por dia e o ferreiro. Antes cada bichinho tinha a sua, e a troca as
+# multiplicava (a análise da #44: 3 energéticos por bichinho por dia, todos para o principal).
+DAY_QUOTAS = ("boosts", "remedies", "meds", "shop", "smith")
+
+
 # --- o que a semente decide -----------------------------------------------------------------------
 
 def aptitude(seed: int, rarity: str = "comum") -> dict[str, float]:
@@ -2364,40 +2378,119 @@ def _thaw(state: dict, delta: float) -> None:
     state.pop("frozen_at", None)
 
 
-def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> None:
-    """Traz um monstrinho da reserva para o rancho; o ativo (se houver) vai para a reserva no lugar dele."""
+def swap_count(state: dict, now: float) -> int:
+    """Quantas vezes ele virou o ativo hoje."""
+    got = state.get("swaps") or {}
+    return got.get("n", 0) if got.get("day") == _day(now) else 0
+
+
+def swap_cost(state: dict, now: float) -> int:
+    """O preço de ele virar o ativo agora: grátis nas `SWAP_FREE` primeiras do dia, depois `SWAP_BASE` dobrando."""
+    k = swap_count(state, now)
+    return 0 if k < SWAP_FREE else SWAP_BASE * 2 ** (k - SWAP_FREE)
+
+
+def swap_to(state: dict) -> str:
+    """Para onde vai o ativo de agora se este entrar no lugar dele: a Arena, a vaga do rancho ou a reserva."""
+    return "arena" if state.get("arena_post") else "rancho" if state.get("job") else "reserva"
+
+
+def swap_info(state: dict, now: float) -> dict:
+    """O que a página e os agentes leem antes de trocar: o preço, quantas vezes ele já entrou hoje e para onde o ativo vai."""
+    return {"swap_cost": swap_cost(state, now), "swaps_today": swap_count(state, now), "swap_to": swap_to(state)}
+
+
+def _merge_day(old, new):
+    """Junta dois contadores do mesmo dia: o maior número, a união das listas e o resto pelo de quem sai."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return {k: _merge_day(old.get(k), new.get(k)) if k in old and k in new else (old[k] if k in old else new[k]) for k in old.keys() | new.keys()}
+    if isinstance(old, list) and isinstance(new, list):
+        return old + [x for x in new if x not in old]
+    if isinstance(old, (int, float)) and isinstance(new, (int, float)) and not isinstance(old, bool):
+        return max(old, new)
+    return old
+
+
+def carry_quotas(old: dict, new: dict, now: float) -> None:
+    """As cotas do dia passam do ativo que sai para o que entra (`DAY_QUOTAS` e os objetivos do dia e da semana): o
+    bolso é da conta, e a cota também. Junta pelo maior, então quem já tinha contado hoje não ganha de novo."""
+    day = _day(now)
+    for key in DAY_QUOTAS:
+        mine = old.get(key)
+        if not isinstance(mine, dict) or mine.get("day") != day:
+            continue
+        theirs = new.get(key)
+        new[key] = _merge_day(mine, theirs) if isinstance(theirs, dict) and theirs.get("day") == day else json.loads(json.dumps(mine))
+    g_old, g_new = petgoals._goals(old, now), petgoals._goals(new, now)
+    for n, paid in (("n_day", "paid_day"), ("n_week", "paid_week")):
+        g_new[n] = _merge_day(g_old[n], g_new[n])
+        g_new[paid] = _merge_day(g_old[paid], g_new[paid])
+
+
+def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None, cost: int | None = None) -> dict:
+    """Troca de lugar (a sugestão #44): o monstrinho vira o ativo, e o ativo de agora fica no lugar dele (na reserva, na
+    vaga do rancho com o ofício do elemento dele, ou no posto da Arena). A primeira troca de cada um no dia é grátis; as
+    outras custam `swap_cost`, pago pelo bolso do ativo. `cost` é o preço que a pessoa viu: se não bate, `PriceChanged`.
+    As cotas do dia andam com o ativo (`carry_quotas`). Devolve o que aconteceu: `paid`, `went` e `text`."""
     now = _ts(now)
     row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL",
                       (pet_id, user_id)).fetchone()
     if row is None:
-        raise LookupError("Esse monstrinho não está na reserva.")
-    trip = json.loads(row["state"]).get("trip")
-    if trip:
-        raise ValueError(f"{away_text(row['name'], trip)} Ele sai da reserva quando voltar.")
+        raise LookupError("Esse monstrinho não está na reserva nem no rancho.")
+    first = json.loads(row["state"])
+    if first.get("trip"):
+        raise ValueError(f"{away_text(row['name'], first['trip'])} Ele troca de lugar quando voltar.")
     living = _living(con, user_id, now)
+    price = swap_cost(first, now) if living else 0
+    if cost is not None and cost != price or cost is None and price:
+        raise PriceChanged(f"Trocar por {row['name']} custa {petranch._num(price)} moedas agora (a troca grátis dele hoje já foi). "
+                           f"Mande \"cost\": {price} para confirmar.")
+    went = "reserva"
     with con:
         if living:
             cur, state = living
+            if state.get("coins", 0) < price:
+                raise ValueError(f"Faltam moedas: trocar por {row['name']} custa {petranch._num(price)} agora, e {cur['name']} tem {petranch._num(state.get('coins', 0))}.")
             petranch.work(con, cur, state, now)  # o ofício e o descanso dos moradores até agora (quem vem do rancho chega descansado)
             row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
+            went = swap_to(json.loads(row["state"]))
+            if json.loads(row["state"]).get("arena_post"):
+                arena_leave(con, row, now)  # quem entra sai do ciclo ao vivo na hora; o ativo de agora entra no posto dele
+            if cur["place"] == ARENA:
+                arena_leave(con, cur, now)
+            if price:
+                state["coins"] -= price
+                petgear.flow(con, user_id, "moedas", -price, "troca")
             petdefense.leave(con, cur, state, now)
             called = state.pop("called", None)
             if called:
                 petcall.note_departure(con, cur, called, f"{cur['name']} saiu do chamado e foi para a reserva.", now)
             state["frozen_at"] = now
             purse_stow(con, user_id, state)
+            if went != "reserva":
+                state["job"] = {"at": now, "acc": 0.0, "xp": 0.0}  # a vaga de quem entrou, com o ofício do elemento dele
             _save(con, cur, state, now)
             con.execute("UPDATE pets SET stash = ? WHERE id = ?", (_iso(now), cur["id"]))
-            _event(con, cur, "stash", f"{cur['name']} foi para a reserva.", now)
-        state = _stored(row, now)
-        _thaw(state, now - state.get("frozen_at", now))
-        state.pop("job", None)  # quem morava no rancho volta a ser o ativo
-        state.pop("arena_post", None)
-        state["place"], state["stay"] = "rancho", {"at": now, "finds": 0}
-        state["home"] = petranch.placed(con, user_id)
-        purse_take(con, user_id, state)
-        con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
-        _event(con, row, "stash", f"{row['name']} saiu da reserva e voltou para o rancho.", now)
+            _event(con, cur, "stash", {"reserva": f"{cur['name']} foi para a reserva.",
+                                       "rancho": f"{cur['name']} foi morar no rancho, na vaga de {row['name']}.",
+                                       "arena": f"{cur['name']} foi para a Arena, no lugar de {row['name']}."}[went], now)
+        new = _stored(row, now)
+        _thaw(new, now - new.get("frozen_at", now))
+        new.pop("job", None)  # quem morava no rancho volta a ser o ativo
+        new.pop("arena_post", None)
+        if living:
+            carry_quotas(state, new, now)
+        new["swaps"] = {"day": _day(now), "n": swap_count(new, now) + 1}
+        new["place"], new["stay"] = "rancho", {"at": now, "finds": 0}
+        new["home"] = petranch.placed(con, user_id)
+        purse_take(con, user_id, new)
+        con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(new), _iso(now), row["id"]))
+        _event(con, row, "stash", f"{row['name']} virou o ativo e voltou para o rancho." + (f" A troca custou {petranch._num(price)} moedas." if price else ""), now)
+        if living and went == "arena":
+            arena_post(con, user_id, "ir", cur["id"], now)
+    where = {"reserva": "na reserva", "rancho": "no rancho, no ofício dele", "arena": "na Arena, lutando os ciclos"}[went]
+    text = f"{row['name']} é o ativo agora." + (f" {cur['name']} ficou {where}." if living else "") + (f" A troca custou {petranch._num(price)} moedas." if price else "")
+    return {"paid": price, "went": went if living else None, "text": text}
 
 
 def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> int:
@@ -2428,6 +2521,7 @@ def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
     """Os monstrinhos da reserva, do mais novo para o mais velho."""
     people: dict = {}
     out = []
+    now, has_active = time.time(), active(con, user_id) is not None
     for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL ORDER BY id DESC", (user_id,)):
         state = petgoals.preview(con, r, _stored(r, 0), time.time())  # os marcos que ele já alcançou, sem gravar
         left = petlegacy.leaves(state, True)
@@ -2435,7 +2529,8 @@ def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
                                                      "level": level_of(state.get("xp", 0)), "job": bool(state.get("job")),
                                                      "away": bool(state.get("trip") or state.get("arena_post")),
                                                      "leaves": left["crystals"], "leaves_marks": left["marks"], "leaves_goals": left["goals"],
-                                                     "life": petgoals.life_view(state, state.get("frozen_at") or state["born"])})  # parado: a idade de quando parou
+                                                     "life": petgoals.life_view(state, state.get("frozen_at") or state["born"])}  # parado: a idade de quando parou
+                   | swap_info(json.loads(r["state"]), now) | ({} if has_active else {"swap_cost": 0}))
     return out
 
 
@@ -4212,7 +4307,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         try:
             target = int(pid)
         except ValueError:
-            raise ValueError("Escolha um morador do rancho.") from None
+            raise ValueError("Escolha um morador do rancho ou um da reserva.") from None
         with con:
             petranch.work(con, row, state, now)  # o ofício até agora fica pago
             out.update(pose="happy", text=arena_post(con, user_id, "ir" if verb == "ir" else "voltar", target, now))
@@ -4874,6 +4969,9 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
     """O bichinho de outra conta que a pessoa tocou na cena: o que ela pode ver dele (as barras, o nível, as forças, o
     equipamento, os talentos e o poder) e o que o bichinho dela pode fazer com ele, com o motivo quando não pode."""
     now = _ts(now)
+    own = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (pet_id, viewer.id)).fetchone()
+    if own is not None:
+        return _glance_own(con, own, now)
     row, state = _visible(con, viewer, pet_id, now)
     item = petgear.worn(con, row["id"])
     combat_stats = pettalents.stats(state)
@@ -4908,6 +5006,37 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
                + ([{"key": "cristal", "label": "Cristal de memória", "n": petgear.mats(con, viewer.id)["cristal"], "rarity": "lendaria",
                     "rarity_label": "da conta"}] if petgear.mats(con, viewer.id).get("cristal") else []),
     }
+
+
+def _glance_own(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> dict:
+    """A ficha de um bichinho da própria conta que não é o ativo (o morador, quem está na Arena, na expedição ou na
+    reserva), só para ler (07/12/2026, a sugestão #44: a troca de ida e volta servia só para ver a energia e o XP). O estado
+    guardado: na reserva o tempo está parado, e o morador descansa no rancho. Subir de fase, despertar a forma e aprender
+    talentos esperam a vez de ativo (`waits`)."""
+    state = _stored(row, now)
+    item = petgear.worn(con, row["id"])
+    combat_stats = pettalents.stats(state)
+    extra = petgear.bonus(item, combat_stats) if item else {}
+    lvl = level_of(state["xp"])
+    where = ("na expedição" if state.get("trip") else "na Arena" if state.get("arena_post") else "morando no rancho" if state.get("job")
+             else "na reserva, com o tempo parado")
+    return _card(con, row, state, now, {}, ("idle", "blink", "happy")) | {
+        "mine": True, "where": where, "mood": f"{row['name']} está {where}.", "days": age_days(state, state.get("frozen_at") or now),
+        "wins": state["wins"], "losses": state["losses"],
+        "level": {"n": lvl, "from": xp_for(lvl), "to": xp_for(lvl + 1)}, "xp": state["xp"],
+        "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
+                   "tree_bonus": combat_stats[s] - state["stats"][s]} for s in STATS],
+        "gear": [petgear.describe(i, row["element"]) for i in item],
+        "talents": [{"key": k, "rank": min((state.get("talents") or []).count(k), 5), "tier": petpower.TALENTS[k].get("tier", "comum"),
+                     **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
+        "paths": [p for p in _paths_view(state) if p["active"]],
+        "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
+        "waits": "Subir de fase, despertar a forma e aprender os talentos acontecem quando ele virar o ativo.",
+        "combo": None, "bond": 0, "bond_label": None, "rival": False, "me": None, "bag": [],
+        "actions": {"cheer": False, "fight": False, "fight_block": None, "revenge": False, "play": False, "play_block": None,
+                    "gift": False, "gift_block": None},
+    } | swap_info(json.loads(row["state"]), now)
 
 
 def play_with(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> dict:
@@ -5615,10 +5744,21 @@ def day_bounds(now: float) -> tuple[float, float]:
 
 def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, now: float) -> str:
     """Pôr um morador do rancho na Arena (no lugar do ativo, que continua defendendo) ou trazê-lo de volta. Um lutador por
-    conta: o ativo que já está na Arena volta para o rancho. Enquanto ele está lá, o ofício para."""
+    conta: o ativo que já está na Arena volta para o rancho. Enquanto ele está lá, o ofício para. Desde 07/12/2026 (a
+    sugestão #44), o da reserva vai direto, se houver vaga no rancho: ele passa a morar e vai para a Arena no mesmo toque."""
     row = next((r for r in petranch.residents(con, user_id) if r["id"] == pet_id), None)
+    if row is None and verb == "ir" and con.execute("SELECT 1 FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL",
+                                                    (pet_id, user_id)).fetchone():
+        for other in petranch.residents(con, user_id):  # o lutador da conta confere antes de ocupar a vaga
+            if json.loads(other["state"]).get("arena_post"):
+                raise ValueError(f"{other['name']} já está na Arena: um lutador por conta. Traga ele de volta antes.")
+        me = active(con, user_id)
+        if me is not None and me["place"] == ARENA:
+            raise ValueError(f"{me['name']} já está na Arena: um lutador por conta. Leve ele para outro lugar antes.")
+        petranch.place(con, user_id, pet_id, True, now)  # sem vaga, a mensagem do rancho diz o que fazer
+        row = next((r for r in petranch.residents(con, user_id) if r["id"] == pet_id), None)
     if row is None:
-        raise LookupError("Esse monstrinho não mora no rancho. Ponha ele para morar lá para mandá-lo à Arena.")
+        raise LookupError("Esse monstrinho não está no rancho nem na reserva.")
     st = json.loads(row["state"])
     if verb == "ir":
         if st.get("trip"):

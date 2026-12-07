@@ -7391,3 +7391,123 @@ def test_the_quality_column_migration_keeps_old_legendaries_at_fifty(tmp_path):
     assert row["quality"] is None and set(petgear.quality_of(row).values()) == {50}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 86
     db.connect(path).close()
+
+
+def test_the_swap_trades_places_with_one_free_per_pet_a_day_and_then_doubles(settings, people):
+    """A sugestão #44 da caixa (07/12/2026, o dono: "um de graça por bichinho por dia e cada swap seguinte vai tendo custo
+    exponencial"): quem entra vira o ativo, e o ativo fica no lugar dele (a vaga do rancho, a Arena ou a reserva). A
+    primeira troca de cada um no dia é grátis; a seguinte só sai com o preço que a pessoa viu, e cada uma dobra."""
+    from cardline import petranch
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 50}, coins=100_000)
+    worker = _resident(con, boss.id, main, "Faísca", "raio", T0 + 1)
+    fighter = _resident(con, boss.id, main, "Pedrinha", "rocha", T0 + 2, seed=2)
+    pet.act(con, boss.id, "arena_morador", f"ir:{fighter}", now=T0 + 3)
+    # o morador vira o ativo, e o ativo fica com a vaga e o ofício dele
+    info = next(r for r in pet.reserve(con, boss.id) if r["id"] == worker)
+    assert (info["swap_cost"], info["swaps_today"], info["swap_to"]) == (0, 0, "rancho")
+    done = pet.swap(con, boss.id, worker, now=T0 + 10)
+    assert done["paid"] == 0 and done["went"] == "rancho"
+    assert pet.active(con, boss.id)["id"] == worker and state_of(con, main).get("job")
+    assert len(petranch.residents(con, boss.id)) == 2  # a mesma vaga
+    # quem está na Arena entra, e o ativo assume o posto: a conta não fica sem lutador
+    assert pet.swap(con, boss.id, fighter, now=T0 + 20)["went"] == "arena"
+    assert state_of(con, worker).get("arena_post") and not state_of(con, fighter).get("arena_post")
+    assert [p[0]["id"] for p in pet.arena_people(con, T0 + 21) if p[0]["user_id"] == boss.id] == [worker]
+    # a segunda troca do mesmo bichinho no dia custa a base, só com o preço confirmado, e a terceira dobra
+    pet.swap(con, boss.id, main, now=T0 + 30)  # o principal entra pela primeira vez hoje: grátis
+    assert pet.swap_info(state_of(con, fighter), T0 + 31)["swap_cost"] == pet.SWAP_BASE  # a página lê o mesmo, na hora dela
+    with pytest.raises(pet.PriceChanged):
+        pet.swap(con, boss.id, fighter, now=T0 + 40)
+    with pytest.raises(pet.PriceChanged):
+        pet.swap(con, boss.id, fighter, now=T0 + 40, cost=1)
+    coins = state_of(con, main)["coins"]
+    assert pet.swap(con, boss.id, fighter, now=T0 + 40, cost=pet.SWAP_BASE)["paid"] == pet.SWAP_BASE
+    assert state_of(con, fighter)["coins"] == coins - pet.SWAP_BASE  # o bolso da conta passou para quem entrou, já pago
+    pet.swap(con, boss.id, main, cost=pet.SWAP_BASE, now=T0 + 50)
+    assert pet.swap_cost(state_of(con, fighter), T0 + 51) == 2 * pet.SWAP_BASE
+    # no dia seguinte, volta a ser grátis
+    assert pet.swap_cost(state_of(con, fighter), T0 + DAY) == 0
+    # sem moedas, a mensagem diz quanto falta
+    patch_state(con, main, coins=10)
+    with pytest.raises(ValueError, match="Faltam moedas"):
+        pet.swap(con, boss.id, fighter, now=T0 + 60, cost=2 * pet.SWAP_BASE)
+
+
+def test_the_day_quotas_go_with_the_active_on_the_swap(settings, people, monkeypatch):
+    """As cotas do dia são da conta (a análise da #44): trocar o ativo não compra mais energéticos nem paga de novo os
+    objetivos do dia. Antes cada bichinho tinha a sua, e a troca as multiplicava."""
+    con, boss, *_ = people
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["treino", "cuidado", "luta"], ["treino", "cuidado", "pipeline"]))
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 50}, coins=1_000_000)
+    other = _resident(con, boss.id, main, "Faísca", "raio", T0 + 1)
+    patch_state(con, main, place="feira")
+    for i in range(pet.BOOST_DAY):
+        pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2 + i)
+    row, state = row_of(con, main), state_of(con, main)
+    with con:
+        for _ in range(3):
+            petgoals.tick(con, row, state, "treino", T0 + 5)
+        pet._save(con, row, state, T0 + 5)
+    pet.swap(con, boss.id, other, now=T0 + 10)
+    patch_state(con, other, place="feira", coins=1_000_000)
+    with pytest.raises(pet.Limit):
+        pet.act(con, boss.id, "comprar", "guarana", now=T0 + 11)
+    row, state = row_of(con, other), state_of(con, other)
+    coins = state["coins"]
+    with con:
+        for _ in range(3):
+            petgoals.tick(con, row, state, "treino", T0 + 12)
+    assert state["coins"] == coins  # o de hoje já foi pago com o outro
+
+
+def test_the_own_pet_sheet_reads_the_resident_and_the_reserve_without_swapping(settings, people):
+    """A etapa 0 da #44: tocar no morador ou num da reserva abre a ficha dele (a energia, o XP, as forças), só para ler, pela
+    página e pelo token, e o ativo não sai do lugar. O de outra conta continua com as ações; o de outra conta fora do
+    ativo não existe."""
+    from fastapi.testclient import TestClient
+    con, boss, friend, _ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, items={"biscoito": 50})
+    worker = _resident(con, boss.id, main, "Faísca", "raio", T0 + 1)
+    patch_state(con, worker, energy=37.0, xp=pet.xp_for(5) + 3)
+    sheet = pet.glance(con, boss, worker)
+    assert sheet["mine"] and sheet["needs"]["energy"] == 37 and sheet["level"]["n"] == 5 and sheet["waits"]
+    assert not any(v for k, v in sheet["actions"].items() if not k.endswith("_block")) and sheet["swap_to"] == "rancho"
+    assert pet.active(con, boss.id)["id"] == main
+    with pytest.raises(LookupError):
+        pet.glance(con, friend, worker)
+    token, _ = auth.new_token(con, boss.id, "agente", "bichinho", 30)
+    with TestClient(create_app(settings)) as client:
+        got = client.get(f"/api/pet/{worker}", headers={"Authorization": f"Bearer {token}"})
+        assert got.status_code == 200 and got.json()["needs"]["energy"] == 37
+        swapped = client.post("/api/pet/swap", json={"pet_id": worker}, headers={"Authorization": f"Bearer {token}"})
+        assert swapped.status_code == 200 and swapped.json()["swap"]["went"] == "rancho"
+        back = client.post("/api/pet/swap", json={"pet_id": main}, headers={"Authorization": f"Bearer {token}"})
+        assert back.status_code == 200
+        again = client.post("/api/pet/swap", json={"pet_id": worker}, headers={"Authorization": f"Bearer {token}"})
+        assert again.status_code == 409 and str(pet.SWAP_BASE) in again.json()["detail"].replace(".", "")
+
+
+def test_the_reserve_goes_to_the_arena_in_one_tap_when_there_is_room(settings, people):
+    """A #44: da reserva direto para a Arena (passa a morar e vai lutar no mesmo toque); sem vaga, a mensagem do rancho."""
+    from cardline import petranch
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, items={"biscoito": 50})
+    with con:
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                          " SELECT user_id, 'Parado', game, run_id, 'rocha', seed + 9, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                          (pet._iso(T0), main))
+    idle = cur.lastrowid
+    pet.act(con, boss.id, "arena_morador", f"ir:{idle}", now=T0 + 5)
+    st = state_of(con, idle)
+    assert st.get("job") and st.get("arena_post")
+    pet.act(con, boss.id, "morador", f"tirar:{idle}", now=T0 + 6)  # tirar do rancho também tira da Arena
+    assert not state_of(con, idle).get("arena_post")
+    for n in range(petranch.resident_slots(0)):
+        _resident(con, boss.id, main, f"M{n}", "raio", T0 + 7, seed=20 + n)
+    with pytest.raises(ValueError, match="vagas"):
+        pet.act(con, boss.id, "arena_morador", f"ir:{idle}", now=T0 + 8)

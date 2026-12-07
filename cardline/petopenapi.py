@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.9"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.10"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -54,7 +54,17 @@ saber em `api`). Leia antes da primeira sessão e de novo quando o `version` del
 ## As respostas
 Quase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros
 vêm como `{"detail": "a frase para a pessoa"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o
-quê), **404** não existe para você, **409** o que você viu mudou (o Berrante), **429** o limite do dia acabou.
+quê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.
+
+## Os outros bichinhos da conta (o rodízio)
+**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só
+para ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`), as forças, o equipamento e os
+talentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,
+a vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa
+moedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao
+`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia
+(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar
+não as renova.
 
 ## Chat e publicações
 O token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.
@@ -172,14 +182,24 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário). "
                                               "No ciclo de agora (`live`), o placar vem vazio até o ciclo acabar, e a reprise "
                                               "traz quem chegou e saiu no meio (`replay.joins`, `replay.leaves`)."),
-    ("GET", "/api/pet/{pet_id}"): ("Outras contas", "O bichinho de outra conta", "O que dá para ver dele e o que o seu pode fazer com ele."),
+    ("GET", "/api/pet/{pet_id}"): ("Outras contas", "A ficha de um bichinho: de outra conta ou um seu fora do ativo",
+                                   "De outra conta: o que dá para ver dele e o que o seu pode fazer com ele. Um seu (o morador, "
+                                   "o da Arena, o da expedição ou o da reserva): a ficha só para ler (`mine: true`), com a "
+                                   "energia, o nível, o XP, as forças, o que espera a vez de ativo (`waits`) e o preço da troca "
+                                   "(`swap_cost`, `swaps_today`, `swap_to`). Leia por aqui em vez de trocar o ativo."),
     ("POST", "/api/pet"): ("Monstrinhos da conta", "Nascer",
                            "Sem nenhum monstrinho: o ovo do rancho (só `name`). Com `run_id`, uma pipeline vira monstrinho "
                            "(com um ativo, ele vai para a reserva)."),
     ("PATCH", "/api/pet"): ("Monstrinhos da conta", "Mudar o nome do ativo", "Um nome que uma pessoa daria."),
     ("POST", "/api/pet/eggs/open"): ("Monstrinhos da conta", "Abrir um ovo guardado", "A chocadeira do rancho; o bichinho nasce na reserva."),
     ("POST", "/api/pet/eggs/name"): ("Monstrinhos da conta", "Dar nome ao que nasceu na reserva", "Depois da chocadeira e da fusão."),
-    ("POST", "/api/pet/swap"): ("Monstrinhos da conta", "Trazer um da reserva", "O ativo vai para a reserva."),
+    ("POST", "/api/pet/swap"): ("Monstrinhos da conta", "Trocar o ativo",
+                                "Corpo `{pet_id, cost}`. O bichinho (da reserva ou do rancho, não em expedição) vira o ativo, e o "
+                                "ativo fica no lugar dele: na reserva, na vaga do rancho (com o ofício do elemento dele) ou no "
+                                "posto da Arena (`swap_to`). A primeira troca de cada bichinho no dia é grátis; as seguintes custam "
+                                "moedas do bolso, dobrando a cada uma, e voltam a zero à meia-noite. `cost` precisa ser o "
+                                "`swap_cost` da hora (pode omitir quando é 0); preço diferente responde 409 com o preço novo. "
+                                "A resposta traz `swap`: `paid`, `went` e `text`. Para só ler um bichinho, use `GET /api/pet/{pet_id}`."),
     ("POST", "/api/pet/release"): ("Monstrinhos da conta", "Despedir um da reserva", "Ele vai para o salão e deixa cristais. Não volta."),
     ("POST", "/api/pet/fuse"): ("Monstrinhos da conta", "Fundir dois do salão", "Viram um ovo; custa fragmentos de chefões."),
     ("POST", "/api/pet/retire"): ("Monstrinhos da conta", "Despedir o ativo", "Ele vai para o salão e deixa a herança. Não volta: só com motivo."),
@@ -261,10 +281,13 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "rancho": ("rancho", "`capsula` (a grátis), `girar` (2.000 moedas) ou a arrumação de um item", "A máquina e os itens do rancho."),
     "morador": ("rancho", "`por:ID` ou `tirar:ID`", "Põe um da reserva para morar no rancho, ou tira. O morador descansa em casa: "
                 "`pet.residents.list[].energy` sobe de 0 a 100 em `pet.residents.rest_h` horas (8 sem item, até 4 com os itens de descanso); "
-                "na reserva, a energia fica parada. Trazer um morador (`/api/pet/swap`) é o rodízio de treino."),
+                "na reserva, a energia fica parada. Trocar por um morador (`/api/pet/swap`) é o rodízio de treino: o ativo "
+                "fica na vaga dele. Tirar um morador que está na Arena tira ele da Arena também."),
     "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)",
                   "Manda um morador numa expedição. `pet.trips[].gives` mostra as chances base. Na Trilha, `kind=remedio` indica o remédio comum."),
-    "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta."),
+    "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta. "
+                      "Um da reserva também vai (`ir`), se houver vaga no rancho: ele passa a morar e vai lutar no mesmo toque. "
+                      "Um lutador por conta."),
 }
 
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),

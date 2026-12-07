@@ -11,12 +11,12 @@ import sqlite3
 from datetime import datetime
 
 KINDS = {  # o texto do diário (`pet_events`, kind 'stash') de cada movimento
-    "trazer": "saiu da reserva e voltou",
-    "reserva": "foi para a reserva.",
-    "morar": "foi morar no rancho",
-    "tirar": "voltou a só esperar",
-    "arena_ir": "foi para a Arena",
-    "arena_voltar": "voltou da Arena",
+    "trazer": ("saiu da reserva e voltou", "virou o ativo"),  # o texto mudou com a troca de lugar (07/12/2026)
+    "reserva": ("foi para a reserva.",),
+    "morar": ("foi morar no rancho",),
+    "tirar": ("voltou a só esperar",),
+    "arena_ir": ("foi para a Arena",),
+    "arena_voltar": ("voltou da Arena",),
 }
 WINDOW = 15 * 60  # o vai e vem: a volta em até 15 minutos
 
@@ -33,7 +33,7 @@ def main() -> None:
     letters: dict[int, str] = {}
     ev: dict[str, list] = collections.defaultdict(list)
     for r in rows:
-        kind = next((k for k, t in KINDS.items() if t in r["text"]), None)
+        kind = next((k for k, ts in KINDS.items() if any(t in r["text"] for t in ts)), None)
         if kind:
             ev[letters.setdefault(r["user_id"], chr(65 + len(letters)))].append((datetime.fromisoformat(r["at"]), r["pet_id"], kind))
     print(f"Os últimos {a.dias} dias, {len(rows)} movimentos no diário.\n")

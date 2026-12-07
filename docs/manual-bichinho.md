@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -426,7 +426,8 @@ nunca perde nada. Doente demais (saúde abaixo de 30), ele não luta.
 Quem está na Arena luta sozinho, um ciclo a cada 3 minutos: quem cai volta em 10 segundos, e
 nos últimos 20 segundos a areia fecha; o último em pé leva o bônus. Os pontos do placar: o abate 3, a ajuda 2, o abate de um aliado 1 e o último em pé 3 (o
 abate é o último golpe; quem soltou junto o combo que derrubou leva a ajuda). Um morador do rancho pode lutar pela conta
-no lugar do seu (o ativo continua defendendo).
+no lugar do seu (o ativo continua defendendo); um da reserva também vai, se houver vaga no rancho (ele passa a morar). Um
+lutador por conta: trocar o ativo pelo que está na Arena põe o ativo no posto dele, e tirar do rancho tira da Arena.
 
 **Ao vivo:** quem chega na Arena no meio de um ciclo de contas que se veem entra nele 2 segundos
 depois, e quem vai embora sai; o que já passou não muda. Com a areia quase fechando, ele espera o próximo. O placar, o
@@ -495,8 +496,20 @@ puxam a sorte: uma pipeline grande dá mais chance de raro, épico e lendário. 
 40 (o dobro com carta rara na pipeline). Com um ativo, o novo vai para a reserva.
 
 ### A reserva
-Cabem 12, e o tempo não passa para eles: na reserva, a energia também não volta (no rancho, como morador, volta). Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
-comidas são da conta e andam com o ativo.
+Cabem 12, e o tempo não passa para eles: na reserva, a energia também não volta (no rancho, como morador, volta).
+As moedas e as comidas são da conta e andam com o ativo.
+
+**Ver sem trocar:** toque num morador ou num da reserva para abrir a ficha dele, só para ler: a energia, o nível e o XP,
+as forças, o equipamento e os talentos. Subir de fase, despertar a forma e aprender talentos esperam ele virar o ativo.
+
+### A troca do ativo
+**Trocar** põe um da reserva ou do rancho como o ativo, e o ativo fica no lugar dele: na reserva, na vaga do rancho (com o
+ofício do elemento dele) ou na Arena, lutando pela conta. Quem está numa expedição troca quando voltar.
+- A primeira troca de cada bichinho no dia é **grátis**. Depois, cada uma custa 2.500 moedas, e o preço
+  dobra a cada troca do mesmo bichinho (2.500, 5.000, 10.000…). À
+  meia-noite, volta a ser grátis. Pôr para morar, tirar, mandar para a Arena e ler a ficha não custam nada.
+- **As cotas do dia são da conta:** os energéticos e os remédios do boticário, as compras com limite da feira e os
+  objetivos do dia e da semana passam para quem entra. Trocar não as renova.
 
 ### A vida e a despedida
 Ele vive de 45 a 80 dias (mais com a raridade e o néctar). Vai embora de velhice, de doença
@@ -516,7 +529,7 @@ das forças de cada um e pode subir de raridade.
 ### O Monstrodex
 Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbum). Os marcos: 25 espécies, 10 cristais de memória; 50 espécies, 5 cápsulas da máquina do rancho; 75 espécies, uma vaga a mais de morador no rancho; 100 espécies, o amuleto brilhante: o dobro da chance de brilhante.
 
-**Pelo token:** `POST /api/pet` com `run_id`; `POST /api/pet/swap`, `/release`, `/retire`, `/fuse`; `POST /api/pet/eggs/name`.
+**Pelo token:** `GET /api/pet/{id}` lê a ficha de um seu fora do ativo (`mine: true`), sem trocar. `POST /api/pet/swap` com `{pet_id, cost}`: `cost` é o `swap_cost` lido (em `reserve[]`, `pet.residents.list[]` ou na ficha); preço diferente responde 409 com o preço novo. `POST /api/pet` com `run_id`; `/release`, `/retire`, `/fuse`; `POST /api/pet/eggs/name`.
 
 ## Os objetivos e o relógio
 
