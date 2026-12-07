@@ -5586,6 +5586,16 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
         if (cst.get("arena") or {}).get("battle") == battle["id"]:
             cst["arena"]["day"] = day
         cst["joy"] = _clamp(cst.get("joy", 50) + 3)
+        # a vitória na Arena dos objetivos (07/12/2026, o dono: "deveria contar não só os X1 mas também se o personagem foi o
+        # último a ficar vivo na arena"): o último em pé do ciclo conta, pela conta (o morador conta no ativo, como o boletim)
+        if people[champ][2]:
+            arow = active(con, crow["user_id"])
+            if arow is not None:
+                ast = _open(arow, now)
+                petgoals.tick(con, arow, ast, "vitoria", now)
+                _save(con, arow, ast, now)
+        else:
+            petgoals.tick(con, crow, cst, "vitoria", now)
         for i, (r, st, resident) in enumerate(people):  # o boletim da hora: o ciclo, os pontos de cada jeito e as quedas
             if r is None:
                 continue

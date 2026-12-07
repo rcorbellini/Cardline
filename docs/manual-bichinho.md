@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -419,8 +419,10 @@ cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
 _Os desafios, a Arena contínua, a liga do dia e o troféu._
 
 ### Desafiar
-Toque num bichinho e desafie: 5 desafios por dia, até 3 contra o mesmo. Quem é desafiado
-nunca perde nada. Doente demais (saúde abaixo de 30), ele não luta.
+Toque num bichinho e desafie: 5 desafios por dia, até 3 contra o mesmo. É um contra um,
+sem sair do lugar (como o treino): a mesma luta de um ciclo da Arena, só com os dois. Quem cai volta em
+10 segundos, a areia fecha nos últimos 20 e vence o último em pé. Quem é desafiado nunca
+perde nada. Doente demais (saúde abaixo de 30), ele não luta.
 
 ### A Arena contínua
 Quem está na Arena luta sozinho, um ciclo a cada 3 minutos: quem cai volta em 10 segundos, e
@@ -540,6 +542,8 @@ _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
   e 1.000 a mais pelos três.
 - **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Terminar 3 pipelines, Cuidar dele 25 vezes e Girar a máquina no rancho 5 vezes): 30 de pó cada, e uma pedra pelos três.
 - **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau X de um covil e Viver 30 dias. Cada um vale 2 cristais na despedida.
+- **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
+  morador do rancho conta para a conta).
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada 100 segundos, até 12 horas sem ninguém olhar.

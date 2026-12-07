@@ -27,7 +27,7 @@ DAILY = {
     "treino": ("Treinar {n} vezes", 3),
     "cuidado": ("Cuidar dele {n} vezes", 4),
     "luta": ("Lutar {n} vezes na arena", 2),
-    "vitoria": ("Vencer {n} luta na arena", 1),
+    "vitoria": ("Vencer {n} luta na arena", 1),  # o desafio vencido ou o último em pé num ciclo da Arena (07/12/2026)
     "pipeline": ("Terminar {n} pipeline", 1),
     "expedicao": ("Mandar {n} expedição", 1),  # 20/11/2026, a ideia do dono: só para quem tem morador no rancho
     "girar": ("Girar a máquina no rancho {n} vez", 1),  # 23/11/2026: a cápsula paga ou a grátis, qualquer giro conta

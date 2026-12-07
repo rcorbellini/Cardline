@@ -7516,3 +7516,20 @@ def test_the_reserve_goes_to_the_arena_in_one_tap_when_there_is_room(settings, p
         _resident(con, boss.id, main, f"M{n}", "raio", T0 + 7, seed=20 + n)
     with pytest.raises(ValueError, match="vagas"):
         pet.act(con, boss.id, "arena_morador", f"ir:{idle}", now=T0 + 8)
+
+
+def test_the_last_one_standing_in_an_arena_cycle_counts_as_a_win_in_the_goals(settings, people, monkeypatch):
+    """A vitória na Arena dos objetivos (07/12/2026, o dono: "deveria contar não só os X1 mas também se o personagem foi o
+    último a ficar vivo na arena"): fechado o ciclo, o último em pé soma a vitória do dia e da semana; o outro, não."""
+    con, a, _, b = people  # a terceira conta é aberta: as duas lutam juntas
+    ids = [pet.hatch(con, u.id, None, name, now=T0) for u, name in ((a, "Gota"), (b, "Brasa"))]
+    for pid in ids:
+        patch_state(con, pid, **WELL, xp=pet.xp_for(30), stats={s: 120 for s in pet.STATS})
+    pet.act(con, a.id, "ir", "arena", now=T0 + 60)
+    battles = [pet.act(con, b.id, "ir", "arena", now=T0 + 60)["round"]]
+    assert pet.close_cycles(con, T0 + 60 + pet.ROUND_EVERY) == battles
+    log = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (battles[0],)).fetchone()[0])
+    champ = log["fighters"][log["winners"][0]]["pet"]
+    won = {pid: petgoals._goals(state_of(con, pid), T0 + 60 + pet.ROUND_EVERY)["n_day"].get("vitoria", 0) for pid in ids}
+    assert won == {pid: 1 if pid == champ else 0 for pid in ids}
+    assert petgoals._goals(state_of(con, champ), T0 + 60 + pet.ROUND_EVERY)["n_week"]["vitoria"] == 1
