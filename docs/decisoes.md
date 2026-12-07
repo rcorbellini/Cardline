@@ -3922,5 +3922,5 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   golpe, e o arcano forte caía 8,5 vezes por rodada onde no cerco caía 0,9). **O grupo é a soma:** dois amigos iguais levam
   a metade do tempo de um; no cerco, o combo deixava o grupo de 1,1 a 3,6 vezes mais rápido que a soma, então o grupo leva de 0,9
   a 3 vezes o tempo do cerco (a mediana, 1,5 com dois e 1,2 com três), e o amigo mais fraco (dois graus ou mais abaixo) só
-  cai e não tira nada, como no cerco. **Para o dono:** aceitar o grupo como soma (empurrar a beira um grau pede de 3 a 7
-  amigos iguais, contra 2 a 5 no cerco) ou tirar vida do grau na luta solta (o grupo fica como hoje, e o sozinho mais rápido).
+  cai e não tira nada, como no cerco. **O dono decidiu (07/12/2026): deixar como está**, o grupo como soma, sem tirar vida do grau (empurrar a beira
+  um grau pede de 3 a 7 amigos iguais, contra 2 a 5 no cerco).
