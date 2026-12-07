@@ -146,7 +146,8 @@ def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
         boss, spec = F["boss"], petdefense.BOSSES[place]
         life = petdefense.boss_life(con, boss)
         bros = [{"k": 0, "slot": boss["slot"], "place": place, "key": spec["key"], "label": spec["label"], "element": spec.get("element"),
-                 "role": petreunion.ROLE_OF[place], "hp": 1.0, "hp_max": 1.0, "alive": True}]
+                 "role": petreunion.ROLE_OF[place], "hp": 1.0, "hp_max": 1.0, "alive": True,
+                 "power": boss.get("power", 1.0)}]  # a potência da sessão do painel: o golpe dele bate tantas vezes mais
         event = petreunion.solo_event(place, petdefense._boss_affixes(boss, life, t0), ev["phase"], bool(ev["fury"]))
         return {"pets": members, "bros": bros, "event": event, "crowd": len(members), "life": life["hp"], "hp_max": life["hp_max"]}
     if ev["synced"]:
@@ -282,7 +283,7 @@ def forecast(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, no
         n = len(members)
         a = {"pets": members, "crowd": len(members)}
         res = petreunion.fight(members, [0] * n, [True] * n, room["bros"], _salt(F, index(F, now), members), 1.0, length, event=room["event"])
-        return free_points(a, res, length).get(row["user_id"], 0.0)
+        return free_points(a, res, length).get(row["user_id"], 0.0) / F["boss"].get("power", 1.0)  # a vida que cai (a potência da sessão)
     res = petdefense.simulate(F["place"], room["level"], members, event=room["ev"], siege=True, seed=_salt(F, 0, members), shared=True)
     boss = F["boss"]
     life = petdefense.boss_life(con, boss)
@@ -714,7 +715,7 @@ def free_view(F: dict, live: dict) -> tuple[dict, dict]:
     rp["bros"] = [dict(b, track=[[k[0], k[1], k[2], round(left(k[0]) / top * petreunion.HP, 2)] for k in b["track"]]) for b in rp["bros"]]
     t_c = _cross(cum, life, total)
     rp["bro_downs"] = [[t_c, 0]] if t_c is not None else []
-    steps = [[t, round(total * c / end, 4)] for t, c in cum] if end > 0 else []
+    steps = [[t, round(total * c / end, 6)] for t, c in cum] if end > 0 else []
     return rp, {"starts_at": petdefense._iso(F["boss"]["start"]), "steps": steps}
 
 

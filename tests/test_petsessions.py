@@ -72,14 +72,17 @@ def fight_event(settings, power: float) -> dict:
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall())
     life = petdefense.boss_life(con, boss)
     ev = petdefense.event_for(con, "vulcao", t0 + 1)
+    struck = sum(d for _, src, _, got in v["replay"]["hits"] if src == 0 for _, d in got)  # o golpe do chefão nos bichinhos, na rodada
     return {"session": s, "boss": boss, "hits": hits, "lost": life["hp_max"] - life["hp"], "meter": v["boss_meter"]["steps"][-1][1],
-            "arcane": ev["arcane"], "forecast": petdefense.forecast(con, row_of(con, people[1][1]), state_of(con, people[1][1]), t0 + L + 1)}
+            "arcane": ev["arcane"], "struck": struck,
+            "forecast": petdefense.forecast(con, row_of(con, people[1][1]), state_of(con, people[1][1]), t0 + L + 1)}
 
 
 def test_a_panel_event_comes_now_with_its_power_on_life_and_strike(settings):
     """O chefão de evento do painel vem na hora, no lugar e pelo tempo escolhidos, e a potência atravessa até a luta de
-    verdade: com 2, a vida perde a metade do que as contas tiraram (o crédito de cada uma não muda), a barra da página e a
-    prévia do chamado fazem a mesma conta, e o golpe que tira vida sai em dobro."""
+    verdade: com 2, a vida perde a metade do que as contas tiraram, a barra da página faz a mesma conta do fechamento, e o
+    golpe que tira vida sai em dobro. Na luta solta (07/12/2026), o chefão que bate mais forte muda a luta, então o crédito
+    de cada conta é o da luta dele (não o da luta com potência 1)."""
     one = fight_event(settings, 1.0)
     assert one["boss"]["place"] == "vulcao" and one["boss"]["slot"] == petsessions.EVENT_BASE + one["session"]["id"]
     assert one["boss"]["end"] - one["boss"]["start"] == pytest.approx(HOUR)
@@ -87,11 +90,11 @@ def test_a_panel_event_comes_now_with_its_power_on_life_and_strike(settings):
     assert one["arcane"] == pytest.approx(petdefense.boss_strike(petdefense.BOSSES["vulcao"]["key"])["arcane"])
     petsessions.clear()
     two = fight_event(Settings(root=settings.root / "dois", admin_email="dono@teste.dev"), 2.0)
-    assert two["hits"] == pytest.approx(one["hits"])  # a mesma luta, o mesmo crédito
     assert two["lost"] == pytest.approx(sum(two["hits"].values()) / 2)
-    assert two["meter"] == pytest.approx(one["meter"] / 2)
-    assert two["forecast"] == pytest.approx(one["forecast"] / 2)
-    assert two["arcane"] == pytest.approx(2 * one["arcane"])
+    for r in (one, two):  # a barra da página faz a mesma conta do fechamento
+        assert r["meter"] == pytest.approx(r["lost"], rel=1e-5)
+    assert two["struck"] > one["struck"] > 0  # na luta solta, o golpe dele sai mais forte
+    assert two["forecast"] > 0 and two["arcane"] == pytest.approx(2 * one["arcane"])
 
 
 def test_a_panel_event_takes_the_place_of_the_regular_one_in_its_window(settings):
