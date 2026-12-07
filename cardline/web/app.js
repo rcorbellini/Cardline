@@ -1373,14 +1373,24 @@ const PET_FOODS = {
 };
 // -- os itens que não são comida nem equipamento, desenhados como os do inventário (12×12 coloridos, com contorno)
 const PET_ITEM_ART = {
+  // os três berrantes (07/12/2026, o dono: "Agora temos 3 berrantes mas os 3 iguais, coloca cada um de uma cor pra não confundir"):
+  // o mesmo chifre curvo, lendário (as três faíscas), e cada um com a sua cor e um detalhe de forma, para ler sem depender da cor.
+  // O Berrante (os amigos no chefão) é o de marfim com o bocal de ouro, o primeiro
   berrante: { c: { o: '#4a2a1a', h: '#fffbe8', k: '#f3e3b8', K: '#c9a870', D: '#7a4a22', g: '#ffd54f' }, sparks: [[1, 1], [11, 6], [9, 10]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },  // o chifre curvo: o bocal dourado, a boca larga
+  // o de reforço (o muro da Defesa): de ferro azulado, com o aro de bronze cingindo o chifre, como o portão do muro
+  berrante_reforco: { c: { o: '#1a2230', h: '#e8f0f8', k: '#9db0c6', K: '#5c6e88', D: '#2c3a50', g: '#e0a050', b: '#e0a050', B: '#9a5e22' }, sparks: [[1, 1], [11, 6], [9, 10]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.obbbBo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },
+  // o de comando (o alvo do grupo na Reunião): carmim, com a borla de ouro pendurada, a de quem dá a ordem
+  berrante_comando: { c: { o: '#3a0c12', h: '#ffd6cc', k: '#e8564a', K: '#a8222c', D: '#5c0e18', g: '#ffd54f', t: '#ffd54f', y: '#c08a1a' }, sparks: [[1, 1], [11, 5], [4, 11]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKoy..', '...ooooo.oto', '.........tyt'] },
 };
+function petItemCanvas(key) {  // o item em 12×12, como a comida: na lista, no botão e na vitrine
+  const f = PET_ITEM_ART[key] || PET_ITEM_ART.berrante, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 12;
+  f.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (f.c[ch]) { c.fillStyle = f.c[ch]; c.fillRect(x, y, 1, 1); } }));
+  for (const [x, y] of f.sparks || []) { c.fillStyle = '#ffffff'; c.fillRect(x, y, 1, 1); }  // as faíscas do lendário, como a da comida rara
+  return cv;
+}
 const petItemImg = (key, cls = 'petfood', size = 24) => {
-  const f = PET_ITEM_ART[key];
-  if (!f.url) { const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 12;
-    f.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (f.c[ch]) { c.fillStyle = f.c[ch]; c.fillRect(x, y, 1, 1); } }));
-    for (const [x, y] of f.sparks || []) { c.fillStyle = '#ffffff'; c.fillRect(x, y, 1, 1); }  // as faíscas do lendário, como a da comida rara
-    f.url = cv.toDataURL(); }
+  const f = PET_ITEM_ART[key] || PET_ITEM_ART.berrante;
+  if (!f.url) f.url = petItemCanvas(key).toDataURL();
   return `<img class="${cls}" src="${f.url}" alt="" width="${size}" height="${size}">`;
 };
 const petFoodUrls = new Map();
@@ -1664,6 +1674,43 @@ function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura 
     petGearUrls.set(key, cv.toDataURL());
   }
   return `<img class="petmini petgearimg${mark ? ' unico' : ''}" src="${petGearUrls.get(key)}" alt="" width="48" height="48">`;
+}
+// o bilhete da encomenda (07/12/2026, o dono: "Na encomenda do ferreiro, coloque alguma identidade visual"): o ferreiro
+// risca a peça a carvão num papel antes de forjar. O papel creme com a borda escura e a dobra no canto, o desenho do tipo
+// escolhido em tons de carvão (o mesmo desenho do baú, `PET_GEAR_ART`), a pedra pedida já na cor dela (sem pedra, a lápis) e o
+// lacre de cera do ferreiro. É a única peça do jogo que aparece antes de existir, então não tem material nem raridade
+const PET_ORDER_SHAPE = { elmo: 1, oculos: 0, lenco: 0, amuleto: 1, luvas: 0, botas: 0 };  // o desenho que mais diz o tipo
+const PET_ORDER_PAPER = { o: '#5a3e22', p: '#ecdcb2', h: '#fbf2d6', s: '#cdb37e', f: '#b89a62' };
+const PET_ORDER_ROWS = ['oooooooooooooo..', 'ohhhhhhhhhhhhpo.', 'ohpppppppppppppo', 'ohppppppppppppso', 'ohppppppppppppso', 'ohppppppppppppso',
+  'ohppppppppppppso', 'ohppppppppppppso', 'ohppppppppppppso', 'ohppppppppppppso', 'ohppppppppppppso', 'ohppppppppppppso', 'ohpppppppppppsso',
+  'ohppppppppppsfo.', 'ohsssssssssfo...', 'oooooooooooo....'];
+const petOrderUrls = new Map();
+function petOrderCanvas(kind, gem) {  // 16×16: o papel, o risco da peça e o lacre
+  const cv = document.createElement('canvas'), c = cv.getContext('2d');
+  cv.width = cv.height = 16;
+  PET_ORDER_ROWS.forEach((row, y) => [...row].forEach((ch, x) => { if (PET_ORDER_PAPER[ch]) petPx(c, PET_ORDER_PAPER[ch], x, y); }));
+  const art = document.createElement('canvas'), a = art.getContext('2d');  // o risco: o desenho do tipo em carvão, com a pedra na cor dela
+  art.width = art.height = 12;
+  const tint = PET_GEM_TINT[gem]?.[0];
+  (PET_GEAR_ART[kind]?.[PET_ORDER_SHAPE[kind] ?? 0] || PET_GEAR_ART.amuleto[1])(a, ['#4a3a2c', '#9c8866', '#d6c49a', tint || '#8a7a60']);
+  const img = a.getImageData(0, 0, 12, 12), d = img.data, ink = [[62, 48, 36], [110, 92, 68], [160, 138, 102], [210, 192, 150]];
+  const keep = tint && [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16));
+  for (let i = 0; i < d.length; i += 4) {  // tudo em carvão (até a lente e o brilho fixos do desenho), menos a pedra pedida
+    if (!d[i + 3] || (keep && d[i] === keep[0] && d[i + 1] === keep[1] && d[i + 2] === keep[2])) continue;
+    const lum = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
+    [d[i], d[i + 1], d[i + 2]] = ink[lum < 70 ? 0 : lum < 140 ? 1 : lum < 200 ? 2 : 3];
+  }
+  a.putImageData(img, 0, 0);
+  c.drawImage(art, 2, 1);
+  if (tint) { petPx(c, '#3e3024', 2, 13, 3, 2); petPx(c, tint, 3, 13); petPx(c, PET_GEM_TINT[gem][1], 2, 13); }  // a pedra anotada na margem, para o tipo cujo desenho não tem engaste
+  // o lacre de cera no canto de baixo, por cima da dobra do papel: o disco vermelho com a borda escura e a luz em cima e à esquerda
+  petDisc(c, '#5e1010', 13, 13, 2, 2); petDisc(c, '#b3261e', 13, 13, 1, 1); petPx(c, '#e8574a', 12, 12);
+  return cv;
+}
+function petOrderImg(kind, gem = '') {
+  const key = `${kind}:${gem}`;
+  if (!petOrderUrls.has(key)) petOrderUrls.set(key, petOrderCanvas(kind, gem).toDataURL());
+  return `<img class="petorderimg" src="${petOrderUrls.get(key)}" alt="" width="64" height="64" data-order-sketch>`;
 }
 function petResourcesHtml(p) {  // a mochila: o que a conta e o bichinho guardam, de onde vem e para que serve
   if (!p.resources) return '';
@@ -13925,7 +13972,7 @@ function petCommandHtml(R) {
   const heading = chosen ? `Foco do grupo · ${chosen.role_label}` : 'Berrante de comando';
   const canOrder = chosen ? R.command.mine : R.command_have > 0;
   return `<div class="petcalled">
-    <p class="kvnote pethorn">${petIcon('alvo')}<span><b>${esc(heading)}</b>${chosen ? '' : ` · Você tem ${nint(R.command_have)}`}</span></p>
+    <p class="kvnote pethorn">${chosen ? petIcon('alvo') : petItemImg('berrante_comando', 'pethornimg')}<span><b>${esc(heading)}</b>${chosen ? '' : ` · Você tem ${nint(R.command_have)}`}</span></p>
     ${canOrder ? `<div class="petencounteracts" role="group" aria-label="Alvo do grupo">
       ${alive.filter(b => b !== chosen).map(b => `<button type="button" class="btn ghost small" data-pet-command="${esc(b.role)}">${chosen ? 'Trocar para' : 'Mirar em'} ${esc(b.role_label)}</button>`).join('')}
       ${chosen ? '<button type="button" class="linkbtn" data-pet-command="auto">Liberar foco</button>' : ''}</div>`
@@ -16031,7 +16078,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     </dl>
     ${d.reinforcement ? `<p class="kvnote petcalled">Os reforços voltam ao vencer o nível ${nint(d.reinforcement.goal)} ou às ${clock(d.reinforcement.until)}.
       <button type="button" class="linkbtn" data-pet-act="dispensar_reforcos">Dispensar reforços</button></p>`
-      : d.holding && !d.live && !p.asleep && !p.called && !p.trip ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open="defense">${petItemImg('berrante', 'pethornimg')}Chamar reforços</button></div>` : ''}
+      : d.holding && !d.live && !p.asleep && !p.called && !p.trip ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open="defense">${petItemImg('berrante_reforco', 'pethornimg')}Chamar reforços</button></div>` : ''}
     ${d.reunion ? petCommandHtml(d.reunion) : ''}
     ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>
@@ -16271,7 +16318,7 @@ async function petCallOpen(picks, defense = false) {
   dlg.className = 'dlg petcalldlg';
   body.innerHTML = `<div class="petcall">
     <header class="petcallhead"><button type="button" class="iconbtn close" data-close aria-label="Fechar">✕</button>
-      <h2 class="pethorn" id="petcall-title">${petItemImg('berrante', 'pethornimg')}${defense ? 'Chamar reforços' : 'Chamar amigos'}</h2>
+      <h2 class="pethorn" id="petcall-title">${petItemImg(defense ? 'berrante_reforco' : 'berrante', 'pethornimg')}${defense ? 'Chamar reforços' : 'Chamar amigos'}</h2>
       <div class="petcalltarget"></div></header>
     <div class="petcallbody" role="region" aria-label="Prévia do chamado" tabindex="0"><p class="kvnote" role="status">Carregando…</p></div>
     <footer class="petcallfoot" hidden></footer></div>`;
@@ -16323,7 +16370,7 @@ async function petCallOpen(picks, defense = false) {
         <span>Quero gastar mesmo com pouca ajuda.</span></label>` : ''}
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       <div class="actions">${pv.go_to ? `<button type="button" class="btn ghost" data-call-go>Ir para ${esc(PET_TO[b.place] || b.place_label)}</button>` : ''}
-        <button type="button" class="btn pethornsend" data-call-send>${petItemImg('berrante', 'pethornimg')}Tocar o berrante</button></div>`;
+        <button type="button" class="btn pethornsend" data-call-send>${petItemImg(defense ? 'berrante_reforco' : 'berrante', 'pethornimg')}Tocar o berrante</button></div>`;
     updateLimit(selected);
     syncSend();
     content.scrollTop = scroll;
@@ -17862,7 +17909,7 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     const b = m?.berrante;
     if (!b) return '';
     const lvl = m.shops?.ferreiro?.level || 1;
-    return `${kvHead('Berrante')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>Berrante</b>
+    return `${kvHead('Berrantes')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>Berrante</b>
         <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.left ? `${nint(b.left)} à venda hoje` : 'os de hoje acabaram'])}</small>
         <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.${lvl < b.high_level ? ` No nível ${b.high_level} da barraca, o segundo sai por ${nint(b.high_prices[1])} e entra um terceiro por ${nint(b.high_prices[2])}.` : ''}</small></span>
         ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, 'Berrante') : cost(b.price)) : '<small class="muted">amanhã tem</small>'}</li></ul>`;
@@ -17872,8 +17919,8 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       berrante_reforco: 'Chama até três amigos para passar de um muro na Defesa.',
       berrante_comando: 'Escolhe o alvo de todo o grupo na Reunião dos Filhos.',
     };
-    const rows = Object.entries(m?.horns || {}).map(([key, item]) => `<li>${petItemImg('berrante', 'petmini petgearimg', 48)}
-      <span class="petoptname"><b>${esc(item.label)}</b><small>${esc(descriptions[key])} Você tem ${nint(item.have)}.</small></span>
+    const rows = Object.entries(m?.horns || {}).map(([key, item]) => `<li class="${petRar('lendaria').trim()}">${petItemImg(key, 'petmini petgearimg', 48)}
+      <span class="petoptname"><b>${esc(item.label)}</b><small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(item.have)}`])}</small><small>${esc(descriptions[key])}</small></span>
       ${item.price ? (here ? price(item.price, `data-horn="${key}"${m.coins >= item.price ? '' : ' disabled'}`, item.label) : cost(item.price))
         : '<small class="muted">amanhã tem</small>'}</li>`).join('');
     return rows ? `<ul class="petshoplist">${rows}</ul>` : '';
@@ -17885,8 +17932,8 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     const odds = x.gamble[lv];
     const receipt = (item, caption, attr) => item ? `<ul class="petshoplist" role="status" ${attr}><li class="${petRar(item.rarity)}">${petGearImg(item)}<span class="petoptname"><small>${caption}</small><b>${esc(item.name)}${item.upgrade ? petUpMark(item.part, item.worn_level) : ''}</b>
       <small>${petRarChip(item.rarity, item.rarity_label)} ${petSpans([`nível ${nint(item.level)}`, item.set.label])}</small></span></li></ul>` : '';
-    return `${kvHead('Encomenda')}<p class="kvnote">Uma peça por dia do tipo e do conjunto que você escolher${lv >= 5 ? ' e da pedra que quiser' : ''}. Custa ${plural(x.order_price, 'moeda', 'moedas')}.</p>
-      <p class="kvnote">${x.order_odds.map(o => `${esc(o.label)} ${o.percent.toLocaleString('pt-BR')}%`).join(' · ')}</p>
+    return `${kvHead('Encomenda')}<div class="petorder">${petOrderImg(x.kinds[0].key)}<div><p class="kvnote">Uma peça por dia do tipo e do conjunto que você escolher${lv >= 5 ? ' e da pedra que quiser' : ''}. Custa ${plural(x.order_price, 'moeda', 'moedas')}.</p>
+      <p class="kvnote">${x.order_odds.map(o => `${esc(o.label)} ${o.percent.toLocaleString('pt-BR')}%`).join(' · ')}</p></div></div>
       <div class="petshopform">${kinds('data-order-kind aria-label="Tipo da encomenda"')}<select data-order-set aria-label="Conjunto da encomenda">${x.sets.map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('')}</select>${lv >= 5 ? `<select data-order-gem aria-label="Pedra da encomenda"><option value="">qualquer pedra</option>${x.gems.map(g => `<option value="${g.key}">${esc(g.label)}</option>`).join('')}</select>` : ''}
         <button type="button" class="btn ghost small" data-order${here && x.order && m.coins >= x.order_price ? '' : ' disabled'}>${x.order ? 'Encomendar' : 'Amanhã tem outra'}</button></div>
       ${receipt(orderItem, 'Encomenda entregue no baú', 'data-order-result')}
@@ -17962,6 +18009,11 @@ ${level(st, here)}`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   $('#dlg').addEventListener('close', petStallClosed, { once: true });
+  $('#dlgbody').onchange = ev => {  // o bilhete da encomenda acompanha o tipo e a pedra escolhidos
+    if (!ev.target.matches('[data-order-kind], [data-order-gem]')) return;
+    const img = $('[data-order-sketch]');
+    if (img) img.outerHTML = petOrderImg($('[data-order-kind]').value, $('[data-order-gem]')?.value || '');
+  };
   $('#dlgbody').onclick = async ev => {
     const tab = ev.target.closest('[data-stall]');
     if (tab) { PET.stall = tab.dataset.stall; error = ''; draw(); if (PET.stall === 'atelie' && !looks) load(); return; }

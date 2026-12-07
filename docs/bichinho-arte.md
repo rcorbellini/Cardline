@@ -146,6 +146,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
 | Ícone dos únicos (os vinte, desde 02/12/2026) | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
 | Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
+| Item da conta (os três berrantes) | 12×12 (4 vezes na lista, 2 vezes no botão) | o mesmo chifre, com a paleta e um enfeite de cada um | `PET_ITEM_ART`, `petItemCanvas`, `petItemImg` |
+| O bilhete da encomenda do ferreiro | 16×16 (4 vezes: 64 px) | o papel, o risco do tipo em 12×12 em (2, 1) e o lacre no canto de baixo | `petOrderCanvas`, `petOrderImg` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do baú do ateliê (os quatro, desde 03/12/2026) | 24×24 (2 vezes na lista, o quadradinho de 48 px dos únicos); o baú cresce com os lugares: 16, 18, 20 e 22 de largura | o pé na linha 21, com a sombra embaixo | `PET_CHEST_ART`, `petChestPaint`, `petChestImg` |
 | Ícone do rastro (desde 03/12/2026) | 48×48: o pixel da cena em 4 vezes, a meia-grade em 2; três marcas do próprio rastro, de idades diferentes | o pé em (·, 10,5) da cena | `petTrailImg` (pinta com `PET_TRAIL_FX`) |
@@ -1266,6 +1268,21 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   pelo `tier: 'lendaria'` do desenho (`PET_FX.comer` usa `fx.rare || spec.tier`), sem mexer no servidor. A raridade aqui
   é só visual: o preço e a regra não mudam.
 
+- **Os três berrantes, um de cada cor, e todos lendários** (o dono, 07/12/2026: "Agora temos 3 berrantes mas os 3 iguais,
+  coloca cada um de uma cor pra não confundir facilmente do jeito que tá hoje e coloca eles como lendários"). O chifre é
+  o mesmo (`PET_ITEM_ART`), com as três faíscas do lendário, e cada um troca a paleta e ganha um enfeite que muda a forma,
+  para ler também sem a cor: o Berrante fica de marfim com o bocal de ouro; o de reforço é de ferro azulado com um aro de
+  bronze no meio do chifre; o de comando é carmim com a borla de ouro pendurada embaixo. Na loja, os dois de baixo
+  ganharam a linha `prar-lendario` e a pílula "Lendário", como o primeiro, e o título virou "Berrantes". Cada tela usa o
+  seu: o botão "Chamar reforços" e o diálogo da defesa, o de reforço; o "Berrante de comando" da Reunião, o de comando (o
+  ícone do alvo fica para quando o foco já está escolhido). A lore está em `docs/bichinho-lore/itens/berrantes.md`.
+- **O bilhete da encomenda** (o dono, 07/12/2026: "Na encomenda do ferreiro, coloque alguma identidade visual"). Ao lado
+  do texto da encomenda, o papel creme de 16×16 com a borda escura e o canto de cima dobrado, a peça riscada a carvão (o
+  desenho do tipo de `PET_GEAR_ART` passado para quatro tons de sépia pela luminância, até a lente e o brilho fixos), a
+  pedra pedida na cor dela (e anotada na margem, porque nem todo desenho tem engaste) e o lacre de cera vermelha no
+  canto. Ele muda quando a pessoa troca o tipo ou a pedra (`onchange` do diálogo da feira). Sem material nem raridade: a
+  peça ainda não existe.
+
 - **A tela da cena em pé** (a Praça, 30/11/2026; o dono, depois de três rodadas de proposta: "Bota o nível e vida do
   lugar próximo ao nome do lugar... na versão web não precisa ter os overlay pra aproveitar melhor a tela"). No celular,
   tudo fica por cima da cena: em cima o lugar e a hora, a defesa logo embaixo do lugar, e as moedas e os objetivos à
@@ -1999,7 +2016,7 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 A tela do chamado saiu **funcional e sóbria**, com os padrões e o ícone que já existiam (a lista `.petshoplist`, o diálogo
 estreito, a lente de vidro). Falta pedir ao `bichinho-arte`:
 
-- **O ícone do Berrante** (item da feira, na linha do ferreiro e na mochila): hoje não tem desenho (a linha é só texto).
+- ~~**O ícone do Berrante**~~: feito (o chifre de marfim; desde 07/12/2026 os três berrantes têm cada um a sua cor e o seu enfeite). Falta a mochila, que ainda é só texto.
 - **O efeito de chegada** (o amigo chegando de longe ao posto do chefão) **e o de volta** (a saída do lugar quando o chefão cai
   ou vai embora), e o selo no posto do chamado ("chamado, volta às 13:00").
 - **A faixa "Chamado por @fulano, volta às 13:00 [Tirar de lá]"**, hoje uma linha de texto no cartão do chefão.

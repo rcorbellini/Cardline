@@ -16,7 +16,7 @@ GIF, a 24 quadros por segundo, como a camada dos efeitos.
 A parte golpes tira, de cada chefão, a folha e o GIF do golpe dele (`PET_BOSS_MOVES`), da carga ao estouro, no tamanho do
 covil e no da Reunião: `golpe-<chefão>.png` e `.gif`.
 
-As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, rainha (a Rainha das Doze com cada uma das 11 cabeças na frente, nas três fases), coisas, rancho, comidas, equipamento, icones, mapas, barracas (cada barraca da
+As partes: cenas, salas (as salas das expedições, cada uma nas três variantes, sem ele), monstros, especies, chefoes, rainha (a Rainha das Doze com cada uma das 11 cabeças na frente, nas três fases), coisas, rancho, comidas, itens (os berrantes e o bilhete da encomenda), equipamento, icones, mapas, barracas (cada barraca da
 feira nos níveis de 1 a 10, lado a lado) e obra (os quadros da animação de quando a barraca sobe). A cena sai sem os
 bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
 leitura.
@@ -39,7 +39,7 @@ from qa_shots import COOKIE, session  # noqa: E402
 
 from cardline import petunique  # noqa: E402
 
-PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "icones", "mapas", "barracas", "obra",
+PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "itens", "icones", "mapas", "barracas", "obra",
          "poderes", "combos", "rastros", "emvolta", "golpes")
 GOLPE_F = 44  # o golpe de cada chefão: 44 quadros a 24 por segundo, do começo da carga em diante
 GOLPE_KEYS = (0, 4, 8, 11, 14, 16, 18, 20, 23, 27, 32, 40)  # os quadros da folha: a carga, a entrega, o acerto e o que fica
@@ -105,6 +105,10 @@ PAINT = r"""
   if (part === 'rancho') for (const key of Object.keys(PET_DECOR_ART)) add(key, () => {
     const c = mk(40, 40); PET_DECOR_ART[key](c.getContext('2d'), 20, 37, null); return c; });
   if (part === 'comidas') for (const key of Object.keys(PET_FOODS)) add(key, () => petFoodCanvas(key));
+  if (part === 'itens') {  // os itens da conta (os três berrantes) e o bilhete da encomenda do ferreiro, de cada tipo, sem pedra e com uma
+    for (const key of Object.keys(PET_ITEM_ART)) add(key, () => petItemCanvas(key));
+    for (const kind of Object.keys(PET_ORDER_SHAPE)) for (const gem of ['', els[Object.keys(PET_ORDER_SHAPE).indexOf(kind)]]) add(`encomenda ${kind}${gem ? ' ' + gem : ''}`, () => petOrderCanvas(kind, gem));
+  }
   if (part === 'equipamento') for (const [kind, shapes] of Object.entries(PET_GEAR_ART)) shapes.forEach((draw, i) => add(`${kind} ${i}`, () => {
     const c = mk(12, 12); draw(c.getContext('2d'), ['#7a4e1a', '#c8902e', '#f2d27a', '#3ac0f0']); return c; }));
   if (part === 'unicos') for (const u of uniq) add(u.key, () => {  // os únicos como no baú: os vinte em 24×24 (um único novo sem desenho cai no 12×12 ampliado)
@@ -272,7 +276,7 @@ async def run(a) -> None:
             if part in ANIM:  # a folha com cada quadro na linha, e o GIF com todos andando juntos
                 save_anim(items, ANIM[part], out / f"vitrine-{part}{'-noite' if a.fundo == 'escuro' else ''}", a.escala or 3)
                 continue
-            scale = a.escala or (2 if part in BIG else 3 if part == "rainha" else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
+            scale = a.escala or (2 if part in BIG else 3 if part == "rainha" else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "itens", "equipamento", "icones") else 4)
             cols = 4 if part == "unicos" else 3 if part in ("salas", "rainha") else 1 if part in BIG else 10 if part in STALLS else 6
             ground = GROUNDS["feira" if part in STALLS and a.fundo == "neutro" else a.fundo]
             path = out / f"vitrine-{part}.png"
