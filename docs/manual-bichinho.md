@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -323,25 +323,29 @@ bateu, quem mais caiu, quem mais fez combos e a sua parte.
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
 passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
 
-- **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Relíquia: Geleia da Gosmatriz (tanque).
-- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Relíquia: Coração do Dragão (golpe).
-- **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra. Relíquia: Tentáculo do Kraken (tanque).
-- **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Relíquia: Raiz do Ent Ancião (tanque).
-- **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Relíquia: Pena da Ave-trovão (golpe).
-- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Relíquia: Véu da Sombra Faminta (golpe).
-- **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Relíquia: Língua do Sapo-rei (golpe).
-- **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Relíquia: Presa do Mamute (tanque).
-- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Relíquia: Ferrão do Escorpião-rei (golpe).
-- **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Relíquia: Pluma do Grifo (arcano).
-- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Relíquia: Boca do Devorador (arcano).
-- **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Relíquia: Núcleo do Golem (tanque).
+- **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Defesa na luta solta: anti-golpe. Relíquia: Geleia da Gosmatriz (tanque).
+- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Defesa na luta solta: frágil. Relíquia: Coração do Dragão (golpe).
+- **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra. Defesa na luta solta: anti-golpe. Relíquia: Tentáculo do Kraken (tanque).
+- **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Defesa na luta solta: equilibrado. Relíquia: Raiz do Ent Ancião (tanque).
+- **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Defesa na luta solta: frágil. Relíquia: Pena da Ave-trovão (golpe).
+- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Defesa na luta solta: anti-golpe. Relíquia: Véu da Sombra Faminta (golpe).
+- **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Defesa na luta solta: equilibrado. Relíquia: Língua do Sapo-rei (golpe).
+- **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Presa do Mamute (tanque).
+- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).
+- **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Defesa na luta solta: frágil. Relíquia: Pluma do Grifo (arcano).
+- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Defesa na luta solta: frágil. Relíquia: Boca do Devorador (arcano).
+- **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Núcleo do Golem (tanque).
 
 ### O chefão de evento
 A cada 6 horas um chefão aparece num lugar do mapa e fica até 3 horas ou até cair.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
-acordado lá entra no time. De 30 em 30 segundos ele faz o **momento** dele, e a resposta certa passa. As respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Ele
-também bate: quem cai fica 10 segundos fora e volta. Os
-primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada um anda pelo campo, na distância que a
+personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
+à vista, o Golpe caça quem mais bate). Aos 12 segundos e depois de
+30 em 30 ele faz o **momento** dele, e a resposta certa passa. As
+respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
+defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
+10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
 **O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.

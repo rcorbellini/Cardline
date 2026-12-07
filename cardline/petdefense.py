@@ -1816,6 +1816,12 @@ BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada sei
 BOSS_HP = 195.8  # pontos por aparição, calibrados em scripts/bichinho_evento_dificuldade.py
 EVENT_LEVEL, EVENT_STATS = 30, 360  # equipamento, campo e orçamento de forças no evento
 EVENT_REFERENCE, EVENT_EXPONENT = 94_498, .23
+# o chefão de evento na luta solta (07/12/2026, docs/bichinho-chefoes-luta.md): a mesma conta côncava por conta do cerco, na
+# escala da luta solta (o forte faz umas 60 vezes o fraco, contra 5.000 no cerco). Com a defesa de cada chefão
+# (`petreunion.DEFENSE`), o expoente que devolve a distância de hoje entre o forte e o fraco é 0,33 (o maior desvio de uma
+# sala, 19%), e a referência é a unidade (o dano de um ponto por rodada). Calibradas em scripts/bichinho_evento_solto.py
+# --motor --calibrar, para o tempo de queda de hoje (no cerco) com 1, 3, 6 e 10 bichinhos
+FREE_REFERENCE, FREE_EXPONENT = 1_100.0, .33
 # a luta sem limite (02/12/2026, o dono: "não tem limite de bicho que podem bater"): todo bichinho acordado no lugar bate no
 # chefão de evento, e a parte de cada um é multiplicada por (`CROWD_REF` / N) ** `CROWD_EXP`, N os bichinhos acordados no
 # lugar. Com 4 (o de sempre), nada muda; com mais, cada um tira menos, e o time inteiro anda em N ** (1 - `CROWD_EXP`): o
@@ -2071,6 +2077,12 @@ def event_points(damage: float) -> float:
     return (damage / EVENT_REFERENCE) ** EVENT_EXPONENT
 
 
+def free_points(damage: float) -> float:
+    """Os pontos do chefão de evento pela parte de uma conta na luta solta (`petlive`, 07/12/2026): a mesma conta côncava do
+    cerco ("o forte sola às vezes, o fraco precisa de companhia"), na escala da luta solta (`FREE_REFERENCE`, `FREE_EXPONENT`)."""
+    return (damage / FREE_REFERENCE) ** FREE_EXPONENT if damage > 0 else 0.0
+
+
 def _week(at: float) -> dict:
     from . import petlair  # o covil importa a defesa: aqui, só na hora
     return petlair.affixes(at)
@@ -2141,8 +2153,12 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         combos = own["combos"]
     if life["synced"]:
         team = dmg = event_points(dmg) * crowd_k(crowd(con, place, at) if crowd_n is None else crowd_n)  # na luta ao vivo, a sala da rodada
-    team *= pace / boss.get("power", 1.0)  # a potência da sessão do painel (petsessions): a vida aguenta tantas vezes mais
-    dmg *= pace
+    _boss_apply(con, row, boss, place, team * pace / boss.get("power", 1.0), dmg * pace, combos, at)  # a potência da sessão do painel (petsessions): a vida aguenta tantas vezes mais
+
+
+def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: str, team: float, dmg: float, combos: int, at: float) -> None:
+    """Grava uma conta no chefão: a parte dela (`dmg`, no placar do prêmio) e a vida que cai (`team`); a Rainha muda de
+    fase, e a queda avisa quem bateu. Quem bate na mesma hora da queda ainda conta (a rodada da queda é de todos)."""
     called = boss.get("owner") is not None
     if not called:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"
@@ -2773,10 +2789,14 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     ev = event_for(con, d["place"], now) if live and F["kind"] == "chefao" else None
     meter = None
     if live:
-        fighters = [dict(m, owner=m["pet"] == row["id"], awake=True, bro=live["aims"][i] if rv else None, slow=m.get("slow", 0.0),
+        fighters = [dict(m, owner=m["pet"] == row["id"], awake=True, bro=live["aims"][i] if "aims" in live else None, slow=m.get("slow", 0.0),
                          power=m.get("power", 0.0)) for i, m in enumerate(live["members"])]
-        if rv:  # a luta solta da sala contra os três, com o irmão de cada um agora
-            replay = dict(live["res"]["replay"])
+        free = bool(live["args"].get("free"))
+        if rv or free:  # a luta solta: a sala contra os três (a Reunião) ou contra o chefão de evento, com o irmão de cada um agora
+            if free:
+                replay, meter = petlive.free_view(F, live)
+            else:
+                replay = dict(live["res"]["replay"])
             replay["pets"] = [{"pet": m["pet"], "bro": live["aims"][i], "auto": live["args"]["auto"][i]} for i, m in enumerate(live["members"])]
         else:
             replay = {k: v for k, v in live["res"].items() if k not in ("impacts", "impacts_all", "by_post")}

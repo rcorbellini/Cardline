@@ -191,19 +191,21 @@ def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings,
 
 
 def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(settings, monkeypatch):
-    """O chefão de evento ao vivo: a sala é de todos (uma luta só, com a parte de cada bichinho), e cada conta grava o que o
-    bichinho dela tirou, com a regra da multidão da sala; a vida do chefão cai a soma das contas, uma vez por rodada. Quem
-    chega no meio entra no segundo dele, sem mudar o que já passou, e a barra da página termina na mesma conta do
-    fechamento."""
+    """O chefão de evento ao vivo na luta solta (07/12/2026): a sala é de todos (uma luta só, cada um andando pelo campo), e
+    cada conta grava os pontos do bichinho dela (a conta côncava do evento, `free_points`, com a regra da multidão da sala);
+    a vida do chefão cai a soma, uma vez por rodada. Quem chega no meio entra no segundo dele, sem mudar o que já passou, e a
+    barra da página termina na mesma conta do fechamento."""
     con = db.connect(settings.db_path)
     boss = {"slot": 9, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
     people = crowd(con, "vulcao", [("Ana", True), ("Bia", True), ("Duda", False)], T0 - HOUR)
     (ana, apid), (bia, bpid), (duda, dpid) = people
     v = petdefense.view(con, ana, T0 + 20)["defense"]
-    assert v["siege"] and v["live"]["fight"] == "chefao:9" and v["replay_since"] == T0
-    assert [f["pet"] for f in v["team"]] == sorted(p for _, p in people)
+    assert v["siege"] and v["live"]["fight"] == "chefao:9" and v["replay_since"] == T0 and v["replay"]["free"]
+    assert [f["pet"] for f in v["team"]] == sorted(p for _, p in people) and len(v["replay"]["bros"]) == 1
     assert {f["pet"]: f for f in v["team"]}[dpid]["anon"]  # a Duda tem o perfil fechado
+    # o momento do Dragão (o Fôlego de fogo) acontece dentro da luta: aos 12 s, e de 30 em 30
+    assert v["replay"]["moments"] and v["replay"]["moments"][0][0] == pytest.approx(petdefense.MOMENT_FIRST)
     meter = v["boss_meter"]["steps"]
     assert meter and meter[-1][1] > 0
     # quem chega no meio entra no segundo dele, e o que já passou na rodada fica igual
@@ -215,9 +217,9 @@ def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(setti
         pet._travel(con, row_of(con, epid), state := state_of(con, epid), "vulcao", T0 + 40)
         pet._save(con, row_of(con, epid), state, T0 + 40)
     w = petdefense.view(con, ana, T0 + 41)["defense"]
-    assert {f["pet"]: f for f in w["team"]}[epid]["join"] == pytest.approx(40.2)
-    assert before(w["replay"], BOSS_KEYS, 40.0) == before(v["replay"], BOSS_KEYS, 40.0)
-    assert w["replay"]["post_moves"] == [[pytest.approx(40.2), len(w["team"]) - 1, "entra"]]
+    assert {f["pet"]: f for f in w["team"]}[epid]["join"] == pytest.approx(40.2) and w["replay"]["joins"] == [[40.2, 3]]
+    keys = ("shots", "hits", "fx", "downs", "ups", "dashes", "moments")
+    assert before(w["replay"], keys, 40.0, 3) == before(v["replay"], keys, 40.0, 3)
     expected = w["boss_meter"]["steps"][-1][1]  # o que a barra mostra no fim da rodada
     # a rodada acaba: cada conta anda (em qualquer ordem), e a conta de todos sai uma vez
     with con:
@@ -225,15 +227,21 @@ def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(setti
             petdefense.advance(con, row_of(con, pid), state_of(con, pid), T0 + L + 1)
     life = petdefense.boss_life(con, boss)
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 9").fetchall())
-    assert set(hits) == {ana.id, bia.id, duda.id, eva.id}
+    assert set(hits) == {ana.id, bia.id, duda.id, eva.id} and all(v_ > 0 for v_ in hits.values())
     assert life["hp"] == pytest.approx(petdefense.BOSS_HP - sum(hits.values()))
-    assert petdefense.BOSS_HP - life["hp"] == pytest.approx(expected, rel=1e-6)  # a barra da página bateu com o fechamento
-    # a parte de cada um é a do bichinho dele na luta de todos, com a regra da multidão da sala do começo (três)
+    assert petdefense.BOSS_HP - life["hp"] == pytest.approx(expected, rel=1e-4)  # a barra da página bateu com o fechamento
+    # a parte de cada um: os pontos do bichinho dele, pela conta côncava, com a regra da multidão da sala do começo (três)
     result = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = 'chefao:9' AND idx = 0").fetchone()["result"])
-    mine = result["pets"][str(apid)]
-    aff = petdefense._boss_affixes(petdefense.present(con, "vulcao", T0 + 1), {"synced": True}, T0)
-    felt = petdefense.boss_felt(petdefense.present(con, "vulcao", T0 + 1), 1, aff, mine["combo"], mine["by"] or None, mine["solo"])
-    assert hits[ana.id] == pytest.approx(petdefense.event_points(felt) * petdefense.crowd_k(3))
+    assert hits[ana.id] == pytest.approx(result["points"][str(ana.id)], rel=1e-4)  # o resultado guarda quatro casas
+    assert result["points"][str(ana.id)] == pytest.approx(
+        petdefense.free_points(sum(result["pets"][str(apid)]["dealt"]) * _net(con)) * petdefense.crowd_k(3), rel=1e-3)
+
+
+def _net(con) -> float:
+    """A cura do chefão na rodada 0 do teste (o `net` da luta), refeita pela mesma luta guardada."""
+    F = petlive.at(con, "vulcao", T0 + 1)
+    row = con.execute("SELECT * FROM pet_live WHERE fight = 'chefao:9' AND idx = 0").fetchone()
+    return petlive._run(dict(F, boss=F["boss"]), row)["net"][0]
 
 
 def test_everyone_in_the_round_where_the_boss_falls_gets_their_part(settings, monkeypatch):
@@ -413,3 +421,82 @@ def test_command_is_shared_across_rounds_and_only_its_owner_can_change_it(settin
     petlive.set_command(con, ana.id, "auto", start + L + 8)
     assert petlive.scene(con, F, start + L + 10)["command"] is None
     assert R.focus_of(con, rv["rslot"], ana.id) == "auto"
+
+
+def test_the_event_boss_alone_in_the_free_fight_keeps_its_moment_phase_and_the_whole_kit(settings):
+    """O chefão de evento sozinho na luta solta (`petreunion.fight` com `event`, 07/12/2026): o momento dele vale dentro da
+    luta (a Casca de pedra do Golem segura o golpe e o poder enquanto dura, e o combo passa), a fase mais baixa vira fúria
+    (ele bate mais forte) e o kit inteiro da arena entra (o Duplo bate de novo)."""
+    from cardline import petgear, petreunion as R
+    con = db.connect(settings.db_path)
+    team = crowd(con, "pedreira", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)
+    pets = [R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0, "pedreira") | {"awake": True} for _, pid in team]
+    spec = petdefense.BOSSES["pedreira"]
+    bros = [{"k": 0, "place": "pedreira", "key": spec["key"], "element": spec.get("element"), "role": R.ROLE_OF["pedreira"], "hp": 1.0,
+             "hp_max": 1.0, "alive": True}]
+
+    def run(phase=1, pets_=pets, **kw):
+        return R.fight(pets_, [0] * len(pets_), [True] * len(pets_), bros, "teste", 1.0, record=True,
+                       event=R.solo_event("pedreira", {"keys": []}, phase, False), **kw)
+
+    res = run()
+    moments = res["replay"]["moments"]
+    assert moments and moments[0][0] == pytest.approx(petdefense.MOMENT_FIRST)
+    for start, end, _, _ in moments:  # na casca, nenhum golpe nem poder entra com dano
+        assert not [s for s in res["replay"]["shots"] if s[2] == 0 and s[3] in (0, 1, 2) and s[4] > 0 and start + .2 < s[0] < end - .2]
+    # na fase 3 ele está duas vezes furioso: bate mais forte
+    assert sum(p["taken"] for p in run(3)["pets"]) > sum(p["taken"] for p in res["pets"])
+    # o kit inteiro: com o Duplo, o mesmo bichinho tira mais
+    doubled = [dict(p, double=.5) for p in pets]
+    assert sum(sum(p["dealt"]) for p in run(pets_=doubled)["pets"]) > sum(sum(p["dealt"]) for p in res["pets"])
+    assert all(k in pets[0] for k in ("echo", "bleed", "double", "disrupt"))
+
+
+def test_an_event_round_opened_in_the_siege_closes_there_and_the_next_one_is_free(settings, monkeypatch):
+    """A virada para a luta solta (07/12/2026): a rodada do chefão de evento que abriu no cerco (antes da mudança) fecha no
+    cerco, com quem chega nela entrando no formato dela, e a seguinte já abre na luta solta."""
+    con = db.connect(settings.db_path)
+    boss = {"slot": 21, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
+    (ana, apid), (bia, bpid) = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    F = petlive.at(con, "vulcao", T0 + 1)
+    assert F["free"]
+    with con:  # a rodada 0 como o código de antes a abria: a sala do cerco
+        con.execute("INSERT INTO pet_live(fight, idx, place, t0, length, room) VALUES (?, 0, 'vulcao', ?, ?, ?)",
+                    (F["key"], T0, L, json.dumps(petlive._room(con, dict(F, free=False), T0, T0 + 1))))
+    cid = auth.upsert_user(con, "cid@teste.dev", "Cid Teste")
+    auth.set_profile(con, cid.id, public=True)
+    cpid = pet.hatch(con, cid.id, None, "Bicho do Cid", now=T0 - HOUR)
+    patch_state(con, cpid, **WELL)
+    with con:  # quem chega na rodada do cerco entra como lutador do cerco
+        pet._travel(con, row_of(con, cpid), state := state_of(con, cpid), "vulcao", T0 + 30)
+        pet._save(con, row_of(con, cpid), state, T0 + 30)
+    with con:
+        petdefense.advance(con, row_of(con, apid), state_of(con, apid), T0 + L + 1)
+    first = con.execute("SELECT room, result FROM pet_live WHERE fight = ? AND idx = 0", (F["key"],)).fetchone()
+    assert "fighters" in json.loads(first["room"]) and json.loads(first["result"])["pets"]  # fechou no cerco
+    v = petdefense.view(con, ana, T0 + L + 5)["defense"]
+    assert v["replay"]["free"] and "pets" in json.loads(con.execute("SELECT room FROM pet_live WHERE fight = ? AND idx = 1", (F["key"],)).fetchone()["room"])
+    assert set(dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 21").fetchall())) >= {ana.id, bia.id}
+
+
+def test_every_event_boss_but_the_brood_and_the_dark_has_its_moment_in_the_free_fight(settings):
+    """O momento na luta solta (07/12/2026): todo chefão de evento tem o dele, menos a Gosmatriz e a Sombra, em que o momento
+    é o golpe da lore (a ninhada, o escuro). O Devorador, que também some, tem a Fome. E o ataque do momento não sai de novo
+    no segundo em que ele acaba."""
+    from cardline import petgear, petreunion as R
+    con = db.connect(settings.db_path)
+    team = crowd(con, "abismo", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    pets = [R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0, "abismo") | {"awake": True} for _, pid in team]
+    for place, spec in petdefense.BOSSES.items():
+        if place not in R.ROLE_OF:
+            continue
+        bros = [{"k": 0, "place": place, "key": spec["key"], "element": spec.get("element"), "role": R.ROLE_OF[place], "hp": 1.0, "hp_max": 1.0, "alive": True}]
+        res = R.fight(pets, [0, 0], [True, True], bros, "momento", 1.0, record=True, event=R.solo_event(place, {"keys": []}, 1, False))
+        moments = res["replay"]["moments"]
+        assert bool(moments) == (spec["key"] not in R.LORE_MOMENT), spec["key"]
+        strike = (petdefense.MOMENTS.get(spec["key"]) or {}).get("strike")
+        if moments and strike:  # nenhum efeito do ataque sai no segundo do fim
+            ends = {round(m[1], 1) for m in moments}
+            assert not [f for f in res["replay"]["fx"] if f[2] == strike["kind"] and round(f[0], 1) in ends and f[0] not in {m[0] for m in moments}
+                        and abs(f[3] - f[0] - strike["secs"]) < .05]  # o do momento (o golpe da lore tem outra duração)

@@ -352,6 +352,49 @@ def targets(con: sqlite3.Connection, rv: dict, fighters: list[dict], bros: list[
 
 FIELD = (70.0, 110.0)  # a largura e a altura do campo: em pé, como a Praça
 DT = .2
+ECHO_K = 1.5  # o Eco do arcano: o poder se repete pela metade (`petarena`)
+# a defesa de cada chefão na luta solta (07/12/2026, o dono: "tem chefes que são anti golpe, tem chefes que são tank e tem
+# chefes glass canon, a defesa precisa ser coerente"): os dois números de um lutador da arena, a mesma regra dos bichinhos.
+# A defesa (`petarena.through`) segura mais o golpe pequeno que o grande, e o poder a sente menos; a guarda (a Casca da arena)
+# segura essa fração do golpe e só `petarena.POWER_GUARD` dela do poder e do combo. Sem defesa, o golpe faz de 1,4 a 1,5 vez a
+# média das três builds em todo chefão (a escala da arena: o maior dano num alvo só), e a defesa sozinha aumenta isso (ela segura
+# mais o golpe pequeno); é a guarda que deixa o poder passar na frente. A classe sai da lore, do papel (`ROLE_OF`) e do momento:
+# - o tanque (os três Escudos, de casca na lore): defesa alta e guarda; o golpe pequeno não passa, e o golpe e o arcano ficam
+#   perto. O Golem tem a casca maior da lore ("segura mais da metade do golpe");
+# - o anti-golpe (o golpe não acha, afunda ou se perde): guarda alta e nenhuma defesa; o arcano faz de 25% a 34% mais que o
+#   golpe. O Kraken é o anti-golpe do dono (02/12/2026), mais que os outros;
+# - o glass cannon (os Golpes cujo momento pede o tanque ou o golpe): nada; o golpe faz de 28% a 52% mais que o arcano;
+# - o equilibrado (os Curandeiros de lama e de raiz): um pouco de defesa e guarda alta; o golpe e o arcano perto.
+# Na média dos doze, as builds sozinhas (tanque, golpe e arcano, em vezes a média das três) ficam em 0,60 / 1,23 / 1,17 (no cerco,
+# 0,62 / 1,21 / 1,17). A medida: docs/bichinho-chefoes-luta.md, "A defesa de cada chefão" (scripts/bichinho_evento_solto.py
+# --motor --builds --chefoes)
+DEFENSE = {
+    "golem": (600.0, .9), "mamute": (400.0, .85), "escorpiao": (400.0, .85),  # o tanque
+    "kraken": (0.0, .95), "reigosma": (0.0, .9), "sombra": (0.0, .9),  # o anti-golpe
+    "dragao": (0.0, 0.0), "avetrovao": (0.0, 0.0), "grifo": (0.0, 0.0), "devoradorrei": (0.0, 0.0),  # o glass cannon
+    "saporei": (150.0, .85), "ent": (150.0, .85),  # o equilibrado
+}
+DEFENSE_KINDS = {  # o nome de cada jeito de defesa, para a página e o manual, e o que ele quer dizer para quem bate
+    "tanque": "segura o golpe pequeno (o golpe grande e o poder passam mais)",
+    "anti-golpe": "quase não sente o golpe (o poder e o combo passam)",
+    "equilibrado": "segura bastante do golpe e um pouco do poder",
+    "frágil": "sente tudo (o golpe é a resposta)",
+}
+
+
+def defense_kind(key: str) -> str:
+    """O jeito de defesa do chefão `key` na luta solta, pelos números dele (`DEFENSE`): a defesa alta é o tanque, a guarda
+    alta sem defesa é o anti-golpe, nada é o frágil (o glass cannon) e o resto é o equilibrado."""
+    armor, guard = DEFENSE.get(key, (0.0, 0.0))
+    if armor >= 400:
+        return "tanque"
+    if guard >= .9 and not armor:
+        return "anti-golpe"
+    return "frágil" if not armor and not guard else "equilibrado"
+LORE_MOMENT = ("reigosma", "sombra")  # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro): vem uma vez só
+EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`)
+EAT_SECS = 2.5  # no chefão de evento, quem some come quem cai perto e se cura tantos segundos do dano que a sala tira dele (a régua das crias)
+FIRM_K = .5  # o Golpe firme: o golpe da lore do irmão sai pela metade (o mesmo do cerco)
 KEY_EVERY = 3  # de quantos em quantos passos o caminho de cada um entra na reprise (fora os pulos, que entram na hora)
 BOSS_R = 6.0  # o tamanho de um irmão: o alcance conta até a borda dele
 BROOD_R = 2.0  # e o de uma cria
@@ -382,15 +425,20 @@ BROOD = {"max": 6, "hp": 2.5, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6
 # golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
 SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
 EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
-HP_UNIT = 3_700_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
-# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12 cai em 1h45 com ela)
+HP_UNIT = 3_330_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
+# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12 cai em 1h45 com ela).
+# 07/12/2026: o kit inteiro da arena (o Eco, a Sangria, o Duplo, o Golpe firme e a força do poder) tira 68% a mais, e a defesa
+# de cada chefão (`DEFENSE`, sem a dureza do papel) segura boa parte disso. A régua, com a sala de 04/12 e o trio de 08/12
+# (`--calibrar --minutos 120`, o código de antes e o de agora): de 1.392.941 para 1.253.053, 0,90 vez; a vida cai na mesma
+# proporção (era 3.700.000), e a Reunião leva o mesmo tempo de antes
 
-# o kit de cada papel: a vida (em vezes `HP_UNIT`), o quanto sente, o alcance, os passos, o golpe de sempre (de quanto em
-# quanto, quanto da vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada
+# o kit de cada papel: a vida (em vezes `HP_UNIT`), o alcance, os passos, o golpe de sempre (de quanto em quanto, quanto da
+# vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada. O quanto cada um sente saiu daqui em 07/12/2026
+# (o Escudo sentia 60% e o Golpe 130%): a dureza é uma regra só, a defesa da arena de cada chefão (`DEFENSE`)
 KITS = {
-    "escudo": {"hp": 1.8, "taken": .6, "reach": 10.0, "speed": 3.5, "atk": (2.4, .04, 14.0), "move": "front", "punch": False},
-    "cura": {"hp": 1.0, "taken": 1.0, "reach": 24.0, "speed": 3.5, "atk": (2.6, .05, 22.0), "move": "back", "punch": False},
-    "golpe": {"hp": .6, "taken": 1.3, "reach": 8.0, "speed": 9.0, "atk": (1.2, .13, 0.0), "move": "hunt", "punch": True},
+    "escudo": {"hp": 1.8, "reach": 10.0, "speed": 3.5, "atk": (2.4, .04, 14.0), "move": "front", "punch": False},
+    "cura": {"hp": 1.0, "reach": 24.0, "speed": 3.5, "atk": (2.6, .05, 22.0), "move": "back", "punch": False},
+    "golpe": {"hp": .6, "reach": 8.0, "speed": 9.0, "atk": (1.2, .13, 0.0), "move": "hunt", "punch": True},
 }
 # o golpe de cada filho, pela lore (`petdefense.BOSSES[...]["skill"]`): de quanto em quanto, quanto da vida do meio, o raio (0:
 # o bichinho mais perto) e o efeito, por quanto tempo
@@ -420,6 +468,8 @@ def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str) -> dic
             "armor": f["armor"], "dex": f["dex"], "crit": min(.75, f["crit"]), "critdmg": f.get("critdmg", 0.0), "every": max(1, round(f["every"])),
             "guard": min(.6, f.get("guard", 0.0)), "thorns": f.get("thorns", 0.0), "regen": f.get("regen", 0.0),
             "lifesteal": f.get("lifesteal", 0.0), "spell_heal": f.get("spell_heal", 0.0), "taunt": f.get("taunt", 0.0),
+            # o kit inteiro da arena (07/12/2026): o Eco do arcano, a Sangria e o Duplo do golpe e o Golpe firme
+            "echo": f.get("echo", 0.0), "bleed": f.get("bleed", 0.0), "double": f.get("double", 0.0), "disrupt": f.get("disrupt", 0.0),
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0)}
 
 
@@ -437,9 +487,18 @@ def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state:
     return out
 
 
+def solo_event(place: str, affixes: dict, phase: int, fury: bool) -> dict:
+    """O chefão de evento sozinho na luta solta (`fight` com `event`, 07/12/2026): o momento e o golpe da lore dele, o
+    elemento, as mecânicas da semana (`affixes`) e a fúria: um nível por terço da vida perdido (`phase`), e mais um com o
+    Furioso da semana na segunda metade (`fury`). A defesa dele é a de todo chefão da luta solta (`DEFENSE`)."""
+    b = petdefense.BOSSES[place]
+    return {"key": b["key"], "skill": b["skill"], "element": b.get("element"), "affixes": affixes,
+            "phase": phase, "fury_levels": max(0, phase - 1) + (1 if fury else 0)}
+
+
 def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], salt: str, crowd: float = 1.0,
           length: float = petdefense.LEVEL_TIME, record: bool = False, inputs: tuple | list = (),
-          command: dict | None = None) -> dict:
+          command: dict | None = None, event: dict | None = None) -> dict:
     """Um trecho da luta solta (uma rodada): os bichinhos (`brawler`; `aim`, o irmão de cada um; `auto`, quem está no
     Automático) contra os irmãos de pé (`brothers`, com a vida de agora, em pontos). `crowd` é a regra da multidão
     (`petdefense.crowd_k`): o dano vira pontos de vida do irmão com ela. Devolve, por bichinho, o dano em cada irmão
@@ -449,9 +508,22 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     A luta ao vivo (`petlive`, 05/12/2026): o bichinho com `join` entra nesse segundo (pela entrada, como quem volta), e
     `inputs` traz o resto, cada um no segundo dele: `(t, "sai", i)` tira o bichinho `i` da luta e `(t, "foco", user, k, auto)`
     troca o irmão dos bichinhos da conta. Até o segundo de cada um, a luta sai igual à de sem ele: quem entra depois não
-    conta na régua do começo (`mid`, `dps`) e tem o sorteio dele à parte."""
+    conta na régua do começo (`mid`, `dps`) e tem o sorteio dele à parte.
+
+    O chefão de evento na luta solta (`event`, 07/12/2026, `solo_event`): um irmão só, no meio do campo, com o papel da lore
+    dele, que não cai na rodada (a conta da vida é a do evento, no fechamento: `petlive`); o dano dos bichinhos sai em dano
+    da luta (`dealt`, com a cura dele em `net`). Vêm do cerco: o momento dele (`petdefense.MOMENTS`, uma janela dentro da
+    luta), a fraqueza ao combo (sempre na fase 1), as mecânicas da semana, a fase como fúria e o `BOSS_TUNE` (o fogo do
+    Dragão em quem não provoca, a tinta grossa e o enrosco do Kraken).
+
+    A defesa de todo chefão da luta solta (a Reunião e o de evento, 07/12/2026, o dono: "tem chefes que são anti golpe, tem
+    chefes que são tank e tem chefes glass canon"): os dois números de um lutador da arena (`DEFENSE`), a defesa
+    (`petarena.through`: segura mais o golpe pequeno que o grande, e o poder a sente menos) e a guarda (a Casca: segura essa
+    fração do golpe e só `petarena.POWER_GUARD` dela do poder e do combo). Ela é a única dureza do chefão (o papel não muda
+    mais o quanto ele sente)."""
     rng = random.Random(zlib.crc32(f"reuniao-luta:{salt}".encode()))
     combo_rng = random.Random(zlib.crc32(f"reuniao-combo:{salt}".encode()))  # o sorteio do combo dos bichinhos, à parte
+    kit_rng = random.Random(zlib.crc32(f"reuniao-kit:{salt}".encode()))  # o Eco, o Duplo e o Golpe firme, à parte também
     W, H = FIELD
     base = [p for p in pets if not p.get("join")] or pets  # a sala do começo da rodada
     lives = sorted(p["hp_max"] for p in base) or [1.0]
@@ -469,15 +541,23 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         spec_ = petdefense.BOSSES[b["place"]]
         kit, sk = KITS[b["role"]], SKILLS[spec_["skill"]]
         top = HP_UNIT * kit["hp"]
-        x, y = W * (.2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
+        x, y = W * (.5 if event else .2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
         quick = QUICK.get(b["key"], 1.0)
         B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": spec_["skill"],
-                  "push": bool((petdefense.BOSS_TUNE.get(b["key"]) or {}).get("push")), "pts": HP * crowd / top / boss_k,
-                  "hp": float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
+                  "push": bool((petdefense.BOSS_TUNE.get(b["key"]) or {}).get("push")), "pts": 1.0 if event else HP * crowd / top / boss_k,
+                  "hp": EVENT_HP if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
                   "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and spec_["skill"] != "arrancada" else None,
-                  "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0,
+                  "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "bleed": None, "bled": 0.0,
+                  "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0], "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
                   "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
+    ev = event or {}
+    aff = ev.get("affixes") or {"keys": []}
+    MO = None if not event or ev.get("key") in LORE_MOMENT else petdefense.MOMENTS.get(ev.get("key"))  # na Gosmatriz e na Sombra, o momento é o golpe da lore
+    TUNE = petdefense.BOSS_TUNE.get(ev.get("key"), {}) if event else {}
+    mo = {"next": petdefense.MOMENT_FIRST, "until": None, "start": 0.0, "combos": 0, "passes": 0, "strike": 0.0, "window": -1.0, "wk": 0.0} if MO else None
+    mo_rng = random.Random(zlib.crc32(f"reuniao-momento:{salt}".encode()))  # o alvo sorteado do momento, à parte
+    cum: list[list] = []  # no chefão de evento: o dano que ele levou, menos a cura, de segundo em segundo (a vida na página e a queda)
     P: list[dict] = []
     for i, p in enumerate(pets):
         stats = dict(i=i, aim=aim[i], auto=auto[i], hits=0, pulled=0.0, fx={}, push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], taken=0.0,
@@ -493,7 +573,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                       keys=[[0.0, round(x, 1), round(y, 1), 1.0 if p.get("awake", True) else 0.0]]))
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
     rec = {"shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
-           "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": []} if record else None
+           "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": []} if record else None
     powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
     tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
     pair_cd = PAIR_FIRST
@@ -503,7 +583,60 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         return [b for b in B if b["down"] is None]
 
     def fury() -> int:
+        if event:
+            return ev.get("fury_levels", 0)
         return sum(1 for b in bros if not b["alive"]) + sum(1 for b in B if b["down"] is not None)
+
+    def beats(p: dict) -> bool:
+        """Se o elemento do bichinho vence o do chefão (quem passa no momento de "pass")."""
+        return bool(ev.get("element")) and pet.edge(p["element"], ev["element"]) > 0
+
+    def moment_on() -> bool:
+        return mo is not None and mo["until"] is not None and t < mo["until"]
+
+    def gate(kind: str, p: dict, crit: bool = False, combo: str | None = None) -> float:
+        """O quanto do golpe (`hit`), do poder (`power`) ou do combo entra no chefão de evento: o momento (quem vence o
+        elemento dele passa, onde vale), a janela de castigo depois dele, a semana (o Blindado e o Espelho seguram o golpe e o
+        poder, o Imune quase não sente o combo do elemento da semana). A defesa do chefão vem antes (`DEFENSE`)."""
+        k = 1.0
+        if moment_on():
+            if not (MO.get("pass") == "weak" and beats(p)):
+                k *= (MO.get("block") or {}).get(kind, 1.0)
+        elif mo is not None and t < mo["window"]:
+            k *= 1 + mo["wk"]
+        keys = aff.get("keys") or []
+        if kind in ("hit", "power"):
+            k *= (.6 if "blindado" in keys else 1.0) * (.8 if "espelho" in keys else 1.0)
+        if kind == "combo" and combo and "imune" in keys and aff.get("element") in combo.split("+"):
+            k *= .25
+        return k
+
+    def mo_hit(spec_: dict) -> None:
+        """O ataque do momento (ou o ferrão no fim dele): atordoa, cega ou deixa lento, sem bater."""
+        live_ = [p for p in P if p["down"] is None and not p["out"] and not (spec_.get("spare_weak") and beats(p))]
+        if not live_:
+            return
+        if spec_.get("target") == "all":
+            got = live_
+        else:
+            taunters = [p for p in live_ if p["taunt"]] if spec_.get("taunt") else []
+            if taunters:
+                one = max(taunters, key=lambda p: (p["taunt"], -p["i"]))
+            elif spec_.get("target") == "strong":
+                one = max(live_, key=lambda p: (p["threat"], p["dmg"] * p["rate"], -p["i"]))
+            else:
+                one = mo_rng.choice(live_)
+            got = [one] + ([p for p in live_ if p is not one and dist(p, one) <= SPLASH_R] if spec_.get("splash") else [])
+        kind = spec_["kind"]
+        for p in got:
+            if kind == "slow":
+                p["fx"]["chill"], p["chill_k"] = t + spec_["secs"], spec_.get("k", 2.0)
+            else:
+                p["fx"][kind] = t + spec_["secs"]
+                if kind == "blind":
+                    p["blind_k"] = .5
+            if record:
+                rec["fx"].append([round(t, 1), p["i"], kind, round(t + spec_["secs"], 1)])
 
     def dist(a: dict, b: dict) -> float:
         return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
@@ -526,7 +659,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             rec["downs"].append([round(t, 1), p["i"]])
         for b in alive():  # quem some come quem cai perto
             if b["skill"] == "some" and dist(b, p) <= EAT_R:
-                gain = min(HP - b["hp"], EAT_K * HP)
+                # no evento, o escuro come segundos do dano que a sala tira dele (o de verdade, depois da defesa e da guarda: o dano
+                # de antes delas fazia o chefão de guarda alta se curar mais do que perdia)
+                gain = EAT_SECS * b["taken"] / max(t, DT) if event else min(HP - b["hp"], EAT_K * HP)
                 b["hp"] += gain
                 b["healed"] += gain
                 log["comeu"] += gain
@@ -555,15 +690,17 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     p["push"], p["fx"]["slow"] = 1.0, t + 4.0
                 else:
                     p["fx"][fx] = t + secs
+                    if fx == "blind":
+                        p["blind_k"] = .5
                 if record:
                     rec["fx"].append([round(t, 1), p["i"], fx, round(t + (1.0 if fx == "push" else secs), 1)])
         if record and got:
             rec["hits"].append([round(t, 1), src, kind, got])
 
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
-        """O dano de um bichinho num irmão: o que ele sente (o papel, a blindagem do Escudo, a ninhada), em pontos de vida."""
+        """O dano de um bichinho num irmão (já com a defesa dele): o que ele sente (a fúria do Escudo, a blindagem do Escudo, a
+        ninhada), em pontos de vida."""
         nonlocal command
-        amount *= b["kit"]["taken"]
         fz = fury()
         if b["role"] == "escudo":
             amount *= FURY_TANK[0] ** fz
@@ -648,6 +785,27 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         p["aim"], p["auto"] = (p.get("auto_k", p["aim"]) if e[4] else e[3]), bool(e[4])
                         if record:
                             rec["aims"].append([round(t, 1), p["i"], p["aim"]])
+        if mo is not None:  # o momento do chefão de evento: começa, ataca, acaba com a resposta ou no tempo, e deixa a janela
+            if mo["until"] is None and t >= mo["next"] - 1e-6:
+                mo.update(until=t + MO["len"], start=t, combos=0, passes=0, strike=t)
+            if mo["until"] is not None:
+                if MO.get("strike") and t >= mo["strike"] - 1e-6 and t < mo["until"] - 1e-6:  # no segundo em que acaba, não ataca de novo
+                    mo["strike"] = t + MO["strike"]["each"]
+                    mo_hit(MO["strike"])
+                end_ = MO.get("end") or {}
+                answered = bool((end_.get("combo") and mo["combos"] >= end_["combo"]) or (end_.get("pass") and mo["passes"] >= end_["pass"]))
+                if answered or t >= mo["until"] - 1e-6:
+                    if not answered and MO.get("sting"):  # ninguém achou a resposta: o ferrão no fim
+                        mo_hit(MO["sting"])
+                    win = MO.get("window") or (0.0, 0.0)
+                    mo["window"], mo["wk"] = t + win[0], win[1]
+                    log["momentos"] += 1
+                    log["respondidos"] += answered
+                    if record:
+                        rec["moments"].append([round(mo["start"], 1), round(t, 1), "resposta" if answered else "tempo", round(t + win[0], 1)])
+                    mo.update(until=None, next=mo["start"] + petdefense.MOMENT_EVERY)
+        if event and step % 5 == 0:
+            cum.append([round(t, 1), round(B[0]["taken"] - B[0]["healed"], 3)])
         fz = fury()
         dmg_k, rate_k = FURY_DMG ** fz, FURY_RATE ** fz
         # --- os bichinhos ---
@@ -699,9 +857,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             gap = dist(p, g) - edge_r
             if p["cd"] > 0 or gap > p["reach"] or on(p, "disarm"):
                 continue
-            p["cd"] += 1 / p["rate"]
+            p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
             far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS
-            if rng.random() > petarena.hit_chance(p["dex"], 60.0) * (1 - far) * (.5 if on(p, "blind") else 1.0):
+            if rng.random() > petarena.hit_chance(p["dex"], 60.0) * (1 - far) * (p.get("blind_k", .5) if on(p, "blind") else 1.0):
                 log["errou"] += 1
                 if record:  # o erro, para a cena (o sopro do golpe que passou longe; o cego, a tinta): não muda a luta
                     rec["shots"].append([round(t, 1), p["i"], g["k"] if "kit" in g else 10 + g["j"], 3, 0])
@@ -724,20 +882,32 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 continue
             edge = petarena.EDGE[pet.edge(p["element"], g["element"])]
             basic = 0.0 if g["hide"] > t else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
+            basic *= petarena.through(g["defense"], False, basic) * (1 - g["guard"])  # a defesa e a guarda do chefão, a conta da arena
+            if event:
+                basic *= gate("hit", p, crit)
+                if basic > 0 and moment_on() and MO.get("pass") == "weak" and beats(p):
+                    mo["passes"] += 1  # quem vence o elemento dele acha o chefão
             amount, kind = basic * edge, 1 if crit else 0
-            if power:  # o poder, e o combo com o de outro bichinho no mesmo irmão
-                splash = p["splash"] * edge
+            if power:  # o poder (com a força do estouro da arena e o Eco do arcano), e o combo com o de outro bichinho no mesmo irmão
+                size = p["splash"] * petpower.POWER_K * (ECHO_K if p.get("echo") and kit_rng.random() < p["echo"] else 1.0)
+                splash = size * edge * petarena.through(g["defense"], True, size) * (1 - g["guard"] * petarena.POWER_GUARD)
                 mate = next((x for x in reversed(powers) if x[1] == g["k"] and x[2] != p["i"] and t - x[0] <= PET_COMBO[0]), None)
                 if mate and combo_rng.random() >= petpower.COMBO_CHANCE:  # o combo dos bichinhos sai às vezes, como na defesa
                     mate = None
                 kind = 2
                 if mate:
                     ck = petpower.key(p["element"], mate[3])
-                    splash *= PET_COMBO[1] * petdefense.weakness(g["element"], ck, 3 if len(alive()) == 1 else 1)
+                    splash *= PET_COMBO[1] * petdefense.weakness(g["element"], ck, 1 if event else 3 if len(alive()) == 1 else 1)
+                    if event:
+                        splash *= gate("combo", p, combo=ck)
+                        if moment_on():
+                            mo["combos"] += 1
                     p["combos"].append((ck, P[mate[2]]["pet"]))
                     P[mate[2]]["combos"].append((ck, p["pet"]))
                     log["combos"] += 1
                     kind = 5
+                elif event:
+                    splash *= gate("power", p)
                 powers.append((t, g["k"], p["i"], p["element"]))
                 amount += splash
                 for s in S:  # o poder em área limpa a ninhada em volta do alvo
@@ -758,6 +928,16 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["shots"].append([round(t, 1), p["i"], g["k"], 6, 0])
                 continue
             felt_ = bro_hurt(g, amount, p)
+            if not power and basic > 0 and g["down"] is None:
+                if p.get("double") and kit_rng.random() < p["double"]:  # o Duplo: o golpe sai de novo
+                    again = bro_hurt(g, basic * edge, p)
+                    felt_ += again
+                    if record:
+                        rec["shots"].append([round(t, 1), p["i"], g["k"], kind, round(again)])
+                if p.get("bleed"):  # a Sangria: a ferida sangra `BLEED_TIME` segundos (vale a mais forte)
+                    rate_ = basic * edge * p["bleed"] / petarena.BLEED_TIME
+                    if not g["bleed"] or t >= g["bleed"][0] or rate_ >= g["bleed"][1]:
+                        g["bleed"] = (t + petarena.BLEED_TIME, rate_, p["i"])
             p["threat"] += felt_
             if p["lifesteal"]:
                 gain = min(p["hp_max"] - p["hp"], felt_ * p["lifesteal"])
@@ -784,6 +964,14 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 s["cd"] = BROOD["every"]
                 strike(10 + s["j"], "cria", [tgt], BROOD["hit"] * mid * dmg_k)
         # --- os irmãos ---
+        for b in alive():  # a ferida da Sangria sangra (o dano conta para quem cortou)
+            if b["bleed"] and t < b["bleed"][0]:
+                src = P[b["bleed"][2]]
+                bled = bro_hurt(b, b["bleed"][1] * DT, src)
+                b["bled"] += bled
+                if record and (b["bled"] >= 1 and round(t / DT) % 5 == 0):
+                    rec["shots"].append([round(t, 1), src["i"], b["k"], 4, round(b["bled"])])
+                    b["bled"] = 0.0
         for b in alive():
             if not up:
                 break
@@ -800,13 +988,15 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     log["puxados"] += len(pulled)
                     if record and pulled:
                         rec["taunts"].append([round(t, 1), b["k"], [p["i"] for p in pulled], round(t + TAUNT_FOR, 1)])
-            if b["role"] == "cura":  # o Curandeiro fecha as feridas, à vista
+            if b["role"] == "cura" or (event and "curandeiro" in (aff.get("keys") or [])):  # o Curandeiro fecha as feridas, à vista
                 b["heal"] -= DT
                 if b["heal"] <= 0:
                     b["heal"] = HEAL_EVERY
                     near = [x for x in alive() if dist(x, b) <= HEAL_R]
                     low = min(near, key=lambda x: x["hp"])  # o mais ferido; nele mesmo, a cura sai pela metade
-                    gain = min(HP - low["hp"], sum(x["wound"] for x in near) * HEAL_K * FURY_HEAL ** fz * (HEAL_SELF if low is b else 1.0))
+                    self_k = (1.0 if event and "curandeiro" in (aff.get("keys") or []) else HEAL_SELF) if low is b else 1.0  # com o Curandeiro da semana, inteiro nele mesmo
+                    gain = sum(x["wound"] for x in near) * HEAL_K * FURY_HEAL ** fz * self_k
+                    gain = gain if event else min(HP - low["hp"], gain)
                     for x in near:
                         x["wound"] = 0.0
                     if gain > 0:
@@ -854,8 +1044,17 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 sk = b["sk"]
                 b["big"] = sk["every"] * brate * (FURY_POWER ** fz if b["role"] == "golpe" else 1.0) * (b["quick"] if sk["fx"] == "dash" else 1.0)
                 live_up = [p for p in up if p["down"] is None]
+                # o Golpe firme (como no cerco e na arena): quem bate nele e alcança quebra a concentração, e o golpe sai pela metade
+                firm = [p for p in live_up if p.get("disrupt") and goal(p) is b and dist(p, b) - BOSS_R <= p["reach"]]
+                cut = max(firm, key=lambda p: (p["disrupt"], -p["i"])) if firm else None
+                broke = cut is not None and kit_rng.random() < cut["disrupt"]
+                if broke:
+                    log["interrompido"] += 1
+                    if record:
+                        rec["fx"].append([round(t, 1), cut["i"], "disrupt", round(t + .4, 1)])
+                bdmg_big = bdmg * (FIRM_K if broke else 1.0)
                 if sk["fx"] == "dash" and live_up:
-                    dash(b, live_up, sk["k"] * mid * bdmg)
+                    dash(b, live_up, sk["k"] * mid * bdmg_big)
                 elif sk["fx"] == "hide":
                     b["hide"] = t + sk["secs"]
                     if record:
@@ -873,16 +1072,23 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         rec["broods"].append([round(t, 1), b["k"], born])
                 elif sk["r"]:
                     hit_ = [p for p in live_up if dist(b, p) - BOSS_R <= sk["r"]]
-                    strike(b["k"], b["skill"], hit_, sk["k"] * mid * bdmg, sk["fx"], sk["secs"])
+                    strike(b["k"], b["skill"], hit_, sk["k"] * mid * bdmg_big, sk["fx"], sk["secs"])
+                    if event and TUNE.get("ink") and sk["fx"] == "blind":  # a tinta grossa do evento: erra mais, por mais tempo
+                        for p in hit_:
+                            if p["down"] is None:
+                                p["fx"]["blind"], p["blind_k"] = t + TUNE["ink"][1], 1 - TUNE["ink"][0]
                     if b["push"]:  # o Kraken: a tinta também empurra e deixa lento
                         for p in hit_:
                             if p["down"] is None:
                                 p["push"], p["fx"]["slow"] = 1.0, t + 4.0
+                                if event and TUNE.get("drag"):  # e volta enroscado: o golpe mais devagar
+                                    p["fx"]["chill"], p["chill_k"] = t + TUNE["drag"][0], TUNE["drag"][1]
                                 if record:
                                     rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
                 elif live_up:
                     near = min(live_up, key=lambda p: dist(p, b))
-                    strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg, sk["fx"], sk["secs"])
+                    bare = TUNE.get("bare", 1.0) if event and not near["taunt"] else 1.0  # o fogo do Dragão: triplo em quem não provoca
+                    strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg_big * bare, sk["fx"], sk["secs"])
             if b["dash"] is not None:
                 b["dash"] -= DT
                 if b["dash"] <= 0:
@@ -931,6 +1137,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                      "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
     for b in B:
         out["net"][b["k"]] = _net(b)
+    if event:
+        cum.append([round(t, 1), round(B[0]["taken"] - B[0]["healed"], 3)])
+        out["cum"] = cum
     if record:
         for a in P + B + S:
             if not a["keys"] or a["keys"][-1][0] < t:

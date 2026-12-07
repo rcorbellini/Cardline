@@ -2566,7 +2566,7 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
     pet.act(con, boss_user.id, "ir", "vulcao", now=T0)
     seen = petdefense.view(con, boss_user, T0 + 10 * petdefense.LEVEL_TIME + 5)["defense"]
-    assert seen["level"] == 1 and seen["siege"] and seen["replay"]["siege"] and seen["log"][0]["siege"]
+    assert seen["level"] == 1 and seen["siege"] and seen["replay"]["free"] and seen["log"][0]["siege"]  # a luta solta (07/12/2026)
     life = petdefense.boss_life(con, fixed)
     hit = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()
     assert 0 < hit["dmg"] and hit["combos"] == 0 and life["hp"] == pytest.approx(petdefense.BOSS_HP - hit["dmg"])
@@ -6444,11 +6444,11 @@ def _crowd_at(settings, con, place: str, n: int, now: float) -> list[tuple]:
     return out
 
 
-def test_every_awake_pet_in_the_place_fights_the_event_boss_with_a_post_and_a_target(settings, people, monkeypatch):
+def test_every_awake_pet_in_the_place_fights_the_event_boss_free_and_all_hit_it(settings, people, monkeypatch):
     """O chefão de evento sem limite (02/12/2026, o dono: "não tem limite de bicho que podem bater [...] o que não pode
-    acontecer é ficar bichinho lá só andando de um lado pra outro"): todo bichinho acordado no lugar entra no time de
-    quem olha, com um posto na cena (as fileiras de trás quando a da frente enche) e golpes no chefão em toda rodada.
-    Quem dorme fica de fora. A vida acompanha quantos batem: com 4, como sempre; com mais, cada um tira menos."""
+    acontecer é ficar bichinho lá só andando de um lado pra outro"): todo bichinho acordado no lugar entra na luta, que
+    desde 07/12/2026 é a solta (cada um anda pelo campo, como na arena), com golpes no chefão em toda rodada. Quem dorme
+    fica de fora. A vida acompanha quantos batem: com 4, como sempre; com mais, cada um tira menos."""
     con, *_ = people
     fixed = {"slot": 9, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
@@ -6456,14 +6456,13 @@ def test_every_awake_pet_in_the_place_fights_the_event_boss_with_a_post_and_a_ta
     sleepy = crowd[-1][1]
     patch_state(con, sleepy, sleep_until=T0 + 10 * HOUR)
     user = crowd[0][0]
-    for k in range(3):  # três rodadas seguidas: em todas, todos têm posto e alvo
+    for k in range(3):  # três rodadas seguidas: em todas, todos andam pelo campo e batem nele
         view = petdefense.view(con, user, T0 + (k + 1) * petdefense.LEVEL_TIME + 1)["defense"]
         team, rp = view["team"], view["replay"]
         assert len(team) == 10 and sleepy not in {f["pet"] for f in team}
-        assert view["siege"] and {f["row"] for f in team} == {0, 1}  # oito na frente, dois atrás
-        assert len({(f["at"], f["row"]) for f in team}) == len(team)  # cada um no seu posto
-        boss_id = next(m["id"] for m in rp["tracks"] if m["event"])
-        shot = {s[1] for s in rp["shots"] if s[2] == boss_id}
+        assert view["siege"] and rp["free"] and len(rp["tracks"]) == len(team) and len(rp["bros"]) == 1
+        assert all(len({(k_[1], k_[2]) for k_ in tr}) > 1 for tr in rp["tracks"])  # cada um anda, nenhum parado num posto
+        shot = {s[1] for s in rp["shots"] if s[2] == 0 and s[3] not in (3, 6)}
         assert shot == set(range(len(team)))  # ninguém parado: todos batem no chefão
     # a regra da multidão: com 4, nada muda; com 8, cada um tira menos, mas o time inteiro anda mais
     assert petdefense.crowd_k(4) == 1 and petdefense.crowd_k(8) < 1 < 8 * petdefense.crowd_k(8) / 4 < 2
@@ -6510,6 +6509,37 @@ def test_an_extra_reunion_comes_once_at_its_hour_and_the_tuesday_one_stays(monke
     assert R._clock(half).endswith("h30")
 
 
+def test_each_boss_has_a_coherent_arena_defense_in_the_free_fight(monkeypatch):
+    """A defesa de cada chefão na luta solta (07/12/2026, o dono: "tem chefes que são anti golpe, tem chefes que são tank e
+    tem chefes glass canon, a defesa precisa ser coerente"): a regra da arena (a defesa e a guarda) no lugar da dureza do
+    papel. O anti-golpe segura o golpe e deixa o poder passar; o tanque segura mais o golpe pequeno que o grande."""
+    from cardline import petreunion as R
+    assert set(R.DEFENSE) == {b["key"] for b in petdefense.BOSSES.values()} and all("taken" not in k for k in R.KITS.values())
+    kinds = {b["key"]: R.defense_kind(b["key"]) for b in petdefense.BOSSES.values()}
+    assert set(kinds.values()) == set(R.DEFENSE_KINDS)
+    assert kinds["kraken"] == "anti-golpe" and kinds["golem"] == "tanque" and kinds["avetrovao"] == "frágil"
+
+    def one(**kw) -> dict:
+        return {"pet": 100, "user": 10, "name": "b", "element": "folha", "element2": None, "hp_max": 50_000.0, "dmg": 200.0,
+                "splash": 0.0, "rate": 1.5, "reach": 18.0, "speed": 8.0, "armor": 40.0, "dex": 60.0, "crit": 0.0, "critdmg": 0.0,
+                "every": 1000, "guard": 0.0, "thorns": 0.0, "regen": 0.0, "lifesteal": 0.0, "spell_heal": 0.0, "taunt": 0.0,
+                "pref": .7, "brave": 0.0, "awake": True} | kw
+
+    def dealt(pet_: dict, defense: tuple) -> float:
+        monkeypatch.setitem(R.DEFENSE, "golem", defense)
+        bro = [{"k": 0, "place": "pedreira", "key": "golem", "label": "Golem", "element": "rocha", "role": "escudo", "hp": 1.0,
+                "hp_max": 1.0, "alive": True}]
+        res = R.fight([pet_], [0], [True], bro, "defesa", 1.0, event=R.solo_event("pedreira", {"keys": []}, 1, False))
+        return sum(res["pets"][0]["dealt"])
+
+    hit, power = one(), one(dmg=1.0, splash=150.0, every=1)  # só o golpe; quase só o poder
+    held = {name: dealt(p, (0.0, .9)) / dealt(p, (0.0, 0.0)) for name, p in (("golpe", hit), ("poder", power))}
+    assert held["golpe"] < .2 < held["poder"]  # a guarda: o golpe quase não entra, o poder passa mais da metade
+    small, big = one(dmg=20.0), one(dmg=600.0)
+    armor = {name: dealt(p, (600.0, 0.0)) / dealt(p, (0.0, 0.0)) for name, p in (("pequeno", small), ("grande", big))}
+    assert armor["pequeno"] < armor["grande"] < 1.0  # a defesa: o golpe pequeno sente mais
+
+
 def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
     """A luta solta da Reunião (03/12/2026, o dono: "solta os chefes estilo arena também e solta os bichos estilo arena";
     "se vier chefe que cura precisa ser visível [...] se vier chefe tank ele precisa aguentar porrada e até puxar agro pra
@@ -6518,6 +6548,7 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
 
     from cardline import petreunion as R
     monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+    monkeypatch.setattr(R, "DEFENSE", {})  # o papel de cada um, sem a defesa (ela tem o teste dela)
 
     def one(i: int, **kw) -> dict:
         return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
@@ -6656,6 +6687,7 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     # a luta: com pouca vida, os três caem um depois do outro, e o bichinho passa para o próximo vivo
     me = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), start, rv["place"])
     monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 120)  # o Golpe cai na primeira rodada
+    monkeypatch.setattr(R, "DEFENSE", {})  # a ordem dos três, sem a defesa de cada um (ela tem o teste dela)
     patch_state(con, oid, sleep_until=start + R.STAY)  # a outra dorme: a conta derruba os três sozinha, na ordem dos papéis
     for pid_, u in ((pid, user), (oid, other)):
         with con:

@@ -3865,3 +3865,46 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   (22 em todas as contas hoje) e agora tem um quarto ralo, junto com o cubo, o efeito e a pedra do lendário; o lendário
   repetido, que virava 50 de pó, vira doador, e o pó que entra pelo desmanche dele cai um pouco.
 
+
+## O chefão de evento na luta solta, com o kit inteiro da arena (07/12/2026, pedido e decisões do dono)
+
+- **O pedido:** o covil "me pareceu travado e não com movimentação livre igual arena". Os chefões lutavam no motor do cerco
+  (os bichinhos parados nos postos, o chefão no meio); só a Reunião tinha a luta solta. A ordem aprovada: o chefão de
+  evento primeiro, depois o covil (as forças de verdade), depois a Rainha (as fases). A análise do `bichinho-design` está
+  em `docs/bichinho-chefoes-luta.md`, "O chefão de evento na luta solta".
+- **Como ficou:** o chefão de evento luta a luta da Reunião com um irmão só, no meio do campo, com o papel da lore dele
+  (`petreunion.ROLE_OF`, o mesmo da Reunião), o momento dele dentro da luta, a fraqueza ao combo, as mecânicas da semana, a
+  fase como fúria (um nível por terço perdido, mais um com o Furioso) e o `BOSS_TUNE` (o fogo do Dragão em quem não provoca,
+  a tinta grossa e o enrosco do Kraken). A conta da vida é a do evento (a parte de cada conta, côncava, com a regra da
+  multidão) na escala da luta solta, e ele cai no segundo em que a vida acaba.
+- **As decisões do dono:**
+  - **Uma regra só para a luta livre** ("não quero várias regras diferentes"): sem o peso de 35% no golpe que a análise
+    recomendava, porque seria uma regra só do chefão. No lugar dele, **a defesa da arena nos chefões**: todo golpe num
+    chefão da luta solta (o irmão da Reunião e o de evento) passa pela conta de um bichinho da arena, com a defesa
+    (`petarena.through`, segura mais o golpe pequeno) e a guarda (a Casca, segura o golpe e só 55% dela do poder) de cada um
+    (`petreunion.DEFENSE`).
+  - **A defesa coerente** ("tem chefes que são anti golpe, tem chefes que são tank e tem chefes glass canon"), pela lore, pelo
+    papel e pelo momento: os três Escudos são **tanques** (o Golem, o Mamute e o Escorpião: defesa alta e guarda); o Kraken, a
+    Gosmatriz e a Sombra são **anti-golpe** (guarda alta, nenhuma defesa: o arcano é a resposta); o Dragão, a Ave-trovão, o
+    Grifo e o Devorador são **glass cannon** (nada: o golpe é a resposta); o Sapo-rei e o Ent são **equilibrados**. A medida
+    mostrou que a defesa sozinha não faz anti-golpe (ela segura mais o golpe pequeno, e o da build de golpe é o maior): quem
+    deixa o poder na frente é a guarda. O manual diz a classe de cada chefão.
+  - **O papel decide:** sem ajuste de vida por chefão, e a dureza do papel saiu (`KITS["taken"]`: o Escudo sentia 60% e o
+    Golpe 130%, uma segunda regra de dureza em cima da defesa; com ela, a distância entre os chefões ia de 0,79 a 1,79 vez o
+    tempo de hoje, e sem ela vai de 0,82 a 1,54). Com seis bichinhos, o glass cannon cai em 25 a 28 min, e o anti-golpe e o
+    tanque em 35 a 58 (no cerco, todos entre 33 e 43).
+  - **Antes da Reunião de 08/12:** o kit inteiro da arena entrou na luta solta (o Eco, a Sangria, o Duplo, o Golpe firme e a
+    força do poder, `petpower.POWER_K`). Ele tira 68% a mais, e a defesa dos irmãos segura mais que isso: pelo método da razão
+    (a régua da Reunião no código de antes e no de agora, a mesma sala e o mesmo trio), a vida dos irmãos vai de 3.700.000
+    para 3.330.000 (`HP_UNIT`, 0,90 vez), e a Reunião leva o mesmo tempo.
+- **A medida** (`scripts/bichinho_evento_solto.py --motor`, os nove bichinhos do banco, 36 eventos), com a conta recalibrada
+  (`FREE_EXPONENT` 0,33, `FREE_REFERENCE` 1.100): a mediana do tempo de queda fica perto da de hoje (1 forte: 43 min, era 47;
+  3: 58, era 55; 6: 39, era 37; 10: 40, era 38). O trio sem o forte leva 127 min, eram 107, e derruba dentro das 3 h em 86%
+  das vezes, contra 100%. As builds sozinhas, na média dos doze, ficam em 0,60 / 1,23 / 1,17 (tanque, golpe e arcano; no
+  cerco, 0,62 / 1,21 / 1,17); sem a defesa eram 0,60 / 1,41 / 1,00. No anti-golpe, o arcano faz de 25% a 34% mais pontos que
+  o golpe, e no glass cannon o golpe faz de 28% a 52% mais que o arcano. O forte agora também cai (de 27 a 99 vezes por hora,
+  antes 0).
+- **Um erro achado na medida:** o escuro (a Sombra e o Devorador comem quem cai perto) devolvia 2,5 s do dano da sala antes
+  da defesa, e com a guarda alta os dois não caíam nunca com 1 a 3 bichinhos. Agora são 2,5 s do dano que ele leva de verdade.
+- **O que fica de fora por enquanto:** a cena do momento na luta solta. O momento acontece, mas o desenho dele (a casca, a
+  nevasca, a tinta) fica com o `bichinho-arte`. O chamado do covil e a Rainha continuam no cerco.

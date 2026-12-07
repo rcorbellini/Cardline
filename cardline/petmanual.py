@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -369,9 +369,11 @@ confira no treinador: o item sem efeito costuma valer menos que o épico que voc
 
 def _chefoes() -> str:
     bosses = "\n".join(f"- **{b['label']}** ({pet.PLACES[p]['label']}{', ' + EL[b['element']] if b.get('element') else ''}): "
-                       f"{b['text']} Relíquia: {petgear.RELICS[b['key']]['label']} ({petgear.RELICS[b['key']]['build']})."
+                       f"{b['text']} Defesa na luta solta: {petreunion.defense_kind(b['key'])}. "
+                       f"Relíquia: {petgear.RELICS[b['key']]['label']} ({petgear.RELICS[b['key']]['build']})."
                        for p, b in petdefense.BOSSES.items())
     answers = _and(list(petdefense.ANSWERS.values()))
+    defense = _and([f"o **{k}** {v}" for k, v in petreunion.DEFENSE_KINDS.items()])
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
 Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
@@ -390,9 +392,13 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 ### O chefão de evento
 A cada {_h(petdefense.BOSS_EVERY)} um chefão aparece num lugar do mapa e fica até {_h(petdefense.BOSS_STAY)} ou até cair.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
-acordado lá entra no time. De 30 em 30 segundos ele faz o **momento** dele, e a resposta certa passa. As respostas: {answers}. Ele
-também bate: quem cai fica {_n(petdefense.QUEEN_DOWN)} segundos fora e volta. Os
-primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada um anda pelo campo, na distância que a
+personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
+à vista, o Golpe caça quem mais bate). Aos {_n(petdefense.MOMENT_FIRST)} segundos e depois de
+{_n(petdefense.MOMENT_EVERY)} em {_n(petdefense.MOMENT_EVERY)} ele faz o **momento** dele, e a resposta certa passa. As
+respostas: {answers}. Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
+defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
+{_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
 **O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
