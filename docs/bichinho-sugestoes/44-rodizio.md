@@ -176,6 +176,66 @@ O `arena_leave` no `swap` e no "Tirar", e a confirmação do Trazer avisando "Pi
 4. A página (o "Trazer" vira "Trocar", com a confirmação): vai ao agente `bichinho-arte`, que precisa mostrar para onde
    vai o ativo antes do toque.
 
+## A decisão do dono e o custo da troca (07/12/2026)
+
+O dono escolheu a etapa 0 e a opção A, com um receio: "Power abuse do swap, vamos por um de graça por bichinho por dia e
+cada swap seguinte vai tendo custo exponencial". E pediu que a regra fique clara na API e no manual, porque boa parte do
+jogo hoje é jogada por agentes de IA.
+
+**O abuso medido: as cotas do dia moram no bichinho, e o bolso é da conta.** O que a troca multiplica hoje:
+
+| Cota do dia | Onde conta hoje | O que a troca faz | Trava |
+|---|---|---|---|
+| Energéticos do boticário (o guaraná e o açaí, `BOOST_DAY` 3) | no estado do ativo (`state["boosts"]`) | cada bichinho que vira o ativo compra mais 3; eles vão para o bolso da conta e o principal bebe todos | a energia escassa |
+| Remédios (`MED_DAY`, 2 + 2) | no estado do ativo | o mesmo | a saúde escassa |
+| Objetivos do dia (250 moedas e 10 de experiência cada, mais 1.000 pelos três) | no estado do ativo (`petgoals._goals`) | cada ativo novo paga os três de novo | — |
+| Desafios da arena (`BATTLES_DAY`) | na conta | nada | — |
+| A energia do treino | em cada bichinho | o rodízio que o dono aceitou na #42 | aceita |
+
+A conta C ganhou 8 objetivos do dia com 5 bichinhos em 06/12 (o teto da conta seria 3). O mesmo caminho vale para os
+energéticos, que é o furo grave: com seis bichinhos, são 18 guaranás por dia para o principal, contra os 3 que a página
+promete ("O boticário só vende 3 energéticos por dia").
+
+**Por isso, o custo sozinho não fecha o furo.** Com uma troca grátis por bichinho por dia, quem tem seis bichinhos ainda
+compra 18 energéticos sem pagar nada pela troca. O conserto é o degrau 1: as três cotas passam a contar na conta, como o
+bolso e os desafios já contam. Com elas na conta, a troca não multiplica mais nada, e o custo vira só o freio do vai e vem.
+
+**A proposta de valor do custo da troca:**
+- conta quem **entra** como o ativo, por dia (meia-noite), guardado no estado dele;
+- a primeira troca de cada bichinho no dia é grátis; a seguinte custa 1.000 moedas e cada uma dobra;
+- só a troca do ativo paga: morar, tirar, mandar e trazer da Arena e ler a ficha continuam grátis.
+
+As moedas por dia (7 dias, `pet_flow`): as três contas mais ativas entram com 165 a 270 mil e gastam de 100 a 236 mil; as
+outras entram com 0 a 46 mil. O estoque vai de 17 mil a 1 milhão.
+
+| Base | 2ª | 3ª | 4ª | 5ª | 6ª | 7ª | Soma até a 7ª |
+|---|---|---|---|---|---|---|---|
+| 500 | 500 | 1 mil | 2 mil | 4 mil | 8 mil | 16 mil | 31,5 mil |
+| **1.000 (a recomendada)** | 1 mil | 2 mil | 4 mil | 8 mil | 16 mil | 32 mil | 63 mil |
+| 2.000 | 2 mil | 4 mil | 8 mil | 16 mil | 32 mil | 64 mil | 126 mil |
+
+Com 1.000: o rodízio normal (cada bichinho entra uma vez) sai de graça; a segunda ida e volta do mesmo bichinho custa 2 mil
+(ele e o principal); a sétima custa um quarto do que a conta mais ativa ganha num dia; a décima (512 mil) passa do que ela
+ganha. O vai e vem de 57 idas e voltas da conta C seria quase todo de graça com a etapa 0 (ler a ficha não troca).
+A moeda sobra no topo, e o dobro é o que morde.
+
+**A clareza para quem joga e para os agentes:**
+- o `GET /api/pet/ranch` e a reserva trazem, por bichinho, `swap_cost` (0 quando é grátis) e `swaps_today`;
+- o `POST /api/pet/swap` cobra só com `cost` igual ao preço da hora (o agente confirma o que viu; preço mudado responde 409
+  com o preço novo), e devolve o que pagou;
+- o botão diz "Trocar · grátis hoje" ou "Trocar · 2.000 moedas", e a confirmação diz para onde vai o ativo;
+- o manual ("Os ovos e a reserva") e o OpenAPI do `/api/pet/swap` dizem a regra com os números tirados das constantes:
+  a troca grátis, o dobro, a meia-noite, as cotas da conta.
+
+**As etapas, agora:**
+0. Ler a ficha do morador e da reserva (o `glance`).
+1. As cotas do dia na conta (o energético, o remédio, os objetivos do dia e da semana). Na publicação, o dia de hoje fica
+   como está (a conta herda o maior contador entre os bichinhos), sem conversão para trás.
+2. O `arena_leave` no `swap` e no "Tirar".
+3. O `swap` troca de lugar e cobra (`SWAP_FREE`, `SWAP_BASE`), com `swap_cost` na página e na API.
+4. A reserva → Arena num toque.
+5. A página, com o `bichinho-arte`.
+
 ## Os riscos
 
 - **O ofício muda sem a pessoa pensar nisso:** o morador da Usina sai, o ativo de Brasa entra na vaga e vira Forja. A
