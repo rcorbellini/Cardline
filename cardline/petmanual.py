@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -283,8 +283,8 @@ def _equipamento() -> str:
     lend, lo, hi = petgear.PCT["lendario"], min(petgear.QUALITY.values()), max(petgear.QUALITY.values())
     quals = _and([f"{q} (×{str(k).replace('.', ',')})" for q, k in petgear.QUALITY.items()])
     born = len(petgear.QUALITY) ** 4
-    assim = "; ".join(f"no {to}, {_n(c['po'])} de pó, {_n(c['coins'])} moedas e {c['crystals']} {'cristal' if c['crystals'] == 1 else 'cristais'}"
-                      for to in petgear.ASSIM_UNITS for c in [petgear.assimilate_cost(False, to)]) + " (nas outras forças; na principal, o dobro de pó e moedas)"
+    assim = "; ".join(f"no {to}, {_n(c['po'])} de pó e {_n(c['coins'])} moedas" for to in petgear.ASSIM_UNITS
+                      for c in [petgear.assimilate_cost(False, to)]) + f" (nas outras forças; na principal, o dobro), e sempre {petgear.ASSIM_CRYSTALS} cristais"
     return f"""\
 Seis tipos, um em cada parte do corpo: {kinds}. Cinco raridades: {rar}. O item multiplica o golpe e amplia as forças
 treinadas; os seis tipos pesam igual, então suba todos e não só um. O item do mesmo elemento dele rende

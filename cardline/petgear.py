@@ -512,14 +512,15 @@ QUALITY_BASE, QUALITY_TOP = 50, 100  # a do lendário de antes; a perfeita
 # dele, mais alta, para o mesmo atributo de outro lendário. Não falha. O custo cresce com a qualidade de chegada, pela
 # raridade dela (cada degrau é bem mais raro de achar que o de baixo; o 100 sai em 1 de 5), e a principal vale o dobro
 # (pesa o dobro). Em unidades: o 25, 1; o 50, 2; o 75, 4; o 100, 8. Cada unidade pede ASSIM_PO de pó e ASSIM_COINS
-# moedas, e cada ASSIM_CRYSTAL unidades (para cima) um cristal de memória. A medida (scripts/bichinho_qualidade.py): a peça
+# moedas; os cristais de memória são ASSIM_CRYSTALS em toda assimilação (o dono, 07/12/2026: "fica com 2 cristal";
+# antes era 1 a cada 8 unidades, 1 ou 2 por vez). A medida (scripts/bichinho_qualidade.py): a peça
 # perfeita pede ~13 lendários do mesmo tipo (a mediana; uns 16 dias de quem farma o lugar que puxa o tipo) e, assimilando
-# só o 100, 32 unidades: 9.600 de pó (2 a 4 dias de quem joga muito), 800 mil moedas e 5 cristais. O cristal (~0,4 por dia)
-# pesa, mas não passa à frente do doador: a busca é achar o doador. O pó vale o que o refino daria (+20% nas forças é o
+# só o 100, 32 unidades: 9.600 de pó (2 a 4 dias de quem joga muito), 800 mil moedas e 6 cristais (3 assimilações). O
+# cristal (~0,4 por dia) pesa, quase junto do doador: a busca é achar o doador. O pó vale o que o refino daria (+20% nas forças é o
 # +15 ir ao +22, ~25 mil de pó), sem baratear o gargalo
 ASSIM_UNITS = {25: 1, 50: 2, 75: 4, 100: 8}
 ASSIM_MAIN = 2
-ASSIM_PO, ASSIM_COINS, ASSIM_CRYSTAL = 300, 25_000, 8
+ASSIM_PO, ASSIM_COINS, ASSIM_CRYSTALS = 300, 25_000, 2
 
 
 def stats_of(item) -> list[tuple[str, float]]:
@@ -593,7 +594,7 @@ def stat_pct(item, stat: str, weight: float, quality: int | None = None) -> floa
 def assimilate_cost(main: bool, to: int) -> dict[str, int]:
     """O custo de levar um atributo à qualidade `to` (a principal pede o dobro)."""
     units = ASSIM_UNITS[to] * (ASSIM_MAIN if main else 1)
-    return {"po": ASSIM_PO * units, "coins": ASSIM_COINS * units, "crystals": -(-units // ASSIM_CRYSTAL)}
+    return {"po": ASSIM_PO * units, "coins": ASSIM_COINS * units, "crystals": ASSIM_CRYSTALS}
 
 
 def donors(con: sqlite3.Connection, user_id: int, item) -> list[sqlite3.Row]:

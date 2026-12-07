@@ -7298,7 +7298,8 @@ def test_assimilation_moves_one_attribute_quality_consumes_the_donor_and_refuses
         weak = _legend(con, boss.id, "elmo", 13, dict.fromkeys(petgear.STATS, 25))
         other = _legend(con, boss.id, "luvas", 14, dict.fromkeys(petgear.STATS, 100))
     cost = petgear.assimilate_cost(True, 100)
-    assert cost == {"po": 16 * petgear.ASSIM_PO, "coins": 16 * petgear.ASSIM_COINS, "crystals": 2}
+    assert cost == {"po": 16 * petgear.ASSIM_PO, "coins": 16 * petgear.ASSIM_COINS, "crystals": petgear.ASSIM_CRYSTALS}
+    assert petgear.assimilate_cost(False, 25)["crystals"] == petgear.ASSIM_CRYSTALS == 2  # o cristal é o mesmo em toda assimilação
     assert petgear.assimilate_cost(False, 100)["po"] == cost["po"] // 2  # a principal pede o dobro
     view = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
     opts = view[target]["assimilate"]

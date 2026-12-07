@@ -3845,18 +3845,21 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   (`petgear.add`), e o épico que chega ao lendário no cubo também. O sorteio sai da semente do item: o mesmo item nunca
   sorteia de novo.
 - **Os custos** (o designer, dentro do que o dono pediu): pela qualidade de chegada, em unidades (25: 1, 50: 2, 75: 4,
-  100: 8), a principal em dobro; cada unidade pede 300 de pó e 25 mil moedas, e cada 8 unidades, um cristal. O 100 na
-  principal: 4.800 de pó, 400 mil moedas e 2 cristais; numa das outras: 2.400, 200 mil e 1.
+  100: 8), a principal em dobro; cada unidade pede 300 de pó e 25 mil moedas, e toda assimilação pede 2 cristais (o
+  dono, 07/12/2026: "fica com 2 cristal"; a primeira versão pedia 1 a cada 8 unidades, 1 ou 2 por vez). O 100 na
+  principal: 4.800 de pó, 400 mil moedas e 2 cristais; numa das outras: 2.400, 200 mil e 2.
 - **A medida** (`scripts/bichinho_qualidade.py`, 4.000 caminhos): a peça perfeita pede a mediana de 13 lendários do mesmo
   tipo (p90 26), uns 16 dias de quem farma o lugar que puxa o tipo (0,8 por dia; as contas ativas acharam de 5 a 7
   lendários por semana na semana de 30/11), e, assimilando só o 100, 3 doadores, 9.600 de pó (2 a 4 dias de pó de quem
-  joga muito), 800 mil moedas e 4 cristais (uns 10 dias de cristal). O doador é o gargalo, como deve ser na busca; o
-  cristal pesa sem passar à frente. Nasce perfeito 1 em 625.
+  joga muito), 800 mil moedas e 6 cristais (uns 15 dias de cristal). O doador segue o gargalo, como deve ser na busca, e o
+  cristal anda quase junto. Nasce perfeito 1 em 625.
 - **O peso no jogo:** no muro, quase nada (o bichinho 163, 3.796: o tudo-0 dá 3.796 e o tudo-100, 3.798; as forças +10%
   dão os mesmos +2), porque o muro anda pelo Poder. Na arena, um contra um, nível 90 com seis lendários no 900 e +15
   (`scripts/arena_balance.py qualidade`, 80 lutas): o perfeito vence o médio 79 a 80%, o médio vence o tudo-0 79 a 84%, e
   o perfeito vence o tudo-0 95 a 100%. É o mesmo peso de 7 refinos: o +22 contra o +15 vence 79%, e o +15 contra o +10,
   78%. O lendário no 0 continua acima do épico (48% contra 40% na principal).
+- **O dono aprovou** (07/12/2026): o peso na arena fica; o cristal fica, com 2 por assimilação; o doador fora de uso; o
+  destaque do perfeito com o que o jogo já tem.
 - **Os riscos:** a arena sente a qualidade como sente o refino (a trava "a arena não tem liga nivelada" quer que o farm
   apareça, então é o esperado, mas o lendário ruim perde para o médio como um +10 perde para um +15); o cristal é escasso
   (22 em todas as contas hoje) e agora tem um quarto ralo, junto com o cubo, o efeito e a pedra do lendário; o lendário

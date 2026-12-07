@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -255,7 +255,7 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Assimilar (só o lendário):** um lendário do mesmo tipo, fora de uso, **some**, e a qualidade de um atributo dele passa
   para o mesmo atributo do seu, se for maior. Você escolhe o doador e o atributo; o resto da peça (nível, refino, efeito,
   pedra, conjunto) fica igual, e não falha. Pede pó, moedas e cristais, mais quanto mais alta a qualidade de chegada (a
-  força principal pede o dobro): no 25, 300 de pó, 25.000 moedas e 1 cristal; no 50, 600 de pó, 50.000 moedas e 1 cristal; no 75, 1.200 de pó, 100.000 moedas e 1 cristal; no 100, 2.400 de pó, 200.000 moedas e 1 cristal (nas outras forças; na principal, o dobro de pó e moedas).
+  força principal pede o dobro): no 25, 300 de pó e 25.000 moedas; no 50, 600 de pó e 50.000 moedas; no 75, 1.200 de pó e 100.000 moedas; no 100, 2.400 de pó e 200.000 moedas (nas outras forças; na principal, o dobro), e sempre 2 cristais.
 - **Efeito:** troca o efeito único de um item por 3 cristais.
 - **Trocar a pedra (só o lendário):** a pedra é o elemento do item: ela dá os 15% a mais e liga a
   **ressonância** do único no bichinho do mesmo elemento. O único continua o mesmo. A pedra nova **sai sorteada** entre
