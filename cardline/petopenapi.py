@@ -217,7 +217,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/{pet_id}/play"): ("Outras contas", "Brincar junto", "No mesmo lugar, uma vez por dia em cada par."),
     ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "Da sua sacola; um presente por dia em cada um."),
     ("POST", "/api/pet/{pet_id}/battle"): ("Outras contas", "Desafiar",
-                                           "5 desafios por dia, até 3 contra o mesmo. Quem é desafiado nunca perde nada."),
+                                           "5 desafios por dia, até 3 contra o mesmo. Um contra um, sem sair do lugar: a luta de um "
+                                           "ciclo da Arena só com os dois (quem cai volta, a areia fecha, vence o último em pé). "
+                                           "Quem é desafiado nunca perde nada."),
     ("GET", "/api/notifications"): ("Sino", "Os avisos", "Fome, a volta da expedição, o chefão, o placar da Arena."),
     ("POST", "/api/notifications/read"): ("Sino", "Marcar os avisos como lidos", "Depois de ler."),
 }

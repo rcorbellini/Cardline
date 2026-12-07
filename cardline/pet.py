@@ -5106,32 +5106,25 @@ ARENA = "arena"
 
 
 def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> int:
-    """Desafia o bichinho de outra conta. O seu vai para a arena (ir não gasta energia), o outro é chamado para lá, e
-    quem mais está acordado na arena entra na luta, todos contra todos (`petarena`). Quem desafia gasta energia e arrisca
-    a alegria e um pouco da saúde; os outros só podem ganhar (o troféu, a alegria). Todos aprendem com o resultado."""
+    """Desafia o bichinho de outra conta: um contra um, sem sair do lugar, como o treino (07/12/2026, o dono: "o desafio da
+    arena deveria ser uma cópia exata do que acontece na arena porém só com os dois personagens envolvidos, [...] não precisa
+    mover o personagem pra arena"). A luta é a do ciclo da Arena (`_arena_fight`: quem cai volta em `RESPAWN` segundos, a
+    areia fecha nos últimos `petarena.CLOSE` e vence o último em pé), só com os dois. Antes, o seu ia para a arena e quem
+    mais estava acordado lá entrava na luta. Quem desafia arrisca a alegria e um pouco da saúde; o outro só pode ganhar (a
+    alegria, as moedas). Os dois aprendem com o resultado."""
     now = _ts(now)
     rival, theirs = _visible(con, user, pet_id, now)
     me, mine = _mine(con, user.id, now)
     block = _fight_block(con, me, mine, rival, theirs, now)
     if block:
         raise Limit(block)
-    went = mine["place"] != ARENA
-    if went:
-        _travel(con, me, mine, ARENA, now)
-    ids = feed.visible(con, user) - {user.id, rival["user_id"]}
-    crowd: list[tuple[sqlite3.Row, dict]] = []
-    if ids:
-        for other in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))}) ORDER BY id",
-                                 (ARENA, *ids)).fetchall():
-            st = _open(other, now)
-            if not st["dead"] and not asleep(st, now) and not st.get("trip") and len(crowd) < petarena.MAX - 2:
-                crowd.append((other, st))
-    people = [(me, mine), (rival, theirs), *crowd]
+    people = [(me, mine), (rival, theirs)]
     fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
-    salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
-    side = petarena.pacts(fighters, salt)
+    salt = con.execute("SELECT COALESCE(MAX(id), 0) FROM pet_battles").fetchone()[0]  # o máximo, como no ciclo
+    side = petarena.pacts(fighters, salt)  # dois: cada um do seu lado
     stages = [stage_of(st["xp"])[0] for _, st in people]
-    winners, replay = petarena.brawl(fighters, side, now, salt, last=True)
+    winners, replay = _arena_fight({"fighters": fighters, "side": side, "at": now, "salt": salt, "inputs": []})
+    winners = winners[:1]  # o último em pé
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         _learn(f["row"], f["state"], "desafio", f["trace"], .3 if i in winners else -.3)
@@ -5159,24 +5152,18 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     revenge = _rivalry(me, mine, rival, theirs) if won and 1 not in winners else _rivalry(rival, theirs, me, mine) if 1 in winners and not won else None
     snaps = _snaps(fighters, stages, side)
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
-    names = _names([r["name"] for r, _ in crowd]) if crowd else ""
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
                            json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
                                        "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why,
                                        "sheets": _round_sheets(fighters, [(r, st, False) for r, st in people], side),
-                                       "combat": petarena.combat(replay, len(people))})))
+                                       "combat": petarena.combat(replay, len(people)), "duel": 1, "pace": arena_pace(replay, len(people))})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
-        also = f", com {names} na arena" if crowd else ""
-        _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
-        told = f"{me['name']} (de {who}) desafiou {rival['name']} na arena, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
+        _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
+        told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
         _event(con, rival, "battle", told, now, link=link)
         _after_fight(con, fighters, side, link, now)
-        for i, (r, st) in enumerate(crowd, start=2):
-            _event(con, r, "battle", f"{r['name']} entrou na luta da arena entre {me['name']} e {rival['name']} e "
-                                     f"{'venceu' if i in winners else 'perdeu'}.", now, link=link)
-            _save(con, r, st, now)
         if revenge:
             _event(con, me if won else rival, "rival", revenge, now, link=link)
         _grow(con, me, mine, stages[0], now)

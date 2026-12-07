@@ -467,8 +467,10 @@ def _arena() -> str:
     pts = _and([f"{label.get(k, k)} {v}" for k, v in petarena.POINTS.items()])
     return f"""\
 ### Desafiar
-Toque num bichinho e desafie: {pet.BATTLES_DAY} desafios por dia, até {pet.RIVAL_DAY} contra o mesmo. Quem é desafiado
-nunca perde nada. Doente demais (saúde abaixo de {pet.ROUND_MIN_HEALTH}), ele não luta.
+Toque num bichinho e desafie: {pet.BATTLES_DAY} desafios por dia, até {pet.RIVAL_DAY} contra o mesmo. É um contra um,
+sem sair do lugar (como o treino): a mesma luta de um ciclo da Arena, só com os dois. Quem cai volta em
+{_n(pet.RESPAWN)} segundos, a areia fecha nos últimos {_n(petarena.CLOSE)} e vence o último em pé. Quem é desafiado nunca
+perde nada. Doente demais (saúde abaixo de {pet.ROUND_MIN_HEALTH}), ele não luta.
 
 ### A Arena contínua
 Quem está na Arena luta sozinho, um ciclo a cada {_h(pet.ROUND_EVERY)}: quem cai volta em {_n(pet.RESPAWN)} segundos, e

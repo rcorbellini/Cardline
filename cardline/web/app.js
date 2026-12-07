@@ -17185,7 +17185,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
   return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
-      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos até sobrar um. Quem fica na Arena (o seu ou um morador do rancho) luta sem parar, um ciclo a cada 3 minutos, sem gastar o desafio:
+      é um contra um, sem sair do lugar: a luta de um ciclo da Arena só com os dois, e vence o último em pé. Quem fica na Arena (o seu ou um morador do rancho) luta sem parar, um ciclo a cada 3 minutos, sem gastar o desafio:
       quem cai volta, cada derrubada e cada ajuda contam no placar do dia, e o último em pé leva o bônus. As alianças saem da personalidade e mudam a cada luta, e quando só um time fica em pé os times se refazem na hora: nunca sobra um time parado. A luta é como a defesa:
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
       as escolhas únicas e os itens. Na Arena nada tem teto: o ritmo, o alcance e os passos são os da Ficha, e a vida cresce com o Poder dos itens.
