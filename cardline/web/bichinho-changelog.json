@@ -2,6 +2,8 @@
   {
     "date": "2026-12-07",
     "changes": [
+      "Cada atributo do lendário tem qualidade de 0 a 100, que muda o bônus de 0,8 a 1,2 vez (o 50 é o de sempre). O baú mostra a qualidade de cada atributo e a geral, e a peça com tudo no 100 é Perfeita. Os lendários que você já tinha ficam com 50 em tudo.",
+      "Na forja, Assimilar qualidade: um lendário do mesmo tipo some e passa a qualidade maior de um atributo para o seu, sem chance de falhar. Custa pó, moedas e cristais, mais quanto mais alta a qualidade.",
       "A quitanda vende três de cada comida rara por dia, e quatro no nível 9. Cada nova compra da mesma comida custa o triplo da anterior; a venda de volta segue pelo preço de antes.",
       "No ferreiro, a loja e a encomenda mostram a seta verde quando o item passa o nível do que o bichinho veste no mesmo lugar. Os níveis agora variam: só uma parte dos itens é melhora.",
       "O Açaí tem a cor de comida épica.",

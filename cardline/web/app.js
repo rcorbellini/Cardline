@@ -14675,11 +14675,18 @@ function petGearHtml(p) {  // os lugares do equipamento, o que tudo junto soma e
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. Cada item amplia o treino: soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%, lendário 60%; as outras forças sorteadas, a metade), e o refino soma um pouco. O nível do item vale na defesa: os seis tipos pesam igual no poder, que multiplica o golpe, então ele cresce quando todos sobem juntos (o lugar vazio não soma). O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O cubo junta três do mesmo tipo e raridade, mais cristais de memória, e o primeiro sobe de raridade. A defesa e o covil de um lugar com elemento puxam o tipo da força dele: o Vulcão, as luvas; a Praia, os óculos. O baú fica quando o bichinho se vai.</p></details></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
+const petNum1 = v => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+// a qualidade dos atributos do lendário (07/12/2026): o bônus com a qualidade dele, o 100 em destaque, e a geral da peça
+const petBonusHtml = list => list.map(b => `<span>+${nint(b.value)}% de ${esc(b.label)}${b.quality != null
+  ? ` <b class="petq${b.quality === 100 ? ' top' : ''}" title="${esc(`Qualidade ${b.quality} de 100`)}">${b.quality}</b>` : ''}</span>`).join(' · ');
+const petQualityHtml = g => g.quality ? `<small class="petqual${g.quality.perfect ? ' top' : ''}">${g.quality.perfect ? '★ Perfeito: todos os atributos no 100'
+  : `Qualidade ${petNum1(g.quality.overall)} de 100 (a média dos atributos)`}</small>` : '';
+const petPerfectChip = g => g.quality?.perfect ? ' <span class="rarchip prar-lendario petperfect">Perfeito</span>' : '';
 function petChestBlocks() {  // a visão em blocos do baú, lembrada neste aparelho (a lista é a de antes)
   try { return localStorage.getItem('cardline.petchest.blocks') === '1'; } catch { return false; }
 }
 async function petChest(kind = null, itemId = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, back = false, gemGuard = true, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
+  let data = null, open = itemId, error = '', result = '', busy = false, stone = false, back = false, gemGuard = true, assim = {}, pick = null, who = null, setKey = null, blocks = petChestBlocks();  // setKey: o filtro de conjunto (null: todos; 'sem': os que não são de conjunto); blocks: a visão em blocos, lembrada neste aparelho  // pick: os ids marcados para desmontar em lote (null fora da seleção); who: quem veste (o ativo ou um morador)
   const wearer = () => (data?.wearers || []).find(w => w.id === who) || data?.wearers?.[0];
   const holder = id => (data?.wearers || []).find(w => w.worn.includes(id));  // quem veste este item (um item é de um bichinho só)
   const whoDot = w => w?.color ? `<i class="petaldot petwhodot" style="--c:${esc(w.color)}" aria-hidden="true"></i>` : '';  // a bolinha da cor do bichinho (a sugestão #23 da caixa): a mesma no item e no nome de quem veste
@@ -14734,6 +14741,17 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
             `<label class="switchrow petstone"><input type="checkbox" data-gem-guard${gemGuard && data.mats.pedra >= g.guard ? ' checked' : ''}${data.mats.pedra >= g.guard ? '' : ' disabled'}>
             <span>Proteger com ${nint(g.guard)} pedras se falhar (tem ${nint(data.mats.pedra)})</span></label>`);
         })() : '')
+        + (i.quality ? (() => {  // a assimilação (07/12/2026): um lendário do mesmo tipo some e passa a qualidade de um atributo, maior
+          const opts = i.assimilate || [], o = opts[assim[i.id] || 0];
+          if (!o) return operation('cristal', 'Assimilar qualidade', i.quality.perfect ? 'Todos os atributos já estão no 100.'
+            : 'Pede outro lendário do mesmo tipo, fora de uso, com um atributo que esta peça também tem, de qualidade maior.');
+          const c = o.cost, ok = data.pet && data.coins >= c.coins && data.mats.po >= c.po && (data.mats.cristal || 0) >= c.crystals;
+          const pickHtml = `<div class="petchestselect petassim"><select id="assim-${i.id}" data-assim="${i.id}" aria-label="${esc(`Doador e atributo: ${o.label}, de ${o.donor_name}`)}">${opts.map((x, k) =>
+            `<option value="${k}" data-text="${esc(x.donor_name)}"${k === (assim[i.id] || 0) ? ' selected' : ''}>${esc(`${x.label[0].toUpperCase()}${x.label.slice(1)}: ${x.from} → ${x.to}`)}</option>`).join('')}</select></div>`;
+          return operation('cristal', 'Assimilar qualidade', `${esc(o.label[0].toUpperCase() + o.label.slice(1))}: +${petNum1(o.from_pct)}% → <b>+${petNum1(o.to_pct)}%</b> (qualidade ${o.from} → ${o.to}). `
+            + `Consome ${esc(o.donor_name)} · ${nint(c.po)} de pó · ${plural(c.coins, 'moeda', 'moedas')} · ${plural(c.crystals, 'cristal', 'cristais')}. Não falha.`,
+            action(i, 'assimilar', 'Assimilar', ok), pickHtml);
+        })() : '')
         + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${plural(data.effect_cost, 'cristal', 'cristais')}.`,
           action(i, 'efeito', 'Trocar', (data.mats.cristal || 0) >= data.effect_cost && data.pet)) : '')
         + operation('item', 'Desmontar a peça', `Recebe ${plural(i.scrap, 'moeda', 'moedas')} e ${nint(i.scrap_po)} de pó.`,
@@ -14751,10 +14769,10 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       return `<li class="petchestrow${petRar(i.rarity)}">
         <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${expanded}" aria-label="${esc(`${expanded ? 'Recolher' : 'Ver'} detalhes de ${i.name}`)}">
           ${petGearImg(i)}<span class="petoptname"><b>${esc(i.name)}${upMark(i)}${MENU_CHEVRON}</b>
-          <small>${petRarChip(i.rarity, i.rarity_label)} ${petSpans([...(isCurrent ? [] : [i.part.toLowerCase()]), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
+          <small>${petRarChip(i.rarity, i.rarity_label)}${petPerfectChip(i)} ${petSpans([...(isCurrent ? [] : [i.part.toLowerCase()]), `nível ${nint(i.level)}`, `poder ${nint(i.rating)}`])}</small>
           ${ownership}</span></button>
         <div class="petchestcurrentacts">${quick}${wearing ? action(i, 'tirar', 'Tirar') : action(i, 'vestir', 'Usar', data.pet)}</div>
-        ${!isCurrent || expanded ? `<div class="petchestfacts">${i.bonus.length ? `<small>${petSpans(i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`))}</small>` : ''}${petGearDetails(i, setPieces)}</div>`
+        ${!isCurrent || expanded ? `<div class="petchestfacts">${petQualityHtml(i)}${i.bonus.length ? `<small>${petBonusHtml(i.bonus)}</small>` : ''}${petGearDetails(i, setPieces)}</div>`
           : i.set ? `<div class="petchestfacts">${petGearSetHtml(i.set, setPieces, true)}</div>` : ''}
         ${expanded ? `<div class="petchestmore">${forgeHtml(i)}</div>` : ''}</li>`;
     };
@@ -14765,7 +14783,8 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     if (setKey && (!sets.length || (setKey === 'sem' ? !noSet : !sets.some(([key]) => key === setKey)))) setKey = null;
     const shown = items.filter(i => i.id !== current?.id && (!setKey || setOf(i) === setKey) && (!pick || loose(i)));
     const grid = blocks && !pick;
-    const tip = i => [i.name, `${i.rarity_label} · ${i.part.toLowerCase()} · nível ${nint(i.level)} · poder ${nint(i.rating)}`, ...i.bonus.map(b => `+${nint(b.value)}% de ${b.label}`),
+    const tip = i => [i.name, `${i.rarity_label} · ${i.part.toLowerCase()} · nível ${nint(i.level)} · poder ${nint(i.rating)}`, ...(i.quality ? [i.quality.perfect ? 'Perfeito: todos os atributos no 100' : `Qualidade ${petNum1(i.quality.overall)}`] : []),
+      ...i.bonus.map(b => `+${nint(b.value)}% de ${b.label}${b.quality != null ? ` (qualidade ${b.quality})` : ''}`),
       ...(i.effect ? [`${i.effect.label}: ${i.effect.text}`] : []), ...(i.set ? [i.set.label] : []), ...(up(i) ? [equipped.has(i.kind) ? 'Nível acima da peça equipada' : 'Lugar vazio para quem veste'] : []),
       ...(worn.has(i.id) && W ? [`Vestido por ${W.name}`] : holder(i.id) ? [`Vestido por ${holder(i.id).name}`] : [])].join('\n');  // o mouse por cima mostra os atributos (no toque, o clique abre o item embaixo)
     const tile = i => {
@@ -14817,6 +14836,10 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
         +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Depois do +15, a chance fica em 10%, e "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. O pó vem de desmontar.</p></details>
       ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
+    for (const select of body.querySelectorAll('select[data-assim]')) {  // o doador e o atributo da assimilação
+      menuSelect(select);
+      select.onchange = () => { assim[+select.dataset.assim] = Number(select.value); draw(`#${select.id}-menu`); };
+    }
     for (const select of body.querySelectorAll('.petchestfilter select')) {
       menuSelect(select);
       select.onchange = () => {
@@ -14875,6 +14898,14 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     if (act.dataset.gear === 'cubo' && !await ask(`Subir ${item.name} para ${item.cube.to_label.toLowerCase()}?`, { text: `Os outros dois do mesmo tipo e raridade somem do baú. Custa ${plural(item.cube.cost, 'cristal', 'cristais')} de memória.`, ok: 'Subir' })) return;
     if (act.dataset.gear === 'efeito' && !await ask(`Trocar o efeito de ${item.name}?`, { text: `${item.effect.label} sai, e entra outro efeito ${item.rarity_label.toLowerCase()}, sorteado. Custa ${nint(data.effect_cost)} cristais de memória.`, ok: 'Trocar' })) return;
     let gemArg = '';
+    if (act.dataset.gear === 'assimilar') {
+      const o = (item.assimilate || [])[assim[item.id] || 0];
+      if (!o) return;
+      if (!await ask(`Assimilar ${o.label} de ${o.donor_name}?`, { text: `${o.donor_name} some do baú, e ${o.label} de ${item.name} vai da qualidade ${o.from} para a ${o.to} (+${petNum1(o.from_pct)}% → +${petNum1(o.to_pct)}%). O resto da peça fica igual. Custa ${nint(o.cost.po)} de pó, ${plural(o.cost.coins, 'moeda', 'moedas')} e ${plural(o.cost.crystals, 'cristal', 'cristais')} de memória.`,
+        ok: 'Assimilar', danger: true })) return;
+      gemArg = `${item.id}:${o.donor}:${o.stat}`;
+      assim[item.id] = 0;
+    }
     if (act.dataset.gear === 'trocar_pedra') {
       const g = item.gem, food = (data.gems || []).find(x => x.element === g.food_of), guard = gemGuard && data.mats.pedra >= g.guard;
       if (!await ask(`Trocar a pedra de ${item.name}?`, { text: `A pedra nova sai sorteada entre as outras ${nint(g.pool.length)}, e a ressonância passa a valer no bichinho do elemento dela. Gasta ${nint(g.food)} de ${food?.food_label || 'comida rara'}, ${plural(g.crystals, 'cristal', 'cristais')} e ${plural(g.coins, 'moeda', 'moedas')}, e dá certo ${Math.round(g.chance * 100)}% das vezes. ${guard ? `Se falhar, ${nint(g.guard)} pedras de proteção seguram o item.` : 'Se falhar, o item pode se partir e sumir do baú.'}`,

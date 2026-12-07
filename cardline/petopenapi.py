@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -156,7 +156,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Use `defense=true` para a prévia de reforços da defesa travada. Só leitura."),
     ("POST", "/api/pet/chamado"): ("Chefões", "Tocar o Berrante",
                                    "Mande `pets` e o `ver` da prévia. Se algo mudou, 409 com a prévia nova, sem gastar. `defense: true` usa um Berrante de reforço no muro."),
-    ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`."),
+    ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`. "
+                               "No lendário, a qualidade de cada atributo (`bonus[].quality`), a geral (`quality`) e as assimilações possíveis (`assimilate`)."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
     ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),
@@ -241,6 +242,10 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "efeito": ("equipamento", "o id do item", "Troca o efeito único, com cristais."),
     "trocar_pedra": ("equipamento", "`ID` ou `ID:proteger` (o custo em `GET /api/pet/gear`, `items[].gem`; a comida rara de cada elemento em `gems`)",
                      "Troca a pedra do lendário por uma sorteada entre as outras (a ressonância segue a pedra), com a comida rara do elemento da pedra de agora, cristais e moedas; pode falhar, e sem a proteção (10 pedras) pode partir o item."),
+    "assimilar": ("equipamento", "`RECEPTOR:DOADOR:ATRIBUTO` (as opções, com a prévia e o custo, em `GET /api/pet/gear`, `items[].assimilate`)",
+                  "Passa a qualidade de um atributo de um lendário para o mesmo atributo de outro lendário do mesmo tipo, quando a do doador é maior. "
+                  "O doador (fora de uso) some; o resto do receptor fica igual; não falha; gasta moedas, pó e cristais. A qualidade de cada atributo "
+                  "do lendário está em `items[].bonus[].quality` (0, 25, 50, 75 ou 100) e a geral em `items[].quality` (`overall`, `perfect`)."),
     "estrela": ("equipamento", "o id da relíquia", "Sobe uma estrela da relíquia, com fragmentos."),
     "salvar_equipamento": ("equipamento", "o nome (até 24 letras)", "Salva o que ele veste (até 3)."),
     "usar_equipamento": ("equipamento", "o índice do salvo (0, 1, 2)", "Veste o salvo de uma vez."),

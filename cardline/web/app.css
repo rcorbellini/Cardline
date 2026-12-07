@@ -3108,6 +3108,12 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petchestoptext small { color: var(--muted); }
 .petchestop > .btn.small { height: auto; min-height: 34px; justify-content: center; text-align: center; white-space: normal; padding: 4px 6px; }
 .petchestop .petstone { grid-column: 1 / -1; margin: 0; padding: 3px 0 0 24px; }
+/* a qualidade dos atributos do lendário (07/12/2026): o número de cada atributo, o 100 na cor do lendário, e a assimilação */
+.petchestop .petassim { grid-column: 1 / -1; min-width: 0; padding-left: 24px; }
+.petq { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.petq.top, .petqual.top { color: color-mix(in srgb, var(--rar-lendario) 70%, var(--text)); }
+.petqual.top { font-weight: 600; }
+.petperfect { margin-left: 4px; }
 /* os sete lugares do equipamento, cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
 .petchestbtn { gap: 6px; padding-left: 8px; }

@@ -7230,3 +7230,128 @@ def test_the_pet_forgotten_at_the_feira_goes_back_alone_to_where_it_was(settings
     assert state_of(con, pid)["place"] == "feira"
     pet.view(con, boss.id, boss, now=T0 + 6 * HOUR + 60)
     assert state_of(con, pid)["place"] == "rancho" and state_of(con, pid)["stay"]["at"] == T0 + 6 * HOUR
+
+
+def _legend(con, user_id, kind, seed, quality=None):
+    """Um lendário no baú, com a qualidade escolhida (None: a do sorteio)."""
+    item = petgear.uniquify({"kind": kind, "shape": 0, "rarity": "lendario", "level": 50, "element": None, "seed": seed})
+    item_id = petgear.add(con, user_id, item, "teste", T0)
+    if quality is not None:
+        con.execute("UPDATE pet_gear SET quality = ? WHERE id = ?", (json.dumps(quality), item_id))
+    return item_id
+
+
+def test_legendary_attribute_quality_rolls_scales_the_bonus_and_keeps_old_legendaries_at_fifty(settings, people):
+    """A qualidade dos atributos (o dono, 07/12/2026): cada atributo do lendário sorteia 0, 25, 50, 75 ou 100, que multiplica
+    a porcentagem dele; a média fica no valor de antes; o lendário de antes (sem a coluna) vale 50 em todos; o refino
+    multiplica o valor já com a qualidade; as outras raridades não têm qualidade; o cubo que sobe ao lendário sorteia."""
+    rolls = Counter(q for s in range(3000) for q in petgear.roll_quality(
+        {"kind": "luvas", "rarity": "lendario", "seed": s}).values())
+    assert set(rolls) == set(petgear.QUALITY) and max(rolls.values()) / min(rolls.values()) < 1.15  # as cinco, por igual
+    assert sum(k * n for k, n in ((petgear.QUALITY[q], n) for q, n in rolls.items())) / sum(rolls.values()) == pytest.approx(1, abs=.01)
+    con, boss, *_ = people
+    pet.hatch(con, boss.id, None, "Gota", now=T0)
+    with con:
+        old = _legend(con, boss.id, "luvas", 5)
+        con.execute("UPDATE pet_gear SET quality = NULL WHERE id = ?", (old,))  # o lendário de antes
+        top = _legend(con, boss.id, "luvas", 6)
+        main = petgear.KINDS["luvas"]["stat"]
+        extras = [s for s, _ in petgear.stats_of(petgear.own(con, boss.id, top))][1:]
+        con.execute("UPDATE pet_gear SET quality = ? WHERE id = ?", (json.dumps({main: 100, **dict.fromkeys(extras, 0)}), top))
+    before = petgear.pct(petgear.own(con, boss.id, old))
+    assert before[main] == pytest.approx(petgear.PCT["lendario"]) and len(before) == 4  # 60% e as três a mais, 30%
+    assert all(v == pytest.approx(petgear.PCT["lendario"] / 2) for s, v in before.items() if s != main)
+    best = petgear.pct(petgear.own(con, boss.id, top))
+    assert best[main] > before[main] and all(best[s] < petgear.PCT["lendario"] / 2 for s in extras)
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 10 WHERE id = ?", (top,))
+    assert petgear.pct(petgear.own(con, boss.id, top))[main] == pytest.approx(best[main] * (1 + 10 * petgear.REFINE_STAT))
+    view = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
+    assert view[old]["quality"] == {"overall": 50, "perfect": False}
+    assert {b["stat"]: b["quality"] for b in view[top]["bonus"]} == {main: 100, **dict.fromkeys(extras, 0)}
+    epic = petgear.describe(dict(petgear.own(con, boss.id, old)) | {"rarity": "epico"})
+    assert epic["quality"] is None and all("quality" not in b for b in epic["bonus"])
+    # o cubo do épico ao lendário: a qualidade sai do sorteio da semente (o mesmo item, a mesma qualidade)
+    with con:
+        ids = [petgear.add(con, boss.id, {"kind": "botas", "shape": 0, "rarity": "epico", "level": 40, "element": None, "seed": 70 + k},
+                           "teste", T0) for k in range(3)]
+        petgear.give(con, boss.id, "cristal", petgear.CUBE_COST["epico"])
+    pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 1)
+    up = petgear.own(con, boss.id, ids[0])
+    assert up["rarity"] == "lendario" and json.loads(up["quality"]) == petgear.roll_quality(dict(up))
+
+
+def test_assimilation_moves_one_attribute_quality_consumes_the_donor_and_refuses_what_it_should(settings, people):
+    """A assimilação (o dono, 07/12/2026): um lendário do mesmo tipo, fora de uso, some, e a qualidade de um atributo dele,
+    maior, passa para o mesmo atributo do receptor; o resto do receptor fica; não falha; gasta moedas, pó e cristais. Recusa
+    tipo diferente, qualidade igual ou menor, atributo que um dos dois não tem, doador vestido e falta de recurso, sem
+    gastar nada. A peça com tudo no 100 é perfeita."""
+    con, boss, *_ = people
+    gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    main = petgear.KINDS["elmo"]["stat"]
+    with con:
+        target = _legend(con, boss.id, "elmo", 11)
+        stats = [s for s, _ in petgear.stats_of(petgear.own(con, boss.id, target))]
+        con.execute("UPDATE pet_gear SET quality = ?, refine = 7, level = 300 WHERE id = ?",
+                    (json.dumps({main: 50, **dict.fromkeys(stats[1:], 100)}), target))
+        giver = _legend(con, boss.id, "elmo", 12, dict.fromkeys(petgear.STATS, 100))
+        weak = _legend(con, boss.id, "elmo", 13, dict.fromkeys(petgear.STATS, 25))
+        other = _legend(con, boss.id, "luvas", 14, dict.fromkeys(petgear.STATS, 100))
+    cost = petgear.assimilate_cost(True, 100)
+    assert cost == {"po": 16 * petgear.ASSIM_PO, "coins": 16 * petgear.ASSIM_COINS, "crystals": 2}
+    assert petgear.assimilate_cost(False, 100)["po"] == cost["po"] // 2  # a principal pede o dobro
+    view = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
+    opts = view[target]["assimilate"]
+    assert {(o["donor"], o["stat"]) for o in opts} == {(giver, main)}  # só o que sobe: o fraco e o de outro tipo não doam
+    assert opts[0]["from"] == 50 and opts[0]["to"] == 100 and opts[0]["to_pct"] > opts[0]["from_pct"] and opts[0]["cost"] == cost
+    # sem recurso: nada muda
+    with pytest.raises(ValueError, match="moedas"):
+        pet.act(con, boss.id, "assimilar", f"{target}:{giver}:{main}", now=T0 + 1)
+    patch_state(con, gota, coins=cost["coins"])
+    with con:
+        petgear.give(con, boss.id, "po", cost["po"])
+    with pytest.raises(ValueError, match="crista"):
+        pet.act(con, boss.id, "assimilar", f"{target}:{giver}:{main}", now=T0 + 2)
+    assert con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (giver,)).fetchone() and petgear.mats(con, boss.id)["po"] == cost["po"]
+    with con:
+        petgear.give(con, boss.id, "cristal", cost["crystals"])
+    for arg, why in ((f"{target}:{other}:{main}", "mesmo tipo"), (f"{target}:{weak}:{main}", "maior"),
+                     (f"{target}:{target}:{main}", "ele mesmo"),
+                     (f"{target}:{giver}:nada", "precisam ter")):
+        with pytest.raises(ValueError, match=why):
+            pet.act(con, boss.id, "assimilar", arg, now=T0 + 3)
+    pet.act(con, boss.id, "vestir", str(giver), now=T0 + 4)
+    with pytest.raises(ValueError, match="vestido"):
+        pet.act(con, boss.id, "assimilar", f"{target}:{giver}:{main}", now=T0 + 5)
+    pet.act(con, boss.id, "tirar", str(giver), now=T0 + 6)
+    before = petgear.own(con, boss.id, target)
+    out = pet.act(con, boss.id, "assimilar", f"{target}:{giver}:{main}", now=T0 + 7)
+    after = petgear.own(con, boss.id, target)
+    assert "perfeito" in out["text"] and petgear.perfect(after)
+    assert not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (giver,)).fetchone()  # o doador some
+    assert all(before[k] == after[k] for k in ("kind", "rarity", "level", "refine", "effect", "element", "seed", "shape"))
+    assert petgear.mats(con, boss.id)["po"] == 0 and petgear.mats(con, boss.id)["cristal"] == 0 and state_of(con, gota)["coins"] == 0
+    assert {i["id"]: i for i in pet.chest(con, boss.id, now=T0 + 8)["items"]}[target]["quality"] == {"overall": 100, "perfect": True}
+    with pytest.raises(LookupError):  # o mesmo doador não serve duas vezes
+        pet.act(con, boss.id, "assimilar", f"{target}:{giver}:{main}", now=T0 + 9)
+
+
+def test_the_quality_column_migration_keeps_old_legendaries_at_fifty(tmp_path):
+    """A coluna da qualidade (esquema 86): o lendário de antes fica sem ela, e vale 50 em todos os atributos."""
+    path = tmp_path / "antigo.db"
+    db.connect(path).close()
+    raw = sqlite3.connect(path)
+    raw.executescript("""
+        ALTER TABLE pet_gear RENAME TO novo;  -- o baú de antes, sem a coluna
+        CREATE TABLE pet_gear AS SELECT id, user_id, kind, shape, rarity, level, element, seed, pet_id, found_at, source, effect, refine FROM novo;
+        DROP TABLE novo;
+        INSERT INTO users(id, email, name, created_at) VALUES (7, 'x@teste.dev', 'X', '2026-12-01');
+        INSERT INTO pet_gear(id, user_id, kind, shape, rarity, level, element, seed, effect, found_at, refine) VALUES
+            (1, 7, 'luvas', 2, 'lendario', 10, 'brasa', 1, 'punhos_magma', '2026-12-01', 0);
+        PRAGMA user_version = 85;""")
+    raw.close()
+    con = db.connect(path)
+    row = con.execute("SELECT * FROM pet_gear").fetchone()
+    assert row["quality"] is None and set(petgear.quality_of(row).values()) == {50}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 86
+    db.connect(path).close()

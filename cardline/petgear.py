@@ -24,6 +24,7 @@ O nome sai das partes: "Coroa de ouro da Sombra", "Luvas de couro". As moedas s�
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import sqlite3
@@ -499,11 +500,79 @@ def colors(item) -> list[str]:
 # (a validação está em docs/decisoes.md). As outras forças sorteadas levam a metade. O nível do item continua no poder
 # (o multiplicador do golpe na defesa), preso ao teto pelo nível do bichinho
 PCT = {"comum": .10, "incomum": .15, "raro": .25, "epico": .40, "lendario": .60}
+# a qualidade dos atributos do lendário (07/12/2026, pedido do dono: o "Perfect Roll", para o lendário que cai no fim do
+# jogo continuar valendo e existir a busca da peça perfeita). Cada atributo do lendário (a força principal e as três a
+# mais) sorteia uma qualidade, as cinco com a mesma chance, que multiplica a porcentagem dele: na principal, de 48% a 72%;
+# nas outras, de 24% a 36%. A média é 1, então o lendário médio vale o mesmo de antes. O refino multiplica o valor já com
+# a qualidade. O lendário de antes (a coluna vazia) fica com 50 em todos, o valor de sempre. O sorteio sai da semente do
+# item (`quality_of`): o mesmo item nunca sorteia de novo, nem pelo cubo. A medida: scripts/bichinho_qualidade.py
+QUALITY = {0: .80, 25: .90, 50: 1.00, 75: 1.10, 100: 1.20}  # a qualidade e o quanto multiplica
+QUALITY_BASE, QUALITY_TOP = 50, 100  # a do lendário de antes; a perfeita
+# a assimilação (07/12/2026, o mesmo pedido): sacrifica um lendário do mesmo tipo para passar a qualidade de um atributo
+# dele, mais alta, para o mesmo atributo de outro lendário. Não falha. O custo cresce com a qualidade de chegada, pela
+# raridade dela (cada degrau é bem mais raro de achar que o de baixo; o 100 sai em 1 de 5), e a principal vale o dobro
+# (pesa o dobro). Em unidades: o 25, 1; o 50, 2; o 75, 4; o 100, 8. Cada unidade pede ASSIM_PO de pó e ASSIM_COINS
+# moedas, e cada ASSIM_CRYSTAL unidades (para cima) um cristal de memória. A medida (scripts/bichinho_qualidade.py): a peça
+# perfeita pede ~13 lendários do mesmo tipo (a mediana; uns 16 dias de quem farma o lugar que puxa o tipo) e, assimilando
+# só o 100, 32 unidades: 9.600 de pó (2 a 4 dias de quem joga muito), 800 mil moedas e 5 cristais. O cristal (~0,4 por dia)
+# pesa, mas não passa à frente do doador: a busca é achar o doador. O pó vale o que o refino daria (+20% nas forças é o
+# +15 ir ao +22, ~25 mil de pó), sem baratear o gargalo
+ASSIM_UNITS = {25: 1, 50: 2, 75: 4, 100: 8}
+ASSIM_MAIN = 2
+ASSIM_PO, ASSIM_COINS, ASSIM_CRYSTAL = 300, 25_000, 8
+
+
+def stats_of(item) -> list[tuple[str, float]]:
+    """Os atributos do item, na ordem: a força principal do tipo (peso 1) e, do incomum em diante, as outras sorteadas pela
+    semente (peso 0,5)."""
+    main = KINDS[item["kind"]]["stat"]
+    rest = [s for s in STATS if s != main]
+    random.Random(item["seed"]).shuffle(rest)
+    return [(main, 1.0)] + [(s, .5) for s in rest[:RARITIES[item["rarity"]]["extras"]]]
+
+
+def has_quality(item) -> bool:
+    """Só o lendário de equipamento tem qualidade (a relíquia não tem atributos)."""
+    return item["kind"] != RELIC and item["rarity"] == "lendario"
+
+
+def roll_quality(item) -> dict[str, int]:
+    """O sorteio da qualidade de cada atributo, pela semente: o mesmo item sorteia sempre o mesmo."""
+    rng = random.Random(f"qualidade:{item['seed']}")
+    return {s: rng.choice(list(QUALITY)) for s, _ in stats_of(item)}
+
+
+def quality_of(item) -> dict[str, int] | None:
+    """A qualidade de cada atributo do lendário (None nas outras raridades). A gravada; a coluna vazia (o lendário de antes
+    de 07/12/2026) é 50 em todos; o item ainda fora do baú (sem a coluna) mostra o sorteio que vai receber."""
+    if not has_quality(item):
+        return None
+    stored = _col(item, "quality")
+    if stored is _MISSING and not isinstance(item, sqlite3.Row):  # a linha de um banco de antes da coluna vale 50
+        return roll_quality(item)
+    got = json.loads(stored) if stored and stored is not _MISSING else {}
+    return {s: int(got.get(s, QUALITY_BASE)) for s, _ in stats_of(item)}
+
+
+def quality_json(q: dict[str, int]) -> str:
+    return json.dumps(q, sort_keys=True)
+
+
+def overall(q: dict[str, int] | None) -> float | None:
+    """A qualidade geral: a média das qualidades dos atributos."""
+    return sum(q.values()) / len(q) if q else None
+
+
+def perfect(item) -> bool:
+    """Todos os atributos no 100."""
+    q = quality_of(item)
+    return bool(q) and all(v == QUALITY_TOP for v in q.values())
 
 
 def pct(item) -> dict[str, float]:
     """A porcentagem que o item soma em cada força (0,25 = 25%): a principal do tipo e, do incomum em diante, as outras
-    sorteadas, com a metade. O refino soma 5% disso a cada +. Com a lista dos vestidos, a soma de todos."""
+    sorteadas, com a metade. No lendário, cada uma vezes a qualidade dela (`QUALITY`). O refino soma 5% disso a cada +.
+    Com a lista dos vestidos, a soma de todos."""
     if isinstance(item, (list, tuple)) or item["kind"] == RELIC:
         total: dict[str, float] = {}
         for one in _many(item):
@@ -512,14 +581,47 @@ def pct(item) -> dict[str, float]:
         return total
     if item["rarity"] == "comum" and _col(item, "source") == GIFT:  # o comum da troca dos pesos só segura o poder
         return {}
-    k = PCT[item["rarity"]] * (1 + REFINE_STAT * refine_of(item))
+    return {stat: stat_pct(item, stat, w) for stat, w in stats_of(item)}
+
+
+def stat_pct(item, stat: str, weight: float, quality: int | None = None) -> float:
+    """A porcentagem de um atributo do item, com a qualidade (`quality` troca a dele: a prévia da assimilação)."""
+    q = quality if quality is not None else (quality_of(item) or {}).get(stat, QUALITY_BASE)
+    return PCT[item["rarity"]] * weight * QUALITY[q] * (1 + REFINE_STAT * refine_of(item))
+
+
+def assimilate_cost(main: bool, to: int) -> dict[str, int]:
+    """O custo de levar um atributo à qualidade `to` (a principal pede o dobro)."""
+    units = ASSIM_UNITS[to] * (ASSIM_MAIN if main else 1)
+    return {"po": ASSIM_PO * units, "coins": ASSIM_COINS * units, "crystals": -(-units // ASSIM_CRYSTAL)}
+
+
+def donors(con: sqlite3.Connection, user_id: int, item) -> list[sqlite3.Row]:
+    """Os lendários que podem doar para o item: do mesmo tipo, fora de uso (não vestidos), outro item."""
+    if not has_quality(item):
+        return []
+    return con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND id != ? AND pet_id IS NULL AND kind = ? AND rarity = 'lendario'"
+                       " ORDER BY id", (user_id, item["id"], item["kind"])).fetchall()
+
+
+def assimilate_options(con: sqlite3.Connection, user_id: int, item) -> list[dict]:
+    """O que a assimilação pode fazer no item: cada doador e cada atributo que os dois têm, com a qualidade do doador
+    maior. Com a prévia (a qualidade e a porcentagem antes e depois) e o custo."""
+    mine = quality_of(item)
+    if not mine:
+        return []
+    weights = dict(stats_of(item))
     main = KINDS[item["kind"]]["stat"]
-    out = {main: k}
-    rest = [s for s in STATS if s != main]
-    random.Random(item["seed"]).shuffle(rest)
-    for stat in rest[:RARITIES[item["rarity"]]["extras"]]:
-        out[stat] = k / 2
-    return out
+    out = []
+    for d in donors(con, user_id, item):
+        theirs = quality_of(d) or {}
+        for stat, q in theirs.items():
+            if stat in mine and q > mine[stat]:
+                out.append({"donor": d["id"], "donor_name": name(d), "stat": stat, "label": STAT_LABELS[stat], "main": stat == main,
+                            "from": mine[stat], "to": q, "from_pct": round(stat_pct(item, stat, weights[stat]) * 100, 1),
+                            "to_pct": round(stat_pct(item, stat, weights[stat], q) * 100, 1),
+                            "cost": assimilate_cost(stat == main, q)})
+    return sorted(out, key=lambda o: (-o["to"], not o["main"], o["stat"], o["donor"]))
 
 
 def bonus(item, stats: dict[str, float]) -> dict[str, int]:
@@ -806,6 +908,7 @@ def describe(item, element: str | None = None) -> dict:
                 "set": {"key": set_of(item), "label": f"Conjunto {SETS[set_of(item)]['label']}", "build": SETS[set_of(item)]["build"],
                         "bonus": [{"need": need, "text": mod_text(b)} for need, b in SETS[set_of(item)]["bonus"].items()]} if set_of(item) else None}
     add = pct(item)
+    q = quality_of(item)
     fx = effect(item)
     uk = unique_of(item)
     return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
@@ -818,7 +921,9 @@ def describe(item, element: str | None = None) -> dict:
             "name": name(item), "rarity": item["rarity"], "level": item["level"],
             "rarity_label": "Lendário único" if uk else RARITIES[item["rarity"]]["label"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
-            "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": round(v * 100)} for s, v in add.items()],  # em %
+            "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": round(v * 100)} | ({"quality": q[s]} if q else {})
+                      for s, v in add.items()],  # em %; no lendário, com a qualidade de cada atributo (0 a 100)
+            "quality": {"overall": round(overall(q), 1), "perfect": all(v == QUALITY_TOP for v in q.values())} if q else None,
             "power": round(_one_power(item, element), 2), "rating": rating(_one_power(item, element)), "match": bool(element and item["element"] == element),
             "colors": colors(item), "pet_id": item["pet_id"], "refine": refine_of(item), "next": refine_info(item), "scrap": scrap_value(item),
             "scrap_po": scrap_po(item), "set": {"key": set_of(item), "label": f"Conjunto {SETS[set_of(item)]['label']}", "build": SETS[set_of(item)]["build"],
@@ -879,10 +984,11 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
         elif not force:
             scrap(source, item)
             return None
-    cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
-                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    q = quality_of(item)  # o lendário nasce com a qualidade de cada atributo (o sorteio da semente), gravada
+    cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, quality)"
+                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                       (user_id, item["kind"], item["shape"], item["rarity"], item["level"], item["element"], item["seed"],
-                       _iso(now), source, effect(item)))  # o efeito fica gravado: a lista pode crescer sem mudar o de ninguém
+                       _iso(now), source, effect(item), quality_json(q) if q else None))  # o efeito fica gravado: a lista pode crescer sem mudar o de ninguém
     return cur.lastrowid
 
 

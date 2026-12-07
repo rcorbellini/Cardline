@@ -10,7 +10,8 @@ As variantes (separadas por vírgula; a primeira linha é sempre o bichinho como
 - `sem_itens`: sem nenhum equipamento;
 - `sem_talentos`: sem os talentos e as escolhas únicas;
 - `forcas:F`: todas as forças vezes F (`forcas:1.1` é 10% a mais);
-- `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`).
+- `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`);
+- `qualidade:Q`: todos os atributos dos lendários vestidos na qualidade Q (0, 25, 50, 75 ou 100; o 100 é a peça perfeita).
 
 Abre o banco só para ler (`mode=ro`): roda contra o de produção sem risco. Ele defende acordado, com a hora fixa da
 primeira conta (o humor da rede muda de hora em hora), e sozinho (os amigos ficam de fora: o muro é dele). O bichinho
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import sqlite3
 import sys
 import time
@@ -73,6 +75,11 @@ def variant(spec: str, state: dict, items: list) -> tuple[dict, list]:
         if stat not in state["stats"]:
             raise SystemExit(f"força desconhecida: {stat} (as forças: {', '.join(pet.STATS)})")
         state["stats"][stat] *= float(k)
+    elif spec.startswith("qualidade:"):
+        q = int(spec.split(":")[1])
+        if q not in petgear.QUALITY:
+            raise SystemExit(f"qualidade desconhecida: {q} (as qualidades: {', '.join(map(str, petgear.QUALITY))})")
+        items = [dict(i) | ({"quality": json.dumps(dict.fromkeys(petgear.STATS, q))} if petgear.has_quality(i) else {}) for i in items]
     else:
         raise SystemExit(f"variante desconhecida: {spec}")
     return state, items

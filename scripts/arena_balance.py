@@ -8,6 +8,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py inverte         # o par invertido: a+b contra b+a, em cada arquétipo
     uv run python scripts/arena_balance.py ritmo           # o ritmo da arena contínua: a vida e a primeira queda, com mais vida
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
+    uv run python scripts/arena_balance.py qualidade       # a qualidade dos atributos do lendário: o perfeito contra o médio
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
 50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
@@ -17,6 +18,7 @@ treinar e as escolhas únicas ficam entre uns 35 e 65% um contra o outro. Mudou 
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import statistics
 import sys
@@ -63,11 +65,13 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
         st["talent_tree"] = talent_tree
     row = {"id": seed, "user_id": seed, "name": f"P{seed}", "element": element, "seed": seed}
     items = []
-    if gear:
-        lvl, rarity = gear
+    if gear:  # (o nível, a raridade[, a qualidade de todos os atributos do lendário, e o refino])
+        lvl, rarity, *more = gear
+        quality, refine = (more + [None, 0])[:2]
         for k, kind in enumerate(petgear.KINDS):
             items.append({"id": seed * 10 + k, "kind": kind, "shape": 0, "rarity": rarity, "level": lvl, "element": None,
-                          "seed": rng.randrange(2 ** 31), "pet_id": seed})
+                          "seed": rng.randrange(2 ** 31), "pet_id": seed, "refine": refine,
+                          "quality": json.dumps(dict.fromkeys(pet.STATS, quality)) if quality is not None else None})
     if relic:  # `relic`: (o efeito, as estrelas), no sétimo lugar
         items.append({"id": seed * 10 + 9, "kind": petgear.RELIC, "shape": 0, "rarity": "lendario", "level": 650, "element": None,
                       "seed": seed, "pet_id": seed, "effect": relic[0], "refine": relic[1], "source": "covil"})
@@ -172,6 +176,12 @@ def main() -> None:
             print(line("nível 30 com itens 90 raros", r))
             r = battery(pool, [{"level": 70, "gear": (280, "epico")}, {"level": 70, "gear": (280, "epico")}], n, swap=False)
             print(line("nível 70 com itens 280 épicos", r))
+        if want("qualidade"):
+            print("== a qualidade dos atributos do lendário (nível 90, seis lendários no 900, +15; o primeiro contra o segundo)")
+            for a_q, b_q in ((100, 50), (50, 0), (100, 0), (75, 50)):
+                for build in ("equilibrado", "forte"):
+                    specs = [{"level": 90, "build": build, "gear": (900, "lendario", q, 15)} for q in (a_q, b_q)]
+                    print(line(f"{a_q} contra {b_q} ({build})", battery(pool, specs, n)))
         if want("nivel"):
             print("== o nível")
             for level, gap in ((5, 3), (15, 5), (30, 5), (30, 10), (30, 20), (60, 10)):

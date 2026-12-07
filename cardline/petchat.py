@@ -16,7 +16,7 @@ PET_TAG = re.compile(r"@bicho-([1-9][0-9]{0,17})")
 ITEM_TAG = re.compile(r"%item-([1-9][0-9]{0,17})")
 # A ficha compartilhada traz a aparência e os atributos de uma peça. Os dados do baú ficam na conta.
 ITEM_FIELDS = ("id", "name", "kind", "part", "level", "refine", "stars", "rarity", "rarity_label", "shape", "colors",
-               "element", "relic", "unique", "effect", "set", "bonus", "rating")
+               "element", "relic", "unique", "effect", "set", "bonus", "quality", "rating")
 
 
 def catalog() -> list[dict]:

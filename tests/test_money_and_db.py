@@ -218,4 +218,4 @@ def test_the_reunion_combat_migration_keeps_earlier_results(tmp_path):
     with db.connect(path) as con:
         assert tuple(con.execute("SELECT paid, seen, combat FROM pet_reunion").fetchone()) == (1, "[[1, 2]]", None)
         db.MIGRATIONS[85](con)  # pode rodar outra vez
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 85
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 85

@@ -241,3 +241,31 @@ def test_the_token_sees_the_residents_rest_and_the_feira_return(world):
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), main))
     assert client.get("/api/pet", headers=bearer(made["token"])).json()["pet"]["place"] == "rancho"
+
+
+def test_the_token_sees_the_quality_and_assimilates_a_legendary(world):
+    """A qualidade dos atributos e a assimilação (07/12/2026) pelo token do escopo bichinho: o baú mostra a qualidade e o
+    que dá para assimilar, e a ação passa pela mesma rota da página."""
+    from cardline import pet, petgear
+    client, con, boss, friend = world
+    pid = pet.hatch(con, friend.id, None, "Musgo")
+    with con:
+        ids = []
+        for seed, q in ((11, 0), (12, 100)):
+            item = petgear.uniquify({"kind": "botas", "shape": 0, "rarity": "lendario", "level": 30, "element": None, "seed": seed})
+            ids.append(petgear.add(con, friend.id, item, "teste", 0))
+            con.execute("UPDATE pet_gear SET quality = ? WHERE id = ?", (json.dumps(dict.fromkeys(petgear.STATS, q)), ids[-1]))
+        petgear.give(con, friend.id, "po", 10_000)
+        petgear.give(con, friend.id, "cristal", 5)
+        st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st | {"coins": 1_000_000}), pid))
+    token = create(client, con, friend)["token"]
+    gear = client.get("/api/pet/gear", headers=bearer(token)).json()
+    mine = next(i for i in gear["items"] if i["id"] == ids[0])
+    assert mine["quality"]["overall"] == 0 and mine["assimilate"] and all(b["quality"] == 0 for b in mine["bonus"])
+    opt = mine["assimilate"][0]
+    r = client.post("/api/pet/act", headers=bearer(token), json={"action": "assimilar", "arg": f"{ids[0]}:{opt['donor']}:{opt['stat']}"})
+    assert r.status_code == 200, r.text
+    assert "assimilado" in r.json()["result"]["text"]
+    assert petgear.quality_of(petgear.own(con, friend.id, ids[0]))[opt["stat"]] == 100
+    assert not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (opt["donor"],)).fetchone()

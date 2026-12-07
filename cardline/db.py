@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 85
+SCHEMA_VERSION = 86
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -520,7 +520,8 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     found_at TEXT NOT NULL,
     source   TEXT,              -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
     effect   TEXT,              -- o efeito único (épico e lendário), gravado desde 16/11/2026; NULL nos de antes (sai da semente)
-    refine   INTEGER NOT NULL DEFAULT 0  -- o refino da forja (+0 a +15), separado do nível
+    refine   INTEGER NOT NULL DEFAULT 0,  -- o refino da forja (+0 a +15), separado do nível
+    quality  TEXT               -- a qualidade de cada atributo do lendário, em JSON (vazio: 50 em todos)
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
 CREATE TABLE IF NOT EXISTS pet_lairs (  -- o covil dos chefões de cada conta (petlair.py): o melhor grau, os vencidos na semana e as tentativas do dia
@@ -958,6 +959,7 @@ MIGRATIONS = {
     83: lambda con: None,  # o chat (pet_chat nasce pelo SCHEMA)
     84: lambda con: _add_column(con, "pet_chat", "speaker", "TEXT"),
     85: lambda con: _add_column(con, "pet_reunion", "combat", "TEXT"),
+    86: lambda con: _add_column(con, "pet_gear", "quality", "TEXT"),  # a qualidade dos atributos do lendário (NULL: 50 em todos)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

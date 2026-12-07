@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -224,11 +224,18 @@ rendeu; no chefão, o dano e as quedas; na Arena, os pontos. É o retorno do que
 
 ## O equipamento
 
-_Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú._
+_Os seis tipos, a qualidade do lendário, a forja, o elevar, o cubo, a assimilação, as relíquias e o baú._
 
 Seis tipos, um em cada parte do corpo: elmo (cabeça, defesa), óculos (olhos, inteligência), lenço (pescoço, destreza), amuleto (peito, vida), luvas (mãos, força) e botas (pés, velocidade). Cinco raridades: comum, incomum, raro, épico e lendário. O item multiplica o golpe e amplia as forças
 treinadas; os seis tipos pesam igual, então suba todos e não só um. O item do mesmo elemento dele rende
 15% a mais.
+
+### A qualidade do lendário
+Cada atributo do lendário (a força principal e as três a mais) nasce com uma **qualidade**: 0 (×0,8), 25 (×0,9), 50 (×1,0), 75 (×1,1) e 100 (×1,2), todas com a mesma
+chance. Ela multiplica o bônus do atributo: na principal, de 48% a 72% das forças treinadas
+(o 50 é os 60% de sempre); nas outras, a metade. O refino soma por cima do valor com a qualidade. A qualidade
+geral é a média dos atributos, e a peça com todos no 100 é **perfeita** (nasce assim 1 vez em 625). O lendário achado
+antes de 07/12/2026 tem 50 em todos. O épico que vira lendário no cubo também sorteia.
 
 ### De onde vêm
 O chefão da defesa (de 10 em 10 níveis), o covil, o chefão de evento, a Reunião, as pipelines e o ferreiro da feira. O
@@ -245,6 +252,10 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.
+- **Assimilar (só o lendário):** um lendário do mesmo tipo, fora de uso, **some**, e a qualidade de um atributo dele passa
+  para o mesmo atributo do seu, se for maior. Você escolhe o doador e o atributo; o resto da peça (nível, refino, efeito,
+  pedra, conjunto) fica igual, e não falha. Pede pó, moedas e cristais, mais quanto mais alta a qualidade de chegada (a
+  força principal pede o dobro): no 25, 300 de pó, 25.000 moedas e 1 cristal; no 50, 600 de pó, 50.000 moedas e 1 cristal; no 75, 1.200 de pó, 100.000 moedas e 1 cristal; no 100, 2.400 de pó, 200.000 moedas e 1 cristal (nas outras forças; na principal, o dobro de pó e moedas).
 - **Efeito:** troca o efeito único de um item por 3 cristais.
 - **Trocar a pedra (só o lendário):** a pedra é o elemento do item: ela dá os 15% a mais e liga a
   **ressonância** do único no bichinho do mesmo elemento. O único continua o mesmo. A pedra nova **sai sorteada** entre
@@ -265,7 +276,7 @@ sobram.
 Até 3 conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
 rancho também vestem itens; cada item fica num bichinho só.
 
-**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
+**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
 
 ## A feira
 

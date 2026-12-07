@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -280,10 +280,22 @@ def _equipamento() -> str:
     po = _and([f"{petgear.RARITIES[r]['label'].lower()} {petgear.PO[r]}" for r in petgear.PO])
     cube = _and([f"{petgear.RARITIES[r]['label'].lower()} {c}" for r, c in petgear.CUBE_COST.items()])
     chests = _and([f"{n} lugares (ateliê {lvl}, {_n(price)} moedas)" for n, (lvl, price) in petshop.CHESTS.items()])
+    lend, lo, hi = petgear.PCT["lendario"], min(petgear.QUALITY.values()), max(petgear.QUALITY.values())
+    quals = _and([f"{q} (×{str(k).replace('.', ',')})" for q, k in petgear.QUALITY.items()])
+    born = len(petgear.QUALITY) ** 4
+    assim = "; ".join(f"no {to}, {_n(c['po'])} de pó, {_n(c['coins'])} moedas e {c['crystals']} {'cristal' if c['crystals'] == 1 else 'cristais'}"
+                      for to in petgear.ASSIM_UNITS for c in [petgear.assimilate_cost(False, to)]) + " (nas outras forças; na principal, o dobro de pó e moedas)"
     return f"""\
 Seis tipos, um em cada parte do corpo: {kinds}. Cinco raridades: {rar}. O item multiplica o golpe e amplia as forças
 treinadas; os seis tipos pesam igual, então suba todos e não só um. O item do mesmo elemento dele rende
 {_pct(petgear.MATCH - 1)} a mais.
+
+### A qualidade do lendário
+Cada atributo do lendário (a força principal e as três a mais) nasce com uma **qualidade**: {quals}, todas com a mesma
+chance. Ela multiplica o bônus do atributo: na principal, de {_pct(lend * lo)} a {_pct(lend * hi)} das forças treinadas
+(o 50 é os {_pct(lend)} de sempre); nas outras, a metade. O refino soma por cima do valor com a qualidade. A qualidade
+geral é a média dos atributos, e a peça com todos no 100 é **perfeita** (nasce assim 1 vez em {born}). O lendário achado
+antes de 07/12/2026 tem 50 em todos. O épico que vira lendário no cubo também sorteia.
 
 ### De onde vêm
 O chefão da defesa (de 10 em 10 níveis), o covil, o chefão de evento, a Reunião, as pipelines e o ferreiro da feira. O
@@ -300,6 +312,10 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: {cube}.
+- **Assimilar (só o lendário):** um lendário do mesmo tipo, fora de uso, **some**, e a qualidade de um atributo dele passa
+  para o mesmo atributo do seu, se for maior. Você escolhe o doador e o atributo; o resto da peça (nível, refino, efeito,
+  pedra, conjunto) fica igual, e não falha. Pede pó, moedas e cristais, mais quanto mais alta a qualidade de chegada (a
+  força principal pede o dobro): {assim}.
 - **Efeito:** troca o efeito único de um item por {petlegacy.EFFECT_COST} cristais.
 - **Trocar a pedra (só o lendário):** a pedra é o elemento do item: ela dá os {_pct(petgear.MATCH - 1)} a mais e liga a
   **ressonância** do único no bichinho do mesmo elemento. O único continua o mesmo. A pedra nova **sai sorteada** entre
@@ -627,9 +643,9 @@ SECTIONS: list[dict] = [
      "A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. "
      "As notas de publicação estão em `GET /api/pet/changelog`.",
      "sources": ("pet", "petdefense", "petgear", "petchest", "petreport", "petchat")},
-    {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a forja, o elevar, o cubo, as relíquias e o baú.",
+    {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a qualidade do lendário, a forja, o elevar, o cubo, a assimilação, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
-     "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
+     "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
      "`salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.", "sources": ("petgear", "petunique", "petlegacy", "petshop")},
     {"key": "feira", "title": "A feira", "summary": "As quatro barracas, o que cada nível abre e o ferreiro.", "body": _feira,
      "api": "`GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), "
