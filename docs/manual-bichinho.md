@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -271,7 +271,9 @@ rancho também vestem itens; cada item fica num bichinho só.
 
 _As quatro barracas, o que cada nível abre e o ferreiro._
 
-Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem.
+Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem. Se ele ficar
+30 minutos sem comprar, volta sozinho para onde estava (dormindo, ele volta quando acordar). Cada
+compra recomeça a contagem.
 
 - **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior); no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia; no 9, a quarta comida rara de cada elemento por dia.
 - **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia.
@@ -441,6 +443,9 @@ comida, alegria, colheita, saúde.
 ### Os moradores
 Até 3 bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
 elemento e rende por dia; ele sobe de nível até 10 abaixo do ativo e pode lutar na Arena pela conta.
+Em casa ele **descansa**: a energia enche de 0 a 100 em 8 h, e os itens de descanso (a cama, a rede, a
+nuvem) encurtam até 4 h. Quem vem do rancho para ser o ativo chega descansado, e isso permite o
+rodízio de treino. Na expedição e na Arena ele não descansa.
 
 ### As expedições
 Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
@@ -473,7 +478,7 @@ puxam a sorte: uma pipeline grande dá mais chance de raro, épico e lendário. 
 40 (o dobro com carta rara na pipeline). Com um ativo, o novo vai para a reserva.
 
 ### A reserva
-Cabem 12, e o tempo não passa para eles. Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
+Cabem 12, e o tempo não passa para eles: na reserva, a energia também não volta (no rancho, como morador, volta). Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
 comidas são da conta e andam com o ativo.
 
 ### A vida e a despedida

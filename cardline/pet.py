@@ -393,7 +393,7 @@ PLACES = {
     "campo": {"label": "Campo de treino", "short": "Campo", "text": "Onde ele treina: cada força tem o seu canto. Parado aqui, ele repete sozinho o último "
                                                   "treino; com amigos por perto, o treino rende mais."},
     "feira": {"label": "Feira", "text": "As barracas de quem vende: a quitanda, o boticário, o ateliê e o ferreiro. Só aqui se compra: "
-                                        "toque numa barraca para ver o que ela tem."},
+                                        "toque numa barraca para ver o que ela tem. Meia hora sem comprar, ele volta sozinho para onde estava."},
     # a fronteira: os lugares que abrem com o nível dele (`min`), cada um com os monstrinhos dele, um chefão e a defesa mais
     # forte (e mais rendosa) que a dos lugares do vale; a comida rara de lá aparece mais (`rare`)
     "pantano": {"label": "Pântano", "element": "folha", "item": "fruta", "min": 12, "rare": .3, "region": True,
@@ -1925,6 +1925,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
                 petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
                 visit_home(con, row, state, now)  # e o da visita à fronteira
+                market_home(con, row, state, now)  # e o esquecido na feira
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
@@ -2375,6 +2376,8 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
     with con:
         if living:
             cur, state = living
+            petranch.work(con, cur, state, now)  # o ofício e o descanso dos moradores até agora (quem vem do rancho chega descansado)
+            row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
             petdefense.leave(con, cur, state, now)
             called = state.pop("called", None)
             if called:
@@ -3183,6 +3186,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             before = stage_of(state["xp"])[0]
             moved |= petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
             moved |= visit_home(con, row, state, now)  # e o da visita à fronteira
+            moved |= market_home(con, row, state, now)  # e o esquecido na feira
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
@@ -3909,6 +3913,37 @@ def visit_home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     return True
 
 
+MARKET_IDLE = 30 * 60  # a feira esquecida: tanto tempo sem comprar, e ele volta sozinho para onde estava (07/12/2026, o dono)
+
+
+def market_home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A volta da feira: ele vai lá comprar, e quem esquece dele lá perde o que ele fazia antes (a defesa, o rancho). Passado
+    `MARKET_IDLE` da chegada ou da última compra (dormindo, quando acordar), ele volta sozinho para o lugar de onde veio, na
+    hora em que deu o tempo. Devolve se mudou o bichinho (quem chama grava)."""
+    m = state.get("shopping")
+    if not m:
+        return False
+    if state["place"] != SHOP:
+        if state.get("called") or state.get("visit"):  # foi ao chefão no meio das compras: a volta é para a feira, e a conta segue
+            return False
+        state.pop("shopping")
+        return True
+    if state.get("trip") or state["dead"]:
+        return False
+    due = max(m["at"] + MARKET_IDLE, state["stay"]["at"])
+    if asleep(state, due):
+        due = state["sleep_until"]
+    if now < due:
+        return False
+    back = m["from"] if m.get("from") in PLACES and m["from"] != SHOP and not locked_for(state, m["from"]) else "rancho"
+    _travel(con, row, state, back, due)
+    state.pop("shopping", None)
+    text = f"{row['name']} cansou de esperar na feira e voltou sozinho para {_to(back)}."
+    _event(con, row, "will", text, due)
+    notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+    return True
+
+
 def _at(place: str) -> str:
     """"na praça", "no vulcão": o lugar com a preposição."""
     return "n" + _to(place)
@@ -3919,12 +3954,14 @@ def _from(place: str) -> str:
     return "d" + _to(place)
 
 
-def _at_market(row: sqlite3.Row, state: dict) -> None:
-    """Comprar é na feira: ele precisa estar lá (e não na expedição)."""
+def _at_market(row: sqlite3.Row, state: dict, now: float | None = None) -> None:
+    """Comprar é na feira: ele precisa estar lá (e não na expedição). Cada compra recomeça a conta da volta sozinho."""
     if state.get("trip"):
         raise ValueError(f"{row['name']} está na expedição: a feira espera ele voltar.")
     if state["place"] != SHOP:
         raise ValueError(f"A loja fica na Feira: leve {row['name']} até lá (ir não gasta energia).")
+    if now is not None and state.get("shopping"):
+        state["shopping"]["at"] = max(state["shopping"]["at"], now)
 
 
 def _medicine_field(key: str) -> str:
@@ -4070,6 +4107,10 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa. Na Arena, ele sai do ciclo de agora ou entra nele no meio (`arena_join`)."""
     old = state["place"]
+    if dest == SHOP:  # a feira: ele volta sozinho para onde estava (`market_home`); quem volta de um chamado ou de uma visita mantém a origem
+        prev = state.get("shopping")
+        back = prev["from"] if prev and (state.get("called") or state.get("visit")) else old
+        state["shopping"] = {"from": back, "at": now}
     petdefense.leave(con, row, state, now)
     if old == ARENA and dest != ARENA:
         arena_leave(con, row, now)
@@ -4168,7 +4209,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         return out
     if action == "estilo":  # o visual: comprar (só na feira), usar ou tirar (dormindo também)
         if (arg or "").startswith("comprar:"):
-            _at_market(row, state)
+            _at_market(row, state, now)
         with con:
             coins = state["coins"]
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
@@ -4197,15 +4238,15 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         return {"pose": "happy", "fx": {"kind": "vestir"},
                 "text": f"Comprado no ferreiro: {petshop.HORNS[action][0]}, por {cost} moedas."}
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
-        _at_market(row, state)
+        _at_market(row, state, now)
         _smith_buy(con, row, state, arg, now, out)
     elif action == "berrante":  # o Berrante do ferreiro (a sugestão #18): chama os amigos de laço no chefão do evento
-        _at_market(row, state)
+        _at_market(row, state, now)
         cost = petshop.berrante(con, row, state, now)
         petmetrics.count(con, row["user_id"], "feira", "berrante", 1, cost)
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
-        _at_market(row, state)
+        _at_market(row, state, now)
         item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
         if action == "investir":
             out.update(pose="happy", text=petshop.invest(con, row, state, arg or ""))
@@ -4232,7 +4273,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         extra = {k: v for shop in petshop.SHOPS for k, v in petshop.extra_items(con, user_id, shop).items()}  # o que o nível da barraca abre
         if spec is None or not (spec["price"] or arg in extra) or (spec.get("shop") and arg not in extra):
             raise ValueError("Isso não está à venda (ou a barraca ainda não chegou no nível que vende).")
-        _at_market(row, state)
+        _at_market(row, state, now)
         cost = extra.get(arg) or spec["price"]
         if arg in petshop.daily_items():  # as comidas de nível alto da quitanda: a rara (3 de cada por dia, 4 no nível 9, cada uma o triplo) e o bolo (um)
             d = petshop.daily(state, _day(now))
@@ -4273,13 +4314,13 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petmetrics.count(con, row["user_id"], "feira", f"compra:{arg}", 1, cost)
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "elixir":  # o Elixir do avesso do boticário (nível 6, um por semana por conta): a sugestão #20
-        _at_market(row, state)
+        _at_market(row, state, now)
         cost = petshop.elixir(con, row, state, now)
         petmetrics.count(con, row["user_id"], "feira", "elixir", 1, cost)
         out.update(pose="happy", fx={"kind": "comprar"},
                    text=f"Comprado no boticário: um Elixir do avesso, por {cost} moedas. Ele troca de lugar os dois elementos do bichinho.")
     elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100; 7: 120; 9: 140), uma vez por conta
-        _at_market(row, state)
+        _at_market(row, state, now)
         try:
             size = int(arg or 0)
         except ValueError:
@@ -4288,7 +4329,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petmetrics.count(con, row["user_id"], "feira", f"bau:{size}", 1, cost)
         out.update(pose="happy", text=f"Comprado no ateliê: o baú de {size} lugares, por {cost} moedas. Ele já guarda tudo.")
     elif action == "vender":  # a quitanda compra de volta a comida dela, pelo preço mostrado na feira
-        _at_market(row, state)
+        _at_market(row, state, now)
         label, got = petshop.sell(con, row, state, arg or "")
         petmetrics.count(con, row["user_id"], "feira", f"venda:{arg}", 1, got)
         out.update(text=f"Vendido para a quitanda: 1 {label.lower()}, por {got} moedas.")

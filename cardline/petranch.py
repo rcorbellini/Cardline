@@ -339,6 +339,10 @@ def sample(seed: int, have: set[str]) -> str:
 RESIDENTS, RESIDENTS_MAX = 3, 5
 RES_XP = 30  # a experiência por dia de cada morador, antes dos itens
 RES_GAP = 10  # o morador sobe até tantos níveis abaixo do ativo
+# o descanso do morador (a sugestão #42 da caixa, 07/12/2026, o dono: "8 h e 4 h"): a energia enche de 0 a 100 em
+# `RES_REST` horas, e os itens de descanso (a cama, a rede, a nuvem) encurtam até `RES_REST_FAST` no teto (`REST_MAX`).
+# Antes ela ficava parada no rancho, e o rodízio de treino travava. A reserva continua parada no tempo.
+RES_REST, RES_REST_FAST = 8.0, 4.0
 JOBS = {  # o ofício pelo elemento: o nome, o que rende por dia (a chave e quanto) e o raro de vez em quando (a chave e a chance por dia)
     "brasa": ("Forja", ("po", 6), None),
     "rocha": ("Pedreira", ("po", 4), ("pedra", .01)),
@@ -374,6 +378,13 @@ def job_rate(element: str, rarity: str, fx: dict | None) -> float:
     stars = pet.MON_RARITIES.get(rarity, pet.MON_RARITIES["comum"])["stars"]
     fx = fx or {"work": 1.0, "el": {}}
     return JOBS[el][1][1] * (1 + .25 * (stars - 1)) * fx["work"] * fx["el"].get(el, 1.0)
+
+
+def rest_hours(rest: float) -> float:
+    """As horas que a energia de um morador leva de 0 a 100, pelo descanso dos itens postos (`effects(...)["rest"]`, de 1
+    ao `REST_MAX`): de `RES_REST` sem item nenhum a `RES_REST_FAST` no teto."""
+    k = max(0.0, min(1.0, (rest - 1) / (REST_MAX - 1)))
+    return RES_REST / (1 + k * (RES_REST / RES_REST_FAST - 1))
 
 
 def _num(v: float) -> str:
@@ -439,7 +450,8 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     found = residents(con, row["user_id"])
     if not found:
         return False
-    fx = effects(state.get("home") or placed(con, row["user_id"]), row["element"])["res"]
+    every = effects(state.get("home") or placed(con, row["user_id"]), row["element"])
+    fx, rest_h = every["res"], rest_hours(every["rest"])
     cap_xp = pet.xp_for(max(1, pet.level_of(state["xp"]) - RES_GAP))
     got: dict[str, int] = {}
     hungry = []
@@ -451,6 +463,8 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
         days = max(0.0, now - job["at"]) / pet.DAY
         if days < 1 / 24:
             continue
+        if st.get("energy", 100.0) < 100:  # ele descansa em casa, com comida ou sem (a sugestão #42)
+            st["energy"] = min(100.0, st.get("energy", 100.0) + 100 * days * 24 / rest_h)
         need = days * fx["meal"]  # as refeições que esse tempo pede
         job["meals"] = job.get("meals", 0.0) + need
         fed = days
@@ -511,11 +525,14 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
         st = pet._stored(r, 0)
         trip = st.get("trip")
         rows.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": resident_job(con, user_id, r, st, fx), "level": pet.level_of(st.get("xp", 0)),
+                     "energy": round(st.get("energy", 100)),
                      "sprite": pet._card(con, r, st, 0, people)["sprite"],
                      "trip": {"to": trip["to"], "label": pet.TRIPS[trip["to"]]["label"], "end": pet._iso(trip["end"])} if trip else None,
                      "arena": bool(st.get("arena_post"))})
     free = [{"id": r["id"], "name": r["name"], "job": resident_job(con, user_id, r, None, fx)} for r in con.execute(
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]
+    rest_h = rest_hours(effects(state.get("home") or placed(con, user_id), None)["rest"])
     return {"list": rows, "room": resident_slots(len(owned(con, user_id)), _dex_bonus(con, user_id)), "max": RESIDENTS_MAX + _dex_bonus(con, user_id), "free": free,
+            "rest_h": round(rest_h, 1),
             "cap": max(1, pet.level_of(state["xp"]) - RES_GAP), "xp_day": RES_XP}

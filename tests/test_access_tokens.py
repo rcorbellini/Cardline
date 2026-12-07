@@ -210,3 +210,34 @@ def test_what_the_time_played_by_itself_never_carries_the_mark(world):
     rows = con.execute("SELECT kind, via FROM pet_events WHERE pet_id = ? AND kind = 'report'", (pet_id,)).fetchall()
     assert rows and all(r["via"] is None for r in rows)
     assert con.execute("SELECT COUNT(*) FROM pet_events WHERE pet_id = ? AND via = 'api'", (pet_id,)).fetchone()[0] > 0
+
+
+def test_the_token_sees_the_residents_rest_and_the_feira_return(world):
+    """A sugestão #42 e a feira esquecida (07/12/2026) pelo token: a energia do morador e as horas do descanso descem no
+    `GET /api/pet`, e o bichinho esquecido na feira volta sozinho quando o programa olha."""
+    import time
+    from cardline import pet as pet_mod
+    client, con, boss, friend = world
+    made = create(client, con, friend)
+    now = time.time()
+    main = pet_mod.hatch(con, friend.id, None, "Musgo", now=now - 10)
+    with con:
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                          " SELECT user_id, 'Faísca', game, run_id, 'brasa', seed + 1, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                          (pet_mod._iso(now), main))
+    r = client.post("/api/pet/act", json={"action": "morador", "arg": f"por:{cur.lastrowid}"}, headers=bearer(made["token"]))
+    assert r.status_code == 200, r.text
+    st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (cur.lastrowid,)).fetchone()[0])
+    st["energy"], st["job"]["at"] = 0.0, now - 4 * 3600
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), cur.lastrowid))
+    res = client.get("/api/pet", headers=bearer(made["token"])).json()["pet"]["residents"]
+    assert res["rest_h"] == 8.0 and 49 <= res["list"][0]["energy"] <= 51
+    # a feira: vai pelo token, fica esquecida e volta sozinha para o rancho
+    assert client.post("/api/pet/act", json={"action": "ir", "arg": "feira"}, headers=bearer(made["token"])).status_code == 200
+    st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (main,)).fetchone()[0])
+    assert st["shopping"]["from"] == "rancho"
+    st["shopping"]["at"] = st["stay"]["at"] = time.time() - 31 * 60
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), main))
+    assert client.get("/api/pet", headers=bearer(made["token"])).json()["pet"]["place"] == "rancho"

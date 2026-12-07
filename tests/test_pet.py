@@ -7161,3 +7161,72 @@ def test_the_smith_varies_the_level_around_what_the_pet_wears_and_marks_the_upgr
 def test_the_acai_has_the_epic_color_without_changing_where_it_comes_from():
     """O açaí (07/12/2026, o dono: "o efeito dele é forte pra ficar como raro"): a cor de épico; a chance de achar é a mesma."""
     assert pet.ITEMS["acai"]["rarity"] == "epica" and "acai" not in pet.RARE_OF.values() and "acai" not in petshop.food_prices()
+
+
+def test_residents_rest_at_home_in_8h_or_4h_with_the_rest_items_and_the_reserve_stays_frozen(settings, people):
+    """A sugestão #42 da caixa (07/12/2026, o dono: "8 h e 4 h"): o morador descansa no rancho, a energia enche de 0 a 100
+    em 8 h sem item e em 4 h com os itens de descanso no teto; quem vem do rancho para ser o ativo chega descansado; na
+    reserva o tempo continua parado."""
+    from cardline import petranch
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 50})
+    def stash(name):
+        with con:
+            cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                              " SELECT user_id, ?, game, run_id, 'brasa', seed + 1, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                              (name, pet._iso(T0), main))
+        patch_state(con, cur.lastrowid, xp=0, level=1, items={}, energy=0.0)
+        return cur.lastrowid
+    worker, idle = stash("Faísca"), stash("Parado")
+    pet.act(con, boss.id, "morador", f"por:{worker}", now=T0 + 1)
+    assert petranch.rest_hours(1.0) == 8.0 and petranch.rest_hours(petranch.REST_MAX) == pytest.approx(4.0)
+    assert 4.0 < petranch.rest_hours(1.3) < 8.0
+    patch_state(con, main, **WELL, at=T0 + 4 * HOUR)
+    view = pet.view(con, boss.id, boss, now=T0 + 1 + 4 * HOUR)
+    assert state_of(con, worker)["energy"] == pytest.approx(50.0)  # metade das 8 h
+    assert state_of(con, idle)["energy"] == 0.0  # a reserva não descansa
+    assert next(r for r in view["pet"]["residents"]["list"] if r["id"] == worker)["energy"] == 50
+    assert view["pet"]["residents"]["rest_h"] == 8.0
+    # a troca paga o descanso até agora: quem vem do rancho chega com a energia do tempo que passou, sem abrir a página antes
+    pet.swap(con, boss.id, worker, now=T0 + 1 + 8 * HOUR)
+    assert state_of(con, worker)["energy"] == pytest.approx(100.0, abs=.5)
+    # com a cama, a rede e a nuvem no teto, 2 h enchem metade
+    assert petranch.effects([["cama", 3], ["rede", 3], ["nuvem", 3]], None)["rest"] == petranch.REST_MAX
+    pet.act(con, boss.id, "morador", f"por:{main}", now=T0 + 2 + 8 * HOUR)
+    patch_state(con, main, energy=0.0)
+    patch_state(con, worker, **WELL, home=[["cama", 3], ["rede", 3], ["nuvem", 3]], at=T0 + 2 + 10 * HOUR)
+    pet.view(con, boss.id, boss, now=T0 + 2 + 10 * HOUR)
+    assert state_of(con, main)["energy"] == pytest.approx(50.0, abs=.5)
+
+
+def test_the_pet_forgotten_at_the_feira_goes_back_alone_to_where_it_was(settings, people):
+    """A feira esquecida (07/12/2026, o dono): meia hora sem comprar e ele volta sozinho para o lugar de onde veio, na hora
+    em que deu o tempo; cada compra recomeça a conta; dormindo, espera acordar."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Feirante", now=T0)
+    patch_state(con, pid, **WELL, coins=50_000, xp=pet.xp_for(12))
+    pet.act(con, boss.id, "ir", "praca", now=T0 + 1)
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
+    assert state_of(con, pid)["shopping"] == {"from": "praca", "at": T0 + 2}
+    pet.act(con, boss.id, "comprar", "biscoito", now=T0 + 20 * 60)  # a compra recomeça a conta
+    assert state_of(con, pid)["shopping"]["at"] == T0 + 20 * 60
+    pet.view(con, boss.id, boss, now=T0 + 45 * 60)
+    assert state_of(con, pid)["place"] == "feira"
+    pet.view(con, boss.id, boss, now=T0 + 55 * 60)
+    st = state_of(con, pid)
+    assert st["place"] == "praca" and "shopping" not in st and st["stay"]["at"] == T0 + 50 * 60
+    assert any("cansou de esperar na feira e voltou sozinho para a praça" in t for t in diary(con, pid))
+    assert any("voltou sozinho para a praça" in t for t in notes(con, boss.id))
+    # saiu da feira pelas mãos do dono: a conta some e ele não volta para lá
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 2 * HOUR)
+    pet.act(con, boss.id, "ir", "rancho", now=T0 + 2 * HOUR + 60)
+    pet.view(con, boss.id, boss, now=T0 + 3 * HOUR)
+    assert state_of(con, pid)["place"] == "rancho" and "shopping" not in state_of(con, pid)
+    # dormindo na feira: volta quando acorda
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 4 * HOUR)
+    patch_state(con, pid, sleep_until=T0 + 6 * HOUR)
+    pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)
+    assert state_of(con, pid)["place"] == "feira"
+    pet.view(con, boss.id, boss, now=T0 + 6 * HOUR + 60)
+    assert state_of(con, pid)["place"] == "rancho" and state_of(con, pid)["stay"]["at"] == T0 + 6 * HOUR

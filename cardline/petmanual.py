@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -330,7 +330,9 @@ def _feira() -> str:
     stalls = "\n".join(stalls)
     mat = {k: v[2] for k, v in petshop.MATERIAL.items() if v}
     return f"""\
-Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem.
+Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca para ver o que ela tem. Se ele ficar
+{pet.MARKET_IDLE // 60} minutos sem comprar, volta sozinho para onde estava (dormindo, ele volta quando acordar). Cada
+compra recomeça a contagem.
 
 {stalls}
 
@@ -482,6 +484,9 @@ comida, alegria, colheita, saúde.
 ### Os moradores
 Até {petranch.RESIDENTS} bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
 elemento e rende por dia; ele sobe de nível até {petranch.RES_GAP} abaixo do ativo e pode lutar na Arena pela conta.
+Em casa ele **descansa**: a energia enche de 0 a 100 em {petranch.RES_REST:g} h, e os itens de descanso (a cama, a rede, a
+nuvem) encurtam até {petranch.RES_REST_FAST:g} h. Quem vem do rancho para ser o ativo chega descansado, e isso permite o
+rodízio de treino. Na expedição e na Arena ele não descansa.
 
 ### As expedições
 Mande um morador viajar; o ativo continua defendendo. Um por destino, até três juntos.
@@ -510,7 +515,7 @@ puxam a sorte: uma pipeline grande dá mais chance de raro, épico e lendário. 
 {round(1 / pet.SHINY_RATE)} (o dobro com carta rara na pipeline). Com um ativo, o novo vai para a reserva.
 
 ### A reserva
-Cabem {pet.RESERVE}, e o tempo não passa para eles. Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
+Cabem {pet.RESERVE}, e o tempo não passa para eles: na reserva, a energia também não volta (no rancho, como morador, volta). Traga um da reserva quando quiser (o ativo vai para lá). As moedas e as
 comidas são da conta e andam com o ativo.
 
 ### A vida e a despedida

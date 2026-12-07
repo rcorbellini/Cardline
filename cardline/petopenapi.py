@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -206,7 +206,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
            "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho."),
     "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo e volta para onde estava."),
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
-                "Só com ele na feira. O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
+                "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
                 "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
                 "A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda), cada uma pelo triplo da anterior; "
                 "`items[].daily` diz o limite do dia e `items[].left` quantas ainda há."),
@@ -246,7 +246,9 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "usar_equipamento": ("equipamento", "o índice do salvo (0, 1, 2)", "Veste o salvo de uma vez."),
     "apagar_equipamento": ("equipamento", "o índice do salvo", "Apaga o salvo."),
     "rancho": ("rancho", "`capsula` (a grátis), `girar` (2.000 moedas) ou a arrumação de um item", "A máquina e os itens do rancho."),
-    "morador": ("rancho", "`por:ID` ou `tirar:ID`", "Põe um da reserva para morar no rancho, ou tira."),
+    "morador": ("rancho", "`por:ID` ou `tirar:ID`", "Põe um da reserva para morar no rancho, ou tira. O morador descansa em casa: "
+                "`pet.residents.list[].energy` sobe de 0 a 100 em `pet.residents.rest_h` horas (8 sem item, até 4 com os itens de descanso); "
+                "na reserva, a energia fica parada. Trazer um morador (`/api/pet/swap`) é o rodízio de treino."),
     "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)",
                   "Manda um morador numa expedição. `pet.trips[].gives` mostra as chances base. Na Trilha, `kind=remedio` indica o remédio comum."),
     "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta."),
