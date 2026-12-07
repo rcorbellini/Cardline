@@ -31,7 +31,7 @@ import urllib.request
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -54,6 +54,7 @@ from . import petdefense as pet_defense_mod
 from . import petintent as pet_intent_mod
 from . import petlair as pet_lair_mod
 from . import petreunion as pet_reunion_mod
+from . import petsessions
 from . import petlive as pet_live_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
@@ -732,6 +733,14 @@ class PlanBody(BaseModel):
     plan: str  # "free" ou "premium"
 
 
+class BossSessionBody(BaseModel):
+    kind: str  # evento | reuniao | rainha
+    place: str
+    starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
+    minutes: float | None = None  # a duração; vazio: a de sempre do tipo
+    power: float = 1.0  # a potência só desta sessão: a vida e o golpe do chefão
+
+
 class QueueOrderBody(BaseModel):
     ids: list[int]  # a fila na ordem nova (Admin → Fila)
 
@@ -1129,6 +1138,7 @@ def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
+        petsessions.refresh(con())  # as sessões de chefão do painel (a agenda dos chefões as lê da memória)
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
         media_mod.purge(settings, con())  # a mídia dos exemplares que saíram enquanto o servidor estava fora
@@ -2986,6 +2996,47 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, str(e))
         except (ValueError, PermissionError) as e:
             raise HTTPException(400, str(e))
+
+    # as sessões manuais de chefão (petsessions): o chefão de evento, a Reunião dos Filhos e a Rainha das Doze, na hora ou
+    # numa hora marcada, com a potência só daquela sessão. Para os testes e a calibragem; não entram no contrato do bichinho
+    @app.get("/api/admin/chefoes")
+    def admin_boss_sessions():
+        require_admin("chama os chefões")
+        return petsessions.view(con(), time.time())
+
+    @app.post("/api/admin/chefoes", status_code=201)
+    def admin_boss_session_new(body: BossSessionBody):
+        require_admin("chama os chefões")
+        start = None
+        if body.starts_at:
+            try:
+                when = datetime.fromisoformat(body.starts_at)
+            except ValueError:
+                raise HTTPException(400, "O horário veio num formato que não dá para ler: escolha de novo no campo.") from None
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone(timedelta(hours=pet_reunion_mod.TZ)))  # sem o fuso: o horário de Brasília
+            start = when.timestamp()
+        c, now = con(), time.time()
+        try:
+            made = petsessions.create(c, me(), body.kind, body.place, start, body.minutes, body.power, now)
+        except petsessions.Invalid as e:
+            raise HTTPException(400, str(e)) from e
+        pet_live_mod.bump(made["place"])
+        return petsessions.view(c, now)
+
+    @app.delete("/api/admin/chefoes/{session_id}")
+    def admin_boss_session_stop(session_id: int):
+        require_admin("chama os chefões")
+        c, now = con(), time.time()
+        try:
+            petsessions.stop(c, session_id, now)
+        except petsessions.Invalid as e:
+            raise HTTPException(400, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        r = c.execute("SELECT place FROM pet_sessions WHERE id = ?", (session_id,)).fetchone()
+        pet_live_mod.bump(r["place"])
+        return petsessions.view(c, now)
 
     # os modelos do vídeo em chroma key (as mãos de um vídeo feito com IA, com as cartas verdes num fundo liso): os do
     # realista e os de desenho (o estilo desenho); o administrador envia, dá nome, deixa só para ele e apaga

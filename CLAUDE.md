@@ -113,7 +113,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   encomenda, a pedra e a aposta do ferreiro) `petdex.py` (o Monstrodex: as 63 espécies, a pesquisa e os marcos), `petreunion.py` (a Reunião dos Filhos: três
   chefões juntos toda terça, os papéis, o foco e o prêmio) e `petlive.py` (a luta ao vivo da Reunião e dos chefões: uma
   rodada só por lugar, a mesma para todos, em `pet_live`, com as ações no segundo exato e o aviso por SSE em
-  `GET /api/pet/ao-vivo`). Os mini jogos, os
+  `GET /api/pet/ao-vivo`) e `petsessions.py` (as sessões de chefão do Admin → Chefões: o evento, a Reunião e a Rainha na hora
+  ou marcadas, com a potência só da sessão; a agenda as lê da memória do processo, `refresh` no começo, a cada mudança e na
+  varredura). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
   - A caixa de sugestões do rancho (`ideas.py`, tabelas `ideas` e `idea_votes`): quem joga manda ideias, vota gostei ou não
     gostei, e a equipe responde com a decisão (`PATCH /api/ideas/{id}`, só o administrador). A tela fica no rancho, em `app.js`

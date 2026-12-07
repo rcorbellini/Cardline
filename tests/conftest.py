@@ -41,3 +41,12 @@ def isolate_live_fights():
     petlive.LOOKS.clear()
     yield
     pet.ARENA_LIVE.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolate_boss_sessions():
+    # As sessões de chefão do painel ficam na memória do processo (a agenda dos chefões as lê de lá): cada teste tem o banco dele.
+    from cardline import petsessions
+    petsessions.clear()
+    yield
+    petsessions.clear()

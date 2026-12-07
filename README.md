@@ -1024,6 +1024,17 @@ O ícone aparece na capa e no painel do vídeo que vai somando o booster, na lis
 detalhe de cada carta. A foto é guardada em resolução cheia (até 1000 px) para a capa, e a página usa uma
 miniatura leve; ícones guardados pela versão anterior, menores, são baixados de novo na próxima sincronização.
 
+### Admin: Chefões
+
+Também dentro da aba **Admin**, só para o administrador, para testar e calibrar os chefões do bichinho. Ele chama o
+**chefão de evento** (o que vem de tempo em tempo), a **Reunião dos Filhos** (os três juntos) ou a **Rainha das Doze**,
+escolhe o lugar, a duração e se começa **agora** ou numa hora marcada. A **potência** vale só para aquela sessão e mexe
+nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois; com 1, é a luta de sempre. O
+prêmio não muda. O evento comum cuja janela cruza a da sessão não vem, e a Rainha chamada por aqui não gasta relíquias.
+A lista mostra cada sessão com o estado e a vida de cada chefão; a agendada pode ser cancelada, e a que está
+acontecendo, encerrada. As rotas são `GET`/`POST /api/admin/chefoes` e `DELETE /api/admin/chefoes/{id}`
+(`cardline/petsessions.py`).
+
 ### Contas: entrar com o Google e compartilhar
 
 A página pede login com a conta do Google. Cada pipeline, carta, selado, atualização e histórico de valor tem

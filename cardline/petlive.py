@@ -244,9 +244,9 @@ def forecast(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, no
     if room["ev"]["synced"]:
         own = _sum([res["by_post"][i] for i in mine])
         felt = petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"])
-        return petdefense.event_points(felt) * petdefense.crowd_k(len(members)) * length / L
+        return petdefense.event_points(felt) * petdefense.crowd_k(len(members)) * length / L / boss.get("power", 1.0)
     own = _sum([res["by_post"][i] for i in mine])  # o chamado e a Rainha: o que o bichinho dela tirou, somado uma vez
-    return petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"]) * length / L
+    return petdefense.boss_felt(boss, room["ev"]["phase"], aff, own["combo"], own["by"] or None, own["solo"]) * length / L / boss.get("power", 1.0)
 
 
 def recorded(F: dict, row: sqlite3.Row) -> dict:
@@ -640,7 +640,7 @@ def meter(con: sqlite3.Connection, F: dict, live: dict) -> dict:
     for u, idx in users.items():
         own = felt(_sum([by_post[i] for i in idx]))
         total += petdefense.event_points(own) * petdefense.crowd_k(a["crowd"]) if a["ev"]["synced"] else own
-    total *= live["length"] / L
+    total *= live["length"] / L / boss.get("power", 1.0)  # a potência da sessão do painel (petsessions), como no fechamento
     marks: dict[float, float] = {}
     for t, pair, amount, _ in res.get("impacts_all", []):  # o peso de cada golpe é o que o chefão sente dele
         marks[round(t * 2) / 2] = marks.get(round(t * 2) / 2, 0.0) + petdefense.boss_felt(boss, stage, aff, 0, {pair: amount} if pair else None,

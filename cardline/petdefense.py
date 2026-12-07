@@ -1902,11 +1902,17 @@ def event_place(slot: int) -> str:
 
 
 def boss_at(ts: float) -> dict | None:
-    """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo."""
-    from . import petreunion
+    """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo.
+    O da sessão do painel do administrador (`petsessions`) vem no lugar do comum, com a potência dela."""
+    from . import petreunion, petsessions
+    if (s := petsessions.event_at(ts)) is not None:
+        return {"slot": petsessions.event_slot(s), "place": s["place"], "start": s["start"], "end": s["end"], "power": s["power"],
+                "session": s["id"], **BOSSES[s["place"]]}
     slot = int(ts // BOSS_EVERY)
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY or petreunion.replaces(slot):  # na janela da Reunião dos Filhos, o comum não vem
+        return None
+    if petsessions.event_over(start, start + BOSS_STAY):  # nem na janela de uma sessão do painel
         return None
     place = event_place(slot)
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
@@ -1970,8 +1976,10 @@ def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
                     " ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
     if r is None:
         return None
+    from . import petsessions
     spec = queen_spec(r["slot"], r["phase_n"] or 1, r["phase_at"] or r["t0"], at) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Rainha das Doze
-    return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"], **spec}
+    return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"],
+            "power": petsessions.power_of(r["slot"]), **spec}
 
 
 def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
@@ -2047,6 +2055,8 @@ def event_for(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     elif life["synced"] or boss.get("tier"):  # o golpe que tira vida, no nível da luta: o do evento ou o do grau chamado
         from . import petlair
         out |= boss_strike(boss["key"], None if life["synced"] else petlair.level(boss["tier"]))
+    if out.get("arcane") and boss.get("power", 1.0) != 1.0:  # a potência da sessão do painel (petsessions): o golpe também
+        out["arcane"] *= boss["power"]
     return out
 
 
@@ -2131,7 +2141,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         combos = own["combos"]
     if life["synced"]:
         team = dmg = event_points(dmg) * crowd_k(crowd(con, place, at) if crowd_n is None else crowd_n)  # na luta ao vivo, a sala da rodada
-    team *= pace
+    team *= pace / boss.get("power", 1.0)  # a potência da sessão do painel (petsessions): a vida aguenta tantas vezes mais
     dmg *= pace
     called = boss.get("owner") is not None
     if not called:

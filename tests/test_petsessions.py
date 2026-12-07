@@ -1,0 +1,236 @@
+"""As sessões manuais de chefão do painel do administrador (`petsessions`, 07/12/2026): o chefão de evento, a Reunião dos
+Filhos e a Rainha das Doze, na hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão)."""
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import auth, db, pet, petdefense, petlair, petlive, petreunion, petsessions
+from cardline.config import Settings
+from cardline.server import create_app
+
+HOUR = 3600.0
+L = petdefense.LEVEL_TIME
+WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)
+
+
+def quiet_time() -> float:
+    """Uma hora sem chefão de evento nem Reunião por perto (o começo de um trecho de seis horas, antes do chefão chegar)."""
+    slot_start = (int(1_800_000_000.0 // petdefense.BOSS_EVERY) + 1) * petdefense.BOSS_EVERY
+    while petreunion.next_start(slot_start - 7 * HOUR) < slot_start + 7 * HOUR:
+        slot_start += petdefense.BOSS_EVERY
+    return slot_start + 60.0
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    monkeypatch.setattr(petlive, "_VER", {})
+    monkeypatch.setattr(petlive, "_REPLAYS", type(petlive._REPLAYS)())
+    return Settings(root=tmp_path, admin_email="dono@teste.dev")
+
+
+def state_of(con, pid) -> dict:
+    return json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+
+
+def row_of(con, pid):
+    return con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+
+
+def crowd(con, place: str, names: list[str], now: float) -> list[tuple]:
+    out = []
+    for name in names:
+        u = auth.upsert_user(con, f"{name.lower()}@teste.dev", f"{name} Teste")
+        pid = pet.hatch(con, u.id, None, f"Bicho de {name}", now=now)
+        with con:
+            con.execute("UPDATE pets SET state = ?, place = ? WHERE id = ?", (json.dumps(state_of(con, pid) | WELL | {"place": place}), place, pid))
+            petdefense.arrive(con, u.id, place, now)
+        out.append((u, pid))
+    return out
+
+
+def boss_admin(con) -> int:
+    return auth.upsert_user(con, "dono@teste.dev", "Dono").id
+
+
+def fight_event(settings, power: float) -> dict:
+    """Um chefão de evento do painel no Vulcão, com duas contas lutando uma rodada: a vida que ele perdeu, o que cada conta
+    gravou e o que a barra da página mostrou."""
+    con = db.connect(settings.db_path)
+    t0 = quiet_time()
+    people = crowd(con, "vulcao", ["Ana", "Bia"], t0 - HOUR)
+    admin = auth.upsert_user(con, "dono@teste.dev", "Dono")
+    s = petsessions.create(con, admin.id, "evento", "vulcao", None, 60, power, t0)
+    boss = petdefense.boss_at(t0 + 1)
+    v = petdefense.view(con, people[0][0], t0 + 50)["defense"]
+    with con:
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), t0 + L + 1)
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall())
+    life = petdefense.boss_life(con, boss)
+    ev = petdefense.event_for(con, "vulcao", t0 + 1)
+    return {"session": s, "boss": boss, "hits": hits, "lost": life["hp_max"] - life["hp"], "meter": v["boss_meter"]["steps"][-1][1],
+            "arcane": ev["arcane"], "forecast": petdefense.forecast(con, row_of(con, people[1][1]), state_of(con, people[1][1]), t0 + L + 1)}
+
+
+def test_a_panel_event_comes_now_with_its_power_on_life_and_strike(settings):
+    """O chefão de evento do painel vem na hora, no lugar e pelo tempo escolhidos, e a potência atravessa até a luta de
+    verdade: com 2, a vida perde a metade do que as contas tiraram (o crédito de cada uma não muda), a barra da página e a
+    prévia do chamado fazem a mesma conta, e o golpe que tira vida sai em dobro."""
+    one = fight_event(settings, 1.0)
+    assert one["boss"]["place"] == "vulcao" and one["boss"]["slot"] == petsessions.EVENT_BASE + one["session"]["id"]
+    assert one["boss"]["end"] - one["boss"]["start"] == pytest.approx(HOUR)
+    assert one["lost"] == pytest.approx(sum(one["hits"].values()))
+    assert one["arcane"] == pytest.approx(petdefense.boss_strike(petdefense.BOSSES["vulcao"]["key"])["arcane"])
+    petsessions.clear()
+    two = fight_event(Settings(root=settings.root / "dois", admin_email="dono@teste.dev"), 2.0)
+    assert two["hits"] == pytest.approx(one["hits"])  # a mesma luta, o mesmo crédito
+    assert two["lost"] == pytest.approx(sum(two["hits"].values()) / 2)
+    assert two["meter"] == pytest.approx(one["meter"] / 2)
+    assert two["forecast"] == pytest.approx(one["forecast"] / 2)
+    assert two["arcane"] == pytest.approx(2 * one["arcane"])
+
+
+def test_a_panel_event_takes_the_place_of_the_regular_one_in_its_window(settings):
+    """O comum cuja janela cruza a da sessão sai (como sai para a Reunião); antes e depois dela, a agenda é a de sempre."""
+    con = db.connect(settings.db_path)
+    t = quiet_time()
+    regular = next(petdefense.boss_at(t + k * 600) for k in range(80) if petdefense.boss_at(t + k * 600))
+    mid = regular["start"] + HOUR
+    other = next(p for p in petdefense.event_places() if p != regular["place"])
+    petsessions.create(con, boss_admin(con), "evento", other, mid, 30, 1.0, mid - 10)
+    assert petdefense.boss_at(regular["start"] + 1) is None  # a janela inteira do comum sai
+    assert petdefense.boss_at(mid + 1)["place"] == other
+    assert petdefense.boss_at(mid + 31 * 60) is None
+    nxt = petdefense.boss_at(regular["start"] + petdefense.BOSS_EVERY + 1)
+    assert nxt is not None and nxt["slot"] == regular["slot"] + 1
+
+
+def test_a_scheduled_reunion_enters_the_agenda_with_its_power(settings):
+    """A Reunião marcada entra na agenda (o anúncio, o lugar, a duração), tira o evento comum da janela, e a potência chega
+    à luta dos irmãos: cada ponto de dano vale a metade com 2 (`pts`), e os golpes deles batem mais forte."""
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    start = now + 3 * HOUR
+    petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 2.0, now)
+    assert petreunion.next_start(now) == start
+    rv = petreunion.at(start + 60)
+    assert rv["place"] == "bosque" and rv["end"] == start + 90 * 60 and rv["power"] == 2.0
+    assert petreunion.of_slot(rv["slots"][1])[0]["start"] == start
+    assert petreunion.at(start + 91 * 60) is None
+    assert petdefense.boss_at(start + 60) is None  # o evento comum sai para ela
+    bros = petreunion.brothers(con, rv, start + 60)
+    assert all(b["power"] == 2.0 for b in bros)
+    people = crowd(con, "bosque", ["Ana", "Bia", "Cid"], start - HOUR)
+    pets = [petreunion.brawler(row_of(con, pid), state_of(con, pid), [], start, "bosque") for _, pid in people]
+    aim, auto = [0, 1, 2], [False] * 3
+    plain = petreunion.fight(pets, aim, auto, [b | {"power": 1.0} for b in bros], "x", length=30.0)
+    strong = petreunion.fight(pets, aim, auto, bros, "x", length=30.0)
+    assert [b["pts"] for b in strong["bros"]] == pytest.approx([b["pts"] / 2 for b in plain["bros"]])
+    assert sum(p["taken"] for p in strong["pets"]) > sum(p["taken"] for p in plain["pets"])
+
+
+def test_a_panel_queen_waits_for_her_hour_costs_nothing_and_carries_the_power(settings):
+    """A Rainha das Doze do painel é a linha do chamado, com o administrador de dono e sem gastar relíquia: antes da hora
+    marcada ela não está no campo; na hora, vem com a potência (a vida aguenta e o poder bate tantas vezes)."""
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    admin = auth.upsert_user(con, "dono@teste.dev", "Dono")
+    s = petsessions.create(con, admin.id, "rainha", "pico", now + HOUR, None, 3.0, now)
+    row = con.execute("SELECT * FROM pet_bosses WHERE slot = ?", (s["slot"],)).fetchone()
+    assert row["owner"] == admin.id and row["tier"] == 0 and row["t1"] - row["t0"] == petlair.QUEEN_STAY
+    assert petdefense.called_at(con, "pico", now + 10) is None
+    queen = petdefense.called_at(con, "pico", now + HOUR + 10)
+    assert queen["queen"] and queen["power"] == 3.0
+    ev = petdefense.event_for(con, "pico", now + HOUR + 10)
+    assert ev["arcane"] == pytest.approx(3 * queen["arcane"])
+    people = crowd(con, "pico", ["Ana"], now)
+    with con:
+        petdefense._boss_hit(con, row_of(con, people[0][1]), "pico", row["hp"] * .3, 1, now + HOUR + 10, solo=0.0)  # a vida dela é enorme
+    left = petdefense.boss_life(con, queen)
+    hit = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = ?", (s["slot"],)).fetchone()["dmg"]
+    assert left["hp_max"] - left["hp"] == pytest.approx(hit / 3) and hit > 0
+
+
+def test_sessions_refuse_what_does_not_fit(settings):
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    with pytest.raises(petsessions.Invalid, match="potência"):
+        petsessions.create(con, boss_admin(con), "evento", "vulcao", None, None, 0.0, now)
+    with pytest.raises(petsessions.Invalid, match="já passou"):
+        petsessions.create(con, boss_admin(con), "evento", "vulcao", now - HOUR, None, 1.0, now)
+    with pytest.raises(petsessions.Invalid, match="lugar"):
+        petsessions.create(con, boss_admin(con), "reuniao", "forte", None, None, 1.0, now)
+    with pytest.raises(petsessions.Invalid, match="duração"):
+        petsessions.create(con, boss_admin(con), "evento", "vulcao", None, 1, 1.0, now)
+    petsessions.create(con, boss_admin(con), "reuniao", "praia", now + HOUR, 120, 1.0, now)
+    with pytest.raises(petsessions.Invalid, match="Reunião"):  # o evento do painel não cruza a Reunião
+        petsessions.create(con, boss_admin(con), "evento", "vulcao", now + 2 * HOUR, 30, 1.0, now)
+    with pytest.raises(petsessions.Invalid, match="Reunião"):
+        petsessions.create(con, boss_admin(con), "rainha", "praia", now + 2 * HOUR, 30, 1.0, now)
+    petsessions.create(con, boss_admin(con), "rainha", "pico", now + 2 * HOUR, 30, 1.0, now)  # em outro lugar, cabe
+    with pytest.raises(petsessions.Invalid, match="chamado"):
+        petsessions.create(con, boss_admin(con), "rainha", "pico", now + 2 * HOUR + 600, 30, 1.0, now)
+
+
+def test_stop_cancels_the_scheduled_and_ends_the_running(settings):
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    later = petsessions.create(con, boss_admin(con), "rainha", "gruta", now + HOUR, None, 1.0, now)
+    petsessions.stop(con, later["id"], now)
+    assert con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (later["slot"],)).fetchone() is None
+    ev = petsessions.create(con, boss_admin(con), "evento", "praia", None, 60, 1.0, now)
+    assert petdefense.boss_at(now + 600)["place"] == "praia"
+    petsessions.stop(con, ev["id"], now + 600)
+    assert petdefense.boss_at(now + 601) is None
+    with pytest.raises(petsessions.Invalid):
+        petsessions.stop(con, ev["id"], now + 700)
+    petsessions.clear()  # o servidor reiniciou: a sessão volta do banco, com o fim de agora
+    petsessions.refresh(con)
+    assert petdefense.boss_at(now + 500)["place"] == "praia" and petdefense.boss_at(now + 601) is None
+
+
+def test_the_admin_routes(settings, monkeypatch):
+    """O painel pelas rotas: só o administrador, com o horário de Brasília quando vem sem fuso."""
+    now = quiet_time()
+    monkeypatch.setattr("cardline.server.time.time", lambda: now)
+    client = TestClient(create_app(settings))
+    v = client.get("/api/admin/chefoes").json()
+    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha"] and v["items"] == []
+    r = client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao", "power": 1.5, "minutes": 45})
+    assert r.status_code == 201
+    item = r.json()["items"][0]
+    assert item["status"] == "acontecendo" and item["power"] == 1.5 and item["bosses"][0]["label"]
+    local = datetime.fromtimestamp(now + 4 * HOUR, timezone(timedelta(hours=-3)))  # sem o fuso: o horário de Brasília
+    r = client.post("/api/admin/chefoes", json={"kind": "rainha", "place": "pico", "starts_at": local.strftime("%Y-%m-%dT%H:%M")})
+    assert r.status_code == 201, r.text
+    queen = next(i for i in r.json()["items"] if i["kind"] == "rainha")
+    assert queen["status"] == "agendada"
+    assert abs(datetime.fromisoformat(queen["starts_at"]).timestamp() - (now + 4 * HOUR)) < 60
+    assert client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao", "power": 50}).status_code == 400
+    assert client.delete(f"/api/admin/chefoes/{queen['id']}").json()["items"][0]["status"] in ("cancelada", "acontecendo")
+    assert client.delete("/api/admin/chefoes/999").status_code == 404
+
+
+@pytest.mark.contas
+def test_only_the_admin_calls_bosses(settings):
+    client = TestClient(create_app(settings))
+    con = db.connect(settings.db_path)
+    u = auth.upsert_user(con, "outra@teste.dev", "Outra Pessoa")
+    client.cookies.set(auth.COOKIE, auth.new_session(con, u.id))
+    assert client.get("/api/admin/chefoes").status_code == 403
+    assert client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao"}).status_code == 403
+
+
+def test_the_sessions_table_migrates(settings):
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("DROP TABLE pet_sessions")
+        con.execute("PRAGMA user_version = 86")
+    con.close()
+    con = db.connect(settings.db_path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert con.execute("SELECT COUNT(*) FROM pet_sessions").fetchone()[0] == 0

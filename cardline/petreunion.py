@@ -53,7 +53,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower
+from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower, petsessions
 
 DAY, HOUR, TZ = 1, 19, -3  # a terça (segunda é 0), às 19h, no horário de Brasília (UTC-3)
 STAY = 5 * 3600.0  # quanto os três ficam no lugar
@@ -120,6 +120,7 @@ def next_start(ts: float) -> float:
     while start + STAY <= ts:
         start += WEEK
     extra = [t for t in (datetime.fromisoformat(x).timestamp() for x in EXTRA) if t + STAY > ts]  # as avulsas que ainda não acabaram
+    extra += [s["start"] for s in petsessions.reunions() if s["end"] > ts]  # e as do painel do administrador
     return min([start, *extra])
 
 
@@ -130,7 +131,9 @@ def replaces(slot: int) -> bool:
 
 
 def host(start: float) -> str:
-    """O lugar da Reunião: o escolhido para ela (`HOSTS`) ou o do evento comum que ela tira."""
+    """O lugar da Reunião: o da sessão do painel, o escolhido para ela (`HOSTS`) ou o do evento comum que ela tira."""
+    if (s := petsessions.reunion_from(start)) is not None:
+        return s["place"]
     for when, place in HOSTS.items():
         if abs(datetime.fromisoformat(when).timestamp() - start) < 1:
             return place
@@ -161,8 +164,9 @@ def spec(start: float) -> dict:
     """A Reunião que começa em `start`: o lugar, os três e os `slot` de cada irmão."""
     rslot = int(start // 3600)
     home = host(start)
-    return {"rslot": rslot, "place": home, "start": start, "end": start + STAY, "trio": trio(rslot, home),
-            "slots": [slot_of(rslot, k) for k in range(len(ORDER))]}
+    s = petsessions.reunion_from(start)  # a do painel: a duração e a potência dela
+    return {"rslot": rslot, "place": home, "start": start, "end": s["end"] if s else start + STAY, "trio": trio(rslot, home),
+            "slots": [slot_of(rslot, k) for k in range(len(ORDER))], "power": s["power"] if s else 1.0}
 
 
 def slot_of(rslot: int, k: int) -> int:
@@ -175,6 +179,9 @@ def begin(rslot: int) -> float:
         t = datetime.fromisoformat(when).timestamp()
         if int(t // 3600) == rslot:
             return t
+    for s in petsessions.reunions():
+        if int(s["start"] // 3600) == rslot:
+            return s["start"]
     return rslot * 3600.0
 
 
@@ -202,7 +209,8 @@ def brothers(con: sqlite3.Connection, rv: dict, ts: float) -> list[dict]:
         b = petdefense.BOSSES[place]
         out.append({"k": k, "slot": slot, "place": place, "key": b["key"], "label": b["label"], "art": b.get("art", "o"),
                     "element": b.get("element"), "role": ORDER[k], "hp": r["hp"] if r else HP, "hp_max": r["hp_max"] if r else HP,
-                    "done": r["done"] if r else None, "alive": not r or r["done"] is None or r["done"] > ts})
+                    "done": r["done"] if r else None, "alive": not r or r["done"] is None or r["done"] > ts,
+                    "power": rv.get("power", 1.0)})
     return out
 
 
@@ -234,6 +242,7 @@ def event_of(bro: dict, bros: list[dict]) -> dict:
            "fury": any(not x["alive"] for x in bros)} | petdefense.boss_strike(b["key"])
     if bro["role"] == "golpe":
         out["arcane"] *= GOLPE_K
+    out["arcane"] *= bro.get("power", 1.0)
     return out | {"bro": bro["k"], "lag": LAG[bro["k"]], "mo_shift": 10.0 * bro["k"]}
 
 
@@ -452,6 +461,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     events = sorted([(p["join"], "entra", i) for i, p in enumerate(pets) if p.get("join")] + [tuple(e) for e in inputs],
                     key=lambda e: e[0])
     t, step = 0.0, 0
+    boss_k = next((b.get("power", 1.0) for b in bros), 1.0)  # a potência da sessão do painel (petsessions): aguentam e batem tantas vezes
     B: list[dict] = []
     for b in bros:
         if not b["alive"]:
@@ -462,7 +472,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         x, y = W * (.2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
         quick = QUICK.get(b["key"], 1.0)
         B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": spec_["skill"],
-                  "push": bool((petdefense.BOSS_TUNE.get(b["key"]) or {}).get("push")), "pts": HP * crowd / top,
+                  "push": bool((petdefense.BOSS_TUNE.get(b["key"]) or {}).get("push")), "pts": HP * crowd / top / boss_k,
                   "hp": float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
                   "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and spec_["skill"] != "arrancada" else None,
@@ -524,7 +534,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["eats"].append([round(t, 1), b["k"], p["i"], round(gain, 3)])
 
     def hurt(p: dict, amount: float, kind: str) -> float:
-        amount *= (1 - p["guard"]) * petarena.through(p["armor"], kind != "golpe", amount / max(1.0, p["hp_max"]) * 100)
+        amount *= boss_k * (1 - p["guard"]) * petarena.through(p["armor"], kind != "golpe", amount / max(1.0, p["hp_max"]) * 100)
         p["taken"] += min(p["hp"], amount)
         p["hp"] -= amount
         p["biggest"] = max(p["biggest"], amount / p["hp_max"])

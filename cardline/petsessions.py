@@ -1,0 +1,261 @@
+"""As sessões manuais de chefão (07/12/2026, o pedido do dono): o painel do administrador chama, na hora ou numa hora
+marcada, o chefão de evento (o de tempo em tempo), a Reunião dos Filhos (os três juntos) ou a Rainha das Doze, para
+ajudar nos testes e na calibragem.
+
+O dono: "com multiplicador de potência somente para a sessão que vai ser feita (onde melhora tudo ou piora tudo)". A
+potência (`power`) vale só para o chefão daquela sessão e mexe nos dois lados da luta: ele aguenta `power` vezes mais (o
+dano que os bichinhos tiram da vida dele é dividido por ela) e bate `power` vezes mais forte (o golpe que tira vida, o
+poder e o combo dos irmãos). Com 1, a luta é a de sempre; com 2, tudo dobra; com 0,5, tudo cai pela metade. O prêmio não
+muda: ele sai pela parte do dano, igual ao do chefão de verdade.
+
+Nenhuma sessão é um sistema novo de chefão: cada uma entra no lugar em que o jogo já procura o chefão.
+
+- **evento**: `petdefense.boss_at` devolve o da sessão enquanto ela dura, com o `slot` `EVENT_BASE` + o número dela (longe
+  dos trechos de seis horas, dos chamados e da Reunião). O evento comum cuja janela cruza a da sessão sai, como sai para a
+  Reunião (`replaces`).
+- **reuniao**: entra na agenda (`petreunion.next_start`, `begin`, `host` e `spec`), como as avulsas de antes (`EXTRA`).
+- **rainha**: a mesma linha de `pet_bosses` que o chamado com as doze relíquias grava (`petlair.summon_queen`), sem gastar
+  as relíquias. O dono da linha é o administrador: o prêmio de quem chamou é dele, se o bichinho dele bater.
+
+A agenda (o chefão de evento e a Reunião) é uma função do tempo, sem o banco, e é chamada a toda hora. Por isso as sessões
+ficam também na memória do processo (`_CACHE`), lida do banco no começo do servidor, a cada mudança e na varredura.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from datetime import datetime, timezone
+
+KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze"}
+EVENT_BASE = 5_000_000  # o `slot` do chefão de evento de uma sessão: EVENT_BASE + o número dela (abaixo da Reunião)
+POWER_MIN, POWER_MAX = .1, 10.0
+MIN_STAY, MAX_STAY = 10 * 60.0, 12 * 3600.0
+PAST = 120.0  # o começo pode estar até tantos segundos atrás (o relógio de quem marcou "agora")
+
+_LOCK = threading.Lock()
+_CACHE: list[dict] = []
+
+
+class Invalid(ValueError):
+    """O pedido não cabe: a mensagem diz o que fazer."""
+
+
+def _row(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "kind": r["kind"], "place": r["place"], "start": r["t0"], "end": r["t1"], "power": r["power"], "slot": r["slot"]}
+
+
+def refresh(con: sqlite3.Connection) -> None:
+    """Lê do banco as sessões que valem (as canceladas antes de começar ficam de fora)."""
+    rows = [_row(r) for r in con.execute("SELECT * FROM pet_sessions WHERE cancelled = 0 ORDER BY t0")]
+    with _LOCK:
+        _CACHE[:] = rows
+
+
+def clear() -> None:
+    with _LOCK:
+        _CACHE.clear()
+
+
+def _of(kind: str) -> list[dict]:
+    return [s for s in _CACHE if s["kind"] == kind]
+
+
+def event_at(ts: float) -> dict | None:
+    """A sessão de chefão de evento que está acontecendo em `ts`, ou None."""
+    return next((s for s in _of("evento") if s["start"] <= ts < s["end"]), None)
+
+
+def event_slot(session: dict) -> int:
+    return EVENT_BASE + session["id"]
+
+
+def event_over(t0: float, t1: float) -> bool:
+    """Se alguma sessão de chefão de evento cruza o intervalo [t0, t1): o evento comum dessa janela sai."""
+    return any(s["start"] < t1 and s["end"] > t0 for s in _of("evento"))
+
+
+def reunions() -> list[dict]:
+    return _of("reuniao")
+
+
+def reunion_from(start: float) -> dict | None:
+    """A sessão da Reunião que começa em `start`, ou None."""
+    return next((s for s in _of("reuniao") if abs(s["start"] - start) < 1), None)
+
+
+def power_of(slot: int) -> float:
+    """A potência do chefão do `slot` (a Rainha chamada no painel); 1 fora das sessões."""
+    if slot >= EVENT_BASE:
+        return next((s["power"] for s in _of("evento") if event_slot(s) == slot), 1.0)
+    return next((s["power"] for s in _of("rainha") if s["slot"] == slot), 1.0)
+
+
+# --- o painel -------------------------------------------------------------------------------------
+
+def places(kind: str) -> list[str]:
+    """Os lugares em que cada tipo pode vir."""
+    from . import petdefense, petlair, petreunion
+    if kind == "evento":
+        return list(petdefense.event_places())
+    if kind == "reuniao":
+        return [p for p in petdefense.places() if p in petreunion.ROLE_OF]
+    return list(petlair.bosses())
+
+
+def default_stay(kind: str) -> float:
+    from . import petdefense, petlair, petreunion
+    return {"evento": petdefense.BOSS_STAY, "reuniao": petreunion.STAY, "rainha": petlair.QUEEN_STAY}[kind]
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+
+
+def _when(ts: float) -> str:
+    from . import petreunion
+    return petreunion._clock(ts)
+
+
+def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float) -> None:
+    """Recusa a sessão que bate com outra coisa do mesmo tipo de luta (o jogo mostra um chefão de evento e uma Reunião por vez)."""
+    from . import petdefense, petreunion
+    reunion = petreunion.next_start(t0)
+    if kind in ("evento", "reuniao") and reunion < t1:
+        raise Invalid(f"A Reunião dos Filhos de {_when(reunion)} cruza esse horário: escolha outra hora.")
+    if kind == "reuniao" and any(int(s["start"] // 3600) == int(t0 // 3600) for s in reunions()):
+        raise Invalid("Já tem uma Reunião começando nessa hora: escolha outra.")
+    if kind == "evento":
+        if event_over(t0, t1):
+            raise Invalid("Já tem um chefão de evento do painel nesse horário: cancele ou encerre o outro antes.")
+        if con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND done IS NULL AND t0 < ? AND t1 > ?",
+                       (place, t1, t0)).fetchone():
+            raise Invalid(f"Tem um chefão chamado {petdefense.IN[place]} nesse horário: escolha outro lugar.")
+    if kind == "rainha":
+        if con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND done IS NULL AND t0 < ? AND t1 > ?",
+                       (place, t1, t0)).fetchone():
+            raise Invalid(f"Já tem um chefão chamado {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
+        step = 600.0
+        t = t0
+        while t < t1:
+            if (rv := petreunion.at(t)) is not None and rv["place"] == place:
+                raise Invalid(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
+            ev = petdefense.boss_at(t)
+            if ev is not None and ev["place"] == place:
+                raise Invalid(f"O chefão de evento vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
+            t += step
+
+
+def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: float | None, minutes: float | None,
+           power: float, now: float) -> dict:
+    """Marca uma sessão (na hora, sem `start`) e devolve a linha dela."""
+    from . import petdefense, petlair, petreunion
+    if kind not in KINDS:
+        raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze.")
+    if place not in places(kind):
+        raise Invalid(f"{KINDS[kind]} não vem nesse lugar: escolha um da lista.")
+    if not POWER_MIN <= power <= POWER_MAX:
+        raise Invalid(f"A potência vai de {POWER_MIN:g} a {POWER_MAX:g}.".replace(".", ","))
+    t0 = now if start is None else float(start)
+    if t0 < now - PAST:
+        raise Invalid("Esse horário já passou: escolha um daqui para a frente, ou deixe em branco para começar agora.")
+    t0 = max(t0, now)
+    stay = default_stay(kind) if minutes is None else float(minutes) * 60
+    if not MIN_STAY <= stay <= MAX_STAY:
+        raise Invalid(f"A duração vai de {MIN_STAY / 60:.0f} minutos a {MAX_STAY / 3600:.0f} horas.")
+    t1 = t0 + stay
+    refresh(con)
+    _check(con, kind, place, t0, t1)
+    slot = None
+    with con:
+        if kind == "rainha":  # a mesma linha do chamado com as doze relíquias (petlair.summon_queen), sem gastar nada
+            slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
+            hp = petlair.queen_hp()
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)",
+                        (slot, place, hp, hp, petdefense._iso(t0), petdefense._iso(t1), user_id, t0, t1, t0))
+        cur = con.execute("INSERT INTO pet_sessions(kind, place, t0, t1, power, slot, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                          (kind, place, t0, t1, power, slot, user_id, _iso(now)))
+    refresh(con)
+    return dict(_row(con.execute("SELECT * FROM pet_sessions WHERE id = ?", (cur.lastrowid,)).fetchone()))
+
+
+def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
+    """Cancela a sessão que ainda não começou, ou encerra agora a que está acontecendo (o chefão vai embora)."""
+    from . import petdefense
+    r = con.execute("SELECT * FROM pet_sessions WHERE id = ?", (session_id,)).fetchone()
+    if r is None or r["cancelled"]:
+        raise LookupError("Essa sessão não existe mais.")
+    if r["t1"] <= now:
+        raise Invalid("Essa sessão já acabou.")
+    with con:
+        if r["t0"] > now:
+            con.execute("UPDATE pet_sessions SET cancelled = 1 WHERE id = ?", (session_id,))
+            if r["slot"] is not None:
+                con.execute("DELETE FROM pet_bosses WHERE slot = ? AND NOT EXISTS (SELECT 1 FROM pet_boss_hits WHERE slot = ?)", (r["slot"], r["slot"]))
+        else:
+            con.execute("UPDATE pet_sessions SET t1 = ? WHERE id = ?", (now, session_id))
+            slots = [r["slot"]] if r["kind"] == "rainha" else [EVENT_BASE + r["id"]] if r["kind"] == "evento" else _reunion_slots(r["t0"])
+            for slot in slots:
+                con.execute("UPDATE pet_bosses SET ends_at = ?, t1 = CASE WHEN t1 IS NULL THEN NULL ELSE ? END WHERE slot = ?",
+                            (petdefense._iso(now), now, slot))
+    refresh(con)
+
+
+def _reunion_slots(start: float) -> list[int]:
+    from . import petreunion
+    rslot = int(start // 3600)
+    return [petreunion.slot_of(rslot, k) for k in range(len(petreunion.ORDER))]
+
+
+def _status(r: sqlite3.Row, now: float) -> str:
+    if r["cancelled"]:
+        return "cancelada"
+    return "agendada" if now < r["t0"] else "acontecendo" if now < r["t1"] else "acabou"
+
+
+def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
+    """Quem vem e a vida de cada um (em %)."""
+    from . import petdefense, petreunion
+    if r["kind"] == "reuniao":
+        rv = petreunion.spec(r["t0"])
+        out = []
+        for place, slot in zip(rv["trio"], rv["slots"]):
+            b = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+            out.append({"label": petdefense.BOSSES[place]["label"], "hp_pct": round(100 * b["hp"] / max(1e-9, b["hp_max"])) if b else 100,
+                        "down": bool(b and b["done"] is not None)})
+        return {"bosses": out}
+    slot = r["slot"] if r["kind"] == "rainha" else EVENT_BASE + r["id"]
+    b = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+    hits = con.execute("SELECT COUNT(*) FROM pet_boss_hits WHERE slot = ? AND dmg > 0", (slot,)).fetchone()[0]
+    label = petdefense.QUEEN_LABEL if r["kind"] == "rainha" else petdefense.BOSSES[r["place"]]["label"]
+    return {"bosses": [{"label": label, "hp_pct": round(100 * b["hp"] / max(1e-9, b["hp_max"])) if b else 100,
+                        "down": bool(b and b["done"] is not None)}], "hitters": hits}
+
+
+def view(con: sqlite3.Connection, now: float) -> dict:
+    """O painel: as sessões (as que vêm e as últimas), os lugares de cada tipo e o que a agenda normal traz."""
+    from . import pet, petdefense, petreunion
+    rows = con.execute("SELECT * FROM pet_sessions ORDER BY (t1 > ?) DESC, t0 DESC LIMIT 40", (now,)).fetchall()
+    items = []
+    for r in rows:
+        items.append({"id": r["id"], "kind": r["kind"], "kind_label": KINDS[r["kind"]], "place": r["place"],
+                      "place_label": pet.PLACES[r["place"]]["label"], "starts_at": petdefense._iso(r["t0"]), "ends_at": petdefense._iso(r["t1"]),
+                      "power": r["power"], "status": _status(r, now), "created_at": r["created_at"], **_boss_line(con, r)})
+    ev = petdefense.boss_at(now)
+    nxt = None
+    t = now
+    for _ in range(60):  # o próximo chefão de evento do relógio (o da agenda ou o de uma sessão)
+        t += 600.0
+        b = petdefense.boss_at(t)
+        if b is not None and (ev is None or b["slot"] != ev["slot"]):
+            nxt = b
+            break
+    rv_start = petreunion.next_start(now)
+    return {"items": items,
+            "kinds": [{"key": k, "label": v, "places": [{"key": p, "label": pet.PLACES[p]["label"]} for p in places(k)],
+                       "minutes": round(default_stay(k) / 60)} for k, v in KINDS.items()],
+            "power": {"min": POWER_MIN, "max": POWER_MAX},
+            "agenda": {"event_now": {"label": ev["label"], "place_label": pet.PLACES[ev["place"]]["label"], "ends_at": petdefense._iso(ev["end"])} if ev else None,
+                       "event_next": {"label": nxt["label"], "place_label": pet.PLACES[nxt["place"]]["label"], "starts_at": petdefense._iso(nxt["start"])} if nxt else None,
+                       "reunion_next": {"place_label": pet.PLACES[petreunion.host(rv_start)]["label"], "starts_at": petdefense._iso(rv_start)}}}

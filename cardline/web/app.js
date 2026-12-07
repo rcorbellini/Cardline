@@ -28454,6 +28454,108 @@ $('#view-fila').addEventListener('click', async ev => {
     queueAct(() => api(`/api/admin/queue/${r.id}/stop`, { method: 'POST' }));
   }
 });
+// ---- os chefões do painel (Admin → Chefões): chamar o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze, na
+// hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão). Para os testes e a calibragem ----
+let bossTimer = null;
+const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha' };  // cabe no celular (o nome inteiro fica no title)
+const BOSS_STATUS = { agendada: 'Agendada', acontecendo: 'Acontecendo', acabou: 'Acabou', cancelada: 'Cancelada' };
+const powerText = k => `×${String(+(+k).toFixed(2)).replace('.', ',')}`;
+async function loadBossPanel() {
+  clearTimeout(bossTimer);
+  if (currentView() !== 'chefoes') return;
+  const box = $('#view-chefoes');
+  if (!S.me?.admin) { patch(box, '<p class="empty">Só o administrador chama os chefões.</p>'); return; }
+  try { S.bossPanel = await api('/api/admin/chefoes'); } catch (e) { patch(box, `<p class="empty">${esc(e.message)}</p>`); return; }
+  renderBossPanel();
+  bossTimer = setTimeout(loadBossPanel, S.bossPanel.items.some(i => ['agendada', 'acontecendo'].includes(i.status)) ? 15000 : 60000);
+}
+function bossFormHtml() {
+  const v = S.bossPanel, f = S.bossForm ||= { kind: 'evento', now: true, power: 1 };
+  const kind = v.kinds.find(k => k.key === f.kind) || v.kinds[0];
+  if (!kind.places.some(p => p.key === f.place)) f.place = kind.places[0].key;
+  return `<form class="panel kv formrows" id="boss-form">
+      ${setRow('Chefão', `<span class="seg" role="group" aria-label="Qual chefão">${v.kinds.map(k =>
+        `<button type="button" data-boss-kind="${k.key}" aria-pressed="${k.key === kind.key}" title="${esc(k.label)}">${BOSS_SHORT[k.key] || esc(k.label)}</button>`).join('')}</span>`)}
+      ${setRow('<label for="boss-place">Lugar</label>', `<select id="boss-place">${kind.places.map(p =>
+        `<option value="${esc(p.key)}"${p.key === f.place ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`)}
+      ${setRow('Quando', `<span class="seg" role="group" aria-label="Quando começa">${[[true, 'Agora'], [false, 'Marcar']].map(([k, label]) =>
+        `<button type="button" data-boss-now="${k}" aria-pressed="${f.now === k}">${label}</button>`).join('')}</span>
+        <input type="datetime-local" id="boss-at" value="${esc(f.at || localInput(new Date(Date.now() + 3600e3)))}" ${f.now ? 'hidden' : ''} aria-label="Dia e hora do começo">`)}
+      ${setRow('<label for="boss-minutes">Duração</label>', `<input type="number" id="boss-minutes" min="10" max="720" step="5" value="${f.minutes ?? kind.minutes}" inputmode="numeric"> min`)}
+      ${setRow('<label for="boss-power">Potência</label>', `<input type="range" id="boss-power-range" min="${v.power.min}" max="${Math.min(5, v.power.max)}" step="0.1" value="${Math.min(5, f.power)}" aria-label="Potência">
+        <input type="number" id="boss-power" min="${v.power.min}" max="${v.power.max}" step="0.1" value="${f.power}" inputmode="decimal">`)}
+      ${setNote('A potência vale só para esta sessão e mexe nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois. Com 1, é a luta de sempre. O prêmio não muda.')}
+      ${f.kind === 'evento' ? setNote('O chefão de evento comum cuja janela cruza a da sessão não vem.') : ''}
+      ${f.kind === 'rainha' ? setNote('A Rainha vem sem gastar relíquia, com você como quem chamou.') : ''}
+      <div class="actions"><button class="btn" id="boss-go">${f.now ? 'Chamar agora' : 'Agendar'}</button></div>
+      <p class="error" id="boss-error" hidden></p>
+    </form>`;
+}
+function bossItemHtml(i) {
+  const live = i.status === 'acontecendo', soon = i.status === 'agendada';
+  return `<li class="bossrow"><span class="rinfo">
+      <span class="rtitle"><b>${esc(i.kind_label)}</b> · ${esc(i.place_label)} <span class="kindchip">${powerText(i.power)}</span>
+        <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
+      <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
+      <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>
+    ${soon || live ? `<button type="button" class="btn ghost small${live ? ' danger' : ''}" data-boss-stop="${i.id}">${live ? 'Encerrar' : 'Cancelar'}</button>` : ''}</li>`;
+}
+function renderBossPanel() {
+  const v = S.bossPanel, box = $('#view-chefoes'), a = v.agenda;
+  if (!box.querySelector('#boss-form')) {
+    box.innerHTML = `<div class="toolbar"><h2>Chefões</h2></div>
+      <p class="kvnote" id="boss-agenda"></p>
+      <section class="panel tradegroup"><div class="blockhead"><h3>Chamar um chefão</h3></div><div id="boss-form-box"></div></section>
+      <section class="panel tradegroup"><div class="blockhead"><h3>Sessões</h3></div><div id="boss-list"></div></section>`;
+    $('#boss-form-box').innerHTML = bossFormHtml();
+  }
+  patch($('#boss-agenda'), [
+    a.event_now ? `Agora: ${esc(a.event_now.label)} (${esc(a.event_now.place_label)}), até ${dtShort(a.event_now.ends_at)}.` : 'Nenhum chefão de evento agora.',
+    a.event_next ? `Próximo evento: ${esc(a.event_next.label)} (${esc(a.event_next.place_label)}), ${dtShort(a.event_next.starts_at)}.` : '',
+    `Próxima Reunião: ${esc(a.reunion_next.place_label)}, ${dtShort(a.reunion_next.starts_at)}.`].filter(Boolean).join(' '));
+  patch($('#boss-list'), v.items.length ? `<ul class="slist listrows">${v.items.map(bossItemHtml).join('')}</ul>`
+    : '<p class="kvnote">Nenhuma sessão ainda. As que você chamar aparecem aqui, com a vida de cada chefão.</p>');
+}
+function bossFormRedraw() {  // guarda o que foi digitado e redesenha o formulário (trocou o tipo ou o quando)
+  const f = S.bossForm;
+  f.place = $('#boss-place')?.value || f.place;
+  f.at = $('#boss-at')?.value || f.at;
+  f.power = +$('#boss-power')?.value || f.power;
+  $('#boss-form-box').innerHTML = bossFormHtml();
+}
+$('#view-chefoes').addEventListener('input', ev => {
+  if (ev.target.id === 'boss-power-range') $('#boss-power').value = ev.target.value;
+  if (ev.target.id === 'boss-power') $('#boss-power-range').value = Math.min(5, +ev.target.value || 1);
+});
+$('#view-chefoes').addEventListener('click', async ev => {
+  const kind = ev.target.closest('[data-boss-kind]'), when = ev.target.closest('[data-boss-now]'), stop = ev.target.closest('[data-boss-stop]');
+  if (kind) { S.bossForm.kind = kind.dataset.bossKind; S.bossForm.minutes = null; bossFormRedraw(); return; }
+  if (when) { S.bossForm.now = when.dataset.bossNow === 'true'; bossFormRedraw(); return; }
+  if (stop) {
+    const i = S.bossPanel.items.find(x => x.id === +stop.dataset.bossStop);
+    const live = i.status === 'acontecendo';
+    if (!await ask(live ? `Encerrar ${i.kind_label} agora?` : `Cancelar ${i.kind_label}?`, { ok: live ? 'Encerrar' : 'Cancelar sessão', cancel: 'Voltar', danger: live,
+      text: live ? 'O chefão vai embora agora. Quem bateu recebe a linha do diário, como num chefão que foi embora sem cair.' : 'A sessão sai da agenda e não acontece.' })) return;
+    stop.disabled = true;
+    try { S.bossPanel = await api(`/api/admin/chefoes/${i.id}`, { method: 'DELETE' }); renderBossPanel(); }
+    catch (e) { stop.disabled = false; $('#boss-error').textContent = e.message; $('#boss-error').hidden = false; }
+  }
+});
+$('#view-chefoes').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = S.bossForm, go = $('#boss-go'), err = $('#boss-error');
+  const at = $('#boss-at').value;
+  if (!f.now && !at) { err.textContent = 'Escolha o dia e a hora, ou marque Agora.'; err.hidden = false; return; }
+  const body = { kind: f.kind, place: $('#boss-place').value, minutes: +$('#boss-minutes').value || null, power: +$('#boss-power').value || 1,
+                 starts_at: f.now ? null : new Date(at).toISOString() };
+  go.disabled = true; err.hidden = true;
+  try {
+    S.bossPanel = await api('/api/admin/chefoes', json(body, 'POST'));
+    Object.assign(f, { place: body.place, power: body.power, minutes: body.minutes, at });
+    renderBossPanel();
+  } catch (e) { err.textContent = e.message; err.hidden = false; }
+  go.disabled = false;
+});
 // o vídeo original liberado para os parceiros roda de novo numa conta (a sua ou a de um parceiro), com o logo, a
 // narração e as redes dela; as cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia
 function newPartnerRun(source) {
@@ -30367,6 +30469,7 @@ function currentView() {
   if (h.startsWith('#/colecao')) return 'colecao';
   if (h.startsWith('#/admin/sets') || h.startsWith('#/sets')) return 'sets';  // os sets ficam no painel do administrador
   if (h.startsWith('#/admin/fila')) return 'fila';
+  if (h.startsWith('#/admin/chefoes')) return 'chefoes';
   if (h.startsWith('#/admin')) return 'admin';
   if (/^#\/negociacoes\/\d+/.test(h)) return 'trade';
   if (h.startsWith('#/negociacoes')) return 'trades';
@@ -30376,25 +30479,26 @@ async function route() {
   if (S.meta) applyUrl();
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
-  if (['sets', 'fila'].includes(view) && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets e da fila
+  if (['sets', 'fila', 'chefoes'].includes(view) && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets, da fila e dos chefões
   if (location.hash.startsWith('#/sets')) { location.hash = '#/admin/sets'; return; }
   if (['trades', 'trade'].includes(view) && RO()) {  // as negociações ficam no seu endereço
     location.href = S.me?.user ? `/@${S.me.user.handle}${location.hash}` : '/';
     return;
   }
-  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'fila', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
-  $('#admin-tabs').hidden = !['admin', 'fila', 'sets'].includes(view);
-  $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === ({ sets: '#/admin/sets', fila: '#/admin/fila' }[view] || '#/admin'))));
+  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'fila', 'chefoes', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
+  $('#admin-tabs').hidden = !['admin', 'fila', 'sets', 'chefoes'].includes(view);
+  $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === ({ sets: '#/admin/sets', fila: '#/admin/fila', chefoes: '#/admin/chefoes' }[view] || '#/admin'))));
   if (view === 'sets') loadSets();
   if (view === 'admin') loadAdmin();
   loadQueue();  // só busca com a fila aberta (e para de atualizar ao sair dela)
+  loadBossPanel();  // o mesmo com os chefões
   if (['resumo', 'nova', 'run', 'pipelines'].includes(view)) loadQuota();
   if (!RO()) ytSync();
   if (view === 'resumo') loadHome();
   if (view === 'resumo' || view === 'colecao') loadSealed();
   document.querySelectorAll('nav.tabs a, .docktabs a').forEach(a => {
     const on = a.dataset.tab === view || (a.dataset.tab === 'pipelines' && ['run', 'job', 'nova'].includes(view))
-      || (a.dataset.tab === 'admin' && ['sets', 'fila'].includes(view))
+      || (a.dataset.tab === 'admin' && ['sets', 'fila', 'chefoes'].includes(view))
       || (a.dataset.tab === 'negociacoes' && ['trades', 'trade'].includes(view));
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     const nav = a.parentElement, r = a.getBoundingClientRect(), box = nav.getBoundingClientRect();

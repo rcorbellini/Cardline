@@ -4310,3 +4310,13 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .petchangelogentry h4 { margin: 0 0 4px; font-size: 14px; }
 .petchangelogentry ul { margin: 0; padding-inline-start: 20px; }
 .petchangelogentry li + li { margin-top: 6px; }
+
+/* Admin → Chefões: a sessão (o tipo, o lugar, a potência, o estado e a vida) e o formulário de chamar */
+.slist.listrows > li.bossrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.bossrow .rinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bossrow .rtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bossrow small { color: var(--muted); }
+.bossrow .kindchip.on { background: var(--accent); color: var(--accent-ink); }
+#boss-form .v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#boss-minutes, #boss-power { width: 5.5em; }
+#boss-power-range { flex: 1; min-width: 120px; max-width: 260px; }

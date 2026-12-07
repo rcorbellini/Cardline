@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 86
+SCHEMA_VERSION = 87
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -699,6 +699,19 @@ CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.p
 );
 CREATE INDEX IF NOT EXISTS pet_reunion_user ON pet_reunion(user_id);
 
+CREATE TABLE IF NOT EXISTS pet_sessions (  -- as sessões manuais de chefão do painel do administrador (petsessions.py): testes e calibragem
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind       TEXT NOT NULL,     -- evento (o chefão de tempo em tempo) | reuniao (os três filhos) | rainha (a Rainha das Doze)
+    place      TEXT NOT NULL,
+    t0         REAL NOT NULL,     -- quando começa e quando acaba (segundos desde 1970); encerrar antes muda o t1
+    t1         REAL NOT NULL,
+    power      REAL NOT NULL DEFAULT 1,  -- a potência só desta sessão: a vida e o golpe do chefão (2 = o dobro; 0,5 = a metade)
+    slot       INTEGER,           -- a linha da Rainha em pet_bosses
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    cancelled  INTEGER NOT NULL DEFAULT 0  -- cancelada antes de começar: some do jogo
+);
+
 CREATE TABLE IF NOT EXISTS pet_eggs (  -- os ovos guardados (pet.lay_egg): o bichinho só nasce quando a pessoa abre na chocadeira do rancho
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -960,6 +973,7 @@ MIGRATIONS = {
     84: lambda con: _add_column(con, "pet_chat", "speaker", "TEXT"),
     85: lambda con: _add_column(con, "pet_reunion", "combat", "TEXT"),
     86: lambda con: _add_column(con, "pet_gear", "quality", "TEXT"),  # a qualidade dos atributos do lendário (NULL: 50 em todos)
+    87: lambda con: None,  # as sessões manuais de chefão (pet_sessions nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

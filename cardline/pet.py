@@ -1889,6 +1889,8 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     """A varredura do servidor: enterra quem morreu e avisa o dono, uma vez por episódio, da fome, da doença e da
     velhice. Devolve quantos avisos saíram (para o servidor acordar o envio ao celular)."""
     now, sent = _ts(now), 0
+    from . import petsessions
+    petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
         name = row["name"]
