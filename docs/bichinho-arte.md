@@ -1566,6 +1566,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Ent Ancião | as raízes (claras, com a sombra embaixo e o broto na ponta) correm do pé pelo chão; cortadas, se partem em lascas; no tempo, voltam para o pé |
   | Gosmatriz | a ninhada (as gosmas do caminho) e a bolha de gelatina em volta dela, que treme |
   A Rainha das Doze usa o momento da forma que veste, só com o que vai por cima (o corpo dela não some nem afunda).
+  Na luta solta (o chefão de evento, desde 07/12/2026), o mesmo desenho anda com o corpo; o que muda está na seção 8, "O
+  chefão de evento na luta solta".
 
 - **O golpe que tira vida** (30/11/2026; o dono: "Desenha mas usa de inspiração esse repositório aqui:
   https://github.com/patch-gg/pixelfx aprende com ele como fazer e depois adota prós chefão"; a regra em
@@ -1953,6 +1955,24 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | A virada da rodada | a regra começa cada rodada com todos nos lugares de começo: quem estava olhando vê cada um andar do fim da rodada anterior até lá em 1,2 s |
   | Reduzir movimento | sem os voos, o tremor, o clarão e a camada rápida; as poses, os anéis e os números ficam |
 
+- **O chefão de evento na luta solta** (07/12/2026; o pedido do dono: o chefão de evento sai do cerco e luta solto, com um
+  chefão só, como na Reunião; a regra em `docs/bichinho-chefoes-luta.md`, "O chefão de evento na luta solta"). A reprise é
+  a da Reunião solta (`replay.free`, um irmão só, `k` 0) com `moments` no formato do cerco (`[início, fim, como acabou, fim
+  da janela]`), e a cena é a da Reunião solta (`petReuFreeDraw`) com o momento do cerco no corpo que anda. O que muda da
+  tabela de cima, só quando a reprise tem um irmão e nenhuma Reunião (sem `moments`, a cena é a mesma da Reunião):
+  | O quê | Como |
+  |---|---|
+  | O nome e o elemento | o irmão leva o nome e o elemento do chefão (`scene.boss`): a linha diz "Dragão se curou.", "Dragão pulou em Gota!" (era "Um se curou.") e, sem nada, "4 de pé contra o Dragão" (no lugar de "Reunião · 4 de pé"); o golpe e a onda saem na rampa do elemento dele |
+  | O momento no corpo | o desenho do cerco (`PET_MOMENT_FX`) com a caixa do corpo que anda (`petReuMomentBox`: o meio, o pé, o alto e a boca do que está pintado; a do Dragão e a do Sapo pelo ponto do desenho). A Casca de pedra fecha e racha a cada combo, a Nuvem de tinta apaga o Kraken e afina a cada combo, o Escorpião afunda e o montinho anda até quem o ferrão vai pegar, a Ave-trovão sobe e a sombra dela corre o campo, a papada do Sapo balança, a boca da Fome puxa as faíscas, o Escudo de vento gira em volta do Grifo e o peito do Dragão acende. A nevasca vai por cima de todos (`y` 994) e as raízes do Ent no chão, embaixo de quem pisa nelas, com 1,8 vez o comprimento do cerco (o corpo é menor e o campo maior: elas correm até perto de quem bate) |
+  | O que some com ele | sumida no céu, enterrado ou na tinta, sem o contorno do papel (ele revelava a silhueta por cima da nuvem); na casca, também sem contorno (a pedra é a silhueta). Sumida ou enterrado, sem a barra da cabeça: a vida fica na faixa do topo |
+  | O aviso | 1 s antes: a pose de antecipação e o "!" amarelo em 2 vezes, piscando, no lugar da seta em cima da barra (`petReuWarn`, em `y` 999: as barras dos bichinhos ficam na mesma altura e cobriam o de 1 vez) |
+  | O ataque do momento | é o efeito sem golpe junto na reprise (`fx` no tempo do momento que nenhum golpe da lore explica; o pisão atordoa, o sopro desarma, a tinta cega e as raízes prendem, um por alvo: `petReuPrep`, `mfx`). Sai do corpo dele até o bichinho, como no cerco (`PET_MOMENT_FREE`): o raio da Tempestade cai do alto da cena, a bola de fogo do Fôlego sai da boca num arco menor (10 em vez de 16), a rajada sai do meio do corpo e a língua estica, gruda e volta com ele (o engolido some do campo, com o anel e a vida, até ser cuspido: `D.gulp`) |
+  | A marca no bichinho | a do cerco (`PET_MOMENT_MARK`, as funções `petBurntMark`, `petGustMark` e `petFrostMark`, que o cerco também chama): chamuscado pelo Fôlego, picado pelo ferrão do fim, o vento nos olhos da rajada, a geada no pé e o floco da nevasca (`slow`, e `chill` se a reprise mandar o lento assim). O resto usa `PET_REU_FX` (as estrelas, a tinta nos olhos) |
+  | O golpe que não entra | na Casca de pedra e na Raiz funda, o golpe barrado (o tiro 6) bate e solta as lascas para cima (`petReuGlance`, na cor da pedra ou da casca da árvore); nos outros, atravessa como no escuro |
+  | A janela de castigo | ele baixa 2 px e para de flutuar, sua (`petMomentTired`, sem o limite da linha 34 do cerco) e o contorno vira dourado, piscando: a hora de bater se vê no meio da multidão |
+  | O fim | pela resposta: o clarão e o choque dourado no pé (`PET_ANSWER_K`), além do desenho de cada um (a casca estoura, a tinta se espalha rala, o Escorpião é arrancado, as raízes se partem). No tempo, só o desenho do cerco (a casca abre de cima, a tinta grossa, ele sai da areia devagar com o ferrão, as raízes voltam) |
+  | A linha da luta | o momento vem antes de tudo, menos da queda do seu: "Fôlego de fogo! · 7 s" (os segundos até o fim do tempo, então a resposta corta a conta), "A casca quebrou!", "A tinta limpou!", "Arrancado da areia!" ou "A raiz saiu do chão!" por 1,8 s no fim pela resposta, e "Cansado: leva 50% a mais · 3 s" (Cansada na Ave-trovão) na janela. Nas cenas em pé, no celular, a pílula desce para baixo da faixa do chefão (`top: 68px`): o nome do momento é mais comprido e passava por cima dela. No computador, a linha vai para o cartão do lado, como antes |
+
 ### Pendências do ateliê (03/12/2026)
 
 - **O chapéu e a tinta adormecidos no código.** Saíram da loja e do corpo, mas continuam lá: as camadas `hat` e os
@@ -1999,6 +2019,23 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **Os efeitos saem na camada de cima** (`petLive`), então nada da cena (a barra, a seta) passa por cima deles. O combo do
   grupo de quem olha já não cobre o irmão (03/12/2026, o véu de `PET_ON_BOSS`), mas ainda fica por cima da barra.
 - **A Rainha das Doze como chefão de evento** não foi conferida com a faixa de cima (`PET.band` usa o pé 62, e ela é maior).
+
+### Pendências do chefão de evento na luta solta (07/12/2026)
+
+- **As cenas baixas** (Dunas, Geleira, Pântano, Cidadela e Abismo): o campo da luta solta começa no alto da cena (y 40) e o
+  chefão fica embaixo das pílulas e da faixa do topo, com a barra da cabeça atrás delas. Vale para a luta inteira, não só
+  para o momento. O caminho certo é o que o Vulcão já fez: o lugar em pé (`PET_TALL`). O barato, se não der: a faixa do
+  chefão nas medidas das capas (`petReuCovers`) e o campo começando mais baixo só no chefão de evento.
+- **A nevasca na Geleira** quase não se vê: o branco que embaça é da cor do chão. A geada no pé de cada bichinho carrega a
+  leitura; se o dono achar pouco, o floco maior e um azul frio no véu.
+- **A Fome do Devorador não acontece na luta solta**: a regra tira o momento de quem tem o golpe "some" (a Sombra e o
+  Devorador), e só a Sombra devia sair. O desenho está pronto (a boca aberta e as faíscas); depende do `bichinho-design`.
+- **O ataque do momento no segundo do fim**: a reprise solta mais um ataque no mesmo segundo em que o momento acaba (o sexto
+  raio da Tempestade, o quinto fogo do Fôlego, a segunda nevasca e a segunda tinta que duram mais 12 e 10 s depois do fim, o
+  segundo engolido do Sapo, que fica 8 s dentro dele já na janela). A cena desenha o que a reprise traz; a regra é do
+  `bichinho-design`.
+- **A Reunião não foi vista no navegador** nesta rodada (ela é às terças): o que mudou só vale com um irmão e sem Reunião, e
+  a conferência foi pelo código.
 
 ### Pendências de arte dos lendários de 02/12/2026
 

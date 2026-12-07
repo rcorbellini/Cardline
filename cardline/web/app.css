@@ -2993,6 +2993,9 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
    logo abaixo do chip dos objetivos (como a dos postos), e a linha da luta desce para baixo das três barras do topo */
 .pettall .petscene .petreufocus { top: 72px; bottom: auto; }
 .pettall .petscene:has(.petreubars) .pethudlow { top: 50px; right: 8px; max-width: calc(100% - 16px); }
+/* o chefão de evento na luta solta (07/12/2026): a linha da luta diz o momento ("Fôlego de fogo! · 7 s", "Cansado: leva 50%
+   a mais · 3 s"), que é mais comprida que a pílula da esquerda; ela desce para baixo da faixa do chefão, que fica no meio */
+.pettall .petscene:has(.petbossbar:not(.petreubars)) .pethudlow { top: 68px; max-width: calc(100% - 16px); }
 @media (min-width: 960px) { .pettallwide .pettall .petscene .petreufocus { top: auto; bottom: 8px; } }
 /* o selo no pino: a coroa apagada da mãe que sonha e quando (vermelho escuro no anúncio, vermelho do evento quando chegam), e
    os três em 20 px em .petpinfigs: silhuetas com o contorno na cor de cada um no anúncio, o desenho com o anel vermelho depois */
