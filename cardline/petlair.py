@@ -6,9 +6,10 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
 "a luta coletiva igual boss de tempo em tempo, não quero outra mecânica pra mesma coisa".
 
 - **O chamado:** a pessoa chama o chefão do lugar onde o bichinho está, num grau (`summon`). Ele chega no campo da defesa
-  como o chefão de evento (`petdefense.called_at`), fica `STAY` segundos e cai pelas mesmas regras: quem estiver no lugar
-  bate nele nas rodadas da defesa, o combo inteiro e o golpe e o poder a `petdefense.SOLO_K`, com a fraqueza, as fases e o
-  ataque de longe. A vida é **fixa pelo grau** (não segue a força de ninguém: a trava "sem liga nivelada").
+  como o chefão de evento (`petdefense.called_at`) e fica `STAY` segundos. Desde 07/12/2026, a luta é a luta solta do
+  chefão de evento (`petlive`, `petreunion.fight` com a régua do grau): quem estiver no lugar bate nele, cada um com a força
+  de verdade dele contra o grau (`petreunion.force`, `petreunion.lair_ref`), e a vida cai a soma das partes, uma vez. A vida
+  é **fixa pelo grau** (não segue a força de ninguém: a trava "sem liga nivelada").
 - **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 50 em 50, sem fim). A vida dele é a de
   `ROUNDS` rodadas do dano de um bichinho sozinho que segura o muro nesse nível (`SIEGE_K` vidas de monstrinho por rodada,
   medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.

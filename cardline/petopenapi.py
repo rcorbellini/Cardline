@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.9"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -127,8 +127,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e "
                                   "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
-                                  "e `reunion.command_have` mostra quantos Berrantes de comando você tem. Na Reunião e no chefão de "
-                                  "evento, a reprise é a da luta solta (`replay.free`; no chefão, `replay.moments` traz o momento dele)."),
+                                  "e `reunion.command_have` mostra quantos Berrantes de comando você tem. Na Reunião, no chefão de "
+                                  "evento e no chamado do covil, a reprise é a da luta solta (`replay.free`; no chefão, "
+                                  "`replay.moments` traz o momento dele); a Rainha das Doze segue no cerco."),
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "

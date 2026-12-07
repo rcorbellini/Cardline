@@ -391,6 +391,22 @@ def defense_kind(key: str) -> str:
     if guard >= .9 and not armor:
         return "anti-golpe"
     return "frágil" if not armor and not guard else "equilibrado"
+# o chamado do covil na luta solta (07/12/2026): a luta é a nivelada do chefão de evento (os papéis, o momento, a defesa de
+# cada chefão), e cada bichinho entra com a força de verdade dele contra o grau (a trava "sem liga nivelada"): `force` (o dano
+# por segundo em vezes o do nivelado e a vida que o golpe do cerco sente) contra a régua do grau (`lair_ref`, em vidas do
+# monstrinho do nível do grau, `petdefense.hp_at`, como a vida do grau). O dano entra depois da defesa do chefão, e a vida
+# conta contra a do meio da sala (`_forced`). A vida do grau é `petlair.ROUNDS` rodadas do nivelado na régua
+# (`petlive.free_points`). A medida (scripts/bichinho_covil_solto.py --calibrar: os 8 bichinhos ativos de nível 30 para cima,
+# sozinhos, contra os doze chefões, a luta inteira de terço em terço, contra o cerco de hoje com o kit de verdade):
+# - `LAIR_DMG`: a força de dano de quem derruba o grau em `ROUNDS` rodadas no cerco (a mediana de força × `SIEGE_K` ÷ o que ele
+#   faz o chefão sentir numa rodada; de 3e-6 a 3e-3 entre bichinho e chefão);
+# - `LAIR_HP`: a vida de quem aguenta o golpe do grau como o bichinho do meio aguenta o do evento, a que deixa as quedas por
+#   rodada perto das do cerco (na beira, nenhuma; um grau acima, 6,6 contra 7,0; dois acima, só cai). 77% dos pares bichinho e
+#   chefão caem na mesma faixa do cerco na beira, e o tanque segue caindo menos;
+# - `LAIR_DPS`: o dano por segundo do nivelado na régua, na luta solta, o que iguala a mediana das rodadas na beira à do
+#   cerco. Entre bichinhos e chefões vai de 0,08 a 13 vezes (a metade entre a metade e o dobro): o chefão frágil cai em 0,2 a
+#   0,4 vez o tempo do cerco e o anti-golpe em 1 a 2,5 vezes, como no evento; a beira de cada um muda em 18 de 74 (um grau)
+LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 22.8
 LORE_MOMENT = ("reigosma", "sombra")  # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro): vem uma vez só
 EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`)
 EAT_SECS = 2.5  # no chefão de evento, quem some come quem cai perto e se cura tantos segundos do dano que a sala tira dele (a régua das crias)
@@ -487,13 +503,45 @@ def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state:
     return out
 
 
-def solo_event(place: str, affixes: dict, phase: int, fury: bool) -> dict:
+def force(row: sqlite3.Row, state: dict, items, now: float, place: str) -> list[float]:
+    """A força de verdade do bichinho no covil, pelo kit da defesa: o dano por segundo, em vezes o do nivelado (o kit do
+    evento), e a vida de verdade como o golpe do chefão no cerco a sente (com a defesa e a guarda de verdade)."""
+    real = petdefense.fighter(row, state, items, now, False, place, "pvm")
+    lev = petdefense.fighter(row, state, items, now, False, place, "evento")
+    dps = lambda f: f["rate"] * (f["dmg"] + f["splash"] / max(1, f["every"]))  # noqa: E731
+    guard = min(.6, real["guard"] + real.get("spell_guard", 0.0))  # a conta do golpe do chefão no cerco (`simulate`)
+    return [dps(real) / dps(lev) if dps(lev) > 0 else 1.0, real["hp"] * (100 + .5 * real["defense"]) / 100 / (1 - guard)]
+
+
+def lair_ref(level: int) -> dict:
+    """A régua do grau de nível de defesa `level` (`petlair.level`): a força de quem derruba o chefão sozinho em
+    `petlair.ROUNDS` rodadas no cerco (o dano, em vezes o do nivelado) e aguenta o golpe dele como o bichinho do meio da sala
+    aguenta o do evento (a vida que o golpe do cerco sente), na mesma régua de `force`."""
+    unit = petdefense.hp_at(level)
+    return {"level": level, "dmg": LAIR_DMG * unit, "hp": LAIR_HP * unit}
+
+
+def solo_event(place: str, affixes: dict, phase: int, fury: bool, ref: dict | None = None) -> dict:
     """O chefão de evento sozinho na luta solta (`fight` com `event`, 07/12/2026): o momento e o golpe da lore dele, o
     elemento, as mecânicas da semana (`affixes`) e a fúria: um nível por terço da vida perdido (`phase`), e mais um com o
-    Furioso da semana na segunda metade (`fury`). A defesa dele é a de todo chefão da luta solta (`DEFENSE`)."""
+    Furioso da semana na segunda metade (`fury`). A defesa dele é a de todo chefão da luta solta (`DEFENSE`). No chamado do
+    covil, `ref` é a régua do grau (`lair_ref`)."""
     b = petdefense.BOSSES[place]
-    return {"key": b["key"], "skill": b["skill"], "element": b.get("element"), "affixes": affixes,
-            "phase": phase, "fury_levels": max(0, phase - 1) + (1 if fury else 0)}
+    out = {"key": b["key"], "skill": b["skill"], "element": b.get("element"), "affixes": affixes,
+           "phase": phase, "fury_levels": max(0, phase - 1) + (1 if fury else 0)}
+    return out | {"ref": ref} if ref else out
+
+
+def _forced(p: dict, ref: dict, mid: float) -> dict:
+    """O bichinho do covil com a força dele contra a régua do grau. O quanto o que ele tira do chefão vale (`q`): o golpe e o
+    poder ficam do tamanho do nivelado na luta, e a razão entra depois da defesa do chefão (`fight`, `bro_hurt`), porque a
+    defesa segura mais o golpe pequeno (`petarena.through`): com o golpe do tamanho de verdade, o tanque não segurava nada de
+    quem está acima do grau e quase tudo de quem está abaixo. E a vida: a de verdade contra a da régua, na vida do meio da
+    sala (`mid`, a régua do golpe do chefão), então o golpe do grau tira de cada um o que tiraria no cerco, pela vida de
+    verdade dele, seja qual for a sala (com a vida nivelada de cada um, o tanque e o frágil sentiam o mesmo golpe)."""
+    fd, fh = p.get("force") or (1.0, 1.0)
+    qd, qh = fd / ref["dmg"], fh / ref["hp"]
+    return dict(p, hp_max=mid * qh, q=[qd, qh])
 
 
 def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], salt: str, crowd: float = 1.0,
@@ -528,6 +576,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     base = [p for p in pets if not p.get("join")] or pets  # a sala do começo da rodada
     lives = sorted(p["hp_max"] for p in base) or [1.0]
     mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
+    ref = (event or {}).get("ref")
+    if ref:  # o chamado do covil: o golpe dele mede a vida nivelada; cada bichinho entra com a força dele contra o grau
+        pets = [_forced(p, ref, mid) for p in pets]
     dps = sum(p["rate"] * (p["dmg"] + p["splash"] / p["every"]) for p in base if p.get("awake", True)) or 1.0  # o dano por
     # segundo da sala inteira: a régua da vida das crias (a ninhada toma o mesmo pedaço da luta da sala grande e da pequena)
     events = sorted([(p["join"], "entra", i) for i, p in enumerate(pets) if p.get("join")] + [tuple(e) for e in inputs],
@@ -699,9 +750,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
         """O dano de um bichinho num irmão (já com a defesa dele): o que ele sente (a fúria do Escudo, a blindagem do Escudo, a
-        ninhada), em pontos de vida."""
+        ninhada), em pontos de vida. No chamado do covil, vezes a força dele contra o grau (`q`, depois da defesa)."""
         nonlocal command
         fz = fury()
+        amount *= p.get("q", (1.0,))[0]
         if b["role"] == "escudo":
             amount *= FURY_TANK[0] ** fz
         esc = next((x for x in alive() if x["role"] == "escudo"), None)
@@ -919,7 +971,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                             if record:
                                 key(s, True)
                 if p["spell_heal"]:
-                    gain = min(p["hp_max"] - p["hp"], splash * p["spell_heal"])
+                    gain = min(p["hp_max"] - p["hp"], splash * p.get("q", (1.0,))[0] * p["spell_heal"])
                     p["hp"] += gain
                     p["healed"] += gain
             if amount <= 0:

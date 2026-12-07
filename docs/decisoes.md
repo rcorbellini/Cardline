@@ -3907,4 +3907,20 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
 - **Um erro achado na medida:** o escuro (a Sombra e o Devorador comem quem cai perto) devolvia 2,5 s do dano da sala antes
   da defesa, e com a guarda alta os dois não caíam nunca com 1 a 3 bichinhos. Agora são 2,5 s do dano que ele leva de verdade.
 - **O que fica de fora por enquanto:** a cena do momento na luta solta. O momento acontece, mas o desenho dele (a casca, a
-  nevasca, a tinta) fica com o `bichinho-arte`. O chamado do covil e a Rainha continuam no cerco.
+  nevasca, a tinta) fica com o `bichinho-arte`. A Rainha continua no cerco.
+- **O chamado do covil na luta solta** (07/12/2026, o segundo da ordem; o dono: uma regra só, nada de bônus de grupo, a vida
+  cai a soma das partes, uma vez): a luta é a do chefão de evento, nivelada, com a defesa de cada chefão e o kit inteiro, e a
+  vida segue fixa pelo grau (`petlair.tier_hp`, a trava "sem liga nivelada"). Cada bichinho entra com a força de verdade
+  contra a régua do grau (`petreunion.force`, `lair_ref`): o dano por segundo em vezes o do nivelado e a vida que o golpe do
+  cerco sente (com a defesa e a guarda), contra `LAIR_DMG` 2,0e-4 e `LAIR_HP` 3,6 vidas do monstrinho do nível do grau; a vida
+  do grau são `ROUNDS` rodadas do nivelado na régua (`LAIR_DPS` 22,8). Medido com `scripts/bichinho_covil_solto.py` (os 8
+  bichinhos ativos contra os doze chefões, a luta inteira): sozinho, a mediana das rodadas na beira é a do cerco, e as quedas
+  também (nenhuma na beira; um grau acima, 6,6 por rodada, contra 7,0); o frágil cai em 0,2 a 0,4 vez o tempo do cerco e o
+  anti-golpe em 1 a 2,5 vezes, e a beira de cada um muda um grau em 18 de 74 pares. Duas correções da medida: o dano entra
+  depois da defesa do chefão (com o golpe do tamanho de verdade, o Golem um grau acima da beira levava até 175 vezes o tempo
+  do cerco) e a vida conta contra a do meio da sala (com a vida nivelada de cada um, o frágil e o tanque sentiam o mesmo
+  golpe, e o arcano forte caía 8,5 vezes por rodada onde no cerco caía 0,9). **O grupo é a soma:** dois amigos iguais levam
+  a metade do tempo de um; no cerco, o combo deixava o grupo de 1,1 a 3,6 vezes mais rápido que a soma, então o grupo leva de 0,9
+  a 3 vezes o tempo do cerco (a mediana, 1,5 com dois e 1,2 com três), e o amigo mais fraco (dois graus ou mais abaixo) só
+  cai e não tira nada, como no cerco. **Para o dono:** aceitar o grupo como soma (empurrar a beira um grau pede de 3 a 7
+  amigos iguais, contra 2 a 5 no cerco) ou tirar vida do grau na luta solta (o grupo fica como hoje, e o sozinho mais rápido).

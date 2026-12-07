@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petchest, petdefense, petgear, petlive, petreunion as R
+from cardline import auth, db, pet, petchest, petdefense, petgear, petlair, petlive, petreunion as R
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -363,6 +363,14 @@ def test_the_arena_cycle_is_live_who_arrives_joins_on_the_second_and_the_score_c
     assert pet.close_cycles(con, T0 + 2 * pet.ROUND_EVERY) == []  # fecha uma vez só
 
 
+def at_grade(monkeypatch, dps: float = 1e9) -> None:
+    """Os bichinhos do teste na régua do grau (a força de verdade igual à do nivelado, e a régua em 1): lutam como o nivelado
+    do evento. `dps` é o dano por segundo da régua (`LAIR_DPS`): alto, a vida do chamado não acaba na rodada."""
+    monkeypatch.setattr(R, "force", lambda *a, **k: [1.0, 1.0])
+    monkeypatch.setattr(R, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
+    monkeypatch.setattr(R, "LAIR_DPS", dps)
+
+
 def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settings, monkeypatch):
     """O covil na luta de todos (05/12/2026, o dono: "se ele tem 500 de vida, o meu personagem bateu 350, outro 50 e outro
     100, ele foi derrotado"): a vida do chamado cai a soma do que cada bichinho tirou, uma vez só, mesmo com três contas que
@@ -370,6 +378,7 @@ def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settin
     parte dela, e a barra da página termina na mesma conta."""
     con = db.connect(settings.db_path)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    at_grade(monkeypatch, 1e4)
     people = crowd(con, "praca", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)  # perfis abertos: todas se veem
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-7, 'praca', 1e6, 1e6, ?, ?, ?, 1, ?, ?)",
@@ -500,3 +509,49 @@ def test_every_event_boss_but_the_brood_and_the_dark_has_its_moment_in_the_free_
             ends = {round(m[1], 1) for m in moments}
             assert not [f for f in res["replay"]["fx"] if f[2] == strike["kind"] and round(f[0], 1) in ends and f[0] not in {m[0] for m in moments}
                         and abs(f[3] - f[0] - strike["secs"]) < .05]  # o do momento (o golpe da lore tem outra duração)
+
+
+def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade(settings, monkeypatch):
+    """O chamado do covil na luta solta (07/12/2026): a rodada abre com os bichinhos andando (a luta nivelada do chefão de
+    evento), cada um com a força de verdade dele contra a régua do grau, e a vida cai a soma das partes, uma vez, na conta
+    do grau (`ROUNDS` rodadas do nivelado na régua). A Rainha das Doze segue no cerco."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    at_grade(monkeypatch, 1e3)
+    people = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-8, 'vulcao', 1e9, 1e9, ?, ?, ?, 3, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + HOUR), people[0][0].id, T0, T0 + HOUR))
+    F = petlive.at(con, "vulcao", T0 + 1)
+    assert F["free"] and F["lair"]
+    v = petdefense.view(con, people[0][0], T0 + 50)["defense"]
+    assert v["replay"]["free"] and v["replay"]["moments"] is not None
+    room = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-8' AND idx = 0").fetchone()["room"])
+    assert all(p["force"] == [1.0, 1.0] for p in room["pets"])
+    with con:
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
+    row = con.execute("SELECT * FROM pet_live WHERE fight = 'chefao:-8' AND idx = 0").fetchone()
+    res = petlive._run(F, row)
+    a = petlive._args(F, row)
+    dealt = {u.id: sum(sum(r["dealt"]) for p, r in zip(a["pets"], res["pets"]) if p["user"] == u.id) for u, _ in people}
+    k = 1e9 / (petlair.ROUNDS * L * 1e3)  # a vida do grau é `ROUNDS` rodadas do nivelado na régua
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -8").fetchall())
+    for u, _ in people:
+        assert hits[u.id] == pytest.approx(dealt[u.id] * res["net"][0] * k, rel=1e-6)
+    left = con.execute("SELECT hp FROM pet_bosses WHERE slot = -8").fetchone()["hp"]
+    assert 1e9 - left == pytest.approx(sum(hits.values()), rel=1e-9)
+
+    # a força de verdade conta: com o dobro do dano, o mesmo bichinho tira bem mais (o chefão é o mesmo, o grau também)
+    pets = [dict(p, force=[2.0, 1.0]) for p in a["pets"]]
+    strong = R.fight(pets, a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])
+    weak = R.fight(a["pets"], a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])
+    assert sum(sum(p["dealt"]) for p in strong["pets"]) > 1.5 * sum(sum(p["dealt"]) for p in weak["pets"])
+    # e abaixo do grau ele aguenta menos: com um décimo da vida, cai mais vezes
+    frail = [dict(p, force=[1.0, .1]) for p in a["pets"]]
+    assert sum(p["falls"] for p in R.fight(frail, a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])["pets"]) > \
+        sum(p["falls"] for p in weak["pets"])
+
+    # a Rainha das Doze (o grau 0) segue no cerco
+    with con:
+        con.execute("UPDATE pet_bosses SET tier = 0, phase_n = 1, phase_at = ? WHERE slot = -8", (T0,))
+    assert not petlive.at(con, "vulcao", T0 + 1)["free"]

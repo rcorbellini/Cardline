@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.9"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -405,7 +405,9 @@ viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
-{_h(petlair.STAY)}; quem está no lugar bate junto. O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
+{_h(petlair.STAY)}; quem está no lugar bate junto. A luta é a luta solta do chefão de evento (o momento, a fúria, a
+defesa dele), mas cada bichinho entra com a **força de verdade** dele contra o grau: abaixo do grau, ele tira pouco e cai
+mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ninguém). O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
 e a rara do elemento do chefão ({petlair.rare_food(1)} no grau I, {petlair.rare_food(10)} no X,
 {petlair.rare_food(50)} no L; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte.

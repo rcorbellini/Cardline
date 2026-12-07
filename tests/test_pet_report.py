@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 
-from cardline import auth, db, pet, petarena, petdefense, petlair, petopenapi, petreport
+from cardline import auth, db, pet, petarena, petdefense, petlair, petopenapi, petreport, petreunion
 from cardline.config import Settings
 
 pytestmark = pytest.mark.contas
@@ -136,6 +136,9 @@ def test_the_boss_hour_tells_the_falls_and_the_share_of_the_damage(world, monkey
     monkeypatch.setattr(petdefense, "event_for", lambda con, place, at: ev)
     monkeypatch.setattr(petdefense, "present", lambda con, place, at: dict(spec, slot=7, owner=owner.id, tier=3, start=T0, end=T0 + 2 * HOUR))
     monkeypatch.setattr(petdefense, "_boss_hit", lambda *a, **k: None)
+    monkeypatch.setattr(petdefense, "_boss_apply", lambda *a, **k: None)  # o chamado na luta solta grava por aqui (07/12/2026)
+    monkeypatch.setattr(petreunion, "force", lambda *a, **k: [1.0, 1.0])  # o bichinho na régua do grau III
+    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
     petdefense.view(con, owner, T0 + HOUR)
     rows = reports(con, pid, "chefao")
     assert rows and total(rows, "rounds") == int(HOUR // petdefense.LEVEL_TIME)

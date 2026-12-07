@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -352,7 +352,9 @@ viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
-1 hora; quem está no lugar bate junto. O chamado custa comida: 8 da comida comum do lugar
+1 hora; quem está no lugar bate junto. A luta é a luta solta do chefão de evento (o momento, a fúria, a
+defesa dele), mas cada bichinho entra com a **força de verdade** dele contra o grau: abaixo do grau, ele tira pouco e cai
+mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ninguém). O chamado custa comida: 8 da comida comum do lugar
 e a rara do elemento do chefão (1 no grau I, 7 no X,
 12 no L; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte.

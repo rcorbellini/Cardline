@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petshop, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -6183,6 +6183,9 @@ def test_forecast_matches_points_debited_for_a_full_event_round(settings, people
 
 def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_the_lair(people, monkeypatch):
     con, user, _, _ = people
+    monkeypatch.setattr(petreunion, "force", lambda *a, **k: [1.0, 1.0])  # o bichinho na régua do grau (a luta solta do covil)
+    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
+    monkeypatch.setattr(petreunion, "LAIR_DPS", 1e3)
     pid = pet.hatch(con, user.id, None, "Luz", now=T0)
     patch_state(con, pid, **WELL)
     dt = petdefense.LEVEL_TIME
