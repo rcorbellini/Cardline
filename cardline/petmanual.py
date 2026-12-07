@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -643,7 +643,8 @@ SECTIONS: list[dict] = [
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
-     "`diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê, `POST /api/pet-chat` envia com `text` e devolve o ID, "
+     "`diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê (pelo token, as últimas 30 e sem os retratos; guarde o "
+     "`last_id` e mande em `after` para receber só as novas; `to_me` marca quem mencionou um bichinho seu), `POST /api/pet-chat` envia com `text` e devolve o ID, "
      "`GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma "
      "mensagem sua. Para compartilhar uma peça, procure com `q=%25` e o nome, e envie a `tag` da sugestão. "
      "A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. "
