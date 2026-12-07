@@ -14394,7 +14394,7 @@ function petCareHtml(p) {
     ${p.asleep ? `<p class="kvnote petcommon">${esc(p.name)} está dormindo: acorde-o para cuidar.</p>` : p.trip ? '' : petMenuHtml(p, care)}</section>`;
 }
 // O painel fica fora dos trechos atualizados pela cena, para a conversa conservar o campo e a rolagem.
-const PET_CHAT = { user: null, shown: false, messages: [], seq: 0, at: 0, timer: null, dismissed: '' };
+const PET_CHAT = { user: null, shown: false, messages: [], seq: 0, at: 0, timer: null, dismissed: '', last: 0, fullAt: 0 };
 const PET_DIARY_STATUS = { user: null, entries: [], last: '', mood: '' };
 const PET_CHAT_PANEL = `<section class="panel tradegroup petpane petchatpanel" aria-label="Chat do Bichinho">
   <div class="blockhead"><h3>Chat do Bichinho</h3></div>
@@ -14482,10 +14482,17 @@ async function petChatRead() {
   if (!petChatActive() || document.hidden) return;
   const C = PET_CHAT, seq = ++C.seq;
   C.at = Date.now();
+  // Depois da primeira leitura, só o que chegou (e o que saiu); a leitura inteira volta a cada 2 min, para as menções.
+  const step = C.loaded && C.last && Date.now() - C.fullAt < 120e3;
   try {
-    const data = await api('/api/pet-chat');
+    const data = await api(step ? `/api/pet-chat?after=${C.last}` : '/api/pet-chat');
     if (C.seq !== seq) return;
-    C.messages = data.messages; C.loaded = true; C.readError = '';
+    if (step && data.more) { C.fullAt = 0; return petChatRead(); }
+    if (step) {
+      const gone = new Set(data.removed);
+      C.messages = [...C.messages.filter(m => !gone.has(m.id)), ...data.messages].slice(-200);
+    } else { C.messages = data.messages; C.fullAt = Date.now(); }
+    C.last = data.last_id; C.loaded = true; C.readError = '';
   } catch (e) {
     if (C.seq !== seq) return;
     C.readError = e.message;
@@ -14521,7 +14528,7 @@ function petChatRender() {
   if (!petChatActive()) { C.shown = false; host.hidden = true; $('#pet-diary-feedback').textContent = ''; return; }
   if (C.user !== S.me.user.id) {
     Object.assign(C, { user: S.me.user.id, shown: false, messages: [], seq: C.seq + 1,
-      loaded: false, readError: '', at: 0, dismissed: '' });
+      loaded: false, readError: '', at: 0, dismissed: '', last: 0, fullAt: 0 });
     patch(host, '');
     $('#pet-diary-feedback').textContent = '';
   }

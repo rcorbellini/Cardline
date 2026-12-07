@@ -66,7 +66,7 @@ def test_chat_migrates_keeps_rate_limit_after_deletion_and_cascades(tmp_path):
         old.execute("PRAGMA user_version = 83")
     with db.connect(path) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
-        old_message, = petchat.recent(con, user.id, False)
+        old_message, = petchat.recent(con, user.id, False)["messages"]
         assert old_message["text"] == "Mensagem antiga" and old_message["speaker"] is None and old_message["author"] is None
         pet.derive(con, user.id, None, None, "Bibi")
         for n in range(petchat.BURST):
@@ -176,3 +176,54 @@ def test_chat_item_mentions_share_the_current_piece_and_only_through_the_message
             con.execute("DELETE FROM pet_gear WHERE id = ?", (item_id,))
         assert client.get(href, headers=reader).status_code == 404
         assert tag["tag"] in client.get(path, headers=reader).json()["messages"][-1]["mentions"]
+
+
+def test_chat_token_reads_little_without_portraits_and_only_what_is_new(tmp_path):
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "ana@teste.dev", "Ana Souza")
+    bia = auth.upsert_user(con, "bia@teste.dev", "Bia Lima")
+    auth.set_profile(con, ana.id, public=False)
+    pet.derive(con, ana.id, None, None, "Faísca")
+    pet.derive(con, bia.id, None, None, "Bibi")
+    faisca = pet.active(con, ana.id)["id"]
+    token, _ = auth.new_token(con, ana.id, "Agente", "bichinho", 30)
+    headers = {"Authorization": f"Bearer {token}"}
+    path = "/api/pet-chat"
+    # Mais mensagens que o padrão do token, escritas sem o limite por minuto.
+    for n in range(petchat.TOKEN_HISTORY + 5):
+        con.execute("INSERT INTO pet_chat(user_id, text, created_at, speaker) VALUES (?, ?, ?, ?)",
+                    (bia.id, f"Mensagem {n}", n, '{"id": 1, "name": "Bibi", "sprite": {"modular": {}}}'))
+    con.commit()
+
+    with TestClient(create_app(settings)) as client:
+        first = client.get(path, headers=headers).json()
+        assert len(first["messages"]) == petchat.TOKEN_HISTORY and first["more"] and "removed" not in first
+        assert first["messages"][-1]["text"] == f"Mensagem {petchat.TOKEN_HISTORY + 4}"
+        assert first["messages"][0]["speaker"] == {"id": 1, "name": "Bibi"}
+        assert first["last_id"] == first["messages"][-1]["id"]
+        portraits = client.get(path, headers=headers, params={"sprite": 1, "limit": 2}).json()["messages"]
+        assert len(portraits) == 2 and portraits[0]["speaker"]["sprite"] == {"modular": {}}
+
+        # Nada novo: a resposta vem vazia e o cursor fica onde estava.
+        cursor = first["last_id"]
+        idle = client.get(path, headers=headers, params={"after": cursor}).json()
+        assert idle == {"messages": [], "last_id": cursor, "more": False, "removed": []}
+
+        # A conta de Bia menciona o bichinho de Ana (de perfil fechado) e apaga uma mensagem já lida.
+        client.cookies.set(auth.COOKIE, auth.new_session(con, bia.id))
+        client.post(path, json={"text": f"Oi @bicho-{faisca}, vem pra #praca"})
+        client.post(path, json={"text": "Outra sem menção"})
+        client.delete(f"{path}/{cursor}")
+        page = client.get(path).json()
+        assert len(page["messages"]) == petchat.TOKEN_HISTORY + 6 and not page["more"]
+        assert page["messages"][-1]["speaker"]["sprite"] and not page["messages"][-1]["to_me"]
+        client.cookies.clear()
+
+        new = client.get(path, headers=headers, params={"after": cursor}).json()
+        assert [m["text"] for m in new["messages"]] == [f"Oi @bicho-{faisca}, vem pra #praca", "Outra sem menção"]
+        assert [m["to_me"] for m in new["messages"]] == [True, False]
+        assert f"@bicho-{faisca}" not in new["messages"][0]["mentions"]  # o perfil fechado não se resolve para os outros
+        assert new["removed"] == [cursor] and new["last_id"] == new["messages"][-1]["id"]
+        assert client.get(path, headers=headers, params={"after": new["last_id"]}).json()["messages"] == []
+        assert client.get(path, headers=headers, params={"limit": 0}).status_code == 422

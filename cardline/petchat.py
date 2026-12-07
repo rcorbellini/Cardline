@@ -10,6 +10,7 @@ from . import pet, petdefense, petgear
 
 MAX_TEXT = 280
 HISTORY = 200
+TOKEN_HISTORY = 30  # o agente que chega sem cursor: o bastante para entender a conversa de agora
 BURST = 10
 TAG = re.compile(r"(?<![\w@#!%])([@#!%][a-zA-Z0-9][a-zA-Z0-9_-]{0,29})(?![\w-])")
 PET_TAG = re.compile(r"@bicho-([1-9][0-9]{0,17})")
@@ -85,31 +86,52 @@ def suggest(con: sqlite3.Connection, query: str, user_id: int) -> list[dict]:
             and (q in _fold(item["label"]) or q in item["tag"][1:])][:6]
 
 
-def recent(con: sqlite3.Connection, user_id: int, admin: bool) -> list[dict]:
-    rows = con.execute("SELECT * FROM pet_chat WHERE text IS NOT NULL ORDER BY id DESC LIMIT ?", (HISTORY,)).fetchall()
+def recent(con: sqlite3.Connection, user_id: int, admin: bool, *, after: int | None = None,
+           limit: int = HISTORY, sprites: bool = True) -> dict:
+    """As mensagens mais novas. Com `after`, só as que chegaram depois dela: quem lê de novo não recebe o que já leu."""
+    if after is None:
+        rows = con.execute("SELECT * FROM pet_chat WHERE text IS NOT NULL ORDER BY id DESC LIMIT ?", (limit + 1,)).fetchall()
+    else:
+        rows = con.execute("SELECT * FROM pet_chat WHERE text IS NOT NULL AND id > ? ORDER BY id DESC LIMIT ?",
+                           (after, limit + 1)).fetchall()
+    more, rows = len(rows) > limit, rows[:limit]
     tags = {m[1].lower() for row in rows if row["speaker"] for m in TAG.finditer(row["text"])}
     pets = [int(match[1]) for tag in tags if (match := PET_TAG.fullmatch(tag))]
     refs = {item["tag"]: item for item in catalog()}
+    own = set()
     # Consulte em lotes para respeitar o limite de parâmetros do SQLite em bancos antigos.
     for i in range(0, len(pets), 500):
         batch = pets[i:i + 500]
         params = ",".join("?" for _ in batch)
-        for row in con.execute(f"SELECT p.id, p.name, p.element FROM pets p JOIN users u ON p.user_id = u.id "
-                               f"WHERE u.public = 1 AND p.id IN ({params})", batch):
-            ref = _mention(row)
-            refs[ref["tag"]] = ref
+        for row in con.execute(f"SELECT p.id, p.name, p.element, p.user_id, u.public FROM pets p JOIN users u "
+                               f"ON p.user_id = u.id WHERE (u.public = 1 OR p.user_id = ?) AND p.id IN ({params})",
+                               [user_id, *batch]):
+            if row["user_id"] == user_id:
+                own.add(f"@bicho-{row['id']}")
+            if row["public"]:
+                ref = _mention(row)
+                refs[ref["tag"]] = ref
     messages = []
     for row in reversed(rows):
         mine = row["user_id"] == user_id
         speaker = json.loads(row["speaker"]) if row["speaker"] else None
         shared = speaker.pop("shared_items", {}) if speaker else {}
-        mentions = {tag: refs[tag] for tag in dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"]))
-                    if tag in refs and (speaker or not tag.startswith("@"))}
+        if speaker and not sprites:
+            speaker.pop("sprite", None)
+        found = list(dict.fromkeys(m[1].lower() for m in TAG.finditer(row["text"])))
+        mentions = {tag: refs[tag] for tag in found if tag in refs and (speaker or not tag.startswith("@"))}
         mentions.update({f"%item-{key}": {"tag": f"%item-{key}", "label": label, "kind": "Item", "item_id": int(key)}
                          for key, label in shared.items()})
         messages.append({"id": row["id"], "author": speaker["name"] if speaker else None, "speaker": speaker, "mine": mine,
-                         "text": row["text"], "at": row["created_at"], "can_delete": mine or admin, "mentions": mentions})
-    return messages
+                         "text": row["text"], "at": row["created_at"], "can_delete": mine or admin, "mentions": mentions,
+                         "to_me": not mine and bool(speaker) and any(tag in own for tag in found)})
+    last = con.execute("SELECT MAX(id) FROM pet_chat").fetchone()[0] or 0
+    view = {"messages": messages, "last_id": max(last, after or 0), "more": more}
+    if after is not None:
+        # A página já mostra as antigas: avise quais saíram, para ela tirar sem baixar tudo de novo.
+        view["removed"] = [row[0] for row in con.execute("SELECT id FROM pet_chat WHERE text IS NULL AND id <= ?",
+                                                          (after,))]
+    return view
 
 
 def send(con: sqlite3.Connection, user_id: int, text: str) -> int:

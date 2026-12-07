@@ -542,7 +542,7 @@ class PetChatMention(BaseModel):
 class PetChatSpeaker(BaseModel):
     id: int
     name: str
-    sprite: dict
+    sprite: dict | None = Field(default=None, description="O retrato. Pelo token, só com `sprite=1`.")
 
 
 class PetChatMessage(BaseModel):
@@ -554,10 +554,14 @@ class PetChatMessage(BaseModel):
     at: float = Field(description="Horário do envio em segundos Unix.")
     can_delete: bool
     mentions: dict[str, PetChatMention]
+    to_me: bool = Field(description="Outra conta mencionou um bichinho seu (`@bicho-ID`).")
 
 
 class PetChatHistory(BaseModel):
     messages: list[PetChatMessage]
+    last_id: int = Field(description="Guarde e mande em `after` na próxima leitura.")
+    more: bool = Field(description="Havia mais mensagens novas que o `limit`: as mais antigas ficaram de fora.")
+    removed: list[int] | None = Field(default=None, description="Com `after`: as mensagens já lidas que foram apagadas.")
 
 
 class PetChatSuggestions(BaseModel):
@@ -1821,12 +1825,16 @@ def create_app(settings: Settings) -> FastAPI:
         return json.loads((WEB / "bichinho-changelog.json").read_text(encoding="utf-8"))
 
     @app.get("/api/pet-chat", response_model=PetChatHistory, response_model_exclude_none=True)
-    def pet_chat():
-        """O histórico recente do chat geral, lido com a sessão ou o token."""
+    def pet_chat(after: int | None = Query(None, ge=0, lt=2**63), limit: int | None = Query(None, ge=1, le=petchat.HISTORY),
+                 sprite: bool | None = None):
+        """O histórico recente do chat geral, lido com a sessão ou o token. O token lê pouco e sem os retratos."""
         v = viewer()
+        token = v.scope is not None
         with contextlib.closing(con()) as c:
-            admin = v.scope is None and auth.is_admin(c, settings, v.user)
-            return {"messages": petchat.recent(c, v.user.id, admin)}
+            admin = not token and auth.is_admin(c, settings, v.user)
+            return petchat.recent(c, v.user.id, admin, after=after,
+                                  limit=limit or (petchat.TOKEN_HISTORY if token else petchat.HISTORY),
+                                  sprites=not token if sprite is None else sprite)
 
     @app.get("/api/pet-chat/mentions", response_model=PetChatSuggestions, response_model_exclude_none=True)
     def pet_chat_mentions(q: str = ""):
