@@ -31,7 +31,7 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
 
 1. **Leia a ficha:** `docs/bichinho-chefoes-identidade.md`. Ela tem as peças da identidade (o golpe da lore, a classe, o
    papel, o momento, o ajuste próprio, a fúria, o corpo da defesa), onde cada uma mora, em que contexto cada uma chega, a
-   ficha de cada chefão e os pontos de melhoria.
+   ficha de cada chefão, o alvo de cada um (o jeito em números da régua) e os pontos de melhoria.
 2. **Leia a lore do chefão:** `docs/bichinho-lore/chefoes/<chefão>.md` (a identidade, as âncoras e o que mudou). A regra é
    contada pela lore, e não o contrário.
 3. **Leia o porquê das decisões:** `docs/bichinho-chefoes-golpe.md` (o golpe que tira vida e o `BOSS_TUNE`),
@@ -69,6 +69,14 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
    na janela do poder. Num mesmo papel, ninguém repete o par contra quem / a favor de quem, e nenhum golpe da lore se repete.
    A tabela está na ficha ("O jeito de cada um"). Mudança que deixa o jeito só no número, ou que repete o de outro, não passa.
 6. **A medida.** Toda conclusão vem com número, antes e depois:
+   - **o alvo de cada chefão, antes e depois de toda mudança em chefão:** `uv run python
+     scripts/bichinho_chefoes_habilidades.py --conferir` (os doze, cerca de 1 min; `--so praia` para um). O alvo é o jeito
+     aprovado pelo dono em números (`scripts/bichinho_chefoes_alvos.py`; a ficha, "O alvo de cada um"). A mudança num chefão
+     sobe os alvos dele e **não derruba o alvo de nenhum outro**: rode os doze, não só o que mudou. Quando a peça é repartida
+     (a tinta do Kraken e do Sapo-rei, o pisão do Mamute e do Golem, o sopro do Dragão e do Escorpião), separe a peça antes de
+     mexer. Uma regra geral que o dono aprovou e que derruba o alvo de outro diz qual alvo, por quê e qual mudança o devolve.
+     Alvo na beira do limite: confira com `--sementes 16` (o ruído com 8 é de uns ±5 pontos no golpe − arcano e ±5% no dano).
+     Mudar um alvo é mudar o jeito: proponha ao dono, nunca afrouxe o limite para a mudança passar;
    - quem cada poder prejudica: `uv run python scripts/bichinho_chefoes_habilidades.py` (cada peça desligada por vez; a
      diferença golpe − arcano no dano e as quedas com e sem o tanque). É a régua do "contra quem";
    - o evento, por chefão e por build: `uv run python scripts/bichinho_evento_solto.py --motor --builds --chefoes`
@@ -78,8 +86,9 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
    - as builds no cerco e o golpe que tira vida: `scripts/bichinho_chefao_builds.py` e `scripts/bichinho_chefao_golpe.py`.
    Quando o script não mede um contexto (hoje, a identidade por chefão na Reunião e na Rainha), diga isso e proponha a
    medida (o ponto 8 da ficha), sem tirar conclusão no olho.
-7. **A ficha em dia.** Toda mudança em chefão muda a ficha no mesmo commit: a peça, o contexto, a medida nova, o ponto de
-   melhoria que fechou (risque e diga quando) ou que abriu. E a lore do chefão, se a regra mudou ("O que mudou", com a data).
+7. **A ficha em dia.** Toda mudança em chefão muda a ficha no mesmo commit: a peça, o contexto, a medida nova (em "O alvo
+   de cada um", a medida de agora de cada alvo e quantos passam), o ponto de melhoria que fechou (risque e diga quando) ou que
+   abriu. E a lore do chefão, se a regra mudou ("O que mudou", com a data).
 
 ## Com quem você trabalha
 

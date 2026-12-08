@@ -424,6 +424,253 @@ quatro em cada um.
 - **A régua cresce antes:** o elemento (um bichinho com o elemento que vence o chefão) e o combo (o trio com dois poderes no
   mesmo alvo), para medir o Mamute, o Ent, o Escorpião e o Golem.
 
+## O alvo de cada um (08/12/2026)
+
+O pedido do dono, ao aprovar o jeito de cada um: "o mais importante é guardar as características pro agente saber como
+balancear esses chefões e considerar cada um deles". O alvo é o jeito da tabela acima em números da régua: de 6 a 9 alvos por
+chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
+
+- **o contra quem pelo poder:** a peça do poder (o golpe da lore, o momento, o ajuste) discrimina. `ga:<peça>` positivo é
+  contra o golpe, negativo é contra o arcano; `perde:<peça>:<build>`, `quedas:<peça>` e `sem_tanque:<peça>` dizem contra
+  quem mais;
+- **o a favor de quem:** a razão golpe ÷ arcano, o elemento, o combo, as quedas com e sem o tanque;
+- **o número alinhado:** nos anti-alguma-coisa, o poder discrimina pelo menos tanto quanto a guarda (`ga:lore` maior ou igual a
+  `ga:defesa`); nos de casca, a defesa é o jeito (a carapaça do Escorpião segura o golpe miúdo, a casca do Golem deixa o combo
+  passar);
+- **os contextos:** o jeito vale na Reunião (com o golpe da lore, o ajuste, a defesa e o papel; o momento ainda não vai para lá,
+  é decisão aberta) e fica mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
+- **a dificuldade:** o dano do trio no evento entre 0,85 e 1,15 vez o de hoje (`DANO_HOJE`). A vida não muda.
+
+**Como se usa:** `uv run python scripts/bichinho_chefoes_habilidades.py --conferir` (os doze, cerca de 1 min) ou
+`--conferir --so praia` (um só). O agente `bichinho-chefoes` confere **antes e depois de toda mudança em chefão**, e nenhuma
+mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
+(na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
+
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
+que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
+
+### Kraken (Curandeiro): 4 de 9
+
+Contra o golpe, a favor do poder, pela tinta (o golpe erra, o poder não) e pelos braços que prendem dentro dela.
+
+- ✓ o arcano vale mais que o golpe: `razao` 0,42 (até 0,80)
+- ✗ a tinta tira do golpe 20 pontos a mais que do arcano: `ga:lore` −9 (20 ou mais)
+- ✗ a tinta, e não a guarda fixa, faz dele anti-golpe: `ga:lore` −9 contra `ga:defesa` +36
+- ✗ a tinta grossa e os braços também pegam o golpe: `ga:ajuste` −3 (10 ou mais; o empurrão pegava todos)
+- ✗ na Reunião, a tinta é contra o golpe: `ga:lore` −7 (10 ou mais)
+- ✓ na Reunião, o arcano segue à frente: `razao` 0,38 (até 0,90)
+- ✗ furioso, a tinta pega o golpe ainda mais: `ga:lore` −4 na fúria (a da Reunião mais 10)
+- ✓ ✓ a dificuldade: `dano` 4.708 (de 4.002 a 5.414)
+
+No protótipo, 9 de 9: a tinta de 90% por 6 s a cada 7 s, os braços enquanto ela dura, a guarda 0,7 fora da tinta e 0,95 em
+quem está nela, a tinta mais vezes na fúria e a cura própria 4,6 a 5 vezes a de hoje (o polvo se refaz). Fica com a razão
+0,48, a tinta +46 contra a guarda +23, o ajuste +44, a Reunião +22 (razão 0,79), a fúria +38 e o dano 1,00 vez o de hoje.
+
+### Gosmatriz (Curandeiro): 5 de 8
+
+Contra o alvo único, a favor da área, pela ninhada (o golpe num só fica nas crias, o poder em área as limpa).
+
+- ✓ o poder em área vale mais que o golpe num só: `razao` 0,62 (até 0,80)
+- ✗ a ninhada tira do golpe 15 pontos a mais que do arcano: `ga:lore` +11 (15 ou mais)
+- ✗ a ninhada, e não a guarda fixa, a protege: `ga:lore` +11 contra `ga:defesa` +34
+- ✓ o tanque, que bate num só, perde mais para a ninhada que a área: `perde:lore:tanque` 57 contra 38 do arcano (10 a mais)
+- ✓ na Reunião, a área segue à frente: `razao` 0,71 (até 0,95)
+- ✗ furiosa, as crias pesam mais no golpe: `razao` 0,64 na fúria (a da Reunião menos 0,08: 0,63). Na beira: com 16
+  sementes, passa
+- ✓ ✓ a dificuldade: `dano` 6.426 (de 5.462 a 7.390)
+
+No protótipo, 8 de 8: a guarda fixa de hoje, a cria que sente metade do golpe ("o golpe afunda na gosma"), a ninhada a cada
+16 s e as crias mais vezes na fúria. Com a guarda só enquanto há cria (a janela da tabela), o evento passa, mas na Reunião o
+golpe vai à frente (razão de 0,97 a 1,94 em oito variantes): na sala grande todos batem nas crias, e a ninhada fica contra
+todos.
+
+### Sombra Faminta (Golpe): 8 de 9
+
+Contra o golpe, a favor do poder e do combo, pelo escuro (some, e só o poder e o combo a acham); come quem cai.
+
+- ✓ o arcano vale mais que o golpe: `razao` 0,46 (até 0,80)
+- ✓ o escuro tira do golpe 20 pontos a mais que do arcano: `ga:lore` +23 (20 ou mais)
+- ✗ o escuro, e não a guarda fixa, faz dela anti-golpe: `ga:lore` +23 contra `ga:defesa` +35
+- ✓ no escuro, o poder a acha: `perde:lore:arcano` 1 (até 10)
+- ✓ na Reunião, o escuro segue: `ga:lore` +21 (10 ou mais)
+- ✓ na Reunião, o arcano segue à frente: `razao` 0,46 (até 0,80)
+- ✓ furiosa, some mais: `ga:lore` +44 na fúria (a da Reunião mais 5)
+- ✓ ✓ a dificuldade: `dano` 7.342 (de 6.241 a 8.443)
+
+No protótipo, 9 de 9: a guarda 0,78 (era 0,9) e o escuro de 4,5 s a cada 5,5 s (era 3 s a cada 10). Sem guarda nenhuma, nem
+sumindo 75% do tempo ela segura a classe (razão 1,4, dano 3,2 vezes).
+
+### Devorador do abismo (Escudo, era Golpe): 5 de 9
+
+Contra o grupo e o arcano, a favor do golpe de perto, pela boca (come o poder e o combo), no lugar do escuro da Sombra.
+
+- ✓ o golpe de perto vale mais que o arcano: `razao` 2,55 (1,30 ou mais)
+- ✗ a boca tira do arcano 15 pontos a mais que do golpe: `ga:lore` +28 (até −15; hoje a lore é o escuro, contra o golpe)
+- ✗ a boca não come o golpe de perto: `perde:lore:golpe` 32 (até 10)
+- ✗ Escudo, segura e não caça: `quedas` 194 por hora (até 120)
+- ✗ na Reunião, a boca segue: `ga:lore` +8 (até −15)
+- ✓ na Reunião, o golpe segue à frente: `razao` 1,52 (1,30 ou mais)
+- ✓ furioso, abre mais a boca: `ga:lore` −24 na fúria (a da Reunião menos 10; hoje passa pelo ruído da comida, ver abaixo)
+- ✓ ✓ a dificuldade: `dano` 32.184 (de 27.356 a 37.012)
+
+No protótipo, 9 de 9: Escudo, a boca de 6 s a cada 9 s (um quarto do poder entra, o combo não), a defesa 400 e a guarda 0,35
+(a casca dura da lore) e a boca mais vezes na fúria. Sem a casca, o dano dobra.
+
+### Grifo da tempestade (Golpe): 8 de 8
+
+Contra o arcano, a favor do golpe, pelo vento (o Escudo de vento desvia o poder e o combo) e pela arrancada, mais vezes.
+
+- ✓ o golpe vale bem mais que o arcano: `razao` 2,99 (1,80 ou mais)
+- ✓ o vento tira do arcano 8 pontos a mais que do golpe: `ga:momento` −10 (até −8)
+- ✓ a arrancada, no que mais ameaça, pega mais o arcano: `ga:lore` −17 (até −10)
+- ✓ na Reunião, o golpe segue à frente: `razao` 1,86 (1,30 ou mais)
+- ✓ as arrancadas mais vezes derrubam na Reunião: `quedas:ajuste` 32 (10 ou mais)
+- ✓ furioso, arranca mais: `quedas:lore` 374 na fúria (a da Reunião mais 100)
+- ✓ ✓ a dificuldade: `dano` 45.732 (de 38.872 a 52.592)
+
+Com a regra da tinta (o vento também cega), segue 8 de 8 (o vento a −11 com 16 sementes).
+
+### Ave-trovão Gigante (Golpe): 6 de 9
+
+Contra quem não é tanque (o frágil), a favor da vida, pelo raio em todos (no lugar da arrancada do Grifo) e pela Tempestade.
+
+- ✓ o golpe vale bem mais que o arcano: `razao` 2,56 (1,80 ou mais)
+- ✗ o raio poupa quem tem vida: `perde:lore:tanque` 33 contra 28 do arcano (10 a menos)
+- ✓ o raio derruba os frágeis: `quedas:lore` 189 (30 ou mais)
+- ✓ o tanque não puxa o raio: `sem_tanque:lore` 90 contra `quedas:lore` 189 (até 40 a mais)
+- ✗ na Reunião, o raio também derruba: `quedas:lore` 16 (20 ou mais)
+- ✗ na Reunião, o tanque perde menos que o arcano: `perde:lore:tanque` 10 contra 0 (5 a menos)
+- ✓ furiosa, o raio derruba mais: `quedas:lore` 290 na fúria (a da Reunião mais 30)
+- ✓ ✓ a dificuldade: `dano` 41.773 (de 35.507 a 48.039)
+
+No protótipo, 9 de 9: o raio em todos, 18% da vida do meio a cada 9 s, sem atordoar. Atordoando todos, o trio perde 20% e o
+dano sai do limite (0,77 a 0,81 vez).
+
+### Dragão de Brasa (Golpe): 7 de 8
+
+Contra quem luta sem tanque, com dano; a favor do tanque, pelo fogo no que mais bate, triplo em quem não provoca.
+
+- ✓ o golpe vale bem mais que o arcano: `razao` 2,57 (1,80 ou mais)
+- ✓ o fogo triplo: sem o tanque, cai bem mais: `sem_tanque:ajuste` 94 contra `quedas:ajuste` 22 (40 a mais)
+- ✓ o sopro pede o tanque: `sem_tanque:lore` 112 contra `quedas:lore` 58 (30 a mais)
+- ✓ quem provoca segura o fogo sem cair: `quedas_tanque` 0 (até 10)
+- ✗ na Reunião, o sopro também pede o tanque: `sem_tanque:lore` 14 contra `quedas:lore` 9 (20 a mais)
+- ✓ furioso, o fogo derruba mais: `quedas:lore` 92 na fúria (a da Reunião mais 20)
+- ✓ ✓ a dificuldade: `dano` 51.795 (de 44.026 a 59.564)
+
+No protótipo, 8 de 8: o ajuste (o fogo triplo) vale em todo contexto. É o que a mudança do Kraken já faz (`b["tune"]`).
+
+### Sapo-rei (Curandeiro): 6 de 8
+
+Contra quem luta sem tanque, a favor do tanque, pela língua (engole o que mais bate; quem provoca se oferece), no lugar da
+tinta do Kraken. O Dragão castiga com dano; ele, com tempo.
+
+- ✓ ✓ o equilibrado, nem o arcano nem o golpe disparam: `razao` 1,11 (de 0,70 a 1,30)
+- ✗ com o tanque, a língua quase não tira do trio; sozinho, o golpe perde muito: `dano:lore` 24 contra `perde:lore:golpe` 21
+  (25 a menos)
+- ✓ a língua não escolhe o golpe (não é a tinta do Kraken): `ga:lore` −9 (até 10)
+- ✗ na Reunião, quem provoca se oferece: `perde:lore:tanque` 10 contra 14 do golpe (10 a mais)
+- ✓ furioso, engole mais: `perde:lore:tanque` 21 na fúria (a da Reunião mais 8; hoje passa pela lama)
+- ✓ ✓ a dificuldade: `dano` 12.247 (de 10.410 a 14.084)
+
+No protótipo, 8 de 8: a língua como golpe da lore (8 s a cada 12 s), a defesa 300 e a guarda 0,87. Sem a lama e sem mexer no
+corpo, o dano passa 1,24 vez.
+
+### Ent Ancião (Curandeiro): 8 de 9
+
+Contra o dano lento, a favor da Brasa (queimando não se cura) e da explosão, pela cura, pelas raízes e pela Raiz funda.
+
+- ✓ ✓ o equilibrado: `razao` 1,01 (de 0,70 a 1,30)
+- ✓ só quem vence a Folha corta a raiz: `elemento` +52% (30 ou mais)
+- ✓ a Raiz funda é a resposta do elemento: `elemento:momento` +42 (25 ou mais)
+- ✗ a seiva não fecha a queimadura: `elemento:papel` 0 (10 ou mais)
+- ✓ na Reunião, a seiva se refaz: `perde:papel:golpe` 13 (8 ou mais)
+- ✓ furioso, cura mais: `perde:papel:golpe` 28 na fúria (a da Reunião mais 8)
+- ✓ ✓ a dificuldade: `dano` 9.851 (de 8.373 a 11.329)
+
+No protótipo, 9 de 9: a cura não fecha a ferida de quem é da Brasa (a lore: "fecha qualquer ferida, menos a queimada"), e o
+`elemento:papel` vai a +21.
+
+### Mamute de gelo (Escudo): 9 de 9
+
+Contra o ritmo de todos, a favor do elemento que vence a Maré, pela Nevasca (lenta em todos, menos em quem vence) e pelo pisão.
+
+- ✓ só quem vence a Maré bate no ritmo: `elemento` +47% (30 ou mais)
+- ✓ a Nevasca é a resposta do elemento: `elemento:momento` +39 (25 ou mais)
+- ✓ ✓ a Nevasca pega o ritmo de todos, nem anti-golpe nem anti-arcano: `ga:momento` −1 (de −8 a 8)
+- ✓ a Nevasca tira o ritmo de verdade: `perde:momento:golpe` 23 (15 ou mais)
+- ✓ na Reunião, o pisão tira o ritmo de todos: `dano:lore` 13 (8 ou mais)
+- ✓ furioso, pisa mais: `dano:lore` 26 na fúria (a da Reunião mais 8)
+- ✓ ✓ a dificuldade: `dano` 8.635 (de 7.340 a 9.930)
+
+Ele já é quem a ficha diz. O alvo da Nevasca guarda o jeito contra a regra 2: o golpe mais fraco no ritmo de sempre vale para
+o enrosco; se valer para a Nevasca, ela vira anti-golpe e repete o Kraken.
+
+### Escorpião-rei (Escudo): 5 de 9
+
+Contra o golpe miúdo e quem cola, a favor do golpe forte, pela carapaça (segura o golpe pequeno, o grande racha) e pelo
+ferrão no que cola.
+
+- ✓ o tanque, golpe e arcano perto: `razao` 0,83 (0,80 ou mais)
+- ✗ a carapaça segura o miúdo do tanque mais que o forte do golpe: `perde:defesa:tanque` 83 contra 86 do golpe (4 a mais)
+- ✗ a carapaça não é anti-golpe: `ga:defesa` +25 (até 18)
+- ✓ o ferrão no que cola, o golpe perde mais: `ga:lore` +12 (5 ou mais)
+- ✓ o ferrão não pede o tanque (não é o fogo do Dragão): `sem_tanque:lore` 41 contra `quedas:lore` 59 (até 10 a mais)
+- ✗ na Reunião, a carapaça segue: `perde:defesa:tanque` 85 contra 84 do golpe (4 a mais)
+- ✗ furioso, a carapaça fecha mais para o miúdo: `perde:defesa:tanque` 84 contra 86 do golpe, na fúria (6 a mais)
+- ✓ ✓ a dificuldade: `dano` 8.553 (de 7.270 a 9.836)
+
+No protótipo, 9 de 9: a defesa 1.200 e a guarda 0,75 (era 400 e 0,85). Só a defesa, sem guarda, separa bem o miúdo do forte
+(+39), mas o dano vai a 3,9 vezes.
+
+### Golem Colossal (Escudo): 5 de 9
+
+Contra quem bate sozinho, a favor do grupo, pela casca (o golpe e o poder não passam, o combo atravessa) e pela Casca de pedra.
+
+- ✗ o combo faz boa parte do dano: `combo` 9% (15 ou mais)
+- ✗ a casca segura o golpe e o poder, e o combo atravessa: `combo:defesa` +2 (8 ou mais)
+- ✓ a Casca de pedra só cede ao combo: `combo:momento` +6 (4 ou mais)
+- ✓ o tanque, o golpe não some: `razao` 0,74 (0,50 ou mais)
+- ✗ na Reunião, o combo atravessa a casca: `combo:defesa` −1 (8 ou mais)
+- ✗ na Reunião, o grupo pesa: `combo` 4% (12 ou mais)
+- ✓ furioso, só o grupo passa: `combo` 12% na fúria (o da Reunião mais 3)
+- ✓ ✓ a dificuldade: `dano` 6.143 (de 5.222 a 7.064)
+
+No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O combo vai a 25% do dano no evento e 26% na Reunião.
+
+### O que pede atenção de quem implementa
+
+1. **A Sombra e o Devorador na Reunião: a régua não mede bem.** Quem some come quem cai e se cura meio ponto de 100 por
+   queda (`EAT_K`), e a sala de seis da régua tira uns 0,3 ponto por rodada: a comida passa o dano da sala, o `net` fica perto
+   de 0, e as medidas da Reunião e da fúria saem estranhas (perdas de −90%, um `ga:lore` de +134 numa variante). Os alvos
+   deles lá usam o `ga:lore` e a razão, mas esse ruído pode derrubá-los ou passá-los por acaso. Antes de implementar a Sombra,
+   a régua precisa medir a comida na escala da sala (ou a comida, na escala da Reunião de verdade).
+2. **A guarda em janela nem sempre fecha.** Na Gosmatriz (a guarda só com cria) a Reunião perde a classe; na Sombra, sem
+   guarda nenhuma o dano triplica. Os alvos pedem que o poder discrimine pelo menos tanto quanto a guarda, e não que a guarda
+   suma: no protótipo, os dois passam com a guarda menor (a Sombra, 0,78) ou fixa e com o poder mais forte (a Gosmatriz,
+   com a cria que sente pouco do golpe). O dono decide se isso é a "janela" que ele aprovou.
+3. **A cura própria do Kraken soma com a fúria do Curandeiro.** Com 4 vezes a cura de hoje e o `FURY_HEAL` ao quadrado, ele
+   fecha tudo na fúria (o dano vai a 0, e o alvo da fúria cai). No protótipo, a cura própria não soma a fúria. E ela é só
+   dele: mexer no `HEAL_SELF` muda o dano dos outros três Curandeiros. Na Reunião, a cura própria o deixa 29% mais duro que
+   hoje (não há alvo de dano da Reunião).
+4. **As peças repartidas.** A tinta é do Kraken e do Sapo-rei: a regra da tinta (o golpe que erra carrega o poder) já tira
+   do Sapo-rei o alvo "furioso, engole mais" (passava pela lama: 21 cai para 8). A língua dele o devolve. O pisão (Mamute e
+   Golem) e o sopro (Dragão e Escorpião) seguem repartidos em `SKILLS`: mudar um muda o outro. Separe a peça antes de mexer.
+5. **O Devorador como Escudo.** A vida dele na Reunião vai de 0,6 para 1,8 (o `KITS` do Escudo), os papéis ficam 4, 4 e 4 e
+   os trios da terça mudam. No evento, ele deixa de derrubar alguém (0 quedas no protótipo). A âncora da lore diz "some no
+   escuro e come quem cai": a boca troca o escuro (o dono aprovou), mas o comer quem cai pode ficar com a boca do chão; se
+   ficar, volta o ponto 1 na Reunião.
+6. **A lama do Sapo-rei.** A âncora diz "estica a língua e cospe lama". A língua vira o golpe da lore; a lama pode ficar, mais
+   fraca e diferente da tinta (o alvo `ga:lore` até 10 impede que ela repita o Kraken). Sem ela, o dano sobe 24%.
+7. **O que a Reunião não tem por falta do momento:** o vento do Grifo (lá a arrancada pega o golpe, +10 a +13, porque na
+   sala quem mais ameaça é o golpe), a Nevasca do Mamute e o Enterrado do Escorpião (o elemento na Reunião é só a roda, +8%).
+   Os alvos da Reunião deles medem o que está lá; levar o resto é a decisão do momento na Reunião.
+8. **O que a régua não vê na Reunião:** a ferida da Brasa que a seiva do Ent não fecha (a cura é uma só para a sala, o `net`).
+   O alvo dela fica no evento.
+9. **Alvos na beira:** a fúria da Gosmatriz (a razão da Reunião oscila ±0,06), a fúria do Escorpião (+6 no protótipo, no
+   limite) e o escuro contra a guarda da Sombra (31,7 contra 32,3 numa variante). Confira com `--sementes 16`.
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -454,7 +701,8 @@ pelo dono antes de virar código.
    chega perto. O Devorador tem a lore de casca dura e é frágil (já anotado em `bichinho-chefoes-luta.md`).
 8. **Falta a medida da identidade na Reunião e na Rainha.** A tabela das builds acima é só do evento. Uma régua por chefão
    nos cinco contextos (a razão golpe ÷ arcano, as quedas do tanque, o que muda na fúria) faz cada ponto daqui ser conferido
-   com número.
+   com número. Em parte resolvido em 08/12/2026: a régua mede a Reunião e a fúria, e cada chefão tem o alvo dele ("O alvo de
+   cada um"); faltam a Rainha (a versão difícil) e a comida da Sombra e do Devorador na escala da sala da Reunião.
 9. **O corpo da defesa não vai para a luta solta.** Voar (Ave, Grifo), nadar (Kraken), não queimar (Dragão, Escorpião) e
    fechar as feridas (Ent, Devorador) só existem no cerco do caminho. Na luta solta os bichinhos não deixam o chefão lento nem
    o queimam, então isso não tem onde aparecer. É o ponto mais fundo; anotar, e só mexer se o dono quiser.
@@ -474,3 +722,5 @@ pelo dono antes de virar código.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
 - **08/12/2026:** a assinatura pelos números foi recusada pelo dono; a régua de quem cada poder prejudica
   (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.
+- **08/12/2026:** o dono aprovou o jeito de cada um, e cada chefão ganhou o alvo dele (`scripts/bichinho_chefoes_alvos.py`,
+  "O alvo de cada um"): 104 alvos, 76 passam hoje. O agente confere com `--conferir` antes e depois de toda mudança.

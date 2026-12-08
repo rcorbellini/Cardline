@@ -2,10 +2,190 @@
 medir para dizer que ele é quem a ficha diz (`docs/bichinho-chefoes-identidade.md`, "O alvo de cada um").
 
 Cada alvo é (o que diz, o contexto, a medida, a operação, o limite). O contexto é `evento`, `reuniao` ou `furia`; a medida é
-uma das chaves da régua (o docstring dela as lista); o limite é um número ou outra medida, (contexto, medida[, quanto a mais]).
+uma das chaves da régua (o docstring dela as lista); o limite é um número ou outra medida, (contexto, medida[, quanto a mais]):
+`("reuniao", "ga:lore", 5)` quer dizer "a da Reunião mais 5".
 Quem define e muda os alvos é o agente `bichinho-chefoes`; o dono decide o jeito.
+
+Como os alvos foram escritos (o jeito aprovado pelo dono em 08/12/2026, a tabela "O jeito de cada um" da ficha):
+
+- o "contra quem" sai do poder (o golpe da lore, o momento, o ajuste), e não do número: `ga:<peça>` é o quanto o golpe perde a
+  mais que o arcano com a peça ligada (positivo, contra o golpe); `perde:<peça>:<build>`, `quedas:<peça>` e
+  `sem_tanque:<peça>` dizem contra quem mais;
+- o número (a defesa e a guarda) acompanha o poder: nos anti-alguma-coisa, o poder discrimina pelo menos tanto quanto a guarda
+  (`ga:lore >= ga:defesa`); nos de casca, a defesa é o jeito dele (a carapaça do Escorpião, a casca do Golem);
+- o jeito vale na Reunião (o momento ainda não vai para lá: decisão aberta, então os alvos da Reunião usam o golpe da lore, o
+  ajuste, a defesa e o papel) e fica mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
+- a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda);
+- o ruído da régua com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão (na fúria, mais). Os limites
+  têm essa folga; um alvo na beira se confere com `--sementes 16`.
+
+A medida de hoje de cada alvo, e o que se viu num protótipo de cada mudança, está na ficha.
 """
 
 from __future__ import annotations
 
-ALVOS: dict[str, list[tuple]] = {}
+# o dano do trio numa rodada no evento, hoje (08/12/2026, a régua com 8 sementes, antes de qualquer mudança da unicidade): a
+# régua da dificuldade de cada um
+DANO_HOJE = {
+    "reigosma": 6426, "dragao": 51795, "kraken": 4708, "ent": 9851, "avetrovao": 41773, "sombra": 7342,
+    "saporei": 12247, "mamute": 8635, "escorpiao": 8553, "grifo": 45732, "devoradorrei": 32184, "golem": 6143,
+}
+
+
+def _faixa(key: str) -> list[tuple]:
+    """A dificuldade de hoje, com 15% para cada lado: a vida não muda, então o dano do trio é o tempo da queda."""
+    hoje = DANO_HOJE[key]
+    return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
+            ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15))]
+
+
+ALVOS: dict[str, list[tuple]] = {
+    # Curandeiro. Contra o golpe, a favor do poder: a tinta (o golpe erra, o poder não) e os braços que prendem dentro dela.
+    # A guarda vale na janela da tinta, e a dureza volta pelo polvo que se refaz
+    "kraken": [
+        ("o arcano vale mais que o golpe (o anti-golpe)", "evento", "razao", "<=", .80),
+        ("a tinta tira do golpe 20 pontos a mais que do arcano", "evento", "ga:lore", ">=", 20),
+        ("a tinta, e não a guarda fixa, faz dele anti-golpe", "evento", "ga:lore", ">=", ("evento", "ga:defesa")),
+        ("a tinta grossa e os braços também pegam o golpe (o empurrão pegava todos)", "evento", "ga:ajuste", ">=", 10),
+        ("a tinta vai à Reunião: lá também é contra o golpe", "reuniao", "ga:lore", ">=", 10),
+        ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .90),
+        ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10)),
+        *_faixa("kraken"),
+    ],
+    # Curandeiro. Contra o alvo único, a favor da área: a ninhada (o golpe num só fica nas crias, o poder em área as limpa).
+    # A guarda vale enquanto há cria
+    "reigosma": [
+        ("o poder em área vale mais que o golpe num só", "evento", "razao", "<=", .80),
+        ("a ninhada tira do golpe 15 pontos a mais que do arcano", "evento", "ga:lore", ">=", 15),
+        ("a ninhada, e não a guarda fixa, a protege", "evento", "ga:lore", ">=", ("evento", "ga:defesa")),
+        ("o tanque, que bate num só, perde para a ninhada 10 pontos a mais que a área", "evento", "perde:lore:tanque", ">=",
+         ("evento", "perde:lore:arcano", 10)),
+        ("na Reunião, a área segue à frente", "reuniao", "razao", "<=", .95),
+        ("furiosa, as crias pesam mais no golpe", "furia", "razao", "<=", ("reuniao", "razao", -.08)),
+        *_faixa("reigosma"),
+    ],
+    # Golpe. Contra o golpe, a favor do poder e do combo: o escuro (some, e só o poder e o combo a acham) e come quem cai. A
+    # guarda não pode pesar mais que o escuro
+    "sombra": [
+        ("o arcano vale mais que o golpe", "evento", "razao", "<=", .80),
+        ("o escuro tira do golpe 20 pontos a mais que do arcano", "evento", "ga:lore", ">=", 20),
+        ("o escuro, e não a guarda fixa, faz dela anti-golpe", "evento", "ga:lore", ">=", ("evento", "ga:defesa")),
+        ("no escuro o poder a acha: o arcano quase não perde", "evento", "perde:lore:arcano", "<=", 10),
+        ("o escuro vai à Reunião", "reuniao", "ga:lore", ">=", 10),
+        ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .80),
+        ("furiosa, some mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 5)),
+        *_faixa("sombra"),
+    ],
+    # Escudo (era Golpe). Contra o grupo e o arcano, a favor do golpe de perto: a boca (come o poder e o combo), no lugar do
+    # escuro da Sombra. O número vale com a boca aberta
+    "devoradorrei": [
+        ("o golpe de perto vale mais que o arcano", "evento", "razao", ">=", 1.30),
+        ("a boca tira do arcano 15 pontos a mais que do golpe", "evento", "ga:lore", "<=", -15),
+        ("a boca não come o golpe de perto", "evento", "perde:lore:golpe", "<=", 10),
+        ("Escudo: segura, não caça (as quedas do golpe e do arcano no trio, por hora)", "evento", "quedas", "<=", 120),
+        ("a boca vai à Reunião", "reuniao", "ga:lore", "<=", -15),
+        ("na Reunião, o golpe segue à frente", "reuniao", "razao", ">=", 1.30),
+        ("furioso, abre mais a boca", "furia", "ga:lore", "<=", ("reuniao", "ga:lore", -10)),
+        *_faixa("devoradorrei"),
+    ],
+    # Golpe. Contra o arcano, a favor do golpe: o Escudo de vento (desvia o poder e o combo) e a arrancada, mais vezes
+    "grifo": [
+        ("o golpe vale bem mais que o arcano", "evento", "razao", ">=", 1.80),
+        ("o vento tira do arcano 8 pontos a mais que do golpe", "evento", "ga:momento", "<=", -8),
+        ("a arrancada, no que mais ameaça, pega mais o arcano", "evento", "ga:lore", "<=", -10),
+        ("na Reunião, o golpe segue à frente", "reuniao", "razao", ">=", 1.30),
+        ("as arrancadas mais vezes também derrubam na Reunião", "reuniao", "quedas:ajuste", ">=", 10),
+        ("furioso, arranca mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 100)),
+        *_faixa("grifo"),
+    ],
+    # Golpe. Contra quem não é tanque (o frágil), a favor da vida: o raio em todos como golpe da lore (no lugar da arrancada
+    # do Grifo) e a Tempestade
+    "avetrovao": [
+        ("o golpe vale bem mais que o arcano", "evento", "razao", ">=", 1.80),
+        ("o raio poupa quem tem vida: o tanque perde 10 pontos menos que o arcano", "evento", "perde:lore:tanque", "<=",
+         ("evento", "perde:lore:arcano", -10)),
+        ("o raio derruba os frágeis", "evento", "quedas:lore", ">=", 30),
+        ("o tanque não puxa o raio (é em todos): sem ele, cai quase o mesmo", "evento", "sem_tanque:lore", "<=",
+         ("evento", "quedas:lore", 40)),
+        ("na Reunião, o raio também derruba", "reuniao", "quedas:lore", ">=", 20),
+        ("na Reunião, o tanque perde menos que o arcano para o raio", "reuniao", "perde:lore:tanque", "<=",
+         ("reuniao", "perde:lore:arcano", -5)),
+        ("furiosa, o raio derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 30)),
+        *_faixa("avetrovao"),
+    ],
+    # Golpe. Contra quem luta sem tanque, com dano; a favor do tanque: o fogo no que mais bate, triplo em quem não provoca
+    "dragao": [
+        ("o golpe vale bem mais que o arcano", "evento", "razao", ">=", 1.80),
+        ("o fogo triplo em quem não provoca: sem o tanque, cai bem mais", "evento", "sem_tanque:ajuste", ">=",
+         ("evento", "quedas:ajuste", 40)),
+        ("o sopro pede o tanque", "evento", "sem_tanque:lore", ">=", ("evento", "quedas:lore", 30)),
+        ("quem provoca segura o fogo sem cair", "evento", "quedas_tanque", "<=", 10),
+        ("na Reunião, o sopro também pede o tanque", "reuniao", "sem_tanque:lore", ">=", ("reuniao", "quedas:lore", 20)),
+        ("furioso, o fogo derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 20)),
+        *_faixa("dragao"),
+    ],
+    # Curandeiro. Contra quem luta sem tanque, a favor do tanque: a língua como golpe da lore (engole o que mais bate; quem
+    # provoca se oferece), no lugar da tinta do Kraken. O Dragão castiga com dano; ele, com tempo
+    "saporei": [
+        ("o equilibrado: o arcano não dispara na frente", "evento", "razao", ">=", .70),
+        ("o equilibrado: o golpe não dispara na frente", "evento", "razao", "<=", 1.30),
+        ("com o tanque, a língua quase não tira do trio; sozinho, o golpe perde muito", "evento", "dano:lore", "<=",
+         ("evento", "perde:lore:golpe", -25)),
+        ("a língua não é a tinta do Kraken: não escolhe o golpe", "evento", "ga:lore", "<=", 10),
+        ("na Reunião, quem provoca se oferece: o tanque perde, o golpe não", "reuniao", "perde:lore:tanque", ">=",
+         ("reuniao", "perde:lore:golpe", 10)),
+        ("furioso, engole mais", "furia", "perde:lore:tanque", ">=", ("reuniao", "perde:lore:tanque", 8)),
+        *_faixa("saporei"),
+    ],
+    # Curandeiro. Contra o dano lento, a favor da Brasa (queimando não se cura) e da explosão: a cura, as raízes, a Raiz funda
+    "ent": [
+        ("o equilibrado: o arcano não dispara na frente", "evento", "razao", ">=", .70),
+        ("o equilibrado: o golpe não dispara na frente", "evento", "razao", "<=", 1.30),
+        ("só quem vence a Folha corta a raiz", "evento", "elemento", ">=", 30),
+        ("a Raiz funda é a resposta do elemento", "evento", "elemento:momento", ">=", 25),
+        ("a seiva não fecha a queimadura: a cura tira menos de quem vence a Folha", "evento", "elemento:papel", ">=", 10),
+        ("a seiva também se refaz na Reunião", "reuniao", "perde:papel:golpe", ">=", 8),
+        ("furioso, cura mais", "furia", "perde:papel:golpe", ">=", ("reuniao", "perde:papel:golpe", 8)),
+        *_faixa("ent"),
+    ],
+    # Escudo. Contra o ritmo de todos, a favor do elemento que vence a Maré: a Nevasca (lenta em todos, menos em quem vence) e
+    # o pisão. A casca de gelo no corpo
+    "mamute": [
+        ("só quem vence a Maré bate no ritmo", "evento", "elemento", ">=", 30),
+        ("a Nevasca é a resposta do elemento", "evento", "elemento:momento", ">=", 25),
+        ("a Nevasca pega o ritmo de todos: não vira anti-golpe", "evento", "ga:momento", "<=", 8),
+        ("a Nevasca pega o ritmo de todos: não vira anti-arcano", "evento", "ga:momento", ">=", -8),
+        ("a Nevasca tira o ritmo de verdade", "evento", "perde:momento:golpe", ">=", 15),
+        ("na Reunião, o pisão tira o ritmo de todos", "reuniao", "dano:lore", ">=", 8),
+        ("furioso, pisa mais", "furia", "dano:lore", ">=", ("reuniao", "dano:lore", 8)),
+        *_faixa("mamute"),
+    ],
+    # Escudo. Contra o golpe miúdo e quem cola, a favor do golpe forte: a carapaça (segura o golpe pequeno, o grande racha) e o
+    # ferrão no que cola
+    "escorpiao": [
+        ("o tanque: golpe e arcano perto", "evento", "razao", ">=", .80),
+        ("a carapaça segura o golpe miúdo do tanque mais que o forte do golpe", "evento", "perde:defesa:tanque", ">=",
+         ("evento", "perde:defesa:golpe", 4)),
+        ("a carapaça não é anti-golpe", "evento", "ga:defesa", "<=", 18),
+        ("o ferrão no que cola: o golpe, que bate de perto, perde mais", "evento", "ga:lore", ">=", 5),
+        ("o ferrão não pede o tanque (não é o fogo do Dragão)", "evento", "sem_tanque:lore", "<=",
+         ("evento", "quedas:lore", 10)),
+        ("na Reunião, a carapaça segue segurando o miúdo", "reuniao", "perde:defesa:tanque", ">=",
+         ("reuniao", "perde:defesa:golpe", 4)),
+        ("furioso, a carapaça fecha mais para o miúdo", "furia", "perde:defesa:tanque", ">=",
+         ("furia", "perde:defesa:golpe", 6)),
+        *_faixa("escorpiao"),
+    ],
+    # Escudo. Contra quem bate sozinho, a favor do grupo: a casca (o golpe e o poder não passam, o combo atravessa) e a Casca
+    # de pedra (dois combos a quebram)
+    "golem": [
+        ("o combo faz boa parte do dano", "evento", "combo", ">=", 15),
+        ("a casca segura o golpe e o poder, e o combo atravessa", "evento", "combo:defesa", ">=", 8),
+        ("a Casca de pedra só cede ao combo", "evento", "combo:momento", ">=", 4),
+        ("o tanque: o golpe não some", "evento", "razao", ">=", .50),
+        ("na Reunião, o combo atravessa a casca", "reuniao", "combo:defesa", ">=", 8),
+        ("na Reunião, o grupo pesa", "reuniao", "combo", ">=", 12),
+        ("furioso, só o grupo passa", "furia", "combo", ">=", ("reuniao", "combo", 3)),
+        *_faixa("golem"),
+    ],
+}
