@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.9"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -555,8 +555,12 @@ Para um morador de uma estrela sem efeito de personalidade, a chance de trazer u
 {_pct(pet.TRIPS['ilha']['rare'])} na Ilha. A Trilha também tem {_pct(pet.TRIPS['trilha']['remedy'])} de chance de
 trazer um remédio comum, em um sorteio separado. Moradores sensíveis voltam mais cedo e têm menos chance de achá-lo.
 
-O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
-morador com os itens que ele veste.
+O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede a
+**força** do morador: o golpe e o poder por segundo, com os itens que ele veste, e o elemento conta
+{_pct(pet.GUARD_EDGE[1] - 1)} a mais quando é forte contra o do guardião ({_pct(1 - pet.GUARD_EDGE[-1])} a menos quando é fraco).
+Com a força do guardião, o morador passa numa sala; cada sala a mais aceita {str(pet.GUARD_K).replace('.0', '')} vezes menos força,
+até {pet.GUARD_MAX}. Passa numa sala: {', '.join(f"{pet.TRIP_GUARD[k]['label']} com {pet.TRIP_GUARD[k]['hold']:,.0f}".replace(',', '.') for k in pet.TRIP_GUARD)}.
+O cartão do destino mostra a força de cada morador e a que ele precisa para passar a tempo.
 
 ### A chocadeira
 Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na

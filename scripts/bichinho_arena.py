@@ -194,8 +194,8 @@ def gear_report(con: sqlite3.Connection, n: int) -> None:
             rooms = []
             for f in (f0, f1):
                 hit = f["dmg"] * f["rate"]
-                rooms.append(", ".join(str(max(1, min(pet.GUARD_MAX, math.ceil(g["hold"] / max(1e-6, hit * pet.GUARD_EDGE[pet.edge(r["element"], g["element"])])))))
-                                       for g in pet.TRIP_GUARD.values()))
+                rooms.append(", ".join(str(pet.guard_rooms_of(k, hit * pet.GUARD_EDGE[pet.edge(r["element"], g["element"])]))
+                                       for k, g in pet.TRIP_GUARD.items()))
             lv = statistics.mean(g["level"] for g in gear) if gear else 0
             print(f"  conta {uid:>3} {r['name']:<16} {pet.level_of(st['xp']):>5} {len(gear):>5} {lv:>11.0f}"
                   f" {f0['dmg'] * f0['rate']:>9.1f} {f1['dmg'] * f1['rate']:>8.0f} {rooms[0]:>8} {rooms[1]:>8}")

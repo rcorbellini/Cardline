@@ -3062,6 +3062,31 @@ dele late".
   salas, que agora é só do fim): na média, o morador traz o mesmo que trazia antes de 23/11. As viagens que já saíram
   voltam pelo plano da saída.
 
+## O guardião em vezes, e o requisito na tela (08/12/2026, a sugestão #48 da caixa)
+
+A sugestão: "O guardião de expedição é uma parede: o Yoto falhou 11 vezes no Ouriço com set completo e o jogo não diz o
+que resolve — mostre o requisito no guardião." A análise está em `docs/bichinho-sugestoes/48-guardiao.md`. O dono
+escolheu a opção recomendada (as salas em vezes). A parte do HP dos chefões da mesma sugestão é de outra sessão.
+
+- **A medida:** desde 23/11, das 145 viagens com guardião, nenhuma passou. Com os itens que vestem, só o Taku (da conta
+  do administrador, 41 mil de força) passa algum. O segundo morador mais forte tem 490, o Yoto tem 50, e o Ouriço pedia
+  9.500 para passar a tempo. A calibração da #11 pelo mais forte do jogo vale para um bichinho só, porque a força cresce
+  em vezes (85 vezes entre o primeiro e o segundo), e cada sala a mais só baixava um pouco o que o guardião pedia.
+- **As salas em vezes** (`pet.guard_rooms_of`, `GUARD_K`): passa numa sala quem tem a força do guardião (`hold`: Trilha
+  60, Ruínas 900, Ilha 13.000), e cada sala a mais aceita 3 vezes menos, até 5. É a régua do muro, que anda no
+  logaritmo da força: crescer 3 vezes vale uma sala, e a régua não fica velha a cada semana.
+- **A força soma o poder** (`pet.guard_force`, a conta da Reunião): o guardião só via o golpe, e o arcano saía de 3% a
+  46% mais fraco do que é.
+- **Com quem joga hoje** (`scripts/bichinho_expedicoes.py --guardiao-salas`): a Trilha passa 11 dos 16 moradores; as
+  Ruínas, 5 (os de 130 de força para cima); a Ilha, o mais forte de fora da conta do administrador, raspando (um terço
+  do fim), e o Taku inteiro. A meta da #11 continua no espírito: a Ilha é dos mais fortes do jogo.
+- **O requisito na tela:** o cartão do destino diz com quanta força o guardião deixa passar numa sala e quantas vezes
+  menos cada sala a mais aceita; cada morador mostra a força dele contra aquele guardião (já com o elemento) e a que
+  precisa para passar a tempo. Pelo token: `pet.travelers[].force` e `need`, e `pet.trips[].guard.hold` e `k`.
+- **A economia:** o prêmio do fim, que ninguém levava, volta a sair. Pelas viagens da última semana, umas 10 mil moedas,
+  300 de pó e 0,2 cristal por dia somando todas as contas. O pó vai para quem sobe item, onde a #50 diz que falta.
+  **Conferir em 15/12.**
+
 ## A liga diária, sem divisões (23/11/2026, a sugestão #11 da caixa)
 
 O dono: "Como tá as recompensas da liga? Tem como colocar elas diária? Por hora não precisamos de divisão, mal temos

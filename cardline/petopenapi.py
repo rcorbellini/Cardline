@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.08.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.08.9"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -307,7 +307,10 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
                 "na reserva, a energia fica parada. Trocar por um morador (`/api/pet/swap`) é o rodízio de treino: o ativo "
                 "fica na vaga dele. Tirar um morador que está na Arena tira ele da Arena também."),
     "expedicao": ("rancho", "`destino:ID` (ex.: `trilha:12`; os destinos em `pet.trips`)",
-                  "Manda um morador numa expedição. `pet.trips[].gives` mostra as chances base. Na Trilha, `kind=remedio` indica o remédio comum."),
+                  "Manda um morador numa expedição. `pet.trips[].gives` mostra as chances base. Na Trilha, `kind=remedio` indica o remédio comum. "
+                  "O guardião: `pet.trips[].guard.hold` é a força que passa numa sala, e cada sala a mais aceita `guard.k` vezes menos. "
+                  "Em `pet.travelers[]`, por destino: `force` (o golpe e o poder do morador, com os itens e o elemento), `need` (a força "
+                  "que passa a tempo), `guard` (as salas) e `passes`."),
     "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta. "
                       "Um da reserva também vai (`ir`), se houver vaga no rancho: ele passa a morar e vai lutar no mesmo toque. "
                       "Um lutador por conta."),

@@ -20,6 +20,7 @@ lugar que ele sobe, abaixo do recorde (vira pó); o sono fora do rancho (sem o d
     uv run python scripts/bichinho_expedicoes.py caminho/do.db
     uv run python scripts/bichinho_expedicoes.py --moradores  # as sugestões #7 e #8 (docs/bichinho-sugestoes/7-8-expedicoes.md)
     uv run python scripts/bichinho_expedicoes.py --guardiao   # a sugestão #11: o guardião de cada destino pela meta do dono
+    uv run python scripts/bichinho_expedicoes.py --guardiao-salas  # a #48: quem passa antes e agora (salas em vezes)
 
 Com `--moradores`, mede a viagem dos moradores (desde 20/11/2026): o destino e quem foi em cada volta; a força de cada
 morador (a luta da arena sem equipamento, `petarena.fighter`) e quantas salas o guardião de cada destino seguraria cada
@@ -269,6 +270,57 @@ def guardian_report(con: sqlite3.Connection) -> None:
             print(f"  conta {p['user']:>3} {p['kind']:<8} {p['name']:<15} " + " ".join(f"{c:>7}" for c in cells))
 
 
+# a sugestão #48 (08/12/2026): o guardião tinha virado parede (docs/bichinho-sugestoes/48-guardiao.md). A regra de antes, para
+# comparar: só o golpe, as salas em soma (`OLD_HOLD` por sala). A de agora é a do jogo (`pet.guard_force`, `pet.guard_rooms_of`):
+# o golpe e o poder, e cada sala a mais aceita `pet.GUARD_K` vezes menos força
+OLD_HOLD = {"trilha": 19_000.0, "ruinas": 56_000.0, "ilha": 130_000.0}
+
+
+def _hit(f: dict, power: bool) -> float:
+    return f["rate"] * (f["dmg"] + (f["splash"] / max(1, f["every"]) if power else 0.0))
+
+
+def walls_report(con: sqlite3.Connection) -> None:
+    """O guardião de antes contra o de agora (a #48): quantas expedições passaram de verdade (as trouxinhas) e, para cada morador
+    com os itens que veste, as salas e o quanto do prêmio do fim ele traz em cada regra."""
+    import time
+    from cardline import petarena, petgear as pg
+    now = time.time()
+    seen = Counter()
+    for r in con.execute("SELECT place, data FROM pet_chests WHERE kind = 'trouxa'"):
+        d = json.loads(r["data"])
+        if "guard" in d:
+            seen[(r["place"], d["guard"])] += 1
+    print("As trouxinhas com guardião (desde 23/11):", ", ".join(
+        f"{pet.TRIPS[k]['label']}: {seen[(k, True)]} passaram de {seen[(k, True)] + seen[(k, False)]}" for k in pet.TRIP_GUARD))
+    print(f"\nO morador com os itens que veste. Antes: o golpe, as salas em soma (o guardião segura"
+          f" {', '.join(f'{v:,.0f}' for v in OLD_HOLD.values())} por sala). Agora: golpe e poder, cada sala"
+          f" {pet.GUARD_K:g}× (passa numa sala com {', '.join(f'{g["hold"]:,.0f}' for g in pet.TRIP_GUARD.values())}).")
+    print("  as salas / o quanto do prêmio do fim ('—': não passa)")
+    print(f"  {'':<26} {'golpe':>7} {'+poder':>7}   {'Trilha':>13} {'Ruínas':>13} {'Ilha':>13}")
+    out = []
+    for r in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NOT NULL"
+                         " AND (json_extract(state, '$.job') IS NOT NULL OR json_extract(state, '$.trip') IS NOT NULL)"):
+        st = json.loads(r["state"])
+        if pet.level_of(st.get("xp", 0)) < 5:
+            continue
+        f = petarena.fighter(r, {"element2": None, **st}, list(pg.worn(con, r["id"])), now)
+        cells = []
+        for k, g in pet.TRIP_GUARD.items():
+            hours = pet.trip_length(r, st, k)[0]
+            n_rooms = max(2, round(hours * pet.HOUR / pet.TRIP_ROOM))
+            room_max = n_rooms - max(1, n_rooms - g["tail"] - 1)
+            e = pet.GUARD_EDGE[pet.edge(f["element"], g["element"])]
+            a = min(room_max, max(1, min(pet.GUARD_MAX, math.ceil(OLD_HOLD[k] / max(_hit(f, False) * e, 1e-6)))))
+            b = min(room_max, pet.guard_rooms_of(k, _hit(f, True) * e))
+            say = lambda x: f"{x}/{pet.end_share(g, room_max - x):.0%}" if x < room_max else "—"  # noqa: E731
+            cells.append(f"{say(a):>6}→{say(b):<6}")
+        out.append((_hit(f, True), f"  conta {r['user_id']:>3} {r['name']:<12} nv {pet.level_of(st.get('xp', 0)):>3}"
+                                   f" {_hit(f, False):>7.0f} {_hit(f, True):>7.0f}   " + " ".join(cells)))
+    for _, line in sorted(out, reverse=True):
+        print(line)
+
+
 def _row(label: str, d: dict) -> str:
     return (f"  {label:<26} {d['levels']:>6.2f} {d['items']:>5.2f} {d['epics']:>6.3f} {d['po']:>5.0f} {d['capsules']:>8.2f}"
             f" {d['energy']:>7.0f}")
@@ -281,6 +333,9 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     if "--moradores" in sys.argv:
         residents_report(con)
+        return
+    if "--guardiao-salas" in sys.argv:
+        walls_report(con)
         return
     if "--guardiao" in sys.argv:
         guardian_report(con)

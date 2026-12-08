@@ -1,7 +1,6 @@
 """O bichinho: a rede neural, o desenho, o nascimento, o tempo e a morte, os elementos, o cuidado, o treino com o mini
 jogo, os lugares, as pipelines e as lutas."""
 
-import math
 import json
 import colorsys
 import random
@@ -3308,30 +3307,36 @@ def test_the_guardian_holds_the_resident_and_the_end_prize_waits_after_him():
                 assert part.get("crystal", 0) >= 4 * part["egg"]
 
 
-def test_the_strongest_in_the_game_barely_passes_the_island_and_items_count(settings, people):
-    """A meta do dono (23/11/2026, a sugestão #11): o guardião é calibrado pelo mais forte do jogo, com os itens. Com o golpe
-    dele, ele passa a Trilha numa sala, as Ruínas perto de não passar e a Ilha a ponto de não passar. E o guardião mede o
-    morador com os itens que ele veste: vestido, ele passa mais rápido."""
-    top = 25_933  # o golpe por segundo do mais forte do jogo em 23/11 (nível 228, raio, os melhores itens da conta)
-    rooms = {k: max(1, min(pet.GUARD_MAX, math.ceil(g["hold"] / (top * pet.GUARD_EDGE[pet.edge("raio", g["element"])]))))
-             for k, g in pet.TRIP_GUARD.items()}
-    fail = {k: len(pet.trip_plan(1, k, dict.fromkeys(pet.PERSONAS, 0.0), 1, pet.TRIPS[k]["hours"], None, fight=pet.GUARD_MAX)["rooms"])
-            for k in pet.TRIP_GUARD}
-    assert rooms["trilha"] == 1 and rooms["ruinas"] == pet.TRIP_GUARD["ruinas"]["tail"] and rooms["ilha"] == pet.TRIP_GUARD["ilha"]["tail"]
-    assert all(fail.values())
+def test_the_guardian_counts_rooms_in_multiples_and_items_count(settings, people):
+    """O guardião (08/12/2026, a sugestão #48 da caixa): as salas contam em vezes, como o muro. Quem tem a força dele
+    (`hold`) passa numa sala, e cada sala a mais aceita `GUARD_K` vezes menos força, até `GUARD_MAX`: a Trilha fica ao
+    alcance de quem tem um centésimo da força da Ilha. O que ele pede para passar a tempo cai com as salas que a viagem
+    tem. E o guardião mede o morador com os itens que ele veste: vestido, ele passa mais rápido."""
+    for key, g in pet.TRIP_GUARD.items():
+        assert pet.guard_rooms_of(key, g["hold"]) == 1 and pet.guard_rooms_of(key, g["hold"] * 10) == 1
+        rooms = [pet.guard_rooms_of(key, g["hold"] / pet.GUARD_K ** i) for i in range(pet.GUARD_MAX + 2)]
+        assert rooms == sorted(rooms) and rooms[-1] == pet.GUARD_MAX and len(set(rooms)) == pet.GUARD_MAX
+        for r in range(1, pet.GUARD_MAX + 1):  # a força que o requisito mostra passa naquelas salas, e um pouco menos não
+            assert pet.guard_rooms_of(key, pet.guard_need(key, r)) == r
+            assert r == pet.GUARD_MAX or pet.guard_rooms_of(key, pet.guard_need(key, r) * .99) == r + 1
+        most = pet.guard_most(key, pet.TRIPS[key]["hours"])
+        assert pet.guard_passes(key, pet.TRIPS[key]["hours"], most) and not pet.guard_passes(key, pet.TRIPS[key]["hours"], most + 1)
+    holds = [g["hold"] for g in pet.TRIP_GUARD.values()]
+    assert holds == sorted(holds) and holds[-1] >= 100 * holds[0]  # a Trilha é a viagem tranquila; a Ilha, a dos mais fortes
+    assert pet.guard_need("trilha", pet.guard_most("trilha", 2)) < pet.guard_need("ilha", pet.guard_most("ilha", 8)) / 20
     con, boss, *_ = people
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
     patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 20})
     res = _resident(con, boss.id, main, "Forte", "neutro", T0 + 1, seed=2)
     patch_state(con, res, stats=dict.fromkeys(pet.STATS, 2000))
-    bare = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2)
+    bare = pet.guard_force(row_of(con, res), state_of(con, res), "ilha", T0 + 2)
     item = petgear.make(random.Random(5), 3000)
     item.update(rarity="lendario", element=None, kind="luvas")
     iid = petgear.add(con, boss.id, item, "teste", T0)
     pet.act(con, boss.id, "vestir", f"{iid}@{res}", now=T0 + 2)
     assert [i["id"] for i in petgear.worn(con, res)] == [iid] and iid not in [i["id"] for i in petgear.worn(con, main)]
-    dressed = pet.guard_rooms(row_of(con, res), state_of(con, res), "trilha", T0 + 2, petgear.worn(con, res))
-    assert dressed < bare
+    dressed = pet.guard_force(row_of(con, res), state_of(con, res), "ilha", T0 + 2, petgear.worn(con, res))
+    assert dressed > bare
     assert any(w["id"] == res and w["worn"] == [iid] for w in pet.chest(con, boss.id, T0 + 3)["wearers"])
     with pytest.raises(LookupError, match="não mora"):
         pet.act(con, boss.id, "vestir", f"{iid}@999999", now=T0 + 3)

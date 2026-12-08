@@ -207,10 +207,17 @@ TRIP_STAR = .25  # cada estrela a mais do morador: tanto a mais de sorte nas coi
 # melhores itens da conta: 25.933 de golpe por segundo). Ele passa a Trilha numa sala, as Ruínas em 3 (de 4 possíveis) e a
 # Ilha em 4 (de 5). A Trilha ganhou o dela: o Ouriço da toca, que mora na toca da raiz. Quem não passa traz o prêmio do
 # começo (as salas antes dele) e volta sem o do fim. A régua: `scripts/bichinho_expedicoes.py --guardiao`
-TRIP_GUARD = {"trilha": {"room": "toca", "element": "folha", "hold": 19_000.0, "tail": 3, "label": "o Ouriço da toca"},
-              "ruinas": {"room": "guardiao", "element": "rocha", "hold": 56_000.0, "tail": 3, "label": "o guardião de pedra"},
-              "ilha": {"room": "caranguejos", "element": "mare", "hold": 130_000.0, "tail": 4, "label": "o Caranguejo das pedras"}}
+# (08/12/2026, a sugestão #48 da caixa: docs/bichinho-sugestoes/48-guardiao.md): calibrado pelo mais forte, que tem 85 vezes
+# a força do segundo morador, o guardião virou parede (das 145 viagens com ele, nenhuma passou). Agora as salas contam em
+# vezes, como o muro, que anda no logaritmo da força: `hold` é a força que passa numa sala só, e cada sala a mais aceita
+# `GUARD_K` vezes menos. A força é o golpe e o poder (a conta da Reunião: o arcano também conta). A Trilha é para quem veste
+# alguma coisa, as Ruínas para os moradores fortes, e a Ilha para os mais fortes do jogo (o primeiro de fora da conta do
+# administrador passa raspando). A régua: `scripts/bichinho_expedicoes.py --guardiao-salas`
+TRIP_GUARD = {"trilha": {"room": "toca", "element": "folha", "hold": 60.0, "tail": 3, "label": "o Ouriço da toca"},
+              "ruinas": {"room": "guardiao", "element": "rocha", "hold": 900.0, "tail": 3, "label": "o guardião de pedra"},
+              "ilha": {"room": "caranguejos", "element": "mare", "hold": 13_000.0, "tail": 4, "label": "o Caranguejo das pedras"}}
 GUARD_MAX = 5
+GUARD_K = 3.0  # cada sala a mais do guardião aceita tanto menos força
 GUARD_EDGE = {1: 1.3, -1: .75, 0: 1.0}  # a roda dos monstrinhos (a da defesa), não a da arena
 TRIP_RARE = ("rara", "capsula", "visual", "cristal", "ovo")  # as coisas raras (do começo: antes do guardião)
 BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
@@ -1515,22 +1522,46 @@ def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | N
     return base, None
 
 
-def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float, items=()) -> int | None:
-    """As salas que o guardião de `key` segura este morador: o dano por segundo dele na arena, com os itens que ele veste
-    (`items`; o golpe vezes a cadência), com o elemento contra o do guardião. None onde não há guardião."""
+def guard_force(row: sqlite3.Row, state: dict, key: str, now: float, items=()) -> float | None:
+    """A força do morador contra o guardião de `key`: o dano por segundo dele na arena, com os itens que ele veste
+    (`items`), o golpe e o poder (a conta da Reunião), com o elemento contra o do guardião. None onde não há guardião."""
     g = TRIP_GUARD.get(key)
     if not g:
         return None
     f = petarena.fighter(row, {"element2": None, **state}, list(items), now)
-    hit = f["dmg"] * f["rate"] * GUARD_EDGE[edge(f["element"], g["element"])]
-    return max(1, min(GUARD_MAX, math.ceil(g["hold"] / max(hit, 1e-6))))
+    return f["rate"] * (f["dmg"] + f["splash"] / max(1, f["every"])) * GUARD_EDGE[edge(f["element"], g["element"])]
+
+
+def guard_rooms_of(key: str, force: float) -> int:
+    """As salas que o guardião de `key` segura quem tem a força `force`: uma com a força dele (`hold`), e uma a mais a cada
+    `GUARD_K` vezes menos, até `GUARD_MAX`."""
+    hold = TRIP_GUARD[key]["hold"]
+    if force >= hold:
+        return 1
+    return max(1, min(GUARD_MAX, 1 + math.ceil(math.log(hold / max(force, 1e-6), GUARD_K) - 1e-6)))
+
+
+def guard_need(key: str, rooms: int) -> float:
+    """A força que passa pelo guardião de `key` em `rooms` salas."""
+    return TRIP_GUARD[key]["hold"] / GUARD_K ** (max(1, rooms) - 1)
+
+
+def guard_rooms(row: sqlite3.Row, state: dict, key: str, now: float, items=()) -> int | None:
+    """As salas que o guardião de `key` segura este morador (`guard_force`, `guard_rooms_of`). None onde não há guardião."""
+    force = guard_force(row, state, key, now, items)
+    return None if force is None else guard_rooms_of(key, force)
+
+
+def guard_most(key: str, hours: float) -> int:
+    """O máximo de salas que o guardião de `key` pode segurar alguém numa viagem de `hours` horas para ele ainda passar
+    (a mesma conta de `trip_plan`)."""
+    n = max(2, round(hours * HOUR / TRIP_ROOM))
+    return n - max(1, n - TRIP_GUARD[key]["tail"] - 1) - 1
 
 
 def guard_passes(key: str, hours: float, rooms: int) -> bool:
-    """Se o morador que o guardião segura `rooms` salas passa por ele antes do fim de uma viagem de `hours` horas (a mesma
-    conta de `trip_plan`)."""
-    n = max(2, round(hours * HOUR / TRIP_ROOM))
-    return rooms < n - max(1, n - TRIP_GUARD[key]["tail"] - 1)
+    """Se o morador que o guardião segura `rooms` salas passa por ele antes do fim de uma viagem de `hours` horas."""
+    return rooms <= guard_most(key, hours)
 
 
 def end_share(guard: dict, after: int) -> float:
@@ -1758,9 +1789,13 @@ def _travelers_view(con: sqlite3.Connection, user_id: int, now: float) -> list[d
             continue
         worn = petgear.worn(con, r["id"])
         lengths = {k: trip_length(r, st, k) for k in TRIPS}
-        guard = {k: guard_rooms(r, st, k, now, worn) for k in TRIP_GUARD}
+        force = {k: guard_force(r, st, k, now, worn) for k in TRIP_GUARD}
+        guard = {k: guard_rooms_of(k, f) for k, f in force.items()}
         out.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": petranch.resident_job(con, user_id, r, st),
                     "gear": len(worn), "passes": {k: guard_passes(k, lengths[k][0], n) for k, n in guard.items()},
+                    # o requisito (a sugestão #48): a força dele contra o guardião, já com o elemento, e a que passa a tempo
+                    "force": {k: round(f) for k, f in force.items()},
+                    "need": {k: math.ceil(guard_need(k, guard_most(k, lengths[k][0]))) for k in TRIP_GUARD},
                     "stars": MON_RARITIES[st.get("rarity", "comum")]["stars"],
                     "hours": {k: round(h, 1) for k, (h, _) in lengths.items()}, "why": {k: w for k, (_, w) in lengths.items()},
                     "guard": guard})
@@ -3464,7 +3499,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "hours": t["hours"], "rooms": round(t["hours"] * HOUR / TRIP_ROOM),
                          "gives": trip_gives(k),
                          "guard": {"label": TRIP_GUARD[k]["label"], "element": TRIP_GUARD[k]["element"], "max": GUARD_MAX,
-                                   "tail": TRIP_GUARD[k]["tail"]} if k in TRIP_GUARD else None} for k, t in TRIPS.items()]
+                                   "tail": TRIP_GUARD[k]["tail"], "hold": round(TRIP_GUARD[k]["hold"]), "k": GUARD_K} if k in TRIP_GUARD else None} for k, t in TRIPS.items()]
         pet["expeditions"] = expeditions(con, owner_id, now)  # os moradores viajando agora, um por destino (as salas que já passaram)
         pet["travelers"] = _travelers_view(con, owner_id, now)  # quem do rancho pode ir (quem está viajando fica de fora)
         # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas

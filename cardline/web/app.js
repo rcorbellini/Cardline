@@ -20368,7 +20368,11 @@ function petTripGuardSay(t, x) {  // quanto o guardião do destino segura esse m
   if (!t.guard || !n) return '';
   if (x.why?.[t.key] === 'sensivel') return 'Dá meia-volta no guardião';
   const pass = x.passes ? x.passes[t.key] : t.guard.tail + 1 - n > 0;  // o servidor diz se dá tempo (a Trilha é curta)
-  return !pass ? 'Não passa do guardião a tempo' : n === 1 ? 'Passa pelo guardião numa sala' : `O guardião segura ${n} salas`;
+  // o requisito (a sugestão #48): a força dele contra o guardião, com o elemento, e a que o guardião pede
+  const f = x.force?.[t.key], need = x.need?.[t.key], hold = t.guard.hold;
+  if (f == null || need == null || !hold) return !pass ? 'Não passa do guardião a tempo' : n === 1 ? 'Passa pelo guardião numa sala' : `O guardião segura ${n} salas`;
+  if (!pass) return `Não passa a tempo: força ${nint(f)}, o guardião pede ${nint(need)}`;
+  return n === 1 ? `Passa pelo guardião numa sala (força ${nint(f)})` : `O guardião segura ${n} salas (força ${nint(f)}; com ${nint(hold)}, passa numa)`;
 }
 const PET_TRIP_WHY = { sensivel: 'Sensível: volta mais cedo e traz menos', dorminhoco: 'Dorminhoco: cochila no caminho', curioso: 'Curioso: demora mais e acha mais coisa rara' };
 const PET_TRIP_GIVE = {  // o que a expedição pode trazer: o nome e o desenho
@@ -20466,9 +20470,10 @@ function petTripGuardImg(key) {  // o guardião do destino, para o cartão: um p
 const PET_TRIP_GUARD_ROOM = { trilha: 'toca', ruinas: 'guardiao', ilha: 'caranguejos' };
 function petTripGuardHtml(t) {  // a linha do guardião no cartão do destino: o desenho, o nome e o que ele faz, curto
   const g = t.guard, el = PET_TRIP_GUARD_EL[g.element] || g.element, name = `${g.label[0].toUpperCase()}${g.label.slice(1)}`;
-  const full = `${name} segura quem passa. Ele é forte como o bichinho mais forte do jogo: quanto mais forte o morador, com os itens que veste e o elemento bom contra ${el}, mais rápido ele passa e mais salas sobram para o prêmio do fim. Quem não passa traz o prêmio do começo. Ninguém se machuca.`;
+  const k = String(g.k || 3).replace('.', ',');
+  const full = `${name} segura quem passa. A força é o golpe e o poder do morador, com os itens que ele veste, e o elemento bom contra ${el} conta 30% a mais (o fraco, 25% a menos). Com ${nint(g.hold)} de força ele passa numa sala, e cada sala a mais aceita ${k} vezes menos força. Quanto mais rápido passa, mais salas sobram para o prêmio do fim. Quem não passa a tempo traz o prêmio do começo. Ninguém se machuca.`;
   return `<div class="petmapcardhead pettripguard" title="${esc(full)}">${petTripGuardImg(t.key)}<span class="petoptname"><b>${esc(name)}</b>
-    <small>${esc(`Segura quem passa (${el}). Depois dele vem o prêmio do fim, para os mais fortes, vestidos. Ninguém se machuca.`)}</small></span></div>`;
+    <small>${esc(`Segura quem passa (${el}). Passa numa sala com ${nint(g.hold)} de força (o golpe e o poder, com os itens); cada sala a mais aceita ${k} vezes menos. Depois dele vem o prêmio do fim. Ninguém se machuca.`)}</small></span></div>`;
 }
 function petTripLootRow(key) {  // a trouxinha da volta, fechada no destino: o mesmo toque dos baús do lugar
   const loot = S.pet?.chests?.[key];

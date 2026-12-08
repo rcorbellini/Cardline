@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -507,8 +507,12 @@ Para um morador de uma estrela sem efeito de personalidade, a chance de trazer u
 65% na Ilha. A Trilha também tem 20% de chance de
 trazer um remédio comum, em um sorteio separado. Moradores sensíveis voltam mais cedo e têm menos chance de achá-lo.
 
-O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede o
-morador com os itens que ele veste.
+O prêmio do começo cai antes do guardião, para todos; o do fim só vem para quem passa por ele. O guardião mede a
+**força** do morador: o golpe e o poder por segundo, com os itens que ele veste, e o elemento conta
+30% a mais quando é forte contra o do guardião (25% a menos quando é fraco).
+Com a força do guardião, o morador passa numa sala; cada sala a mais aceita 3 vezes menos força,
+até 5. Passa numa sala: o Ouriço da toca com 60, o guardião de pedra com 900, o Caranguejo das pedras com 13.000.
+O cartão do destino mostra a força de cada morador e a que ele precisa para passar a tempo.
 
 ### A chocadeira
 Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na
