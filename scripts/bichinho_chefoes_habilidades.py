@@ -13,8 +13,11 @@ itens épicos, cada uma com um elemento neutro ao chefão) lutam com tudo ligado
 
 Os três contextos:
 
-- `evento`: o chefão de evento sozinho (o covil e a Rainha lutam a mesma luta, em outra escala), fase 1, sem a semana;
-- `reuniao`: ele como irmão da Reunião, com os outros dois de pé (um de cada papel), e todos batendo nele;
+- `evento`: o chefão de evento sozinho (o covil e a Rainha lutam a mesma luta, em outra escala), fase 1, sem a semana; cada
+  build luta sozinha, o trio e o par sem o tanque;
+- `reuniao`: ele como irmão da Reunião, com os outros dois de pé (um de cada papel), e uma sala de seis batendo nele (dois de
+  cada build; o segundo golpe com o elemento que vence o dele): o dano de cada build é a média dos dois, as quedas são por
+  bichinho, e "sem o tanque" é a sala sem os dois tanques;
 - `furia`: o mesmo, com os dois irmãos caídos (a fúria de dois).
 
 As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chefoes_alvos.py`):
@@ -164,8 +167,17 @@ def run(place: str, ctx: str, pets: list[dict], room: tuple[int, ...], seeds: in
     return [statistics.mean(x) for x in dealt], [statistics.mean(x) for x in falls]
 
 
+def twin(p: dict, k: int) -> dict:
+    """O mesmo bichinho com outro número e outra conta (a sala de seis da Reunião)."""
+    return dict(p, pet=p["pet"] + 1000 * k, user=p["user"] + 1000 * k)
+
+
 def take(place: str, ctx: str, pets: list[dict], seeds: int) -> dict:
-    """As medidas cruas de uma luta: o dano sozinho de cada build, as quedas no trio e no par, o elemento e o combo."""
+    """As medidas cruas de uma luta: o dano de cada build, as quedas com e sem o tanque, o elemento e o combo. No evento, cada
+    build sozinha (o chefão é um só); na Reunião, uma sala de seis (dois de cada build, o segundo golpe com o elemento que vence
+    o chefão, se houver), porque um bichinho sozinho contra três irmãos passa a luta caído."""
+    if ctx != "evento":
+        return take_room(place, ctx, pets, seeds)
     solo = [run(place, ctx, pets, (i,), seeds)[0][0] for i in range(len(pets))]
     trio_d, falls = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds)
     _, bare = run(place, ctx, pets, (GOLPE, ARCANO), seeds)
@@ -173,6 +185,20 @@ def take(place: str, ctx: str, pets: list[dict], seeds: int) -> dict:
         trio_n, _ = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds)
     return {"solo": solo, "falls": falls, "bare": bare, "trio": sum(trio_d),
             "combo": (1 - sum(trio_n) / sum(trio_d)) * 100 if sum(trio_d) else 0.0}
+
+
+def take_room(place: str, ctx: str, pets: list[dict], seeds: int) -> dict:
+    sala = pets[:3] + [twin(pets[0], 1), twin(pets[BEATER] if len(pets) > BEATER else pets[GOLPE], 1), twin(pets[ARCANO], 1)]
+    dealt, falls = run(place, ctx, sala, tuple(range(6)), seeds)
+    _, bare = run(place, ctx, sala, (1, 2, 4, 5), seeds)
+    with without("combos", place):
+        none, _ = run(place, ctx, sala, tuple(range(6)), seeds)
+    per = [(dealt[0] + dealt[3]) / 2, dealt[1], (dealt[2] + dealt[5]) / 2] + ([dealt[4]] if len(pets) > BEATER else [])
+    if len(pets) <= BEATER:
+        per[GOLPE] = (dealt[1] + dealt[4]) / 2
+    return {"solo": per, "falls": [(falls[0] + falls[3]) / 2, (falls[1] + falls[4]) / 2, (falls[2] + falls[5]) / 2],
+            "bare": [(bare[0] + bare[2]) / 2, (bare[1] + bare[3]) / 2], "trio": sum(dealt),
+            "combo": (1 - sum(none) / sum(dealt)) * 100 if sum(dealt) else 0.0}
 
 
 def metrics(raw: dict, place: str) -> dict:
