@@ -94,23 +94,49 @@ medida por chefão (ponto de melhoria 8).
 Em cada ficha: quem ele é (da lore), as peças, como aparece em cada contexto e o que falta. "Falta" é o que não chega, ou
 chega de um jeito que não conta quem ele é.
 
-### Kraken (Praia, Maré)
+### Kraken (Praia, Maré): feito em 08/12/2026, 9 de 9
 
 - **Quem é:** o polvo gigante, velho e esperto, que se defende com a tinta e com os oito braços. Pune quem chega perto
   para bater.
-- **O jeito:** anti-golpe (o dono, 02/12/2026). O golpe de perto se perde; o poder, de longe, passa.
-- **As peças:** a tinta (`tinta`: cega quem está perto, 22 de raio); a classe anti-golpe (defesa 0, guarda 0,95, a mais
-  alta); o papel Curandeiro; o momento Nuvem de tinta (o golpe não entra, metade do poder; dois combos limpam; a resposta é
-  o grupo); o ajuste próprio (`BOSS_TUNE`: a tinta grossa, 75% de erro por 4 s; o empurrão para fora do posto; a volta
-  enroscada, o golpe 4× mais devagar por 2 s); na defesa, nada (a lentidão pega pela metade).
+- **O jeito:** anti-golpe pelo poder (o dono, 02/12 e 08/12/2026). Quando solta a tinta, quase nenhum golpe o acha; o poder,
+  de longe, passa.
+- **As peças:** a tinta (`tinta`: cega quem está perto, 22 de raio, a cada 9 s); o ajuste próprio (`BOSS_TUNE`: a tinta
+  grossa, 90% de erro por 7 s, e o golpe que erra nela carrega o poder; os braços que prendem quem ela pega enquanto ela dura;
+  na fúria, a tinta vem 0,8 vez o tempo por nível; ele se refaz, fecha 4,8 vezes mais das próprias feridas sozinho e 3,5 vezes
+  na Reunião, sem a fúria); a guarda de janela (`DEFENSE`: 0,95 contra quem está na tinta, 0,75 fora dela); o papel
+  Curandeiro; o momento Nuvem de tinta (o golpe não entra, metade do poder, e o poder não erra nela; dois combos limpam); na
+  defesa, nada (a lentidão pega pela metade).
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
-| Defesa | a tinta nos perto (metade de erro, 3 s), nada | sim |
-| Evento | tudo: tinta grossa, empurrão, enrosco, Nuvem de tinta, guarda 0,95; o golpe faz 0,74 do arcano | sim |
+| Defesa | a tinta nos perto (metade de erro, 3 s; o erro carrega o poder, a regra do cerco), nada | sim |
+| Evento | a tinta grossa, os braços, a guarda de janela, a Nuvem de tinta e o polvo que se refaz: a tinta +38 de golpe sobre o arcano, a guarda +27; a razão 0,51; o dano 1,01 vez o de hoje | sim |
 | Covil | o mesmo do evento, na régua do grau | sim |
-| Reunião | a tinta **comum** (metade de erro, 3 s) e o empurrão, sem o enrosco, sem a Nuvem de tinta; a fúria o faz **curar mais** | **não**: sobra só a guarda; a fúria potencializa o suporte, não o anti-golpe |
-| Rainha | a forma igual à do evento, com o golpe do tamanho dela | em parte: falta a versão difícil |
+| Reunião | a tinta grossa e os braços (antes, a tinta comum e o empurrão): a tinta +27; a razão 0,66; o dano 1,07 vez o de hoje | sim (o momento ainda não vai para a Reunião) |
+| Fúria | a tinta mais vezes: +43, 15 pontos acima da Reunião (antes, −4: a fúria só o fazia curar mais) | sim |
+| Rainha | a forma igual à do evento, com o golpe do tamanho dela | em parte: falta a versão difícil (o trabalho seguinte) |
+
+O que mudou para chegar lá, medido (`scripts/bichinho_chefoes_habilidades.py`, 16 sementes):
+
+| | Antes | Depois |
+|---|---|---|
+| a tinta (golpe − arcano), evento / Reunião / fúria | −9 / −7 / −4 | +38 / +27 / +43 |
+| a guarda (golpe − arcano), evento | +36 | +27 |
+| a razão golpe ÷ arcano, evento / Reunião | 0,42 / 0,38 | 0,51 / 0,66 |
+| o dano do trio, evento / Reunião / fúria (vezes o de hoje) | 1 / 1 / 1 | 1,01 / 1,07 / 0,90 |
+| os alvos | 4 de 9 | 9 de 9 |
+| os alvos dos outros onze | 72 de 95 | 72 de 95 (nenhum caiu) |
+
+Três escolhas da implementação, e o porquê:
+
+- **O erro na tinta carrega o poder só na tinta dele** (e na Nuvem de tinta). Valendo para todo erro, os doze ficavam de 5% a
+  30% mais fáceis e o arcano subia em todos; valendo para toda cegueira, a lama do Sapo-rei mudava e ele perdia o alvo da fúria.
+  A lama fica como está até a vez dele.
+- **O polvo se refaz** devolve a dureza: o que o deixava o mais duro dos doze no evento era o empurrão e o enrosco, que pegavam
+  todos e apagavam a tinta. Na Reunião, a dureza é a do trio (`HP_UNIT`), por isso o número dele lá é outro (a escala do
+  contexto). A cura dele não soma com a fúria do Curandeiro: somando, ele fechava tudo.
+- **O fogo triplo do Dragão** (o ajuste dele) também ia para a Reunião com a mudança que leva o ajuste de cada um a todos os
+  contextos; ficou só no evento até a vez do Dragão (derrubava quem entra no meio da rodada).
 
 ### Gosmatriz (Praça, sem elemento)
 
@@ -446,11 +472,11 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
-### Kraken (Curandeiro): 4 de 9
+### Kraken (Curandeiro): 4 de 9 → 9 de 9 (feito em 08/12/2026)
 
 Contra o golpe, a favor do poder, pela tinta (o golpe erra, o poder não) e pelos braços que prendem dentro dela.
 
@@ -466,6 +492,10 @@ Contra o golpe, a favor do poder, pela tinta (o golpe erra, o poder não) e pelo
 No protótipo, 9 de 9: a tinta de 90% por 6 s a cada 7 s, os braços enquanto ela dura, a guarda 0,7 fora da tinta e 0,95 em
 quem está nela, a tinta mais vezes na fúria e a cura própria 4,6 a 5 vezes a de hoje (o polvo se refaz). Fica com a razão
 0,48, a tinta +46 contra a guarda +23, o ajuste +44, a Reunião +22 (razão 0,79), a fúria +38 e o dano 1,00 vez o de hoje.
+
+Feito: a tinta de 90% por 7 s (a cada 9 s), os braços enquanto ela dura, a guarda 0,95 na tinta e 0,75 fora, a tinta 0,8 vez o
+tempo por nível de fúria e a cura própria 4,8 vezes (3,5 na Reunião). Com 16 sementes: a razão 0,51, a tinta +38 contra a
+guarda +27, o ajuste +20, a Reunião +27 (razão 0,66), a fúria +43 e o dano 1,01 vez o de hoje. O detalhe está na ficha dele.
 
 ### Gosmatriz (Curandeiro): 5 de 8
 
@@ -720,6 +750,7 @@ pelo dono antes de virar código.
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
+- **08/12/2026:** o Kraken, o primeiro chefão trabalhado: 9 de 9 alvos (a ficha dele).
 - **08/12/2026:** a assinatura pelos números foi recusada pelo dono; a régua de quem cada poder prejudica
   (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.
 - **08/12/2026:** o dono aprovou o jeito de cada um, e cada chefão ganhou o alvo dele (`scripts/bichinho_chefoes_alvos.py`,

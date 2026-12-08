@@ -98,3 +98,11 @@ Gigante, no evento, ele sobe inteiro do mar no fundo da Praia e cobre o time tod
   fora do posto; ele volta andando devagar. O enroscado é a ponta de um braço dele saindo da poça que a onda deixou e
   enrolada no tornozelo, com as ventosas (o Tentáculo), no lugar da geada da Nevasca. O golpe, o poder e o combo passam
   a acertar o manto, e não os braços e a poça.
+- **08/12/2026:** o anti-golpe pelo poder (o dono: "ele é anti golpe devido ao poder que, quando solta, fica o tempo
+  recebendo quase nada de dano de golpe"). A tinta grossa vale em todo lugar em que ele luta (o evento, o covil, a Reunião
+  e a Rainha): quem leva erra nove de cada dez golpes por seis segundos, e o golpe que erra na tinta ainda carrega o poder
+  (o poder e o combo não erram). O empurrão e o enrosco saíram: tiravam o time da tinta e pegavam todos igual. No lugar,
+  os braços prendem quem a tinta pegou, dentro dela, enquanto ela dura (o polvo segura a presa na nuvem). Na fúria da
+  Reunião, a tinta vem mais vezes. A guarda continua a do manto que o golpe não acha. No desenho, quem está preso fica
+  numa poça de tinta, e dela sobe a ponta de um braço dele, na cor do humor, que enrola no tornozelo com as ventosas e
+  segura enquanto a tinta dura (o laço do enroscado de 03/12, agora saindo da tinta e não da onda).

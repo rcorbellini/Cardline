@@ -208,7 +208,7 @@ BOSSES = {
     "vulcao": {"key": "dragao", "label": "Dragão de Brasa", "element": "brasa", "hp": 13.0, "speed": 4.2, "armor": .25, "skill": "sopro",
                "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima."},
     "praia": {"key": "kraken", "label": "Kraken", "element": "mare", "hp": 13.0, "speed": 3.8, "armor": .2, "skill": "tinta", "every": 7.0,
-              "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos. A lentidão pega pela metade. No evento, a tinta é mais grossa e a onda empurra."},
+              "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega."},
     "bosque": {"key": "ent", "label": "Ent Ancião", "element": "folha", "hp": 11.0, "speed": 3.5, "armor": .3, "skill": "raiz", "regen": .015,
                "text": "Fecha as feridas depressa, menos queimando."},
     "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "art": "a", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
@@ -245,7 +245,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "tinta": "cobre o time de tinta (erram metade dos golpes)", "raiz": "cura os monstrinhos do caminho",
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
-EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram três de cada quatro golpes)"}  # o que muda num chefão só, pela chave
+EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
 # chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
@@ -269,19 +269,20 @@ BOSS_TUNE: dict[str, dict] = {
     # poderia aumentar até um pouco mais o dano do dragão"). Na fase 3, o tanque das builds chega a 2% sem cair; sem ele,
     # caem 11 a 12 vezes, e o trio com tanque tira 17% mais. Com 25, o trio com tanque cai inteiro na fase 3
     "dragao": {"one": 20.0, "bare": 3.0},
-    # o Kraken, o anti-golpe (02/12/2026, o dono: "a ideia é deixar o kraken anti golpe, por isso a tinta faz eles errar
-    # mais e onda diminui a velocidade de ataque"). Tudo nele pega o golpe e deixa o poder passar:
-    # - `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade, por 2,5 s; o poder e o combo
-    #   não erram);
-    # - `push`: a onda vai além dos postos e joga todos para fora deles; tantos segundos até voltar andando (enroscado,
-    #   devagar), sem bater nem carregar o poder (o dono, 03/12/2026: "eles precisam volta pro posto pra atacar
-    #   novamente"). O Golpe firme que quebra a onda também segura o empurrão. Mais de 1 s pune todas as builds igual
-    #   (na fase 3, com 1,5 s, o arcano perde tanto quanto o golpe);
-    # - `drag`: e volta enroscado, com o golpe tantas vezes mais devagar por tantos segundos (a peça da Nevasca, só no
-    #   golpe: o poder carrega no ritmo de sempre).
-    # A medida (scripts/bichinho_chefao_builds.py, o evento, oito sementes): o que cada build perde era tanque 28%,
-    # golpe 40%, arcano 33% na fase 1; agora 40%, 46% e 33% (na fase 3, 60%, 63% e 56%)
-    "kraken": {"ink": (.75, 4.0), "push": 1.0, "drag": (4.0, 2.0)},
+    # o Kraken, o anti-golpe pelo poder (02/12/2026, o dono: "a ideia é deixar o kraken anti golpe"; 08/12/2026: "ele é anti
+    # golpe devido ao poder que, quando solta, fica o tempo recebendo quase nada de dano de golpe"). A tinta pega o golpe e
+    # deixa o poder passar, em todo contexto (o evento, o covil, a Reunião e a Rainha):
+    # - `ink`: quem leva a tinta erra tanto do golpe, por tantos segundos (o padrão é metade, por 3 s); o golpe que erra na
+    #   tinta carrega o poder (o poder e o combo não erram);
+    # - `grab`: os braços prendem quem a tinta pegou, dentro dela, enquanto ela dura (no lugar do empurrão de 03/12/2026,
+    #   que tirava o time da tinta e pegava todas as builds igual);
+    # - `fury`: a cada fase (no evento) ou irmão caído (na Reunião), a tinta vem tanto mais depressa (o tipo dele na fúria).
+    # A medida (scripts/bichinho_chefoes_habilidades.py, 08/12/2026): a tinta tirava −3 pontos de golpe a mais que de arcano
+    # no evento, −7 na Reunião e −4 na fúria (todos igual); agora +24, +33 e +51. A guarda (`petreunion.DEFENSE`) continua
+    # a do anti-golpe, e a dureza da Reunião fica a de hoje; no evento ele cai 1,7 vez mais depressa (era o mais duro dos
+    # doze pelo empurrão e pelo enrosco, que pegavam todos; fica no grupo dos duros). Ainda aceita `push` e `drag` (a onda e o
+    # enrosco de antes), sem uso
+    "kraken": {"ink": (.9, 7.0), "grab": True, "fury": .8, "mend": (4.8, 3.5)},
 }
 # o golpe que erra ainda dá garra (conta para o poder): o golpe dado, não o acerto, como na arena. `INK_GARRA` é o erro
 # na tinta (a do Kraken, a do Sapo-rei, o apagão da Sombra); `MISS_GARRA`, qualquer erro (a esquiva, a frustração).
@@ -303,9 +304,19 @@ def strike_text(boss: dict) -> dict:
             + (f" Sem ninguém com Provocação, o golpe sai {BOSS_TUNE[boss['key']]['bare']:g} vezes mais forte." if one and BOSS_TUNE.get(boss["key"], {}).get("bare", 1.0) > 1 else "")
             + (f" A onda joga todos para longe (fora do posto, {BOSS_TUNE[boss['key']]['push']:g} s sem bater até voltar) e eles voltam enroscados, com o golpe {BOSS_TUNE[boss['key']]['drag'][1]:g} vezes mais devagar por {BOSS_TUNE[boss['key']]['drag'][0]:g} s (o poder não atrasa)."
                if not one and BOSS_TUNE.get(boss["key"], {}).get("push") else "")
-            + (f" A tinta dele faz errar {BOSS_TUNE[boss['key']]['ink'][0]:.0%} dos golpes por {BOSS_TUNE[boss['key']]['ink'][1]:g} s (o poder e o combo não erram)."
+            + (f" A tinta dele faz errar {BOSS_TUNE[boss['key']]['ink'][0]:.0%} dos golpes por {BOSS_TUNE[boss['key']]['ink'][1]:g} s (o poder e o combo não erram)"
+               + (", e os braços prendem quem ela pega enquanto ela dura" if BOSS_TUNE[boss["key"]].get("grab") else "")
+               + (". Furioso, solta a tinta mais vezes." if BOSS_TUNE[boss["key"]].get("fury", 1.0) < 1 else ".")
+               + (" Fora da tinta, o golpe acha o manto dele mais fácil." if (petreunion_defense(boss["key"]) or (0, 0))[2:] else "")
+               + (" Ele se refaz: fecha boa parte das próprias feridas." if BOSS_TUNE[boss["key"]].get("mend") else "")
                if BOSS_TUNE.get(boss["key"], {}).get("ink") else "")
             + f" Quem cai fica {QUEEN_DOWN:g} segundos fora e volta com a vida cheia. O Golpe firme às vezes quebra a concentração, e o poder sai fraco."}
+
+
+def petreunion_defense(key: str) -> tuple | None:
+    """A defesa do chefão na luta solta (`petreunion.DEFENSE`), sem importar o módulo no começo (ele importa este)."""
+    from . import petreunion
+    return petreunion.DEFENSE.get(key)
 
 
 def boss_strike(key: str, level: int | None = None) -> dict:
@@ -350,7 +361,7 @@ MOMENTS = {
                "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré."},
     # o Kraken é o anti-golpe (o dono, 02/12/2026): na tinta, o golpe de perto se perde e o poder passa pela metade
     "kraken": {"label": "Nuvem de tinta", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": .5}, "end": {"combo": 2},
-               "strike": {"each": 10.0, "kind": "blind", "secs": 10.0, "target": "all"}, "window": (4.0, .5),
+               "strike": {"each": 10.0, "kind": "blind", "secs": 10.0, "target": "all", "garra": True}, "window": (4.0, .5),
                "text": "Some na tinta: o golpe se perde e só metade do poder chega. Dois combos limpam a água."},
     "saporei": {"label": "A língua", "answer": "tanque", "len": 8.0,
                 "strike": {"each": 8.0, "kind": "stun", "secs": 8.0, "target": "strong", "taunt": True}, "window": (3.0, .5),

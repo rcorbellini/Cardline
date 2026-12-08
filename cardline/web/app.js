@@ -8389,26 +8389,70 @@ function petKrakenPoint(z, f, ph, atk, dir, which) {  // um ponto dele, a partir
 // Tentáculo da relíquia, "que agarra quem bate" (a lore), e não a geada da Nevasca. A luz vem de cima e da esquerda; a
 // ponta balança devagar (parada com "reduzir movimento"), e no fim tudo some no pontilhado (u de 0 a 1 nos 4 s).
 const PET_COIL_TIP = [[8, -2, 2], [9, -3, 2], [10, -4, 2], [10, -5, 2], [10, -6, 1], [11, -7, 1], [12, -8, 1], [13, -8, 1], [14, -7, 1], [14, -6, 1]];  // [dx, dy, grossura] a partir do pé, do lado de fora
-function petKrakenCoil(c, x, foot, u, side, tick) {
-  const K = PET_KRAKEN.P, Q = PET_KRAKEN.Q, sway = calmMotion() ? 0 : (tick >> 2) % 2;
-  petFade(c, u > .9 ? (1 - u) / .1 : 1, cc => {
-    for (let i = -10; i <= 10; i++) {  // a poça que a onda deixou, rente ao chão (a borda escura em volta, o brilho à esquerda)
-      const e = Math.abs(i) > 8;
-      petPx(cc, e ? Q[0] : Q[1], x + i, foot + 1); if (!e) petPx(cc, i < -3 && i > -7 ? Q[3] : Q[2], x + i, foot);
-    }
-    for (let i = -8; i <= 8; i++) {  // o laço no tornozelo: a metade de cá de uma elipse, com dois de grossura e o contorno embaixo
-      const y = foot - 3 + Math.round(Math.sqrt(Math.max(0, 1 - (i / 9) ** 2)) * 2);
-      petPx(cc, i < -2 ? K[5] : K[4], x + i, y); petPx(cc, K[2], x + i, y + 1); petPx(cc, K[0], x + i, y + 2);
-      if ((i + 9) % 3 === 0 && Math.abs(i) < 7) petPx(cc, PET_KRAKEN.S[0], x + i, y + 1);  // as ventosas
-    }
-    PET_COIL_TIP.forEach(([dx, dy, w], j) => {  // a ponta: sobe pelo lado de fora e dobra para fora, em gancho
-      const sw = j >= 5 ? sway : 0, px = x + (dx + sw) * side, py = foot + dy - (j >= 7 ? sw : 0);
-      petPx(cc, K[0], px + side * w, py);  // o contorno de fora
-      petPx(cc, j < 5 ? K[3] : K[4], px, py);
-      if (w > 1) petPx(cc, j % 2 ? PET_KRAKEN.S[0] : K[2], px - side, py);  // o lado de dentro, com as ventosas
-      if (j >= 5) petPx(cc, j === 9 ? K[5] : K[2], px, py + 1);  // o gancho: a barriga escura embaixo, a ponta clara
-    });
+const PET_COIL = { a: 9, lift: 0, stem: 0 };  // o laço do enroscado do cerco: 17 colunas, rente ao chão, sem tronco
+const PET_GRAB = { a: 7, lift: 2, stem: 4 };  // o do braço que prende: 13 colunas, dois acima (no tornozelo), com o tronco que sai da poça
+const petCoilN = g => g.stem + 2 * g.a - 1 + PET_COIL_TIP.length;  // os passos do braço: o tronco, as colunas do laço e os pedaços da ponta
+function petKrakenPool(c, x, foot, Q, w = 10, back = false) {  // a poça rente ao chão, de meia largura w (a borda escura nas pontas, o brilho à esquerda); `back`, a beira de lá, que fica atrás do pé
+  if (back) for (let i = 3 - w; i <= w - 3; i++) petPx(c, Math.abs(i) > w - 5 ? Q[0] : Q[1], x + i, foot - 1);
+  for (let i = -w; i <= w; i++) {
+    const e = Math.abs(i) > w - 2;
+    petPx(c, e ? Q[0] : Q[1], x + i, foot + 1); if (!e) petPx(c, i < -3 && i > -7 ? Q[3] : Q[2], x + i, foot);
+  }
+}
+// o laço no tornozelo e a ponta em gancho, até o passo n (`petCoilN`): o braço sobe da poça pelo lado de dentro (-side, o
+// tronco, quando tem), passa na frente do tornozelo e sobe por fora (side). K é a rampa do humor dele, sk a cor das
+// ventosas e g, o tamanho do laço (`PET_COIL`, `PET_GRAB`)
+function petKrakenArm(c, x, foot, side, sway, K, sk, n = Infinity, g = PET_COIL) {
+  const { a, lift, stem } = g, cols = 2 * a - 1;
+  for (let k = 0; k < Math.min(n, stem); k++) {  // o tronco, de baixo para cima: largo onde sai da poça e inclinando para o laço, o lado da esquerda na luz
+    const cx = x - (a + (k < 2 ? 1 : 0)) * side, l = Math.min(cx, cx + side);
+    petPx(c, K[4], l, foot - k); petPx(c, K[2], l + 1, foot - k);
+    if (k === 0) petPx(c, K[1], side > 0 ? l - 1 : l + 2, foot);  // a base, abrindo na tinta
+  }
+  for (let s = 0; s < Math.min(n - stem, cols); s++) {  // o laço: a metade de cá de uma elipse, com dois de grossura e o contorno embaixo
+    const i = (s - a + 1) * side, y = foot - 3 - lift + Math.round(Math.sqrt(Math.max(0, 1 - (i / a) ** 2)) * 2);
+    petPx(c, i < -2 ? K[5] : K[4], x + i, y); petPx(c, K[2], x + i, y + 1); petPx(c, K[0], x + i, y + 2);
+    if ((i + a) % 3 === 0 && Math.abs(i) < a - 2) petPx(c, sk, x + i, y + 1);  // as ventosas
+  }
+  PET_COIL_TIP.forEach(([dx, dy, w], j) => {  // a ponta: sobe pelo lado de fora e dobra para fora, em gancho
+    if (stem + cols + j >= n) return;
+    const sw = j >= 5 ? sway : 0, px = x + (dx + a - 9 + sw) * side, py = foot + dy - lift - (j >= 7 ? sw : 0);
+    petPx(c, K[0], px + side * w, py);  // o contorno de fora
+    petPx(c, j < 5 ? K[3] : K[4], px, py);
+    if (w > 1) petPx(c, j % 2 ? sk : K[2], px - side, py);  // o lado de dentro, com as ventosas
+    if (j >= 5) petPx(c, j === 9 ? K[5] : K[2], px, py + 1);  // o gancho: a barriga escura embaixo, a ponta clara
   });
+}
+function petKrakenBack(c, x, foot, K, g) {  // a metade de lá do laço, atrás do pé (na sombra): aparece entre as pernas e dos lados de quem é fino
+  for (let i = 2 - g.a; i <= g.a - 2; i++) { petPx(c, K[2], x + i, foot - 4 - g.lift); petPx(c, K[0], x + i, foot - 3 - g.lift); }
+}
+function petKrakenCoil(c, x, foot, u, side, tick) {
+  const sway = calmMotion() ? 0 : (tick >> 2) % 2;
+  petFade(c, u > .9 ? (1 - u) / .1 : 1, cc => {
+    petKrakenPool(cc, x, foot, PET_KRAKEN.Q);  // a poça que a onda deixou
+    petKrakenArm(cc, x, foot, side, sway, PET_KRAKEN.P, PET_KRAKEN.S[0]);
+  });
+}
+// Preso nos braços (o `grab` da luta solta, 08/12/2026): quem a tinta grossa pega fica preso pelos braços do Kraken, dentro
+// da tinta, enquanto ela dura (6 s). Embaixo dele, a poça de tinta (escura e lisa, com o brilho à esquerda e a beira de lá
+// atrás do pé), mais larga que o anel do foco, que vai por cima dela. Da poça, do lado do Kraken, sobe o tronco de um braço,
+// que dá a volta no tornozelo (o laço do enroscado do cerco, `petKrakenArm`, menor e dois pixels acima, com a metade de lá
+// atrás do pé) e sobe por fora em gancho, na cor do humor dele (`o.ph`: calmo roxo, bravo vermelho, ferido desbotado). A
+// poça abre em 0,15 s e o braço enrola em 0,3 s (do tronco à ponta); segurando, a ponta balança; no fim ele solta (volta da
+// ponta para a poça) e a poça some no pontilhado. Com "reduzir movimento", o braço já enrolado e parado. `layer`: 'floor'
+// (a poça e a metade de lá do laço, embaixo dele) ou 'arm' (logo na frente dele)
+const PET_INK_POOL = ['#07040c', '#140a1e', '#24163c', '#6a4aa0'];  // a poça de tinta: a borda, o fundo, a face e o brilho
+const petKrakenMood = ph => ph === 2 ? [PET_KRAKEN.R, PET_KRAKEN.S[1]] : ph === 3 ? [PET_KRAKEN.W, PET_KRAKEN.S[2]] : [PET_KRAKEN.P, PET_KRAKEN.S[0]];  // a rampa e as ventosas do humor (as de `petKraken`)
+function petKrakenGrab(c, x, foot, u, dur, tick, o, layer) {
+  const calm = calmMotion(), left = dur - u, N = petCoilN(PET_GRAB);
+  const hold = calm ? 1 : Math.min(1, Math.max(0, (u - .08) / .3), Math.max(0, (left - .3) / .35)), n = Math.round(N * hold), [K, sk] = petKrakenMood(o?.ph);
+  if (layer === 'floor') {  // a poça abre; com o laço fechado, a metade de lá dele aparece atrás do pé
+    const w = calm ? 12 : 4 + Math.round(8 * Math.min(1, u / .15));  // 12: a borda passa do anel do foco (raio 10), que vai por cima sem sumir
+    petFade(c, calm ? 1 : Math.min(1, left / .3), cc => petKrakenPool(cc, x, foot, PET_INK_POOL, w, true));
+    if (n >= PET_GRAB.stem + 2 * PET_GRAB.a - 1) petKrakenBack(c, x, foot, K, PET_GRAB);
+    return;
+  }
+  if (n > 0) petKrakenArm(c, x, foot, o?.side || 1, calm || n < N ? 0 : (tick >> 2) % 2, K, sk, n, PET_GRAB);
 }
 function petKrakenLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro (fora da tela guardada): as bolhas da poça e, ferido, a tinta que vaza do sifão
   if (calmMotion()) return;
@@ -10732,7 +10776,7 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
     for (const t of mud) petSapoMud(c, o.src, t, q - (t.at || 0), o.s, 2);
     if (o.one && main) { petStrikeTongue(c, o.src, [main.x, main.y], q, tk, .22); petBossSpray(c, o, [], q, main); }
   } },
-  kraken: { kind: 'tinta', area: true, early: .65, lead: .3, len: 1.1, draw(c, o, T, q, tk, layer) {  // a tinta: o manto enche, o sifão cospe as bolas de tinta em arco em cada um (a mancha escorre), e a onda de água escura passa empurrando
+  kraken: { kind: 'tinta', area: true, early: .65, lead: .3, len: 1.1, draw(c, o, T, q, tk, layer) {  // a tinta: o manto enche, o sifão cospe as bolas de tinta em arco em cada um (a mancha escorre), e a onda de água escura passa por todos (desde 08/12, ela não empurra: quem a tinta pega fica preso nos braços, o `grab` da luta solta)
     if (o.R) petBossWave(c, o, T, q, tk, layer);
     if (layer !== 'air') return;
     for (const t of T) petKrakenInk(c, o.src[0], o.src[1], t.m[0], t.m[1], q - (t.at || 0) + .3, tk, 2);
@@ -13664,12 +13708,21 @@ const PET_REU_FX = {
   },
   slow(c, x, foot, top, u, dur, tk) { petFrostMark(c, x, foot, top, tk); },  // lento (a nevasca do Mamute, no chefão de evento): a geada no pé e o floco que gira
   chill(c, x, foot, top, u, dur, tk) { petFrostMark(c, x, foot, top, tk); },
+  grab(c, x, foot, top, u, dur, tk, o) { petKrakenGrab(c, x, foot, u, dur, tk, o, 'arm'); },  // preso nos braços (a tinta grossa do Kraken): a ponta do braço enrolada no tornozelo, na frente dele (a poça vai embaixo, `PET_REU_UNDER`)
+  // empurrado: a onda do Kraken de 03/12/2026, sem uso desde 08/12 (o `push` saiu do `BOSS_TUNE`; fica para quem voltar a empurrar)
   push(c, x, foot, top, u, dur, tk) {  // empurrado (o primeiro segundo): a poeira que sobe atrás do pé; depois, lento: as gotas azuis que escorrem
     if (u < 1) { for (let i = 0; i < 3; i++) { const k = (u * 6 + i * .4) % 1; c.globalAlpha = .6 * (1 - k); petDisc(c, '#c8bca8', x + (i - 1) * 5, foot - 1 - Math.round(k * 4), 2 + Math.round(k * 2), 1 + Math.round(k)); } c.globalAlpha = 1; return; }
     for (let i = 0; i < 2; i++) { const k = calmMotion() ? 3 : (tk + i * 4) % 8; petPx(c, '#2a5ab0', x - 4 + i * 8, top + 4 + k, 1, 3); petPx(c, '#a8e4f8', x - 4 + i * 8, top + 4 + k, 1, 1); }
     petPx(c, '#e8f6ff', x - 6, foot, 12, 1); petPx(c, '#7fc4ff', x - 4, foot + 1, 8, 1);  // a água no pé, pesando
   },
 };
+const PET_REU_UNDER = {  // o que o efeito deixa no chão embaixo dele: atrás do corpo e do anel do foco, com os mesmos argumentos
+  grab: (c, x, foot, top, u, dur, tk, o) => petKrakenGrab(c, x, foot, u, dur, tk, o, 'floor'),  // a poça de tinta de onde sai o braço
+};
+function petReuGrabber(L, x, W) {  // quem prende (o Kraken, ou a Rainha com a cabeça dele): o lado de fora (longe dele, onde a ponta sobe) e o humor
+  const l = L.find(l => l?.B?.key === 'kraken' || l?.Q?.front === 'kraken') || L[0];
+  return { side: x >= (l?.fx ?? W / 2) ? 1 : -1, ph: l?.Q ? l.Q.phase : l?.ph || 1 };
+}
 // o ataque do momento na luta solta (o efeito sem golpe junto na reprise): sai do corpo dele até o bichinho, o mesmo desenho
 //    do cerco (`PET_MOMENT_STRIKE`) com a boca e o meio do corpo que anda. `early` é a antecipação; `len`, o que dura depois
 const PET_MOMENT_FREE = {
@@ -13898,13 +13951,15 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       if (pulled) { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.shield, bx - 7 + dx, by - 2 + dy, '#1d1f27'); petGlyph(c, PET_GLYPHS.shield, bx - 7, by - 2, PET_REU_ROLE.escudo.ink); }
     } });
   });
-  // -- o que o golpe dos irmãos deixou: atordoado, sem bater, cego, preso, empurrado e lento, durante todo o tempo que vale
+  // -- o que o golpe dos irmãos deixou: atordoado, sem bater, cego, preso, preso nos braços, empurrado e lento, durante todo
+  //    o tempo que vale. O que tem chão (o braço do Kraken) vai na ordem da cena: a poça embaixo dele e o laço logo na frente
   petReuWin(rp.fx, time - 12.5, time, f => {
     const [t0, i, kind, t1] = f, a = actorOf(i), draw = (P.mfx.has(f) && PET_MOMENT_MARK[L[0]?.B.key]?.[kind]) || PET_REU_FX[kind];
     if (!a || !draw || time >= t1 || D.fallen.has(a.id) || D.gulp.has(a.id)) return;
-    const [ax, fy] = foot(i), tp = top(i), dur = Math.max(.1, t1 - t0);
+    const [ax, fy] = foot(i), tp = top(i), dur = Math.max(.1, t1 - t0), under = PET_REU_UNDER[kind], o = kind === 'grab' ? petReuGrabber(L, ax, W) : null;
     if (kind === 'push' && time - t0 < .35) D.hurt.add(a.id);
-    things.push({ y: 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick) });
+    if (under) things.push({ y: fy - .6, draw: () => under(c, ax, fy, tp, time - t0, dur, tick, o) });
+    things.push({ y: under ? fy + 1.3 : 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick, o) });
   });
   // -- o ataque do momento: do corpo dele até o bichinho (o raio da Tempestade cai do alto, o fogo do Fôlego, a rajada, a língua)
   const own = L[0] && !L[0].gone && L[0].s.down == null && PET_MOMENT_FREE[L[0].B.key];

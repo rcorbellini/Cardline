@@ -2539,10 +2539,10 @@ def test_every_boss_strike_takes_life_the_fallen_come_back_and_each_build_has_an
     assert plain["falls"] == 0 and "post_out" not in plain
 
 
-def test_the_kraken_is_anti_golpe_his_ink_misses_more_and_his_wave_slows_only_the_golpe(monkeypatch):
-    """O Kraken no evento é o anti-golpe (o pedido do dono, 02/12/2026): a tinta dele faz errar mais e dura mais que a do
-    Sapo-rei; a onda joga todos para fora do posto (sem bater até voltar) e os deixa com o golpe mais devagar. O poder
-    não atrasa: carrega no ritmo de sempre. O Golpe firme que quebra a onda segura o empurrão."""
+def test_the_kraken_in_the_siege_inks_thicker_and_longer_than_the_frog_and_no_longer_pushes(monkeypatch):
+    """O Kraken no cerco (as rodadas guardadas de antes da luta solta): a tinta dele faz errar mais e dura mais que a do
+    Sapo-rei, e o poder não erra. O empurrão e o enrosco saíram em 08/12/2026 (eles tiravam o time da tinta e pegavam todas
+    as builds igual): ninguém é empurrado nem fica lento."""
     state = pet._fresh(dict.fromkeys(pet.STATS, 400), T0, 1)
     monkeypatch.setattr(petdefense, "MOMENTS", {})  # só o ataque de longe: o momento tem a tinta dele
 
@@ -2557,32 +2557,13 @@ def test_the_kraken_is_anti_golpe_his_ink_misses_more_and_his_wave_slows_only_th
         return petdefense.simulate(place, 30, posts, record=True, event=ev, siege=True)
 
     kraken, sapo = fight("kraken", [post(1), post(2)]), fight("saporei", [post(1), post(2)])
-    # a tinta: a do Kraken dura mais que a do Sapo-rei (a mesma tinta, mais grossa)
     ink = lambda r: [p1 - p0 for p0, p1, kind, _ in r["post_fx"] if kind == "blind"]  # noqa: E731
     assert ink(kraken) and min(ink(kraken)) > max(ink(sapo))
-    # a onda: cada um que ela pega sai empurrado e volta com o golpe lento; ninguém fica atordoado, e a língua do Sapo-rei não faz isso
-    waves = sorted({b[0] for b in kraken["bites"] if b[3] > 0})
     fx = kraken["post_fx"]
-    for kind in ("push", "slow"):
-        assert all(any(k == kind and p0 == t for p0, _, k, i in fx if i == j) for t in waves for j in (0, 1))
-    assert not any(k == "stun" for _, _, k, _ in fx) and not any(k in ("slow", "push") for _, _, k, _ in sapo["post_fx"])
-    # fora do posto ninguém bate (nem o golpe, nem o poder) até voltar
-    pushed = [(p0, p1, i) for p0, p1, k, i in fx if k == "push"]
-    assert not any(p0 < sh[0] < p1 and sh[1] == i for p0, p1, i in pushed for sh in kraken["shots"])
+    assert not any(k in ("push", "slow", "stun") for _, _, k, _ in fx)
     # errar mais: na tinta do Kraken, a parte dos golpes comuns errados passa da metade (o poder não erra)
     inked = [s for s in kraken["shots"] if s[4] in (0, 1, 3) and any(p0 <= s[0] < p1 and k == "blind" and i == s[1] for p0, p1, k, i in fx)]
     assert len([s for s in inked if s[4] == 3]) > .6 * len(inked)
-    # o anti-golpe: com a onda lenta a rodada inteira, o golpe sai bem menos, e o poder quase igual
-    monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {})
-    calm = fight("kraken", [post(1)])
-    monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {"drag": (1e3, 2.0)})
-    slow = fight("kraken", [post(1)])
-    count = lambda r, flags: len([s for s in r["shots"] if s[4] in flags])  # noqa: E731
-    assert count(calm, (2,)) >= 3 and count(slow, (0, 1, 3)) < .75 * count(calm, (0, 1, 3)) and count(slow, (2,)) >= .85 * count(calm, (2,))
-    # o Golpe firme que quebra a onda: ninguém é empurrado
-    monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {"push": 1.0})
-    broke = fight("kraken", [post(1, disrupt=1.0)])
-    assert not any(k == "push" for _, _, k, _ in broke["post_fx"])
 
 
 def test_each_place_boss_has_its_own_moment_and_the_right_answer_gets_through_it():
