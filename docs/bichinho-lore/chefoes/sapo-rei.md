@@ -58,3 +58,5 @@ ameaça mais, ele estica a língua.
 - **04/12/2026:** o golpe dele ganhou o desenho próprio (a lama e a poça), o mesmo no covil e na Reunião (o pedido do dono:
   "os golpes dos chefes precisam ser especiais visualmente também, indiferente de onde tá sendo a batalha"). O corpo
   continua o de antes, esperando a vez dele no redesenho.
+- **07/12/2026:** a queda dele, que não existia: na luta solta ele sumia da cena quando caía. O rei pesado afunda na lama
+  do próprio brejo, e na poça boiam a coroa de folhas torta e a língua largada (a relíquia) (`petSapoFall`).

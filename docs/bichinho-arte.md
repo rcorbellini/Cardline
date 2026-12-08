@@ -1903,6 +1903,15 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     cena (a Praça tem o `bossFoot` dela). Os próximos lugares entram do mesmo jeito; o chão de cada um fica para o
     redesenho, quando o dono pedir.
 
+32. **O chefão sem a queda dele sumia da luta solta** (07/12/2026, resolvido no mesmo dia): o dono viu o Sapo-rei chamado
+    no grau LXV sumir da cena ("o sapo tá sumindo"). A luta solta desenha a queda de cada um por `PET_REU_FALLS`, e o
+    Sapo-rei não tinha a dele (os irmãos da Reunião tinham; ele virou chefão da luta solta em 07/12): no lugar, saía só a
+    sombra cinza. Agora tem `petSapoFall`: o clarão, ele afunda pesado na lama do brejo (o corpo recortado na poça, as
+    bolhas na rampa `PET_MUD`), e boiam a coroa de folhas torta e a língua largada, a relíquia. Com "reduzir movimento",
+    a poça com a coroa e a língua direto. Todo chefão que entra na luta solta precisa da queda em `PET_REU_FALLS` (a
+    Gosmatriz tem a poça à parte). O que fez ele cair tão cedo (no primeiro segundo da rodada, com o Jougofix dando
+    cerca de 50 mil vezes a vida dele) é regra do grau do covil, do `bichinho-design`.
+
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem
   mexer no caminho; a saída barata é uma posição à mão para esses dois lugares, a cara é um caminho mais curto.

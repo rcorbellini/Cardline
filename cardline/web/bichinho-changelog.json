@@ -2,6 +2,7 @@
   {
     "date": "2026-12-07",
     "changes": [
+      "Quando o Sapo-rei cai, ele não some mais da cena: afunda na lama do brejo, e ficam boiando a coroa de folhas e a língua dele.",
       "Na Ficha, a Criação mostra o mimo e o respeito em duas barras e, até o nível 100, o jeito que sairia hoje, com o vizinho quando está perto de virar (\"hoje sairia Disciplinado, quase Sereno\"). O manual explica como cada jeito sai, com os números. Pelo token, o mesmo vem em `pet.raising`.",
       "As fases da vida ficaram mais longas: o bichinho vira jovem no nível 25, adulto no 100 e veterano no 200 (eram 5, 15 e 35). A forma, o jeito e a segunda forma saem mais tarde. Quem já tinha passado volta à fase do nível dele, e o diário conta o que volta e quando. O treino rende o mesmo em cada nível, e nenhuma força muda.",
       "Toque num morador ou num bichinho da reserva para ver a ficha dele (a energia, o nível e o XP, as forças, o equipamento e os talentos), sem trocar o ativo.",

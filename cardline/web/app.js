@@ -13105,8 +13105,39 @@ const PET_REU_PEARL = ['#3a3448', '#8a80a8', '#c8c0e0', '#f4f0ff'];  // a rampa 
 const petReuInk = el => PET_EL[el] || PET_REU_PEARL;
 const PET_REU_HEAL = ['#14482a', '#2e9b4f', '#7cf09a', '#e8ffe8'];  // a cura: a mesma cruz verde do papel do Curandeiro
 const PET_REU_RED = ['#3a0810', '#8a1a1a', '#ff3a2a', '#ffd24a', '#ffffff'];  // o perigo: o aviso do combo, a mira da arrancada
+function petSapoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, ele afunda pesado na lama do brejo (as bolhas sobem), e na poça boiam a coroa de folhas e a língua largada (a relíquia)
+  const d = dir < 0 ? -1 : 1, M = PET_MUD, calm = calmMotion(), K = calm ? 1 : k;
+  const pool = Math.min(1, Math.max(0, (K - .1) / .25)), rx = Math.round(5 + pool * 13), ry = Math.max(1, Math.round(rx * .28));
+  if (pool > 0) { petPool(c, M[0], x + 1, y, rx + 1, ry + 1); petPool(c, M[1], x, y - 1, rx, ry); petPool(c, M[2], x - 1, y - 1, Math.max(1, rx - 3), Math.max(1, ry - 1)); petPx(c, M[4], x - Math.round(rx * .5), y - ry, Math.max(1, Math.round(rx * .3)), 1); }  // a poça do brejo, com o brilho molhado à esquerda
+  if (K < .7) {  // ele, ferido, afunda pesado: o corpo desce recortado na lama (devagar no começo), e a lama sobe em volta
+    const cv = petBossCv('saporei', 1, 0, 3, d, false, K < .12, tick), p = Math.max(0, (K - .12) / .58), H = cv.height, d0 = Math.min(H - 3, Math.round(p ** 1.6 * H));
+    c.drawImage(cv, 0, 0, cv.width, H - 2 - d0, Math.round(x - cv.width / 2), y - H + 2 + d0, cv.width, H - 2 - d0);
+    if (p > 0) { petPool(c, M[1], x, y - 1, Math.round(rx * .9), ry); petPx(c, M[3], x - Math.round(rx * .6), y - 1 - ry, Math.round(rx * 1.2), 1); }  // a beira da lama na frente do corpo
+  }
+  if (!calm && K >= .2) for (let i = 0; i < 4; i++) {  // as bolhas: sobem, incham e estouram (no fim, uma de vez em quando)
+    const per = K < .7 ? 6 : 14, q = ((tick + i * 5 + seed) % per) / per, bx = x + Math.round(Math.sin(seed + i * 2.1) * rx * .6), by = y - 1 - Math.round(q * 2);
+    if (K >= .7 && i > 1) continue;
+    if (q < .7) { const r = q < .35 ? 1 : 2; petDisc(c, M[1], bx, by, r, r); petPx(c, M[4], bx - (r > 1 ? 1 : 0), by - r + 1); }
+    else if (q < .85) { petPx(c, M[3], bx - 2, by - 1); petPx(c, M[3], bx + 2, by - 1); }  // o estouro: os dois pingos
+  }
+  if (K >= .5) {  // o que boia: a língua largada para fora (a relíquia) e a coroa de folhas, torta
+    const a = calm ? 1 : Math.min(1, (K - .5) / .15), bob = calm ? 0 : Math.round(Math.sin(tick / 5));
+    c.globalAlpha = a;
+    const tx0 = x + d * 1, tx1 = x + d * 14, ty = y - 1;
+    petRay(c, tx0, ty + 1, tx1, ty + 1, '#6a1c34'); petRay(c, tx0, ty, tx1, ty, '#e05a80'); petRay(c, tx0, ty - 1, tx1 - d * 2, ty - 1, '#ff9ab8');
+    petDisc(c, '#6a1c34', tx1, ty + 1, 2, 1); petDisc(c, '#e05a80', tx1, ty, 2, 1); petPx(c, '#ffc2d4', tx1 - 1, ty - 1);  // a ponta redonda
+    const cx = x - d * 6, cy = y - 2 + bob;
+    petPx(c, '#10301a', cx - 9, cy, 19, 2);  // a coroa de folhas, a mesma da cabeça, boiando: o aro escuro meio dentro da lama
+    for (let i = -2; i <= 2; i++) {
+      const lx = cx + i * 3, tip = cy - 7 + Math.abs(i) + (i === 2 ? 2 : 0);  // a do meio mais alta; a ponta de lá caída: a coroa torta
+      petTri(c, lx - 3, cy, lx + 3, cy, lx, tip - 1, '#10301a'); petTri(c, lx - 2, cy, lx + 2, cy, lx, tip, i % 2 ? '#4ab05a' : '#7cc66e');
+      petPx(c, '#c0f0a0', lx - 1, Math.round((cy + tip) / 2));  // a luz à esquerda de cada folha
+    }
+    c.globalAlpha = 1;
+  }
+}
 const PET_REU_FALLS = { mamute: petMamuteFall, devoradorrei: petDevoradorFall, golem: petGolemFall, kraken: petKrakenFall, avetrovao: petAveFall,
-  grifo: petGrifoFall, escorpiao: petEscorpiaoFall, ent: petEntFall, sombra: petSombraFall, dragao: petDragaoFall };  // a queda de cada filho (a da Gosmatriz é a poça, à parte)
+  grifo: petGrifoFall, escorpiao: petEscorpiaoFall, ent: petEntFall, sombra: petSombraFall, dragao: petDragaoFall, saporei: petSapoFall };  // a queda de cada filho (a da Gosmatriz é a poça, à parte)
 function petReuField(W) {  // o campo na cena: de ponta a ponta na largura e, na Praça em pé, do alto do largo (o pé dos irmãos) até a entrada, embaixo
   const [y0, y1] = PET_H > 108 ? [96, 264] : [40, 104];  // a entrada fica acima dos botões redondos do celular; nas cenas baixas (até elas ficarem em pé), o campo achata
   return { x0: 8, sx: (W - 16) / 70, y0, sy: (y1 - y0) / 110 };
