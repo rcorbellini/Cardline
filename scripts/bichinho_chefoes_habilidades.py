@@ -153,14 +153,14 @@ def brothers(place: str, ctx: str) -> tuple[list[dict], int]:
 
 
 def run(place: str, ctx: str, pets: list[dict], room: tuple[int, ...], seeds: int) -> tuple[list[float], list[float]]:
-    """O dano no chefão medido (menos a cura dele, no evento) e as quedas de cada bichinho da sala, na média das sementes."""
+    """O dano no chefão medido (menos a cura dele) e as quedas de cada bichinho da sala, na média das sementes."""
     bros, me = brothers(place, ctx)
     event = R.solo_event(place, {"keys": []}, 1, False) if ctx == "evento" else None
     dealt, falls = [[] for _ in room], [[] for _ in room]
     for s in range(seeds):
         sala = [pets[i] for i in room]
         res = R.fight(sala, [me] * len(sala), [False] * len(sala), bros, f"habilidades:{ctx}:{place}:{room}:{s}", 1.0, event=event)
-        net = res["net"][me] if event else 1.0
+        net = res["net"][me]  # menos a cura dele (o Curandeiro se refaz; na Reunião, também é o que ele cura em si)
         for j, p in enumerate(res["pets"]):
             dealt[j].append(p["dealt"][me] * net)
             falls[j].append(p["falls"])
