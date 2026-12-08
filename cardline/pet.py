@@ -745,7 +745,7 @@ def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
 
 def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] | None = None, body: str | None = None) -> dict:
     return {"v": 2, "at": now, "body": body or petart.body_of(seed, "neutro"), "shiny": False, "born": now, "span": lifespan(seed), "food": 70.0, "joy": 70.0, "energy": 80.0, "health": 100.0,
-            "spoil": 30.0, "respect": 30.0, "stats": stats, "xp": 0, "skill": dict.fromkeys(STATS, 0.0),
+            "spoil": RAISE_START, "respect": RAISE_START, "stats": stats, "xp": 0, "skill": dict.fromkeys(STATS, 0.0),
             "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
@@ -1042,15 +1042,42 @@ def age_days(state: dict, now: float) -> int:
     return int(max(0.0, (state["dead"]["at"] if state["dead"] else now) - state["born"]) // DAY)
 
 
+RAISE_START = 30.0  # o mimo e o respeito de quem nasce (o vínculo de 30 fica abaixo do Arisco: a criação é que tira)
+STYLE_WILD = 35  # o vínculo (a média do mimo e do respeito) abaixo do qual ele sai Arisco
+STYLE_GAP = 12  # a diferença entre o mimo e o respeito acima da qual ele sai Dengoso ou Disciplinado
+STYLE_NEAR = 5  # quantos pontos de mimo ou de respeito fazem a ficha dizer "quase" outro jeito
+
+
 def _style(state: dict) -> str:
     """O jeito como foi criado, pelo mimo, pelo respeito e pelo vínculo."""
-    if bond(state) < 35:
+    if bond(state) < STYLE_WILD:
         return "selvagem"
-    if state["spoil"] - state["respect"] > 12:
+    if state["spoil"] - state["respect"] > STYLE_GAP:
         return "mimado"
-    if state["respect"] - state["spoil"] > 12:
+    if state["respect"] - state["spoil"] > STYLE_GAP:
         return "disciplinado"
     return "equilibrado"
+
+
+def raising(state: dict) -> dict:
+    """A criação dele à vista do dono (a sugestão de 07/12/2026: "quem cria um filhote para uma forma rara não tem como
+    saber se está no caminho certo"): o mimo e o respeito separados, o jeito que sairia hoje (ou o que saiu) e o jeito
+    vizinho, quando bastam até `STYLE_NEAR` pontos de um dos dois para virar."""
+    now = _style(state)
+    near = None
+    for step in range(1, STYLE_NEAR + 1):
+        for key, sign in (("spoil", 1), ("spoil", -1), ("respect", 1), ("respect", -1)):
+            other = _style(state | {key: _clamp(state[key] + sign * step)})
+            if other != now:
+                near = other
+                break
+        if near:
+            break
+    locked = state.get("style") in STYLES
+    return {"spoil": round(state["spoil"]), "respect": round(state["respect"]), "locked": locked,
+            "style": state["style"] if locked else now, "label": STYLES[state["style"] if locked else now],
+            "near": None if locked or near is None else STYLES[near], "at": STAGE_LEVELS[2],
+            "wild": STYLE_WILD, "gap": STYLE_GAP}
 
 
 def _body_family(state: dict) -> str | None:
@@ -3371,7 +3398,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]),
                   "health": round(state["health"])},
         "health_band": {"label": health_band(state)[3], "text": health_band(state)[4], "life": BOOST_LIFE},
-        "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
+        "bond": round(bond(state)), "raising": raising(state) if mine else None,
+        "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
                   "gain": round(LEVEL_GAIN * MON_RARITIES[state.get("rarity", "comum")]["level"], 2), "xp": XP},

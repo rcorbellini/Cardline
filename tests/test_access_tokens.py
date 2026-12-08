@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, notify
+from cardline import auth, db, notify, pet as petmod
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -48,6 +48,7 @@ def test_the_token_plays_the_pet_as_its_owner_and_nothing_else(world):
     notify.add(con, friend.id, "pet", "O Musgo sentiu fome.")
     notify.add(con, boss.id, "pet", "Do dono, não da amiga.")
     made = create(client, con, friend)
+    petmod.hatch(con, friend.id, None, "Musgo")
     assert made["token"].startswith(auth.TOKEN_PREFIX) and made["scope"] == "bichinho" and made["last_used"] is None
     # o banco guarda só a impressão digital: o valor não está em lugar nenhum dele
     assert con.execute("SELECT COUNT(*) FROM api_tokens WHERE token_hash = ?", (made["token"],)).fetchone()[0] == 0
@@ -59,6 +60,8 @@ def test_the_token_plays_the_pet_as_its_owner_and_nothing_else(world):
     assert notify.unread(con, friend.id) == 0 and notify.unread(con, boss.id) == 1
     pet = client.get("/api/pet", headers=bearer(made["token"]))
     assert pet.status_code == 200 and pet.json()["mine"]
+    raising = pet.json()["pet"]["raising"]  # a criação atravessa o fio até o programa: o mimo, o respeito e o jeito de hoje
+    assert {"spoil", "respect", "label", "near", "locked", "at"} <= set(raising) and not raising["locked"]
     used = con.execute("SELECT last_used FROM api_tokens WHERE id = ?", (made["id"],)).fetchone()[0]
     assert used is not None  # o último uso aparece no Perfil
 

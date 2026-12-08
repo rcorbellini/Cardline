@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -151,6 +151,17 @@ Filhote no nível 1, Jovem no nível 25, Adulto no nível 100 e Veterano no nív
 corpo: o jovem ganha a **forma** (a força mais treinada até ali), o adulto a marca do **jeito** como foi criado (o mimo e
 o respeito) e o veterano a **segunda forma** (a segunda força mais treinada). Depois de sair, nenhuma muda. Algumas
 combinações de elemento, forma e jeito despertam uma **forma rara**, que dá +10 em todas as forças.
+
+### O jeito
+O **mimo** sobe com o carinho e o petisco; o **respeito**, com o treino, o elogio e a bronca na hora certa. Os dois
+começam em 30 e vão de 0 a 100, e o **vínculo** é a média deles. No nível 100 o jeito trava, nesta ordem:
+- vínculo abaixo de 35: **Arisco**;
+- mimo mais de 12 pontos acima do respeito: **Dengoso**;
+- respeito mais de 12 pontos acima do mimo: **Disciplinado**;
+- os dois mais perto que isso: **Sereno**.
+
+Até travar, a ficha mostra as duas barras e o jeito que sairia hoje, com o vizinho quando faltam até
+5 pontos para virar. Pelo token, o mesmo vem em `pet.raising`.
 
 ### Os talentos
 Um ponto a cada 5 níveis, até 80 pontos. A árvore tem três ramos (golpe, tanque e

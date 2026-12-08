@@ -15532,12 +15532,19 @@ function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e o
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem faz combo junto na defesa cria laço (${esc(steps)} combos), e o combo dos dois sai mais forte e com o nome deles.
       Quem vence o seu numa luta vira rival: eles se provocam quando se encontram, e vencer o rival é a revanche.</p></details></section>`;
 }
+function petRaisingRow(p, later) {  // o jeito: o que saiu ou, até travar, o que sairia hoje e o vizinho; o dono vê o mimo e o respeito
+  const r = p.raising;
+  const bars = r ? `<div class="pettemper petraise">${petMeter('Mimo', r.spoil, 10, false)}${petMeter('Respeito', r.respect, 10, false)}</div>` : '';
+  if (p.style_label) return `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>${bars}`;
+  if (!r) return later;
+  return `hoje sairia <b>${esc(r.label)}</b>${r.near ? `, quase ${esc(r.near)}` : ''} <small>o jeito trava no nível ${nint(r.at)}</small>${bars}`;
+}
 function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu; `part` é a sub-aba
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
     ['Fase', `${esc(p.stage_label)} · nível ${nint(p.level?.n || 1)} · ${nint(p.xp)} XP${p.next ? ` <small>vira ${esc(p.next.label)} no nível ${nint(p.next.level)}</small>` : ''}`],
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
-    ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
+    ['Criação', petRaisingRow(p, later)],
     ...(p.rare_form ? [['Forma rara', `${esc(p.rare_form.label)} <small>${esc(p.rare_form.text)}</small>`]] : []),
     ...(p.rarity_info ? [['Raridade', `${esc(p.rarity_label)} ${PET_STARS(p.stars)}`]] : []),
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
@@ -15553,6 +15560,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       ${p.level ? `<p class="kvnote">A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
         as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</p>` : ''}
       ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
+      ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>

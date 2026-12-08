@@ -3993,7 +3993,10 @@ está no caminho certo"): "Nível 15 é muito baixo pra travar" e "Vamos esticar
 - **O que muda de propósito:** a forma, o jeito, a segunda forma e a forma rara saem mais tarde; a personalidade age
   com a força da fase (`AGE_WILL`), então o filhote fica quieto até o 25; o marco da vida "Chegar a adulto" pede o 100;
   a pesquisa do Monstrodex sobe de grau com a fase de agora. O desenho de cada fase é o mesmo.
-- **Em aberto:** a sugestão que levou a isto (mostrar o mimo e o respeito separados, com a tendência do jeito e os
-  cortes no manual) continua esperando o dono. Com o jeito travando em uma semana, ela vale mais.
+- **A sugestão que levou a isto** (o mimo e o respeito separados, com a tendência do jeito e os cortes no manual) foi
+  feita no mesmo dia, a pedido do dono, na forma recomendada: na Ficha, duas barras sem número e o jeito de hoje em
+  palavras, com o vizinho a até `pet.STYLE_NEAR` pontos ("hoje sairia Disciplinado, quase Sereno"); os números só no
+  manual (`STYLE_WILD`, `STYLE_GAP`, `RAISE_START`, tirados do código); pelo token, `pet.raising`, só para o dono.
+  Um detalhe que a análise achou: quem nasce (30 e 30, o vínculo 30) está no Arisco, e a criação é que tira.
 - **Conferir em 14/12:** a mediana de chegada a cada fase no diário (a régua deste texto) e se algum ativo ficou sem
   forma tempo demais.

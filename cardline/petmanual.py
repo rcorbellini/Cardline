@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -207,6 +207,17 @@ as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}.
 corpo: o jovem ganha a **forma** (a força mais treinada até ali), o adulto a marca do **jeito** como foi criado (o mimo e
 o respeito) e o veterano a **segunda forma** (a segunda força mais treinada). Depois de sair, nenhuma muda. Algumas
 combinações de elemento, forma e jeito despertam uma **forma rara**, que dá +{pet.RARE_GAIN} em todas as forças.
+
+### O jeito
+O **mimo** sobe com o carinho e o petisco; o **respeito**, com o treino, o elogio e a bronca na hora certa. Os dois
+começam em {_n(pet.RAISE_START)} e vão de 0 a 100, e o **vínculo** é a média deles. No nível {pet.STAGE_LEVELS[2]} o jeito trava, nesta ordem:
+- vínculo abaixo de {pet.STYLE_WILD}: **{pet.STYLES["selvagem"]}**;
+- mimo mais de {pet.STYLE_GAP} pontos acima do respeito: **{pet.STYLES["mimado"]}**;
+- respeito mais de {pet.STYLE_GAP} pontos acima do mimo: **{pet.STYLES["disciplinado"]}**;
+- os dois mais perto que isso: **{pet.STYLES["equilibrado"]}**.
+
+Até travar, a ficha mostra as duas barras e o jeito que sairia hoje, com o vizinho quando faltam até
+{pet.STYLE_NEAR} pontos para virar. Pelo token, o mesmo vem em `pet.raising`.
 
 ### Os talentos
 Um ponto a cada {pettalents.MILESTONES[0]} níveis, até {pettalents.CAP} pontos. A árvore tem três ramos (golpe, tanque e

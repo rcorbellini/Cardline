@@ -1276,6 +1276,30 @@ def test_the_album_keeps_the_combinations_tried_in_each_element_and_the_one_stil
     assert pet.view(con, boss.id, boss, now=T0 + 1)["album"]["elements"][0]["key"] == "rocha"
 
 
+def test_the_owner_sees_the_raising_before_the_style_locks(settings, people, monkeypatch):
+    # a sugestão de 07/12/2026: o mimo e o respeito separados, o jeito que sairia hoje e o vizinho perto do corte
+    base = {"spoil": 50.0, "respect": 70.0, "style": None}
+    assert pet.raising(base) | {"at": 0} == {"spoil": 50, "respect": 70, "locked": False, "style": "disciplinado",
+                                             "label": "Disciplinado", "near": None, "at": 0, "wild": pet.STYLE_WILD, "gap": pet.STYLE_GAP}
+    assert pet.raising(base | {"spoil": 56.0})["near"] == "Sereno"  # a seis pontos de diferença do corte: quase Sereno
+    born = pet.raising({"spoil": pet.RAISE_START, "respect": pet.RAISE_START, "style": None})
+    assert born["label"] == "Arisco" and born["near"] is None  # quem nasce está no Arisco, a dez pontos de um lado só de sair
+    assert pet.raising({"spoil": 38.0, "respect": pet.RAISE_START, "style": None})["near"] == "Sereno"  # mais um pouco de mimo e sai
+    assert pet.raising(base | {"style": "mimado"})["label"] == "Dengoso" and pet.raising(base | {"style": "mimado"})["near"] is None
+    # a tela: o dono vê, quem visita não
+    con, boss, friend, _ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    mine = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["raising"]
+    assert (mine["spoil"], mine["respect"], mine["at"]) == (80, 80, pet.STAGE_LEVELS[2]) and mine["label"] == "Sereno"
+    assert pet.view(con, boss.id, friend, now=T0 + 2)["pet"]["raising"] is None
+    # o manual diz os cortes de verdade: mudou a regra, muda o texto
+    from cardline import petmanual
+    assert f"vínculo abaixo de {pet.STYLE_WILD}" in petmanual.markdown()
+    monkeypatch.setattr(pet, "STYLE_WILD", 41)
+    assert "vínculo abaixo de 41" in petmanual.markdown() and pet._style({"spoil": 40.0, "respect": 40.0}) == "selvagem"
+
+
 def test_longer_stages_keep_the_training_yield_of_each_level():
     # as fases esticaram (07/12/2026), mas o treino rende o mesmo em cada nível que rendia: nenhuma força muda
     before = {4: 1.2, 5: 1.0, 14: 1.0, 15: .8, 34: .8, 35: .5, 300: .5}  # o rendimento das fases de 5, 15 e 35

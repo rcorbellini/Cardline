@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.07.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -372,7 +372,11 @@ def spec(app) -> dict:
                 "health_band": "a faixa da saúde", "stats": "as forças", "coins": "as moedas", "items": "a sacola",
                 "talents": "a árvore e o que está oferecido", "gear": "o que veste", "goals": "os objetivos do dia, da semana e da vida",
                 "places": "os lugares, abertos ou não, com a defesa de cada um", "trips": "os destinos de expedição",
-                "arena_board": "o placar da Arena do dia", "event": "o chefão de evento de agora", "asleep": "se está dormindo"}.items()}},
+                "arena_board": "o placar da Arena do dia", "event": "o chefão de evento de agora", "asleep": "se está dormindo",
+                "raising": "a criação (só para o dono): o mimo (`spoil`) e o respeito (`respect`), de 0 a 100; o jeito que saiu ou, "
+                           "até o nível `at`, o que sairia hoje (`style`, `label`, `locked`) e o vizinho quando faltam poucos "
+                           "pontos (`near`); os cortes (`wild`: o vínculo abaixo do qual sai Arisco; `gap`: a diferença que dá "
+                           "Dengoso ou Disciplinado)"}.items()}},
         "result": {"description": "o que a ação fez (nas respostas das ações)"}}}
     act = schemas.get("PetAct")
     if act:
