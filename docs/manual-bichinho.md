@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -368,8 +368,10 @@ grau seguinte.
 
 ### A Rainha das Doze
 Com as doze relíquias de chefão na 5ª estrela (elas somem), chame a Rainha. Ela fica
-3 horas em três fases, cada uma na forma de um chefão, imune ao elemento dele nos primeiros
-20 minutos. Quem chamou leva um lendário, 750 fragmentos dela,
+3 horas em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
+para a frente. A luta é a luta solta, como no covil (cada bichinho com a força de verdade dele), e ela luta como o chefão
+da forma: o papel, o golpe, o momento e a defesa dele. Nos primeiros 20 minutos de cada fase, ela é
+imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, 750 fragmentos dela,
 10 cristais, 200 de pó, um ovo lendário garantido e 10% de
 chance de uma das três relíquias lendárias (só dela).
 

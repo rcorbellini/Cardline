@@ -4,6 +4,7 @@ chefão, com o motor do jogo, e a régua do grau (`petreunion.LAIR_DMG`, `LAIR_H
     uv run python scripts/bichinho_covil_solto.py --banco ~/cardline/data/cardline.db                # as tabelas, com as constantes do jogo
     uv run python scripts/bichinho_covil_solto.py --banco ~/cardline/data/cardline.db --calibrar     # mede os três números e usa os medidos
     uv run python scripts/bichinho_covil_solto.py --banco ~/cardline/data/cardline.db --calibrar --grupo
+    uv run python scripts/bichinho_covil_solto.py --banco ~/cardline/data/cardline.db --rainha [--vida-rainha 260]
 
 - **O cerco (hoje):** a rodada da luta ao vivo do chamado (`petdefense.simulate` com `siege` e `shared`), o bichinho com o
   kit de verdade (`fighter`, "pvm") e o golpe do chefão no nível do grau (`boss_strike`); a vida cai o que ele faz o chefão
@@ -20,9 +21,13 @@ chefão, com o motor do jogo, e a régua do grau (`petreunion.LAIR_DMG`, `LAIR_H
   mediana de `força × SIEGE_K ÷ o que ele faz o chefão sentir numa rodada`); o `LAIR_HP` é essa vida vezes o fator que
   aproxima as quedas por rodada na beira e nos dois graus acima das do cerco; e o `LAIR_DPS` iguala a mediana das rodadas
   na beira (solta ÷ cerco = 1).
-- **Com `--grupo`:** os vizinhos na beira (de dois e de três) e o mais forte com o mais fraco; com `--grupos 163*2,112+114`, os
-  que você escolher (`163*2` é o mesmo bichinho em duas contas: o grupo de forças iguais). Na beira do mais forte e na
+- **Com `--grupo`:** os vizinhos na beira (de dois e de três) e o mais forte com o mais fraco; com `--grupos A*2,B+C` (o número de cada bichinho), os
+  que você escolher (`A*2` é o mesmo bichinho em duas contas: o grupo de forças iguais). Na beira do mais forte e na
   seguinte: as rodadas do grupo e as do forte sozinho, as quedas e a parte de cada um, no cerco e na solta.
+- **Com `--rainha`** (07/12/2026): a Rainha das Doze no cerco de hoje (o poder arcano dela, a imunidade e as fases) contra a
+  luta solta (a forma de cada fase, a régua do nível dela), com cada bichinho levado ao ponto de projeto dela (`queen_point`:
+  a mesma build, a força que dá o dano do #12 com tudo no teto), nas 990 ordens de três formas; `--times "A;A+B/0"`
+  escolhe os times (`105/0` é ele sem dano, o tanque que só segura) e `--vida-rainha N` experimenta a vida dela na solta.
 - **Com `--forca cerco`:** o dano de verdade medido no cerco (o kit de verdade ÷ o nivelado, sem o golpe dele) no lugar do
   de `petreunion.force`. Medido em 07/12/2026, espalha mais a razão (49% dos pares entre a metade e o dobro, contra 55%).
 
@@ -67,12 +72,23 @@ class Pet:
         self.id, self.user = row["id"], row["user_id"]
         self.home = row["place"] if row["place"] in petlair.bosses() else "praca"
         self.lean = pettalents.lean(state) or "-"
+        self.k, self.kd = 1.0, 1.0  # a força levada a outro ponto (`scaled`): o dano, o poder e a vida, vezes `k`; o dano, mais `kd`
         self._c: dict = {}
 
     def siege(self, place: str) -> dict:
         if ("c", place) not in self._c:
             self._c["c", place] = D.fighter(self.row, self.state, self.items, self.now, False, place, "pvm")
-        return self._c["c", place]
+        f = self._c["c", place]
+        kd = self.k * self.kd
+        return f if self.k == self.kd == 1 else dict(f, dmg=f["dmg"] * kd, splash=f["splash"] * kd, hp=f["hp"] * self.k)
+
+    def scaled(self, k: float, kd: float = 1.0) -> "Pet":
+        """O mesmo bichinho com a força (o dano, o poder e a vida) vezes `k`, nas duas lutas: a mesma build, noutro ponto. `kd`
+        mexe só no dano (o tanque que só segura)."""
+        twin = Pet(self.row, self.state, self.items, self.now, self.level)
+        twin._c = {key: v for key, v in self._c.items() if key[0] in ("c", "s")}
+        twin.k, twin.kd = self.k * k, self.kd * kd
+        return twin
 
     def free(self, place: str) -> dict:
         if ("s", place) not in self._c:
@@ -82,7 +98,8 @@ class Pet:
                 lev = D.fighter(self.row, self.state, self.items, self.now, False, place, "evento")
                 m["force"] = [siege_felt(place, self.siege(place)) / siege_felt(place, lev), m["force"][1]]
             self._c["s", place] = m
-        return self._c["s", place]
+        m = self._c["s", place]
+        return m if self.k == self.kd == 1 else dict(m, force=[m["force"][0] * self.k * self.kd, m["force"][1] * self.k])
 
     def clone(self, k: int) -> "Pet":
         """O mesmo bichinho com outro número e outra conta (k = 0 é ele mesmo)."""
@@ -368,11 +385,11 @@ def calibrate(pets: list[Pet], places: list[str]) -> None:
 # --- o grupo --------------------------------------------------------------------------------------
 
 def teams(pets: list[Pet], spec: str | None) -> list[list[Pet]]:
-    """Os grupos: os de `spec` ("112+114,163+105"), ou os vizinhos na beira (de dois e de três) e o mais forte com o mais
+    """Os grupos: os de `spec` ("B+C,A+D"), ou os vizinhos na beira (de dois e de três) e o mais forte com o mais
     fraco, entre os que derrubam o grau I. O mais forte vem primeiro."""
     by_id = {p.id: p for p in pets}
     rank = lambda p: statistics.median(edge(pl, p) for pl in petlair.bosses())  # noqa: E731
-    if spec:  # "163*2" é o mesmo bichinho duas vezes, em contas diferentes (o grupo de forças iguais)
+    if spec:  # "A*2" é o mesmo bichinho duas vezes, em contas diferentes (o grupo de forças iguais)
         out = []
         for t in spec.split(","):
             team = []
@@ -414,6 +431,160 @@ def group(pets: list[Pet], places: list[str], spec: str | None) -> None:
                   f"{q(statistics.median(rf)):>7} | {q(statistics.median(ss)):>20} {q(statistics.median(sf)):>7} | {falls:<40} | {parts}")
 
 
+# --- a Rainha das Doze ----------------------------------------------------------------------------
+# `--rainha` (07/12/2026): a Rainha na luta solta contra o cerco de hoje. Os bichinhos do banco ou passam dela num instante ou
+# não chegam perto (o grau dela é o do nível 3.270, e cada grau é 37 vezes a vida), então cada um vai ao ponto de projeto dela
+# (`scaled`): a força vezes o que leva o dano dele no cerco a `SIEGE_K` vidas do monstrinho do nível dela por rodada (o #12
+# com tudo no teto, 23/11/2026: 5 × 10¹⁰⁴), a mesma build. Cada forma (as onze com elemento) em cada fase, com a imunidade e
+# sem, dá o quanto o time tira por rodada; a luta inteira é a de cada ordem de três formas (as 990), de terço em terço, os
+# primeiros `QUEEN_IMMUNE` segundos de cada fase com a imunidade.
+
+QUEEN_AT = "praca"  # onde ela desce na medida (a forma é que traz o golpe, o papel, o momento e a defesa)
+QUEEN_CAP = petlair.QUEEN_STAY / L  # as rodadas das três horas
+FREE_ROUNDS = [None]  # com `--vida-rainha N`: a vida dela na solta, em rodadas do nivelado na régua (o cerco fica com o `QUEEN_ROUNDS` de hoje)
+
+
+def queen_siege(form: str, pets: list[Pet], phase: int, shield: bool, seed: int, arcane: bool = True) -> tuple[list[float], list[int]]:
+    """Uma rodada do cerco de hoje contra a Rainha na forma `form`: o quanto cada um tira e as quedas."""
+    spec = D.BOSSES[form]
+    ev = {"skill": spec["skill"], "key": spec["key"], "phase": phase, "element": spec["element"]}
+    if arcane:  # o poder dela: `QUEEN_ARCANE` mordidas do nível dela a cada `QUEEN_EVERY` s, cheio em quem provoca
+        ev["arcane"] = D.QUEEN_ARCANE * D.hp_at(petlair.QUEEN_LEVEL) * D.ATK_K
+    if shield:
+        ev["immune"] = spec["element"]
+    res = D.simulate(QUEEN_AT, 1, [p.siege(QUEEN_AT) for p in pets], event=ev, siege=True, seed=f"rainha:{seed}", shared=True)
+    boss = dict(spec, immune=spec["element"] if shield else None)
+    return ([D.boss_felt(boss, phase, NO_AFF, b["combo"], b["by"] or None, b["solo"]) for b in res["by_post"]],
+            [b["falls"] for b in res["by_post"]])
+
+
+def queen_free(form: str, pets: list[Pet], phase: int, shield: bool, seed: int) -> tuple[list[float], list[int]]:
+    """Uma rodada da solta contra a Rainha na forma `form` (o papel, o golpe, o momento e a defesa dele), na régua dela."""
+    spec = D.BOSSES[form]
+    ref = R.lair_ref(petlair.QUEEN_LEVEL) | {"rounds": FREE_ROUNDS[0] or petlair.QUEEN_ROUNDS}
+    ev = R.solo_event(form, NO_AFF, phase, False, ref, [spec["element"], L] if shield else None)
+    bros = [{"k": 0, "slot": 0, "place": form, "key": spec["key"], "label": spec["label"], "element": spec["element"],
+             "role": R.ROLE_OF[form], "hp": 1.0, "hp_max": 1.0, "alive": True, "power": 1.0}]
+    members = [p.free(QUEEN_AT) for p in pets]
+    n = len(members)
+    res = R.fight(members, [0] * n, [True] * n, bros, f"rainha:{seed}", 1.0, L, event=ev)
+    a = {"pets": members, "crowd": n, "event": ev, "hp_max": petlair.queen_hp()}
+    total = sum(petlive.free_points(a, res, L).values())
+    dealt = [sum(r["dealt"]) for r in res["pets"]]
+    whole = sum(dealt) or 1.0
+    return [total * d / whole for d in dealt], [r["falls"] for r in res["pets"]]
+
+
+def queen_point(p: Pet) -> Pet:
+    """O bichinho no ponto de projeto da Rainha: a força vezes o que leva o dano dele no cerco (sozinho, sem o poder dela, na
+    mediana das formas) a `SIEGE_K` vidas do monstrinho do nível dela por rodada."""
+    full = p if p.kd == 1 else p.scaled(1.0, 1 / p.kd)  # o tanque que só segura vai ao ponto pela força inteira dele
+    felt = statistics.median(statistics.fmean(queen_siege(f, [full], 1, False, s, False)[0][0] for s in range(SEEDS[0])) for f in D.QUEEN_FORMS)
+    return p.scaled(petlair.SIEGE_K * D.hp_at(petlair.QUEEN_LEVEL) / felt)
+
+
+def bites(p: Pet) -> float:
+    """Quantas mordidas de um monstrinho do nível dela ele aguenta no cerco (a vida com a defesa e a guarda)."""
+    f = p.siege(QUEEN_AT)
+    return f["hp"] * (100 + .5 * f["defense"]) / 100 / (1 - min(.6, f["guard"] + f.get("spell_guard", 0.0))) / (D.hp_at(petlair.QUEEN_LEVEL) * D.ATK_K)
+
+
+def queen_rates(fn, pets: list[Pet]) -> dict:
+    """O quanto o time tira por rodada e as quedas dele, por forma, fase e imunidade (a média das sementes)."""
+    out = {}
+    for form in D.QUEEN_FORMS:
+        for phase in (1, 2, 3):
+            for shield in (True, False):
+                got = [fn(form, pets, phase, shield, s) for s in range(SEEDS[0])]
+                out[form, phase, shield] = (statistics.fmean(sum(g[0]) for g in got), statistics.fmean(sum(g[1]) for g in got))
+    return out
+
+
+def queen_course(rates: dict, forms: tuple) -> tuple[float, float, float]:
+    """Uma Rainha com as três formas `forms`: as rodadas até cair, a vida tirada nas três horas e as quedas por rodada."""
+    H, win = petlair.queen_hp(), D.QUEEN_IMMUNE / L
+    t, done, life3, falls = 0.0, 0.0, None, 0.0
+    for i, form in enumerate(forms, 1):
+        need = H / 3
+        for shield, span in ((True, win), (False, math.inf)):
+            r, f = rates[form, i, shield]
+            dt = min(span, need / r) if r > 0 else span
+            if life3 is None and t + dt >= QUEEN_CAP:
+                life3 = (done + r * (QUEEN_CAP - t)) / H
+            t, done, need, falls = t + dt, done + r * dt if dt < math.inf else done, need - r * dt if dt < math.inf else need, falls + f * min(dt, 1e9)
+            if need <= 1e-9 * H or dt == math.inf:
+                break
+        if t == math.inf:
+            break
+    return t, life3 if life3 is not None else 1.0, falls / t if 0 < t < math.inf else math.nan
+
+
+def queen_teams(pets: list[Pet], spec: str | None) -> list[list[Pet]]:
+    """Os times: os de `spec` ("A;A+B;A+C+B/0"; `B/0` é ele sem dano, o tanque que só segura), ou, pela trilha, o
+    arcano, o golpe e o tanque sozinhos, em dois e em três, com e sem o tanque."""
+    by_id = {p.id: p for p in pets}
+    if spec:
+        out = []
+        for t in spec.split(";"):
+            team = []
+            for x in t.split("+"):
+                pid, _, kd = x.partition("/")
+                team.append(by_id[int(pid)] if not kd else by_id[int(pid)].scaled(1.0, max(1e-6, float(kd))))
+            out.append(team)
+        return out
+    lean = lambda k: sorted([p for p in pets if p.lean == k], key=lambda p: -p.level)  # noqa: E731
+    arc, gol, tan = lean("arcano"), lean("golpe"), lean("tanque")
+    picks = [[arc[0]], [arc[1]], [gol[0]], [tan[0]],
+             [arc[0], arc[1]], [arc[0], gol[0]], [arc[0], tan[0]], [gol[0], tan[0]],
+             [arc[0], arc[1], gol[0]], [arc[0], gol[0], tan[0]], [arc[1], gol[0], tan[1] if len(tan) > 1 else tan[0]],
+             [arc[0], arc[1], gol[0], tan[0]]]
+    return [t for t in picks if len({p.id for p in t}) == len(t)]
+
+
+def queen(pets: list[Pet], spec: str | None) -> None:
+    import itertools
+    print(f"\n## A Rainha das Doze: o nível {petlair.QUEEN_LEVEL}, {petlair.QUEEN_ROUNDS} rodadas de vida, as três horas são "
+          f"{QUEEN_CAP:.0f} rodadas; a imunidade, {D.QUEEN_IMMUNE / L:.0f} rodadas de cada fase\n")
+    tag = lambda p: (p.id, p.kd)  # noqa: E731
+    point = {tag(p): queen_point(p) for p in {tag(p): p for t in queen_teams(pets, spec) for p in t}.values()}
+    print("cada bichinho no ponto de projeto dela (a mesma build, a força levada ao dano do #12 com tudo no teto):")
+    for p in point.values():
+        print(f"- #{p.id} ({p.lean}, {p.siege(QUEEN_AT)['element']}): a força vezes {p.k:.1e}; aguenta {bites(p):,.0f} mordidas do nível dela "
+              f"(o poder dela são {D.QUEEN_ARCANE:g} a cada {D.QUEEN_EVERY:g} s)")
+    orders = list(itertools.permutations(D.QUEEN_FORMS, 3))
+    print(f"\nas {len(orders)} ordens de três formas; as rodadas (a mediana, e de 10% a 90%), quantas caem nas três horas, a vida tirada "
+          f"nas três horas e as quedas do time por rodada\n")
+    print(f"{'time':<26} | {'rodadas: cerco':>21} {'solta':>21} | {'cai em 3 h':>11} | {'vida em 3 h':>12} | {'quedas':>11}")
+    per_form: dict = {}
+    for team in queen_teams(pets, spec):
+        members = [point[tag(p)] for p in team]
+        rs, rf = queen_rates(queen_siege, members), queen_rates(queen_free, members)
+        cs = [queen_course(rs, o) for o in orders]
+        cf = [queen_course(rf, o) for o in orders]
+        for form in D.QUEEN_FORMS:
+            per_form.setdefault(form, []).append((rs[form, 1, False][0], rf[form, 1, False][0], len(team)))
+
+        def band(xs: list[float]) -> str:
+            xs = sorted(xs)
+            return f"{q(statistics.median(xs))} ({q(xs[len(xs) // 10])}–{q(xs[9 * len(xs) // 10])})"
+        name = "+".join(f"#{p.id}{p.lean[0]}" + ("/0" if p.kd < 1 else "") for p in team)
+        fall3 = (sum(c[0] <= QUEEN_CAP for c in cs) / len(cs), sum(c[0] <= QUEEN_CAP for c in cf) / len(cf))
+        print(f"{name:<26} | {band([c[0] for c in cs]):>21} {band([c[0] for c in cf]):>21} | {fall3[0]:>4.0%} → {fall3[1]:<4.0%} | "
+              f"{statistics.median(c[1] for c in cs):>4.0%} → {statistics.median(c[1] for c in cf):<5.0%} | "
+              f"{statistics.median(c[2] for c in cs):>4.1f} → {statistics.median(c[2] for c in cf):<4.1f}")
+    print("\ncada forma: o tempo na fase 1, sem a imunidade, em vezes o da forma do meio (a mediana dos times)\n")
+    print(f"{'forma':<13} {'defesa':<12} {'elemento':<8} | {'cerco':>6} {'solta':>6}")
+    rel = {}
+    for side in (0, 1):
+        for i in range(len(next(iter(per_form.values())))):
+            mid = statistics.median(1 / per_form[f][i][side] for f in per_form if per_form[f][i][side] > 0)
+            for f in per_form:
+                rel.setdefault((f, side), []).append((1 / per_form[f][i][side]) / mid if per_form[f][i][side] > 0 else math.inf)
+    for form in D.QUEEN_FORMS:
+        key = D.BOSSES[form]["key"]
+        print(f"{key:<13} {R.defense_kind(key):<12} {D.BOSSES[form]['element']:<8} | {statistics.median(rel[form, 0]):>6.2f} {statistics.median(rel[form, 1]):>6.2f}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--banco", default="data/cardline.db")
@@ -423,8 +594,11 @@ def main() -> None:
     ap.add_argument("--sementes", type=int, default=2, help="as rodadas de cada fase (a média)")
     ap.add_argument("--calibrar", action="store_true")
     ap.add_argument("--grupo", action="store_true")
-    ap.add_argument("--grupos", help='os grupos, pelo número dos bichinhos ("112+114,163*2": 163*2 é ele duas vezes); padrão: os vizinhos na beira')
+    ap.add_argument("--grupos", help='os grupos, pelo número dos bichinhos ("B+C,A*2": A*2 é ele duas vezes); padrão: os vizinhos na beira')
     ap.add_argument("--forca", choices=("jogo", "cerco"), default="jogo", help="a força de dano: a do jogo (`petreunion.force`) ou a medida no cerco")
+    ap.add_argument("--rainha", action="store_true", help="a Rainha das Doze, no ponto de projeto dela (em vez do covil)")
+    ap.add_argument("--times", help='os times da Rainha, pelo número ("A;A+B;A+C+B"); padrão: pela trilha')
+    ap.add_argument("--vida-rainha", type=float, help="as rodadas da vida dela na solta (o `petlair.QUEEN_ROUNDS` proposto; o cerco fica com o de hoje)")
     ap.add_argument("--dmg", type=float)
     ap.add_argument("--hp", type=float)
     ap.add_argument("--dps", type=float)
@@ -437,6 +611,10 @@ def main() -> None:
     for name, v in (("LAIR_DMG", a.dmg), ("LAIR_HP", a.hp), ("LAIR_DPS", a.dps)):
         if v is not None:
             setattr(R, name, v)
+    if a.rainha:
+        FREE_ROUNDS[0] = a.vida_rainha
+        queen(pets, a.times)
+        return
     print(f"{len(pets)} bichinhos, {len(places)} chefões; o grau: {petlair.ROUNDS} rodadas de quem segura o muro no nível "
           f"({petlair.SIEGE_K:g} vidas de monstrinho por rodada), a hora: {CAP:.0f} rodadas; um grau a mais é "
           f"{D.hp_at(petlair.STEP + 1) / D.hp_at(1):.0f} vezes a vida")

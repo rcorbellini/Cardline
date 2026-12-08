@@ -31,7 +31,7 @@ devolve, acorda a Rainha. Ela vem até onde o bichinho está, e as relíquias vo
 
 Na luta, uma cabeça de cada vez toma a frente. Enquanto a cabeça é nova, o elemento dela não fere a Rainha. Quando a
 cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não se cansa de atacar: a cabeça
-da frente sopra o poder do elemento dela sem parar, e quem se põe na frente (o que provoca) segura o pior.
+da frente luta como o filho dela lutaria, com o golpe, o momento e a casca dele.
 
 Antes dos doze, ela pôs um ovo que não virou chefão: o Primeiro Ovo, que o herói de bronze trouxe para o vale e de onde
 nasceram os bichinhos. A casca dele está guardada em cada lugar com defesa, e é ela que os filhos vêm buscar em levas
@@ -47,8 +47,8 @@ sem lugar no vale, que nasce lendário.
 | Pede as doze relíquias de chefão, cada uma com 5 estrelas, e consome todas | os pedaços dela que os filhos levaram; voltam para o corpo |
 | Fica três horas no lugar de quem chamou, como o chefão de evento, e quem estiver lá bate junto | ela vem até quem a acordou; acordar a mãe é coisa de time |
 | Três fases pela vida, cada uma na forma de um chefão (o ataque, o elemento e a fraqueza dele) | a cabeça de um filho toma a frente |
-| Imune ao elemento da forma nos primeiros 20 minutos da fase | a cabeça nova ainda está inteira; depois, cansa e fica exposta |
-| A cada 6 s solta o poder do elemento da cabeça: cheio em quem provoca (o tanque), 15% nos outros; quem cai fica 10 s fora | a cabeça da frente sopra o elemento dela; quem se põe na frente segura o pior |
+| Imune ao elemento da forma nos primeiros 20 minutos da fase (o combo com ele, e o golpe e o poder de quem é dele) | a cabeça nova ainda está inteira; depois, cansa e fica exposta |
+| Na luta solta (07/12/2026), luta como o chefão da forma: o papel, o golpe, o momento e a defesa dele; quem cai fica 10 s fora. No cerco, até então, soltava o poder do elemento da cabeça a cada 6 s (cheio em quem provoca) | a cabeça da frente luta como o filho dela |
 | A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
 | 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
 | O ovo lendário garantido | um filho novo, que ainda não escolheu lugar |
@@ -72,6 +72,6 @@ sem lugar no vale, que nasce lendário.
 
 - O nome, Rainha das Doze, e o papel: a mãe dos doze chefões.
 - O preço: as doze relíquias com todas as estrelas, consumidas inteiras.
-- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e o poder arcano que o tanque segura.
+- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e a cabeça da frente que luta como o filho dela.
 - É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
 - O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.

@@ -1947,6 +1947,8 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
 # e a Escama, 57; o tanque treinado em vida e defesa, 780. Com 70 por golpe (o dano: 70 mordidas a cada 6 s), o de golpe cai
 # de uma vez, o tanque treinado aguenta uns 13 golpes, e a sobra derruba o de golpe a cada três. O tanque vale mais que um
 # terceiro atacante: em três horas, dois de golpe tiram 27% da vida dela; dois e o tanque, 116%; três de golpe, 86%
+# Desde 07/12/2026, a luta dela é a luta solta (`petlive`, `petreunion.fight`): ela luta como o chefão da forma (o papel,
+# o golpe, o momento e a defesa dele), na régua do nível dela, e o poder arcano abaixo só vale nas rodadas guardadas no cerco
 QUEEN_LABEL = "Rainha das Doze"
 QUEEN_IMMUNE = 1200.0
 QUEEN_DOWN = 10.0

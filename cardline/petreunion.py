@@ -521,15 +521,16 @@ def lair_ref(level: int) -> dict:
     return {"level": level, "dmg": LAIR_DMG * unit, "hp": LAIR_HP * unit}
 
 
-def solo_event(place: str, affixes: dict, phase: int, fury: bool, ref: dict | None = None) -> dict:
+def solo_event(place: str, affixes: dict, phase: int, fury: bool, ref: dict | None = None, immune: list | None = None) -> dict:
     """O chefão de evento sozinho na luta solta (`fight` com `event`, 07/12/2026): o momento e o golpe da lore dele, o
     elemento, as mecânicas da semana (`affixes`) e a fúria: um nível por terço da vida perdido (`phase`), e mais um com o
     Furioso da semana na segunda metade (`fury`). A defesa dele é a de todo chefão da luta solta (`DEFENSE`). No chamado do
-    covil, `ref` é a régua do grau (`lair_ref`)."""
+    covil e na Rainha das Doze, `ref` é a régua do grau (`lair_ref`); na Rainha, `immune` é o elemento da forma e os segundos
+    da rodada em que ela é imune a ele (o combo com ele e, como no cerco, o golpe e o poder de quem é dele)."""
     b = petdefense.BOSSES[place]
     out = {"key": b["key"], "skill": b["skill"], "element": b.get("element"), "affixes": affixes,
            "phase": phase, "fury_levels": max(0, phase - 1) + (1 if fury else 0)}
-    return out | {"ref": ref} if ref else out
+    return out | ({"ref": ref} if ref else {}) | ({"immune": immune} if immune and immune[1] > 0 else {})
 
 
 def _forced(p: dict, ref: dict, mid: float) -> dict:
@@ -660,6 +661,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             k *= (.6 if "blindado" in keys else 1.0) * (.8 if "espelho" in keys else 1.0)
         if kind == "combo" and combo and "imune" in keys and aff.get("element") in combo.split("+"):
             k *= .25
+        if ev.get("immune") and t < ev["immune"][1] and (combo and ev["immune"][0] in combo.split("+") if kind == "combo"
+                                                         else p["element"] == ev["immune"][0]):
+            k = 0.0  # a Rainha das Doze, no começo da fase: imune ao elemento da forma (o combo com ele e, como no cerco, o golpe e o poder de quem é dele)
         return k
 
     def mo_hit(spec_: dict) -> None:

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -423,8 +423,10 @@ grau seguinte.
 
 ### A Rainha das Doze
 Com as doze relíquias de chefão na {petgear.STARS_MAX}ª estrela (elas somem), chame a Rainha. Ela fica
-{_h(petlair.QUEEN_STAY)} em três fases, cada uma na forma de um chefão, imune ao elemento dele nos primeiros
-{_h(petdefense.QUEEN_IMMUNE)}. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
+{_h(petlair.QUEEN_STAY)} em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
+para a frente. A luta é a luta solta, como no covil (cada bichinho com a força de verdade dele), e ela luta como o chefão
+da forma: o papel, o golpe, o momento e a defesa dele. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
+imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
 {petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_PO} de pó, um ovo lendário garantido e {_pct(petlair.QUEEN_RELIC)} de
 chance de uma das três relíquias lendárias (só dela)."""
 

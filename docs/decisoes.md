@@ -3907,7 +3907,7 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
 - **Um erro achado na medida:** o escuro (a Sombra e o Devorador comem quem cai perto) devolvia 2,5 s do dano da sala antes
   da defesa, e com a guarda alta os dois não caíam nunca com 1 a 3 bichinhos. Agora são 2,5 s do dano que ele leva de verdade.
 - **O que fica de fora por enquanto:** a cena do momento na luta solta. O momento acontece, mas o desenho dele (a casca, a
-  nevasca, a tinta) fica com o `bichinho-arte`. A Rainha continua no cerco.
+  nevasca, a tinta) fica com o `bichinho-arte`.
 - **O chamado do covil na luta solta** (07/12/2026, o segundo da ordem; o dono: uma regra só, nada de bônus de grupo, a vida
   cai a soma das partes, uma vez): a luta é a do chefão de evento, nivelada, com a defesa de cada chefão e o kit inteiro, e a
   vida segue fixa pelo grau (`petlair.tier_hp`, a trava "sem liga nivelada"). Cada bichinho entra com a força de verdade
@@ -3924,6 +3924,23 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   a 3 vezes o tempo do cerco (a mediana, 1,5 com dois e 1,2 com três), e o amigo mais fraco (dois graus ou mais abaixo) só
   cai e não tira nada, como no cerco. **O dono decidiu (07/12/2026): deixar como está**, o grupo como soma, sem tirar vida do grau (empurrar a beira
   um grau pede de 3 a 7 amigos iguais, contra 2 a 5 no cerco).
+- **A Rainha das Doze na luta solta** (07/12/2026, o último da ordem): cada fase luta como o chefão que ela veste (o papel, o
+  golpe, o momento, a defesa e o `BOSS_TUNE` do lugar dele), na régua do nível dela (`lair_ref(QUEEN_LEVEL)`: a vida são
+  `QUEEN_ROUNDS` rodadas do nivelado na régua), e troca de cabeça quando a vida cruza um terço. O poder arcano dela (70
+  mordidas a cada 6 s, cheio em quem provoca) saiu: ela bate pelo kit da forma, como todo chefão (a regra única). A imunidade
+  dos primeiros 20 minutos de cada fase segura, como no cerco, o combo com o elemento da forma e o golpe e o poder de quem é
+  desse elemento. Medido com `scripts/bichinho_covil_solto.py --rainha` (os bichinhos ativos levados ao ponto de projeto dela,
+  o dano do #12 com tudo no teto, cada um com a build dele; as 990 ordens de três formas): a mediana dos doze times fica em
+  1,15 vez o tempo do cerco, e **o `QUEEN_ROUNDS` fica em 200**. Sozinho, ela cai na metade do tempo (sem o poder dela,
+  ninguém cai de uma vez) e chega a cair nas 3 h em até 35% das ordens de forma (no cerco, nunca); em dois, de 0,7 a 1,5 vez
+  o tempo (cai nas 3 h em 23% a 78% das ordens, contra 2% a 100%); em três, 1,4 a 1,5 vez, e cai nas 3 h em 97% a 100%, como
+  no cerco. A forma pesa mais: a frágil cai em 0,34 a 0,44 vez o tempo da forma do meio e o Kraken em 2,7 (no cerco, todas
+  entre 0,74 e 1,41). **O tanque:** sem o poder dela, o tanque que só segura acelera o par frágil em 10% (no cerco, 27%); o
+  tanque que bate vale um terceiro atacante nas duas lutas (42 contra 44 rodadas no cerco, 57 contra 59 na solta), e "o
+  tanque vale mais que um terceiro atacante" já não valia no ponto de projeto. **Para o dono:** 260 rodadas deixam a Rainha
+  sozinha nas 3 h em 13% das ordens, no máximo, mas o par cai em 11% a 54% e o trio em 84% a 97%; 150 deixam o tanque sozinho
+  derrubar em 63%. E a lacuna do muro vale para ela: no banco de hoje, os dois mais fortes passam dela num instante e os
+  outros não chegam perto.
 
 ## A troca do ativo tem preço, e as cotas do dia são da conta (07/12/2026, a sugestão #44 da caixa e decisões do dono)
 

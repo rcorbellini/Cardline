@@ -138,7 +138,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Monstrinho | 28×28 | (14, 26) | `PET_MON`, `petMonster` |
 | Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |
 | Chefão | 56×40 vezes `z` | embaixo, no meio | `PET_BOSS_ART`, `petBossCv` |
-| A Rainha das Doze | 68×33 vezes `z` (o desenho tem 52×33) | embaixo, 5 unidades atrás do meio | `petQueen`, `petQueenCv` |
+| A Rainha das Doze | 68×33 vezes `z` (o desenho tem 52×33) | embaixo, 5 unidades atrás do meio | `petQueen`, `petQueenCv` (na luta solta, `z` 1,1 como os filhos: uns 60 a 69 px de caixa, contra 52 do Devorador) |
 | Coisa do cenário | 64×64 | (32, 60) | `PET_PROPS`, `petPropCanvas` |
 | Barraca da feira | 64×60 por camada; de 31×42 no nível 1 a 43×44 no 10, com o que fica do lado | (32, 56) | `petStall`, `petStallLayer` |
 | Item do rancho | comum de 12 a 16 px de largura, incomum até 18, raro até 22, épico até 24 e lendário até 27 (±15 e até 31 de altura) | (16, 31) numa tela de 32, mostrada em 2 vezes (64 px) | `PET_DECOR_ART`, `petDecorImg` |
@@ -544,7 +544,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | As fases | a fase é a cabeça: a do chamado na fase de agora vem na frente (`queen.heads`, as três do chamado, que o servidor manda; sem a lista, as duas seguintes da roda). Atrás, a que já lutou fica caída, com o olho fechado e o fogo apagado, e a que espera fica em pé: a silhueta conta quantas faltam. O olho dela também conta: calma, fechado; furiosa, aberto em ouro; ferida, meio fechado, e a cabeça da frente mais baixa |
   | A troca | quando a fase muda na frente de quem olha, o clarão branco no corpo e o anel do elemento que abre em volta da cabeça nova (`PET.evQueenSwap`) |
   | A imunidade | a bolha na cor do elemento em volta da cabeça da frente enquanto `queen.immune` existe (`petQueenShield`, o mesmo anel em degraus da bolha do protegido), com o brilho que corre pelo alto. O golpe desse elemento (`kind` 10) voa até a cabeça e bate na bolha, no lado virado para quem bateu (`petQueenShieldAt`, `petSealTink`) |
-  | O poder dela | a cada 6 s, o poder do elemento da cabeça da frente (`petQueenArcane`, das mordidas do monstrinho -1 da reprise): na antecipação, a bola do elemento cresce na boca e as faíscas correm para ela (0,6 s); no impacto, o raio da boca até quem provoca e o poder grande do elemento nele (`petPowerFx`, em 0,55); nos outros, a onda fraca no chão. Fora da sobrevivência, o número do golpe sobe no tanque. O ataque da forma (o sopro, a tinta, o pisão) sai da boca dela, com o desenho genérico: o próprio de cada chefão sai do corpo dele |
+  | Na luta solta | desde 07/12/2026 ela luta solta como a forma da fase (o papel, o golpe, o momento e a defesa do chefão dela): o desenho dela anda no campo no lugar do sprite do filho. As regras estão na seção 8, "A Rainha das Doze na luta solta"; o poder de 6 em 6 s, logo abaixo, só vale na reprise antiga do cerco |
+  | O poder dela (o cerco) | a cada 6 s, o poder do elemento da cabeça da frente (`petQueenArcane`, das mordidas do monstrinho -1 da reprise): na antecipação, a bola do elemento cresce na boca e as faíscas correm para ela (0,6 s); no impacto, o raio da boca até quem provoca e o poder grande do elemento nele (`petPowerFx`, em 0,55); nos outros, a onda fraca no chão. Fora da sobrevivência, o número do golpe sobe no tanque. O ataque da forma (o sopro, a tinta, o pisão) sai da boca dela, com o desenho genérico: o próprio de cada chefão sai do corpo dele |
   | As medidas | no evento, o pé dois pixels abaixo do dos outros chefões e o mesmo `z` (2 a partir de 240 de largura, 1,7 abaixo): 52 unidades de largura (104 px), mais larga que qualquer chefão de evento, e 33 de altura, com a coroa encostando no alto da cena. Mais alta não cabe: a cena tem 108 de altura e o fundo dela é o chão do campo |
   | O retrato | `petQueenImg`: 96×44 em 3 vezes no covil (2 vezes abaixo de 360 px), com a cabeça do Dragão na frente; 64×32 em 2 vezes no cartão do chefão, com a cabeça da fase. As relíquias lendárias são ícones de 12×12 como as outras (`PET_RELIC_ART`): a escama de nácar com as placas, a garra com o aro de ouro e o olho de âmbar |
 - **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
@@ -1514,7 +1515,8 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   - O ponto cai sempre dentro da silhueta: o pixel e mais 2 px em volta, no corpo parado da fase 1. Ele vai até 30% da
     largura e 22% da altura do corpo a partir do meio de antes (`PET_SPREAD`). Fora do corpo, ele volta para perto do
     meio, em quatro passos.
-  - Na Rainha, que não tem uma tela só, vale a caixa do corpo, sem a silhueta.
+  - Na Rainha do cerco, que não tem uma tela só, vale a caixa do corpo, sem a silhueta. Na luta solta ela é uma tela só
+    (`petQueenCv`), e o `spreadL` usa a silhueta dela.
   - Nos monstrinhos do caminho, nada muda: o poder é em área, e o lugar dele é o do acerto. Numa rodada medida de seis
     bichinhos, dois poderes caíram juntos (a menos de 0,6 s e 8% do caminho) só 2 vezes em 30.
 - **O clarão do golpe pinta só o corpo** (19/11/2026): o pixel opaco fica branco, e a sombra de contato e a poça no chão
@@ -1565,9 +1567,10 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Devorador | a boca aberta puxa as faíscas lilases para dentro e fecha um anel em cada combo que come |
   | Ent Ancião | as raízes (claras, com a sombra embaixo e o broto na ponta) correm do pé pelo chão; cortadas, se partem em lascas; no tempo, voltam para o pé |
   | Gosmatriz | a ninhada (as gosmas do caminho) e a bolha de gelatina em volta dela, que treme |
-  A Rainha das Doze usa o momento da forma que veste, só com o que vai por cima (o corpo dela não some nem afunda).
-  Na luta solta (o chefão de evento, desde 07/12/2026), o mesmo desenho anda com o corpo; o que muda está na seção 8, "O
-  chefão de evento na luta solta".
+  A Rainha das Doze usa o momento da forma que veste. No cerco, só com o que vai por cima (o corpo dela não some nem
+  afunda). Na luta solta (o chefão de evento, desde 07/12/2026), o mesmo desenho anda com o corpo; o que muda está na seção
+  8, "O chefão de evento na luta solta". Lá, ela some, afunda e apaga como o filho da forma (o `body` do momento recebe a
+  tela dela), porque luta como ele.
 
 - **O golpe que tira vida** (30/11/2026; o dono: "Desenha mas usa de inspiração esse repositório aqui:
   https://github.com/patch-gg/pixelfx aprende com ele como fazer e depois adota prós chefão"; a regra em
@@ -1973,6 +1976,23 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | O fim | pela resposta: o clarão e o choque dourado no pé (`PET_ANSWER_K`), além do desenho de cada um (a casca estoura, a tinta se espalha rala, o Escorpião é arrancado, as raízes se partem). No tempo, só o desenho do cerco (a casca abre de cima, a tinta grossa, ele sai da areia devagar com o ferrão, as raízes voltam) |
   | A linha da luta | o momento vem antes de tudo, menos da queda do seu: "Fôlego de fogo! · 7 s" (os segundos até o fim do tempo, então a resposta corta a conta), "A casca quebrou!", "A tinta limpou!", "Arrancado da areia!" ou "A raiz saiu do chão!" por 1,8 s no fim pela resposta, e "Cansado: leva 50% a mais · 3 s" (Cansada na Ave-trovão) na janela. Nas cenas em pé, no celular, a pílula desce para baixo da faixa do chefão (`top: 68px`): o nome do momento é mais comprido e passava por cima dela. No computador, a linha vai para o cartão do lado, como antes |
 
+- **A Rainha das Doze na luta solta** (07/12/2026; o pedido: a Rainha vai para a luta solta na forma da fase, o chefão
+  sorteado de cada terço da vida, e aparece como ela mesma, não com o sprite do filho). A reprise traz o irmão com a `key`
+  da forma (`devoradorrei`, `golem`...), e `scene.boss.queen` traz `as`, `phase`, `heads`, `immune` e `until`. Ela continua
+  sendo a serpente coroada do cerco (`petQueenCv`), com a cabeça da forma da rodada na frente e as outras duas atrás, e luta
+  com o jeito do filho. O que muda da tabela de cima, só quando `scene.boss.queen` existe:
+  | O quê | Como |
+  |---|---|
+  | O corpo | `petQueenFree`: a cabeça da frente é a `key` da reprise (a fonte de verdade da rodada) e a fase é a posição dela em `queen.heads` (sem a lista, `queen.phase`); a que já lutou fica caída atrás. O `z` é o dos filhos (1,1 nas cenas em pé): ela fica mais larga que qualquer um deles (uns 66 px de caixa contra 52 do Devorador), e o rolo do corpo bate com o tamanho dela na regra (`BOSS_R` de 6, uns 15 px no celular e 22 no computador), com a cabeça indo além, para cima de quem bate |
+  | O bote | ela não tinha pose de ataque. A cabeça da frente recua 2,5 unidades e sobe 1,5 na carga (`atk` 1) e avança 3 e desce 1,5 quando solta (`atk` 2); o pescoço acompanha, mais na ponta (`petQueenShape(f, ph, atk)`). É o mesmo `atk` dos filhos (`petReuAct`, o aviso do momento, a Fome), e a tela guarda o bote no nome (`petQueenCv(..., atk)`). O cerco não passa o `atk` e sai igual |
+  | De onde sai | o golpe da forma (`PET_BOSS_MOVES`) sai da boca da cabeça da frente (`o.src` = `Q.mouth`); o pisão do Mamute e do Golem e a raiz do Ent saem das garras de cá, no chão (`Q.claw`, 15,5 unidades à frente do pé); o jato do Mamute sai da boca (`o.mouth`, a tromba está na cabeça). O momento usa a boca dela (`petReuMomentBox`), e quem a Sombra ou o Devorador come manda o brilho até a boca dela (o `at` de `petSombraCome` e `petDevoradorCome`) |
+  | O que é do filho e não entra | o que anda no corpo do filho (`PET_BOSS_LIVE`: a chama, a lanterna) não é desenhado nela, porque os pontos são do corpo dele. O resto do jeito dele vale com a tela dela: o escuro do Devorador (a casca escura), o afundar da Sombra, a arrancada com as cópias do corpo (a Ave e o Grifo com a silhueta branca dela) e o `body` do momento (sobe, afunda, some na tinta) |
+  | A imunidade | enquanto `queen.immune` vale pela hora de verdade (`replay_since` mais o segundo da rodada, contra `until`), a bolha do cerco em volta da cabeça da frente (`petQueenFreeMark`, `petQueenShield`). No escuro do Devorador ela fica fraca (40%), e some junto com a Sombra afundada (`petVeil`). O combo com o elemento dela (`kind` 5, um dos dois elementos do par igual ao da forma, dentro da janela) não estoura: os dois raios vão até a bolha, no lado virado para quem soltou (`petQueenShieldAt(sx, sy, Q)`), batem com o tink do cerco (`petSealTink`, 0,5 s) e sobe "IMUNE" na cor clara do elemento no lugar do dano, sem o tremor do poder; a linha diz "Imune a Sombra: o combo não pega". Para o "IMUNE", a fonte de pixel ganhou o I e o U (`PET_GLYPHS.dI`, `dU`) |
+  | A troca de cabeça | a mesma do cerco: quando a fase sobe na frente de quem olha, o clarão branco de dois quadros e o anel do elemento que abre em volta da cabeça nova (`PET.reuQueenSwap`, 14 quadros) |
+  | A queda | `petQueenFall`: o clarão, ela volta a se enrolar no fundo do vale (afunda recortada no chão, a coroa por último, com a terra pulando dos lados) e fica o ovo que ela sempre deixa (`petQueenEgg`, 9 px: o nácar dela, as pintas de coral e a estrela dourada do lendário, piscando). Com "reduzir movimento", o ovo direto |
+  | No campo | a caixa dela não é simétrica (a cabeça vai longe do pé): ela fica dentro da cena pela caixa de verdade e mais 4 px para a bolha, e os bichinhos se afastam do meio do desenho, não do pé |
+  | O cartão | o texto da fase diz que a cabeça da frente luta como o chefão dela e que o combo com o elemento dela não pega nos 20 minutos; o texto do covil também perdeu o poder de 6 em 6 s |
+
 ### Pendências do ateliê (03/12/2026)
 
 - **O chapéu e a tinta adormecidos no código.** Saíram da loja e do corpo, mas continuam lá: as camadas `hat` e os
@@ -2021,6 +2041,23 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 - **A Rainha das Doze como chefão de evento** não foi conferida com a faixa de cima (`PET.band` usa o pé 62, e ela é maior).
 
 ### Pendências do chefão de evento na luta solta (07/12/2026)
+- **A Rainha na luta solta** (07/12/2026), o que ficou:
+  - A lore (`docs/bichinho-lore/chefoes/rainha-das-doze.md`) ainda diz que ela solta o poder a cada 6 s: quem mexe na
+    lore é o `bichinho-design`, junto com a regra.
+  - Com a sala cheia, os bichinhos de cima ficam em cima do pescoço e da cabeça da frente (a regra põe todos colados nela,
+    e a cabeça vai longe do pé); o contorno do papel por cima da multidão segura a leitura. Caminho barato, se o dono achar
+    pouco: o afastamento do desenho (`petReuFrame`) pela caixa dela inteira, não só pela elipse do pé.
+  - O anel da troca de cabeça na cor da Rocha (o Golem) é cinza e quase não se vê no chão escuro do Vulcão; é o mesmo do
+    cerco.
+  - A queda e o ovo foram vistos só na folha (a rodada de teste não derruba ela).
+  - Conferido no Vulcão nas três fases (o Devorador, o Golem e o Mamute) a 390, 320 e 1200 px, nos dois temas; o tink, com
+    um combo forçado na reprise, só no navegador.
+- **O `petText` só tem números e algumas maiúsculas** (achado em 07/12/2026): o "quebrou!" do Golpe firme no cerco
+  (`app.js`, `skill === 'interrompido'`) não aparece, porque a fonte de pixel não tem minúsculas. Correção barata: escrever
+  "QUEBROU" e pôr as letras que faltam (Q, R, O) na fonte, como o I e o U do "IMUNE".
+- **O popover das vantagens do chefão no computador**: ele abre centrado no botão e, no tema claro, a ponta da esquerda
+  passa por cima da cena escura, e o texto escuro fica difícil de ler ali. É o popover de todo o site (`openInfo`); a
+  correção é do `layout`.
 
 - **As cenas baixas** (Dunas, Geleira, Pântano, Cidadela e Abismo): o campo da luta solta começa no alto da cena (y 40) e o
   chefão fica embaixo das pílulas e da faixa do topo, com a barra da cabeça atrás delas. Vale para a luta inteira, não só

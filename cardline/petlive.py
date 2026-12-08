@@ -61,7 +61,8 @@ def version(place: str) -> int:
 
 def at(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
     """A luta ao vivo deste lugar em `ts`: a Reunião dos Filhos, se algum irmão está de pé; senão o chefão que está lá (o de
-    evento, o chamado do covil ou a Rainha), se ele não caiu. None sem nenhuma."""
+    evento, o chamado do covil ou a Rainha), se ele não caiu. None sem nenhuma. Todos lutam a luta solta (07/12/2026); a rodada
+    guardada no cerco (de antes da mudança) fecha no cerco (`_args`)."""
     rv = petreunion.live(con, place, ts)
     if rv:
         return {"key": f"reuniao:{rv['rslot']}", "kind": "reuniao", "place": place, "start": rv["start"], "end": rv["end"], "rv": rv}
@@ -69,12 +70,12 @@ def at(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
     if ev is None:
         return None
     boss = petdefense.present(con, place, ts)
-    # o chefão de evento (o periódico) e o chamado do covil lutam na luta solta, como a Reunião (07/12/2026); a Rainha segue
-    # no cerco
+    # o chefão de evento (o periódico), o chamado do covil e a Rainha das Doze lutam na luta solta, como a Reunião (07/12/2026)
     lair = boss.get("owner") is not None and (boss.get("tier") or 0) > 0
-    free = place in petreunion.ROLE_OF and (lair or (bool(ev["synced"]) and boss.get("owner") is None))
+    queen = boss.get("owner") is not None and bool(boss.get("queen"))
+    free = place in petreunion.ROLE_OF and (lair or queen or (bool(ev["synced"]) and boss.get("owner") is None))
     return {"key": f"chefao:{boss['slot']}", "kind": "chefao", "place": place, "start": boss["start"], "end": boss["end"],
-            "boss": boss, "synced": bool(ev["synced"]), "free": free, "lair": lair and free}
+            "boss": boss, "synced": bool(ev["synced"]), "free": free, "lair": lair and free, "queen": queen and free}
 
 
 def index(F: dict, ts: float) -> int:
@@ -121,7 +122,7 @@ def _member(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now
     items = petgear.worn(con, row["id"])
     if F["kind"] == "reuniao" or F.get("free"):  # a luta solta (a Reunião, o chefão de evento e o chamado do covil, com a força de verdade)
         m = petreunion.brawler(row, state, items, now, F["place"])
-        if F.get("lair"):  # o chamado do covil: a luta nivelada, com a força de verdade dele contra o grau
+        if F.get("lair") or F.get("queen"):  # o covil e a Rainha: a luta nivelada, com a força de verdade dele contra a régua
             m["force"] = petreunion.force(row, state, items, now, F["place"])
         m |= {"awake": True, "auto_k": petreunion.ORDER.index(petreunion.auto_role(row["seed"], state, row["id"]))}
     else:
@@ -146,14 +147,24 @@ def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
             focus.setdefault(str(m["user"]), petreunion.focus_of(con, rv["rslot"], m["user"]))
         return {"pets": members, "focus": focus, "bros": petreunion.brothers(con, rv, t0), "crowd": petdefense.crowd_k(len(members))}
     ev = petdefense.event_for(con, place, t0) or petdefense.event_for(con, place, now)
-    if F.get("free"):  # o chefão de evento sozinho na luta solta: a semana, a fase como fúria e a vida de agora (a barra)
-        boss, spec = F["boss"], petdefense.BOSSES[place]
+    if F.get("free"):  # o chefão sozinho na luta solta: a semana, a fase como fúria e a vida de agora (a barra)
+        boss = F["boss"]
         life = petdefense.boss_life(con, boss)
-        bros = [{"k": 0, "slot": boss["slot"], "place": place, "key": spec["key"], "label": spec["label"], "element": spec.get("element"),
-                 "role": petreunion.ROLE_OF[place], "hp": 1.0, "hp_max": 1.0, "alive": True,
+        home, immune, ref = place, None, None
+        if F.get("queen"):  # a Rainha das Doze: a forma da fase de agora (o papel, o golpe, o momento e a defesa do chefão dela),
+            # imune ao elemento dele nos primeiros `QUEEN_IMMUNE` segundos da fase, na régua do nível dela
+            r = con.execute("SELECT phase_n, phase_at, t0 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
+            home = petdefense.queen_form(boss["slot"], (r["phase_n"] if r else None) or 1)
+            since = ((r["phase_at"] or r["t0"]) if r else None) or boss["start"]
+            immune = [petdefense.BOSSES[home]["element"], max(0.0, since + petdefense.QUEEN_IMMUNE - t0)]
+            ref = petreunion.lair_ref(petlair.QUEEN_LEVEL) | {"rounds": petlair.QUEEN_ROUNDS}
+        elif F.get("lair"):  # o covil: a régua do grau
+            ref = petreunion.lair_ref(petlair.level(boss["tier"])) | {"rounds": petlair.ROUNDS}
+        spec = petdefense.BOSSES[home]
+        bros = [{"k": 0, "slot": boss["slot"], "place": home, "key": spec["key"], "label": boss.get("label") or spec["label"],
+                 "element": spec.get("element"), "role": petreunion.ROLE_OF[home], "hp": 1.0, "hp_max": 1.0, "alive": True,
                  "power": boss.get("power", 1.0)}]  # a potência da sessão do painel: o golpe dele bate tantas vezes mais
-        ref = petreunion.lair_ref(petlair.level(boss["tier"])) if F.get("lair") else None  # o covil: a régua do grau
-        event = petreunion.solo_event(place, petdefense._boss_affixes(boss, life, t0), ev["phase"], bool(ev["fury"]), ref)
+        event = petreunion.solo_event(home, petdefense._boss_affixes(boss, life, t0), ev["phase"], bool(ev["fury"]), ref, immune)
         return {"pets": members, "bros": bros, "event": event, "crowd": len(members), "life": life["hp"], "hp_max": life["hp_max"]}
     if ev["synced"]:
         level = petdefense.EVENT_LEVEL
@@ -258,8 +269,9 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
     own: dict[int, float] = {}
     for p, r in zip(a["pets"], res["pets"]):
         own[p["user"]] = own.get(p["user"], 0.0) + sum(r["dealt"]) * net
-    if (a.get("event") or {}).get("ref"):  # a vida do grau é `ROUNDS` rodadas do nivelado na régua
-        k = a["hp_max"] / (petlair.ROUNDS * L * petreunion.LAIR_DPS)
+    ref = (a.get("event") or {}).get("ref")
+    if ref:  # a vida do grau (e a da Rainha) é tantas rodadas do nivelado na régua (`petlair.ROUNDS`, `QUEEN_ROUNDS`)
+        k = a["hp_max"] / (ref.get("rounds", petlair.ROUNDS) * L * petreunion.LAIR_DPS)
         return {u: d * k for u, d in own.items()}
     k = petdefense.crowd_k(a["crowd"]) * length / L
     return {u: petdefense.free_points(d) * k for u, d in own.items()}
