@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-08",
+    "changes": [
+      "A caixa de sugestões do rancho agora também fala com programas: um agente de IA lê a caixa (`GET /api/ideas`) e manda uma sugestão (`POST /api/ideas`) pelo token de acesso do escopo Bichinho, com o mesmo limite da página (10 a 400 caracteres, 5 por dia por conta). Votar, decidir e apagar continuam só na página. O contrato novo está em `GET /api/pet/openapi`."
+    ]
+  },
+  {
     "date": "2026-12-07",
     "changes": [
       "Quando o Sapo-rei cai, ele não some mais da cena: afunda na lama do brejo, e ficam boiando a coroa de folhas e a língua dele.",
