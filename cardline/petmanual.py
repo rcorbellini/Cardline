@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -438,8 +438,11 @@ grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anter
 ### A Rainha das Doze
 Com as doze relíquias de chefão na {petgear.STARS_MAX}ª estrela (elas somem), chame a Rainha. Ela fica
 {_h(petlair.QUEEN_STAY)} em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
-para a frente. A luta é a luta solta, como no covil (cada bichinho com a força de verdade dele), e ela luta como o chefão
-da forma: o papel, o golpe, o momento e a defesa dele. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
+para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos
+itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
+sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em {_n(petreunion.DOWN)} segundos).
+Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
+decidir sozinho; o time inteiro conta. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
 imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
 {petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_PO} de pó, um ovo lendário garantido e {_pct(petlair.QUEEN_RELIC)} de
 chance de uma das três relíquias lendárias (só dela)."""
@@ -453,6 +456,9 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreuni
 {_h(petreunion.WARN)} antes.
 
 {roles}
+
+Cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos itens. O dano de cada um nos irmãos entra
+pela conta côncava do chefão de evento: quem bate mais tira mais, sem decidir sozinho, e a Reunião não depende de uma conta só.
 
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade

@@ -524,8 +524,24 @@ QUEEN_HELP = 150  # os de quem ajudou, pela parte do dano
 QUEEN_CRYSTALS, QUEEN_PO = 10, 200
 
 
+# a Rainha na escala da Arena (08/12/2026, a opção A; o dono: "não gosto da ideia da rainha batendo com base em força de
+# alguém, ela deve bater do jeito que ela é [...] precisa ser difícil a ponto dos times atuais precisarem batalhar até o fim
+# pra ficar no limiar entre passar ou não, mas não posso ficar recalibrando ela toda hora"; e do golpe: "precisa doer até
+# mesmo no tank lvl alto e quem não for tank ou não for lvl alto vai cair"). Os bichinhos lutam de verdade
+# (`petreunion.brawler` sem nivelar), a vida cai pela conta côncava do evento (`QUEEN_REF`, a parte de cada conta somada,
+# sem a regra da multidão) e o golpe dela tem um tamanho só (`QUEEN_MID`, a vida que o golpe dela mede): cinco vezes a vida do
+# meio das três contas mais fortes de 08/12/2026, e o tanque nível alto perde 1,3 vida por rodada. A vida (`QUEEN_POINTS`)
+# deixa essas três contas juntas no limiar das três horas (scripts/bichinho_chefoes_arena.py --so rainha). Um item a mais
+# (10% de dano) é 3% de pontos: a régua não anda com cada item, só com o treino e os talentos de todos
+QUEEN_REF = 80_000.0
+QUEEN_MID = 2_800_000.0
+QUEEN_POINTS = 1_070.0
+
+
 def queen_hp() -> float:
-    return QUEEN_ROUNDS * SIEGE_K * petdefense.hp_at(QUEEN_LEVEL)
+    """A vida da Rainha, em pontos da conta côncava dela (`QUEEN_POINTS`). O `QUEEN_LEVEL` e o `QUEEN_ROUNDS` ficam só para o
+    poder arcano do cerco e as réguas antigas."""
+    return QUEEN_POINTS
 
 
 def queen_relics(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:

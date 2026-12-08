@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -383,8 +383,11 @@ grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns dua
 ### A Rainha das Doze
 Com as doze relíquias de chefão na 5ª estrela (elas somem), chame a Rainha. Ela fica
 3 horas em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
-para a frente. A luta é a luta solta, como no covil (cada bichinho com a força de verdade dele), e ela luta como o chefão
-da forma: o papel, o golpe, o momento e a defesa dele. Nos primeiros 20 minutos de cada fase, ela é
+para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos
+itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
+sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em 10 segundos).
+Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
+decidir sozinho; o time inteiro conta. Nos primeiros 20 minutos de cada fase, ela é
 imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, 750 fragmentos dela,
 10 cristais, 200 de pó, um ovo lendário garantido e 10% de
 chance de uma das três relíquias lendárias (só dela).
@@ -402,6 +405,9 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas ant
 - **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais.
 - **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai.
 - **Golpe:** O poder dele sai 1,5 vezes mais forte. Furioso, bate mais forte e solta o poder mais vezes.
+
+Cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos itens. O dano de cada um nos irmãos entra
+pela conta côncava do chefão de evento: quem bate mais tira mais, sem decidir sozinho, e a Reunião não depende de uma conta só.
 
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade

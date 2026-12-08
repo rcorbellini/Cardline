@@ -560,15 +560,16 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
 
 def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_and_changes_head_on_each_third(settings, monkeypatch):
     """A Rainha das Doze na luta solta (07/12/2026): ela luta na forma da fase dela (o papel, o golpe e a defesa do chefão que
-    ela veste), na régua do nível dela (a vida é `QUEEN_ROUNDS` rodadas do nivelado na régua), e nos primeiros 20 minutos da
-    fase o combo com o elemento da forma não pega. Quando a vida cruza um terço, a rodada seguinte abre com a outra cabeça."""
+    ela veste), e nos primeiros 20 minutos da fase o combo com o elemento da forma não pega. Quando a vida cruza um terço, a
+    rodada seguinte abre com a outra cabeça. Desde 08/12/2026 (a opção A), os bichinhos lutam de verdade (sem a régua do
+    nível dela), o golpe dela tem o tamanho dela (`QUEEN_MID`) e cada conta tira pela conta côncava, somada."""
     con = db.connect(settings.db_path)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     at_grade(monkeypatch, 1e3)
     people = crowd(con, "vulcao", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at)"
-                    " VALUES (-9, 'vulcao', 1e9, 1e9, ?, ?, ?, 0, ?, ?, 1, ?)",
+                    " VALUES (-9, 'vulcao', 1e3, 1e3, ?, ?, ?, 0, ?, ?, 1, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + 3 * HOUR), people[0][0].id, T0, T0 + 3 * HOUR, T0))
     F = petlive.at(con, "vulcao", T0 + 1)
     assert F["free"] and F["queen"] and not F["lair"]
@@ -579,31 +580,33 @@ def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_an
     form = petdefense.BOSSES[home]
     assert room["bros"][0]["key"] == form["key"] and room["bros"][0]["role"] == R.ROLE_OF[home]
     assert room["event"]["immune"] == [form["element"], pytest.approx(petdefense.QUEEN_IMMUNE)]
-    assert room["event"]["ref"]["rounds"] == petlair.QUEEN_ROUNDS
+    assert "ref" not in room["event"] and room["event"]["mid"] == petlair.QUEEN_MID and room["event"]["queen"]
+    assert all("force" not in p for p in room["pets"])  # de verdade, sem a força contra uma régua
     with con:
         petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
     row = con.execute("SELECT * FROM pet_live WHERE fight = 'chefao:-9' AND idx = 0").fetchone()
     a, res = petlive._args(F, row), petlive._run(F, row)
-    k = 1e9 / (petlair.QUEEN_ROUNDS * L * 1e3)
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -9").fetchall())
-    for u, _ in people:
+    for u, _ in people:  # a conta côncava de cada conta, sem a regra da multidão
         dealt = sum(sum(r["dealt"]) for p, r in zip(a["pets"], res["pets"]) if p["user"] == u.id)
-        assert hits[u.id] == pytest.approx(dealt * res["net"][0] * k, rel=1e-6)
+        assert hits[u.id] == pytest.approx((dealt * res["net"][0] / petlair.QUEEN_REF) ** petdefense.FREE_EXPONENT, rel=1e-6)
     left = con.execute("SELECT hp FROM pet_bosses WHERE slot = -9").fetchone()["hp"]
-    assert 1e9 - left == pytest.approx(sum(hits.values()), rel=1e-9)
+    assert 1e3 - left == pytest.approx(sum(hits.values()), rel=1e-6)  # a vida em pontos da conta dela
 
     # a imunidade: com todos do elemento da forma, o combo deles não pega enquanto ela dura
-    same = [dict(p, element=form["element"], element2=None) for p in a["pets"]]
-    bare = dict(a["event"])
-    bare.pop("immune")
+    # (com os de antes, nivelados e com o golpe da sala: os recém-nascidos do teste quase não soltam o poder de verdade)
+    lev = [R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0 + L, home) | {"awake": True} for _, pid in people]
+    same = [dict(p, element=form["element"], element2=None) for p in lev]
+    soft = {k: v for k, v in a["event"].items() if k != "mid"}
+    bare = {k: v for k, v in soft.items() if k != "immune"}
     open_ = R.fight(same, a["aim"], a["auto"], a["bros"], "imune", 1.0, L, event=bare)
-    shut = R.fight(same, a["aim"], a["auto"], a["bros"], "imune", 1.0, L, event=a["event"])
+    shut = R.fight(same, a["aim"], a["auto"], a["bros"], "imune", 1.0, L, event=soft)
     assert sum(len(p["combos"]) for p in open_["pets"]) > 0
     assert sum(sum(p["dealt"]) for p in shut["pets"]) < sum(sum(p["dealt"]) for p in open_["pets"])
 
     # a vida cruza o terço: a rodada seguinte abre com a outra cabeça, imune ao elemento dela de novo
     with con:
-        con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = -9", (1e9 * 2 / 3 + 1.0,))
+        con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = -9", (1e3 * 2 / 3 + .01,))
         petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + 2 * L + 1)
     assert con.execute("SELECT phase_n FROM pet_bosses WHERE slot = -9").fetchone()["phase_n"] == 2
     petdefense.view(con, people[0][0], T0 + 2 * L + 5)

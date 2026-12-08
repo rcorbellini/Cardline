@@ -441,12 +441,10 @@ BROOD = {"max": 6, "hp": 2.5, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6
 # golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
 SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
 EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
-HP_UNIT = 3_330_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta: a que faz a sala de 03/12 (nivelada, com o foco
-# do dia) derrubar o trio da Praça em 2 h (`scripts/bichinho_reuniao_livre.py --calibrar`; o trio de 03/12 cai em 1h45 com ela).
-# 07/12/2026: o kit inteiro da arena (o Eco, a Sangria, o Duplo, o Golpe firme e a força do poder) tira 68% a mais, e a defesa
-# de cada chefão (`DEFENSE`, sem a dureza do papel) segura boa parte disso. A régua, com a sala de 04/12 e o trio de 08/12
-# (`--calibrar --minutos 120`, o código de antes e o de agora): de 1.392.941 para 1.253.053, 0,90 vez; a vida cai na mesma
-# proporção (era 3.700.000), e a Reunião leva o mesmo tempo de antes
+HP_UNIT = 7_820_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta pela conta côncava (`tame`): a que faz a
+# sala de todos os ativos de 08/12/2026, de verdade e no Automático, derrubar o Mamute, o Sapo-rei e o Dragão no mesmo tempo da
+# Reunião nivelada de antes (4,1 h; `scripts/bichinho_chefoes_arena.py --so reuniao --calibrar`). Antes era 3.330.000 no dano
+# nivelado (a sala de 03/12 derrubava o trio da Praça em 2 h), e sem a conta mais forte a Reunião não caía
 
 # o kit de cada papel: a vida (em vezes `HP_UNIT`), o alcance, os passos, o golpe de sempre (de quanto em quanto, quanto da
 # vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada. O quanto cada um sente saiu daqui em 07/12/2026
@@ -468,6 +466,20 @@ SKILLS = {
     "divide": {"every": 12.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},
 }
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado"}
+
+
+# a Reunião na escala da Arena (08/12/2026, a opção A; o dono: "essa escala de grandeza quebra o jogo"): os bichinhos de
+# verdade (`brawler` sem nivelar), e o dano de cada um nos irmãos entra pela conta côncava do evento, dentro da luta (`tame`:
+# vezes o dano por segundo dele ÷ `TAME_REF`, elevado a `petdefense.FREE_EXPONENT` − 1). Quem bate 3.000 vezes o do meio
+# tira 14 vezes; a parte de quem investiu é a maior, e a Reunião não depende de uma conta só
+# (scripts/bichinho_chefoes_arena.py: sem a mais forte, 5,5 h em vez de nunca; com ela em dobro, 3,6 h)
+TAME_REF = 500.0  # o dano por segundo que entra inteiro (o do bichinho do meio dos ativos de 08/12/2026)
+
+
+def tame(p: dict) -> float:
+    """O quanto o dano de um bichinho de verdade vale na Reunião: a conta côncava do evento no dano por segundo dele."""
+    dps = p["rate"] * (p["dmg"] + p["splash"] / max(1, p["every"]))
+    return (max(dps, 1e-9) / TAME_REF) ** (petdefense.FREE_EXPONENT - 1)
 
 
 def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
@@ -760,7 +772,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         ninhada), em pontos de vida. No chamado do covil, vezes a força dele contra o grau (`q`, depois da defesa)."""
         nonlocal command
         fz = fury()
-        amount *= p.get("q", (1.0,))[0]
+        amount *= p.get("q", (1.0,))[0] * p.get("tame", 1.0)  # a força contra o grau (o covil) e a conta côncava (a Reunião)
         if b["role"] == "escudo":
             amount *= FURY_TANK[0] ** fz
         esc = next((x for x in alive() if x["role"] == "escudo"), None)

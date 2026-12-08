@@ -1,5 +1,12 @@
 # Os chefões de todos na escala da Arena (a opção A)
 
+**Feito em 08/12/2026** (o dono: "1 em ambos"; e do golpe da Rainha: "precisa doer até mesmo no tank lvl alto e quem
+não for tank ou não for lvl alto vai cair, cair não é um problema eles voltam"): a Reunião e a Rainha na escala da Arena.
+O golpe dela ficou em 5 vezes a vida do meio das três contas mais fortes (`petlair.QUEEN_MID`, 2,8 milhões): o tanque nível
+alto perde 1,3 vida por rodada e cai uma vez; a vida, `QUEEN_POINTS` 1.070. Na Reunião, a conta côncava entra dentro da luta,
+pelo dano por segundo de cada bichinho (`petreunion.tame`, `TAME_REF` 500), e o `HP_UNIT` foi para 7.820.000 (a sala de
+todos leva as mesmas 4,1 h; sem a conta mais forte, 5,5 h; com ela em dobro, 3,4 h).
+
 O dono (08/12/2026), diante da Rainha que caía na hora para dois bichinhos e não perdia nada para os outros oito: "essa
 escala de grandeza quebra o jogo, mas acho que opção A pode resolver, mede pra nós". E da Rainha: "ela deve bater do jeito
 que ela é [...] precisa ser difícil a ponto dos times atuais precisarem batalhar até o fim pra ficar no limiar entre passar

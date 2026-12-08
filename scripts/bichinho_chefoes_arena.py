@@ -51,6 +51,7 @@ L = D.LEVEL_TIME
 NO_AFF = {"keys": []}
 SEEDS = [2]
 CROWD = [False]  # a regra da multidão do evento na Rainha (`--multidao`)
+CALIBRATE = [False]  # `--calibrar`: mede o `HP_UNIT` e a vida da Rainha
 PLACES = ("vulcao", "praia", "pantano", "geleira")  # frágil, anti-golpe, equilibrado, tanque
 IMMUNE_ROUNDS = round(D.QUEEN_IMMUNE / L)
 
@@ -70,6 +71,9 @@ def pts(d: float, ref: float, n: int) -> float:
 
 # --- o chefão sozinho (o de evento e a Rainha) --------------------------------------------------
 
+TAKEN: dict[int, list[float]] = collections.defaultdict(list)  # a vida que cada bichinho perdeu por rodada, em vezes a dele (a Rainha)
+
+
 def solo_round(members: list[dict], place: str, phase: int, seed: int, mid: float | None = None, immune: list | None = None) -> tuple[dict, dict]:
     """Uma rodada do chefão de `place` sozinho: o dano de cada conta (depois da cura dele) e as quedas de cada bichinho."""
     spec = D.BOSSES[place]
@@ -85,6 +89,7 @@ def solo_round(members: list[dict], place: str, phase: int, seed: int, mid: floa
     for m, r in zip(members, res["pets"]):
         own[m["user"]] += sum(r["dealt"]) * res["net"][0]
         falls[m["pet"]] = r["falls"]
+        TAKEN[m["pet"]].append(r["taken"] / m["hp_max"])
     return own, falls
 
 
@@ -187,88 +192,81 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
 
 # --- a Reunião -------------------------------------------------------------------------------------
 
-def reuniao(pets: list[S.Pet], trio: list[str], ref_a: float) -> None:
+OLD_HP_UNIT = 3_330_000.0  # a vida de um irmão de vida 1 na Reunião nivelada (até 08/12/2026)
+
+
+def reuniao(pets: list[S.Pet], trio: list[str]) -> None:
+    """A Reunião de hoje (nivelada, `OLD_HP_UNIT`) contra a do jogo na A (os de verdade, com o dano pela conta côncava dentro
+    da luta, `petreunion.tame`, e a vida `petreunion.HP_UNIT`), na sala de todos, sem a conta mais forte e com ela em dobro.
+    Com `--calibrar`, o `HP_UNIT` que leva a sala de todos ao tempo de hoje."""
     print(f"\n## A Reunião dos Filhos: {', '.join(D.BOSSES[b]['label'] for b in trio)}, contra a sala de todos, no Automático\n")
 
-    def run(real: bool, concave: bool, unit: float, ref: float, room_pets: list, twins: int = 0) -> dict:
+    def run(real: bool, unit: float, room_pets: list, twins: int = 0) -> dict:
         place = trio[0]
         members = [member(p, place, real) for p in room_pets] + ([member(room_pets[0], place, real, 1)] if twins else [])
+        if real:
+            for m in members:
+                m["tame"] = R.tame(m)
         bros = [{"k": k, "slot": k, "place": b, "key": D.BOSSES[b]["key"], "label": D.BOSSES[b]["label"],
                  "element": D.BOSSES[b].get("element"), "role": R.ROLE_OF[b], "hp": R.HP, "hp_max": R.HP, "alive": True, "done": None}
                 for k, b in enumerate(trio)]
         crowd = D.crowd_k(len(members))
         share: dict[int, float] = collections.defaultdict(float)
         falls: dict[int, float] = collections.defaultdict(float)
+        keep, R.HP_UNIT = R.HP_UNIT, unit  # a vida de dentro da luta (quem cai no meio da rodada) é a mesma
         t, n = 0.0, 0
-        while t < R.STAY * 2 and any(b["alive"] for b in bros):
-            alive = [b["k"] for b in bros if b["alive"]]
-            aim = []
-            for m in members:
-                k = R.ORDER.index(R.auto_role(m["seed"], m["st"], m["pet"] % 100_000))
-                aim.append(next(j for j in list(range(k, 3)) + list(range(k)) if j in alive))
-            res = R.fight(members, aim, [True] * len(members), bros, f"chefoes-arena:reuniao:{n}", crowd)
-            for b in bros:
-                if not b["alive"]:
-                    continue
-                if concave:
-                    own: dict[int, float] = collections.defaultdict(float)
-                    for m, r in zip(members, res["pets"]):
-                        own[m["user"]] += r["dealt"][b["k"]] * res["net"][b["k"]]
-                    got = {u: pts(d, ref, len(members)) / R.KITS[b["role"]]["hp"] for u, d in own.items()}
-                else:
-                    got = collections.defaultdict(float)
+        try:
+            while t < R.STAY * 2 and any(b["alive"] for b in bros):
+                alive = [b["k"] for b in bros if b["alive"]]
+                aim = []
+                for m in members:
+                    k = R.ORDER.index(R.auto_role(m["seed"], m["st"], m["pet"] % 100_000))
+                    aim.append(next(j for j in list(range(k, 3)) + list(range(k)) if j in alive))
+                res = R.fight(members, aim, [True] * len(members), bros, f"chefoes-arena:reuniao:{n}", crowd)
+                for b in bros:
+                    if not b["alive"]:
+                        continue
+                    got: dict[int, float] = collections.defaultdict(float)
                     for m, r in zip(members, res["pets"]):
                         got[m["user"]] += r["dealt"][b["k"]] * res["net"][b["k"]] * R.HP * crowd / (unit * R.KITS[b["role"]]["hp"])
-                for u, x in got.items():
-                    share[u] += min(x, b["hp"])
-                b["hp"] -= sum(got.values())
-                if b["hp"] <= 0:
-                    b.update(hp=0.0, alive=False, done=t + L)
-            for m, r in zip(members, res["pets"]):
-                falls[m["pet"]] += r["falls"]
-            t += L
-            n += 1
+                    for u, x in got.items():
+                        share[u] += min(x, b["hp"])
+                    b["hp"] -= sum(got.values())
+                    if b["hp"] <= 0:
+                        b.update(hp=0.0, alive=False, done=t + L)
+                for m, r in zip(members, res["pets"]):
+                    falls[m["pet"]] += r["falls"]
+                t += L
+                n += 1
+        finally:
+            R.HP_UNIT = keep
         whole = sum(share.values()) or 1.0
-        return {"t": max(b["done"] for b in bros) if all(not b["alive"] for b in bros) else math.inf, "rounds": n,
+        return {"t": max(b["done"] for b in bros) if all(not b["alive"] for b in bros) else math.inf,
                 "share": {u: x / whole for u, x in share.items()}, "falls": {pid: x / max(1, n) for pid, x in falls.items()}}
 
-    base = run(False, False, R.HP_UNIT, 0.0, pets)
-
-    def search(real: bool, concave: bool, guess: float) -> float:
-        """A vida (ou a referência da côncava) que leva a sala de todos ao mesmo tempo de hoje."""
-        lo, hi = guess / 1e4, guess * 1e4
-        for _ in range(16):
+    base = run(False, OLD_HP_UNIT, pets)
+    unit = R.HP_UNIT
+    if CALIBRATE[0]:  # a vida que leva a sala de todos ao mesmo tempo de hoje
+        lo, hi = unit / 1e3, unit * 1e3
+        for _ in range(18):
             x = math.sqrt(lo * hi)
-            t_c = run(real, concave, 0.0 if concave else x, x if concave else 0.0, pets)["t"]
-            slower = t_c > base["t"]
-            if concave:  # a referência maior deixa a luta mais lenta
-                lo, hi = (lo, x) if slower else (x, hi)
-            else:  # a vida maior também
-                lo, hi = (lo, x) if slower else (x, hi)
-        return math.sqrt(lo * hi)
-
-    unit_a = search(True, False, R.HP_UNIT)
-    ref_l = search(False, True, ref_a)
-    ref_r = search(True, True, ref_a)
-    lin = run(True, False, unit_a, 0.0, pets)
-    lcon = run(False, True, 0.0, ref_l, pets)
-    con = run(True, True, 0.0, ref_r, pets)
-    print(f"a vida: hoje HP_UNIT {R.HP_UNIT:,.0f}; a A com a mesma conta pede {unit_a:,.3g}; a côncava, a referência {ref_l:,.3g} "
-          f"(nivelada) e {ref_r:,.3g} (a A)\n")
-    print(f"{'bichinho':>8} {'nível':>5} | {'parte: hoje':>11} {'côncava':>8} {'A':>6} {'A côncava':>10} | {'quedas por rodada: hoje':>23} {'A côncava':>10}")
+            lo, hi = (lo, x) if run(True, x, pets)["t"] > base["t"] else (x, hi)
+        unit = math.sqrt(lo * hi)
+        print(f"o HP_UNIT medido: {unit:,.0f} (no jogo, {R.HP_UNIT:,.0f})")
+    game = run(True, unit, pets)
+    print(f"a vida: hoje {OLD_HP_UNIT:,.0f} no dano nivelado; na A, {unit:,.0f} no dano pela conta côncava (`TAME_REF` {R.TAME_REF:g})\n")
+    print(f"{'bichinho':>8} {'nível':>5} | {'parte: hoje':>11} {'A':>6} | {'quedas por rodada: hoje':>23} {'A':>5}")
     for p in sorted(pets, key=lambda p: -p.level):
-        print(f"{'#' + str(p.id):>8} {p.level:>5} | {base['share'].get(p.user, 0):>11.0%} {lcon['share'].get(p.user, 0):>8.0%} "
-              f"{lin['share'].get(p.user, 0):>6.0%} {con['share'].get(p.user, 0):>10.0%} | {base['falls'].get(p.id, 0):>23.1f} {con['falls'].get(p.id, 0):>10.1f}")
+        print(f"{'#' + str(p.id):>8} {p.level:>5} | {base['share'].get(p.user, 0):>11.0%} {game['share'].get(p.user, 0):>6.0%} | "
+              f"{base['falls'].get(p.id, 0):>23.1f} {game['falls'].get(p.id, 0):>5.1f}")
     top = max(pets, key=lambda p: base["share"].get(p.user, 0))
     rest = [p for p in pets if p.user != top.user]
-    twin = [top] + rest
     print(f"\no tempo da sala de todos e a estabilidade (sem o mais forte, #{top.id}, e com ele em dobro):")
-    for name, real, conc, unit, ref in (("hoje", False, False, R.HP_UNIT, 0.0), ("côncava", False, True, 0.0, ref_l),
-                                        ("A", True, False, unit_a, 0.0), ("A côncava", True, True, 0.0, ref_r)):
-        a = run(real, conc, unit, ref, pets)["t"]
-        b = run(real, conc, unit, ref, rest)["t"]
-        c = run(real, conc, unit, ref, twin, twins=1)["t"]
-        print(f"- {name:<9}: todos {fmt_min(a / 60, R.STAY / 60)}; sem ele {fmt_min(b / 60, R.STAY / 60)}; com ele em dobro {fmt_min(c / 60, R.STAY / 60)}")
+    for name, real, u in (("hoje", False, OLD_HP_UNIT), ("A", True, unit)):
+        a_ = base["t"] if not real else game["t"]
+        b_ = run(real, u, rest)["t"]
+        c_ = run(real, u, [top] + rest, twins=1)["t"]
+        print(f"- {name:<4}: todos {fmt_min(a_ / 60, R.STAY / 60)}; sem ele {fmt_min(b_ / 60, R.STAY / 60)}; com ele em dobro {fmt_min(c_ / 60, R.STAY / 60)}")
 
 
 # --- a Rainha --------------------------------------------------------------------------------------
@@ -298,8 +296,11 @@ def rainha(pets: list[S.Pet], ref_a: float, grid: list[float]) -> None:
             el = D.BOSSES[form].get("element")
             o_imm, f_imm = solo_avg(members, form, mid, [el, L], phases=(1,))
             o_free, f_free = solo_avg(members, form, mid, None, phases=(2, 3))
-            n_crowd = len(members) if CROWD[0] else 1  # sem a regra da multidão, o time soma as partes (cada conta côncava)
-            rates.append((total(o_imm, ref_a, n_crowd), total(o_free, ref_a, n_crowd)))
+            if CROWD[0]:  # com a regra da multidão do evento
+                rates.append((total(o_imm, ref_a, len(members)), total(o_free, ref_a, len(members))))
+            else:  # a conta do jogo (`petlive.free_points` da Rainha): a côncava com `petlair.QUEEN_REF`, somada
+                q = lambda o: sum((d / petlair.QUEEN_REF) ** D.FREE_EXPONENT for d in o.values() if d > 0)  # noqa: E731
+                rates.append((q(o_imm), q(o_free)))
             for pid in f_free:
                 falls[pid].append((f_imm.get(pid, 0) + 2 * f_free[pid]) / 3)
         return rates, [statistics.fmean(v) for v in falls.values()]
@@ -312,10 +313,15 @@ def rainha(pets: list[S.Pet], ref_a: float, grid: list[float]) -> None:
             t += (first / r_imm if r_imm > 0 else (IMMUNE_ROUNDS if part > 0 else 0)) + ((part - first) / r_free if r_free > 0 else math.inf)
         return t * L / 3600
 
-    print(f"{'o golpe dela':>14} | {'a vida (pontos)':>15} | " + " | ".join(f"{name:>13}" for name, _ in teams) + " | quedas por rodada do time das três")
+    who = " ".join(f"#{best[u].id}({best[u].lean[:3]})" for u in order[:3])
+    print(f"{'o golpe dela':>14} | {'a vida (pontos)':>15} | " + " | ".join(f"{name:>13}" for name, _ in teams) +
+          f" | o time das três, {who}: as quedas por rodada e a vida perdida por rodada (em vidas dele)")
     for g in grid:
         mid = g * life
-        runs = {name: course(team, mid) for name, team in teams}
+        TAKEN.clear()
+        runs = {name: course(team, mid) for name, team in teams[2:3]}
+        lost = [statistics.fmean(TAKEN[best[u].id]) for u in order[:3]]
+        runs |= {name: course(team, mid) for name, team in teams if name != "as três"}
         r3 = runs["as três"][0]
         hp = 0.0
         lo, hi = 1e-6, 1e9  # a vida que deixa as três no limiar das três horas
@@ -326,7 +332,15 @@ def rainha(pets: list[S.Pet], ref_a: float, grid: list[float]) -> None:
         for name, _ in teams:
             h = hours(runs[name][0], hp)
             cells.append(f"{h:>11.1f} h" if h < 30 else f"{'nunca':>13}")
-        print(f"{g:>10.1f}× vida | {hp:>15.1f} | " + " | ".join(cells) + f" | {' '.join(f'{x:.1f}' for x in runs['as três'][1])}")
+        print(f"{g:>10.1f}× vida | {hp:>15.1f} | " + " | ".join(cells) + f" | {' '.join(f'{x:.1f}' for x in runs['as três'][1])}"
+              f" · {' '.join(f'{x:.1f}' for x in lost)}")
+    TAKEN.clear()  # a regra do jogo: o golpe `QUEEN_MID` e a vida `QUEEN_POINTS`
+    runs = {name: course(team, petlair.QUEEN_MID) for name, team in teams[2:3]}
+    lost = [statistics.fmean(TAKEN[best[u].id]) for u in order[:3]]
+    runs |= {name: course(team, petlair.QUEEN_MID) for name, team in teams if name != "as três"}
+    cells = [f"{h:>11.1f} h" if (h := hours(runs[name][0], petlair.QUEEN_POINTS)) < 30 else f"{'nunca':>13}" for name, _ in teams]
+    print(f"{'no jogo':>14} | {petlair.QUEEN_POINTS:>15.1f} | " + " | ".join(cells) + f" | {' '.join(f'{x:.1f}' for x in runs['as três'][1])}"
+          f" · {' '.join(f'{x:.1f}' for x in lost)}  (o golpe {petlair.QUEEN_MID:,.0f} = {petlair.QUEEN_MID / life:.1f}× a vida do meio)")
 
 
 def main() -> None:
@@ -338,10 +352,12 @@ def main() -> None:
     ap.add_argument("--trio", default="geleira,pantano,vulcao", help="os três da Reunião, pelo lugar (um de cada papel)")
     ap.add_argument("--golpe", default="1,3,10,30", help="o golpe da Rainha, em vezes a vida do meio das três contas mais fortes")
     ap.add_argument("--sementes", type=int, default=2)
+    ap.add_argument("--calibrar", action="store_true", help="mede o HP_UNIT da Reunião na A")
     ap.add_argument("--multidao", action="store_true", help="a Rainha com a regra da multidão do evento (sem ela, o time soma)")
     a = ap.parse_args()
     SEEDS[0] = a.sementes
     CROWD[0] = a.multidao
+    CALIBRATE[0] = a.calibrar
     pets = S.load(a.banco, time.time(), a.nivel_min, False)
     for p in pets:
         p.user = p.row["user_id"]
@@ -353,7 +369,7 @@ def main() -> None:
     if "evento" in parts or "rainha" in parts:
         ref_a = evento(pets, a.lugares.split(","))
     if "reuniao" in parts:
-        reuniao(pets, a.trio.split(","), ref_a)
+        reuniao(pets, a.trio.split(","))
     if "rainha" in parts:
         rainha(pets, ref_a, [float(x) for x in a.golpe.split(",")])
 

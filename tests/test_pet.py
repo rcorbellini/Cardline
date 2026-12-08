@@ -4482,6 +4482,32 @@ def test_each_lair_tier_is_about_twice_the_last_and_the_prize_follows_the_level(
     assert [t["part"] for t in view["tiers"]] == [1.0, petlair.NEW_PART]  # a página mostra a parte no grau novo
 
 
+def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(settings, people):
+    """A opção A (08/12/2026, o dono: "essa escala de grandeza quebra o jogo"): na Reunião e na Rainha, os bichinhos de verdade
+    (as forças e os itens deles), o dano de cada um na Reunião pela conta côncava do evento (`tame`), e o golpe da Rainha do
+    tamanho dela, seja qual for a sala."""
+    from cardline import petreunion as R
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 5000))
+    row, st = row_of(con, pid), state_of(con, pid)
+    real, lev = R.brawler(row, st, [], T0, "praca", level=False), R.brawler(row, st, [], T0, "praca")
+    assert real["hp_max"] > 5 * lev["hp_max"]  # o treino conta de verdade (o nivelado soma `EVENT_STATS` só)
+    # a conta côncava: quem bate 3.000 vezes o `TAME_REF` tira umas 14 vezes
+    dps = lambda p: p["rate"] * (p["dmg"] + p["splash"] / max(1, p["every"]))  # noqa: E731
+    at = dict(real, dmg=R.TAME_REF / real["rate"], splash=0.0)
+    big = dict(at, dmg=3000 * at["dmg"])
+    assert R.tame(at) == pytest.approx(1.0) and 12 < dps(big) * R.tame(big) / dps(at) < 16
+    # a Rainha bate do jeito que ela é: o golpe se mede pelo `mid` dela, não pela sala
+    ev = R.solo_event("vulcao", {"keys": []}, 1, False) | {"mid": petlair.QUEEN_MID, "queen": True}
+    bros = [{"k": 0, "slot": 0, "place": "vulcao", "key": "dragao", "label": "Dragão", "element": "brasa", "role": R.ROLE_OF["vulcao"],
+             "hp": 1.0, "hp_max": 1.0, "alive": True, "power": 1.0}]
+    for room in ([real | {"awake": True}], [lev | {"awake": True}, lev | {"awake": True, "pet": -1, "user": -1}]):
+        res = R.fight(room, [0] * len(room), [True] * len(room), bros, "rainha", 1.0, petdefense.LEVEL_TIME, event=ev)
+        assert res["mid"] == petlair.QUEEN_MID
+    assert petlair.queen_hp() == petlair.QUEEN_POINTS
+
+
 def test_the_lair_step_migration_keeps_each_tier_at_its_level(settings, people):
     """A conversão do degrau (08/12/2026): o melhor grau, os vencidos na semana e os chamados guardados viram o grau do mesmo
     nível (5 × grau − 4)."""

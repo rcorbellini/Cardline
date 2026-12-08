@@ -4030,3 +4030,21 @@ dos 410 chamados de 23/11 a 07/12 caíram em até 5 minutos. O dono escolheu a o
 - **O número do grau** (08/12/2026, o dono: "arrebentou o layout"): em algarismos romanos até o X e, dali em diante, em
   arábicos (`petlair.roman`): o CCCXXXI não cabia nos botões nem se lia. A página já mostrava assim o grau do mapa e da arca.
 
+## A Reunião e a Rainha na escala da Arena (08/12/2026, a opção A, decisão do dono)
+
+A análise da Rainha de outra sessão mostrou a força de verdade espalhada em mais de 100 ordens de grandeza (o nível dos
+itens, 1,088 vezes por nível). O dono: "essa escala de grandeza quebra o jogo, mas acho que opção A pode resolver"; "1 em
+ambos"; "não gosto da ideia da rainha batendo com base em força de alguém, ela deve bater do jeito que ela é"; "precisa doer
+até mesmo no tank lvl alto e quem não for tank ou não for lvl alto vai cair, cair não é um problema eles voltam". A medida e
+as tabelas: `docs/bichinho-chefoes-arena.md`, `scripts/bichinho_chefoes_arena.py`.
+
+- **A Reunião:** os bichinhos de verdade (`petreunion.brawler` sem nivelar, a escala da Arena) e o dano de cada um nos
+  irmãos pela conta côncava do evento, dentro da luta (`tame`). A vida (`HP_UNIT` 7.820.000) leva a sala de todos ao tempo de
+  antes; sem a conta mais forte, 5,5 h (antes, não caía); com ela em dobro, 3,4 h.
+- **A Rainha:** os bichinhos de verdade, a conta côncava somada (sem a regra da multidão) e o golpe de um tamanho só
+  (`petlair.QUEEN_MID`, 5 vezes a vida do meio das três contas mais fortes): o tanque nível alto perde 1,3 vida por rodada.
+  A vida (`QUEEN_POINTS` 1.070) deixa as três contas mais fortes juntas no limiar das três horas; uma sozinha leva 7,2 h,
+  duas 3,7 h, todas 2,5 h. Um item a mais muda uns 6 minutos em três horas.
+- **O chefão de evento e o covil ficam como estavam** (medido: o evento já tem a conta côncava, e a A pesaria nos novos;
+  o covil é a escada de cada um).
+
