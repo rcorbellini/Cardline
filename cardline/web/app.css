@@ -2507,7 +2507,7 @@ pet-portrait canvas { display: block; width: 100%; height: 100%; image-rendering
 .petlaircall .petlairtries { margin-top: 2px; }
 .petlairfood { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 13px; }
 .petlairfood > span { display: grid; line-height: 1.1; }
-.petlairfood small { color: var(--muted); font-size: 11px; }
+.petlairfood small, .petoptname .petlairfood small { color: var(--muted); font-size: 11px; overflow-wrap: normal; }  /* o `.petoptname small` vem depois e punha 12,5 px: o "tem 103" quebrava em 320 px */
 .petlairfood.short { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--muted); }
 .petlairfood.short .petfood { opacity: .5; }
 .petlaircost { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--muted); font-size: 13px; }
@@ -2529,6 +2529,9 @@ pet-portrait canvas { display: block; width: 100%; height: 100%; image-rendering
 .petlairtier:disabled { cursor: default; }
 @media (max-width: 359px) { .petlairtier.next small { font-size: 10px; } .petlairtier > b { font-size: 15px; } }
 .petlairtier.next:disabled { opacity: .55; }
+.petlairtier.pick small { color: var(--text); font-weight: 700; }  /* as opções da chamada (o ×1, o ×5 e o ×10 do salto): o quanto se paga e se ganha */
+.petlairprizehead.leap { display: flex; align-items: center; gap: 4px; }
+.petlairrisk { font-size: 12px; }  /* o risco do salto, na cor do texto (não é nota: é o que se perde) */
 .petlairbest { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 20px; height: 16px; border-radius: 6px; background: var(--text); color: var(--bg); }
 .petlairbest .petico { width: 12px; }
 .petlairprize { margin-top: 8px; max-width: 540px; display: grid; gap: 6px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }

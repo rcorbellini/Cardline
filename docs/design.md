@@ -2444,6 +2444,20 @@ aqui fica a história de cada tela.
   mais que a vida dele (o chamado bem abaixo da beira, sem a compressão do evento), cada golpe tira a sua parte da
   rodada e a barra chega a zero no último, junto com a cena; antes ela zerava no primeiro golpe e ficava no "×0"
   preto, com o chefão ainda lutando.
+  - **O salto (08/12/2026; o dono: "estou no 10, quero ter opção de ir pro 11 e também de ir pro 15 e 20 direto, mas
+    pro 15 eu pagaria 5× o custo e receberia 5× a recompensa").** Os dois saltos (`here.jumps`) entram na própria grade,
+    logo depois do grau aberto, com o número do grau e "⇈×5" / "⇈×10" (o ícone `subir`, o multiplicador em negrito na cor
+    do texto): a linha de baixo vira a escolha de quanto chamar. O grau aberto continua chamando com um toque. O salto
+    não: o primeiro toque escolhe (`PET.lairJump`), e a cor do destaque passa para ele ("chamar"); o grau aberto fica
+    neutro com "×1" e volta a ser o escolhido no toque. Assim a tela tem uma só ação colorida, e o salto, que come a
+    comida de todos os graus, nunca sai de um toque só (um segundo toque em menos de 0,5 s é ignorado: o toque duplo sem
+    querer). Escolhido o salto, trocam juntos o "Chamar no grau X custa" (a comida somada, com o "tem" e o tracejado do
+    que falta) e o quadro do prêmio: "Salto do 333 ao 337 · o prêmio dos 5 graus", a mesma fileira de ícones com as somas
+    (o item e a pedra em média, "0,8"; a relíquia e o ovo como a chance de ao menos um; a experiência no **i**) e o risco
+    numa linha na cor do texto ("Se não cair em uma hora, a comida dos 5 graus se perde"). Sem comida, o salto escolhido
+    fica desabilitado com "comida", como o grau aberto. Os chips da comida tinham 11 px no CSS, mas o `.petoptname small`
+    vem depois no arquivo e punha 12,5 px: em 320 px o "tem 103" quebrava em duas linhas. A regra agora tem os dois
+    seletores.
 - **Os objetivos e a lembrança (19/11/2026).** O dono pediu as duas telas do sistema de objetivos. O progresso do dia
   se vê sem abrir nada: o chip "◎ 2/3" por cima da cena, embaixo das moedas, que leva ao painel **Objetivos** no Cuidar
   (entre os cuidados e "O que aconteceu"). Hoje e A semana são linhas iguais (o quadrado do feito, o nome, a barra, o

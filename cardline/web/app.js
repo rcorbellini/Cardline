@@ -16382,7 +16382,7 @@ async function petLairFight(tier, btn) {
   btn.disabled = true;
   try {
     const r = await api('/api/pet/lair', json({ place: here.place, tier }));
-    S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
+    S.pet = r; PET.lairResult = r.result; PET.lairJump = null; petSay({ text: r.result.text, pose: 'happy' });
     loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
@@ -16437,7 +16437,7 @@ function petLairHtml(p) {
   const here = L.bosses.find(b => b.here), A = L.affixes, R = PET.lairResult;
   const foldKey = `covil:${esc(p.scene.place)}`;
   const where = b => (p.places.find(x => x.key === b.place) || {}).label || b.place;
-  const help = `Cada chamado custa comida: a comum do lugar e a rara do elemento do chefão, mais rara nos graus altos. Não há limite por dia. O chefão fica uma hora no campo, e quem está lá luta junto. Vencer um grau abre o próximo.`;
+  const help = `Cada chamado custa comida: a comum do lugar e a rara do elemento do chefão, mais rara nos graus altos. Não há limite por dia. O chefão fica uma hora no campo, e quem está lá luta junto. Vencer um grau abre o próximo${L.jump ? `, e o salto chama até ${nint(L.jump)} graus acima do seu melhor de uma vez` : ''}.`;
   const ico = (name, rows) => petIcon(name, rows || PET_ICONS[name]);
   const affs = `<div class="petlairaffs" role="group" aria-label="As mecânicas da semana">${A.keys.map((k, i) =>
     `<button type="button" class="petlairaff" data-pet-aff="${i}" aria-expanded="${PET.lairAff === i}">${ico(k, PET_AFFIX_ICONS[k]())}<span>${esc(A.labels[i])}</span></button>`).join('')}</div>
@@ -16450,19 +16450,31 @@ function petLairHtml(p) {
     const have = (key) => key ? bag[key] || 0 : rares.reduce((a, k) => a + (bag[k] || 0), 0);
     const afford = c => have(c.common) >= c.n && have(c.rare) >= c.rare_n;
     const foodName = key => key ? (L.foods[key] || key).toLowerCase() : 'rara (qualquer uma)';
-    const t0 = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], c0 = t0.cost;
+    // o salto (08/12/2026, o dono: "estou no 10, quero ter opção de ir pro 11 e também de ir pro 15 e 20 direto"): o ×5 e o
+    // ×10 vêm na grade depois do grau aberto. O toque escolhe (o custo e o prêmio trocam para os somados do caminho) e passa a
+    // cor da ação para ele; o segundo toque chama. Assim o salto, que come a comida de todos os graus, nunca sai de um toque só
+    const jumps = here.jumps || [], J = PET.lairJump?.place === here.place ? jumps.find(j => j.tier === PET.lairJump.tier) : null;
+    const t0 = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], c0 = J ? J.cost : t0.cost, r0 = J ? J.roman : t0.roman;
+    const romanOf = n => (here.tiers.find(x => x.tier === n) || {}).roman || nint(n);
     const chip = (key, n) => `<span class="petlairfood${have(key) < n ? ' short' : ''}">${petFoodImg(key || rares[0], 16)}<span><b class="num">×${nint(n)}</b><small class="num">tem ${nint(have(key))}</small></span></span>`;
-    const tries = `<div class="petlaircall" role="img" aria-label="${esc(`Chamar no grau ${t0.roman} custa ${c0.n} de ${foodName(c0.common)} e ${c0.rare_n} de ${foodName(c0.rare)}. Você tem ${have(c0.common)} e ${have(c0.rare)}.`)}">
-      <small>Chamar no grau ${t0.roman} custa</small><div class="petlairtries">${chip(c0.common, c0.n)}${chip(c0.rare, c0.rare_n)}</div></div>`;
+    const tries = `<div class="petlaircall" role="img" aria-label="${esc(`Chamar no grau ${r0} custa ${c0.n} de ${foodName(c0.common)} e ${c0.rare_n} de ${foodName(c0.rare)}. Você tem ${have(c0.common)} e ${have(c0.rare)}.`)}">
+      <small>Chamar no grau ${r0} custa</small><div class="petlairtries">${chip(c0.common, c0.n)}${chip(c0.rare, c0.rare_n)}</div></div>`;
+    const crown = t => t.tier === here.best ? `<span class="petlairbest">${ico('coroa')}</span>` : '';
     const tiers = here.tiers.map(t => {
       const won = here.won.includes(t.tier) && t.tier !== here.best, shut = t.tier > here.open, next = t.tier === here.open && !won;
+      if (next && J) return `<button type="button" class="petlairtier pick" data-pet-lairpick="0" aria-label="${esc(`Grau ${t.roman}, um grau só: ver o custo e o prêmio`)}">${crown(t)}<b>${t.roman}</b><small>×1</small></button>`;
       const fed = afford(t.cost), off = shut || !fed || busy;
       const cls = won ? ' won' : shut ? ' shut' : next ? ' next' : '';
       const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${fed ? 'chamar' : 'comida'}</small>` : !t.big ? `<small>${ico('frag')}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
       const say = `${off ? 'Grau' : 'Chamar no grau'} ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : !t.big ? 'abaixo da beira, só fragmentos' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}${!shut && !fed ? `, falta comida (${t.cost.n} de ${foodName(t.cost.common)} e ${t.cost.rare_n} de ${foodName(t.cost.rare)})` : ''}`;
-      return `<button type="button" class="petlairtier${cls}" data-pet-lair="${t.tier}" aria-label="${esc(say)}"${off ? ' disabled' : ''}>${t.tier === here.best ? `<span class="petlairbest">${ico('coroa')}</span>` : ''}<b>${t.roman}</b>${sub}</button>`;
+      return `<button type="button" class="petlairtier${cls}" data-pet-lair="${t.tier}" aria-label="${esc(say)}"${off ? ' disabled' : ''}>${crown(t)}<b>${t.roman}</b>${sub}</button>`;
+    }).join('') + jumps.map(j => {
+      const fed = afford(j.cost), path = `${j.grades} graus de uma vez, do ${romanOf(j.from)} ao ${j.roman}`;
+      if (j !== J) return `<button type="button" class="petlairtier pick" data-pet-lairpick="${j.tier}" aria-label="${esc(`Salto ao grau ${j.roman}: ${path}. Ver o custo e o prêmio`)}"><b>${j.roman}</b><small>${ico('subir')}×${j.grades}</small></button>`;
+      const say = `Chamar no grau ${j.roman}: ${path}${fed ? '' : `, falta comida (${j.cost.n} de ${foodName(j.cost.common)} e ${j.cost.rare_n} de ${foodName(j.cost.rare)})`}`;
+      return `<button type="button" class="petlairtier next" data-pet-lair="${j.tier}" data-pet-leap aria-label="${esc(say)}"${!fed || busy ? ' disabled' : ''}><b>${j.roman}</b><small>${fed ? 'chamar' : 'comida'}</small></button>`;
     }).join('');
-    const legend = infoBtn('O visto marca um grau vencido na semana. O cadeado marca um grau fechado e a coroa, o seu melhor. O fragmento marca um grau abaixo da beira, que só dá fragmentos. Toque no grau disponível para chamar o chefão.', 'Como ler os graus');
+    const legend = infoBtn(`O visto marca um grau vencido na semana. O cadeado marca um grau fechado e a coroa, o seu melhor. O fragmento marca um grau abaixo da beira, que só dá fragmentos. Toque no grau disponível para chamar o chefão.${jumps.length ? ` O ×${jumps.map(j => j.grades).join(' e o ×')} são os saltos: o primeiro toque mostra o custo e o prêmio somados dos graus do caminho, e o segundo chama.` : ''}`, 'Como ler os graus');
     const t = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], again = here.won.includes(t.tier) && t.tier !== here.best;
     const field = C ? `<div class="petlairfield"><span class="petoptname"><b>${C.down ? 'Derrubado' : 'No campo'} · grau ${esc(C.roman)}</b>
       <small>${C.down ? 'O prêmio chega depois da contagem do dano.'
@@ -16470,7 +16482,14 @@ function petLairHtml(p) {
       <button type="button" class="btn ghost small" data-pet-event-map="${esc(here.place)}">Ver no mapa</button></div>` : '';
     const eggSay = t.egg_odds.map(([r, v]) => `${r.toLowerCase()} ${petPct(v)}`).join(', ');
     const fragsLeft = Math.max(0, L.frag_calls - here.calls);
-    const prize = `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
+    // o prêmio do salto: o de cada grau do caminho, somado (o item e a pedra em média; a relíquia e o ovo, a chance de ao menos um)
+    const avg = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const leap = J && `<div class="petlairprize"><small class="petlairprizehead leap">Salto do ${romanOf(J.from)} ao ${J.roman} · o prêmio dos ${J.grades} graus
+        ${infoBtn(`O prêmio de cada grau do caminho, somado, numa arca só: como se você vencesse um a um. O item e a pedra são a média; a relíquia e o ovo, a chance de sair ao menos um. A experiência também soma: ${nint(J.xp)}.`, 'Sobre o prêmio do salto')}</small>
+      <div class="petlairloot">${[['item', avg(J.items), J.items > 1 ? 'itens' : 'item'], ['po', nint(J.po), 'pó'], ['pedra', avg(J.stones), J.stones > 1 ? 'pedras' : 'pedra'], ['reliquia', petPct(J.relic), 'relíquia'], ['ovo', petPct(J.egg), 'ovo'], ['frag', nint(J.frags), 'fragm.'], ['moeda', nint(J.coins), 'moedas']]
+        .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}<b class="num">${n}</b><small>${l}</small></span>`).join('')}</div>
+      <small class="petlairrisk">Se não cair em ${L.stay === 3600 ? 'uma hora' : plural(Math.round(L.stay / 3600), 'hora', 'horas')}, a comida dos ${J.grades} graus se perde.</small></div>`;
+    const prize = leap || `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
         : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
           .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
@@ -16498,7 +16517,8 @@ function petLairHtml(p) {
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó, as moedas e a experiência, para não ficar sem prêmio no muro. A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou (pela parte do dano). Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa e paga a parte dele: a comida do chamado e o prêmio grande (as quantidades e as chances); nas semanas seguintes, inteiro.</p></details></section>`;
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, a experiência, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó, as moedas e a experiência, para não ficar sem prêmio no muro. A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou (pela parte do dano). Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa e paga a parte dele: a comida do chamado e o prêmio grande (as quantidades e as chances); nas semanas seguintes, inteiro.</p>
+      ${L.jump ? `<p class="kvnote">O salto chama direto um grau mais alto, até ${nint(L.jump)} acima do seu melhor (o ×5 e o ×10 na grade). Ele come a comida de cada grau do caminho e, se o chefão cair, paga o prêmio de cada um, como se você vencesse um a um, numa arca só. Se ele não cair na hora, a comida de todos os graus foi gasta.</p>` : ''}</details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
   const e = p.event;
@@ -21385,7 +21405,16 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (mapChip) { const id = mapChip.dataset.petMapchip; PET.mapChip = PET.mapChip === id ? null : id; renderPet(); return; }
   const affBtn = hit('[data-pet-aff]');
   if (affBtn) { const i = +affBtn.dataset.petAff; PET.lairAff = PET.lairAff === i ? null : i; renderPet(); return; }
+  const lairPick = hit('[data-pet-lairpick]');
+  if (lairPick) {  // o salto escolhido (0: o grau aberto); a cor da ação passa para ele, e o segundo toque chama
+    const tier = +lairPick.dataset.petLairpick, here = S.lair?.bosses?.find(b => b.here);
+    PET.lairJump = tier && here ? { place: here.place, tier, at: Date.now() } : null;
+    renderPet();
+    ($('.petlairtiers .next:not(:disabled)') || $('.petlairtiers .pick'))?.focus({ preventScroll: true });  // sem comida, o escolhido fica desabilitado
+    return;
+  }
   const lairBtn = hit('[data-pet-lair]');
+  if (lairBtn && lairBtn.hasAttribute('data-pet-leap') && Date.now() - (PET.lairJump?.at || 0) < 500) return;  // o toque duplo sem querer não chama o salto
   if (lairBtn) { petLairFight(+lairBtn.dataset.petLair, lairBtn); return; }
   const queenBtn = hit('[data-pet-queen]');
   if (queenBtn) { petQueenCall(queenBtn); return; }

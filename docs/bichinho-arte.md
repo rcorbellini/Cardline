@@ -1082,7 +1082,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   têm três estados de forma diferente (o feito cheio com o visto, o próximo na cor da ação, o fechado tracejado com o
   cadeado) e a coroa no melhor de sempre; o prêmio é uma fileira de ícones com o número, o progresso é régua ou barra, e
   a regra longa fica no toque (os chips das mecânicas) ou no "Como funciona". Os ícones novos (`energia`, `item`, `po`,
-  `pedra`, `reliquia`, `frag`, `feito`, `coroa`, `espelho`, `curandeiro`, `imune`) estão em `PET_ICONS`.
+  `pedra`, `reliquia`, `frag`, `feito`, `coroa`, `espelho`, `curandeiro`, `imune`) estão em `PET_ICONS`. O salto do covil
+  (08/12/2026) reusa o `subir` (o "⇈" de treinar e elevar: subir rápido) ao lado do "×5" e do "×10", sem ícone novo; o
+  passo a passo está em `docs/design.md`, no covil.
 - **Os objetivos e a lembrança** (19/11/2026, pedido do dono): o dia de relance é o chip `2/3` por cima da cena, embaixo
   das moedas (`petGoalsChip`, o ícone `alvo`; o `feito` quando fecha os três), e o toque leva ao painel no Cuidar
   (`petGoalsHtml`). Cada objetivo é a mesma linha: o quadrado do feito (cheio com o visto ou vazio), o nome com a barra
