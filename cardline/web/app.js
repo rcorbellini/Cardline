@@ -10421,11 +10421,92 @@ function petStrikeTongue(c, src, tgt, q, tk, lead) {  // a língua do Sapo-rei: 
   const [mx, my] = src, tx = tgt[0], ty = tgt[1] - 8;
   const out = q < -lead ? 0 : q < 0 ? petOut((q + lead) / lead) : q < .1 ? 1 : q < .36 ? 1 - petSeg(q, .1, .36) ** 2 : 0;
   if (out <= 0) return;
-  const ex = Math.round(mx + (tx - mx) * out), ey = Math.round(my + (ty - my) * out), sag = Math.round(Math.sin(out * Math.PI) * 3);
+  const ex = Math.round(mx + (tx - mx) * out), ey = Math.round(my + (ty - my) * out);
+  petTongue(c, mx, my, ex, ey, Math.round(Math.sin(out * Math.PI) * 3));
+  if (q >= 0 && q < .3) petSparks(c, ex, ey, q, 4, tx, PET_SAPO_BABA, { v: 16, g: 50, spread: 1.6 });  // a baba que espirra no estalo
+}
+// -- a língua que engole (08/12/2026; a regra: `petreunion.SKILLS["lingua"]`, a cada 12 s, e o momento "A língua"): na luta
+//    solta, ela estica até quem ele escolheu, gruda, volta com o bichinho na ponta e ele entra na boca (recortado na linha
+//    da boca, sem esticar o pixel); a papada fica cheia e chuta enquanto ele está dentro, e no fim ele é cuspido de volta no
+//    lugar dele. As regras na bíblia de arte, seção 8, "A língua e a lama do Sapo-rei na luta solta"
+const PET_SAPO_PINK = ['#6a1c34', '#a03a5a', '#e05a80', '#ef7fa0', '#ffc2d4', '#ffe8ee'];  // a língua e a papada: o contorno, a sombra, a língua, a papada, a luz e o brilho
+const PET_SAPO_BABA = ['#ffffff', '#ffc2d4', '#a0e090', '#4ab05a'];  // a baba que espirra (o estalo, o engolir, o cuspe)
+// os tempos da língua que engole, em segundos em relação à hora da regra (o acerto em 0): a carga, quando ela sai, o quanto
+// ela segura grudada, quando volta com ele na boca e quando ele termina de entrar; no fim, o cuspe sai `spit` antes da regra
+// soltar e o pouso dura `land`
+const PET_GULP = { charge: .45, lead: .22, hold: .12, back: .36, slurp: .46, spit: .32, land: .35 };
+function petTongue(c, mx, my, ex, ey, sag) {  // a língua do Sapo-rei, da boca (mx, my) à ponta (ex, ey), caindo `sag` no meio: três tons (a luz em cima) e a ponta redonda
   const mid = [Math.round((mx + ex) / 2), Math.round((my + ey) / 2) + sag];
   for (const [a, b] of [[[mx, my], mid], [mid, [ex, ey]]]) { petRay(c, a[0], a[1] + 1, b[0], b[1] + 1, '#6a1c34'); petRay(c, a[0], a[1], b[0], b[1], '#e05a80'); petRay(c, a[0], a[1] - 1, b[0], b[1] - 1, '#ff9ab8'); }
   petDisc(c, '#6a1c34', ex, ey + 1, 3, 2); petDisc(c, '#e05a80', ex, ey, 2, 2); petPx(c, '#ffc2d4', ex - 1, ey - 1);
-  if (q >= 0 && q < .3) petSparks(c, ex, ey, q, 4, tx, ['#ffffff', '#ffc2d4', '#a0e090', '#4ab05a'], { v: 16, g: 50, spread: 1.6 });  // a baba que espirra no estalo
+}
+function petGulpChest(a) {  // onde a língua gruda: o meio do corpo pintado (o filhote é baixo), e quanto isso fica abaixo do canto da tela dele
+  const oy = Math.round((petTopRow(a.sprite) + PET_S - 1) / 2);
+  return [Math.round(a.x) + 12, Math.round(a.y) + oy, oy];
+}
+const petGulpUp = (M, from) => from[1] - M[1] > 2;  // quem a língua pega está embaixo da boca: entra e sai por cima, pela fenda
+function petGulpIn(M, from, k) {  // o meio de quem entra na boca, k px além dela: para cima pela fenda, ou para dentro pelo canto
+  return petGulpUp(M, from) ? [M[0], M[1] - k] : [M[0] + (from[0] > M[0] ? -k : k), M[1]];
+}
+function petGulpBlit(c, a, cx, cy, M, from) {  // o bichinho preso na língua (o meio dele em cx, cy), na pose machucada; com a boca `M`, a parte que já passou da boca some (recortado na linha dela, do lado de onde ele vem, `from`)
+  const f = a.sprite.frames, x = Math.round(cx) - 12, y = Math.round(cy) - (from[2] ?? 12);
+  c.save();
+  if (M) {  // de baixo (o mais comum: a sala fica embaixo dele), entra pela fenda da boca e some acima da beira de baixo; do lado, pelo canto
+    c.beginPath();
+    if (petGulpUp(M, from)) c.rect(-999, M[1] - 1, 4000, 999); else if (from[0] > M[0]) c.rect(M[0], -999, 999, 4000); else c.rect(M[0] - 999, -999, 1000, 4000);
+    c.clip();
+  }
+  petBlitActor(c, a.sprite, 'hurt', 0, (f.hurt || f.idle)[0], x, y, !!a.flip);
+  c.restore();
+}
+function petSapoGrab(c, M, P0, q, tk, a) {  // a língua pega (q de -charge a slurp, 0 é o acerto): a ponta treme na boca, a língua sai e gruda no meio dele (o estalo de baba), segura, volta acelerando com ele na ponta e ele entra na boca
+  const G = PET_GULP, [mx, my] = M, [tx, ty] = P0;
+  if (q < -G.charge || q >= G.slurp) return;
+  if (q < -G.lead) { const j = (tk >> 1) % 2; petDisc(c, '#6a1c34', mx + j, my, 2, 2); petDisc(c, '#e05a80', mx + j, my - 1, 2, 1); petPx(c, '#ffc2d4', mx + j - 1, my - 2); return; }  // a carga: a ponta da língua tremendo na boca aberta
+  if (q < 0) {  // a língua sai, rápida e assentando
+    const out = petOut((q + G.lead) / G.lead), ex = Math.round(mx + (tx - mx) * out), ey = Math.round(my + (ty - my) * out);
+    petTongue(c, mx, my, ex, ey, Math.round(Math.sin(out * Math.PI) * 3));
+    return;
+  }
+  const back = q < G.hold ? 0 : petSeg(q, G.hold, G.back) ** 2, tug = q < G.hold && q >= .05 ? 1 : 0;  // volta acelerando; no meio da pega, o puxão de 1 px
+  const ux = mx - tx, uy = my - ty, L0 = Math.hypot(ux, uy) || 1, cx = tx + ux * back + ux / L0 * tug, cy = ty + uy * back + uy / L0 * tug;
+  if (q < G.back) {
+    const ex = Math.round(cx), ey = Math.round(cy);
+    petTongue(c, mx, my, ex, ey, Math.round(3 * (1 - back)));
+    petGulpBlit(c, a, cx, cy, back > .55 ? M : null, P0);
+    petDisc(c, '#6a1c34', ex, ey + 1, 3, 2); petDisc(c, '#e05a80', ex, ey, 2, 2); petPx(c, '#ffc2d4', ex - 1, ey - 1);  // a ponta grudada por cima dele
+    if (q < .2) petSparks(c, tx, ty, q, 5, tx, PET_SAPO_BABA, { v: 16, g: 50, spread: 1.6 });  // a baba que espirra no estalo
+    if (q < .05) petPx(c, '#ffffff', tx - 1, ty - 1, 2, 2);  // o tique branco da pega
+    return;
+  }
+  const [ix, iy] = petGulpIn(M, P0, petSeg(q, G.back, G.slurp) * 24);  // ele passa da boca para dentro e some, recortado na beira dela
+  petGulpBlit(c, a, ix, iy, M, P0);
+}
+function petSapoSpit(c, M, P0, q, tk, a) {  // o cuspe (q de -spit a 0, e 0 é quando ele volta a valer na regra): sai da boca recortado, voa em arco até o lugar dele com a baba pingando atrás
+  const G = PET_GULP, [mx, my] = M, [tx, ty] = P0, u = (q + G.spit) / G.spit;
+  if (u < 0 || u >= 1) return;
+  const out = (P0[2] ?? 12) - petTopRow(a.sprite) + 1, up = petGulpUp(M, P0);  // quanto ele desce para sair inteiro da boca (o alto dele na beira de baixo)
+  const [ex, ey] = up ? [mx, my + out] : petGulpIn(M, P0, -12);
+  if (u < .3) { const k = u / .3, [ix, iy] = petGulpIn(M, P0, 16); petGulpBlit(c, a, ix + (ex - ix) * k, iy + (ey - iy) * k, M, P0); return; }  // ele sai da boca, recortado na beira
+  const vx = tx - ex, vy = ty - ey, at = w => { const e = 1 - (1 - w) ** 2; return [ex + vx * e, ey + vy * e - Math.sin(Math.PI * w) * (4 + Math.hypot(vx, vy) * .1)]; }, w = (u - .3) / .7;  // o pulinho até o lugar dele
+  for (let j = 1; j <= 3; j++) { const ww = w - j * .09; if (ww > 0) { const [dx, dy] = at(ww); petPx(c, PET_SAPO_BABA[j === 1 ? 0 : 2], Math.round(dx), Math.round(dy) + 4, j === 1 ? 2 : 1, 1); } }  // a baba que pinga atrás
+  const [px, py] = at(w);
+  petGulpBlit(c, a, px, py, null, P0);
+}
+function petSapoLand(c, x, y, u, seed) {  // o pouso de quem foi cuspido (u de 0 a 1 em `land`): o anel de baba no pé e os pingos que pulam
+  if (u < 0 || u >= 1) return;
+  petShock(c, x, y, u, 9, .4, ['#ffffff', PET_SAPO_BABA[2], PET_SAPO_BABA[3], '#2a5a30']);
+  petSparks(c, x, y - 2, u * .6, 4, seed, PET_SAPO_BABA, { v: 14, g: 60, spread: 1.5 });
+}
+function petSapoSac(c, x, y, z, fill, tk, kick) {  // a papada cheia (fill de 0 a 1,6; 1 é um dentro): o papo rosa embaixo da boca, com a luz em cima e à esquerda e a sombra embaixo à direita, balançando; `kick`, o calombo de quem chuta lá dentro
+  if (fill <= .05) return;
+  const P = PET_SAPO_PINK, calm = calmMotion(), wob = calm || fill < .5 ? 0 : (tk >> 1) % 2;
+  const rx = Math.max(2, Math.round(6.2 * z * Math.min(1.6, fill) ** .6)), ry = Math.max(1, Math.round(4 * z * Math.min(1.6, fill) ** .6) - wob);
+  const b = !calm && kick != null && fill >= .9 ? [x + Math.round(Math.cos(kick) * (rx + 1)), y + Math.round(Math.sin(kick) * (ry + 1))] : null;
+  petDisc(c, P[0], x, y + wob, rx + 1, ry + 1); if (b) petDisc(c, P[0], b[0], b[1] + wob, 3, 2);  // o contorno (e o do calombo)
+  petDisc(c, P[1], x, y + wob, rx, ry); if (b) { petDisc(c, P[1], b[0], b[1] + wob, 2, 1); petPx(c, P[3], b[0] - 1, b[1] - 1 + wob, 2, 1); }  // a sombra, embaixo à direita (o calombo com a luz em cima)
+  petDisc(c, P[3], x - 1, y - 1 + wob, Math.max(1, rx - 1), Math.max(1, ry - 1));  // a cor, puxada para cima e para a esquerda
+  if (rx > 3) { petDisc(c, P[4], x - Math.round(rx * .4), y - Math.round(ry * .45) + wob, Math.max(1, Math.round(rx * .3)), Math.max(1, Math.round(ry * .22))); petPx(c, P[5], x - Math.round(rx * .55), y - Math.round(ry * .6) + wob); }  // a luz e o brilho
 }
 function petStrikeRoot(c, src, tgt, q, tk, lead) {  // a raiz do Ent: corre por baixo do chão do pé dele até o bichinho, levantando a terra, e fura embaixo dele (o Cipó do elemento sai ali)
   const [x0, y0] = src, x1 = tgt[0], y1 = tgt[1] + 1, p = q < -lead ? 0 : Math.min(1, (q + lead) / lead), keep = q < .25 ? 1 : 1 - (q - .25) / .5;
@@ -10558,7 +10639,7 @@ function petBossAim(o, T, R, cx, cy, lead) {  // a onda: o raio, o meio, o quant
 }
 function petBossMoveDraw(c, o, T, q, tk, layer, kind = null) {  // o golpe numa camada: o da lore dele (`PET_BOSS_MOVES`) ou, com kind 'onda', a onda de sempre; com "reduzir movimento", só o estouro parado no alvo
   if (layer === 'air' && calmMotion()) { petBossCalm(c, o, T, q); return; }
-  if (kind === 'onda') petBossWave(c, o, T, q, tk, layer);
+  if (kind === 'onda') (PET_BOSS_ONDA[o.key]?.draw || petBossWave)(c, o, T, q, tk, layer);
   else PET_BOSS_MOVES[o.key]?.draw(c, o, T, q, tk, layer);
 }
 function petBossCalm(c, o, T, q) {  // com "reduzir movimento": o anel parado no pé de quem apanha, na rampa do chefão, enquanto o golpe pega
@@ -10670,6 +10751,42 @@ function petMudPuddle(c, x, y, q, s) {  // a poça de lama no pé de quem levou 
   const M = PET_MUD, g = petOut(Math.min(1, q / .2)), fade = q < .9 ? 1 : (1.4 - q) / .5, rx = Math.max(1, Math.round((6 * s + 4) * g)), ry = Math.max(1, Math.round(rx * .3));
   petFade(c, fade, g2 => { petPool(g2, M[0], x + 1, y + 1, rx, ry); petPool(g2, M[2], x, y, Math.max(1, rx - 1), Math.max(1, ry - 1)); petPx(g2, M[4], x - Math.round(rx * .4), y - Math.max(0, ry - 1), Math.max(1, Math.round(rx * .4)), 1); });
 }
+function petSapoCharge(c, src, p, s) {  // a carga da lama (p de 0 a 1): a bola de lama cresce na boca, com o brilho verde do pântano
+  const M = PET_MUD, r = Math.max(1, Math.round((1 + 2 * p) * s + .5));
+  petHalo(c, src[0], src[1], 6 + p * 8, '#b8c860', .2 + .3 * p, 1); petDisc(c, M[0], src[0], src[1] + 1, r + 1, r); petDisc(c, M[2], src[0], src[1], r, r); petPx(c, M[4], src[0] - 1, src[1] - 1);
+}
+// a lama no pé de quem a onda do Sapo-rei pegou (o `mud` da luta solta, 08/12/2026: anda mais devagar), nos trechos seguidos
+//    (cada onda renova os 3 s, e a poça não pisca a cada uma): u os segundos desde o começo, left os que faltam, hits a hora de
+//    cada bola. Embaixo dele (`floor`), a poça com o brilho molhado e a bolha do brejo que estoura; na frente (`front`), a lama
+//    em volta dos pés (atolado) e os respingos que pulam a cada bola. Nunca roxa: a tinta é do Kraken
+function petMudMark(c, x, foot, u, left, hits, time, tk, layer) {
+  const M = PET_MUD, calm = calmMotion(), keep = left < .45 ? left / .45 : 1;
+  if (layer === 'floor') {
+    const g = petOut(Math.min(1, u / .2)), rx = Math.max(2, Math.round(9 * g)), ry = Math.max(1, Math.round(3 * g));
+    petFade(c, keep, g2 => {
+      petPool(g2, M[0], x + 1, foot + 1, rx, ry); petPool(g2, M[2], x, foot, rx - 1, Math.max(1, ry - 1));  // a beira escura embaixo à direita e a lama
+      petPx(g2, M[1], x + 2, foot + 1, Math.max(1, rx - 4), 1);  // a sombra da beira de cá
+      petPx(g2, M[4], x - Math.round(rx * .6), foot - Math.max(0, ry - 1), Math.max(1, Math.round(rx * .35)), 1); petPx(g2, M[3], x - Math.round(rx * .6) + Math.max(1, Math.round(rx * .35)), foot - Math.max(0, ry - 1), 2, 1);  // o brilho molhado, à esquerda
+      if (!calm && u > .3) {  // a bolha do brejo: sobe, incha e estoura (uma de cada vez, num lugar da poça)
+        const k = (tk + Math.round(x)) % 10, bx = x + Math.round((petN(Math.floor((tk + x) / 10), x) - .5) * (rx - 2) * 2), by = foot;
+        if (k < 2) petPx(g2, M[3], bx, by);
+        else if (k < 4) { petPx(g2, M[0], bx - 1, by, 3, 1); petPx(g2, M[3], bx - 1, by - 1, 3, 1); petPx(g2, M[4], bx - 1, by - 1); }
+        else if (k === 4) { petPx(g2, M[4], bx - 1, by - 1); petPx(g2, M[4], bx + 1, by - 1); petPx(g2, '#ffffff', bx, by - 2); }
+      }
+    });
+    return;
+  }
+  petFade(c, keep, g2 => {  // os pés atolados: a lama em volta, com os calombos, a luz à esquerda e a sombra à direita
+    [1, 2, 1, 1, 2, 2, 1, 2, 1].forEach((h, j) => {
+      const px = x - 4 + j;
+      petPx(g2, j > 6 ? M[1] : M[2], px, foot - h, 1, h);
+      if (h > 1 && j < 5) petPx(g2, M[3], px, foot - h);
+    });
+    petPx(g2, M[0], x - 5, foot - 1); petPx(g2, M[0], x + 5, foot - 1);
+  });
+  if (calm) return;
+  for (const h of hits) { const q = time - h; if (q >= 0 && q < .45) petSparks(c, x, foot - 2, q, 4, Math.round(h * 10) + x, [M[4], M[3], M[2], M[1]], { v: 14, g: 60, spread: 1.6 }); }  // os respingos quando a bola chega
+}
 function petSapoMud(c, src, t, q, s, n) {  // a lama do Sapo-rei (q de -0,3 a 1, e 0 é quando pega): as bolas saem da boca em arco, com o pingo caindo atrás, e estouram em coroa no alvo
   const [sx, sy] = src, [tx, ty] = t.m, M = PET_MUD, peak = Math.round(14 * s + 4);
   if (q < 0 && q >= -.3) for (let i = 0; i < n; i++) {
@@ -10766,13 +10883,10 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
     if (o.one) petBossSpray(c, o, T, q, t);
   } },
   saporei: { kind: 'tinta', early: .55, lead: .3, len: 1.4, draw(c, o, T, q, tk, layer) {  // a lama: o papo enche de lama na boca, ele cospe as bolas em arco, que estouram em coroa e deixam a poça; de longe, a língua vai em quem ele escolheu (o golpe num só) e a lama nos outros
-    const main = T.find(x => x.main) || T[0], mud = T.filter(t => !o.one || t !== main), M = PET_MUD;
+    const main = T.find(x => x.main) || T[0], mud = T.filter(t => !o.one || t !== main);
     if (layer === 'floor') { for (const t of mud) petMudPuddle(c, t.x, t.y, q - (t.at || 0), o.s); return; }
     if (layer !== 'air') return;
-    if (q < -.3 && q >= -.55) {  // a carga: a bola de lama cresce na boca, com o brilho verde do pântano
-      const p = (q + .55) / .25, r = Math.max(1, Math.round((1 + 2 * p) * o.s + .5));
-      petHalo(c, o.src[0], o.src[1], 6 + p * 8, '#b8c860', .2 + .3 * p, 1); petDisc(c, M[0], o.src[0], o.src[1] + 1, r + 1, r); petDisc(c, M[2], o.src[0], o.src[1], r, r); petPx(c, M[4], o.src[0] - 1, o.src[1] - 1);
-    }
+    if (q < -.3 && q >= -.55) petSapoCharge(c, o.src, (q + .55) / .25, o.s);  // a carga: a bola de lama cresce na boca
     for (const t of mud) petSapoMud(c, o.src, t, q - (t.at || 0), o.s, 2);
     if (o.one && main) { petStrikeTongue(c, o.src, [main.x, main.y], q, tk, .22); petBossSpray(c, o, [], q, main); }
   } },
@@ -10850,6 +10964,19 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
       petStrikeGather(c, o.core[0], o.core[1], o.k, p, tk, Math.round(20 * o.s + 4));
       for (let j = 0; j < 2; j++) petRing(c, o.core[0], o.core[1] + Math.round(4 * o.s), Math.round((14 + j * 6) * o.s * (1 - ((p * 2 + j * .5) % 1) * .4)), .5, PET_STRIKE_GOSMA[2], '#ffffff', 0, .3, j);
     }
+  } },
+};
+// o golpe da lore na luta solta quando não é o da defesa do lugar (`petreunion.LORE_SKILL`): a língua do Sapo-rei, que
+//    engole (desenhada pelo efeito `gulp`, em `petSapoGulps`; aqui ficam os tempos da pose de carga e de soltar)
+const PET_REU_LORE = { 'saporei:lingua': { kind: 'lingua', early: PET_GULP.charge, lead: PET_GULP.lead } };
+// a onda de sempre (a do Escudo e a do Curandeiro na luta solta) de quem não a solta como a faixa no chão: o Sapo-rei cospe a
+//    lama (08/12/2026; a regra: `petdefense.BOSS_TUNE["saporei"]["mud"]`, que segura os passos). Os tempos como os do golpe
+const PET_BOSS_ONDA = {
+  saporei: { early: .5, lead: .3, len: .9, draw(c, o, T, q, tk, layer) {  // o papo enche de lama na boca e ele cospe uma bola em arco em cada um, que estoura em coroa no corpo; a poça e os pés atolados são a marca da lama (`petMudMark`)
+    if (layer !== 'air') return;
+    const s = Math.max(o.s, .75);  // a bola lida no tamanho da luta solta (o corpo é menor que no cerco)
+    if (q < -.3 && q >= -.5) petSapoCharge(c, o.src, (q + .5) / .2, s);
+    for (const t of T) petSapoMud(c, o.src, t, q, s, 1);
   } },
 };
 function petBossStrikeDraw(c, W, D, rp, time, tick, things, actorOf, boss) {  // o golpe do chefão de evento e do chamado: o dele (`PET_BOSS_MOVES`), num só (em quem provoca, com o respingo nos outros) ou com a onda em todos; e quando o Golpe firme quebra, a bola estoura na boca
@@ -13242,7 +13369,13 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
   });
   const acts = rp.bros.map(() => []);  // [t, o quê] de cada irmão: a pose de carga antes e a de soltar depois
   for (const [t, s, kind] of rp.hits || []) if (s >= 0 && s < 10) {  // o golpe da lore (`PET_BOSS_MOVES`): a carga dura o dele e a pose de soltar vem quando ele solta, não quando acerta
-    const key = rp.bros[s]?.key, mv = PET_BOSS_MOVES[key], lead = mv && (mv.area || key === 'mamute') && kind !== 'arrancada' ? .25 : mv?.lead;  // de onda, ele solta quando a onda sai (`petBossAim`, 0,25 s antes)
+    const key = rp.bros[s]?.key, own = kind === 'onda' ? PET_BOSS_ONDA[key] : PET_REU_LORE[`${key}:${kind}`];  // a lama do Sapo-rei e a língua dele têm os tempos delas
+    if (own) {
+      acts[s]?.push([t - own.lead, kind, Math.max(.2, own.early - own.lead)]);
+      if (kind === 'lingua') acts[s]?.push([t + .1, kind, 0]);  // a boca fica aberta até ele entrar
+      continue;
+    }
+    const mv = PET_BOSS_MOVES[key], lead = mv && (mv.area || key === 'mamute') && kind !== 'arrancada' ? .25 : mv?.lead;  // de onda, ele solta quando a onda sai (`petBossAim`, 0,25 s antes)
     acts[s]?.push(mv && kind === mv.kind ? [t - lead, kind, Math.max(.35, mv.early - mv.lead)] : [t, kind]);
   }
   for (const [t, k] of rp.heals || []) acts[k]?.push([t, 'cura']);
@@ -13268,7 +13401,23 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
     for (const f of rp.fx || []) if (['stun', 'blind', 'slow', 'chill'].includes(f[2]) && !lore.has(f) && rp.moments.some(([s, e]) => f[0] >= s - .05 && f[0] <= e + .05)) mfx.add(f);
     for (const s of rp.shots) if (s[3] === 5 && s[2] < 10) combos.push([s[0]]);
   }
-  P = { falls, tracks, escapes, acts, cue, mfx, combos };
+  // a boca do Sapo-rei (a língua, `gulp`, e o momento "A língua", o `stun` do momento nele): quem fica dentro, de quando a
+  // língua pega até ser cuspido. Pego de novo já dentro (ou no mesmo segundo em que sairia), não sai: a papada pula (`again`)
+  // e o cuspe fica para o fim. A pose de cuspir vem com o cuspe
+  const sapo = rp.bros.findIndex(b => b.key === 'saporei'), gulps = [];
+  if (sapo >= 0) {
+    const eaten = (rp.fx || []).filter(f => f[2] === 'gulp' || (f[2] === 'stun' && mfx.has(f))).sort((a, b) => a[0] - b[0]);
+    for (const [t0, i, , t1] of eaten) {
+      const g = gulps.findLast(x => x.i === i);
+      if (g && t0 <= g.t1 + .05) { g.t1 = Math.max(g.t1, t1); g.again.push(t0); } else gulps.push({ i, t0, t1, again: [] });
+    }
+    for (const g of gulps) acts[sapo].push([g.t1 - PET_GULP.spit, 'cuspe', .15]);
+    acts[sapo].sort((x, y) => x[0] - y[0]);
+  }
+  // a lama do Sapo-rei no pé de cada um (`mud`, renovada a cada onda): os trechos seguidos, com a hora de cada bola
+  const muds = rp.tracks.map(() => []);
+  for (const [t0, i, kind, t1] of rp.fx || []) if (kind === 'mud' && muds[i]) { const m = muds[i].at(-1); if (m && t0 <= m[1] + .05) { m[1] = Math.max(m[1], t1); m[2].push(t0); } else muds[i].push([t0, t1, [t0]]); }
+  P = { falls, tracks, escapes, acts, cue, mfx, combos, gulps, muds };
   PET_REU_PREP.set(rp, P);
   return P;
 }
@@ -13333,6 +13482,7 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
     if (hide > .5 && B.key === 'devoradorrei') atk = 3;  // a lanterna apagada
     const M = ev && rp.moments?.length && s.down == null ? petMomentAt(rp, time) : null;  // o momento: o aviso é a pose de antecipação; a Fome, a boca aberta
     if (M?.st === 'aviso') atk = 1; else if (M?.st === 'on' && B.key === 'devoradorrei') atk = 2;
+    if (B.key === 'saporei' && atk && !qv) atk = 3;  // o Sapo-rei abre a boca sem a língua pendurada: a língua, a bola de lama e o cuspe saem desenhados (`petSapoGulps`)
     // o clarão do acerto: pisca um quadro quando o golpe de alguém chega nele (e descansa, para o corpo ficar à vista)
     let hit = null;
     petReuWin(rp.shots, time - .45, time - .25, ([st, , g, kind]) => { if (g === k && kind !== 3 && kind !== 6) hit = st + .25; });
@@ -13495,7 +13645,7 @@ function petReuRim(c, l, tick) {  // o contorno do irmão por cima da multidão:
 const PET_ANSWER_K = ['#ffffff', '#ffe066', '#ffb02a', '#8a5a10', '#3a2408'];  // o momento respondido: o choque dourado no fim
 function petReuMoment(c, l, tick) {  // o momento por cima do corpo: o do cerco (`over`), o suor da janela e, no fim pela resposta, o choque dourado
   const M = l.M, B = l.Bm;
-  l.MF?.over?.(c, B, M, tick, l.W, l.X);
+  if (l.B.key !== 'saporei') l.MF?.over?.(c, B, M, tick, l.W, l.X);  // a papada do Sapo-rei na luta solta é a de quem está dentro (`l.sac`), a mesma do golpe
   petMomentTired(c, B, M, tick, 0);
   if (M.st === 'janela' && M.how === 'resposta' && M.q < .5) {  // respondido: o clarão e o choque dourado (no tempo, ele só cansa)
     if (M.q < .12) petFlare(c, l.mx, l.my, 5, PET_ANSWER_K.slice(1, 5).reverse());
@@ -13515,6 +13665,7 @@ function petReuBody(c, l, D, time, tick) {  // o irmão de pé: a fúria no cont
     const Q = l.Q, white = () => Q ? petQueenCv(Q.front, Q.back, l.z, l.f, Q.phase, l.dir, true, Q.atk) : petBossCv(B.key, l.z, l.f, l.ph, l.dir, l.atk, true, tick, l.v.el ?? null);
     if (l.flash && !l.hide) { c.globalAlpha = .45; c.drawImage(white(), x, y); c.globalAlpha = 1; }  // o acerto: o branco por cima, meio transparente (com três irmãos apanhando, o corpo branco inteiro escondia quem era quem)
     if (!l.hide && !Q) PET_BOSS_LIVE[B.key]?.(c, l.fx, l.fy + 1, l.z, l.f, l.ph, l.atk, l.dir, tick);  // o que anda no corpo do filho (a chama, a lanterna) não cabe no corpo dela
+    if (l.sac?.fill > .05 && !l.hide) petSapoSacFree(c, l, tick);  // a papada cheia do Sapo-rei, com quem está dentro (`petSapoGulps`)
   }
   if (l.Q && !own) petQueenFreeMark(c, l, tick);
   if (l.M) petReuMoment(c, l, tick);
@@ -13733,14 +13884,50 @@ const PET_MOMENT_FREE = {
     for (let i = 0; i < 4; i++) { const p = Math.min(1, q * 2.2 + i * .07), x = l.mx + (tx - l.mx) * p, y = l.my + (ty - l.my) * p + (i - 1.5) * 3; c.globalAlpha = 1 - q / .6; petPx(c, '#3a5a7a', x - 3, y + 1, 6, 1); petPx(c, i % 2 ? '#ffffff' : '#cfe6ff', x - 3, y, 6, 1); }
     c.globalAlpha = 1;
   } },
-  saporei: { early: .3, len: .7, draw: (c, l, tx, ty, q, tk, a) => PET_MOMENT_STRIKE.saporei.draw(c, null, null, 0, 0, 0, tx, ty, q, tk, 1, l.Bm, a) },  // a língua estica, gruda e volta com ele
-};
+};  // a língua do Sapo-rei não está aqui: o momento dele engole como o golpe da lore (`petSapoGulps`)
 const PET_MOMENT_MARK = {  // a marca do ataque do momento no bichinho, a mesma do cerco (o resto usa `PET_REU_FX`)
   dragao: { stun: (c, x, foot, top, u, dur, tk) => petBurntMark(c, x, top, tk) },  // chamuscado
   escorpiao: { stun: (c, x, foot, top, u, dur, tk) => { if (calmMotion() || u >= .2) petEscorpiaoVenom(c, x, top, tk); } },  // picado pelo ferrão do fim
   grifo: { blind: (c, x, foot, top, u, dur, tk) => petGustMark(c, x, top, tk) },  // o vento nos olhos
   saporei: { stun: () => {} },  // engolido: some da cena até ser cuspido (`D.gulp`)
 };
+function petSapoFreeMouth(l) {  // a boca do Sapo-rei no campo (a beira de baixo, de onde sai a língua; na Rainha, a boca da cabeça da frente) e a papada, embaixo dela
+  const m = l.Q ? l.Q.mouth : (([dx, dy]) => [l.x + (l.cv.width >> 1) + dx, l.y + l.cv.height - 2 + dy])(petSapoMouth(l.z, l.dir, l.f));
+  return { mouth: m, sac: [m[0] - l.dir * Math.round(4 * l.z), m[1] + Math.round(3 * l.z)] };
+}
+function petSapoSacFree(c, l, tick) {  // a papada no corpo da luta solta; de boca aberta (a lama, a cura), a fenda escura fica por cima dela: o papo cheio embaixo da boca, e não uma língua para fora
+  const { sac } = petSapoFreeMouth(l);
+  petSapoSac(c, sac[0], sac[1], l.z, l.sac.fill, tick, l.sac.kick);
+  if (!l.atk || l.Q) return;
+  const S = v => Math.max(1, Math.round(v * l.z)), x = l.x + (l.cv.width >> 1), y = l.y + l.cv.height - 2 - (l.f ? S(2) : 0);  // a mesma fenda do corpo (`PET_BOSS_ART.saporei`)
+  petPx(c, '#1a0a10', x - S(8), y - S(12), S(16), S(1) + S(3));
+}
+function petSapoGulps(c, l, G, time, tick, things, actorOf, D) {  // a boca do Sapo-rei na luta solta (`P.gulps`): a língua de cada pega, a papada cheia enquanto alguém está dentro (`l.sac`, pintada com o corpo) e o cuspe no fim
+  const { mouth } = petSapoFreeMouth(l), calm = calmMotion(), G0 = PET_GULP;
+  let fill = 0, inside = 0, kick = null;
+  for (const g of G) {
+    const q = time - g.t0, q1 = time - g.t1, a = actorOf(g.i);
+    if (!a || q < -G0.charge || q1 >= G0.land) continue;
+    const chest = petGulpChest(a);
+    if (q >= 0 && q1 < 0) inside++;
+    // a papada: pulsa na carga, enche com o soluço de quem entra (e de quem é pego de novo lá dentro), aperta e esvazia no cuspe
+    let f = q < G0.back ? 0 : q < G0.slurp ? petSeg(q, G0.back, G0.slurp) : q1 < -G0.spit ? (q < G0.slurp + .2 ? 1 + .35 * Math.sin(Math.PI * (q - G0.slurp) / .2) : 1)
+      : q1 < -.26 ? 1 + .25 * (q1 + G0.spit) / (G0.spit - .26) : q1 < -.14 ? 1.25 * (1 - (q1 + .26) / .12) : 0;  // aperta e esvazia de uma vez quando ele sai
+    for (const t of g.again) if (time >= t && time < t + .2) f = Math.max(f, 1 + .3 * Math.sin(Math.PI * (time - t) / .2));
+    if (calm) f = q >= 0 && q1 < 0 ? 1 : 0;
+    fill = Math.max(fill, f);
+    if (q >= G0.slurp + .2 && q1 < -G0.spit && (tick + g.i * 3) % 6 < 2) { const n = petN(Math.floor((tick + g.i * 3) / 6), g.i); kick = n < .5 ? n * 1.4 - .35 : Math.PI + (n - .5) * 1.4 - .35; }  // quem está dentro chuta: o calombo num dos lados da papada (embaixo pareceria um pingo)
+    if (calm) continue;
+    if (q < G0.slurp) {  // a língua pega (na camada dos efeitos, a uns 30 quadros por segundo)
+      if (!petLive(`sg${g.t0}:${g.i}`, g.t0 - G0.charge, time, G0.charge + G0.slurp, (c2, p2, tk2) => petSapoGrab(c2, mouth, chest, -G0.charge + p2 * (G0.charge + G0.slurp), tk2, a)))
+        things.push({ y: 996, draw: () => petSapoGrab(c, mouth, chest, q, tick, a) });
+    }
+    if (q1 >= -G0.spit && q1 < 0 && !petLive(`ss${g.t1}:${g.i}`, g.t1 - G0.spit, time, G0.spit, (c2, p2, tk2) => petSapoSpit(c2, mouth, chest, -G0.spit + p2 * G0.spit, tk2, a)))
+      things.push({ y: 996, draw: () => petSapoSpit(c, mouth, chest, q1, tick, a) });
+    if (q1 >= 0) { if (q1 < .3) D.hurt.add(a.id); things.push({ y: 996, draw: () => petSapoLand(c, chest[0], Math.round(a.y) + PET_S - 1, q1 / G0.land, g.i) }); }  // o pouso
+  }
+  l.sac = { fill: fill + (inside > 1 ? .25 * (inside - 1) : 0), kick };
+}
 function petReuGlance(c, x, y, q, ink, seed) {  // o golpe que bate na casca (a pedra do Golem, a raiz do Ent) e não entra: as lascas pulam para cima e caem
   const k = q / .25;
   if (k <= 0 || k >= 1) return;
@@ -13828,6 +14015,9 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
   petReuWin(rp.taunts, time - 2.6, time, ([t, k, who]) => say(t, `${bro(k)} chamou ${who.length > 1 ? `${who.length} bichinhos` : name(who[0])}.`, .2));
   petReuWin(rp.dashes, time - 2.6, time, ([t, k, , , , , i]) => say(t, `${bro(k)} pulou em ${name(i)}!`, i === mine ? 1 : 0));
   petReuWin(rp.eats, time - 2.6, time, ([t, k, i]) => say(t, `${bro(k)} comeu ${name(i)}.`, .3));
+  petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'lingua' && got[0]) say(t, `${bro(k)} engoliu ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
+  const gm = P.gulps.find(g => g.i === mine && time >= g.t0 + 2.6 && time < g.t1);  // o seu na boca do Sapo-rei: quanto falta para ele cuspir (o castigo é o tempo)
+  if (gm) say(time, `Na boca ${S.pet?.pet?.scene?.boss?.art === 'a' ? 'da' : 'do'} ${bro(Math.max(0, rp.bros.findIndex(b => b.key === 'saporei')))} · ${Math.max(1, Math.ceil(gm.t1 - time))} s`, 2.5);
   petReuWin(rp.tells, time - 2.6, time, ([t, boom]) => { if (time < boom) say(t, 'Saia do círculo vermelho!', 2); });
   petReuWin(rp.downs, time - 2.6, time, ([t, i]) => say(t, i === mine ? `${name(i)} caiu. Volta em 10 s.` : `${name(i)} caiu.`, i === mine ? 3 : .5));
   petReuWin(rp.ups, time - 2, time, ([t, i]) => say(t, `${name(i)} voltou.`, i === mine ? 1 : 0));
@@ -13861,8 +14051,9 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   const R0 = rp.boss_r ?? 6;
   // a virada da rodada: de onde cada um vem (o fim da rodada anterior, se a pessoa estava olhando)
   D.fallen = new Set(); D.hurt = new Set(); D.shook ||= new Set(); D.reuSaid ||= new Set(); D.gulp = new Set();
-  // o chefão de evento: quem a língua do Sapo-rei engoliu some do campo até ser cuspido (o ataque do momento, `P.mfx`)
-  if (L[0]?.B.key === 'saporei') for (const f of P.mfx) if (f[2] === 'stun' && time >= f[0] + .3 && time < f[3]) { const a = actorOf(f[1]); if (a) D.gulp.add(a.id); }
+  // quem a língua do Sapo-rei pegou (o golpe da lore e o momento) some do campo, com o anel e a vida, até ser cuspido: da
+  // pega ao fim ele está na língua, na boca ou no ar do cuspe (`petSapoGulps`)
+  for (const g of P.gulps) if (time >= g.t0 && time < g.t1) { const a = actorOf(g.i); if (a) D.gulp.add(a.id); }
   // -- os três: o corpo pela altura do pé (os bichinhos passam na frente e atrás), a queda e os restos de quem já tinha caído
   for (const l of L) {
     if (l.M && !l.gone && l.s.down == null) {  // o momento do chefão de evento: a nevasca por cima de todos; as raízes no chão, embaixo de quem pisa nelas
@@ -13961,7 +14152,22 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (under) things.push({ y: fy - .6, draw: () => under(c, ax, fy, tp, time - t0, dur, tick, o) });
     things.push({ y: under ? fy + 1.3 : 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick, o) });
   });
-  // -- o ataque do momento: do corpo dele até o bichinho (o raio da Tempestade cai do alto, o fogo do Fôlego, a rajada, a língua)
+  // -- a lama do Sapo-rei (`mud`): a poça embaixo dele e os pés atolados logo na frente, na ordem da cena, num trecho só
+  //    enquanto as ondas renovam (`P.muds`)
+  P.muds.forEach((list, i) => {
+    for (const [m0, m1, hits] of list) {
+      if (time < m0 || time >= m1) continue;
+      const a = actorOf(i);
+      if (!a || !d.team[i]?.awake || D.fallen.has(a.id) || D.gulp.has(a.id)) continue;
+      const [ax, fy] = foot(i), u = time - m0, left = m1 - time;
+      things.push({ y: fy - .6, draw: () => petMudMark(c, ax, fy, u, left, hits, time, tick, 'floor') }, { y: fy + 1.3, draw: () => petMudMark(c, ax, fy, u, left, hits, time, tick, 'front') });
+    }
+  });
+  // -- a língua do Sapo-rei: estica, gruda, volta com ele, ele entra na boca, a papada fica cheia e no fim ele é cuspido
+  const sapo = P.gulps.length ? L.find(l => l.B.key === 'saporei' && !l.gone && l.s.down == null) : null;
+  if (sapo) petSapoGulps(c, sapo, P.gulps, time, tick, things, actorOf, D);
+  // -- o ataque do momento: do corpo dele até o bichinho (o raio da Tempestade cai do alto, o fogo do Fôlego, a rajada; a
+  //    língua do Sapo-rei é a mesma do golpe dele, acima)
   const own = L[0] && !L[0].gone && L[0].s.down == null && PET_MOMENT_FREE[L[0].B.key];
   if (own && P.mfx.size) petReuWin(rp.fx, time - own.len, time + own.early, f => {
     const [t0, i] = f, q = time - t0, a = actorOf(i), l = L[0];
@@ -14053,11 +14259,13 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   petReuWin(rp.hits, time - 1.6, time + .95, ([ht, src, kind, got]) => {
     const q = time - ht, l = src >= 0 && src < 10 ? L[src] : null;
     if (l && (l.gone || l.s.down != null)) return;
-    const targets = got.map(([i, dmg]) => ({ i, dmg, p: foot(i), m: mid(i) })).filter(x => x.p);
+    const all = got.map(([i, dmg]) => ({ i, dmg, p: foot(i), m: mid(i) })).filter(x => x.p);
+    const targets = all.filter(x => !P.gulps.some(g => g.i === x.i && ht >= g.t0 - .01 && ht < g.t1));  // quem está na boca do Sapo-rei (ou entra nela agora) não apanha à vista: a língua e a papada contam
     if (q >= 0 && q < .3) for (const x of targets) { const a = actorOf(x.i); if (a) D.hurt.add(a.id); }
-    if (q >= 0 && q < .2 && targets.some(x => me(x.i)) && !D.shook.has(`h${ht}:${src}`) && ['arrancada', 'pisao', 'combo', 'tinta', 'raiz', 'sopro'].includes(kind)) {
+    if (q >= 0 && q < .2 && all.some(x => me(x.i)) && !D.shook.has(`h${ht}:${src}`) && ['arrancada', 'pisao', 'combo', 'tinta', 'raiz', 'sopro', 'lingua'].includes(kind)) {
       D.shook.add(`h${ht}:${src}`); petScreenFx({ shake: [kind === 'combo' || kind === 'arrancada' ? 3 : 2, 380], flash: ['#ff3a2a', .16, 260] });
     }
+    if (kind === 'lingua') return;  // a língua do Sapo-rei se desenha pela boca dele (`petSapoGulps`)
     const k = l ? petReuInk(l.v.el) : PET_REU_RED.slice(0, 4), big = ['arrancada', 'combo', 'pisao'].includes(kind);
     if (q >= 0 && q < .7) for (const x of targets) {  // o dano, subindo em cima de quem levou (o grande, dourado)
       const tp = top(x.i);
@@ -14090,9 +14298,9 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const o = petBossO(key, l.fx, l.fy + 1, l.z, l.ph, l.dir, l.v.el ?? null, F.sy / F.sx, l.f);
     Object.assign(o, { core: [l.mx, l.my], both: true, th: 9, seed: Math.round(ht * 10) + src, lite: kind === 'onda', dash: kind === 'arrancada' });
     if (l.Q) Object.assign(o, { src: ['mamute', 'golem', 'ent'].includes(key) ? l.Q.claw : l.Q.mouth, mouth: l.Q.mouth });  // a Rainha: o golpe da forma sai da boca da cabeça da frente; o pisão e a raiz, das garras no chão
-    const T = targets.map((x, j) => ({ x: x.p[0], y: x.p[1], m: x.m, top: top(x.i), main: j === 0 }));
-    if (kind === 'onda' || (lore && (mv.area || key === 'mamute') && kind !== 'arrancada')) petBossAim(o, T, Math.round((kind === 'onda' ? R1 : R2) * F.sx), l.fx, l.fy + 1, .25);  // a onda sai antes e chega em cada um na hora dele
-    const as = kind === 'onda' ? 'onda' : null, early = kind === 'onda' ? .25 : (o.lead || 0) + mv.early, end = Math.max(0, ...T.map(t => t.at || 0)) + (kind === 'onda' ? 1 : mv.len), id = `rm${ht}:${src}:${kind}`;
+    const T = targets.map((x, j) => ({ x: x.p[0], y: x.p[1], m: x.m, top: top(x.i), main: j === 0 })), ond = kind === 'onda' && PET_BOSS_ONDA[key];  // a onda dele que não é a faixa no chão (a lama do Sapo-rei): cada um apanha na hora da regra
+    if ((kind === 'onda' && !ond) || (lore && (mv.area || key === 'mamute') && kind !== 'arrancada')) petBossAim(o, T, Math.round((kind === 'onda' ? R1 : R2) * F.sx), l.fx, l.fy + 1, .25);  // a onda sai antes e chega em cada um na hora dele
+    const as = kind === 'onda' ? 'onda' : null, early = ond ? ond.early : kind === 'onda' ? .25 : (o.lead || 0) + mv.early, end = Math.max(0, ...T.map(t => t.at || 0)) + (ond ? ond.len : kind === 'onda' ? 1 : mv.len), id = `rm${ht}:${src}:${kind}`;
     if (q < -early || q >= end) return;
     refs.set(id, { o, T, from: ht - early, until: ht + end });
     things.push({ y: Math.min(l.fy, ...T.map(t => t.y)) - .4, draw: () => { petBossMoveDraw(c, o, T, q, tick, 'far', as); petBossMoveDraw(c, o, T, q, tick, 'floor', as); } },
@@ -18679,7 +18887,7 @@ Object.assign(PET_MON_LABEL, { sapo: 'Sapo-saltador', vagalume: 'Vagalume', ping
   harpia: 'Harpia', nuvenzinha: 'Nuvenzinha', sombraviva: 'Sombra-viva', devorador: 'Devorador' });
 // os chefões da fronteira (em `z` vezes, com o pé em x, y; `f` é o quadro, `o` a fase, a direção e o ataque)
 Object.assign(PET_BOSS_ART, {
-  saporei(c, x, y, z, f, o) {  // o sapo enorme de coroa de folhas, com a língua no ataque
+  saporei(c, x, y, z, f, o) {  // o sapo enorme de coroa de folhas, com a língua no ataque (atk 3: a boca aberta sem ela, que na luta solta sai desenhada à parte)
     const S = v => Math.max(1, Math.round(v * z)), R = ['#10301a', '#2a6a34', '#4a9a4a', '#7cc66e', '#c0f0a0'], up = f ? S(2) : 0;
     petDisc(c, '#00000044', x, y, S(15), S(2));
     for (const s of [-1, 1]) { petBlob(c, x + s * S(11), y - S(4), S(4), S(3), R); petPx(c, R[0], x + s * S(13) - S(1), y - S(1), S(4), S(1)); }
@@ -18687,7 +18895,7 @@ Object.assign(PET_BOSS_ART, {
     for (const s of [-1, 1]) { petBlob(c, x + s * S(7), y - S(19) - up, S(4), S(4), R); petDisc(c, '#ffffff', x + s * S(7), y - S(19) - up, S(2.5), S(2.5));
       petDisc(c, o.phase > 1 ? '#c0101a' : '#141414', x + s * S(7) + (o.dir || 1) * S(.6), y - S(19) - up, S(1.2), S(1.6)); }
     petPx(c, '#1a0a10', x - S(8), y - S(12) - up, S(16), S(1) + (o.atk ? S(3) : 0));
-    if (o.atk) {
+    if (o.atk && o.atk !== 3) {
       const dir = o.dir || 1, [dx, dy] = petSapoMouth(z, dir, f), mx = x + dx, my = y + dy;
       for (let i = 0; i < 3; i++) petRay(c, mx, my+i, mx + dir*S(6), my+S(7)+i, '#e0587a');
       petDisc(c, '#e0587a', mx + dir*S(6), my+S(8), S(2), S(1.5));

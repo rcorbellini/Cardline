@@ -82,7 +82,8 @@ def without(part: str, place: str):
             setattr(obj, name, value)
 
     if part == "lore":
-        put(R.SKILLS, spec["skill"], dict(R.SKILLS[spec["skill"]], every=1e9))
+        skill = R.LORE_SKILL.get(key, spec["skill"])  # o golpe da lore da luta solta
+        put(R.SKILLS, skill, dict(R.SKILLS[skill], every=1e9))
     elif part == "momento":
         put(D.MOMENTS, key, KeyError)
     elif part == "ajuste":

@@ -60,3 +60,13 @@ ameaça mais, ele estica a língua.
   continua o de antes, esperando a vez dele no redesenho.
 - **07/12/2026:** a queda dele, que não existia: na luta solta ele sumia da cena quando caía. O rei pesado afunda na lama
   do próprio brejo, e na poça boiam a coroa de folhas torta e a língua largada (a relíquia) (`petSapoFall`).
+- **08/12/2026:** a língua vira o golpe dele em toda luta contra o chefão gigante (o evento, o covil, a Rainha e a
+  Reunião): a cada 12 segundos ele estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por oito
+  segundos; quem provoca se oferece no lugar, e na boca dele nada o alcança. A língua é também o momento dele (A língua).
+  Ele castiga com tempo, e não com dano: contra quem luta sem tanque. A lama
+  deixa de ser a tinta do Kraken (que cegava): ela vai na onda dele e segura os passos de quem pega, como o brejo segura. O
+  rei preguiçoso não sai do lugar (a língua e a lama alcançam por ele), e o corpo dele é o do rei pesado: a pele grossa e a
+  lama seca seguram mais o golpe pequeno. Na defesa do caminho, a lama continua a de antes. No desenho, a língua
+  estica, gruda, volta com o bichinho na ponta e ele entra pela boca, a papada rosa fica cheia e chuta enquanto ele está
+  dentro e no fim ele é cuspido de volta no lugar dele, e a onda vira as bolas de lama em arco, que deixam a poça marrom e
+  os pés atolados (`petSapoGulps`, `PET_BOSS_ONDA`, `petMudMark`; a bíblia, seção 8).

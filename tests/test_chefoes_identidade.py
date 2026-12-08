@@ -9,10 +9,14 @@ from cardline import petdefense, petreunion as R
 from scripts import bichinho_chefoes_habilidades as H
 
 
-def kraken_fight(ctx: str, pets: list[dict], salt: str = "kraken", **kw) -> dict:
-    bros, me = H.brothers("praia", ctx)
-    event = R.solo_event("praia", {"keys": []}, 1, False) if ctx == "evento" else None
+def boss_fight(place: str, ctx: str, pets: list[dict], salt: str, **kw) -> dict:
+    bros, me = H.brothers(place, ctx)
+    event = R.solo_event(place, {"keys": []}, 1, False) if ctx == "evento" else None
     return R.fight(pets, [me] * len(pets), [False] * len(pets), bros, salt, 1.0, record=True, event=event, **kw) | {"me": me}
+
+
+def kraken_fight(ctx: str, pets: list[dict], salt: str = "kraken", **kw) -> dict:
+    return boss_fight("praia", ctx, pets, salt, **kw)
 
 
 def test_a_miss_in_the_ink_still_charges_the_power_but_a_plain_miss_does_not(monkeypatch):
@@ -45,9 +49,30 @@ def test_the_kraken_takes_his_ink_and_arms_to_every_context_and_his_fury_brings_
     assert casts(angry) > casts(calm)
 
 
+def test_the_frog_king_swallows_who_threatens_most_unless_someone_taunts_and_his_mud_holds_the_feet(monkeypatch):
+    """O Sapo-rei (08/12/2026): na luta solta, o golpe da lore dele é a língua, que engole por oito segundos o bichinho que
+    mais ameaça (quem provoca se oferece no lugar); na boca ele não bate. A lama vai na onda dele (segura os passos), e ele
+    não sai do lugar. Ele castiga com tempo: com o tanque junto, quem é engolido é o tanque."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})  # só o golpe da lore: o momento A língua tem o teste dele
+    tank, golpe, arcano = H.pets_for("pantano")[:3]
+    alone = boss_fight("pantano", "evento", [dict(golpe), dict(arcano)], "sapo")
+    gulps = [f for f in alone["replay"]["fx"] if f[2] == "gulp"]
+    secs = R.SKILLS["lingua"]["secs"]
+    assert gulps and all(abs(f[3] - f[0] - secs) < .11 for f in gulps)
+    for t0, i, _, t1 in gulps:  # na boca, nada de golpe (a ferida da Sangria de antes ainda sangra: o 4)
+        assert not [s_ for s_ in alone["replay"]["shots"] if s_[1] == i and s_[3] != 4 and t0 + .2 < s_[0] < t1 - .2]
+    assert any(f[2] == "mud" for f in alone["replay"]["fx"])  # a lama na onda
+    track = alone["replay"]["bros"][alone["me"]]["track"]
+    assert len({(k[1], k[2]) for k in track}) == 1  # o rei preguiçoso não sai do lugar
+    # com o tanque (que provoca), quem vai para a boca é ele
+    room = boss_fight("pantano", "evento", [dict(tank), dict(golpe), dict(arcano)], "sapo")
+    swallowed = {f[1] for f in room["replay"]["fx"] if f[2] == "gulp"}
+    assert swallowed == {0}
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam."""
-    for place in ("praia",):
+    for place in ("praia", "pantano"):
         failed = [r for r in H.check(place, 8) if not r[-1]]
         assert not failed, (place, failed)

@@ -216,7 +216,7 @@ BOSSES = {
     "gruta": {"key": "sombra", "label": "Sombra Faminta", "art": "a", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
               "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar."},
     "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
-                "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos."},
+                "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar."},
     "geleira": {"key": "mamute", "label": "Mamute de gelo", "element": "mare", "hp": 16.0, "speed": 2.8, "armor": .45, "skill": "pisao", "every": 7.0,
                 "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto."},
     "dunas": {"key": "escorpiao", "label": "Escorpião-rei", "element": "brasa", "hp": 14.0, "speed": 4.4, "armor": .4, "skill": "sopro", "every": 5.0,
@@ -245,7 +245,8 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "tinta": "cobre o time de tinta (erram metade dos golpes)", "raiz": "cura os monstrinhos do caminho",
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
-EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços"}  # o que muda num chefão só, pela chave
+EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
+                 "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
 # chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
@@ -283,6 +284,14 @@ BOSS_TUNE: dict[str, dict] = {
     # doze pelo empurrão e pelo enrosco, que pegavam todos; fica no grupo dos duros). Ainda aceita `push` e `drag` (a onda e o
     # enrosco de antes), sem uso
     "kraken": {"ink": (.9, 7.0), "grab": True, "fury": .8, "mend": (4.8, 3.5)},
+    # o Sapo-rei, contra quem luta sem tanque (08/12/2026): o golpe da lore dele na luta solta é a língua (`petreunion.SKILLS`,
+    # `LORE_SKILL`), que engole o que mais ameaça e castiga com tempo; quem provoca se oferece. A lama fica na onda dele:
+    # - `mud`: a onda de sempre do Curandeiro é a lama do brejo, que segura os passos por tantos segundos (a lentidão);
+    # - `stride`: o rei preguiçoso não sai do lugar (a língua e a lama alcançam por ele): tanto do passo do papel.
+    # A medida (scripts/bichinho_chefoes_habilidades.py, 8 sementes): com o tanque, a língua tira 2% do trio; sem ele, o golpe
+    # sozinho perde 33%; na Reunião, quem se oferece é o tanque (30% contra 8% do golpe). A lama cegando (a tinta do Kraken) saiu
+    # da luta solta; o momento dele é a própria língua (`petreunion.LORE_MOMENT`)
+    "saporei": {"mud": 3.0, "stride": 0.0},
 }
 # o golpe que erra ainda dá garra (conta para o poder): o golpe dado, não o acerto, como na arena. `INK_GARRA` é o erro
 # na tinta (a do Kraken, a do Sapo-rei, o apagão da Sombra); `MISS_GARRA`, qualquer erro (a esquiva, a frustração).
@@ -310,7 +319,24 @@ def strike_text(boss: dict) -> dict:
                + (" Fora da tinta, o golpe acha o manto dele mais fácil." if (petreunion_defense(boss["key"]) or (0, 0))[2:] else "")
                + (" Ele se refaz: fecha boa parte das próprias feridas." if BOSS_TUNE[boss["key"]].get("mend") else "")
                if BOSS_TUNE.get(boss["key"], {}).get("ink") else "")
+            + _lore_text(boss["key"])
             + f" Quem cai fica {QUEEN_DOWN:g} segundos fora e volta com a vida cheia. O Golpe firme às vezes quebra a concentração, e o poder sai fraco."}
+
+
+def _lore_text(key: str) -> str:
+    """O golpe da lore que a luta solta dá a um chefão no lugar do da defesa (`petreunion.LORE_SKILL`) e a lama na onda dele."""
+    from . import petreunion
+    tune, skill = BOSS_TUNE.get(key, {}), petreunion.LORE_SKILL.get(key)
+    out = ""
+    if skill == "lingua":
+        sk = petreunion.SKILLS[skill]
+        out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"
+                f" {sk['secs']:g} s (sem bater); quem provoca se oferece no lugar.")
+    if tune.get("mud"):
+        out += f" A onda dele é a lama do brejo, que segura os passos por {tune['mud']:g} s."
+    if tune.get("stride") == 0:
+        out += " Não sai do lugar."
+    return out
 
 
 def petreunion_defense(key: str) -> tuple | None:

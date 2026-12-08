@@ -374,7 +374,9 @@ DEFENSE = {
     # acompanha o poder, e a tinta, não a guarda fixa, é o que o faz anti-golpe)
     "kraken": (0.0, .95, .75), "reigosma": (0.0, .9), "sombra": (0.0, .9),  # o anti-golpe
     "dragao": (0.0, 0.0), "avetrovao": (0.0, 0.0), "grifo": (0.0, 0.0), "devoradorrei": (0.0, 0.0),  # o glass cannon
-    "saporei": (150.0, .85), "ent": (150.0, .85),  # o equilibrado
+    # o Sapo-rei: o corpo pesado do rei do brejo (08/12/2026, era 150 e 0,85): a dureza que a lama cegando dava (sem ela, o
+    # trio tirava 1,24 vez o de hoje), sem copiar a tinta do Kraken
+    "saporei": (270.0, .87), "ent": (150.0, .85),  # o equilibrado
 }
 DEFENSE_KINDS = {  # o nome de cada jeito de defesa, para a página e o manual, e o que ele quer dizer para quem bate
     "tanque": "segura o golpe pequeno (o golpe grande e o poder passam mais)",
@@ -409,7 +411,9 @@ def defense_kind(key: str) -> str:
 #   cerco. Entre bichinhos e chefões vai de 0,08 a 13 vezes (a metade entre a metade e o dobro): o chefão frágil cai em 0,2 a
 #   0,4 vez o tempo do cerco e o anti-golpe em 1 a 2,5 vezes, como no evento; a beira de cada um muda em 18 de 74 (um grau)
 LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 22.8
-LORE_MOMENT = ("reigosma", "sombra")  # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro): vem uma vez só
+# o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro, a língua): vem uma vez só. O Sapo-rei entrou em
+# 08/12/2026: com a língua como golpe da lore, o momento A língua engolia o que mais bate enquanto o tanque já estava na boca
+LORE_MOMENT = ("reigosma", "sombra", "saporei")
 EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`)
 EAT_SECS = 2.5  # no chefão de evento, quem some come quem cai perto e se cura tantos segundos do dano que a sala tira dele (a régua das crias)
 FIRM_K = .5  # o Golpe firme: o golpe da lore do irmão sai pela metade (o mesmo do cerco)
@@ -466,7 +470,13 @@ SKILLS = {
     "arrancada": {"every": DASH[0], "k": DASH[1], "r": 0.0, "fx": "dash", "secs": 0.0, "label": "a arrancada"},
     "some": {"every": 10.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 3.0, "label": "o escuro"},
     "divide": {"every": 12.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},
+    # a língua do Sapo-rei (08/12/2026): engole o que mais ameaça, de qualquer distância, e o tem na boca por `secs` (sem bater
+    # nem andar); quem provoca se oferece no lugar. Contra quem luta sem tanque, e castiga com tempo, não com dano
+    "lingua": {"every": 12.0, "k": .02, "r": 0.0, "fx": "gulp", "secs": 8.0, "target": "strong", "label": "a língua"},
 }
+# o golpe da lore na luta solta, quando não é o da defesa do lugar (`petdefense.BOSSES[...]["skill"]`, a lama do Sapo-rei no
+# caminho): o Sapo-rei estica a língua, e a lama fica na defesa (a peça dele, não mais a tinta do Kraken)
+LORE_SKILL = {"saporei": "lingua"}
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado",
             "grab": "preso nos braços"}
 
@@ -609,11 +619,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         if not b["alive"]:
             continue
         spec_ = petdefense.BOSSES[b["place"]]
-        kit, sk = KITS[b["role"]], SKILLS[spec_["skill"]]
+        skill = LORE_SKILL.get(b["key"], spec_["skill"])
+        kit, sk = KITS[b["role"]], SKILLS[skill]
         top = HP_UNIT * kit["hp"]
         x, y = W * (.5 if event else .2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
         quick = QUICK.get(b["key"], 1.0)
-        B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": spec_["skill"],
+        B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": skill,
                   "tune": petdefense.BOSS_TUNE.get(b["key"]) or {}, "pts": 1.0 if event else HP * crowd / top / boss_k,
                   "hp": EVENT_HP if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
@@ -686,7 +697,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
     def mo_hit(spec_: dict) -> None:
         """O ataque do momento (ou o ferrão no fim dele): atordoa, cega ou deixa lento, sem bater."""
-        live_ = [p for p in P if p["down"] is None and not p["out"] and not (spec_.get("spare_weak") and beats(p))]
+        live_ = [p for p in P if p["down"] is None and not p["out"] and not on(p, "gulp") and not (spec_.get("spare_weak") and beats(p))]
         if not live_:
             return
         if spec_.get("target") == "all":
@@ -761,6 +772,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if fx and p["down"] is None:
                 if fx == "push":
                     p["push"], p["fx"]["slow"] = 1.0, t + 4.0
+                elif fx == "mud":  # a lama no pé: anda mais devagar (a lentidão de sempre), com o desenho dela
+                    p["fx"]["slow"] = t + secs
                 else:
                     p["fx"][fx] = t + secs
                     if fx == "blind":
@@ -906,7 +919,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 p["push"] = max(0.0, p["push"] - DT)
                 key(p)
                 continue
-            if on(p, "stun"):
+            if on(p, "stun") or on(p, "gulp"):  # atordoado, ou na boca do Sapo-rei
                 key(p)
                 continue
             edge_r = BOSS_R if "kit" in g else BROOD_R
@@ -1037,7 +1050,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if record:
                 rec["shots"].append([round(t, 1), p["i"], g["k"], kind, round(felt_)])
         powers = [x for x in powers if t - x[0] <= PET_COMBO[0]]
-        up = [p for p in P if p["down"] is None and not p["out"]]
+        up = [p for p in P if p["down"] is None and not p["out"] and not on(p, "gulp")]  # quem está na boca do Sapo-rei não está ao alcance
         # --- as crias ---
         if any(s["down"] is None for s in S):
             log["ninhada de pé"] += DT
@@ -1112,7 +1125,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     tgt = min(up, key=lambda p: dist(p, b))
                 b["target"] = tgt["i"]
             d = dist(b, tgt) - BOSS_R
-            stride = kit["speed"] * DT * (FURY_STEP if fz else 1.0)
+            stride = kit["speed"] * DT * (FURY_STEP if fz else 1.0) * b["tune"].get("stride", 1.0)  # o Sapo-rei não sai do lugar
             if d > kit["reach"] * (.9 if kit["move"] == "back" else .8):  # vai até alcançar
                 b["x"] += (tgt["x"] - b["x"]) / max(1e-6, d + BOSS_R) * stride
                 b["y"] += (tgt["y"] - b["y"]) / max(1e-6, d + BOSS_R) * stride
@@ -1129,7 +1142,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         strike(b["k"], "golpe", [tgt], hurt_k)
                 else:
                     hit_ = [p for p in up if dist(b, p) - BOSS_R <= kit["atk"][2]]
-                    strike(b["k"], "onda", hit_, hurt_k)
+                    mud = b["tune"].get("mud")  # a lama do Sapo-rei: a onda dele segura os passos (`mud`: os segundos)
+                    strike(b["k"], "onda", hit_, hurt_k, "mud" if mud else None, mud or 0.0)
                     for p in hit_:  # os espinhos devolvem um pouco
                         if p["thorns"] and p["down"] is None:
                             bro_hurt(b, p["thorns"] * hurt_k * .1, p)
@@ -1187,6 +1201,11 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                     p["fx"]["chill"], p["chill_k"] = t + tune["drag"][0], tune["drag"][1]
                                 if record:
                                     rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
+                elif sk.get("target") == "strong" and live_up:  # a língua: em quem provoca, senão no que mais ameaça
+                    taunters = [p for p in live_up if p["taunt"]]
+                    tgt = (max(taunters, key=lambda p: (p["taunt"], -p["i"])) if taunters
+                           else max(live_up, key=lambda p: (p["threat"], p["dmg"] * p["rate"], -p["i"])))
+                    strike(b["k"], b["skill"], [tgt], sk["k"] * mid * bdmg_big, sk["fx"], sk["secs"])
                 elif live_up:
                     near = min(live_up, key=lambda p: dist(p, b))
                     # o fogo do Dragão: triplo em quem não provoca. Ainda só no evento: na Reunião entra quando o Dragão for
@@ -1206,7 +1225,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         # --- o combo dos irmãos vizinhos: avisa e cai no bolo ---
         if tell and t >= tell[0]:
             _, cx, cy, force, pair, ck = tell
-            hit_ = [p for p in P if p["down"] is None and not p["out"] and math.hypot(p["x"] - cx, p["y"] - cy) <= PAIR_R]
+            hit_ = [p for p in P if p["down"] is None and not p["out"] and not on(p, "gulp") and math.hypot(p["x"] - cx, p["y"] - cy) <= PAIR_R]
             strike(-1, "combo", hit_, force)
             log["no combo"] += len(hit_)
             tell = None
@@ -1215,7 +1234,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             pair_cd -= DT
             if pair_cd <= 0:
                 pair_cd = PAIR_EVERY * (.75 if fz else 1.0)
-                up = [p for p in P if p["down"] is None and not p["out"]]
+                up = [p for p in P if p["down"] is None and not p["out"] and not on(p, "gulp")]
                 if up:
                     center = max(up, key=lambda p: (sum(1 for q in up if dist(p, q) <= PAIR_R), -p["i"]))
                     punch = sum(1 for b in alive() if b["kit"]["punch"])

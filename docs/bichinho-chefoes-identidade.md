@@ -223,19 +223,48 @@ Três escolhas da implementação, e o porquê:
 | Reunião | some e come como a Sombra; fúria de Golpe; sem A fome | em parte: fica igual à Sombra, com outra defesa |
 | Rainha | a forma do evento | em parte |
 
-### Sapo-rei (Pântano, Folha)
+### Sapo-rei (Pântano, Folha): feito em 08/12/2026, 8 de 8
 
 - **Quem é:** o rei do brejo, pesado e preguiçoso; a língua e a lama alcançam por ele.
-- **O jeito:** equilibrado que pede o tanque (a língua engole quem mais bate).
-- **As peças:** a lama (`tinta`, a mesma do Kraken: cega quem está perto); equilibrado (150 / 0,85); Curandeiro; o momento A
-  língua (engole o que mais bate por 8 s; quem provoca se oferece; a resposta é o tanque).
+- **O jeito:** contra quem luta sem tanque, a favor do tanque, pela língua. Castiga com tempo (o engolido fica fora), não com
+  dano (o Dragão castiga com dano).
+- **As peças:** na luta solta, o golpe da lore é a língua (`SKILLS["lingua"]`, ligado por `LORE_SKILL`: a cada 12 s, engole
+  por 8 s o que mais ameaça, de qualquer distância; quem provoca se oferece; quem está na boca fica fora do alcance de tudo);
+  o momento dele é a própria língua (`LORE_MOMENT`, como a ninhada da Gosmatriz e o escuro da Sombra); a lama vai na onda de
+  sempre do Curandeiro e segura os passos por 3 s (`BOSS_TUNE["saporei"]["mud"]`); o rei não sai do lugar (`stride` 0); o
+  corpo do rei pesado (`DEFENSE`, 270 e 0,87: era 150 e 0,85), equilibrado; o papel Curandeiro. Na defesa do caminho, a lama
+  de antes (`tinta`, cega quem está perto).
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
-| Defesa | cospe lama | sim |
-| Evento / covil | tudo; golpe e arcano perto (1,05) | sim |
-| Reunião | a lama (a tinta do Kraken), sem A língua; fúria de Curandeiro | em parte: sem a língua, ele é um Kraken mais fraco |
-| Rainha | a forma do evento | em parte |
+| Defesa | cospe lama (cega, como a tinta do Kraken) | em parte: a defesa do caminho tem peças repartidas em vários chefões, ponto à parte |
+| Evento / covil | a língua (que é o momento dele), a lama nos pés, parado: com o tanque, a língua tira 2% do trio; sem ele, o golpe sozinho perde 33%; a razão 0,88; o dano 1,09 vez o de hoje | sim |
+| Reunião | a língua e a lama (antes, a tinta do Kraken): quem se oferece é o tanque (perde 30%; o golpe, 8%); o dano 0,89 vez o de hoje | sim |
+| Fúria | engole mais: o tanque perde 46%; o dano 1,06 vez o de hoje | sim |
+| Rainha | a forma do evento | em parte: falta a versão difícil |
+
+O que mudou para chegar lá, medido (8 sementes; com 16, o mesmo 8 de 8 e o dano do evento 1,11 vez o de hoje):
+
+| | Antes | Depois |
+|---|---|---|
+| o golpe da lore | a lama (a tinta do Kraken: cega) | a língua (engole o que mais ameaça) |
+| com o tanque, o que a língua tira do trio / o que o golpe sozinho perde | 24% / 21% (a lama pegava todos) | 2% / 33% |
+| na Reunião, o que o tanque perde / o golpe | 10% / 14% | 30% / 8% |
+| a razão golpe ÷ arcano, evento | 1,11 | 0,88 |
+| o dano do trio, evento / Reunião / fúria (vezes o de hoje) | 1 / 1 / 1 | 1,09 / 0,89 / 1,06 |
+| os alvos | 6 de 8 | 8 de 8 |
+| os alvos dos outros onze | 75 de 96 | 75 de 96 (os mesmos números, alvo por alvo) |
+
+O caminho, medido:
+
+- **Só a língua no lugar da lama:** 7 de 8; o trio tirava 1,30 vez o de hoje (a lama cegando era um quarto da dureza dele).
+- **A lama nos pés e o rei parado** quase não mudam a dureza; ficam pela lore ("cospe lama", "não sai do lugar") e pelo
+  desenho. Quem devolve a dureza é o corpo (o "pesado" da lore).
+- **Quem está na boca fica fora do alcance** (o `bichinho-arte` viu a onda e a lama pegando quem estava dentro). Com isso, o
+  momento A língua passava a engolir o que mais bate enquanto o tanque já estava na boca (o trio perdia 12%); o momento dele
+  virou a própria língua, a regra que a Gosmatriz e a Sombra já usam.
+- **De boca cheia, sem cuspir nem esticar a língua** (testado e descartado): na fúria ele ficava 1,31 vez mais fácil, o
+  contrário da fúria que potencializa o tipo.
 
 ### Ent Ancião (Bosque, Folha)
 
@@ -472,7 +501,7 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -591,7 +620,7 @@ Contra quem luta sem tanque, com dano; a favor do tanque, pelo fogo no que mais 
 
 No protótipo, 8 de 8: o ajuste (o fogo triplo) vale em todo contexto. É o que a mudança do Kraken já faz (`b["tune"]`).
 
-### Sapo-rei (Curandeiro): 6 de 8
+### Sapo-rei (Curandeiro): 6 de 8 → 8 de 8 (feito em 08/12/2026)
 
 Contra quem luta sem tanque, a favor do tanque, pela língua (engole o que mais bate; quem provoca se oferece), no lugar da
 tinta do Kraken. O Dragão castiga com dano; ele, com tempo.
@@ -606,6 +635,11 @@ tinta do Kraken. O Dragão castiga com dano; ele, com tempo.
 
 No protótipo, 8 de 8: a língua como golpe da lore (8 s a cada 12 s), a defesa 300 e a guarda 0,87. Sem a lama e sem mexer no
 corpo, o dano passa 1,24 vez.
+
+Feito: a língua como golpe da lore (12 s, engole 8 s; quem está na boca fica fora do alcance) e como o momento dele, a
+lama na onda (3 s), parado, e o corpo 270 e 0,87. Com 8 sementes: a razão 0,88, a língua tira 2% do trio contra 33% do golpe
+sozinho, não escolhe o golpe (−2), na Reunião o tanque perde 30% contra 8% do golpe, na fúria 46%, e o dano 1,09 vez o de
+hoje. O detalhe está na ficha dele.
 
 ### Ent Ancião (Curandeiro): 8 de 9
 
@@ -746,11 +780,16 @@ pelo dono antes de virar código.
 12. **As mecânicas da semana do covil por cima da identidade:** o Blindado num chefão frágil o faz tanque por uma semana. É de
     propósito (vale para todos), mas fica anotado para quem mexer: a semana é tempero, não pode virar o jeito dele.
 
+13. **A defesa do caminho, numa passada só, depois dos doze** (o dono, 08/12/2026). Lá os chefões ainda repetem peças: a lama
+    do Sapo-rei cega como a tinta do Kraken, o pisão é do Mamute e do Golem, o sopro do Dragão e do Escorpião, a arrancada
+    da Ave e do Grifo, o escuro da Sombra e do Devorador. Mexer nela move o muro de quem joga: medir com `scripts/bichinho_muro.py`.
+
 ## O que mudou
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
 - **08/12/2026:** o Kraken, o primeiro chefão trabalhado: 9 de 9 alvos (a ficha dele).
+- **08/12/2026:** o Sapo-rei, o segundo: 8 de 8 alvos. O dono aprovou também que o momento A língua seja a própria língua (`LORE_MOMENT`) e que a defesa do caminho tenha uma passada à parte, depois dos doze (ponto de melhoria 13).
 - **08/12/2026:** a assinatura pelos números foi recusada pelo dono; a régua de quem cada poder prejudica
   (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.
 - **08/12/2026:** o dono aprovou o jeito de cada um, e cada chefão ganhou o alvo dele (`scripts/bichinho_chefoes_alvos.py`,
