@@ -16,6 +16,7 @@ KIND = "report"
 LOW = ("from", "lost_from")  # os campos que guardam o menor (o primeiro nível da hora)
 HIGH = ("to", "lost_to", "boss_last")  # os que guardam o maior
 KEEP = ("what", "label", "place", "map", "hour", "fighter")  # os que ficam como vieram (o último)
+LOST_KEEP = 12  # (`dusted`) os itens que viraram pó com o baú cheio guardados pelo nome em cada hora; o resto conta em `scrapped`
 
 
 def hour_of(at: float) -> float:
@@ -31,6 +32,8 @@ def merge(old: dict, new: dict) -> dict:
             continue
         if k in KEEP:
             out[k] = v
+        elif isinstance(v, list):  # os itens que viraram pó (`dusted`): os primeiros da hora, pelo nome
+            out[k] = (list(out.get(k) or []) + v)[:LOST_KEEP]
         elif k in LOW:
             out[k] = v if out.get(k) is None else min(out[k], v)
         elif k in HIGH:
@@ -143,6 +146,10 @@ def _defense(name: str, d: dict) -> str:
         out.append(f"{'; '.join(extra)[0].upper()}{'; '.join(extra)[1:]}.")
     if gain:
         out.append(f"Rendeu {' e '.join(gain)}.")
+    if d.get("scrapped"):
+        from .petgear import lost_text
+        lost = d.get("dusted") or []
+        out.append(lost_text(lost, more=d["scrapped"] - len(lost)))
     return " ".join(out)
 
 

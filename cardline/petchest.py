@@ -181,7 +181,11 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> di
         for g in gear:  # a seta: o nível passa o do item vestido no mesmo lugar (indiferente da raridade); lugar vazio conta
             g["worn_level"] = worn.get(g["kind"])
             g["upgrade"] = g["level"] > (g["worn_level"] or 0)
-    return {"row": row, "gear": gear, "gone": len([i for i in ids if i not in {g["id"] for g in gear}]) + data.get("scrapped", 0),
+    # `dusted`: o que virou pó com o baú de itens cheio, pelo nome (a sugestão #49 da caixa); `gone`: o que entrou e já saiu
+    # (desmontado depois), e o `scrapped` dos baús da Reunião de antes da lista
+    return {"row": row, "gear": gear, "dusted": [g | {"rarity_label": petgear.RARITIES.get(g["rarity"], {}).get("label", g["rarity"])}
+                                               for g in data.get("dusted") or []],
+            "gone": len([i for i in ids if i not in {g["id"] for g in gear}]) + data.get("scrapped", 0),
             "relics": data.get("relics") or [], "looks": [petlook.LOOKS.get(k, {}).get("label", k) for k in data.get("looks") or []],
             "egg": data.get("egg")}
 

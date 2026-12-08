@@ -7764,3 +7764,42 @@ def test_a_sleeping_pet_wakes_by_itself_when_the_energy_stops_rising():
     assert near["energy"] == 100.0 and T0 < near["sleep_until"] < T0 + pet.NAP  # encheu: acordou antes do fim do NAP
     full = pet.advance(sleeping(energy=100.0), T0 + 60)
     assert not pet.asleep(full, T0 + 60)  # já cheio: não dorme
+
+
+def test_a_full_chest_keeps_the_better_item_and_says_what_turned_to_dust(settings, people):
+    """O baú cheio (08/12/2026, a sugestão #49 da caixa): o item novo tira o lugar do pior guardado de raridade menor (fora
+    de uso, sem refino e que não é relíquia), e não vira pó só porque o baú está cheio de raros. O que virou pó vai pelo
+    nome para quem conta (o boletim da hora e o baú do lugar)."""
+    from cardline import petchest, petreport
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    rng = random.Random(4)
+    with con:
+        con.execute("DELETE FROM pet_gear WHERE user_id = ?", (boss.id,))
+        ids = [petgear.add(con, boss.id, petgear.make(rng, 50 + n) | {"rarity": "raro"}, "teste", T0) for n in range(petgear.chest(con, boss.id))]
+        low, refined, worn = ids[0], ids[1], ids[2]  # os três de nível mais baixo: um sem cuidado, um refinado e um vestido
+        con.execute("UPDATE pet_gear SET level = 1 WHERE id IN (?, ?, ?)", (low, refined, worn))
+        con.execute("UPDATE pet_gear SET level = 0, refine = 3 WHERE id = ?", (refined,))
+        con.execute("UPDATE pet_gear SET level = 0, pet_id = ? WHERE id = ?", (pid, worn))
+        assert petgear.full(con, boss.id)
+        lost: list = []
+        epic = petgear.make(rng, 900) | {"rarity": "epico"}
+        assert petgear.add(con, boss.id, epic, "defesa:vulcao:30:chefao", T0, {"coins": 0}, lost=lost)  # entrou
+        have = {i["id"] for i in petgear.items(con, boss.id)}
+        assert low not in have and {refined, worn} <= have  # saiu o raro sem cuidado; o refinado e o vestido ficam
+        assert lost == [{"name": lost[0]["name"], "rarity": "raro", "level": 1, "new": False}]
+        rare = petgear.make(rng, 900) | {"rarity": "raro"}
+        assert petgear.add(con, boss.id, rare, "defesa:vulcao:30:chefao", T0, lost=lost) is None  # o raro não tira outro raro
+        assert lost[1]["new"] and lost[1]["rarity"] == "raro"
+    said = petgear.lost_text(lost)
+    assert "que estava guardado" in said and lost[1]["name"] in said and said.startswith("Com o baú cheio, viraram pó")
+    # o boletim da hora soma a lista, guarda os primeiros e diz quantos foram
+    d = petreport.merge({}, {"scrapped": 2, "dusted": lost[:1]})
+    d = petreport.merge(d, {"scrapped": 1, "dusted": lost[1:]})
+    assert d["scrapped"] == 3 and len(d["dusted"]) == 2
+    assert lost[0]["name"] in petreport.text("Gota", d | {"what": "defesa", "place": "vulcao", "hour": T0, "rounds": 1, "won": 1})
+    # o baú do lugar mostra o que virou pó
+    with con:
+        petchest.defense(con, boss.id, "vulcao", T0, level=31, best=30, dusted=lost)
+    opened = petchest.open_place(con, boss.id, "vulcao", T0 + 1)
+    assert [g["name"] for g in opened[0]["dusted"]] == [x["name"] for x in lost] and opened[0]["dusted"][0]["rarity_label"] == "Raro"

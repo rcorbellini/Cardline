@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.08.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.08.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -171,7 +171,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                          "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
                                        "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
-                                       "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário."),
+                                       "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário. `chests[].dusted` lista "
+                                       "o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`)."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e "
                                   "os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, "
                                   "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "
@@ -329,7 +330,9 @@ REPORT_FIELDS = {
     "lives_lost": "defesa: as vidas que os que passaram tiraram", "falls": "defesa (caça) e chefão: as quedas do seu bichinho",
     "team_falls": "as quedas do time inteiro, com as do seu", "combos": "os combos",
     "bosses": "defesa: os chefões da defesa (de dez em dez níveis) vencidos", "boss_last": "defesa: o nível do último chefão vencido",
-    "coins": "defesa: as moedas que rendeu", "items": "defesa: os itens que caíram",
+    "coins": "defesa: as moedas que rendeu", "items": "defesa: os itens que entraram no baú",
+    "scrapped": "defesa: os itens que viraram pó com o baú cheio (o que chegou ou o guardado que saiu para ele entrar)",
+    "dusted": "defesa: os primeiros que viraram pó, pelo nome (`name`, `rarity`, `level` e `new`: true se era o que chegou)",
     "label": "chefão: quem (e o grau)", "dealt": "chefão: o dano do seu bichinho", "team_dealt": "chefão: o dano do time",
     "cycles": "arena: os ciclos lutados", "points": "arena: os pontos", "abate": "arena: os abates (3 pontos cada)",
     "ajuda": "arena: as ajudas (2 cada)", "time": "arena: os abates de um aliado (1 cada)", "ultimo": "arena: as vezes último em pé (3 cada)",

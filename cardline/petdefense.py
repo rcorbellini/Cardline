@@ -2475,14 +2475,14 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
                 continue
             challenge = special(d["level"])
             round_sig = f"levas2:{sig}" if challenge and {"rapidos", "regeneracao", "longa"} & set(challenge["keys"]) else sig
-            coins, gear = state["coins"], len(_away(d)["gear"])
+            coins, gear, lost = state["coins"], len(_away(d)["gear"]), []  # `lost`: o que virou pó com o baú cheio (petgear.add)
             if st.get("fail") == [d["level"], round_sig] and (not fast or "fail_time" in st) and "fail_res" in st:  # este time já não passou deste nível: segura o último, sem simular de novo
                 at = cursor + (round_time(con, fighters, now, st["fail_time"]) if fast else T)
                 if at > now:
                     break
                 cursor = at
-                changed |= _farm(con, row, state, d, 1, at)
-                tally.add("defesa", place, at, **st["fail_res"], coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear)
+                changed |= _farm(con, row, state, d, 1, at, lost)
+                tally.add("defesa", place, at, **st["fail_res"], coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear, **_lost(lost))
                 continue
             res = simulate(place, d["level"], fighters)
             at = cursor + (round_time(con, fighters, now, res["time"]) if fast else T)
@@ -2495,7 +2495,7 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
                            "at": _iso(at), "combos": sum(res["combos"].values())}] + st.get("log", []))[:LOG]
             counts = _round_counts(res) | {"map": map_type(place)}
             if res["passed"]:
-                _reward(con, row, state, d, fighters, at)
+                _reward(con, row, state, d, fighters, at, lost)
                 counts |= {"from": d["level"], "to": d["level"]}
                 if d["level"] % 10 == 0:
                     counts |= {"bosses": 1, "boss_last": d["level"]}
@@ -2507,8 +2507,8 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
             else:
                 counts |= {"lost_from": d["level"], "lost_to": d["level"]}
                 st["fail"], st["fail_time"], st["fail_res"] = [d["level"], round_sig], res["time"], counts
-                _farm(con, row, state, d, 1, at)
-            tally.add("defesa", place, at, **counts, coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear)
+                _farm(con, row, state, d, 1, at, lost)
+            tally.add("defesa", place, at, **counts, coins=state["coins"] - coins, items=len(_away(d)["gear"]) - gear, **_lost(lost))
             changed = True
         d["since"] = cursor
     else:
@@ -2563,11 +2563,17 @@ def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: li
         seen[key] = seen.get(key, 0) + n
 
 
+def _lost(lost: list) -> dict:
+    """O que virou pó com o baú cheio, para o boletim da hora: quantos e os primeiros (o texto diz "e mais N")."""
+    return {"scrapped": len(lost), "dusted": lost[:petreport.LOST_KEEP]} if lost else {}
+
+
 def _away(d: dict) -> dict:
     return d["state"].setdefault("away", {"levels": 0, "coins": 0, "items": {}, "gear": [], "capsules": 0})
 
 
-def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fighters: list[dict], at: float) -> None:
+def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fighters: list[dict], at: float,
+            lost: list | None = None) -> None:
     """O que um nível novo rende: moedas, às vezes a comida do lugar (e a rara), às vezes equipamento do nível dele. O
     chefão sempre dá equipamento e comida rara. Quem ajudou ganha o crédito (uma moeda por nível, quando o dono dele olhar)."""
     level, place = d["level"], d["place"]
@@ -2579,7 +2585,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
     away["coins"] += coins
     away["levels"] += 1
-    chest: dict = {"coins": coins, "items": {}, "gear": [], "capsules": 0, "mats": {}}  # o que entra no caixote do lugar (petchest)
+    chest: dict = {"coins": coins, "items": {}, "gear": [], "capsules": 0, "mats": {}, "dusted": []}  # o que entra no caixote do lugar (petchest)
     deeds = state.setdefault("deeds", {})  # o recorde dele (a medalha no peito)
     deeds["defense"] = max(deeds.get("defense", 0), level)
     boss = level % 10 == 0
@@ -2601,10 +2607,11 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                             petgear.favored(home))
         if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
             petgear.pity(con, row["user_id"], item)
-        item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}:{'chefao' if boss else 'subida'}", at, state)
-        if item_id is None and item["rarity"] not in ("comum", "incomum"):  # o baú cheio: o item virou pó (avisa, não some à toa)
-            pet._event(con, row, "gear", f"O baú estava cheio: {petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}) virou "
-                                         f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó de forja. Desmonte o que não usa para abrir lugar.", at)
+        # o baú cheio: o que virou pó (o novo ou o guardado que saiu para ele) vai no caixote e no boletim da hora, pelo nome
+        # (a sugestão #49 da caixa; antes, uma linha no diário por item raro, e o comum e o guardado sumiam calados)
+        item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}:{'chefao' if boss else 'subida'}", at, state, lost=chest["dusted"])
+        if lost is not None:
+            lost.extend(chest["dusted"])
         if item_id:
             away["gear"].append(item_id)
             chest["gear"].append(item_id)
@@ -2638,7 +2645,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                     (f["pet"], f["user"], row["user_id"], place, day))
 
 
-def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rounds: int, at: float) -> bool:
+def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rounds: int, at: float, lost: list | None = None) -> bool:
     """Segurando o último nível que passou: a cada `FARM_EVERY` rodadas, um pouco de moedas e uma chance pequena de
     equipamento daquele nível."""
     st = d["state"]
@@ -2660,9 +2667,12 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
             item = petgear.make(rng, worth, 0, home if rng.random() < .5 else None, top, petgear.favored(home))
             if top:
                 petgear.pity(con, row["user_id"], item)
-            if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}:muro", at, state)):
+            gone: list = []
+            if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}:muro", at, state, lost=gone)):
                 _away(d)["gear"].append(item_id)
-                petchest.defense(con, row["user_id"], d["place"], at, gear=[item_id])
+            petchest.defense(con, row["user_id"], d["place"], at, gear=[item_id] if item_id else [], dusted=gone)
+            if lost is not None:
+                lost.extend(gone)
         paid = True
     return paid
 

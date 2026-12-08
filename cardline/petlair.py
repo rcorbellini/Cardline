@@ -529,11 +529,13 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
         item_level = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
         item = petgear.make(rng, item_level, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
-        if (item_id := petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state)):
+        lost: list = []  # o baú cheio: o que virou pó, o novo ou o guardado que saiu para ele (a sugestão #49 da caixa)
+        if (item_id := petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state, lost=lost)):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
             chest["gear"].append(item_id)
-        else:
-            got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
+        if lost:
+            got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
+            chest.setdefault("dusted", []).extend(lost)
     if big or top:
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
@@ -693,11 +695,13 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     item = petgear.uniquify(item)
     chest: dict = {"boss": "rainha", "label": "Rainha das Doze", "queen": True, "share": round(share, 3), **(story or {}), "gear": [], "relics": [],
                    "mats": {"frag:rainha": QUEEN_FRAGS, "cristal": QUEEN_CRYSTALS, "po": QUEEN_PO, "pedra": 1}}  # a arca dela (petchest)
-    if (item_id := petgear.add(con, user_id, item, "rainha", now, state)):
-        got.append(f"{petgear.name(item)} (lendário)")
-        chest["gear"].append(item_id)
-    else:
-        got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
+    lost: list = []  # o lendário da Rainha é garantido: entra mesmo com o baú cheio (`force`), como o da Reunião
+    item_id = petgear.add(con, user_id, item, "rainha", now, state, force=True, lost=lost)
+    got.append(f"{petgear.name(item)} (lendário)")
+    chest["gear"].append(item_id)
+    if lost:
+        got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
+        chest["dusted"] = lost
     if rng.random() < QUEEN_RELIC:
         got.append(queen_relic(con, user_id, rng, now))
         chest["relics"].append(got[-1])

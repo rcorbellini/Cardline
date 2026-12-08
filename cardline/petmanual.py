@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -341,10 +341,12 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 - **Desmontar:** vira moedas e pó ({po} de pó pela raridade). O item refinado devolve só metade do pó do refino.
 
 ### O baú
-Cabem {petgear.CHEST} itens; o ateliê vende baús maiores: {chests}. **Com o baú cheio**, o comum ou incomum novo é
-desmontado na hora, e o raro ou melhor entra no lugar do pior comum ou incomum que ninguém veste. Sem nenhum assim, o novo
-é desmontado. O lendário garantido da Reunião entra mesmo cheio. Mantenha espaço: desmonte os comuns e incomuns que
-sobram.
+Cabem {petgear.CHEST} itens; o ateliê vende baús maiores: {chests}. **Com o baú cheio**, o item novo entra no lugar do
+pior guardado de raridade menor (o épico tira um raro, o raro tira um incomum ou comum): o de raridade mais baixa,
+depois o de nível mais baixo, que ninguém veste, sem refino e que não é relíquia. Sem nenhum assim, o novo é desmontado.
+O desmanche paga as moedas e o pó de sempre. O lendário garantido da Reunião e o da Rainha entram mesmo cheio. **O que
+virou pó aparece pelo nome** no boletim da hora (no Diário) e no baú do lugar, com "que estava guardado" quando era um
+item seu que saiu para o novo entrar. Refine o que quer guardar: o item refinado nunca sai sozinho.
 
 ### Os equipamentos salvos
 Até {pet.LOADOUTS} conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do

@@ -960,30 +960,68 @@ def gone(con: sqlite3.Connection, user_id: int, source: str | None, why: str) ->
     flow(con, user_id, "itens", -1, f"{why}:{origin(source)}")
 
 
-def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float, state: dict | None = None, force: bool = False) -> int | None:
+def spare_for(con: sqlite3.Connection, user_id: int, rarity: str) -> sqlite3.Row | None:
+    """O item que sai do baú cheio para um novo de `rarity` entrar: o pior guardado de raridade menor (a raridade, depois o
+    nível, depois o mais antigo), fora de uso, sem refino e que não é relíquia. O refino é o cuidado de quem joga, e a
+    relíquia não cai de novo. Até 08/12/2026 (a sugestão #49 da caixa) só saíam o comum e o incomum: com o baú cheio de
+    raros, o épico e o lendário novos viravam pó (22 numa semana, só na defesa)."""
+    order = list(RARITIES)
+    lower = order[:order.index(rarity)] if rarity in order else []
+    if not lower:
+        return None
+    rank = " ".join(f"WHEN '{r}' THEN {i}" for i, r in enumerate(order))
+    return con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND kind != ? AND COALESCE(refine, 0) = 0"
+                       f" AND rarity IN ({','.join('?' * len(lower))}) ORDER BY CASE rarity {rank} END, level, id LIMIT 1",
+                       (user_id, RELIC, *lower)).fetchone()
+
+
+def lost_entry(thing, new: bool) -> dict:
+    """O item que virou pó com o baú cheio, para contar: o nome, a raridade, o nível e se era o que chegou (`new`) ou um
+    guardado que saiu para ele entrar."""
+    return {"name": name(thing), "rarity": thing["rarity"], "level": thing["level"], "new": new}
+
+
+def lost_text(lost: list[dict], more: int = 0, top: int = 6) -> str:
+    """A frase do que virou pó com o baú cheio: "Com o baú cheio, viraram pó: Luvas de prata (raro) e Elmo de couro
+    (comum, que estava guardado)." `more` são os que viraram pó e não estão na lista (o boletim guarda só os primeiros)."""
+    if not lost:
+        return ""
+    shown = [f"{x['name']} ({RARITIES.get(x['rarity'], {}).get('label', x['rarity']).lower()}"
+             f"{'' if x.get('new', True) else ', que estava guardado'})" for x in lost[:top]]
+    rest = len(lost) - len(shown) + more
+    if rest > 0:
+        shown.append(f"mais {rest}")
+    words = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " e " + shown[-1]
+    n = len(lost) + more
+    return f"Com o baú cheio, {'virou pó' if n == 1 else 'viraram pó'}: {words}."
+
+
+def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float, state: dict | None = None, force: bool = False,
+        lost: list | None = None) -> int | None:
     """Põe um item no baú. Cheio, o desmanche é automático e paga o mesmo que o manual (as moedas e o pó; as moedas vão
-    para o `state` do bichinho, e sem ele só o pó): o item novo comum ou incomum é desmontado na hora (o baú não mexe), e
-    o raro ou melhor desmonta o pior comum ou incomum que não está em uso para abrir lugar. Sem nenhum assim, o item novo é
-    desmontado. Devolve None quando o item novo não entrou. Com `force` (o lendário garantido da Reunião), ele entra mesmo
-    com o baú cheio e sem nada para desmontar: um prêmio garantido não vira pó."""
+    para o `state` do bichinho, e sem ele só o pó): o item novo tira o lugar do pior item guardado de raridade menor que a
+    dele (`spare`). Sem nenhum assim, o item novo é desmontado. Devolve None quando o item novo não entrou. Com `force` (o
+    lendário garantido da Reunião e da Rainha), ele entra mesmo com o baú cheio e sem nada para desmontar: um prêmio
+    garantido não vira pó. `lost` recebe o que virou pó (`lost_entry`), para o boletim, o baú do lugar e o diário dizerem
+    qual item foi (a sugestão #49 da caixa)."""
     flow(con, user_id, "itens", 1, origin(source))
 
-    def scrap(src: str | None, thing) -> None:
+    def scrap(src: str | None, thing, new: bool) -> None:
         coins = scrap_value(thing) if state is not None else 0
         scrapped(con, user_id, src, coins, scrap_po(thing))
         if state is not None:
             state["coins"] += coins
+        if lost is not None:
+            lost.append(lost_entry(thing, new))
 
     count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
     if count >= chest(con, user_id):
-        spare = None if item["rarity"] in ("comum", "incomum") else con.execute(
-            "SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
-            " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
+        spare = spare_for(con, user_id, item["rarity"])
         if spare is not None:
-            scrap(spare["source"], spare)
+            scrap(spare["source"], spare, False)
             con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
         elif not force:
-            scrap(source, item)
+            scrap(source, item, True)
             return None
     q = quality_of(item)  # o lendário nasce com a qualidade de cada atributo (o sorteio da semente), gravada
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, quality)"

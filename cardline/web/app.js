@@ -3888,6 +3888,14 @@ function petLootImg(ch, small = false) {  // o desenho do baú na ficha, com o b
   if (!small) petLootShine(k, sp, fx, fy, ch.tier, .7, ch.kind === 'liga' ? (ch.trophies?.length ? 5 : 9) : bag ? 9 : arca ? sp.height - 12 : 12, ch.kind === 'liga' ? 5 : bag ? 6 : arca ? 8 : 7, !bag && (arca || !fill));  // a taça brilha da boca
   return `<img class="petlootimg${small ? ' small' : ''}${tall ? ' tall' : ''}" src="${cv.toDataURL()}" alt="" width="${cv.width * 2}" height="${cv.height * 2}">`;
 }
+// o que virou pó com o baú de itens cheio (a sugestão #49 da caixa): o item que chegou, ou o guardado que saiu para ele entrar
+function petDusted(list) {
+  const top = 8, names = list.slice(0, top).map(g => `${g.name} (${g.rarity_label.toLowerCase()}${g.new ? '' : ', que estava guardado'})`);
+  if (list.length > top) names.push(`mais ${list.length - top}`);
+  const words = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+  return `Com o baú de itens cheio, ${list.length === 1 ? 'virou pó' : 'viraram pó'}: ${words}.`;
+}
+
 function petLootWhen(ts) {  // "hoje, 14:20", "ontem, 21:40" ou "22/11, 09:10"
   const d = new Date(ts * 1000), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), gap = Math.round((day(new Date()) - day(d)) / 864e5);
   const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -3951,6 +3959,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       : `<span class="petchestitem">${item}</span>`}</li>`;
   }).join('')}</ul>` : '';
   const notes = ch => [...ch.relics.map(r => `Relíquia: ${r}.`), ...ch.looks.map(l => `O visual ${l.toLowerCase()} entrou no guarda-roupa.`), ...(ch.egg && ch.kind !== 'reuniao' ? ['Um ovo para abrir na chocadeira.'] : []),
+    ...(ch.dusted?.length ? [petDusted(ch.dusted)] : []),
     ...(ch.gone ? [`${plural(ch.gone, 'item que veio já foi desmontado', 'itens que vieram já foram desmontados')}.`] : [])].map(t => `<p class="kvnote">${esc(t)}</p>`).join('');
   const block = ch => {
     let head, story = '';
@@ -3987,7 +3996,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
     for (const r of got.flatMap(ch => ch.row)) { const id = `${r.icon || ''}:${r.food || ''}:${r.label}`; sum.set(id, { ...r, n: (sum.get(id)?.n || 0) + r.n }); }
     const order = ['comum', 'incomum', 'raro', 'epico', 'lendario'], rk = g => order.indexOf(g.rarity) + (g.kind === 'reliquia' ? 9 : 0);
     const all = { row: [...sum.values()], gear: got.flatMap(ch => ch.gear).sort((a, b) => rk(a) - rk(b)), relics: got.flatMap(ch => ch.relics), looks: got.flatMap(ch => ch.looks),
-      egg: got.find(ch => ch.egg)?.egg, gone: got.reduce((a, ch) => a + ch.gone, 0) };
+      egg: got.find(ch => ch.egg)?.egg, gone: got.reduce((a, ch) => a + ch.gone, 0), dusted: got.flatMap(ch => ch.dusted || []) };
     const from = got.map(ch => {
       const say = ch.kind === 'liga' ? [ch.trophies?.length ? `campeã em ${ch.trophies.map(x => x.day).join(', ')}` : plural((ch.days || []).length, 'dia da liga', 'dias da liga'), petLootWhen(ch.at)]
         : ch.kind === 'trouxa' ? [ch.trip || where, petLootWhen(ch.at)] : ch.kind === 'reuniao' ? [ch.present ? `em ${ch.present} das 3 quedas` : 'em nenhuma queda', ...(ch.egg ? ['o ovo veio'] : []), petLootWhen(ch.at)] : ch.kind === 'defesa' ? [ch.levels ? `do nível ${nint(ch.from)} ao ${nint(ch.to)}` : 'segurando o muro', `desde ${petLootWhen(ch.at)}`]

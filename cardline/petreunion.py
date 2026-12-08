@@ -1430,15 +1430,14 @@ def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: in
     home = petdefense.BOSSES[place].get("element")
     item = petgear.make(rng, max(1, best), 1, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
     petgear.pity(con, row["user_id"], item)  # a garantia do épico, a mesma dos chefões da defesa
-    gear, gone = [], 0
-    item_id = petgear.add(con, row["user_id"], item, f"{SRC}:{place}:{rv['rslot']}", now, state)
+    gear, lost = [], []  # `lost`: o baú de itens cheio, o que virou pó (o novo ou o guardado que saiu para ele), pelo nome
+    item_id = petgear.add(con, row["user_id"], item, f"{SRC}:{place}:{rv['rslot']}", now, state, lost=lost)
     if item_id:
         gear.append(item_id)
         got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
-    else:
-        gone = 1  # o baú de itens estava cheio: o item virou moedas e pó (o desmanche de sempre), e o baú da Reunião conta
-        got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}, desmontado: o baú de itens está cheio)")
-    return {"coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "scrapped": gone,
+    if lost:
+        got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
+    return {"coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": lost,
             "mats": {"po": po, "pedra": 1, f"frag:{key}": frags}}, got
 
 
@@ -1475,8 +1474,9 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
         item = petgear.make(lrng, max(1, best), 1, home if lrng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
         item["rarity"] = "lendario"
         item = petgear.uniquify(item)
-        item_id = petgear.add(con, row["user_id"], item, f"{SRC}:lendario:{rv['rslot']}", now, state, force=True)
-        petchest._merge(chest, {"gear": [item_id], "legend": True})
+        lost: list = []
+        item_id = petgear.add(con, row["user_id"], item, f"{SRC}:lendario:{rv['rslot']}", now, state, force=True, lost=lost)
+        petchest._merge(chest, {"gear": [item_id], "legend": True, "dusted": lost})
         notify.add(con, row["user_id"], "pet", f"A Rainha escolheu você entre quem estava na Reunião: {petgear.name(item)} (lendário), no baú da Reunião.",
                    link="#/inicio/bichinho?aba=lugares")
         pet._event(con, row, "boss", f"A Rainha escolheu {row['name']} entre quem estava na Reunião: {petgear.name(item)} (lendário).", now)

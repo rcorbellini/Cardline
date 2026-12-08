@@ -4059,3 +4059,21 @@ a comida de cada grau novo do caminho (`path_cost`, cada um na parte dele) e, se
 que subir um a um: muda o tempo e o risco (se o chefão do grau alto não cai na hora, a comida dos graus todos foi gasta). A
 página mostra o salto de 5 e o de 10 (`view`, `jumps`).
 
+## O baú cheio guarda o melhor e diz o que virou pó (08/12/2026, a sugestão #49 da caixa)
+
+- **O pedido:** com o baú cheio, o jogo desmontava itens sem dizer quais; a defesa trouxe 6 itens e o boletim dizia "2
+  itens".
+- **O que a medida achou:** o boletim e o caixote do lugar só contavam o item que entrou; o aviso existia só na defesa, só
+  para o raro ou melhor, com uma linha por item (282 numa conta); e o deslocamento só olhava o comum e o incomum. Com o
+  baú cheio de raros (5 das 11 contas com itens, 08/12), o épico e o lendário novos viravam pó: 185 raros, 18 épicos e 4
+  lendários desde 01/12, só na defesa.
+- **A decisão do dono (opção B, das três da análise):** o item novo tira o lugar do pior guardado de raridade menor
+  (`petgear.spare_for`: a raridade, o nível e o mais antigo; fora de uso, sem refino e que não é relíquia). O que virou pó
+  vai pelo nome ao boletim da hora (`scrapped`, `dusted`), ao baú do lugar (`dusted`) e à linha do covil, da Rainha e da
+  Reunião. A linha do diário por item saiu: o boletim da hora a substitui. O lendário da Rainha entra mesmo cheio, como o
+  da Reunião (um prêmio garantido não vira pó).
+- **O que ficou de fora:** o cadeado por item (a opção C). O refino já protege o item cuidado; o cadeado volta se um raro
+  de conjunto sair e alguém reclamar.
+- **A economia:** cada troca paga o desmanche do raro (8 de pó) em vez do épico (20); o pó sobra. A análise está em
+  `docs/bichinho-sugestoes/49-bau-cheio.md`.
+
