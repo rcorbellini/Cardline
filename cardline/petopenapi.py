@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.08.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.08.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -250,7 +250,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "carinho": ("cuidar", "`cafune`, `elogio`, `cocegas` ou `abraco`", "Alegria e vínculo. O elogio logo depois de um treino bom ensina."),
     "bronca": ("cuidar", "`olhar`, `voz` ou `castigo`", "Respeito; a bronca logo depois de uma teima ensina. Forte demais machuca."),
     "brincar": ("cuidar", "a brincadeira (`pet.cares`)", "Alegria e prática."),
-    "descansar": ("cuidar", "—", "Dorme e recupera a energia."),
+    "descansar": ("cuidar", "—", "Dorme e recupera a energia; acorda sozinho quando ela enche."),
     "acordar": ("cuidar", "—", "Acorda antes da hora."),
     "treinar": ("cuidar", "a força (`pet.stats`)", "O treino sem o mini jogo (igual a `/api/pet/train` com `solo`)."),
     "ir": ("lugares", "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",

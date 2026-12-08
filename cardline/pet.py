@@ -933,6 +933,13 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         if t + dt > state["born"] + state["span"]:
             dt = max(0.0, state["born"] + state["span"] - t)
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
+        if asleep > 0:  # dormindo, ele acorda quando a energia para de subir: encheu (100) ou bateu no teto (ritmo zero)
+            rate = 100 * rest_k * (1.2 if like > 0 else .85 if like < 0 else 1.0) / ENERGY_ASLEEP
+            if state["energy"] >= 100 or rate <= 0:
+                state["sleep_until"], asleep = t, 0.0
+            elif state["energy"] + rate * asleep >= 100:
+                asleep = (100 - state["energy"]) / rate
+                state["sleep_until"] = t + asleep
         awake = dt - asleep
         state["food"] = _clamp(state["food"] - 100 * (awake + asleep / 2) * food_k)
         state["fed"] = state.get("fed", 60.0) + (state["food"] - state.get("fed", 60.0)) * min(1.0, dt / FED_TAU)

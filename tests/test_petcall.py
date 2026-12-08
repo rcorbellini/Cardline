@@ -97,7 +97,7 @@ def test_the_preview_lists_the_friends_with_why_not_and_says_what_the_team_does_
     con, *_ = people
     boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=3)
     (u1, p1), (u2, p2), (u3, p3) = theirs
-    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)  # dorme
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR, energy=10.0)  # dorme
     now = T0 + 10
     # antes: o dono está na Praça, longe do chefão
     far = petcall.preview(con, boss.id, now)
@@ -135,8 +135,8 @@ def test_zero_callable_or_no_horn_refuses_before_touching_the_horn_and_nobody_mo
     _at_boss(con, boss)
     now = T0 + 20
     # os dois amigos dormem: ninguém pode vir
-    patch_state(con, p1, sleep_until=T0 + 5 * HOUR)
-    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)
+    patch_state(con, p1, sleep_until=T0 + 5 * HOUR, energy=10.0)
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR, energy=10.0)
     pv = petcall.preview(con, boss.id, now)
     assert not pv["can_call"] and pv["selected"] == [] and "Nenhum amigo seu pode vir agora." in pv["why_not"] and pv["ver"] is None
     assert all(not f["can"] and f["why_not"].startswith("dorme") for f in pv["friends"])
@@ -167,7 +167,7 @@ def test_the_call_is_all_or_nothing_what_changed_since_the_preview_refuses_it_al
     assert sorted(pv["selected"]) == sorted([p1, p2])
     # um dos marcados dormiu entre a prévia e a confirmação: recusa tudo, com a prévia nova, sem gastar nada
     before = _snapshot(con)
-    patch_state(con, p2, sleep_until=T0 + 5 * HOUR)
+    patch_state(con, p2, sleep_until=T0 + 5 * HOUR, energy=10.0)
     after_sleep = _snapshot(con)
     with pytest.raises(petcall.Stale) as stale:
         petcall.call(con, boss.id, [p1, p2], pv["ver"], now=now)
@@ -329,7 +329,7 @@ def test_taking_the_pet_back_works_asleep_marks_the_boss_and_returns_the_horn_on
     shown = pet.view(con, u1.id, u1, now=now + 10)["pet"]["called"]  # a faixa "Chamado por @fulano" da página
     assert shown["by"] == "@dono" and shown["from_label"] == "Praça"
     # dormindo e teimoso: o "ir" comum barra, o "tirar de lá" não
-    patch_state(con, p1, sleep_until=T0 + 5 * HOUR)
+    patch_state(con, p1, sleep_until=T0 + 5 * HOUR, energy=10.0)
     with pytest.raises(ValueError, match="dormindo"):
         pet.act(con, u1.id, "ir", "praca", now=now + 30)
     out = pet.act(con, u1.id, "voltar_chamado", now=now + 30)

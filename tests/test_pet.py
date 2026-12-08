@@ -1475,7 +1475,7 @@ def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(
     assert not again["went"]
     with_friend = pet.train_finish(con, boss.id, again["game"]["token"], .9, now=T0 + 260)
     assert with_friend["together"] == ["Trovão"] and "Treinou junto de Trovão: +10%." in with_friend["text"]
-    patch_state(con, theirs, sleep_until=T0 + DAY)  # dormindo, não treina junto
+    patch_state(con, theirs, sleep_until=T0 + DAY, energy=10.0)  # dormindo, não treina junto
     patch_state(con, mine, energy=100.0, food=90.0)
     third_try = pet.train(con, boss.id, "forca", now=T0 + 300)
     assert pet.train_finish(con, boss.id, third_try["game"]["token"], .9, now=T0 + 360)["together"] == []
@@ -2961,7 +2961,7 @@ def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying
     assert pet.spar(con, boss.id, "ataque", now=T0 + 60)["total"] == pet.spar(con, boss.id, "ataque", now=T0 + 60)["total"]
     with pytest.raises(ValueError, match="o ataque ou a defesa"):
         pet.spar(con, boss.id, "cura", now=T0 + 130)
-    patch_state(con, pid, sleep_until=T0 + 10 * HOUR)
+    patch_state(con, pid, sleep_until=T0 + 10 * HOUR, energy=10.0)
     with pytest.raises(ValueError, match="dormindo"):
         pet.spar(con, boss.id, "ataque", now=T0 + 140)
     # a rota devolve a tela com a rodada em `result`
@@ -3723,7 +3723,7 @@ def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(s
     held = petdefense.view(con, boss, T0 + 6 * HOUR)["defense"]
     assert held["holding"] and held["level"] == wall["level"] and held["away"]["coins"] > 0 and held["away"]["levels"] == 0
     # dormindo e sozinho, a defesa espera
-    patch_state(con, pet_id, sleep_until=T0 + 9 * HOUR)
+    patch_state(con, pet_id, sleep_until=T0 + 9 * HOUR, energy=10.0)
     asleep = petdefense.view(con, boss, T0 + 8 * HOUR)["defense"]
     assert asleep["away"] is None and asleep["level"] == held["level"]
     # a outra conta (perfil público) leva um bichinho forte para a praça: ele ajuda o dono a passar do muro
@@ -6680,7 +6680,7 @@ def test_every_awake_pet_in_the_place_fights_the_event_boss_free_and_all_hit_it(
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
     crowd = _crowd_at(settings, con, "vulcao", 11, T0)
     sleepy = crowd[-1][1]
-    patch_state(con, sleepy, sleep_until=T0 + 10 * HOUR)
+    patch_state(con, sleepy, sleep_until=T0 + 10 * HOUR, energy=10.0)
     user = crowd[0][0]
     for k in range(3):  # três rodadas seguidas: em todas, todos andam pelo campo e batem nele
         view = petdefense.view(con, user, T0 + (k + 1) * petdefense.LEVEL_TIME + 1)["defense"]
@@ -6914,7 +6914,7 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     me = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), start, rv["place"])
     monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 120)  # o Golpe cai na primeira rodada
     monkeypatch.setattr(R, "DEFENSE", {})  # a ordem dos três, sem a defesa de cada um (ela tem o teste dela)
-    patch_state(con, oid, sleep_until=start + R.STAY)  # a outra dorme: a conta derruba os três sozinha, na ordem dos papéis
+    patch_state(con, oid, sleep_until=start + R.STAY, energy=10.0)  # a outra dorme: a conta derruba os três sozinha, na ordem dos papéis
     for pid_, u in ((pid, user), (oid, other)):
         with con:
             petdefense.arrive(con, u.id, rv["place"], start)
@@ -7483,7 +7483,7 @@ def test_the_pet_forgotten_at_the_feira_goes_back_alone_to_where_it_was(settings
     assert state_of(con, pid)["place"] == "rancho" and "shopping" not in state_of(con, pid)
     # dormindo na feira: volta quando acorda
     pet.act(con, boss.id, "ir", "feira", now=T0 + 4 * HOUR)
-    patch_state(con, pid, sleep_until=T0 + 6 * HOUR)
+    patch_state(con, pid, sleep_until=T0 + 6 * HOUR, energy=10.0)
     pet.view(con, boss.id, boss, now=T0 + 5 * HOUR)
     assert state_of(con, pid)["place"] == "feira"
     pet.view(con, boss.id, boss, now=T0 + 6 * HOUR + 60)
@@ -7751,3 +7751,16 @@ def test_the_last_one_standing_in_an_arena_cycle_counts_as_a_win_in_the_goals(se
     won = {pid: petgoals._goals(state_of(con, pid), T0 + 60 + pet.ROUND_EVERY)["n_day"].get("vitoria", 0) for pid in ids}
     assert won == {pid: 1 if pid == champ else 0 for pid in ids}
     assert petgoals._goals(state_of(con, champ), T0 + 60 + pet.ROUND_EVERY)["n_week"]["vitoria"] == 1
+
+
+def test_a_sleeping_pet_wakes_by_itself_when_the_energy_stops_rising():
+    """Dormindo, ele acorda quando a energia enche (100) ou quando o ritmo dela zera (o teto), não só ao fim do NAP."""
+    def sleeping(**over):
+        st = pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1) | {"place": "rancho", "sleep_until": T0 + pet.NAP} | over
+        return json.loads(json.dumps(st))
+    far = pet.advance(sleeping(energy=10.0), T0 + 60)
+    assert pet.asleep(far, T0 + 60)  # a energia sobe: segue dormindo
+    near = pet.advance(sleeping(energy=95.0), T0 + pet.NAP)
+    assert near["energy"] == 100.0 and T0 < near["sleep_until"] < T0 + pet.NAP  # encheu: acordou antes do fim do NAP
+    full = pet.advance(sleeping(energy=100.0), T0 + 60)
+    assert not pet.asleep(full, T0 + 60)  # já cheio: não dorme

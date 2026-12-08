@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -110,7 +110,7 @@ cuidado mexe nelas.
 - **Carinho:** alegria e vínculo. {pets}
 - **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): {plays}. Gasta energia.
 - **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. {scolds}
-- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar.
+- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar. Ele acorda sozinho quando a energia enche ou para de subir, sem esperar o fim do descanso.
 
 O carinho e a brincadeira do mesmo tipo enjoam: o gosto volta em {_h(pet.REPEAT)}. O elogio logo depois de um treino
 bom e a bronca logo depois de uma teima (até {_h(pet.JUDGE)} depois) são o que mais ensina.

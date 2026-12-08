@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -46,7 +46,7 @@ cuidado mexe nelas.
 - **Carinho:** alegria e vínculo. *Cafuné:* acalma. *Elogio:* o que mais ensina depois de um treino. *Cócegas:* agita: alegra muito e cansa um pouco. *Abraço:* aproxima e faz bem à saúde.
 - **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): Bola (velocidade), Cabo de guerra (força), Esconde-esconde (destreza), Enigma (inteligência), Dança (vida) e Guerra de almofadas (defesa). Gasta energia.
 - **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. *Olhar sério:* leve: só os sensíveis entendem. *Voz firme:* na medida para a maioria. *Castigo:* forte: ensina os cabeças-duras e machuca os sensíveis.
-- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar.
+- **Dormir:** recupera a energia. Dormindo, ele não treina nem é cuidado; acorde-o se precisar. Ele acorda sozinho quando a energia enche ou para de subir, sem esperar o fim do descanso.
 
 O carinho e a brincadeira do mesmo tipo enjoam: o gosto volta em 2 horas. O elogio logo depois de um treino
 bom e a bronca logo depois de uma teima (até 10 minutos depois) são o que mais ensina.
