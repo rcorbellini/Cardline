@@ -610,3 +610,13 @@ def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_an
     nxt = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 2").fetchone()["room"])
     second = petdefense.BOSSES[petdefense.queen_form(-9, 2)]
     assert nxt["bros"][0]["key"] == second["key"] != form["key"] and nxt["event"]["immune"][0] == second["element"]
+
+
+def test_overkill_falls_with_the_bar_on_the_last_hit():
+    """A rodada que tira muitas vezes a vida derruba o chefão no golpe que completa o dano, junto com a barra (07/12/2026:
+    pela parte dos pontos, o chamado caía no primeiro segundo e a barra e o momento seguiam a rodada inteira)."""
+    cum = [[1.0, 10.0], [50.0, 600.0], [99.0, 990.0], [100.0, 1000.0]]
+    assert petlive._cross(cum, life=1.0, total=50_000.0) == 100.0
+    assert petlive._cross(cum, life=100.0, total=80.0) is None  # não derruba: não cai
+    healed = [[1.0, 10.0], [40.0, 1200.0], [100.0, 1000.0]]  # a cura do fim baixa o dano: ele já tinha caído no 40
+    assert petlive._cross(healed, life=1.0, total=50_000.0) == 40.0

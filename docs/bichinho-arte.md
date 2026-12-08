@@ -1910,7 +1910,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
     bolhas na rampa `PET_MUD`), e boiam a coroa de folhas torta e a língua largada, a relíquia. Com "reduzir movimento",
     a poça com a coroa e a língua direto. Todo chefão que entra na luta solta precisa da queda em `PET_REU_FALLS` (a
     Gosmatriz tem a poça à parte). O que fez ele cair tão cedo (no primeiro segundo da rodada, com o Jougofix dando
-    cerca de 50 mil vezes a vida dele) é regra do grau do covil, do `bichinho-design`.
+    cerca de 50 mil vezes a vida dele) é regra do grau do covil, do `bichinho-design`. Em 08/12 o dono viu o resto: com o sapo
+    caído, a barra continuava caindo e a língua seguia engolindo o bichinho. Eram três relógios: a cena derrubava pela
+    parte dos pontos (`petlive._cross`, no primeiro golpe), a barra espalha a queda pela rodada (a regra de 30/11) e a
+    reprise segue até o fim. Agora a cena e o servidor usam a conta da barra: ele cai no golpe que zera a barra. A regra:
+    a cena, a barra e o fim do chefão saem da mesma conta.
 
 - **Os baús no Pico do celular** (24/11/2026): o caminho do Pico ocupa quase todo o chão a 390 px (e a 320 px, também o
   Vulcão), e a torre das arcas fica na beira do caminho, com o caixote atrás dela. A conta não acha lugar melhor sem

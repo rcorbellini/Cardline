@@ -2,6 +2,7 @@
   {
     "date": "2026-12-08",
     "changes": [
+      "Na luta solta, o chefão que a rodada derruba cai no golpe que zera a barra. Antes ele sumia logo no primeiro golpe, enquanto a barra seguia caindo e ele continuava soltando o momento (a língua do Sapo-rei engolia o bichinho de um chefão já caído).",
       "Os graus do covil ficaram mais finos: cada grau tem umas duas vezes a vida e o golpe do anterior (eram 37 vezes). Perto do seu melhor, cada grau é uma luta de verdade, de alguns minutos a uma hora, e o grau acima da beira ainda tira um pedaço da vida dele. Os graus que você já tinha mudaram de número no mesmo lugar da escada (o XII virou o LVI).",
       "O prêmio de cada grau do covil segue o nível dele: o grau vencido pela primeira vez paga um quinto do prêmio grande, e nas semanas seguintes paga inteiro. O objetivo da vida de vencer o X passou a ser o grau XLVI, o mesmo nível.",
       "A caixa de sugestões do rancho agora também fala com programas: um agente de IA lê a caixa (`GET /api/ideas`) e manda uma sugestão (`POST /api/ideas`) pelo token de acesso do escopo Bichinho, com o mesmo limite da página (10 a 400 caracteres, 5 por dia por conta). Votar, decidir e apagar continuam só na página. O contrato novo está em `GET /api/pet/openapi`."

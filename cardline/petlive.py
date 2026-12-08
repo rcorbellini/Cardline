@@ -278,11 +278,14 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
 
 
 def _cross(cum: list, life: float, total: float) -> float | None:
-    """O segundo da rodada em que a vida acaba: os pontos entram na mesma proporção do dano que ele levou até ali."""
+    """O segundo da rodada em que a vida acaba. Quando a rodada tira mais que a vida, cada golpe tira a sua parte da vida
+    (não dos pontos), e ele cai no golpe que completa o dano da rodada: a barra da página chega a zero no mesmo segundo
+    (`petBossBarHtml`; o dono, 30/11/2026: a barra zerava no primeiro golpe). Pela parte dos pontos, o chamado bem abaixo
+    da beira caía no primeiro segundo, e a barra e o momento dele seguiam a rodada inteira (07/12/2026)."""
     end = cum[-1][1] if cum else 0.0
     if end <= 0 or total < life:
         return None
-    return next((t for t, c in cum if life - total * c / end <= 1e-9), cum[-1][0])
+    return next((t for t, c in cum if c >= end - 1e-9), cum[-1][0])
 
 
 def forecast(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now: float, extra: tuple = ()) -> float:
@@ -473,7 +476,7 @@ def _sum(parts: list[dict]) -> dict:
 
 def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res: dict) -> dict:
     """O chefão de evento e o chamado do covil na luta solta: cada conta grava a parte dela (`free_points`) e a vida cai a
-    soma, uma vez; se ela acaba na rodada, ele cai no segundo em que acabou (a barra da página chega a zero junto)."""
+    soma, uma vez; se ela acaba na rodada, ele cai no golpe que a zera (`_cross`: a barra da página chega a zero junto)."""
     place, boss = F["place"], F["boss"]
     at_ = row["t0"] + row["length"] - 1e-3  # o último instante da rodada (todos gravam na mesma hora: a rodada é de todos)
     pts = free_points(a, res, row["length"])
@@ -731,9 +734,9 @@ def free_view(F: dict, live: dict) -> tuple[dict, dict]:
     cum = res.get("cum") or [[0.0, 0.0]]
     end, life, top = cum[-1][1], a["life"], a["hp_max"] or petdefense.BOSS_HP
 
-    def left(t: float) -> float:
+    def left(t: float) -> float:  # a mesma conta da barra: derrubando nesta rodada, cada golpe tira a sua parte da vida (`_cross`)
         c = next((c for tt, c in reversed(cum) if tt <= t + 1e-9), 0.0)
-        return max(0.0, life - total * (c / end if end > 0 else 0.0))
+        return max(0.0, life - min(total, life) * (c / end if end > 0 else 0.0))
 
     rp["bros"] = [dict(b, track=[[k[0], k[1], k[2], round(left(k[0]) / top * petreunion.HP, 2)] for k in b["track"]]) for b in rp["bros"]]
     t_c = _cross(cum, life, total)
