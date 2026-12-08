@@ -42,3 +42,9 @@ def test_the_token_reads_the_lair_tiers_with_the_step_and_the_new_tier_part(worl
     tiers = {t["tier"]: t for t in mine["tiers"]}
     assert mine["open"] == 13 and tiers[13]["part"] == petlair.NEW_PART and tiers[12]["part"] == 1.0
     assert tiers[13]["po"] < tiers[12]["po"] * 1.5  # o grau novo paga a parte dele, não um prêmio inteiro a mais
+    # o salto: os de 5 e de 10 graus, com a comida somada, e o limite em `jump`
+    assert lair["jump"] == petlair.JUMP and [j["tier"] for j in mine["jumps"]] == [17, 22]
+    assert mine["jumps"][0]["cost"]["grades"] == 5
+    assert client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}, headers=headers).status_code == 200
+    far = client.post("/api/pet/lair", json={"place": "praca", "tier": 12 + petlair.JUMP + 1}, headers=headers)
+    assert far.status_code >= 400 and "salto" in far.text

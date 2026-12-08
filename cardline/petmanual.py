@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -425,6 +425,10 @@ mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ni
 e a rara do elemento do chefão ({petlair.rare_food(1)} no grau I, {petlair.rare_food(petlair.x_tier())} no
 {petlair.roman(petlair.x_tier())}, {petlair.rare_food(246)} no 246; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
+
+- **O salto:** chame até {petlair.JUMP} graus acima do seu melhor de uma vez. O chamado come a comida de cada grau do
+  caminho e, se o chefão cair, paga o prêmio de cada um, como se você os tivesse vencido um a um, numa arca só. Se ele não
+  cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.

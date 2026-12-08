@@ -4048,3 +4048,14 @@ as tabelas: `docs/bichinho-chefoes-arena.md`, `scripts/bichinho_chefoes_arena.py
 - **O chefão de evento e o covil ficam como estavam** (medido: o evento já tem a conta côncava, e a A pesaria nos novos;
   o covil é a escada de cada um).
 
+## O salto do covil (08/12/2026, a ideia do dono)
+
+O dono: "uma coisa que vale agora pra não deixar tão lento o covil é por uma opção de invocar níveis acima pagando o custo por
+nível e recebendo todos bônus. Exemplo: estou no 10, quero ter opção de ir pro 11 e também de ir pro 15 e 20 direto, mas pro
+15 eu pagaria 5× o custo e receberia 5× a recompensa". Com o degrau de 10 níveis, subir 50 níveis passou a pedir cinco
+chamados. O salto (degrau 4 da escada, um parâmetro do chamado): até `petlair.JUMP` (10) graus acima do melhor; o chamado come
+a comida de cada grau novo do caminho (`path_cost`, cada um na parte dele) e, se o chefão cai, paga o prêmio de cada grau
+(`settle`, `jump_from`), numa arca só, com todos os graus vencidos na semana. Pela mesma conta, saltar custa e rende o mesmo
+que subir um a um: muda o tempo e o risco (se o chefão do grau alto não cai na hora, a comida dos graus todos foi gasta). A
+página mostra o salto de 5 e o de 10 (`view`, `jumps`).
+

@@ -63,6 +63,12 @@ SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do ní
 STAY = 3600.0  # quanto o chefão chamado fica no campo
 FRAG_CALLS = 3  # os chamados do dia, em cada chefão, num grau já vencido que dão fragmentos (a quem chamou e a quem ajudou): o ritmo de antes
 WINDOW = 2  # os graus abaixo do melhor que ainda dão o prêmio grande da semana (com o melhor e o seguinte, quatro)
+# o salto (08/12/2026, a ideia do dono: "estou no 10, quero ter opção de ir pro 11 e também de ir pro 15 e 20 direto, mas pro 15
+# eu pagaria 5× o custo e receberia 5× a recompensa"): o chamado pode ir até tantos graus acima do melhor; ele come a comida de
+# cada grau do caminho e, se o chefão cai, paga o prêmio de cada um (`settle`), como se fossem vencidos um a um. O que muda é o
+# tempo (um chamado em vez de vários) e o risco: se ele não cai na hora, a comida dos graus todos foi gasta
+JUMP = 10
+JUMPS = (5, 10)  # os saltos que a página oferece, além do grau seguinte
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
@@ -236,6 +242,27 @@ def cost(place: str, tier: int, part: float = 1.0) -> dict:
             "rare": pet.RARE_OF.get(element), "rare_n": some(rare_food(tier))}
 
 
+def path_cost(place: str, best: int, tier: int) -> dict:
+    """A comida do chamado no grau `tier` com o melhor `best`: a de cada grau novo do caminho (o salto), somada; num grau já
+    vencido ou no seguinte, a dele só."""
+    first = best + 1 if tier > best + 1 else tier
+    costs = [cost(place, g, part(g, best)) for g in range(first, tier + 1)]
+    return costs[0] | {"n": sum(c["n"] for c in costs), "rare_n": sum(c["rare_n"] for c in costs), "grades": len(costs)}
+
+
+def jump_view(place: str, best: int, tier: int) -> dict:
+    """O salto para a página: do grau seguinte ao `tier`, a comida somada (`path_cost`) e o prêmio grande somado de cada grau
+    novo (as quantidades; a pedra e o item como o número esperado, a relíquia e o ovo como a chance de ao menos um)."""
+    grades = list(range(best + 1, tier + 1))
+    pz = [prize(g, part(g, best)) for g in grades]
+    some = lambda ps: 1.0 - math.prod(1.0 - p for p in ps)  # noqa: E731
+    return {"tier": tier, "roman": roman(tier), "from": best + 1, "grades": len(grades), "cost": path_cost(place, best, tier),
+            "po": sum(p["po"] for p in pz), "frags": sum(p["frags"] for p in pz), "coins": sum(p["coins"] for p in pz),
+            "xp": sum(p["xp"] for p in pz), "items": round(sum(p["part"] for p in pz), 2), "stones": round(sum(p["stone"] for p in pz), 2),
+            "relic": round(some([relic_chance(g) * p["part"] for g, p in zip(grades, pz)]), 3),
+            "egg": round(some([EGG_CHANCE * p["part"] for p in pz]), 3), "level": level(tier)}
+
+
 def _pay(state: dict, c: dict) -> dict[str, int] | None:
     """Tira a comida do chamado da bolsa; sem o bastante, não tira nada (None). Qualquer rara: das que ele tem mais."""
     items = state["items"]
@@ -334,8 +361,9 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                                "cost": cost(place, t, part(t, best)), "big": t >= r["best"] - WINDOW, "egg": EGG_CHANCE * part(t, best),
                                "egg_odds": [[pet.MON_RARITIES[k]["label"], v] for k, v in egg_odds(t).items() if v >= .001]}
                               | prize(t, part(t, best))
-                              for t in range(max(1, top - 5), top + 1)]})
-    return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "rares": sorted(pet.RARE_OF.values()),
+                              for t in range(max(1, top - 5), top + 1)],
+                    "jumps": [jump_view(place, best, best + k) for k in JUMPS if k <= JUMP]})
+    return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "jump": JUMP, "rares": sorted(pet.RARE_OF.values()),
             "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
             "stay": STAY, "first": FIRST, "step": STEP, "queen": queen_view(con, user_id, here, now)}
 
@@ -377,7 +405,9 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
     if r["week"] != wk:
         r.update(week=wk, won=[])
     best = _best_defeated(con, user.id, place, r["best"], now)
-    if not 1 <= tier <= best + 1:
+    if tier > best + JUMP:  # o salto vai até `JUMP` graus acima do melhor
+        raise pet.Limit(f"O salto vai até {JUMP} graus acima do seu melhor: até o grau {roman(best + JUMP)}.")
+    if tier < 1:
         raise pet.Limit(f"Vença o grau {roman(max(1, best))} antes.")
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
@@ -388,7 +418,7 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         ev = petdefense.boss_at(at)
         if ev is not None and ev["place"] == place:
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
-    c = cost(place, tier, part(tier, best))  # o grau novo come a parte dele
+    c = path_cost(place, best, tier)  # o grau novo come a parte dele; o salto, a de cada grau do caminho
     spent = _pay(state, c)
     if spent is None:
         rare = pet.ITEMS[c["rare"]]["label"].lower() if c["rare"] else "comida rara (qualquer uma)"
@@ -398,7 +428,8 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
     if not fresh(con, user.id, place, tier, now):
         r["tries"] += 1  # os chamados do dia num grau já vencido: os primeiros dão fragmentos (`carries_frags`)
-    text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
+    jump = f", um salto de {c['grades']} graus (se cair, paga o prêmio de cada um)" if c["grades"] > 1 else ""
+    text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}{jump}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
             f"no campo: quem estiver {petdefense.IN[place]} bate junto.")
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -409,7 +440,7 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         tell_here(con, user, place, slot, f"{petdefense.boss_the(spec)} no grau {roman(tier)}", now + STAY, now)
         pet._save(con, row, state, now)
     return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
-            "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent}
+            "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent, "grades": c["grades"]}
 
 
 def egg_odds(tier: int) -> dict[str, float]:
@@ -427,10 +458,25 @@ def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: rand
     return "um ovo para abrir na chocadeira do rancho"
 
 
+def jump_from(con: sqlite3.Connection, slot: int | None, paid: int) -> int | None:
+    """O primeiro grau de um chamado com salto (`JUMP`): o grau depois do melhor que a conta tinha derrubado antes do chamado
+    (o pago, `paid`, ou o que caiu e ainda espera o prêmio). None se o chamado foi num grau só."""
+    if slot is None:
+        return None
+    b = con.execute("SELECT owner, place, tier, t0 FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
+    if b is None or b["t0"] is None or not b["tier"]:
+        return None
+    fallen = con.execute("SELECT MAX(tier) FROM pet_bosses WHERE owner = ? AND place = ? AND tier > 0 AND done IS NOT NULL AND done < ?",
+                         (b["owner"], b["place"], b["t0"])).fetchone()[0]
+    start = max(paid, fallen or 0) + 1
+    return start if b["tier"] > start else None
+
+
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, tier: int, share: float, now: float,
            story: dict | None = None, slot: int | None = None) -> None:
     """O chefão chamado caiu: o prêmio do grau para quem chamou (dentro da transação de quem paga, `collect_boss`). O
-    `slot` diz se o chamado ainda dá fragmentos (`carries_frags`)."""
+    `slot` diz se o chamado ainda dá fragmentos (`carries_frags`) e se foi um salto (`jump_from`): o salto paga o prêmio de
+    cada grau do caminho, como se tivessem sido vencidos um a um, numa arca só."""
     spec = bosses()[place]
     user_id = row["user_id"]
     wk = week(now)
@@ -441,7 +487,26 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     chest: dict = {"boss": spec["key"], "label": spec["label"], "grade": tier, "share": round(share, 3), **(story or {}),
                    "gear": [], "mats": {}, "relics": []}  # a arca do chamado (petchest)
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
+    start = jump_from(con, slot, r["best"]) or tier
+    if start < tier:
+        chest["from"] = start
+    for g in range(start, tier + 1):
+        _grade(con, row, state, spec, place, g, r, rng, chest, got, slot, now)
+    if "coins" in chest:
+        got.append(f"{chest['coins']} moedas")
+    petchest.boss(con, user_id, place, "covil", now, chest)
+    _save(con, user_id, spec["key"], r)
+    where = f"no grau {roman(tier)}" if start == tier else f"no grau {roman(tier)} (um salto do {roman(start)}: {tier - start + 1} graus de uma vez)"
+    pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu {where}, {petdefense.IN[place]}! {row['name']} "
+               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
+
+
+def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, place: str, tier: int, r: dict, rng: random.Random,
+           chest: dict, got: list[str], slot: int | None, now: float) -> None:
+    """O prêmio de um grau vencido (`settle`): a arca (`chest`), o que ganhou (`got`) e o covil da conta (`r`), somados."""
+    user_id = row["user_id"]
     frag = f"frag:{spec['key']}"
+    mats = chest["mats"]
     best = r["best"]
     new = tier > best  # o grau vencido pela primeira vez: o prêmio grande paga a parte dele (`NEW_PART`)
     pz = prize(tier, part(tier, best))
@@ -470,12 +535,12 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     if big or top:
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
-        chest["mats"]["po"] = pz["po"]
+        mats["po"] = mats.get("po", 0) + pz["po"]
         if big:  # a pedra, a relíquia e o ovo: uma vez por semana em cada grau da beira
             if rng.random() < pz["stone"]:
                 petgear.give(con, user_id, "pedra", 1)
                 got.append("uma pedra de proteção")
-                chest["mats"]["pedra"] = 1
+                mats["pedra"] = mats.get("pedra", 0) + 1
             if rng.random() < relic_chance(tier) * pz["part"]:
                 got.append(_relic(con, user_id, spec, tier, now))
                 if " (id " in got[-1]:  # a relíquia nova entra no baú: na arca, ela aparece com o desenho dela
@@ -487,25 +552,21 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
                 chest["egg"] = got[-1]
         if frags:
             petgear.give(con, user_id, frag, pz["frags"])
-            chest["mats"][frag] = pz["frags"]
+            mats[frag] = mats.get(frag, 0) + pz["frags"]
             got.append(f"{pz['frags']} fragmentos")
-        chest.update(coins=pz["coins"], xp=pz["xp"])
+        chest["coins"] = chest.get("coins", 0) + pz["coins"]
+        chest["xp"] = chest.get("xp", 0) + pz["xp"]
         state["coins"] += pz["coins"]
         petgear.flow(con, user_id, "moedas", pz["coins"], "covil")
         state["xp"] += pz["xp"]
-        got.append(f"{pz['coins']} moedas")
     else:
         chest["repeat"] = True
         if frags:
             petgear.give(con, user_id, frag, pz["repeat"])
-            chest["mats"][frag] = pz["repeat"]
+            mats[frag] = mats.get(frag, 0) + pz["repeat"]
         why = "o prêmio grande deste grau já saiu nesta semana" if not first else "o prêmio grande fica nos graus perto do seu melhor"
         got.append(f"{pz['repeat']} fragmentos ({why})" if frags else
                    f"só a vitória: {why}, e os fragmentos de grau já vencido saem nos {FRAG_CALLS} primeiros chamados do dia")
-    petchest.boss(con, user_id, place, "covil", now, chest)
-    _save(con, user_id, spec["key"], r)
-    pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu no grau {roman(tier)}, {petdefense.IN[place]}! {row['name']} "
-               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
 
 
 # a Rainha das Doze (23/11/2026, ideia do dono): o chefão das doze relíquias, a mãe dos doze chefões, uma quimera com uma

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -370,6 +370,10 @@ mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ni
 e a rara do elemento do chefão (1 no grau I, 7 no
 46, 12 no 246; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
+
+- **O salto:** chame até 10 graus acima do seu melhor de uma vez. O chamado come a comida de cada grau do
+  caminho e, se o chefão cair, paga o prêmio de cada um, como se você os tivesse vencido um a um, numa arca só. Se ele não
+  cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.

@@ -4380,8 +4380,8 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     assert petlair.roman(10) == "X" and petlair.roman(14) == "14" and petlair.prize(146)["frags"] == 60  # do 11 em diante, em algarismos and petlair.prize(146)["repeat"] == 30
     # o pó segue o peso do elevar depois do X de antes (o XLVI): um chamado na beira compra sempre os mesmos níveis de elevar
     assert [petlair.po(t) for t in (1, 46, 51, 86, 146, 246, 496)] == [20, 200, 207, 255, 338, 476, 821]
-    with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
-        petlair.summon(con, boss, "praca", 2, T0 + 10)
+    with pytest.raises(pet.Limit, match=f"O salto vai até {petlair.JUMP} graus"):  # o salto vai até `JUMP` graus acima do melhor
+        petlair.summon(con, boss, "praca", petlair.JUMP + 1, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
     monkeypatch.setattr(petlair, "NEW_PART", 1.0)  # e o grau novo paga inteiro
     called = petlair.summon(con, boss, "praca", 1, T0 + 20)
@@ -4506,6 +4506,41 @@ def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(s
         res = R.fight(room, [0] * len(room), [True] * len(room), bros, "rainha", 1.0, petdefense.LEVEL_TIME, event=ev)
         assert res["mid"] == petlair.QUEEN_MID
     assert petlair.queen_hp() == petlair.QUEEN_POINTS
+
+
+def test_a_lair_jump_eats_the_food_of_every_tier_on_the_way_and_pays_each_prize(settings, people, monkeypatch):
+    """O salto do covil (08/12/2026, a ideia do dono: "pro 15 eu pagaria 5× o custo e receberia 5× a recompensa"): o chamado
+    vai até `JUMP` graus acima do melhor, come a comida de cada grau do caminho e, se o chefão cai, paga o prêmio de cada um
+    numa arca só, como se fossem vencidos um a um."""
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, items={"pimenta": 50, "pimenta_dragao": 50})
+    pet.act(con, boss.id, "ir", "vulcao", now=T0)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'dragao', 10, NULL, '[]', NULL, 0)", (boss.id,))
+    way = petlair.path_cost("vulcao", 10, 15)
+    each = [petlair.cost("vulcao", g, petlair.NEW_PART) for g in range(11, 16)]
+    assert way["grades"] == 5 and way["n"] == sum(c["n"] for c in each) and way["rare_n"] == sum(c["rare_n"] for c in each)
+    shown = next(b for b in petlair.view(con, boss.id, "vulcao", T0 + 5)["bosses"] if b["here"])
+    assert [j["tier"] for j in shown["jumps"]] == [15, 20] and shown["jumps"][0]["cost"]["n"] == way["n"]
+    assert shown["jumps"][0]["po"] == sum(petlair.prize(g, petlair.NEW_PART)["po"] for g in range(11, 16))
+    called = petlair.summon(con, boss, "vulcao", 15, T0 + 10)
+    assert called["grades"] == 5 and called["spent"] == {"pimenta": way["n"], "pimenta_dragao": way["rare_n"]}
+    assert "um salto de 5 graus" in called["text"]
+    slot = con.execute("SELECT slot FROM pet_bosses WHERE owner = ? AND tier = 15", (boss.id,)).fetchone()[0]
+    with con:
+        con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (T0 + 100, slot))
+        petlair.settle(con, row_of(con, pid), state_of(con, pid), "vulcao", 15, 1.0, T0 + 200, slot=slot)
+    arca = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC", (boss.id,)).fetchone()["data"])
+    assert arca["from"] == 11 and arca["grade"] == 15
+    assert arca["mats"]["po"] == sum(petlair.prize(g, petlair.NEW_PART)["po"] for g in range(11, 16))
+    r = petlair._row(con, boss.id, "dragao")
+    assert r["best"] == 15 and sorted(r["won"]) == [11, 12, 13, 14, 15]
+    assert "salto do 11" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC", (pid,)).fetchone()[0]
 
 
 def test_the_lair_step_migration_keeps_each_tier_at_its_level(settings, people):
