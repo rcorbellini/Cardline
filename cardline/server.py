@@ -2037,12 +2037,15 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/ideas")
     def ideas_list(order: str = "votos"):
-        """A caixa de sugestões do rancho: as ideias de todas as contas, com o voto de quem entrou."""
+        """A caixa de sugestões do rancho: as ideias de todas as contas, com o voto de quem entrou. O token do escopo
+        `bichinho` lê a caixa para não repetir uma ideia que já está lá."""
         c, who = con(), who_writes()
         return ideas_mod.view(c, who, auth.is_admin(c, settings, who), order)
 
     @app.post("/api/ideas", status_code=201)
     def ideas_send(body: IdeaBody):
+        """Manda uma sugestão para a caixa (10 a 400 caracteres, até 5 por dia por conta); devolve a caixa de novo.
+        Também é a porta dos agentes de IA, pelo token do escopo `bichinho`."""
         c, who = con(), who_writes()
         pet_call(ideas_mod.create, c, who, body.text)
         return ideas_mod.view(c, who, auth.is_admin(c, settings, who))

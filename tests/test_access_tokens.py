@@ -272,3 +272,26 @@ def test_the_token_sees_the_quality_and_assimilates_a_legendary(world):
     assert "assimilado" in r.json()["result"]["text"]
     assert petgear.quality_of(petgear.own(con, friend.id, ids[0]))[opt["stat"]] == 100
     assert not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (opt["donor"],)).fetchone()
+
+
+def test_the_token_reads_and_sends_to_the_suggestion_box_and_nothing_more(world):
+    client, con, boss, friend = world
+    made = create(client, con, friend)
+    h = bearer(made["token"])
+    text = "Deixar o agente avisar quando a defesa cair de nível"
+    sent = client.post("/api/ideas", json={"text": text}, headers=h)
+    # o valor atravessa o fio: a ideia é da amiga dona do token, vai para a caixa e volta na leitura
+    assert sent.status_code == 201 and sent.json()["ideas"][0]["text"] == text and sent.json()["ideas"][0]["mine"]
+    assert con.execute("SELECT user_id FROM ideas").fetchone()[0] == friend.id
+    box = client.get("/api/ideas", headers=h).json()
+    assert [i["text"] for i in box["ideas"]] == [text] and box["left_today"] == box["limits"]["day"] - 1
+    assert client.post("/api/ideas", json={"text": "curta"}, headers=h).status_code == 400
+    # votar, decidir e apagar ficam na página
+    idea = box["ideas"][0]["id"]
+    assert client.post(f"/api/ideas/{idea}/vote", json={"up": True}, headers=h).status_code == 403
+    assert client.patch(f"/api/ideas/{idea}", json={"status": "feita", "reply": ""}, headers=h).status_code == 403
+    assert client.delete(f"/api/ideas/{idea}", headers=h).status_code == 403
+    # e o token do dono não decide nada: não é administrador com um token na mão
+    owner = bearer(create(client, con, boss)["token"])
+    assert client.get("/api/ideas", headers=owner).json()["admin"] is False
+    assert client.patch(f"/api/ideas/{idea}", json={"status": "feita", "reply": ""}, headers=owner).status_code == 403

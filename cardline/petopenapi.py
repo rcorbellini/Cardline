@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.07.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.08.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -74,6 +74,10 @@ o `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que c
 `to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu
 bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
+## Sugestões
+`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para
+não repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.
+
 ## O tempo
 As horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de
 evento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não
@@ -89,6 +93,7 @@ TAGS = [
     {"name": "Monstrinhos da conta", "description": "Nascer, a reserva, a fusão e a despedida."},
     {"name": "Sino", "description": "Os avisos da conta."},
     {"name": "Chat", "description": "A conversa geral do Bichinho e as menções."},
+    {"name": "Sugestões", "description": "A caixa de sugestões do rancho: ideias de melhoria para o cardline."},
 ]
 
 # (método, caminho) -> (tag, resumo, quando usar). Toda rota que o token alcança precisa estar aqui (o teste confere).
@@ -130,6 +135,16 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("DELETE", "/api/pet-chat/{message_id}"): ("Chat", "Apagar uma mensagem própria",
                                              "Use o `id` da mensagem. Um token só apaga as mensagens da conta que o criou. "
                                              "A resposta de sucesso traz `deleted: true`."),
+    ("GET", "/api/ideas"): ("Sugestões", "Ler a caixa de sugestões",
+                           "As ideias de todas as contas, as mais votadas primeiro (`order=novas` traz as mais recentes). "
+                           "Leia antes de mandar uma: se a ideia já está na caixa, não repita. Cada uma traz o `status` e a "
+                           "`reply` da equipe. `left_today` diz quantas você ainda pode mandar hoje e `limits` os tamanhos. "
+                           "Pelo token, votar, decidir e apagar ficam de fora: são da página."),
+    ("POST", "/api/ideas"): ("Sugestões", "Mandar uma sugestão",
+                            "Mande `text` com 10 a 400 caracteres: uma melhoria concreta para o cardline, com o porquê. "
+                            "Vale o limite da página: 5 por dia por conta (**400** quando passar, com a frase). "
+                            "Responde **201** com a caixa de novo (a sua é a mais nova em `ideas`, com `mine: true`). A equipe "
+                            "decide pela página, e a resposta dela aparece em `status` e `reply`."),
     ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
                                   "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
                                   "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). "
