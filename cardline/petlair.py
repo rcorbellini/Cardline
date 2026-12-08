@@ -10,7 +10,9 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
   chefão de evento (`petlive`, `petreunion.fight` com a régua do grau): quem estiver no lugar bate nele, cada um com a força
   de verdade dele contra o grau (`petreunion.force`, `petreunion.lair_ref`), e a vida cai a soma das partes, uma vez. A vida
   é **fixa pelo grau** (não segue a força de ninguém: a trava "sem liga nivelada").
-- **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 50 em 50, sem fim). A vida dele é a de
+- **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 10 em 10 desde 08/12/2026, sem fim; era
+  de 50 em 50: um grau tinha 37 vezes a vida do anterior, e quase todo chamado caía num instante ou não saía do lugar,
+  `docs/bichinho-covil-degrau.md`). A vida dele é a de
   `ROUNDS` rodadas do dano de um bichinho sozinho que segura o muro nesse nível (`SIEGE_K` vidas de monstrinho por rodada,
   medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.
 - **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo no chamado:
@@ -44,11 +46,18 @@ from datetime import datetime, timedelta
 
 from . import auth, feed, pet, petchest, petdefense, petgear, petgoals, petreunion
 
-TIERS = 10  # o grau X: daqui em diante a pedra e a relíquia param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
+TIERS = 10  # o X de antes, no grau de antes (`worth`): daqui em diante a pedra e a relíquia param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
-# mundo). Com 100 níveis, um grau tinha 1.400 vezes a vida do anterior: a beira caía num golpe e a seguinte era impossível;
-# com 50 (37 vezes), a beira leva de uma a 36 rodadas
-FIRST, STEP = 600, 50
+# mundo). Com 100 níveis, um grau tinha 1.400 vezes a vida do anterior; com 50, 37 vezes: a faixa em que o chefão cai entre 3 e
+# 60 minutos tem uns 45 níveis, e cada bichinho tinha menos de um grau de luta de verdade (93% dos chamados caíam em até 5
+# min). Com 10 (2,1 vezes, 08/12/2026, o dono: "de um lvl pra outro você passa de derrotar o chefe rapidamente para não tirar
+# nada de dano"), uns 4,5 graus de luta por bichinho (scripts/bichinho_covil_degrau.py)
+FIRST, STEP = 600, 10
+# o degrau em que os prêmios foram medidos (até 08/12/2026): o prêmio e o custo de um grau são os do grau de antes no mesmo
+# nível (`worth`), e o grau novo, vencido pela primeira vez, paga a parte dele (`NEW_PART`): subir 50 níveis rende o mesmo de antes
+BASE_STEP = 50
+NEW_PART = STEP / BASE_STEP
+X_LEVEL = FIRST + BASE_STEP * (TIERS - 1)  # o nível do X de antes (1.050): o objetivo da vida
 ROUNDS = 18  # a vida do grau: tantas rodadas (meia hora) do dano de quem segura o muro no nível dele, sozinho
 SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do nível do muro de quem bate (a mediana dos bichinhos ativos, 23/11/2026)
 STAY = 3600.0  # quanto o chefão chamado fica no campo
@@ -58,8 +67,8 @@ COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
-ANCESTRAL = 8  # do grau VIII em diante a relíquia sai com três estrelas
-STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau, até o X)
+ANCESTRAL = 8  # do VIII de antes (`worth`, o grau XXXVI) em diante a relíquia sai com três estrelas
+STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau de antes, até o X de antes)
 AFFIXES = {
     "blindado": {"label": "Blindado", "text": "A casca segura 40% do golpe e do poder (o combo passa)."},
     "espelho": {"label": "Espelho", "text": "Um quinto do golpe e do poder bate no espelho e volta (o combo passa)."},
@@ -112,19 +121,31 @@ def level(tier: int) -> int:
     return FIRST + STEP * (tier - 1)
 
 
+def worth(tier: int) -> float:
+    """O grau de antes de 08/12/2026 (de 50 em 50) no mesmo nível, com fração: a régua do prêmio e do custo."""
+    return 1 + (level(tier) - FIRST) / BASE_STEP
+
+
+def x_tier() -> int:
+    """O grau do X de antes (o nível 1.050): vencê-lo é o objetivo da vida."""
+    return 1 + (X_LEVEL - FIRST) // STEP
+
+
 # o bônus da troca dos pesos dos itens (04/12/2026, o dono: o pó vem do covil, "desde que [seja] viável pra ele ir farmando e
 # subindo seus itens"; "como bônus dessa mudança e não como constância"): quem já segurou a defesa num nível alto não sobe a
 # escada do grau I. Uma vez só, o covil de cada chefão abre até tantos graus abaixo do que equivale ao recorde da defesa
-OPEN_BELOW = 2
+OPEN_BELOW = 2  # em graus de antes (`BASE_STEP`): 100 níveis abaixo do recorde
 
 
-def open_to_wall(con: sqlite3.Connection, now: float) -> list[dict]:
-    """Abre o covil de cada conta até `OPEN_BELOW` graus abaixo do que equivale ao melhor recorde dela na defesa, nos doze
-    chefões, sem baixar o melhor grau de ninguém. Uma linha no diário do bichinho ativo conta. Devolve o que abriu."""
+def open_to_wall(con: sqlite3.Connection, now: float, step: int = STEP) -> list[dict]:
+    """Abre o covil de cada conta até `OPEN_BELOW` graus de antes (100 níveis) abaixo do que equivale ao melhor recorde dela
+    na defesa, nos doze chefões, sem baixar o melhor grau de ninguém. Uma linha no diário do bichinho ativo conta. Devolve o
+    que abriu. `step` é o degrau dos graus guardados: a migração de 04/12/2026 roda antes da conversão de 08/12 e grava nos
+    graus de 50 em 50 (`BASE_STEP`), que a conversão leva aos de agora."""
     out = []
     for user_id, wall in con.execute("SELECT user_id, MAX(best) FROM pet_defense WHERE user_id IN (SELECT id FROM users)"
                                      " GROUP BY user_id ORDER BY user_id").fetchall():
-        tier = (int(wall or 0) - FIRST) // STEP + 1 - OPEN_BELOW
+        tier = (int(wall or 0) - FIRST - OPEN_BELOW * BASE_STEP) // step + 1
         if tier < 1:
             continue
         opened = 0
@@ -152,7 +173,12 @@ def tier_hp(place: str, tier: int) -> float:
 
 
 def relic_chance(tier: int) -> float:
-    return RELIC_CHANCE[min(tier, TIERS)]
+    """A chance da relíquia pelo grau de antes no mesmo nível, entre um e o seguinte em linha reta."""
+    w = worth(tier)
+    if w >= TIERS:
+        return RELIC_CHANCE[TIERS]
+    i = int(w)
+    return RELIC_CHANCE[i] + (RELIC_CHANCE[i + 1] - RELIC_CHANCE[i]) * (w - i)
 
 
 def _row(con: sqlite3.Connection, user_id: int, boss: str) -> dict:
@@ -178,17 +204,18 @@ def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
 def po(tier: int) -> int:
     """O pó do prêmio grande: 20 por grau até o X; depois, cresce com o mesmo peso do elevar (`petgear.ELEVATE_SCALE`),
     então um chamado na beira compra sempre os mesmos níveis de elevar (30/11/2026, o dono: o fim de jogo sofria com o pó
-    parado em 200 e o item cada vez mais caro). No L, 476; no C, 821."""
-    if tier <= TIERS:
-        return 20 * tier
+    parado em 200 e o item cada vez mais caro). No L de antes (o CCXLVI), 476; no C de antes, 821."""
+    w = worth(tier)
+    if w <= TIERS:
+        return round(20 * w)
     k = petgear.ELEVATE_SCALE
-    return round(20 * TIERS * (1 + level(tier) / k) / (1 + level(TIERS) / k))
+    return round(20 * TIERS * (1 + level(tier) / k) / (1 + X_LEVEL / k))
 
 
 def rare_food(tier: int) -> int:
-    """A comida rara do chamado: 1 no I, 3 no II, 5 no V, 7 no X, 9 no XVIII, 12 no L, 14 no C. Cresce devagar porque a
-    renda de comida segue os níveis subidos por dia, não o grau: perto da beira, de 6 a 9 chamados por dia."""
-    return 1 + int(2 * math.log2(max(1, tier)))
+    """A comida rara do chamado, pelo grau de antes no mesmo nível (`worth`): 1 no I, 3 no VI, 7 no XLVI, 12 no CCXLVI, 14
+    no CDXCVI. Cresce devagar porque a renda de comida segue os níveis subidos por dia, não o grau."""
+    return 1 + int(2 * math.log2(max(1.0, worth(tier))))
 
 
 def cost(place: str, tier: int) -> dict:
@@ -245,11 +272,16 @@ def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
     return sum(not fresh(con, b["owner"], b["place"], c["tier"], c["t0"]) for c in calls) <= FRAG_CALLS
 
 
-def prize(tier: int) -> dict:
+def prize(tier: int, part: float = 1.0) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
-    moedas da primeira vitória da semana, e os fragmentos da vitória repetida. Os fragmentos crescem com o grau, sem teto (02/12/2026, o dono: 20 no grau 29 contra 1.200 da última estrela); o pó segue o elevar (`po`)."""
-    t = min(tier, TIERS)
-    return {"po": po(tier), "stone": round(STONE + .05 * t, 2), "frags": 2 * tier, "coins": 50 * tier, "xp": 20 * tier, "repeat": tier}
+    moedas da primeira vitória da semana, e os fragmentos da vitória repetida, pelo grau de antes no mesmo nível (`worth`).
+    Os fragmentos crescem com o grau, sem teto (02/12/2026, o dono: 20 no grau 29 contra 1.200 da última estrela); o pó
+    segue o elevar (`po`). `part` é a parte do grau novo (`NEW_PART`): as quantidades e as chances do prêmio grande vezes
+    ela (os fragmentos arredondam para cima)."""
+    w = worth(tier)
+    t = min(w, TIERS)
+    return {"po": round(po(tier) * part), "stone": round((STONE + .05 * t) * part, 3), "frags": math.ceil(2 * w * part - 1e-9),
+            "coins": round(50 * w * part), "xp": round(20 * w * part), "repeat": round(w), "part": part}
 
 
 def star_cost(stars: int | None) -> int | None:
@@ -289,7 +321,8 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
                     "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t), "cost": cost(place, t),
                                "big": t >= r["best"] - WINDOW, "egg": EGG_CHANCE,
-                               "egg_odds": [[pet.MON_RARITIES[k]["label"], v] for k, v in egg_odds(t).items() if v >= .001]} | prize(t)
+                               "egg_odds": [[pet.MON_RARITIES[k]["label"], v] for k, v in egg_odds(t).items() if v >= .001]}
+                              | prize(t, NEW_PART if t > r["best"] else 1.0)
                               for t in range(max(1, top - 5), top + 1)]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "rares": sorted(pet.RARE_OF.values()),
             "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
@@ -369,8 +402,8 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
 
 
 def egg_odds(tier: int) -> dict[str, float]:
-    """A raridade do ovo do covil: a tabela do gacha, com o grau no lugar das cartas de fora."""
-    return pet.odds(tier)
+    """A raridade do ovo do covil: a tabela do gacha, com o grau de antes no mesmo nível no lugar das cartas de fora."""
+    return pet.odds(round(worth(tier)))
 
 
 def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: random.Random, now: float) -> str:
@@ -398,8 +431,11 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
                    "gear": [], "mats": {}, "relics": []}  # a arca do chamado (petchest)
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
     frag = f"frag:{spec['key']}"
-    pz = prize(tier)
     best = r["best"]
+    new = tier > best  # o grau vencido pela primeira vez: o prêmio grande paga a parte dele (`NEW_PART`)
+    pz = prize(tier, NEW_PART if new else 1.0)
+    if new:
+        chest["part"] = NEW_PART
     first = tier not in r["won"]  # a primeira vitória da semana neste grau
     big = first and tier >= best - WINDOW  # o prêmio grande só na beira: abaixo dela, os graus fáceis não enchem a conta
     top = tier == best and not first  # repetir o melhor grau paga o item e o pó de novo (24/11/2026, o dono): não fica sem saque no muro
@@ -409,17 +445,18 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
         r["won"].append(tier)
         if big:  # o objetivo conta só o prêmio grande
             petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
-            if tier >= TIERS:
+            if worth(tier) >= TIERS:
                 petgoals.tick(con, row, state, "covil_x", now)
-    if big or top:
-        worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
-        item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
+    if (big or top) and (pz["part"] >= 1 or rng.random() < pz["part"]):  # o item do grau (no grau novo, na chance da parte dele)
+        item_level = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
+        item = petgear.make(rng, item_level, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
         if (item_id := petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state)):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
             chest["gear"].append(item_id)
         else:
             got.append(f"{petgear.scrap_value(item)} moedas e {petgear.scrap_po(item)} de pó (o baú estava cheio)")
+    if big or top:
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
         chest["mats"]["po"] = pz["po"]
@@ -428,13 +465,13 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
                 petgear.give(con, user_id, "pedra", 1)
                 got.append("uma pedra de proteção")
                 chest["mats"]["pedra"] = 1
-            if rng.random() < relic_chance(tier):
+            if rng.random() < relic_chance(tier) * pz["part"]:
                 got.append(_relic(con, user_id, spec, tier, now))
                 if " (id " in got[-1]:  # a relíquia nova entra no baú: na arca, ela aparece com o desenho dela
                     chest["gear"].append(int(got[-1].rsplit(" (id ", 1)[1].rstrip(")")))
                 else:
                     chest["relics"].append(got[-1])
-            if rng.random() < EGG_CHANCE:
+            if rng.random() < EGG_CHANCE * pz["part"]:
                 got.append(_egg(con, user_id, spec, tier, rng, now))
                 chest["egg"] = got[-1]
         if frags:
@@ -593,10 +630,10 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
 def _relic(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, now: float) -> str:
     """A relíquia do chefão: a primeira entra no baú (do grau VIII em diante, com três estrelas); a repetida vira fragmentos."""
     if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = ? AND effect = ?", (user_id, petgear.RELIC, spec["key"])).fetchone():
-        n = 10 * min(tier, TIERS)  # como os outros fragmentos, param no X (antes, 500 no L: os fragmentos pagam a fusão)
+        n = round(10 * min(worth(tier), TIERS))  # como os outros fragmentos, param no X de antes (antes, 500 no L: os fragmentos pagam a fusão)
         petgear.give(con, user_id, f"frag:{spec['key']}", n)
         return f"a relíquia de novo (virou {n} fragmentos)"
-    stars = 3 if tier >= ANCESTRAL else 1
+    stars = 3 if worth(tier) >= ANCESTRAL else 1
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect, refine)"
                       " VALUES (?, ?, 0, 'lendario', ?, NULL, ?, ?, ?, ?, ?)",
                       (user_id, petgear.RELIC, level(tier), zlib.crc32(spec["key"].encode()), petgear._iso(now), f"covil:{spec['key']}:{tier}",

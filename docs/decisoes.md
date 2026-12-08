@@ -4000,3 +4000,26 @@ está no caminho certo"): "Nível 15 é muito baixo pra travar" e "Vamos esticar
   Um detalhe que a análise achou: quem nasce (30 e 30, o vínculo 30) está no Arisco, e a criação é que tira.
 - **Conferir em 14/12:** a mediana de chegada a cada fase no diário (a régua deste texto) e se algum ativo ficou sem
   forma tempo demais.
+
+## O degrau do covil: um grau a cada 10 níveis (08/12/2026, decisão do dono)
+
+O dono (07/12): "uma hora você tá dizimando tudo e no outro lvl não tá tirando nada"; "ou os bichinhos tomam hitkill ou não
+sentem os ataques". A medida (`docs/bichinho-covil-degrau.md`, `scripts/bichinho_covil_degrau.py`): um grau eram 50 níveis
+de defesa, 37 vezes a vida e o golpe do anterior, e a faixa em que o chefão cai entre 3 e 60 minutos tem uns 45 níveis; 93%
+dos 410 chamados de 23/11 a 07/12 caíram em até 5 minutos. O dono escolheu a opção A com as três recomendações:
+
+- **O degrau de 10 níveis** (`petlair.STEP`, umas 2 vezes a vida por grau): 4,5 graus de luta de verdade por bichinho, e o
+  arcano começa a cair dois graus antes da beira. A força de verdade e as builds ficam como estavam (o expoente na força, a
+  conta côncava do evento, foi medido e recusado: espalhava a beira pela build).
+- **A conversão uma vez** (o esquema 89): o melhor grau, os vencidos na semana e os chamados guardados viram o grau do
+  mesmo nível (5 × grau − 4; o XII vira o LVI). Ninguém perde nem ganha lugar.
+- **O prêmio pelo nível** (`petlair.worth`): o prêmio e a comida rara de um grau são os do grau de antes no mesmo nível; o
+  X de antes é o XLVI (o objetivo da vida). **O grau vencido pela primeira vez paga 1/5** do prêmio grande (`NEW_PART`: as
+  quantidades e as chances do item, da pedra, da relíquia e do ovo), então subir 50 níveis rende o mesmo de antes; nas
+  semanas seguintes ele paga inteiro.
+- **As repetidas da semana ficam coladas no melhor** (`WINDOW` 2, agora a 10 níveis uma da outra): lutas de 7 a 30 minutos,
+  o "uma vez que consegue derrotar, farmar precisa ainda ser difícil" de 16/11.
+- **Os saltos da defesa no 2.000, no 4.000 e no 6.000 ficam** (o dono: "é tipo quando muda de normal, nightmare e hell do
+  Diablo, é pra ser algo a ser sentido").
+- **Próximo:** o teto de nível dos itens (o dono: "parece que precisa dar uma encolhida"), medido antes de mudar.
+

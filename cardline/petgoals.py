@@ -60,7 +60,7 @@ LIFE = {  # os marcos da vida: o texto
     "treinos": "Treinar 100 vezes",
     "girar": f"Girar a máquina no rancho {LIFE_SPINS} vezes",
     "forma": "Despertar uma forma rara",
-    "covil": "Vencer o grau X de um covil",
+    "covil": "Vencer o grau XLVI de um covil (o nível 1.050)",
     "dias": "Viver 30 dias",
 }
 LIFE_CRYSTALS = 2  # os cristais de cada marco da vida, na despedida (aprovado pelo dono em 19/11/2026)

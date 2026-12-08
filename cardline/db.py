@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 88
+SCHEMA_VERSION = 89
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -878,7 +878,24 @@ def _equal_gear(con: sqlite3.Connection) -> None:
 
     now = time.time()
     petgear.equalize(con, now)
-    petlair.open_to_wall(con, now)
+    petlair.open_to_wall(con, now, petlair.BASE_STEP)  # nos graus de então: a conversão de 08/12 (o esquema 89) vem depois
+
+def _lair_step(con: sqlite3.Connection) -> None:
+    """O degrau do covil de 50 para 10 níveis (08/12/2026, `petlair.STEP`): o melhor grau de cada conta, os vencidos na semana
+    e os chamados guardados viram o grau do mesmo nível (5 × grau − 4). Ninguém perde nem ganha lugar na escada, e o chefão
+    chamado que está no campo segue com a vida dele."""
+    import json
+
+    k = 5
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'pet_lairs'").fetchone():
+        for user_id, boss, best, won in con.execute("SELECT user_id, boss, best, won FROM pet_lairs").fetchall():
+            con.execute("UPDATE pet_lairs SET best = ?, won = ? WHERE user_id = ? AND boss = ?",
+                        (k * best - (k - 1) if best and best > 0 else best,
+                         json.dumps([k * t - (k - 1) for t in json.loads(won or "[]") if t > 0]), user_id, boss))
+    cols = {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")}
+    if "tier" in cols:
+        con.execute("UPDATE pet_bosses SET tier = ? * tier - ? WHERE tier > 0", (k, k - 1))
+
 
 def _pet_restage(con: sqlite3.Connection) -> None:
     """As fases mais longas (07/12/2026, jovem 25, adulto 100, veterano 200): os bichinhos vivos são recalculados uma vez."""
@@ -984,6 +1001,7 @@ MIGRATIONS = {
     86: lambda con: _add_column(con, "pet_gear", "quality", "TEXT"),  # a qualidade dos atributos do lendário (NULL: 50 em todos)
     87: lambda con: None,  # as sessões manuais de chefão (pet_sessions nasce pelo SCHEMA)
     88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
+    89: _lair_step,  # o degrau do covil de 50 para 10 níveis: o grau guardado vira o do mesmo nível
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

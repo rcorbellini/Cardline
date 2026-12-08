@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -367,12 +367,14 @@ Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). E
 1 hora; quem está no lugar bate junto. A luta é a luta solta do chefão de evento (o momento, a fúria, a
 defesa dele), mas cada bichinho entra com a **força de verdade** dele contra o grau: abaixo do grau, ele tira pouco e cai
 mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ninguém). O chamado custa comida: 8 da comida comum do lugar
-e a rara do elemento do chefão (1 no grau I, 7 no X,
-12 no L; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
-grau seguinte.
+e a rara do elemento do chefão (1 no grau I, 7 no
+XLVI, 12 no CCXLVI; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
+grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
+- **O grau novo** (vencido pela primeira vez) paga 20% do prêmio grande: o pó, os fragmentos, as
+  moedas e a experiência, e a chance do item, da pedra, da relíquia e do ovo. Nas semanas seguintes, ele paga inteiro.
 - **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
 - Quem ajudou leva fragmentos pela parte do dano. A vida dele cai a soma do que cada bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
@@ -555,7 +557,7 @@ _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 - **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Terminar 1 pipeline, Mandar 1 expedição e Girar a máquina no rancho 1 vez): 250 moedas e 10 de experiência cada,
   e 1.000 a mais pelos três.
 - **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Terminar 3 pipelines, Cuidar dele 25 vezes e Girar a máquina no rancho 5 vezes): 30 de pó cada, e uma pedra pelos três.
-- **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau X de um covil e Viver 30 dias. Cada um vale 2 cristais na despedida.
+- **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau XLVI de um covil (o nível 1.050) e Viver 30 dias. Cada um vale 2 cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
 
@@ -622,5 +624,6 @@ ação.
 - Crie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*, e mande `Authorization: Bearer cl_…`.
 - O contrato (as rotas, o que cada uma faz e o formato de cada ação) está em `GET /api/pet/openapi`.
 - Este manual está em `GET /api/pet/manual` (JSON, por seção) e `GET /api/pet/manual?formato=md` (o texto inteiro).
+- A caixa de sugestões do rancho também: `GET /api/ideas` lê e `POST /api/ideas` manda (votar e decidir, só na página).
 - Releia os dois quando o `version` mudar.
 - O que o programa faz aparece no diário marcado como feito pelo token.

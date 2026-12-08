@@ -72,14 +72,14 @@ def test_the_switch_opens_the_lair_up_to_two_tiers_below_the_wall_without_loweri
     for user_id, place, best in ((boss.id, "vulcao", 2005), (boss.id, "praia", 900), (friend.id, "vulcao", 650)):
         con.execute("INSERT INTO pet_defense(user_id, place, best, updated_at) VALUES (?, ?, ?, '2026-12-01')", (user_id, place, best))
     keys = [spec["key"] for spec in petlair.bosses().values()]
-    con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won) VALUES (?, ?, 40, '2026-W49', ?)", (boss.id, keys[0], json.dumps([40])))
-    tier = (2005 - petlair.FIRST) // petlair.STEP + 1 - petlair.OPEN_BELOW
+    con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won) VALUES (?, ?, 140, '2026-W49', ?)", (boss.id, keys[0], json.dumps([140])))
+    tier = (2005 - petlair.FIRST - petlair.OPEN_BELOW * petlair.BASE_STEP) // petlair.STEP + 1  # 100 níveis abaixo do recorde
     out = petlair.open_to_wall(con, T0)
     assert out == [{"user": boss.id, "wall": 2005, "tier": tier, "opened": len(keys) - 1}]  # o amigo, no 650, não chega ao grau I
     best = dict(con.execute("SELECT boss, best FROM pet_lairs WHERE user_id = ?", (boss.id,)).fetchall())
-    assert best[keys[0]] == 40 and all(best[k] == tier for k in keys[1:])
+    assert best[keys[0]] == 140 and all(best[k] == tier for k in keys[1:])
     week = con.execute("SELECT week, won FROM pet_lairs WHERE user_id = ? AND boss = ?", (boss.id, keys[0])).fetchone()
-    assert tuple(week) == ("2026-W49", "[40]")
+    assert tuple(week) == ("2026-W49", "[140]")
     assert not con.execute("SELECT 1 FROM pet_lairs WHERE user_id = ?", (friend.id,)).fetchone()
     assert "grau" in con.execute("SELECT text FROM pet_events WHERE ref = 'covil-aberto'").fetchone()[0]
 
@@ -99,4 +99,4 @@ def test_the_migration_makes_the_switch_on_the_real_database(settings, people):
         assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert len(worn) == 6 and before <= petgear.power(worn) < before * petgear.GROWTH ** 6
         assert con.execute("SELECT MIN(best) FROM pet_lairs WHERE user_id = ?", (boss.id,)).fetchone()[0] == \
-            (1500 - petlair.FIRST) // petlair.STEP + 1 - petlair.OPEN_BELOW
+            (1500 - petlair.FIRST - petlair.OPEN_BELOW * petlair.BASE_STEP) // petlair.STEP + 1  # aberto nos graus de então e convertido

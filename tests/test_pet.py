@@ -2533,7 +2533,7 @@ def test_every_boss_strike_takes_life_the_fallen_come_back_and_each_build_has_an
     assert any(b[1] == "interrompido" for b in broke["boss_log"]) and not any(b[1] == "interrompido" for b in whole["boss_log"])
     assert min(b[3] for b in broke["bites"] if b[3] > 0) == pytest.approx(max(b[3] for b in whole["bites"]) * petdefense.BOSS_BROKEN, rel=.01)  # (atordoado, ele não quebra)
     # o chamado bate pela força do grau: o grau mais alto, o golpe mais forte
-    assert petdefense.boss_strike("dragao", petlair.level(5))["arcane"] > 10 * petdefense.boss_strike("dragao", petlair.level(3))["arcane"]
+    assert petdefense.boss_strike("dragao", petlair.level(13))["arcane"] > 10 * petdefense.boss_strike("dragao", petlair.level(3))["arcane"]
     # sem o golpe (a defesa de dez em dez, os monstrinhos), nada muda: ninguém tem vida nem cai
     plain = petdefense.simulate("vulcao", 30, [post(1, "rocha", "vulcao")], record=True)
     assert plain["falls"] == 0 and "post_out" not in plain
@@ -4376,12 +4376,14 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)  # sem o chefão de evento no meio
     # os graus não têm fim, e cada um pede mais que o anterior
     assert petlair.level(1) < petlair.level(10) < petlair.level(30) and petlair.tier_hp("praca", 2) > petlair.tier_hp("praca", 1)
-    assert petlair.roman(14) == "XIV" and petlair.prize(30)["frags"] == 60 and petlair.prize(30)["repeat"] == 30  # os fragmentos crescem sem teto (2 e 1 por grau)
-    # o pó segue o peso do elevar depois do X: um chamado na beira compra sempre os mesmos níveis de elevar
-    assert [petlair.po(t) for t in (1, 10, 11, 18, 30, 50, 100)] == [20, 200, 207, 255, 338, 476, 821]
+    # os fragmentos crescem sem teto (2 e 1 por grau de antes, no mesmo nível: o 146 é o XXX de antes)
+    assert petlair.roman(14) == "XIV" and petlair.prize(146)["frags"] == 60 and petlair.prize(146)["repeat"] == 30
+    # o pó segue o peso do elevar depois do X de antes (o XLVI): um chamado na beira compra sempre os mesmos níveis de elevar
+    assert [petlair.po(t) for t in (1, 46, 51, 86, 146, 246, 496)] == [20, 200, 207, 255, 338, 476, 821]
     with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
         petlair.summon(con, boss, "praca", 2, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
+    monkeypatch.setattr(petlair, "NEW_PART", 1.0)  # e o grau novo paga inteiro
     called = petlair.summon(con, boss, "praca", 1, T0 + 20)
     assert "Gota chamou a Gosmatriz no grau I!" in called["text"]  # o nome dela leva o artigo dela
     # ela come a comida do grau, não energia: 8 biscoitos e uma rara qualquer (das que ele tem mais)
@@ -4450,6 +4452,55 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
         pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 3291)
 
 
+def test_each_lair_tier_is_about_twice_the_last_and_the_prize_follows_the_level(settings, people):
+    """O degrau do covil (08/12/2026, o dono: "de um lvl pra outro você passa de derrotar o chefe rapidamente para não tirar
+    nada de dano"): cada grau tem umas duas vezes a vida do anterior (eram 37), e o prêmio é o do grau de antes no mesmo
+    nível; o grau novo paga a parte dele, e na semana seguinte, inteiro."""
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    ratio = petlair.tier_hp("praca", 31) / petlair.tier_hp("praca", 30)
+    assert 1.5 < ratio < 3
+    assert petlair.level(petlair.x_tier()) == 1050 and petlair.prize(petlair.x_tier())["frags"] == 20  # o XLVI é o X de antes
+    whole, part = petlair.prize(146), petlair.prize(146, petlair.NEW_PART)
+    assert part["po"] < whole["po"] and part["coins"] < whole["coins"] and 1 <= part["frags"] < whole["frags"]
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+
+    def fall(tier, at):
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), "praca", tier, 1.0, at)
+        return json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC",
+                                      (boss.id,)).fetchone()["data"])
+
+    new = fall(1, T0 + 10)  # vencido pela primeira vez: a parte
+    assert new["part"] == petlair.NEW_PART and new["mats"]["po"] == petlair.prize(1, petlair.NEW_PART)["po"] < petlair.po(1)
+    later = fall(1, T0 + 8 * DAY)  # na semana seguinte, o mesmo grau paga inteiro
+    assert "part" not in later and later["mats"]["po"] == petlair.po(1)
+    view = next(b for b in petlair.view(con, boss.id, "praca", T0 + 8 * DAY + 1)["bosses"] if b["here"])
+    assert [t["part"] for t in view["tiers"]] == [1.0, petlair.NEW_PART]  # a página mostra a parte no grau novo
+
+
+def test_the_lair_step_migration_keeps_each_tier_at_its_level(settings, people):
+    """A conversão do degrau (08/12/2026): o melhor grau, os vencidos na semana e os chamados guardados viram o grau do mesmo
+    nível (5 × grau − 4)."""
+    con, boss, friend, _ = people
+    from cardline import petlair
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'reigosma', 12, '2026-50', '[11, 12]', NULL, 0)", (boss.id,))
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'dragao', 0, NULL, '[]', NULL, 0)", (friend.id,))
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-7, 'praca', 1, 2, 'a', 'b', ?, 12, 1, 2)", (boss.id,))
+    con.execute("PRAGMA user_version = 88")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    rows = {r[0]: (r[1], r[2]) for r in con.execute("SELECT user_id, best, won FROM pet_lairs")}
+    assert rows == {boss.id: (56, "[51, 56]"), friend.id: (0, "[]")}
+    assert con.execute("SELECT tier FROM pet_bosses WHERE slot = -7").fetchone()[0] == 56
+    assert petlair.level(56) == 600 + 50 * 11  # o mesmo nível do XII de antes
+
+
 def test_the_repeated_relic_fragments_stop_at_tier_x(settings, people):
     from cardline import petlair
     con, boss, friend, third = people
@@ -4490,7 +4541,7 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     # o Dragão come a comum do lugar e a rara do elemento dele; a rara cresce devagar com o grau
     assert petlair.cost("vulcao", 1) == {"common": "pimenta", "n": 8, "rare": "pimenta_dragao", "rare_n": 1}
-    assert [petlair.rare_food(t) for t in (1, 2, 5, 10, 18, 30, 50, 100)] == [1, 3, 5, 7, 9, 10, 12, 14]
+    assert [petlair.rare_food(t) for t in (1, 6, 21, 46, 86, 146, 246, 496)] == [1, 3, 5, 7, 9, 10, 12, 14]  # pelo grau de antes no mesmo nível
     with pytest.raises(pet.Limit, match="8 de pimenta e 1 de pimenta-dragão"):  # falta uma pimenta: não gasta nada
         petlair.summon(con, boss, "vulcao", 1, T0 + 10)
     assert state_of(con, pid)["items"] == {"pimenta": 7, "pimenta_dragao": 30}
@@ -5977,7 +6028,7 @@ def test_the_lair_call_migrates_and_keeps_the_level_each_account_had_won(setting
     con = db.connect(settings.db_path)
     assert {"owner", "tier", "t0", "t1"} <= {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")}
     best = dict(con.execute("SELECT user_id, best FROM pet_lairs").fetchall())
-    assert best == {boss.id: 2, friend.id: 0}
+    assert best == {boss.id: 6, friend.id: 0}  # e o II de 50 em 50 vira o VI de 10 em 10 (08/12/2026), no mesmo nível
     assert con.execute("SELECT won FROM pet_lairs WHERE user_id = ?", (boss.id,)).fetchone()[0] == "[]"  # a semana recomeça nos graus novos
 
 
@@ -6136,6 +6187,7 @@ def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, peop
     # o chamado no covil: a arca de quem chamou, com o grau e a relíquia; e a de quem ajudou
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
+    monkeypatch.setattr(petlair, "NEW_PART", 1.0)  # o grau novo paga inteiro: o item e a relíquia saem sempre
     pid = mine
     fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
     patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), items=dict(LAIR_FOOD))

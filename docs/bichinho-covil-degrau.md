@@ -1,5 +1,9 @@
 # O degrau do covil
 
+**Feito em 08/12/2026** (o dono: "vamos ajustar o covil"): a opção A, com o grau novo pagando um quinto e as
+repetidas da semana coladas no melhor. Os saltos da defesa no 2.000, no 4.000 e no 6.000 ficam: "é pra ser algo a ser
+sentido".
+
 O pedido do dono (07/12/2026): "uma hora você tá dizimando tudo e no outro lvl não tá tirando nada"; "de um lvl pra
 outro você passa de derrotar o chefe rapidamente para não tirar nada de dano"; "ou os bichinhos tomam hitkill ou não
 sentem os ataques". O resto da progressão está bom: o muro, o farm de equipamento, as defesas para o ouro, o covil para
