@@ -102,3 +102,10 @@ O que já está na estrada volta pelo plano da saída.
 
 Rodar `scripts/bichinho_expedicoes.py --guardiao-salas`: na Trilha deve passar a maioria, nas Ruínas os fortes, e na
 Ilha poucos. Ver também o pó e os cristais da origem `expedicao` no `pet_flow`.
+
+## Depois: as duas faixas (08/12/2026)
+
+O dono perguntou onde o jogo mostra a força recomendada. O cartão mostrava só a força que passa numa sala (60, 900,
+13.000), que não é o mínimo, e a força de cada morador só aparecia no cartão. Agora o guardião mostra "Para passar: 20
+de força · prêmio do fim inteiro: 60" (Ruínas 100 e 900, Ilha 482 e 13.000, na duração de base), e a ficha de cada
+morador mostra a força dele contra cada guardião e o que ela dá. A regra não mudou: só o texto.

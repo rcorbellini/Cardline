@@ -464,7 +464,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   conjunto que saiu (a resposta guardada é o cadeado, a opção C de `bichinho-sugestoes/49-bau-cheio.md`).
 
 - **O guardião da expedição era parede** (08/12/2026, a sugestão #48, `docs/bichinho-sugestoes/48-guardiao.md`): as
-  salas em vezes e o requisito no cartão. **Conferir em 15/12** com `scripts/bichinho_expedicoes.py --guardiao-salas`:
+  salas em vezes e o requisito no cartão (as duas faixas, `trips[].guard.need` e `hold`: Trilha 20/60, Ruínas
+  100/900, Ilha 482/13.000; e a força de cada morador na ficha dele, a pergunta do dono). **Conferir em 15/12** com `scripts/bichinho_expedicoes.py --guardiao-salas`:
   as trouxinhas que passam por destino (a Trilha, a maioria; a Ilha, raras) e o pó e os cristais a mais no `pet_flow`
   (origem `expedicao`).
 

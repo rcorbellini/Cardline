@@ -17725,10 +17725,14 @@ async function petSheet(id) {
     ...(!fighter && (res || free) ? [ghost(`data-pet-act="arena_morador" data-arg="ir:${id}"`, `${petIcon('desafiar')}Arena`)] : []),
     ...(d.pet ? [`<button type="button" class="btn" data-pet-swap="${id}">${g.swap_cost ? `Trocar por ${petIcon('moeda')}${nint(g.swap_cost)}` : 'Trocar, grátis hoje'}</button>`] : [])];
   const extra = [`Poder: ${g.power.label}`, `${plural(g.wins, 'vitória', 'vitórias')} e ${plural(g.losses, 'derrota', 'derrotas')}`];
+  // a força contra cada guardião de expedição (a mesma do cartão do destino), para quem mora no rancho e não está viajando
+  const tv = (d.pet?.travelers || []).find(y => y.id === id), guards = (d.pet?.trips || []).filter(t => t.guard && tv?.force?.[t.key] != null);
+  const force = guards.length ? `${kvHead('Força nas expedições')}<ul class="petfocusstats pettripforce">${guards.map(t => { const f = tv.force[t.key], ok = tv.passes?.[t.key];
+    return `<li><span>${esc(t.label.split(' ')[0])}</span><b class="num">${nint(f)}</b><small>${esc(ok ? (f >= t.guard.hold ? 'passa numa sala' : `passa; ${nint(t.guard.hold)} leva o fim inteiro`) : `pede ${nint(tv.need?.[t.key] ?? t.guard.need)}`)}</small></li>`; }).join('')}</ul>` : '';
   $('#dlgbody').innerHTML = shell(`<p class="kvnote" role="status">${esc(g.mood)}</p>
     <div class="petneeds">${petMeter('Comida', g.needs.food)}${petMeter('Alegria', g.needs.joy)}${petMeter('Energia', g.needs.energy)}${petMeter('Saúde', g.needs.health)}</div>
     ${petXpHtml(g)}<p class="kvnote">${esc(g.waits)}</p>
-    ${petGlanceMore(g, extra)}
+    ${petGlanceMore(g, extra)}${force}
     ${acts.length || r.leaves != null && !x.trip && !x.arena ? `<div class="petglanceacts">${r.leaves != null && !x.trip && !x.arena ? petBye(r) : ''}<span class="petglancebtns">${acts.join('')}</span></div>` : ''}`);
 }
 async function petRelease(btn) {  // a despedida de quem está na reserva: deixa só cristais, pelo que viveu
@@ -20473,7 +20477,8 @@ function petTripGuardHtml(t) {  // a linha do guardião no cartão do destino: o
   const k = String(g.k || 3).replace('.', ',');
   const full = `${name} segura quem passa. A força é o golpe e o poder do morador, com os itens que ele veste, e o elemento bom contra ${el} conta 30% a mais (o fraco, 25% a menos). Com ${nint(g.hold)} de força ele passa numa sala, e cada sala a mais aceita ${k} vezes menos força. Quanto mais rápido passa, mais salas sobram para o prêmio do fim. Quem não passa a tempo traz o prêmio do começo. Ninguém se machuca.`;
   return `<div class="petmapcardhead pettripguard" title="${esc(full)}">${petTripGuardImg(t.key)}<span class="petoptname"><b>${esc(name)}</b>
-    <small>${esc(`Segura quem passa (${el}). Passa numa sala com ${nint(g.hold)} de força (o golpe e o poder, com os itens); cada sala a mais aceita ${k} vezes menos. Depois dele vem o prêmio do fim. Ninguém se machuca.`)}</small></span></div>`;
+    <small>${esc(`Segura quem passa (${el}). A força é o golpe e o poder, com os itens; cada sala a mais aceita ${k} vezes menos. Ninguém se machuca.`)}</small>
+    ${g.need ? `<small class="pettripneed">${petSpans([`Para passar: ${nint(g.need)} de força`, `prêmio do fim inteiro: ${nint(g.hold)}`])}</small>` : ''}</span></div>`;
 }
 function petTripLootRow(key) {  // a trouxinha da volta, fechada no destino: o mesmo toque dos baús do lugar
   const loot = S.pet?.chests?.[key];

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.9"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.10"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -560,7 +560,9 @@ O prêmio do começo cai antes do guardião, para todos; o do fim só vem para q
 {_pct(pet.GUARD_EDGE[1] - 1)} a mais quando é forte contra o do guardião ({_pct(1 - pet.GUARD_EDGE[-1])} a menos quando é fraco).
 Com a força do guardião, o morador passa numa sala; cada sala a mais aceita {str(pet.GUARD_K).replace('.0', '')} vezes menos força,
 até {pet.GUARD_MAX}. Passa numa sala: {', '.join(f"{pet.TRIP_GUARD[k]['label']} com {pet.TRIP_GUARD[k]['hold']:,.0f}".replace(',', '.') for k in pet.TRIP_GUARD)}.
-O cartão do destino mostra a força de cada morador e a que ele precisa para passar a tempo.
+Para passar a tempo, na duração de base: {', '.join(f"{pet.TRIP_GUARD[k]['label']} com {math.ceil(pet.guard_need(k, pet.guard_most(k, pet.TRIPS[k]['hours']))):,}".replace(',', '.') for k in pet.TRIP_GUARD)}
+(o curioso e o dorminhoco demoram mais e precisam de menos). O cartão do destino mostra as duas faixas e a força de cada
+morador; a ficha de cada morador (o toque no nome dele) mostra a força dele contra cada guardião.
 
 ### A chocadeira
 Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na

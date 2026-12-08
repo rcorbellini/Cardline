@@ -3499,7 +3499,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "hours": t["hours"], "rooms": round(t["hours"] * HOUR / TRIP_ROOM),
                          "gives": trip_gives(k),
                          "guard": {"label": TRIP_GUARD[k]["label"], "element": TRIP_GUARD[k]["element"], "max": GUARD_MAX,
-                                   "tail": TRIP_GUARD[k]["tail"], "hold": round(TRIP_GUARD[k]["hold"]), "k": GUARD_K} if k in TRIP_GUARD else None} for k, t in TRIPS.items()]
+                                   "tail": TRIP_GUARD[k]["tail"], "hold": round(TRIP_GUARD[k]["hold"]), "k": GUARD_K,
+                                   # a força mínima que passa a tempo, na duração de base (a de cada morador vem em travelers[].need)
+                                   "need": math.ceil(guard_need(k, guard_most(k, t["hours"])))} if k in TRIP_GUARD else None} for k, t in TRIPS.items()]
         pet["expeditions"] = expeditions(con, owner_id, now)  # os moradores viajando agora, um por destino (as salas que já passaram)
         pet["travelers"] = _travelers_view(con, owner_id, now)  # quem do rancho pode ir (quem está viajando fica de fora)
         # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas

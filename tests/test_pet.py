@@ -3210,6 +3210,8 @@ def test_a_resident_goes_on_the_expedition_while_the_pet_stays(settings, people,
     assert ex["pet"]["name"] == "Faísca" and ex["rooms_total"] == 8 and ex["room"] == 3 and len(ex["rooms"]) == 4
     assert ex["pet"]["sprite"] and [t["id"] for t in view["travelers"]] == [pesca] and all(t["gives"] for t in view["trips"])
     assert [r["id"] for r in pet._residents_scene(con, boss.id, T0 + 2 + 90 * 60)] == [pesca]
+    for t in view["trips"]:  # as duas faixas do guardião (a sugestão #48): passar a tempo pede menos do que passar numa sala
+        assert t["guard"] is None or 0 < t["guard"]["need"] < t["guard"]["hold"]
     assert next(r for r in view["residents"]["list"] if r["id"] == forja)["trip"]["label"] == "Ruínas antigas"
     # a volta: o que a viagem decidiu na saída chega inteiro (com o pó das Ruínas), e o ofício não conta as horas longe
     # (a forja não fez pó)

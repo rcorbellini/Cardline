@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.08.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -512,7 +512,9 @@ O prêmio do começo cai antes do guardião, para todos; o do fim só vem para q
 30% a mais quando é forte contra o do guardião (25% a menos quando é fraco).
 Com a força do guardião, o morador passa numa sala; cada sala a mais aceita 3 vezes menos força,
 até 5. Passa numa sala: o Ouriço da toca com 60, o guardião de pedra com 900, o Caranguejo das pedras com 13.000.
-O cartão do destino mostra a força de cada morador e a que ele precisa para passar a tempo.
+Para passar a tempo, na duração de base: o Ouriço da toca com 20, o guardião de pedra com 100, o Caranguejo das pedras com 482
+(o curioso e o dorminhoco demoram mais e precisam de menos). O cartão do destino mostra as duas faixas e a força de cada
+morador; a ficha de cada morador (o toque no nome dele) mostra a força dele contra cada guardião.
 
 ### A chocadeira
 Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na
