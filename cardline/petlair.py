@@ -252,13 +252,15 @@ def path_cost(place: str, best: int, tier: int) -> dict:
 
 def jump_view(place: str, best: int, tier: int) -> dict:
     """O salto para a página: do grau seguinte ao `tier`, a comida somada (`path_cost`) e o prêmio grande somado de cada grau
-    novo (as quantidades; a pedra e o item como o número esperado, a relíquia e o ovo como a chance de ao menos um)."""
+    novo (as quantidades; o item como o número esperado, e a pedra, a relíquia e o ovo como a chance de ao menos um; `stones`
+    segue com o número esperado de pedras)."""
     grades = list(range(best + 1, tier + 1))
     pz = [prize(g, part(g, best)) for g in grades]
     some = lambda ps: 1.0 - math.prod(1.0 - p for p in ps)  # noqa: E731
     return {"tier": tier, "roman": roman(tier), "from": best + 1, "grades": len(grades), "cost": path_cost(place, best, tier),
             "po": sum(p["po"] for p in pz), "frags": sum(p["frags"] for p in pz), "coins": sum(p["coins"] for p in pz),
             "xp": sum(p["xp"] for p in pz), "items": round(sum(p["part"] for p in pz), 2), "stones": round(sum(p["stone"] for p in pz), 2),
+            "stone": round(some([p["stone"] for p in pz]), 3),
             "relic": round(some([relic_chance(g) * p["part"] for g, p in zip(grades, pz)]), 3),
             "egg": round(some([EGG_CHANCE * p["part"] for p in pz]), 3), "level": level(tier)}
 

@@ -4528,6 +4528,8 @@ def test_a_lair_jump_eats_the_food_of_every_tier_on_the_way_and_pays_each_prize(
     shown = next(b for b in petlair.view(con, boss.id, "vulcao", T0 + 5)["bosses"] if b["here"])
     assert [j["tier"] for j in shown["jumps"]] == [15, 20] and shown["jumps"][0]["cost"]["n"] == way["n"]
     assert shown["jumps"][0]["po"] == sum(petlair.prize(g, petlair.NEW_PART)["po"] for g in range(11, 16))
+    one = [petlair.prize(g, petlair.NEW_PART)["stone"] for g in range(11, 16)]
+    assert max(one) < shown["jumps"][0]["stone"] < sum(one)  # a chance de ao menos uma pedra
     called = petlair.summon(con, boss, "vulcao", 15, T0 + 10)
     assert called["grades"] == 5 and called["spent"] == {"pimenta": way["n"], "pimenta_dragao": way["rare_n"]}
     assert "um salto de 5 graus" in called["text"]

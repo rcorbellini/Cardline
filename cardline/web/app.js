@@ -16486,7 +16486,7 @@ function petLairHtml(p) {
     const avg = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const leap = J && `<div class="petlairprize"><small class="petlairprizehead leap">Salto do ${romanOf(J.from)} ao ${J.roman} · o prêmio dos ${J.grades} graus
         ${infoBtn(`O prêmio de cada grau do caminho, somado, numa arca só: como se você vencesse um a um. O item e a pedra são a média; a relíquia e o ovo, a chance de sair ao menos um. A experiência também soma: ${nint(J.xp)}.`, 'Sobre o prêmio do salto')}</small>
-      <div class="petlairloot">${[['item', avg(J.items), J.items > 1 ? 'itens' : 'item'], ['po', nint(J.po), 'pó'], ['pedra', avg(J.stones), J.stones > 1 ? 'pedras' : 'pedra'], ['reliquia', petPct(J.relic), 'relíquia'], ['ovo', petPct(J.egg), 'ovo'], ['frag', nint(J.frags), 'fragm.'], ['moeda', nint(J.coins), 'moedas']]
+      <div class="petlairloot">${[['item', avg(J.items), J.items > 1 ? 'itens' : 'item'], ['po', nint(J.po), 'pó'], ['pedra', petPct(J.stone), 'pedra'], ['reliquia', petPct(J.relic), 'relíquia'], ['ovo', petPct(J.egg), 'ovo'], ['frag', nint(J.frags), 'fragm.'], ['moeda', nint(J.coins), 'moedas']]
         .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}<b class="num">${n}</b><small>${l}</small></span>`).join('')}</div>
       <small class="petlairrisk">Se não cair em ${L.stay === 3600 ? 'uma hora' : plural(Math.round(L.stay / 3600), 'hora', 'horas')}, a comida dos ${J.grades} graus se perde.</small></div>`;
     const prize = leap || `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
