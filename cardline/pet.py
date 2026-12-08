@@ -99,10 +99,15 @@ def level_of(xp: float) -> int:
     return level
 
 
-STAGE_LEVELS = (1, 5, 15, 35)  # o nível em que cada fase chega
-# a fase, o nome, a experiência que pede e o quanto o treino rende
-STAGES = (("filhote", "Filhote", xp_for(1), 1.2), ("jovem", "Jovem", xp_for(5), 1.0), ("adulto", "Adulto", xp_for(15), .8),
-          ("veterano", "Veterano", xp_for(35), .5))
+# o nível em que cada fase chega. Até 07/12/2026 era 5, 15 e 35: o jeito travava umas 14 horas depois de nascer e o
+# veterano chegava em dois dias, numa vida de 45 a 80; agora a forma sai em uns dois dias, o jeito em uma semana e a
+# segunda forma em duas (as medianas da produção). Os bichinhos de antes foram recalculados uma vez (`restage_all`).
+STAGE_LEVELS = (1, 25, 100, 200)
+STAGES = tuple((key, label, xp_for(level)) for (key, label), level in zip(
+    (("filhote", "Filhote"), ("jovem", "Jovem"), ("adulto", "Adulto"), ("veterano", "Veterano")), STAGE_LEVELS))  # a fase, o nome e a experiência
+# o quanto o treino rende, pelo nível: os degraus das fases de antes, para esticar as fases não mudar a força de ninguém
+TRAIN_YIELD = ((1, 1.2), (5, 1.0), (15, .8), (35, .5))
+XP_OLD_STAGES = (0, xp_for(5), xp_for(15), xp_for(35))  # as fases quando os níveis chegaram, para converter a experiência de antes
 XP_OLD = (0, 12, 40, 110)  # as fases de antes dos níveis: a experiência guardada é convertida uma vez (`_upgrade`)
 XP = {"treino": 6, "treino_meio": 3, "brincar": 2, "pipeline": 8, "luta": 6, "luta_perdida": 3, "defesa": 1}  # o que cada coisa dá
 FORMS = {"vida": "Robusto", "forca": "Brutamontes", "inteligencia": "Sábio", "destreza": "Acrobata", "velocidade": "Alado",
@@ -752,7 +757,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
 def _rescale(xp: float) -> int:
     """A experiência de antes dos níveis no tamanho de agora, sem mudar a fase: cada trecho entre duas fases vira o
     trecho delas agora (o veterano segue, oito por um)."""
-    new = [s[2] for s in STAGES]
+    new = XP_OLD_STAGES
     for i in range(3):
         if xp < XP_OLD[i + 1]:
             return round(new[i] + (xp - XP_OLD[i]) * (new[i + 1] - new[i]) / (XP_OLD[i + 1] - XP_OLD[i]))
@@ -1023,8 +1028,14 @@ def bond(state: dict) -> float:
     return (state["spoil"] + state["respect"]) / 2
 
 
-def stage_of(xp: int) -> tuple[str, str, int, float]:
+def stage_of(xp: int) -> tuple[str, str, int]:
     return [s for s in STAGES if xp >= s[2]][-1]
+
+
+def train_yield(xp: float) -> float:
+    """O quanto o treino rende no nível de quem tem `xp`: mais no começo, menos no fim (`TRAIN_YIELD`)."""
+    level = level_of(xp)
+    return [k for n, k in TRAIN_YIELD if level >= n][-1]
 
 
 def age_days(state: dict, now: float) -> int:
@@ -1111,7 +1122,7 @@ def album(con: sqlite3.Connection, user_id: int) -> dict:
             one["names"].append(r["name"])
             if key in RARE_FORMS:
                 one["rare"] = RARE_FORMS[key]["label"]
-        elif alive:  # ainda cresce: a forma sai no nível 5, o jeito no 15; até lá, o que ele seria hoje
+        elif alive:  # ainda cresce: a forma e o jeito saem nos níveis das fases; até lá, o que ele seria hoje
             lean_form = form if form in FORMS else _ranked(state)[0]
             lean_style = _style(state) if "spoil" in state and "respect" in state else "equilibrado"
             going.setdefault(element, []).append({"name": r["name"], "active": r["stash"] is None, "form": FORMS.get(form),
@@ -1259,7 +1270,7 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         for n in pettalents.MILESTONES:
             if had < n <= level:
                 _event(con, row, "level", f"{row['name']} chegou ao nível {n} e liberou um ponto de talento.", now)
-    key, label, _, _ = stage_of(state["xp"])
+    key, label, _ = stage_of(state["xp"])
     missing = (key != "filhote" and not state["form"]) or (key in ("adulto", "veterano") and not state["style"]) \
         or (key == "veterano" and not state["form2"])
     if key == before and not missing:
@@ -1278,6 +1289,45 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     _event(con, row, "grow", text, now)
     _awaken(con, row, state, now)
     return True
+
+
+def restage(state: dict) -> list[str]:
+    """Põe o bichinho na fase do nível dele pelas fases de agora: o que a fase dele ainda não traz sai, e volta quando ele
+    chegar ao nível dela (a forma, o jeito e a segunda forma; a forma rara já despertada fica). Devolve o que saiu."""
+    key = stage_of(state["xp"])[0]
+    lost = []
+    if key == "filhote" and state.get("form"):
+        lost.append(f"a forma de {FORMS.get(state['form'], state['form'])}")
+        state["form"] = None
+    if key in ("filhote", "jovem"):  # a forma rara já despertada fica: ela é para sempre (o dono, 07/12/2026)
+        if state.get("style"):
+            lost.append(f"o jeito {STYLES.get(state['style'], state['style'])}")
+            state["style"] = None
+    if key != "veterano" and state.get("form2"):
+        lost.append(f"a segunda forma, de {FORMS.get(state['form2'], state['form2'])}")
+        state["form2"] = None
+    return lost
+
+
+def restage_all(con: sqlite3.Connection, now: float) -> int:
+    """As fases mais longas (07/12/2026): os bichinhos vivos voltam à fase do nível deles, e o diário conta o que saiu e
+    em que nível volta. Os do salão ficam como viveram. Devolve quantos mudaram."""
+    levels = dict(zip(("jovem", "adulto", "veterano"), STAGE_LEVELS[1:]))
+    changed = 0
+    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL").fetchall():
+        state = json.loads(row["state"])
+        if state.get("dead") or "xp" not in state:
+            continue
+        lost = restage(state)
+        if not lost:
+            continue
+        label = stage_of(state["xp"])[1].lower()
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
+        _event(con, row, "grow", f"As fases ficaram mais longas: {row['name']} voltou a ser {label} e ficou sem {', '.join(lost[:-1]) + ' e ' + lost[-1] if len(lost) > 1 else lost[0]}."
+               f" A forma sai no nível {levels['jovem']}, o jeito no {levels['adulto']} e a segunda forma no {levels['veterano']}.",
+               now, ref="fases-longas")
+        changed += 1
+    return changed
 
 
 # --- morrer ---------------------------------------------------------------------------------------
@@ -3170,7 +3220,7 @@ def _road(state: dict) -> list[dict]:
     """O caminho dele: os próximos níveis que trazem alguma coisa (a fase nova, o talento, a escolha única e o lugar que
     abre), para ele ter sempre um objetivo à vista."""
     lvl, out = level_of(state["xp"]), []
-    stage_at = {level_of(xp): label for _, label, xp, _ in STAGES[1:]}
+    stage_at = {level_of(xp): label for _, label, xp in STAGES[1:]}
     for n in range(lvl + 1, lvl + 200):
         items = []
         if n in stage_at:
@@ -4817,7 +4867,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     rng = _rng(row, state)
     mates = [m["name"] for m in company(con, row, state, now)][:TOGETHER_MAX] if state["place"] == TRAIN_PLACE else []
     together = 1 + TOGETHER_K * len(mates)  # treinar junto rende mais
-    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score)
+    gain = _gain(state, stat, 6 * train_yield(state["xp"]) * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score)
                  * together * rng.uniform(.9, 1.1))
     state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.06 if done else .02)), 3)
     state["trained"][stat] = round(state["trained"][stat] + .5 + score, 2)

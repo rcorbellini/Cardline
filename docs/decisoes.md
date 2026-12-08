@@ -3949,3 +3949,34 @@ caindo tudo muito fácil" e "não gosto de exceção, não precisa, a porcentage
   itens do rancho moram nele. Treinar, acordar e fazer crescer o morador sem virar ativo (a #45 e a #47) passam pela
   energia e ficam para outra análise.
 
+## As fases da vida mais longas: jovem 25, adulto 100, veterano 200 (07/12/2026, decisão do dono)
+
+O dono, lendo a análise de uma sugestão sobre o jeito ("Quem cria um filhote para uma forma rara não tem como saber se
+está no caminho certo"): "Nível 15 é muito baixo pra travar" e "Vamos esticar essas fases, tão tudo muito embolado hoje".
+
+- **O problema medido** (o diário da produção, só lendo): da hora em que nasce, a mediana chega a jovem (nível 5) em 1,6
+  hora, a adulto (15, que trava o jeito) em 14 horas e a veterano (35) em 2,2 dias, numa vida de 45 a 80 dias. O nível
+  50 chega em uns 3 dias, o 100 em uma semana, o 200 em 12 dias. As fases eram da curva antiga: o 35 pede 909 de
+  experiência, e os ativos de ponta passam de 75 mil.
+- **A escolha do dono:** jovem 25, adulto 100 e veterano 200 (das três opções: 20/60/120, 15/50/100 e esta). A forma
+  sai em uns dois dias, o jeito em uma semana e a segunda forma em duas (as medianas). Quem joga pouco (o nível 100 em
+  20 dias) pode demorar a virar veterano, e isso foi aceito.
+- **Os bichinhos de antes são recalculados** (a escolha do dono entre manter e recalcular): na migração 88, cada vivo
+  volta à fase do nível dele, e o que a fase ainda não traz sai (a forma abaixo do 25; o jeito abaixo do 100; a segunda
+  forma abaixo do 200). Volta quando ele chega ao nível, pelas regras de então (o jeito pelo mimo e pelo respeito daquela
+  hora). O diário conta. Os do salão ficam como viveram. **A forma rara já despertada fica** (o dono, depois de ver a
+  migração numa cópia do banco: cinco vivos a perderiam, com os +10 e a descoberta no álbum), porque ela desperta "uma
+  vez, para sempre". Na cópia: 16 vivos mudam (6 ativos); 13 perdem o jeito, 11 a segunda forma, 2 a forma.
+- **A força de ninguém muda** (decisão da sessão, dentro do que o dono aprovou): o rendimento do treino deixou de seguir
+  a fase e segue o nível, nos degraus de antes (`pet.TRAIN_YIELD`: 120% até o 4, 100% até o 14, 80% até o 34, 50% do 35
+  em diante). O treino é a maior parte da força principal (2.245 dos 2.570 de inteligência de um ativo de ponta); seguir
+  a fase esticada daria uns 1,6 a 2 vezes o treino das duas primeiras semanas, e o muro, a arena e os chefões mudariam.
+  Pelo mesmo motivo, a linhagem (que soma força na defesa e na arena) conta os níveis 15, 35 e 100
+  (`petlegacy.LINEAGE_LEVELS`), como contava.
+- **O que muda de propósito:** a forma, o jeito, a segunda forma e a forma rara saem mais tarde; a personalidade age
+  com a força da fase (`AGE_WILL`), então o filhote fica quieto até o 25; o marco da vida "Chegar a adulto" pede o 100;
+  a pesquisa do Monstrodex sobe de grau com a fase de agora. O desenho de cada fase é o mesmo.
+- **Em aberto:** a sugestão que levou a isto (mostrar o mimo e o respeito separados, com a tendência do jeito e os
+  cortes no manual) continua esperando o dono. Com o jeito travando em uma semana, ela vale mais.
+- **Conferir em 14/12:** a mediana de chegada a cada fase no diário (a régua deste texto) e se algum ativo ficou sem
+  forma tempo demais.

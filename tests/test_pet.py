@@ -515,7 +515,8 @@ def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_
     assert seen["needs"]["health"] == 100 and "v" not in state_of(con, pet_id)
     mine = pet.view(con, boss.id, boss, now=later)["pet"]
     assert mine["needs"] == {"food": 50, "joy": 50, "energy": 50, "health": 100}
-    assert (mine["stage"], mine["form"], mine["style"], mine["kind"]) == ("adulto", "forca", "mimado", "Brutamontes Dengoso")
+    # era adulto nas fases de antes; nas de agora (07/12/2026), a fase do nível dele, sem o que ela ainda não traz
+    assert (mine["stage"], mine["form"], mine["style"], mine["kind"]) == ("filhote", None, None, None)
     assert {i["key"]: i["n"] for i in mine["items"] if i["n"]} == {"biscoito": 3, "iguaria": 1}
     assert (mine["element"], mine["trophies"], mine["xp"]) == ("brasa", 2, pet._rescale(50))  # a experiência no tamanho dos níveis, na mesma fase
     state = state_of(con, pet_id)  # a leitura do dono grava o formato novo, e o tempo dele passa a contar dali
@@ -1067,14 +1068,14 @@ def test_training_alone_skips_the_game_and_the_talent_and_the_element_weigh_on_t
 
 
 def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settings, people):
-    # cada nível pede um pouco mais; as fases chegam nos níveis 5, 15 e 35
+    # cada nível pede um pouco mais; as fases chegam nos níveis de STAGE_LEVELS
     steps = [pet.xp_for(n + 1) - pet.xp_for(n) for n in range(1, 60)]
     assert all(b >= a for a, b in zip(steps, steps[1:])) and [pet.level_of(s[2]) for s in pet.STAGES] == list(pet.STAGE_LEVELS)
     assert all(pet.level_of(pet.xp_for(n)) == n and pet.level_of(pet.xp_for(n) - 1) == n - 1 for n in range(2, 80))
-    # a experiência de antes muda de tamanho sem mudar a fase de ninguém
-    old = lambda xp: [s[0] for s in pet.STAGES if xp >= (0, 12, 40, 110)[pet.STAGES.index(s)]][-1]  # noqa: E731
+    # a experiência de antes dos níveis muda de tamanho na mesma fase daquela época (as fases de 5, 15 e 35)
+    step = lambda xp, cuts: sum(xp >= c for c in cuts)  # noqa: E731
     for xp in (0, 5, 11, 12, 30, 39, 40, 80, 109, 110, 150):
-        assert pet.stage_of(pet._rescale(xp))[0] == old(xp), xp
+        assert step(pet._rescale(xp), pet.XP_OLD_STAGES) == step(xp, pet.XP_OLD), xp
     # subir de nível dá força em tudo, e o diário conta a cada cinco
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Nível", now=T0)
@@ -1211,7 +1212,7 @@ def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(setting
     with con:
         con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (pet_id,))
     # adulto, Sábio e Sereno, da Brasa: a Fênix desperta na leitura do dono, uma vez, com força em tudo
-    patch_state(con, pet_id, **WELL, xp=pet.STAGES[2][2], level=15, form="inteligencia", style="equilibrado", aff={"brasa": 20.0})
+    patch_state(con, pet_id, **WELL, xp=pet.STAGES[2][2], level=pet.STAGE_LEVELS[2], form="inteligencia", style="equilibrado", aff={"brasa": 20.0})
     before = state_of(con, pet_id)["stats"]
     view = pet.view(con, boss.id, boss, now=T0 + 1)
     state = state_of(con, pet_id)
@@ -1227,7 +1228,7 @@ def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(setting
     assert not album["tita"]["found"] and album["tita"]["label"] == "???" and album["tita"]["combo"] is None and album["tita"]["element"] == "rocha"
     # a combinação errada não desperta nada; o desenho de cada forma é dele
     other = pet.hatch(con, people[2].id, None, "Comum", now=T0)
-    patch_state(con, other, **WELL, xp=pet.STAGES[2][2], level=15, form="forca", style="equilibrado")
+    patch_state(con, other, **WELL, xp=pet.STAGES[2][2], level=pet.STAGE_LEVELS[2], form="forca", style="equilibrado")
     pet.view(con, people[2].id, people[2], now=T0 + 3)
     assert "rare_form" not in state_of(con, other)
     plain = petart.sprite(5, "brasa", "adulto", "inteligencia", poses=("idle",), style="equilibrado")["frames"]["idle"][0]
@@ -1273,6 +1274,77 @@ def test_the_album_keeps_the_combinations_tried_in_each_element_and_the_one_stil
     # quem nasceu sem elemento espera
     assert A["waiting"] == ["Ovinho"]
     assert pet.view(con, boss.id, boss, now=T0 + 1)["album"]["elements"][0]["key"] == "rocha"
+
+
+def test_longer_stages_keep_the_training_yield_of_each_level():
+    # as fases esticaram (07/12/2026), mas o treino rende o mesmo em cada nível que rendia: nenhuma força muda
+    before = {4: 1.2, 5: 1.0, 14: 1.0, 15: .8, 34: .8, 35: .5, 300: .5}  # o rendimento das fases de 5, 15 e 35
+    assert {n: pet.train_yield(pet.xp_for(n)) for n in before} == before
+    # o jovem de nível 40 rende como o veterano de antes: o rendimento não segue a fase
+    assert pet.stage_of(pet.xp_for(40))[0] == "jovem" and pet.train_yield(pet.xp_for(40)) == .5
+    assert pet.STAGE_LEVELS[1] > 15 and pet.STAGE_LEVELS[2] > 35  # o jeito não trava mais em horas
+
+
+def test_the_training_gain_goes_through_the_yield_of_the_level(settings, people, monkeypatch):
+    # a ligação: o treino de verdade usa o rendimento do nível (sem ele, nada sobe)
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    seen = []
+    monkeypatch.setattr(pet, "train_yield", lambda xp: seen.append(xp) or 0.0)
+    game = pet.train(con, boss.id, "forca", now=T0)["game"]
+    assert pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 30)["gain"] == 0 and seen
+
+
+def test_longer_stages_put_the_living_back_in_the_stage_of_their_level(settings, people):
+    con, boss, friend, third = people
+    grown = dict(WELL, form="inteligencia", style="equilibrado", form2="forca", stats=dict.fromkeys(pet.STATS, 50))
+    ids = {}
+    for who, name, level, extra in ((boss, "Meio", pet.STAGE_LEVELS[2] - 1, {"rare_form": "fenix"}),
+                                    (friend, "Pequeno", pet.STAGE_LEVELS[1] - 1, {}),
+                                    (third, "Grande", pet.STAGE_LEVELS[3] - 1, {})):
+        ids[name] = pet.hatch(con, who.id, None, name, now=T0)
+        patch_state(con, ids[name], **grown, **extra, xp=pet.xp_for(level), level=level)
+    fourth, fifth = (auth.upsert_user(con, f"{n}@teste.dev", n.title()) for n in ("quarta", "quinta"))
+    old = pet.hatch(con, fourth.id, None, "Velho", now=T0)
+    patch_state(con, old, **grown, xp=pet.xp_for(pet.STAGE_LEVELS[3]), level=pet.STAGE_LEVELS[3])
+    gone = pet.hatch(con, fifth.id, None, "Salao", now=T0)
+    patch_state(con, gone, **grown, xp=pet.xp_for(30), level=30)
+    with con:
+        con.execute("UPDATE pets SET retired_at = '2026-12-01' WHERE id = ?", (gone,))
+    stats = state_of(con, ids["Meio"])["stats"]
+    with con:
+        assert pet.restage_all(con, T0 + 1) == 3
+    # o jovem fica com a forma e perde o jeito e a segunda forma; a forma rara já despertada fica, com a força dela
+    meio = state_of(con, ids["Meio"])
+    assert (meio["form"], meio["style"], meio["rare_form"], meio["form2"]) == ("inteligencia", None, "fenix", None)
+    assert meio["stats"] == stats and pet.kind_label(meio) == "Fênix"
+    assert "voltou a ser jovem" in diary(con, ids["Meio"], "grow")[-1] and "Fênix" not in diary(con, ids["Meio"], "grow")[-1]
+    assert state_of(con, ids["Pequeno"])["form"] is None and "voltou a ser filhote" in diary(con, ids["Pequeno"], "grow")[-1]
+    grande = state_of(con, ids["Grande"])
+    assert grande["style"] == "equilibrado" and grande["form2"] is None
+    # o veterano de agora e o do salão ficam como estão; rodar de novo não muda nada nem repete o diário
+    assert state_of(con, old)["form2"] == "forca" and state_of(con, gone)["style"] == "equilibrado"
+    with con:
+        assert pet.restage_all(con, T0 + 2) == 0
+    assert len(diary(con, ids["Meio"], "grow")) == 1
+    # chegando ao nível da fase, o jeito sai de novo, pelo mimo e pelo respeito de agora
+    patch_state(con, ids["Meio"], xp=pet.xp_for(pet.STAGE_LEVELS[2]) - 1, energy=100.0, spoil=80.0, respect=30.0)
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 3)
+    assert state_of(con, ids["Meio"])["style"] == "mimado" and state_of(con, ids["Meio"])["rare_form"] == "fenix"
+
+
+def test_the_migration_restages_the_real_database(settings, people):
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Antigo", now=T0)
+    patch_state(con, pid, **WELL, form="forca", style="equilibrado", form2="vida", xp=pet.xp_for(40), level=40)
+    con.execute("PRAGMA user_version = 87")
+    con.commit()
+    con.close()
+    with db.connect(settings.db_path) as con:  # o banco de antes das fases longas: a migração 88 roda na subida
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+        state = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+        assert (state["form"], state["style"], state["form2"]) == ("forca", None, None)
 
 
 def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
@@ -1400,9 +1472,9 @@ def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(
 def test_the_form_a_stage_brings_comes_even_when_the_experience_rose_before_anyone_looked(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
-    patch_state(con, mine, **WELL, xp=pet.xp_for(5) + 1, level=4)  # virou jovem sem ninguém ver (o treino no campo, a expedição)
+    patch_state(con, mine, **WELL, xp=pet.STAGES[1][2] + 1, level=pet.STAGE_LEVELS[1] - 1)  # virou jovem sem ninguém ver (o treino no campo, a expedição)
     view = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]
-    assert view["stage"] == "jovem" and view["form"] in pet.STATS and state_of(con, mine)["level"] == 5
+    assert view["stage"] == "jovem" and view["form"] in pet.STATS and state_of(con, mine)["level"] == pet.STAGE_LEVELS[1]
     assert any("ganhou a forma" in line for line in diary(con, mine, "grow"))
 
 
@@ -1948,8 +2020,8 @@ def test_the_rarity_the_quirks_and_the_story_show_on_the_body(settings, people, 
     assert count(frame(quirks={"side": 1, "odd": True}), "n") >= 1
     assert pet.roll_quirks(random.Random(3)) == pet.roll_quirks(random.Random(3))
     # a história: as cicatrizes, a barriga, o magrinho e a medalha
-    assert pet.marks({"xp": 60, "losses": 9, "fed": 80.0, "deeds": {"defense": 80}}) == {"scar": 2, "fat": True, "medal": "prata"}
-    assert pet.marks({"xp": 60, "losses": 0, "fed": 20.0, "deeds": {}}) == {"thin": True}
+    assert pet.marks({"xp": pet.STAGES[1][2], "losses": 9, "fed": 80.0, "deeds": {"defense": 80}}) == {"scar": 2, "fat": True, "medal": "prata"}
+    assert pet.marks({"xp": pet.STAGES[1][2], "losses": 0, "fed": 20.0, "deeds": {}}) == {"thin": True}
     assert pet.marks({"xp": 0, "losses": 0, "fed": 20.0}) == {}  # o filhote ainda não tem corpo de quem come pouco
     for story in ({"scar": 3}, {"fat": True}, {"thin": True}, {"medal": "ouro"}):
         assert frame(marks=story) != plain, story
@@ -4918,7 +4990,7 @@ def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(setti
     from cardline import petranch
     con, boss, *_ = people
     main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
-    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 10})
+    patch_state(con, main, **WELL, xp=pet.STAGES[3][2], level=pet.STAGE_LEVELS[3], items={"biscoito": 10})  # veterano
     def stash(name, element):  # um monstrinho na reserva, do elemento pedido (a cópia do ativo, para não depender do gacha)
         with con:
             cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
@@ -4948,11 +5020,12 @@ def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(setti
     assert petgear.mats(con, boss.id)["po"] == before
     # a experiência para 10 níveis abaixo do ativo
     patch_state(con, main, **WELL, items={"biscoito": 99}, at=T0 + 9 * DAY)
-    patch_state(con, forja, xp=pet.xp_for(30) - 5)
+    cap = pet.xp_for(pet.STAGE_LEVELS[3] - petranch.RES_GAP)
+    patch_state(con, forja, xp=cap - 5)
     pet.view(con, boss.id, boss, now=T0 + 1 + 9 * DAY)
-    assert state_of(con, forja)["xp"] == pet.xp_for(30)
+    assert state_of(con, forja)["xp"] == cap
     pet.view(con, boss.id, boss, now=T0 + 1 + 9 * DAY)
-    assert state_of(con, forja)["xp"] == pet.xp_for(30)
+    assert state_of(con, forja)["xp"] == cap
     # o item do elemento faz o morador dele render mais
     assert petranch.effects([["braseiro", 1]], None)["res"]["el"]["brasa"] == 1.5
     # o texto do ofício diz o que ele rende de verdade: a raridade e os itens da máquina entram (24/11/2026, o dono)
@@ -5072,12 +5145,16 @@ def test_the_goals_of_the_day_the_week_and_the_life(settings, people, monkeypatc
         petgoals.tick(con, row, state, "cuidado", T0 + DAY, n=petgoals.WEEKLY["cuidado"][1])
         petgoals.tick(con, row, state, "pipeline", T0 + DAY, n=petgoals.WEEKLY["pipeline"][1])
     assert petgear.mats(con, boss.id)["pedra"] == stones + petgoals.WEEK_STONE  # os três da semana
-    # os marcos da vida: o nível 50 e a fase adulta saem quando ele chega lá, uma vez, com a hora
+    # os marcos da vida: o nível 50 sai quando ele chega lá, uma vez, com a hora; a fase adulta, no nível dela
     state["xp"] = pet.xp_for(50)
     with con:
         assert petgoals.check(con, row, state, T0 + 2 * DAY)
+    assert set(state["goals"]["life"]) == {"nivel60"}
+    state["xp"] = pet.STAGES[2][2]
+    with con:
+        assert petgoals.check(con, row, state, T0 + 2 * DAY)
         assert not petgoals.check(con, row, state, T0 + 3 * DAY)
-    assert set(state["goals"]["life"]) == {"adulto", "nivel60"} and state["goals"]["life"]["nivel60"] == T0 + 2 * DAY
+    assert {"adulto", "nivel60"} <= set(state["goals"]["life"]) and state["goals"]["life"]["nivel60"] == T0 + 2 * DAY
 
 
 def test_the_farewell_gives_the_next_one_a_memory_and_a_catch_up_by_the_life_it_had(settings, people):
@@ -6303,7 +6380,7 @@ def test_rabo_de_cuia_draws_each_phase_and_its_secondary_element():
 def test_the_new_thunder_blob_art_applies_to_old_pets_and_eggs(settings, people, monkeypatch):
     con, boss, friend, _ = people
     old = pet.hatch(con, boss.id, None, "Bolota antiga", now=T0)
-    patch_state(con, old, body="bolota", xp=pet.xp_for(36), aff={"raio": 10, "sombra": 8})
+    patch_state(con, old, body="bolota", xp=pet.STAGES[3][2], aff={"raio": 10, "sombra": 8})
     with con:
         con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (old,))
         con.execute("UPDATE cards SET ink = 'Amber' WHERE id = 'sap_1'")
@@ -6352,7 +6429,7 @@ def test_thunder_blob_affinities_and_equipment_keep_the_native_frame():
 def test_the_fire_golem_native_art_applies_to_old_pets_and_eggs(settings, people, monkeypatch):
     con, boss, friend, _ = people
     previous = pet.hatch(con, boss.id, None, "Golem antigo", now=T0)
-    patch_state(con, previous, body="golem", xp=pet.xp_for(36), rarity="lendario", aff={"brasa": 10.0, "folha": 8.0})
+    patch_state(con, previous, body="golem", xp=pet.STAGES[3][2], rarity="lendario", aff={"brasa": 10.0, "folha": 8.0})
     with con:
         con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (previous,))
     before = state_of(con, previous)

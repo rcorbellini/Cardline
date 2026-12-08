@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 87
+SCHEMA_VERSION = 88
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -880,6 +880,15 @@ def _equal_gear(con: sqlite3.Connection) -> None:
     petgear.equalize(con, now)
     petlair.open_to_wall(con, now)
 
+def _pet_restage(con: sqlite3.Connection) -> None:
+    """As fases mais longas (07/12/2026, jovem 25, adulto 100, veterano 200): os bichinhos vivos são recalculados uma vez."""
+    import time
+
+    from . import pet
+
+    pet.restage_all(con, time.time())
+
+
 MIGRATIONS = {
     3: lambda con: _add_column(con, "runs", "kind", "TEXT NOT NULL DEFAULT 'abertura'"),
     4: _set_icon_columns,
@@ -974,6 +983,7 @@ MIGRATIONS = {
     85: lambda con: _add_column(con, "pet_reunion", "combat", "TEXT"),
     86: lambda con: _add_column(con, "pet_gear", "quality", "TEXT"),  # a qualidade dos atributos do lendário (NULL: 50 em todos)
     87: lambda con: None,  # as sessões manuais de chefão (pet_sessions nasce pelo SCHEMA)
+    88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

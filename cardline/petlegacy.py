@@ -32,6 +32,9 @@ RELEASE = {"raro": 1, "epico": 2, "lendario": 4}  # quem sai da reserva no níve
 LINEAGE_MAX = 30  # os pontos que contam (1% cada nas forças)
 LINEAGE_K = .01
 HEIR, HEIR_K, HEIR_MAX = .10, .01, .25  # a herança das forças do último: 10% mais 1% por ponto de linhagem, até 25%
+# os níveis que dão linhagem: os do adulto e do veterano de antes das fases longas (07/12/2026) e o 100. A linhagem
+# soma força na defesa e na arena, e esticar as fases não podia tirar força de ninguém
+LINEAGE_LEVELS = (15, 35, 100)
 CATCHUP = .7  # o dobro de experiência até 70% do nível do último que se foi
 CATCHUP_FULL = .85  # e até 85%, se ele cumpriu todos os marcos da vida (19/11/2026, a despedida como estratégia)
 MEMORY = 3  # quantos talentos do último que se foi o próximo pode escolher para nascer sabendo (a lembrança)
@@ -55,9 +58,9 @@ def crystals_of(state: dict) -> int:
 
 
 def lineage_of(state: dict) -> int:
-    """Os pontos de linhagem que o bichinho deixa: a fase a que chegou e o nível 100."""
-    stage = pet.stage_of(state.get("xp", 0))[0]
-    return {"adulto": 1, "veterano": 2}.get(stage, 0) + (1 if pet.level_of(state.get("xp", 0)) >= 100 else 0)
+    """Os pontos de linhagem que o bichinho deixa: um a cada nível de `LINEAGE_LEVELS` a que chegou."""
+    level = pet.level_of(state.get("xp", 0))
+    return sum(level >= n for n in LINEAGE_LEVELS)
 
 
 def leaves(state: dict, released: bool = False) -> dict:

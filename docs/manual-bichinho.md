@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.07.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.07.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -128,7 +128,7 @@ como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do f
 - **A obediência:** ele pode **teimar** (gasta 6 de energia e não treina) ou treinar a força em que tem mais talento.
   Uma bronca logo depois da teima ensina; um elogio logo depois de um treino bom, também.
 - **O talento** de cada força (a semente dele e a raridade) e **o elemento** (a força puxada rende mais).
-- **A fase:** o treino rende filhote 120%, jovem 100%, adulto 80% e veterano 50%.
+- **O nível:** o treino rende 120% do nível 1 ao 4, 100% do nível 5 ao 14, 80% do nível 15 ao 34 e 50% do nível 35 em diante.
 - **O Campo de treino:** com amigos acordados lá, cada um soma 10% (até 2). Parado
   no Campo, ele repete sozinho o último treino a cada 3 horas, até 4 por visita.
 
@@ -147,9 +147,10 @@ A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da de
 as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida.
 
 ### As fases
-Filhote no nível 1, Jovem no nível 5, Adulto no nível 15 e Veterano no nível 35. Cada fase muda o
-corpo (a **forma**, pela força mais treinada) e o quanto o treino rende. Algumas combinações de elemento, forma e jeito
-despertam uma **forma rara**, que dá +10 em todas as forças.
+Filhote no nível 1, Jovem no nível 25, Adulto no nível 100 e Veterano no nível 200. Cada fase muda o
+corpo: o jovem ganha a **forma** (a força mais treinada até ali), o adulto a marca do **jeito** como foi criado (o mimo e
+o respeito) e o veterano a **segunda forma** (a segunda força mais treinada). Depois de sair, nenhuma muda. Algumas
+combinações de elemento, forma e jeito despertam uma **forma rara**, que dá +10 em todas as forças.
 
 ### Os talentos
 Um ponto a cada 5 níveis, até 80 pontos. A árvore tem três ramos (golpe, tanque e

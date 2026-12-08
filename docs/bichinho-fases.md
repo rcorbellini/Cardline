@@ -20,9 +20,12 @@ saber que meu personagem que mal tem alguns dias de jogo já zera todos os covis
 
 | Fase | Nível | Fase da vida | Quando chega hoje (o ritmo do bichinho do administrador) |
 |---|---|---|---|
-| Começo (early) | 1 a 30 | Filhote (1), Jovem (5), Adulto (15) | do dia 0 ao dia 1 |
-| Meio (mid) | 30 a 90 | Veterano (35) | do dia 1 ao dia 6 |
-| Fim (end) | 90 em diante | Veterano | do dia 6 até ele ir embora (45 a 80 dias) |
+| Começo (early) | 1 a 30 | Filhote (1), Jovem (25) | do dia 0 ao dia 1 |
+| Meio (mid) | 30 a 90 | Jovem | do dia 1 ao dia 6 |
+| Fim (end) | 90 em diante | Adulto (100), Veterano (200) | do dia 6 até ele ir embora (45 a 80 dias) |
+
+As fases da vida mudaram em 07/12/2026 (eram 5, 15 e 35; `docs/decisoes.md`, "As fases da vida mais longas"): o
+adulto e o veterano passaram para o fim, que era a parte da vida com menos coisa nova.
 
 **O modelo do "quando":** a experiência por dia do bichinho do administrador (o nível 106 em 8 dias), constante. No muro,
 a defesa deixa de dar experiência, então do nível 106 em diante o ritmo real é mais lento que o da tabela. Os outros

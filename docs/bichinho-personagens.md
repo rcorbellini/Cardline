@@ -1,6 +1,6 @@
 # Personagens modulares
 
-A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 1, o jovem no 5 e o adulto no 15. No nível 35 o veterano ganha mechas sobre o corpo adulto. Uma camada separada mostra a carta do lendário. A natureza de nascimento escolhe o modelo. A afinidade em `element2` escolhe a anatomia secundária, inclusive quando o jogador usa o Elixir do Avesso.
+A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 1, o jovem no 25 e o adulto no 100. No nível 200 o veterano ganha mechas sobre o corpo adulto. Uma camada separada mostra a carta do lendário. A natureza de nascimento escolhe o modelo. A afinidade em `element2` escolhe a anatomia secundária, inclusive quando o jogador usa o Elixir do Avesso.
 
 ## Espécies em 384 px
 

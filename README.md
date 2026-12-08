@@ -499,9 +499,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Álbum, separa por elemento as que um bichinho seu já despertou (com quem e como), quantas faltam, a combinação de
   quem ainda cresce (o que já saiu e o que ele seria hoje, com o aviso quando ela já foi tentada) e o histórico das
   combinações já tentadas, com quem tentou e se deu forma rara.
-- **Formas:** ele passa de Filhote a Jovem no nível 5 (ganha a forma da força que mais treinou: Robusto,
-  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
-  Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
+- **Formas:** ele passa de Filhote a Jovem no nível 25 (ganha a forma da força que mais treinou: Robusto,
+  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 100 (a marca do jeito como foi criado: Dengoso,
+  Disciplinado, Arisco ou Sereno) e a Veterano no 200 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 25 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e

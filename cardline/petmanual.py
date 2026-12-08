@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.07.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.07.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -164,7 +164,9 @@ uns tempos e não de outros: gostando, a alegria cai mais devagar, ele descansa 
 
 def _treino() -> str:
     games = "\n".join(f"- **{ST[s]}: {g['label']}.** {g['how']}" for s, g in pet.GAMES.items())
-    stages = _and([f"{label.lower()} {_pct(k)}" for _, label, _, k in pet.STAGES])
+    steps = list(pet.TRAIN_YIELD) + [(None, None)]
+    stages = _and([f"{_pct(k)} " + (f"do nível {n} ao {nxt - 1}" if nxt else f"do nível {n} em diante")
+                   for (n, k), (nxt, _) in zip(steps, steps[1:])])
     return f"""\
 Seis forças: {_and([ST[s].lower() for s in pet.STATS])}. O treino pede pelo menos {_n(pet.TRAIN_ENERGY)} de energia e
 gasta 18 de energia e 8 de comida. Ele treina **onde está**, sem sair do lugar, então a defesa dele continua.
@@ -179,7 +181,7 @@ como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do f
 - **A obediência:** ele pode **teimar** (gasta 6 de energia e não treina) ou treinar a força em que tem mais talento.
   Uma bronca logo depois da teima ensina; um elogio logo depois de um treino bom, também.
 - **O talento** de cada força (a semente dele e a raridade) e **o elemento** (a força puxada rende mais).
-- **A fase:** o treino rende {stages}.
+- **O nível:** o treino rende {stages}.
 - **O Campo de treino:** com amigos acordados lá, cada um soma {_pct(pet.TOGETHER_K)} (até {pet.TOGETHER_MAX}). Parado
   no Campo, ele repete sozinho o último treino a cada {_h(pet.DRILL_EVERY)}, até {pet.DRILLS} por visita.
 
@@ -201,9 +203,10 @@ A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da de
 as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}.
 
 ### As fases
-{_and([f"{label} no nível {lvl}" for (_, label, _, _), lvl in zip(pet.STAGES, pet.STAGE_LEVELS)])}. Cada fase muda o
-corpo (a **forma**, pela força mais treinada) e o quanto o treino rende. Algumas combinações de elemento, forma e jeito
-despertam uma **forma rara**, que dá +{pet.RARE_GAIN} em todas as forças.
+{_and([f"{label} no nível {lvl}" for (_, label, _), lvl in zip(pet.STAGES, pet.STAGE_LEVELS)])}. Cada fase muda o
+corpo: o jovem ganha a **forma** (a força mais treinada até ali), o adulto a marca do **jeito** como foi criado (o mimo e
+o respeito) e o veterano a **segunda forma** (a segunda força mais treinada). Depois de sair, nenhuma muda. Algumas
+combinações de elemento, forma e jeito despertam uma **forma rara**, que dá +{pet.RARE_GAIN} em todas as forças.
 
 ### Os talentos
 Um ponto a cada {pettalents.MILESTONES[0]} níveis, até {pettalents.CAP} pontos. A árvore tem três ramos (golpe, tanque e
