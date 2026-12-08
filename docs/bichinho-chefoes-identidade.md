@@ -291,61 +291,138 @@ O pedido do dono: "não deveria ter dois tank anti golpe, o outro tank deveria s
 | A resposta do momento no mesmo papel | o Mamute e o Escorpião (o elemento); o Dragão e a Ave (o tanque); o Grifo e o Devorador (o golpe) |
 | Os papéis | 3 Escudos, 4 Curandeiros, 5 Golpes |
 
-### A assinatura: o que segura e o que sente
+### A assinatura pelos números (a primeira proposta, recusada)
 
-Cada chefão passa a ter dois traços, além do papel:
+A primeira proposta (o commit d4a08a0) dava a cada chefão um canal que ele segura e um que ele sente, em números. O dono
+recusou (08/12/2026): "precisa ser algo alinhado às suas habilidades. O Kraken é anti-golpe devido ao poder: quando solta, fica
+o tempo recebendo quase nada de dano de golpe. [...] O poder que dá raio em todos e derruba os fracos é anti quem não é tank.
+Precisamos de algo mais refinado que apenas um número que aperta e solta pra calibrar; o número é válido e deve existir, mas
+precisa ser alinhado com o poder de cada um."
 
-- **Segura** (o anti): o canal que entra pouco nele.
-- **Sente** (o pró, "apanha mais de X"): o canal que entra mais.
+A regra que fica: **o "contra quem" de um chefão sai do que os poderes dele fazem; o número acompanha o poder** (é o corpo
+dele, quando a lore diz que é, como a casca do Golem, ou vale na janela do poder, como a guarda do Kraken dentro da tinta).
 
-Os canais são os que a luta já tem: o **golpe** (G), o **poder** (P), o **combo** (C) e o **elemento** (E: a roda); o
-"sente" tem um quinto, a **área** (o poder em área e o respingo), que é o da ninhada.
+### A régua: quem cada poder prejudica
 
-As regras da unicidade:
+`scripts/bichinho_chefoes_habilidades.py` (08/12/2026): cada chefão de evento na luta solta, as três builds do
+`arena_balance` (nível 60, itens épicos, elemento neutro), com tudo ligado e com uma peça desligada por vez (o golpe da lore,
+o momento, o ajuste próprio, a defesa, o golpe de sempre do papel e o que o papel faz além de bater). O que a build perde com
+a peça ligada diz contra quem ela é; as quedas no trio, e no par sem o tanque, dizem se ela pede o tanque. Leva 17 s.
 
-1. No mesmo papel, ninguém segura a mesma coisa (o pedido do dono: dois tanques não são anti-golpe os dois).
-2. Em todo o vale, nenhum par segura/sente se repete.
-3. Nenhum golpe da lore se repete.
-4. O que segura e o que sente saem da lore e do momento de hoje; o momento não muda.
+A diferença **golpe − arcano** no dano perdido, em pontos: positivo é contra o golpe, negativo é contra o arcano, perto de
+zero é contra todos igual.
 
-Para os papéis caberem quatro em cada um, **o Devorador passa de Golpe para Escudo**: a lore dele é a de casca dura (a vida
-18, a maior da defesa), a tensão já anotada. A Reunião continua um de cada papel.
-
-| Papel | Chefão | Segura | Sente | Por quê (a lore e o momento) | O golpe da lore |
+| Chefão | O golpe da lore | O momento | O ajuste | O número (a defesa) | O que o faz ser o que é, hoje |
 |---|---|---|---|---|---|
-| Escudo | Golem Colossal | G | C | a casca de pedra segura o golpe; dois combos a racham (Casca de pedra, o grupo) | o pisão |
-| Escudo | Mamute de gelo | P | E | o frio apaga o poder; o Raio e a Rocha racham o gelo (Nevasca, o elemento) | **o bafo gelado** (lento em volta) |
-| Escudo | Escorpião-rei | E | E | a carapaça do rei: elemento nenhum passa, só o que vence a Brasa, e esse passa dobrado (Enterrado) | **o ferrão** (de longe, no mais forte) |
-| Escudo | Devorador do abismo | C | G | a boca come o combo; o golpe de perto passa (A fome, o golpe) | **a isca** (puxa o mais longe para a boca) |
-| Curandeiro | Kraken | G | P | a tinta perde o golpe; o poder, de longe, passa (o anti-golpe do dono) | a tinta |
-| Curandeiro | Gosmatriz | E | área | sem elemento, a roda não pega nela; o poder em área limpa a ninhada (A ninhada, o arcano) | a ninhada |
-| Curandeiro | Sapo-rei | P | C | a lama abafa o poder; o grupo o arranca da lama | **a língua** (engole o que mais bate, de longe) |
-| Curandeiro | Ent Ancião | C | E | a madeira espalha o estouro pelo chão; a Brasa queima e a cura para (Raiz funda, o elemento) | as raízes |
-| Golpe | Sombra Faminta | G | E | o golpe não acha o escuro; a luz (o Raio) e a Maré a acham | o escuro |
-| Golpe | Grifo da tempestade | P | G | o vento desvia o poder; o golpe passa (Escudo de vento, o golpe) | a arrancada |
-| Golpe | Ave-trovão Gigante | C | P | no alto, o estouro do chão pega pela metade; o poder alcança lá em cima (Tempestade) | **o raio** (atordoa um sorteado, de longe) |
-| Golpe | Dragão de Brasa | E | G | a brasa não queima brasa; a casca de carvão racha no golpe (Fôlego de fogo, o tanque) | o sopro |
+| Kraken | a tinta, −3 | Nuvem de tinta, +13 | tinta grossa, empurrão e enrosco, −3 | +37 | **o número**: a tinta prejudica todos igual |
+| Gosmatriz | a ninhada, +13 (o tanque perde 56%) | (é a ninhada) | — | +34 | o poder e o número, os dois |
+| Sombra Faminta | o escuro, +25 | (é o escuro) | — | +35 | o poder, e o número em dobro |
+| Devorador | o escuro, +27 | A fome, −18 | — | — | **o poder briga com o momento**: o escuro é contra o golpe, a fome contra o arcano |
+| Grifo | a arrancada, −16 | Escudo de vento, −10 | mais arrancadas, −4 | — | o poder: contra o arcano, coerente |
+| Ave-trovão | a arrancada, −14 | Tempestade, 0 | — | — | **igual ao Grifo**; a Tempestade, que devia ser contra o golpe, atordoa todos e fica neutra |
+| Dragão | o sopro, +7 | Fôlego de fogo, +7 | fogo triplo sem tanque, +6 | — | o poder, pelas quedas: sem o tanque, o arcano cai 180 vezes por hora, com ele, 108 |
+| Sapo-rei | a lama (a tinta), −8 | A língua, 0 | — | +29 | **o número**; fora dele, um Kraken fraco |
+| Ent Ancião | as raízes, −4 | Raiz funda, −3 | — | +29 | **o número** (o elemento não entra na régua) |
+| Mamute | o pisão, +3 | Nevasca, +2 | — | +25 | **o número** (o elemento não entra na régua) |
+| Escorpião | o ferrão (o sopro), +6 | Enterrado, +3 | — | +25 | **o número**; o ferrão derruba quem cola (+36 quedas por hora do golpe sem o tanque) |
+| Golem | o pisão, +2 | Casca de pedra, +1 | — | +24 | **o número** (o combo da casca não entra na régua) |
 
-A conferência: em cada papel, o segura cobre G, P, C e E uma vez; os doze pares são diferentes; os doze golpes são
-diferentes. O "sente" se repete dentro do papel em dois casos (o Mamute e o Escorpião sentem o elemento, de jeitos
-opostos; o Grifo e o Dragão sentem o golpe), sempre com o segura diferente. O Kraken continua o anti-golpe, e o Golem o
-tanque de casca.
+O tanque não caiu nenhuma vez, contra nenhum chefão: todo dano de chefão já é contra quem não é tanque, e isso é comum aos
+doze. O exemplo do dono (o raio em todos derruba os fracos) é a regra geral, não a marca de um só.
+
+**O que a régua mostra:** em 8 dos 12, quem diz contra quem ele é **é o número**, não o poder. Os poderes que discriminam hoje
+são poucos: o escuro (contra o golpe), a ninhada (contra o alvo único), o vento e a fome (contra o arcano), a arrancada
+(contra quem mais ameaça, que é o arcano) e o fogo sem tanque (pede o tanque, nas quedas).
+
+### Por que os poderes não discriminam: três regras da luta
+
+1. **O golpe que erra não carrega o poder.** Na luta solta, o poder sai a cada tantos acertos; o golpe que erra não conta.
+   Na arena e no cerco, conta (o golpe dado, não o acerto: `INK_GARRA`, e o texto do jogo diz "o poder e o combo não
+   erram"). Por isso cegar (a tinta, a lama, o apagão) tira o golpe e o poder juntos: é contra todos.
+2. **O golpe lento atrasa o poder junto.** O enrosco do Kraken e a Nevasca deixam o golpe mais devagar, e o poder, que sai
+   pelos acertos, atrasa igual. O texto do jogo diz "o poder não atrasa".
+3. **Empurrar tira o time da tinta.** O empurrão do Kraken joga todos para fora enquanto a tinta dura: quando eles voltam, a
+   tinta já passou. O empurrão e a lentidão prejudicam todos igual (os três têm alcance parecido, 17 a 19), e ainda apagam o
+   que a tinta faria.
+
+A pergunta do dono, "o Mamute empurra todos e deixa lento, isso prejudica mais quem?": hoje, quem empurra e deixa lento é o
+Kraken (a onda da tinta); o Mamute atordoa em volta (o pisão) e a Nevasca deixa o time lento. Medido, os dois prejudicam **todos
+igual** (o golpe e o arcano perdem a mesma coisa, ±3 pontos). Empurrar e deixar lento só é contra alguém quando vem ligado a
+uma das outras regras: a lentidão que pega só o golpe é contra o golpe; a que poupa quem vence o elemento (a Nevasca) é a favor
+do elemento.
+
+**A prova no Kraken** (a régua num worktree de experimento, com a regra 1 da arena; a tinta ligada contra desligada):
+
+| A luta | A tinta tira (tanque / golpe / arcano) | Golpe − arcano | O dano sozinho (em vezes a média) |
+|---|---|---|---|
+| hoje | 37% / 46% / 49% | −3 | 0,21 / 0,75 / 2,04 (o número: guarda 0,95) |
+| hoje, só a tinta grossa, guarda 0,5 | 28% / 35% / 38% | −3 | 0,17 / 1,88 / 0,95 (sem o número, ele vira frágil) |
+| o erro carrega o poder, com o empurrão | 28% / 41% / 40% | +1 | 0,21 / 0,57 / 2,22 |
+| o erro carrega o poder, só a tinta grossa | 5% / 34% / 17% | +17 | 0,20 / 0,48 / 2,33 |
+| o erro carrega o poder, só a tinta grossa, guarda 0,5 | 19% / 37% / 18% | +18 | 0,17 / 1,48 / 1,35 |
+| o erro carrega o poder, tinta de 90% por 6 s, guarda 0,5 | 32% / 55% / 20% | +35 | 0,17 / 1,22 / 1,60 |
+
+Na luta de hoje, nenhuma tinta o faz anti-golpe. Com a regra da arena e sem o empurrão, a tinta sozinha faz, e a guarda
+fixa cai de 0,95 para 0,5 com o arcano ainda na frente: é o "quando solta, fica o tempo recebendo quase nada de golpe" do dono.
+
+### O jeito de cada um: o poder decide contra quem
+
+A leitura de cada poder (o que o efeito faz, contra quem ele é, e o que falta para ser assim na luta de hoje):
+
+| O poder | Contra quem | A favor de quem | Hoje |
+|---|---|---|---|
+| cegar (a tinta) | o golpe | o poder | falta a regra 1 |
+| sumir (o escuro) | o golpe | o poder e o combo | funciona |
+| segurar o golpe pequeno, o grande racha (a carapaça: defesa sem guarda) | o golpe miúdo | o golpe forte (o crítico) | a peça existe (`petarena.through`) |
+| a casca: o golpe e o poder não entram, o combo atravessa | quem bate sozinho | o grupo | a régua não mede o combo ainda |
+| bloquear o poder (o vento) | o arcano | o golpe | funciona |
+| comer o combo e o poder (a boca) | o grupo e o arcano | o golpe de perto | funciona no momento |
+| a ninhada | o alvo único | a área | funciona |
+| só a fraqueza passa (enterrado, raiz funda, a nevasca poupa) | quem não tem o elemento | o elemento certo | a régua não mede o elemento ainda |
+| engolir ou queimar o que mais bate, quem provoca toma no lugar | quem luta sem tanque | o tanque | funciona nas quedas |
+| dano em área em todos (o raio, a onda, o pisão) | quem não é tanque (o frágil) | a vida | funciona (e é de todos) |
+| arrancar no que mais ameaça | quem mais bate | quem bate menos e aguenta | funciona |
+| comer quem cai | o frágil | quem não cai | funciona |
+| curar as feridas | o dano lento | a explosão (o combo, o crítico) e o fogo | pouco (12% de todos) |
+| deixar o golpe lento (o enrosco) | o golpe | o poder | falta a regra 2 |
+| empurrar | todos (o ritmo) | ninguém | apaga a tinta (regra 3) |
+
+E cada chefão com o jeito que a lore e os poderes dele pedem. Ninguém repete o par "contra quem / a favor de quem" com outro do
+mesmo papel, e nenhum tanque é anti-golpe pelo mesmo poder:
+
+| Papel | Chefão | Contra quem | A favor de quem | Os poderes que fazem isso | O número fica |
+|---|---|---|---|---|---|
+| Escudo | Golem | quem bate sozinho | o grupo (o combo) | a casca (dois combos a quebram); o pisão em volta | no corpo: a casca é o poder dele (defesa alta) |
+| Escudo | Mamute | o ritmo de todos | o elemento que vence a Maré (o Raio, a Rocha) | a Nevasca (lento em todos, menos quem vence); o pisão | no corpo, menor (a casca de gelo) |
+| Escudo | Escorpião | o golpe miúdo e quem cola | o golpe forte (o crítico) | a carapaça (segura o golpe pequeno, o grande racha); o ferrão no que cola | no corpo: defesa sem guarda (a peça da arena) |
+| Escudo | Devorador | o grupo e o arcano | o golpe de perto | a boca (A fome: come o combo e o poder); **um golpe da lore próprio** no lugar do escuro da Sombra | na janela: a boca aberta |
+| Curandeiro | Kraken | o golpe | o poder | a tinta (o golpe erra, o poder não); **os braços que prendem dentro da tinta** no lugar do empurrão | na janela: a guarda sobe na tinta, a base cai |
+| Curandeiro | Gosmatriz | o alvo único | a área | a ninhada (a mãe sente a metade enquanto há cria; o poder em área limpa) | na janela: só com a ninhada (sem a guarda fixa) |
+| Curandeiro | Sapo-rei | quem luta sem tanque | o tanque | **a língua como golpe da lore** (engole o que mais bate; quem provoca se oferece), no lugar da tinta do Kraken | no corpo, pequeno |
+| Curandeiro | Ent | o dano lento | a Brasa (queimando não se cura) e a explosão | a cura, as raízes, a Raiz funda | no corpo, pequeno (a casca da árvore) |
+| Golpe | Dragão | quem luta sem tanque, com dano | o tanque | o fogo no que mais bate, triplo sem provocar; o Fôlego | nenhum (frágil) |
+| Golpe | Ave-trovão | quem não é tanque (o frágil) | a vida | **o raio em todos como golpe da lore** (no lugar da arrancada do Grifo); a Tempestade (no alto, o golpe não alcança) | nenhum (frágil) |
+| Golpe | Grifo | o arcano | o golpe | o vento (Escudo de vento); a arrancada, mais vezes | na janela: o vento |
+| Golpe | Sombra | o golpe | o poder e o combo | o escuro (some: o golpe não acha); come quem cai | na janela: só quando some (sem a guarda fixa, que hoje conta em dobro) |
+
+O Sapo-rei e o Dragão pedem os dois o tanque, de jeitos diferentes: o Dragão castiga com dano (as quedas), o Sapo-rei com tempo
+(oito segundos engolido). O Kraken e a Sombra são os dois contra o golpe, em papéis diferentes e por poderes diferentes: a tinta
+pega todos de perto, o escuro é uma janela dela. O Devorador passa a Escudo (a lore dele é de casca dura), e os papéis ficam
+quatro em cada um.
 
 ### Como fica no código (a escada)
 
-- **Ligar o que existe:** o segura G é a guarda de hoje (`DEFENSE`); o segura P é o `spell_guard` da arena (a peça dos
-  bichinhos que "segura mais do poder direto"); o segura C é o `block.combo` do momento, fora do momento; o segura E é a roda
-  desligada nele, como já é na Gosmatriz.
-- **Estender:** o "sente" é a janela de castigo do momento (`wk`, "levando a mais") como traço fixo de um canal. Uma tabela
-  só por chefão (o segura e o sente, com os números), lida no `gate` do `petreunion.fight`: vale igual no evento, no covil, na
-  Reunião e na Rainha, que é o que a ficha pede.
-- **Recontextualizar:** os cinco golpes novos da lore usam os efeitos que a luta já tem (lento, atordoado, sem bater,
-  empurrado ao contrário). Nenhum efeito novo, só a puxada da isca, que é o empurrão no sentido contrário.
-- **Sai:** a classe de quatro nomes (tanque, anti-golpe, frágil, equilibrado) vira a assinatura; a página passa a mostrar
-  "segura" e "sente" de cada um.
-
-Os números (quanto segura, quanto sente) saem da medida, depois da aprovação: a meta é a razão golpe ÷ arcano e a parte do
-combo de cada chefão apontarem para o lado da assinatura dele, com o tempo de queda de hoje (a vida não muda).
+- **Ligar a regra da arena** (as regras 1 e 2): na luta solta, o golpe dado carrega o poder, mesmo errando, e o enrosco deixa o
+  golpe mais fraco no ritmo de sempre, sem atrasar o poder. É o que o texto do jogo já promete. Vale para todos os chefões: a
+  tinta, a lama e o apagão passam a ser contra o golpe, como dizem.
+- **Recontextualizar os golpes repetidos:** o Sapo-rei ganha a língua (o momento dele, já existe) como golpe da lore; a Ave, o
+  raio da Tempestade; o Devorador, a boca da Fome. Os efeitos já existem (atordoar, cegar, prender, desarmar).
+- **O número acompanha o poder:** a defesa de cada um (`DEFENSE`) fica no corpo de quem a lore diz que é casca (o Golem, o
+  Mamute, o Escorpião), e vira janela de quem é anti-alguma-coisa pelo poder (a guarda do Kraken na tinta, a da Gosmatriz com a
+  ninhada, a da Sombra no escuro). A régua mede cada passo: o "contra quem" de cada chefão tem de aparecer nos poderes, e não só
+  no número.
+- **A régua cresce antes:** o elemento (um bichinho com o elemento que vence o chefão) e o combo (o trio com dois poderes no
+  mesmo alvo), para medir o Mamute, o Ent, o Escorpião e o Golem.
 
 ## Os pontos de melhoria
 
@@ -395,3 +472,5 @@ pelo dono antes de virar código.
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
+- **08/12/2026:** a assinatura pelos números foi recusada pelo dono; a régua de quem cada poder prejudica
+  (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.

@@ -63,11 +63,14 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
 4. **A diferença entre irmãos.** Os golpes da lore estão em pares (a tinta, o sopro, a arrancada, o escuro, o pisão). Cada
    proposta não pode aumentar essa sobreposição, e a que diferencia um par parte da lore dele (a língua do Sapo-rei, o ferrão
    de longe do Escorpião, a boca do Devorador).
-5. **A assinatura única** (o dono, 08/12/2026: "não deveria ter dois tank anti golpe"). Cada chefão tem o papel, o que
-   **segura** e o que **sente** (o golpe, o poder, o combo, o elemento; no sente, também a área). No mesmo papel, ninguém
-   segura a mesma coisa; no vale, nenhum par segura/sente se repete; nenhum golpe da lore se repete. A tabela está na ficha
-   ("A unicidade"). Mudança que repete uma assinatura não passa.
+5. **O poder decide contra quem** (o dono, 08/12/2026: "precisa ser algo alinhado às suas habilidades [...] o número é
+   válido e deve existir, mas precisa ser alinhado com o poder de cada um"). O "contra quem" e o "a favor de quem" de cada
+   chefão saem do que os poderes dele fazem; o número (a defesa, a guarda) é o corpo dele, quando a lore diz que é casca, ou vale
+   na janela do poder. Num mesmo papel, ninguém repete o par contra quem / a favor de quem, e nenhum golpe da lore se repete.
+   A tabela está na ficha ("O jeito de cada um"). Mudança que deixa o jeito só no número, ou que repete o de outro, não passa.
 6. **A medida.** Toda conclusão vem com número, antes e depois:
+   - quem cada poder prejudica: `uv run python scripts/bichinho_chefoes_habilidades.py` (cada peça desligada por vez; a
+     diferença golpe − arcano no dano e as quedas com e sem o tanque). É a régua do "contra quem";
    - o evento, por chefão e por build: `uv run python scripts/bichinho_evento_solto.py --motor --builds --chefoes`
      (a tabela "a build sozinha"; a razão golpe ÷ arcano diz a classe);
    - a Reunião: `scripts/bichinho_reuniao_livre.py` e `scripts/bichinho_chefoes_arena.py --so reuniao`;
