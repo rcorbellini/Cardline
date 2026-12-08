@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.08.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.08.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -173,8 +173,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                        "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
                                        "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e "
-                                  "os graus perto da beira com o prêmio de cada um (`part`: a parte do prêmio grande no grau "
-                                  "novo). Cada grau é `step` níveis de defesa acima do anterior (10, desde 08/12/2026)."),
+                                  "os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, "
+                                  "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "
+                                  "defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos."),
     ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",
                                 "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão "
                                 "mostra que o time derruba (poucas quedas, boa parte do dano)."),

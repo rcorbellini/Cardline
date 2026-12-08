@@ -4377,7 +4377,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     # os graus não têm fim, e cada um pede mais que o anterior
     assert petlair.level(1) < petlair.level(10) < petlair.level(30) and petlair.tier_hp("praca", 2) > petlair.tier_hp("praca", 1)
     # os fragmentos crescem sem teto (2 e 1 por grau de antes, no mesmo nível: o 146 é o XXX de antes)
-    assert petlair.roman(14) == "XIV" and petlair.prize(146)["frags"] == 60 and petlair.prize(146)["repeat"] == 30
+    assert petlair.roman(10) == "X" and petlair.roman(14) == "14" and petlair.prize(146)["frags"] == 60  # do 11 em diante, em algarismos and petlair.prize(146)["repeat"] == 30
     # o pó segue o peso do elevar depois do X de antes (o XLVI): um chamado na beira compra sempre os mesmos níveis de elevar
     assert [petlair.po(t) for t in (1, 46, 51, 86, 146, 246, 496)] == [20, 200, 207, 255, 338, 476, 821]
     with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
@@ -4536,15 +4536,17 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     from cardline import petlair
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, **WELL, items={"pimenta": 7, "pimenta_dragao": 30})
+    patch_state(con, pid, **WELL, items={"pimenta": 1, "pimenta_dragao": 30})
     pet.act(con, boss.id, "ir", "vulcao", now=T0)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     # o Dragão come a comum do lugar e a rara do elemento dele; a rara cresce devagar com o grau
     assert petlair.cost("vulcao", 1) == {"common": "pimenta", "n": 8, "rare": "pimenta_dragao", "rare_n": 1}
     assert [petlair.rare_food(t) for t in (1, 6, 21, 46, 86, 146, 246, 496)] == [1, 3, 5, 7, 9, 10, 12, 14]  # pelo grau de antes no mesmo nível
-    with pytest.raises(pet.Limit, match="8 de pimenta e 1 de pimenta-dragão"):  # falta uma pimenta: não gasta nada
+    # o grau novo come a parte dele (um quinto, no mínimo 1): subir cinco graus custa o que um custava
+    assert petlair.cost("vulcao", 146, petlair.NEW_PART) == {"common": "pimenta", "n": 2, "rare": "pimenta_dragao", "rare_n": 2}
+    with pytest.raises(pet.Limit, match="2 de pimenta e 1 de pimenta-dragão"):  # falta uma pimenta: não gasta nada
         petlair.summon(con, boss, "vulcao", 1, T0 + 10)
-    assert state_of(con, pid)["items"] == {"pimenta": 7, "pimenta_dragao": 30}
+    assert state_of(con, pid)["items"] == {"pimenta": 1, "pimenta_dragao": 30}
     # o melhor grau é o VIII: o prêmio grande da semana fica no IX, no VIII, no VII e no VI; abaixo, só fragmentos
     with con:
         con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'dragao', 8, ?, '[]', NULL, 0)",

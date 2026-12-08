@@ -4014,7 +4014,7 @@ dos 410 chamados de 23/11 a 07/12 caíram em até 5 minutos. O dono escolheu a o
 - **A conversão uma vez** (o esquema 89): o melhor grau, os vencidos na semana e os chamados guardados viram o grau do
   mesmo nível (5 × grau − 4; o XII vira o LVI). Ninguém perde nem ganha lugar.
 - **O prêmio pelo nível** (`petlair.worth`): o prêmio e a comida rara de um grau são os do grau de antes no mesmo nível; o
-  X de antes é o XLVI (o objetivo da vida). **O grau vencido pela primeira vez paga 1/5** do prêmio grande (`NEW_PART`: as
+  X de antes é o 46 (o objetivo da vida). **O grau vencido pela primeira vez paga 1/5** do prêmio grande (`NEW_PART`: as
   quantidades e as chances do item, da pedra, da relíquia e do ovo), então subir 50 níveis rende o mesmo de antes; nas
   semanas seguintes ele paga inteiro.
 - **As repetidas da semana ficam coladas no melhor** (`WINDOW` 2, agora a 10 níveis uma da outra): lutas de 7 a 30 minutos,
@@ -4022,4 +4022,11 @@ dos 410 chamados de 23/11 a 07/12 caíram em até 5 minutos. O dono escolheu a o
 - **Os saltos da defesa no 2.000, no 4.000 e no 6.000 ficam** (o dono: "é tipo quando muda de normal, nightmare e hell do
   Diablo, é pra ser algo a ser sentido").
 - **Próximo:** o teto de nível dos itens (o dono: "parece que precisa dar uma encolhida"), medido antes de mudar.
+- **O grau novo também custa a parte dele** (08/12/2026, a pergunta do dono: "se agora ele dá menos recompensa, o custo ficou
+  menor?"): não tinha ficado. Subir 50 níveis passou a pedir cinco chamados, cada um com a comida inteira (40 comuns e 5
+  vezes a rara), pelo prêmio de um. Agora o chamado num grau ainda não vencido come a parte dele (`petlair.cost` com
+  `NEW_PART`: 2 comuns e um quinto da rara, no mínimo 1), e subir 50 níveis custa perto do que custava (10 comuns e de 5 a
+  15 raras, contra 8 e de 7 a 14).
+- **O número do grau** (08/12/2026, o dono: "arrebentou o layout"): em algarismos romanos até o X e, dali em diante, em
+  arábicos (`petlair.roman`): o CCCXXXI não cabia nos botões nem se lia. A página já mostrava assim o grau do mapa e da arca.
 

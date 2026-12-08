@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.08.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -423,13 +423,14 @@ Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). E
 defesa dele), mas cada bichinho entra com a **força de verdade** dele contra o grau: abaixo do grau, ele tira pouco e cai
 mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ninguém). O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
 e a rara do elemento do chefão ({petlair.rare_food(1)} no grau I, {petlair.rare_food(petlair.x_tier())} no
-{petlair.roman(petlair.x_tier())}, {petlair.rare_food(246)} no CCXLVI; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
+{petlair.roman(petlair.x_tier())}, {petlair.rare_food(246)} no 246; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
-- **O grau novo** (vencido pela primeira vez) paga {_pct(petlair.NEW_PART)} do prêmio grande: o pó, os fragmentos, as
-  moedas e a experiência, e a chance do item, da pedra, da relíquia e do ovo. Nas semanas seguintes, ele paga inteiro.
+- **O grau novo** (ainda não vencido) custa e paga {_pct(petlair.NEW_PART)}: a comida do chamado, e o pó, os fragmentos,
+  as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
+  custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
 - Quem ajudou leva fragmentos pela parte do dano. A vida dele cai a soma do que cada bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.

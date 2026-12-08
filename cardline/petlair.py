@@ -67,7 +67,7 @@ COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
-ANCESTRAL = 8  # do VIII de antes (`worth`, o grau XXXVI) em diante a relíquia sai com três estrelas
+ANCESTRAL = 8  # do VIII de antes (`worth`, o grau 36) em diante a relíquia sai com três estrelas
 STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau de antes, até o X de antes)
 AFFIXES = {
     "blindado": {"label": "Blindado", "text": "A casca segura 40% do golpe e do poder (o combo passa)."},
@@ -82,7 +82,10 @@ _ROMAN = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "X
 
 
 def roman(n: int) -> str:
-    """O grau em algarismos romanos (os graus não têm fim)."""
+    """O nome do grau: em algarismos romanos até o X e, dali em diante, em arábicos (08/12/2026: com o degrau de 10 níveis os
+    graus chegam às centenas, e o CCCXXXI não cabia na tela nem se lia; a página já mostrava assim o grau do mapa e da arca)."""
+    if n > 10:
+        return str(n)
     out = ""
     for v, s in _ROMAN:
         while n >= v:
@@ -124,6 +127,11 @@ def level(tier: int) -> int:
 def worth(tier: int) -> float:
     """O grau de antes de 08/12/2026 (de 50 em 50) no mesmo nível, com fração: a régua do prêmio e do custo."""
     return 1 + (level(tier) - FIRST) / BASE_STEP
+
+
+def part(tier: int, best: int) -> float:
+    """A parte do grau no custo e no prêmio grande: `NEW_PART` no grau ainda não vencido (acima do melhor), 1 nos outros."""
+    return NEW_PART if tier > best else 1.0
 
 
 def x_tier() -> int:
@@ -204,7 +212,7 @@ def _save(con: sqlite3.Connection, user_id: int, boss: str, r: dict) -> None:
 def po(tier: int) -> int:
     """O pó do prêmio grande: 20 por grau até o X; depois, cresce com o mesmo peso do elevar (`petgear.ELEVATE_SCALE`),
     então um chamado na beira compra sempre os mesmos níveis de elevar (30/11/2026, o dono: o fim de jogo sofria com o pó
-    parado em 200 e o item cada vez mais caro). No L de antes (o CCXLVI), 476; no C de antes, 821."""
+    parado em 200 e o item cada vez mais caro). No L de antes (o 246), 476; no C de antes, 821."""
     w = worth(tier)
     if w <= TIERS:
         return round(20 * w)
@@ -213,16 +221,19 @@ def po(tier: int) -> int:
 
 
 def rare_food(tier: int) -> int:
-    """A comida rara do chamado, pelo grau de antes no mesmo nível (`worth`): 1 no I, 3 no VI, 7 no XLVI, 12 no CCXLVI, 14
-    no CDXCVI. Cresce devagar porque a renda de comida segue os níveis subidos por dia, não o grau."""
+    """A comida rara do chamado, pelo grau de antes no mesmo nível (`worth`): 1 no I, 3 no VI, 7 no 46, 12 no 246, 14
+    no 496. Cresce devagar porque a renda de comida segue os níveis subidos por dia, não o grau."""
     return 1 + int(2 * math.log2(max(1.0, worth(tier))))
 
 
-def cost(place: str, tier: int) -> dict:
-    """O que o chefão do lugar come no grau: a comum do lugar e a rara do elemento dele (`None`: qualquer rara)."""
+def cost(place: str, tier: int, part: float = 1.0) -> dict:
+    """O que o chefão do lugar come no grau: a comum do lugar e a rara do elemento dele (`None`: qualquer rara). No grau novo
+    (`part`, o `NEW_PART`), a parte dele (08/12/2026, a pergunta do dono: "se agora ele dá menos recompensa, o custo ficou
+    menor?"): subir 50 níveis custa a comida de um chamado de antes, como paga o prêmio de um."""
     element = bosses()[place]["element"]
-    return {"common": pet.PLACES[place].get("item") or "biscoito", "n": COMMON_FOOD,
-            "rare": pet.RARE_OF.get(element), "rare_n": rare_food(tier)}
+    some = lambda n: n if part >= 1 else max(1, round(n * part))  # noqa: E731
+    return {"common": pet.PLACES[place].get("item") or "biscoito", "n": some(COMMON_FOOD),
+            "rare": pet.RARE_OF.get(element), "rare_n": some(rare_food(tier))}
 
 
 def _pay(state: dict, c: dict) -> dict[str, int] | None:
@@ -319,10 +330,10 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                     "called": _called(con, place, now, user_id) if place == here else None,
                     "relic": {"label": relic["label"], "text": petgear.relic_text(spec["key"], have.get(spec["key"]) or 1), "build": relic.get("build"), "stars": have.get(spec["key"]),
                               "frags": mats.get(f"frag:{spec['key']}", 0), "need": star_cost(have.get(spec["key"]))},
-                    "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t), "cost": cost(place, t),
-                               "big": t >= r["best"] - WINDOW, "egg": EGG_CHANCE,
+                    "tiers": [{"tier": t, "roman": roman(t), "level": level(t), "relic": relic_chance(t) * part(t, best),
+                               "cost": cost(place, t, part(t, best)), "big": t >= r["best"] - WINDOW, "egg": EGG_CHANCE * part(t, best),
                                "egg_odds": [[pet.MON_RARITIES[k]["label"], v] for k, v in egg_odds(t).items() if v >= .001]}
-                              | prize(t, NEW_PART if t > r["best"] else 1.0)
+                              | prize(t, part(t, best))
                               for t in range(max(1, top - 5), top + 1)]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "rares": sorted(pet.RARE_OF.values()),
             "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
@@ -377,7 +388,7 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         ev = petdefense.boss_at(at)
         if ev is not None and ev["place"] == place:
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
-    c = cost(place, tier)
+    c = cost(place, tier, part(tier, best))  # o grau novo come a parte dele
     spent = _pay(state, c)
     if spent is None:
         rare = pet.ITEMS[c["rare"]]["label"].lower() if c["rare"] else "comida rara (qualquer uma)"
@@ -433,7 +444,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     frag = f"frag:{spec['key']}"
     best = r["best"]
     new = tier > best  # o grau vencido pela primeira vez: o prêmio grande paga a parte dele (`NEW_PART`)
-    pz = prize(tier, NEW_PART if new else 1.0)
+    pz = prize(tier, part(tier, best))
     if new:
         chest["part"] = NEW_PART
     first = tier not in r["won"]  # a primeira vitória da semana neste grau
