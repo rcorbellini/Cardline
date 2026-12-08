@@ -128,6 +128,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
     reaproveitamento (`docs/bichinho-mecanicas.md`: ajustar → ligar → recontextualizar → estender → criar) e mede antes
     e depois. Pedido do dono (18/11/2026): parar de criar algo 100% novo para cada problema.
   - **O visual do bichinho passa pelo agente `bichinho-arte`** (`docs/bichinho-arte.md`).
+  - **Mudança em chefão passa pelo agente `bichinho-chefoes`** (`docs/bichinho-chefoes-identidade.md`): cada chefão leva o
+    jeito dele, com todos os golpes, para a defesa, o evento (nivelado), o covil (no nível do grau), a Reunião (o tipo
+    potencializado pela fúria) e a Rainha (a versão difícil). Pedido do dono (08/12/2026).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento, `prefs` e os tokens de acesso (`TOKEN_SCOPES`:
     a lista das rotas que cada escopo alcança; o `AuthGate.with_token` confere);
@@ -234,6 +237,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   e a análise de cada uma.
 - `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
   conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
+- `docs/bichinho-chefoes-identidade.md`: a ficha de cada chefão (o jeito, as peças, como aparece em cada contexto e os
+  pontos de melhoria). Quem guarda é o agente `bichinho-chefoes`.
 - `docs/bichinho-lore/`: a lore de cada coisa do bichinho que tem nome (o bichinho, os lugares, os chefões, os
   monstrinhos, os personagens): o ponto inicial, a identidade e as âncoras, escritos antes do desenho e mudados junto com
   ele.

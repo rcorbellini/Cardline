@@ -40,6 +40,8 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `chefoes/rainha-das-doze.md`: a Rainha das Doze, a mãe dos doze chefões (o chefão das doze relíquias).
 - `itens/chocadeira.md`: a Chocadeira do rancho, onde todo ovo do vale nasce (a redoma, a lamparina, a manivela e a abertura).
 - `itens/em-volta.md`: o que fica em volta do bichinho (as auras e as asas espectrais do ateliê).
+- O jeito de cada chefão em cada contexto (a defesa, o evento, o covil, a Reunião e a Rainha) está em
+  `docs/bichinho-chefoes-identidade.md`, guardado pelo agente `bichinho-chefoes`.
 - `chefoes/reuniao-dos-filhos.md`: a Reunião dos Filhos, três chefões juntos uma vez por semana (o evento do sonho da Rainha).
 - `itens/primeiro-ovo.md`: o Primeiro Ovo, o que a defesa guarda (o relicário com as vidas, o que a Rainha quer de volta).
 - `itens/unicos.md`: os únicos, os lendários com nome (de onde vem cada um e a regra que ele traz).
