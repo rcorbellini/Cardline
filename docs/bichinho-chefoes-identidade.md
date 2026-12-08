@@ -274,6 +274,79 @@ lutaria"). Por isso a ficha dela é a dos filhos, na versão difícil. O que é 
 primeiros 20 minutos da fase (`QUEEN_IMMUNE`), o golpe do tamanho dela (`QUEEN_MID`) e as três fases em três cabeças
 sorteadas (`queen_form`).
 
+## A unicidade: os tipos e as repetições (08/12/2026, a proposta)
+
+O pedido do dono: "não deveria ter dois tank anti golpe, o outro tank deveria ser ou anti outra coisa ou pro outra coisa
+(exemplo um tank que apanha mais de x)". O levantamento das repetições de hoje e a assinatura que deixa cada um único.
+
+### As repetições de hoje
+
+| O que | Repetido |
+|---|---|
+| A defesa (`DEFENSE`) | os quatro frágeis são idênticos (0 / 0: Dragão, Ave, Grifo, Devorador); o Sapo-rei e o Ent são idênticos (150 / 0,85); o Mamute e o Escorpião são idênticos (400 / 0,85); o Golem é o mesmo tanque, maior; o Kraken, a Gosmatriz e a Sombra são o mesmo anti-golpe (0,95 / 0,90 / 0,90) |
+| O que ele sente mais | nenhum chefão sente mais de um jeito que de outro, fora a roda dos elementos, que é igual para todos |
+| Tudo é contra o golpe | os 8 que seguram alguma coisa seguram o golpe; ninguém segura o poder nem o combo fora do momento |
+| Os golpes da lore | cinco pares com os mesmos números: a tinta (Kraken, Sapo-rei), o sopro (Dragão, Escorpião), a arrancada (Ave, Grifo), o escuro (Sombra, Devorador), o pisão (Mamute, Golem) |
+| O papel no mesmo tipo | três Escudos anti-golpe; os cinco Golpes, quatro deles idênticos |
+| A resposta do momento no mesmo papel | o Mamute e o Escorpião (o elemento); o Dragão e a Ave (o tanque); o Grifo e o Devorador (o golpe) |
+| Os papéis | 3 Escudos, 4 Curandeiros, 5 Golpes |
+
+### A assinatura: o que segura e o que sente
+
+Cada chefão passa a ter dois traços, além do papel:
+
+- **Segura** (o anti): o canal que entra pouco nele.
+- **Sente** (o pró, "apanha mais de X"): o canal que entra mais.
+
+Os canais são os que a luta já tem: o **golpe** (G), o **poder** (P), o **combo** (C) e o **elemento** (E: a roda); o
+"sente" tem um quinto, a **área** (o poder em área e o respingo), que é o da ninhada.
+
+As regras da unicidade:
+
+1. No mesmo papel, ninguém segura a mesma coisa (o pedido do dono: dois tanques não são anti-golpe os dois).
+2. Em todo o vale, nenhum par segura/sente se repete.
+3. Nenhum golpe da lore se repete.
+4. O que segura e o que sente saem da lore e do momento de hoje; o momento não muda.
+
+Para os papéis caberem quatro em cada um, **o Devorador passa de Golpe para Escudo**: a lore dele é a de casca dura (a vida
+18, a maior da defesa), a tensão já anotada. A Reunião continua um de cada papel.
+
+| Papel | Chefão | Segura | Sente | Por quê (a lore e o momento) | O golpe da lore |
+|---|---|---|---|---|---|
+| Escudo | Golem Colossal | G | C | a casca de pedra segura o golpe; dois combos a racham (Casca de pedra, o grupo) | o pisão |
+| Escudo | Mamute de gelo | P | E | o frio apaga o poder; o Raio e a Rocha racham o gelo (Nevasca, o elemento) | **o bafo gelado** (lento em volta) |
+| Escudo | Escorpião-rei | E | E | a carapaça do rei: elemento nenhum passa, só o que vence a Brasa, e esse passa dobrado (Enterrado) | **o ferrão** (de longe, no mais forte) |
+| Escudo | Devorador do abismo | C | G | a boca come o combo; o golpe de perto passa (A fome, o golpe) | **a isca** (puxa o mais longe para a boca) |
+| Curandeiro | Kraken | G | P | a tinta perde o golpe; o poder, de longe, passa (o anti-golpe do dono) | a tinta |
+| Curandeiro | Gosmatriz | E | área | sem elemento, a roda não pega nela; o poder em área limpa a ninhada (A ninhada, o arcano) | a ninhada |
+| Curandeiro | Sapo-rei | P | C | a lama abafa o poder; o grupo o arranca da lama | **a língua** (engole o que mais bate, de longe) |
+| Curandeiro | Ent Ancião | C | E | a madeira espalha o estouro pelo chão; a Brasa queima e a cura para (Raiz funda, o elemento) | as raízes |
+| Golpe | Sombra Faminta | G | E | o golpe não acha o escuro; a luz (o Raio) e a Maré a acham | o escuro |
+| Golpe | Grifo da tempestade | P | G | o vento desvia o poder; o golpe passa (Escudo de vento, o golpe) | a arrancada |
+| Golpe | Ave-trovão Gigante | C | P | no alto, o estouro do chão pega pela metade; o poder alcança lá em cima (Tempestade) | **o raio** (atordoa um sorteado, de longe) |
+| Golpe | Dragão de Brasa | E | G | a brasa não queima brasa; a casca de carvão racha no golpe (Fôlego de fogo, o tanque) | o sopro |
+
+A conferência: em cada papel, o segura cobre G, P, C e E uma vez; os doze pares são diferentes; os doze golpes são
+diferentes. O "sente" se repete dentro do papel em dois casos (o Mamute e o Escorpião sentem o elemento, de jeitos
+opostos; o Grifo e o Dragão sentem o golpe), sempre com o segura diferente. O Kraken continua o anti-golpe, e o Golem o
+tanque de casca.
+
+### Como fica no código (a escada)
+
+- **Ligar o que existe:** o segura G é a guarda de hoje (`DEFENSE`); o segura P é o `spell_guard` da arena (a peça dos
+  bichinhos que "segura mais do poder direto"); o segura C é o `block.combo` do momento, fora do momento; o segura E é a roda
+  desligada nele, como já é na Gosmatriz.
+- **Estender:** o "sente" é a janela de castigo do momento (`wk`, "levando a mais") como traço fixo de um canal. Uma tabela
+  só por chefão (o segura e o sente, com os números), lida no `gate` do `petreunion.fight`: vale igual no evento, no covil, na
+  Reunião e na Rainha, que é o que a ficha pede.
+- **Recontextualizar:** os cinco golpes novos da lore usam os efeitos que a luta já tem (lento, atordoado, sem bater,
+  empurrado ao contrário). Nenhum efeito novo, só a puxada da isca, que é o empurrão no sentido contrário.
+- **Sai:** a classe de quatro nomes (tanque, anti-golpe, frágil, equilibrado) vira a assinatura; a página passa a mostrar
+  "segura" e "sente" de cada um.
+
+Os números (quanto segura, quanto sente) saem da medida, depois da aprovação: a meta é a razão golpe ÷ arcano e a parte do
+combo de cada chefão apontarem para o lado da assinatura dele, com o tempo de queda de hoje (a vida não muda).
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -290,6 +363,9 @@ pelo dono antes de virar código.
 4. **A Rainha não tem a versão difícil.** A forma luta igual à do evento (o mesmo momento, o mesmo ajuste); muda só o
    tamanho do golpe e a imunidade. Falta dizer, para cada filho, o que é "ele, difícil" (o momento mais longo ou mais
    frequente, o ajuste mais forte, o golpe da lore com mais alcance), sem inventar golpe novo.
+   A ideia do dono (08/12/2026), para o segundo trabalho: a Reunião dos Filhos junto com o evento da Rainha. Primeiro se
+   derrubam os três; depois, ela, com a personalidade deles nas três fases. Essa parte não pode repetir o que veio antes:
+   precisa de um desafio que ainda não existe. Vem depois da unicidade.
 5. **A Gosmatriz não é cabeça da Rainha.** `QUEEN_FORMS` só aceita quem tem elemento; a lore diz que cada um dos doze nasceu
    de uma cabeça dela, e a Geleia da Gosmatriz é uma das relíquias que a acordam.
 6. **Golpes da lore repartidos em pares, com os mesmos números:** a tinta (Kraken e Sapo-rei), o sopro (Dragão e o ferrão
@@ -318,3 +394,4 @@ pelo dono antes de virar código.
 ## O que mudou
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
+- **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.

@@ -63,7 +63,11 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
 4. **A diferença entre irmãos.** Os golpes da lore estão em pares (a tinta, o sopro, a arrancada, o escuro, o pisão). Cada
    proposta não pode aumentar essa sobreposição, e a que diferencia um par parte da lore dele (a língua do Sapo-rei, o ferrão
    de longe do Escorpião, a boca do Devorador).
-5. **A medida.** Toda conclusão vem com número, antes e depois:
+5. **A assinatura única** (o dono, 08/12/2026: "não deveria ter dois tank anti golpe"). Cada chefão tem o papel, o que
+   **segura** e o que **sente** (o golpe, o poder, o combo, o elemento; no sente, também a área). No mesmo papel, ninguém
+   segura a mesma coisa; no vale, nenhum par segura/sente se repete; nenhum golpe da lore se repete. A tabela está na ficha
+   ("A unicidade"). Mudança que repete uma assinatura não passa.
+6. **A medida.** Toda conclusão vem com número, antes e depois:
    - o evento, por chefão e por build: `uv run python scripts/bichinho_evento_solto.py --motor --builds --chefoes`
      (a tabela "a build sozinha"; a razão golpe ÷ arcano diz a classe);
    - a Reunião: `scripts/bichinho_reuniao_livre.py` e `scripts/bichinho_chefoes_arena.py --so reuniao`;
@@ -71,7 +75,7 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
    - as builds no cerco e o golpe que tira vida: `scripts/bichinho_chefao_builds.py` e `scripts/bichinho_chefao_golpe.py`.
    Quando o script não mede um contexto (hoje, a identidade por chefão na Reunião e na Rainha), diga isso e proponha a
    medida (o ponto 8 da ficha), sem tirar conclusão no olho.
-6. **A ficha em dia.** Toda mudança em chefão muda a ficha no mesmo commit: a peça, o contexto, a medida nova, o ponto de
+7. **A ficha em dia.** Toda mudança em chefão muda a ficha no mesmo commit: a peça, o contexto, a medida nova, o ponto de
    melhoria que fechou (risque e diga quando) ou que abriu. E a lore do chefão, se a regra mudou ("O que mudou", com a data).
 
 ## Com quem você trabalha
