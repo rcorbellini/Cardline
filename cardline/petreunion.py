@@ -470,14 +470,16 @@ SKILLS = {
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado"}
 
 
-def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str) -> dict:
+def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
     """O bichinho na luta solta: as forças da arena (`petarena.fighter`, o kit da defesa com as regras da arena), niveladas
-    como no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`). A
-    personalidade decide a distância: o valente cola, o sensível fica na ponta do alcance."""
+    como no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`). Com
+    `level` falso, as forças e os itens de verdade, na escala da arena (o Poder dos itens). A personalidade decide a
+    distância: o valente cola, o sensível fica na ponta do alcance."""
     stats = state["stats"]
     total = sum(stats.values()) or 1
-    lv = state | {"stats": {k: round(petdefense.EVENT_STATS * v / total) for k, v in stats.items()}}
-    f = petarena.fighter(row, lv, [dict(i, level=petdefense.EVENT_LEVEL) for i in (items or ())], now, place, "pvm")
+    lv = state | {"stats": {k: round(petdefense.EVENT_STATS * v / total) for k, v in stats.items()}} if level else state
+    gear = [dict(i, level=petdefense.EVENT_LEVEL) for i in (items or ())] if level else list(items or ())
+    f = petarena.fighter(row, lv, gear, now, place, "pvm")
     traits = pet.personality(row["seed"], lv)
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
             "hp_max": float(f["hp_max"]), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],
@@ -576,7 +578,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     W, H = FIELD
     base = [p for p in pets if not p.get("join")] or pets  # a sala do começo da rodada
     lives = sorted(p["hp_max"] for p in base) or [1.0]
-    mid = lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos irmãos
+    mid = (event or {}).get("mid") or lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos
+    # irmãos (com `mid` no evento, um número fixo: o chefão bate do jeito que ele é, seja qual for a sala)
     ref = (event or {}).get("ref")
     if ref:  # o chamado do covil: o golpe dele mede a vida nivelada; cada bichinho entra com a força dele contra o grau
         pets = [_forced(p, ref, mid) for p in pets]
