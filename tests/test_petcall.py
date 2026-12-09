@@ -97,7 +97,7 @@ def test_the_preview_lists_the_friends_with_why_not_and_says_what_the_team_does_
     by = {f["pet"]: f for f in pv["friends"]}
     assert by[p2]["why_not"].startswith("dorme até") and not by[p2]["can"] and not by[p2]["comes"]
     assert by[p1]["can"] and by[p1]["comes"] and by[p3]["can"] and by[p3]["comes"]
-    assert by[p1]["bond"]["label"] == "Parceiros" and by[p1]["handle"] and "defende a praça" in by[p1]["doing"]
+    assert by[p1]["bond"]["label"] in ("Parceiros", "Inseparáveis") and by[p1]["handle"] and "defende a praça" in by[p1]["doing"]  # na caça, juntos no meio, os combos (e o laço) crescem depressa
     assert pv["selected"] == [p3, p1] or pv["selected"] == [p1, p3]
     assert [f["pet"] for f in pv["friends"]][-1] == p2  # quem não pode vir fica por último
     assert pv["team"]["with"]["pct_of_remaining"] >= pv["team"]["without"]["pct_of_remaining"] and pv["ver"] and pv["can_call"]
@@ -534,13 +534,13 @@ def test_reinforcements_only_help_the_caller_and_return_after_five_wins(settings
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     monkeypatch.setattr("cardline.petreunion.live", lambda *args: None)
     now = T0 + 20
-    pet.act(con, caller.id, "ir", "bosque", now=now)
-    d = petdefense.load(con, caller.id, "bosque", now)
+    d = petdefense.load(con, caller.id, "bosque", now)  # o muro antes de chegar: a sala da primeira rodada já abre nele
     d.update(level=20, best=19)
     d["state"]["fail"] = [20, "time anterior"]
     with con:
         petdefense.store(con, d, now)
         petgear.give(con, caller.id, petcall.REINFORCE_ITEM, 1)
+    pet.act(con, caller.id, "ir", "bosque", now=now)
 
     pv = petcall.reinforce_preview(con, caller.id, now)
     assert pv["can_call"] and pv["selected"] == [pid] and pv["defense"]["goal"] == 24
@@ -556,8 +556,8 @@ def test_reinforcements_only_help_the_caller_and_return_after_five_wins(settings
     original = petdefense.simulate
     teams = []
 
-    def simulate(place, level, fighters):
-        res = original(place, level, fighters)
+    def simulate(place, level, fighters, *args, **kwargs):
+        res = original(place, level, fighters, *args, **kwargs)
         teams.append((level, [f["pet"] for f in fighters]))
         return res | {"passed": pid in teams[-1][1]}
 
@@ -590,7 +590,7 @@ def test_reinforcement_can_be_recalled_or_expire(settings, people, monkeypatch):
     assert state_of(con, pid)["place"] == "praca"
     assert any("o dono pediu a volta" in t for t in diary(con, mine, "call"))
     simulate = petdefense.simulate
-    monkeypatch.setattr(petdefense, "simulate", lambda *args: simulate(*args) | {"passed": False})
+    monkeypatch.setattr(petdefense, "simulate", lambda *args, **kwargs: simulate(*args, **kwargs) | {"passed": False})
     row = con.execute("SELECT * FROM pets WHERE id = ?", (other,)).fetchone()
     end = now + petcall.REINFORCE_TIME
     with con:

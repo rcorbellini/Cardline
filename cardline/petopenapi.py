@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.09.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.09.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -148,9 +148,13 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/api/pet/defense"): ("Lugares e defesa", "A defesa de onde ele está",
                                   "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas "
                                   "rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). "
-                                  "Com a Reunião ou um chefão no lugar vem `live`: a rodada é a mesma para todos (`replay_since` é "
+                                  "A defesa é ao vivo desde 09/12/2026: vem sempre `live` (`live.fight` é `levas:<lugar>` nas levas, "
+                                  "ou a Reunião e o chefão quando estão lá). A rodada é a mesma para todos (`replay_since` é "
                                   "o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e "
-                                  "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. `reinforcement` indica a meta, "
+                                  "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. Nas levas, `room` diz o nível "
+                                  "da sala (`level`: o mais alto entre as contas que não estão no muro), o seu (`mine`), se a sala "
+                                  "parou no seu muro (`walled`) e quantas contas estão nela (`accounts`): vencendo, toda conta até o "
+                                  "nível da sala sobe um. `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. Na Reunião, no chefão de "
                                   "evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, "
@@ -162,8 +166,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "o ciclo (`pet.arena_round.battle`) em `GET /api/pet/battles/{id}`. A conexão fecha sozinha em 10 "
                                   "minutos; reconecte. Opcional: quem lê de tempos em tempos não precisa dele."),
     ("POST", "/api/pet/defense/post"): ("Lugares e defesa", "Arrumar o time nos postos",
-                                        "Só nos lugares com posto (o caminho e o Forte). `slot` de 0 a 3; `pet` é o seu ou o de "
-                                        "um ajudante (sem ele, o seu). Use quando o boletim mostrar monstrinhos passando."),
+                                        "Só no Forte (o único lugar com posto desde 09/12/2026). `slot` de 0 a 3; `pet` é o seu ou o de "
+                                        "um ajudante (sem ele, o seu). Na sala de todos, vale a arrumação da conta que dá o nível da sala. "
+                                        "Use quando o boletim mostrar monstrinhos chegando no cristal."),
     ("POST", "/api/pet/defense/intent"): ("Lugares e defesa", "Concluir a interação sorteada na Praça",
                                           "Quando a tela da defesa oferecer uma interação no intervalo entre levas, mande o "
                                           "`round` dela."),

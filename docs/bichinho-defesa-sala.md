@@ -1,6 +1,8 @@
 # A defesa ao vivo, numa sala só por lugar (proposta e medida, 09/12/2026)
 
-**Ainda não está no jogo.** É a análise do pedido do dono, com a medida. A régua é
+**No jogo desde 09/12/2026** com a opção A (a sala no nível mais alto de quem não está no muro, carregando o amigo), a
+caça em todo lugar e as métricas novas; as decisões estão em `docs/decisoes.md` ("A defesa ao vivo, a caça em todo lugar e
+as métricas do equilíbrio"). O que segue é a análise e a medida de antes. A régua é
 `uv run python scripts/bichinho_defesa_sala.py` (lê o banco só para ler e mede numa cópia de `petdefense`, com ganchos).
 
 ## O pedido

@@ -51,7 +51,7 @@ def test_the_defense_tells_each_hour_what_it_won_lost_and_let_through(world):
     con, owner, _ = world
     pid = pet.hatch(con, owner.id, None, "Bolota", now=T0)
     patch_state(con, pid, **WELL)
-    pet.act(con, owner.id, "ir", "praca", now=T0)
+    pet.act(con, owner.id, "ir", "forte", now=T0)  # o Forte guarda o cristal (as vidas); os outros lugares são de caça desde 09/12/2026
     petdefense.view(con, owner, T0 + 20 * 60)
     first = reports(con, pid)
     petdefense.view(con, owner, T0 + 40 * 60)
@@ -96,9 +96,9 @@ def test_the_hunt_counts_how_many_times_the_pet_fell(world):
     con, owner, _ = world
     pid = pet.hatch(con, owner.id, None, "Bolota", now=T0)
     patch_state(con, pid, **WELL)
+    with con:  # o nível antes de chegar: a sala da primeira rodada já abre nele
+        petdefense.store(con, petdefense.load(con, owner.id, "bosque", T0) | {"level": 400, "best": 399}, T0)
     pet.act(con, owner.id, "ir", "bosque", now=T0)
-    with con:
-        con.execute("UPDATE pet_defense SET level = 400, best = 399 WHERE user_id = ? AND place = 'bosque'", (owner.id,))
     petdefense.view(con, owner, T0 + 2 * HOUR)
     rows = reports(con, pid, "defesa")
     assert rows and all(r["map"] == "sobrevivencia" for r in rows)

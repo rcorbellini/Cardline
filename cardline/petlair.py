@@ -44,7 +44,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta
 
-from . import auth, feed, pet, petchest, petdefense, petgear, petgoals, petreunion
+from . import auth, feed, pet, petchest, petdefense, petgear, petgoals, petmetrics, petreunion
 
 TIERS = 10  # o X de antes, no grau de antes (`worth`): daqui em diante a pedra e a relíquia param de crescer e o pó segue o elevar (e vencer o X é o objetivo da vida)
 # o nível de defesa do grau I e o degrau entre um grau e o seguinte (antes, do 20 ao 650 em dez graus: abaixo do muro de todo
@@ -679,6 +679,7 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     hp = queen_hp()
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
     state["energy"] = pet._clamp(state["energy"] - QUEEN_ENERGY)
+    petmetrics.energy(row["user_id"], "rainha", QUEEN_ENERGY)
     text = (f"{row['name']} devolveu as doze relíquias, e a Rainha das Doze acordou! Ela desce {petdefense.IN[place]} por três "
             f"horas, em três formas: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. "
             f"Quem estiver lá bate junto.")

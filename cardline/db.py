@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 89
+SCHEMA_VERSION = 90
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -585,6 +585,38 @@ CREATE TABLE IF NOT EXISTS pet_fights (  -- as lutas de chefão, para calibrar (
 );
 CREATE INDEX IF NOT EXISTS pet_fights_day ON pet_fights(day, ctx);
 
+CREATE TABLE IF NOT EXISTS pet_rounds (  -- cada rodada da defesa ao vivo (petmetrics.round): a sala, o nível, o resultado e o que cada bichinho fez
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    at       REAL NOT NULL,             -- o fim da rodada
+    day      TEXT NOT NULL,
+    place    TEXT NOT NULL,
+    map      TEXT NOT NULL,             -- passagem | centro | sobrevivencia
+    level    INTEGER,                   -- o nível da sala (vazio quando ninguém tinha nível para tentar: todos no muro)
+    passed   INTEGER,                   -- a sala passou (vazio quando segurou sem lutar)
+    held     INTEGER NOT NULL DEFAULT 0,-- 1: a sala inteira segurou o muro sem simular de novo
+    secs     REAL,                      -- quanto durou a leva
+    pets     INTEGER NOT NULL,          -- quantos bichinhos lutaram
+    users    INTEGER NOT NULL,          -- de quantas contas
+    kills    INTEGER,
+    leaks    INTEGER,                   -- os que passaram (o caminho) ou ficaram de pé
+    falls    INTEGER,                   -- as quedas do time
+    boss     INTEGER NOT NULL DEFAULT 0,-- a rodada do chefão do lugar (de dez em dez níveis)
+    special  TEXT,                      -- o desafio da rodada (petdefense.special)
+    grade    INTEGER,                   -- o grau do nível (petdefense.grade)
+    ver      TEXT NOT NULL,             -- a versão do equilíbrio (petmetrics.BALANCE)
+    data     TEXT NOT NULL DEFAULT '{}' -- JSON: cada bichinho (o dano por canal, o recebido, as quedas, as abatidas) e cada conta (o nível dela e o que a rodada fez com ele)
+);
+CREATE INDEX IF NOT EXISTS pet_rounds_day ON pet_rounds(day, place);
+
+CREATE TABLE IF NOT EXISTS pet_snapshots (  -- a foto diária de cada bichinho vivo (petmetrics.snapshot): a força, os níveis da conta, o estoque
+    day      TEXT NOT NULL,
+    pet_id   INTEGER NOT NULL,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ver      TEXT NOT NULL,
+    data     TEXT NOT NULL,
+    PRIMARY KEY (day, pet_id)
+);
+
 CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     place      TEXT NOT NULL,
@@ -793,6 +825,8 @@ def connect(path: Path) -> sqlite3.Connection:
         con.execute(f"CREATE INDEX IF NOT EXISTS {table}_user ON {table}(user_id)")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users(handle COLLATE NOCASE)")
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    from . import petmetrics
+    petmetrics.install(con)  # o fluxo de tudo o que o bichinho ganha e gasta (o gatilho da conexão)
     con.commit()  # migração com INSERT abre transação; sem isso o banco fica travado para os outros processos
     return con
 
@@ -1002,6 +1036,7 @@ MIGRATIONS = {
     87: lambda con: None,  # as sessões manuais de chefão (pet_sessions nasce pelo SCHEMA)
     88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
     89: _lair_step,  # o degrau do covil de 50 para 10 níveis: o grau guardado vira o do mesmo nível
+    90: lambda con: None,  # as métricas do equilíbrio (pet_rounds e pet_snapshots nascem pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

@@ -13,12 +13,27 @@ feirante evoluído; da rede neural, onde ela mais está sendo usada na prática"
   ferreiro, a encomenda e a aposta pela raridade, o nível de cada barraca) e a rede (`rede`: quantas vezes rodou em cada
   uso, o tempo de processador, o que decidiu, o humor que mandou na defesa e o que cada aprendizado mudou).
 
+- **`pet_flow`** (o fluxo, desde 23/11/2026; tudo desde 09/12/2026): o que cada conta ganha e gasta por dia, pela origem.
+  As moedas, o pó, o cristal e os itens vêm de `petgear.flow`; os materiais guardados (a pedra, o néctar, os fragmentos, os
+  berrantes) de `petgear.give`/`take`. As comidas, o guaraná, os remédios (`item:<chave>`), a experiência (`xp`) e as
+  cápsulas (`capsulas`) vêm do gatilho da conexão (`install`): cada gravação do bichinho anota a diferença, com a origem
+  de agora (`source`). A energia gasta entra pelo `energy`.
+- **`pet_rounds`**: cada rodada da defesa ao vivo (`round`), com a sala, o nível, o resultado e o que cada bichinho fez.
+- **`pet_snapshots`**: a foto de cada bichinho vivo uma vez por dia (`snapshot`): a força, os níveis da conta em cada
+  lugar, o estoque.
+- **O uso** (`pet_stats`, área `uso`): as rotas do bichinho que cada conta chamou no dia (`visit`).
+
+Toda linha nova leva a versão do equilíbrio (`BALANCE`): suba a cada mudança de número ou de regra, para comparar o antes
+e o depois (o jeito dos jogos que publicam o equilíbrio por versão). A leitura de tudo é o `scripts/bichinho_painel.py`.
+
 A rede roda fora de onde há banco (`pet._brain` não recebe a conexão): o que ela faz fica na memória (`note`) e entra no
 banco no próximo `flush` (cada `pet._save` e a varredura). Os scripts que só leem o banco nunca chamam o `flush`.
 """
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import sqlite3
 import threading
@@ -26,6 +41,10 @@ from collections import Counter, defaultdict
 from datetime import datetime
 
 KEEP_DAYS = 90  # quantos dias as lutas ficam (os contadores do dia são pequenos e ficam)
+ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada 100 s)
+# a versão do equilíbrio: suba a cada mudança de número ou de regra do bichinho (a data e uma letra), para comparar o antes e
+# o depois nas métricas
+BALANCE = "2026-12-09b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
@@ -182,4 +201,120 @@ def summarize_bosses(con: sqlite3.Connection, now: float) -> int:
             "phase": b["phase_n"]}, end, ref=f"fim:{b['slot']}")
         done += 1
     con.execute("DELETE FROM pet_fights WHERE at < ?", (now - KEEP_DAYS * 86400,))
+    return done
+
+
+# --- a origem de cada mudança e o gatilho do fluxo ----------------------------------------------------
+
+_SOURCE: contextvars.ContextVar[str] = contextvars.ContextVar("pet_flow_source", default="outro")
+
+
+def src() -> str:
+    """A origem de agora (o que o gatilho grava no `pet_flow.src`)."""
+    return _SOURCE.get()
+
+
+@contextlib.contextmanager
+def source(name: str):
+    """Tudo o que o bichinho ganha ou gasta dentro do bloco conta como vindo de `name` ("defesa", "feira", "tempo")."""
+    token = _SOURCE.set(name)
+    try:
+        yield
+    finally:
+        _SOURCE.reset(token)
+
+
+def set_source(name: str) -> None:
+    """A origem do resto da requisição (a rota que a página chamou): o servidor põe uma por pedido."""
+    _SOURCE.set(name)
+
+
+# o que o gatilho anota a cada gravação de `pets.state`: a diferença de cada comida e item da sacola, da experiência e das
+# cápsulas. As moedas, o pó e o cristal não entram aqui: cada origem já anota o dela (`petgear.flow`), e contar de novo
+# dobraria
+_FLOW_SQL = """
+CREATE TEMP TRIGGER IF NOT EXISTS pet_flow_state AFTER UPDATE OF state ON main.pets
+WHEN json_valid(OLD.state) AND json_valid(NEW.state) BEGIN
+    INSERT INTO pet_flow(day, user_id, res, src, gain, spend)
+        SELECT date('now', 'localtime'), NEW.user_id, 'item:' || key, flow_src(), MAX(d, 0), MAX(-d, 0) FROM (
+            SELECT key, COALESCE(json_extract(NEW.state, '$.items."' || key || '"'), 0)
+                      - COALESCE(json_extract(OLD.state, '$.items."' || key || '"'), 0) AS d
+            FROM (SELECT key FROM json_each(NEW.state, '$.items') UNION SELECT key FROM json_each(OLD.state, '$.items')))
+        WHERE d != 0
+        ON CONFLICT(day, user_id, res, src) DO UPDATE SET gain = gain + excluded.gain, spend = spend + excluded.spend;
+    INSERT INTO pet_flow(day, user_id, res, src, gain, spend)
+        SELECT date('now', 'localtime'), NEW.user_id, res, flow_src(), MAX(d, 0), MAX(-d, 0) FROM (
+            SELECT 'xp' AS res, CAST(COALESCE(json_extract(NEW.state, '$.xp'), 0) - COALESCE(json_extract(OLD.state, '$.xp'), 0) AS INTEGER) AS d
+            UNION ALL
+            SELECT 'capsulas', COALESCE(json_extract(NEW.state, '$.capsules'), 0) - COALESCE(json_extract(OLD.state, '$.capsules'), 0))
+        WHERE d != 0
+        ON CONFLICT(day, user_id, res, src) DO UPDATE SET gain = gain + excluded.gain, spend = spend + excluded.spend;
+END;
+"""
+
+
+def install(con: sqlite3.Connection) -> None:
+    """Liga o fluxo nesta conexão: a função da origem (`flow_src`, que lê `source`) e o gatilho temporário (cada conexão tem
+    o seu, então um banco antigo aberto por uma versão de antes não ganha gatilho nenhum)."""
+    con.create_function("flow_src", 0, src)
+    con.executescript(_FLOW_SQL)
+
+
+def energy(user_id: int, where: str, amount: float) -> None:
+    """A energia que um cuidado, um treino ou uma luta gastou (a que volta sozinha com o tempo não entra)."""
+    if amount > 0:
+        note(user_id, "energia", f"gasto:{where}", 1, amount)
+
+
+def visit(user_id: int, route: str) -> None:
+    """Uma rota do bichinho chamada pela conta (a página ou o token): o uso do dia, sem gravar a cada pedido."""
+    note(user_id, "uso", route)
+
+
+# --- as rodadas da defesa ----------------------------------------------------------------------------
+
+def round_row(con: sqlite3.Connection, at: float, place: str, map_: str, level: int | None, passed: bool | None, held: bool,
+              secs: float | None, pets: int, users: int, kills: int | None, leaks: int | None, falls: int | None, boss: bool,
+              special: str | None, grade: int | None, data: dict) -> None:
+    """Uma rodada da defesa de um lugar (a sala de todos). `data` leva cada bichinho e cada conta."""
+    con.execute("INSERT INTO pet_rounds(at, day, place, map, level, passed, held, secs, pets, users, kills, leaks, falls, boss, special, grade, ver, data)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (at, _day(at), place, map_, level, None if passed is None else int(passed), int(held), None if secs is None else round(secs, 1),
+                 pets, users, kills, leaks, falls, int(boss), special, grade, BALANCE, json.dumps(data, separators=(",", ":"))))
+
+
+def prune(con: sqlite3.Connection, now: float) -> None:
+    """As rodadas velhas saem (`ROUND_DAYS`); as fotos e os contadores do dia ficam."""
+    con.execute("DELETE FROM pet_rounds WHERE at < ?", (now - ROUND_DAYS * 86400,))
+
+
+# --- a foto do dia -------------------------------------------------------------------------------------
+
+def snapshot(con: sqlite3.Connection, now: float) -> int:
+    """A foto de cada bichinho vivo uma vez por dia: o nível, a fase, o elemento, o jeito de lutar, as forças, o poder do
+    equipamento, o nível e o recorde da conta em cada lugar (e se ela está no muro), e o estoque da conta (as moedas, a
+    sacola, os materiais). Devolve quantas fotos entraram (zero se o dia já tem)."""
+    from . import pet, petdefense, petgear, pettalents  # o pet importa este módulo
+    day = _day(now)
+    done = 0
+    for row in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE}").fetchall():
+        if con.execute("SELECT 1 FROM pet_snapshots WHERE day = ? AND pet_id = ?", (day, row["id"])).fetchone():
+            continue
+        st = pet._open(row, now)
+        if st["dead"]:
+            continue
+        items = petgear.worn(con, row["id"])
+        k = petdefense.kit(row, st, items, now, st["place"] if st["place"] in petdefense.OF else "praca")
+        defense = {r["place"]: {"level": r["level"], "best": r["best"], "wall": json.loads(r["state"]).get("fail", [None])[0] == r["level"]}
+                   for r in con.execute("SELECT * FROM pet_defense WHERE user_id = ?", (row["user_id"],))}
+        data = {"level": pet.level_of(st["xp"]), "xp": st["xp"], "stage": pet.stage_of(st["xp"])[0], "element": row["element"],
+                "element2": st.get("element2"), "lean": pettalents.lean(st), "place": st["place"], "rarity": st.get("rarity"),
+                "stats": k["stats"], "power": round(k["power"], 3), "talents": len(st.get("talents") or []),
+                "gear": [{"kind": i["kind"], "rarity": i["rarity"], "level": i["level"], "refine": petgear.refine_of(i)} for i in items or ()],
+                "defense": defense, "coins": st.get("coins", 0), "items": st.get("items") or {}, "capsules": st.get("capsules", 0),
+                "mats": petgear.mats(con, row["user_id"]), "food": round(st["food"]), "health": round(st["health"]),
+                "energy": round(st["energy"]), "joy": round(st["joy"]), "age_days": round((now - st["born"]) / 86400, 1)}
+        con.execute("INSERT OR IGNORE INTO pet_snapshots(day, pet_id, user_id, ver, data) VALUES (?, ?, ?, ?, ?)",
+                    (day, row["id"], row["user_id"], BALANCE, json.dumps(data, separators=(",", ":"))))
+        done += 1
     return done

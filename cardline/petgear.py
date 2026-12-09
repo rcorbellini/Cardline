@@ -854,6 +854,9 @@ def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
 # dia, conta e origem (`pet_flow`). Só mede, não muda regra: a leitura é o `scripts/bichinho_fluxo.py`. A origem que
 # ninguém anotou aparece como "outro", e é sinal de torneira ou ralo novo sem nome.
 FLOW = {"moedas": "moedas", "po": "pó", "cristal": "cristal", "itens": "itens"}  # os itens: entram pela origem, saem no desmanche
+# os materiais guardados que também entram no fluxo (09/12/2026, o dono: "nem todos materiais de entrada e saída conseguimos
+# acompanhar"): os contadores (a semana, o aviso, a garantia, as lojas) ficam de fora, porque não são recurso
+FLOW_MATS = {"pedra", "nectar", "berrante", "berrante_comando", "berrante_reforco", "elixir"}
 
 
 def origin(source: str | None) -> str:
@@ -872,7 +875,7 @@ def origin(source: str | None) -> str:
 
 def flow(con: sqlite3.Connection, user_id: int, res: str, n: int, src: str = "outro") -> None:
     """Anota `n` de `res` entrando (positivo) ou saindo (negativo) da conta, pela origem `src`, no dia de hoje."""
-    if res not in FLOW or not n:
+    if not n or not (res in FLOW or res in FLOW_MATS or res.startswith("frag:")):
         return
     con.execute("INSERT INTO pet_flow(day, user_id, res, src, gain, spend) VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(day, user_id, res, src) DO UPDATE SET gain = gain + excluded.gain, spend = spend + excluded.spend",

@@ -112,7 +112,7 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
     cai = auth.upsert_user(con, "cai@teste.dev", "Cai Teste")
     auth.set_profile(con, cai.id, public=True)
     cpid = pet.hatch(con, cai.id, None, "Bicho do Cai", now=start - HOUR)
-    patch_state(con, cpid, **WELL)
+    patch_state(con, cpid, **WELL, stats=dict.fromkeys(pet.STATS, 60))  # forte o bastante para bater antes de cair (a luta que ele encontra muda com a defesa de antes)
     with con:
         pet._travel(con, row_of(con, cpid), state := state_of(con, cpid), place, start + 50)
         pet._save(con, row_of(con, cpid), state, start + 50)

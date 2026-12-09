@@ -47,7 +47,7 @@ from pydantic import BaseModel, Field
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import ideas as ideas_mod
-from . import petchat
+from . import petchat, petmetrics
 from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
@@ -1699,7 +1699,16 @@ def create_app(settings: Settings) -> FastAPI:
 
     def pet_call(fn, *args):
         """As regras do bichinho falam por exceção: o que falta fazer (400), o que não existe para quem pede (404) e o
-        limite do dia (429)."""
+        limite do dia (429). A rota vira a origem do que o bichinho ganha e gasta (`petmetrics.source`) e o uso do dia."""
+        mod = fn.__module__.rsplit(".", 1)[-1]
+        name = fn.__name__.lstrip("_") if mod == "pet" else f"{mod.removeprefix('pet')}.{fn.__name__.lstrip('_')}"  # "act", "defense.view"
+        if name == "act" and len(args) > 2 and isinstance(args[2], str):
+            name = f"act:{args[2]}"  # o cuidado, a compra, a ida: a ação que a página mandou
+        petmetrics.set_source(name)
+        who = args[1] if len(args) > 1 else None
+        uid = who if isinstance(who, int) else getattr(who, "id", None)
+        if uid:
+            petmetrics.visit(uid, name)
         try:
             return fn(*args)
         except ValueError as e:
@@ -1712,7 +1721,11 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/pet")
     def pet_view():
         """O bichinho da conta mostrada. Na do próprio dono, a leitura passa para ele as pipelines que terminaram."""
-        return pet_mod.view(con(), owner(), viewer().user)
+        who = viewer().user
+        petmetrics.set_source("ver")
+        if who.id:
+            petmetrics.visit(who.id, "ver")
+        return pet_mod.view(con(), owner(), who)
 
     @app.get(petopenapi.PATH)
     def pet_openapi():

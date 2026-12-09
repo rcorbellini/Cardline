@@ -245,6 +245,7 @@ WORN = 8 * DAY  # no lugar do elemento que vence o dele, a saúde cheia acaba ne
 SPAN_DAYS = (45, 80)  # quanto vive um bichinho (a semente decide)
 STEP = 900.0  # o passo da conta do tempo
 WARN_FOOD, WARN_HEALTH, WARN_AGE = 15.0, 50.0, .9  # quando o dono é avisado
+SNAPSHOT_HOUR = 4  # a foto do dia de cada bichinho (petmetrics.snapshot) sai na primeira varredura depois desta hora
 NAP = 4 * HOUR
 REPEAT = 2 * HOUR  # o carinho e a brincadeira do mesmo tipo enjoam: o gosto volta neste tempo
 JUDGE = 600.0  # o elogio ou a bronca valem para o treino dos últimos dez minutos
@@ -2022,6 +2023,13 @@ def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
 
 
 def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
+    """A varredura (`_sweep`), com o que o tempo faz sozinho contando como "tempo" no fluxo (a defesa e o chefão põem a
+    origem deles por cima)."""
+    with petmetrics.source("tempo"):
+        return _sweep(con, now)
+
+
+def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     """A varredura do servidor: enterra quem morreu e avisa o dono, uma vez por episódio, da fome, da doença e da
     velhice. Devolve quantos avisos saíram (para o servidor acordar o envio ao celular)."""
     now, sent = _ts(now), 0
@@ -2049,7 +2057,8 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                 continue
             state["warn"] = warn
         try:
-            with con:  # só grava se ninguém mexeu no bichinho enquanto a conta era feita (o dono cuidando na mesma hora)
+            # o que a defesa rendeu entra no fluxo como dela (o gatilho anota na gravação); fora da defesa, é o tempo
+            with con, petmetrics.source("defesa" if state["place"] in petdefense.OF else "tempo"):  # só grava se ninguém mexeu no bichinho enquanto a conta era feita
                 if state["dead"]:
                     if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL AND stash IS NULL",
                                    (row["id"], row["state"])).rowcount:
@@ -2081,9 +2090,13 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
     sent += petnoite.warn(con, now)  # e a Noite da Arena
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
-    with con:  # as métricas: o resumo de cada chefão que acabou e o que a rede fez desde a última gravação
+    with con:  # as métricas: o resumo de cada chefão que acabou, o que a rede fez desde a última gravação e a foto do dia
         petmetrics.summarize_bosses(con, now)
         petmetrics.flush(con)
+        petmetrics.prune(con, now)
+        con.execute("DELETE FROM pet_live WHERE fight LIKE 'levas:%' AND t0 < ?", (now - 2 * DAY,))  # as rodadas das levas (a luta não acaba)
+        if datetime.fromtimestamp(now).hour >= SNAPSHOT_HOUR:
+            petmetrics.snapshot(con, now)
     return sent
 
 
@@ -3417,7 +3430,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             helped |= petnoite.settle(con, row, state, now)  # o baú da Noite da Arena que acabou
             moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
-                _save(con, row, state, now)
+                with petmetrics.source("defesa" if fought else petmetrics.src()):  # o fluxo anota na gravação: o que a defesa rendeu é dela
+                    _save(con, row, state, now)
                 row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
     else:
         defense = None
@@ -3827,6 +3841,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
     out["fx"] = {"kind": "brincar", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
     state["energy"] = _clamp(state["energy"] - 10)
+    petmetrics.energy(row["user_id"], "brincar", 10)
     state["food"] = _clamp(state["food"] - 4)
     state["xp"] += XP["brincar"]
     state["skill"][spec["stat"]] = round(min(1.0, state["skill"][spec["stat"]] + PLAY_SKILL * min(1.4, liked)), 3)
@@ -4882,6 +4897,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         state["last"] = {"at": now, "stat": stat, "did": did, "trace": trace, "judged": False}
         state["game"] = None
         state["energy"] = _clamp(state["energy"] - 6)
+        petmetrics.energy(row["user_id"], "treino_curto", 6)
         state["joy"] = _clamp(state["joy"] + 2)
         out.update(pose="angry", text=f"{name} teimou e não treinou. Uma bronca agora ensina.", fx={"kind": "teima"})
     else:
@@ -4894,6 +4910,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
             stat = swap
         focus = activity.level("foco")
         state["energy"] = _clamp(state["energy"] - 18)
+        petmetrics.energy(row["user_id"], "treino", 18)
         state["food"] = _clamp(state["food"] - 8)
         state["game"] = {"token": secrets.token_hex(8), "stat": stat, "at": now, "trace": trace, "focus": round(focus, 3),
                          "ease": _ease(state, stat, focus, now)}

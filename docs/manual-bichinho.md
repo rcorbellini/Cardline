@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -210,16 +210,25 @@ Todo lugar com monstrinhos tem a sua defesa: um tower defense sem fim que **anda
 cada nível rende experiência, moedas (até o nível 300), comida e, de vez em quando, pedra, néctar e
 guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 
-- **O muro:** quando o time não passa mais do nível, ele **segura o recorde** e continua rendendo um pouco.
-- **O time:** os bichinhos dos amigos que estão no mesmo lugar defendem junto (até 3 ajudantes).
-  Sozinho, a defesa para cedo; com quem é forte, ela vai longe. Confira quem está em cada lugar antes de deixar o seu.
+- **Ao vivo, uma sala por lugar:** todo bichinho acordado no lugar luta na mesma rodada, de todas as contas, e todo mundo
+  vê a mesma luta. Quem a sua conta não vê aparece sem nome. Cada conta tem o próprio nível em cada lugar.
+- **O nível da sala:** a sala luta no nível mais alto entre as contas dela que ainda não pararam no muro. Quando ela
+  vence, cada conta até esse nível sobe um, com o prêmio do próprio nível; quem está acima segura o dele. Um amigo forte
+  leva você além do seu muro.
+- **O muro:** quando a sala não passa do seu nível, você **segura o recorde** e continua rendendo um pouco, e a sala desce
+  para o próximo nível. Ela tenta o seu de novo quando muda quem está nela.
+- **Quem ajuda:** cada nível de outra conta em que seu bichinho estava na sala rende uma moeda (até
+  10 por dia em cada lugar de cada amigo).
 - **Berrante de reforço:** no muro, use **Chamar reforços** na Defesa. Podem vir até 3 amigos de laço
-  Parceiros ou maior. Cada um pausa a própria defesa e ajuda a sua até o time vencer 5 níveis
+  Parceiros ou maior. Cada um pausa a própria defesa e luta na sala até você vencer 5 níveis
   ou passar 30 minutos. Você pode dispensar os reforços e cada amigo pode voltar antes.
   A ida e a volta de quem foi chamado ficam nos Diários.
-- **Os postos:** no caminho e no Forte, você arruma quem fica em cada posto.
-- **Os tipos de mapa:** o caminho (de um lado ao outro), o Forte (o Primeiro Ovo no meio, quatro lados) e a caça
-  (Bosque e Abismo: os monstrinhos vêm de todo lado e mordem o time).
+- **O troféu da Arena:** com o campeão do dia na sala, a cada 4 rodadas vencidas cada conta que
+  venceu sobe um nível a mais.
+- **Os tipos de mapa:** a caça (Praça, Vulcão, Praia, Bosque, Pico, Gruta, Pedreira, Pântano, Geleira, Dunas, Cidadela do céu e Abismo: os monstrinhos vêm de
+  todo lado e mordem o time, e passa quem chega ao fim de pé) e o Forte (o Primeiro Ovo no meio, quatro lados). No
+  Forte, a conta que dá o nível da sala arruma quem fica em cada posto.
+- **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.
 - **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em
   quando: ele some depois de aberto.

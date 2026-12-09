@@ -7188,7 +7188,7 @@ const PET_ROADS = { praca: ['#b8aa88', '#dccfae', '#eadfc4'], vulcao: ['#241818'
 const PET_CHEST_AT = [.33, 47];  // o baú do rancho, ao lado da casa (x em fração da largura, y do pé)
 // o Forte: quatro caminhos, das beiradas até o cristal no meio (o servidor anda de 0 a 100 do lado de fora até o meio)
 const PET_FORTS = new Set(['forte']);
-const PET_SURVIVAL = new Set(['bosque', 'abismo']);  // a sobrevivência (petdefense.SURVIVAL): as levas vêm de todos os lados e mordem o time, no meio
+const PET_SURVIVAL = new Set(['praca', 'vulcao', 'praia', 'bosque', 'pico', 'gruta', 'pedreira', 'pantano', 'geleira', 'dunas', 'cidadela', 'abismo']);  // a sobrevivência (petdefense.SURVIVAL, todo lugar menos o Forte desde 09/12/2026): as levas vêm de todos os lados e mordem o time, no meio
 const petFortC = () => [.5, PET_H > 108 ? .5 : .58];  // o cristal, em frações da cena (em pé, no meio do chão: petMidY)
 const petFortLanes = () => { const C = petFortC(); return [[[.5, -.05], C], [[1.05, C[1]], C], [[.5, 1.05], C], [[-.05, C[1]], C]]; };
 const petMidRy = () => PET_H > 108 ? 112 : 26;  // a meia altura do campo da defesa do meio (o Forte e a sobrevivência): até onde os monstrinhos vêm
@@ -12444,8 +12444,9 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   } });
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
-  const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? `Passou do nível ${nint(d.level)}!` : `Não segurou o nível ${nint(d.level)}`)
-    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(d.level)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
+  const lv = d.room?.level ?? d.level;  // a defesa ao vivo: a cena é a da sala, no nível dela
+  const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? `Passou do nível ${nint(lv)}!` : `Não segurou o nível ${nint(lv)}`)
+    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
   petHud2(text);
 }
 function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
@@ -16966,6 +16967,11 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
+      ${d.room && d.room.level != null ? `<div><dt>Sala</dt><dd>Nível ${nint(d.room.level)}${d.room.accounts > 1 ? ` · ${d.room.accounts} contas` : ''}<small>${
+        d.room.mine < d.room.level ? `Você está no ${nint(d.room.mine)} e sobe um a cada rodada que a sala vence.`
+        : d.room.mine > d.room.level ? `Você está no ${nint(d.room.mine)}: segura o seu nível enquanto a sala luta abaixo dele.`
+        : d.room.walled ? 'A sala parou no seu muro.' : 'A sala luta no seu nível.'}</small>
+        ${infoBtn('Todo bichinho acordado no lugar luta na mesma sala, de todas as contas. Ela luta no nível mais alto de quem ainda não parou no muro. Quando vence, cada conta até esse nível sobe um, com o prêmio do próprio nível. Quem está acima segura o dele. Um amigo forte leva você além do seu muro.', 'Sobre a sala')}</dd></div>` : ''}
       ${d.siege ? `<div><dt>Agora</dt><dd>Time contra o chefão ${infoBtn(`As levas voltam no nível ${nint(d.level)} quando ele sair. O golpe sozinho tem ${Math.round(d.solo_k * 100)}% da força. O combo chega inteiro.`, 'Sobre a luta com o chefão')}</dd></div>` : ''}
       ${d.grade ? `<div><dt>Grau</dt><dd>${esc(d.grade.label)}${d.grade.n ? ` · vida de ${nint(d.grade.hp)} níveis acima, ${d.grade.challenges} desafios por chefão` : ''}${d.grade.next ? `<small>${esc(d.grade.next_label)} no nível ${nint(d.grade.next)}, junto com o prêmio do marco.</small>` : ''}
         ${infoBtn('Nos marcos de 2.000, 4.000 e 6.000, os monstrinhos ficam mais fortes de uma vez e cada chefão traz mais um desafio. O número do nível não muda. Com o equipamento do grau, dá para entrar nele. Para chegar ao próximo, é preciso melhorar os itens.', 'Sobre os graus')}</dd></div>` : ''}
@@ -16973,13 +16979,13 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       ${d.next_special ? `<div><dt>Próximo desafio</dt><dd>Nível ${nint(d.next_special.level)} · ${esc(d.next_special.label)}<small>${esc(d.next_special.text)}</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}
         ${infoBtn(d.holding ? 'A cada 50 minutos segurando o nível, o time recebe moedas e pode ganhar um item. Treino, equipamento e amigos ajudam a avançar.' : 'Cada rodada vencida abre o próximo nível.', 'Sobre o recorde')}</dd></div>
-      <div><dt>Time ${infoBtn(`Bichinhos acordados no mesmo lugar ajudam${d.survival ? '' : ', até três'}. Quem ajuda ganha uma moeda por nível e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>
-      ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está no time: até a meia-noite, a próxima leva vem 5 segundos depois que a de agora acaba, para ele e para quem defende junto.`)}</small></dd></div>` : ''}
+      <div><dt>Time ${infoBtn(`Todo bichinho acordado no lugar luta na sala, de todas as contas. Quem ajuda ganha uma moeda por nível de outra conta e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>
+      ${d.trophy?.length ? `<div><dt>Troféu</dt><dd>${esc(petAnd(d.trophy))}<small>${esc(`O campeão da Arena de ontem está na sala: até a meia-noite, a cada 4 rodadas vencidas, cada conta que venceu sobe um nível a mais.`)}</small></dd></div>` : ''}
       ${log ? `<div><dt>Rodadas ${infoBtn('Da mais nova para a mais velha. Vermelho indica derrota. O ponto marca um combo.', 'Como ler as rodadas')}</dt><dd><span class="petlogs">${log}</span></dd></div>` : ''}
     </dl>
     ${d.reinforcement ? `<p class="kvnote petcalled">Os reforços voltam ao vencer o nível ${nint(d.reinforcement.goal)} ou às ${clock(d.reinforcement.until)}.
       <button type="button" class="linkbtn" data-pet-act="dispensar_reforcos">Dispensar reforços</button></p>`
-      : d.holding && !d.live && !p.asleep && !p.called && !p.trip ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open="defense">${petItemImg('berrante_reforco', 'pethornimg')}Chamar reforços</button></div>` : ''}
+      : d.holding && !d.siege && !p.asleep && !p.called && !p.trip ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open="defense">${petItemImg('berrante_reforco', 'pethornimg')}Chamar reforços</button></div>` : ''}
     ${d.reunion ? petCommandHtml(d.reunion) : ''}
     ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>

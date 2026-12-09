@@ -55,6 +55,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
 | Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
 | Jogo do bichinho: o que já existe, o muro, a arena, a economia | `uv run python scripts/bichinho_alavancas.py --busca TERMO`, `scripts/bichinho_muro.py`, `scripts/arena_balance.py`, `scripts/economia_bichinho.py` (o muro e a economia leem o banco só para ler) |
+| O equilíbrio medido no jogo de verdade (a curva da defesa, as builds, quem é carregado, as torneiras e os ralos, o estoque, o uso) | `uv run python scripts/bichinho_painel.py --dias 7` (`--parte defesa`, `--versao` para comparar o antes e o depois) |
 | As contas sintéticas do bichinho (tanque, arcano, golpe) | `uv run python scripts/bichinho_contas.py` (cria; as sessões ficam em `data/bots/`) e `uv run python scripts/bichinho_jogar.py painel tanque` (o painel e as ações, só pelas rotas do jogo); quem joga é o agente `bichinho-jogador` |
 | Arte do bichinho em PNG | `uv run python scripts/bichinho_folha.py PASTA --modo corpos` (os sprites) e `uv run -q --with playwright python scripts/bichinho_vitrine.py PASTA_DO_QA --parte todas` (os desenhos da página, com o servidor de teste no ar) |
 
@@ -103,7 +104,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
   aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
-  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petmanual.py`
+  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petmetrics.py` (as métricas do equilíbrio: o fluxo de tudo o que entra e sai, as rodadas da defesa com o placar de cada bichinho, a foto do dia e o uso; a leitura é o `scripts/bichinho_painel.py`; suba o `BALANCE` a cada mudança de número ou de regra), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petmanual.py`
   (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
   para os programas; revise a cada mudança de regra) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
@@ -111,7 +112,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
   o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a
   encomenda, a pedra e a aposta do ferreiro) `petdex.py` (o Monstrodex: as 63 espécies, a pesquisa e os marcos), `petreunion.py` (a Reunião dos Filhos: três
-  chefões juntos toda terça, os papéis, o foco e o prêmio) e `petlive.py` (a luta ao vivo da Reunião e dos chefões: uma
+  chefões juntos toda terça, os papéis, o foco e o prêmio) e `petlive.py` (a luta ao vivo da defesa, da Reunião e dos chefões: uma
   rodada só por lugar, a mesma para todos, em `pet_live`, com as ações no segundo exato e o aviso por SSE em
   `GET /api/pet/ao-vivo`) e `petsessions.py` (as sessões de chefão do Admin → Chefões: o evento, a Reunião e a Rainha na hora
   ou marcadas, com a potência só da sessão; a agenda as lê da memória do processo, `refresh` no começo, a cada mudança e na

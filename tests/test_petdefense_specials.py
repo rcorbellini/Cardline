@@ -54,7 +54,8 @@ def test_specials_change_the_intended_enemies(monkeypatch):
     assert petdefense.special is special
 
 
-def test_shields_are_consumed_and_replay_records_them():
+def test_shields_are_consumed_and_replay_records_them(monkeypatch):
+    monkeypatch.setattr(petdefense, "SURVIVAL", ("bosque", "abismo"))  # a mecânica no mapa de caminho (o motor ainda o tem)
     row, state, gear = make(17, level=60)
     fighter = petdefense.fighter(row, state, gear, NOW, True, "praca")
     replay = petdefense.simulate("praca", 140, [fighter], record=True)
@@ -73,6 +74,7 @@ def test_regenerating_boss_threat_depends_on_map():
 
 
 def test_strong_hits_interrupt_recovery(monkeypatch):
+    monkeypatch.setattr(petdefense, "SURVIVAL", ("bosque", "abismo"))  # a mecânica no mapa de caminho (o motor ainda o tem)
     boss = next(m for m in petdefense.roster("praca", 120) if m.get("boss"))
     boss.update(t=0, x0=16, speed=0, hp=1000, element="mare", armor=0, skill=None, every=0, regen=.035)
     monkeypatch.setattr(petdefense, "roster", lambda place, level: [boss])

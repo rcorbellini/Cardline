@@ -4209,3 +4209,42 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
   sempre para a mesma conta).
 - **No painel:** Admin → Chefões chama uma Noite fora da agenda (o tipo Arena, sem potência), na hora ou marcada. Duas
   Noites não se cruzam, para o placar não pagar duas vezes.
+
+## A defesa ao vivo, a caça em todo lugar e as métricas do equilíbrio (09/12/2026, pedido e decisões do dono)
+
+- **O pedido:** "agora a única batalha que não é ao vivo é a defesa"; trazer ela para o modelo da luta ao vivo, "sempre rodar
+  na dificuldade de quem tá mais alto, mas cada um sobe sempre um nível ao passar", com todo mapa no estilo do Bosque, e
+  "tornar tudo o mesmo modelo para facilitar no balanceamento". Antes, mais métricas: "nem todos materiais de entrada e saída
+  conseguimos acompanhar, nem quantidade de quedas por lvl ou dps".
+- **A medida antes** (`docs/bichinho-defesa-sala.md`, `scripts/bichinho_defesa_sala.py`): em grupo, cada conta já subia até
+  o muro do amigo mais forte (na Praça, três de quatro contas estão de 1.400 a 2.400 níveis acima do próprio muro); "o mais
+  alto" sozinho prendia todos no muro dele; cada um na própria escala com a subida de todos pela sala levava o grupo além do
+  muro do mais forte (a opção B, descartada); a caça em todo lugar mexeu de -2% a +8% no muro de quem joga só.
+- **As escolhas do dono:** carregar continua ("o jogo é pra ser multiplayer com esse apelo de um ajudar o outro"), um modelo
+  só de equilíbrio ("não gosto muito da ideia de ter vários tipos de balanceamento"), tudo junto (as métricas, a defesa ao
+  vivo e a caça), todos do lugar na sala, e o troféu da Arena como um nível a mais a cada quatro rodadas vencidas.
+- **Como ficou** (`petlive.waves`): cada lugar da defesa tem uma luta sem fim na grade de rodadas de 100 s, que pausa
+  enquanto um chefão está lá. A sala é todo bichinho acordado no lugar, de todas as contas (quem a conta não vê, sem nome).
+  Ela luta no nível mais alto entre as contas dela que não estão no muro; vencendo, toda conta até esse nível sobe um (cada
+  uma com o prêmio do nível dela) e quem está acima segura; falhando, quem deu o nível fica no muro com esta sala, e a próxima
+  rodada desce. Com todos no muro, a sala segura sem lutar e a cena repete a luta do muro mais alto. O nível de cada conta
+  anda no fechamento (a sala seguinte depende dele); o prêmio, o diário e o boletim, quando a conta anda (`credit_waves`).
+  Sozinho, é a defesa de antes.
+- **O que mudou junto:** quem chega num lugar vazio começa na rodada de agora; o reforço do Berrante deixa de lutar quando a
+  meta é vencida (e volta na próxima conta de quem chamou); no Forte, vale a arrumação da conta que dá o nível; a ajuda
+  (a moeda de quem ajuda) vale entre todos da sala, e o diário não mostra o nome de quem a conta não vê; a sala tenta o muro
+  de novo quando muda de gente ou de humor (uma rodada a menos para quem está abaixo, cada vez).
+- **A caça em todo lugar** (`petdefense.SURVIVAL`, menos o Forte): o caminho saiu do jogo (o motor ainda o tem, e os testes
+  das mecânicas o usam). Os combos e os laços crescem bem mais depressa (todos juntos no meio): num teste, 12 combos viraram
+  mais de 40 em duas horas. O que diferencia cada lugar e a dificuldade do fim do jogo (o protegido quase não pesa na caça)
+  ficam para depois, cada proposta com medida, como o dono pediu.
+- **As métricas** (`petmetrics`, esquema 90): o fluxo de tudo o que o bichinho ganha e gasta, com a origem (o gatilho da
+  conexão anota as comidas, a experiência e as cápsulas; os materiais guardados entram por `petgear.give`/`take`; a energia
+  gasta, pelo `energy`); uma linha por rodada da defesa (`pet_rounds`: a sala, o nível, o resultado e o placar de cada
+  bichinho: o dano por canal, o segurado, o recebido, a cura, as abatidas, as quedas); a foto diária de cada bichinho
+  (`pet_snapshots`); o uso das rotas por conta e dia; e a versão do equilíbrio (`BALANCE`) em cada linha nova. A leitura é o
+  `scripts/bichinho_painel.py`, no jeito dos jogos com equilíbrio vivo: a taxa de passar por faixa de nível (a curva de
+  dificuldade), o desempenho por jeito de lutar e elemento (a mediana e o p90, nunca só a média), as torneiras e os ralos de
+  cada recurso, a distribuição do estoque e quanto cada conta foi carregada.
+- **Conferir em 16/12:** a curva da defesa por lugar (`bichinho_painel.py --parte defesa`), quanto as contas sobem por dia
+  contra a semana antes (o boletim), o crescimento dos laços, e o custo do servidor nas rodadas (o fechamento de cada sala).
