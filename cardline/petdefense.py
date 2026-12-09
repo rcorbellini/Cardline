@@ -107,6 +107,7 @@ TROPHY_ROUND = .8  # com o troféu da Arena no time (o campeão de ontem, `pet.a
 # depressa; o que some é a espera vazia até o fim da rodada. A leva só acaba quando o último monstrinho entra e cai (eles
 # entram ao longo de 60 a 70 s), então a rodada da Praça no 1.353 do Taku cai de 80 para cerca de 61 s
 TROPHY_PAUSE = 5.0
+WALL_RETRY = 30  # na sala ao vivo, de quantas em quantas rodadas o muro guardado é tentado de novo com a mesma sala (o treino e o item novo)
 TROPHY_EVERY = 4  # na defesa ao vivo (09/12/2026): com o campeão do dia na sala, a cada tantas rodadas vencidas a conta sobe um nível a mais
 CAP = 12 * 3600.0  # o máximo que a defesa anda sem ninguém
 FARM_EVERY = 30  # as rodadas sem passar que valem um pouco de moedas

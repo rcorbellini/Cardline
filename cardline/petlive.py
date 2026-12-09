@@ -213,7 +213,17 @@ def _room_waves(con: sqlite3.Connection, F: dict, t0: float, now: float, extra: 
         users[str(r["user_id"])] = {"level": d["level"], "best": d["best"], "fail": d["state"].get("fail")}
     plain = [petdefense.fighter(r, st, petgear.worn(con, r["id"]), now, False, place) for r, st in found]
     sig = petdefense.room_signature(place, plain)
-    open_ = [(u["level"], int(k)) for k, u in users.items() if u["fail"] != [u["level"], sig]]
+    key = ",".join(str(r["id"]) for r, _ in found)  # quem está na sala: o muro fica guardado para ela
+    idx = index(F, t0)
+
+    def walled(u: dict) -> bool:
+        """O muro guardado vale para a mesma sala (os mesmos bichinhos) por `WALL_RETRY` rodadas: as forças mudam um pouco a
+        cada minuto (a comida, a alegria, o humor da hora), e guardar pela força exata fazia a sala tentar o muro toda rodada."""
+        f = u["fail"]
+        return (isinstance(f, list) and len(f) >= 3 and f[0] == u["level"] and f[1] == key
+                and 0 <= idx - f[2] < petdefense.WALL_RETRY)
+
+    open_ = [(u["level"], int(k)) for k, u in users.items() if not walled(u)]
     level, host = (max(open_, key=lambda x: (x[0], -x[1])) if open_ else (None, None))
     # todos no muro: a sala segura sem lutar, e a cena mostra a luta do muro mais alto (a mesma que ela perdeu)
     show = level if level is not None else max((u["level"] for u in users.values()), default=None)
@@ -232,8 +242,9 @@ def _room_waves(con: sqlite3.Connection, F: dict, t0: float, now: float, extra: 
         if slots != list(range(len(slots))):
             fighters = [dict(f, post=k) for f, k in zip(head, slots)] + fighters[len(head):]
     for u in users.values():
-        u["walled"] = u.pop("fail") == [u["level"], sig]
-    return {"fighters": fighters, "level": level, "show": show, "host": host, "users": users, "sig": sig}
+        u["walled"] = walled(u)
+        u.pop("fail")
+    return {"fighters": fighters, "level": level, "show": show, "host": host, "users": users, "sig": sig, "key": key}
 
 
 def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
@@ -655,7 +666,7 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
                 d["state"].pop(k, None)
         elif passed is False and mine == level:
             outcome[u] = {"from": mine, "to": mine, "best": d["best"], "outcome": "muro"}
-            d["state"]["fail"] = [mine, sig]
+            d["state"]["fail"] = [mine, room.get("key", sig), index(F, row["t0"])]  # o muro desta sala, desde esta rodada
             d["state"]["fail_res"] = {"kills": res["kills"], "leaks": res["leaks"], "lives": res["lives"], "lives_max": res["lives_max"],
                                       "time": res["time"], "survival": res["survival"], "falls": sum(res.get("falls_by") or []),
                                       "combos": sum(res["combos"].values()),

@@ -150,3 +150,25 @@ def test_a_boss_in_the_place_pauses_the_waves(world, monkeypatch):
                                                         (T0 + 2 * L, T0 + 5 * L))]
     assert rooms and all(r.get("paused") for r in rooms)
     assert petdefense.load(con, ana.id, "vulcao")["level"] == level
+
+
+def test_the_wall_holds_while_the_strengths_drift_a_little_each_round(world, monkeypatch):
+    """O muro fica guardado para a mesma sala (os mesmos bichinhos), não para a força exata: a comida, a alegria e o humor
+    mudam um pouco a cada minuto, e antes a sala tentava o muro de cima toda rodada (09/12/2026, visto no ar). Ele volta a
+    ser tentado a cada `WALL_RETRY` rodadas, para o treino e o item novo valerem."""
+    import itertools
+    con, ana, bia = world
+    rule(monkeypatch, lambda level, pets: level < 30)
+    drift, real = itertools.count(), petdefense.signature
+    monkeypatch.setattr(petdefense, "signature", lambda fighters: f"{real(fighters)}#{next(drift)}")  # cada rodada, outra força
+    a = bring(con, ana, "Aninha", "praca", 40, T0)
+    b = bring(con, bia, "Bibi", "praca", 10, T0)
+    walk(con, ana, a, T0 + 2 * L)
+    for k in range(3, 12):  # a conta é feita a cada rodada, como no ar (a tela, a varredura)
+        walk(con, bia, b, T0 + k * L)
+    levels = [r["level"] for r in con.execute("SELECT level FROM pet_rounds WHERE place = 'praca' ORDER BY at")]
+    assert levels.count(40) <= 2 and walk(con, bia, b, T0 + 12 * L)["level"] >= 18
+    retry = T0 + (2 + petdefense.WALL_RETRY) * L  # a mesma sala tenta o muro de novo depois de `WALL_RETRY` rodadas
+    walk(con, bia, b, retry + L)
+    later = [r["level"] for r in con.execute("SELECT level FROM pet_rounds WHERE place = 'praca' AND at > ? ORDER BY at", (T0 + 13 * L,))]
+    assert 40 in later
