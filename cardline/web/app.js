@@ -15373,6 +15373,14 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     const picked = pick ? all.filter(i => pick.has(i.id)) : [];
     const part = data?.slots.find(x => x.kind === kind)?.part;
     const canSpend = cost => data.pet && data.coins >= cost.coins && data.mats.po >= cost.po;
+    // o custo que falta em vermelho, com o quanto tem (não depende só da cor): quem vê o botão apagado sabe o que juntar
+    const lack = (text, have, need) => (have || 0) >= need ? text : `<span class="petlack">${text} (tem ${nint(have || 0)})</span>`;
+    const poCost = n => lack(`${nint(n)} de pó`, data.mats.po, n);
+    const coinCost = n => lack(plural(n, 'moeda', 'moedas'), data.coins, n);
+    const crystalCost = n => lack(plural(n, 'cristal', 'cristais'), data.mats.cristal, n);
+    const noPet = data?.pet ? '' : ' <span class="petlack">Precisa de um bichinho vivo.</span>';
+    const petMissing = c => { const m = [...(data.mats.po < c.po ? [`${nint(c.po - data.mats.po)} de pó`] : []), ...(data.coins < c.coins ? [plural(c.coins - data.coins, 'moeda', 'moedas')] : [])];
+      return m.length ? ` · falta ${petAnd(m)}` : ''; };  // o botão rápido, sem a linha do custo: o que falta vai na dica
     const action = (i, key, label, enabled = true, extra = '') => `<button type="button" class="btn ghost small" data-gear="${key}" data-id="${i.id}"${enabled ? '' : ' disabled'}${extra}>${label}</button>`;
     const operation = (icon, title, description, button = '', extra = '') => `<div class="petchestop">
       <div class="petchestoptext">${petIcon(icon)}<p><b>${title}</b><small>${description}</small></p></div>${button}${extra}</div>`;
@@ -15380,7 +15388,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       if (i.kind === 'reliquia') {
         const stars = '★'.repeat(i.stars) + '☆'.repeat(i.stars_max - i.stars);
         const need = i.stars < i.stars_max, have = data.mats[i.frag || `frag:${i.relic}`] || 0;
-        return operation('reliquia', stars, need ? `A próxima estrela pede ${nint(i.star_cost)} fragmentos ${i.frag === 'frag:rainha' ? 'da Rainha das Doze' : 'do chefão dela'} (tem ${nint(have)}).` : 'Todas as estrelas.',
+        return operation('reliquia', stars, need ? `A próxima estrela pede ${have >= i.star_cost ? `${nint(i.star_cost)} fragmentos` : `<span class="petlack">${nint(i.star_cost)} fragmentos</span>`} ${i.frag === 'frag:rainha' ? 'da Rainha das Doze' : 'do chefão dela'} (tem ${nint(have)}).` : 'Todas as estrelas.',
           need ? action(i, 'estrela', 'Subir estrela', have >= i.star_cost) : '');
       }
       const next = i.next, elevate = i.elevate, cube = i.cube;
@@ -15389,22 +15397,22 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       const backGuard = next?.guard ? `<label class="switchrow petstone"><input type="checkbox" data-gear-back${back && data.mats.pedra >= next.guard ? ' checked' : ''}${data.mats.pedra >= next.guard ? '' : ' disabled'}>
         <span>Não voltar: ${nint(next.guard)} pedras, só se falhar</span></label>` : '';  // a pedra contra a volta (05/12/2026, o dono)
       return operation('po', next ? `Refinar para +${nint(next.to)}` : 'Refino máximo',
-        next ? `${Math.round(next.chance * 100)}% de chance · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')} · ${esc(PET_RISK[next.risk])}` : `Esta peça já está no +${nint(data.refine.max)}.`,
+        next ? `${Math.round(next.chance * 100)}% de chance · ${poCost(next.po)} · ${coinCost(next.coins)} · ${esc(PET_RISK[next.risk])}${noPet}` : `Esta peça já está no +${nint(data.refine.max)}.`,
         action(i, 'forjar', 'Refinar', next && canSpend(next)), protection + backGuard)
         + operation('subir', elevate ? `Elevar até o nível ${nint(elevate.to)}` : 'Elevar o nível',
-          elevate ? `${nint(elevate.po)} de pó · ${plural(elevate.coins, 'moeda', 'moedas')}. Consome ${esc(elevate.fuel_name)}. O refino e o efeito ficam.`
-            : `Precisa de uma peça do mesmo lugar, de nível maior, comum, incomum ou rara e fora de uso.${data.pulls?.[i.kind]?.length ? ` Onde cai mais: ${esc(petAnd(data.pulls[i.kind]))}.` : ''}`,
+          elevate ? `${poCost(elevate.po)} · ${coinCost(elevate.coins)}. Consome ${esc(elevate.fuel_name)}. O refino e o efeito ficam.${noPet}`
+            : `<span class="petlack">Falta uma peça do mesmo lugar, de nível maior, comum, incomum ou rara e fora de uso.</span>${data.pulls?.[i.kind]?.length ? ` Onde cai mais: ${esc(petAnd(data.pulls[i.kind]))}.` : ''}`,
           action(i, 'elevar', 'Elevar', elevate && canSpend(elevate)))
         + (cube ? operation('cristal', `Subir para ${esc(cube.to_label.toLowerCase())}`,
-          cube.ready ? `Consome outras duas peças do mesmo tipo e raridade · ${plural(cube.cost, 'cristal', 'cristais')} · fica no nível ${nint(cube.level)}.`
-            : `Pede outras duas peças do mesmo tipo e raridade (tem ${nint(cube.mates.length)}) e ${plural(cube.cost, 'cristal', 'cristais')}.`,
+          cube.ready ? `Consome outras duas peças do mesmo tipo e raridade · ${crystalCost(cube.cost)} · fica no nível ${nint(cube.level)}.${noPet}`
+            : `Pede <span class="petlack">outras duas peças do mesmo tipo e raridade</span> (tem ${nint(cube.mates.length)}) e ${crystalCost(cube.cost)}.`,
           action(i, 'cubo', 'Subir raridade', cube.ready && (data.mats.cristal || 0) >= cube.cost && data.pet)) : '')
         + (i.gem ? (() => {  // a pedra do lendário (05/12/2026): sorteada entre as outras; paga com a comida rara do elemento da pedra de agora
           const g = i.gem, food = (data.gems || []).find(e => e.element === g.food_of);
           const ok = food && food.have >= g.food && (data.mats.cristal || 0) >= g.crystals && data.coins >= g.coins && data.pet;
           return operation('cristal', 'Trocar a pedra', `Hoje: a pedra ${esc(food?.of || '')}. A nova sai sorteada entre as outras ${nint(g.pool.length)}, e a ressonância vale no bichinho do elemento dela. `
-            + `${nint(g.food)} de ${esc(food?.food_label || 'comida rara')} (tem ${nint(food?.have || 0)}) · ${plural(g.crystals, 'cristal', 'cristais')} · ${plural(g.coins, 'moeda', 'moedas')} · `
-            + `${Math.round(g.chance * 100)}% de chance; se falhar, pode partir o item.`,
+            + `${lack(`${nint(g.food)} de ${esc(food?.food_label || 'comida rara')}`, food?.have, g.food)} · ${crystalCost(g.crystals)} · ${coinCost(g.coins)} · `
+            + `${Math.round(g.chance * 100)}% de chance; se falhar, pode partir o item.${noPet}`,
             action(i, 'trocar_pedra', 'Trocar', ok),
             `<label class="switchrow petstone"><input type="checkbox" data-gem-guard${gemGuard && data.mats.pedra >= g.guard ? ' checked' : ''}${data.mats.pedra >= g.guard ? '' : ' disabled'}>
             <span>Proteger com ${nint(g.guard)} pedras se falhar (tem ${nint(data.mats.pedra)})</span></label>`);
@@ -15417,12 +15425,12 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
           const pickHtml = `<div class="petchestselect petassim"><select id="assim-${i.id}" data-assim="${i.id}" aria-label="${esc(`Doador e atributo: ${o.label}, de ${o.donor_name}`)}">${opts.map((x, k) =>
             `<option value="${k}" data-text="${esc(x.donor_name)}"${k === (assim[i.id] || 0) ? ' selected' : ''}>${esc(`${x.label[0].toUpperCase()}${x.label.slice(1)}: ${x.from} → ${x.to}`)}</option>`).join('')}</select></div>`;
           return operation('cristal', 'Assimilar qualidade', `${esc(o.label[0].toUpperCase() + o.label.slice(1))}: +${petNum1(o.from_pct)}% → <b>+${petNum1(o.to_pct)}%</b> (qualidade ${o.from} → ${o.to}). `
-            + `Consome ${esc(o.donor_name)} · ${nint(c.po)} de pó · ${plural(c.coins, 'moeda', 'moedas')} · ${plural(c.crystals, 'cristal', 'cristais')}. Não falha.`,
+            + `Consome ${esc(o.donor_name)} · ${poCost(c.po)} · ${coinCost(c.coins)} · ${crystalCost(c.crystals)}. Não falha.${noPet}`,
             action(i, 'assimilar', 'Assimilar', ok), pickHtml);
         })() : '')
-        + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${plural(data.effect_cost, 'cristal', 'cristais')}.`,
+        + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${crystalCost(data.effect_cost)}.${noPet}`,
           action(i, 'efeito', 'Trocar', (data.mats.cristal || 0) >= data.effect_cost && data.pet)) : '')
-        + operation('item', 'Desmontar a peça', `Recebe ${plural(i.scrap, 'moeda', 'moedas')} e ${nint(i.scrap_po)} de pó.`,
+        + operation('item', 'Desmontar a peça', `Recebe ${plural(i.scrap, 'moeda', 'moedas')} e ${nint(i.scrap_po)} de pó.${noPet}`,
           action(i, 'desmontar', 'Desmontar', data.pet));
     };
     const rowHtml = (i, isCurrent = false) => {
@@ -15431,7 +15439,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
           <input type="checkbox" data-pick="${i.id}"${pick.has(i.id) ? ' checked' : ''} aria-label="Desmontar ${esc(i.name)}"></label></li>`;
       const expanded = open === i.id, h = holder(i.id), wearing = worn.has(i.id), next = i.next;
       const quick = isCurrent && !expanded && next ? action(i, 'forjar', `${petIcon('po')}Refinar`, canSpend(next),
-        ` data-gear-quick title="${esc(`Vai para +${nint(next.to)} · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')}`)}"`) : '';
+        ` data-gear-quick title="${esc(`Vai para +${nint(next.to)} · ${nint(next.po)} de pó · ${plural(next.coins, 'moeda', 'moedas')}${petMissing(next)}`)}"`) : '';
       const setPieces = W ? (wornSets.get(i.set?.key) || 0) : null;
       const ownership = !isCurrent && h ? `<small class="petworn">${whoDot(h)}${wearing ? 'vestido' : `com ${esc(h.name)}`}</small>` : '';
       return `<li class="petchestrow${petRar(i.rarity)}">

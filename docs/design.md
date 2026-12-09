@@ -2101,6 +2101,9 @@ aqui fica a história de cada tela.
   antes dos outros. **Refinar** na peça equipada faz a ação. Se houver risco, confirma a chance, o custo e a proteção.
   Tocar no nome ou na seta abre as ações (`aria-expanded`), com ícones à esquerda e botões alinhados à direita.
   **Elevar** fica visível nas peças comuns a lendárias mesmo quando falta combustível. A linha explica o que serve.
+  **O que falta** (09/12/2026, o dono: "o jogador deveria saber de alguma forma qual recurso que tá faltando"): na
+  linha do custo de cada ação, o recurso que não dá fica em vermelho (`.petlack`, `--down`) com o quanto tem ao lado
+  ("150 de pó (tem 10)"), para não depender só da cor. O botão rápido de Refinar diz o que falta na dica.
   Na peça equipada, o conjunto mostra em negrito quantas peças de quem veste estão em uso. Nos detalhes, pontos
   separam as faixas de 2, 4 e 6 peças no mesmo fluxo de texto, e os títulos das faixas ativas ganham contraste.
   Desmontar pede confirmação. Os blocos exibem nível e refino em valores separados ou as estrelas da relíquia. A regra do refino
