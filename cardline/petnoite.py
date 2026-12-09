@@ -32,6 +32,7 @@ from . import notify, petsessions
 DAY, HOUR, TZ = 5, 20, -3  # o sábado (segunda é 0), às 20h, no horário de Brasília (UTC-3)
 STAY = 2 * 3600.0  # quanto dura: 40 ciclos de 3 minutos
 WARN = 3600.0  # o aviso no sino e no celular, antes de começar
+TEASE = 48 * 3600.0  # o selo da Noite com a contagem no ponto da Arena do mapa, antes de começar (como o da Reunião, `petreunion.TEASE`)
 WEEK = 7 * 86400.0
 PRESENCE = 10  # os ciclos lutados na Noite para levar o baú (meia hora)
 SETTLE = 4 * 60.0  # o prêmio sai tanto depois do fim: o último ciclo aberto antes do fim já fechou (`pet.ROUND_EVERY` e folga)
@@ -240,7 +241,7 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
     night = upcoming(now)
     live = night["start"] <= now < night["end"]
     out = {"label": LABEL, "starts_at": petdefense._iso(night["start"]), "ends_at": petdefense._iso(night["end"]), "live": live,
-           "cycles": cycles(night), "presence": PRESENCE}
+           "cycles": cycles(night), "presence": PRESENCE, "tease": TEASE}
     if live:
         table = standing(con, {**night, "end": now + 1})
         mine = table.get(user_id, {"pontos": 0, "ciclos": 0, "share": 0.0, "ok": False})

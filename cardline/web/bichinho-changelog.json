@@ -2,6 +2,7 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Novo: a Noite da Arena avisa antes. Dois dias antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e na Arena o bloco da Noite diz \"Começa em…\"; durante, o selo diz \"agora\" e o bloco diz quanto falta para acabar.",
       "Novo: a Trombeta do Desafiante tem desenho próprio: a corneta de chifre do Professor Apito, mais longa que os berrantes, com a boca de ouro e a fita vermelha e azul da Arena. Aparece no botão de tocar, na linha das trombetas guardadas e no baú do campeão da Noite.",
       "Novo: o resultado da Noite da Arena. Depois que ela acaba, o botão Resultado da Noite, na Arena, mostra quem causou mais dano, quem segurou mais (o tanque) e quem curou mais, e o painel de cada conta, como o do treinador: o dano por segundo, de onde ele veio, o que levou, o que curou, os poderes e as quedas.",
       "Corrigido: o Professor Apito não cai mais no treino. O bichinho forte o derrubava em pouco mais de 1 s, e o dano por segundo saía errado. Agora a rodada vai sempre até os 30 s, e o painel mostra o dano médio de cada golpe, o de cada poder e de quantos em quantos segundos o poder sai (sugestão #52 da caixa).",

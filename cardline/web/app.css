@@ -3024,6 +3024,12 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
   font-size: 10px; white-space: nowrap; }
 .petpinreu.now { background: #c0302a; }
 .petpinreu .petico { width: 10px; opacity: .55; }
+/* o selo da Noite da Arena (09/12/2026): o mesmo da Reunião, com a taça e o roxo da noite */
+.petpinnoite { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; padding: 0 5px; border-radius: 999px; background: #3b2f7a; color: #fff; font-style: normal; font-size: 10px; white-space: nowrap; }
+.petpinnoite.now { background: #5b44c8; }
+.petpinnoite .petico { width: 10px; opacity: .7; }
+.petnightsoon { display: flex; align-items: center; gap: 6px; }
+.petnightsoon .petico { width: 14px; }
 .petpin[aria-pressed="true"] .petpinreu { color: #fff; }
 .petpinreufig { display: block; margin: 0 -3px -2px; image-rendering: pixelated;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }

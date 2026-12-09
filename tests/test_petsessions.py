@@ -315,7 +315,7 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert {c["owner"]["id"] for c in shown["last"]["champions"]} == set(champ) and all(c["titles"] == 1 for c in shown["last"]["champions"])
     # o resultado da Noite (09/12/2026, o dono): o painel de cada conta e os rankings do dano, do levado e do curado, somados
     # dos ciclos (`petarena.combat`), sem pagar nada; pela página e pelo token do escopo bichinho
-    assert shown["result"]["day"]
+    assert shown["result"]["day"] and shown["tease"] == petnoite.TEASE  # o selo com a contagem no mapa, dois dias antes
     res = petnoite.report(con, fought[0], later)
     by = {p["owner"]["id"]: p for p in res["players"] if "owner" in p}
     assert set(by) <= set(fought) and len(res["players"]) == 2 and res["settled"]

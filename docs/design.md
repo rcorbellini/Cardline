@@ -2326,6 +2326,11 @@ aqui fica a história de cada tela.
   Cada linha é um botão: tocar troca o painel de baixo, que é o do treino (`#pet-meter`, `petNightPanelHtml`): o DPS
   (por segundo de pé), o dano total e o levado; o dano por tipo em barras; e a lista. A linha escolhida fica marcada com
   o fundo, sem a cor do destaque. Quem a conta não vê aparece como "Outra conta". Cabe em 320 px.
+- **O selo da Noite no mapa** (09/12/2026, o dono: "ele avisa que horas vai ser e quanto tempo falta? Semelhante a batalha
+  dos 3 chefes?"): o mesmo selo da Reunião (`.petpinnoite`, a pílula ao lado do nome do ponto), com a taça e o roxo da
+  noite no lugar da coroa e do vermelho, `petnoite.TEASE` (48 h) antes: "5h", "2d"; durante, "agora", num roxo mais claro.
+  O nome falado do ponto diz "Noite da Arena em 5h 20min" ou "agora, até 22:00". No bloco da Noite, antes, a linha
+  "Começa em…" com a taça; durante, o "até 22h (falta 1h 20min)" no cabeçalho.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).

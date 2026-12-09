@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -560,7 +560,8 @@ Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem 
 {int(petnoite.STAY // pet.ROUND_EVERY)} ciclos leva o baú da Noite, na Arena: {petreunion.COINS[0]} moedas mais até
 {petreunion.COINS[1]} pela parte (os seus pontos sobre os do 1º da Noite), o pó de meio chamado do covil no grau do seu
 recorde mais o da parte, e uma pedra de proteção. Um lendário é sorteado entre quem levou o baú, com o peso dos ciclos
-lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Uma hora antes, o aviso chega no sino.
+lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Dois dias antes, o ponto da Arena no mapa ganha o
+selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma hora antes, o aviso chega no sino.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
