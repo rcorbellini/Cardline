@@ -2331,6 +2331,13 @@ aqui fica a história de cada tela.
   noite no lugar da coroa e do vermelho, `petnoite.TEASE` (48 h) antes: "5h", "2d"; durante, "agora", num roxo mais claro.
   O nome falado do ponto diz "Noite da Arena em 5h 20min" ou "agora, até 22:00". No bloco da Noite, antes, a linha
   "Começa em…" com a taça; durante, o "até 22h (falta 1h 20min)" no cabeçalho.
+- **A escalação da Noite** (09/12/2026, o dono: "pode deixar a imagem do personagem selecionado acima em cor meio
+  opaco"): no bloco da Noite, o escalado num cartão (`.petnightpick`: o desenho, o pé em que está num `kindchip`, a frase
+  do que vai acontecer e o **Tirar**, `ghost`), e embaixo **Quem vai lutar**, a lista do ativo e dos moradores
+  (`.slist` com `.runrow`): **Escalar** (ou **Trocar**) em `ghost small` em quem pode, e o porquê em quem não pode, com o
+  desenho apagado. No mapa, até a hora, o escalado fica em cima do ponto da Arena, a 70% e parado, com um contorno branco de
+  1 px (`.petpinghost`): sem o contorno, meio transparente, ele sumia no chão do mapa. Lutando, ele aparece inteiro. Cabe em
+  320 px.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).

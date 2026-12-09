@@ -16787,6 +16787,14 @@ function petArenaResident(p) {  // o morador que luta na Arena, com o desenho (a
   const r = (p.residents?.list || []).find(x => x.id === f.id);
   return r ? { name: r.name, sprite: r.sprite } : null;
 }
+const petNightSprite = (p, who) => who?.role === 'ativo' ? p.sprite : (p.residents?.list || []).find(r => r.id === who?.pet)?.sprite || null;
+function petNightGhost(p) {  // o escalado em cima do ponto da Arena, meio apagado, até ele chegar (o dono, 09/12/2026: "a imagem do personagem
+  // selecionado acima em cor meio opaco"); lutando, ele já aparece inteiro (o ativo, aqui; o morador, `petArenaResident`)
+  const L = p.arena_board?.night?.lineup, pick = L?.pick;
+  if (!pick || !['escalado', 'a_caminho'].includes(pick.status)) return null;
+  const sprite = petNightSprite(p, pick);
+  return sprite ? { name: pick.name, sprite } : null;
+}
 function petNightPin(p) {  // a Noite da Arena no ponto da Arena (09/12/2026, o dono): o selo com a contagem `tease` antes e "agora" durante
   const N = p.arena_board?.night;
   if (!N) return null;
@@ -16798,17 +16806,18 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
   const pick = petMapPick(p);
   const set = petMapView(p) === 'fronteira' ? PET_MAP2 : PET_MAP;
   const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: petLiveBoss(p, x),
-    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.visit && !x.found, reunion: x.reunion, night: x.key === 'arena' ? petNightPin(p) : null, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key], cup: x.trophy?.length ? x.trophy : null }));
+    locked: x.locked, min: x.min, fresh: x.region && !x.locked && !x.visit && !x.found, reunion: x.reunion, night: x.key === 'arena' ? petNightPin(p) : null, ghost: x.key === 'arena' ? petNightGhost(p) : null, away: x.key === 'arena' ? petArenaResident(p) : null, loot: S.pet?.chests?.[x.key], cup: x.trophy?.length ? x.trophy : null }));
   const trips = set === PET_MAP ? (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key,
     away: petExAt(p, t.key)?.pet || null, loot: S.pet?.chests?.[t.key]?.bags?.length ? S.pet.chests[t.key] : null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
     const reu = q.reunion && !q.reunion.done ? q.reunion : null, [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > (reu || q.night ? .75 : .9) ? ' r' : '';  // o selo da Reunião alarga a pílula: perto da beira, ela cresce para dentro
     const say = [q.label, ...(q.reunion ? [`Reunião dos Filhos ${q.reunion.now ? 'agora' : petReuIn(q.reunion.starts_at)}`] : []),
-      ...(q.night ? [`Noite da Arena ${q.night.now ? `agora, até ${petHour(q.night.ends_at)}` : petReuIn(q.night.starts_at)}`] : []), ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
+      ...(q.night ? [`Noite da Arena ${q.night.now ? `agora, até ${petHour(q.night.ends_at)}` : petReuIn(q.night.starts_at)}`] : []),
+      ...(q.ghost ? [`${q.ghost.name} está escalado para a Noite`] : []), ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
       ...(q.boss ? [`${q.boss.called ? `chefão chamado no covil${q.boss.tier ? `, grau ${q.boss.tier}` : ''}` : 'chefão de evento'}: ${q.boss.label}${q.boss.ends_at ? ` até ${petHour(q.boss.ends_at)}` : ''}`] : []), ...(q.far ? ['expedição'] : []), ...(q.loot ? [petLootSay(q.loot)] : []), ...(q.cup ? [`o troféu da Arena está aqui, com ${petAnd(q.cup)}`] : []), ...(q.away ? [`${q.away.name} está lá`] : [])].join(', ');
     return `<button type="button" class="petpin${q.far ? ' far' : ''}${q.locked ? ' locked' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
-      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot || reu ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${reu ? petReunionPinFigs(q.reunion) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot || reu ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${q.cup ? `<i class="petpincup">${petIcon('taca')}</i>` : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}${reu ? `<i class="petpinreu${q.reunion.now ? ' now' : ''}">${petIcon('coroa')}${q.reunion.now ? 'agora' : esc(petReuIn(q.reunion.starts_at).replace('em ', '').replace(/ \d+(h|min)$/, ''))}</i>` : ''}${q.night ? `<i class="petpinnoite${q.night.now ? ' now' : ''}">${petIcon('taca')}${q.night.now ? 'agora' : esc(petReuIn(q.night.starts_at).replace('em ', '').replace(/ \d+(h|min)$/, ''))}</i>` : ''}</b></button>`;
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.boss || q.loot || reu ? '<span class="petpinfigs">' : ''}${q.here ? petImg(p.sprite, 'petpinme') : q.away ? petImg(q.away.sprite, 'petpinme') : q.ghost ? petImg(q.ghost.sprite, 'petpinme petpinghost') : ''}${q.boss ? petBossPinImg(q.boss, q.key) : ''}${reu ? petReunionPinFigs(q.reunion) : ''}${q.loot ? petLootPinImg(q.loot) : ''}${q.boss || q.loot || reu ? '</span>' : ''}<b>${q.locked ? petIcon('cadeado') : ''}${q.cup ? `<i class="petpincup">${petIcon('taca')}</i>` : ''}${esc(q.label)}${q.locked ? `<small> · nível ${nint(q.min)}</small>` : ''}${q.fresh ? '<i class="petpinnew">!</i>' : ''}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss?.called && q.boss.tier ? `<i class="petpintier">${PET_ROMAN[q.boss.tier] || q.boss.tier}</i>` : ''}${reu ? `<i class="petpinreu${q.reunion.now ? ' now' : ''}">${petIcon('coroa')}${q.reunion.now ? 'agora' : esc(petReuIn(q.reunion.starts_at).replace('em ', '').replace(/ \d+(h|min)$/, ''))}</i>` : ''}${q.night ? `<i class="petpinnoite${q.night.now ? ' now' : ''}">${petIcon('taca')}${q.night.now ? 'agora' : esc(petReuIn(q.night.starts_at).replace('em ', '').replace(/ \d+(h|min)$/, ''))}</i>` : ''}</b></button>`;
   }).join('');
 }
 function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)
@@ -16970,6 +16979,42 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
       Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
 }
+const PET_NIGHT_STATUS = { escalado: 'escalado', a_caminho: 'a caminho', lutando: 'lutando', voltou: 'voltou', nao_foi: 'não foi' };
+function petNightLineupHtml(N, p) {  // a escalação da Noite (09/12/2026, o dono): quem vai lutar pela conta, em que pé, e quem pode ir
+  const L = N.lineup;
+  if (!L) return '';
+  const hm = t => dtShort(t).split(' ').pop(), start = hm(N.starts_at), end = hm(N.ends_at), P = L.pick;
+  const mine = P && P.night_start === N.starts_at ? P : null;  // a escala desta Noite (a de antes só aparece se voltou)
+  let head = '';
+  if (mine) {
+    const back = mine.back_label ? ` (${mine.back_label === 'Arena' ? 'o posto na Arena' : mine.back_label})` : '';
+    const say = {
+      escalado: `${mine.name} vai lutar pela conta das ${start} às ${end} e depois volta sozinho de onde saiu${back}. Até lá, só vai em expedição que volte antes.`,
+      a_caminho: `${mine.name} está indo para a Arena.`,
+      lutando: `${mine.name} luta pela conta até ${end}, preso na Arena: ninguém sai no meio da Noite.`,
+      nao_foi: `${mine.name} não pôde ir: ${mine.why || 'ocupado'}.`,
+      voltou: `${mine.name} voltou${back ? ` de onde saiu${back}` : ''}.`,
+    }[mine.status] || '';
+    const sprite = petNightSprite(p, mine);
+    head = `<div class="petnightpick${mine.status === 'escalado' || mine.status === 'a_caminho' ? ' soon' : ''}">${sprite ? petImg(sprite) : ''}<span><b>${esc(mine.name)}</b>
+      <small class="kindchip">${esc(PET_NIGHT_STATUS[mine.status] || mine.status)}</small><small>${esc(say)}</small></span>
+      ${['escalado', 'nao_foi'].includes(mine.status) ? '<button type="button" class="btn ghost small" data-pet-act="desescalar" data-write>Tirar</button>' : ''}</div>`;
+  } else if (P?.status === 'voltou' && !N.live) {
+    head = `<p class="kvnote petcommon">${esc(`${P.name} voltou da última Noite${P.back_label ? ` (${P.back_label})` : ''}.`)}</p>`;
+  }
+  if (!L.open) return head;
+  const fighting = mine && ['lutando', 'a_caminho'].includes(mine.status);
+  if (fighting || (mine && mine.status === 'escalado' && !L.candidates.some(c => c.can))) return head;
+  const rows = L.candidates.map(c => {
+    const sprite = petNightSprite(p, c), why = c.picked ? 'escalado' : c.why_not;
+    return `<li class="runrow petnightcand${c.can ? '' : ' off'}">${sprite ? petImg(sprite) : ''}<span class="rinfo"><b>${esc(c.name)}</b>
+      <small>${esc([c.role === 'ativo' ? 'o ativo' : 'morador', `nível ${nint(c.level)}`, ...(why ? [why] : [])].join(' · '))}</small></span>
+      ${c.can ? `<button type="button" class="btn ghost small" data-pet-act="escalar" data-arg="${c.pet}" data-write>${mine ? 'Trocar' : 'Escalar'}</button>` : ''}</li>`;
+  }).join('');
+  const ask = N.live ? `Escale agora: ele vai na hora e fica até ${end}.` : `Escale quem vai lutar pela conta: às ${start} ele sai de onde estiver (acorda, sai do chefão ou do covil), fica na Arena até ${end} e volta sozinho.`;
+  return `${head}<div class="pettriphead"><b>${mine ? 'Trocar o escalado' : 'Quem vai lutar'}</b><small>só os escalados lutam na Noite</small></div>
+    <p class="kvnote petcommon">${esc(ask)}</p><ul class="slist petnightcands">${rows}</ul>`;
+}
 function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora ou a próxima, o campeão da última com a contagem e a trombeta
   if (!N) return '';
   const hm = t => dtShort(t).split(' ').pop();
@@ -16978,14 +17023,16 @@ function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora
   const horn = N.horns ? `<p class="kvnote petcommon pethorn">${petItemImg('trombeta', 'pethornimg')}<span>${esc(`${plural(N.horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas')}: chama um chefão de evento para todos, por uma hora, onde o seu bichinho está. Se ele cair com você batendo, o seu baú traz um épico ou melhor.`)}</span></p>
     <button type="button" class="btn ghost small pethornsend" data-pet-act="trombeta" data-write>${petItemImg('trombeta', 'pethornimg')}${esc(`Tocar a trombeta (${where})`)}</button>` : '';
   const mine = N.titles ? `<p class="kvnote petcommon">${esc(`Sua conta já foi campeã da Noite ${N.titles}×.`)}</p>` : '';
-  const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
+  const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra), que nunca vale menos que a sua defesa nessas duas horas. Um item é sorteado entre todos, pelos ciclos lutados: se a Noite somar ${nint(N.legend_min || 0)} pontos, ele é lendário; abaixo disso, sai com as chances normais. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
   const result = N.result ? `<button type="button" class="btn ghost small" data-pet-night>${petIcon('taca')} ${esc(`Resultado da Noite de ${N.result.day}`)}</button>` : '';
   if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(`${dtShort(N.starts_at)} até ${hm(N.ends_at)}`)}</small></div>
     <p class="kvnote petcommon petnightsoon">${petIcon('taca')} <b>${esc(`Começa ${petReuIn(N.starts_at)}`)}</b></p>
-    <p class="kvnote petcommon">${esc(rule)}</p>${champ}${result}${mine}${horn}`;
+    ${petNightLineupHtml(N, p)}<p class="kvnote petcommon">${esc(rule)}</p>${champ}${result}${mine}${horn}`;
   const M = N.mine || { pontos: 0, ciclos: 0 }, ok = M.ciclos >= N.presence;
   return `<div class="pettriphead"><b>${esc(N.label)} agora</b><small>${esc(`até ${hm(N.ends_at)} (falta${petReuIn(N.ends_at).replace(/^em/, '')}) · ${plural(N.fighting || 0, 'conta lutando', 'contas lutando')}`)}</small></div>
-    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>${champ}${mine}${horn}`;
+    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>
+    ${N.points != null ? `<p class="kvnote petcommon">${esc(N.points >= N.legend_min ? `A Noite já somou ${nint(N.points)} pontos: o item sorteado no fim é lendário.` : `A Noite soma ${nint(N.points)} de ${nint(N.legend_min)} pontos: chegando lá, o item sorteado no fim é lendário.`)}</p>` : ''}
+    ${petNightLineupHtml(N, p)}${champ}${mine}${horn}`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
 async function petArenaLive(force = false) {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo

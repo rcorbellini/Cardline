@@ -2,6 +2,8 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Novo: a escalação da Noite da Arena. Quando o selo da Noite aparece, escolha na Arena quem luta pela conta (o ativo ou um morador). Ele aparece meio apagado em cima da Arena no mapa até a hora; às 20h sai sozinho de onde estiver (acorda, sai do chefão ou do covil), fica preso na Arena até o fim e volta para onde estava. Só os escalados lutam na Noite, e ninguém sai no meio.",
+      "Mudou: o baú da Noite nunca vale menos que a sua defesa nessas duas horas, mesmo para quem fica no fim do placar. O item sorteado é lendário quando a Noite soma 5.000 pontos; abaixo disso, sai com as chances normais.",
       "Mudou: a Sombra Faminta sai do escuro para comer. Quando um bichinho cai perto, ela aparece e come por 1,5 s, à vista: o golpe a acha, e o poder ou o combo que a acerta a espanta, e ela não se cura. Sem susto, a refeição cura mais que antes. Ela some por 3,5 s a cada 6,5 s (eram 3 s a cada 10) e a guarda dela caiu um pouco. Diferente do Devorador, que morde o mais forte de dentro do escuro, a Sombra espera os fracos caírem: proteja quem cai fácil e solte o poder quando ela aparecer.",
       "Novo: a Noite da Arena avisa antes. Dois dias antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e na Arena o bloco da Noite diz \"Começa em…\"; durante, o selo diz \"agora\" e o bloco diz quanto falta para acabar.",
       "Novo: a Trombeta do Desafiante tem desenho próprio: a corneta de chifre do Professor Apito, mais longa que os berrantes, com a boca de ouro e a fita vermelha e azul da Arena. Aparece no botão de tocar, na linha das trombetas guardadas e no baú do campeão da Noite.",
