@@ -3971,6 +3971,11 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       if (ch.levels) story = `<div class="pettriphead"><b>${ch.levels > 1 ? `Do nível ${nint(ch.from)} ao ${nint(ch.to)}` : `O nível ${nint(ch.to)}`}</b><small>${esc([plural(ch.levels, 'nível', 'níveis'),
         ...(ch.bosses?.length ? [plural(ch.bosses.length, 'chefão do nível', 'chefões do nível')] : []), ...(ch.to > ch.best0 && ch.best0 ? ['recorde'] : [])].join(' · '))}</small></div>`;
       else story = '<div class="pettriphead"><b>Segurando o muro</b><small>o time não passou do nível; rendeu um pouco a cada dez rodadas</small></div>';
+    } else if (ch.kind === 'liga' && ch.night) {
+      const n = ch.night;
+      head = ['Noite da Arena', `${where} · ${n.day}`];
+      story = `<div class="pettriphead"><b>${esc(`${n.rank}º de ${n.of}`)}</b><small>${esc([plural(n.pontos, 'ponto', 'pontos'), plural(n.ciclos, 'ciclo', 'ciclos'), `${Math.round(n.share * 100)}% do 1º`].join(' · '))}</small></div>
+        ${n.legend ? '<p class="kvnote"><b>O lendário da Noite saiu para você</b>, no sorteio entre quem lutou.</p>' : ''}`;
     } else if (ch.kind === 'liga') {
       const t = ch.trophies || [];
       head = [t.length ? 'Taça da Arena' : 'Medalha da liga', `${where} · ${petLootWhen(ch.at)}`];
@@ -4001,12 +4006,12 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
     const all = { row: [...sum.values()], gear: got.flatMap(ch => ch.gear).sort((a, b) => rk(a) - rk(b)), relics: got.flatMap(ch => ch.relics), looks: got.flatMap(ch => ch.looks),
       egg: got.find(ch => ch.egg)?.egg, gone: got.reduce((a, ch) => a + ch.gone, 0), dusted: got.flatMap(ch => ch.dusted || []) };
     const from = got.map(ch => {
-      const say = ch.kind === 'liga' ? [ch.trophies?.length ? `campeã em ${ch.trophies.map(x => x.day).join(', ')}` : plural((ch.days || []).length, 'dia da liga', 'dias da liga'), petLootWhen(ch.at)]
+      const say = ch.kind === 'liga' && ch.night ? [`${ch.night.rank}º de ${ch.night.of}`, ch.night.day] : ch.kind === 'liga' ? [ch.trophies?.length ? `campeã em ${ch.trophies.map(x => x.day).join(', ')}` : plural((ch.days || []).length, 'dia da liga', 'dias da liga'), petLootWhen(ch.at)]
         : ch.kind === 'trouxa' ? [ch.trip || where, petLootWhen(ch.at)] : ch.kind === 'reuniao' ? [ch.present ? `em ${ch.present} das 3 quedas` : 'em nenhuma queda', ...(ch.egg ? ['o ovo veio'] : []), petLootWhen(ch.at)] : ch.kind === 'defesa' ? [ch.levels ? `do nível ${nint(ch.from)} ao ${nint(ch.to)}` : 'segurando o muro', `desde ${petLootWhen(ch.at)}`]
         : [`${Math.round((ch.share || 0) * 100)}% do dano`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
       const top = ch.gear.at(-1);
       const contribution = ch.kind === 'reuniao' ? petReuContributions(ch.contributions) : '';
-      return `<li${contribution ? ' class="petlootfromreunion"' : ''}>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
+      return `<li${contribution ? ' class="petlootfromreunion"' : ''}>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' && ch.night ? 'Noite da Arena' : ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
         <small>${esc(say.join(' · '))}${top ? ` ${petRarChip(top.rarity, top.rarity_label)}` : ''}</small></span>${contribution}</li>`;
     }).join('');
     return `${row(all)}${gear(all)}${notes(all)}${crystal(all)}<h3 class="petlootfrom">De onde veio</h3><ul class="petshoplist petlootlist">${from}</ul>`;
@@ -16571,6 +16576,7 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
     <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, ...(B.trophies ? [plural(B.trophies, 'troféu da Arena', 'troféus da Arena')] : [])])}</p>
     <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(Math.floor(B.league * R.pay.coins), 'moeda', 'moedas')}`, `${nint(Math.floor(B.league * R.pay.po))} de pó`])}</p>
     ${race ? `<p class="kvnote">${esc(race)}</p>` : ''}
+    ${petArenaNightHtml(B.night)}
     ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, na defesa deles e de quem defende junto, a próxima leva vem ${R.trophy_pause} segundos depois que a de agora acaba, sem esperar a rodada de ${R.round}.`)}</p>` : ''}
     <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote petcommon">Ninguém lutou na Arena hoje.</p>'}
@@ -16581,6 +16587,15 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
       Quem fizer mais pontos no dia, entre quem lutou junto e com ${nint(R.presence)} ciclos ou mais, leva o troféu da Arena: no dia seguinte, na defesa dele e de quem defende junto, a próxima leva vem ${R.trophy_pause} segundos depois que a de agora acaba, em vez de esperar a rodada de ${R.round}.
       Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
+}
+function petArenaNightHtml(N) {  // a Noite da Arena (09/12/2026): a de agora, com o placar da conta, ou quando é a próxima
+  if (!N) return '';
+  const when = `${dtShort(N.starts_at)} até ${dtShort(N.ends_at).split(' ').pop()}`;
+  if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(when)}</small></div>
+    <p class="kvnote petcommon">${esc(`Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados.`)}</p>`;
+  const M = N.mine || { pontos: 0, ciclos: 0 }, ok = M.ciclos >= N.presence;
+  return `<div class="pettriphead"><b>${esc(N.label)} agora</b><small>${esc(`até ${dtShort(N.ends_at).split(' ').pop()} · ${plural(N.fighting || 0, 'conta lutando', 'contas lutando')}`)}</small></div>
+    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
 async function petArenaLive(force = false) {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo
@@ -29231,7 +29246,7 @@ $('#view-fila').addEventListener('click', async ev => {
 // ---- os chefões do painel (Admin → Chefões): chamar o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze, na
 // hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão). Para os testes e a calibragem ----
 let bossTimer = null;
-const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha' };  // cabe no celular (o nome inteiro fica no title)
+const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena' };  // cabe no celular (o nome inteiro fica no title)
 const BOSS_STATUS = { agendada: 'Agendada', acontecendo: 'Acontecendo', acabou: 'Acabou', cancelada: 'Cancelada' };
 const powerText = k => `×${String(+(+k).toFixed(2)).replace('.', ',')}`;
 async function loadBossPanel() {
@@ -29256,9 +29271,9 @@ function bossFormHtml() {
         `<button type="button" data-boss-now="${k}" aria-pressed="${f.now === k}">${label}</button>`).join('')}</span>
         <input type="datetime-local" id="boss-at" value="${esc(f.at || localInput(new Date(Date.now() + 3600e3)))}" ${f.now ? 'hidden' : ''} aria-label="Dia e hora do começo">`)}
       ${setRow('<label for="boss-minutes">Duração</label>', `<input type="number" id="boss-minutes" min="10" max="720" step="5" value="${f.minutes ?? kind.minutes}" inputmode="numeric"> min`)}
-      ${setRow('<label for="boss-power">Potência</label>', `<input type="range" id="boss-power-range" min="${v.power.min}" max="${Math.min(5, v.power.max)}" step="0.1" value="${Math.min(5, f.power)}" aria-label="Potência">
+      ${f.kind === 'arena' ? setNote('A Noite da Arena fora da agenda: a Arena de sempre, e no fim quem lutou os ciclos mínimos leva o baú da Noite e entra no sorteio do lendário. Não tem potência.') : `${setRow('<label for="boss-power">Potência</label>', `<input type="range" id="boss-power-range" min="${v.power.min}" max="${Math.min(5, v.power.max)}" step="0.1" value="${Math.min(5, f.power)}" aria-label="Potência">
         <input type="number" id="boss-power" min="${v.power.min}" max="${v.power.max}" step="0.1" value="${f.power}" inputmode="decimal">`)}
-      ${setNote('A potência vale só para esta sessão e mexe nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois. Com 1, é a luta de sempre. O prêmio não muda.')}
+      ${setNote('A potência vale só para esta sessão e mexe nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois. Com 1, é a luta de sempre. O prêmio não muda.')}`}
       ${f.kind === 'evento' ? setNote('O chefão de evento comum cuja janela cruza a da sessão não vem.') : ''}
       ${f.kind === 'rainha' ? setNote('A Rainha vem sem gastar relíquia, com você como quem chamou.') : ''}
       <div class="actions"><button class="btn" id="boss-go">${f.now ? 'Chamar agora' : 'Agendar'}</button></div>
@@ -29268,9 +29283,9 @@ function bossFormHtml() {
 function bossItemHtml(i) {
   const live = i.status === 'acontecendo', soon = i.status === 'agendada';
   return `<li class="bossrow"><span class="rinfo">
-      <span class="rtitle"><b>${esc(i.kind_label)}</b> · ${esc(i.place_label)} <span class="kindchip">${powerText(i.power)}</span>
+      <span class="rtitle"><b>${esc(i.kind_label)}</b> · ${esc(i.place_label)}${i.kind === 'arena' ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
         <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
-      <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
+      <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
       <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>
     ${soon || live ? `<button type="button" class="btn ghost small${live ? ' danger' : ''}" data-boss-stop="${i.id}">${live ? 'Encerrar' : 'Cancelar'}</button>` : ''}</li>`;
 }
@@ -29286,7 +29301,8 @@ function renderBossPanel() {
   patch($('#boss-agenda'), [
     a.event_now ? `Agora: ${esc(a.event_now.label)} (${esc(a.event_now.place_label)}), até ${dtShort(a.event_now.ends_at)}.` : 'Nenhum chefão de evento agora.',
     a.event_next ? `Próximo evento: ${esc(a.event_next.label)} (${esc(a.event_next.place_label)}), ${dtShort(a.event_next.starts_at)}.` : '',
-    `Próxima Reunião: ${esc(a.reunion_next.place_label)}, ${dtShort(a.reunion_next.starts_at)}.`].filter(Boolean).join(' '));
+    `Próxima Reunião: ${esc(a.reunion_next.place_label)}, ${dtShort(a.reunion_next.starts_at)}.`,
+    a.arena_next ? (a.arena_next.live ? `Noite da Arena agora, até ${dtShort(a.arena_next.ends_at)}.` : `Próxima Noite da Arena: ${dtShort(a.arena_next.starts_at)}.`) : ''].filter(Boolean).join(' '));
   patch($('#boss-list'), v.items.length ? `<ul class="slist listrows">${v.items.map(bossItemHtml).join('')}</ul>`
     : '<p class="kvnote">Nenhuma sessão ainda. As que você chamar aparecem aqui, com a vida de cada chefão.</p>');
 }
@@ -29320,7 +29336,7 @@ $('#view-chefoes').addEventListener('submit', async ev => {
   const f = S.bossForm, go = $('#boss-go'), err = $('#boss-error');
   const at = $('#boss-at').value;
   if (!f.now && !at) { err.textContent = 'Escolha o dia e a hora, ou marque Agora.'; err.hidden = false; return; }
-  const body = { kind: f.kind, place: $('#boss-place').value, minutes: +$('#boss-minutes').value || null, power: +$('#boss-power').value || 1,
+  const body = { kind: f.kind, place: $('#boss-place').value, minutes: +$('#boss-minutes').value || null, power: +$('#boss-power')?.value || 1,
                  starts_at: f.now ? null : new Date(at).toISOString() };
   go.disabled = true; err.hidden = true;
   try {

@@ -202,7 +202,7 @@ def test_the_admin_routes(settings, monkeypatch):
     monkeypatch.setattr("cardline.server.time.time", lambda: now)
     client = TestClient(create_app(settings))
     v = client.get("/api/admin/chefoes").json()
-    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha"] and v["items"] == []
+    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha", "arena"] and v["items"] == []
     r = client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao", "power": 1.5, "minutes": 45})
     assert r.status_code == 201
     item = r.json()["items"][0]
@@ -237,3 +237,69 @@ def test_the_sessions_table_migrates(settings):
     con = db.connect(settings.db_path)
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert con.execute("SELECT COUNT(*) FROM pet_sessions").fetchone()[0] == 0
+
+
+def test_the_arena_night_is_on_saturday_evening_away_from_the_event_boss_and_the_panel_can_call_one(settings):
+    """A Noite da Arena (09/12/2026, o pedido do dono): todo sábado às 20h de Brasília, por duas horas, fora das janelas do
+    chefão de evento (quem põe o ativo na Arena não perde o chefão). O painel chama uma fora da agenda, sem potência, e não
+    deixa duas Noites se cruzarem (o mesmo placar pagaria duas vezes)."""
+    from cardline import petnoite
+    con = db.connect(settings.db_path)
+    admin = boss_admin(con)
+    night = petnoite.upcoming(1_800_000_000.0)
+    local = datetime.fromtimestamp(night["start"], timezone(timedelta(hours=-3)))
+    assert (local.weekday(), local.hour, local.minute) == (5, 20, 0) and night["end"] - night["start"] == petnoite.STAY
+    assert petnoite.at(night["start"] + 60)["start"] == night["start"] and petnoite.at(night["start"] - 60) is None
+    t = night["start"] - petdefense.BOSS_EVERY
+    while t < night["end"]:  # nenhum chefão de evento de uma hora antes até o fim (o das 22h chega quando ela acaba)
+        if t >= night["start"] - HOUR:
+            assert petdefense.boss_at(t) is None
+        t += 300.0
+    now = quiet_time()
+    made = petsessions.create(con, admin, "arena", "arena", None, 30, 4.0, now)
+    assert made["power"] == 1.0 and petnoite.at(now + 60)["session"] == made["id"]
+    with pytest.raises(petsessions.Invalid, match="Noite da Arena"):
+        petsessions.create(con, admin, "arena", "arena", now + 600, 30, 1.0, now)
+    assert any(i["kind"] == "arena" for i in petsessions.view(con, now)["items"])
+    petsessions.stop(con, made["id"], now + 120)
+    assert petnoite.at(now + 600) is None
+
+
+def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_legendary(settings, monkeypatch):
+    """O prêmio da Noite: quem lutou `PRESENCE` ciclos leva o baú na Arena (as moedas e o pó de um irmão da Reunião pela
+    parte do placar, e uma pedra), uma vez só; um lendário sai para uma das contas que lutaram; quem não foi não leva."""
+    from cardline import petchest, petnoite
+    monkeypatch.setattr(petnoite, "PRESENCE", 2)  # dois ciclos bastam no teste (a luta de cada ciclo leva um tempo)
+    con = db.connect(settings.db_path)
+    admin = boss_admin(con)
+    now = quiet_time()
+    people = crowd(con, "praca", ["Ana", "Bia", "Caio"], now)
+    for u, pid in people[:2]:
+        with con:
+            st = state_of(con, pid) | WELL | {"xp": pet.xp_for(30), "stats": {s: 120 for s in pet.STATS}}
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+        pet.act(con, u.id, "ir", "arena", now=now + 1)
+    s = petsessions.create(con, admin, "arena", "arena", None, 15, 1.0, now)
+    t = now + 2
+    for _ in range(3):
+        t += pet.ROUND_EVERY + 30
+        pet.arena_round(con, t)
+    pet.close_cycles(con, s["end"] + pet.ROUND_EVERY + 60)
+    later = s["end"] + petnoite.SETTLE + 60
+    before = {pid: state_of(con, pid)["coins"] for _, pid in people}
+    for u, pid in people:
+        pet.view(con, u.id, u, now=later)
+    chests = {u.id: [json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'liga'", (u.id,))
+                     if "night" in json.loads(r["data"])] for u, _ in people}
+    fought = [u.id for u, _ in people[:2]]
+    assert all(len(chests[uid]) == 1 for uid in fought) and chests[people[2][0].id] == []
+    assert all(state_of(con, pid)["coins"] > before[pid] for _, pid in people[:2])
+    legend = [uid for uid in fought if chests[uid][0]["night"]["legend"]]
+    assert len(legend) == 1
+    item = con.execute("SELECT rarity FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
+    assert item["rarity"] == "lendario"
+    for u, pid in people:  # abrir de novo não paga de novo
+        pet.view(con, u.id, u, now=later + HOUR)
+    assert all(sum("night" in json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ?", (uid,))) == 1 for uid in fought)
+    opened = petchest.open_place(con, fought[0], "arena", later + 2 * HOUR)
+    assert any(c.get("night") for c in opened)

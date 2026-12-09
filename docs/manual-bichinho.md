@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -492,6 +492,14 @@ no dia cheio). Cada ponto paga 20 moedas e 1 de pó, até
 ### O troféu
 O 1º do dia entre quem lutou junto (com pelo menos 20 ciclos) leva o troféu: no dia seguinte, a
 defesa dele e a de quem defende junto anda mais depressa.
+
+### A Noite da Arena
+Todo sábado, das 20h às 22h (horário de Brasília), é a Noite da Arena: a mesma
+Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem lutar pelo menos 10 dos
+40 ciclos leva o baú da Noite, na Arena: 1000 moedas mais até
+2000 pela parte (os seus pontos sobre os do 1º da Noite), o pó de meio chamado do covil no grau do seu
+recorde mais o da parte, e uma pedra de proteção. Um lendário é sorteado entre quem levou o baú, com o peso dos ciclos
+lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Uma hora antes, o aviso chega no sino.
 
 **Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador. A liga em `GET /api/pet/ranch`.
 

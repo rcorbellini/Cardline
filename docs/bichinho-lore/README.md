@@ -51,6 +51,7 @@ A lore se escreve quando a coisa for trabalhada, não toda de uma vez: um arquiv
 - `lugares/trilha-da-mata.md`: a Trilha da mata, a expedição de perto.
 - `lugares/ruinas-antigas.md`: as Ruínas antigas, a expedição do platô (as cartas entalhadas na pedra).
 - `lugares/ilha-distante.md`: a Ilha distante e o mar até ela, a expedição da noite.
+- `lugares/arena.md`: a Arena e a Noite da Arena (o sábado em que a areia lota e o Professor Apito apita).
 - `lugares/praca.md`: a Praça, onde os bichinhos se encontram (a cena em pé, v4).
 - `monstrinhos/gosma.md`: a Gosma, a cria da Gosmatriz (o primeiro monstrinho, no traço dos personagens novos desde 03/12/2026).
 - `monstrinhos/morcego.md`: o Morcego, o morceguinho travesso da Praça (da prancha do dono, no traço novo desde 04/12/2026).

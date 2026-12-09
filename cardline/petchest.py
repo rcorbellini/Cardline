@@ -202,7 +202,7 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
         found = {"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data, now),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
                                             "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
-                                            "streak", "bros", "present", "egg_chance", "egg_rarity", "legend") if k in data}}
+                                            "streak", "bros", "present", "egg_chance", "egg_rarity", "legend", "night") if k in data}}
         if r["kind"] == "reuniao" and "rslot" in data:
             from . import petreunion
             found["contributions"] = petreunion.contributions(con, data["rslot"], user_id)

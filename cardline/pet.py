@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petreport, pettalents
+from . import petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -2079,6 +2079,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         except _Raced:
             continue
     sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
+    sent += petnoite.warn(con, now)  # e a Noite da Arena
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
     with con:  # as métricas: o resumo de cada chefão que acabou e o que a rede fez desde a última gravação
         petmetrics.summarize_bosses(con, now)
@@ -3413,6 +3414,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
             helped |= petleague.settle(con, row, state, now)  # o prêmio da liga dos dias que passaram
+            helped |= petnoite.settle(con, row, state, now)  # o baú da Noite da Arena que acabou
             moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
@@ -5871,6 +5873,7 @@ def arena_board(con: sqlite3.Connection, user_id: int, now: float) -> dict:
             "gap": max(0, tally[first]["pontos"] - mine["pontos"]) if first is not None and first != user_id else 0,
             "leader": feed._person(con, first, people) if first is not None else None,
             "holders": [feed._person(con, uid, people) for uid in held if uid in seen],
+            "night": petnoite.view(con, user_id, now),  # a Noite da Arena de agora ou a próxima
             "rules": {"points": petarena.POINTS, "respawn": RESPAWN, "close": petarena.CLOSE, "every": ROUND_EVERY, "hour": ARENA_HOUR,
                       "per_point": ARENA_PER_POINT, "cycle_cap": ARENA_CYCLE_CAP, "presence": ARENA_PRESENCE, "league_max": ARENA_LEAGUE_MAX,
                       "pay": ARENA_PAY, "trophy_round": round(petdefense.LEVEL_TIME * petdefense.TROPHY_ROUND), "trophy_pause": round(petdefense.TROPHY_PAUSE),

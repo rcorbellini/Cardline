@@ -14,6 +14,8 @@ Nenhuma sessão é um sistema novo de chefão: cada uma entra no lugar em que o 
   dos trechos de seis horas, dos chamados e da Reunião). O evento comum cuja janela cruza a da sessão sai, como sai para a
   Reunião (`replaces`).
 - **reuniao**: entra na agenda (`petreunion.next_start`, `begin`, `host` e `spec`), como as avulsas de antes (`EXTRA`).
+- **arena** (09/12/2026): a Noite da Arena fora da agenda (`petnoite.nights` a lê daqui), no lugar da Arena, sem chefão e
+  sem potência: a Arena contínua de sempre, com o prêmio da Noite no fim.
 - **rainha**: a mesma linha de `pet_bosses` que o chamado com as doze relíquias grava (`petlair.summon_queen`), sem gastar
   as relíquias. O dono da linha é o administrador: o prêmio de quem chamou é dele, se o bichinho dele bater.
 
@@ -27,7 +29,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze"}
+KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze", "arena": "Noite da Arena"}
 EVENT_BASE = 5_000_000  # o `slot` do chefão de evento de uma sessão: EVENT_BASE + o número dela (abaixo da Reunião)
 POWER_MIN, POWER_MAX = .1, 10.0
 MIN_STAY, MAX_STAY = 10 * 60.0, 12 * 3600.0
@@ -75,6 +77,10 @@ def event_over(t0: float, t1: float) -> bool:
     return any(s["start"] < t1 and s["end"] > t0 for s in _of("evento"))
 
 
+def arenas() -> list[dict]:
+    return _of("arena")
+
+
 def reunions() -> list[dict]:
     return _of("reuniao")
 
@@ -100,12 +106,14 @@ def places(kind: str) -> list[str]:
         return list(petdefense.event_places())
     if kind == "reuniao":
         return [p for p in petdefense.places() if p in petreunion.ROLE_OF]
+    if kind == "arena":
+        return ["arena"]
     return list(petlair.bosses())
 
 
 def default_stay(kind: str) -> float:
-    from . import petdefense, petlair, petreunion
-    return {"evento": petdefense.BOSS_STAY, "reuniao": petreunion.STAY, "rainha": petlair.QUEEN_STAY}[kind]
+    from . import petdefense, petlair, petnoite, petreunion
+    return {"evento": petdefense.BOSS_STAY, "reuniao": petreunion.STAY, "rainha": petlair.QUEEN_STAY, "arena": petnoite.STAY}[kind]
 
 
 def _iso(ts: float) -> str:
@@ -119,7 +127,11 @@ def _when(ts: float) -> str:
 
 def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float) -> None:
     """Recusa a sessão que bate com outra coisa do mesmo tipo de luta (o jogo mostra um chefão de evento e uma Reunião por vez)."""
-    from . import petdefense, petreunion
+    from . import petdefense, petnoite, petreunion
+    if kind == "arena":  # uma Noite por vez: a que cruza outra pagaria o mesmo placar duas vezes
+        if any(n["start"] < t1 and n["end"] > t0 for n in petnoite.nights(t0, t1)):
+            raise Invalid("Já tem uma Noite da Arena nesse horário: escolha outra hora, ou cancele a outra antes.")
+        return
     reunion = petreunion.next_start(t0)
     if kind in ("evento", "reuniao") and reunion < t1:
         raise Invalid(f"A Reunião dos Filhos de {_when(reunion)} cruza esse horário: escolha outra hora.")
@@ -154,6 +166,8 @@ def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: 
         raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze.")
     if place not in places(kind):
         raise Invalid(f"{KINDS[kind]} não vem nesse lugar: escolha um da lista.")
+    if kind == "arena":
+        power = 1.0  # a Noite não tem chefão: a luta é a da Arena de sempre
     if not POWER_MIN <= power <= POWER_MAX:
         raise Invalid(f"A potência vai de {POWER_MIN:g} a {POWER_MAX:g}.".replace(".", ","))
     t0 = now if start is None else float(start)
@@ -195,7 +209,8 @@ def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
                 con.execute("DELETE FROM pet_bosses WHERE slot = ? AND NOT EXISTS (SELECT 1 FROM pet_boss_hits WHERE slot = ?)", (r["slot"], r["slot"]))
         else:
             con.execute("UPDATE pet_sessions SET t1 = ? WHERE id = ?", (now, session_id))
-            slots = [r["slot"]] if r["kind"] == "rainha" else [EVENT_BASE + r["id"]] if r["kind"] == "evento" else _reunion_slots(r["t0"])
+            slots = ([r["slot"]] if r["kind"] == "rainha" else [EVENT_BASE + r["id"]] if r["kind"] == "evento"
+                     else [] if r["kind"] == "arena" else _reunion_slots(r["t0"]))
             for slot in slots:
                 con.execute("UPDATE pet_bosses SET ends_at = ?, t1 = CASE WHEN t1 IS NULL THEN NULL ELSE ? END WHERE slot = ?",
                             (petdefense._iso(now), now, slot))
@@ -216,7 +231,9 @@ def _status(r: sqlite3.Row, now: float) -> str:
 
 def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
     """Quem vem e a vida de cada um (em %)."""
-    from . import petdefense, petreunion
+    from . import petdefense, petnoite, petreunion
+    if r["kind"] == "arena":  # quem lutou na Noite até agora (sem chefão)
+        return {"bosses": [], "fighters": len(petnoite.standing(con, {"start": r["t0"], "end": r["t1"]}))}
     if r["kind"] == "reuniao":
         rv = petreunion.spec(r["t0"])
         out = []
@@ -235,7 +252,7 @@ def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
 
 def view(con: sqlite3.Connection, now: float) -> dict:
     """O painel: as sessões (as que vêm e as últimas), os lugares de cada tipo e o que a agenda normal traz."""
-    from . import pet, petdefense, petreunion
+    from . import pet, petdefense, petnoite, petreunion
     rows = con.execute("SELECT * FROM pet_sessions ORDER BY (t1 > ?) DESC, t0 DESC LIMIT 40", (now,)).fetchall()
     items = []
     for r in rows:
@@ -258,4 +275,6 @@ def view(con: sqlite3.Connection, now: float) -> dict:
             "power": {"min": POWER_MIN, "max": POWER_MAX},
             "agenda": {"event_now": {"label": ev["label"], "place_label": pet.PLACES[ev["place"]]["label"], "ends_at": petdefense._iso(ev["end"])} if ev else None,
                        "event_next": {"label": nxt["label"], "place_label": pet.PLACES[nxt["place"]]["label"], "starts_at": petdefense._iso(nxt["start"])} if nxt else None,
-                       "reunion_next": {"place_label": pet.PLACES[petreunion.host(rv_start)]["label"], "starts_at": petdefense._iso(rv_start)}}}
+                       "reunion_next": {"place_label": pet.PLACES[petreunion.host(rv_start)]["label"], "starts_at": petdefense._iso(rv_start)},
+                       "arena_next": {"starts_at": petdefense._iso((nt := petnoite.upcoming(now))["start"]), "ends_at": petdefense._iso(nt["end"]),
+                                      "live": nt["start"] <= now}}}

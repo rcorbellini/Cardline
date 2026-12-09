@@ -16,10 +16,10 @@ import html
 import math
 import re
 
-from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import pet, petarena, petcall, petnoite, petreunion, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -541,7 +541,15 @@ no dia cheio). Cada ponto paga {petleague.PER_POINT['coins']} moedas e {petleagu
 
 ### O troféu
 O 1º do dia entre quem lutou junto (com pelo menos {pet.ARENA_PRESENCE} ciclos) leva o troféu: no dia seguinte, a
-defesa dele e a de quem defende junto anda mais depressa."""
+defesa dele e a de quem defende junto anda mais depressa.
+
+### A Noite da Arena
+Todo sábado, das {petnoite.HOUR}h às {petnoite.HOUR + int(petnoite.STAY // 3600)}h (horário de Brasília), é a Noite da Arena: a mesma
+Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem lutar pelo menos {petnoite.PRESENCE} dos
+{int(petnoite.STAY // pet.ROUND_EVERY)} ciclos leva o baú da Noite, na Arena: {petreunion.COINS[0]} moedas mais até
+{petreunion.COINS[1]} pela parte (os seus pontos sobre os do 1º da Noite), o pó de meio chamado do covil no grau do seu
+recorde mais o da parte, e uma pedra de proteção. Um lendário é sorteado entre quem levou o baú, com o peso dos ciclos
+lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Uma hora antes, o aviso chega no sino."""
 
 
 def _rancho() -> str:

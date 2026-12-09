@@ -743,7 +743,7 @@ class PlanBody(BaseModel):
 
 
 class BossSessionBody(BaseModel):
-    kind: str  # evento | reuniao | rainha
+    kind: str  # evento | reuniao | rainha | arena (a Noite da Arena)
     place: str
     starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
     minutes: float | None = None  # a duração; vazio: a de sempre do tipo

@@ -4186,3 +4186,26 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
   níveis das três contas, e o muro delas não mudaria (de 0 a 2 níveis): a força está nos itens, que ficam. O que a conversão
   tiraria de verdade são os talentos (um refazer de graça) e o teto do item abaixo dos itens que elas já usam.
 - **O salto (`JUMP`) fica como está:** o ×20 e o ×50 cobrando e pagando só o destino esperam a medida da recompensa.
+
+## A Noite da Arena (09/12/2026, pedido do dono)
+
+- **O pedido:** "um evento de Arena por semana, ou seja em determinado horário vai ter evento pra que seja atrativo todos
+  colocarem seus principais na arena", com a opção de chamar o evento no painel do administrador.
+- **O problema, medido** (`scripts/bichinho_arena_noite.py`, 7 dias): a Arena roda o dia todo (475 ciclos por dia), mas com
+  os moradores. As três contas mais fortes lutaram de 2.850 a 2.940 ciclos com morador e 4, 10 e 478 com o ativo. O ativo
+  na Arena custa a defesa e, nas horas do chefão de evento, o chefão (a maior torneira de itens e moedas).
+- **A escada:** parou no degrau 3 (recontextualizar). A luta é a Arena contínua de sempre; a agenda e o aviso são os da
+  Reunião dos Filhos; o prêmio é o de um irmão da Reunião (as moedas e o pó pela parte, o pó pelo grau do recorde) e uma
+  pedra; o lendário sai como o da Reunião, sorteado pela presença (os ciclos lutados no lugar das quedas vistas). O baú é o
+  da liga, na Arena, com a marca da Noite. Nenhum recurso, tabela do banco ou luta nova.
+- **A hora:** sábado, das 20h às 22h, na folga entre o chefão de evento das 16h (acaba às 19h) e o das 22h. Pôr o ativo na
+  Arena custa só duas horas de defesa: de 400 a 2.400 moedas nas contas de hoje, perto do que a parte paga.
+- **A parte e o lendário** (a trava "sem liga nivelada"): a parte (os pontos sobre os do 1º da Noite) paga o esforço do
+  farm; o lendário não depende da força, só de ficar. Simulado com os ativos de hoje: o 1º faz 175 pontos por ciclo e o 2º,
+  21; com 9 contas a Noite inteira, cada uma tem 11% do lendário. O 1º leva 3.000 moedas e 758 de pó; quem fica atrás leva
+  perto de 1.030 moedas e de 100 a 290 de pó.
+- **Deixado para o dono:** o ovo da Reunião pela presença (opção B: um ovo raro ou melhor por semana para quem fica, mais
+  um sorteio de ovo além da Reunião e da Rainha) e o lendário para o 1º do placar (opção C, recusada na recomendação: iria
+  sempre para a mesma conta).
+- **No painel:** Admin → Chefões chama uma Noite fora da agenda (o tipo Arena, sem potência), na hora ou marcada. Duas
+  Noites não se cruzam, para o placar não pagar duas vezes.
