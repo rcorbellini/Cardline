@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-09",
+    "changes": [
+      "O item que o bichinho está vestindo não ocupa lugar no baú: só os guardados contam no limite. Tirar o item pode passar do limite do baú, e nada some; só não cabe item novo até desmontar."
+    ]
+  },
+  {
     "date": "2026-12-08",
     "changes": [
       "O prêmio dos chefões (o de evento, o covil, a Rainha das Doze e a Reunião dos Filhos) sai logo depois da queda, sem a espera de 20 minutos: a luta ao vivo já conta o dano de todos quando ele cai. O prêmio é o mesmo.",
