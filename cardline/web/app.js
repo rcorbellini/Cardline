@@ -15423,7 +15423,8 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
         + (i.quality ? (() => {  // a assimilação (07/12/2026): um lendário do mesmo tipo some e passa a qualidade de um atributo, maior
           const opts = i.assimilate || [], o = opts[assim[i.id] || 0];
           if (!o) return operation('cristal', 'Assimilar qualidade', i.quality.perfect ? 'Todos os atributos já estão no 100.'
-            : 'Pede outro lendário do mesmo tipo, fora de uso, com um atributo que esta peça também tem, de qualidade maior.');
+            : '<span class="petlack">Falta outro lendário do mesmo tipo, fora de uso, com um atributo que esta peça também tem, de qualidade maior.</span>',
+            action(i, 'assimilar', 'Assimilar', false));  // como o Elevar sem combustível: o botão apagado e o que falta em vermelho
           const c = o.cost, ok = data.pet && data.coins >= c.coins && data.mats.po >= c.po && (data.mats.cristal || 0) >= c.crystals;
           const pickHtml = `<div class="petchestselect petassim"><select id="assim-${i.id}" data-assim="${i.id}" aria-label="${esc(`Doador e atributo: ${o.label}, de ${o.donor_name}`)}">${opts.map((x, k) =>
             `<option value="${k}" data-text="${esc(x.donor_name)}"${k === (assim[i.id] || 0) ? ' selected' : ''}>${esc(`${x.label[0].toUpperCase()}${x.label.slice(1)}: ${x.from} → ${x.to}`)}</option>`).join('')}</select></div>`;
