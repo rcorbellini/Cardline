@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -133,9 +133,10 @@ como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do f
   no Campo, ele repete sozinho o último treino a cada 3 horas, até 4 por visita.
 
 ### O treinador
-Na ficha, o treinador mede uma rodada de 30 segundos de **ataque** (o dano por segundo, os críticos, o poder) ou de
-**defesa** (o que ele leva, esquiva e segura), sem gastar nada. Use antes e depois de trocar um item ou um talento: o
-número de "poder do equipamento" sozinho não diz se a luta melhorou.
+Na ficha, o treinador mede uma rodada de 30 segundos de **ataque** (o dano por segundo, os críticos, o dano médio de cada
+golpe e de cada poder e de quantos em quantos segundos o poder sai) ou de **defesa** (o que ele leva, esquiva e segura),
+sem gastar nada. O treinador nunca cai: a rodada vai sempre até o fim, e o dano por segundo é o que se sustenta.
+Use antes e depois de trocar um item ou um talento: o número de "poder do equipamento" sozinho não diz se a luta melhorou.
 
 **Pelo token:** `POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.
 
@@ -216,7 +217,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   vence, cada conta até esse nível sobe um, com o prêmio do próprio nível; quem está acima segura o dele. Um amigo forte
   leva você além do seu muro.
 - **O muro:** quando a sala não passa do seu nível, você **segura o recorde** e continua rendendo um pouco, e a sala desce
-  para o próximo nível. Ela tenta o seu de novo quando muda quem está nela.
+  para o próximo nível. Ela tenta o seu de novo quando muda quem está nela e, com a mesma sala, a cada
+  30 rodadas, para o treino e o item novo valerem.
 - **Quem ajuda:** cada nível de outra conta em que seu bichinho estava na sala rende uma moeda (até
   10 por dia em cada lugar de cada amigo).
 - **Berrante de reforço:** no muro, use **Chamar reforços** na Defesa. Podem vir até 3 amigos de laço
