@@ -21721,22 +21721,27 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
 //    segundo em segundo (a medida vem pronta do servidor, `petarena.tally`). Não gasta nem rende nada
 const petDec = (v, d = 1) => v == null ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const petShare = v => v == null ? '–' : `${Math.round(v * 100)}%`;  // a fração inteira (o petPct mostra o décimo)
+const petBig = (v, d = 1) => v == null ? '–' : v >= 1e6 ? `${petDec(v / 1e6)} mi` : v >= 1e5 ? `${nint(Math.round(v / 1e3))} mil` : petDec(v, d);  // o número do quadro grande cabe em três colunas no celular
 function petMeterHtml(r, m) {  // o painel do treino: três números grandes, de onde veio o dano e o resto da medida
   const atk = r.mode === 'ataque', F = r.fighters, hp = r.replay.hp_max[0], name = F[0].name;
   const tile = (label, value, sub) => `<div class="petmetertile"><small>${esc(label)}</small><b class="num">${value}</b>${sub ? `<small class="petmetersub">${sub}</small>` : ''}</div>`;
   const tiles = atk
-    ? tile('DPS', petDec(m.dps), 'dano por segundo') + tile('Dano total', nint(m.dano)) + tile('Críticos', nint(m.criticos), `${petShare(m.crit_pct)} dos acertos`)
-    : tile('DPS levado', petDec(m.dps), 'dano por segundo') + tile('Vida', `${nint(m.vida)}<small>/${nint(hp)}</small>`, m.caiu != null ? `caiu aos ${petDec(m.caiu)} s` : petShare(m.vida / hp))
+    ? tile('DPS', petBig(m.dps), 'dano por segundo') + tile('Dano total', petBig(m.dano, 0)) + tile('Críticos', nint(m.criticos), `${petShare(m.crit_pct)} dos acertos`)
+    : tile('DPS levado', petBig(m.dps), 'dano por segundo') + tile('Vida', `${nint(m.vida)}<small>/${nint(hp)}</small>`, m.caiu != null ? `caiu aos ${petDec(m.caiu)} s` : petShare(m.vida / hp))
       + tile('Esquivas', nint(m.erros), `${petShare(m.esquiva_pct)} dos golpes`);
   const parts = [['Golpe', m.golpe, atk ? 'com os críticos' : 'as bolas'], [atk ? 'Arcano' : 'Poder', m.arcano, atk ? `o poder: ${F[0].power_label}` : `o dele: ${F[1].power_label}`],
     ...(atk ? [['Efeito', m.efeito, 'queima e sangria']] : [])];  // o treinador não tem elemento: na defesa, nada fica
   const top = Math.max(1, m.dano);
+  const each = v => v == null ? '–' : nint(v);  // a média de cada golpe e de cada poder (a sugestão #52 da caixa)
+  const gap = m.recarga != null ? `${petDec(m.recarga)} s` : atk ? `${nint(r.sheet.every)} golpes` : '–';  // a recarga medida; antes do 2º poder, a regra
   const bars = `<ul class="petmeterparts">${parts.map(([label, v, sub]) => `<li><span><b>${label}</b><small>${esc(sub)}</small></span>
     <span class="petstatbar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><b class="num">${nint(v)}</b></li>`).join('')}</ul>`;
   const rows = atk
-    ? [['Acertos', `${nint(m.acertos)} de ${nint(m.golpes)} (${petShare(m.precisao)})`], ['Maior golpe', nint(m.maior)], ['Poderes', nint(m.poderes)],
+    ? [['Dano por golpe', each(m.por_golpe)], ['Dano por poder', each(m.por_poder)], ['Poder a cada', gap],
+       ['Acertos', `${nint(m.acertos)} de ${nint(m.golpes)} (${petShare(m.precisao)})`], ['Maior golpe', nint(m.maior)], ['Poderes', nint(m.poderes)],
        ['Golpes por segundo', petDec(m.ritmo, 2)], ['Efeitos que deixou', nint(m.efeitos)]]
-    : [['Golpes guardados', nint(m.guardados)], ['Críticos levados', nint(m.criticos)], ['Maior golpe levado', nint(m.maior)], ['Poderes levados', nint(m.poderes)],
+    : [['Dano por golpe levado', each(m.por_golpe)], ['Dano por poder levado', each(m.por_poder)], ['Poder dele a cada', gap],
+       ['Golpes guardados', nint(m.guardados)], ['Críticos levados', nint(m.criticos)], ['Maior golpe levado', nint(m.maior)], ['Poderes levados', nint(m.poderes)],
        ['Devolvido (espinhos)', nint(m.devolvido)], ['Curado', nint(m.curado)], ['Efeitos sofridos', nint(m.efeitos)]];
   return `<div class="petmeterhead"><b>${atk ? `O ataque de ${esc(name)}` : `A defesa de ${esc(name)}`}</b><small class="num">${nint(Math.min(Math.floor(m.t), Math.round(r.limit)))} s de ${nint(Math.round(r.limit))}</small></div>
     <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
@@ -21744,7 +21749,7 @@ function petMeterHtml(r, m) {  // o painel do treino: três números grandes, de
 function openSpar(r) {
   const atk = r.mode === 'ataque', name = r.fighters[0].name, R = r.replay, end = R.time, S_ = r.sheet, total = r.total;
   const zero = { ...total, t: 0, ...Object.fromEntries(Object.keys(total).filter(k => typeof total[k] === 'number' && k !== 'vida').map(k => [k, 0])),
-    vida: R.hp_max[0], caiu: null, crit_pct: null, precisao: null, esquiva_pct: null };
+    vida: R.hp_max[0], caiu: null, crit_pct: null, precisao: null, esquiva_pct: null, por_golpe: null, por_poder: null, recarga: null };
   const at = time => time >= end ? total : r.meter.filter(m => m.t <= time + 1e-6).at(-1) || zero;
   const fell = !atk && total.caiu != null;
   const sheet = atk  // o que a rodada não mede: o resto (o crítico, o ritmo, os acertos) vem medido no painel, com o andar e o humor da luta

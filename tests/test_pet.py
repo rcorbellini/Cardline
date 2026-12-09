@@ -2928,6 +2928,14 @@ def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying
     assert total["criticos"] <= total["acertos"] <= total["golpes"] and total["dps"] == pytest.approx(total["dano"] / rp["time"], rel=.02)
     assert [m["t"] for m in meter] == sorted(m["t"] for m in meter) and all(a["dano"] <= b["dano"] for a, b in zip(meter, meter[1:]))
     assert meter[-1] == total and hit["sheet"]["crit"] > 0 and hit["fighters"][0]["sprite"] and hit["fighters"][1]["endless"]
+    assert total["por_golpe"] == round(total["golpe"] / total["acertos"]) and total["por_poder"] == round(total["arcano"] / total["poderes"])
+    # o bichinho forte demais não derruba o treinador na rajada: a rodada vai até os 30 s e mede o dano sustentado (a sugestão #52)
+    patch_state(con, pid, stats=dict.fromkeys(before["stats"], 60_000))
+    strong = pet.spar(con, boss.id, "ataque", now=T0 + 60)
+    rp, total = strong["replay"], strong["total"]
+    assert rp["time"] >= petarena.SPAR_TIME and not rp["downs"] and total["dano"] > petarena.SPAR_HP
+    assert total["poderes"] >= 2 and total["recarga"] > 0 and total["por_poder"] > 0
+    patch_state(con, pid, stats=before["stats"])
     # na defesa, ele só se defende: quem bate é o treinador; mais defesa e vida seguram mais
     guard = pet.spar(con, boss.id, "defesa", now=T0 + 120)
     rp = guard["replay"]

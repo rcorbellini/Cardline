@@ -390,7 +390,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         elif kind in (0, 1, 6, 8):
             guard -= .5 * g.get("spell_guard", 0.0)
         dmg = max(1.0, dmg * (1 - guard))
-        g["hp"] = max(0.0, g["hp"] - dmg)
+        g["hp"] = g["hp_max"] if g.get("endless") else max(0.0, g["hp"] - dmg)  # o treinador (`endless`) não cai: a vida volta cheia
         if kind in (0, 1, 2, 6, 8) and g["hp"] > 0:
             pettalents.ready_riposte(talent_memory[j], g, dmg, g["hp_max"])
         g["pain"] += dmg / g["hp_max"]
@@ -857,6 +857,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     strike(i, j)
         for i in range(n):  # quem caiu
             f = fighters[i]
+            if f.get("endless"):  # o treinador não cai nem com o fogo e os espinhos: a rodada vai até o fim (a sugestão #52 da caixa)
+                f["hp"] = f["hp_max"]
             if f["hp"] <= 0 and f["down"] is None:
                 f["down"] = round(t, 1)
                 f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
@@ -1010,7 +1012,7 @@ def score(replay: dict, side: list[int], champ: int | None) -> list[dict[str, in
 
 SPAR = {"ataque": "o ataque", "defesa": "a defesa"}
 SPAR_TIME = 30.0  # quanto dura a rodada
-SPAR_HP = 1_000_000  # o treinador não cai
+SPAR_HP = 1_000_000  # a vida do treinador, só a escala da dor: com `endless`, ela volta cheia a cada golpe e ele nunca cai
 SPAR_SEED = 0x7E1A0  # a semente do treinador
 SPAR_SPOTS = ((22.0, 15.0), (70.0, 15.0))  # onde cada um começa: o bichinho à esquerda e o treinador à direita
 HIT_KINDS, POWER_KINDS, DOT_KINDS = (0, 1, 6, 8), (2, 5), (4,)  # o golpe (o comum, o crítico, a faísca e o guardado), o poder e o efeito que fica
@@ -1041,7 +1043,7 @@ def coach(state: dict, now: float, place: str) -> dict:
     st.update(food=80.0, joy=80.0, health=100.0)
     row = {"id": 0, "user_id": 0, "name": "Professor Apito", "element": "neutro", "seed": SPAR_SEED}  # a lore: docs/bichinho-lore/personagens/professor-apito.md
     f = fighter(row, st, [], now, place, "pvp")
-    f.update(hp_max=SPAR_HP, puppet=True)
+    f.update(hp_max=SPAR_HP, puppet=True, endless=True)
     return f
 
 
@@ -1066,6 +1068,10 @@ def tally(replay: dict, mode: str, upto: float) -> dict:
            "poderes": sum(p[1] == by and p[0] <= upto for p in replay["powers"]),
            "efeitos": sum(m[3] == to and m[0] <= upto and m[2] not in ("push", "disrupt") for m in replay["fx"])}
     out["ritmo"] = round(out["golpes"] / t, 2)
+    out["por_golpe"] = round(out["golpe"] / out["acertos"]) if out["acertos"] else None  # o dano médio de cada golpe que acertou
+    out["por_poder"] = round(out["arcano"] / out["poderes"]) if out["poderes"] else None  # e de cada poder (os alvos somados)
+    casts = [p[0] for p in replay["powers"] if p[1] == by and p[0] <= upto]
+    out["recarga"] = round((casts[-1] - casts[0]) / (len(casts) - 1), 1) if len(casts) > 1 and casts[-1] > casts[0] else None  # os segundos entre um poder e o outro
     out["precisao"] = round(out["acertos"] / out["golpes"], 3) if out["golpes"] else None
     out["crit_pct"] = round(out["criticos"] / out["acertos"], 3) if out["acertos"] else None
     if mode == "defesa":
