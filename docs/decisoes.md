@@ -4230,6 +4230,45 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
   A trombeta é boa para todos: é mais um chefão de evento na semana (são 28 na agenda), e o a mais do campeão é um épico.
 - **O desenho da trombeta** é do `bichinho-arte`: por enquanto ela aparece só pelo nome, no cartão da Arena e no baú.
 
+### A escalação da Noite e o prêmio de quem não vence (09/12/2026, pedido e decisões do dono)
+
+- **O pedido:** "o ideal seria já nesse tempo [antes do evento] poder selecionar quem vai batalhar e quando chega na hora
+  ele sai sozinho de onde tá, vai pra batalha e no fim volta". E, sobre o prêmio: "os prêmios mesmo de quem não vence
+  precisam ser no mínimo bons, pra não desincentivar: mesmo perdendo ele precisa ter ganhos, a ponto de querer ir em vez de
+  farmar uma defesa".
+- **A medida antes** (`scripts/bichinho_arena_noite.py`, o banco de 09/12): as três contas mais fortes já levavam o baú sem
+  abrir o jogo, com um morador no posto da Arena o tempo todo (de 2.846 a 3.053 ciclos na semana; a semana tem 3.360), e o
+  ativo quase nunca ia. Duas horas fora custam a defesa (de 417 a 2.472 moedas, de 0 a 0,26 item), o ofício do morador é
+  quase nada (12 moedas), e o muro não cai (o nível e o recorde ficam). Contra o baú de antes, a conta 37 perdia 1.298
+  moedas por Noite, a 5 perdia 644 e a 70, 53.
+- **A escada:** degrau 2 (ligar o que existe). A ida é a viagem de sempre (`pet._travel`, e o posto da Arena para o morador),
+  a volta é a da feira (`pet.market_home`: a origem, e o rancho se ela não vale mais), quem leva é a rodada da Arena (a cada
+  30 s) e a marca fica no estado do bichinho (`night`). Nenhuma tabela, recurso ou tela nova além do bloco da escala.
+- **As decisões do dono** (que substituíram as opções A, B e C da proposta):
+  1. A escala vale só para a Noite anunciada ou em andamento: abre com o selo (`TEASE`, 48 h antes) e vale durante a Noite.
+     Entrar na Arena durante a Noite é escalar.
+  2. O ativo ou um morador que não esteja numa expedição. O escalado não começa expedição que volte depois do começo.
+  3. Na hora, a Noite tem prioridade sobre tudo: dormindo, é acordado e levado; no chefão ou no covil, sai da luta (o dano
+     dado continua contando).
+  4. Durante a Noite, ele fica preso na Arena ("isso evita o abandono de quem está perdendo"): nem a troca de ativo, nem a
+     viagem, nem a volta do posto.
+  5. Só os escalados lutam. O morador posto sem escala fica de fora e volta a lutar no fim.
+  6. No fim, volta sozinho para onde estava (a regra da feira).
+  7. O baú continua pedindo `PRESENCE` (10) ciclos.
+  8. O lendário só é garantido se a Noite somar um mínimo de pontos; abaixo, o sorteio continua com as chances normais.
+- **O que decidi dentro disso:** um escalado por conta (a Arena já é um lutador por conta), e escalar outro troca; o ativo
+  que já estava na Arena quando a Noite começa, sem ninguém escalado na conta, é o escalado (estar na Arena no começo é
+  entrar nela); o escalado que não pôde ir (numa expedição, na reserva) é tentado de novo a cada minuto até o fim; nada de
+  descanso durante a Noite, nem o cochilo da personalidade (o dormindo não luta).
+- **O mínimo do lendário** (`LEGEND_MIN`, 5.000 pontos, `--minimo`, os ativos de hoje com 8 ciclos levados aos 40): 2 contas
+  fazem de 240 a 1.830 pontos, 3 de 1.065 a 3.705, 4 de 1.745 a 5.240, 5 de 3.765 a 8.540, 6 ou mais de 7.660 para cima e as
+  9 de hoje, 9.875. Com 5.000, a Noite cheia dá lendário com folga (quase o dobro) e a de 2 ou 3 contas não dá.
+- **O piso do baú** (`FLOOR`, 1,25 vez a defesa das 2 h da conta, a média dos 7 dias antes no `pet_flow`): as moedas nunca
+  ficam abaixo disso. O pó já ganhava (a defesa quase não dá pó: no máximo 7 em duas horas, e o baú dá de 96 a 758). Por
+  conta (antes → agora, em moedas; a defesa de 2 h entre parênteses): 37: 1.174 → 3.090 (2.472); 5: 1.020 → 2.080 (1.664);
+  70: 1.106 → 1.449 (1.159); 68: 1.013 → 1.132 (905); as outras cinco não mudam (o piso fica abaixo da base). Na semana, a
+  Noite paga 14.877 moedas em vez de 11.439 (0,21% das moedas de todas as contas, antes 0,16%) e o mesmo pó (2.222, 1,5%).
+
 ## A defesa ao vivo, a caça em todo lugar e as métricas do equilíbrio (09/12/2026, pedido e decisões do dono)
 
 - **O pedido:** "agora a única batalha que não é ao vivo é a defesa"; trazer ela para o modelo da luta ao vivo, "sempre rodar

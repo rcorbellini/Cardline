@@ -1740,6 +1740,10 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
     mover = con.execute("SELECT * FROM pets WHERE id = ?", (target,)).fetchone()
     st = json.loads(mover["state"])
     hours, why = trip_length(mover, st, key)
+    m = st.get(petnoite.MARK)
+    if m and not m.get("back") and now + hours * HOUR > m["start"]:  # o escalado só vai na expedição que volta antes da Noite
+        raise ValueError(f"{mover['name']} está escalado para a {petnoite.LABEL} das {petnoite._clock(m['start'], hour_only=True)} e "
+                         f"esta expedição volta depois. Escolha uma mais curta ou tire a escala.")
     owned = petlook.owned(con, row["user_id"])
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (row["user_id"],)).fetchone()[0]
     seed = secrets.randbits(31)
@@ -2089,6 +2093,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
             continue
     sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
     sent += petnoite.warn(con, now)  # e a Noite da Arena
+    petnoite.drive(con, now)  # a ida e a volta dos escalados (a rodada da Arena também chama, a cada 30 s)
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
     with con:  # as métricas: o resumo de cada chefão que acabou, o que a rede fez desde a última gravação e a foto do dia
         petmetrics.summarize_bosses(con, now)
@@ -2579,6 +2584,9 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
     if petcall.ranch_busy(first, now):
         raise ValueError(petcall.ranch_busy_text(row["name"]))
     living = _living(con, user_id, now)
+    for who, st_ in [(row, first)] + ([living] if living else []):  # o escalado da Noite fica na Arena até o fim
+        if petnoite.holding(st_, now):
+            raise ValueError(petnoite.held_text(who["name"], st_))
     price = swap_cost(first, now) if living else 0
     if cost is not None and cost != price or cost is None and price:
         raise PriceChanged(f"Trocar por {row['name']} custa {petranch._num(price)} moedas agora (a troca grátis dele hoje já foi). "
@@ -4409,6 +4417,10 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa. Na Arena, ele sai do ciclo de agora ou entra nele no meio (`arena_join`)."""
     old = state["place"]
+    if petnoite.holding(state, now) and dest != ARENA:  # o escalado da Noite fica na Arena até o fim (o dono, 09/12/2026)
+        raise ValueError(petnoite.held_text(row["name"], state))
+    if dest == ARENA and old != ARENA:  # entrar na Arena durante a Noite é escalar
+        petnoite.enter(con, row, state, False, now)
     if dest == SHOP:  # a feira: ele volta sozinho para onde estava (`market_home`); quem volta de um chamado ou de uma visita mantém a origem
         prev = state.get("shopping")
         back = prev["from"] if prev and (state.get("called") or state.get("visit")) else old
@@ -4447,6 +4459,22 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _trip_go(con, row, state, arg, now, out)
             _event(con, row, "trip", out["text"], now)
             _save(con, row, state, now)
+        return out
+    if action in ("escalar", "desescalar"):  # a escalação da Noite da Arena (o ativo ou um morador, pelo id)
+        if action == "escalar":
+            try:
+                target = int(arg or "")
+            except ValueError:
+                raise ValueError("Escolha quem vai: o ativo ou um morador do rancho.") from None
+        with con:
+            petranch.work(con, row, state, now)  # o ofício até agora fica pago
+            text = petnoite.escalate(con, row, state, target, now) if action == "escalar" else petnoite.unescalate(con, row, state, now)
+            out.update(pose="happy", text=text)
+            _save(con, row, state, now)
+        if action == "escalar" and petnoite.at(now):
+            fought = arena_round(con, now)
+            if fought:
+                out["round"] = fought[-1]
         return out
     if action == "arena_morador":  # pôr um morador na Arena ou trazê-lo de volta ("ir:12", "voltar:12")
         verb, _, pid = (arg or "").partition(":")
@@ -4703,6 +4731,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     elif action == "brincar":
         _play(row, state, arg or "bola", now, out)
     elif action == "descansar":
+        if petnoite.holding(state, now):
+            raise ValueError(petnoite.held_text(name, state))
         state["sleep_until"] = now + NAP
         out.update(pose="sleep", text=f"{name} foi dormir.", fx={"kind": "dormir"})
     elif action == "ir":
@@ -4776,6 +4806,8 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
     if start is None:  # a primeira conta só marca de onde contar (e precisa ser gravada)
         return True
     if state.get("trip"):  # longe, na expedição: nada acontece aqui
+        return False
+    if petnoite.holding(state, now):  # na Noite da Arena, o escalado só luta: nem sai, nem cochila
         return False
     if state["dead"]:
         return False
@@ -5539,14 +5571,19 @@ def arena_people(con: sqlite3.Connection, now: float) -> list[tuple[sqlite3.Row,
     """Quem está na Arena pronto para o ciclo: os ativos acordados e os moradores postos lá (`arena_post`), um por conta.
     O terceiro campo diz se é morador."""
     out, seen = [], set()
+    night = petnoite.at(now)  # na Noite da Arena, só os escalados lutam (o morador posto sem escala espera o fim)
     for row in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? ORDER BY id", (ARENA,)).fetchall():
         st = _open(row, now)
+        if night is not None and not petnoite.fights(st, night):
+            continue
         if _round_ready(st, now) and row["user_id"] not in seen:
             out.append((row, st, False))
             seen.add(row["user_id"])
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.arena_post') IS NOT NULL"
                            " ORDER BY id").fetchall():
         st = _stored(row, now)
+        if night is not None and not petnoite.fights(st, night):
+            continue
         if row["user_id"] not in seen and not st.get("trip") and st.get("health", 100) >= ROUND_MIN_HEALTH:
             out.append((row, st, True))
             seen.add(row["user_id"])
@@ -5558,6 +5595,7 @@ def arena_round(con: sqlite3.Connection, now: float | None = None) -> list[int]:
     contas que se veem (as duas pessoas precisam poder ver uma à outra, como no feed), até `petarena.MAX`; cada grupo com
     duas contas ou mais abre um ciclo se ninguém dele lutou um ciclo há menos de `ROUND_EVERY`. Devolve os ciclos novos."""
     now = _ts(now)
+    petnoite.drive(con, now)  # a Noite da Arena: o escalado vai na hora e volta no fim
     close_cycles(con, now)
     here = arena_people(con, now)
     if len(here) < 2:
@@ -5655,6 +5693,9 @@ def arena_join(con: sqlite3.Connection, row: sqlite3.Row, state: dict, resident:
     `petarena.MAX`), `ARENA_LEAD` segundos à frente, se ainda falta para a areia fechar. Marca o ciclo no estado dele (quem
     chama grava). Devolve se entrou; senão, ele espera o próximo ciclo, como antes."""
     if not _round_ready(state, now):
+        return False
+    night = petnoite.at(now)
+    if night is not None and not petnoite.fights(state, night):  # na Noite da Arena, só os escalados lutam
         return False
     uid = row["user_id"]
     seen: dict[int, set[int]] = {}
@@ -5953,12 +5994,15 @@ def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, no
         me = active(con, user_id)
         if me is not None and me["place"] == ARENA:
             raise ValueError(f"{me['name']} já está na Arena: um lutador por conta. Leve ele para outro lugar antes.")
+        petnoite.enter(con, row, st, True, now)  # entrar na Arena durante a Noite é escalar
         st["arena_post"] = {"since": now}
         text = f"{row['name']} foi para a Arena lutar os ciclos, com o que veste. O ofício dele para enquanto ele está lá."
         live = _stored(row, now) | {"arena_post": st["arena_post"]}
         if arena_join(con, row, live, True, now):  # entra no ciclo de agora, no meio
             st["arena"] = live["arena"]
     else:
+        if petnoite.holding(st, now):
+            raise ValueError(petnoite.held_text(row["name"], st))
         if not st.pop("arena_post", None):
             raise ValueError(f"{row['name']} não está na Arena.")
         arena_leave(con, row, now)

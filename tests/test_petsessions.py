@@ -270,6 +270,7 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     parte do placar, e uma pedra), uma vez só; um lendário sai para uma das contas que lutaram; quem não foi não leva."""
     from cardline import petchest, petgear, petnoite
     monkeypatch.setattr(petnoite, "PRESENCE", 2)  # dois ciclos bastam no teste (a luta de cada ciclo leva um tempo)
+    monkeypatch.setattr(petnoite, "LEGEND_MIN", 1)  # a Noite de duas contas passa do mínimo do lendário no teste
     con = db.connect(settings.db_path)
     admin = boss_admin(con)
     now = quiet_time()
@@ -385,3 +386,131 @@ def test_who_blew_the_horn_gets_an_epic_when_the_boss_falls_and_the_others_get_t
     def gear_of(uid):
         return [r["rarity"] for r in con.execute("SELECT rarity FROM pet_gear WHERE user_id = ? AND source LIKE 'trombeta:%'", (uid,))]
     assert gear_of(u.id) and gear_of(u.id)[0] in ("epico", "lendario") and gear_of(other.id) == []
+
+
+# --- a escalação da Noite da Arena (09/12/2026, o dono: "poder selecionar quem vai batalhar e quando chega na hora ele sai
+# sozinho de onde tá, vai pra batalha e no fim volta") ----------------------------------------------------------------------
+
+def resident(con, user_id, main, name, now, seed=1):
+    """Um morador do rancho (a cópia do ativo), como em `tests/test_pet.py`."""
+    with con:
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                          " SELECT user_id, ?, game, run_id, element, seed + ?, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                          (name, seed, pet._iso(now), main))
+    pet.act(con, user_id, "morador", f"por:{cur.lastrowid}", now=now)
+    return cur.lastrowid
+
+
+def saturday_night() -> dict:
+    from cardline import petnoite
+    return petnoite.upcoming(1_800_000_000.0)
+
+
+def test_the_arena_night_lineup_goes_at_the_hour_stays_and_comes_back(settings, monkeypatch):
+    """A escalação: abre com o selo (48 h antes), um por conta; o morador escalado não começa uma expedição que volta depois do
+    começo; na hora, o ativo dormindo acorda e vai, o morador sai do chefão do Berrante; durante a Noite ninguém tira o
+    escalado (a viagem, o descanso, a troca, a volta do posto) e só os escalados lutam; no fim, cada um volta para onde estava."""
+    from cardline import petnoite, petranch
+    con = db.connect(settings.db_path)
+    night = saturday_night()
+    t0 = night["start"] - petnoite.TEASE - HOUR
+    (ana, a), (bia, b), (caio, c) = crowd(con, "praca", ["Ana", "Bia", "Caio"], t0)
+    rb = resident(con, bia.id, b, "Rubi", t0)
+    rc = resident(con, caio.id, c, "Cobre", t0, seed=2)
+    with pytest.raises(ValueError, match="abre quando o selo"):
+        pet.act(con, ana.id, "escalar", str(a), now=t0)
+    t1 = night["start"] - 3 * HOUR
+    lineup = pet.view(con, ana.id, ana, now=t1)["pet"]["arena_board"]["night"]["lineup"]
+    assert lineup["open"] and lineup["pick"] is None and {x["pet"] for x in lineup["candidates"]} == {a}
+    assert pet.act(con, ana.id, "escalar", str(a), now=t1)["text"]
+    lineup = pet.view(con, ana.id, ana, now=t1 + 1)["pet"]["arena_board"]["night"]["lineup"]
+    assert lineup["pick"]["pet"] == a and lineup["pick"]["status"] == "escalado" and lineup["pick"]["back_to"] == "praca"
+    pet.act(con, bia.id, "escalar", str(rb), now=t1)
+    with pytest.raises(ValueError, match="escalado"):  # a trilha volta depois das 20h
+        pet.act(con, bia.id, "expedicao", f"trilha:{rb}", now=night["start"] - HOUR)
+    with con:  # Caio põe o morador no posto da Arena, sem escalar
+        pet.arena_post(con, caio.id, "ir", rc, t1)
+    # Bia: o morador está no chefão pelo Berrante do rancho quando a Noite começa; Ana: dormindo
+    with con:
+        st = state_of(con, rb) | {"called": {"by": bia.id, "ranch": True, "slot": 1, "place": "praca", "at": t1, "until": night["start"] + HOUR}}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), rb))
+    pet.act(con, ana.id, "descansar", now=night["start"] - 60)
+    assert pet.asleep(state_of(con, a), night["start"] - 30)
+    go = night["start"] + 5
+    pet.arena_round(con, go)
+    sa, sb = state_of(con, a), state_of(con, rb)
+    assert row_of(con, a)["place"] == "arena" and not pet.asleep(sa, go + 1) and sa["night"]["went"]
+    assert sb.get("arena_post") and not sb.get("called") and sb["night"]["went"] and not sb["night"]["posted"]
+    assert pet.view(con, ana.id, ana, now=go + 1)["pet"]["arena_board"]["night"]["lineup"]["pick"]["status"] == "lutando"
+    # presa: ninguém tira
+    for action, arg in (("ir", "praca"), ("descansar", None)):
+        with pytest.raises(ValueError, match="até o fim"):
+            pet.act(con, ana.id, action, arg, now=go + 60)
+    with pytest.raises(ValueError, match="até o fim"):
+        pet.act(con, bia.id, "arena_morador", f"voltar:{rb}", now=go + 60)
+    with pytest.raises(ValueError, match="até o fim"):
+        pet.swap(con, bia.id, rb, now=go + 60, cost=0)
+    with pytest.raises(ValueError, match="já luta"):
+        pet.act(con, bia.id, "ir", "arena", now=go + 60)
+    # só os escalados lutam: o morador posto de Caio fica de fora; entrar na Arena durante a Noite é escalar
+    here = {r["id"] for r, _, _ in pet.arena_people(con, go + 60)}
+    assert a in here and rb in here and rc not in here
+    pet.act(con, caio.id, "arena_morador", f"voltar:{rc}", now=go + 90)
+    pet.act(con, caio.id, "ir", "arena", now=go + 120)
+    assert state_of(con, c)["night"]["went"] and c in {r["id"] for r, _, _ in pet.arena_people(con, go + 150)}
+    # o fim: cada um volta sozinho para onde estava
+    end = night["end"] + 5
+    pet.arena_round(con, end)
+    sa, sb, sc = state_of(con, a), state_of(con, rb), state_of(con, c)
+    assert row_of(con, a)["place"] == "praca" and sa["night"]["to"] == "praca"
+    assert not sb.get("arena_post") and sb["night"]["to"] == "rancho" and any(r["id"] == rb for r in petranch.residents(con, bia.id))
+    assert row_of(con, c)["place"] == "praca" and sc["night"]["to"] == "praca"  # Caio entrou na Arena da Praça durante a Noite: volta para lá
+    assert pet.view(con, ana.id, ana, now=end + 1)["pet"]["arena_board"]["night"]["lineup"]["pick"]["status"] == "voltou"
+    pet.act(con, ana.id, "ir", "arena", now=end + 60)  # depois da Noite, a Arena é a de sempre
+    assert a in {r["id"] for r, _, _ in pet.arena_people(con, end + 90)}
+
+
+def test_the_arena_night_lineup_by_token_and_the_floor_and_the_legendary_minimum(settings, monkeypatch):
+    """Pelo token do escopo bichinho: escalar e ver a escala. O baú tem o piso da defesa de duas horas da conta (até o último
+    do placar ganha de quem ficou defendendo) e, numa Noite abaixo do mínimo de pontos, o item sorteado sai com as chances
+    normais (o lendário é só da Noite cheia)."""
+    from cardline import petnoite
+    monkeypatch.setattr(petnoite, "PRESENCE", 2)
+    monkeypatch.setattr(petnoite, "LEGEND_MIN", 10 ** 9)
+    con = db.connect(settings.db_path)
+    night = saturday_night()
+    t1 = night["start"] - 2 * HOUR
+    people = crowd(con, "praca", ["Ana", "Bia"], t1)
+    for u, pid in people:
+        with con:
+            st = state_of(con, pid) | WELL | {"xp": pet.xp_for(30), "stats": {s: 120 for s in pet.STATS}}
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+    (ana, a), (bia, b) = people
+    day = datetime.fromtimestamp(night["start"], timezone(timedelta(hours=petnoite.TZ))).date()
+    with con:  # Bia defende bem: 120 mil moedas por semana na defesa, 1.428 em duas horas
+        con.execute("INSERT INTO pet_flow(day, user_id, res, src, gain, spend) VALUES (?, ?, 'moedas', 'defesa', 120000, 0)",
+                    ((day - timedelta(days=2)).isoformat(), bia.id))
+    token, _ = auth.new_token(con, ana.id, "Agente", "bichinho", 30)
+    monkeypatch.setattr("cardline.server.time.time", lambda: t1)
+    with TestClient(create_app(settings)) as client:
+        h = {"Authorization": f"Bearer {token}"}
+        assert client.post("/api/pet/act", json={"action": "escalar", "arg": str(a)}, headers=h).status_code < 400
+        got = client.get("/api/pet", headers=h).json()["pet"]["arena_board"]["night"]["lineup"]
+        assert got["pick"]["pet"] == a and got["pick"]["status"] == "escalado"
+    pet.act(con, bia.id, "escalar", str(b), now=t1)
+    t = night["start"] + 2
+    for _ in range(3):
+        t += pet.ROUND_EVERY + 30
+        pet.arena_round(con, t)
+    pet.close_cycles(con, night["end"] + pet.ROUND_EVERY + 60)
+    later = night["end"] + petnoite.SETTLE + 60
+    pet.arena_round(con, night["end"] + 5)
+    for u, _ in people:
+        pet.view(con, u.id, u, now=later)
+    chests = {u.id: next(json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'liga'", (u.id,))
+                         if "night" in json.loads(r["data"])) for u, _ in people}
+    assert chests[bia.id]["coins"] >= petnoite.FLOOR * 120000 / 7 / 12 - 1
+    drawn = [uid for uid, ch in chests.items() if ch["night"].get("drawn")]
+    assert len(drawn) == 1 and not chests[drawn[0]]["night"]["legend"]
+    src = con.execute("SELECT source FROM pet_gear WHERE id = ?", (chests[drawn[0]]["gear"][0],)).fetchone()["source"]
+    assert src.startswith("noite:sorteio")

@@ -22,6 +22,7 @@ A régua: `scripts/bichinho_arena_noite.py`.
 from __future__ import annotations
 
 import json
+import math
 import random
 import sqlite3
 import zlib
@@ -41,6 +42,12 @@ PAID_KEY, WARN_KEY = "arena_noite", "arena_noite_aviso"  # na conta (`pet_mats`)
 CHAMP_KEY = "arena_noite_campeao"  # na conta: quantas Noites ela venceu (a contagem do campeão)
 HORN_KEY = "trombeta"  # na conta: as Trombetas do Desafiante guardadas (`petsessions.horn` gasta uma)
 HORN_PRIZE = 1  # as trombetas que o campeão leva
+FLOOR = 1.25  # o piso das moedas do baú: tanto vezes o que a defesa daria à conta nas horas da Noite (09/12/2026, o dono: "mesmo
+# perdendo ele precisa ter ganhos, a ponto de querer ir em vez de farmar uma defesa")
+FLOOR_DAYS = 7  # os dias antes da Noite que medem a defesa da conta (`pet_flow`, a origem `defesa`)
+LEGEND_MIN = 5_000  # a soma dos pontos da Noite (todas as contas) que garante o lendário; abaixo, o item sorteado sai com as chances
+# normais (09/12/2026, o dono). Medido no banco de 09/12 (`scripts/bichinho_arena_noite.py --minimo`): 2 contas fazem de 240 a
+# 1.830 pontos numa Noite, 3 de 1.065 a 3.705, 4 de 1.745 a 5.240, 6 ou mais de 7.660 para cima, e as 9 de hoje, 9.875
 SRC = "noite"
 LABEL = "Noite da Arena"
 
@@ -90,13 +97,25 @@ def cycles(night: dict) -> int:
 
 # --- o prêmio -------------------------------------------------------------------------------------
 
-def prize(share: float, grade: int) -> dict:
-    """O que a parte paga: as moedas e o pó de um irmão da Reunião (o pó pelo grau do recorde) e uma pedra de proteção."""
+def prize(share: float, grade: int, defense: float = 0.0) -> dict:
+    """O que a parte paga: as moedas e o pó de um irmão da Reunião (o pó pelo grau do recorde) e uma pedra de proteção. As
+    moedas têm o piso de `FLOOR` vezes o que a defesa daria à conta nas horas da Noite (`defense`, de `defense_coins`): até o
+    último do placar sai ganhando de quem ficou defendendo."""
     from . import petlair, petreunion
     share = max(0.0, min(1.0, share))
-    coins = petreunion.COINS[0] + int(petreunion.COINS[1] * share)
+    coins = max(petreunion.COINS[0] + int(petreunion.COINS[1] * share), math.ceil(FLOOR * defense))
     po = max(petreunion.PO[0] + int(petreunion.PO[1] * share), round(petlair.po(grade) * (petreunion.PO_K + share)))
     return {"coins": coins, "po": po, "pedra": 1}
+
+
+def defense_coins(con: sqlite3.Connection, user_id: int, night: dict) -> float:
+    """As moedas que a defesa daria à conta nas horas da Noite: a média por hora dos `FLOOR_DAYS` dias antes dela (`pet_flow`,
+    a origem `defesa`), vezes a duração. Conta nova divide pelos mesmos dias (o piso fica baixo, e a parte paga)."""
+    day = datetime.fromtimestamp(night["start"], timezone(timedelta(hours=TZ))).date()
+    since = (day - timedelta(days=FLOOR_DAYS)).isoformat()
+    got = con.execute("SELECT COALESCE(SUM(gain), 0) FROM pet_flow WHERE user_id = ? AND res = 'moedas' AND src = 'defesa'"
+                      " AND day >= ? AND day < ?", (user_id, since, day.isoformat())).fetchone()[0]
+    return got / (FLOOR_DAYS * 86400.0) * (night["end"] - night["start"])
 
 
 def standing(con: sqlite3.Connection, night: dict) -> dict[int, dict]:
@@ -169,7 +188,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         if not mine or not mine["ok"]:
             continue
         best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (uid,)).fetchone()[0] or 1
-        p = prize(mine["share"], petlair.tier_at(best))
+        p = prize(mine["share"], petlair.tier_at(best), defense_coins(con, uid, night))
         state["coins"] += p["coins"]
         petgear.flow(con, uid, "moedas", p["coins"], SRC)
         petgear.give(con, uid, "po", p["po"], SRC)
@@ -181,16 +200,20 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
                           "rank": ranked.index(uid) + 1, "of": len(ranked), "legend": False}}
         parts = [f"{p['coins']} moedas", f"{p['po']} de pó de forja", "uma pedra de proteção"]
         if legend_to(con, night, table) == uid:
+            full = sum(t["pontos"] for t in table.values()) >= LEGEND_MIN  # a Noite cheia garante o lendário; a vazia, as chances normais
             lrng = random.Random(zlib.crc32(f"noite-lendario-item:{int(night['start'])}".encode()))
             item = petgear.make(lrng, max(1, best), 1, None, petgear.cap(pet.level_of(state["xp"]), now), None)
-            item["rarity"] = "lendario"
-            item = petgear.uniquify(item)
+            if full:
+                item["rarity"] = "lendario"
+                item = petgear.uniquify(item)
             lost: list = []
-            item_id = petgear.add(con, uid, item, f"{SRC}:lendario:{int(night['start'])}", now, state, force=True, lost=lost)
+            item_id = petgear.add(con, uid, item, f"{SRC}:{'lendario' if full else 'sorteio'}:{int(night['start'])}", now, state, force=True, lost=lost)
             data["gear"], data["dusted"] = [item_id], lost
-            data["night"]["legend"] = True
-            parts.append(f"{petgear.name(item)} (lendário, sorteado entre quem lutou)")
-            notify.add(con, uid, "pet", f"A {LABEL} sorteou um lendário para você: {petgear.name(item)}. Está no baú da Arena.",
+            data["night"]["legend"] = full
+            data["night"]["drawn"] = True
+            kind = petgear.RARITIES[item["rarity"]]["label"].lower()
+            parts.append(f"{petgear.name(item)} ({kind}, sorteado entre quem lutou)")
+            notify.add(con, uid, "pet", f"A {LABEL} sorteou {'um lendário' if full else 'um item'} para você: {petgear.name(item)}. Está no baú da Arena.",
                        link="#/inicio/bichinho?aba=lugares")
         if uid in champions(table):  # o campeão: a contagem e a Trombeta do Desafiante, que só sai daqui
             n = titles(con, uid) + 1
@@ -247,6 +270,7 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
         mine = table.get(user_id, {"pontos": 0, "ciclos": 0, "share": 0.0, "ok": False})
         out["mine"] = {"pontos": mine["pontos"], "ciclos": mine["ciclos"], "share": round(mine["share"], 3)}
         out["fighting"] = len(table)
+        out["points"] = sum(t["pontos"] for t in table.values())  # a soma da Noite: no `LEGEND_MIN`, o lendário é garantido
     last = last_champions(con, now)
     if last and last["champions"]:
         from . import auth
@@ -263,6 +287,8 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
     if ended:  # o resultado da última que acabou (`report`, em GET /api/pet/arena/noite)
         out["result"] = {"day": datetime.fromtimestamp(ended[-1]["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m")}
     out["titles"] = titles(con, user_id)
+    out["lineup"] = lineup(con, user_id, now)  # a escalação: quem vai, em que pé, e quem pode ir
+    out["legend_min"] = LEGEND_MIN
     out["horns"] = petgear.mats(con, user_id).get(HORN_KEY, 0)
     return out
 
@@ -368,3 +394,359 @@ def report(con: sqlite3.Connection, user_id: int, now: float) -> dict:
 def _iso(ts: float) -> str:
     from . import petdefense
     return petdefense._iso(ts)
+
+
+# --- a escalação (09/12/2026, o dono: "o ideal seria já nesse tempo poder selecionar quem vai batalhar e quando chega na hora
+# ele sai sozinho de onde tá, vai pra batalha e no fim volta") ------------------------------------------------------------
+# Nada novo no jogo: a ida é a viagem de sempre (`pet._travel`, e o morador pelo posto da Arena, `arena_post`), a volta é a da
+# feira (`pet.market_home`: para a origem, e o rancho se ela deixou de valer) e quem leva é a varredura da Arena
+# (`pet.arena_round`, a cada 30 s). A marca fica no estado do bichinho escalado (`MARK`):
+#   {"start", "end", "at"}            escalado para a Noite que começa em `start`
+#   + {"from", "went"}                foi (o morador guarda também "posted": se já estava no posto antes)
+#   + {"why"}                         na hora, não pôde ir (o porquê); tenta de novo até o fim
+#   + {"back", "to"}                  voltou (ou a Noite acabou sem ele ir: "to" None)
+
+MARK = "night"
+
+
+def pick_night(now: float) -> dict | None:
+    """A Noite que aceita a escalação agora: a de agora ou a próxima, desde que o selo apareceu no mapa (`TEASE` antes)."""
+    n = upcoming(now)
+    return n if n["start"] - TEASE <= now < n["end"] else None
+
+
+def _mark(st: dict, night: dict | None) -> dict | None:
+    m = st.get(MARK)
+    return m if m and night and int(m["start"]) == int(night["start"]) and not m.get("back") else None
+
+
+def holding(state: dict, now: float) -> bool:
+    """Se ele está preso na Arena pela Noite: escalado, já foi e a Noite dele ainda não acabou. Ninguém tira (a troca, a
+    viagem, o descanso, a volta do posto), para ninguém abandonar a Noite quando está perdendo (o dono, 09/12/2026)."""
+    m = state.get(MARK)
+    if not m or not m.get("went") or m.get("back"):
+        return False
+    live = at(now)
+    return bool(live and int(live["start"]) == int(m["start"]))
+
+
+def held_text(name: str, state: dict) -> str:
+    return (f"{name} está na {LABEL} até as {_clock(state[MARK]['end'], hour_only=True)}: quem foi escalado fica na Arena até o fim, "
+            "e no fim volta sozinho.")
+
+
+def fights(state: dict, night: dict) -> bool:
+    """Se ele luta na Noite `night`: só os escalados que já foram (o dono: "só os escalados lutam")."""
+    m = _mark(state, night)
+    return bool(m and m.get("went"))
+
+
+def _team(con: sqlite3.Connection, user_id: int) -> list[tuple[sqlite3.Row, str, dict]]:
+    """O ativo e os moradores da conta, com o estado guardado (a marca da Noite mora nele)."""
+    from . import pet, petranch
+    out = []
+    a = pet.active(con, user_id)
+    if a is not None:
+        out.append((a, "ativo", json.loads(a["state"])))
+    out += [(r, "morador", json.loads(r["state"])) for r in petranch.residents(con, user_id)]
+    return out
+
+
+def _marked(con: sqlite3.Connection, night: dict) -> list[sqlite3.Row]:
+    return con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND json_extract(state, '$.night.start') = ?"
+                       " AND json_extract(state, '$.night.back') IS NULL ORDER BY id", (int(night["start"]),)).fetchall()
+
+
+def _write(con: sqlite3.Connection, row: sqlite3.Row, st: dict) -> None:
+    con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), row["id"]))
+
+
+def escalate(con: sqlite3.Connection, row: sqlite3.Row, state: dict, pet_id: int, now: float) -> str:
+    """Escala o ativo (`row`, `state`, que quem chama grava) ou um morador para a Noite anunciada ou em andamento. Um por conta:
+    escalar outro tira a escala do de antes, menos de quem já está lutando. Durante a Noite, ele vai na hora."""
+    from . import pet
+    night = pick_night(now)
+    if night is None:
+        nxt = upcoming(now)
+        raise ValueError(f"A escalação da {LABEL} abre quando o selo aparece no mapa, dois dias antes: a próxima é {_clock(nxt['start'])}.")
+    team = _team(con, row["user_id"])
+    target = next(((r, role, state if role == "ativo" else st) for r, role, st in team if r["id"] == pet_id), None)
+    if target is None:
+        raise LookupError("Escale o ativo ou um morador do rancho.")
+    r, role, st = target
+    for other, orole, ost in team:
+        ost = state if orole == "ativo" else ost
+        if other["id"] != pet_id and holding(ost, now):
+            raise ValueError(f"{other['name']} já luta pela conta nesta Noite e fica na Arena até o fim. Um lutador por conta.")
+    if _mark(st, night):
+        raise ValueError(f"{r['name']} já está escalado para a {LABEL}.")
+    if st.get("trip"):
+        raise ValueError(f"{pet.away_text(r['name'], st['trip'])} Escale quem não está numa expedição.")
+    if st.get("dead"):
+        raise ValueError(f"{r['name']} não pode mais lutar.")
+    for other, orole, ost in team:  # o de antes sai da escala
+        if other["id"] == pet_id:
+            continue
+        if orole == "ativo":
+            if _mark(state, night):
+                state.pop(MARK)
+        elif _mark(ost, night):
+            ost.pop(MARK)
+            _write(con, other, ost)
+    st[MARK] = {"start": int(night["start"]), "end": int(night["end"]), "at": now}
+    live = night["start"] <= now
+    if role == "morador":
+        if live:
+            go(con, r, st, "morador", now)
+        _write(con, r, st)
+    elif live:
+        go(con, r, st, "ativo", now)
+    pet._event(con, row, "fight", f"{r['name']} foi escalado para a {LABEL} de {_clock(night['start'])}.", now)
+    if live:
+        return f"{r['name']} foi escalado e já está na Arena: fica até as {_clock(night['end'], hour_only=True)} e depois volta sozinho."
+    return (f"{r['name']} foi escalado para a {LABEL} de {_clock(night['start'])}: na hora ele sai de onde estiver, luta até as "
+            f"{_clock(night['end'], hour_only=True)} e volta sozinho.")
+
+
+def unescalate(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> str:
+    """Tira a escala da conta (antes da Noite, ou de quem ainda não foi). Quem já está lutando fica até o fim."""
+    night = pick_night(now)
+    for r, role, st in _team(con, row["user_id"]):
+        st = state if role == "ativo" else st
+        m = _mark(st, night)
+        if not m:
+            continue
+        if m.get("went"):
+            raise ValueError(held_text(r["name"], st))
+        st.pop(MARK)
+        if role == "morador":
+            _write(con, r, st)
+        return f"{r['name']} saiu da escala da {LABEL}."
+    raise ValueError("Ninguém da conta está escalado para a Noite.")
+
+
+def enter(con: sqlite3.Connection, row: sqlite3.Row, state: dict, resident: bool, now: float) -> None:
+    """Entrar na Arena durante a Noite é escalar (o dono): marca quem chega, se a conta não tem ninguém lutando nela. `state` é o
+    estado de quem chega (quem chama grava)."""
+    live = at(now)
+    if live is None or _mark(state, live):
+        return
+    for r, role, st in _team(con, row["user_id"]):
+        if r["id"] == row["id"]:
+            continue
+        if holding(st, now):
+            raise ValueError(f"{r['name']} já luta pela conta nesta Noite. Um lutador por conta: ele fica na Arena até o fim.")
+        if _mark(st, live):  # o escalado que não pôde ir sai da escala: quem chegou é o lutador
+            st.pop(MARK)
+            _write(con, r, st)
+    state[MARK] = {"start": int(live["start"]), "end": int(live["end"]), "at": now, "went": now,
+                   "from": "rancho" if resident else state["place"]}
+    if resident:
+        state[MARK]["posted"] = False
+
+
+def go(con: sqlite3.Connection, row: sqlite3.Row, st: dict, role: str, now: float) -> bool:
+    """A ida na hora: ele sai de onde estiver e vai para a Arena, e a Noite vence tudo (o dono): dormindo, é acordado; no
+    chefão, no chamado ou no covil, sai da luta (o que já deu continua contando). Quem está numa expedição ou na reserva não
+    vai (o porquê fica na marca, e a varredura tenta de novo até o fim). `st` é o estado dele: quem chama grava."""
+    from . import pet, petlive, petranch
+    m = st[MARK]
+    if role == "ativo":
+        if st.get("dead"):
+            m["why"] = "morreu"
+            return False
+        if st.get("trip"):
+            m["why"] = "está numa expedição"
+            return False
+        woke = pet.asleep(st, now)
+        if woke:
+            st["sleep_until"] = now
+        was = st["place"]
+        origin = (st.get("shopping") or {}).get("from") or "rancho" if was == pet.SHOP else was
+        st.pop("shopping", None)
+        m.update(went=now, **{"from": origin})
+        m.pop("why", None)
+        if was != pet.ARENA:
+            pet._travel(con, row, st, pet.ARENA, now)
+        else:
+            pet.arena_join(con, row, st, False, now)
+        text = (f"{row['name']} {'acordou e ' if woke else ''}saiu {pet._from(was)} para a {LABEL}" if was != pet.ARENA
+                else f"{row['name']} começou a {LABEL} na Arena")
+    else:
+        if st.get("trip"):
+            m["why"] = "está numa expedição: vai se voltar antes do fim"
+            return False
+        if not any(r["id"] == row["id"] for r in petranch.residents(con, row["user_id"])):
+            m["why"] = "foi para a reserva"
+            return False
+        c = st.get("called") or {}
+        if c.get("ranch"):  # no chefão pelo Berrante do rancho: sai da luta (o dano dado fica)
+            petlive.leave(con, row, c["place"], now)
+            st.pop("called")
+            st["called_off"] = c["slot"]
+        posted = bool(st.get("arena_post"))
+        m.update(went=now, posted=posted, **{"from": "rancho"})
+        m.pop("why", None)
+        if not posted:
+            st["arena_post"] = {"since": now}
+        live = pet._stored(row, now) | {"arena_post": st["arena_post"], MARK: m}
+        if pet.arena_join(con, row, live, True, now):
+            st["arena"] = live["arena"]
+        text = f"{row['name']} saiu do rancho para a {LABEL}"
+    owner = pet.active(con, row["user_id"])
+    if owner is not None:
+        pet._event(con, owner, "fight", f"{text}: luta até as {_clock(m['end'], hour_only=True)} e volta sozinho.", now)
+    notify.add(con, row["user_id"], "pet", f"{text}. Ele luta até as {_clock(m['end'], hour_only=True)} e volta sozinho.",
+               link="#/inicio/bichinho?aba=lugares")
+    return True
+
+
+def back(con: sqlite3.Connection, row: sqlite3.Row, st: dict, role: str, now: float) -> None:
+    """A volta no fim (a regra da feira, `pet.market_home`): o ativo volta para a origem, ou para o rancho se ela deixou de
+    valer; o morador volta para o ofício, ou fica no posto, se já estava nele antes. `st` é o estado dele: quem chama grava."""
+    from . import pet
+    m = st[MARK]
+    if not m.get("went"):  # a Noite acabou sem ele ir
+        m.update(back=now, to=None)
+        return
+    if role == "ativo":
+        dest = pet.ARENA
+        if st["place"] == pet.ARENA and m.get("from") != pet.ARENA:
+            origin = m.get("from")
+            dest = origin if origin in pet.PLACES and origin != pet.SHOP and not pet.locked_for(st, origin) else "rancho"
+            pet._travel(con, row, st, dest, now)
+        else:
+            dest = st["place"]
+        text = f"{row['name']} voltou sozinho da {LABEL} para {pet._to(dest)}." if dest != pet.ARENA else \
+            f"{row['name']} ficou na Arena depois da {LABEL}, onde já estava."
+    else:
+        dest = pet.ARENA if m.get("posted") else "rancho"
+        if not m.get("posted") and st.pop("arena_post", None):
+            pet.arena_leave(con, row, now)
+            if st.get("job"):
+                st["job"]["at"] = max(st["job"].get("at", 0), now)  # o tempo na Arena não conta no ofício
+        text = f"{row['name']} voltou sozinho da {LABEL} para o rancho." if dest == "rancho" else \
+            f"{row['name']} voltou para o posto da Arena depois da {LABEL}."
+    m.update(back=now, to=dest)
+    owner = pet.active(con, row["user_id"]) if role == "morador" else row
+    if owner is not None:
+        pet._event(con, owner, "will", text, now)
+    notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+
+
+def drive(con: sqlite3.Connection, now: float) -> bool:
+    """A ida e a volta (na varredura da Arena, a cada 30 s): na Noite, quem foi escalado e ainda não foi vai, e o ativo que já
+    estava na Arena sem ninguém escalado na conta vira o escalado (entrar na Arena é escalar); no fim, todos voltam."""
+    from . import pet
+    moved = False
+    live = at(now)
+    rows = con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND json_extract(state, '$.night') IS NOT NULL"
+                       " AND json_extract(state, '$.night.back') IS NULL ORDER BY id").fetchall()
+    for r in rows:
+        st = json.loads(r["state"])
+        m = st[MARK]
+        ours = live is not None and int(live["start"]) == int(m["start"])
+        role = "ativo" if r["stash"] is None else "morador"
+        if ours and not m.get("went") and now - m.get("tried", 0) >= 60:
+            with con:
+                if role == "ativo":
+                    st = pet._open(r, now)
+                    m = st[MARK]
+                    m["tried"] = now
+                    go(con, r, st, role, now)
+                    pet._save(con, r, st, now)
+                else:
+                    m["tried"] = now
+                    owner = pet.active(con, r["user_id"])
+                    if owner is not None:  # o ofício até a saída fica pago
+                        ost = pet._open(owner, now)
+                        from . import petranch
+                        petranch.work(con, owner, ost, now)
+                        pet._save(con, owner, ost, now)
+                        r = con.execute("SELECT * FROM pets WHERE id = ?", (r["id"],)).fetchone()
+                        st = json.loads(r["state"])
+                        st[MARK]["tried"] = now
+                    go(con, r, st, role, now)
+                    _write(con, r, st)
+            moved = True
+        elif not ours and now >= m["end"]:
+            with con:
+                if role == "ativo":
+                    st = pet._open(r, now)
+                    back(con, r, st, role, now)
+                    pet._save(con, r, st, now)
+                else:
+                    back(con, r, st, role, now)
+                    _write(con, r, st)
+            moved = True
+    if live is not None:  # o ativo que já estava na Arena quando a Noite começou: entrar (e estar) na Arena é escalar
+        for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? AND json_extract(state, '$.night.start') IS NOT ?"
+                             " ORDER BY id", (pet.ARENA, int(live["start"]))).fetchall():
+            if any(_mark(st, live) for _, _, st in _team(con, r["user_id"])):
+                continue
+            with con:
+                st = pet._open(r, now)
+                if st["dead"]:
+                    continue
+                st[MARK] = {"start": int(live["start"]), "end": int(live["end"]), "at": now, "went": now, "from": pet.ARENA}
+                pet._save(con, r, st, now)
+            moved = True
+    return moved
+
+
+def lineup(con: sqlite3.Connection, user_id: int, now: float) -> dict:
+    """Para o cartão da Arena (e o token): se a escalação está aberta, quem a conta escalou e em que pé (`status`) e quem pode
+    ser escalado (`candidates`)."""
+    from . import pet, petdefense
+    night = upcoming(now)
+    open_ = night["start"] - TEASE <= now < night["end"]
+    team = _team(con, user_id)
+    pick, rank = None, None
+    for r, role, st in team:  # a escala desta Noite; sem ela, a última que voltou
+        m = st.get(MARK)
+        if not m:
+            continue
+        current = int(m["start"]) == int(night["start"])
+        if not current and not m.get("back"):
+            continue
+        key = (current, m.get("back") or m["at"])
+        if rank is not None and key <= rank:
+            continue
+        if m.get("back"):
+            status = "voltou" if m.get("to") else "nao_foi"
+        elif m.get("went"):
+            status = "lutando"
+        elif night["start"] <= now:
+            status = "nao_foi" if m.get("why") else "a_caminho"
+        else:
+            status = "escalado"
+        if m.get("back"):
+            back_to = m.get("to")
+        elif role == "morador":
+            back_to = pet.ARENA if m.get("posted") else "rancho"
+        else:
+            back_to = m.get("from") if m.get("went") else st.get("place")
+            if back_to == pet.SHOP:
+                back_to = (st.get("shopping") or {}).get("from") or "rancho"
+        rank = key
+        pick = {"pet": r["id"], "name": r["name"], "role": role, "status": status, "why": m.get("why"),
+                "night_start": petdefense._iso(m["start"]), "at": petdefense._iso(m["at"]),
+                "went_at": petdefense._iso(m["went"]) if m.get("went") else None,
+                "back_at": petdefense._iso(m["back"]) if m.get("back") else None,
+                "from": m.get("from"), "from_label": pet.PLACES[m["from"]]["label"] if m.get("from") in pet.PLACES else None,
+                "back_to": back_to, "back_label": pet.PLACES[back_to]["label"] if back_to in pet.PLACES else None}
+    held = next((r["name"] for r, _, st in team if holding(st, now)), None)
+    cands = []
+    for r, role, st in team:
+        why = None
+        if st.get("dead"):
+            why = "morreu"
+        elif st.get("trip"):
+            why = pet.away_text(r["name"], st["trip"])
+        elif held and not holding(st, now):
+            why = f"{held} já luta pela conta nesta Noite"
+        cands.append({"pet": r["id"], "name": r["name"], "role": role, "level": pet.level_of(st.get("xp", 0)), "element": r["element"],
+                      "can": open_ and why is None and not _mark(st, night), "why_not": why,
+                      "picked": bool(_mark(st, night))})
+    return {"open": open_, "opens_at": petdefense._iso(night["start"] - TEASE), "locked": held is not None, "pick": pick,
+            "candidates": cands}

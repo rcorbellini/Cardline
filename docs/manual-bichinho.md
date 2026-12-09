@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -509,9 +509,22 @@ Todo sábado, das 20h às 22h (horário de Brasília), é a Noite da Arena: a me
 Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem lutar pelo menos 10 dos
 40 ciclos leva o baú da Noite, na Arena: 1000 moedas mais até
 2000 pela parte (os seus pontos sobre os do 1º da Noite), o pó de meio chamado do covil no grau do seu
-recorde mais o da parte, e uma pedra de proteção. Um lendário é sorteado entre quem levou o baú, com o peso dos ciclos
-lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Dois dias antes, o ponto da Arena no mapa ganha o
-selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma hora antes, o aviso chega no sino.
+recorde mais o da parte, e uma pedra de proteção. As moedas nunca ficam abaixo de 1,25 vez o que a defesa
+da conta daria nas duas horas (a média dos 7 dias antes): mesmo o último do placar sai ganhando de quem
+ficou defendendo. Um item é sorteado entre quem levou o baú, com o peso dos ciclos lutados: ficar a Noite inteira dá mais
+chance, seja qual for a força. Ele é lendário quando a Noite soma pelo menos 5.000 pontos (todas as contas
+juntas: uma Noite cheia passa, duas ou três contas sozinhas não); abaixo disso, sai com as chances de sempre. Dois dias
+antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma
+hora antes, o aviso chega no sino.
+
+**A escalação:** desde o selo (dois dias antes) e durante a Noite, escolha quem luta pela conta: o ativo ou um morador do
+rancho que não esteja numa expedição (um por conta; escalar outro troca). Na hora, ele sai sozinho de onde estiver e vai
+para a Arena, e a Noite vence tudo: dormindo, ele acorda; no chefão, no chamado ou no covil, sai da luta (o dano que já
+deu continua contando). Durante a Noite ele fica preso lá: ninguém tira, nem pela troca de ativo, nem levando a outro
+lugar, nem pondo para descansar. Só os escalados lutam: o morador que está no posto da Arena sem escala espera o fim. Entrar
+na Arena durante a Noite é escalar, e o ativo que já estava na Arena quando ela começou é o escalado, se a conta não
+escolheu outro. No fim, ele volta sozinho para onde estava (ou para o rancho, se o lugar não vale mais), e o morador
+volta ao ofício. O morador escalado só vai numa expedição que volte antes do começo da Noite.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
@@ -523,7 +536,7 @@ dano, quem levou mais (o tanque) e quem curou mais, e o painel de cada conta, so
 segundo de pé, de onde o dano veio (o golpe, o crítico, o poder, o efeito, o combo), o que levou, o que curou, os poderes,
 as quedas e o tempo de pé. Os rankings não pagam nada a mais: o prêmio é o do placar.
 
-**Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador. A liga em `GET /api/pet/ranch`.
+**Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador; `escalar` (o id) e `desescalar` cuidam da Noite (a escala em `arena_board.night.lineup`). A liga em `GET /api/pet/ranch`.
 
 ## O rancho e as expedições
 

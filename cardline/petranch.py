@@ -436,9 +436,11 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
     else:
         if state.get("trip"):
             raise ValueError(f"{pet.away_text(row['name'], state['trip'])} Ele sai do rancho quando voltar.")
-        from . import petcall
+        from . import petcall, petnoite
         if petcall.ranch_busy(state, now):
             raise ValueError(petcall.ranch_busy_text(row["name"]))
+        if petnoite.holding(state, now):
+            raise ValueError(petnoite.held_text(row["name"], state))
         state.pop("job", None)
         if state.pop("arena_post", None):
             pet.arena_leave(con, row, now)  # sai do ciclo ao vivo na hora (a sugestão #44: antes ele seguia lutando até a areia fechar)

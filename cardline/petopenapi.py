@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.09.9"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.09.10"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -331,7 +331,14 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
                   "que passa a tempo), `guard` (as salas) e `passes`."),
     "arena_morador": ("rancho", "`ir:ID` ou `voltar:ID`", "Põe um morador para lutar na Arena pela conta, ou o traz de volta. "
                       "Um da reserva também vai (`ir`), se houver vaga no rancho: ele passa a morar e vai lutar no mesmo toque. "
-                      "Um lutador por conta."),
+                      "Um lutador por conta. Durante a Noite da Arena, pôr na Arena é escalar, e quem foi escalado não volta antes do fim."),
+    "escalar": ("lugares", "o id do ativo ou de um morador", "Escala quem luta pela conta na Noite da Arena (a anunciada, desde 48 h antes, "
+                "ou a de agora). Um por conta: escalar outro tira o de antes. Na hora, ele sai sozinho de onde estiver (acordado, e "
+                "saindo do chefão ou do covil) e vai para a Arena; durante a Noite fica preso lá (nada de viagem, descanso, troca ou "
+                "volta do posto) e só os escalados lutam; no fim, volta sozinho para onde estava (ou para o rancho, se a origem não "
+                "vale mais). O morador escalado não começa expedição que volte depois do começo. Escalar durante a Noite manda na "
+                "hora. A escala fica em `pet.arena_board.night.lineup`."),
+    "desescalar": ("lugares", "—", "Tira a escala da Noite da Arena (antes dela, ou de quem não pôde ir). Quem já está lutando fica até o fim."),
 }
 
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
@@ -418,7 +425,12 @@ def spec(app) -> dict:
                 "places": "os lugares, abertos ou não, com a defesa de cada um", "trips": "os destinos de expedição",
                 "arena_board": "o placar da Arena do dia; `night`, a Noite da Arena de agora ou a próxima (`starts_at`, `ends_at`, `live`, "
                                "`cycles`, `presence`; durante ela, `mine` com os pontos, os ciclos e a parte, e `fighting`; `last`, os campeões da "
-                               "última com a contagem de cada um; `titles`, as vitórias da conta; `horns`, as Trombetas do Desafiante guardadas)", "event": "o chefão de evento de agora", "asleep": "se está dormindo",
+                               "última com a contagem de cada um; `titles`, as vitórias da conta; `horns`, as Trombetas do Desafiante guardadas; `points`, durante ela, a soma dos pontos de todas as contas, e `legend_min`, a "
+                               "soma que garante o lendário (abaixo, o item sorteado sai com as chances normais); `lineup`, a escalação: `open` "
+                               "(desde `opens_at`, 48 h antes), `locked` (o escalado está preso na Arena), `pick` (quem a conta escalou: `pet`, "
+                               "`name`, `role` ativo ou morador, `status` escalado, a_caminho, lutando, voltou ou nao_foi, `why` quando não "
+                               "pôde ir, `from`, `back_to` e os rótulos, `at`, `went_at`, `back_at`) e `candidates` (o ativo e os moradores, "
+                               "com `can`, `why_not` e `picked`)", "event": "o chefão de evento de agora", "asleep": "se está dormindo",
                 "raising": "a criação (só para o dono): o mimo (`spoil`) e o respeito (`respect`), de 0 a 100; o jeito que saiu ou, "
                            "até o nível `at`, o que sairia hoje (`style`, `label`, `locked`) e o vizinho quando faltam poucos "
                            "pontos (`near`); os cortes (`wild`: o vínculo abaixo do qual sai Arisco; `gap`: a diferença que dá "
