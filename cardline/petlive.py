@@ -96,7 +96,10 @@ def _get(con: sqlite3.Connection, F: dict, idx: int) -> sqlite3.Row | None:
 
 
 def _here(state: dict, place: str, ts: float) -> bool:
-    """Se o bichinho luta no lugar: vivo, lá, fora da expedição e acordado."""
+    """Se o bichinho luta no lugar: vivo, lá, fora da expedição e acordado. O morador chamado com o Berrante do rancho luta
+    no lugar do chamado (`petdefense.ranch_fighting`)."""
+    if (state.get("called") or {}).get("ranch"):
+        return petdefense.ranch_fighting(state, place, ts)
     return (not state["dead"] and not state.get("trip") and "goal" not in (state.get("called") or {})
             and state.get("place") == place and not pet.asleep(state, ts))
 
@@ -133,15 +136,19 @@ def _member(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now
     called = state.get("called") or {}
     m["called_by"] = called.get("by") if (called.get("until") or 0) > now else None
     m.setdefault("user", row["user_id"])
+    if called.get("ranch"):  # o morador do rancho: a parte dele conta à parte, como a de um amigo chamado (`free_points`)
+        m["part"] = -row["id"]
     return m
 
 
 def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
     """Quem luta quando a rodada abre (todo bichinho acordado no lugar, na ordem do número dele) e o estado da luta."""
     place, members = F["place"], []
-    for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? ORDER BY id", (place,)).fetchall():
-        st = pet._open(r, now)
-        if _here(st, place, now if now < t0 + L else t0):  # a rodada de agora: acordado agora; a de antes: no começo dela
+    when = now if now < t0 + L else t0  # a rodada de agora: acordado agora; a de antes: no começo dela
+    found = [(r, pet._open(r, now)) for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? ORDER BY id", (place,)).fetchall()]
+    found += petdefense.ranch_here(con, place, when)  # os moradores chamados com o Berrante do rancho
+    for r, st in sorted(found, key=lambda x: x[0]["id"]):
+        if _here(st, place, when):
             members.append(_member(con, F, r, st, now))
     if F["kind"] == "reuniao":
         rv = F["rv"]
@@ -271,19 +278,26 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
     começo; no chamado do covil, o dano dele (com a força de verdade contra o grau) na vida do grau, somado uma vez; na
     Rainha, a conta côncava na escala da Arena (`petlair.QUEEN_REF`), somada sem a regra da multidão."""
     net = res["net"][0]
-    own: dict[int, float] = {}
+    own: dict[int, float] = {}  # a parte de cada conta; o morador chamado com o Berrante do rancho tem a dele (`part`), como um amigo
+    user_of: dict[int, int] = {}
     for p, r in zip(a["pets"], res["pets"]):
-        own[p["user"]] = own.get(p["user"], 0.0) + sum(r["dealt"]) * net
+        key = p.get("part") or p["user"]
+        user_of[key] = p["user"]
+        own[key] = own.get(key, 0.0) + sum(r["dealt"]) * net
     ev = a.get("event") or {}
     if ev.get("queen"):  # a Rainha: a conta côncava do evento na escala da Arena, e o time soma (sem a regra da multidão)
         k = length / L
-        return {u: (d / petlair.QUEEN_REF) ** petdefense.FREE_EXPONENT * k if d > 0 else 0.0 for u, d in own.items()}
-    ref = ev.get("ref")
-    if ref:  # a vida do grau (e a da Rainha) é tantas rodadas do nivelado na régua (`petlair.ROUNDS`, `QUEEN_ROUNDS`)
-        k = a["hp_max"] / (ref.get("rounds", petlair.ROUNDS) * L * petreunion.LAIR_DPS)
-        return {u: d * k for u, d in own.items()}
-    k = petdefense.crowd_k(a["crowd"]) * length / L
-    return {u: petdefense.free_points(d) * k for u, d in own.items()}
+        parts = {u: (d / petlair.QUEEN_REF) ** petdefense.FREE_EXPONENT * k if d > 0 else 0.0 for u, d in own.items()}
+    elif ev.get("ref"):  # a vida do grau (e a da Rainha) é tantas rodadas do nivelado na régua (`petlair.ROUNDS`, `QUEEN_ROUNDS`)
+        k = a["hp_max"] / (ev["ref"].get("rounds", petlair.ROUNDS) * L * petreunion.LAIR_DPS)
+        parts = {u: d * k for u, d in own.items()}
+    else:
+        k = petdefense.crowd_k(a["crowd"]) * length / L
+        parts = {u: petdefense.free_points(d) * k for u, d in own.items()}
+    out: dict[int, float] = {}  # cada parte volta para a conta dona dela (o prêmio é um por conta)
+    for key, v in parts.items():
+        out[user_of[key]] = out.get(user_of[key], 0.0) + v
+    return out
 
 
 def _cross(cum: list, life: float, total: float) -> float | None:
@@ -447,7 +461,8 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
             if k in B and dealt > 0:
                 part[p["user"]][k] += dealt * res["net"][k] * B[k]["pts"]
         stats = combat.setdefault(p["user"], {"taken": 0.0, "healed": 0.0, "combos": 0, "falls": 0})
-        stats["pet"] = p["pet"]
+        if not p.get("part") or "pet" not in stats:  # o ativo da conta, quando ele luta; senão, o morador chamado
+            stats["pet"] = p["pet"]
         stats["taken"] += r["taken"]
         stats["healed"] += r["healed"]
         stats["combos"] += len(r["combos"])
@@ -498,7 +513,7 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
     at_ = row["t0"] + row["length"] - 1e-3  # o último instante da rodada (todos gravam na mesma hora: a rodada é de todos)
     pts = free_points(a, res, row["length"])
     for u in pts:
-        idx = [i for i, p in enumerate(a["pets"]) if p["user"] == u]
+        idx = sorted((i for i, p in enumerate(a["pets"]) if p["user"] == u), key=lambda i: bool(a["pets"][i].get("part")))  # o ativo antes dos moradores
         prow = con.execute("SELECT * FROM pets WHERE id = ?", (a["pets"][idx[0]]["pet"],)).fetchone()
         if prow is not None and pts[u] > 0:  # a potência da sessão do painel: a vida aguenta tantas vezes mais
             petdefense._boss_apply(con, prow, boss, place, pts[u] / boss.get("power", 1.0), pts[u], sum(len(res["pets"][i]["combos"]) for i in idx), at_)

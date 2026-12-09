@@ -1903,13 +1903,34 @@ def _loose(slot: int) -> str:
 
 
 def crowd(con: sqlite3.Connection, place: str, at: float) -> int:
-    """Quantos bichinhos acordados estão no lugar (de todas as contas, longe da expedição): o N da regra da multidão."""
-    n = 0
+    """Quantos bichinhos acordados estão no lugar (de todas as contas, longe da expedição, e os moradores chamados com o
+    Berrante do rancho): o N da regra da multidão."""
+    n = len(ranch_here(con, place, at))
     for r in con.execute(f"SELECT state FROM pets WHERE {pet.LIVE} AND place = ?", (place,)):
         st = json.loads(r["state"])
         if not st.get("dead") and not st.get("trip") and st.get("place", place) == place and not pet.asleep(st, at):
             n += 1
     return max(1, n)
+
+
+def ranch_fighting(state: dict, place: str | None, at: float) -> bool:
+    """Se o morador chamado com o Berrante do rancho (`petcall.ranch_call`) luta no chefão de `place` em `at` (qualquer lugar, com
+    None): o chamado ainda vale, e ele está acordado, fora da expedição e fora da Arena. A volta (`petranch.work`) tira a marca."""
+    c = state.get("called") or {}
+    return (bool(c.get("ranch")) and (place is None or c.get("place") == place) and (c.get("until") or 0) > at and not state.get("dead")
+            and not state.get("trip") and not state.get("arena_post") and not pet.asleep(state, at))
+
+
+def ranch_here(con: sqlite3.Connection, place: str, at: float) -> list[tuple[sqlite3.Row, dict]]:
+    """Os moradores do rancho que lutam no chefão deste lugar em `at` (o Berrante do rancho, 09/12/2026): entram na sala como
+    um amigo chamado, cada um com a parte dele, e contam na regra da multidão."""
+    out = []
+    for r in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.called.place') = ?"
+                         " ORDER BY id", (place,)):
+        st = pet._stored(r, at)
+        if ranch_fighting(st, place, at):
+            out.append((r, st))
+    return out
 
 
 def crowd_k(n: int) -> float:

@@ -4142,3 +4142,30 @@ do que entra) e a comida rara de quem chama o covil.
 - **Medida:** em 16 dias, 25 vendidos, só para duas contas (14 e 9). Com um por semana, o chamado vira a decisão da semana.
   A escada parou no degrau 1 (um número) com o limite semanal que já existia.
 
+## O Berrante do rancho (09/12/2026, pedido do dono)
+
+- **O pedido:** "Novo berrante esse precisa liberar em lvl mais alto do ferreiro e precisa de um valor que vai fazer alguém
+  pensar bem antes de ter que usar ele, o berrante que traz os seus bichinhos do rancho pra ajudar na luta contra os chefes."
+- **A escada:** degrau 4 (estender). O chamado dos amigos (`petcall`: a prévia, o tudo ou nada, a volta sozinha, o "Tirar de
+  lá"), o morador que já luta na Arena com o que veste (o ofício para enquanto ele luta) e o limite semanal do Elixir. Nenhum
+  recurso novo; a família dos berrantes vai a quatro, e o bônus do ferreiro 4 saiu (o Berrante de laço, acima).
+- **A medida antes** (`scripts/bichinho_berrante_rancho.py`): no chefão de evento, que é nivelado, o morador bate de 0,25 a
+  0,68 do ativo (numa conta, 3 vezes). Três regras foram postas lado a lado: o morador somado na conta (A), como parte própria
+  dentro da regra da multidão (B) ou fora dela (C). Na conta com três moradores e três bichinhos de outras contas no lugar: A,
+  −11% para a conta e −28% para cada outro; B, +117% e −28%, e o time +8%; C, +202%, 0% e +51%. A recomendação era a C.
+- **A decisão do dono:** a B. "Não gosto de fica criando exceção onde não precisa [...] não tem motivo pra ser uma exceção se
+  o chamado for visualmente parecido com o dos amigo o jogador vai ver isso." O morador é uma parte própria (a conta côncava
+  dele, `petlive.free_points` com `part`), entra no N da regra da multidão, e a soma das partes vai para a conta: um prêmio só.
+- **O preço:** 300.000 moedas (o dono), no ferreiro 7 (o nível da pedra semanal), um por semana. As contas mais ricas ganham
+  de 170 a 285 mil moedas por dia: é mais de um dia de renda, e vale mais que o prêmio de uma queda.
+- **Onde vale:** em todos os chefões (o dono): o de evento, o chamado do covil, a Rainha e a Reunião. No covil e na Rainha a
+  força é a de verdade, e o morador muito abaixo do ativo quase não pesa; a prévia mostra isso.
+- **Sem spoiler** (o dono: "tanto na rainha quanto no chamado dos 3 não pode dar spoiler se o time atual vence ou não"): na
+  Reunião e na Rainha, a prévia dos dois berrantes (o de laço e o do rancho) não traz a previsão do time nem a ajuda de cada
+  um (`petcall._secret`). A Reunião já era assim; a Rainha passou a ser.
+- **O resto, decidido aqui:** até três moradores (o mesmo teto dos amigos), um chamado do rancho por chefão, sem devolução do
+  berrante (quem tira é o próprio dono, diferente do amigo que se tira sozinho), e o morador não ganha prêmio nem experiência à
+  parte. Enquanto ele luta, a expedição, a Arena, a troca e a mudança para a reserva esperam. O esquema do banco não muda.
+- **Conferir em 7 dias:** os berrantes do rancho vendidos, os chamados, as quedas com e sem moradores e a parte das outras
+  contas nesses chefões.
+

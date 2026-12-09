@@ -1724,8 +1724,11 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
         raise ValueError("As expedições agora são dos moradores do rancho: escolha quem vai.") from None
     if not any(r["id"] == target for r in petranch.residents(con, row["user_id"])):
         raise LookupError("Esse monstrinho não mora no rancho. Ponha ele para morar lá para mandá-lo numa expedição.")
-    if json.loads(next(r for r in petranch.residents(con, row["user_id"]) if r["id"] == target)["state"]).get("arena_post"):
+    mover_st = json.loads(next(r for r in petranch.residents(con, row["user_id"]) if r["id"] == target)["state"])
+    if mover_st.get("arena_post"):
         raise ValueError("Esse morador está na Arena. Traga ele de volta para mandá-lo numa expedição.")
+    if petcall.ranch_busy(mover_st, now):
+        raise ValueError(petcall.ranch_busy_text("Esse morador"))
     for r in travelers(con, row["user_id"]):
         trip = json.loads(r["state"])["trip"]
         if r["id"] == target:
@@ -2559,6 +2562,8 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
     first = json.loads(row["state"])
     if first.get("trip"):
         raise ValueError(f"{away_text(row['name'], first['trip'])} Ele troca de lugar quando voltar.")
+    if petcall.ranch_busy(first, now):
+        raise ValueError(petcall.ranch_busy_text(row["name"]))
     living = _living(con, user_id, now)
     price = swap_cost(first, now) if living else 0
     if cost is not None and cost != price or cost is None and price:
@@ -4359,6 +4364,9 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "horns": petshop.horn_stock(con, user_id, state, now),
             "berrante": {"label": petshop.BERRANTE_LABEL, "price": petshop.berrante_price(con, user_id, now), "week": petshop.week_open(con, user_id, "berrante", now),
                          "have": petgear.mats(con, user_id).get("berrante", 0)},
+            "berrante_rancho": {"label": petshop.RANCH_HORN_LABEL, "price": petshop.RANCH_HORN_PRICE, "level": petshop.RANCH_HORN_LEVEL,
+                                "open": smith_lv >= petshop.RANCH_HORN_LEVEL, "week": petshop.week_open(con, user_id, petshop.RANCH_HORN, now),
+                                "have": petgear.mats(con, user_id).get(petshop.RANCH_HORN, 0)},
             "elixir": {"week": petshop.elixir_open(con, user_id, now), "price": petshop.ELIXIR_PRICE, "level": petshop.ELIXIR_LEVEL,
                        "have": petgear.mats(con, user_id).get(petshop.ELIXIR, 0)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
@@ -4474,6 +4482,13 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
+    if action == "voltar_rancho":  # tirar o morador do chefão do Berrante do rancho (`arg`: o número dele)
+        try:
+            pid = int(arg or "")
+        except ValueError:
+            raise ValueError("Diga qual morador volta, pelo número dele.") from None
+        out.update(petcall.ranch_back(con, user_id, pid, now))
+        return out
     if action == "voltar_chamado":  # tirar o bichinho do chamado de um amigo, quando quiser (dormindo e teimoso também)
         with con:
             out.update(petcall.take_back(con, row, state, now))
@@ -4511,6 +4526,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
+    if action == "berrante_rancho":  # o Berrante do rancho (`petshop.RANCH_HORN`: ferreiro 7, um por semana)
+        _at_market(row, state, now)
+        with con:
+            cost = petshop.ranch_horn(con, row, state, now)
+            petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            _save(con, row, state, now)
+        return {"pose": "happy", "fx": {"kind": "vestir"},
+                "text": f"Comprado no ferreiro: o {petshop.RANCH_HORN_LABEL}, por {cost} moedas. Ele leva até três moradores do rancho para o chefão do lugar."}
     if action in ("berrante_reforco", "berrante_comando"):
         with con:
             con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ?", (row["id"],))
@@ -5881,6 +5904,8 @@ def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, no
     if verb == "ir":
         if st.get("trip"):
             raise ValueError(away_text(row["name"], st["trip"]))
+        if petcall.ranch_busy(st, now):
+            raise ValueError(petcall.ranch_busy_text(row["name"]))
         if st.get("arena_post"):
             raise ValueError(f"{row['name']} já está na Arena.")
         for other in petranch.residents(con, user_id):

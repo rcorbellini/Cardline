@@ -105,7 +105,7 @@ PAINT = r"""
   if (part === 'rancho') for (const key of Object.keys(PET_DECOR_ART)) add(key, () => {
     const c = mk(40, 40); PET_DECOR_ART[key](c.getContext('2d'), 20, 37, null); return c; });
   if (part === 'comidas') for (const key of Object.keys(PET_FOODS)) add(key, () => petFoodCanvas(key));
-  if (part === 'itens') {  // os itens da conta (os três berrantes) e o bilhete da encomenda do ferreiro, de cada tipo, sem pedra e com uma
+  if (part === 'itens') {  // os itens da conta (os berrantes) e o bilhete da encomenda do ferreiro, de cada tipo, sem pedra e com uma
     for (const key of Object.keys(PET_ITEM_ART)) add(key, () => petItemCanvas(key));
     for (const kind of Object.keys(PET_ORDER_SHAPE)) for (const gem of ['', els[Object.keys(PET_ORDER_SHAPE).indexOf(kind)]]) add(`encomenda ${kind}${gem ? ' ' + gem : ''}`, () => petOrderCanvas(kind, gem));
   }

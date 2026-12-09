@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -378,7 +378,8 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns {_pct(petshop.SMITH_UP)} passam (a seta verde ▲), e os outros ficam entre
 {_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O {petshop.BERRANTE_LABEL} sai daqui
-({_n(petshop.BERRANTE_PRICE)} moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
+({_n(petshop.BERRANTE_PRICE)} moedas, um por semana). No nível {petshop.RANCH_HORN_LEVEL}, ele vende o {petshop.RANCH_HORN_LABEL}
+({_n(petshop.RANCH_HORN_PRICE)} moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
 {_n(petshop.HORNS['berrante_reforco'][1])} moedas cada. Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem."""
 
@@ -418,6 +419,12 @@ defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele tam
 
 **O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
+
+**O {petshop.RANCH_HORN_LABEL}** (**Chamar o rancho**, ao lado do Chamar amigos) leva até {petdefense.HELPERS} moradores do seu
+rancho para o chefão onde o seu está: o de evento, o chamado do covil, a Rainha ou a Reunião. Cada morador luta como um amigo
+chamado, com a parte dele, e conta na regra da multidão. O prêmio é o da sua conta, um só. O ofício dele para enquanto luta, e
+ele volta sozinho no fim (ou quando você o tira, no painel Bichinhos do Rancho). Na Reunião dos Filhos e na Rainha das Doze, a
+prévia dos dois berrantes não diz se o time vence.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica

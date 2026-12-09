@@ -193,6 +193,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
                    "ends_at": petdefense._iso(boss["end"]), "hp": round(life["hp"]), "hp_max": round(life["hp_max"]),
                    "hp_pct": round(100 * life["hp"] / max(1.0, life["hp_max"]), 2), "time_left_min": round(left / 60),
                    "rounds_left": int(left // petdefense.LEVEL_TIME), "down": life["done"] is not None}
+    out["secret"] = _secret(boss)  # a Reunião e a Rainha: a prévia não diz se o time vence
     friends = _friends(con, row, state, caller, boss, now, "evento" if life["synced"] else "pvm")
     able, chosen = _select(friends, picks)
     for f in friends:
@@ -200,7 +201,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
                        if f["can"] else None)
     out["selected"] = [f["pet"] for f in chosen]
     # as contas: quanto a vida cai por rodada com os presentes de hoje, e com os que viriam
-    if boss.get("reunion"):  # a Reunião não tem a conta de um chefão só (cada irmão tem a sua vida e o foco de cada conta): sem previsão
+    if _secret(boss):  # a Reunião e a Rainha: sem previsão (o dono, 09/12/2026: a prévia não conta se o time vence)
         for f in friends:
             f["help"] = None
         if chosen:
@@ -226,6 +227,13 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     out["caller_ok"] = caller_ok
     out["need_ack"] = bool(out["team"] and out["team"]["verdict"] in ("pouco", "nada"))
     return out
+
+
+def _secret(boss: dict) -> bool:
+    """Se a prévia esconde a conta da luta: na Reunião dos Filhos e na Rainha das Doze, ela não diz se o time vence (09/12/2026,
+    o dono: "tanto na rainha quanto no chamado dos 3 não pode dar spoiler se o time atual vence ou não"). A Reunião também
+    não tem a conta de um chefão só: cada irmão tem a sua vida e o foco de cada conta."""
+    return bool(boss.get("reunion") or boss.get("queen"))
 
 
 def _friends(con: sqlite3.Connection, row: sqlite3.Row, state: dict, caller: auth.User, boss: dict, now: float, ctx: str | None) -> list[dict]:
@@ -661,3 +669,262 @@ def dismiss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
             pet._grow(con, row, state, before, now)
             pet._save(con, row, state, now)
     return {"text": "Os reforços voltaram para casa.", "pose": "walk"}
+
+
+# --- o Berrante do rancho (09/12/2026, o pedido do dono) -----------------------------------------------------------
+# "o berrante que traz os seus bichinhos do rancho pra ajudar na luta contra os chefes". É o chamado dos amigos com os
+# moradores da conta no lugar dos amigos de laço: a mesma prévia, o mesmo tudo ou nada, a volta sozinha e o "Tirar de lá".
+# O morador não viaja (ele continua morando no rancho): a marca `called` com `ranch` o põe na sala da luta ao vivo do lugar
+# (`petdefense.ranch_here`), com a parte dele, como a de um amigo, dentro da regra da multidão (o dono: "não tem motivo pra
+# ser uma exceção"). O prêmio é o da conta, uma vez, pela soma das partes. O ofício para enquanto ele luta, como na Arena.
+
+RANCH_ITEM = petshop.RANCH_HORN
+
+
+def _ranch_cost(con: sqlite3.Connection, user_id: int, now: float) -> dict:
+    have = petgear.mats(con, user_id).get(RANCH_ITEM, 0)
+    return {"item": RANCH_ITEM, "label": petshop.RANCH_HORN_LABEL, "have": have, "price": petshop.ranch_horn_price(con, user_id, now),
+            "can_pay": have >= 1, "buy_hint": f"barraca do Ferreiro (nível {petshop.RANCH_HORN_LEVEL}), na Feira"}
+
+
+def ranch_busy(state: dict, now: float) -> bool:
+    """Se o morador está num chamado do Berrante do rancho que ainda vale (a expedição, a Arena, a troca e a mudança esperam)."""
+    c = state.get("called") or {}
+    return bool(c.get("ranch")) and (c.get("until") or 0) > now
+
+
+def ranch_busy_text(name: str) -> str:
+    return f"{name} está lutando no chefão, chamado pelo Berrante do rancho. Tire ele de lá antes."
+
+
+def _ranch_why_not(con: sqlite3.Connection, r: sqlite3.Row, st: dict, boss: dict, now: float) -> str | None:
+    if st.get("dead"):
+        return "morreu"
+    c = st.get("called") or {}
+    if c.get("ranch") and (c.get("until") or 0) > now:
+        return "já está lá" if c.get("slot") == boss["slot"] else "já está em outro chefão"
+    if st.get("called_off") == boss["slot"]:
+        return "saiu deste chefão"
+    if st.get("trip"):
+        return "está em expedição"
+    if st.get("arena_post"):
+        return "está na Arena"
+    if pet.asleep(st, now):
+        return f"dorme até as {_hhmm(st['sleep_until'])}"
+    if st.get("health", 100) < 30:
+        return "está doente"
+    return None
+
+
+def _residents(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, now: float, ctx: str | None) -> list[dict]:
+    """Os moradores da conta para a prévia, no formato dos amigos (a página desenha os dois do mesmo jeito)."""
+    from . import petranch
+    out = []
+    for r in petranch.residents(con, row["user_id"]):
+        st = pet._stored(r, now)
+        why = _ranch_why_not(con, r, st, boss, now)
+        fresh = copy.deepcopy(st) | {"sleep_until": 0.0}
+        fighter = petdefense.fighter(r, fresh, petgear.worn(con, r["id"]), now, False, boss["place"], ctx)
+        if why is None and fighter["dmg"] <= 0:
+            why = "não pode lutar agora"
+        out.append({"pet": r["id"], "name": r["name"], "handle": None, "user": r["user_id"], "level": pet.level_of(st.get("xp", 0)),
+                    "element": r["element"], "element_label": pet.ELEMENTS[r["element"]]["label"],
+                    "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
+                    "bond": {"level": 0, "label": "Morador do rancho", "combos": 0},
+                    "doing": petranch.resident_job(con, row["user_id"], r, st), "can": why is None, "why_not": why,
+                    "_row": r, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})
+    out.sort(key=lambda f: (not f["can"], -f["_power"], f["pet"]))
+    return out
+
+
+def _ranch_mark(boss: dict, user_id: int, now: float) -> dict:
+    mark = {"by": user_id, "ranch": True, "slot": boss["slot"], "place": boss["place"], "at": now, "until": boss["end"]}
+    if boss.get("reunion"):
+        mark["slots"] = boss["slots"]  # os três irmãos: a volta é quando os três caem (como no chamado dos amigos)
+    return mark
+
+
+def _ranch_forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, boss: dict, life: dict, left: float,
+                    able: list[dict], chosen: list[dict]) -> tuple[dict, dict]:
+    """O time sem os moradores e com os marcados (a mesma conta do chamado dos amigos: todas as contas no lugar, e cada uma perde
+    a parte que a regra da multidão tira), e quanto cada morador soma à conta de quem chama."""
+    place, hp = boss["place"], life["hp"]
+    world = _world(con, place, now, row, state)
+    mark = _ranch_mark(boss, row["user_id"], now)
+    extra_of = lambda f: (f["_row"], copy.deepcopy(f["_state"]) | {"sleep_until": 0.0, "called": mark})  # noqa: E731
+    total = lambda extra: sum(petdefense.forecast(con, r, s, now, extra) for r, s in world.values())  # noqa: E731
+    share = lambda per_round: per_round * left / petdefense.LEVEL_TIME / hp  # noqa: E731
+    mine = world[row["user_id"]]
+    alone = petdefense.forecast(con, *mine, now)
+    without, with_total = total(()), total(tuple(extra_of(f) for f in chosen))
+    helps = {f["pet"]: _help(share(max(0.0, petdefense.forecast(con, *mine, now, (extra_of(f),)) - alone))) for f in able}
+    w0, w1 = share(without), share(with_total)
+    falls0, falls1 = w0 >= 1, w1 >= 1
+    gain = w1 - w0
+    verdict = "derruba" if falls1 and not falls0 else "ajuda" if gain >= HELP_SOME or falls1 else "pouco" if gain >= HELP_LITTLE else "nada"
+    rate = lambda s: round(100 * s, 4 if s < .01 else 2)  # noqa: E731
+    team = {"without": {"pct_of_remaining": rate(w0), "falls": falls0, "minutes_to_fall": _minutes(hp, without)},
+            "with": {"pct_of_remaining": rate(w1), "falls": falls1, "minutes_to_fall": _minutes(hp, with_total)}, "verdict": verdict}
+    return team, helps
+
+
+def ranch_preview(con: sqlite3.Connection, user_id: int, now: float | None = None, picks: list[int] | None = None) -> dict:
+    """A prévia do Berrante do rancho: o mesmo formato da prévia dos amigos (`preview`), com os moradores em `friends`. Só lê."""
+    now = pet._ts(now)
+    row, state = pet._mine(con, user_id, now)
+    out = {"ranch": True, "boss": None, "cost": _ranch_cost(con, user_id, now), "friends": [], "team": None, "can_call": False, "why_not": [],
+           "refund_rule": None, "ver": None, "go_to": None, "selected": [], "need_ack": False}
+    caller_ok = True
+    boss = _boss_for(con, state, now)
+    if boss is None:
+        out["why_not"].append("Não há chefão no ar agora.")
+        out["caller_ok"] = False
+        return out
+    life = _life(con, boss, now)
+    place = boss["place"]
+    left = max(0.0, boss["end"] - now)
+    if life["done"] is not None and life["done"] <= now:
+        out["why_not"].append("O chefão já caiu.")
+        caller_ok = False
+    if state["place"] != place or state.get("trip"):
+        out["go_to"] = place
+        out["why_not"].append(f"O chamado é {petdefense.IN[place]}, no lugar do chefão: leve {row['name']} até lá (ir não gasta energia).")
+        caller_ok = False
+    elif pet.asleep(state, now):
+        out["why_not"].append(f"{row['name']} está dormindo: acorde-o para chamar.")
+        caller_ok = False
+    if (state.get("ranch_call") or {}).get("slot") == boss["slot"]:
+        out["why_not"].append("Você já chamou o rancho neste chefão: é um chamado por chefão.")
+        caller_ok = False
+    out["boss"] = {"label": boss["label"], "place": place, "place_label": pet.PLACES[place]["label"], "where": petdefense.IN[place], "slot": boss["slot"],
+                   "ends_at": petdefense._iso(boss["end"]), "hp": round(life["hp"]), "hp_max": round(life["hp_max"]),
+                   "hp_pct": round(100 * life["hp"] / max(1.0, life["hp_max"]), 2), "time_left_min": round(left / 60),
+                   "rounds_left": int(left // petdefense.LEVEL_TIME), "down": life["done"] is not None}
+    out["secret"] = _secret(boss)  # a Reunião e a Rainha: a prévia não diz se o time vence
+    friends = _residents(con, row, boss, now, "evento" if life["synced"] else "pvm")
+    able, chosen = _select(friends, picks)
+    for f in friends:
+        f["leaves"] = f"para o ofício e luta {petdefense.IN[place]} até as {_hhmm(boss['end'])}; volta sozinho para o rancho" if f["can"] else None
+        f["help"] = None
+    out["selected"] = [f["pet"] for f in chosen]
+    if _secret(boss):
+        if chosen:
+            out["ver"] = hashlib.sha1(json.dumps(["rancho", boss["slot"], sorted(f["pet"] for f in chosen)]).encode()).hexdigest()[:16]
+    elif life["done"] is None and left > 0 and life["hp"] > 0 and caller_ok:
+        out["team"], helps = _ranch_forecast(con, row, state, now, boss, life, left, able, chosen)
+        for f in friends:
+            f["help"] = helps.get(f["pet"])
+        if chosen:
+            out["ver"] = "rancho:" + _ver(boss, chosen, out["team"], helps)
+    out["friends"] = _public_friends(friends)
+    if not friends:
+        out["why_not"].append("Você não tem moradores no rancho. Ponha um monstrinho da reserva para morar lá.")
+    elif not able:
+        out["why_not"].append("Nenhum morador pode vir agora.")
+    elif not chosen:
+        out["why_not"].append("Marque pelo menos um morador.")
+    if not out["cost"]["can_pay"]:
+        out["why_not"].append(f"Você não tem {petshop.RANCH_HORN_LABEL}. A barraca do Ferreiro vende um por semana a partir do nível "
+                              f"{petshop.RANCH_HORN_LEVEL} ({petshop.RANCH_HORN_PRICE:,} moedas).".replace(",", "."))
+    out["can_call"] = not out["why_not"]
+    out["caller_ok"] = caller_ok
+    out["need_ack"] = bool(out["team"] and out["team"]["verdict"] in ("pouco", "nada"))
+    return out
+
+
+def ranch_call(con: sqlite3.Connection, user_id: int, picks: list[int], ver: str | None, understood: bool = False, now: float | None = None) -> dict:
+    """Toca o Berrante do rancho: os moradores marcados entram na luta do chefão, tudo ou nada, numa transação. Se o que a pessoa
+    viu mudou, `Stale` com a prévia nova, e o berrante fica."""
+    from . import petlive
+    now = pet._ts(now)
+    if not picks:
+        raise ValueError("Marque pelo menos um morador para chamar.")
+    if len(picks) > petdefense.HELPERS or len(picks) != len(set(picks)):
+        raise ValueError(f"São no máximo {petdefense.HELPERS} moradores diferentes por chamado.")
+    with con:
+        con.execute("UPDATE pets SET updated_at = updated_at WHERE user_id = ? AND " + pet.LIVE, (user_id,))  # a escrita começa antes da prévia
+        pv = ranch_preview(con, user_id, now, picks)
+        if not pv["cost"]["can_pay"]:
+            raise ValueError(f"Você não tem {petshop.RANCH_HORN_LABEL}. O ferreiro vende, na Feira.")
+        if not pv["caller_ok"]:
+            raise ValueError(pv["why_not"][0])
+        if sorted(pv["selected"]) != sorted(picks):
+            raise Stale("Algum morador da sua lista mudou: veja de novo quem vem antes de gastar o berrante.", pv)
+        if ver != pv["ver"]:
+            raise Stale("O chefão ou o time mudou desde a prévia: veja de novo antes de gastar o berrante.", pv)
+        if pv["need_ack"] and not understood:
+            raise ValueError("Esses moradores quase não ajudam. Marque que você entendeu para gastar o berrante assim mesmo.")
+        row, state = pet._mine(con, user_id, now)
+        boss = _boss_for(con, state, now)
+        if not petgear.take(con, user_id, RANCH_ITEM, 1, "chamado_rancho"):
+            raise ValueError(f"Você não tem {petshop.RANCH_HORN_LABEL}. O ferreiro vende, na Feira.")
+        mark = _ranch_mark(boss, user_id, now)
+        names = []
+        for pid in picks:
+            r = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (pid, user_id)).fetchone()
+            if r is None:
+                raise Stale("Algum morador da sua lista saiu do rancho.", ranch_preview(con, user_id, now))
+            st = json.loads(r["state"])
+            st["called"] = mark
+            st.pop("called_off", None)
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+            r = con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+            petlive.join(con, r, pet._stored(r, now), boss["place"], now)  # entra na rodada de agora, no segundo seguinte
+            names.append(r["name"])
+        state["ranch_call"] = {"slot": boss["slot"], "at": now, "pets": list(picks)}
+        until = "os três caírem ou a Reunião acabar" if boss.get("reunion") else "o chefão cair ou ir embora"
+        text = (f"{row['name']} tocou o {petshop.RANCH_HORN_LABEL} {petdefense.IN[boss['place']]} e chamou {pet._names(names)} para "
+                f"{petdefense.boss_the(boss)}. O ofício deles para até {until}, e eles voltam sozinhos para o rancho.")
+        pet._event(con, row, "call", text, now)
+        pet._save(con, row, state, now)
+    return {"called": names, "text": text}
+
+
+def _ranch_over(con: sqlite3.Connection, c: dict, now: float) -> str | None:
+    """Por que o chamado do rancho acabou (None se ainda vale): o chefão (ou os três da Reunião) caiu, ou foi embora."""
+    slots = c.get("slots") or [c["slot"]]
+    dones = [r["done"] for r in con.execute(f"SELECT done FROM pet_bosses WHERE slot IN ({','.join('?' * len(slots))})", slots)]
+    if len(dones) == len(slots) and all(t is not None and t <= now for t in dones):
+        return "os três filhos da Reunião caíram" if c.get("slots") else "o chefão caiu"
+    if now >= (c.get("until") or 0):
+        return "a Reunião acabou" if c.get("slots") else "o chefão foi embora"
+    return None
+
+
+def ranch_home(con: sqlite3.Connection, owner: sqlite3.Row, r: sqlite3.Row, st: dict, now: float) -> bool:
+    """A volta sozinha do morador (`petranch.work` chama a cada conta): o chefão caiu ou foi embora. O ofício volta a contar dali
+    em diante. Devolve se mudou o estado do morador (quem chama grava)."""
+    c = st.get("called") or {}
+    if not c.get("ranch"):
+        return False
+    why = _ranch_over(con, c, now)
+    if why is None:
+        return False
+    st.pop("called")
+    if st.get("job"):
+        st["job"]["at"] = max(st["job"].get("at", 0), now)  # o tempo no chefão não conta no ofício
+    pet._event(con, owner, "call", f"{r['name']} voltou para o rancho: {why}.", now)
+    return True
+
+
+def ranch_back(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> dict:
+    """O "Tirar de lá" do morador: volta para o rancho na hora e não é chamado de novo neste chefão."""
+    from . import petlive
+    now = pet._ts(now)
+    with con:
+        r = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (pet_id, user_id)).fetchone()
+        st = json.loads(r["state"]) if r else {}
+        c = st.get("called") or {}
+        if r is None or not c.get("ranch"):
+            raise ValueError("Esse morador não está em nenhum chefão.")
+        petlive.leave(con, r, c["place"], now)
+        st.pop("called")
+        st["called_off"] = c["slot"]
+        if st.get("job"):
+            st["job"]["at"] = max(st["job"].get("at", 0), now)
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pet_id))
+        text = f"{r['name']} voltou para o rancho. Neste chefão ele não é chamado de novo."
+        owner = pet.active(con, user_id)
+        if owner is not None:
+            pet._event(con, owner, "call", text, now)
+    return {"text": text, "pose": "walk"}

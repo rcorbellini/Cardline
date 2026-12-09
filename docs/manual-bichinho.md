@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -302,7 +302,7 @@ compra recomeça a contagem.
 
 - **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior); no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia; no 9, a quarta comida rara de cada elemento por dia.
 - **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia.
-- **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção, uma por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário.
+- **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção e o Berrante do rancho, um de cada por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário.
 - **Ateliê** (Mestra Agulha): Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também. O que cada nível abre: no 3, o baú de 80 lugares (uma vez por conta); no 5, o baú de 100 lugares (uma vez por conta); no 7, o baú de 120 lugares (uma vez por conta); no 9, o baú de 140 lugares (uma vez por conta).
 
 ### Subir as barracas
@@ -314,8 +314,9 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 ### O ferreiro
 O estoque muda todo dia (4 itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns 30% passam (a seta verde ▲), e os outros ficam entre
-70% do vestido e ele; na encomenda, 50% passam. O lugar vazio sempre ganha a seta. O Berrante sai daqui
-(4.500 e 12.000 moedas, 2 por dia). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
+70% do vestido e ele; na encomenda, 50% passam. O lugar vazio sempre ganha a seta. O Berrante de laço sai daqui
+(4.500 moedas, um por semana). No nível 7, ele vende o Berrante do rancho
+(300.000 moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
 4.500 moedas cada. Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem.
 
@@ -361,8 +362,14 @@ respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o comb
 defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
 10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
-**O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
+**O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
+
+**O Berrante do rancho** (**Chamar o rancho**, ao lado do Chamar amigos) leva até 3 moradores do seu
+rancho para o chefão onde o seu está: o de evento, o chamado do covil, a Rainha ou a Reunião. Cada morador luta como um amigo
+chamado, com a parte dele, e conta na regra da multidão. O prêmio é o da sua conta, um só. O ofício dele para enquanto luta, e
+ele volta sozinho no fim (ou quando você o tira, no painel Bichinhos do Rancho). Na Reunião dos Filhos e na Rainha das Doze, a
+prévia dos dois berrantes não diz se o time vence.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica

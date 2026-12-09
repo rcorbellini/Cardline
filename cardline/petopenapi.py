@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.09.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.09.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -192,9 +192,12 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                            "Só quem tocou pode trocar o alvo ou liberar com `auto`, sem gastar outro. "
                                            "A ordem acaba na queda do alvo. As preferências individuais ficam guardadas."),
     ("GET", "/api/pet/chamado"): ("Chefões", "A prévia do Berrante",
-                                  "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Use `defense=true` para a prévia de reforços da defesa travada. Só leitura."),
+                                  "Quem viria, quanto ajuda e se o time derruba o chefão de evento. Use `defense=true` para a prévia de reforços da defesa travada e "
+                                  "`ranch=true` para a do Berrante do rancho (os moradores da conta em `friends`). Na Reunião dos Filhos e na Rainha das Doze "
+                                  "(`secret: true`), a prévia não diz se o time vence: `team` e `help` vêm nulos. Só leitura."),
     ("POST", "/api/pet/chamado"): ("Chefões", "Tocar o Berrante",
-                                   "Mande `pets` e o `ver` da prévia. Se algo mudou, 409 com a prévia nova, sem gastar. `defense: true` usa um Berrante de reforço no muro."),
+                                   "Mande `pets` e o `ver` da prévia. Se algo mudou, 409 com a prévia nova, sem gastar. `defense: true` usa um Berrante de reforço no muro; "
+                                   "`ranch: true` usa o Berrante do rancho, e `pets` são os moradores (até três)."),
     ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`. "
                                "No lendário, a qualidade de cada atributo (`bonus[].quality`), a geral (`quality`) e as assimilações possíveis (`assimilate`)."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
@@ -257,6 +260,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "ir": ("lugares", "o lugar (`pet.places[].key`): `rancho`, `praca`, `campo`, `feira`, `arena`, os de defesa e os da fronteira",
            "Muda de lugar; a defesa de lá começa a contar. Na `arena`, ele luta os ciclos sozinho."),
     "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo e volta para onde estava."),
+    "voltar_rancho": ("lugares", "o número do morador", "Tira o morador do chefão do Berrante do rancho: ele volta para o rancho e não é chamado de novo naquele chefão."),
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
                 "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
                 "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
@@ -271,6 +275,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "dispensar_reforcos": ("lugares", "—", "Manda os reforços da defesa voltarem ao lugar de origem."),
     "berrante_reforco": ("feira", "—", "Compra um Berrante de reforço, com cota de um por dia."),
     "berrante_comando": ("feira", "—", "Compra um Berrante de comando, com cota de um por dia."),
+    "berrante_rancho": ("feira", "—", "Compra o Berrante do rancho (ferreiro nível 7, 300 mil moedas, um por semana)."),
     "berrante": ("feira", "—", "Compra o Berrante de laço (um por semana)."),
     "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),

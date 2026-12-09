@@ -600,3 +600,153 @@ def test_reinforcement_can_be_recalled_or_expire(settings, people, monkeypatch):
         assert not petcall.home(con, row, state, end)
     assert state_of(con, other)["place"] == "praca"
     assert any("tempo do reforço acabou" in t for t in diary(con, mine, "call"))
+
+
+# --- o Berrante do rancho (09/12/2026, o pedido do dono) -------------------------------------------------------------
+
+def test_the_ranch_horn_opens_at_blacksmith_7_costs_300k_and_sells_one_a_week(settings, people):
+    """O dono: "precisa liberar em lvl mais alto do ferreiro e precisa de um valor que vai fazer alguém pensar bem antes"."""
+    con, boss, *_ = people
+    first = pet.hatch(con, boss.id, None, "Corneteiro", now=T0)
+    patch_state(con, first, coins=1_000_000)
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
+    shown = pet.market(con, boss.id, now=T0 + 3)["berrante_rancho"]
+    assert shown["label"] == "Berrante do rancho" and not shown["open"] and shown["level"] == petshop.RANCH_HORN_LEVEL
+    with pytest.raises(ValueError, match="abre no nível 7 do ferreiro"):
+        pet.act(con, boss.id, "berrante_rancho", now=T0 + 4)
+    petgear.give(con, boss.id, "loja:ferreiro", 7)
+    out = pet.act(con, boss.id, "berrante_rancho", now=T0 + 5)
+    assert "Berrante do rancho" in out["text"] and state_of(con, first)["coins"] == 1_000_000 - petshop.RANCH_HORN_PRICE
+    assert petgear.mats(con, boss.id)[petshop.RANCH_HORN] == 1 and petshop.RANCH_HORN_PRICE == 300_000
+    with pytest.raises(pet.Limit, match="um Berrante do rancho por semana"):
+        pet.act(con, boss.id, "berrante_rancho", now=T0 + 6)
+    assert pet.market(con, boss.id, now=T0 + 7)["berrante_rancho"]["week"] is False
+    # o do rancho e o de laço têm cada um a sua semana
+    pet.act(con, boss.id, "berrante", now=T0 + 8)
+    assert petgear.mats(con, boss.id)["berrante"] == 1
+
+
+def _ranch_world(settings, people, monkeypatch, residents=3):
+    """O dono no Bosque, no chefão do evento, com `residents` moradores no rancho e um Berrante do rancho."""
+    from tests.test_pet import _resident
+    con, *_ = people
+    boss, mine, theirs, fixed = _world(settings, people, monkeypatch, friends=1)
+    els = ("brasa", "mare", "folha", "raio")
+    res = [_resident(con, boss.id, mine, f"Morador{n}", els[n], T0 - HOUR, seed=n + 1) for n in range(residents)]
+    for r in res:
+        patch_state(con, r, **WELL)
+    petgear.give(con, boss.id, petshop.RANCH_HORN, 1)
+    _at_boss(con, boss)
+    return boss, mine, res, fixed
+
+
+def test_the_ranch_horn_brings_the_residents_into_the_boss_fight_as_parts_inside_the_crowd_rule(settings, people, monkeypatch):
+    from cardline import petlive, petranch
+    con, *_ = people
+    boss, mine, res, fixed = _ranch_world(settings, people, monkeypatch)
+    now = T0 + 20
+    patch_state(con, res[2], sleep_until=T0 + 5 * HOUR)  # um dorme
+    before = _snapshot(con)
+    pv = petcall.ranch_preview(con, boss.id, now)
+    assert _snapshot(con) == before  # a prévia só lê
+    by = {f["pet"]: f for f in pv["friends"]}
+    assert pv["ranch"] and pv["can_call"] and pv["cost"]["have"] == 1 and sorted(pv["selected"]) == sorted(res[:2])
+    assert by[res[2]]["why_not"].startswith("dorme até") and by[res[0]]["bond"]["label"] == "Morador do rancho"
+    assert pv["team"] and all(by[r]["help"]["verdict"] in ("forte", "ajuda", "pouco", "nada") for r in res[:2])
+    with pytest.raises(petcall.Stale):  # o que a pessoa viu mudou: nada se gasta
+        petcall.ranch_call(con, boss.id, res[:2], "velha", now=now)
+    assert _snapshot(con) == before
+    out = petcall.ranch_call(con, boss.id, res[:2], pv["ver"], understood=True, now=now)
+    assert out["called"] == ["Morador0", "Morador1"] and petgear.mats(con, boss.id).get(petshop.RANCH_HORN, 0) == 0
+    assert all(state_of(con, r)["called"]["ranch"] and state_of(con, r)["called"]["place"] == "bosque" for r in res[:2])
+    # um chamado do rancho por chefão
+    again = petcall.ranch_preview(con, boss.id, now + 5)
+    assert not again["caller_ok"] and any("já chamou o rancho" in w for w in again["why_not"])
+    # na sala da luta: cada morador é uma parte própria, e todos contam no N da regra da multidão
+    F = petlive.at(con, "bosque", now + 200)
+    t0, _ = petlive.bounds(F, petlive.index(F, now + 200))
+    room = petlive._room(con, F, t0, now + 200)
+    members = room["pets"]
+    assert {m["pet"] for m in members} >= {mine, *res[:2]} and res[2] not in {m["pet"] for m in members}
+    assert {m.get("part") for m in members if m["pet"] in res[:2]} == {-res[0], -res[1]} and room["crowd"] == len(members)
+    assert petdefense.crowd(con, "bosque", now + 200) == len(members)
+    # a rodada fecha: o dano dos moradores entra na parte da conta, numa linha só (o prêmio é um por conta)
+    with con:
+        end, result = petlive.passed(con, F, now + 200, now + 200 + 2 * petlive.L)
+    assert result and {str(r) for r in res[:2]} <= set(result["pets"])
+    hits = con.execute("SELECT user_id, pet_id, dmg FROM pet_boss_hits WHERE slot = ?", (fixed["slot"],)).fetchall()
+    assert [(h["user_id"], h["pet_id"]) for h in hits if h["user_id"] == boss.id] == [(boss.id, mine)] and all(h["dmg"] > 0 for h in hits)
+    # enquanto lutam, o ofício para e eles não vão para a expedição, a Arena nem trocam com o ativo
+    with pytest.raises(ValueError, match="Tire ele de lá antes"):
+        pet.arena_post(con, boss.id, "ir", res[0], now + 300)
+    with pytest.raises(ValueError, match="Tire ele de lá antes"):
+        pet.swap(con, boss.id, res[0], now=now + 300)
+    job_at = state_of(con, res[0])["job"]["at"]
+    with con:
+        row, st = pet._mine(con, boss.id, now + 2 * HOUR)
+        petranch.work(con, row, st, now + 2 * HOUR)
+    assert state_of(con, res[0])["job"]["at"] == job_at and state_of(con, res[0])["called"]
+    # o chefão foi embora: eles voltam sozinhos, e o ofício conta dali em diante
+    with con:
+        row, st = pet._mine(con, boss.id, BOSS_END + 10)
+        petranch.work(con, row, st, BOSS_END + 10)
+    assert all("called" not in state_of(con, r) and state_of(con, r)["job"]["at"] == BOSS_END + 10 for r in res[:2])
+    assert any("voltou para o rancho: o chefão foi embora" in t for t in diary(con, mine, "call"))
+
+
+def test_each_resident_counts_as_its_own_part_and_the_points_go_to_the_account():
+    """A conta dos pontos do chefão de evento: o morador tem a conta côncava dele (como um amigo chamado), dentro da regra da
+    multidão, e a soma volta para a conta dona dele."""
+    from cardline import petlive
+    a = {"pets": [{"user": 1, "pet": 10}, {"user": 1, "pet": 11, "part": -11}, {"user": 2, "pet": 20}], "crowd": 3}
+    res = {"net": [1.0], "pets": [{"dealt": [8_000.0]}, {"dealt": [1_000.0]}, {"dealt": [8_000.0]}]}
+    pts = petlive.free_points(a, res, petlive.L)
+    k = petdefense.crowd_k(3)
+    assert set(pts) == {1, 2}
+    assert pts[1] == pytest.approx((petdefense.free_points(8_000) + petdefense.free_points(1_000)) * k)
+    assert pts[2] == pytest.approx(petdefense.free_points(8_000) * k)
+    # somado na conta, o morador fraco quase não mudaria nada: como parte própria, ele soma a dele
+    assert pts[1] - pts[2] > (petdefense.free_points(9_000) - petdefense.free_points(8_000)) * k
+
+
+def test_taking_a_resident_back_and_the_queen_and_reunion_previews_do_not_tell_if_the_team_wins(settings, people, monkeypatch):
+    con, *_ = people
+    boss, mine, res, fixed = _ranch_world(settings, people, monkeypatch, residents=2)
+    now = T0 + 20
+    pv = petcall.ranch_preview(con, boss.id, now)
+    petcall.ranch_call(con, boss.id, pv["selected"], pv["ver"], understood=True, now=now)
+    out = pet.act(con, boss.id, "voltar_rancho", str(res[0]), now=now + 30)
+    assert "voltou para o rancho" in out["text"] and "called" not in state_of(con, res[0])
+    assert state_of(con, res[0])["called_off"] == fixed["slot"]
+    with pytest.raises(ValueError, match="não está em nenhum chefão"):
+        pet.act(con, boss.id, "voltar_rancho", str(res[0]), now=now + 40)
+    # a Rainha das Doze (e a Reunião, que já era assim): a prévia não diz se o time vence, nos dois berrantes
+    real = petcall._boss_for
+    monkeypatch.setattr(petcall, "_boss_for", lambda *a: dict(real(*a), queen=True))
+    petgear.give(con, boss.id, petshop.RANCH_HORN, 1)
+    patch_state(con, mine, ranch_call=None)  # como num chefão novo: o lado de quem chama está livre
+    assert petcall.ranch_preview(con, boss.id, now + 50)["caller_ok"]
+    for preview in (petcall.preview, petcall.ranch_preview):
+        q = petcall.preview(con, boss.id, now + 50) if preview is petcall.preview else petcall.ranch_preview(con, boss.id, now + 50)
+        assert q["team"] is None and not q["need_ack"] and all(f.get("help") is None for f in q["friends"])
+
+
+def test_the_ranch_horn_works_by_the_bichinho_token(settings, people, monkeypatch):
+    """Toda função do bichinho na página também vale pelo token do escopo `bichinho`: a prévia, o chamado e o "Tirar de lá"."""
+    from fastapi.testclient import TestClient
+
+    from cardline.server import create_app
+    con, *_ = people
+    boss, mine, res, fixed = _ranch_world(settings, people, monkeypatch, residents=2)
+    monkeypatch.setattr(petcall.pet, "_ts", lambda now=None: T0 + 20 if now is None else float(now))
+    token, _ = auth.new_token(con, boss.id, "robô", "bichinho", 30)
+    head = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(settings)) as client:
+        pv = client.get("/api/pet/chamado?ranch=true", headers=head)
+        assert pv.status_code == 200 and pv.json()["ranch"] and pv.json()["can_call"]
+        stale = client.post("/api/pet/chamado", json={"pets": pv.json()["selected"], "ver": "velha", "ranch": True}, headers=head)
+        assert stale.status_code == 409 and petgear.mats(con, boss.id)[petshop.RANCH_HORN] == 1
+        ok = client.post("/api/pet/chamado", json={"pets": pv.json()["selected"], "ver": pv.json()["ver"], "ranch": True, "understood": True}, headers=head)
+        assert ok.status_code == 200 and sorted(ok.json()["result"]["called"]) == ["Morador0", "Morador1"]
+        back = client.post("/api/pet/act", json={"action": "voltar_rancho", "arg": str(res[0])}, headers=head)
+        assert back.status_code == 200 and "called" not in state_of(con, res[0])

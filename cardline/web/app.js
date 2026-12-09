@@ -1374,14 +1374,17 @@ const PET_FOODS = {
 };
 // -- os itens que não são comida nem equipamento, desenhados como os do inventário (12×12 coloridos, com contorno)
 const PET_ITEM_ART = {
-  // os três berrantes (07/12/2026, o dono: "Agora temos 3 berrantes mas os 3 iguais, coloca cada um de uma cor pra não confundir"):
+  // os berrantes (07/12/2026, o dono: "Agora temos 3 berrantes mas os 3 iguais, coloca cada um de uma cor pra não confundir"):
   // o mesmo chifre curvo, lendário (as três faíscas), e cada um com a sua cor e um detalhe de forma, para ler sem depender da cor.
-  // O Berrante (os amigos no chefão) é o de marfim com o bocal de ouro, o primeiro
+  // O Berrante de laço (os amigos no chefão) é o de marfim com o bocal de ouro, o primeiro
   berrante: { c: { o: '#4a2a1a', h: '#fffbe8', k: '#f3e3b8', K: '#c9a870', D: '#7a4a22', g: '#ffd54f' }, sparks: [[1, 1], [11, 6], [9, 10]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },  // o chifre curvo: o bocal dourado, a boca larga
   // o de reforço (o muro da Defesa): de ferro azulado, com o aro de bronze cingindo o chifre, como o portão do muro
   berrante_reforco: { c: { o: '#1a2230', h: '#e8f0f8', k: '#9db0c6', K: '#5c6e88', D: '#2c3a50', g: '#e0a050', b: '#e0a050', B: '#9a5e22' }, sparks: [[1, 1], [11, 6], [9, 10]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.obbbBo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },
   // o de comando (o alvo do grupo na Reunião): carmim, com a borla de ouro pendurada, a de quem dá a ordem
   berrante_comando: { c: { o: '#3a0c12', h: '#ffd6cc', k: '#e8564a', K: '#a8222c', D: '#5c0e18', g: '#ffd54f', t: '#ffd54f', y: '#c08a1a' }, sparks: [[1, 1], [11, 5], [4, 11]], rows: ['............', '.......ooo..', '......oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKoy..', '...ooooo.oto', '.........tyt'] },
+  // o do rancho (09/12/2026: os moradores da casa no chefão): de nogueira, o bocal de ferro e a alça de palha trançada em arco por
+  // cima, a de pendurar no prego da porta. A alça muda a silhueta por cima, onde os outros três não têm nada
+  berrante_rancho: { c: { o: '#24140a', h: '#e8a870', k: '#a8643a', K: '#6e3a1e', D: '#3e2012', g: '#c6ccc0', r: '#f0d070', R: '#a8782a' }, sparks: [[6, 0], [11, 6], [9, 10]], rows: ['..rRr.......', '.R...R.ooo..', '.r....oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },
 };
 function petItemCanvas(key) {  // o item em 12×12, como a comida: na lista, no botão e na vitrine
   const f = PET_ITEM_ART[key] || PET_ITEM_ART.berrante, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 12;
@@ -14614,7 +14617,7 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
     <div class="petlairaffs" role="group" aria-label="Em quem os seus bichinhos batem">${focus}</div>
-    ${R.now && !R.done ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button></div>` : ''}</div>`;
+    ${R.now && !R.done ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button>${petRanchCallBtn()}</div>` : ''}</div>`;
 }
 async function petReunionFocus(focus, btn) {
   btn.disabled = true;
@@ -16945,7 +16948,7 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${!e.down && (!here || !p.called) ? `<div class="petencounteracts">
       ${!here ? `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${esc(e.place)}"${travelBlock ? ' disabled' : ''}>Ir até lá</button>` : ''}
-      ${!p.called ? `<button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button>` : ''}</div>` : ''}
+      ${!p.called ? `<button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button>${petRanchCallBtn()}` : ''}</div>` : ''}
     ${!here && !e.down && travelBlock ? `<p class="kvnote">${travelBlock}</p>` : ''}
     ${p.called ? petCalledHtml(p.called) : ''}
     ${!e.down ? `<div class="petlairaffs" role="group" aria-label="Estado e vantagens do chefão">${mechanics.map(([icon, label, detail]) => `<button type="button" class="petlairaff" data-info="${esc(detail)}" aria-expanded="false">${icon}${esc(label)}</button>`).join('')}</div>
@@ -16962,21 +16965,30 @@ function petCalledHtml(c) {
     <button type="button" class="linkbtn" data-pet-act="voltar_chamado">Tirar de lá</button></p>`;
 }
 const PET_VERDICT = { forte: 'forte', ajuda: 'ajuda', pouco: 'quase nada', nada: 'não muda nada' };
-async function petCallOpen(picks, defense = false) {
-  const dlg = $('#dlg'), body = $('#dlgbody'), limit = 3;
+// o Berrante do rancho (09/12/2026): ao lado do Chamar amigos, para quem tem moradores
+const petRanchCallBtn = () => S.pet?.pet?.residents?.list?.length
+  ? `<button type="button" class="btn ghost small" data-call-open="ranch">${petItemImg('berrante_rancho', 'pethornimg')}Chamar o rancho</button>` : '';
+// o mesmo diálogo para os três chamados (`mode`): os amigos de laço no chefão (vazio), os reforços no muro ('defense') e os
+// moradores do rancho no chefão ('ranch', o Berrante do rancho, 09/12/2026: "se o chamado for visualmente parecido com o dos
+// amigos o jogador vai ver isso")
+async function petCallOpen(picks, mode = '') {
+  const dlg = $('#dlg'), body = $('#dlgbody'), limit = 3, defense = mode === 'defense', ranch = mode === 'ranch';
   let pv = null, busy = false, pending = false, revision = 0, ack = false, error = '';
   const pct = x => x >= 1000 ? 'mais de 1.000%' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: x < 1 ? 3 : 1 })}%`;
-  const horn = defense ? 'Berrante de reforço' : 'Berrante de laço';
+  const horn = defense ? 'Berrante de reforço' : ranch ? 'Berrante do rancho' : 'Berrante de laço';
+  const hornKey = defense ? 'berrante_reforco' : ranch ? 'berrante_rancho' : 'berrante';
+  const who = ranch ? { one: 'morador', many: 'moradores', Many: 'Moradores', title: 'Chamar o rancho' } : { one: 'amigo', many: 'amigos', Many: 'Amigos', title: defense ? 'Chamar reforços' : 'Chamar amigos' };
   const load = list => {
     const query = new URLSearchParams();
     if (defense) query.set('defense', 'true');
+    if (ranch) query.set('ranch', 'true');
     if (list) query.set('pets', list.join(','));
     return api(`/api/pet/chamado?${query}`);
   };
   dlg.className = 'dlg petcalldlg';
   body.innerHTML = `<div class="petcall">
     <header class="petcallhead"><button type="button" class="iconbtn close" data-close aria-label="Fechar">✕</button>
-      <h2 class="pethorn" id="petcall-title">${petItemImg(defense ? 'berrante_reforco' : 'berrante', 'pethornimg')}${defense ? 'Chamar reforços' : 'Chamar amigos'}</h2>
+      <h2 class="pethorn" id="petcall-title">${petItemImg(hornKey, 'pethornimg')}${who.title}</h2>
       <div class="petcalltarget"></div></header>
     <div class="petcallbody" role="region" aria-label="Prévia do chamado" tabindex="0"><p class="kvnote" role="status">Carregando…</p></div>
     <footer class="petcallfoot" hidden></footer></div>`;
@@ -17010,17 +17022,19 @@ async function petCallOpen(picks, defense = false) {
       ? `<b>${esc(pv.defense.place_label)} · Nível ${nint(pv.defense.level)}</b><small>Os reforços voltam ao vencer o nível ${nint(pv.defense.goal)} ou em 30 minutos.</small>` : b ? `<b>${esc(b.label)}</b><small>${petSpans([b.place_label,
       ...(b.down ? ['Já caiu'] : [`até ${petHour(b.ends_at)}`, `${pct(b.hp_pct)} de vida`])])}</small>` : '';
     content.innerHTML = `${t ? `<section class="petcallteam ${t.verdict}" aria-label="Previsão da luta">
-      <b>${esc(t.without.falls ? 'Seu time já derruba' : { derruba: 'Com os amigos, o chefão cai', ajuda: 'Os amigos ajudam, mas o chefão escapa', pouco: 'Os amigos quase não ajudam', nada: 'Os amigos não ajudam' }[t.verdict])}</b>
-      <dl><div><dt>Sem amigos</dt><dd>${forecast(t.without)}</dd></div><div><dt>Com amigos</dt><dd>${forecast(t.with)}</dd></div></dl></section>` : ''}
+      <b>${esc(t.without.falls ? 'Seu time já derruba' : { derruba: `Com os ${who.many}, o chefão cai`, ajuda: `Os ${who.many} ajudam, mas o chefão escapa`, pouco: `Os ${who.many} quase não ajudam`, nada: `Os ${who.many} não ajudam` }[t.verdict])}</b>
+      <dl><div><dt>Sem ${who.many}</dt><dd>${forecast(t.without)}</dd></div><div><dt>Com ${who.many}</dt><dd>${forecast(t.with)}</dd></div></dl></section>` : ''}
       ${pv.why_not.length ? `<div class="petcallissues" role="status">${pv.why_not.map(note => `<p>${esc(note)}</p>`).join('')}</div>` : ''}
-      ${avail.length ? `<section aria-label="Amigos que podem vir"><div class="petcalllisthead"><h3>Amigos disponíveis</h3>
+      ${avail.length ? `<section aria-label="${who.Many} que podem vir"><div class="petcalllisthead"><h3>${who.Many} disponíveis</h3>
         <span class="petcallcount" aria-live="polite"></span></div><ul class="petcalllist">${rows}</ul></section>`
-        : (b || pv.defense) && !pv.friends.length ? '<p class="kvnote">Os bichinhos de amigos com laço de Parceiros ou maior aparecem aqui.</p>' : ''}
+        : (b || pv.defense) && !pv.friends.length ? `<p class="kvnote">${ranch ? 'Os moradores do rancho aparecem aqui.' : 'Os bichinhos de amigos com laço de Parceiros ou maior aparecem aqui.'}</p>` : ''}
       ${unavailable.length ? `<details class="petmore petcallothers"${otherOpen ? ' open' : ''}><summary>Indisponíveis (${nint(unavailable.length)})</summary>
         <ul class="petcalllist">${blocked}</ul></details>` : ''}
       ${b ? `<details class="petmore petcallrules"${rulesOpen ? ' open' : ''}><summary>Como funciona o chamado</summary>
-        <p class="kvnote">Os amigos deixam a defesa de onde estão e lutam pela própria conta até o chefão cair ou ir embora. O prêmio segue a regra de quem foi sozinho. Cada amigo pode sair quando quiser e volta sozinho ao lugar de origem.</p>
-        <p class="kvnote">${esc(pv.refund_rule)}</p>
+        <p class="kvnote">${ranch ? 'Os moradores param o ofício e lutam no chefão até ele cair ou ir embora, cada um com a parte dele, como um amigo chamado. O prêmio é o da sua conta, um só. Você pode tirar cada um no painel Bichinhos do Rancho, e eles voltam sozinhos no fim.'
+          : 'Os amigos deixam a defesa de onde estão e lutam pela própria conta até o chefão cair ou ir embora. O prêmio segue a regra de quem foi sozinho. Cada amigo pode sair quando quiser e volta sozinho ao lugar de origem.'}</p>
+        ${b.label === 'Reunião dos Filhos' || pv.secret ? '<p class="kvnote">Na Reunião dos Filhos e na Rainha das Doze, a prévia não diz se o time vence.</p>' : ''}
+        ${pv.refund_rule ? `<p class="kvnote">${esc(pv.refund_rule)}</p>` : ''}
         ${!c.have && c.price ? `<p class="kvnote">O próximo custa ${plural(c.price, 'moeda', 'moedas')} no ${esc(c.buy_hint)}.</p>` : ''}</details>` : ''}`;
     footer.hidden = false;
     footer.innerHTML = `<p class="petcallcost"><b>Custa 1 ${horn}</b><span>Você tem ${nint(c.have)}</span></p>
@@ -17028,7 +17042,7 @@ async function petCallOpen(picks, defense = false) {
         <span>Quero gastar mesmo com pouca ajuda.</span></label>` : ''}
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       <div class="actions">${pv.go_to ? `<button type="button" class="btn ghost" data-call-go>Ir para ${esc(PET_TO[b.place] || b.place_label)}</button>` : ''}
-        <button type="button" class="btn pethornsend" data-call-send>${petItemImg(defense ? 'berrante_reforco' : 'berrante', 'pethornimg')}Tocar o berrante</button></div>`;
+        <button type="button" class="btn pethornsend" data-call-send>${petItemImg(hornKey, 'pethornimg')}Tocar o berrante</button></div>`;
     updateLimit(selected);
     syncSend();
     content.scrollTop = scroll;
@@ -17079,7 +17093,7 @@ async function petCallOpen(picks, defense = false) {
     error = '';
     draw();
     try {
-      S.pet = await api('/api/pet/chamado', json({ pets: pv.selected, ver: pv.ver, understood: ack, defense }));
+      S.pet = await api('/api/pet/chamado', json({ pets: pv.selected, ver: pv.ver, understood: ack, defense, ranch }));
       petSay(S.pet.result);
       if (active()) dlg.close();
       if (defense) loadDefense(true);
@@ -17262,6 +17276,7 @@ function petMarks(id) {  // o diálogo dos marcos de um bichinho do painel (o at
   if (!$('#dlg').open) $('#dlg').showModal();
 }
 const petAway = x => x.trip ? `<small class="pettripaway">${petIcon('trouxa')}${esc(`Na expedição: ${x.trip.label}, volta às ${petHour(x.trip.end)}`)}</small>`
+  : x.boss ? `<small class="pettripaway">${petIcon('alvo')}${esc(`No chefão, ${x.boss.where}, até ${petHour(x.boss.until)}`)}</small>`
   : x.arena ? `<small class="pettripaway">${petIcon('desafiar')}Na Arena, lutando os ciclos</small>` : '';
 // a troca do ativo (07/12/2026, a sugestão #44): "Trocar" com o preço da hora embaixo (a primeira de cada um no dia é grátis)
 const petSwapPrice = x => x.swap_cost ? `${petIcon('moeda')}${nint(x.swap_cost)}` : 'grátis hoje';
@@ -17284,9 +17299,10 @@ function petBichosHtml(d, { derive = true } = {}) {
   const workers = R ? R.list.map(x => ({ ...byId.get(x.id), ...x })) : reserve.filter(r => r.job);
   const work = workers.map(x => row(x, `${title(x, !!byId.get(x.id))}
       ${petAway(x) || `<small>${petSpans([x.job === true ? 'morador' : x.job || 'morador'])}</small>`}
-      <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away ? [] : [...(x.energy != null ? [`energia ${nint(x.energy)}`] : []), petLeft(x.leaves)])])}</small>
+      <small>${petSpans([`nível ${nint(x.level)}`, ...(x.trip || x.arena || x.away || x.boss ? [] : [...(x.energy != null ? [`energia ${nint(x.energy)}`] : []), petLeft(x.leaves)])])}</small>
       ${x.life ? `<small>${petMarksBtn(x.life, x.id)}</small>` : ''}`,
     x.trip ? petIconButton(petIcon('trouxa'), 'Ver a viagem', `data-pet-tripopen="${esc(x.trip.to)}"`)
+      : x.boss ? `<button type="button" class="btn ghost small" data-pet-act="voltar_rancho" data-arg="${x.id}">Tirar de lá</button>`
       : x.away && !x.arena ? ''  // na Arena ele troca (o ativo assume o posto); o "Trazer de volta" fica no cartão da Arena
       : `${byId.get(x.id) ? petSwapBtn(x) : ''}${x.arena ? petIconButton(petIcon('desafiar'), 'Ver a arena', 'data-pet-arenaopen')
         : R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}`, !!byId.get(x.id))).join('');  // o Despedir fica na ficha
@@ -18639,7 +18655,17 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
     return `${kvHead('Berrantes')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>${esc(b.label)}</b>
         <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.week ? 'um à venda nesta semana' : 'o desta semana já saiu'])}</small>
         <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.</small></span>
-        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, b.label) : cost(b.price)) : '<small class="muted">segunda tem</small>'}</li></ul>`;
+        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, b.label) : cost(b.price)) : '<small class="muted">segunda tem</small>'}</li>${ranchHorn(here)}</ul>`;
+  };
+  const ranchHorn = here => {  // o Berrante do rancho (09/12/2026): o ferreiro 7, um por semana, caro de propósito
+    const r = m?.berrante_rancho;
+    if (!r) return '';
+    const buy = !r.open ? `<small class="muted">no nível ${nint(r.level)}</small>` : !r.week ? '<small class="muted">segunda tem</small>'
+      : here ? price(r.price, `data-horn="berrante_rancho"${m.coins >= r.price ? '' : ' disabled'}`, r.label) : cost(r.price);
+    return `<li class="${petRar('lendaria').trim()}">${petItemImg('berrante_rancho', 'petmini petgearimg', 48)}<span class="petoptname"><b>${esc(r.label)}</b>
+        <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(r.have)}`, r.open ? (r.week ? 'um à venda nesta semana' : 'o desta semana já saiu') : `abre no nível ${nint(r.level)} da barraca`])}</small>
+        <small>Leva até três moradores do rancho para o chefão do lugar onde você está, até ele cair ou ir embora. Eles param o ofício enquanto lutam. Você vê quem vem antes de gastar.</small></span>
+        ${buy}</li>`;
   };
   const extraHorns = here => {
     const descriptions = {
@@ -18757,7 +18783,10 @@ ${level(st, here)}`;
       req = { action: 'investir', arg: invest.dataset.invest };
     } else if (order) req = { action: 'encomenda', arg: `${$('[data-order-kind]').value}:${$('[data-order-gem]')?.value || ''}:${$('[data-order-set]').value}` };
     else if (stone) req = { action: 'pedra_ferreiro', arg: null };
-    else if (horn) req = { action: horn.dataset.horn || 'berrante', arg: null };
+    else if (horn) {
+      if (horn.dataset.horn === 'berrante_rancho' && !await ask('Comprar o Berrante do rancho?', { text: `Custa ${plural(m.berrante_rancho.price, 'moeda', 'moedas')}, e o ferreiro vende um por semana.`, ok: 'Comprar' })) return;
+      req = { action: horn.dataset.horn || 'berrante', arg: null };
+    }
     else if (elixir) req = { action: 'elixir', arg: null };
     else if (chest) {
       const c = m.chests.find(k => k.size === +chest.dataset.chest);
@@ -21664,7 +21693,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     return;
   }
   const callOpen = hit('[data-call-open]');
-  if (callOpen) { petCallOpen(undefined, callOpen.dataset.callOpen === 'defense'); return; }
+  if (callOpen) { petCallOpen(undefined, callOpen.dataset.callOpen); return; }
   const idea = hit('[data-idea-vote],[data-idea-del],[data-idea-order],[data-idea-show]');
   if (idea) { ideaClick(idea); return; }
   if (hit('[data-changelog-retry]')) { S.petChangelog = null; renderPet(); return; }

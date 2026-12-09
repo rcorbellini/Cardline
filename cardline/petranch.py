@@ -436,6 +436,9 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
     else:
         if state.get("trip"):
             raise ValueError(f"{pet.away_text(row['name'], state['trip'])} Ele sai do rancho quando voltar.")
+        from . import petcall
+        if petcall.ranch_busy(state, now):
+            raise ValueError(petcall.ranch_busy_text(row["name"]))
         state.pop("job", None)
         if state.pop("arena_post", None):
             pet.arena_leave(con, row, now)  # sai do ciclo ao vivo na hora (a sugestão #44: antes ele seguia lutando até a areia fechar)
@@ -448,7 +451,7 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
 def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """O trabalho dos moradores desde a última conta: cada um come da sacola do ativo, rende pelo ofício e ganha
     experiência. O que rende vai para a sacola, para as moedas do ativo e para a conta. Devolve se algo mudou."""
-    from . import pet, petgear
+    from . import pet, petcall, petgear
     found = residents(con, row["user_id"])
     if not found:
         return False
@@ -459,7 +462,9 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     hungry = []
     for r in found:
         st = json.loads(r["state"])
-        if st.get("trip") or st.get("arena_post"):  # na expedição e na Arena, o ofício para (a volta faz o tempo contar de novo)
+        if petcall.ranch_home(con, row, r, st, now):  # a volta do chefão (o Berrante do rancho): o ofício conta dali em diante
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
+        if st.get("trip") or st.get("arena_post") or (st.get("called") or {}).get("ranch"):  # na expedição, na Arena e no chefão, o ofício para
             continue
         job = st["job"]
         days = max(0.0, now - job["at"]) / pet.DAY
@@ -516,6 +521,15 @@ def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     return bool(got or hungry)
 
 
+def _boss_call(st: dict) -> dict | None:
+    """O chefão onde o morador luta (o Berrante do rancho), para a página: o lugar e até quando."""
+    from . import pet, petdefense
+    c = st.get("called") or {}
+    if not c.get("ranch") or (c.get("until") or 0) <= time.time():
+        return None
+    return {"place": c["place"], "where": petdefense.IN.get(c["place"], c["place"]), "until": pet._iso(c["until"])}
+
+
 def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
     """Os moradores para a página: quem mora, o ofício, o nível e quem da reserva ainda pode ir."""
     from . import pet
@@ -530,7 +544,7 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
                      "energy": round(st.get("energy", 100)),
                      "sprite": pet._card(con, r, st, 0, people)["sprite"],
                      "trip": {"to": trip["to"], "label": pet.TRIPS[trip["to"]]["label"], "end": pet._iso(trip["end"])} if trip else None,
-                     "arena": bool(st.get("arena_post"))} | pet.swap_info(json.loads(r["state"]), time.time()))
+                     "arena": bool(st.get("arena_post")), "boss": _boss_call(st)} | pet.swap_info(json.loads(r["state"]), time.time()))
     free = [{"id": r["id"], "name": r["name"], "job": resident_job(con, user_id, r, None, fx)} for r in con.execute(
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]

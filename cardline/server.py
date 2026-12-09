@@ -653,6 +653,7 @@ class PetCall(BaseModel):
     ver: str | None = None  # a marca da prévia que a pessoa viu
     understood: bool = False  # o "entendi": eles quase não ajudam
     defense: bool = False  # usa o Berrante de reforço no muro da defesa
+    ranch: bool = False  # usa o Berrante do rancho: `pets` são os moradores da conta
 
 
 class PetAct(BaseModel):
@@ -1998,14 +1999,16 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_call(pet_mod.wardrobe, con(), me())
 
     @app.get("/api/pet/chamado")
-    def pet_call_preview(pets: str | None = None, defense: bool = False):
+    def pet_call_preview(pets: str | None = None, defense: bool = False, ranch: bool = False):
         """A prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto
-        ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores)."""
+        ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores). Com
+        `ranch`, a do Berrante do rancho: os moradores da conta no lugar dos amigos."""
         try:
             picks = [int(x) for x in pets.split(",") if x.strip()] if pets is not None else None
         except ValueError:
             raise HTTPException(400, "Os amigos marcados vêm pelo número do bichinho.") from None
-        return pet_call(petcall_mod.reinforce_preview if defense else petcall_mod.preview, con(), me(), None, picks)
+        fn = petcall_mod.reinforce_preview if defense else petcall_mod.ranch_preview if ranch else petcall_mod.preview
+        return pet_call(fn, con(), me(), None, picks)
 
     @app.post("/api/pet/chamado")
     def pet_call_go(body: PetCall):
@@ -2015,6 +2018,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             if body.defense:
                 result = pet_call(petcall_mod.reinforce, c, me(), body.pets, body.ver)
+            elif body.ranch:
+                result = pet_call(petcall_mod.ranch_call, c, me(), body.pets, body.ver, body.understood)
             else:
                 result = pet_call(petcall_mod.call, c, me(), body.pets, body.ver, body.understood)
         except petcall_mod.Stale as e:

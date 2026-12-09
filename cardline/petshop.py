@@ -42,7 +42,7 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
 }
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {1: "o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos",
-                 5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
+                 5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção e o Berrante do rancho, um de cada por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior)",
                  7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia",
@@ -65,6 +65,11 @@ GAMBLE_DAY = 3
 # dar um nome composto pra ele igual aos outros"). Eram dois por dia (três no ferreiro 4): o chamado virou a decisão da semana
 BERRANTE_PRICE = 4_500
 BERRANTE_LABEL = "Berrante de laço"
+# o Berrante do rancho (09/12/2026, o pedido do dono: "precisa liberar em lvl mais alto do ferreiro e precisa de um valor que vai
+# fazer alguém pensar bem antes de ter que usar ele"): leva até três moradores da conta para o chefão (`petcall.ranch_call`).
+# As contas mais ricas ganham de 170 a 285 mil moedas por dia (`scripts/bichinho_berrante_rancho.py`, `economia_bichinho.py`)
+RANCH_HORN, RANCH_HORN_LABEL = "berrante_rancho", "Berrante do rancho"
+RANCH_HORN_PRICE, RANCH_HORN_LEVEL = 300_000, 7
 
 
 HORNS = {"berrante_reforco": ("Berrante de reforço", 4_500), "berrante_comando": ("Berrante de comando", 4_500)}
@@ -332,6 +337,27 @@ def berrante(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
     _week_sold(con, row["user_id"], "berrante", now)
     petgear.give(con, row["user_id"], "berrante", 1, "comprado")
     return price
+
+
+def ranch_horn_price(con: sqlite3.Connection, user_id: int, now: float) -> int | None:
+    """O que o Berrante do rancho custa agora, ou None antes do nível do ferreiro ou com o da semana já vendido."""
+    ok = level(con, user_id, "ferreiro") >= RANCH_HORN_LEVEL and week_open(con, user_id, RANCH_HORN, now)
+    return RANCH_HORN_PRICE if ok else None
+
+
+def ranch_horn(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
+    """Compra o Berrante do rancho (ferreiro 7): um por semana por conta, guardado na conta sem teto. Devolve o preço."""
+    if level(con, row["user_id"], "ferreiro") < RANCH_HORN_LEVEL:
+        raise ValueError(f"O {RANCH_HORN_LABEL} abre no nível {RANCH_HORN_LEVEL} do ferreiro.")
+    if not week_open(con, row["user_id"], RANCH_HORN, now):
+        raise pet.Limit(f"O ferreiro vende um {RANCH_HORN_LABEL} por semana. Na segunda tem outro.")
+    if state["coins"] < RANCH_HORN_PRICE:
+        raise ValueError(f"Faltam moedas: o {RANCH_HORN_LABEL} custa {RANCH_HORN_PRICE}.")
+    state["coins"] -= RANCH_HORN_PRICE
+    petgear.flow(con, row["user_id"], "moedas", -RANCH_HORN_PRICE, RANCH_HORN)
+    _week_sold(con, row["user_id"], RANCH_HORN, now)
+    petgear.give(con, row["user_id"], RANCH_HORN, 1, "comprado")
+    return RANCH_HORN_PRICE
 
 
 def gamble_price(item_level: int) -> int:
