@@ -204,7 +204,7 @@ HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da car
 # dividida por todo mundo). `skill` é o ataque dele (na defesa e, no evento, de longe), `every` de quantos em quantos segundos
 BOSSES = {
     "praca": {"key": "reigosma", "label": "Gosmatriz", "art": "a", "element": None, "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "divide",
-              "text": "Com dois terços e com um terço da vida, ela se divide em três gosmas."},
+              "text": "Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta."},
     "vulcao": {"key": "dragao", "label": "Dragão de Brasa", "element": "brasa", "hp": 13.0, "speed": 4.2, "armor": .25, "skill": "sopro",
                "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima."},
     "praia": {"key": "kraken", "label": "Kraken", "element": "mare", "hp": 13.0, "speed": 3.8, "armor": .2, "skill": "tinta", "every": 7.0,
@@ -292,6 +292,13 @@ BOSS_TUNE: dict[str, dict] = {
     # sozinho perde 33%; na Reunião, quem se oferece é o tanque (30% contra 8% do golpe). A lama cegando (a tinta do Kraken) saiu
     # da luta solta; o momento dele é a própria língua (`petreunion.LORE_MOMENT`)
     "saporei": {"mud": 3.0, "stride": 0.0},
+    # a Gosmatriz, contra o alvo único (08/12/2026): a ninhada a protege, e o poder em área a limpa.
+    # - `soak`: o golpe afunda na gosma: a cria sente tanto do golpe (o poder, inteiro);
+    # - `window`: a guarda dela (`petreunion.DEFENSE`) vale inteira enquanto há cria de pé, e a de fora sem ela;
+    # - `fury`: furiosa, solta a ninhada mais depressa. A ninhada, de 16 em 16 s (era 12).
+    # A medida (scripts/bichinho_chefoes_habilidades.py): a ninhada tirava +11 de golpe sobre o arcano, menos que a guarda
+    # (+34); agora +38, mais que a guarda (+32); o tanque, que bate num só, perde mais que a área
+    "reigosma": {"soak": .5, "window": "ninhada", "fury": .8},
 }
 # o golpe que erra ainda dá garra (conta para o poder): o golpe dado, não o acerto, como na arena. `INK_GARRA` é o erro
 # na tinta (a do Kraken, a do Sapo-rei, o apagão da Sombra); `MISS_GARRA`, qualquer erro (a esquiva, a frustração).
@@ -332,6 +339,10 @@ def _lore_text(key: str) -> str:
         sk = petreunion.SKILLS[skill]
         out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"
                 f" {sk['secs']:g} s (sem bater); quem provoca se oferece no lugar.")
+    if tune.get("soak"):
+        out += f" As crias seguram o golpe: ele afunda na gosma (a cria sente {tune['soak']:.0%} dele; o poder, inteiro)."
+    if tune.get("window") == "ninhada":
+        out += " Sem cria em volta, ela fica mais exposta."
     if tune.get("mud"):
         out += f" A onda dele é a lama do brejo, que segura os passos por {tune['mud']:g} s."
     if tune.get("stride") == 0:

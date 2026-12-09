@@ -70,9 +70,31 @@ def test_the_frog_king_swallows_who_threatens_most_unless_someone_taunts_and_his
     assert swallowed == {0}
 
 
+def test_the_slime_mother_is_shielded_by_her_brood_and_the_area_power_clears_it(monkeypatch):
+    """A Gosmatriz (08/12/2026): o golpe afunda na gosma (a cria sente metade do golpe, e o poder inteiro); a guarda dela
+    vale inteira só enquanto há cria de pé (a janela da ninhada); furiosa, solta a ninhada mais depressa."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    golpe, arcano = H.pets_for("praca")[1:3]
+    one = boss_fight("praca", "evento", [dict(golpe)], "gosma")
+    assert one["replay"]["broods"], "a ninhada nasce"
+    # o golpe na cria afunda: o mesmo golpe faz metade do dano nela que faria sem o `soak`
+    monkeypatch.setitem(petdefense.BOSS_TUNE, "reigosma", dict(petdefense.BOSS_TUNE["reigosma"], soak=1.0))
+    hard = boss_fight("praca", "evento", [dict(golpe)], "gosma")
+    on_brood = lambda r: [s_[4] for s_ in r["replay"]["shots"] if s_[2] >= 10 and s_[3] in (0, 1) and s_[4] > 0]  # noqa: E731
+    assert on_brood(one) and on_brood(hard)
+    assert max(on_brood(one)) < .6 * max(on_brood(hard))
+    monkeypatch.undo()
+    # a janela: sem cria, a guarda é a de fora (o golpe entra mais nela)
+    assert R.DEFENSE["reigosma"][2] < R.DEFENSE["reigosma"][1] and petdefense.BOSS_TUNE["reigosma"]["window"] == "ninhada"
+    # furiosa (dois irmãos caídos), a ninhada sai mais vezes
+    pets = [dict(p) for p in H.pets_for("praca")[:3]]
+    calm, angry = boss_fight("praca", "reuniao", pets, "ninhada"), boss_fight("praca", "furia", [dict(p) for p in pets], "ninhada")
+    assert len(angry["replay"]["broods"]) > len(calm["replay"]["broods"])
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam."""
-    for place in ("praia", "pantano"):
+    for place in ("praia", "pantano", "praca"):
         failed = [r for r in H.check(place, 8) if not r[-1]]
         assert not failed, (place, failed)

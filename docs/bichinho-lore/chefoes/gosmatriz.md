@@ -79,3 +79,13 @@ identidade do boss, antes ele era o rei gosma, agora ele é um gosma sem referê
 estava errado no desenho (a coroa copiada) e trocou junto a identidade (o rei virou a mãe), em vez de achar outro jeito
 de mostrar a realeza sem a coroa. Por isso a regra da bíblia: a identidade vem antes da arte, e o ponto inicial é o que
 o chefão já é.
+
+## O que mudou
+
+- **09/12/2026:** a ninhada é o que a protege, em toda luta contra ela gigante (o evento, o covil e a Reunião). O
+  golpe afunda na gosma: a cria sente só a metade do golpe comum, e o poder em área, que pega todas, as limpa. A guarda dela
+  vale inteira enquanto há cria em volta; sem nenhuma, ela fica mais exposta. A ninhada vem de 16 em 16 segundos e,
+  furiosa, mais depressa: a mãe só briga pelas crias. No desenho da luta solta, o golpe afunda na gelatina da cria (a
+  pele ondula, sem o branco do acerto) e o poder a estoura; com a ninhada de pé, a bolha de gelatina perolada fica em volta
+  da mãe, e quando a última cria cai a bolha estoura e as bolsas murcham, escuras e vazias, porque ela gasta as bolsas para
+  refazer as crias, e enchem de novo até a próxima ninhada.

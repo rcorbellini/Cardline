@@ -48,6 +48,24 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
 5. **Outras sessões mexem nos chefões em paralelo** (`git worktree list`, `git log -5 -- cardline/petreunion.py
    cardline/petdefense.py`). Veja o que está aberto antes de propor em cima.
 
+## A Reunião dos Filhos: a tensão que fica (o dono, 09/12/2026)
+
+Depois da terça de 08/12/2026 (Mamute, Gosmatriz e Devorador na Praça; o Mamute caiu às 23h51, nove minutos antes do fim):
+"ela foi bem calculada, foi uma luta difícil e ficou em cima do limite, a tensão de não passar foi real, e deve se manter mesmo
+após nossos ajustes que estamos fazendo e que vamos fazer". Isso é uma trava:
+
+- **A dificuldade da Reunião não cai.** Toda mudança num chefão confere o contexto `reuniao` e `furia` da régua: o dano do trio
+  perto do de hoje (de 0,85 a 1,15). Mudança que deixa a Reunião mais fácil precisa devolver a dureza por outra peça do mesmo
+  chefão, como o Kraken e o Sapo-rei fizeram.
+- **O tanque por último, arrastado, está certo:** "sabíamos que deixar o enrage dele pro fim ia dar isso, e o dano dele não era o
+  que nós tínhamos medo; o medo era ele aguentar mais do que nós podíamos bater, e isso ficou bom". Não encurte a fúria do Escudo
+  sem o dono pedir.
+- **O que não foi legal, para a vez de cada um:** os golpes combados dos irmãos (o combo dos vizinhos, `PAIR_*`) muitas vezes nem
+  se sentiam: ele esperava ver mais dano ali. O Devorador (o Golpe, glass cannon) ia atrás das contas fortes e nem fazia
+  cócega, nem furioso: "foi um chefe a menos na luta". O glass cannon precisa ser relevante (bater de verdade), sem perder o frágil.
+
+Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados de verdade").
+
 ## O que você faz
 
 1. **A matriz da identidade.** Para o chefão em jogo, monte a tabela: cada peça × cada contexto, com "chega", "chega

@@ -7543,7 +7543,11 @@ function petGosmaSac(k, A, B, s) {  // as bolsas (a de trás estoura na primeira
 function petGosmatriz(c, x, y, z, f, o) {
   const dir = o.dir || 1, ph = o.phase || 1, R = PET_GOSMA_RAMPS[o.el] || PET_GOSMA_RAMPS.neutro, atk = !!o.atk, L = PET_GOSMA_LIGHT, big = z >= 1.4;
   const { s, A, B, lean } = petGosmaShape(z, f, ph, atk);
-  const sacs = [0, 1].filter(k => ph <= k + 1).map(k => petGosmaSac(k, A, B, s)), gone = [0, 1].filter(k => ph > k + 1);
+  // as bolsas (`o.sac`): cheias (2, o de sempre), enchendo (1) ou murchas (0). Na luta solta, quando a última cria de fora cai,
+  // ela gasta as bolsas para refazer a ninhada e fica exposta: a bolsa murcha e cai um pouco, sem cria dentro e sem brilho, e
+  // enche de novo até a próxima ninhada (`petGosmaPouch`)
+  const fill = o.sac ?? 2, shrink = fill >= 2 ? 1 : fill ? .94 : .86;  // a silhueta das bolsas fica (é a dela): murcha, só cede um pouco
+  const sacs = [0, 1].filter(k => ph <= k + 1).map(k => { const S = petGosmaSac(k, A, B, s); return shrink === 1 ? S : { ...S, cy: S.cy + S.r * (1 - shrink) * 1.2, r: S.r * shrink, zc: S.zc + S.r * (1 - shrink), sy: fill ? 1 : 1.15 }; }), gone = [0, 1].filter(k => ph > k + 1);
   const Wb = Math.ceil(A * 2 + 18 * s + 10), Hb = Math.ceil(B * 1.45 + 10), ox = Math.round(x - Wb / 2), oy = y - Hb + 1;
   const N = Wb * Hb, H = new Float32Array(N).fill(-1e9), ID = new Int8Array(N).fill(-1), T = new Int8Array(N).fill(-1);
   const prof = v => {  // a meia largura em cada altura: o bojo pesado embaixo, a base que recolhe e o alto redondo
@@ -7557,7 +7561,7 @@ function petGosmatriz(c, x, y, z, f, o) {
     const u = (px - mid(v)) / hw;
     return Math.abs(u) > 1 ? -1e9 : A * .9 * Math.sqrt(1 - u * u) * Math.sqrt(Math.max(0, 1 - v ** 3));
   };
-  const sac = S => (px, py) => { const dx = px - (x + dir * S.cx), dy = py - (y + S.cy), d = S.r * S.r - dx * dx - dy * dy * 1.1; return d < 0 ? -1e9 : Math.sqrt(d) + S.zc; };
+  const sac = S => (px, py) => { const dx = px - (x + dir * S.cx), dy = (py - (y + S.cy)) * (S.sy || 1), d = S.r * S.r - dx * dx - dy * dy * 1.1; return d < 0 ? -1e9 : Math.sqrt(d) + S.zc; };  // murcha, achatada (`sy`)
   const prims = [body, ...sacs.map(sac)];
   for (let j = 0; j < Hb; j++) for (let i = 0; i < Wb; i++) {  // a peça da frente em cada pixel: o corpo ou uma bolsa
     const q = j * Wb + i;
@@ -7575,8 +7579,8 @@ function petGosmatriz(c, x, y, z, f, o) {
     if (id === 0) {
       t = lam > .93 ? 5 : lam > .74 ? 4 : lam > .42 ? 3 : lam > .08 ? 2 : 1;
       if ((y - py) / B < .32 && ny > 0 && t > 0 && t < 4) t++;  // a luz que atravessa a gelatina clareia o fundo, por dentro
-    } else t = lam > .9 ? 5 : lam > .5 ? 4 : 3;  // a bolsa: a pele fina, clara por dentro
-    if (2 * lam * nz - L[2] > .988) t = 6;  // o reflexo
+    } else t = fill ? (lam > .9 ? 5 : lam > .5 ? 4 : 3) : lam > .75 ? 3 : 2;  // a bolsa: a pele fina, clara por dentro; murcha, a pele vazia, escura e opaca
+    if (fill >= 2 && 2 * lam * nz - L[2] > .988) t = 6;  // o reflexo (exposta, a pele perde o brilho)
     const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => idAt(i + a, j + b) < 0);
     const crease = !edge && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const r = idAt(i + a, j + b); return r >= 0 && r !== id && H[(j + b) * Wb + i + a] > H[q]; });
     if (edge) t = nx * L[0] + ny * L[1] > .3 ? (id ? 2 : 1) : 0;  // o contorno seletivo: aceso em cima e à esquerda, escuro embaixo
@@ -7595,6 +7599,12 @@ function petGosmatriz(c, x, y, z, f, o) {
   const bodyAt = (px, py) => at(px, py) === 0 ? R[tone(px, py)] : null;  // a cor do corpo ali (a pálpebra cobre o olho com ela)
   sacs.forEach((S, k) => {  // as crias: uma desenhada à mão por bolsa no tamanho pequeno, três no grande; só onde a bolsa aparece
     const id = k + 1, cx = x + dir * S.cx, cy = y + S.cy, r = S.r;
+    if (fill < 2) {  // murcha: a dobra da pele vazia; enchendo: a cria nova, ainda um caroço escuro sem olhos
+      const seed = petMix(R[1], '#262434', .45);
+      if (!fill) for (let i = -1; i <= 1; i++) { const px = Math.round(cx + dir * i * r * .45), py = Math.round(cy - r * .15 + Math.abs(i) * r * .2); if (at(px, py) === id) petPx(c, R[0], px, py, Math.max(1, Math.round(s * .9)), 1); }
+      else for (let dy = 0; dy < Math.max(1, Math.round(s)); dy++) for (let dx = 0; dx <= Math.max(1, Math.round(s)); dx++) { const px = Math.round(cx + dir * S.out[0] * r) + dir * dx, py = Math.round(cy + S.out[1] * r) + 1 + dy; if (at(px, py) === id) petPx(c, seed, px, py); }  // no lugar onde a cria aparece na bolsa cheia
+      return;  // sem o brilho da bolsa
+    }
     if (!big) {
       const rows = PET_GOSMA_FACE.baby, col = { d: petMix(R[1], '#3a3848', .3), W: '#ffffff' };
       const fits = (bx, by) => rows.every((row, j) => [...row].every((ch, i) => ch === '.' || (at(bx + i, by + j) === id && tone(bx + i, by + j) > 2)));
@@ -11084,12 +11094,12 @@ function petHitFlash(D, id, time, len = .1, rest = .6) {
   if (time >= hit && time - hit < len && time - f >= len + rest) { f = Math.max(hit, f + len + rest); F.set(id, f); }
   return time >= f && time - f < len;
 }
-function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco
-  const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? el || '' : ''}`;
+function petBossCv(key, z, f, phase, dir, atk, flash, tick, el = null, sac = 2) {  // o chefão pintado numa tela própria (com o pé embaixo, no meio); o clarão do golpe é a mesma silhueta em branco. `sac`: as bolsas da Gosmatriz (`petGosmatriz`)
+  const W = Math.ceil(56 * z), H = Math.ceil(40 * z) + 6, id = `${key}:${z}:${f}:${phase}:${dir}:${+atk || 0}:${key === 'reigosma' ? `${el || ''}:${sac}` : ''}`;
   let cv = PET_BOSS_CV.get(id);
   if (!cv) {
     cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    (PET_BOSS_ART[key] || PET_BOSS_ART.reigosma)(cv.getContext('2d'), W >> 1, H - 2, z, f, { dir, phase, atk, tick, el });
+    (PET_BOSS_ART[key] || PET_BOSS_ART.reigosma)(cv.getContext('2d'), W >> 1, H - 2, z, f, { dir, phase, atk, tick, el, sac });
     if (PET_BOSS_CV.size > 400) PET_BOSS_CV.clear();
     PET_BOSS_CV.set(id, cv);
   }
@@ -13417,7 +13427,17 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
   // a lama do Sapo-rei no pé de cada um (`mud`, renovada a cada onda): os trechos seguidos, com a hora de cada bola
   const muds = rp.tracks.map(() => []);
   for (const [t0, i, kind, t1] of rp.fx || []) if (kind === 'mud' && muds[i]) { const m = muds[i].at(-1); if (m && t0 <= m[1] + .05) { m[1] = Math.max(m[1], t1); m[2].push(t0); } else muds[i].push([t0, t1, [t0]]); }
-  P = { falls, tracks, escapes, acts, cue, mfx, combos, gulps, muds };
+  // a ninhada da Gosmatriz guarda a mãe (a guarda inteira dela vale enquanto houver uma cria de pé, 08/12/2026): os trechos
+  // de cada irmão com pelo menos uma cria dele de pé, juntos; fora deles, ela está exposta
+  const guards = rp.bros.map((_, k) => {
+    const out = [];
+    for (const [a, b] of (rp.brood || []).filter(s => s.of === k).map(s => [s.born, s.down ?? Infinity]).sort((x, y) => x[0] - y[0])) {
+      const last = out.at(-1);
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+    }
+    return out;
+  });
+  P = { falls, tracks, escapes, acts, cue, mfx, combos, gulps, muds, guards };
   PET_REU_PREP.set(rp, P);
   return P;
 }
@@ -13498,10 +13518,11 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
       Q.immune = Q.immuneAt(time);
       Q.shut = (t0, e1, e2) => !!Q.el && (e1 === Q.el || e2 === Q.el) && Q.immuneAt(t0);  // o combo com o elemento dela bate na bolha
     }
-    const cv = Q ? petQueenCv(Q.front, Q.back, z, f, Q.phase, dir, Q.swap >= 0 && Q.swap < 2, Q.atk) : petBossCv(B.key, z, f, ph, dir, atk, false, tick, v.el ?? null), box = petCvBox(cv);
+    const pouch = B.skill === 'divide' && !Q && s.down == null ? petGosmaPouch(P, rp, k, time) : 2;  // as bolsas da Gosmatriz: murchas enquanto ela está exposta
+    const cv = Q ? petQueenCv(Q.front, Q.back, z, f, Q.phase, dir, Q.swap >= 0 && Q.swap < 2, Q.atk) : petBossCv(B.key, z, f, ph, dir, atk, false, tick, v.el ?? null, pouch), box = petCvBox(cv);
     const moving = Math.hypot(...[0, 1].map(a => petReuAt(B.track, time)[a] - petReuAt(B.track, time - .3)[a])) > .3;
     const bob = M?.st === 'janela' ? 2 : calm || s.down != null || moving ? 0 : fury ? Math.round(Math.sin((tick + k * 9) / 2.5)) : Math.round(Math.sin((tick + k * 9) / 6) * 2);  // cansado: baixa 2 px e para de flutuar
-    return { k, B, v, s, z, f, ph, atk, dir, hide, fury, cv, box, bob, fx, fy, flash, w: box.r - box.l + 1, W, M, MF: M && PET_MOMENT_FX[B.key], Q };
+    return { k, B, v, s, z, f, ph, atk, dir, hide, fury, cv, box, bob, fx, fy, flash, w: box.r - box.l + 1, W, M, MF: M && PET_MOMENT_FX[B.key], Q, pouch };
   });
   // os corpos desenhados são maiores que o tamanho deles na regra (`boss_r`): dois irmãos colados se afastam um pouco, só
   // no desenho, para cada um continuar lido (até 14 px)
@@ -13603,12 +13624,70 @@ function petReuShell(c, l, t) {  // a blindagem do Escudo no irmão perto dele: 
     c.globalAlpha = .8; petPx(c, '#3a4450', px, py + 1); petPx(c, glint ? '#ffffff' : '#a8b6c2', px, py); c.globalAlpha = 1;
   }
 }
-function petReuBubble(c, l, t) {  // a ninhada guarda a mãe (enquanto houver uma cria, ela sente a metade): a bolha de gelatina perolada em volta dela
-  const rx = Math.round(l.w / 2) + 4, ry = Math.round((l.fy - l.top) / 2) + 4, wob = calmMotion() ? 0 : Math.sin(t / 3);
-  for (let i = 0; i < 72; i++) {
-    const a = i / 72 * Math.PI * 2, px = l.mx + Math.round(Math.cos(a) * (rx + wob)), py = l.my + Math.round(Math.sin(a) * (ry - wob));
-    if (py > l.fy + 1 || i % 9 === 4) continue;
-    c.globalAlpha = .7; petPx(c, -Math.cos(a) - Math.sin(a) > .6 ? '#ffffff' : PET_REU_PEARL[2], px, py); c.globalAlpha = 1;
+// -- a ninhada guarda a mãe (08/12/2026): enquanto houver uma cria de pé, a guarda dela vale inteira e ela sente a metade.
+//    Protegida, a bolha de gelatina perolada em volta dela; quando a última cria cai, a bolha estoura e as bolsas murcham:
+//    exposta, até a próxima ninhada (as bolsas enchem de novo, `petGosmaPouch`)
+function petReuBubble(c, l, t, u = 1) {  // a bolha: o domo de gelatina (para no chão), a linha perolada com a borda escura de fora, o reflexo em cima à esquerda; u, o quanto já abriu
+  const calm = calmMotion(), e = calm ? 1 : petOut(Math.max(0, Math.min(1, u))), wob = calm ? 0 : Math.sin(t / 3) * .8;
+  const rx = (Math.round(l.w / 2) + 4) * e + wob, ry = (Math.round((l.fy - l.top) / 2) + 4) * e - wob;
+  if (rx < 2) return;
+  const fy = l.fy + 1, n = Math.round((rx + ry) * 4.4);
+  c.globalAlpha = .13;  // o miolo: a gelatina rala por cima dela
+  for (let y = Math.ceil(l.my - ry) + 1; y < Math.min(fy, l.my + ry); y++) { const k = (y - l.my) / ry, hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - k * k))) - 1; if (hw > 0) petPx(c, PET_REU_PEARL[3], l.mx - hw, y, hw * 2 + 1, 1); }
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), px = l.mx + Math.round(cs * rx), py = l.my + Math.round(sn * ry), lit = -cs * .7 - sn * .7;
+    if (py > fy) continue;
+    c.globalAlpha = .5; petPx(c, PET_REU_PEARL[0], px + Math.round(cs * 1.2), py + Math.round(sn * 1.2));  // a borda escura de fora: lê na grama clara e na pedra
+    c.globalAlpha = .9; petPx(c, lit > .55 ? '#ffffff' : lit > -.35 ? PET_REU_PEARL[3] : PET_REU_PEARL[2], px, py);
+  }
+  c.globalAlpha = .85;  // o reflexo: um risco branco por dentro, em cima à esquerda
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (1.18 + i * .05); petPx(c, '#ffffff', l.mx + Math.round(Math.cos(a) * (rx - 2)), l.my + Math.round(Math.sin(a) * (ry - 2))); }
+  c.globalAlpha = 1;
+}
+function petReuBubblePop(c, l, q, seed) {  // a bolha estoura quando a última cria cai (q de 0 a 1, em 0,55 s): o clarão da linha, ela se rasga em pedaços e os pingos caem
+  if (q < 0 || q >= 1) return;
+  const rx = Math.round(l.w / 2) + 4, ry = Math.round((l.fy - l.top) / 2) + 4, fy = l.fy + 1, grow = 1 + petOut(Math.min(1, q / .4)) * .22;
+  if (q < .45) {  // a linha: branca no primeiro quadro, depois se abre e se rasga
+    const n = Math.round((rx + ry) * 4.4);
+    c.globalAlpha = q < .12 ? 1 : 1 - (q - .12) / .33;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, px = l.mx + Math.round(Math.cos(a) * rx * grow), py = l.my + Math.round(Math.sin(a) * ry * grow);
+      if (py > fy || (q >= .12 && petNoise(a * 3.1 + seed, 13) < (q - .12) / .33 * 1.6 - .4)) continue;
+      petPx(c, q < .12 ? '#ffffff' : PET_REU_PEARL[3], px, py);
+    }
+  }
+  c.globalAlpha = q < .6 ? 1 : (1 - q) / .4;
+  for (let i = 0; i < 12; i++) {  // os pingos de gelatina: saem da linha para fora e caem com o peso
+    const a = Math.PI * (1.08 + .84 * i / 11) + ((seed + i) % 3 - 1) * .06, v = 5 + ((i * 7 + seed) % 3) * 2, k = Math.min(1, q * 1.3);
+    const px = Math.round(l.mx + Math.cos(a) * (rx + v * k)), py = Math.min(fy, Math.round(l.my + Math.sin(a) * (ry + v * k) + 22 * k * k));
+    petPx(c, PET_REU_PEARL[2], px, py, 2, 1); petPx(c, '#ffffff', px, py);
+    if (py >= fy) petPx(c, PET_REU_PEARL[1], px - 1, fy, 3, 1);  // o respingo no chão
+  }
+  c.globalAlpha = 1;
+}
+function petGosmaPouch(P, rp, k, time) {  // as bolsas dela na luta solta: cheias com a ninhada de pé; quando a última cria cai, murcham (em dois quadros) e enchem de novo até a próxima ninhada
+  const G = P.guards?.[k] || [];
+  if (G.some(([a, b]) => time >= a && time < b)) return 2;
+  const e0 = G.reduce((m, [, b]) => b <= time ? Math.max(m, b) : m, 0), nb = (rp.broods || []).find(([t, kk]) => kk === k && t > time)?.[0];
+  if (e0 > 0 && time - e0 < .15 && !calmMotion()) return 1;  // murchando
+  const u = (time - e0) / Math.max(.1, nb != null ? nb - e0 : 16);
+  return u < .55 ? 0 : u < .9 ? 1 : 2;
+}
+function petGosmaSoak(c, x, y, u, el, crit, seed) {  // o golpe que afunda na gelatina da cria (u de 0 a 1, em 0,45 s): a ponta entra e desce apagando, a ondulação abre e as bolhas sobem
+  if (u < 0 || u >= 1) return;
+  const k = petK(el), r1 = (crit ? 2.5 : 2) + petOut(u) * (crit ? 6 : 4.5), v = (u - .32) / .68, r2 = 1.5 + petOut(Math.max(0, v)) * (crit ? 4.5 : 3.5);
+  c.globalAlpha = u < .55 ? 1 : (1 - u) / .45;  // a ondulação: o anel achatado que abre na pele dela, claro sobre a gelatina, e o segundo, menor, atrás
+  petRing(c, x, y + 1, r1, .5, PET_REU_PEARL[3], '#ffffff');
+  if (v > 0) { c.globalAlpha = .85 * (1 - v); petRing(c, x, y + 1, r2, .5, PET_REU_PEARL[2]); }
+  const d = Math.min(1, u / .6), sz = u < .25 ? (crit ? 3 : 2) : 1;  // a ponta do golpe: entra e desce dentro dela, na cor do elemento, apagando
+  c.globalAlpha = 1 - d * .75;
+  petPx(c, u < .2 ? k[3] : k[2], x - (sz >> 1), y + Math.round(d * 5), sz, sz);
+  c.globalAlpha = 1;
+  if (u < .15) petPx(c, '#ffffff', x - 1, y, 2, 1);  // o tique do toque, achatado (não é o estouro do acerto)
+  if (u > .35) for (let i = 0; i < 2; i++) {  // as bolhas: o ar do golpe que sobe e estoura na pele
+    const v = (u - .35 - i * .18) / .5;
+    if (v < 0 || v >= 1) continue;
+    petPx(c, v > .8 ? PET_REU_PEARL[3] : '#ffffff', x + (i ? 2 : -1) + ((seed + i) % 2), y + 4 - Math.round(v * 6));
   }
 }
 const PET_SMALL_EDGE = new WeakMap();
@@ -13662,7 +13741,7 @@ function petReuBody(c, l, D, time, tick) {  // o irmão de pé: a fúria no cont
     if (l.hide > 0) c.globalAlpha = 1 - .7 * l.hide;
     c.drawImage(cv, x, y);
     c.globalAlpha = 1;
-    const Q = l.Q, white = () => Q ? petQueenCv(Q.front, Q.back, l.z, l.f, Q.phase, l.dir, true, Q.atk) : petBossCv(B.key, l.z, l.f, l.ph, l.dir, l.atk, true, tick, l.v.el ?? null);
+    const Q = l.Q, white = () => Q ? petQueenCv(Q.front, Q.back, l.z, l.f, Q.phase, l.dir, true, Q.atk) : petBossCv(B.key, l.z, l.f, l.ph, l.dir, l.atk, true, tick, l.v.el ?? null, l.pouch);
     if (l.flash && !l.hide) { c.globalAlpha = .45; c.drawImage(white(), x, y); c.globalAlpha = 1; }  // o acerto: o branco por cima, meio transparente (com três irmãos apanhando, o corpo branco inteiro escondia quem era quem)
     if (!l.hide && !Q) PET_BOSS_LIVE[B.key]?.(c, l.fx, l.fy + 1, l.z, l.f, l.ph, l.atk, l.dir, tick);  // o que anda no corpo do filho (a chama, a lanterna) não cabe no corpo dela
     if (l.sac?.fill > .05 && !l.hide) petSapoSacFree(c, l, tick);  // a papada cheia do Sapo-rei, com quem está dentro (`petSapoGulps`)
@@ -14068,8 +14147,13 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       continue;
     }
     const esc = L.find(e => e.B.role === 'escudo' && !e.gone && e.s.down == null), guard = esc && esc !== l && Math.hypot(esc.s.x - l.s.x, esc.s.y - l.s.y) <= (rp.guard_r ?? 18);
-    const brood = l.B.skill === 'divide' && (rp.brood || []).some(s => s.of === l.k && time >= s.born && (s.down == null || time < s.down));
-    things.push({ y: l.fy + 12, draw: () => { petReuBody(c, l, D, time, tick); if (guard && !l.hide) petReuShell(c, l, tick); if (brood) petReuBubble(c, l, tick); } }, { y: 993, draw: () => petReuRim(c, l, tick) });  // o pé 12 px à frente: quem encosta nele fica atrás do corpo (o Devorador é baixo e sumia atrás deles)
+    // a ninhada de pé guarda a mãe: a bolha abre quando a ninhada sai e estoura quando a última cria cai (`petReuBubble`)
+    const G = l.B.skill === 'divide' ? P.guards[l.k] || [] : [], brood = G.find(([a, b]) => time >= a && time < b), burst = !brood && !calm && G.find(([, b]) => time >= b && time - b < .55);
+    things.push({ y: l.fy + 12, draw: () => {
+      petReuBody(c, l, D, time, tick);
+      if (guard && !l.hide) petReuShell(c, l, tick);
+      if (brood) petReuBubble(c, l, tick, (time - brood[0]) / .3); else if (burst) petReuBubblePop(c, l, (time - burst[1]) / .55, l.k * 5 + 1);
+    } }, { y: 993, draw: () => petReuRim(c, l, tick) });  // o pé 12 px à frente: quem encosta nele fica atrás do corpo (o Devorador é baixo e sumia atrás deles)
   }
   // -- as crias da ninhada: levantam da poça onde pousaram, andam no caminho delas aos pulinhos, viradas para o bichinho mais
   //    perto, piscam brancas no golpe com a barrinha da vida em cima, e estouram quando caem
@@ -14086,14 +14170,22 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     d.team.forEach((f, i) => { const p = foot(i); if (p && !D.fallen.has(i)) { const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < best) { best = dd; near = p; } } });
     const f0 = calm ? 0 : (tick + s.j * 3) % 8, cv = petMonster('gosma', null, null, f0, 'gosma', dens), dir = near && near[0] < x ? -1 : 1;
     const kj = petReuKey(s.track, time), left = kj < 0 ? 1 : s.track[kj][3], born = time - s.born;
-    let hitAt = null;  // o golpe do bichinho chega nela 0,25 s depois de sair
-    petReuWin(rp.shots, time - .5, time - .2, ([st, , g, kind]) => { if (g === 10 + s.j && kind !== 3 && kind !== 6) hitAt = st + .25; });
-    const flash = hitAt != null && time >= hitAt && time - hitAt < .13;
+    let hitAt = null, hitK = 0;  // o golpe do bichinho chega nela 0,25 s depois de sair
+    petReuWin(rp.shots, time - .5, time - .2, ([st, , g, kind]) => { if (g === 10 + s.j && kind !== 3 && kind !== 6) { hitAt = st + .25; hitK = kind; } });
+    // o poder pisca branco; o golpe comum e o crítico afundam na gelatina (ela sente a metade): a cria cede 2 px e volta,
+    // recortada no chão, sem o branco (`petGosmaSoak` desenha a ondulação)
+    const since = hitAt == null ? 9 : time - hitAt, flash = since >= 0 && since < .13 && hitK >= 2, dip = !calm && hitK < 2 && since >= 0 && since < .25 ? (since < .12 ? 2 : 1) : 0;
     things.push({ y, draw: () => {
       if (born < .45 && !calm) petGosmaBirth(c, cv, x, y, dir, PET_REU_PEARL, born / .45);  // levanta da poça onde pousou
+      else if (dip) { const z = cv.width / 28; c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, 0, 0, cv.width, (26 - dip) * z, -14, y - 25 + dip, 28, 26 - dip); c.restore(); }
       else { c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); petMonBlit(c, cv, -14, y - 25); if (flash) { c.globalAlpha = .75; petMonBlit(c, petCvTint(cv, '#ffffff'), -14, y - 25); c.globalAlpha = 1; } c.restore(); }
     } }, { y: 993, draw: () => {  // por cima da multidão (ela nasce no pé da mãe, onde a sala se junta): o contorno perolado, como o dos irmãos, e a barrinha
-      if (born >= .45 || calm) { c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); c.globalAlpha = flash ? 1 : .8; petMonBlit(c, petSmallEdge(cv, 28, 28, flash ? '#ffffff' : PET_REU_PEARL[2]), -14, y - 25); c.restore(); }
+      if (born >= .45 || calm) {
+        c.save(); c.translate(x, 0); if (dir < 0) c.scale(-1, 1); c.globalAlpha = flash ? 1 : .8;
+        const edge = petSmallEdge(cv, 28, 28, flash ? '#ffffff' : PET_REU_PEARL[2]);
+        if (dip) c.drawImage(edge, 0, 0, 28, 26 - dip, -14, y - 25 + dip, 28, 26 - dip); else petMonBlit(c, edge, -14, y - 25);  // afundada, o contorno desce com ela
+        c.restore();
+      }
       if (left < .995 && born >= .45) {  // a barrinha: aparece depois do primeiro golpe
         c.globalAlpha = .75; petPx(c, '#000000', x - 5, y - 19, 10, 4); c.globalAlpha = 1;
         petPx(c, '#2a2a34', x - 4, y - 18, 8, 2); petPx(c, left > .5 ? '#6ad06a' : left > .25 ? '#f2c14e' : '#e04a3a', x - 4, y - 18, Math.max(1, Math.round(8 * left)), 2);
@@ -14184,12 +14276,22 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (!a || !f || D.fallen.has(a.id)) return;
     const el = PET_SHOT_FX[f.element] ? f.element : 'neutro', [fx, fy] = foot(i), q = time - st;
     if (kind === 2 || kind === 5) { if (q >= -.35 && q < (me(i) ? 1.1 : .8)) powers.push(sh); return; }
-    if (q < 0 || q > .45) return;
+    const soak = g >= 10 && kind < 2;  // o golpe comum e o crítico na cria afundam na gosma (ela sente a metade); o poder estoura (abaixo)
+    if (q < 0 || q > (soak ? .7 : .45)) return;
     const hit = aimAt(g, Math.min(time, st + .25), petHitSeed(st, i, 0));
     if (!hit) return;
     const sk = g < 10 ? PET_ON_BOSS.shot : 1;  // no irmão, o golpe no véu; na cria, como no monstrinho
     const [tx, ty] = hit, flip = petFaceDir(fx, tx, a.flip ? -1 : 1) < 0;
     const [sx, sy] = petLayers.projectile(a.sprite, kind === 1 ? 1 : 0, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 11];
+    if (soak) {  // voa como sempre; no toque, em vez do estouro do elemento, a ponta afunda, a pele ondula e o ar sobe (`petGosmaSoak`), andando com ela
+      if (q < .25) { if (!petLive(`rs${st}:${i}:${n}`, st, time, .25, (c2, p2, tk2) => PET_SHOT_FX[el](c2, sx, sy, tx, ty, p2, tk2, kind === 1))) things.push({ y: 998, draw: () => PET_SHOT_FX[el](c, sx, sy, tx, ty, q / .25, tick, kind === 1) }); return; }
+      const gone = rp.brood?.[g - 10]?.down;
+      if (gone != null && gone <= st + .25) return;  // o golpe que a derrubou: ela já estourou (`petGosmaPop`), não há gelatina para afundar
+      const [cx, cy] = aimAt(g, time) || hit;
+      things.push({ y: 998, draw: () => petGosmaSoak(c, cx, cy, (q - .25) / .45, el, kind === 1, n) });
+      if (me(i) && kind === 1) things.push({ y: 998, draw: () => petText(c, `${petDamage(dmg)}`, cx + 8, cy - 12 - Math.round(Math.min(q - .25, .2) * 20), PET_REU_PEARL[3]) });  // o número abafado: perolado, e sobe menos
+      return;
+    }
     const shell = kind === 6 && L[0]?.M?.st === 'on' && { golem: '#aaa294', ent: '#a87a44' }[L[0].B.key];  // a Casca de pedra e a Raiz funda: o golpe bate e não entra
     if (shell) {
       if (q < .25) things.push({ y: 998, draw: () => PET_SHOT_FX[el](c, sx, sy, tx, ty, q / .25, tick, false) });

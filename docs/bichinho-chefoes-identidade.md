@@ -138,19 +138,39 @@ Três escolhas da implementação, e o porquê:
 - **O fogo triplo do Dragão** (o ajuste dele) também ia para a Reunião com a mudança que leva o ajuste de cada um a todos os
   contextos; ficou só no evento até a vez do Dragão (derrubava quem entra no meio da rodada).
 
-### Gosmatriz (Praça, sem elemento)
+### Gosmatriz (Praça, sem elemento): feito em 09/12/2026, 8 de 8
 
 - **Quem é:** a mãe das gosmas, calma e protetora; só briga pelas crias.
-- **O jeito:** anti-golpe pela ninhada: o golpe afunda na gosma, e o poder em área limpa as crias.
-- **As peças:** a ninhada (`divide`: as crias que a protegem; na luta solta ela é o momento, `LORE_MOMENT`); anti-golpe
-  (guarda 0,90); Curandeiro; na defesa, divide-se em três gosmas.
+- **O jeito:** contra o alvo único, a favor da área, pela ninhada: o golpe afunda nas crias, e o poder em área as limpa.
+- **As peças:** a ninhada (`divide`: as crias que a protegem, enquanto há uma ela sente metade; de 16 em 16 s, era 12; na luta
+  solta é o momento dela, `LORE_MOMENT`); o golpe afunda na gosma (`BOSS_TUNE["reigosma"]["soak"]`: a cria sente metade do
+  golpe comum, e o poder inteiro); a guarda de janela (`DEFENSE`: 0,90 com cria de pé, 0,85 sem nenhuma, `window` "ninhada");
+  furiosa, a ninhada vem 0,8 vez o tempo por nível (`fury`); o papel Curandeiro. Na defesa, divide-se com dois terços e um terço
+  da vida. Não é cabeça da Rainha.
 
 | Contexto | Como ela aparece | Tangível? |
 |---|---|---|
 | Defesa | divide-se com dois terços e um terço da vida | sim |
-| Evento / covil | a ninhada, a guarda; o golpe faz 0,78 do arcano | sim |
-| Reunião | a ninhada e a guarda; a fúria a faz curar mais | em parte: a fúria não traz mais crias (a lore: "só briga pelas crias") |
-| Rainha | **não aparece**: as formas são só os chefões com elemento (`QUEEN_FORMS`) | **não** |
+| Evento / covil | a ninhada que segura o golpe e a guarda de janela: a ninhada +38 de golpe sobre o arcano, a guarda +32; o tanque, que bate num só, perde 70% para ela, o arcano 29%; a razão 0,47; o dano 1,11 vez o de hoje | sim |
+| Reunião | a ninhada e a guarda: a razão 0,92 (a área ainda na frente); o dano 1,03 vez o de hoje. Na sala grande todos batem nas crias, e a ninhada pesa em todos igual (−1): o jeito ali vem da cria que segura o golpe e da guarda | em parte |
+| Fúria | a ninhada mais vezes: a razão 0,63; o dano 0,91 vez o de hoje | sim |
+| Rainha | não aparece (as formas são só os chefões com elemento) | não (ponto 5) |
+
+O que mudou, medido (8 sementes; com 16, o mesmo 8 de 8 e o dano do evento 1,13 vez o de hoje):
+
+| | Antes | Depois |
+|---|---|---|
+| a ninhada (golpe − arcano), evento | +11 | +38 |
+| a guarda (golpe − arcano), evento | +34 (pesava mais que a ninhada) | +32 |
+| o que o tanque perde para a ninhada / o arcano | 57% / 38% | 70% / 29% |
+| a razão golpe ÷ arcano, evento / Reunião / fúria | 0,62 / 0,71 / 0,64 | 0,47 / 0,92 / 0,63 |
+| o dano do trio, evento / Reunião / fúria (vezes o de hoje) | 1 / 1 / 1 | 1,11 / 1,03 / 0,91 |
+| os alvos | 5 de 8 | 8 de 8 |
+| os alvos dos outros onze | 78 de 96 | 78 de 96 (os mesmos números, alvo por alvo) |
+
+O caminho: a guarda só com a ninhada (nenhuma sem cria) quebra a Reunião (a razão vai de 1,13 a 1,38: na sala grande as
+crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, a ninhada sozinha a deixa dura demais (o dano
+0,57 vez o de hoje); a ninhada de 16 s devolve a dureza. A janela que fecha é a de 0,90 com cria e 0,85 sem.
 
 ### Sombra Faminta (Gruta, Sombra)
 
@@ -501,7 +521,7 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -526,7 +546,7 @@ Feito: a tinta de 90% por 7 s (a cada 9 s), os braços enquanto ela dura, a guar
 tempo por nível de fúria e a cura própria 4,8 vezes (3,5 na Reunião). Com 16 sementes: a razão 0,51, a tinta +38 contra a
 guarda +27, o ajuste +20, a Reunião +27 (razão 0,66), a fúria +43 e o dano 1,01 vez o de hoje. O detalhe está na ficha dele.
 
-### Gosmatriz (Curandeiro): 5 de 8
+### Gosmatriz (Curandeiro): 5 de 8 → 8 de 8 (feito em 09/12/2026)
 
 Contra o alvo único, a favor da área, pela ninhada (o golpe num só fica nas crias, o poder em área as limpa).
 
@@ -543,6 +563,10 @@ No protótipo, 8 de 8: a guarda fixa de hoje, a cria que sente metade do golpe (
 16 s e as crias mais vezes na fúria. Com a guarda só enquanto há cria (a janela da tabela), o evento passa, mas na Reunião o
 golpe vai à frente (razão de 0,97 a 1,94 em oito variantes): na sala grande todos batem nas crias, e a ninhada fica contra
 todos.
+
+Feito: a cria sente metade do golpe, a guarda 0,90 com cria e 0,85 sem, a ninhada de 16 em 16 s e mais vezes na fúria. Com
+8 sementes: a razão 0,47, a ninhada +38 contra a guarda +32, o tanque perde 70% contra 29% da área, a Reunião 0,92, a fúria
+0,63 (a da Reunião menos 0,29), e o dano 1,11 vez o de hoje. O detalhe está na ficha dela.
 
 ### Sombra Faminta (Golpe): 8 de 9
 
@@ -735,6 +759,36 @@ No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O com
 9. **Alvos na beira:** a fúria da Gosmatriz (a razão da Reunião oscila ±0,06), a fúria do Escorpião (+6 no protótipo, no
    limite) e o escuro contra a guarda da Sombra (31,7 contra 32,3 numa variante). Confira com `--sementes 16`.
 
+## A Reunião de 08/12/2026, com os dados de verdade (os insumos)
+
+A terça na Praça (19h às 24h): o Mamute (Escudo), a Gosmatriz (Curandeiro) e o Devorador (Golpe), sete bichinhos de sete contas,
+176 rodadas guardadas em `pet_live` (a sala, as entradas e o resultado de cada uma). Nenhum dos três já tinha sido trabalhado.
+
+| | Gosmatriz | Devorador | Mamute |
+|---|---|---|---|
+| caiu às | 21h24 (2h24 de luta) | 21h41 (17 min depois) | 23h51 (2h10 sozinho, 9 min antes do fim) |
+
+- **A classe aparece na luta de verdade:** o Devorador (frágil, vida 0,6) caiu em 17 minutos quando o foco foi para ele; o Mamute
+  (tanque, vida 1,8, a defesa 400 e 0,85) durou sozinho 45% da Reunião. A Reunião inteira levou 4h52 (a calibragem é de 4,1 h).
+- **A fúria do Escudo é o fim arrastado:** com os dois irmãos caídos, ele sente 64% do dano (`FURY_TANK` ao quadrado). O dano por
+  meia hora nele ficou parado (4,2 milhões), e a sala caiu de 7 para 6 bichinhos às 23h. Para a vez do Mamute: o "tipo
+  potencializado" dele hoje é tempo, e o dono decide se o último irmão pode durar metade da noite.
+- **Quem cai é o fraco, e muito:** os bichinhos de pouca força (a ficha de 100 a 600 de dano por segundo, a vida de 10 a 20 mil)
+  caíram de 1,6 a 2,6 vezes por rodada (até um quarto do tempo fora); os fortes, nenhuma vez. Só com o Mamute de pé, foram 239
+  quedas. É o "contra quem não é tanque" de todos, na escala da Arena.
+- **O foco:** o Automático (515 contas × rodada), o Curandeiro (374), o Escudo (216) e o Golpe (95): quem escolhe vai no
+  Curandeiro primeiro, como a regra pede (derrubá-lo acaba com os combos dos irmãos).
+- **A build não se lê dela:** a força das contas vai de 100 a 2,1 milhões de dano por segundo, e a conta côncava (`tame`) aperta
+  isso. A parte de cada build no dano (o arcano 60%, o tanque 34%, o golpe 6%) é a das contas, não a do chefão.
+- **A visão do dono** (09/12/2026): a luta foi bem calculada, difícil e em cima do limite, e a tensão de não passar foi real:
+  isso se mantém depois de todos os ajustes (a trava está no agente). O tanque arrastado no fim era o esperado (o medo era ele
+  aguentar mais do que se podia bater, e isso ficou bom). O que não foi legal: o combo dos irmãos quase não se sentia, e o
+  Devorador ia atrás das contas fortes sem fazer cócega, nem furioso: um chefão a menos na luta. O glass cannon precisa ser
+  relevante (o Devorador é o próximo).
+- **O insumo que fica:** cada rodada guarda a sala inteira. A régua pode ganhar um modo com a sala de verdade de uma terça (as
+  peças desligadas uma a uma sobre os bichinhos de verdade), para conferir o jeito de cada irmão na escala real. Hoje ela mede com
+  as builds niveladas do `arena_balance`.
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -789,6 +843,8 @@ pelo dono antes de virar código.
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
 - **08/12/2026:** o Kraken, o primeiro chefão trabalhado: 9 de 9 alvos (a ficha dele).
+- **09/12/2026:** a Gosmatriz, a terceira: 8 de 8 alvos. O dono aprovou o domo e as bolsas murchas como o sinal da janela, e
+  que ela comece a rodada exposta, até a primeira ninhada. A visão dele da Reunião de 08/12 virou trava no agente.
 - **08/12/2026:** o Sapo-rei, o segundo: 8 de 8 alvos. O dono aprovou também que o momento A língua seja a própria língua (`LORE_MOMENT`) e que a defesa do caminho tenha uma passada à parte, depois dos doze (ponto de melhoria 13).
 - **08/12/2026:** a assinatura pelos números foi recusada pelo dono; a régua de quem cada poder prejudica
   (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.

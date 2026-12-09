@@ -380,7 +380,9 @@ DEFENSE = {
     "golem": (600.0, .9), "mamute": (400.0, .85), "escorpiao": (400.0, .85),  # o tanque
     # o Kraken: a guarda do anti-golpe é para quem está na tinta; fora dela, a do terceiro número (08/12/2026: o número
     # acompanha o poder, e a tinta, não a guarda fixa, é o que o faz anti-golpe)
-    "kraken": (0.0, .95, .75), "reigosma": (0.0, .9), "sombra": (0.0, .9),  # o anti-golpe
+    # a Gosmatriz: a guarda inteira enquanto a ninhada a protege; sem cria, a de fora (08/12/2026). Sem guarda nenhuma fora da
+    # janela, a Reunião perdia o jeito: na sala grande as crias caem depressa, e o golpe passava à frente
+    "kraken": (0.0, .95, .75), "reigosma": (0.0, .9, .85), "sombra": (0.0, .9),  # o anti-golpe
     "dragao": (0.0, 0.0), "avetrovao": (0.0, 0.0), "grifo": (0.0, 0.0), "devoradorrei": (0.0, 0.0),  # o glass cannon
     # o Sapo-rei: o corpo pesado do rei do brejo (08/12/2026, era 150 e 0,85): a dureza que a lama cegando dava (sem ela, o
     # trio tirava 1,24 vez o de hoje), sem copiar a tinta do Kraken
@@ -477,7 +479,7 @@ SKILLS = {
     "raiz": {"every": 9.0, "k": .06, "r": 20.0, "fx": "root", "secs": 2.5, "label": "as raízes"},
     "arrancada": {"every": DASH[0], "k": DASH[1], "r": 0.0, "fx": "dash", "secs": 0.0, "label": "a arrancada"},
     "some": {"every": 10.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 3.0, "label": "o escuro"},
-    "divide": {"every": 12.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},
+    "divide": {"every": 16.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},  # era 12 (08/12/2026: a cria agora segura o golpe)
     # a língua do Sapo-rei (08/12/2026): engole o que mais ameaça, de qualquer distância, e o tem na boca por `secs` (sem bater
     # nem andar); quem provoca se oferece no lugar. Contra quem luta sem tanque, e castiga com tempo, não com dano
     "lingua": {"every": 12.0, "k": .02, "r": 0.0, "fx": "gulp", "secs": 8.0, "target": "strong", "label": "a língua"},
@@ -679,6 +681,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def beats(p: dict) -> bool:
         """Se o elemento do bichinho vence o do chefão (quem passa no momento de "pass")."""
         return bool(ev.get("element")) and pet.edge(p["element"], ev["element"]) > 0
+
+    def window(b: dict, p: dict) -> bool:
+        """A janela do poder do chefão, em que a guarda dele vale inteira (`DEFENSE`, o terceiro número é a de fora): a tinta
+        do Kraken em quem bate (o padrão), ou a ninhada da Gosmatriz de pé (`window` "ninhada")."""
+        if b["tune"].get("window") == "ninhada":
+            return any(s["down"] is None and s["of"] == b["k"] for s in S)
+        return on(p, "blind")
 
     def moment_on() -> bool:
         return mo is not None and mo["until"] is not None and t < mo["until"]
@@ -977,7 +986,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     continue
             crit = not missed and rng.random() < p["crit"]
             if "kit" not in g:  # a cria: o golpe e o poder nela, e o poder pega as outras em volta
-                amount = (0.0 if missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)) + (p["splash"] if power else 0.0)
+                soak = next((b_["tune"].get("soak", 1.0) for b_ in B if b_["k"] == g["of"]), 1.0)  # o golpe afunda na gosma (`soak`)
+                amount = (0.0 if missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0) * soak) + (p["splash"] if power else 0.0)
                 for s in S:
                     if s["down"] is None and (s is g or (power and dist(s, g) <= SPLASH_R)):
                         s["hp"] -= amount if s is g else p["splash"]
@@ -993,7 +1003,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             basic = 0.0 if g["hide"] > t or missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
-            gd = g["guard"] if g["guard_out"] is None or on(p, "blind") else g["guard_out"]
+            gd = g["guard"] if g["guard_out"] is None or window(g, p) else g["guard_out"]
             basic *= petarena.through(g["defense"], False, basic) * (1 - gd)  # a defesa e a guarda do chefão, a conta da arena
             if event:
                 basic *= gate("hit", p, crit)

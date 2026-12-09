@@ -6788,6 +6788,7 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
     from cardline import petreunion as R
     monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
     monkeypatch.setattr(R, "DEFENSE", {})  # o papel de cada um, sem a defesa (ela tem o teste dela)
+    monkeypatch.setattr(petdefense, "BOSS_TUNE", {})  # e sem o ajuste de cada chefão (a identidade tem o teste dela)
 
     def one(i: int, **kw) -> dict:
         return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
