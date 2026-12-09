@@ -41,7 +41,7 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
     "atelie": None,  # só moedas
 }
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
-    "ferreiro": {1: "o Berrante: chama os bichinhos dos amigos de laço para o chefão do evento (2 por dia)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos e o Berrante em conta: o segundo do dia sai pelo preço do primeiro, e entra um terceiro pelo preço caro",
+    "ferreiro": {1: "o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior)",
@@ -61,10 +61,10 @@ RARE_STEP = 3  # cada compra da mesma rara no dia custa o triplo da anterior (a 
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
 GAMBLE_DAY = 3
-BERRANTE_PRICES = (4_500, 12_000)  # o Berrante (sugestão #18, 24/11/2026): o primeiro do dia e o segundo, e são só dois por dia por conta
-BERRANTE_HIGH = (4_500, 4_500, 12_000)  # com o ferreiro no nível `BERRANTE_HIGH_LEVEL`: o segundo sai pelo preço do primeiro e o terceiro, pelo caro
-BERRANTE_HIGH_LEVEL = 4
-BERRANTE_DAY = len(BERRANTE_PRICES)  # os do nível baixo; `berrante_prices(lvl)` diz os de cada nível
+# o Berrante de laço (sugestão #18, 24/11/2026; o nome e um por semana desde 09/12/2026, o dono: "vender apenas 1 por semana e
+# dar um nome composto pra ele igual aos outros"). Eram dois por dia (três no ferreiro 4): o chamado virou a decisão da semana
+BERRANTE_PRICE = 4_500
+BERRANTE_LABEL = "Berrante de laço"
 
 
 HORNS = {"berrante_reforco": ("Berrante de reforço", 4_500), "berrante_comando": ("Berrante de comando", 4_500)}
@@ -91,9 +91,20 @@ def buy_horn(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, n
     return price
 
 
-def berrante_prices(lvl: int) -> tuple[int, ...]:
-    """Os preços do Berrante do dia, na ordem, pelo nível do ferreiro: o limite de venda é o tamanho da lista."""
-    return BERRANTE_HIGH if lvl >= BERRANTE_HIGH_LEVEL else BERRANTE_PRICES
+def week_of(now: float) -> int:
+    """A semana de agora como número (ano e semana ISO: 202648), para os limites da conta que viram na segunda."""
+    y, w, _ = datetime.fromtimestamp(now).isocalendar()
+    return y * 100 + w
+
+
+def week_open(con: sqlite3.Connection, user_id: int, key: str, now: float) -> bool:
+    """Se a feira ainda vende o `key` desta semana para a conta (o limite é da conta, não do bichinho: `<key>_semana`)."""
+    return petgear.mats(con, user_id).get(f"{key}_semana", 0) != week_of(now)
+
+
+def _week_sold(con: sqlite3.Connection, user_id: int, key: str, now: float) -> None:
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
+                (user_id, f"{key}_semana", week_of(now)))
 ELIXIR = "elixir"  # o Elixir do avesso (a sugestão #20, 24/11/2026): inverte o par de elementos do bichinho (`pet.lead`)
 ELIXIR_LEVEL = 6  # o nível do boticário que vende
 ELIXIR_PRICE = 20_000  # um por semana por conta: o limite é o custo de verdade, porque as moedas sobram
@@ -303,24 +314,22 @@ def gamble(con: sqlite3.Connection, row: sqlite3.Row, state: dict, kind: str, it
     return item | {"id": item_id, "pet_id": None, "source": source, "price": price}
 
 
-def berrante_price(state: dict, day: str, lvl: int = 1) -> int | None:
-    """O que o Berrante custa agora (pela fila de preços do nível do ferreiro), ou None se os do dia já acabaram."""
-    n, prices = daily(state, day)["n"].get("berrante", 0), berrante_prices(lvl)
-    return prices[n] if n < len(prices) else None
+def berrante_price(con: sqlite3.Connection, user_id: int, now: float) -> int | None:
+    """O que o Berrante de laço custa agora, ou None se o da semana já foi vendido."""
+    return BERRANTE_PRICE if week_open(con, user_id, "berrante", now) else None
 
 
 def berrante(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
-    """Compra o Berrante do ferreiro (a venda é de todo mundo; o nível dele só barateia o segundo e abre um terceiro): gasta as
-    moedas e põe um na conta, que o guarda sem teto. O limite é o de venda por dia por conta. Devolve o preço."""
-    lvl = level(con, row["user_id"], "ferreiro")
-    price = berrante_price(state, pet._day(now), lvl)
+    """Compra o Berrante de laço do ferreiro (de qualquer nível): gasta as moedas e põe um na conta, que o guarda sem teto. O
+    limite é um por semana por conta. Devolve o preço."""
+    price = berrante_price(con, row["user_id"], now)
     if price is None:
-        raise pet.Limit(f"O ferreiro só vende {len(berrante_prices(lvl))} berrantes por dia. Amanhã tem mais.")
+        raise pet.Limit(f"O ferreiro vende um {BERRANTE_LABEL} por semana. Na segunda tem outro.")
     if state["coins"] < price:
-        raise ValueError(f"Faltam moedas: o berrante custa {price}.")
+        raise ValueError(f"Faltam moedas: o {BERRANTE_LABEL} custa {price}.")
     state["coins"] -= price
     petgear.flow(con, row["user_id"], "moedas", -price, "berrante")
-    daily(state, pet._day(now))["n"]["berrante"] = daily(state, pet._day(now))["n"].get("berrante", 0) + 1
+    _week_sold(con, row["user_id"], "berrante", now)
     petgear.give(con, row["user_id"], "berrante", 1, "comprado")
     return price
 
@@ -423,15 +432,9 @@ def day_k(key: str, bought: int) -> int:
 
 # --- o Elixir do avesso (o boticário) --------------------------------------------------------------
 
-def elixir_week(now: float) -> int:
-    """A semana de agora como número (ano e semana ISO: 202648), para o limite da conta."""
-    y, w, _ = datetime.fromtimestamp(now).isocalendar()
-    return y * 100 + w
-
-
 def elixir_open(con: sqlite3.Connection, user_id: int, now: float) -> bool:
     """Se o boticário ainda vende o elixir desta semana para a conta (o limite é da conta, não do bichinho)."""
-    return petgear.mats(con, user_id).get("elixir_semana", 0) != elixir_week(now)
+    return week_open(con, user_id, "elixir", now)
 
 
 def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
@@ -445,8 +448,7 @@ def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         raise ValueError(f"Faltam moedas: o Elixir do avesso custa {ELIXIR_PRICE}.")
     state["coins"] -= ELIXIR_PRICE
     petgear.flow(con, row["user_id"], "moedas", -ELIXIR_PRICE, "elixir")
-    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'elixir_semana', ?) ON CONFLICT(user_id, key) DO UPDATE SET n = excluded.n",
-                (row["user_id"], elixir_week(now)))
+    _week_sold(con, row["user_id"], "elixir", now)
     petgear.give(con, row["user_id"], ELIXIR, 1, "comprado")
     return ELIXIR_PRICE
 

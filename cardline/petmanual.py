@@ -377,8 +377,8 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 ### O ferreiro
 O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns {_pct(petshop.SMITH_UP)} passam (a seta verde ▲), e os outros ficam entre
-{_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O Berrante sai daqui
-({_and([_n(p) for p in petshop.BERRANTE_PRICES])} moedas, {petshop.BERRANTE_DAY} por dia). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
+{_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O {petshop.BERRANTE_LABEL} sai daqui
+({_n(petshop.BERRANTE_PRICE)} moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
 {_n(petshop.HORNS['berrante_reforco'][1])} moedas cada. Antes de comprar pelo nível,
 confira no treinador: o item sem efeito costuma valer menos que o épico que você já tem."""
 
@@ -416,7 +416,7 @@ respostas: {answers}. Cada terço da vida que ele perde o deixa mais bravo (bate
 defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
 {_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
-**O Berrante** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
+**O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
 
 ### O covil

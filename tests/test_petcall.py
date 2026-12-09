@@ -12,55 +12,42 @@ from tests.test_pet import _no_daily_goals  # noqa: F401
 pytestmark = pytest.mark.contas
 
 
-def test_the_horn_costs_4500_then_12000_two_a_day_sells_only_at_the_fair_and_survives_the_pet(settings, people):
+def test_the_bond_horn_sells_one_a_week_at_the_fair_and_survives_the_pet(settings, people):
+    """O Berrante de laço (09/12/2026, o dono: "vender apenas 1 por semana e dar um nome composto pra ele igual aos outros"):
+    um por semana por conta, de qualquer nível do ferreiro, guardado na conta sem teto."""
     con, boss, friend, third = people
     first = pet.hatch(con, boss.id, None, "Corneteiro", now=T0)
     patch_state(con, first, coins=100_000)
     with pytest.raises(ValueError, match="A loja fica na Feira"):
         pet.act(con, boss.id, "berrante", now=T0 + 1)
     pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
-    assert pet.market(con, boss.id, now=T0 + 3)["berrante"] == {"price": 4_500, "left": 2, "day": 2, "prices": [4_500, 12_000], "have": 0,
-                                                              "high_level": 4, "high_prices": [4_500, 4_500, 12_000]}
+    assert pet.market(con, boss.id, now=T0 + 3)["berrante"] == {"label": "Berrante de laço", "price": petshop.BERRANTE_PRICE, "week": True, "have": 0}
     out = pet.act(con, boss.id, "berrante", now=T0 + 4)
-    assert "4500" in out["text"] and state_of(con, first)["coins"] == 95_500 and petgear.mats(con, boss.id)["berrante"] == 1
-    assert pet.market(con, boss.id, now=T0 + 5)["berrante"]["price"] == 12_000
-    pet.act(con, boss.id, "berrante", now=T0 + 6)
-    assert state_of(con, first)["coins"] == 83_500 and petgear.mats(con, boss.id)["berrante"] == 2
-    # o limite é o de venda (dois por dia); o que se guarda não tem teto e amanhã tem mais
-    with pytest.raises(pet.Limit, match="só vende 2 berrantes por dia"):
-        pet.act(con, boss.id, "berrante", now=T0 + 7)
-    assert pet.market(con, boss.id, now=T0 + 8)["berrante"]["price"] is None
-    pet.act(con, boss.id, "berrante", now=T0 + 24 * HOUR)
-    assert petgear.mats(con, boss.id)["berrante"] == 3
-    # sem moedas, não compra e não anda o contador
+    assert "Berrante de laço" in out["text"] and state_of(con, first)["coins"] == 100_000 - petshop.BERRANTE_PRICE
+    assert petgear.mats(con, boss.id)["berrante"] == 1
+    # o limite é o de venda (um por semana): nem o ferreiro alto nem o dia seguinte vendem outro
+    petgear.give(con, boss.id, "loja:ferreiro", 9)
+    for later in (T0 + 7, T0 + 24 * HOUR):
+        with pytest.raises(pet.Limit, match="um Berrante de laço por semana"):
+            pet.act(con, boss.id, "berrante", now=later)
+        assert pet.market(con, boss.id, now=later)["berrante"]["price"] is None
+    # a semana seguinte vende outro (a marca guardada é a semana ISO: na segunda vira), e o que se guarda não tem teto
+    assert not petshop.week_open(con, boss.id, "berrante", T0 + 24 * HOUR) and petshop.week_open(con, boss.id, "berrante", T0 + 7 * 24 * HOUR)
+    con.execute("UPDATE pet_mats SET n = n - 1 WHERE user_id = ? AND key = 'berrante_semana'", (boss.id,))
+    pet.act(con, boss.id, "berrante", now=T0 + 24 * HOUR + 1)
+    assert petgear.mats(con, boss.id)["berrante"] == 2
+    # sem moedas, não compra e não marca a semana
+    con.execute("UPDATE pet_mats SET n = n - 1 WHERE user_id = ? AND key = 'berrante_semana'", (boss.id,))
     patch_state(con, first, coins=100)
     with pytest.raises(ValueError, match="Faltam moedas"):
-        pet.act(con, boss.id, "berrante", now=T0 + 24 * HOUR + 1)
-    assert petgear.mats(con, boss.id)["berrante"] == 3
+        pet.act(con, boss.id, "berrante", now=T0 + 24 * HOUR + 2)
+    assert petshop.week_open(con, boss.id, "berrante", T0 + 24 * HOUR + 2)
     # o berrante é da conta: sobrevive à morte do bichinho
     pet.retire(con, boss.id, now=T0 + 25 * HOUR)
-    assert petgear.mats(con, boss.id)["berrante"] == 3
+    assert petgear.mats(con, boss.id)["berrante"] == 2
     # o fluxo da economia anota o ralo
     spent = con.execute("SELECT SUM(spend) FROM pet_flow WHERE user_id = ? AND res = 'moedas' AND src = 'berrante'", (boss.id,)).fetchone()[0]
-    assert spent == 4_500 + 12_000 + 4_500
-    assert petshop.BERRANTE_PRICES == (4_500, 12_000)
-
-
-def test_a_high_level_blacksmith_sells_the_second_horn_at_the_first_price_and_offers_a_third_at_the_dear_one(settings, people):
-    """A sugestão do dono (24/11/2026): no nível 4 do ferreiro, o segundo berrante do dia sai pelo preço do primeiro e entra um
-    terceiro pelo preço caro."""
-    con, boss, *_ = people
-    first = pet.hatch(con, boss.id, None, "Corneteiro", now=T0)
-    patch_state(con, first, coins=100_000)
-    pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
-    assert petshop.berrante_prices(3) == (4_500, 12_000) and petshop.berrante_prices(4) == (4_500, 4_500, 12_000)
-    petgear.give(con, boss.id, "loja:ferreiro", 4)  # o nível 4 (o nível da barraca é o valor guardado)
-    assert pet.market(con, boss.id, now=T0 + 3)["berrante"]["prices"] == [4_500, 4_500, 12_000]
-    for n in range(3):
-        pet.act(con, boss.id, "berrante", now=T0 + 4 + n)
-    assert state_of(con, first)["coins"] == 100_000 - 4_500 - 4_500 - 12_000 and petgear.mats(con, boss.id)["berrante"] == 3
-    with pytest.raises(pet.Limit, match="só vende 3 berrantes por dia"):
-        pet.act(con, boss.id, "berrante", now=T0 + 8)
+    assert spent == 2 * petshop.BERRANTE_PRICE
 
 
 # --- o mundo do teste: o Ent no Bosque por três horas, quem chama e três amigos de laço ------------------------
@@ -151,7 +138,7 @@ def test_zero_callable_or_no_horn_refuses_before_touching_the_horn_and_nobody_mo
     petgear.take(con, boss.id, "berrante", 2)
     before = _snapshot(con)
     pv = petcall.preview(con, boss.id, now)
-    assert not pv["can_call"] and any("não tem berrante" in w for w in pv["why_not"]) and pv["selected"] == [p1]
+    assert not pv["can_call"] and any("não tem Berrante de laço" in w for w in pv["why_not"]) and pv["selected"] == [p1]
     with pytest.raises(ValueError, match="não tem berrante"):
         petcall.call(con, boss.id, [p1], pv["ver"], now=now)
     assert _snapshot(con) == before
@@ -229,7 +216,7 @@ def test_calling_moves_the_real_pets_pays_the_defense_before_warns_the_friend_an
     # um chamado por chefão
     again = petcall.preview(con, boss.id, now + 5)
     assert not again["can_call"] and any("um chamado por chefão" in w for w in again["why_not"])
-    # os berrantes se compram dois por dia, mas o servidor de pé não tem relógio na memória: reabrir a conexão não muda nada
+    # o servidor de pé não tem relógio na memória: reabrir a conexão não muda nada
     assert state_of(con, p1)["coins"] >= coins
 
 

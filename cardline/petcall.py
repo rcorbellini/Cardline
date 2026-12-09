@@ -1,6 +1,6 @@
 """Chamar os amigos no chefão de evento (a sugestão #18 da caixa, `docs/bichinho-sugestoes/18-chamar-amigos.md`, seção 14).
 
-O Berrante (`petshop.berrante`) leva os bichinhos de verdade dos amigos de laço (Parceiros ou mais, no máximo três) até o
+O Berrante de laço (`petshop.berrante`) leva os bichinhos de verdade dos amigos de laço (Parceiros ou mais, no máximo três) até o
 lugar do chefão do evento. Não há eco nem cópia: o chamado é só mover o bichinho do amigo (`pet._travel`), e o resto é o
 que já existe. A conta dele roda a defesa e grava o dano dele, o prêmio sai por `petdefense.collect_boss`, igual ao de quem
 foi sozinho. O que este módulo faz de novo:
@@ -154,9 +154,7 @@ def _world(con: sqlite3.Connection, place: str, now: float, row: sqlite3.Row, st
 
 def _cost(con: sqlite3.Connection, user_id: int, state: dict, now: float) -> dict:
     have = petgear.mats(con, user_id).get("berrante", 0)
-    lvl = petshop.level(con, user_id, "ferreiro")
-    price = petshop.berrante_price(state, pet._day(now), lvl)
-    return {"item": "berrante", "have": have, "price_today": price, "sold_left_today": len(petshop.berrante_prices(lvl)) - petshop.daily(state, pet._day(now))["n"].get("berrante", 0),
+    return {"item": "berrante", "label": petshop.BERRANTE_LABEL, "have": have, "price": petshop.berrante_price(con, user_id, now),
             "can_pay": have >= 1, "buy_hint": "barraca do Ferreiro, na Feira"}
 
 
@@ -222,8 +220,8 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
     elif not chosen:
         out["why_not"].append("Marque pelo menos um amigo.")
     if not out["cost"]["can_pay"]:
-        prices = petshop.berrante_prices(petshop.level(con, user_id, "ferreiro"))
-        out["why_not"].append(f"Você não tem berrante. A barraca do Ferreiro, na Feira, vende ({'/'.join(f'{p:,}'.replace(',', '.') for p in prices)} moedas, {len(prices)} por dia).")
+        out["why_not"].append(f"Você não tem {petshop.BERRANTE_LABEL}. A barraca do Ferreiro, na Feira, vende um por semana "
+                              f"({petshop.BERRANTE_PRICE:,} moedas).".replace(",", "."))
     out["can_call"] = not out["why_not"]
     out["caller_ok"] = caller_ok
     out["need_ack"] = bool(out["team"] and out["team"]["verdict"] in ("pouco", "nada"))

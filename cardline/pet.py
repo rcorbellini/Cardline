@@ -4357,9 +4357,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
             "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
             "horns": petshop.horn_stock(con, user_id, state, now),
-            "berrante": {"price": petshop.berrante_price(state, _day(now), smith_lv), "left": len(petshop.berrante_prices(smith_lv)) - today["n"].get("berrante", 0),
-                         "day": len(petshop.berrante_prices(smith_lv)), "prices": list(petshop.berrante_prices(smith_lv)), "have": petgear.mats(con, user_id).get("berrante", 0),
-                         "high_level": petshop.BERRANTE_HIGH_LEVEL, "high_prices": list(petshop.BERRANTE_HIGH)},
+            "berrante": {"label": petshop.BERRANTE_LABEL, "price": petshop.berrante_price(con, user_id, now), "week": petshop.week_open(con, user_id, "berrante", now),
+                         "have": petgear.mats(con, user_id).get("berrante", 0)},
             "elixir": {"week": petshop.elixir_open(con, user_id, now), "price": petshop.ELIXIR_PRICE, "level": petshop.ELIXIR_LEVEL,
                        "have": petgear.mats(con, user_id).get(petshop.ELIXIR, 0)},
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
@@ -4525,11 +4524,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state, now)
         _smith_buy(con, row, state, arg, now, out)
-    elif action == "berrante":  # o Berrante do ferreiro (a sugestão #18): chama os amigos de laço no chefão do evento
+    elif action == "berrante":  # o Berrante de laço do ferreiro (a sugestão #18): chama os amigos de laço no chefão
         _at_market(row, state, now)
         cost = petshop.berrante(con, row, state, now)
         petmetrics.count(con, row["user_id"], "feira", "berrante", 1, cost)
-        out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: um berrante, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
+        out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: o {petshop.BERRANTE_LABEL}, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state, now)
         item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])

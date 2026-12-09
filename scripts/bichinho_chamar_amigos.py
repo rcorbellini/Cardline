@@ -234,11 +234,11 @@ def previa(a: argparse.Namespace) -> None:
 
 
 def preco(a: argparse.Namespace) -> None:
-    """O Berrante (`petshop.BERRANTE_PRICES`): as moedas de cada conta, o que entra por dia (a tabela `pet_flow`), quantos dias
-    de renda custa o primeiro e o segundo do dia, e o ralo no pior dia (todas as contas com laço comprando os dois) contra
-    o que já sai de moedas por dia. As contas aparecem pelo número."""
+    """O Berrante de laço (`petshop.BERRANTE_PRICE`, um por semana desde 09/12/2026): as moedas de cada conta, o que entra por
+    dia (a tabela `pet_flow`), quantos dias de renda ele custa, e o ralo na pior semana (todas as contas com laço comprando)
+    contra o que já sai de moedas por dia. As contas aparecem pelo número."""
     con = connect(a.banco)
-    first, second = petshop.BERRANTE_PRICES
+    first = petshop.BERRANTE_PRICE
     since = (date.today() - timedelta(days=a.dias)).isoformat()
     coins: dict[int, int] = defaultdict(int)
     for r in con.execute(f"SELECT user_id, state FROM pets WHERE {pet.LIVE}"):
@@ -247,16 +247,16 @@ def preco(a: argparse.Namespace) -> None:
         coins[r["user_id"]] += r["coins"]
     gain = {r[0]: r[1] / a.dias for r in con.execute("SELECT user_id, SUM(gain) FROM pet_flow WHERE res = 'moedas' AND day >= ? GROUP BY user_id", (since,))}
     spend = (con.execute("SELECT SUM(spend) FROM pet_flow WHERE res = 'moedas' AND src != 'berrante' AND day >= ?", (since,)).fetchone()[0] or 0) / a.dias
-    print(f"o berrante: {first} moedas o primeiro do dia e {second} o segundo (dois por dia por conta); renda dos últimos {a.dias} dias\n")
-    print(f"{'conta':>6} {'moedas hoje':>12} {'entra por dia':>14} {'1o: dias de renda':>18} {'2o: dias de renda':>18}")
+    print(f"o berrante de laço: {first} moedas, um por semana por conta; renda dos últimos {a.dias} dias\n")
+    print(f"{'conta':>6} {'moedas hoje':>12} {'entra por dia':>14} {'dias de renda':>14}")
     for uid in sorted(coins, key=lambda u: -coins[u]):
         per = gain.get(uid, 0.0)
         d = lambda price: ("não compra" if coins[uid] < price else f"{price / per:.1f}") if per else "sem renda"  # noqa: E731
-        print(f"{uid:>6} {coins[uid]:>12,} {per:>14,.0f} {d(first):>18} {d(second):>18}".replace(",", "."))
+        print(f"{uid:>6} {coins[uid]:>12,} {per:>14,.0f} {d(first):>14}".replace(",", "."))
     live = sum(1 for u in coins if gain.get(u))  # só as contas que jogam (com renda no período)
-    worst = live * (first + second)
-    print(f"\nno pior dia ({live} contas que jogam comprando os dois) saem {worst:,} moedas contra {spend:,.0f} que saem por dia hoje: "
-          f"{worst / max(spend, 1):.0%} a mais".replace(",", "."))
+    worst = live * first / 7
+    print(f"\nna pior semana ({live} contas que jogam comprando o seu) saem {worst:,.0f} moedas por dia contra {spend:,.0f} que saem por dia hoje: "
+          f"{worst / max(spend, 1):.1%} a mais".replace(",", "."))
 
 
 def main() -> None:

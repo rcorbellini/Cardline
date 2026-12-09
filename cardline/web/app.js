@@ -16966,7 +16966,7 @@ async function petCallOpen(picks, defense = false) {
   const dlg = $('#dlg'), body = $('#dlgbody'), limit = 3;
   let pv = null, busy = false, pending = false, revision = 0, ack = false, error = '';
   const pct = x => x >= 1000 ? 'mais de 1.000%' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: x < 1 ? 3 : 1 })}%`;
-  const horn = defense ? 'Berrante de reforço' : 'Berrante';
+  const horn = defense ? 'Berrante de reforço' : 'Berrante de laço';
   const load = list => {
     const query = new URLSearchParams();
     if (defense) query.set('defense', 'true');
@@ -17021,7 +17021,7 @@ async function petCallOpen(picks, defense = false) {
       ${b ? `<details class="petmore petcallrules"${rulesOpen ? ' open' : ''}><summary>Como funciona o chamado</summary>
         <p class="kvnote">Os amigos deixam a defesa de onde estão e lutam pela própria conta até o chefão cair ou ir embora. O prêmio segue a regra de quem foi sozinho. Cada amigo pode sair quando quiser e volta sozinho ao lugar de origem.</p>
         <p class="kvnote">${esc(pv.refund_rule)}</p>
-        ${!c.have && c.price_today ? `<p class="kvnote">O próximo custa ${plural(c.price_today, 'moeda', 'moedas')} no ${esc(c.buy_hint)}.</p>` : ''}</details>` : ''}`;
+        ${!c.have && c.price ? `<p class="kvnote">O próximo custa ${plural(c.price, 'moeda', 'moedas')} no ${esc(c.buy_hint)}.</p>` : ''}</details>` : ''}`;
     footer.hidden = false;
     footer.innerHTML = `<p class="petcallcost"><b>Custa 1 ${horn}</b><span>Você tem ${nint(c.have)}</span></p>
       ${pv.need_ack && pv.can_call ? `<label class="switchrow petcallack"><input type="checkbox" role="switch" class="switch" data-call-ack${ack ? ' checked' : ''}>
@@ -18633,14 +18633,13 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
       ${n && here ? `<button type="button" class="btn ghost small" data-invest="${st.key}"${n.to > lv.cap || m.coins < n.coins ? ' disabled' : ''}>Investir no nível ${nint(n.to)}</button>` : ''}
       <details class="petmore"><summary>O que cada nível abre</summary><ul class="petfoodtext">${lv.unlocks.map(u => `<li${u.level <= lv.level ? '' : ' class="muted"'}><b>Nível ${nint(u.level)}:</b> ${esc(u.text)}</li>`).join('')}</ul></details></div>`;
   };
-  const horn = here => {  // o Berrante (a sugestão #18): de todo mundo, no ferreiro de qualquer nível; dois por dia, sem teto de guardados
+  const horn = here => {  // o Berrante de laço (a sugestão #18): de todo mundo, no ferreiro de qualquer nível; um por semana, sem teto de guardados
     const b = m?.berrante;
     if (!b) return '';
-    const lvl = m.shops?.ferreiro?.level || 1;
-    return `${kvHead('Berrantes')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>Berrante</b>
-        <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.left ? `${nint(b.left)} à venda hoje` : 'os de hoje acabaram'])}</small>
-        <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.${lvl < b.high_level ? ` No nível ${b.high_level} da barraca, o segundo sai por ${nint(b.high_prices[1])} e entra um terceiro por ${nint(b.high_prices[2])}.` : ''}</small></span>
-        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, 'Berrante') : cost(b.price)) : '<small class="muted">amanhã tem</small>'}</li></ul>`;
+    return `${kvHead('Berrantes')}<ul class="petshoplist"><li class="${petRar('lendaria').trim()}">${petItemImg('berrante', 'petmini petgearimg', 48)}<span class="petoptname"><b>${esc(b.label)}</b>
+        <small>${petRarChip('lendaria', 'Lendário')} ${petSpans([`tem ${nint(b.have)}`, b.week ? 'um à venda nesta semana' : 'o desta semana já saiu'])}</small>
+        <small>Chama os bichinhos dos amigos de laço para o chefão do lugar onde você está, até ele cair ou ir embora. Você vê quem vem antes de gastar.</small></span>
+        ${b.price ? (here ? price(b.price, `data-horn${m.coins >= b.price ? '' : ' disabled'}`, b.label) : cost(b.price)) : '<small class="muted">segunda tem</small>'}</li></ul>`;
   };
   const extraHorns = here => {
     const descriptions = {

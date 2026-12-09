@@ -19,7 +19,8 @@ O modelo está em `docs/bichinho-lore/README.md`. No código: `petshop.HORNS` e 
 **Os berrantes** são o som que atravessa o vale: quem toca chama alguém de longe. Mestre Bigorna faz os três do mesmo
 chifre curvo, e o que muda é para quem a chamada vai, por isso cada um tem a sua liga e o seu enfeite:
 
-- **o Berrante**, de marfim com o bocal de ouro: o primeiro, o chamado entre amigos para o chefão;
+- **o Berrante de laço**, de marfim com o bocal de ouro: o primeiro, o chamado entre amigos para o chefão. Até 09/12/2026 era só
+  "o Berrante"; o dono pediu o nome composto, como os outros, e o laço é o que ele chama;
 - **o de reforço**, de ferro azulado com um aro de bronze cingindo o chifre: o som do portão do muro, de quem pede ajuda para segurar;
 - **o de comando**, carmim com a borla de ouro pendurada: o de quem dá a ordem na Reunião, a cor do estandarte.
 
@@ -43,6 +44,6 @@ quando a pessoa troca o tipo ou a pedra: é o ferreiro riscando de novo enquanto
 
 ## As âncoras
 
-- O Berrante continua o de marfim e ouro (o primeiro que o dono viu).
+- O Berrante de laço continua o de marfim e ouro (o primeiro que o dono viu).
 - Cada berrante é um chifre só, com a sua cor e o seu enfeite: um berrante novo ganha outra cor e outro enfeite, não outro desenho.
 - O bilhete não mostra raridade nem material: a sorte sai na forja.

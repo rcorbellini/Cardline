@@ -4131,3 +4131,14 @@ degrau 2 da escada (ligar o que existe):
 
 A dificuldade da Rainha ficou como estava. Conferir em 16/12: o pó (`scripts/bichinho_fluxo.py --res po`; a previsão é +10%
 do que entra) e a comida rara de quem chama o covil.
+
+## O Berrante de laço, um por semana (09/12/2026, pedido do dono)
+
+- **O pedido:** "O berrante que chama pros chefes, vender apenas 1* por semana e dar um nome composto pra ele igual aos outros."
+- **A regra:** o Berrante dos amigos virou o **Berrante de laço** (ele chama os amigos de laço; segue "de reforço" e "de
+  comando") e sai do ferreiro **um por semana por conta**, por 4.500 moedas, em qualquer nível. A semana é a ISO, a mesma
+  marca na conta do Elixir do avesso (`petshop.week_open`, `<chave>_semana` em `pet_mats`). Saiu o bônus do ferreiro 4 (o
+  segundo pelo preço do primeiro e o terceiro caro): o nível 4 fica com "mais épicos". O que já estava guardado continua.
+- **Medida:** em 16 dias, 25 vendidos, só para duas contas (14 e 9). Com um por semana, o chamado vira a decisão da semana.
+  A escada parou no degrau 1 (um número) com o limite semanal que já existia.
+

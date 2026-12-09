@@ -271,7 +271,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "dispensar_reforcos": ("lugares", "—", "Manda os reforços da defesa voltarem ao lugar de origem."),
     "berrante_reforco": ("feira", "—", "Compra um Berrante de reforço, com cota de um por dia."),
     "berrante_comando": ("feira", "—", "Compra um Berrante de comando, com cota de um por dia."),
-    "berrante": ("feira", "—", "Compra o Berrante (dois por dia)."),
+    "berrante": ("feira", "—", "Compra o Berrante de laço (um por semana)."),
     "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
