@@ -3613,32 +3613,25 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praca", 500.0, 5, T0 + 240)  # depois de cair, não conta
     assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()[0] == 700
-    assert "minutos" in notes(con, boss_user.id)[-1]  # o aviso diz que o prêmio demora um pouco
-    # logo depois da queda a conta ainda não fechou: o dano de quem bate depois (a defesa dele só anda quando alguém olha ou
-    # na varredura) ainda entra, e o prêmio calculado já daria a parte errada (foi o que pagou 100% ao primeiro, em 19/11/2026)
-    patch_state(con, mine, **WELL, at=T0 + 300)
+    assert "baú" in notes(con, boss_user.id)[-1]  # o aviso diz que o prêmio já vai (a luta ao vivo contou o dano de todos)
+    # o prêmio sai logo depois da queda (`BOSS_SETTLE` é zero desde 08/12/2026), pela parte do total gravado
     coins = state_of(con, mine)["coins"]
-    early = pet.view(con, boss_user.id, boss_user, now=T0 + 300)["pet"]["event"]
-    assert state_of(con, mine)["coins"] == coins and not diary(con, mine, "boss")
-    assert early["down"] and early["prize_at"] == petdefense._iso(T0 + 180 + petdefense.BOSS_SETTLE) and early["total"] == 1200
-    with con:  # uma rodada de antes da queda, calculada só agora: conta para a parte de todo mundo
-        petdefense._boss_hit(con, row_of(con, theirs), "praca", 100.0, 1, T0 + 150)
     settled = T0 + 180 + petdefense.BOSS_SETTLE + 1
     patch_state(con, mine, **WELL, at=settled)
     view = pet.view(con, boss_user.id, boss_user, now=settled)
     after = state_of(con, mine)
-    assert after["coins"] == coins + 60 + round(240 * 700 / 1300) and after["items"]["bolo"] >= 1
+    assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1
     assert petgear.mats(con, boss_user.id).get("nectar", 0) == 0  # o chefão de evento não dá mais néctar (17/11/2026)
     assert "caiu" in diary(con, mine, "boss")[-2] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
-    assert "54% do dano" in diary(con, mine, "boss")[-2]
+    assert "58% do dano" in diary(con, mine, "boss")[-2]
     # o relato da luta, logo depois do prêmio (05/12/2026, o dono: "deveria ser semelhante ao que fez pros três aqui [...]
     # pra qualquer outro chefe"): quantos lutaram, a queda com a hora, quem mais bateu, quem mais fez combos e a parte dele
     tale = diary(con, mine, "boss")[-1]
     assert tale.startswith("O relato da Gosmatriz na Praça") and "2 bichinhos lutaram." in tale and "A queda: a Gosmatriz às " in tale
-    assert "Quem mais bateu: Fogo (54% do dano) e Raio (46% do dano)." in tale and "Quem mais fez combos: Fogo (7) e Raio (6)." in tale
-    assert tale.endswith("Fogo: 54% do dano, 7 combos.")
+    assert "Quem mais bateu: Fogo (58% do dano) e Raio (42% do dano)." in tale and "Quem mais fez combos: Fogo (7) e Raio (5)." in tale
+    assert tale.endswith("Fogo: 58% do dano, 7 combos.")
     assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
-    assert view["pet"]["event"]["total"] == 1300
+    assert view["pet"]["event"]["total"] == 1200
     pet.view(con, boss_user.id, boss_user, now=settled + 100)
     assert len(diary(con, mine, "boss")) == 2  # o prêmio e o relato, uma vez só
     # o que foi embora sem cair só deixa a linha no diário, depois da janela

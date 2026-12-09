@@ -4102,3 +4102,13 @@ página mostra o salto de 5 e o de 10 (`view`, `jumps`).
 - **A economia:** cada troca paga o desmanche do raro (8 de pó) em vez do épico (20); o pó sobra. A análise está em
   `docs/bichinho-sugestoes/49-bau-cheio.md`.
 
+## O prêmio dos chefões sai na hora (08/12/2026, a pergunta do dono)
+
+O dono: "Ainda precisamos da demora toda pra receber os prêmios dos chefes? Agora com a batalha online imagino que dá pra
+entregar os prêmios antes". A espera de 20 min (`petdefense.BOSS_SETTLE`) existia porque cada conta contava o próprio dano
+quando a defesa dela andava, e a de quem não olhava só andava na varredura, a cada 10 min. Desde a luta ao vivo (`petlive`,
+05/12), a rodada fecha uma vez para todos, com a parte de cada conta, e a queda sai nesse fechamento: quando o chefão cai, o
+dano de todos já está gravado. A espera virou zero (degrau 1 da escada: um número). O único caso que dependia da varredura,
+a Reunião que acaba com um irmão de pé, fecha as rodadas que faltam antes de pagar (`petlive.finish`). O prêmio, as chances
+e a economia são os mesmos. Medido de 05 a 08/12: a mediana da espera era 20 min no covil (229 baús) e 23 min no chefão de
+evento (58 baús, o p90 27 min).

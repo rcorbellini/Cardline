@@ -29,7 +29,7 @@ luta (a regra da multidão, `petdefense.crowd_k`).
   Automático, em que a personalidade decide (o valente vai no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo). Irmão
   caído, o bichinho vai no próximo vivo.
 - **O prêmio** (`settle`, pago com o do evento em `petdefense.collect_boss`; o formato de 03/12/2026, o dono): tudo num baú
-  só, o da Reunião (`petchest.reunion`, o `kind` "reuniao", com desenho próprio), quando ela acaba (`BOSS_SETTLE` depois da
+  só, o da Reunião (`petchest.reunion`, o `kind` "reuniao", com desenho próprio), quando ela acaba (`BOSS_SETTLE`, hoje zero, depois da
   última queda, ou do fim). Dentro, cada irmão que caiu paga a quem bateu nele o prêmio do chefão de evento (a experiência,
   o bolo, a cápsula, a pedra e os fragmentos da relíquia dele), com as moedas da Reunião no lugar das do evento (não paga
   duas vezes), mais um item da tabela do chefão (`petgear.make` com a sorte do chefão e a garantia do épico) e pó. O ovo
@@ -1367,6 +1367,14 @@ def due(con: sqlite3.Connection, rv: dict) -> float:
     return last + petdefense.BOSS_SETTLE
 
 
+def _finish(con: sqlite3.Connection, rv: dict, now: float) -> None:
+    """A Reunião que acabou com um irmão de pé: fecha as rodadas ao vivo que faltam antes de pagar, para o dano e a presença
+    de quem ainda estava no lugar entrarem na conta. A queda do último já sai num fechamento e não precisa disto."""
+    if now >= rv["end"]:
+        from . import petlive  # o petlive importa este módulo
+        petlive.finish(con, f"reuniao:{rv['rslot']}", rv["place"], rv["end"], now)
+
+
 def legend_to(con: sqlite3.Connection, rv: dict) -> int | None:
     """A conta que leva o lendário garantido da Reunião: a escolhida uma vez (`legend`), sorteada entre quem estava em alguma
     queda, com o peso das quedas que viu. None se nenhum irmão caiu."""
@@ -1393,6 +1401,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
     rv, _ = of_slot(hit_["slot"])
     if now < due(con, rv):
         return False
+    _finish(con, rv, now)
     if con.execute("SELECT paid FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (hit_["slot"], row["user_id"])).fetchone()["paid"]:
         return False
     where = petdefense.IN[rv["place"]]
@@ -1458,6 +1467,7 @@ def chronicle_support(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> 
     for r in slots:
         rv = spec(begin(r["rslot"]))
         if now >= due(con, rv):
+            _finish(con, rv, now)
             pet._event(con, row, "boss", chronicle(con, rv, row["user_id"]), now, ref=f"reuniao-relato:{rv['rslot']}")
 
 

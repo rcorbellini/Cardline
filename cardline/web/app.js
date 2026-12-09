@@ -16825,7 +16825,7 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   ];
   return `<section class="panel tradegroup petpane petencounter" id="pet-encounter"><div class="petevent">
     ${e.queen ? `<img class="petmini petqueenimg" src="${petQueenImg(e.key, e.queen, 64, 32)}" alt="" width="128" height="64">` : petMonImg(e.key || 'reigosma', e.element)}
-    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai cerca de ${nint(Math.round((e.settle || 1200) / 60))} minutos após a queda.`, 'Sobre o encontro')}</div>
+    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai logo depois da queda, com o dano de todos já contado.`, 'Sobre o encontro')}</div>
       <small>${esc(origin)} · ${esc(e.where)}</small><small>${e.down ? 'Derrubado' : `Até ${end}${e.called ? e.called.mine ? ' · chamado por você' : ' · chamado por outra pessoa' : ''}`}</small></div></div>
     <div class="petencounterhp" role="meter" aria-label="Vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct}% de vida, ${layer.count} de 9 barras">
       <div><span>Vida · ${layer.count}/9</span><b class="num">${pct}%</b></div>${petBossLayerLine(layer)}</div>

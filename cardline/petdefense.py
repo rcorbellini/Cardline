@@ -22,8 +22,8 @@
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele.
   O golpe de quem está sozinho machuca pouco (`SOLO_K`); o combo, que pede amigos, machuca inteiro. Quando ele cai, quem
   bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
-  olhar, mas só `BOSS_SETTLE` depois da queda: o dano de cada um entra quando a defesa dele anda (a de quem não está
-  olhando, na varredura), e a parte é do total já contado; se a janela passa, ele vai embora.
+  olhar, logo depois da queda (`BOSS_SETTLE`): a rodada ao vivo grava a parte de todos quando fecha, e a parte é desse
+  total; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
   equipamento; o chefão sempre dá equipamento e comida rara, e às vezes o açaí, que enche a energia.
 
@@ -1867,7 +1867,9 @@ CROWD_REF, CROWD_EXP = 4, .59
 SIEGE_ROW = 8  # os postos de uma fileira no chefão de evento (nos lugares de caminho); os de depois vão para a fileira de trás
 SIEGE_U = (16.0, 38.0, 60.0, 82.0, 27.0, 49.0, 71.0, 93.0)  # onde cada posto fica no caminho (os quatro primeiros são os de sempre)
 
-BOSS_SETTLE = 1200.0  # o prêmio sai tanto tempo depois da queda: a varredura (a cada 10 min) já andou todo mundo, e o dano de cada um já entrou na conta
+BOSS_SETTLE = 0.0  # a espera do prêmio depois da queda. Era 1.200 s (20 min), para a varredura andar a defesa de todos e o dano
+# de cada um entrar na conta. Desde a luta ao vivo (`petlive`), a rodada fecha de uma vez para todo mundo, e a queda é
+# marcada nesse fechamento: o dano de todos já está contado. O prêmio sai na hora (08/12/2026, o dono)
 BOSS_LOOKS = ("rastro_chefao",)  # a coroa do chefão saiu com os chapéus (03/12/2026)
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -2217,7 +2219,7 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
                 con.execute("UPDATE pet_bosses SET phase_n = ?, phase_at = ? WHERE slot = ?", (n, at, boss["slot"]))
         if con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND hp <= 0 AND done IS NULL", (at, boss["slot"])).rowcount:
             for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
-                notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu chega em uns {round(BOSS_SETTLE / 60)} minutos, quando o dano de todo mundo for contado.",
+                notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu já vai para o baú do lugar.",
                            link="#/inicio/bichinho?aba=lugares")
 
 
@@ -2236,7 +2238,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             continue
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
-            if now < hit["done"] + BOSS_SETTLE:  # a defesa de quem bateu só anda quando alguém olha ou na varredura: a parte de cada um só fecha depois
+            if now < hit["done"] + BOSS_SETTLE:  # a queda sai no fechamento da rodada ao vivo, com a parte de todos já gravada
                 continue
             total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
             share = hit["dmg"] / total

@@ -158,7 +158,8 @@ def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings,
     place = rv["place"]
     now = rv["end"] + petdefense.BOSS_SETTLE + 1
     monkeypatch.setattr("cardline.server.time.time", lambda: now)
-    (ana, apid), (bia, bpid) = crowd(con, place, [("Ana", True), ("Bia", False)], now - 60)
+    other = next(p for p in R.ROLE_OF if p != place)  # longe da Reunião: o fim dela não tem mais rodada para fechar
+    (ana, apid), (bia, bpid) = crowd(con, other, [("Ana", True), ("Bia", False)], now - 60)
     with con:
         for slot in rv["slots"]:
             con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 20, 100, ?, ?)",
@@ -623,3 +624,31 @@ def test_overkill_falls_with_the_bar_on_the_last_hit():
     assert petlive._cross(cum, life=100.0, total=80.0) is None  # não derruba: não cai
     healed = [[1.0, 10.0], [40.0, 1200.0], [100.0, 1000.0]]  # a cura do fim baixa o dano: ele já tinha caído no 40
     assert petlive._cross(healed, life=1.0, total=50_000.0) == 40.0
+
+
+def test_the_reunion_chest_comes_right_after_the_end_with_everyone_counted(settings, monkeypatch):
+    """O prêmio sai sem a espera de antes (`BOSS_SETTLE`): a luta ao vivo conta o dano de todos no fechamento da rodada.
+    Na Reunião que acaba com um irmão de pé, quem foi embora antes recebe logo depois do fim, e as rodadas que faltavam
+    (as de quem ficou no lugar e ainda não andou) fecham antes, para a parte de cada um sair do total certo."""
+    monkeypatch.setattr(R, "STAY", 4 * L)  # uma Reunião curta: quatro rodadas
+    con = db.connect(settings.db_path)
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    place, key = rv["place"], f"reuniao:{rv['rslot']}"
+    (ana, apid), (bia, bpid) = crowd(con, place, [("Ana", True), ("Bia", True)], start - HOUR)
+    me = R.brawler(row_of(con, apid), state_of(con, apid), petgear.worn(con, apid), start, place)
+    monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 4000)  # ninguém cai
+    with con:  # a Ana luta a primeira rodada e vai embora; a Bia fica e não anda mais
+        petdefense.advance(con, row_of(con, apid), state_of(con, apid), start + L + 1)
+        pet._travel(con, row_of(con, apid), state := state_of(con, apid), "rancho", start + L + 2)
+        pet._save(con, row_of(con, apid), state, start + L + 2)
+    assert con.execute("SELECT COUNT(*) FROM pet_live WHERE fight = ? AND closed IS NOT NULL", (key,)).fetchone()[0] == 1
+    now = rv["end"] + 1
+    with con:
+        assert petdefense.collect_boss(con, row_of(con, apid), state_of(con, apid), now)
+    # as quatro rodadas fecharam, e a Bia (que ficou) tem a parte das quatro
+    assert con.execute("SELECT COUNT(*) FROM pet_live WHERE fight = ? AND closed IS NOT NULL", (key,)).fetchone()[0] == 4
+    assert con.execute("SELECT COUNT(*) FROM pet_chests WHERE user_id = ? AND kind = 'reuniao'",
+                       (ana.id,)).fetchone()[0] == 1
+    rows = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = ? AND idx = 3", (key,)).fetchone()["result"])
+    assert {p["user"] for p in rows["pets"].values()} == {bia.id}

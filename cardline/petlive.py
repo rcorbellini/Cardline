@@ -414,6 +414,14 @@ def passed(con: sqlite3.Connection, F: dict, cursor: float, now: float) -> tuple
     return end, json.loads(row["result"]) if row["result"] else None
 
 
+def finish(con: sqlite3.Connection, key: str, place: str, end: float, now: float) -> None:
+    """Fecha as rodadas que faltam da luta `key`, que acabou em `end`: o prêmio sai na hora e precisa da conta de todos,
+    mesmo de quem ainda não andou (antes, a varredura fazia isso nos 20 min de espera)."""
+    F = at(con, place, end - 1e-3)
+    if F is not None and F["key"] == key and now >= end:
+        passed(con, F, end - 1e-3, now)
+
+
 def _close(con: sqlite3.Connection, F: dict, row: sqlite3.Row, now: float) -> None:
     """A rodada acabou: a luta com todas as ações vale, uma vez só."""
     if row["closed"] is not None or not con.execute("UPDATE pet_live SET closed = ? WHERE fight = ? AND idx = ? AND closed IS NULL",

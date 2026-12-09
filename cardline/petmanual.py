@@ -393,7 +393,7 @@ def _chefoes() -> str:
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
 Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
-dano, uns {_h(petdefense.BOSS_SETTLE)} depois da queda (no sino e no baú do lugar).
+dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
 covil), a hora da queda e o tempo de luta (ou com quanta vida o chefão foi embora), quantos bichinhos lutaram, quem mais
@@ -476,9 +476,8 @@ escolhido, inclusive quem entrar depois. Quem tocou pode trocar ou liberar o alv
 alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferência da sua conta.
 
 ### O prêmio
-Tudo vem num baú só, o da Reunião, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois da queda do último irmão (se algum
-ficar de pé até a meia-noite, {_n(petdefense.BOSS_SETTLE / 60)} minutos depois do fim). Nada sai antes, nem na queda de
-cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
+Tudo vem num baú só, o da Reunião, logo depois da queda do último irmão (se algum ficar de pé até a meia-noite, logo
+depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
 ({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte) e pó ({_n(petreunion.PO[0])} +
 {_n(petreunion.PO[1])} × a sua parte) e um item da tabela dele.
 - **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo

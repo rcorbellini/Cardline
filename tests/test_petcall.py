@@ -253,10 +253,10 @@ def test_each_account_records_its_own_hit_and_the_prize_is_the_same_as_the_one_w
     # o chefão cai (a vida que sobra é pouca) e o prêmio sai igual para os dois, pela mesma varredura
     with con:
         con.execute("UPDATE pet_bosses SET hp = 1 WHERE slot = 3")
+    before = {p: (state_of(con, p)["coins"], state_of(con, p)["xp"]) for p in (p1, p2)}
     pet.sweep(con, T0 + 8 * petdefense.LEVEL_TIME)
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = 3").fetchone()[0]
     assert done is not None
-    before = {p: (state_of(con, p)["coins"], state_of(con, p)["xp"]) for p in (p1, p2)}
     pet.sweep(con, done + petdefense.BOSS_SETTLE + 5)
     paid = {p: (state_of(con, p)["coins"] - before[p][0], state_of(con, p)["xp"] - before[p][1]) for p in (p1, p2)}
     assert paid[p1][1] >= 60 and paid[p2][1] >= 60 and paid[p1][0] > 0 and paid[p2][0] > 0  # os 60 de experiência do chefão e as moedas, pelo mesmo caminho
