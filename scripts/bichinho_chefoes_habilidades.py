@@ -355,8 +355,46 @@ def metrics_terca(raw: dict) -> dict:
     return out
 
 
+# --- o evento de verdade (09/12/2026): a luta guardada de um chefão de evento, refeita pelo motor de agora ----------------
+# a Sombra da manhã de 09/12/2026 (a Gruta, com o Curandeiro e o Blindado da semana): na fase 3 (abaixo de um terço), a fúria
+# derrubava os fracos quase 19 vezes por rodada e a comida e as curandeiras curavam mais do que ela levava. O contexto `manha`
+# mede a fase 3: `comida` (o que ela come, em % do dano que leva), `susto` (a parte da refeição que o poder espantou, em % do
+# que ela comeria) e `sobra` (o dano que fica nela, em %). Só lê o banco (`mode=ro`)
+REAL = {"gruta": "chefao:83186"}
+
+
+def take_real(place: str) -> dict | None:
+    from cardline import petlive
+    key = REAL.get(place)
+    if not key:
+        return None
+    out = collections.Counter()
+    for r in terca_rows(key):
+        F = {"kind": "chefao", "key": key, "place": r["place"], "free": True}
+        a = petlive._args(F, r)
+        if not a["pets"] or a["event"].get("phase") != 3:
+            continue
+        res = petlive._run(F, r)
+        b = res["bros"][0]
+        out["rounds"] += 1
+        out["taken"] += b["taken"]
+        out["healed"] += b["healed"]
+        out["eaten"] += res["log"]["comeu"]
+        out["lost"] += res["log"]["comida perdida"]
+    return dict(out) if out["rounds"] else None
+
+
+def metrics_real(r: dict) -> dict:
+    tk = r["taken"] or 1.0
+    return {"comida": r["eaten"] / tk * 100, "susto": r["lost"] / max(1e-9, r["eaten"] + r["lost"]) * 100,
+            "sobra": (tk - r["healed"]) / tk * 100}
+
+
 def measure(place: str, ctx: str, seeds: int) -> tuple[dict, dict]:
     """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos."""
+    if ctx == "manha":
+        base = take_real(place)
+        return ({}, {}) if base is None else ({"base": base}, metrics_real(base))
     if ctx == "terca":
         base = take_terca(place)
         if base is None:

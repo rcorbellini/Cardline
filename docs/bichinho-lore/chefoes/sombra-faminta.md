@@ -95,3 +95,6 @@ o escuro desce, e o time luta sem enxergar direito.
   fases (mais olhos e a boca aberta; os furos e os olhos apagados), o afundar na sombra, a mão que corre pelo chão até
   quem caiu, a luz respirada no evento e a queda em que os brilhos fogem e fica o véu. As regras do desenho estão na
   bíblia (seção 2, "A Sombra Faminta").
+- **09/12/2026:** comer a tira do escuro. Quando alguém cai perto, ela sobe da sombra e come à vista, curvada sobre quem
+  caiu; a luz do poder a espanta de volta para o chão, sem comer. É o que a separa do Devorador: ele morde de dentro do
+  escuro e caça o mais forte; ela espera os fracos caírem e precisa se mostrar para comer.

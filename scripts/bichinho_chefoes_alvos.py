@@ -86,6 +86,12 @@ ALVOS: dict[str, list[tuple]] = {
         ("o escuro vai à Reunião", "reuniao", "ga:lore", ">=", 10),
         ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .80),
         ("furiosa, some mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 5)),
+        # comer a tira do escuro (09/12/2026, o dono: diferente do Devorador): a refeição é à vista e o poder a espanta. Medida na
+        # fase 3 da manhã de 09/12 refeita (`manha`), onde a comida e o Curandeiro da semana a faziam não cair. O dono: a soma com
+        # o afixo da semana não é problema (a roleta da semana); a comida segue segurando, e quem responde com o poder a corta
+        ("come quem cai: na fase 3, a comida segue segurando", "manha", "comida", ">=", 40),
+        ("o poder a espanta: pelo menos um quarto da refeição se perde no susto", "manha", "susto", ">=", 25),
+        ("a fase 3 da manhã de 09/12 segue dura: fica no máximo 5% do dano nela", "manha", "sobra", "<=", 5),
         *_faixa("sombra"),
     ],
     # Golpe, o glass cannon (09/12/2026, o dono: continua o atacante, não vira Escudo). Contra quem se sustenta (a vida grande e

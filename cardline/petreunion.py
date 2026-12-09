@@ -382,7 +382,7 @@ DEFENSE = {
     # acompanha o poder, e a tinta, não a guarda fixa, é o que o faz anti-golpe)
     # a Gosmatriz: a guarda inteira enquanto a ninhada a protege; sem cria, a de fora (08/12/2026). Sem guarda nenhuma fora da
     # janela, a Reunião perdia o jeito: na sala grande as crias caem depressa, e o golpe passava à frente
-    "kraken": (0.0, .95, .75), "reigosma": (0.0, .9, .85), "sombra": (0.0, .9),  # o anti-golpe
+    "kraken": (0.0, .95, .75), "reigosma": (0.0, .9, .85), "sombra": (0.0, .86),  # o anti-golpe
     "dragao": (0.0, 0.0), "avetrovao": (0.0, 0.0), "grifo": (0.0, 0.0), "devoradorrei": (0.0, 0.0),  # o glass cannon
     # o Sapo-rei: o corpo pesado do rei do brejo (08/12/2026, era 150 e 0,85): a dureza que a lama cegando dava (sem ela, o
     # trio tirava 1,24 vez o de hoje), sem copiar a tinta do Kraken
@@ -402,7 +402,7 @@ def defense_kind(key: str) -> str:
     armor, guard = DEFENSE.get(key, (0.0, 0.0))[:2]
     if armor >= 400:
         return "tanque"
-    if guard >= .9 and not armor:
+    if guard >= .85 and not armor:  # a Sombra tem 0,86 (09/12/2026): o escuro faz o resto
         return "anti-golpe"
     return "frágil" if not armor and not guard else "equilibrado"
 # o chamado do covil na luta solta (07/12/2026): a luta é a nivelada do chefão de evento (os papéis, o momento, a defesa de
@@ -484,7 +484,12 @@ SKILLS = {
     "tinta": {"every": 9.0, "k": .08, "r": 22.0, "fx": "blind", "secs": 3.0, "label": "a tinta"},
     "raiz": {"every": 9.0, "k": .06, "r": 20.0, "fx": "root", "secs": 2.5, "label": "as raízes"},
     "arrancada": {"every": DASH[0], "k": DASH[1], "r": 0.0, "fx": "dash", "secs": 0.0, "label": "a arrancada"},
-    "some": {"every": 10.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 3.0, "label": "o escuro"},
+    # o escuro da Sombra: some `secs` (só o poder e o combo a acham) e come quem cai perto. Comer a tira do escuro (09/12/2026, o
+    # dono: diferente do Devorador, que ataca de dentro do escuro): a refeição dura `meal` segundos, à vista (o golpe a acha), e o
+    # poder ou o combo que a acerta nela a espanta (não come). A resposta dela: o poder, e não deixar os fracos caírem
+    # come `eat` segundos do dano que a sala tira dela (mais que os 2,5 de `EAT_SECS`: a refeição que o poder espanta não cura).
+    # Some 3,5 s a cada 6,5 (era 3 a cada 10) e a guarda é 0,86 (era 0,9): o escuro, e não a guarda fixa, faz dela anti-golpe
+    "some": {"every": 6.5, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 3.5, "meal": 1.5, "eat": 3.5, "label": "o escuro"},
     "divide": {"every": 16.0, "k": 0.0, "r": 0.0, "fx": "brood", "secs": 3.0, "label": "a ninhada"},  # era 12 (08/12/2026: a cria agora segura o golpe)
     # a língua do Sapo-rei (08/12/2026): engole o que mais ameaça, de qualquer distância, e o tem na boca por `secs` (sem bater
     # nem andar); quem provoca se oferece no lugar. Contra quem luta sem tanque, e castiga com tempo, não com dano
@@ -653,7 +658,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                   "hp": EVENT_HP if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
                   "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and spec_["skill"] != "arrancada" else None,
-                  "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "bleed": None, "bled": 0.0,
+                  "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "meal": None, "bleed": None, "bled": 0.0,
                   "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0], "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
                   "guard_out": (DEFENSE.get(b["key"], (0.0, 0.0)) + (None,))[2],
                   "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
@@ -682,7 +687,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                       keys=[[0.0, round(x, 1), round(y, 1), 1.0 if p.get("awake", True) else 0.0]]))
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
     rec = {"shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
-           "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": [], "moments_bro": []} if record else None
+           "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": [], "moments_bro": [], "scares": [], "meals": []} if record else None
     powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
     tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
     pair_cd = PAIR_FIRST
@@ -784,13 +789,31 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 # de antes delas fazia o chefão de guarda alta se curar mais do que perdia)
                 # (09/12/2026, o dono: o mesmo jeito em todo contexto) segundos do dano que a sala tira dele, no evento e na Reunião
                 # (antes, na Reunião, meio ponto de vida por queda: com muitas quedas perto, ficava imortal)
-                gain = EAT_SECS * b["taken"] / max(t, DT)
+                gain = b["sk"].get("eat", EAT_SECS) * b["taken"] / max(t, DT)
+                if b["sk"].get("meal"):  # a Sombra sai do escuro e come à vista: a refeição fecha no fim (`meal_end`)
+                    if b["meal"] is None:
+                        b["meal"] = {"start": t, "until": t + b["sk"]["meal"], "gain": 0.0, "who": []}
+                    b["meal"]["gain"] += gain
+                    b["meal"]["who"].append(p["i"])
+                    continue
                 gain = gain if event else min(HP - b["hp"], gain)
                 b["hp"] += gain
                 b["healed"] += gain
                 log["comeu"] += gain
                 if record:
                     rec["eats"].append([round(t, 1), b["k"], p["i"], round(gain, 3)])
+
+    def meal_end(b: dict) -> None:
+        """A refeição da Sombra chegou ao fim sem susto: o que ela comeu vira vida."""
+        m, b["meal"] = b["meal"], None
+        gain = m["gain"] if event else min(HP - b["hp"], m["gain"])
+        b["hp"] += gain
+        b["healed"] += gain
+        log["comeu"] += gain
+        if record:
+            rec["meals"].append([round(m["start"], 1), b["k"], round(t, 1), "comeu"])
+            for i in m["who"]:
+                rec["eats"].append([round(t, 1), b["k"], i, round(gain / len(m["who"]), 3)])
 
     def hurt(p: dict, amount: float, kind: str) -> float:
         if SKILLS.get(kind, {}).get("pierce"):  # a boca do Devorador atravessa a casca: a guarda e a defesa não seguram
@@ -1035,7 +1058,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["shots"].append([round(t, 1), p["i"], 10 + g["j"], 2 if power else 1 if crit else 0, round(amount)])
                 continue
             edge = petarena.EDGE[pet.edge(p["element"], g["element"])]
-            basic = 0.0 if g["hide"] > t or missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
+            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
             gd = g["guard"] if g["guard_out"] is None or window(g, p) else g["guard_out"]
@@ -1065,6 +1088,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     splash *= gate("power", p, g)
                 powers.append((t, g["k"], p["i"], p["element"]))
                 amount += splash
+                if g["meal"] is not None and splash > 0:  # o poder ou o combo a espanta da refeição: ela não come
+                    log["espantada"] += 1
+                    log["comida perdida"] += g["meal"]["gain"]
+                    if record:
+                        rec["scares"].append([round(t, 1), g["k"], p["i"], round(g["meal"]["gain"], 3)])
+                        rec["meals"].append([round(g["meal"]["start"], 1), g["k"], round(t, 1), "espantada"])
+                    g["meal"] = None
                 for s in S:  # o poder em área limpa a ninhada em volta do alvo
                     if s["down"] is None and dist(s, g) <= SPLASH_R + BOSS_R:
                         s["hp"] -= p["splash"]
@@ -1125,6 +1155,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 s["cd"] = BROOD["every"]
                 strike(10 + s["j"], "cria", [tgt], BROOD["hit"] * mid * dmg_k)
         # --- os irmãos ---
+        for b in alive():  # a refeição da Sombra que chegou ao fim
+            if b["meal"] is not None and t >= b["meal"]["until"] - 1e-6:
+                meal_end(b)
         for b in alive():  # a ferida da Sangria sangra (o dano conta para quem cortou)
             if b["bleed"] and t < b["bleed"][0]:
                 src = P[b["bleed"][2]]

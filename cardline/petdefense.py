@@ -218,7 +218,7 @@ BOSSES = {
     "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "art": "a", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
              "every": 5.0, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente."},
     "gruta": {"key": "sombra", "label": "Sombra Faminta", "art": "a", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
-              "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar."},
+              "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição."},
     "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
                 "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar."},
     "geleira": {"key": "mamute", "label": "Mamute de gelo", "element": "mare", "hp": 16.0, "speed": 2.8, "armor": .45, "skill": "pisao", "every": 7.0,
@@ -251,6 +251,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
+                 "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
                  "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
@@ -359,6 +360,11 @@ def _lore_text(key: str) -> str:
                 f" {sk['bite_secs']:g} s, quem foi mordido não se cura.")
         if sk.get("drain"):
             out += " O pedaço que ele arranca vira vida dele."
+    meal = petreunion.SKILLS["some"] if key == "sombra" else None
+    if meal and meal.get("meal"):  # a Sombra: comer a tira do escuro (09/12/2026)
+        out += (f" A cada {f"{meal['every']:g}".replace(".", ",")} s, some por {f"{meal['secs']:g}".replace(".", ",")} s (só o poder e"
+                f" o combo a acham). Quando um bichinho cai perto, ela sai do escuro e come por {f"{meal['meal']:g}".replace(".", ",")} s,"
+                " à vista: o golpe a acha, e o poder ou o combo que a acerta a espanta, e ela não se cura.")
     if skill == "lingua":
         sk = petreunion.SKILLS[skill]
         out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"

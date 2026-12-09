@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -354,7 +354,7 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 - **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega. Defesa na luta solta: anti-golpe. Relíquia: Tentáculo do Kraken (tanque).
 - **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Defesa na luta solta: equilibrado. Relíquia: Raiz do Ent Ancião (tanque).
 - **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Defesa na luta solta: frágil. Relíquia: Pena da Ave-trovão (golpe).
-- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Defesa na luta solta: anti-golpe. Relíquia: Véu da Sombra Faminta (golpe).
+- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição. Defesa na luta solta: anti-golpe. Relíquia: Véu da Sombra Faminta (golpe).
 - **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar. Defesa na luta solta: equilibrado. Relíquia: Língua do Sapo-rei (golpe).
 - **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Presa do Mamute (tanque).
 - **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).

@@ -116,10 +116,30 @@ def test_the_devourer_bites_from_the_dark_through_the_shell_and_leaves_the_hunge
     assert sk["drain"] > 0 and any(h[1] == h[2] for h in rp["heals"])
 
 
+def test_the_shadow_leaves_the_dark_to_eat_who_falls_and_the_power_scares_her_off(monkeypatch):
+    """A Sombra Faminta (09/12/2026, o dono: diferente do Devorador): come quem cai perto, mas comer a tira do escuro. A
+    refeição dura `meal` segundos, à vista, e o poder ou o combo que a acerta nela a espanta: a cura se perde."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    sk = R.SKILLS["some"]
+    assert sk["meal"] > 0 and not sk.get("bite")  # ela come; quem morde é o Devorador
+    golpe = H.pets_for("gruta")[1]
+    weak = [dict(golpe, pet=900 + j, user=900 + j, hp_max=20.0, every=10**6) for j in range(4)]  # os fracos, sem poder, que caem perto dela
+    fed = boss_fight("gruta", "evento", weak, "refeicao")
+    meals = fed["replay"]["meals"]
+    assert meals and all(m[3] == "comeu" and abs(m[2] - m[0] - sk["meal"]) < .11 for m in meals)  # sem poder, ninguém a espanta
+    assert fed["replay"]["eats"] and fed["bros"][0]["healed"] > 0
+    scared = boss_fight("gruta", "evento", [dict(w, every=2) for w in weak], "refeicao")  # os mesmos, com o poder
+    outcomes = {m[3] for m in scared["replay"]["meals"]}
+    assert "espantada" in outcomes and scared["replay"]["scares"] and scared["log"]["comida perdida"] > 0
+    # espantada, a refeição acaba antes do tempo e não vira vida
+    assert all(m[2] - m[0] < sk["meal"] + .01 for m in scared["replay"]["meals"] if m[3] == "espantada")
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo"):
-        failed = [r for r in H.check(place, 8, skip=("terca",)) if not r[-1]]  # a terça lê o banco de produção: fica de fora
+    for place in ("praia", "pantano", "praca", "abismo", "gruta"):
+        # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
+        failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

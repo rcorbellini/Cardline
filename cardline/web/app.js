@@ -8902,6 +8902,75 @@ function petSombraComeAt(c, D, way, m, bt, q, tick) {  // de onde e o quê ela c
   const left = Math.max(0, Math.min(1, 1 - (D.hp.get(m.id) || 0) / m.hp)), [tx, ty] = prey ? prey[1] : [bx + d * 14, by];
   (m.kind === 'devoradorrei' ? petDevoradorCome : petSombraCome)(c, Math.round(bx), Math.round(by), d, petBossPhase(left), Math.round(tx), Math.round(ty), (PET_EL[prey?.[0].element] || PET_EL.sombra)[3] || '#ffffff', q, tick);
 }
+// A refeição da Sombra na luta solta (09/12/2026, o dono: ela sai do escuro para comer; o Devorador ataca de dentro dele). Três
+//    tempos, pela reprise (`meals`, `scares`, `eats`): a refeição (de quem cai até o fim, 1,5 s), à vista e curvada sobre quem
+//    caiu; o gole, quando comeu (o clarão na boca, a cruz e o número verde da cura); e o susto, quando o poder ou o combo a
+//    acerta comendo (o clarão na cor de quem espantou, os riscos do susto, ela recua e se desfaz em fumaça de volta ao escuro, e
+//    o brilho roubado volta para quem caiu). Regras na bíblia, seção 8, "A refeição e o susto da Sombra na luta solta"
+const PET_SB_MEAL = { rise: .2, gulp: .6, sink: .3, scare: .7, back: .3 };
+function petSombraMealAt(list, time) {  // a refeição de agora (ou o gole e o susto logo depois dela): o estado e o quanto ela fica afundada
+  if (!list?.length) return null;
+  const T = PET_SB_MEAL, calm = calmMotion();
+  for (const m of list) {
+    if (time >= m.s && time < m.e) return { m, st: 'eat', q: time - m.s, u: (time - m.s) / Math.max(.1, m.e - m.s), hide: b => calm ? 0 : b * Math.max(0, 1 - (time - m.s) / T.rise) };
+    const q = time - m.e;
+    if (m.how === 'comeu' && q >= 0 && q < T.gulp + T.sink) return { m, st: 'gulp', q, hide: b => q < T.gulp ? 0 : calm ? b : b * Math.min(1, (q - T.gulp) / T.sink) };
+    if (m.how === 'espantada' && q >= 0 && q < T.scare + T.back) return { m, st: 'scare', q, hide: b => q < T.scare ? 1 : calm ? b : Math.max(b, 1 - (q - T.scare) / T.back) };
+  }
+  return null;
+}
+function petSombraMouthOf(l) {  // a boca dela no campo (a da Rainha, a da cabeça da frente)
+  if (l.Q) return l.Q.mouth;
+  const [mx, my] = petSombraPoint(l.z, l.f, l.ph, l.atk, l.dir, 'mouth');
+  return [l.fx + mx, l.fy + 1 + l.bob + my];
+}
+function petSombraFeed(c, l, tx, ty, u, col, tick) {  // comendo (u de 0 a 1): o rastro dela no chão até quem caiu, a mão de sombra fechada nele e o brilho dele escorrendo em gotas até a boca
+  const P = PET_SOMBRA, [ox, oy] = petSombraMouthOf(l), calm = calmMotion(), sx = l.fx, sy = l.fy;
+  const reach = calm ? 1 : Math.min(1, u * 1.5 / .2), n = Math.max(2, Math.ceil(Math.hypot(tx - sx, ty + 2 - sy) / 2));
+  c.globalAlpha = .85;  // o rastro no chão, dela até lá (a beira lilás lê no chão escuro)
+  for (let i = 0; i <= n * reach; i++) { const p = i / n, wv = calm ? 0 : Math.round(Math.sin(p * 6 + tick * .6) * (1 - p)), px = Math.round(sx + (tx - sx) * p), py = Math.round(sy + (ty + 2 - sy) * p) + wv; petPx(c, P.F, px, py, 2, 2); petPx(c, P.RIM[p > .3 ? 1 : 0], px, py - 1, 2, 1); }
+  c.globalAlpha = 1;
+  petSombraHand(c, Math.round(tx), Math.round(ty) + 2, calm ? 1 : Math.min(1, u / .15), calm ? 1 : Math.min(1, Math.max(0, (u - .1) / .1)));
+  if (u < .12 && !calm) return;
+  const arc = p => [Math.round(tx + (ox - tx) * p), Math.round(ty - 4 + (oy - ty + 4) * p - Math.sin(p * Math.PI) * 5)];
+  for (let j = 0; j < 3; j++) {  // as gotas do brilho, uma atrás da outra, da mão até a boca
+    const p = calm ? (j + 1) / 4 : ((tick / 8 + j / 3) % 1), [gx, gy] = arc(p);
+    c.globalAlpha = .55 + .45 * (1 - p); petPx(c, col, gx - 1, gy, 2, 2); petPx(c, '#ffffff', gx, gy, 1, 1);
+  }
+  c.globalAlpha = calm ? .35 : .25 + .2 * ((tick >> 1) % 2); petDisc(c, col, Math.round(tx), Math.round(ty) - 4, 4, 3);  // o brilho de quem caiu, saindo dele
+  c.globalAlpha = 1;
+}
+function petSombraScare(c, l, tx, ty, q, ink, col, tick) {  // o susto (q de 0 a 0,7): o clarão e a onda do poder na cor de quem espantou, ela recua e se desfaz em fumaça que desce de volta para a sombra no chão, e o brilho volta para quem caiu
+  const P = PET_SOMBRA, calm = calmMotion(), away = Math.sign(l.fx - tx) || -l.dir, ramp = ['#ffffff', ink[3], ink[2], ink[1], ink[0]];
+  if (calm) { if (q < .6) petFlare(c, l.mx, l.my, 4, ink); return; }
+  if (q < .12) petFlare(c, l.mx, l.my, 5 + Math.round(q * 20), ink);
+  if (q < .45) petShock(c, l.fx, l.fy + 1, q / .45, Math.round(l.w * .6), .4, ramp);
+  const e = petOut(Math.min(1, q / .35)), fade = Math.max(0, 1 - q / .55);
+  if (fade > 0 && !l.Q) {  // ela recua, longe de quem caiu, e sobe um pouco, apagando (o primeiro quadro, branca: o acerto)
+    const cv = petBossCv('sombra', l.z, 0, l.ph, l.dir, 0, q < .06, tick, l.v?.el ?? null), x = Math.round(l.fx + away * 9 * e - cv.width / 2), y = l.fy - cv.height + 3 - Math.round(5 * e);
+    c.globalAlpha = fade; c.drawImage(cv, x, y); c.globalAlpha = 1;
+  }
+  const h = l.fy - l.top;
+  for (let i = 0; i < 12; i++) {  // a fumaça: os fiapos se soltam do corpo, sobem para trás e descem de volta para a sombra no chão (o anil claro com a beira lilás, para ler no chão escuro)
+    const t = Math.max(0, Math.min(1, (q - .04 - (i % 4) * .03) / .62)), u = (i * 37 % 12) / 12, fx = l.fx + away * Math.round(9 * e + (u - .5) * l.w * .9 + t * 7);
+    const fy = Math.min(l.fy, Math.round(l.top + h * (.1 + .75 * ((i * 7 % 12) / 12)) - Math.sin(t * Math.PI) * 9 + t * t * h * .6)), r = t < .45 ? 4 : t < .75 ? 3 : 2;
+    if (t <= 0 || t >= 1) continue;
+    c.globalAlpha = .85 * (1 - t * t); petDisc(c, P.K[4], fx, fy, r, Math.max(1, r - 1)); petDisc(c, P.K[6], fx - 1, fy - 1, Math.max(1, r - 1), Math.max(1, r - 2)); petPx(c, P.RIM[i % 2], fx - 1, fy - r + 1, 2, 1);
+  }
+  c.globalAlpha = 1;
+  if (q < .4) {  // o brilho que ela roubava volta para quem caiu
+    const [ox, oy] = petSombraMouthOf(l), p = petOut(q / .4), gx = Math.round(ox + (tx - ox) * p), gy = Math.round(oy + (ty - 4 - oy) * p - Math.sin(p * Math.PI) * 6);
+    petPx(c, col, gx - 1, gy - 1, 3, 3); petPx(c, '#ffffff', gx, gy, 1, 1);
+  }
+}
+function petSombraScareMark(c, l, tx, q, ink) {  // o sinal do susto, por cima das barras: o "!" grande na cor de quem espantou, do lado de lá de quem caiu, com os três riscos do susto
+  if (q >= .55) return;
+  const away = Math.sign(l.fx - tx) || -l.dir, calm = calmMotion(), up = calm ? 0 : Math.round(Math.min(1, q / .1) * 3);
+  const x = l.fx + away * Math.round(l.w * .5 + 4), y = l.top + 2 - up, dark = '#1d1f27';
+  petPx(c, dark, x - 2, y - 1, 4, 8); petPx(c, dark, x - 2, y + 8, 4, 4);  // o contorno do "!"
+  petPx(c, ink[3], x - 1, y, 2, 6); petPx(c, ink[3], x - 1, y + 9, 2, 2); petPx(c, '#ffffff', x - 1, y, 1, 3);
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1]]) for (let k = 0; k < 2; k++) petPx(c, k ? ink[2] : '#ffffff', x + dx * (4 + k * 2) - (dx < 0 ? 1 : 0), y - 3 + dy * (k * 2) + (dx ? 2 : -1), 1, 1);
+}
 function petSombraBreath(c, D, way, W, bt, bid, tx, ty, q, tick, facing) {  // no evento, ela respira a luz do lugar (antes da hora): o brilho de cada bichinho corre para a boca dela, no fundo
   if (bid || q >= 0 || calmMotion()) return;
   const z = W >= 240 ? 2 : 1.7, ph = S.pet?.pet?.scene?.boss?.phase || 1, [mx, my] = petSombraPoint(z, 0, ph, 1, facing, 'mouth');
@@ -13661,7 +13730,22 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
     }
     return out;
   });
-  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts };
+  // a refeição da Sombra (09/12/2026, o dono: ela sai do escuro para comer, e o Devorador ataca de dentro dele): `meals` traz
+  //    [começo, irmão, fim, "comeu" | "espantada"]; quem ela come é quem caiu no começo (o primeiro de `eats` no fim, quando
+  //    comeu; senão, a queda mais perto dela naquele segundo), e o susto vem de `scares` ([t, irmão, quem espantou, a cura perdida])
+  const meals = rp.bros.map(() => []);
+  for (const [s, k, e, how] of rp.meals || []) {
+    if (!meals[k]) continue;
+    const ate = (rp.eats || []).filter(x => x[1] === k && Math.abs(x[0] - e) < .06), scare = how === 'espantada' ? (rp.scares || []).find(x => x[1] === k && Math.abs(x[0] - e) < .06) || null : null;
+    let prey = ate[0]?.[2];
+    if (prey == null) {
+      const [bx, by] = petReuAt(rp.bros[k].track, s);
+      prey = (rp.downs || []).filter(([t]) => Math.abs(t - s) < .2).map(([, i]) => [i, tracks[i]?.length ? petReuAt(tracks[i], s) : [1e9, 0]])
+        .sort((a, b) => Math.hypot(a[1][0] - bx, a[1][1] - by) - Math.hypot(b[1][0] - bx, b[1][1] - by))[0]?.[0];
+    }
+    meals[k].push({ s, e, how, prey, scare, gain: ate.reduce((a, x) => a + x[3], 0) });
+  }
+  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts, meals };
   PET_REU_PREP.set(rp, P);
   return P;
 }
@@ -13722,16 +13806,26 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
         fx += (px - fx) / dd * Math.min(9, dd * .35) * e; fy += (py - fy) / dd * Math.min(9, dd * .35) * e * .6;
       }
     }
+    // a refeição da Sombra: ela sai do escuro, chega até 8 px em quem caiu e se curva sobre ele (só o desenho); no fim, volta
+    const meal = B.skill === 'some' && s.down == null ? petSombraMealAt(P.meals?.[k], time) : null, preyAt = meal?.m.prey != null ? petReuPet(P, meal.m.prey, time) : null;
+    if (preyAt && (meal.st === 'eat' || meal.st === 'gulp')) {
+      const [px, py] = petReuPt(F, preyAt.x, preyAt.y), dd = Math.hypot(px - fx, py - fy) || 1;
+      const e = calm ? 1 : meal.st === 'eat' ? petOut(Math.min(1, meal.q / .25)) : Math.max(0, 1 - meal.q / .5);
+      fx += (px - fx) / dd * Math.min(8, dd * .4) * e; fy += (py - fy) / dd * Math.min(8, dd * .4) * e * .5;
+    }
     // para onde olha: o alvo do golpe dele (o de agora ou o que vem), ou o bichinho de pé mais perto
     let tx = null;
     petReuWin(rp.hits, time - .5, time + .4, ([, src, , got]) => { if (src === k && got[0] && pets[got[0][0]]) tx = pets[got[0][0]].x; });
     petReuWin(rp.dashes, time - .5, time + .6, ([, dk, , , x1]) => { if (dk === k) tx = x1; });
     if (B.skill === 'escuro') petReuWin(rp.hits, time - PET_DV_BITE.fed, time + PET_DV_BITE.early, ([, src, kind, got]) => { if (src === k && kind === 'escuro' && got[0] && pets[got[0][0]]) tx = pets[got[0][0]].x; });  // da isca até o pedaço chegar, ele olha para quem mordeu (o golpe de sempre em outro, no meio, virava a lanterna para o outro lado)
+    if (preyAt && meal.st !== 'scare') tx = preyAt.x;  // na refeição, para quem ela come
     if (tx == null) { let best = 1e9; pets.forEach(p => { if (p && !p.fall) { const dd = Math.hypot(p.x - s.x, p.y - s.y); if (dd < best) { best = dd; tx = p.x; } } }); }
     const dir = dirs[k] = petFaceDir(s.x, tx, dirs[k] ?? (k < 1 ? 1 : -1));
     const left = s.hp / 100, ph = left > 2 / 3 && !fury ? 1 : left > 1 / 3 ? 2 : 3;
-    const hide = ['some', 'escuro'].includes(B.skill) ? petSombraSunk((rp.hides || []).filter(h => h[1] === k).map(h => [h[0], h[2]]), time) : 0;
+    const sunk = ['some', 'escuro'].includes(B.skill) ? petSombraSunk((rp.hides || []).filter(h => h[1] === k).map(h => [h[0], h[2]]), time) : 0;
+    const hide = meal ? meal.hide(sunk) : sunk;  // na refeição ela fica à vista, mesmo dentro do escuro (o golpe a acha)
     let atk = s.down != null ? 0 : petReuAct(P.acts[k], time);
+    if (meal?.st === 'eat') atk = 2;  // a boca aberta sobre quem caiu
     if (hide > .5 && B.key === 'devoradorrei') atk = 3;  // a lanterna apagada
     const M = P.mos[k]?.length && s.down == null ? petMomentAt({ moments: P.mos[k] }, time) : null;  // o momento dele (o chefão de evento e cada irmão da Reunião): o aviso é a pose de antecipação; a Fome, a boca aberta
     const dark = hide > .5 && B.key === 'devoradorrei';  // sumido no escuro, a lanterna fica apagada até no momento dele
@@ -13755,8 +13849,8 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
     const pouch = B.skill === 'divide' && !Q && s.down == null ? petGosmaPouch(P, rp, k, time) : 2;  // as bolsas da Gosmatriz: murchas enquanto ela está exposta
     const cv = Q ? petQueenCv(Q.front, Q.back, z, f, Q.phase, dir, Q.swap >= 0 && Q.swap < 2, Q.atk) : petBossCv(B.key, z, f, ph, dir, atk, false, tick, v.el ?? null, pouch), box = petCvBox(cv);
     const moving = Math.hypot(...[0, 1].map(a => petReuAt(B.track, time)[a] - petReuAt(B.track, time - .3)[a])) > .3;
-    const bob = M?.st === 'janela' ? 2 : calm || s.down != null || moving ? 0 : fury ? Math.round(Math.sin((tick + k * 9) / 2.5)) : Math.round(Math.sin((tick + k * 9) / 6) * 2);  // cansado: baixa 2 px e para de flutuar
-    return { k, B, v, s, z, f, ph, atk, dir, hide, fury, cv, box, bob, fx, fy, flash, w: box.r - box.l + 1, W, M, MF: M && PET_MOMENT_FX[B.key], Q, pouch };
+    const bob = meal?.st === 'eat' ? 2 : M?.st === 'janela' ? 2 : calm || s.down != null || moving ? 0 : fury ? Math.round(Math.sin((tick + k * 9) / 2.5)) : Math.round(Math.sin((tick + k * 9) / 6) * 2);  // cansado: baixa 2 px e para de flutuar
+    return { k, B, v, s, z, f, ph, atk, dir, hide, fury, cv, box, bob, fx, fy, flash, w: box.r - box.l + 1, W, M, MF: M && PET_MOMENT_FX[B.key], Q, pouch, meal };
   });
   // os corpos desenhados são maiores que o tamanho deles na regra (`boss_r`): dois irmãos colados se afastam um pouco, só
   // no desenho, para cada um continuar lido (até 14 px)
@@ -13976,7 +14070,7 @@ function petReuBody(c, l, D, time, tick) {  // o irmão de pé: a fúria no cont
     c.drawImage(cv, x, y);
     c.globalAlpha = 1;
     const Q = l.Q, white = () => Q ? petQueenCv(Q.front, Q.back, l.z, l.f, Q.phase, l.dir, true, Q.atk) : petBossCv(B.key, l.z, l.f, l.ph, l.dir, l.atk, true, tick, l.v.el ?? null, l.pouch);
-    if (l.flash && !l.hide) { c.globalAlpha = .45; c.drawImage(white(), x, y); c.globalAlpha = 1; }  // o acerto: o branco por cima, meio transparente (com três irmãos apanhando, o corpo branco inteiro escondia quem era quem)
+    if (l.flash && !l.hide) { c.globalAlpha = l.meal?.st === 'eat' ? .2 : .45; c.drawImage(white(), x, y); c.globalAlpha = 1; }  // o acerto: o branco por cima, meio transparente (com três irmãos apanhando, o corpo branco inteiro escondia quem era quem); na refeição da Sombra, mais fraco, para ela seguir escura
     if (!l.hide && !Q) PET_BOSS_LIVE[B.key]?.(c, l.fx, l.fy + 1 + l.bob, l.z, l.f, l.ph, l.atk, l.dir, tick);  // o que anda no corpo do filho (a chama, a lanterna) não cabe no corpo dela; com o balanço do corpo (sem ele, a lanterna do Devorador ficava 2 px fora da haste)
     if (l.sac?.fill > .05 && !l.hide) petSapoSacFree(c, l, tick);  // a papada cheia do Sapo-rei, com quem está dentro (`petSapoGulps`)
   }
@@ -14331,7 +14425,11 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
   petReuWin(rp.heals, time - 2.6, time, ([t, k, r]) => { if (!P.feasts.has(`${Math.round(t * 10)}:${k}`)) say(t, r === k ? `${bro(k)} se curou.` : `${bro(k)} curou ${bro(r)}.`, -.5); });  // o roubo de vida do Devorador vai na linha da mordida
   petReuWin(rp.taunts, time - 2.6, time, ([t, k, who]) => say(t, `${bro(k)} chamou ${who.length > 1 ? `${who.length} bichinhos` : name(who[0])}.`, .2));
   petReuWin(rp.dashes, time - 2.6, time, ([t, k, , , , , i]) => say(t, `${bro(k)} pulou em ${name(i)}!`, i === mine ? 1 : 0));
-  petReuWin(rp.eats, time - 2.6, time, ([t, k, i]) => say(t, `${bro(k)} comeu ${name(i)}.`, .3));  // só a Sombra come quem cai (o Devorador morde: a linha da mordida)
+  petReuWin(rp.eats, time - 2.6, time, ([t, k, i]) => say(t, `${bro(k)} comeu ${name(i)}.`, .3));
+  P.meals?.forEach((ms, k) => ms.forEach(m => {  // a refeição da Sombra: ela sai do escuro para comer, e o poder que a espanta
+    if (m.prey != null) say(m.s, `${bro(k)} saiu do escuro para comer ${name(m.prey)}.`, .6);
+    if (m.scare) { const the = (L[k]?.v?.art || S.pet?.pet?.scene?.boss?.art || 'a') === 'a' ? 'a' : 'o'; say(m.e, `${name(m.scare[2])} espantou ${the} ${bro(k)} da refeição.`, m.scare[2] === mine ? 2 : 1); }
+  }));  // só a Sombra come quem cai (o Devorador morde: a linha da mordida)
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'lingua' && got[0]) say(t, `${bro(k)} engoliu ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'escuro' && got[0]) say(t, `${bro(k)} mordeu ${name(got[0][0])} no escuro${P.feasts.has(`${Math.round(t * 10)}:${k}`) ? ' e se fartou' : ''}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.fx, time - 15, time, ([t, i, kind, t1]) => { if (kind === 'fome' && i === mine && time >= t + 2.6 && time < t1) say(time, `Mordida: sem cura · ${Math.max(1, Math.ceil(t1 - time))} s`, 2.5); });  // o seu com a fome: quanto falta para voltar a se curar
@@ -14756,10 +14854,35 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   // -- quem some come quem cai perto: o chão abre debaixo de quem caiu e o brilho dele corre até a lanterna (a cura)
   petReuWin(rp.eats, time - 1, time, ([et, k, i]) => {
     const l = L[k], p = foot(i), q = time - et;
-    if (!l || l.gone || !p || q < 0 || q >= 1) return;
+    if (!l || l.gone || !p || q < 0 || q >= 1 || (l.B.skill === 'some' && rp.meals)) return;  // a refeição da Sombra vem de `meals` (abaixo); `eats` sozinho é a reprise antiga
     const col = (PET_EL[d.team[i]?.element] || PET_EL.sombra)[3] || '#ffffff';
     things.push({ y: 996, draw: () => (l.B.key === 'sombra' ? petSombraCome : petDevoradorCome)(c, l.fx, l.fy, l.dir, l.ph, p[0], p[1], col, q, tick, l.Q?.mouth) });  // na Rainha, o brilho vai até a boca dela
   });
+  // -- a refeição da Sombra (`petSombraMealAt`): comendo à vista e curvada sobre quem caiu; no fim, o gole com a cruz e o número
+  //    verde da cura na ponta da barra dela (que acende verde); espantada, o susto e a fumaça de volta ao escuro
+  for (const l of L) {
+    const ml = l.meal;
+    if (!ml || l.gone) continue;
+    const m = ml.m, p = m.prey != null ? foot(m.prey) : null, col = (PET_EL[d.team[m.prey]?.element] || PET_EL.sombra)[3] || '#ffffff';
+    if (ml.st === 'eat') { if (p) things.push({ y: 996, draw: () => petSombraFeed(c, l, p[0], p[1], ml.u, col, tick) }); continue; }
+    if (ml.st === 'gulp') {
+      const per = rp.bros[l.k]?.pts, fed = m.gain > 0 ? `+${per ? petDamage(m.gain / per) : m.gain.toFixed(1)}` : '', u = ml.q / (PET_SB_MEAL.gulp + PET_SB_MEAL.sink);
+      if (m.gain > 0) healAt[l.k] = Math.max(healAt[l.k] ?? -9, m.e);
+      if (p && ml.q < PET_SB_MEAL.gulp) things.push({ y: 996, draw: () => petSombraCome(c, l.fx, l.fy, l.dir, l.ph, p[0], p[1], col, .6 + ml.q / PET_SB_MEAL.gulp * .35, tick, petSombraMouthOf(l)) });
+      if (fed) things.push({ y: 998, draw: () => {  // o número verde da cura, como o do roubo de vida do Devorador
+        const tw = fed.length * 4 - 1, rise = calm ? 0 : Math.round(Math.min(1, u * 4) * 2), [ox, oy] = petSombraMouthOf(l);
+        c.globalAlpha = calm || u < .8 ? 1 : (1 - u) / .2;
+        if (l.bar) petText(c, fed, l.bar[0] + l.bar[2] + 3 + Math.ceil(tw / 2), l.bar[1] - 1 - rise, PET_REU_HEAL[2]); else petText(c, fed, ox, oy - 12 - rise * 3, PET_REU_HEAL[2]);
+        c.globalAlpha = 1;
+      } });
+      continue;
+    }
+    if (ml.q < PET_SB_MEAL.scare) {
+      const ink = PET_EL[d.team[m.scare?.[2]]?.element] || PET_EL.raio;
+      const tx = p ? p[0] : l.fx + l.dir * 14;
+      things.push({ y: 996, draw: () => petSombraScare(c, l, tx, p ? p[1] : l.fy, ml.q, ink, col, tick) }, { y: 999, draw: () => petSombraScareMark(c, l, tx, ml.q, ink) });
+    }
+  }
   // -- o escuro começando: a névoa escura que fecha em volta dele; o do Devorador é a boca que fecha sobre a cena, com só a
   //    lanterna acesa (`petDevoradorNight`), e começa antes, com a isca
   petReuWin(rp.hides, time - .7, time + PET_DV_NIGHT.early, ([ht, k]) => {

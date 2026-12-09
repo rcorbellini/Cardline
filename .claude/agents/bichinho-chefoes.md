@@ -61,6 +61,11 @@ O dono já decidiu cada um destes pontos. Releia antes de propor, para não traz
     poder dele. O Devorador também se farta: a mordida rouba vida, e o dono disse que "isso ajuda ele a ser um atacante
     único". O segundo jeito segura um pouco e menos que derrubar (`noite:roubo` contra `noite:derruba`).
   - Não dê o mesmo segundo jeito a dois atacantes.
+  - Os segundos jeitos de hoje: o Devorador rouba vida da mordida (caça o forte, de dentro do escuro); a Sombra come quem cai
+    (caça o fraco, e comer a tira do escuro: o poder a espanta). Cada um tem a resposta dele; o dono quer o segundo jeito
+    respondível, não um muro.
+  - A semana (os afixos) pode somar com o jeito do chefão e deixá-lo mais forte numa semana: o dono aceita ("é a roletagem
+    da semana"). Não mude o chefão por uma semana só; meça sem o afixo antes de dizer que ele está difícil demais.
 - **O efeito que castiga dura mais que o intervalo do golpe** (09/12/2026). Da fome do Devorador, o dono disse: "se ele variar
   de alvo [...] é capaz de encher a vida antes do próximo ataque e isso deixaria irrelevante". Um efeito como o corta-cura
   precisa cobrir pelo menos dois intervalos do golpe que o põe (14 s para o escuro de 7 s; há um teste que confere). Senão o

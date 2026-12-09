@@ -181,21 +181,35 @@ O caminho: a guarda só com a ninhada (nenhuma sem cria) quebra a Reunião (a ra
 crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, a ninhada sozinha a deixa dura demais (o dano
 0,57 vez o de hoje); a ninhada de 16 s devolve a dureza. A janela que fecha é a de 0,90 com cria e 0,85 sem.
 
-### Sombra Faminta (Gruta, Sombra)
+### Sombra Faminta (Gruta, Sombra): feito em 09/12/2026, 12 de 12
 
 - **Quem é:** o escuro do fundo da Gruta que aprendeu a se levantar. Paciente, quieta, gulosa: quer a luz e quem cai.
-- **O jeito:** anti-golpe (o golpe não acha o que some) e come quem cai.
-- **As peças:** o escuro (`some`: some 3 s, come quem cai perto e se cura; na luta solta é o momento, `LORE_MOMENT`);
-  anti-golpe (guarda 0,90); o papel **Golpe** (a vida curta e a caça); o momento Apagão (a resposta é o arcano); furiosa, o
-  escuro vem mais depressa (`BOSS_TUNE["sombra"]["fury"]` 0,85, desde 09/12/2026).
-- **Comer quem cai é só dela** (09/12/2026): o Devorador também some, mas morde e deixa a fome. A comida segue a mesma regra no
-  evento e na Reunião (segundos do dano que a sala tira dela, `EAT_SECS`).
+- **O jeito:** anti-golpe pelo escuro (o golpe não acha o que some) e come quem cai. Derruba os fracos e se cura com eles (o
+  segundo jeito de segurar, só dela); **comer a tira do escuro**: a refeição é à vista e o poder a espanta.
+- **As peças:** o escuro (`some`: some 3,5 s a cada 6,5 s; na luta solta é o momento, `LORE_MOMENT`); a refeição (quando um
+  bichinho cai perto, ela sai do escuro e come por `meal` 1,5 s, à vista: o golpe a acha, e o poder ou o combo que a acerta a
+  espanta e a cura se perde; sem susto, come `eat` 3,5 s do dano que a sala tira dela); anti-golpe (guarda 0,86, era 0,90); o
+  papel **Golpe** (a vida curta e a caça); furiosa, o escuro vem mais depressa (`BOSS_TUNE["sombra"]["fury"]` 0,85).
+- **Ela e o Devorador** (09/12/2026, o dono: "ver como vamos fazer ela ficar diferente da devoradora"):
+
+  | | Devorador | Sombra |
+  |---|---|---|
+  | caça | o mais forte (morde quem mais ameaça) | o mais fraco (come quem cai) |
+  | o escuro | é o ataque: morde de dentro dele | é a defesa: o golpe não a acha |
+  | a cura | o roubo de vida da mordida | a comida de quem cai |
+  | castiga | quem se cura (a fome) | a sala que deixa os fracos caírem |
+  | a resposta | dano rápido, sem contar com a cura | o poder (a espanta), proteger os fracos |
+
+  Comer quem cai é só dela; o Devorador não come quem cai. Não dê a ela corta-cura, nem a ele comida.
+- **A semana pesa nela, e tudo bem** (o dono, 09/12/2026): na manhã de 09/12 (o Curandeiro e o Blindado), na fase 3 a fúria
+  derrubava os fracos 19 vezes por rodada, e a comida (63%) e as curandeiras da semana (54%) curavam mais do que ela levava.
+  "Isso não é um problema, é a roletagem da semana que deixou mais forte." O talento corta-cura ficou para depois.
 
 | Contexto | Como ela aparece | Tangível? |
 |---|---|---|
 | Defesa | some, come quem cai | sim |
-| Evento / covil | some e come; o golpe faz 0,78 do arcano | sim, mas a sala de três (um forte e dois fracos) levou 18 h na medida, contra 45 min com seis: conferir a comida |
-| Reunião | some e come; a fúria a faz **bater mais forte e mais vezes** (a do Golpe) | em parte: a fúria potencializa o glass cannon, e ela é anti-golpe |
+| Evento / covil | some, sai para comer à vista; o golpe faz 0,44 do arcano | sim |
+| Reunião | o mesmo; a fúria a faz bater mais forte e sumir mais depressa | sim: a fúria derruba mais e dá mais comida, e o poder a espanta |
 | Rainha | a forma do evento | em parte: falta a versão difícil |
 
 ### Dragão de Brasa (Vulcão, Brasa)
@@ -615,7 +629,7 @@ Feito: a cria sente metade do golpe, a guarda 0,90 com cria e 0,85 sem, a ninhad
 8 sementes: a razão 0,47, a ninhada +38 contra a guarda +32, o tanque perde 70% contra 29% da área, a Reunião 0,92, a fúria
 0,63 (a da Reunião menos 0,29), e o dano 1,11 vez o de hoje. O detalhe está na ficha dela.
 
-### Sombra Faminta (Golpe): 8 de 9
+### Sombra Faminta (Golpe): 8 de 9 → 12 de 12 (feito em 09/12/2026)
 
 Contra o golpe, a favor do poder e do combo, pelo escuro (some, e só o poder e o combo a acham); come quem cai.
 
@@ -631,6 +645,19 @@ Contra o golpe, a favor do poder e do combo, pelo escuro (some, e só o poder e 
 
 No protótipo, 9 de 9: a guarda 0,78 (era 0,9) e o escuro de 4,5 s a cada 5,5 s (era 3 s a cada 10). Sem guarda nenhuma, nem
 sumindo 75% do tempo ela segura a classe (razão 1,4, dano 3,2 vezes).
+
+Os de 09/12/2026, com a refeição (12 de 12): a guarda 0,86, o escuro de 3,5 s a cada 6,5 s, a refeição de 1,5 s e a comida de
+3,5 s. A manhã de 09/12 refeita (`manha`, a fase 3 de `chefao:83186`) mede a comida:
+
+- ✓ ✓ o escuro, e não a guarda fixa: `ga:lore` +41,5 contra `ga:defesa` +34,6; o arcano quase não perde (2)
+- ✓ ✓ na Reunião, `ga:lore` +30,5 e `razao` 0,51; furiosa, `ga:lore` +45,7
+- ✓ come quem cai: `comida` 51% do dano que ela leva na fase 3 (40 ou mais; era 63% antes da refeição)
+- ✓ o poder a espanta: `susto` 42% da refeição (25 ou mais)
+- ✓ a fase 3 segue dura com o Curandeiro da semana: `sobra` −5% (até 5; era −17%; sem o afixo, 49%, era 37%)
+- ✓ ✓ a dificuldade: `dano` 7.544 (de 6.241 a 8.443)
+
+A guarda e o escuro se acertam juntos: o escuro mais longo com a guarda 0,78 passava o anti-golpe, mas a fúria não tinha mais
+como sumir (a refeição a tira do escuro, e furiosa ela come mais) e o dano passava da faixa.
 
 ### Devorador do abismo (Golpe): 6 de 10 → 15 de 15 (feito em 09/12/2026)
 
@@ -939,6 +966,8 @@ pelo dono antes de virar código.
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
 - **08/12/2026:** a unicidade: as repetições de hoje e a proposta da assinatura (o segura e o sente) de cada um.
 - **08/12/2026:** o Kraken, o primeiro chefão trabalhado: 9 de 9 alvos (a ficha dele).
+- **09/12/2026:** a Sombra Faminta: comer a tira do escuro (a refeição à vista, que o poder espanta), diferente do Devorador.
+  12 de 12, com a manhã de 09/12 refeita na régua (`manha`).
 - **09/12/2026:** a Gosmatriz, a terceira: 8 de 8 alvos. O dono aprovou o domo e as bolsas murchas como o sinal da janela, e
   que ela comece a rodada exposta, até a primeira ninhada. A visão dele da Reunião de 08/12 virou trava no agente.
 - **08/12/2026:** o Sapo-rei, o segundo: 8 de 8 alvos. O dono aprovou também que o momento A língua seja a própria língua (`LORE_MOMENT`) e que a defesa do caminho tenha uma passada à parte, depois dos doze (ponto de melhoria 13).
