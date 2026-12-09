@@ -146,7 +146,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
 | Ícone dos únicos (os vinte, desde 02/12/2026) | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
 | Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
-| Item da conta (os três berrantes) | 12×12 (4 vezes na lista, 2 vezes no botão) | o mesmo chifre, com a paleta e um enfeite de cada um | `PET_ITEM_ART`, `petItemCanvas`, `petItemImg` |
+| Item da conta (os quatro berrantes e a Trombeta do Desafiante) | 12×12 (4 vezes na lista, 2 vezes no botão) | o mesmo chifre curvo nos berrantes, com a paleta e um enfeite de cada um; a trombeta, da mesma família, reta na diagonal, com a boca larga de ouro e a fita | `PET_ITEM_ART`, `petItemCanvas`, `petItemImg` |
 | O bilhete da encomenda do ferreiro | 16×16 (4 vezes: 64 px) | o papel, o risco do tipo em 12×12 em (2, 1) e o lacre no canto de baixo | `petOrderCanvas`, `petOrderImg` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
 | Ícone do baú do ateliê (os quatro, desde 03/12/2026) | 24×24 (2 vezes na lista, o quadradinho de 48 px dos únicos); o baú cresce com os lugares: 16, 18, 20 e 22 de largura | o pé na linha 21, com a sombra embaixo | `PET_CHEST_ART`, `petChestPaint`, `petChestImg` |
@@ -1282,6 +1282,14 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   ganharam a linha `prar-lendario` e a pílula "Lendário", como o primeiro, e o título virou "Berrantes". Cada tela usa o
   seu: o botão "Chamar reforços" e o diálogo da defesa, o de reforço; o "Berrante de comando" da Reunião, o de comando (o
   ícone do alvo fica para quando o foco já está escolhido). A lore está em `docs/bichinho-lore/itens/berrantes.md`.
+- **A Trombeta do Desafiante, da família dos berrantes e com silhueta própria** (o dono, 09/12/2026: "precisa ter um
+  desenho diferente das outras trombetas, pode ser parecido pq elas são meio parecido mesmo"). Os berrantes são um chifre
+  em U compacto; a trombeta é a corneta reta na diagonal de canto a canto, que é o comprimento máximo do 12×12 e a faz ler
+  "mais longa" sem sair da medida. O que a distingue de relance, nesta ordem: a silhueta diagonal, a boca larga de ouro
+  (o brilho de troféu; o miolo da boca é um tom quente de marrom, não o preto, senão a boca vira um furo e o desenho lê
+  como uma lupa ou uma colher) e as duas pontas da fita penduradas embaixo, a vermelha e a azul. A fita em listras
+  diagonais de um pixel virou xadrez nos rascunhos: o nó é de uma cor só e cada ponta tem a sua. Mesmo contorno, mesma
+  luz e as três faíscas do lendário, como os berrantes. A lore está em `docs/bichinho-lore/lugares/arena.md`.
 - **O bilhete da encomenda** (o dono, 07/12/2026: "Na encomenda do ferreiro, coloque alguma identidade visual"). Ao lado
   do texto da encomenda, o papel creme de 16×16 com a borda escura e o canto de cima dobrado, a peça riscada a carvão (o
   desenho do tipo de `PET_GEAR_ART` passado para quatro tons de sépia pela luminância, até a lente e o brilho fixos), a

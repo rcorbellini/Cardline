@@ -41,9 +41,14 @@ chefões do vale. Quem a toca num lugar de defesa chama um deles para a luta, na
 ## O desenho
 
 Pede o `bichinho-arte`: a Arena à noite (a arquibancada cheia, as tochas) e o Professor Apito no banco do juiz enquanto a
-Noite acontece. E a Trombeta do Desafiante (o ícone na sacola e no
-botão de tocar): uma corneta de chifre, mais longa que os berrantes, com a boca larga e a fita do vermelho e do azul da
-areia. Até lá, a Noite e a trombeta aparecem só pelo nome.
+Noite acontece. Até lá, a Noite aparece só pelo nome.
+
+A Trombeta do Desafiante tem desenho desde 09/12/2026 (`PET_ITEM_ART.trombeta`, 12×12, o dono: "precisa ter um desenho
+diferente das outras trombetas, pode ser parecido pq elas são meio parecido mesmo"): a corneta de chifre cor de mel, reta
+na diagonal de canto a canto (mais longa que o chifre curvo dos berrantes), com o bocal e a boca larga de ouro, o brilho
+de troféu de quem venceu, e a fita da areia amarrada no pescoço: o nó vermelho e as duas pontas soltas, a vermelha e a
+azul (o boné e o agasalho do Professor). As três faíscas do lendário, como os berrantes. Aparece na linha das trombetas
+guardadas e no botão "Tocar a trombeta" da Noite, e na linha do campeão no baú da Noite.
 
 ## As âncoras
 

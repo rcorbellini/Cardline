@@ -1385,6 +1385,11 @@ const PET_ITEM_ART = {
   // o do rancho (09/12/2026: os moradores da casa no chefão): de nogueira, o bocal de ferro e a alça de palha trançada em arco por
   // cima, a de pendurar no prego da porta. A alça muda a silhueta por cima, onde os outros três não têm nada
   berrante_rancho: { c: { o: '#24140a', h: '#e8a870', k: '#a8643a', K: '#6e3a1e', D: '#3e2012', g: '#c6ccc0', r: '#f0d070', R: '#a8782a' }, sparks: [[6, 0], [11, 6], [9, 10]], rows: ['..rRr.......', '.R...R.ooo..', '.r....oDDDo.', '.oo..ohkkkKo', 'oggo.ohkkKKo', 'oggo.ohkKKo.', 'ohko.okkKKo.', '.ohkohkKKo..', '.ohkkkkKKo..', '..okKKKKo...', '...ooooo....', '............'] },
+  // a Trombeta do Desafiante (09/12/2026, o prêmio do campeão da Noite da Arena; o dono: "precisa ter um desenho diferente das
+  // outras trombetas, pode ser parecido"): a corneta de chifre do Professor Apito. Da família dos berrantes (o chifre, o contorno,
+  // as três faíscas do lendário), mas reta na diagonal de canto a canto, mais longa que o chifre curvo deles, de chifre cor de mel
+  // com a boca larga de ouro (o brilho de troféu) e a fita da Arena: o nó vermelho e as duas pontas, a vermelha e a azul
+  trombeta: { c: { o: '#2a1206', h: '#ffd8a0', k: '#d07a3a', K: '#8a3e1c', D: '#a8501e', E: '#5a1e0a', y: '#ffe066', Y: '#c88a18', g: '#ffd54f', r: '#ee4a3c', R: '#a82424', b: '#4a8ae8', B: '#24509e' }, sparks: [[1, 1], [11, 8], [11, 0]], rows: ['......oooo..', '.....oyyyyo.', '....ohyEEDyo', '...ohkyEDDYo', '...ohkKyDDYo', '..ohkkKKyyyo', '..ohkKKKooo.', '.ohkrRoo....', 'ohkKorbo....', 'ygKooRBo....', 'oYo.oRoBo...', '.o...o..o...'] },
 };
 function petItemCanvas(key) {  // o item em 12×12, como a comida: na lista, no botão e na vitrine
   const f = PET_ITEM_ART[key] || PET_ITEM_ART.berrante, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 12;
@@ -3975,7 +3980,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       const n = ch.night;
       head = ['Noite da Arena', `${where} · ${n.day}`];
       story = `<div class="pettriphead"><b>${esc(`${n.rank}º de ${n.of}`)}</b><small>${esc([plural(n.pontos, 'ponto', 'pontos'), plural(n.ciclos, 'ciclo', 'ciclos'), `${Math.round(n.share * 100)}% do 1º`].join(' · '))}</small></div>
-        ${n.champion ? `<p class="kvnote"><b>${esc(`Sua conta foi a campeã da Noite (${n.titles}× campeã)`)}</b>: a Trombeta do Desafiante está guardada. Toque num lugar de defesa e chame um chefão de evento para todos.</p>` : ''}
+        ${n.champion ? `<p class="kvnote pethorn">${petItemImg('trombeta', 'pethornimg')}<span><b>${esc(`Sua conta foi a campeã da Noite (${n.titles}× campeã)`)}</b>: a Trombeta do Desafiante está guardada. Toque num lugar de defesa e chame um chefão de evento para todos.</span></p>` : ''}
         ${n.legend ? '<p class="kvnote"><b>O lendário da Noite saiu para você</b>, no sorteio entre quem lutou.</p>' : ''}`;
     } else if (ch.kind === 'liga') {
       const t = ch.trophies || [];
@@ -16839,8 +16844,8 @@ function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora
   const hm = t => dtShort(t).split(' ').pop();
   const champ = N.last ? `<p class="kvnote petcommon">${esc(`Campeã da Noite de ${N.last.day}: ${N.last.champions.map(c => `${petOwner(c.owner)} (${c.titles}× campeã)`).join(' e ')}.`)}</p>` : '';
   const where = (p?.places || []).find(x => x.key === p?.place)?.label || 'aqui';
-  const horn = N.horns ? `<p class="kvnote petcommon">${esc(`${plural(N.horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas')}: chama um chefão de evento para todos, por uma hora, onde o seu bichinho está. Se ele cair com você batendo, o seu baú traz um épico ou melhor.`)}</p>
-    <button type="button" class="btn ghost small" data-pet-act="trombeta" data-write>${esc(`Tocar a trombeta (${where})`)}</button>` : '';
+  const horn = N.horns ? `<p class="kvnote petcommon pethorn">${petItemImg('trombeta', 'pethornimg')}<span>${esc(`${plural(N.horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas')}: chama um chefão de evento para todos, por uma hora, onde o seu bichinho está. Se ele cair com você batendo, o seu baú traz um épico ou melhor.`)}</span></p>
+    <button type="button" class="btn ghost small pethornsend" data-pet-act="trombeta" data-write>${petItemImg('trombeta', 'pethornimg')}${esc(`Tocar a trombeta (${where})`)}</button>` : '';
   const mine = N.titles ? `<p class="kvnote petcommon">${esc(`Sua conta já foi campeã da Noite ${N.titles}×.`)}</p>` : '';
   const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
   if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(`${dtShort(N.starts_at)} até ${hm(N.ends_at)}`)}</small></div>
