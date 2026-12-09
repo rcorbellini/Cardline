@@ -69,6 +69,10 @@ WINDOW = 2  # os graus abaixo do melhor que ainda dão o prêmio grande da seman
 # tempo (um chamado em vez de vários) e o risco: se ele não cai na hora, a comida dos graus todos foi gasta
 JUMP = 10
 JUMPS = (5, 10)  # os saltos que a página oferece, além do grau seguinte
+# a experiência de um grau: XP_GRADE vezes o grau de antes (`worth`), até o X (`TIERS`), e só no grau vencido pela primeira
+# vez (09/12/2026, a decisão do dono, a opção B de docs/bichinho-xp-covil.md): sem teto, um chamado no grau 300 dava 1.216
+# (um dia e meio de defesa) e o covil era 78% a 92% da experiência de quem chama; repetir o grau dá o item, o pó e as moedas
+XP_GRADE = 20
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
@@ -318,16 +322,18 @@ def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
     return sum(not fresh(con, b["owner"], b["place"], c["tier"], c["t0"]) for c in calls) <= FRAG_CALLS
 
 
-def prize(tier: int, part: float = 1.0) -> dict:
+def prize(tier: int, part: float = 1.0, new: bool | None = None) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
     moedas da primeira vitória da semana, e os fragmentos da vitória repetida, pelo grau de antes no mesmo nível (`worth`).
     Os fragmentos crescem com o grau, sem teto (02/12/2026, o dono: 20 no grau 29 contra 1.200 da última estrela); o pó
     segue o elevar (`po`). `part` é a parte do grau novo (`NEW_PART`): as quantidades e as chances do prêmio grande vezes
-    ela (os fragmentos arredondam para cima)."""
+    ela (os fragmentos arredondam para cima). A experiência (`XP_GRADE`) só no grau novo (`new`; sem dizer, o de `part`
+    menor que 1, o `NEW_PART`) e com o teto do X, como a pedra (09/12/2026, a decisão do dono)."""
     w = worth(tier)
     t = min(w, TIERS)
+    new = part < 1 if new is None else new
     return {"po": round(po(tier) * part), "stone": round((STONE + .05 * t) * part, 3), "frags": math.ceil(2 * w * part - 1e-9),
-            "coins": round(50 * w * part), "xp": round(20 * w * part), "repeat": round(w), "part": part}
+            "coins": round(50 * w * part), "xp": round(XP_GRADE * t * part) if new else 0, "repeat": round(w), "part": part}
 
 
 def star_cost(stars: int | None) -> int | None:

@@ -4169,3 +4169,20 @@ do que entra) e a comida rara de quem chama o covil.
 - **Conferir em 7 dias:** os berrantes do rancho vendidos, os chamados, as quedas com e sem moradores e a parte das outras
   contas nesses chefões.
 
+
+## A experiência do covil: só o grau novo, com o teto do X (09/12/2026, a decisão do dono)
+
+O dono: "parecia que covil tá dando experiência de mais... comparado a todo rotimo de jogo, isso pode tá ajudando a quebrar
+o jogo". A medida (`scripts/bichinho_xp_covil.py`, `docs/bichinho-xp-covil.md`): de 02 a 08/12, o covil foi de 78% a 92% da
+experiência das três contas que chamam (35 mil a 103 mil na semana), contra 800 a 3.300 das que não chamam. O prêmio era
+`20 × worth`, sem teto: um chamado no grau 300 dava 1.216, um dia e meio de defesa. Com o teto do item em 12 vezes o nível
+(`petgear.cap`), a experiência virava item mais alto, mais força e mais grau: a bola de neve que separa as contas.
+
+- **A decisão (a opção B, das duas medidas):** a experiência do covil sai só no grau vencido pela primeira vez (acima do
+  melhor da conta naquele chefão) e para de crescer no X de antes (`petlair.XP_GRADE` × `min(worth, TIERS)` × a parte do
+  grau novo: no máximo 40 por grau). Repetir o grau dá o item, o pó e as moedas, sem experiência. Na semana medida, o covil
+  daria 20.300, 21.420 e 0 nas três contas (era 94.345, 52.244 e 27.840). A opção A (só o teto) daria 20.300, 26.400 e 6.400.
+- **Sem conversão (a decisão do dono):** quem já subiu fica com o nível. Medido: refazer a vida pela B tiraria de 120 a 260
+  níveis das três contas, e o muro delas não mudaria (de 0 a 2 níveis): a força está nos itens, que ficam. O que a conversão
+  tiraria de verdade são os talentos (um refazer de graça) e o teto do item abaixo dos itens que elas já usam.
+- **O salto (`JUMP`) fica como está:** o ×20 e o ×50 cobrando e pagando só o destino esperam a medida da recompensa.

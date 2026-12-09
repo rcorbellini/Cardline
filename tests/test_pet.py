@@ -4577,6 +4577,35 @@ def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(s
     assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
 
 
+def test_the_lair_xp_comes_only_from_new_tiers_and_stops_growing_at_the_x(settings, people):
+    """A experiência do covil (09/12/2026, a opção B do dono): só o grau vencido pela primeira vez dá experiência, e ela para
+    de crescer no X, como a pedra; repetir o grau dá o item, o pó e as moedas, sem experiência."""
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    x = petlair.x_tier()
+    assert petlair.prize(x + 200, petlair.NEW_PART)["xp"] == petlair.prize(x, petlair.NEW_PART)["xp"] > 0  # o teto do X
+    assert petlair.prize(1, petlair.NEW_PART)["xp"] < petlair.prize(x, petlair.NEW_PART)["xp"]  # abaixo dele, cresce com o grau
+    assert petlair.prize(x)["xp"] == 0  # o grau já vencido não dá experiência
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+
+    def fall(tier, at):  # a experiência que a arca do covil registrou (a mesma que o bichinho levou)
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), "praca", tier, 1.0, at)
+        chest = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC",
+                                       (boss.id,)).fetchone()["data"])
+        return chest.get("xp", 0), chest
+
+    gained, chest = fall(1, T0 + 10)
+    assert gained == petlair.prize(1, petlair.NEW_PART)["xp"] > 0  # a primeira vez
+    gained, chest = fall(1, T0 + 20)  # o melhor de novo: o pó e as moedas, sem experiência
+    assert gained == 0 and chest["mats"]["po"] > 0 and chest["coins"] > 0
+    gained, _ = fall(1, T0 + 8 * DAY)  # na semana seguinte, inteiro, e ainda sem experiência
+    assert gained == 0
+
+
 def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings, people, monkeypatch):
     import json
 

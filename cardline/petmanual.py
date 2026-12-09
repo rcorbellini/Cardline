@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -440,7 +440,10 @@ grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anter
   cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
-  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó, moedas e experiência.
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+- **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
+  {petlair.roman(petlair.x_tier())}: no máximo {petlair.prize(petlair.x_tier(), petlair.NEW_PART)["xp"]} por grau. Repetir
+  um grau já vencido não dá experiência.
 - **O grau novo** (ainda não vencido) custa e paga {_pct(petlair.NEW_PART)}: a comida do chamado, e o pó, os fragmentos,
   as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
   custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.

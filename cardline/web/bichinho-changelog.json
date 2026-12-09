@@ -2,6 +2,7 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Mudou: o covil dá experiência só na primeira vez que você vence cada grau, e ela para de crescer no grau 46: no máximo 40 por grau. Repetir um grau continua dando o item, o pó e as moedas. O covil dava quase toda a experiência de quem chamava, muito mais do que o resto do jogo. Ninguém perde o nível que já tem.",
       "Novo: o Berrante do rancho, no ferreiro nível 7, por 300.000 moedas e um por semana. No chefão onde o seu bichinho está, o botão Chamar o rancho leva até três moradores do seu rancho para a luta: o chefão de evento, o chamado do covil, a Rainha das Doze ou a Reunião dos Filhos. A tela é a mesma do Chamar amigos: você vê quem vem antes de gastar. Cada morador luta como um amigo chamado, com a parte dele, e o prêmio é o da sua conta. O ofício dele para enquanto luta, e ele volta sozinho no fim, ou quando você o tira no painel Bichinhos do Rancho.",
       "Na Reunião dos Filhos e na Rainha das Doze, a prévia do berrante não diz mais se o time vence: ela mostra quem vem, sem a previsão da luta.",
       "O Berrante dos amigos agora se chama Berrante de laço e o ferreiro vende um por semana, por 4.500 moedas (eram dois por dia, e três no ferreiro nível 4). O que você já guardou continua valendo.",
