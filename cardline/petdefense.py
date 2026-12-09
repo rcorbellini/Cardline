@@ -2384,10 +2384,22 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             fresh = petlook.give(con, row["user_id"], look, now)
             if fresh:
                 got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}")
+            gear, dusted = [], []
+            from . import petsessions
+            if petsessions.horn_host(hit["slot"]) == row["user_id"]:  # quem tocou a Trombeta do Desafiante: um épico ou melhor
+                home = BOSSES[hit["place"]].get("element")
+                best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (row["user_id"],)).fetchone()[0] or 1
+                rng = random.Random(zlib.crc32(f"trombeta:{row['user_id']}:{hit['slot']}".encode()))
+                item = petgear.make(rng, max(1, best), 1, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
+                if item["rarity"] not in ("epico", "lendario"):
+                    item["rarity"] = "epico"
+                if (item_id := petgear.add(con, row["user_id"], item, f"trombeta:{hit['place']}:{hit['slot']}", now, state, lost=dusted)):
+                    gear.append(item_id)
+                    got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}, da trombeta)")
             pos, of = petchest.rank(con, hit["slot"], row["user_id"])
             petchest.boss(con, row["user_id"], hit["place"], "chefao", now, {
                 "boss": BOSSES[hit["place"]]["key"], "label": label, "share": round(share, 3), "place_rank": pos, "of": of, "combos": hit["combos"],
-                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1,
+                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
                 "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
                        f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)

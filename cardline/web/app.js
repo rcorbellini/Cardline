@@ -3975,6 +3975,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       const n = ch.night;
       head = ['Noite da Arena', `${where} · ${n.day}`];
       story = `<div class="pettriphead"><b>${esc(`${n.rank}º de ${n.of}`)}</b><small>${esc([plural(n.pontos, 'ponto', 'pontos'), plural(n.ciclos, 'ciclo', 'ciclos'), `${Math.round(n.share * 100)}% do 1º`].join(' · '))}</small></div>
+        ${n.champion ? `<p class="kvnote"><b>${esc(`Sua conta foi a campeã da Noite (${n.titles}× campeã)`)}</b>: a Trombeta do Desafiante está guardada. Toque num lugar de defesa e chame um chefão de evento para todos.</p>` : ''}
         ${n.legend ? '<p class="kvnote"><b>O lendário da Noite saiu para você</b>, no sorteio entre quem lutou.</p>' : ''}`;
     } else if (ch.kind === 'liga') {
       const t = ch.trophies || [];
@@ -16821,7 +16822,7 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
     <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `em ${plural(M.ciclos, 'ciclo', 'ciclos')}`, ...(B.trophies ? [plural(B.trophies, 'troféu da Arena', 'troféus da Arena')] : [])])}</p>
     <p class="kvnote petcommon">${petSpans([`amanhã: ${plural(Math.floor(B.league * R.pay.coins), 'moeda', 'moedas')}`, `${nint(Math.floor(B.league * R.pay.po))} de pó`])}</p>
     ${race ? `<p class="kvnote">${esc(race)}</p>` : ''}
-    ${petArenaNightHtml(B.night)}
+    ${petArenaNightHtml(B.night, p)}
     ${B.holders?.length ? `<p class="kvnote">${esc(`O troféu de ontem é de ${petAnd(B.holders.map(petOwner))}: hoje, na defesa deles e de quem defende junto, a próxima leva vem ${R.trophy_pause} segundos depois que a de agora acaba, sem esperar a rodada de ${R.round}.`)}</p>` : ''}
     <div class="pettriphead"><b>O placar do dia</b><small>quem você vê</small></div>
     ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote petcommon">Ninguém lutou na Arena hoje.</p>'}
@@ -16833,14 +16834,20 @@ function petArenaUnderHtml(d) {  // embaixo da Arena à vista: quem luta (e a vo
       Uma conta põe um lutador por vez: o ativo ou um morador do rancho, que deixa o ofício enquanto luta. A Arena não dá experiência. Ninguém perde nada.</p></details>
     ${petDockHtml(p)}`;
 }
-function petArenaNightHtml(N) {  // a Noite da Arena (09/12/2026): a de agora, com o placar da conta, ou quando é a próxima
+function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora ou a próxima, o campeão da última com a contagem e a trombeta
   if (!N) return '';
-  const when = `${dtShort(N.starts_at)} até ${dtShort(N.ends_at).split(' ').pop()}`;
-  if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(when)}</small></div>
-    <p class="kvnote petcommon">${esc(`Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados.`)}</p>`;
+  const hm = t => dtShort(t).split(' ').pop();
+  const champ = N.last ? `<p class="kvnote petcommon">${esc(`Campeã da Noite de ${N.last.day}: ${N.last.champions.map(c => `${petOwner(c.owner)} (${c.titles}× campeã)`).join(' e ')}.`)}</p>` : '';
+  const where = (p?.places || []).find(x => x.key === p?.place)?.label || 'aqui';
+  const horn = N.horns ? `<p class="kvnote petcommon">${esc(`${plural(N.horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas')}: chama um chefão de evento para todos, por uma hora, onde o seu bichinho está. Se ele cair com você batendo, o seu baú traz um épico ou melhor.`)}</p>
+    <button type="button" class="btn ghost small" data-pet-act="trombeta" data-write>${esc(`Tocar a trombeta (${where})`)}</button>` : '';
+  const mine = N.titles ? `<p class="kvnote petcommon">${esc(`Sua conta já foi campeã da Noite ${N.titles}×.`)}</p>` : '';
+  const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
+  if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(`${dtShort(N.starts_at)} até ${hm(N.ends_at)}`)}</small></div>
+    <p class="kvnote petcommon">${esc(rule)}</p>${champ}${mine}${horn}`;
   const M = N.mine || { pontos: 0, ciclos: 0 }, ok = M.ciclos >= N.presence;
-  return `<div class="pettriphead"><b>${esc(N.label)} agora</b><small>${esc(`até ${dtShort(N.ends_at).split(' ').pop()} · ${plural(N.fighting || 0, 'conta lutando', 'contas lutando')}`)}</small></div>
-    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>`;
+  return `<div class="pettriphead"><b>${esc(N.label)} agora</b><small>${esc(`até ${hm(N.ends_at)} · ${plural(N.fighting || 0, 'conta lutando', 'contas lutando')}`)}</small></div>
+    <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>${champ}${mine}${horn}`;
 }
 const ARENA_LIVE = { id: 0, host: null, busy: false };
 async function petArenaLive(force = false) {  // o ciclo de agora tocando no cartão da Arena, do segundo em que ele está; no fim, busca o próximo

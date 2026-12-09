@@ -4210,6 +4210,26 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
 - **No painel:** Admin → Chefões chama uma Noite fora da agenda (o tipo Arena, sem potência), na hora ou marcada. Duas
   Noites não se cruzam, para o placar não pagar duas vezes.
 
+### O campeão da Noite e a Trombeta do Desafiante (09/12/2026, pedido do dono)
+
+- **O pedido:** "o campeão do evento e quantas vezes acumulado ele tá", e um prêmio "diferente [...] algo único que só se
+  tem lá", no estilo do troféu do dia. O dono recusou três opções (o cinturão visual, o cinturão com efeito por uma
+  semana e um único novo) e pediu "um item consumível temporário que dá alguma coisa diferente pro jogador", com pesquisa
+  em outros jogos.
+- **A pesquisa:** as recompensas rápidas dos idle (o [AFK Arena](https://afk.guide/?p=5151) dá 2 h de rendimento na hora),
+  os escaravelhos e fragmentos do Path of Exile, que põem uma mecânica no mapa ou abrem um chefão
+  ([poewiki](https://www.poewiki.net/wiki/List_of_Scarabs), [maxroll](https://maxroll.gg/poe/resources/scarabs)), e os itens
+  de 30 minutos do Pokémon GO (o [ovo da sorte e a estrela](https://pokemongohub.net/post/wiki/special-items-lucky-egg-star-piece-lure-module-incense/)).
+  O dono escolheu a do Path of Exile: a Trombeta do Desafiante.
+- **A regra:** o campeão é o 1º do placar da Noite entre quem levou o baú (no empate, os dois), e a conta guarda a contagem.
+  Ele leva uma trombeta. Tocada num lugar de defesa, ela chama na hora um chefão de evento para todos, por 1 h (o degrau
+  3: a sessão de evento do painel, agora na mão de quem joga). Ela só toca fora das janelas do chefão da agenda, para
+  nunca tirar o evento de ninguém. Quem bate leva o prêmio de sempre; quem tocou leva um épico ou melhor se ele cair com
+  a conta batendo.
+- **Por que não um efeito só do campeão:** a conta mais forte faz 8× os pontos da segunda e venceria quase toda semana.
+  A trombeta é boa para todos: é mais um chefão de evento na semana (são 28 na agenda), e o a mais do campeão é um épico.
+- **O desenho da trombeta** é do `bichinho-arte`: por enquanto ela aparece só pelo nome, no cartão da Arena e no baú.
+
 ## A defesa ao vivo, a caça em todo lugar e as métricas do equilíbrio (09/12/2026, pedido e decisões do dono)
 
 - **O pedido:** "agora a única batalha que não é ao vivo é a defesa"; trazer ela para o modelo da luta ao vivo, "sempre rodar

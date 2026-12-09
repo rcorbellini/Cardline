@@ -4543,6 +4543,25 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
+    if action == "trombeta":  # a Trombeta do Desafiante (o prêmio do campeão da Noite da Arena): o chefão de evento para todos, aqui
+        from . import petlive, petsessions
+        place = state["place"]
+        if petgear.mats(con, user_id).get(petnoite.HORN_KEY, 0) < 1:
+            raise Limit("Você não tem a Trombeta do Desafiante: ela é o prêmio do campeão da Noite da Arena.")
+        try:
+            s = petsessions.horn(con, user_id, place, now)
+        except petsessions.Invalid as e:
+            raise Limit(str(e)) from e
+        with con:
+            if not petgear.take(con, user_id, petnoite.HORN_KEY, 1, "trombeta"):  # duas abas ao mesmo tempo: a sessão sai, a trombeta fica
+                con.execute("DELETE FROM pet_sessions WHERE id = ?", (s["id"],))
+                petsessions.refresh(con)
+                raise Limit("Você não tem a Trombeta do Desafiante: ela é o prêmio do campeão da Noite da Arena.")
+            boss = petdefense.BOSSES[place]
+            _event(con, row, "boss", f"{row['name']} tocou a Trombeta do Desafiante {petdefense.IN[place]}, e {petdefense.boss_the(boss)} veio para todos, por uma hora.", now)
+        petlive.bump(place)
+        return {"pose": "happy", "fx": {"kind": "vestir"},
+                "text": f"A trombeta soou {petdefense.IN[place]}: {petdefense.boss_the(boss)} chegou para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um item épico ou melhor."}
     if action == "berrante_rancho":  # o Berrante do rancho (`petshop.RANCH_HORN`: ferreiro 7, um por semana)
         _at_market(row, state, now)
         with con:

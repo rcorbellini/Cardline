@@ -268,7 +268,7 @@ def test_the_arena_night_is_on_saturday_evening_away_from_the_event_boss_and_the
 def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_legendary(settings, monkeypatch):
     """O prêmio da Noite: quem lutou `PRESENCE` ciclos leva o baú na Arena (as moedas e o pó de um irmão da Reunião pela
     parte do placar, e uma pedra), uma vez só; um lendário sai para uma das contas que lutaram; quem não foi não leva."""
-    from cardline import petchest, petnoite
+    from cardline import petchest, petgear, petnoite
     monkeypatch.setattr(petnoite, "PRESENCE", 2)  # dois ciclos bastam no teste (a luta de cada ciclo leva um tempo)
     con = db.connect(settings.db_path)
     admin = boss_admin(con)
@@ -303,3 +303,66 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert all(sum("night" in json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ?", (uid,))) == 1 for uid in fought)
     opened = petchest.open_place(con, fought[0], "arena", later + 2 * HOUR)
     assert any(c.get("night") for c in opened)
+    # o campeão: o 1º do placar entre quem levou o baú, com a contagem e a Trombeta do Desafiante, que só sai daqui
+    table = petnoite.standing(con, {"start": s["start"], "end": s["end"]})
+    champ = petnoite.champions(table)
+    assert len(champ) >= 1 and set(champ) <= set(fought)
+    for uid in fought:
+        won = uid in champ
+        assert petnoite.titles(con, uid) == int(won) and petgear.mats(con, uid).get("trombeta", 0) == int(won)
+        assert bool(chests[uid][0]["night"].get("champion")) == won
+    shown = pet.view(con, people[2][0].id, people[2][0], now=later + 3 * HOUR)["pet"]["arena_board"]["night"]
+    assert {c["owner"]["id"] for c in shown["last"]["champions"]} == set(champ) and all(c["titles"] == 1 for c in shown["last"]["champions"])
+
+
+def test_the_challenger_horn_calls_an_event_boss_for_everyone_outside_the_schedule(settings):
+    """A Trombeta do Desafiante (o prêmio do campeão da Noite): toca onde o ativo está e chama um chefão de evento para todos,
+    por uma hora, na hora; gasta a trombeta. Não toca no meio (ou na véspera) do chefão da agenda, para nunca tirar o
+    evento de ninguém, nem fora de um lugar de defesa, nem sem trombeta."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY  # depois do chefão da agenda deste trecho: três horas livres
+    (u, pid), (other, _) = crowd(con, "praca", ["Ana", "Bia"], now)
+    with pytest.raises(pet.Limit, match="não tem"):
+        pet.act(con, u.id, "trombeta", now=now + 1)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 2, "teste")
+    out = pet.act(con, u.id, "trombeta", now=now + 2)
+    assert "para todos" in out["text"]
+    boss = petdefense.boss_at(now + 60)
+    assert boss and boss["place"] == "praca" and boss["end"] - boss["start"] == petsessions.HORN_STAY
+    assert petsessions.horn_host(boss["slot"]) == u.id and petgear.mats(con, u.id)["trombeta"] == 1
+    with pytest.raises(pet.Limit, match="chefão de evento"):  # o dela ainda está aqui
+        pet.act(con, u.id, "trombeta", now=now + 120)
+    sched = now  # o chefão da agenda: a trombeta não toca na hora dele
+    while petdefense.boss_at(sched) is None or petdefense.boss_at(sched).get("session"):
+        sched += 600.0
+    with pytest.raises(pet.Limit, match="chefão de evento"):
+        pet.act(con, u.id, "trombeta", now=sched + 1)
+    assert petgear.mats(con, u.id)["trombeta"] == 1
+    assert all(k["key"] != "trombeta" for k in petsessions.view(con, now)["kinds"])  # o painel não chama a trombeta
+
+
+def test_who_blew_the_horn_gets_an_epic_when_the_boss_falls_and_the_others_get_the_usual(settings):
+    """O chefão da trombeta paga como o de evento a todos que bateram; quem tocou leva, além disso, um épico ou melhor."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
+    (u, pid), (other, oid) = crowd(con, "praca", ["Ana", "Bia"], now)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 1, "teste")
+    pet.act(con, u.id, "trombeta", now=now + 1)
+    slot = petdefense.boss_at(now + 60)["slot"]
+    with con:  # a queda, como a luta ao vivo grava: o chefão caiu, e as duas contas bateram
+        con.execute("INSERT OR REPLACE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done) VALUES (?, 'praca', 0, 100, ?, ?, ?)",
+                    (slot, petdefense._iso(now), petdefense._iso(now + petsessions.HORN_STAY), now + 600))
+        con.executemany("INSERT OR REPLACE INTO pet_boss_hits(slot, user_id, pet_id, dmg) VALUES (?, ?, ?, ?)", [(slot, u.id, pid, 60.0), (slot, other.id, oid, 40.0)])
+    later = now + 600 + petdefense.BOSS_SETTLE + 60
+    for who, p_id in ((u, pid), (other, oid)):
+        row = row_of(con, p_id)
+        st = pet._open(row, later)
+        with con:
+            assert petdefense.collect_boss(con, row, st, later)
+    def gear_of(uid):
+        return [r["rarity"] for r in con.execute("SELECT rarity FROM pet_gear WHERE user_id = ? AND source LIKE 'trombeta:%'", (uid,))]
+    assert gear_of(u.id) and gear_of(u.id)[0] in ("epico", "lendario") and gear_of(other.id) == []

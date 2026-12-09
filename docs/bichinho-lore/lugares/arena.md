@@ -23,6 +23,10 @@ da Arena: o Professor Apito sai do campo, sobe no banco do juiz e apita o começ
 areia leva um baú do que a Arena juntou na semana. E o Professor guarda uma peça lendária para sortear no fim, entre todos
 que lutaram: ele não dá prêmio ao mais forte, que já levou a glória, e sim a quem ficou até o apito final.
 
+O 1º do placar é o campeão da Noite, e o Professor anota cada vitória num caderno que não sai do bolso do agasalho. Ao
+campeão ele entrega a Trombeta do Desafiante: a corneta de chifre com que, nos tempos de lutador, ele desafiava os
+chefões do vale. Quem a toca num lugar de defesa chama um deles para a luta, na hora, e o vale inteiro ouve e vem junto.
+
 ## A regra contada pela lore
 
 | A regra (`petnoite`) | Na lore |
@@ -31,11 +35,15 @@ que lutaram: ele não dá prêmio ao mais forte, que já levou a glória, e sim 
 | a parte do placar paga as moedas e o pó | o baú do que a Arena juntou, mais cheio para quem brilhou |
 | o lendário sorteado pelos ciclos lutados | o Professor premia quem ficou até o apito final |
 | o aviso uma hora antes | o apito de chamada, que se ouve do vale |
+| o campeão e a contagem (`CHAMP_KEY`) | o caderno do Professor |
+| a Trombeta do Desafiante (`petsessions.horn`): um chefão de evento para todos, fora da agenda | a corneta com que ele desafiava os chefões; o vale ouve e vem |
 
 ## O desenho
 
 Pede o `bichinho-arte`: a Arena à noite (a arquibancada cheia, as tochas) e o Professor Apito no banco do juiz enquanto a
-Noite acontece. Até lá, a Noite aparece só no texto do cartão da Arena e no baú da liga.
+Noite acontece. E a Trombeta do Desafiante (o ícone na sacola e no
+botão de tocar): uma corneta de chifre, mais longa que os berrantes, com a boca larga e a fita do vermelho e do azul da
+areia. Até lá, a Noite e a trombeta aparecem só pelo nome.
 
 ## As âncoras
 

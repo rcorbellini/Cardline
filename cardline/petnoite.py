@@ -36,6 +36,9 @@ PRESENCE = 10  # os ciclos lutados na Noite para levar o baú (meia hora)
 SETTLE = 4 * 60.0  # o prêmio sai tanto depois do fim: o último ciclo aberto antes do fim já fechou (`pet.ROUND_EVERY` e folga)
 BACK = 8 * 86400.0  # as Noites pagas para trás (o placar dos ciclos fica `pet.ROUND_KEEP`)
 PAID_KEY, WARN_KEY = "arena_noite", "arena_noite_aviso"  # na conta (`pet_mats`): o começo (em minutos) da última Noite paga e da avisada
+CHAMP_KEY = "arena_noite_campeao"  # na conta: quantas Noites ela venceu (a contagem do campeão)
+HORN_KEY = "trombeta"  # na conta: as Trombetas do Desafiante guardadas (`petsessions.horn` gasta uma)
+HORN_PRIZE = 1  # as trombetas que o campeão leva
 SRC = "noite"
 LABEL = "Noite da Arena"
 
@@ -114,6 +117,30 @@ def legend_to(con: sqlite3.Connection, night: dict, table: dict[int, dict] | Non
     return rng.choices([u for u, _ in ok], weights=[n for _, n in ok])[0]
 
 
+def champions(table: dict[int, dict]) -> list[int]:
+    """O campeão da Noite: o 1º do placar entre quem levou o baú (no empate, os dois). Ninguém, se ninguém levou."""
+    ok = {u: t for u, t in table.items() if t["ok"]}
+    if not ok:
+        return []
+    best = max(t["pontos"] for t in ok.values())
+    return sorted(u for u, t in ok.items() if t["pontos"] == best)
+
+
+def titles(con: sqlite3.Connection, user_id: int) -> int:
+    return _mat(con, user_id, CHAMP_KEY)
+
+
+def last_champions(con: sqlite3.Connection, now: float) -> dict | None:
+    """A última Noite que acabou (até `BACK`): o dia, os campeões e a contagem de cada um."""
+    done = [n for n in nights(now - BACK, now) if n["end"] + SETTLE <= now]
+    if not done:
+        return None
+    night = done[-1]
+    champs = champions(standing(con, night))
+    return {"day": datetime.fromtimestamp(night["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m"), "champions": champs,
+            "start": night["start"]}
+
+
 def _mat(con: sqlite3.Connection, user_id: int, key: str) -> int:
     row = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = ?", (user_id, key)).fetchone()
     return row["n"] if row else 0
@@ -163,6 +190,14 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             parts.append(f"{petgear.name(item)} (lendário, sorteado entre quem lutou)")
             notify.add(con, uid, "pet", f"A {LABEL} sorteou um lendário para você: {petgear.name(item)}. Está no baú da Arena.",
                        link="#/inicio/bichinho?aba=lugares")
+        if uid in champions(table):  # o campeão: a contagem e a Trombeta do Desafiante, que só sai daqui
+            n = titles(con, uid) + 1
+            _set_mat(con, uid, CHAMP_KEY, n)
+            petgear.give(con, uid, HORN_KEY, HORN_PRIZE, SRC)
+            data["night"].update(champion=True, titles=n, horns=HORN_PRIZE)
+            parts.append("a Trombeta do Desafiante")
+            notify.add(con, uid, "pet", f"Sua conta foi a campeã da {LABEL} de {data['night']['day']} (a {n}ª vez): a Trombeta do Desafiante "
+                       "está guardada. Toque num lugar de defesa e chame um chefão de evento para todos.", link="#/inicio/bichinho?aba=lugares")
         petchest.league(con, uid, now, data)
         pet._event(con, row, "fight", f"A {LABEL} de {data['night']['day']} pagou: {pet._names(parts)}. A conta fez "
                                       f"{mine['pontos']} pontos em {mine['ciclos']} ciclos ({data['night']['rank']}º de {len(ranked)}).", now)
@@ -198,8 +233,9 @@ def _clock(ts: float, hour_only: bool = False) -> str:
 
 
 def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
-    """Para o cartão da Arena: a Noite de agora ou a próxima, o placar da conta nela e as regras do prêmio."""
-    from . import petdefense
+    """Para o cartão da Arena: a Noite de agora ou a próxima, o placar da conta nela, o campeão da última (com a contagem)
+    e as trombetas da conta."""
+    from . import feed, petdefense, petgear
     night = upcoming(now)
     live = night["start"] <= now < night["end"]
     out = {"label": LABEL, "starts_at": petdefense._iso(night["start"]), "ends_at": petdefense._iso(night["end"]), "live": live,
@@ -209,4 +245,18 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
         mine = table.get(user_id, {"pontos": 0, "ciclos": 0, "share": 0.0, "ok": False})
         out["mine"] = {"pontos": mine["pontos"], "ciclos": mine["ciclos"], "share": round(mine["share"], 3)}
         out["fighting"] = len(table)
+    last = last_champions(con, now)
+    if last and last["champions"]:
+        from . import auth
+        u = auth.get_user(con, user_id)
+        seen = (feed.visible(con, u) if u else set()) | {user_id}  # como o placar do dia: só quem a conta vê
+        people: dict = {}
+        # a contagem de quem ainda não abriu o bichinho depois da Noite (o prêmio sai quando ele abre) já conta esta
+        mark = int(last["start"] // 60)
+        shown = [{"owner": feed._person(con, c, people), "titles": titles(con, c) + (_mat(con, c, PAID_KEY) < mark)}
+                 for c in last["champions"] if c in seen]
+        if shown:
+            out["last"] = {"day": last["day"], "champions": shown}
+    out["titles"] = titles(con, user_id)
+    out["horns"] = petgear.mats(con, user_id).get(HORN_KEY, 0)
     return out
