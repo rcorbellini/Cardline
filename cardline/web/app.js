@@ -15362,12 +15362,13 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
     const picked1 = grid ? shown.find(i => i.id === open) : null;
     const listHtml = grid ? `<ul class="petchestgrid" aria-label="Os itens do baú">${shown.map(tile).join('')}</ul>${picked1 ? `<ul class="petshoplist petchestlist">${rowHtml(picked1)}</ul>` : shown.length ? '<p class="kvnote">Passe o mouse ou toque num bloco para ver os atributos e usar.</p>' : ''}`
       : `<ul class="petshoplist petchestlist">${shown.map(i => rowHtml(i)).join('')}</ul>`;
+    const keptN = all.filter(i => !i.pet_id).length;  // o vestido não ocupa lugar no baú
     const body = $('#dlgbody');
     body.innerHTML = `<div class="editcard petchest">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
       ${data ? `<div class="petlairloot petlootrowicons petchestwallet" role="list" aria-label="O que você tem">
-        ${[['item', `${nint(all.length)}/${nint(data.cap)}`, 'itens', `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}`, all.length >= data.cap],
+        ${[['item', `${nint(keptN)}/${nint(data.cap)}`, 'itens', `${plural(keptN, 'item', 'itens')} de ${data.cap}${keptN >= data.cap ? ' (cheio: o que cair vira pó)' : ''}; o que está vestido não ocupa lugar`, keptN >= data.cap],
           ['moeda', nint(data.coins), 'moedas', plural(data.coins, 'moeda', 'moedas')], ['po', nint(data.mats.po), 'pó', `${nint(data.mats.po)} de pó de forja`],
           ['pedra', nint(data.mats.pedra), 'pedras', `${plural(data.mats.pedra, 'pedra', 'pedras')} de proteção`],
           ...(data.mats.cristal ? [['cristal', nint(data.mats.cristal), 'cristais', `${plural(data.mats.cristal, 'cristal', 'cristais')} de memória`]] : []),

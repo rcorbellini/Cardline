@@ -3519,7 +3519,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
                           + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}],  # o sétimo lugar: a relíquia dos chefões
                           "sets": petgear.sets_view(item)}
-        pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
+        pet["chest"] = petgear.stored(con, owner_id)
         pet["chest_cap"] = petgear.chest(con, owner_id)  # os lugares do baú da conta: o botão de abrir mostra o desenho dele
         names = {i["id"]: i for i in petgear.items(con, owner_id)}
         now_worn = sorted(i["id"] for i in item)
@@ -4353,7 +4353,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
     item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
     smith_lv = petshop.level(con, user_id, "ferreiro")
     return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
-            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.chest(con, user_id),
+            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": petgear.stored(con, user_id), "cap": petgear.chest(con, user_id),
             "chests": petshop.chests(con, user_id),
             "shops": petshop.view(con, user_id, state), "mats": petgear.mats(con, user_id),
             "horns": petshop.horn_stock(con, user_id, state, now),

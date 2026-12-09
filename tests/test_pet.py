@@ -2229,7 +2229,7 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     assert len(chest["items"]) == 1 and chest["worn"] == [gift["id"]] and (gift["rarity"], gift["level"], gift["element"]) == ("comum", 1, None)
     assert "primeiro equipamento" in diary(con, pet_id, "gear")[0]
     view = pet.view(con, boss.id, boss, now=T0)["pet"]
-    assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 1 and len(view["loadout"]["slots"]) == 7  # os seis e a relíquia
+    assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 0 and len(view["loadout"]["slots"]) == 7  # os seis e a relíquia  # o vestido não ocupa lugar no baú
     # o item mostra a porcentagem (o comum, 10%), e a ficha, o que ela soma nas forças treinadas dele
     own = next(s for s in view["stats"] if s["key"] == gift["stat"])
     assert gift["bonus"][0]["value"] == 10 and own["bonus"] == round(own["value"] * .10) > 0
@@ -2280,14 +2280,15 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 3 * DAY)
     assert [g["id"] for g in pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]["gear"]] == [found["id"]]
 
-    # o baú cheio desmonta o pior comum que não está em uso para caber o novo
+    # o baú cheio desmonta o pior comum que não está em uso para caber o novo (o vestido não ocupa lugar: 60 guardados + 1 vestido)
     rng = random.Random(9)
     with con:
         for _ in range(petgear.CHEST - 1):
             petgear.add(con, boss.id, petgear.make(rng, 1) | {"rarity": "comum"}, "teste", T0)
         new = petgear.add(con, boss.id, petgear.make(rng, 40) | {"rarity": "raro"}, "teste", T0)
     kept = pet.chest(con, boss.id, now=T0 + 3 * DAY)
-    assert len(kept["items"]) == petgear.CHEST and new in {i["id"] for i in kept["items"]} and kept["worn"] == [found["id"]]
+    assert len(kept["items"]) == petgear.CHEST + 1 and petgear.stored(con, boss.id) == petgear.CHEST
+    assert new in {i["id"] for i in kept["items"]} and kept["worn"] == [found["id"]]
 
 def test_six_places_for_the_equipment_and_the_unique_effect_of_the_epic_and_the_legendary(settings, people):
     con, boss, *_ = people
@@ -7055,6 +7056,28 @@ def test_a_guaranteed_item_enters_a_full_gear_chest(settings, people):
         assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "lendario"}, "teste", T0, force=True)
 
 
+def test_worn_items_do_not_take_a_chest_place(settings, people):
+    """O item vestido não conta no limite do baú (08/12/2026, o dono): com o baú cheio de guardados, um item novo ainda
+    vira pó; mas com o vestido fora da conta há lugar. Tirar o vestido pode passar do limite, sem perder nada."""
+    con, boss, *_ = people
+    rng = random.Random(3)
+    cap = petgear.chest(con, boss.id)
+    with con:
+        pet = con.execute("SELECT id FROM pets WHERE user_id = ? LIMIT 1", (boss.id,)).fetchone()
+        for i in range(cap - 1):
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, pet_id) VALUES (?, 'elmo', 0, 'raro', 1, 1, 'x', NULL)",
+                        (boss.id,))
+        for k in ("elmo", "botas", "luvas"):
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, pet_id) VALUES (?, ?, 0, 'raro', 1, 1, 'x', ?)",
+                        (boss.id, k, pet["id"] if pet else 1))
+    assert petgear.stored(con, boss.id) == cap - 1 and not petgear.full(con, boss.id)
+    assert petgear.add(con, boss.id, petgear.make(rng, 5) | {"rarity": "raro"}, "teste", T0)  # coube: os vestidos não contam
+    assert petgear.full(con, boss.id)
+    with con:
+        con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id IS NOT NULL AND user_id = ?", (boss.id,))
+    assert petgear.stored(con, boss.id) == cap + 3 and petgear.full(con, boss.id)  # passou do limite e nada sumiu
+
+
 def test_the_egg_chest_migrates(settings):
     con = db.connect(settings.db_path)
     con.execute("DROP TABLE pet_eggs")
@@ -7762,6 +7785,8 @@ def test_a_full_chest_keeps_the_better_item_and_says_what_turned_to_dust(setting
         con.execute("UPDATE pet_gear SET level = 1 WHERE id IN (?, ?, ?)", (low, refined, worn))
         con.execute("UPDATE pet_gear SET level = 0, refine = 3 WHERE id = ?", (refined,))
         con.execute("UPDATE pet_gear SET level = 0, pet_id = ? WHERE id = ?", (pid, worn))
+        assert not petgear.full(con, boss.id)  # o vestido não ocupa lugar: falta um guardado para o baú ficar cheio
+        petgear.add(con, boss.id, petgear.make(rng, 60) | {"rarity": "raro"}, "teste", T0)
         assert petgear.full(con, boss.id)
         lost: list = []
         epic = petgear.make(rng, 900) | {"rarity": "epico"}

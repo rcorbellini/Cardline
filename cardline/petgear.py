@@ -1014,8 +1014,7 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
         if lost is not None:
             lost.append(lost_entry(thing, new))
 
-    count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
-    if count >= chest(con, user_id):
+    if stored(con, user_id) >= chest(con, user_id):
         spare = spare_for(con, user_id, item["rarity"])
         if spare is not None:
             scrap(spare["source"], spare, False)
@@ -1060,8 +1059,14 @@ def chest(con: sqlite3.Connection, user_id: int) -> int:
     return max(CHEST, got["n"] if got else 0)
 
 
+def stored(con: sqlite3.Connection, user_id: int) -> int:
+    """Quantos itens ocupam lugar no baú: só os guardados. O que um bichinho está vestindo (`pet_id`) não conta, e tirá-lo
+    pode passar do limite (o baú fica acima da capacidade até alguém desmontar; não perde nada)."""
+    return con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND pet_id IS NULL", (user_id,)).fetchone()[0]
+
+
 def full(con: sqlite3.Connection, user_id: int) -> bool:
-    return con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0] >= chest(con, user_id)
+    return stored(con, user_id) >= chest(con, user_id)
 
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:

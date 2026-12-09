@@ -279,7 +279,7 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Desmontar:** vira moedas e pó (comum 1, incomum 3, raro 8, épico 20 e lendário 50 de pó pela raridade). O item refinado devolve só metade do pó do refino.
 
 ### O baú
-Cabem 60 itens; o ateliê vende baús maiores: 80 lugares (ateliê 3, 80.000 moedas), 100 lugares (ateliê 5, 200.000 moedas), 120 lugares (ateliê 7, 400.000 moedas) e 140 lugares (ateliê 9, 750.000 moedas). **Com o baú cheio**, o item novo entra no lugar do
+Cabem 60 itens guardados (o que um bichinho está vestindo não ocupa lugar; tirar o item pode passar do limite); o ateliê vende baús maiores: 80 lugares (ateliê 3, 80.000 moedas), 100 lugares (ateliê 5, 200.000 moedas), 120 lugares (ateliê 7, 400.000 moedas) e 140 lugares (ateliê 9, 750.000 moedas). **Com o baú cheio**, o item novo entra no lugar do
 pior guardado de raridade menor (o épico tira um raro, o raro tira um incomum ou comum): o de raridade mais baixa,
 depois o de nível mais baixo, que ninguém veste, sem refino e que não é relíquia. Sem nenhum assim, o novo é desmontado.
 O desmanche paga as moedas e o pó de sempre. O lendário garantido da Reunião e o da Rainha entram mesmo cheio. **O que
