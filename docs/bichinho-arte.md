@@ -531,6 +531,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | O evento | antes da hora, os dentes de cima e de baixo aparecem nas bordas da cena; na hora, a boca fecha de verdade: duas mandíbulas de sombra, com dentes que se cruzam, cobrem quase toda a cena (um escuro leve fica na fresta) e abrem de novo, e dentro só a lanterna dele continua acesa (`petDevoradorJaws`, `petDevoradorDark`, `petDevoradorBreath`). A Sombra respira a luz e o escuro desce; o Devorador fecha a boca. O bichinho cego tem a faixa de sombra nos olhos, como o da Sombra |
   | A queda | o clarão, a lanterna falha e apaga, a casca afunda no chão do Abismo (recortada no chão, com a mancha escura em volta) e sobe o escuro; fica a mandíbula pálida de boca aberta, com os dentes para cima e a presa grande, e ao lado a brasa da lanterna, que de vez em quando quase apaga: a Boca, a relíquia (`petDevoradorFall`, `petDevoradorJaw`). Com "reduzir movimento", a mandíbula direto |
   | As medidas | na defesa, até 28 px acima do pé (6 de folga até a barra) e de 4 a 52 na tela de 56; no evento, 57 px. A miniatura é desenhada à mão em 24 colunas (`PET_DEVORADOR_MINI`): o corpo de placas, a boca de dentes e a lanterna na haste |
+  | O escuro, a boca e a fome (a luta solta) | desde 09/12/2026, na luta contra ele gigante (o evento, o covil, a Rainha e a Reunião) o escuro dele continua e ganha a mordida (o dono: "aquele poder era legal e bem único dele, não gosto da ideia de remover"). A isca sai da lanterna e para em cima de quem ele escolheu, a boca dele fecha sobre a cena inteira (os dentes nas bordas, o escuro, só a lanterna e a luz da isca acesas), a cabeça dele (a casca de placas, a mandíbula pálida, os dentes e a lanterna na haste) abre em volta de quem ele escolheu e fecha, e ele segue sumido, com a lanterna apagada, até o fim do escuro. Quem foi mordido leva a fome: a boquinha dele presa na ponta da vida, que come a cura quando ela sobe. Na luta solta ele não come mais quem cai (é da Sombra); o comer quem cai fica na defesa do caminho. As regras estão na seção 8, "O escuro, a boca e a fome do Devorador na luta solta" |
   | A fonte | o pescador-abissal de verdade: a *esca* na ponta do *ilício* (um raio da nadadeira dorsal que virou haste), acesa por bactérias, e os da família que andam sobre as nadadeiras (o [Smithsonian, sobre as bactérias que acendem a esca](https://ocean.si.edu/ocean-life/fish/meet-tiny-bacteria-give-anglerfishes-their-spooky-glow); a [Wikipédia, sobre o grupo](https://en.wikipedia.org/wiki/Anglerfish)). Tirou-se só a ideia (a haste com a luz); a lanterna de âmbar, a casca de placas e a boca do chão são dele. A luz de verdade é azul-esverdeada: o âmbar é decisão de gosto (a cor de uma janela de casa, que atrai quem está perdido, e que o separa dos cogumelos verde-água do Abismo) |
 - **A Rainha das Doze, a mãe dos chefões** (23/11/2026; o dono: "uma arte única, pra cada uma das formas dele", "tipo
   uma quimera com partes de vários chefões"). A lore está em `docs/bichinho-lore/chefoes/rainha-das-doze.md`, com a
@@ -1677,7 +1678,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Ave-trovão | a arrancada; no evento, o raio num só | o raio da crista e a Corrente no alvo | o salto com as cópias vermelhas e o clarão vermelho; a mordida de sombra | a crista junta a carga e o raio cai (da crista no covil; do alto, no fim do mergulho, com o raio no caminho), o clarão, o chão rachado de luz e a Corrente pulando para os outros; as garras em raio com a faísca |
   | Grifo da tempestade | a arrancada; no evento, de área | as fitas de vento até o alvo e a onda amarela do raio | o salto com as cópias vermelhas; a mordida de sombra | a faísca nas pontas das asas, as três fitas de vento com as penas e o redemoinho no alvo, e a onda de vento com as penas em todos; no mergulho, as linhas de vento; as garras em vento com a pena |
   | Sombra Faminta | o escuro, de área (na Reunião, some) | a luz puxada para a boca, o apagão e a onda roxa genérica | a mordida de sombra e o salto vermelho | a luz de cada um corre para a boca dela, a onda de sombra e as mãos que sobem do chão em volta de cada um; o apagão continua; as garras de sombra e o salto roxo |
-  | Devorador do abismo | o escuro, de área | a boca que fecha sobre a cena e a onda roxa genérica | a mordida (a dele) e o salto roxo | a lanterna incha e puxa a luz de cada um, a onda escura com as brasas da lanterna e os dentes que sobem do chão e fecham em volta de cada um; a boca sobre a cena e a mordida continuam |
+  | Devorador do abismo | o escuro, de área; na luta solta, desde 09/12/2026, o escuro com a boca (a mordida num só) | a boca que fecha sobre a cena e a onda roxa genérica | a mordida (a dele) e o salto roxo | a lanterna incha e puxa a luz de cada um, a onda escura com as brasas da lanterna e os dentes que sobem do chão e fecham em volta de cada um; a boca sobre a cena e a mordida continuam. Na luta solta, a boca que fecha sobre a cena, a isca, a cabeça que morde e a fome (a seguir, "O escuro, a boca e a fome do Devorador na luta solta") |
   | Gosmatriz | a ninhada; no evento, de área | as crias no caminho e a onda perolada | a onda perolada e a ninhada | ela treme e incha (os anéis perolados e a carga no meio), a onda de geleia e a bola de gelatina que estoura em cada um; as crias continuam (a seguir) |
   A folha de cada um (a carga, a entrega, o acerto e o que fica, no tamanho do covil e no da Reunião, e o GIF a 24 quadros
   por segundo) sai da vitrine: `bichinho_vitrine.py --parte golpes`.
@@ -1728,6 +1729,40 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Reduzir movimento | sem a língua, o cuspe e os respingos: ele some na hora da regra e volta na hora em que ela o solta; a papada cheia parada e a poça sem a bolha |
   A folha quadro a quadro e o GIF saíram de uma página de teste que chama as mesmas funções (o sapo, um bichinho da sala e o
   chão do Pântano); a cena, de uma reprise do servidor congelada em cada segundo (os caminhos na resposta da entrega).
+- **O escuro, a boca e a fome do Devorador na luta solta** (09/12/2026; a regra: o dono, depois da Reunião de 08/12, "ia atrás
+  das contas fortes e nem fazia cócega", a ideia dele, "ele pode ter corta cura, isso ninguém tem", e, sobre trocar o escuro
+  pela boca, "o momento sombra é o que a tela toda ficava escuro e aparecia a mordida? Aquele poder era legal e bem único
+  dele, não gosto da ideia de remover"; em `petreunion.SKILLS["escuro"]` e `LORE_SKILL`). Na luta solta (o evento, o covil, a
+  Rainha e a Reunião), o golpe da lore dele junta as duas coisas: a cada 7 s (mais rápido com a fúria) ele some no escuro
+  por 1,5 s (`[t, k, até]` em `hides`, fora de alcance) e, no mesmo segundo, a boca morde quem mais ameaça e arranca 40% da
+  vida dele atravessando a casca (`[t, k, "escuro", [[i, dano]]]` em `hits`), e deixa a fome por 14 s (mais que o intervalo da mordida: quem foi mordido não enche a vida antes da próxima), em que quem foi
+  mordido não se cura (`[t, i, "fome", até]` em `fx`). Ele não come quem cai nem se cura pela mordida (`eats` é só da
+  Sombra). O desenho sai da lore (o pescador do fundo: a isca atrai, a boca fecha) e é o mesmo em todas as lutas soltas:
+  | O quê | Como |
+  |---|---|
+  | A isca (0,55 a 0,15 s antes) | uma faísca de âmbar sai da lanterna dele e voa em arco até em cima de quem ele escolheu, e para ali balançando, com a luz que pinga dela e o anel de âmbar que fecha no pé (`petDevoradorBite`, as camadas `floor` e `air`). É o aviso: a luz da lanterna caiu em você. Ele, na pose de carga (`atk` 1: a boca aberta e a lanterna quente e maior), pelos tempos de `PET_REU_LORE["devoradorrei:escuro"]` (`PET_DV_BITE`) |
+  | A boca da cena (0,45 s antes a 0,7 s depois) | o escuro do evento antigo, na luta solta: a cena inteira escurece (82%) e as mandíbulas de sombra entram pelas bordas, com os dentes que se cruzam (a 15% da altura, e não a 40% do evento antigo, para o campo continuar à vista); fecha de vez na mordida, fica 0,2 s e abre em 0,5 s. Dentro, só duas luzes: a lanterna dele, com o halo de âmbar, e a luz da isca em quem ele escolheu (o furo no escuro, com a beira de 2 px a meia força, de 0,4 s antes a 0,3 s depois; os dentes não passam por cima dela). É ali que a mordida aparece (`petDevoradorNight`, `petNightVeil`, `petDevoradorJaws` com `deep` e `dim`; vem de `hides`, então o escuro sem ninguém de pé também fecha) |
+  | O bote (0,15 s antes) | o corpo avança até 9 px na direção de quem ele morde e volta em 0,3 s (só o desenho, em `petReuBros`). Em quem ele morde, a cabeça dele de lado entra do lado dele, com o risco do bote atrás da nuca, e abre em volta: a casca de placas (grossa na nuca, fina no focinho, com as juntas e a borda acesa), a gengiva vinho, a mandíbula pálida e os dentes que nascem uns entre os outros, com a presa grande na ponta; a haste sai da nuca e a lanterna fica na frente, por cima do focinho (`petDevoradorChomp`, `petDevoradorStalk`). Abre como a do corpo: a de cima sobe e a de baixo quase não desce. Colado nele (o evento), a junta encurta até a boca de verdade dele, e a boca abre menos |
+  | A mordida (na hora) | ela fecha de uma vez no meio dele, os dentes cruzados, o estalo (o clarão vinho e âmbar), o pedaço que voa (as faíscas na cor do elemento dele), a pose machucada e o número dourado (o grande); o tremor quando é o seu |
+  | A volta (0,14 a 0,62 s) | a boca recua para o lado dele e some no pontilhado; a isca volta em arco para a lanterna, que incha uma última vez e apaga: ele segue sumido no escuro até o fim dele (`petDevoradorHide`, a pose 3, a lanterna só uma brasa; o momento não acende a lanterna enquanto ele está sumido). A isca volta âmbar, nunca na cor de quem foi mordido, e não sobe cura: a mordida não o alimenta |
+  | A fome (14 s) | a boquinha dele presa na ponta direita da vida de quem foi mordido (7 px: a lanterna na haste, a casca, os dentes cruzados e a mandíbula pálida, `PET_DV_JAW`), e o que falta da barra fica vinho em vez de cinza (a vida que não volta). A cada 1,2 s, a cura tenta: a cruz verde sobe do corpo até a boquinha, ela abre, fecha na cruz, e a cruz vira cinza e cai em farelos (`petDevoradorHunger`). Não é uma ferida no corpo: a ferida de boca aberta, no rosto do bichinho, passava pela boca dele. Nada roxo (a tinta é do Kraken) nem de raiz (o Ent) |
+  | O roubo de vida (0,42 a 1,2 s depois) | o pedaço que ele arranca vira vida dele (`drain`, 09/12/2026, o dono: "isso ajuda ele a ser um atacante único"). A isca volta para a lanterna levando o pedaço pendurado, na cor de quem foi mordido; quando chega, a lanterna se farta (o clarão de âmbar, o halo que abre e o bulbo maior), duas cruzes verdes sobem dela e o número verde com o quanto voltou aparece na ponta da barra dele, que acende verde. É a cura dele mesmo em `heals` (`[t, k, k, pontos]`, no segundo da mordida): sem a pose de cura do Curandeiro e sem a linha "se curou" (a linha da mordida conta). Sem roubo de vida, a isca volta âmbar e a lanterna só incha uma vez antes de apagar (`petDevoradorBite`, `fed`) |
+  | A linha | "Devorador mordeu Taku no escuro." e, quando é o seu, "Mordida: sem cura · 4 s". "Comeu" é só da Sombra |
+  | Reduzir movimento | sem a viagem da isca, o bote e a volta: a boca fechada nele, com a lanterna, de 0,1 s antes a 0,35 s depois; a boca da cena parada (80%) de 0,1 s antes a 0,7 s depois, sem fechar nem abrir; a boquinha fechada parada e os farelos da cura embaixo |
+  As capturas saíram de dois servidores de teste com o Abismo e seis contas (o chefão de evento do painel e uma Reunião do
+  painel no Abismo: o Golem, a Gosmatriz e o Devorador), com a cena congelada em cada momento da mordida. O que mudou junto:
+  o que anda no corpo dos filhos na luta solta (`PET_BOSS_LIVE`: a lanterna, a chama) acompanha o balanço do corpo (`l.bob`);
+  sem ele, a lanterna do Devorador ficava até 2 px fora da haste.
+- **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
+  ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
+  como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois
+  por irmão (`petReuPrep`: `mos[k]`, o ataque do momento de cada um em `mfxBro` e os combos que entraram nele em `combosBro`)
+  e desenha cada um no corpo dele, como o do chefão de evento: o aviso (o "!" em cima da barra de cada irmão), o `body`, o
+  `over`, a cena e o chão do momento, o ataque do momento saindo do corpo de quem está nele, a marca do momento no bichinho
+  (`PET_MOMENT_MARK` do irmão certo), o golpe que bate e não entra (a Casca de pedra do Golem, no irmão em que o golpe
+  chegou) e o contorno dourado da janela. A linha leva o nome dele: "Golem: Casca de pedra! · 9 s", "Devorador: A fome! ·
+  11 s", "Golem: Cansado: leva 50% a mais · 5 s"; com dois ao mesmo tempo, vale o que está acontecendo (o mais novo). Na
+  Reunião, a página não sabe a duração do momento (a resposta da Reunião traz só o nome) e conta até o fim de verdade.
 
 ## 9. A conferência (QA de asset)
 
@@ -2008,9 +2043,9 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | O porradeiro | antes da arrancada, a mira em quem ele vai pular (o anel vermelho que fecha no pé e o "!"); o salto com o rastro de cada um (as cópias do corpo na cor dele; o raio da Ave-trovão; o vento e as penas do Grifo) e o risco no chão; na pancada, as garras dele maiores, o clarão e o choque na rampa dele, o número dourado e o tremor quando é o seu. O golpe de sempre é o de cada um (as garras em brasa, em raio, em vento ou em sombra; a mordida do Devorador), desde 04/12/2026 |
   | O combo dos irmãos | o aviso no chão durante os 2 s, no raio da regra: o miolo vermelho ralo, o relógio laranja que enche do meio até a borda no estouro, o anel vermelho e dourado que gira e o "!" piscando na reta final. A metade de lá fica embaixo de quem está dentro e a de cá na frente (quem está no círculo se vê dentro dele). Os dois juntam a carga e soltam os feixes até o meio; no estouro, o combo dos elementos deles a 0,95 com o nome na faixa ("Combo dos irmãos: Estrela cadente!"), o choque em cada um que ficou e o número dourado; o tremor e o clarão vermelho só se pegar o seu |
   | A onda e o golpe da lore | desde 04/12/2026, o golpe de cada um, o mesmo do covil (`PET_BOSS_MOVES`, a regra acima, "O golpe de cada chefão"). A onda de sempre abre do pé dele até o raio da regra (`wave_r` mais o tamanho dele), nas duas metades e no achatado do campo (`petReuWave`), na rampa dele e com o que ela levanta, 0,25 s antes da regra, e cada um apanha quando a beira chega |
-  | O que fica no bichinho | durante todo o tempo que vale (`fx`, de t até `até`): atordoado (as estrelas tontas), sem bater (o X cinza), cego (a faixa escura nos olhos e as gotas roxas), preso (as raízes que sobem em volta do pé), preso nos braços (o braço do Kraken saindo da poça de tinta e enrolado no tornozelo; a poça vai embaixo dele, em `PET_REU_UNDER`, e o laço logo na frente, na ordem da cena, e não por cima de tudo como os outros), empurrado (a poeira atrás do pé, o primeiro segundo, e a pose machucada; sem uso desde 08/12/2026, quando o empurrão do Kraken saiu), lento (as gotas azuis e a água no pé) (`PET_REU_FX`) e, desde 08/12/2026, a lama do Sapo-rei (a poça marrom e os pés atolados, `petMudMark`) e a boca dele (some até ser cuspido, `petSapoGulps`). A página não mostra o nome do efeito (o `FX_LABEL` do `petreunion` não é lido por ninguém): o desenho é a leitura |
+  | O que fica no bichinho | durante todo o tempo que vale (`fx`, de t até `até`): atordoado (as estrelas tontas), sem bater (o X cinza), cego (a faixa escura nos olhos e as gotas roxas), preso (as raízes que sobem em volta do pé), preso nos braços (o braço do Kraken saindo da poça de tinta e enrolado no tornozelo; a poça vai embaixo dele, em `PET_REU_UNDER`, e o laço logo na frente, na ordem da cena, e não por cima de tudo como os outros), empurrado (a poeira atrás do pé, o primeiro segundo, e a pose machucada; sem uso desde 08/12/2026, quando o empurrão do Kraken saiu), lento (as gotas azuis e a água no pé) (`PET_REU_FX`) e, desde 08/12/2026, a lama do Sapo-rei (a poça marrom e os pés atolados, `petMudMark`) e a boca dele (some até ser cuspido, `petSapoGulps`); desde 09/12/2026, a fome do Devorador (a boquinha dele na ponta da vida, que come a cura, e o que falta da barra em vinho, `petDevoradorHunger`). A página não mostra o nome do efeito (o `FX_LABEL` do `petreunion` não é lido por ninguém): o desenho é a leitura |
   | A ninhada | a bolsa dela incha, estoura (`petGosmaPop`) e as crias voam em arco até onde pousam; a cria levanta da poça, anda aos pulinhos virada para o bichinho mais perto, pisca branca no golpe com a barrinha da vida em cima e estoura em pingos quando cai (a regra acima, "As crias da Gosmatriz na Reunião"). Enquanto houver uma, a bolha de gelatina perolada em volta da mãe (ela sente a metade); desde 08/12/2026, a bolha mais forte, o estouro dela quando a última cria cai, as bolsas murchas e o golpe que afunda na cria (seção 8, "A ninhada que guarda a Gosmatriz na luta solta") |
-  | O escuro | a névoa escura fecha em volta dele, e ele apaga a lanterna (`petDevoradorHide`); o golpe comum dos bichinhos atravessa o corpo apagado e segue, sumindo (o tiro 6 da reprise). Quem cai perto: o chão abre debaixo dele e o brilho corre até a lanterna (`petDevoradorCome`) |
+  | O escuro | a névoa escura fecha em volta de quem some, e o golpe comum dos bichinhos atravessa o corpo e segue, sumindo (o tiro 6 da reprise); quem cai perto é comido (`petSombraCome`). Desde 09/12/2026, o escuro do Devorador na luta solta é o dele, não a névoa: a boca que fecha sobre a cena, com só a lanterna e a luz da isca acesas, e a mordida dentro (seção 8, "O escuro, a boca e a fome do Devorador na luta solta"); depois ele fica sumido com a lanterna apagada (`petDevoradorHide`). Na luta solta só a Sombra come quem cai (`eats`); o chão que come do Devorador (`petDevoradorCome`) fica para a defesa do caminho e para a reprise antiga |
   | O golpe dos bichinhos | o do elemento voa e acerta como na defesa; o erro (o tiro 3) passa ao lado e solta o sopro branco. O poder: o do seu a 0,5 e 60%; o dos outros a 0,35 e 45%, e só os dois mais novos (com sete na sala, o Curandeiro virava uma nuvem de fogo e de Maldição). O combo dos bichinhos com o par que soltou no mesmo irmão logo antes |
   | A queda e a volta | quem cai fica deitado onde caiu, apagado, com o baque, o relógio no chão e os segundos que faltam; meio segundo antes da volta, a luz desce na entrada, embaixo, e ele levanta lá (`petRiseFx`). O irmão que cai no meio da rodada leva a queda dele (a poça da Gosmatriz, o Mamute ajoelhando, a lanterna do Devorador apagando) e o tremor; quem já tinha caído fica nos restos, no lugar dele |
   | A linha da luta | o último acontecimento grande, curto, com o primeiro nome de cada irmão ("Mamute chamou 4 bichinhos.", "Saia do círculo vermelho!", "Devorador pulou em Taku!", "Taku caiu. Volta em 10 s."); sem nada, "Reunião · 7 de pé". No celular, a pílula desce para baixo das três barras do topo, e a do foco sobe para baixo do chip dos objetivos (embaixo fica o menu redondo) |
@@ -2124,8 +2159,10 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   chefão nas medidas das capas (`petReuCovers`) e o campo começando mais baixo só no chefão de evento.
 - **A nevasca na Geleira** quase não se vê: o branco que embaça é da cor do chão. A geada no pé de cada bichinho carrega a
   leitura; se o dono achar pouco, o floco maior e um azul frio no véu.
-- **A Fome do Devorador não acontece na luta solta**: a regra tira o momento de quem tem o golpe "some" (a Sombra e o
-  Devorador), e só a Sombra devia sair. O desenho está pronto (a boca aberta e as faíscas); depende do `bichinho-design`.
+- **A Fome do Devorador na luta solta**: desde 09/12/2026 o golpe dele é o escuro com a boca, e o momento (A fome) aparece no evento e na Reunião
+  (a linha diz "A fome! · 11 s"). Falta conferir o desenho do momento com a boca aberta e as faíscas no navegador, com calma:
+  na reprise, o combo que ela come chega como o tiro 6 (o que atravessa), e a cena o desenha atravessando o corpo, como no
+  escuro, e não sendo comido.
 - **O ataque do momento no segundo do fim**: a reprise solta mais um ataque no mesmo segundo em que o momento acaba (o sexto
   raio da Tempestade, o quinto fogo do Fôlego, a segunda nevasca e a segunda tinta que duram mais 12 e 10 s depois do fim, o
   segundo engolido do Sapo, que fica 8 s dentro dele já na janela). A cena desenha o que a reprise traz; a regra é do
@@ -2147,6 +2184,31 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   fenda redesenhada por cima (a cabeça é outra): não foi vista no navegador.
 - **O cerco antigo** (`PET_MOMENT_STRIKE.saporei`, o caminho de dez em dez) continua com a língua de 23/11/2026, sem o cuspe:
   só vale para a reprise antiga.
+
+### Pendências do escuro, da boca e da fome do Devorador (09/12/2026)
+- **Duas palavras "fome"**: o momento do evento se chama A fome (come o combo e o poder) e o efeito da mordida também se chama
+  `fome` (não se cura). Na linha da luta, "A fome! · 11 s" aparece enquanto os mordidos estão com a boquinha na vida. O
+  desenho separa os dois (a boca aberta dele com as faíscas, de um lado; a boquinha na vida de quem foi mordido, do outro),
+  mas o nome é um só. É do dono e do `bichinho-chefoes`: trocar o nome de um dos dois (por exemplo, o efeito vira "a mordida"
+  e o momento continua A fome).
+- **A mordida e a arrancada no mesmo segundo**: a regra de antes (a boca de 6 em 6 s e a arrancada de 8 em 8) juntava as duas a
+  cada 24 s. Com o escuro de 7 em 7 s, a coincidência ficou mais rara, mas pode acontecer (as cópias roxas do salto passam
+  por cima da boca, no escuro). A cena desenha o que a reprise traz; separar os relógios é da regra.
+- **A linha da mordida perde para a do momento**: enquanto A fome (ou outro momento de um irmão) vale, a linha mostra o
+  momento ("A fome! · 7 s") e não "Devorador mordeu Taku no escuro." nem "Mordida: sem cura · 4 s". O desenho conta a
+  mordida; se o dono quiser a linha, o peso da mordida no seu sobe para 3 (passa à frente do momento).
+- **A Reunião não conta a duração do momento**: a resposta da Reunião (`petreunion.state`, `bros[].moment`) traz só o nome;
+  a linha conta até o fim de verdade, que pode ser antes (pela resposta). O certo é a resposta trazer o `len`, como o do
+  chefão de evento (o `bichinho-chefoes` e o contrato das automações).
+- **Os dentes no celular**: a 390 px a cena do Abismo tem 216 px de altura, e com a boca fechada os dentes de baixo cobrem
+  quem está no pé da cena por 0,7 s; a luz da isca abre o furo em quem ele morde, e os outros ficam no escuro (é a leitura do
+  escuro). Se o dono achar demais, a boca de baixo mais rasa que a de cima (como a do corpo).
+- **A sala colada nele**: no evento, quem ele morde costuma estar encostado na boca dele, e a cabeça que morde passa por
+  cima da cabeça de verdade (a junta encurta até a boca dele, de 17 para 10 px, e abre menos). Lê como a boca dele
+  avançando; se o dono achar duas cabeças, o caminho barato é, colado nele, só a mordida fechando (sem a cabeça aberta).
+- **O covil e a Rainha** não foram vistos no navegador: só o chefão de evento e a Reunião no Abismo. A Rainha com a cabeça
+  dele usa a boca e a cabeça da frente (`l.Q.mouth`, `l.Q.head`) para a isca e para a lanterna no escuro.
+- **A boquinha na beira da cena**: quem está colado na beira direita tem a boquinha cortada (ela fica à direita da vida).
 
 ### Pendências da ninhada da Gosmatriz (08/12/2026)
 - **As bolsas murchas pesam pouco no celular**: no tamanho da luta solta (`z` 1,05 a 1,25) a bolsa tem uns 6 px, e a diferença
@@ -2297,6 +2359,11 @@ Lidas em 18/11/2026, para montar esta bíblia e o agente.
   [Wikipédia, sobre o grupo](https://en.wikipedia.org/wiki/Anglerfish): a esca (a lanterna) na ponta do ilício (a haste,
   um raio da nadadeira dorsal), num copo que reflete a luz. Daí saiu a haste com a lanterna que atrai; a luz de verdade é
   azul-esverdeada, e a dele é âmbar (decisão de gosto, na seção 2).
+- **A cura cortada** (09/12/2026, para a fome do Devorador): no League of Legends, o efeito que corta a cura (Grievous
+  Wounds) se lê por um ícone preso ao lado de quem está com ele ([a página do efeito na wiki](https://wiki.leagueoflegends.com/en-us/Grievous_Wounds):
+  "a unit afflicted by Grievous Wounds has the icon to the right of them"). Daí saiu só o lugar: o efeito que dura vai
+  num ícone pequeno preso à vida, e não no corpo. O ícone é dele (a boquinha com a lanterna) e conta o efeito andando (a
+  cura que sobe e é comida).
 - **As salas da expedição** (20/11/2026): [como o Pitfall monta o mundo](https://evoniuk.github.io/posts/pitfall.html) (as
   255 salas saídas de uma semente, uma peça por tela, a entrada de um lado e a saída do outro). Daí saiu só a estrutura:
   as salas da semente da viagem e a peça de cada uma; a câmera e os bichos são os das cenas.

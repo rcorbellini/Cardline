@@ -85,6 +85,9 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
     (ana, apid), (bia, bpid) = crowd(con, place, [("Ana", True), ("Bia", False)], start - HOUR)  # a Bia tem o perfil fechado
     me = R.brawler(row_of(con, apid), state_of(con, apid), petgear.worn(con, apid), start, place)
     monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 4000)  # ninguém cai nesta rodada
+    # a luta ao vivo, sem o jeito de cada irmão (a identidade tem o teste dela): o fogo triplo do Dragão derrubava quem chega
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    monkeypatch.setattr(petdefense, "BOSS_TUNE", {})
     t = start + 30
     va, vb = petdefense.view(con, ana, t)["defense"], petdefense.view(con, bia, t)["defense"]
     # uma luta só: a mesma rodada, a mesma ordem e a mesma reprise para as duas

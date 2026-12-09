@@ -92,9 +92,34 @@ def test_the_slime_mother_is_shielded_by_her_brood_and_the_area_power_clears_it(
     assert len(angry["replay"]["broods"]) > len(calm["replay"]["broods"])
 
 
+def test_the_devourer_bites_from_the_dark_through_the_shell_and_leaves_the_hunger_that_stops_healing(monkeypatch):
+    """O Devorador (09/12/2026): o escuro dele continua (o dono: "aquele poder era legal e bem único dele"), e no escuro a boca
+    morde quem mais ameaça e arranca um pedaço da vida dele, sem que a guarda e a defesa segurem; quem foi mordido não se cura
+    enquanto dura a fome (a ideia do dono, o corta-cura). O mesmo em todo contexto."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    golpe = dict(H.pets_for("abismo")[1], hp_max=50_000.0, guard=.6, armor=5000.0, regen=.05, lifesteal=.5)  # a conta forte
+    res = boss_fight("abismo", "evento", [golpe], "boca")
+    rp = res["replay"]
+    sk = R.SKILLS["escuro"]
+    assert rp["hides"] and R.LORE_SKILL["devoradorrei"] == "escuro"  # o escuro continua
+    bites = [h for h in rp["hits"] if h[2] == "escuro"]
+    # a casca não segura: a mordida é o pedaço inteiro (ou a metade, quando o Golpe firme quebra a concentração dele)
+    assert bites and all(min(abs(d / 50_000.0 - sk["bite"] * k) for k in (1.0, R.FIRM_K)) < .01 for _, _, _, got in bites for _, d in got)
+    hunger = [f for f in rp["fx"] if f[2] == "fome"]
+    assert hunger and all(abs(f[3] - f[0] - sk["bite_secs"]) < .11 for f in hunger)
+    assert res["pets"][0]["starved"] > 0  # a cura que não entrou
+    # a fome dura mais que o intervalo da mordida (o dono: com pouco tempo, quem foi mordido enchia a vida antes da próxima)
+    assert sk["bite_secs"] >= 2 * sk["every"]
+    # ele segura derrubando, não sumindo (o dono): o sumir é curto, menos de um terço do intervalo
+    assert sk["secs"] <= sk["every"] / 3
+    # e se farta: o pedaço que a boca arranca vira vida dele (o roubo de vida, o jeito só dele entre os atacantes)
+    assert sk["drain"] > 0 and any(h[1] == h[2] for h in rp["heals"])
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
-    Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam."""
-    for place in ("praia", "pantano", "praca"):
-        failed = [r for r in H.check(place, 8) if not r[-1]]
+    Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
+    verdade, no banco de produção) se conferem pela régua, fora dos testes."""
+    for place in ("praia", "pantano", "praca", "abismo"):
+        failed = [r for r in H.check(place, 8, skip=("terca",)) if not r[-1]]  # a terça lê o banco de produção: fica de fora
         assert not failed, (place, failed)

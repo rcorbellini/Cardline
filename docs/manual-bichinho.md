@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -348,7 +348,7 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 - **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Presa do Mamute (tanque).
 - **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).
 - **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Defesa na luta solta: frágil. Relíquia: Pluma do Grifo (arcano).
-- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Defesa na luta solta: frágil. Relíquia: Boca do Devorador (arcano).
+- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Relíquia: Boca do Devorador (arcano).
 - **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Núcleo do Golem (tanque).
 
 ### O chefão de evento

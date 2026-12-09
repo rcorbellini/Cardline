@@ -3094,6 +3094,9 @@ def test_the_combo_comes_only_sometimes_and_whoever_powers_every_hit_joins_it(mo
     assert arena(0.0, 1) == 0 and arena(1.0, 1) > arena(.35, 1) > 0
     # na Reunião, o combo dos bichinhos nos irmãos também sai às vezes (o dos irmãos fica como era)
     monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+    monkeypatch.setattr(petdefense, "MOMENTS", {})  # sem o jeito de cada irmão (a identidade tem o teste dela)
+    monkeypatch.setattr(petdefense, "BOSS_TUNE", {})
+    monkeypatch.setattr(R, "LORE_SKILL", {})
     trio = ("geleira", "praca", "abismo")
     bros = [{"k": k, "slot": k, "place": pl, "key": petdefense.BOSSES[pl]["key"], "label": petdefense.BOSSES[pl]["label"],
              "element": petdefense.BOSSES[pl].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": True}
@@ -6818,6 +6821,7 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
     monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
     monkeypatch.setattr(R, "DEFENSE", {})  # o papel de cada um, sem a defesa (ela tem o teste dela)
     monkeypatch.setattr(petdefense, "BOSS_TUNE", {})  # e sem o ajuste de cada chefão (a identidade tem o teste dela)
+    monkeypatch.setattr(R, "LORE_SKILL", {})  # e com o golpe da lore da defesa (a boca, a língua: o teste da identidade)
 
     def one(i: int, **kw) -> dict:
         return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,

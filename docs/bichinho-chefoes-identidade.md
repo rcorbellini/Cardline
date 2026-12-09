@@ -33,14 +33,23 @@ Cada chefão é feito destas peças. A coluna de cada contexto diz se a peça ch
 | O golpe da lore | o ataque dele (a tinta, o sopro, o pisão…) | `BOSSES[...]["skill"]` → `petreunion.SKILLS` | sim | sim | sim | sim | sim |
 | A classe (a defesa) | tanque, anti-golpe, frágil ou equilibrado | `petreunion.DEFENSE` | — | sim | sim | sim | sim |
 | O papel | Escudo, Curandeiro ou Golpe: a vida, o alcance, o jeito de andar, o golpe de sempre | `petreunion.ROLE_OF` → `KITS` | — | sim | sim | sim | sim |
-| O momento | a janela em que um jeito de time passa melhor (a resposta) | `petdefense.MOMENTS` | — | sim | sim | **não** | sim |
-| O ajuste próprio | o que só ele tem (a tinta grossa, o fogo triplo) | `petdefense.BOSS_TUNE`, `petreunion.QUICK` | parte | sim | sim | **só o empurrão** | sim |
+| O momento | a janela em que um jeito de time passa melhor (a resposta) | `petdefense.MOMENTS` | — | sim | sim | sim (um por irmão, desde 09/12/2026) | sim |
+| O ajuste próprio | o que só ele tem (a tinta grossa, o fogo triplo) | `petdefense.BOSS_TUNE`, `petreunion.QUICK` | parte | sim | sim | sim (desde 09/12/2026) | sim |
 | A fúria | o que cresce quando ele aperta | a fase (`solo_event`); na Reunião, cada irmão caído (`FURY_*`) | — | pelo papel | pelo papel | **pelo papel** | pelo papel |
 | O corpo da defesa | voa, nada, não queima, fecha as feridas | `BOSSES` (`fly`, `swim`, `fireproof`, `regen`) | sim | **não** | **não** | **não** | **não** |
 | O golpe que tira vida | num só ou a onda | `petdefense.BOSS_SHAPE` | — | **não** (só no cerco antigo) | **não** | **não** | **não** |
 
-O que a tabela mostra: a identidade inteira chega no evento, no covil e na Rainha; **a Reunião perde o momento e o ajuste
-próprio**, e a fúria de todos os contextos é a do papel, não a da classe.
+O que a tabela mostra: a identidade inteira chega no evento, no covil, na Reunião e na Rainha. Até 09/12/2026, a Reunião perdia o
+momento e o ajuste próprio. A fúria de todos os contextos é a do papel; o ajuste `fury` de cada um (o Kraken, a Gosmatriz, a
+Sombra) acelera o golpe da lore dele, que é o tipo.
+
+**O mesmo chefão em todo contexto** (o dono, 09/12/2026): "não gosto dessa distinção entre comportamento no momento do trio e
+sozinho [...] queria que a diferença fosse o modo operante mesmo". E: "o chefe que dá poder no covil não pode simplesmente não ter
+esses poderes em outro contexto, isso perde a identidade dele". Os golpes, o momento, o `BOSS_TUNE` e os números de cada chefão
+são os mesmos no evento, no covil, na Reunião e na Rainha. O contexto muda só o modo: nivelado, o grau, a fúria e, depois, a
+versão difícil. A defesa do lugar é a origem e pode ser diferente. Na Reunião, o momento de cada irmão começa 8 s depois do
+anterior (`MOMENT_LAG`), para os três não caírem juntos. A dureza que isso somou voltou pela vida dos irmãos (`HP_UNIT` 13% menor),
+conferida na terça de 08/12 refeita (`noite`).
 
 ## Os dois eixos do "tipo"
 
@@ -177,7 +186,10 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 - **Quem é:** o escuro do fundo da Gruta que aprendeu a se levantar. Paciente, quieta, gulosa: quer a luz e quem cai.
 - **O jeito:** anti-golpe (o golpe não acha o que some) e come quem cai.
 - **As peças:** o escuro (`some`: some 3 s, come quem cai perto e se cura; na luta solta é o momento, `LORE_MOMENT`);
-  anti-golpe (guarda 0,90); o papel **Golpe** (a vida curta e a caça); o momento Apagão (a resposta é o arcano).
+  anti-golpe (guarda 0,90); o papel **Golpe** (a vida curta e a caça); o momento Apagão (a resposta é o arcano); furiosa, o
+  escuro vem mais depressa (`BOSS_TUNE["sombra"]["fury"]` 0,85, desde 09/12/2026).
+- **Comer quem cai é só dela** (09/12/2026): o Devorador também some, mas morde e deixa a fome. A comida segue a mesma regra no
+  evento e na Reunião (segundos do dano que a sala tira dela, `EAT_SECS`).
 
 | Contexto | Como ela aparece | Tangível? |
 |---|---|---|
@@ -229,19 +241,54 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | a arrancada mais vezes; fúria de Golpe; sem o Escudo de vento | quase: a fúria casa com ele |
 | Rainha | a forma do evento | em parte |
 
-### Devorador do abismo (Abismo, Sombra)
+### Devorador do abismo (Abismo, Sombra): feito em 09/12/2026, 15 de 15
 
 - **Quem é:** o pescador do fundo, de casca dura, que sobrou só boca e lanterna. Come quem vem atrás da luz.
-- **O jeito:** come o poder e o combo; o golpe de perto passa.
-- **As peças:** o escuro (`some`, igual ao da Sombra: some e come); frágil; Golpe; o momento A fome (come o combo e três
-  quartos do poder; a resposta é o golpe); na defesa, a vida 18 (a maior), a casca 0,35 e fecha as feridas.
+- **O jeito:** o atacante frágil (o Golpe da Reunião, o glass cannon) que apaga a luz e morde o que protege: a mordida atravessa a
+  casca, a fome corta a cura (a ideia do dono, que ninguém mais tem) e A fome come o poder e o combo.
+- **As peças:** na luta solta, o golpe da lore é o escuro com a boca (`SKILLS["escuro"]`, `LORE_SKILL`). A cada 7 s (mais
+  depressa na fúria), ele apaga tudo e some por 1,5 s: só o poder e o combo o acham. No escuro, a boca morde o que mais ameaça
+  e arranca 40% da vida dele, sem guarda nem defesa, e deixa 14 s de fome, sem regeneração, roubo de vida nem cura do poder. O
+  pedaço vira vida dele (`drain`, o roubo de vida: 0,7 s do dano que a sala tira dele por mordida inteira).
+- **Ele segura derrubando e se fartando, não defendendo** (o dono, 09/12/2026: "a forma do Devorador segurar mais não é
+  defendendo, é derrubando"; e "pode segurar aguentando um pouco na cura do roubo de vida [...] isso ajuda ele a ser um
+  atacante único"). Derrubar é o jeito de todo atacante; se curar com o que arranca é só dele. Na terça refeita, a mordida
+  alonga a noite em 6,8% (5,7 derrubando e 1,1 com o roubo de vida), e o escuro inteiro em 7,4%: o sumir quase não segura.
+  Com o sumir de 3 s e a mordida de 30%, o sumir segurava tanto quanto a mordida.
+- **A fome dura mais que o intervalo da mordida** (o dono: "se ele variar de alvo ou se o alvo dá um ataque sem corta cura, é
+  capaz de encher a vida antes do próximo ataque"). 14 s, o dobro dos 7 s do escuro: quem foi mordido não enche a vida antes
+  da próxima. Com 6 s, a fome segurava 55% da cura da sala; com 14 s, 69%.
+  - Ele não come quem cai: isso é da Sombra, e as duas coisas juntas o deixavam imortal na Reunião.
+  - É frágil (0 e 0) e tem o papel Golpe (caça quem mais ameaça, arranca).
+  - O momento A fome vale em todo contexto, também na Reunião.
+  - Na defesa do caminho, o escuro de antes: some, se cura e come quem cai.
+- **O escuro fica** (o dono, 09/12/2026: "aquele poder era legal e bem único dele, não gosto da ideia de remover"). A boca entrou
+  dentro dele, e não no lugar dele.
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
-| Defesa | grande, de casca, some, se cura | sim |
-| Evento / covil | tudo; o golpe faz 1,33 do arcano | sim, mas o golpe da lore é o da Sombra (o "comer o poder" só vive no momento) |
-| Reunião | some e come como a Sombra; fúria de Golpe; sem A fome | em parte: fica igual à Sombra, com outra defesa |
-| Rainha | a forma do evento | em parte |
+| Defesa | grande, de casca, some, se cura | sim (o escuro é dele e da Sombra ali: ponto 13) |
+| Evento / covil | o escuro, a boca com o roubo de vida, a fome, A fome: o golpe faz 3,4 vezes o arcano (o glass cannon); o dano 0,93 vez o de hoje | sim |
+| Reunião | o mesmo do evento (o escuro, a boca, a fome, A fome); frágil | sim |
+| Terça de verdade | derruba 116 bichinhos por hora (eram 9; a Gosmatriz, 30; o Mamute, 99); a mordida tira 7,4% da conta forte (era 0,00%); a fome segura 70% da cura da sala; a noite inteira refeita dura 174 rodadas, como no motor de antes (a de verdade, 176) | sim |
+| Fúria | a boca derruba mais (+135 quedas por hora contra a Reunião) | sim |
+| Rainha | a forma do evento | em parte: falta a versão difícil |
+
+**A terça de verdade, refeita no motor novo:**
+- Com os três de pé, a sala tira 1,24 ponto de vida por rodada (antes, 1,28).
+- Com o Mamute e o Devorador, 6,61 (antes, 8,80): o Devorador segura a sala, e essa parte da noite fica mais longa.
+- Com o Mamute sozinho, 1,35 (antes, 1,24).
+
+Com a vida dos irmãos da Reunião 14% menor (`HP_UNIT`: 13% aprovados pelo dono em 09/12/2026, e mais 2% pelo roubo de vida, como
+manda a trava), a noite inteira dura o mesmo. A
+tensão fica (a trava do dono).
+
+**O caminho:**
+- A mordida medida pela vida de quem pega tirava 2% da conta forte (a defesa dela segurava 90%): por isso a boca atravessa a
+  casca.
+- A boca sozinha, no lugar do escuro, deixava o evento 1,38 vez mais fácil. A mordida que o alimentava só quando sozinho foi
+  recusada pelo dono (o mesmo jeito em todo contexto).
+- O escuro com a mordida e mais a comida de quem cai o deixavam imortal na Reunião: a comida ficou só com a Sombra.
 
 ### Sapo-rei (Pântano, Folha): feito em 08/12/2026, 8 de 8
 
@@ -470,7 +517,7 @@ mesmo papel, e nenhum tanque é anti-golpe pelo mesmo poder:
 | Escudo | Golem | quem bate sozinho | o grupo (o combo) | a casca (dois combos a quebram); o pisão em volta | no corpo: a casca é o poder dele (defesa alta) |
 | Escudo | Mamute | o ritmo de todos | o elemento que vence a Maré (o Raio, a Rocha) | a Nevasca (lento em todos, menos quem vence); o pisão | no corpo, menor (a casca de gelo) |
 | Escudo | Escorpião | o golpe miúdo e quem cola | o golpe forte (o crítico) | a carapaça (segura o golpe pequeno, o grande racha); o ferrão no que cola | no corpo: defesa sem guarda (a peça da arena) |
-| Escudo | Devorador | o grupo e o arcano | o golpe de perto | a boca (A fome: come o combo e o poder); **um golpe da lore próprio** no lugar do escuro da Sombra | na janela: a boca aberta |
+| Golpe (o dono, 09/12/2026: continua o atacante) | Devorador | quem se segura (a cura e a casca), o grupo e o arcano | o golpe | a boca: morde quem mais ameaça, arranca um pedaço da vida atravessando a casca e deixa a fome (não se cura: a ideia do dono); A fome come o combo e o poder | nenhum (frágil) |
 | Curandeiro | Kraken | o golpe | o poder | a tinta (o golpe erra, o poder não); **os braços que prendem dentro da tinta** no lugar do empurrão | na janela: a guarda sobe na tinta, a base cai |
 | Curandeiro | Gosmatriz | o alvo único | a área | a ninhada (a mãe sente a metade enquanto há cria; o poder em área limpa) | na janela: só com a ninhada (sem a guarda fixa) |
 | Curandeiro | Sapo-rei | quem luta sem tanque | o tanque | **a língua como golpe da lore** (engole o que mais bate; quem provoca se oferece), no lugar da tinta do Kraken | no corpo, pequeno |
@@ -482,8 +529,8 @@ mesmo papel, e nenhum tanque é anti-golpe pelo mesmo poder:
 
 O Sapo-rei e o Dragão pedem os dois o tanque, de jeitos diferentes: o Dragão castiga com dano (as quedas), o Sapo-rei com tempo
 (oito segundos engolido). O Kraken e a Sombra são os dois contra o golpe, em papéis diferentes e por poderes diferentes: a tinta
-pega todos de perto, o escuro é uma janela dela. O Devorador passa a Escudo (a lore dele é de casca dura), e os papéis ficam
-quatro em cada um.
+pega todos de perto, o escuro é uma janela dela. O Devorador ia passar a Escudo (a lore dele é de casca dura); depois da Reunião
+de 08/12, o dono decidiu que ele continua o atacante e que o glass cannon precisa ser relevante (os papéis ficam 3, 4 e 5).
 
 ### Como fica no código (a escada)
 
@@ -521,7 +568,7 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -576,29 +623,77 @@ Contra o golpe, a favor do poder e do combo, pelo escuro (some, e só o poder e 
 - ✓ o escuro tira do golpe 20 pontos a mais que do arcano: `ga:lore` +23 (20 ou mais)
 - ✗ o escuro, e não a guarda fixa, faz dela anti-golpe: `ga:lore` +23 contra `ga:defesa` +35
 - ✓ no escuro, o poder a acha: `perde:lore:arcano` 1 (até 10)
-- ✓ na Reunião, o escuro segue: `ga:lore` +21 (10 ou mais)
+- ✓ na Reunião, o escuro segue: `ga:lore` +20 (10 ou mais)
 - ✓ na Reunião, o arcano segue à frente: `razao` 0,46 (até 0,80)
-- ✓ furiosa, some mais: `ga:lore` +44 na fúria (a da Reunião mais 5)
+- ✓ furiosa, some mais: `ga:lore` +30 na fúria (a da Reunião mais 5). Com a comida igual nos dois contextos (09/12/2026), caiu
+  para +24 (✗); o escuro mais depressa na fúria (`fury` 0,85) a devolveu
 - ✓ ✓ a dificuldade: `dano` 7.342 (de 6.241 a 8.443)
 
 No protótipo, 9 de 9: a guarda 0,78 (era 0,9) e o escuro de 4,5 s a cada 5,5 s (era 3 s a cada 10). Sem guarda nenhuma, nem
 sumindo 75% do tempo ela segura a classe (razão 1,4, dano 3,2 vezes).
 
-### Devorador do abismo (Escudo, era Golpe): 5 de 9
+### Devorador do abismo (Golpe): 6 de 10 → 15 de 15 (feito em 09/12/2026)
 
-Contra o grupo e o arcano, a favor do golpe de perto, pela boca (come o poder e o combo), no lugar do escuro da Sombra.
+Os alvos de 09/12/2026. Os de 08/12 supunham o Escudo; depois da terça de 08/12 o dono decidiu que ele continua o Golpe, o glass
+cannon ("ele ia atrás das contas fortes e nem fazia cócega [...] precisa ajustar melhor o glass canon pra que ele seja
+relevante"), com o corta-cura que ele mesmo propôs ("isso ninguém tem e ia dar uma ajuda quando vem na reunião dos 3") e o escuro
+de sempre ("aquele poder era legal e bem único dele").
 
-- ✓ o golpe de perto vale mais que o arcano: `razao` 2,55 (1,30 ou mais)
-- ✗ a boca tira do arcano 15 pontos a mais que do golpe: `ga:lore` +28 (até −15; hoje a lore é o escuro, contra o golpe)
-- ✗ a boca não come o golpe de perto: `perde:lore:golpe` 32 (até 10)
-- ✗ Escudo, segura e não caça: `quedas` 194 por hora (até 120)
-- ✗ na Reunião, a boca segue: `ga:lore` +8 (até −15)
-- ✓ na Reunião, o golpe segue à frente: `razao` 1,52 (1,30 ou mais)
-- ✓ furioso, abre mais a boca: `ga:lore` −24 na fúria (a da Reunião menos 10; hoje passa pelo ruído da comida, ver abaixo)
-- ✓ ✓ a dificuldade: `dano` 32.184 (de 27.356 a 37.012)
+Contra quem se sustenta (a vida grande e a cura), a favor de quem derruba depressa (o golpe): no escuro, a boca morde o que mais
+ameaça, arranca um pedaço da vida de quem pega (e não da vida do meio da sala) e deixa a fome (quem foi mordido não se cura: a
+regeneração, o roubo de vida e a cura do poder). A boca aberta (A fome) come o poder e o combo. O número: nenhum.
+O jeito só aparece de verdade na terça (`terca`, a Reunião de 08/12 com os sete bichinhos de verdade): as builds da régua quase
+não se curam (só o tanque, 0,2% da vida por segundo) e têm a vida parecida (de 712 a 1.940), e nelas o pedaço da vida e a fome
+quase não se veem.
 
-No protótipo, 9 de 9: Escudo, a boca de 6 s a cada 9 s (um quarto do poder entra, o combo não), a defesa 400 e a guarda 0,35
-(a casca dura da lore) e a boca mais vezes na fúria. Sem a casca, o dano dobra.
+- ✓ o glass cannon: `razao` 3,44 (1,80 ou mais, como os outros Golpes frágeis)
+- ✓ a boca aberta come o poder e o combo: `ga:momento` −22 (até −10)
+- ✓ relevante na terça: `quedas` 116 por hora (30 ou mais: o que a Gosmatriz derrubou na mesma noite; o Mamute, 99). Eram 9
+- ✓ a conta forte sente: `forte` 7,4% da vida do bichinho mais forte por golpe (2 ou mais). Era 0,001%
+- ✓ a fome corta a cura: `fome` 70% (40 ou mais). Era 0%
+- ✓ furioso, a boca derruba mais: `quedas:lore` +135 na fúria (a da Reunião mais 30)
+- ✓ ✓ a dificuldade no evento: `dano` 29.921 (de 27.356 a 37.012)
+- ✓ ✓ a noite de 08/12 inteira refeita: `noite` 98,9% das 176 rodadas (de 94 a 103,8: 98,9% no motor de antes, ±5%)
+- ✓ segura derrubando: `noite:mordida` +6,8% (3 ou mais): a mordida sozinha alonga a noite
+- ✓ aguenta um pouco: `noite:roubo` +1,1% (1 ou mais): o roubo de vida da mordida também segura
+- ✓ derrubar segura mais que curar: `noite:derruba` +5,7% (a mordida sem o roubo; o do roubo ou mais)
+- ✓ e não sumindo: `noite:lore` +7,4% (até a da mordida mais 2): o escuro inteiro segura pouco mais que a mordida
+- ✓ a sala não tira dele muito mais que hoje: `dano` 42.348 por rodada (até 95.504)
+
+O alvo "a sala não tira dele muito menos que hoje" (`dano` de 70.590 ou mais) saiu em 09/12/2026, com o ok do dono: o dano da
+sala nele cai também quando ele derruba (quem cai não bate). No lugar, a `noite` (a dureza da noite inteira) e a `noite:mordida`
+(a noite que ele alonga vem de derrubar), com a `noite:roubo` e a `noite:derruba` (o roubo de vida segura um pouco, e menos que
+derrubar). A fome dura o dobro do intervalo da mordida (o teste `test_chefoes_identidade`).
+
+**O roubo de vida e o evento:** no evento a vida dele não tem teto, e o roubo de 1 s por mordida, com o sumir de 2 s, deixava o
+trio tirando 0,80 do de hoje (fora da faixa). Com o sumir de 1,5 s e o roubo de 0,7 s, 0,93. O sumir mais curto é o mesmo
+pedido do dono: ele segura derrubando e se fartando, não se escondendo.
+
+**A chave `fome`:** a cura que a fome segurou, em % da cura que a sala faria. O motor conta, por bichinho, a cura que
+não entrou porque ele estava com fome (`starved`, ao lado do `healed`: a regeneração, o roubo de vida e a cura do poder, cada uma
+até a vida que falta), e a régua soma na terça: segurada ÷ (curada + segurada) × 100. Pelo contador, e não pela cura com e sem
+a peça: com a boca a sala leva mais e se cura mais depois da fome. Na terça, os três fortes curam de 94% a 99% do que levam (a
+regeneração de até 1,6% da vida por segundo e a cura do poder); os fracos, de 1% a 34%. No evento, na Reunião e na fúria da
+régua a chave fica perto de zero (as builds não se curam): para medir lá, a régua precisa de uma build que se cura.
+
+**A chave `noite`:** a terça guardada inteira refeita no motor de agora (`night`, na régua). Os irmãos começam com a vida da
+primeira rodada e perdem, rodada a rodada, a média do que a sala tira de cada um com os que estão de pé nas rodadas refeitas.
+Conferida no motor de antes: 174 rodadas, contra 176 de verdade.
+
+**Por que a pressão não é alvo:** ela soma o dano em pontos de vida, e na terça a vida vai de 9 mil a 2 milhões. Para valer,
+teria de contar cada golpe em vidas de quem leva (o dano ÷ a vida dele).
+
+O que pede atenção:
+
+- **A margem da terça:** a de 08/12 acabou 9 minutos antes do fim (3% da noite). Mudar qualquer um dos três irmãos daquela noite
+  (o Mamute, a Gosmatriz, o Devorador) refaz a `noite`.
+- **Não é o Dragão:** os dois castigam quem mais bate; o fogo vai em quem provoca, e a boca não (a fome tira o sustento, e o
+  tanque não resolve). Se a boca passar a respeitar quem provoca, vira o Dragão (e a língua do Sapo-rei).
+- **Não é a Sombra:** os dois somem no escuro. A Sombra come quem cai, e ele morde quem ameaça e deixa a fome. Se ele voltar a
+  comer quem cai, repete a Sombra (e ficava imortal na Reunião).
+- **Não é o Grifo:** A fome (um quarto do poder, nada do combo) e o Escudo de vento (um quinto dos dois) são quase o mesmo
+  momento, os dois de Golpe, com a resposta no golpe. A diferença é o escuro com a fome, que só se vê com quem se cura.
+- **Uma noite só:** os limites da terça (30 quedas, 2%, 40%) são de uma sala de sete. A próxima terça, com outras contas, confirma.
 
 ### Grifo da tempestade (Golpe): 8 de 8
 
@@ -745,7 +840,7 @@ No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O com
 4. **As peças repartidas.** A tinta é do Kraken e do Sapo-rei: a regra da tinta (o golpe que erra carrega o poder) já tira
    do Sapo-rei o alvo "furioso, engole mais" (passava pela lama: 21 cai para 8). A língua dele o devolve. O pisão (Mamute e
    Golem) e o sopro (Dragão e Escorpião) seguem repartidos em `SKILLS`: mudar um muda o outro. Separe a peça antes de mexer.
-5. **O Devorador como Escudo.** A vida dele na Reunião vai de 0,6 para 1,8 (o `KITS` do Escudo), os papéis ficam 4, 4 e 4 e
+5. **O Devorador como Escudo** (não vai mais: o dono decidiu em 09/12/2026 que ele continua o atacante). A vida dele na Reunião iria de 0,6 para 1,8 (o `KITS` do Escudo), os papéis ficariam 4, 4 e 4 e
    os trios da terça mudam. No evento, ele deixa de derrubar alguém (0 quedas no protótipo). A âncora da lore diz "some no
    escuro e come quem cai": a boca troca o escuro (o dono aprovou), mas o comer quem cai pode ficar com a boca do chão; se
    ficar, volta o ponto 1 na Reunião.
@@ -794,7 +889,8 @@ A terça na Praça (19h às 24h): o Mamute (Escudo), a Gosmatriz (Curandeiro) e 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
 pelo dono antes de virar código.
 
-1. **A Reunião não leva o momento nem o ajuste próprio.** No `petreunion.fight`, `MO` e `TUNE` só valem com `event`. Na
+1. ~~**A Reunião não leva o momento nem o ajuste próprio.**~~ Resolvido em 09/12/2026: o momento de cada irmão e o `BOSS_TUNE`
+   valem em todo contexto (o dono: o mesmo chefão sozinho e no trio). Antes: no `petreunion.fight`, `MO` e `TUNE` só valiam com `event`. Na
    Reunião o Kraken perde a tinta grossa, o enrosco e a Nuvem de tinta; o Dragão perde o fogo triplo e o Fôlego de fogo; a
    Ave perde a Tempestade. Sobra a classe (a guarda) e o golpe da lore comum. É o caso do exemplo do dono.
 2. **A fúria da Reunião potencializa o papel, não o tipo.** `FURY_HEAL`, `FURY_TANK` e `FURY_HIT` seguem o `ROLE_OF`. O
@@ -850,3 +946,12 @@ pelo dono antes de virar código.
   (`scripts/bichinho_chefoes_habilidades.py`), as três regras da luta que apagam os poderes e o jeito de cada um pelo poder.
 - **08/12/2026:** o dono aprovou o jeito de cada um, e cada chefão ganhou o alvo dele (`scripts/bichinho_chefoes_alvos.py`,
   "O alvo de cada um"): 104 alvos, 76 passam hoje. O agente confere com `--conferir` antes e depois de toda mudança.
+- **09/12/2026:** o mesmo chefão em todo contexto (o dono): o momento de cada irmão e o `BOSS_TUNE` também na Reunião, um número
+  só para a cura do Kraken, o fogo triplo do Dragão e a comida da Sombra iguais nos dois contextos. A vida dos irmãos da Reunião
+  13% menor (`HP_UNIT`, aprovado pelo dono) para a noite continuar no limite: a terça de 08/12 refeita dura 172 rodadas (174 no
+  motor de antes; 176 de verdade), e a medida `noite` virou alvo dos três irmãos daquela noite. A Sombra, furiosa, some mais
+  depressa (`fury` 0,85). Os direcionamentos do dono ficaram no agente ("Os direcionamentos do dono").
+- **09/12/2026:** o Devorador, o quarto: o escuro fica e ganha a boca (a mordida de 40% atravessa a casca, vira vida dele e
+  deixa 14 s de fome, o corta-cura). Ele segura a sala derrubando e se fartando, não sumindo (o dono): o sumir de 1,5 s, e a régua
+  separa a mordida e o roubo de vida (`noite:mordida`, `noite:roubo`, `noite:derruba`). A vida da Reunião, mais 2% menor. 15 de
+  15 alvos.

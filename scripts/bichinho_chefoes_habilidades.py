@@ -43,6 +43,7 @@ As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chef
 from __future__ import annotations
 
 import argparse
+import collections
 import contextlib
 import statistics
 import sys
@@ -58,7 +59,9 @@ from scripts.arena_balance import BUILD_KITS, NOW, make  # noqa: E402
 from scripts.bichinho_chefao_golpe import BUILDS, TRAINING, neutral  # noqa: E402
 
 PARTS = ("lore", "momento", "ajuste", "defesa", "golpe", "papel")
-CTXS = ("evento", "reuniao", "furia")
+# na terça, também a mordida sozinha (quem tem `bite` no golpe da lore): separa o que ele segura derrubando do que segura sumindo
+TERCA_PARTS = PARTS + ("mordida", "roubo")
+CTXS = ("evento", "reuniao", "furia")  # e `terca`, a Reunião de verdade (só com --ctx terca ou nos alvos)
 HOUR = 3600.0 / D.LEVEL_TIME  # rodadas por hora
 GOLPE, ARCANO, BEATER = 1, 2, 3  # os índices na sala da régua (o 3 é o golpe com o elemento que vence o chefão)
 
@@ -84,6 +87,12 @@ def without(part: str, place: str):
     if part == "lore":
         skill = R.LORE_SKILL.get(key, spec["skill"])  # o golpe da lore da luta solta
         put(R.SKILLS, skill, dict(R.SKILLS[skill], every=1e9))
+    elif part == "mordida":  # só a mordida do golpe da lore (o Devorador), com o roubo de vida dela: o escuro fica
+        skill = R.LORE_SKILL.get(key, spec["skill"])
+        put(R.SKILLS, skill, dict(R.SKILLS[skill], bite=0.0))
+    elif part == "roubo":  # só o roubo de vida da mordida: ela continua derrubando
+        skill = R.LORE_SKILL.get(key, spec["skill"])
+        put(R.SKILLS, skill, dict(R.SKILLS[skill], drain=0.0))
     elif part == "momento":
         put(D.MOMENTS, key, KeyError)
     elif part == "ajuste":
@@ -229,8 +238,135 @@ def metrics(raw: dict, place: str) -> dict:
     return out
 
 
+# --- a terça de verdade (09/12/2026, o insumo da Reunião de 08/12) ------------------------------------------------------
+# a Reunião guarda cada rodada em `pet_live` (a sala, as entradas e o resultado): o contexto `terca` reproduz as rodadas de uma
+# Reunião de verdade (`TERCA`, a chave da luta) com o motor de agora (`petlive._run`), com os bichinhos de verdade na escala da
+# Arena, e mede o irmão do lugar. Só lê o banco (`mode=ro`)
+TERCA = "reuniao:499102"  # a Praça, 08/12/2026: o Mamute, a Gosmatriz e o Devorador, sete bichinhos
+TERCA_DB = "data/cardline.db"
+TERCA_EVERY = 3  # uma rodada a cada tantas (a de 08/12 tem 176)
+_ROWS: dict = {}
+
+
+def terca_rows(key: str = TERCA) -> list:
+    if key not in _ROWS:
+        import sqlite3
+        db = Path(__file__).resolve().parent.parent / TERCA_DB
+        if not db.exists():  # num worktree, o banco é o da pasta principal
+            db = Path.home() / "cardline" / TERCA_DB
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        _ROWS[key] = con.execute("SELECT * FROM pet_live WHERE fight = ? AND result IS NOT NULL ORDER BY idx", (key,)).fetchall()
+    return _ROWS[key]
+
+
+def take_terca(place: str, key: str = TERCA) -> dict | None:
+    """As rodadas da terça com o irmão de `place` de pé: o dano que cada irmão (e o combo dos vizinhos) faz nos bichinhos, as
+    quedas que cada um causa, o pedaço da vida do bichinho mais forte que cada golpe dele tira, e o dano da sala nele."""
+    import json
+    from cardline import petlive
+    rows = [r for r in terca_rows(key)[::TERCA_EVERY]]
+    out = {"rounds": 0, "by": collections.Counter(), "falls": collections.Counter(), "strong": [], "taken": 0.0, "hours": 0.0,
+           "healed": 0.0, "starved": 0.0, "pace": {}}
+    me = None
+    for r in rows:
+        bros = json.loads(r["room"])["bros"]
+        F = {"kind": "reuniao", "key": key, "place": r["place"]}
+        res = petlive._run(F, r, record=True)
+        up = tuple(b["k"] for b in bros if b["alive"] and b["hp"] > 0)
+        pace = out["pace"].setdefault(up, [0, collections.Counter()])  # os pontos de vida que a sala tira de cada irmão por rodada
+        pace[0] += 1
+        for b in res["bros"]:
+            if b["k"] in up:
+                pace[1][b["k"]] += sum(p["dealt"][b["k"]] for p in res["pets"]) * res["net"][b["k"]] * b["pts"]
+        k = next((b["k"] for b in bros if b["place"] == place and b["alive"] and b["hp"] > 0), None)
+        if k is None:
+            continue
+        me = k
+        rp = res["replay"]
+        hp = rp["hp_max"]
+        top = max(range(len(hp)), key=lambda i: hp[i]) if hp else None
+        last: dict[int, int] = {}
+        for t, src, kind, got in sorted(rp["hits"], key=lambda h: h[0]):
+            who = src if src in (0, 1, 2) else ("combo" if src == -1 else "crias")
+            for i, dmg in got:
+                out["by"][who] += dmg
+                last[i] = who
+                if who == k and i == top and hp[top]:
+                    out["strong"].append(dmg / hp[top])
+        for t, i in rp["downs"]:
+            out["falls"][last.get(i, "?")] += 1
+        out["taken"] += sum(p["dealt"][k] for p in res["pets"]) * res["net"][k]  # menos o que ele cura em si
+        out["healed"] += sum(p["healed"] for p in res["pets"])
+        out["starved"] += sum(p.get("starved", 0.0) for p in res["pets"])
+        out["rounds"] += 1
+        out["hours"] += r["length"] / 3600.0
+    if not out["rounds"]:
+        return None
+    out["me"] = me
+    out["night"] = night(out["pace"], json.loads(terca_rows(key)[0]["room"])["bros"])
+    out["night_real"] = len(terca_rows(key))
+    return out
+
+
+def night(pace: dict, bros: list[dict]) -> int:
+    """A noite inteira no motor de agora: os irmãos começam com a vida da primeira rodada guardada e, rodada a rodada, perdem o
+    que a sala tira de cada um com os que estão de pé (a média das rodadas refeitas). Um grupo de pé que a noite de verdade não
+    teve usa o mais parecido. Devolve as rodadas até o último cair (no máximo três vezes a noite de verdade)."""
+    hp = {b["k"]: b["hp"] for b in bros if b["alive"] and b["hp"] > 0}
+    rate = {up: {k: v / n for k, v in c.items()} for up, (n, c) in pace.items()}
+    n = 0
+    while hp and n < 3 * len(terca_rows()):
+        up = tuple(sorted(hp))
+        r = rate.get(up) or max(rate.items(), key=lambda kv: (len(set(kv[0]) & set(up)), -len(kv[0])))[1]
+        for k in list(hp):
+            hp[k] -= r.get(k, 0.0)
+            if hp[k] <= 0:
+                del hp[k]
+        n += 1
+    return n
+
+
+def metrics_terca(raw: dict) -> dict:
+    """As medidas da terça, com as chaves dos alvos: `pressao` (a parte do dano nos bichinhos que vem dele, em %), `combo` (a do
+    combo dos vizinhos), `quedas` (as quedas que ele causa por hora), `forte` (o pedaço da vida do bichinho mais forte por golpe
+    dele, em %, na média), `dano` (o dano da sala nele por rodada, menos o que ele cura em si), `fome` (a cura da sala que a
+    fome do Devorador segurou, em % da que ela faria) e `noite` (a noite inteira refeita, em % das rodadas da de verdade); por peça P, `noite:P` (o quanto a peça alonga a noite; com
+    `mordida`, a mordida sozinha, e `roubo`, o roubo de vida dela; `noite:derruba` é a mordida sem o roubo); por peça P, `pressao:P`, `quedas:P`, `forte:P` e `dano:P`."""
+    def flat(r: dict) -> dict:
+        tot = sum(r["by"].values()) or 1.0
+        return {"pressao": r["by"][r["me"]] / tot * 100, "combo": r["by"]["combo"] / tot * 100,
+                "quedas": r["falls"][r["me"]] / max(r["hours"], 1e-9), "forte": (statistics.mean(r["strong"]) * 100 if r["strong"] else 0.0),
+                "dano": r["taken"] / r["rounds"],
+                "fome": r["starved"] / max(1e-9, r["healed"] + r["starved"]) * 100,
+                "noite": r["night"] / r["night_real"] * 100}
+    out = flat(raw["base"])
+    for part in TERCA_PARTS:
+        off = raw.get(part)
+        if off is None:
+            continue
+        a, b = out, flat(off)
+        for k in ("pressao", "quedas", "forte"):
+            out[f"{k}:{part}"] = a[k] - b[k]
+        out[f"dano:{part}"] = (1 - a["dano"] / b["dano"]) * 100 if b["dano"] else 0.0
+        out[f"noite:{part}"] = a["noite"] - b["noite"]  # o quanto a peça alonga a noite (em % da de verdade)
+    if "noite:mordida" in out and "noite:roubo" in out:  # a mordida segura derrubando e curando: o que fica sem o roubo
+        out["noite:derruba"] = out["noite:mordida"] - out["noite:roubo"]
+    return out
+
+
 def measure(place: str, ctx: str, seeds: int) -> tuple[dict, dict]:
     """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos."""
+    if ctx == "terca":
+        base = take_terca(place)
+        if base is None:
+            return {}, {}
+        raw = {"base": base}
+        bites = R.SKILLS[R.LORE_SKILL.get(D.BOSSES[place]["key"], D.BOSSES[place]["skill"])].get("bite")
+        for part in TERCA_PARTS if bites else PARTS:
+            with without(part, place):
+                raw[part] = take_terca(place)
+        return raw, metrics_terca(raw)
     pets = pets_for(place)
     raw = {"base": take(place, ctx, pets, seeds)}
     for part in PARTS:
@@ -246,6 +382,22 @@ def fmt(xs: list[float], k: float = 1.0, d: int = 0) -> str:
 
 
 def report(place: str, ctx: str, raw: dict, m: dict) -> None:
+    if ctx == "terca":
+        if not m:
+            print("### terca\n\n- ele não estava na Reunião guardada\n")
+            return
+        b = raw["base"]
+        print(f"### terca ({TERCA}, {b['rounds']} rodadas, o irmão {b['me']})\n")
+        print(f"- a parte dele no dano que os bichinhos levam: {m['pressao']:.0f}% (o combo dos vizinhos: {m['combo']:.0f}%); as quedas que ele"
+              f" causa: {m['quedas']:.0f} por hora; cada golpe dele tira {m['forte']:.2f}% da vida do bichinho mais forte;"
+              f" o dano da sala nele: {m['dano']:,.0f} por rodada\n")
+        print("| peça | pressão (pontos) | quedas por hora | o golpe no forte (pontos) | o dano da sala nele |")
+        print("|---|---|---|---|---|")
+        for part in PARTS:
+            if f"pressao:{part}" in m:
+                print(f"| {part} | {m[f'pressao:{part}']:+.0f} | {m[f'quedas:{part}']:+.0f} | {m[f'forte:{part}']:+.2f} | {m[f'dano:{part}']:+.0f}% |")
+        print()
+        return
     base = raw["base"]
     mean = statistics.mean(base["solo"][:3]) or 1.0
     print(f"### {ctx}\n")
@@ -268,7 +420,7 @@ def report(place: str, ctx: str, raw: dict, m: dict) -> None:
 OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, ">": lambda a, b: a > b, "<": lambda a, b: a < b}
 
 
-def check(place: str, seeds: int, cache: dict | None = None) -> list[tuple[str, str, str, float, str, float, bool]]:
+def check(place: str, seeds: int, cache: dict | None = None, skip: tuple = ()) -> list[tuple[str, str, str, float, str, float, bool]]:
     """Cada alvo do chefão de `place` (`scripts/bichinho_chefoes_alvos.py`) contra a medida de agora: (o que diz, o contexto,
     a medida, o valor, a operação, o limite, se passa)."""
     from scripts.bichinho_chefoes_alvos import ALVOS
@@ -281,6 +433,8 @@ def check(place: str, seeds: int, cache: dict | None = None) -> list[tuple[str, 
         return cache[ctx].get(metric)
 
     for text, ctx, metric, op, limit in ALVOS.get(key, ()):
+        if ctx in skip or (isinstance(limit, tuple) and limit[0] in skip):
+            continue
         value = get(ctx, metric)
         if isinstance(limit, tuple):  # o limite é outra medida (o contexto, a medida e o quanto a mais)
             ref = get(limit[0], limit[1])

@@ -27,6 +27,55 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
 | A Reunião dos Filhos | **o tipo dele potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte |
 | A Rainha das Doze | **a versão difícil** do filho da forma |
 
+## Os direcionamentos do dono (não proponha de novo o que ele já recusou)
+
+O dono já decidiu cada um destes pontos. Releia antes de propor, para não trazer de volta o que ele recusou:
+
+- **O mesmo comportamento em todo contexto, tirando a defesa do lugar** (09/12/2026). Nas palavras dele: "não gosto dessa
+  distinção entre comportamento no momento do trio e sozinho [...] queria que a diferença fosse o modo operante mesmo". Os
+  golpes, o momento, o `BOSS_TUNE` e os números do chefão são os mesmos no evento, no covil, na Reunião e na Rainha. A
+  diferença entre os contextos é só o modo:
+  - o evento é nivelado;
+  - o covil tem o nível do grau;
+  - a Reunião tem a fúria;
+  - a Rainha terá a versão difícil.
+
+  Não proponha um número "só no evento" e outro "só na Reunião": a cura própria do Kraken já foi de 4,8 / 3,5 e virou um
+  número só, e a mordida do Devorador já curou só num contexto. Só a defesa do lugar pode ser diferente: ela é a origem em
+  números pequenos.
+- **O chefão leva todos os golpes para todo lugar** (09/12/2026): "o chefe que dá poder no covil não pode simplesmente não
+  ter esses poderes em outro contexto, isso perde a identidade dele". O momento (`MOMENTS`) vale também na Reunião, um por
+  irmão, desencontrados (`MOMENT_LAG`).
+- **Não se tira o poder que é a marca do chefão.** Do escuro do Devorador (a tela escura, só a lanterna, a boca que morde),
+  o dono disse: "aquele poder era legal e bem único dele, não gosto da ideia de remover". Para diferenciar um par de irmãos,
+  acrescente ou junte (o escuro com a boca) em vez de trocar uma marca que o dono já vê como dele. Antes de propor tirar um
+  golpe que aparece na tela, pergunte.
+- **O papel na Reunião não se troca para resolver um chefão fraco.** O Devorador continua o Golpe (o atacante); a proposta
+  de levá-lo para Escudo foi recusada. Resolva pelo poder dele: o corta-cura ("isso ninguém tem") é a resposta do glass
+  cannon que não fazia cócega.
+- **Quem ataca segura a sala derrubando, não defendendo** (09/12/2026). Do Devorador, o dono disse: "a forma do Devorador
+  segurar mais não é defendendo, é derrubando". Quando um chefão de ataque faz a noite durar mais, confira de onde vem: na
+  terça, a régua compara a mordida sozinha (`noite:mordida`) com o escuro inteiro (`noite:lore`). Se o sumir, a guarda ou o
+  momento seguram mais que o golpe, o jeito está errado. Encurte o que defende e reforce o que derruba.
+  - Derrubar é a estratégia de todo atacante. O que diferencia um atacante do outro é o segundo jeito de segurar, que sai do
+    poder dele. O Devorador também se farta: a mordida rouba vida, e o dono disse que "isso ajuda ele a ser um atacante
+    único". O segundo jeito segura um pouco e menos que derrubar (`noite:roubo` contra `noite:derruba`).
+  - Não dê o mesmo segundo jeito a dois atacantes.
+- **O efeito que castiga dura mais que o intervalo do golpe** (09/12/2026). Da fome do Devorador, o dono disse: "se ele variar
+  de alvo [...] é capaz de encher a vida antes do próximo ataque e isso deixaria irrelevante". Um efeito como o corta-cura
+  precisa cobrir pelo menos dois intervalos do golpe que o põe (14 s para o escuro de 7 s; há um teste que confere). Senão o
+  alvo se recupera entre um golpe e outro, e o poder some na luta.
+- **O jeito não é um número.** Uma assinatura feita só de guarda ou de defesa que aperta e solta foi recusada (08/12/2026).
+  O número segue o poder.
+- **A dureza da Reunião se acerta pela escala, não pelo jeito.** Levar golpes e momentos para a Reunião a deixa mais dura.
+  Ela volta ao limite pela vida dos irmãos (`petreunion.HP_UNIT`, aprovado pelo dono em 09/12/2026: −13% e, com o roubo de vida
+  do Devorador, mais 2%: de 7.820.000 para 6.700.000), e a medida é a terça refeita: a noite de 08/12 inteira refeita no motor
+  novo dura o mesmo que no de antes (`noite` 98,9% das 176 rodadas, ±5%).
+  Não devolva a dureza tirando golpe nem enfraquecendo o momento de ninguém. Se a vida mudar, refaça a noite e anote o
+  número novo aqui e na ficha.
+- **A Rainha não é a fúria de novo.** A versão difícil fica para depois, e o dono quer um desafio que não repita a Reunião
+  nem o enrage.
+
 ## Antes de qualquer proposta ou revisão
 
 1. **Leia a ficha:** `docs/bichinho-chefoes-identidade.md`. Ela tem as peças da identidade (o golpe da lore, a classe, o
@@ -41,7 +90,7 @@ O chefão é o mesmo em todo lugar. O que muda é **a escala**, nunca **o jeito*
    - `petdefense.py`: `BOSSES` (a regra da defesa e o `skill`), `MOMENTS`, `BOSS_TUNE`, `BOSS_SHAPE`, `queen_form`,
      `QUEEN_*`, `strike_text` (o texto do cartão);
    - `petreunion.py`: `ROLE_OF`, `ROLES`, `KITS`, `SKILLS`, `DEFENSE`, `QUICK`, `LORE_MOMENT`, `FURY_*`, `solo_event` e
-     `fight` (onde `MO` e `TUNE` só valem com `event`);
+     `fight` (o `MO` e o `TUNE` valem em todo contexto: o momento de cada irmão na Reunião, `moments_bro`);
    - `petlive.py` (`at`, `_member`, `_room`: qual contexto vira qual luta) e `petlair.py` (o grau, a régua, as mecânicas da
      semana);
    - na página, o cartão do chefão e o texto do momento; no manual, `petmanual.py`.
@@ -76,8 +125,8 @@ Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados
    e o tanque das builds cai menos. A resposta do momento (o tanque, o elemento, o grupo, o golpe, o arcano) tem de ser a que
    passa melhor de verdade.
 3. **A escala certa por contexto.** Nivelar é do evento; a força de verdade, do covil; a fúria que potencializa o tipo, da
-   Reunião; a versão difícil, da Rainha. Uma regra que vale só num contexto (o enrosco do Kraken só no evento) é um ponto a
-   resolver, não uma escolha escondida.
+   Reunião; a versão difícil, da Rainha. Uma regra que vale só num contexto é um ponto a resolver,
+   não uma escolha escondida (veja "Os direcionamentos do dono").
 4. **A diferença entre irmãos.** Os golpes da lore estão em pares (a tinta, o sopro, a arrancada, o escuro, o pisão). Cada
    proposta não pode aumentar essa sobreposição, e a que diferencia um par parte da lore dele (a língua do Sapo-rei, o ferrão
    de longe do Escorpião, a boca do Devorador).

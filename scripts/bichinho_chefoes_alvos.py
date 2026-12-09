@@ -13,8 +13,8 @@ Como os alvos foram escritos (o jeito aprovado pelo dono em 08/12/2026, a tabela
   `sem_tanque:<peça>` dizem contra quem mais;
 - o número (a defesa e a guarda) acompanha o poder: nos anti-alguma-coisa, o poder discrimina pelo menos tanto quanto a guarda
   (`ga:lore >= ga:defesa`); nos de casca, a defesa é o jeito dele (a carapaça do Escorpião, a casca do Golem);
-- o jeito vale na Reunião (o momento ainda não vai para lá: decisão aberta, então os alvos da Reunião usam o golpe da lore, o
-  ajuste, a defesa e o papel) e fica mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
+- o jeito vale na Reunião (desde 09/12/2026, com o momento de cada irmão: o dono quer o mesmo chefão em todo contexto) e fica
+  mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
 - a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda);
 - o ruído da régua com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão (na fúria, mais). Os limites
   têm essa folga; um alvo na beira se confere com `--sementes 16`.
@@ -37,6 +37,17 @@ def _faixa(key: str) -> list[tuple]:
     hoje = DANO_HOJE[key]
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
             ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15))]
+
+
+# a noite de 08/12 inteira refeita (`noite`, em % das 176 rodadas de verdade): no motor de antes dos ajustes da Reunião (09/12/2026),
+# 174 rodadas (98,9%). A trava do dono ("a tensão de não passar foi real, e deve se manter"), com 5% para cada lado. Vale para os
+# três irmãos daquela noite: mudar qualquer um deles refaz a noite
+NOITE_HOJE = 98.9
+
+
+def _noite() -> list[tuple]:
+    return [("a terça de 08/12 refeita não fica mais curta (a tensão do dono)", "terca", "noite", ">=", round(NOITE_HOJE * .95, 1)),
+            ("a terça de 08/12 refeita não fica mais longa", "terca", "noite", "<=", round(NOITE_HOJE * 1.05, 1))]
 
 
 ALVOS: dict[str, list[tuple]] = {
@@ -63,6 +74,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, a área segue à frente", "reuniao", "razao", "<=", .95),
         ("furiosa, as crias pesam mais no golpe", "furia", "razao", "<=", ("reuniao", "razao", -.08)),
         *_faixa("reigosma"),
+        *_noite(),
     ],
     # Golpe. Contra o golpe, a favor do poder e do combo: o escuro (some, e só o poder e o combo a acham) e come quem cai. A
     # guarda não pode pesar mais que o escuro
@@ -76,17 +88,32 @@ ALVOS: dict[str, list[tuple]] = {
         ("furiosa, some mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 5)),
         *_faixa("sombra"),
     ],
-    # Escudo (era Golpe). Contra o grupo e o arcano, a favor do golpe de perto: a boca (come o poder e o combo), no lugar do
-    # escuro da Sombra. O número vale com a boca aberta
+    # Golpe, o glass cannon (09/12/2026, o dono: continua o atacante, não vira Escudo). Contra quem se sustenta (a vida grande e
+    # a cura), a favor de quem derruba depressa (o golpe): a boca morde o que mais ameaça, arranca um pedaço da vida de quem pega
+    # (não da vida do meio da sala: a conta forte sente) e deixa a fome (quem foi mordido não se cura: a regeneração, o roubo de
+    # vida e a cura do poder; ninguém mais tem). No evento, a boca aberta (A fome) come o poder e o combo. O número: nenhum.
+    # O jeito de verdade só aparece na terça (`terca`): as builds da régua quase não se curam e têm a vida parecida. `fome` é
+    # chave nova: a cura que a fome segurou, em % da cura que a sala faria (como medir: a ficha, "O alvo de cada um")
     "devoradorrei": [
-        ("o golpe de perto vale mais que o arcano", "evento", "razao", ">=", 1.30),
-        ("a boca tira do arcano 15 pontos a mais que do golpe", "evento", "ga:lore", "<=", -15),
-        ("a boca não come o golpe de perto", "evento", "perde:lore:golpe", "<=", 10),
-        ("Escudo: segura, não caça (as quedas do golpe e do arcano no trio, por hora)", "evento", "quedas", "<=", 120),
-        ("a boca vai à Reunião", "reuniao", "ga:lore", "<=", -15),
-        ("na Reunião, o golpe segue à frente", "reuniao", "razao", ">=", 1.30),
-        ("furioso, abre mais a boca", "furia", "ga:lore", "<=", ("reuniao", "ga:lore", -10)),
+        ("o glass cannon: o golpe vale bem mais que o arcano", "evento", "razao", ">=", 1.80),
+        ("a boca aberta (A fome) come o poder e o combo: tira do arcano 10 pontos a mais que do golpe", "evento", "ga:momento",
+         "<=", -10),
+        ("relevante: derruba pelo menos o que a Gosmatriz derrubou na mesma terça (por hora)", "terca", "quedas", ">=", 30),
+        ("a conta forte sente: cada golpe dele tira pelo menos 2% da vida do bichinho mais forte", "terca", "forte", ">=", 2),
+        ("a fome corta a cura: segura pelo menos 40% da cura que a sala faria", "terca", "fome", ">=", 40),
+        ("furioso, a boca derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 30)),
         *_faixa("devoradorrei"),
+        # (09/12/2026, o dono: "a forma do Devorador segurar mais não é defendendo, é derrubando") a noite que ele alonga vem da
+        # mordida (quem cai não bate), e não do sumir: sem a mordida, a noite encurta; o escuro inteiro segura pouco mais que ela.
+        # Trocou "a sala não tira dele muito menos que hoje" (o dano nele cai também quando ele derruba)
+        ("segura derrubando: a mordida alonga a noite", "terca", "noite:mordida", ">=", 3),
+        # (09/12/2026, o dono: "pode segurar aguentando um pouco na cura do roubo de vida [...] isso ajuda ele a ser um atacante
+        # único"): o roubo de vida da mordida segura um pouco, e derrubar segura mais que curar
+        ("aguenta um pouco: o roubo de vida da mordida alonga a noite", "terca", "noite:roubo", ">=", 1),
+        ("derrubar segura mais que curar", "terca", "noite:derruba", ">=", ("terca", "noite:roubo")),
+        ("e não sumindo: o escuro inteiro segura pouco mais que a mordida", "terca", "noite:lore", "<=", ("terca", "noite:mordida", 2)),
+        ("a sala não tira dele muito mais que hoje", "terca", "dano", "<=", 95504),
+        *_noite(),
     ],
     # Golpe. Contra o arcano, a favor do golpe: o Escudo de vento (desvia o poder e o combo) e a arrancada, mais vezes
     "grifo": [
@@ -159,6 +186,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o pisão tira o ritmo de todos", "reuniao", "dano:lore", ">=", 8),
         ("furioso, pisa mais", "furia", "dano:lore", ">=", ("reuniao", "dano:lore", 8)),
         *_faixa("mamute"),
+        *_noite(),
     ],
     # Escudo. Contra o golpe miúdo e quem cola, a favor do golpe forte: a carapaça (segura o golpe pequeno, o grande racha) e o
     # ferrão no que cola

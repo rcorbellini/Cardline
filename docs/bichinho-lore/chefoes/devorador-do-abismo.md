@@ -100,3 +100,17 @@ dele fechando, de cima e de baixo, com os dentes. Dentro dela, só a lanterna de
   cruzam, as fases no corpo, o sumir que apaga a lanterna, o comer com a boca do chão, a mandíbula que fecha a cena no
   evento e a queda em que fica a mandíbula. A cor (o azul-ardósia com a lanterna de âmbar) é decisão de gosto, para o
   dono confirmar. As regras do desenho estão na bíblia (seção 2, "O Devorador do abismo").
+- **09/12/2026:** na luta contra ele gigante (o evento, o covil, a Rainha e a Reunião), o escuro dele ganha a boca. O dono,
+  depois da Reunião de 08/12: ele ia atrás das contas fortes e nem fazia cócega; e, sobre trocar o escuro pela mordida, "o
+  momento sombra é o que a tela toda ficava escuro e aparecia a mordida? Aquele poder era legal e bem único dele, não gosto
+  da ideia de remover". Então ficam os dois juntos: a cada sete segundos ele apaga a luz por um segundo e meio (fora de alcance) e, no
+  escuro, morde quem mais ameaça e arranca um pedaço da vida dele, e a casca não segura: o pescador do fundo come o que
+  protege. A mordida deixa a fome (a ideia do dono, o corta-cura que ninguém tem): quem foi mordido não se cura por catorze
+  segundos, e não enche a vida antes da próxima mordida. O pedaço que ele arranca vira vida dele: o pescador que se farta (o
+  dono: "isso ajuda ele a ser um atacante único"). Ele segura a sala derrubando e se fartando, não se escondendo: o sumir é
+  curto. Na luta solta ele não come mais quem cai (isso é da Sombra, e os dois juntos o deixavam imortal na Reunião); na defesa do caminho, o chão do Abismo continua com dentes. Continua o atacante frágil da
+  Reunião, e o momento dele (A fome) continua comendo o poder e o combo, agora em todo contexto. No desenho, é o pescador do
+  fundo caçando no escuro dele: a isca sai da lanterna e para em cima de quem ele escolheu, a boca dele fecha sobre a cena
+  (os dentes nas bordas, e dentro só a lanterna e a luz da isca acesas), a cabeça dele abre em volta de quem a luz achou e
+  fecha, e ele segue sumido, com a lanterna apagada; quem foi mordido leva a boquinha dele presa na ponta da vida, que come a
+  cura quando ela sobe (a bíblia, seção 8, "O escuro, a boca e a fome do Devorador na luta solta").

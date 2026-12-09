@@ -224,7 +224,7 @@ BOSSES = {
     "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
                  "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes."},
     "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
-               "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele."},
+               "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."},
     "pedreira": {"key": "golem", "label": "Golem Colossal", "element": "rocha", "hp": 15.0, "speed": 3.0, "armor": .6, "skill": "pisao", "every": 8.0,
                  "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto."},
 }
@@ -246,7 +246,8 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
-                 "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos"}  # o que muda num chefão só, pela chave
+                 "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
+                 "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
 # chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
@@ -283,7 +284,7 @@ BOSS_TUNE: dict[str, dict] = {
     # a do anti-golpe, e a dureza da Reunião fica a de hoje; no evento ele cai 1,7 vez mais depressa (era o mais duro dos
     # doze pelo empurrão e pelo enrosco, que pegavam todos; fica no grupo dos duros). Ainda aceita `push` e `drag` (a onda e o
     # enrosco de antes), sem uso
-    "kraken": {"ink": (.9, 7.0), "grab": True, "fury": .8, "mend": (4.8, 3.5)},
+    "kraken": {"ink": (.9, 7.0), "grab": True, "fury": .8, "mend": 4.8},
     # o Sapo-rei, contra quem luta sem tanque (08/12/2026): o golpe da lore dele na luta solta é a língua (`petreunion.SKILLS`,
     # `LORE_SKILL`), que engole o que mais ameaça e castiga com tempo; quem provoca se oferece. A lama fica na onda dele:
     # - `mud`: a onda de sempre do Curandeiro é a lama do brejo, que segura os passos por tantos segundos (a lentidão);
@@ -299,6 +300,18 @@ BOSS_TUNE: dict[str, dict] = {
     # A medida (scripts/bichinho_chefoes_habilidades.py): a ninhada tirava +11 de golpe sobre o arcano, menos que a guarda
     # (+34); agora +38, mais que a guarda (+32); o tanque, que bate num só, perde mais que a área
     "reigosma": {"soak": .5, "window": "ninhada", "fury": .8},
+    # o Devorador, o atacante (09/12/2026, o dono: "ia atrás das contas fortes e nem fazia cócega"; a ideia dele: "ele pode ter
+    # corta cura, isso ninguém tem"; e o escuro fica: "aquele poder era legal e bem único dele"): o golpe da lore dele na luta
+    # solta é o escuro com a boca (`petreunion.SKILLS["escuro"]`, `LORE_SKILL`). Ele some e, no escuro, morde quem mais ameaça,
+    # arranca um pedaço da vida de quem pega atravessando a casca, o pedaço vira vida dele (o roubo de vida) e deixa a fome (não
+    # se cura). Segura a sala derrubando e se fartando, não se escondendo: o sumir é curto. O mesmo em todo contexto (o dono:
+    # nada de um jeito no evento e outro na Reunião); não come quem cai (isso é da Sombra, e as duas juntas o deixavam imortal).
+    # A medida (scripts/bichinho_chefoes_habilidades.py, a terça de verdade de 08/12): ele derrubava 9 bichinhos por hora e cada
+    # golpe tirava 0,00% da conta forte; a medida de agora está na ficha ("O alvo de cada um")
+    "devoradorrei": {},
+    # a Sombra (09/12/2026): furiosa, some mais vezes (o escuro dela vem mais depressa). Com o "come quem cai" igual no evento e
+    # na Reunião (o dono: o mesmo jeito em todo contexto), o escuro já pesava mais na Reunião e a fúria quase não somava
+    "sombra": {"fury": .85},
 }
 # o golpe que erra ainda dá garra (conta para o poder): o golpe dado, não o acerto, como na arena. `INK_GARRA` é o erro
 # na tinta (a do Kraken, a do Sapo-rei, o apagão da Sombra); `MISS_GARRA`, qualquer erro (a esquiva, a frustração).
@@ -335,6 +348,13 @@ def _lore_text(key: str) -> str:
     from . import petreunion
     tune, skill = BOSS_TUNE.get(key, {}), petreunion.LORE_SKILL.get(key)
     out = ""
+    if skill == "escuro":
+        sk = petreunion.SKILLS[skill]
+        out += (f" A cada {sk['every']:g} s, apaga tudo e some por {f"{sk['secs']:g}".replace(".", ",")} s; no escuro, a boca morde o bichinho que mais"
+                f" ameaça e arranca {sk['bite']:.0%} da vida dele (a guarda e a defesa não seguram), e deixa a fome: por"
+                f" {sk['bite_secs']:g} s, quem foi mordido não se cura.")
+        if sk.get("drain"):
+            out += " O pedaço que ele arranca vira vida dele."
     if skill == "lingua":
         sk = petreunion.SKILLS[skill]
         out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"
