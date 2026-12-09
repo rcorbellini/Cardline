@@ -514,3 +514,42 @@ def test_the_arena_night_lineup_by_token_and_the_floor_and_the_legendary_minimum
     assert len(drawn) == 1 and not chests[drawn[0]]["night"]["legend"]
     src = con.execute("SELECT source FROM pet_gear WHERE id = ?", (chests[drawn[0]]["gear"][0],)).fetchone()["source"]
     assert src.startswith("noite:sorteio")
+
+
+def test_the_sick_lineup_fights_the_night_at_full_health_and_keeps_his_own(settings, monkeypatch):
+    """O escalado doente luta a Noite com a saúde cheia (09/12/2026, o dono: "Pode deixar eles Full antes de enviar e ao voltar
+    volta como estavam?"): entra nos ciclos com 20 de saúde e a doença não tira força dele, mas a saúde guardada continua a
+    dele, com o tempo. Fora da Noite, o doente continua fora dos ciclos."""
+    from cardline import petarena, petgear, petnoite
+    monkeypatch.setattr(petnoite, "PRESENCE", 2)
+    con = db.connect(settings.db_path)
+    night = saturday_night()
+    t1 = night["start"] - HOUR
+    (ana, a), (bia, b) = crowd(con, "praca", ["Ana", "Bia"], t1)
+    with con:
+        st = state_of(con, a) | {"health": 20.0}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), a))
+    for u, pid in ((ana, a), (bia, b)):
+        pet.act(con, u.id, "escalar", str(pid), now=t1)
+    t = night["start"] + 2
+    pet.arena_round(con, t)
+    assert a in {r["id"] for r, _, _ in pet.arena_people(con, t + 1)}
+    sick = pet._open(row_of(con, a), t + 1)
+    assert sick["health"] < pet.ROUND_MIN_HEALTH  # guardada, a de antes
+    worn = petgear.worn(con, a)
+    full, own = petarena.fighter(row_of(con, a), pet._arena_fit(sick, t + 1), worn, t + 1), petarena.fighter(row_of(con, a), sick, worn, t + 1)
+    assert full["dmg"] > own["dmg"]  # na Noite, a doença não tira força
+    for _ in range(3):
+        t += pet.ROUND_EVERY + 30
+        pet.arena_round(con, t)
+    pet.close_cycles(con, t + pet.ROUND_EVERY + 60)
+    assert petnoite.standing(con, {"start": night["start"], "end": t + 1})[ana.id]["ciclos"] >= 2
+    assert pet._open(row_of(con, a), t + 1)["health"] < pet.ROUND_MIN_HEALTH  # nada de cura de graça
+    after = night["end"] + 5
+    pet.arena_round(con, after)
+    pet.act(con, ana.id, "ir", "arena", now=after + 60)  # fora da Noite, o doente na Arena não luta, como sempre
+    with con:
+        st = state_of(con, a) | {"health": 20.0}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), a))
+    assert a not in {r["id"] for r, _, _ in pet.arena_people(con, after + 90)}
+    assert pet._arena_fit(pet._open(row_of(con, a), after + 90), after + 90)["health"] < pet.ROUND_MIN_HEALTH

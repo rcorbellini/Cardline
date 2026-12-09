@@ -4268,6 +4268,12 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
   conta (antes → agora, em moedas; a defesa de 2 h entre parênteses): 37: 1.174 → 3.090 (2.472); 5: 1.020 → 2.080 (1.664);
   70: 1.106 → 1.449 (1.159); 68: 1.013 → 1.132 (905); as outras cinco não mudam (o piso fica abaixo da base). Na semana, a
   Noite paga 14.877 moedas em vez de 11.439 (0,21% das moedas de todas as contas, antes 0,16%) e o mesmo pó (2.222, 1,5%).
+- **A saúde cheia na Noite** (09/12/2026, o dono: "Pode deixar eles Full antes de enviar e ao voltar volta como estavam?"):
+  o escalado doente às 20h ia, ficava preso e não lutava (`ROUND_MIN_HEALTH`, 30), sem ciclos para o baú. Agora, na Noite,
+  o escalado lutando entra nos ciclos com qualquer saúde (o morto continua fora) e a força dele é contada com a saúde cheia
+  (`pet._arena_fit`: a faixa da saúde e o "doente" da condição; a fome, ×0,6, e a tristeza, ×0,8, continuam valendo: juntas
+  deixam 0,48 da força, e ele ainda luta). A saúde guardada não muda: nem cura de graça, nem apagar o que as 2 h fazem.
+  Fora da Noite, nada muda.
 
 ## A defesa ao vivo, a caça em todo lugar e as métricas do equilíbrio (09/12/2026, pedido e decisões do dono)
 

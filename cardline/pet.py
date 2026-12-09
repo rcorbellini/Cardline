@@ -5564,7 +5564,20 @@ def arena_trophies(con: sqlite3.Connection, user_id: int) -> int:
 
 
 def _round_ready(st: dict, now: float) -> bool:
-    return not st["dead"] and not asleep(st, now) and not st.get("trip") and st["health"] >= ROUND_MIN_HEALTH
+    return not st["dead"] and not asleep(st, now) and not st.get("trip") and (st["health"] >= ROUND_MIN_HEALTH or _night_full(st, now))
+
+
+def _night_full(st: dict, now: float) -> bool:
+    """O escalado lutando na Noite da Arena luta com a saúde cheia (09/12/2026, o dono: "Pode deixar eles Full antes de enviar e
+    ao voltar volta como estavam?"): entra nos ciclos doente e a doença não tira força dele. A saúde guardada não muda."""
+    night = petnoite.at(now)
+    return night is not None and petnoite.fights(st, night)
+
+
+def _arena_fit(st: dict, now: float) -> dict:
+    """O estado com que a força dele é contada na Arena: o de sempre, ou, para o escalado da Noite, uma cópia com a saúde cheia
+    (a fome e a tristeza continuam valendo). O lutador guarda o estado de verdade (`state`), que é o que se grava depois."""
+    return st | {"health": 100.0} if _night_full(st, now) and st.get("health", 100.0) < 100.0 else st
 
 
 def arena_people(con: sqlite3.Connection, now: float) -> list[tuple[sqlite3.Row, dict, bool]]:
@@ -5584,7 +5597,7 @@ def arena_people(con: sqlite3.Connection, now: float) -> list[tuple[sqlite3.Row,
         st = _stored(row, now)
         if night is not None and not petnoite.fights(st, night):
             continue
-        if row["user_id"] not in seen and not st.get("trip") and st.get("health", 100) >= ROUND_MIN_HEALTH:
+        if row["user_id"] not in seen and not st.get("trip") and (st.get("health", 100) >= ROUND_MIN_HEALTH or _night_full(st, now)):
             out.append((row, st, True))
             seen.add(row["user_id"])
     return out
@@ -5636,7 +5649,7 @@ _ARENA_LOCK = threading.Lock()
 
 def _round(con: sqlite3.Connection, people: list[tuple[sqlite3.Row, dict, bool]], now: float) -> int:
     """Abre um ciclo: a luta com volta, simulada inteira e guardada para a página tocar. O placar sai no fim (`close_cycles`)."""
-    fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st, _ in people]
+    fighters = [petarena.fighter(r, _arena_fit(st, now), petgear.worn(con, r["id"]), now) | {"state": st} for r, st, _ in people]
     salt = con.execute("SELECT COALESCE(MAX(id), 0) FROM pet_battles").fetchone()[0]  # o máximo, não a conta: apagar rodadas velhas não repete a sorte
     side = petarena.pacts(fighters, salt, None)
     stages = [stage_of(st["xp"])[0] for _, st, _ in people]
@@ -5716,7 +5729,7 @@ def arena_join(con: sqlite3.Connection, row: sqlite3.Row, state: dict, resident:
             users = {live["people"][i][0]["user_id"] for i in here}
             if uid in users or len(here) >= petarena.MAX or not all(u in vis(uid) and uid in vis(u) for u in users):
                 continue
-            live["fighters"].append(petarena.fighter(row, state, petgear.worn(con, row["id"]), now) | {"join": t})
+            live["fighters"].append(petarena.fighter(row, _arena_fit(state, now), petgear.worn(con, row["id"]), now) | {"state": state, "join": t})
             live["side"].append(max(live["side"]) + 1)  # chega sozinho: as alianças são as do começo
             live["stages"].append(stage_of(state["xp"])[0])
             live["people"].append((row, state, resident))

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -524,7 +524,9 @@ deu continua contando). Durante a Noite ele fica preso lá: ninguém tira, nem p
 lugar, nem pondo para descansar. Só os escalados lutam: o morador que está no posto da Arena sem escala espera o fim. Entrar
 na Arena durante a Noite é escalar, e o ativo que já estava na Arena quando ela começou é o escalado, se a conta não
 escolheu outro. No fim, ele volta sozinho para onde estava (ou para o rancho, se o lugar não vale mais), e o morador
-volta ao ofício. O morador escalado só vai numa expedição que volte antes do começo da Noite.
+volta ao ofício. O morador escalado só vai numa expedição que volte antes do começo da Noite. Na Noite, o escalado luta
+com a saúde cheia: entra nos ciclos mesmo doente, e a doença não tira força dele (a fome e a tristeza continuam pesando).
+A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que passou.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
