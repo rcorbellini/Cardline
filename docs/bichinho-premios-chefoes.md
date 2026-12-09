@@ -1,5 +1,7 @@
 # Os prêmios dos chefões: a Reunião, quem ajuda no covil e a Rainha (09/12/2026)
 
+**Feito em 09/12/2026:** o dono aprovou as seis opções (A1, A2, A3, B2, C1 e C2): "nada me pareceu exagero".
+
 O dono: "Quando alguém invoca covil e eu participo, ganho algo?"; "no evento dos 3 chefes achei pouca miscelânea que caiu,
 podia trazer mais comidas raras, pó caiu pouco, remédio nem caiu, e precisa ver se a rainha também tá condizente com tempo
 esperado pra derrotar/dificuldade vs os recursos totais". A régua: `scripts/bichinho_premios_chefoes.py` (lê o banco só para

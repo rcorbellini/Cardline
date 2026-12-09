@@ -4407,8 +4407,10 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
         [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref LIKE 'relato:%'", (p_,))]
         assert tale.startswith("O relato da Gosmatriz na Praça") and "chamado no grau I por Gota." in tale and "2 bichinhos lutaram." in tale
         assert "Quem mais bateu: Gota (100% do dano) e Brasa (menos de 1% do dano)." in tale
-    # quem chamou leva o prêmio do grau; quem ajudou, só os fragmentos (o grau e a relíquia são de quem chamou)
+    # quem chamou leva o prêmio do grau; quem ajudou, os fragmentos e o pó, com piso mesmo sem dano (09/12/2026; o grau e a
+    # relíquia são de quem chamou)
     assert petgear.mats(con, friend.id).get("frag:reigosma", 0) >= 3
+    assert con.execute("SELECT SUM(gain) FROM pet_flow WHERE user_id = ? AND src = 'covil:ajuda'", (friend.id,)).fetchone()[0] >= petlair.help_po(1, 0)
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone() is None
     view = petlair.view(con, boss.id, "praca", T0 + 3000)
     here = next(b for b in view["bosses"] if b["here"])
@@ -6040,11 +6042,40 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     egg = con.execute("SELECT id FROM pet_eggs WHERE user_id = ? AND origin = 'rainha'", (boss.id,)).fetchone()
     assert pet.open_egg(con, boss.id, egg["id"], None)["rarity"] == "lendario"  # o ovo dela é sempre lendário, aberto na chocadeira
     assert 0 < petgear.mats(con, friend.id).get("frag:rainha", 0) <= petlair.QUEEN_FRAGS  # quem ajudou: os fragmentos dela, pela parte
+    gain = {(r["user_id"], r["src"]): r["gain"] for r in con.execute("SELECT user_id, src, SUM(gain) gain FROM pet_flow WHERE res = 'po' GROUP BY user_id, src")}
+    assert gain[(boss.id, "rainha")] >= petlair.QUEEN_PO and gain[(friend.id, "rainha:ajuda")] > 0  # o pó de quem chamou e o de quem ajudou
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (friend.id,)).fetchone()  # e a chance da relíquia
     # a lendária sobe de estrela com os fragmentos da Rainha das Doze
     with con:
         petgear.give(con, boss.id, "frag:rainha", petgear.STAR_FRAG)
     assert "2 estrelas" in petlair.star(con, boss.id, relic["id"])
+
+
+def test_the_queen_relic_comes_on_the_third_win_without_it_and_the_dust_follows_the_grade(settings, people, monkeypatch):
+    """A garantia da relíquia da Rainha (09/12/2026, o dono: os prêmios "condizentes" com o que ela custa): sem sorte, a
+    terceira vitória sem a relíquia lendária a traz, uma que a conta ainda não tem, e o contador recomeça. O pó de quem chama
+    segue o melhor grau dela no covil, e o de quem ajuda tem piso e cresce com a parte."""
+    from cardline import petlair
+    con, boss, _, _ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    monkeypatch.setattr(petlair, "QUEEN_RELIC", 0.0)
+    legend = lambda: con.execute("SELECT effect FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchall()  # noqa: E731
+    with con:
+        con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine)"
+                    " VALUES (?, 'reliquia', 0, 'lendario', 1, 1, ?, 'rainha', ?, 1)", (boss.id, petgear._iso(T0), petgear.LEGEND_RELICS[0]))
+    for n in range(petlair.QUEEN_PITY):
+        with con:
+            petlair.settle_queen(con, row_of(con, pid), st := state_of(con, pid), "vulcao", 1.0, T0 + n)
+            pet._save(con, row_of(con, pid), st, T0 + n)
+        assert len(legend()) == (1 if n < petlair.QUEEN_PITY - 1 else 2)
+    assert legend()[1]["effect"] != petgear.LEGEND_RELICS[0]  # a garantida é uma que ela não tinha
+    assert "pity:rainha" not in petgear.mats(con, boss.id)
+    low = petlair.queen_po(con, boss.id)
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best) VALUES (?, 'dragao', 200)", (boss.id,))
+    assert low == petlair.QUEEN_PO and petlair.queen_po(con, boss.id) == petlair.QUEEN_PO_CALLS * petlair.po(200) > low
+    assert 0 < petlair.help_po(100, 0) < petlair.help_po(100, .5) < petlair.help_po(200, .5)
+    assert petlair.tier_at(100) == 1 and petlair.level(petlair.tier_at(petlair.level(57))) == petlair.level(57)
 
 
 def test_the_queen_phases_migrate(settings):
@@ -6940,6 +6971,10 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     box = json.loads(chests[0]["data"])
     assert [b["role"] for b in box["bros"]] == list(R.ORDER) and all(b["fell"] and b["present"] for b in box["bros"])
     assert box["present"] == 3 and box["egg_chance"] == 1 and box["egg"] and box["legend"]
+    # o remédio pela presença e a comida rara de cada irmão, a de um chamado do covil no grau do recorde da conta (09/12/2026)
+    meal = petlair.rare_food(petlair.tier_at(con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (user.id,)).fetchone()[0] or 1))
+    assert box["items"]["remedio"] == 1 and state_of(con, pid)["items"].get("remedio", 0) >= 1
+    assert sum(box["items"].get(k, 0) for k in pet.RARE_OF.values()) == 3 * meal
     # o relato no diário (05/12/2026, o dono: "no diário precisa tá bem completo [...] quem foi que deu mais dano, quem mais
     # caiu, quem levou o lendário"): as quedas na ordem, quem mais bateu, o lendário e a parte da conta; as quedas de cada
     # bichinho vêm da conta das rodadas, guardada no estado da defesa dela

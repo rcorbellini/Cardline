@@ -94,10 +94,18 @@ ROLE_OF = {"pedreira": "escudo", "geleira": "escudo", "dunas": "escudo",
 AUTO = {"golpe": "valente", "cura": "carinhoso", "escudo": "teimoso"}  # no Automático, o traço que puxa cada papel
 FOCUS = ("auto",) + ORDER
 COINS = (1000, 2000)  # as moedas de cada irmão: a base e o quanto a parte do dano soma (no lugar das do evento)
-PO = (60, 60)  # o pó de cada irmão: a base e o quanto a parte do dano soma
+PO = (60, 60)  # o pó de cada irmão: a base e o quanto a parte do dano soma (o piso; o pó pelo grau, `PO_K`, costuma passar dele)
+# o pó e a comida pelo grau (09/12/2026, o dono: "pó caiu pouco", "podia trazer mais comidas raras"; a medida em
+# docs/bichinho-premios-chefoes.md): o número fixo valia 3% de um dia de pó de quem joga muito. Cada irmão que cai paga o pó
+# de um chamado do covil no grau do recorde da conta (`petlair.po`, `petlair.tier_at`) vezes `PO_K` + a parte, e deixa a
+# comida rara do elemento dele, a de um chamado no mesmo grau (`petlair.rare_food`): a Reunião alimenta o covil
+PO_K = .5
 EGG_POOL = 30  # a tabela do ovo da Reunião: `pet.odds(30)`, só do raro para cima
 EGG_STEP = 1 / 3  # a chance do ovo por queda em que a conta estava lutando (03/12/2026, o dono: "33,333% [...] nos 3 vai ser 100%")
 CRYSTALS = 1  # o cristal vem junto com o ovo
+# o remédio da Reunião (09/12/2026, o dono: "remédio nem caiu"; a trava da energia auditada em
+# docs/bichinho-premios-chefoes.md): um comum por Reunião para quem esteve em alguma queda, 1/14 do que o boticário vende
+MEDS = {"remedio": 1}
 SEEN_GAP = 2  # rodadas: um buraco maior que isso entre duas rodadas da conta abre outro trecho (ela saiu e voltou)
 SEEN_MAX = 40  # os trechos guardados por conta (uma Reunião normal tem um ou dois)
 SRC = "reuniao"
@@ -1474,21 +1482,28 @@ def chronicle_support(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> 
 def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: int, share: float, hit_: sqlite3.Row, now: float) -> tuple[dict, list[str]]:
     """O prêmio de um irmão: o do chefão de evento (com as moedas da Reunião no lugar das dele), o item e o pó. Devolve o
     que entra no baú e os nomes para o diário."""
+    from . import petlair  # o petlair importa este módulo
     place, key = rv["trio"][k], petdefense.BOSSES[rv["trio"][k]]["key"]
-    coins, po = COINS[0] + int(COINS[1] * share), PO[0] + int(PO[1] * share)
+    best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (row["user_id"],)).fetchone()[0] or 1
+    grade = petlair.tier_at(best)
+    coins = COINS[0] + int(COINS[1] * share)
+    po = max(PO[0] + int(PO[1] * share), round(petlair.po(grade) * (PO_K + share)))
     xp, frags = 60, 3 + int(12 * share + .5)
+    food = pet.RARE_OF.get(petdefense.BOSSES[place].get("element")) or random.Random(  # a Gosmatriz come qualquer rara
+        zlib.crc32(f"reuniao-rara:{row['user_id']}:{hit_['slot']}".encode())).choice(sorted(pet.RARE_OF.values()))
+    meal = petlair.rare_food(grade)
     state["coins"] += coins
     petgear.flow(con, row["user_id"], "moedas", coins, SRC)
     petgear.give(con, row["user_id"], "po", po, SRC)
     state["xp"] += xp
     state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
+    state["items"][food] = state["items"].get(food, 0) + meal
     state["capsules"] = state.get("capsules", 0) + 1
     petgear.give(con, row["user_id"], "pedra", 1)
     petgear.give(con, row["user_id"], f"frag:{key}", frags)
-    got = [f"{_br(coins)} moedas", f"{po} de pó de forja", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho",
-           "uma pedra de proteção", f"{frags} fragmentos da relíquia dele"]
+    got = [f"{_br(coins)} moedas", f"{_br(po)} de pó de forja", f"+{xp} de experiência", "um bolo de festa",
+           f"{meal} {pet.ITEMS[food]['label'].lower()}", "uma cápsula da máquina do rancho", "uma pedra de proteção", f"{frags} fragmentos da relíquia dele"]
     rng = random.Random(zlib.crc32(f"reuniao:{row['user_id']}:{hit_['slot']}".encode()))
-    best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (row["user_id"],)).fetchone()[0] or 1
     home = petdefense.BOSSES[place].get("element")
     item = petgear.make(rng, max(1, best), 1, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(home))
     petgear.pity(con, row["user_id"], item)  # a garantia do épico, a mesma dos chefões da defesa
@@ -1499,7 +1514,7 @@ def _pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, k: in
         got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
     if lost:
         got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
-    return {"coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": lost,
+    return {"coins": coins, "xp": xp, "items": {"bolo": 1, food: meal}, "capsules": 1, "gear": gear, "dusted": lost,
             "mats": {"po": po, "pedra": 1, f"frag:{key}": frags}}, got
 
 
@@ -1512,6 +1527,10 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
     n = sum(there)
     chance = min(1.0, n * EGG_STEP + 1e-9)
     chest.update(present=n, egg_chance=round(min(1.0, n * EGG_STEP), 3))
+    if n:  # o remédio: quem esteve em alguma queda
+        for k, v in MEDS.items():
+            state["items"][k] = state["items"].get(k, 0) + v
+        petchest._merge(chest, {"items": dict(MEDS)})
     rng = random.Random(zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode()))
     if n and rng.random() < chance:  # o ovo fica guardado: a raridade (a tabela da Reunião) e o bichinho saem ao abrir
         rng.choices(list(egg_odds()), weights=list(egg_odds().values()))  # a sorte que a raridade gastava aqui: o resto não muda
@@ -1584,8 +1603,8 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
            "focus_options": [{"key": "auto", "label": "Automático", "text": "A personalidade escolhe: o valente vai no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo."}]
            + [{"key": r, "label": ROLES[r]["label"], "text": ROLES[r]["text"]} for r in ORDER],
            "fighters": petdefense.crowd(con, rv["place"], now) if on else 0,
-           "prize": {"each": f"cada irmão: o prêmio do chefão de evento, um item da tabela do chefão, {PO[0]} a {sum(PO)} de pó e {_br(COINS[0])} a {_br(sum(COINS))} moedas",
-                     "all": f"cada queda em que você estiver lutando vale {round(EGG_STEP * 100)}% do ovo raro ou melhor (nas três, 100%), com {CRYSTALS} cristal de memória",
+           "prize": {"each": f"cada irmão: o prêmio do chefão de evento, um item da tabela do chefão, o pó de meio chamado do covil no seu grau (mais pela sua parte), a comida rara dele e {_br(COINS[0])} a {_br(sum(COINS))} moedas",
+                     "all": f"cada queda em que você estiver lutando vale {round(EGG_STEP * 100)}% do ovo raro ou melhor (nas três, 100%), com {CRYSTALS} cristal de memória; estar em alguma vale um remédio comum",
                      "legend": "um lendário garantido, sorteado entre quem estava nas quedas",
                      "chest": "tudo num baú só, o da Reunião, quando ela acabar"},
            "present": sum(presence(con, rv, user_id)) if user_id and on else 0,

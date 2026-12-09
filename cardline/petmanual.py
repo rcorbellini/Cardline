@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.08.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -438,7 +438,9 @@ grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anter
   as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
   custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
-- Quem ajudou leva fragmentos pela parte do dano. A vida dele cai a soma do que cada bichinho tirou, uma vez só.
+- Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
+  {_n(petlair.HELP_PO[1])} × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
+  bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
 
 ### A Rainha das Doze
@@ -450,8 +452,10 @@ sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vi
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
 decidir sozinho; o time inteiro conta. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
 imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
-{petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_PO} de pó, um ovo lendário garantido e {_pct(petlair.QUEEN_RELIC)} de
-chance de uma das três relíquias lendárias (só dela)."""
+{petlair.QUEEN_CRYSTALS} cristais, o pó de {petlair.QUEEN_PO_CALLS} chamados do covil no seu melhor grau, um ovo lendário
+garantido e {_pct(petlair.QUEEN_RELIC)} de chance de uma das três relíquias lendárias (só dela); na
+{petlair.QUEEN_PITY}ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem ajudou leva
+fragmentos dela e pó pela parte do dano, e {_pct(petlair.QUEEN_HELP_RELIC)} de chance da relíquia."""
 
 
 def _reuniao() -> str:
@@ -478,8 +482,12 @@ alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferênci
 ### O prêmio
 Tudo vem num baú só, o da Reunião, logo depois da queda do último irmão (se algum ficar de pé até a meia-noite, logo
 depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
-({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte) e pó ({_n(petreunion.PO[0])} +
-{_n(petreunion.PO[1])} × a sua parte) e um item da tabela dele.
+({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte), um item da tabela dele e:
+- **O pó pelo seu grau:** o de um chamado do covil no grau do seu recorde da defesa, vezes {_n(petreunion.PO_K)} + a sua
+  parte (no mínimo {_n(petreunion.PO[0])} + {_n(petreunion.PO[1])} × a sua parte).
+- **A comida rara do irmão:** a do elemento dele (a Gosmatriz deixa uma qualquer), tanta quanto um chamado do covil come no
+  mesmo grau.
+- **O remédio:** quem estava lutando em alguma queda leva um remédio comum.
 - **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo
   raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
 - **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o

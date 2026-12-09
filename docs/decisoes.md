@@ -4112,3 +4112,22 @@ dano de todos já está gravado. A espera virou zero (degrau 1 da escada: um nú
 a Reunião que acaba com um irmão de pé, fecha as rodadas que faltam antes de pagar (`petlive.finish`). O prêmio, as chances
 e a economia são os mesmos. Medido de 05 a 08/12: a mediana da espera era 20 min no covil (229 baús) e 23 min no chefão de
 evento (58 baús, o p90 27 min).
+
+## Os prêmios dos chefões acompanham o grau (09/12/2026, a decisão do dono)
+
+O dono, sobre a Reunião: "achei pouca miscelânea que caiu, podia trazer mais comidas raras, pó caiu pouco, remédio nem
+caiu"; sobre o covil: "quando alguém invoca covil e eu participo, ganho algo?"; e a Rainha "condizente com tempo esperado
+pra derrotar/dificuldade vs os recursos totais". A medida (`docs/bichinho-premios-chefoes.md`,
+`scripts/bichinho_premios_chefoes.py`): o pó da Reunião era 3% de um dia de quem joga muito, quem ajudava no covil só levava
+fragmentos (522 de 1.443 de relíquias que a conta não tinha), e a Rainha estava certa no tempo (2,6 h para as três mais
+fortes) e leve no prêmio (200 de pó, a relíquia em 10%). O dono aprovou as seis opções ("nada me pareceu exagero"), todas no
+degrau 2 da escada (ligar o que existe):
+
+- **A Reunião:** o pó pelo grau do recorde (`PO_K` 0,5 + a parte, no mínimo o de antes), a comida rara de cada irmão (a de
+  um chamado do covil no mesmo grau) e um remédio comum para quem esteve em alguma queda. A trava da energia foi auditada: é
+  1/14 do remédio comum que o boticário vende, e o guaraná continua em 3 por dia.
+- **Quem ajuda** (no covil e na Rainha): o pó do grau × (0,1 + 0,4 × a parte), no mesmo portão dos fragmentos.
+- **A Rainha:** o pó de 10 chamados no melhor grau e a relíquia lendária garantida na 3ª vitória sem ela.
+
+A dificuldade da Rainha ficou como estava. Conferir em 16/12: o pó (`scripts/bichinho_fluxo.py --res po`; a previsão é +10%
+do que entra) e a comida rara de quem chama o covil.

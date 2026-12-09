@@ -16687,7 +16687,7 @@ function petQueenHtml(p, L) {
     <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
       .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
     <ul class="petshoplist">${legend}</ul>
-    <p class="kvnote">Fragmentos da Rainha das Doze: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha.</p>
+    <p class="kvnote">Fragmentos da Rainha das Doze: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha. ${K.pity_left ? `A relíquia lendária vem garantida em até ${plural(K.pity_left, 'vitória', 'vitórias')}.` : ''}</p>
     <div class="actions"><button type="button" class="btn small" data-pet-queen${ok ? '' : ' disabled'}>${K.up ? 'Ela está no campo' : 'Chamar a Rainha das Doze'}</button></div></details>`;
 }
 const PET_AFFIX_ICONS = { blindado: () => PET_SKILL_ICONS.casca, espelho: () => PET_ICONS.espelho, furioso: () => PET_SKILL_ICONS.furia,
@@ -16810,7 +16810,7 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de dano">${share(x.dmg)}</span></li>`).join('');
   const origin = e.queen ? 'Chamado do covil' : e.called ? `Chamado do covil · grau ${e.called.roman}` : 'Evento';
   const help = e.queen ? 'A Rainha das Doze fica três horas no campo. Quem a chamou leva o ovo lendário. Quem ajudou ganha fragmentos e tem chance de receber a relíquia.'
-    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos pela parte do dano.'
+    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela parte do dano.'
     : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão.';
   const layer = petBossLayer(e.hp / e.hp_max);
   const phase = e.phase || 1;

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.08.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -383,7 +383,9 @@ grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns dua
   as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
   custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
-- Quem ajudou leva fragmentos pela parte do dano. A vida dele cai a soma do que cada bichinho tirou, uma vez só.
+- Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes 0,1 (estar lá) mais
+  0,4 × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
+  bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
 
 ### A Rainha das Doze
@@ -395,8 +397,10 @@ sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vi
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
 decidir sozinho; o time inteiro conta. Nos primeiros 20 minutos de cada fase, ela é
 imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, 750 fragmentos dela,
-10 cristais, 200 de pó, um ovo lendário garantido e 10% de
-chance de uma das três relíquias lendárias (só dela).
+10 cristais, o pó de 10 chamados do covil no seu melhor grau, um ovo lendário
+garantido e 10% de chance de uma das três relíquias lendárias (só dela); na
+3ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem ajudou leva
+fragmentos dela e pó pela parte do dano, e 5% de chance da relíquia.
 
 **Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em `POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.
 
@@ -427,8 +431,12 @@ alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferênci
 ### O prêmio
 Tudo vem num baú só, o da Reunião, logo depois da queda do último irmão (se algum ficar de pé até a meia-noite, logo
 depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
-(1.000 + 2.000 × a sua parte) e pó (60 +
-60 × a sua parte) e um item da tabela dele.
+(1.000 + 2.000 × a sua parte), um item da tabela dele e:
+- **O pó pelo seu grau:** o de um chamado do covil no grau do seu recorde da defesa, vezes 0,5 + a sua
+  parte (no mínimo 60 + 60 × a sua parte).
+- **A comida rara do irmão:** a do elemento dele (a Gosmatriz deixa uma qualquer), tanta quanto um chamado do covil come no
+  mesmo grau.
+- **O remédio:** quem estava lutando em alguma queda leva um remédio comum.
 - **O ovo pela presença:** cada queda em que você estava lutando vale 33,33% de chance de um ovo
   raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
 - **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o

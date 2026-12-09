@@ -130,6 +130,12 @@ def level(tier: int) -> int:
     return FIRST + STEP * (tier - 1)
 
 
+def tier_at(lvl: int) -> int:
+    """O grau que equivale a um nível de defesa (`level` ao contrário), no mínimo o I: a régua do pó e da comida da Reunião,
+    pelo recorde da conta."""
+    return max(1, 1 + (int(lvl) - FIRST) // STEP)
+
+
 def worth(tier: int) -> float:
     """O grau de antes de 08/12/2026 (de 50 em 50) no mesmo nível, com fração: a régua do prêmio e do custo."""
     return 1 + (level(tier) - FIRST) / BASE_STEP
@@ -586,7 +592,16 @@ QUEEN_STAY = 3 * 3600.0
 QUEEN_RELIC, QUEEN_HELP_RELIC = .10, .05  # a chance de uma das três relíquias lendárias: de quem chamou e de cada um que ajudou (a repetida vira fragmentos)
 QUEEN_FRAGS = 750  # os fragmentos dela para quem chamou (a 5ª estrela pede 3.000: umas quatro vitórias)
 QUEEN_HELP = 150  # os de quem ajudou, pela parte do dano
-QUEEN_CRYSTALS, QUEEN_PO = 10, 200
+HELP_PO = (.1, .4)
+QUEEN_CRYSTALS = 10
+# o pó da Rainha e de quem ajuda (09/12/2026, o dono: "condizente com [...] os recursos totais"; a medida em
+# docs/bichinho-premios-chefoes.md): o pó fixo de 200 era um terço de um chamado do covil no melhor grau. Quem chama leva o
+# pó de `QUEEN_PO_CALLS` chamados no melhor grau dele (`po`), no mínimo `QUEEN_PO`; e a relíquia lendária, que saía em 10%
+# (dez vitórias em média, dezenas de semanas de fragmentos), sai garantida na `QUEEN_PITY`ª vitória sem ela (a garantia do
+# épico, `petgear.pity`, com o contador dela, `pity:rainha`), uma que a conta ainda não tem
+QUEEN_PO, QUEEN_PO_CALLS, QUEEN_PITY = 200, 10, 3
+# quem ajuda (no covil e na Rainha) ganhava só os fragmentos, e quem não tem a relíquia não os usa: o pó de um chamado do grau
+# vezes `HELP_PO[0]` (estar lá, com as levas paradas) + `HELP_PO[1]` × a parte (bater), no mesmo portão dos fragmentos
 
 
 # a Rainha na escala da Arena (08/12/2026, a opção A; o dono: "não gosto da ideia da rainha batendo com base em força de
@@ -623,7 +638,8 @@ def queen_view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> 
     """A Rainha das Doze para a página: quantas relíquias já estão prontas, se ela está no campo e o que ela dá."""
     up = petdefense.called_at(con, here, now) if here else None
     return {"ready": len(queen_relics(con, user_id)), "need": len(petgear.SET_BOSS), "stay": QUEEN_STAY, "immune": petdefense.QUEEN_IMMUNE, "down": petdefense.QUEEN_DOWN,
-            "relic": QUEEN_RELIC, "frags": QUEEN_FRAGS, "crystals": QUEEN_CRYSTALS, "po": QUEEN_PO, "have_frags": petgear.mats(con, user_id).get("frag:rainha", 0),
+            "relic": QUEEN_RELIC, "frags": QUEEN_FRAGS, "crystals": QUEEN_CRYSTALS, "po": queen_po(con, user_id), "pity": QUEEN_PITY,
+            "pity_left": max(1, QUEEN_PITY - petgear.mats(con, user_id).get("pity:rainha", 0)), "have_frags": petgear.mats(con, user_id).get("frag:rainha", 0),
             "legend": [{"key": k, "label": petgear.RELICS[k]["label"], "build": petgear.RELICS[k]["build"], "text": petgear.RELICS[k]["text"]}
                        for k in petgear.LEGEND_RELICS],
             "up": up is not None and up["tier"] == 0}
@@ -671,9 +687,25 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     return {"text": text, "hp": hp, "ends_at": petdefense._iso(now + QUEEN_STAY), "place": place}
 
 
-def queen_relic(con: sqlite3.Connection, user_id: int, rng: random.Random, now: float) -> str:
-    """Uma das três relíquias lendárias, sorteada; a que a conta já tem vira fragmentos dela."""
-    key = rng.choice(petgear.LEGEND_RELICS)
+def help_po(tier: int, share: float) -> int:
+    """O pó de quem ajudou num chamado do grau `tier` (ou na Rainha, no grau do nível dela), pela parte do dano."""
+    return round(po(tier) * (HELP_PO[0] + HELP_PO[1] * share))
+
+
+def queen_po(con: sqlite3.Connection, user_id: int) -> int:
+    """O pó de quem derrubou a Rainha: `QUEEN_PO_CALLS` chamados do covil no melhor grau da conta, no mínimo `QUEEN_PO`."""
+    best = con.execute("SELECT MAX(best) FROM pet_lairs WHERE user_id = ?", (user_id,)).fetchone()[0] or 1
+    return max(QUEEN_PO, QUEEN_PO_CALLS * po(best))
+
+
+def queen_relic(con: sqlite3.Connection, user_id: int, rng: random.Random, now: float, fresh: bool = False) -> str:
+    """Uma das três relíquias lendárias, sorteada; a que a conta já tem vira fragmentos dela. Com `fresh` (a garantia), só
+    entre as que ela ainda não tem, se houver."""
+    pool = list(petgear.LEGEND_RELICS)
+    if fresh:
+        have = {r[0] for r in con.execute("SELECT effect FROM pet_gear WHERE user_id = ? AND kind = ?", (user_id, petgear.RELIC))}
+        pool = [k for k in pool if k not in have] or pool
+    key = rng.choice(pool)
     if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind = ? AND effect = ?", (user_id, petgear.RELIC, key)).fetchone():
         petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)
         return f"a {petgear.RELICS[key]['label']} de novo (virou {QUEEN_FRAGS} fragmentos)"
@@ -693,8 +725,9 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     item.pop("effect", None)
     item["rarity"] = "lendario"
     item = petgear.uniquify(item)
+    dust = queen_po(con, user_id)
     chest: dict = {"boss": "rainha", "label": "Rainha das Doze", "queen": True, "share": round(share, 3), **(story or {}), "gear": [], "relics": [],
-                   "mats": {"frag:rainha": QUEEN_FRAGS, "cristal": QUEEN_CRYSTALS, "po": QUEEN_PO, "pedra": 1}}  # a arca dela (petchest)
+                   "mats": {"frag:rainha": QUEEN_FRAGS, "cristal": QUEEN_CRYSTALS, "po": dust, "pedra": 1}}  # a arca dela (petchest)
     lost: list = []  # o lendário da Rainha é garantido: entra mesmo com o baú cheio (`force`), como o da Reunião
     item_id = petgear.add(con, user_id, item, "rainha", now, state, force=True, lost=lost)
     got.append(f"{petgear.name(item)} (lendário)")
@@ -702,16 +735,21 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     if lost:
         got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
         chest["dusted"] = lost
-    if rng.random() < QUEEN_RELIC:
-        got.append(queen_relic(con, user_id, rng, now))
+    lucky = rng.random() < QUEEN_RELIC
+    owed = petgear.mats(con, user_id).get("pity:rainha", 0) + 1 >= QUEEN_PITY  # a garantia: a vitória `QUEEN_PITY` sem ela
+    if lucky or owed:
+        got.append(queen_relic(con, user_id, rng, now, fresh=owed and not lucky))
         chest["relics"].append(got[-1])
+        con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity:rainha'", (user_id,))
+    else:
+        petgear.give(con, user_id, "pity:rainha", 1)
     petgear.give(con, user_id, "frag:rainha", QUEEN_FRAGS)
     got.append(f"{QUEEN_FRAGS} fragmentos da Rainha das Doze")
     petgear.give(con, user_id, "cristal", QUEEN_CRYSTALS, "rainha")
     got.append(f"{QUEEN_CRYSTALS} cristais de memória")
-    petgear.give(con, user_id, "po", QUEEN_PO, "rainha")
+    petgear.give(con, user_id, "po", dust, "rainha")
     petgear.give(con, user_id, "pedra", 1)
-    got += [f"{QUEEN_PO} de pó de forja", "uma pedra de proteção"]
+    got += [f"{dust:,} de pó de forja".replace(",", "."), "uma pedra de proteção"]
     seed = zlib.crc32(f"ovo-rainha:{user_id}:{now}".encode())
     pet.lay_egg(con, user_id, now, seed, "rainha", "da Rainha das Doze", rarity="lendario")  # sempre lendário: abre na chocadeira
     got.append("um ovo lendário, para abrir na chocadeira do rancho")

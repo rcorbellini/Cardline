@@ -133,11 +133,12 @@ def queen(con: sqlite3.Connection, since: str) -> None:
         left = max(0, need - have)
         print(f"{u:>5} | {len(stars):>9}  {sum(s >= petgear.STARS_MAX for s in stars.values()):>4} | {need:>21}  {have:>9}  {wk:>13.0f} |"
               f" {left / wk if wk else float('inf'):>7.1f} | {petlair.po(lair[u]) if u in lair else 0:>6}")
-    print(f"\no prêmio de quem chama: {petlair.QUEEN_PO} de pó, {petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_FRAGS} fragmentos dela"
+    print(f"\no prêmio de quem chama: o pó de {petlair.QUEEN_PO_CALLS} chamados no melhor grau (no mínimo {petlair.QUEEN_PO}), {petlair.QUEEN_CRYSTALS} cristais, {petlair.QUEEN_FRAGS} fragmentos dela"
           f" (a 5ª estrela da relíquia dela pede {sum(petgear.STAR_FRAG * s for s in range(1, petgear.STARS_MAX))}), um lendário no teto,"
           f" {petlair.QUEEN_RELIC:.0%} da relíquia lendária, a pedra e o ovo lendário; o custo: as doze relíquias na 5ª estrela (somem,"
           f" a vestida também) e {petlair.QUEEN_ENERGY} de energia")
-    print(f"quem ajuda: {petlair.QUEEN_HELP} × a parte em fragmentos dela e {petlair.QUEEN_HELP_RELIC:.0%} da relíquia lendária")
+    print(f"quem ajuda: {petlair.QUEEN_HELP} × a parte em fragmentos dela, o pó (`petlair.help_po`) e {petlair.QUEEN_HELP_RELIC:.0%} da relíquia lendária;"
+          f" a relíquia de quem chama vem garantida na {petlair.QUEEN_PITY}ª vitória sem ela")
     cr = con.execute("SELECT SUM(gain) FROM pet_flow WHERE res = 'cristal' AND day >= date('now', '-7 days')").fetchone()[0] or 0
     print(f"os cristais que entraram nos últimos 7 dias, em todas as contas: {cr}")
 
