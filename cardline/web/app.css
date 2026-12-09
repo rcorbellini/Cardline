@@ -3348,6 +3348,21 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
   .petmeterkv { grid-template-columns: minmax(0, 1fr); }
   .petmetertile b { font-size: 19px; }
 }
+/* o resultado da Noite da Arena (09/12/2026): os três rankings lado a lado no computador e um embaixo do outro no celular; o
+   painel de baixo é o do treino (#pet-meter). A linha tocada fica marcada, sem a cor do destaque (não é a ação principal) */
+.petnight { display: grid; gap: 12px; }
+.petnightranks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.petnightrank { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.petnightrank h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 0; font-size: 14px; }
+.petnightrank h3 small { flex-basis: 100%; color: var(--muted); font-size: 11px; font-weight: 400; }
+.petnightrank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.petnightrow { display: grid; grid-template-columns: 3ch minmax(0, 1fr) auto; align-items: baseline; gap: 6px; width: 100%; min-height: 36px;
+  padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.petnightrow b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.petnightrow.me b { font-weight: 700; }
+.petnightrow > .num:first-child { color: var(--muted); }
+.petnightrow:hover, .petnightrow[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); }
+@media (max-width: 700px) { .petnightranks { grid-template-columns: minmax(0, 1fr); } }
 /* o mini jogo do treino: o tamanho vem do app.js (um número inteiro de vezes); o dedo não rola nem seleciona a tela */
 .petgame .petlcd { padding: 8px; }
 .petgamecv { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }

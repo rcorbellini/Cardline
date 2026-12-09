@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.10"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -565,7 +565,12 @@ lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Uma hora
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
 por {_n(petsessions.HORN_STAY / 60)} minutos, fora das horas do chefão da agenda. Quem bate nele leva o prêmio de sempre do
-chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo."""
+chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
+
+**O resultado da Noite:** depois que ela acaba, o botão **Resultado da Noite** na Arena abre os rankings de quem causou mais
+dano, quem levou mais (o tanque) e quem curou mais, e o painel de cada conta, somado dos ciclos da Noite: o dano por
+segundo de pé, de onde o dano veio (o golpe, o crítico, o poder, o efeito, o combo), o que levou, o que curou, os poderes,
+as quedas e o tempo de pé. Os rankings não pagam nada a mais: o prêmio é o do placar."""
 
 
 def _rancho() -> str:

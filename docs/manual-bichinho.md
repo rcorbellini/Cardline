@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -516,6 +516,11 @@ lutados: ficar a Noite inteira dá mais chance, seja qual for a força. Uma hora
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
 por 60 minutos, fora das horas do chefão da agenda. Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
+
+**O resultado da Noite:** depois que ela acaba, o botão **Resultado da Noite** na Arena abre os rankings de quem causou mais
+dano, quem levou mais (o tanque) e quem curou mais, e o painel de cada conta, somado dos ciclos da Noite: o dano por
+segundo de pé, de onde o dano veio (o golpe, o crítico, o poder, o efeito, o combo), o que levou, o que curou, os poderes,
+as quedas e o tempo de pé. Os rankings não pagam nada a mais: o prêmio é o do placar.
 
 **Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador. A liga em `GET /api/pet/ranch`.
 

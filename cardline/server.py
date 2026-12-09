@@ -53,6 +53,7 @@ from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
 from . import petintent as pet_intent_mod
 from . import petlair as pet_lair_mod
+from . import petnoite as pet_noite_mod
 from . import petreunion as pet_reunion_mod
 from . import petsessions
 from . import petlive as pet_live_mod
@@ -2107,6 +2108,12 @@ def create_app(settings: Settings) -> FastAPI:
         battle_id = pet_call(pet_mod.battle, c, viewer().user, pet_id)
         push_job.wake()
         return pet_mod.battle_json(c, battle_id, viewer().user)
+
+    @app.get("/api/pet/arena/noite")
+    def pet_arena_night():
+        """O resultado da última Noite da Arena que acabou: o painel de cada conta (o dano dado, o levado, o curado, os
+        poderes, os combos, as quedas) e os rankings de quem causou mais dano, quem levou mais e quem curou mais."""
+        return pet_call(pet_noite_mod.report, con(), me(), time.time())
 
     @app.get("/api/pet/battles/{battle_id}")
     def pet_battle_view(battle_id: int):

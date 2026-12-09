@@ -16848,8 +16848,9 @@ function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora
     <button type="button" class="btn ghost small pethornsend" data-pet-act="trombeta" data-write>${petItemImg('trombeta', 'pethornimg')}${esc(`Tocar a trombeta (${where})`)}</button>` : '';
   const mine = N.titles ? `<p class="kvnote petcommon">${esc(`Sua conta já foi campeã da Noite ${N.titles}×.`)}</p>` : '';
   const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra). Um lendário é sorteado entre todos, pelos ciclos lutados. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
+  const result = N.result ? `<button type="button" class="btn ghost small" data-pet-night>${petIcon('taca')} ${esc(`Resultado da Noite de ${N.result.day}`)}</button>` : '';
   if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(`${dtShort(N.starts_at)} até ${hm(N.ends_at)}`)}</small></div>
-    <p class="kvnote petcommon">${esc(rule)}</p>${champ}${mine}${horn}`;
+    <p class="kvnote petcommon">${esc(rule)}</p>${champ}${result}${mine}${horn}`;
   const M = N.mine || { pontos: 0, ciclos: 0 }, ok = M.ciclos >= N.presence;
   return `<div class="pettriphead"><b>${esc(N.label)} agora</b><small>${esc(`até ${hm(N.ends_at)} · ${plural(N.fighting || 0, 'conta lutando', 'contas lutando')}`)}</small></div>
     <p class="kvnote petcommon">${petSpans([plural(M.pontos, 'ponto', 'pontos'), `${nint(M.ciclos)} de ${nint(N.presence)} ciclos${ok ? ': o baú é seu' : ''}`, `${Math.round((M.share || 0) * 100)}% do 1º`])}</p>${champ}${mine}${horn}`;
@@ -21751,6 +21752,66 @@ function petMeterHtml(r, m) {  // o painel do treino: três números grandes, de
   return `<div class="petmeterhead"><b>${atk ? `O ataque de ${esc(name)}` : `A defesa de ${esc(name)}`}</b><small class="num">${nint(Math.min(Math.floor(m.t), Math.round(r.limit)))} s de ${nint(Math.round(r.limit))}</small></div>
     <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
 }
+// -- o resultado da Noite da Arena (09/12/2026, o dono: "ao finalizar esse evento deveria ter um painel semelhante a esse do
+//    treinador Apito por jogador e ter também um ranking de quem causou mais dano, quem tankou mais, quem curou mais"): os três
+//    rankings em cima e, embaixo, o painel de quem está tocado (o seu, ao abrir), no desenho do painel do treino. Os números
+//    vêm somados dos ciclos da Noite (`petnoite.report`); quem a conta não vê aparece como "Outra conta"
+const PET_NIGHT_RANKS = [['dano', 'Mais dano', 'desafiar', 'o dano causado'], ['levado', 'O tanque', 'imune', 'o dano que segurou'],
+  ['curado', 'Mais cura', 'curandeiro', 'a vida que voltou']];
+const PET_NIGHT_KIND = { golpe: ['Golpe', 'o comum'], critico: ['Crítico', 'o golpe forte'], guardado: ['Golpe guardado', 'em quem defendia'],
+  salto: ['Salto', 'o golpe de chegada'], poder: ['Poder', 'o arcano'], combo: ['Combo', 'soltou junto'], fogo: ['Efeito', 'queima e sangria'],
+  espinhos: ['Espinhos', 'o que voltou'], areia: ['Areia', 'a areia que fecha'] };
+const petNightWho = p => p.owner ? petOwner(p.owner) : 'Outra conta';
+function petNightPanelHtml(R, p) {  // o painel de uma conta na Noite: o mesmo desenho do painel do treino
+  const tile = (label, value, sub) => `<div class="petmetertile"><small>${esc(label)}</small><b class="num">${value}</b>${sub ? `<small class="petmetersub">${esc(sub)}</small>` : ''}</div>`;
+  const tiles = tile('DPS', petBig(p.dps), 'por segundo de pé') + tile('Dano total', petBig(p.dano, 0)) + tile('Dano levado', petBig(p.levado, 0), `${petBig(p.dtps)} por segundo`);
+  const top = Math.max(1, p.dano), kinds = Object.entries(p.por_tipo || {});
+  const bars = kinds.length ? `<ul class="petmeterparts">${kinds.map(([k, v]) => { const [label, sub] = PET_NIGHT_KIND[k] || [k, '']; return `<li><span><b>${esc(label)}</b><small>${esc(sub)}</small></span>
+    <span class="petstatbar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><b class="num">${petBig(v, 0)}</b></li>`; }).join('')}</ul>` : '';
+  const pets = (p.pets || []).map(x => x.name).filter(Boolean);
+  const rows = [['Curado', nint(p.curado)], ['Poderes', nint(p.poderes)], ['Dano por poder', p.por_poder == null ? '–' : nint(p.por_poder)],
+    ['Combos', nint(p.combos)], ['Quedas', nint(p.quedas)], ['Tempo de pé', `${nint(Math.round(p.vivo / 60))} min`],
+    ['Ciclos', `${nint(p.ciclos)} de ${nint(R.cycles)}`], ['Pontos', nint(p.pontos)], ...(pets.length ? [['Lutou', esc(pets.join(', '))]] : [])];
+  const tag = [`${p.rank}º do placar`, ...(p.champion ? ['campeã'] : []), ...(p.ok ? [] : ['sem o baú'])].join(' · ');
+  return `<div class="petmeterhead"><b>${esc(petNightWho(p))}${p.me ? ' (você)' : ''}</b><small>${esc(tag)}</small></div>
+    <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
+}
+function openNightReport(R) {
+  const P = R.players;
+  let pick = Math.max(0, P.findIndex(p => p.me));
+  const ranks = PET_NIGHT_RANKS.map(([key, label, icon, sub]) => {
+    const list = R.ranks[key] || [];
+    return `<section class="petnightrank"><h3>${petIcon(icon)} ${esc(label)}<small>${esc(sub)}</small></h3>${list.length ? `<ol>${list.map(r => `<li><button type="button" class="petnightrow${P[r.player].me ? ' me' : ''}" data-night-player="${r.player}">
+      <span class="num">${r.pos}º</span><b>${esc(petNightWho(P[r.player]))}</b><span class="num">${petBig(r.value, 0)}</span></button></li>`).join('')}</ol>` : `<p class="kvnote">${esc(key === 'curado' ? 'Ninguém curou nesta Noite.' : 'Ninguém aqui.')}</p>`}</section>`;
+  }).join('');
+  $('#dlgbody').innerHTML = `<div class="editcard petnight">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>${esc(`${R.label} de ${R.day}`)}</h2>
+    <p class="kvnote">${esc(`${plural(P.length, 'conta lutou', 'contas lutaram')} nos ${nint(R.cycles)} ciclos. Toque num nome para ver o painel dele.${R.settled ? '' : ' O último ciclo ainda está fechando: os números podem subir um pouco.'}`)}</p>
+    <div class="petnightranks">${ranks}</div>
+    <div id="pet-meter" role="region" aria-live="polite"></div></div>`;
+  const show = () => {
+    patch($('#pet-meter'), petNightPanelHtml(R, P[pick]));
+    $('#dlgbody').querySelectorAll('[data-night-player]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.nightPlayer === pick)));
+  };
+  $('#dlg').className = 'dlg';
+  $('#dlgbody').onclick = e => {
+    const b = e.target.closest('[data-night-player]');
+    if (!b) return;
+    pick = +b.dataset.nightPlayer;
+    show();
+    $('#pet-meter').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+  };
+  show();
+  if (!$('#dlg').open) $('#dlg').showModal();
+}
+async function petNightReport(btn) {
+  btn.disabled = true;
+  let R = null;
+  try { R = await api('/api/pet/arena/noite'); } catch (e) { notice(e.message); }
+  if (btn.isConnected) btn.disabled = false;
+  if (R) openNightReport(R);
+}
 function openSpar(r) {
   const atk = r.mode === 'ataque', name = r.fighters[0].name, R = r.replay, end = R.time, S_ = r.sheet, total = r.total;
   const zero = { ...total, t: 0, ...Object.fromEntries(Object.keys(total).filter(k => typeof total[k] === 'number' && k !== 'vida').map(k => [k, 0])),
@@ -22029,6 +22090,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (train) { petTrain(train.dataset.petTrain, train); return; }
   const spar = hit('[data-pet-spar]');
   if (spar) { petSpar(spar.dataset.petSpar, spar); return; }
+  const night = hit('[data-pet-night]');
+  if (night) { petNightReport(night); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }
   if (hit('[data-pet-shop]')) { petShop(); return; }
   const stall = hit('[data-pet-stall]');

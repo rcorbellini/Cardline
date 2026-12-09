@@ -2315,6 +2315,17 @@ aqui fica a história de cada tela.
   treinador é e só o que a rodada não mede (o multiplicador do crítico, o poder a cada tantos golpes, o quanto a defesa
   segura): a chance de crítico e o ritmo "no papel" brigavam com os medidos, que contam o andar e o humor da luta.
   **Outra rodada** (`ghost`) mede de novo, com outra amostra. Cabe em 320 px.
+  Desde 09/12/2026 (a sugestão #52), o treinador nunca cai, e a lista ganha o dano médio por golpe, por poder e a
+  recarga do poder; os números grandes do quadro saem curtos (`petBig`: "584 mil", "17,6 mi") para caberem em três
+  colunas no celular.
+- **O resultado da Noite da Arena** (09/12/2026, o dono: "um painel semelhante a esse do treinador Apito por jogador e um
+  ranking de quem causou mais dano, quem tankou mais, quem curou mais"): o botão **Resultado da Noite de dd/mm**
+  (`ghost`, com o ícone da taça) no bloco da Noite, embaixo da Arena, abre o diálogo (`openNightReport`). Em cima, os
+  três rankings (`.petnightranks`: lado a lado no computador, um embaixo do outro abaixo de 700 px), cada um com o ícone
+  (`desafiar`, `imune`, `curandeiro`), o que mede e até 5 linhas; a sua conta vem sempre, em negrito, mesmo fora do top.
+  Cada linha é um botão: tocar troca o painel de baixo, que é o do treino (`#pet-meter`, `petNightPanelHtml`): o DPS
+  (por segundo de pé), o dano total e o levado; o dano por tipo em barras; e a lista. A linha escolhida fica marcada com
+  o fundo, sem a cor do destaque. Quem a conta não vê aparece como "Outra conta". Cabe em 320 px.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).

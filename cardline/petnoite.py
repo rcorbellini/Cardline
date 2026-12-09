@@ -21,6 +21,7 @@ A régua: `scripts/bichinho_arena_noite.py`.
 
 from __future__ import annotations
 
+import json
 import random
 import sqlite3
 import zlib
@@ -257,6 +258,112 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
                  for c in last["champions"] if c in seen]
         if shown:
             out["last"] = {"day": last["day"], "champions": shown}
+    ended = [n for n in nights(now - BACK, now) if n["end"] <= now]
+    if ended:  # o resultado da última que acabou (`report`, em GET /api/pet/arena/noite)
+        out["result"] = {"day": datetime.fromtimestamp(ended[-1]["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m")}
     out["titles"] = titles(con, user_id)
     out["horns"] = petgear.mats(con, user_id).get(HORN_KEY, 0)
     return out
+
+
+# --- o resultado da Noite (09/12/2026, o dono: "ao finalizar esse evento deveria ter um painel semelhante a esse do treinador
+# Apito por jogador e ter também um ranking de quem causou mais dano, quem tankou mais, quem curou mais") -------------------
+# Nada novo é guardado: cada ciclo fechado da Arena já tem o que cada lutador deu, levou e curou (`petarena.combat`). O
+# resultado soma os ciclos da Noite por conta. Os rankings não pagam nada (o prêmio continua sendo o do placar).
+
+RANKS = ("dano", "levado", "curado")
+RANK_TOP = 5  # quantos de cada ranking a página mostra (a conta de quem olha aparece sempre, com a posição)
+
+
+def _blank() -> dict:
+    return {"dano": 0.0, "levado": 0.0, "curado": 0.0, "por_tipo": {}, "levado_tipo": {}, "poderes": 0, "combos": 0,
+            "quedas": 0, "vivo": 0.0, "ciclos": 0, "erros": 0, "pets": {}}
+
+
+def tally(con: sqlite3.Connection, night: dict) -> dict[int, dict]:
+    """O que cada conta fez na Noite, somado dos ciclos: o dano dado (e de que tipo), o levado, o curado, os poderes, os
+    combos, as quedas e o tempo vivo. O bichinho que lutou por ela vai em `pets` (o nome e os ciclos de cada um)."""
+    from . import pet
+    out: dict[int, dict] = {}
+    for r in con.execute("SELECT json_extract(log, '$.combat') AS c, json_extract(log, '$.fighters') AS f FROM pet_battles"
+                         " WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.combat') IS NOT NULL"
+                         " ORDER BY id", (pet._iso(night["start"]), pet._iso(night["end"]))):
+        fighters, combat = json.loads(r["f"] or "[]"), json.loads(r["c"] or "[]")
+        for f, c in zip(fighters, combat):
+            if not f.get("user"):
+                continue
+            a = out.setdefault(int(f["user"]), _blank())
+            a["dano"] += c.get("dealt_total", 0.0)
+            a["levado"] += c.get("taken_total", 0.0)
+            a["curado"] += c.get("healed", 0.0)
+            for src, dst in (("dealt", "por_tipo"), ("taken", "levado_tipo")):
+                for k, v in (c.get(src) or {}).items():
+                    a[dst][k] = a[dst].get(k, 0.0) + v
+            a["poderes"] += c.get("powers", 0)
+            a["combos"] += c.get("combos", 0)
+            a["quedas"] += c.get("downs", 0)
+            a["vivo"] += c.get("alive", 0.0)
+            a["erros"] += c.get("miss", 0)
+            a["ciclos"] += 1
+            name = f.get("name") or ""
+            a["pets"][name] = a["pets"].get(name, 0) + 1
+    return out
+
+
+def _sheet(a: dict, table: dict | None) -> dict:
+    """A linha de uma conta no resultado, com os números redondos e as médias (como o painel do treinador)."""
+    dealt = a["por_tipo"]
+    out = {k: round(a[k]) for k in ("dano", "levado", "curado")} | {k: a[k] for k in ("poderes", "combos", "quedas", "ciclos", "erros")}
+    out.update(vivo=round(a["vivo"]), dps=round(a["dano"] / a["vivo"], 1) if a["vivo"] else 0.0,
+               dtps=round(a["levado"] / a["vivo"], 1) if a["vivo"] else 0.0,
+               por_poder=round(dealt.get("poder", 0.0) / a["poderes"]) if a["poderes"] else None,
+               por_tipo={k: round(v) for k, v in sorted(dealt.items(), key=lambda kv: -kv[1]) if v >= 1},
+               levado_tipo={k: round(v) for k, v in sorted(a["levado_tipo"].items(), key=lambda kv: -kv[1]) if v >= 1},
+               pets=[{"name": n, "ciclos": c} for n, c in sorted(a["pets"].items(), key=lambda kv: -kv[1])],
+               pontos=(table or {}).get("pontos", 0), ok=bool((table or {}).get("ok")))
+    return out
+
+
+def report(con: sqlite3.Connection, user_id: int, now: float) -> dict:
+    """O resultado da última Noite que acabou (até `BACK`): o painel de cada conta e os rankings de quem causou mais dano,
+    quem levou mais (o tanque) e quem curou mais. Só tem nome quem a conta de quem olha vê (`feed.visible`, como a Arena ao
+    vivo); os outros aparecem sem nome. Sem Noite acabada, LookupError."""
+    from . import auth, feed
+    done = [n for n in nights(now - BACK, now) if n["end"] <= now]
+    if not done:
+        raise LookupError("Nenhuma Noite da Arena acabou ainda. O resultado aparece quando a próxima terminar.")
+    night = done[-1]
+    sums, table = tally(con, night), standing(con, night)
+    u = auth.get_user(con, user_id)
+    seen = (feed.visible(con, u) if u else set()) | {user_id}
+    people: dict = {}
+    champs = set(champions(table))
+    players = []
+    for uid, a in sums.items():
+        row = _sheet(a, table.get(uid)) | {"me": uid == user_id, "champion": uid in champs}
+        if uid in seen:
+            row["owner"] = feed._person(con, uid, people)
+        else:  # quem a conta não vê: sem nome nem bichinho
+            row["pets"] = []
+        players.append(row)
+    players.sort(key=lambda p: (-p["pontos"], -p["dano"]))
+    for i, p in enumerate(players):
+        p["rank"] = i + 1
+    ranks = {}
+    for key in RANKS:
+        order = sorted(range(len(players)), key=lambda i: (-players[i][key], players[i]["rank"]))
+        order = [i for i in order if players[i][key] > 0]
+        top = order[:RANK_TOP]
+        mine = next((i for i in order if players[i]["me"]), None)
+        ranks[key] = [{"player": i, "pos": order.index(i) + 1, "value": players[i][key]} for i in top]
+        if mine is not None and mine not in top:
+            ranks[key].append({"player": mine, "pos": order.index(mine) + 1, "value": players[mine][key]})
+    local = datetime.fromtimestamp(night["start"], timezone(timedelta(hours=TZ)))
+    return {"label": LABEL, "day": local.strftime("%d/%m"), "starts_at": _iso(night["start"]), "ends_at": _iso(night["end"]),
+            "cycles": cycles(night), "presence": PRESENCE, "players": players, "ranks": ranks,
+            "settled": night["end"] + SETTLE <= now}
+
+
+def _iso(ts: float) -> str:
+    from . import petdefense
+    return petdefense._iso(ts)

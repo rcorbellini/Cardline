@@ -313,6 +313,25 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
         assert bool(chests[uid][0]["night"].get("champion")) == won
     shown = pet.view(con, people[2][0].id, people[2][0], now=later + 3 * HOUR)["pet"]["arena_board"]["night"]
     assert {c["owner"]["id"] for c in shown["last"]["champions"]} == set(champ) and all(c["titles"] == 1 for c in shown["last"]["champions"])
+    # o resultado da Noite (09/12/2026, o dono): o painel de cada conta e os rankings do dano, do levado e do curado, somados
+    # dos ciclos (`petarena.combat`), sem pagar nada; pela página e pelo token do escopo bichinho
+    assert shown["result"]["day"]
+    res = petnoite.report(con, fought[0], later)
+    by = {p["owner"]["id"]: p for p in res["players"] if "owner" in p}
+    assert set(by) <= set(fought) and len(res["players"]) == 2 and res["settled"]
+    mine = next(p for p in res["players"] if p["me"])
+    assert mine["dano"] > 0 and mine["levado"] > 0 and mine["ciclos"] >= 2 and mine["vivo"] > 0
+    assert mine["dps"] == pytest.approx(mine["dano"] / mine["vivo"], rel=.05) and abs(sum(mine["por_tipo"].values()) - mine["dano"]) <= 3
+    assert all(p["champion"] == (p["owner"]["id"] in champ) for p in res["players"] if "owner" in p)
+    for key in petnoite.RANKS:
+        values = [r["value"] for r in res["ranks"][key]]
+        assert values == sorted(values, reverse=True) and [r["pos"] for r in res["ranks"][key]] == list(range(1, len(values) + 1))
+    assert res["ranks"]["dano"][0]["value"] == max(p["dano"] for p in res["players"])
+    token, _ = auth.new_token(con, fought[1], "Agente", "bichinho", 30)
+    monkeypatch.setattr("cardline.server.time.time", lambda: later)
+    with TestClient(create_app(settings)) as client:
+        got = client.get("/api/pet/arena/noite", headers={"Authorization": f"Bearer {token}"})
+        assert got.status_code == 200 and next(p for p in got.json()["players"] if p["me"])["ciclos"] >= 2
 
 
 def test_the_challenger_horn_calls_an_event_boss_for_everyone_outside_the_schedule(settings):
