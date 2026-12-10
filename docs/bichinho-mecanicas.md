@@ -355,6 +355,7 @@ Para não repetir:
 | O refino com as pedras: as tentativas, o pó e as pedras do +A ao +B, com e sem a pedra contra a volta (do +16 em diante, o + de destino em pedras, desde 05/12) | `uv run python scripts/bichinho_refino.py [--de 5] [--ate 15] [--raridade lendario]` |
 | A pedra do lendário: as tentativas, os cristais, as comidas e as pedras até um elemento escolhido, com e sem a proteção, e a chance de partir antes | `uv run python scripts/bichinho_pedra.py` |
 | Os motores da luta lado a lado (09/12/2026, o motor único): o mesmo bichinho na defesa, na arena e no Apito, no evento e no covil (nivelado) e na Reunião e na Rainha (o golpe, o poder, o ritmo, o crítico, o alcance, a vida e a força do covil), e as regras que mudam de um motor para outro. É o "antes" da execução em paralelo | `uv run python scripts/bichinho_motores.py [regras] [fichas] [--pet N]` |
+| As curvas das forças (a sugestão #53): o que cada força vira na arena e na defesa (o menor, a mediana e o maior, e os tetos da defesa) e o quanto ela rende ao dobrar e ao dobrar de novo (a curva: 3 é linear; acima de 3, cada ponto vale mais que o anterior) | `uv run python scripts/bichinho_curvas.py [uso] [dobra] [--pet N]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -498,6 +499,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Três motores de luta** (09/12/2026, `docs/bichinho-motor-unico.md`): a direção aprovada, as etapas 1 a 3 sem mudar o
   jogo (o lutador único com diferença zero) e a 4 em diante uma decisão por vez (o crítico, o segundo elemento e o efeito do
   elemento nos chefões; o item em logaritmo na defesa por último, com a conversão).
+- **As curvas das forças** (09/12/2026, a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a defesa é a única força
+  que acelera (curva 3,5 na arena e 3,7 na defesa: soma na vida e segura o golpe); a lentidão em volta da defesa bate no
+  teto de 50% em 4 de 9 bichinhos; a velocidade vale para todas as builds (multiplica o golpe e o poder); a destreza já tem
+  curva e é a mais fraca. Espera a decisão do dono e entra pelo motor único.
 
 ## 10. Como este mapa se mantém
 
