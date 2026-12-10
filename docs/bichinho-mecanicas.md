@@ -150,9 +150,10 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 com o golpe, o crítico, a roda, o item e o efeito do elemento diferentes em cada um (o #90 tem 41% de crítico na defesa, 60%
 na arena e 75% nos chefões). O dono aprovou juntar: um lutador só, uma ficha por chefão e o contexto como dados, trocados
 por strangler fig com execução em paralelo (o lutador novo primeiro reproduz os três com diferença zero). A régua é
-`scripts/bichinho_motores.py`. **As primeiras peças comuns** (10/12/2026): o foco (`petpower.focus_k`) e as faixas
-(`petpower.band`, `rate`, `reach`) valem nos três; o ritmo dos golpes (o que sobra do passo passa para o próximo, nada se
-guarda andando) vale na arena e na defesa, e a Reunião entra com o reajuste da Gosmatriz.
+`scripts/bichinho_motores.py`. **As primeiras peças comuns** (10/12/2026): o foco (`petpower.focus_k`), as faixas
+(`petpower.band`, `rate`, `reach`) e o ritmo dos golpes (o que sobra do passo passa para o próximo, nada se guarda andando)
+valem nos três. Na Reunião, o ritmo deixa dois alvos de fúria abaixo do limite (a Gosmatriz e a Sombra): a decisão do dono está
+na ficha dos chefões (`docs/bichinho-chefoes-identidade.md`, ponto de melhoria 15).
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
@@ -507,7 +508,7 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   A defesa fora da vida (a única força que acelerava) está no ar desde 10/12. **O ritmo e o alcance pelo foco** (10/12): passada
   a média 400 das forças, o ritmo segue a parte da velocidade (`petpower.focus_k`), com as faixas e o teto que ninguém alcança
   (`RATE_BANDS`, `REACH_BANDS`), e o que as faixas tiram vira força no golpe (`petpower.cadence`); o mesmo ritmo dos golpes
-  na arena e na defesa (a Reunião espera o reajuste da Gosmatriz). **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
+  nos três motores (na Reunião, dois alvos de fúria esperam o dono). **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
   a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida). **Aberto:** o duelo do topo
   vive 47 s (a meta é de 20 a 30): o golpe comum não acompanha a vida que cresce com o Poder dos itens, o que o ritmo sem
   teto compensava (`docs/bichinho-sugestoes/53-curvas.md`).
