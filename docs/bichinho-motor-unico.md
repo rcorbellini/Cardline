@@ -172,3 +172,85 @@ Cada linha é uma decisão do dono, com a medida na hora. A recomendação de pa
 3. Na etapa 6, a escala do item na defesa (o logaritmo da arena) e a conversão.
 4. A camada do PvP: fica, com nome, e a Ficha mostra o número de cada contexto?
 5. A dificuldade da Rainha (o perfil dela na ficha do chefão), com o `bichinho-chefoes`.
+
+## 9. A rodada de 10/12/2026: o que já convergiu e o que falta
+
+O dono (10/12/2026): "faz uma rodada novamente de análises desse novo formato e veja o que temos e pendência pra ajustes de
+balanceamento pro motor unificado". Medido no código no ar (`24896f9`: o foco, o mesmo ritmo nos três motores, a defesa fora
+da vida e a casca do Golem), com as réguas da seção 8 do mapa. O "antes" da bateria é a cópia publicada `d6ca2ec`, de antes
+do foco. **O motor em si não começou:** o worktree `motor-unico` não tem commit próprio, e as mudanças de hoje foram
+feitas três vezes, uma em cada motor.
+
+### O que já convergiu (sem o lutador único)
+
+| Peça | 09/12 | 10/12 |
+|---|---|---|
+| A cadência | a defesa arredondava o ritmo para baixo; a arena e a Reunião guardavam os golpes da caminhada | a mesma nos três: o golpe fica pronto e espera |
+| O ritmo | duas contas sem teto (o #72 batia 23 golpes/s) | `petpower.cadence` nas duas: o foco, as faixas (teto 5, ninguém chega) e o que elas tiram vira força. Os vivos: 0,73 a 2,15 golpes/s na arena, 0,52 a 2,45 na defesa |
+| O alcance | duas contas sem teto (até 8,7 vezes a mediana) | `petpower.reach`, com as faixas de cada tela (45 na arena, 55 na defesa): 21,7 a 41,1 na arena e 12,8 a 39,9 na defesa |
+| A defesa na vida | somava nos dois (0,5 e 1 por ponto) | fora dos dois, com a vida por ponto compensada (2,32 e 3,64) |
+| A lentidão em volta | sem curva | as faixas do crítico (`petpower.slow`) |
+
+Os chefões usam o lutador da arena (`petreunion.brawler`), então herdam o ritmo e o alcance.
+
+### O que ainda separa os três (a seção 6, medida hoje)
+
+| Diferença | Medido hoje (`bichinho_motores.py`) | O passo |
+|---|---|---|
+| O crítico nos chefões | o bruto até 75%, sem as faixas. Quem está no meio crita mais no chefão que na arena (#90 de 60% para 75%, #179 de 51% para 63%, #114 de 63% para 75%), e o topo crita menos (#163 de 83% para 75%) | etapa 4, dono |
+| O crítico na defesa | outra conta (destreza ÷ 2.500, sem a base de 5%): mediana de 34% contra 60% na arena | etapa 4, dono |
+| A roda | 1,30 / 0,75 na defesa; 1,08 / 0,93 na arena; nos chefões, sem o 2º elemento | etapa 4, dono |
+| O acerto | três regras (a esquiva do monstrinho; a razão de destreza e velocidade; a velocidade fixa 60) | etapa 4 |
+| O golpe e o poder | 6 + 0,25·força e 4 + 0,3·inteligência na defesa; 10 + 0,2·força e 10 + 0,28·inteligência na arena | etapa 6 |
+| O item | exponencial na defesa: **o item é de 89% a 99,9% do muro** (sem os itens, o #163 vai de 3.891 a 56) e os talentos, de 0% a 4% (o #113 perde 28 de 680) | etapa 6, dono |
+| Os talentos que multiplicam | teto na defesa; o Eco passa do teto em 2 bichinhos (0,73 contra 0,6) | etapa 4 |
+| A condição na vida, o efeito do elemento no chefão, a sorte no dano | como na seção 6 | etapa 4, dono |
+| O covil | o bichinho escala: o dano vai de 10¹⁴ a 10¹³² vezes o do nivelado | etapa 5 |
+
+### Os ajustes de equilíbrio que esperam o motor (medidos hoje)
+
+1. **O triângulo** (`arena_balance.py build`, nível 60, as mesmas forças): o tanque vence o golpe em 85% e o arcano vence o
+   tanque em 100%, como pedido. Mas o arcano também vence o golpe em 88%, quando o golpe deveria vencer. Era igual antes do
+   foco (12% para o golpe). A régua nova (`arena_balance.py triangulo`) tira uma peça por vez e mostra a causa:
+   - o arcano ganha com cinco peças de 20% a 38% cada, e as maiores são as duas que adiantam o poder em dois golpes (a
+     escolha Arcano e o Oráculo, +38% cada; o Estouro, a Lua e o Canalizar, +27% cada);
+   - as peças do golpe somam pouco: de 0% a 7% cada. **A Fúria atrapalha:** sem ela, o golpe vence o arcano 15 pontos a
+     mais. A suspeita é o −10% de alcance, que custaria mais que o +25% de golpe contra quem luta de longe (falta medir);
+   - contra o arcano, nenhuma peça do tanque muda o resultado (todas de −2% a 0%);
+   - contra o golpe, o tanque se apoia nos espinhos (−57% sem eles) e na Montanha (−52%).
+2. **O golpe veloz:** rende de 0,78 a 0,88 do golpe forte na arena e de 0,70 a 0,85 na defesa, e o forte vence o veloz em
+   70% (62% antes do foco). Bate de 1,7 a 2,4 vezes mais rápido.
+3. **O atirador** (quem treina destreza) perde de todos os jeitos de treinar, de 68% a 90%, como já perdia antes do foco
+   (de 72% a 90%). A destreza rende quase nada a qualquer build (`docs/bichinho-forcas-foco.md`).
+4. **Quanto dura uma vida:** na arena contínua simulada, 9,6 s no nível 30 sem itens, 23 s no 60 com épicos e 40 s no 120
+   com épicos (a meta é de 20 a 30). O duelo do topo dá 26 s. Na Arena de verdade, depois da publicação, 73 s (3 bichinhos,
+   69 ciclos; no dia 09/12, 60 s). Com os itens, a vida cresce mais que o golpe: o começo é rápido demais e o meio, lento
+   demais.
+5. **As escolhas que dominam** (nível 60, o resto igual, como antes do foco): a Montanha vence o Dragão em 75% e o Oráculo
+   em 78%; a Lua vence o Sol em 62% e a Estrela em 85%; a Ampulheta vence a Fênix em 70%.
+6. **A defesa:** nas rodadas de verdade, nas 3 horas depois da publicação, a taxa de passar não caiu de forma clara (as
+   contas 68 e 70 foram de 83% para 88%; a conta 5, de 95% para 89%). O muro depende quase só do item, e isso é a etapa 6.
+7. **Os chefões:** 114 de 117 alvos (`bichinho_chefoes_habilidades.py --conferir`). Os três que faltam são da Ave-trovão e do
+   Ent, os dois que ainda não passaram pela revisão um por vez (`bichinho-chefoes`).
+
+### As réguas que faltavam (corrigidas nesta rodada)
+
+- A versão do equilíbrio (`petmetrics.BALANCE`) não tinha subido com as regras de 10/12. Agora é `2026-12-10`. As rodadas
+  entre 14h28 e a publicação dela saíram com a anterior; para elas, há o `--desde` da `bichinho_arena_dia.py`.
+- `bichinho_motores.py` e `bichinho_curvas.py` acordavam o bichinho pelo campo errado: quem dormia saía com golpe zero na
+  defesa (o #179).
+- **Fica aberto:** na defesa, o combo entra inteiro no placar de quem soltou primeiro (`petdefense.simulate`, `together`).
+  No painel (`bichinho_painel.py --parte builds`), o combo aparece com 97% a 100% do dano de quase todo jeito, e o golpe
+  com 0%, mesmo no bichinho que só faz carona. A parte de cada um já existe (`by_post`), e o placar pode usá-la.
+
+### A ordem recomendada
+
+1. **A etapa 1 agora** (já aprovada, não muda o jogo): o lutador único ao lado dos três, com diferença zero. Cada ajuste
+   abaixo passa a ser feito uma vez, e não três.
+2. **A rodada do triângulo, dentro do lutador:** a garra (`docs/bichinho-forcas-foco.md`, o dono escolhe A, B ou C), a
+   defesa no golpe do tanque (aprovada) e os números das peças que a régua aponta (o adiantamento do poder do arcano, que
+   soma −4 golpes com as duas escolhas; a Fúria; as peças pequenas do golpe). A meta: cada lado do triângulo entre 65% e 80%.
+3. **O crítico, o segundo elemento e o efeito do elemento nos chefões** (etapa 4), uma decisão por vez, com o
+   `bichinho-chefoes` recalibrando a vida.
+4. **A vida na arena:** uma regra que acompanhe a diferença de força, e não o Poder dos itens (o que a régua `vida` mostrou).
+5. **Por último, o item em logaritmo na defesa** (etapa 6), com a conversão e a explicação na página.

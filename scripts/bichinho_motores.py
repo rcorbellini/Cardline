@@ -42,7 +42,7 @@ def pets(con: sqlite3.Connection, now: float, only: int | None = None) -> list[t
         st = pet._open(r, now)
         if st["dead"] or (st.get("level", 0) < MIN_LEVEL and not only):
             continue
-        out.append((r, dict(st, sleep=None, trip=None), petgear.worn(con, r["id"])))
+        out.append((r, dict(st, sleep_until=0.0, trip=None), petgear.worn(con, r["id"])))  # acordado e no lugar
     return out
 
 

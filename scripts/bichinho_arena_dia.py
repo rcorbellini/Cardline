@@ -5,6 +5,7 @@ só para ler (`mode=ro`).
     uv run python scripts/bichinho_arena_dia.py                 # os últimos 7 dias
     uv run python scripts/bichinho_arena_dia.py --dias 1        # só hoje
     uv run python scripts/bichinho_arena_dia.py --dia 2026-11-24
+    uv run python scripts/bichinho_arena_dia.py --dias 1 --desde 2026-12-10T14:28   # só depois de uma publicação
     uv run python scripts/bichinho_arena_dia.py --banco "$SCRATCH/copia/data/cardline.db"
 
 As partes:
@@ -68,6 +69,7 @@ def main() -> None:
     p.add_argument("--banco", default="data/cardline.db")
     p.add_argument("--dias", type=int, default=7, help="quantos dias para trás, contando hoje (padrão 7)")
     p.add_argument("--dia", help="um dia só (AAAA-MM-DD)")
+    p.add_argument("--desde", help="só os ciclos desde esta hora (AAAA-MM-DDTHH:MM), para o antes e o depois de uma publicação")
     a = p.parse_args()
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -78,6 +80,8 @@ def main() -> None:
     else:
         end = datetime.now() + timedelta(days=1)
         start = (datetime.now() - timedelta(days=a.dias - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    if a.desde:
+        start = datetime.fromisoformat(a.desde)
     rows = con.execute("SELECT id, at, a_pet, a_user, log FROM pet_battles WHERE json_extract(log, '$.cycle') = 1 AND at >= ? AND at < ? ORDER BY id",
                        (start.isoformat(), end.isoformat())).fetchall()
     if not rows:

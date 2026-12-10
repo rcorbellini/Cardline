@@ -315,11 +315,11 @@ Para não repetir:
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | A arrumação do time na defesa (02/12): o mesmo time em cada jeito de ocupar os postos, num nível (passa, vidas, tempo, golpes e poderes de cada um) e o muro do time em cada arrumação | `uv run python scripts/bichinho_postos.py [--dono 12 --ajudantes 90 --lugar praca --nivel N] [--sem-muro]` |
-| Quem ganha na Arena de verdade, dia a dia: o placar de cada bichinho (os pontos por ciclo, o último em pé contra o esperado, os abates), a ficha (o nível, o par, o arquétipo, as forças com os itens, os itens), as médias por elemento, arquétipo, nível e raridade, as alianças e o ritmo (quanto dura uma vida). Cada ciclo grava a ficha (`sheets`) e o ritmo (`pace`) desde 25/11 | `uv run python scripts/bichinho_arena_dia.py [--dias 7] [--dia AAAA-MM-DD]` |
+| Quem ganha na Arena de verdade, dia a dia: o placar de cada bichinho (os pontos por ciclo, o último em pé contra o esperado, os abates), a ficha (o nível, o par, o arquétipo, as forças com os itens, os itens), as médias por elemento, arquétipo, nível e raridade, as alianças e o ritmo (quanto dura uma vida). Cada ciclo grava a ficha (`sheets`) e o ritmo (`pace`) desde 25/11 | `uv run python scripts/bichinho_arena_dia.py [--dias 7] [--dia AAAA-MM-DD] [--desde AAAA-MM-DDTHH:MM]` |
 | O ritmo da arena contínua simulado (níveis iguais e misturados), com a vida vezes 1, 1,5, 2 e 3 | `uv run python scripts/arena_balance.py ritmo` |
 | O elemento do poder: o muro com cada elemento no lugar do primário (a sugestão #20); `--inverte`: o par invertido do Elixir do avesso nos treze lugares | `uv run python scripts/bichinho_troca_elemento.py [--lugar vulcao] [--inverte]` |
 | A entrada dos monstrinhos na defesa (03/12): o `u` em que o caminho da página entra na cena, quantos caem fora dela (precisa dar 0%) e quanto cada um dura depois de aparecer (até 1, 2 e 3 s, a mediana), bichinho por bichinho no nível de agora; com `--folego`, outro fôlego da entrada | `uv run python scripts/bichinho_entrada.py [--largura 300] [--folego 3:2:.3]` |
-| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos) | `uv run python scripts/arena_balance.py [royale]` |
+| A arena: o nível, o elemento, as builds, os talentos, o laço; a rodada (o tempo, o lugar de quem vence, as alianças de rodada em rodada); o rancor (`rancor`: um campeão contra cinco que perderam dele); o tempero do arcano (`tempero`: o triângulo com cada segundo elemento); o par invertido (`inverte`: a+b contra b+a, em cada arquétipo, contra os seis elementos); o triângulo peça a peça (`triangulo`, só pedindo: cada escolha e cada talento tirado, e quanto a vitória muda) | `uv run python scripts/arena_balance.py [royale]` |
 | A árvore de talentos: o saldo, o triângulo, a mistura e a diferença para a oferta antiga. `--equipamento 1920` repete a bateria com épicos | `uv run python scripts/bichinho_talentos.py --regra arvore --arena --niveis 60,120,240` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
 | **Os ponteiros da economia** (moedas, pó e cristal desde 23/11/2026; os itens desde 24/11): o que entrou e saiu por origem, a razão saída/entrada, o estoque e os dias de estoque no ritmo de gasto; conta por conta e dia a dia. Toda torneira ou ralo novo desses três anota a origem (`src` do `petgear.give`/`take`/`flow`); a origem "outro" é um nome que falta. **O item tem origem** (24/11): entra por `chefao`, `subida` e `muro` (a defesa andando num nível de chefão, num comum, e parada no muro), `covil`, `pipeline`, `ferreiro`, `aposta`; sai por `desmanche:<origem>` (que paga as moedas e o pó com a origem do item), `combustivel`, `cubo` e `partiu`. Os itens de antes de 24/11 ficam como `defesa`. **O baú cheio paga moedas e pó** (24/11, a sugestão #19): o desmanche automático rende o mesmo que o manual; o comum ou incomum novo é desmontado na hora, e o raro ou melhor desmonta o pior comum fora de uso e entra (`petgear.add`, com o `state` de quem recebe). **Desde 08/12 (a sugestão #49)** o novo tira o lugar do pior guardado de raridade menor (fora de uso, sem refino e que não é relíquia: `petgear.spare_for`), e o que virou pó vai pelo nome ao boletim da hora (`scrapped`, `dusted`) e ao baú do lugar (`dusted`); o lendário da Rainha entra mesmo cheio, como o da Reunião | `uv run python scripts/bichinho_fluxo.py [--dias 30] [--res itens] [--conta 1] [--dia 2026-11-23] [--contas] [--diario]` |
@@ -504,7 +504,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 
 - **Três motores de luta** (09/12/2026, `docs/bichinho-motor-unico.md`): a direção aprovada, as etapas 1 a 3 sem mudar o
   jogo (o lutador único com diferença zero) e a 4 em diante uma decisão por vez (o crítico, o segundo elemento e o efeito do
-  elemento nos chefões; o item em logaritmo na defesa por último, com a conversão).
+  elemento nos chefões; o item em logaritmo na defesa por último, com a conversão). **A rodada de 10/12** (a seção 9 de lá):
+  a cadência, o ritmo, o alcance, a defesa fora da vida e a lentidão já convergiram sem o lutador único; faltam o crítico
+  (três contas), a roda, o acerto, o golpe e o poder, o item (de 89% a 99,9% do muro) e o covil. O motor em si não começou.
 - **As curvas das forças** (a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a lentidão em volta, na defesa, usa as
   faixas do crítico desde 10/12/2026 (`petpower.slow`; `petpower.band` é a curva de toda fração que cresce com as forças).
   A defesa fora da vida (a única força que acelerava) está no ar desde 10/12. **O ritmo e o alcance pelo foco** (10/12): passada
@@ -512,7 +514,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   (`RATE_BANDS`, `REACH_BANDS`), e o que as faixas tiram vira força no golpe (`petpower.cadence`); o mesmo ritmo dos golpes
   nos três motores. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
   a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida). **Aberto:** na Arena de verdade,
-  uma vida dura 59 s (a meta é de 20 a 30), nos bichinhos do meio; o duelo do topo, 23 s. Cortar a vida dos itens
+  uma vida dura 59 s (a meta é de 20 a 30), nos bichinhos do meio; o duelo do topo, 23 s. Depois da publicação do foco, 73 s
+  (3 bichinhos, 69 ciclos, `bichinho_arena_dia.py --desde`); o duelo do topo, 26 s. Cortar a vida dos itens
   (`petarena.LIFE_BANDS`, a régua `bichinho_curvas.py vida`) acerta o meio e faz o topo evaporar de novo (7 s): pede outra
   regra (`docs/bichinho-sugestoes/53-curvas.md`).
 - **O foco de cada força e a garra** (10/12/2026, `docs/bichinho-forcas-foco.md`): a velocidade serve a todas as builds
@@ -523,7 +526,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **O triângulo das builds no nível 60** (10/12/2026, depois do conserto da rajada da Arena): o arcano vence o golpe em 80%
   e o tanque em 98% (era 83%); o tanque vence o golpe em 89%. O triângulo pedido é tanque > golpe > arcano > tanque. A defesa
   no golpe do tanque (aprovada) leva o tanque contra o arcano a 9% (25%) ou 19% (50%), mas o tanque contra o golpe vai a 95%
-  ou 98%: o golpe é a build fraca, e a rodada é dos talentos e das escolhas (`scripts/arena_balance.py build`).
+  ou 98%: o golpe é a build fraca, e a rodada é dos talentos e das escolhas (`scripts/arena_balance.py build`). Em 10/12,
+  depois do foco: 85%, 100% e 12% para o golpe contra o arcano. A régua `arena_balance.py triangulo` tira uma peça por vez:
+  o arcano ganha com cinco peças de 20% a 38% (as maiores, as duas que adiantam o poder, a escolha Arcano e o Oráculo); as do
+  golpe somam de 0% a 7% cada, e a Fúria atrapalha (sem ela, +15 pontos contra o arcano); contra o arcano, nenhuma peça do
+  tanque muda o resultado.
 
 ## 10. Como este mapa se mantém
 

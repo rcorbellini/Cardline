@@ -9,6 +9,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py ritmo           # o ritmo da arena contínua: a vida e a primeira queda, com mais vida
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
     uv run python scripts/arena_balance.py qualidade       # a qualidade dos atributos do lendário: o perfeito contra o médio
+    uv run python scripts/arena_balance.py triangulo       # o triângulo peça a peça: cada escolha e cada talento tirado (só pedindo)
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
 50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
@@ -60,7 +61,7 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     rng = random.Random(seed)
     learned = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
     st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
-              paths={str(10 * (i + 1)): p for i, p in enumerate(paths)}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
+              paths={str(10 * (i + 1)): p for i, p in enumerate(paths) if p}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
     if talent_tree is not None:
         st["talent_tree"] = talent_tree
     row = {"id": seed, "user_id": seed, "name": f"P{seed}", "element": element, "seed": seed}
@@ -242,6 +243,23 @@ def main() -> None:
                                  "golpe contra nada": ("golpe", None), "arcano contra nada": ("arcano", None)}.items():
                 r = battery(pool, [dict(level=60, **BUILD_KITS[x]), dict(level=60, **(BUILD_KITS[y] if y else {}))], n)
                 print(line(name, r))
+        if "triangulo" in a.only:  # só pedindo: o triângulo peça a peça (10/12/2026, a rodada do motor único)
+            print("== o triângulo peça a peça (nível 60, as mesmas forças): a vitória do primeiro com o kit inteiro e sem cada")
+            print("   peça de um dos dois; a peça que mais mexe é a que decide o par (o arcano vence o tanque e perde do golpe)")
+            for x, y in (("golpe", "arcano"), ("tanque", "golpe"), ("tanque", "arcano")):
+                base = battery(pool, [dict(level=60, **BUILD_KITS[x]), dict(level=60, **BUILD_KITS[y])], n)["win"]
+                print(f"{x} contra {y}: {base:.0%} com tudo")
+                for who in (x, y):
+                    kit, cells = BUILD_KITS[who], []
+                    for i, path in enumerate(kit["paths"]):
+                        cut = dict(kit, paths=tuple("" if j == i else p for j, p in enumerate(kit["paths"])))
+                        r = battery(pool, [dict(level=60, **(cut if who == x else BUILD_KITS[x])), dict(level=60, **(cut if who == y else BUILD_KITS[y]))], n)
+                        cells.append(f"{path} {r['win'] - base:+.0%}")
+                    for i, tal in enumerate(dict.fromkeys(kit["talents"])):
+                        cut = dict(kit, talents=tuple(t for t in kit["talents"] if t != tal))
+                        r = battery(pool, [dict(level=60, **(cut if who == x else BUILD_KITS[x])), dict(level=60, **(cut if who == y else BUILD_KITS[y]))], n)
+                        cells.append(f"{tal} {r['win'] - base:+.0%}")
+                    print(f"   sem cada peça do {who}: " + " · ".join(cells))
         if want("tempero"):
             print("== o tempero do arcano na arena (nível 60, o arcano da maré com cada segundo elemento; a vitória do arcano)")
             print("   o triângulo: o arcano vence o tanque e perde do golpe; sem segundo elemento é a linha de base")
