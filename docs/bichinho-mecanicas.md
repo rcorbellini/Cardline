@@ -145,6 +145,13 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 
 **A luta contra os chefões** (03/12/2026): o dono escolheu levar a Reunião para a luta solta no estilo da arena, no formato da Praça (os dois times), nivelada; ela está no jogo desde 03/12 (`petreunion.fight`), e a de 08/12 é na Praça. A proposta, a régua, o formato da reprise e as decisões em aberto estão em `docs/bichinho-chefoes-luta.md`. Os outros chefões (o de evento, o chamado, a Rainha) seguem na luta de cerco até a Reunião provar. **O chefão de evento na luta solta** (05/12/2026, o pedido do dono, a ordem: o de evento, o covil, a Rainha; as decisões de 07/12): ele luta a luta da Reunião com um irmão só, com o papel da lore dele, o momento como janela, a semana, a fase como fúria e o `BOSS_TUNE`. A conta da vida é a côncava por conta do evento na escala da luta solta (`petdefense.free_points`: `FREE_EXPONENT` 0,33, `FREE_REFERENCE` 1.100, a vida 195,8 e a regra da multidão de sempre), e ele cai no segundo em que a vida acaba. O dono recusou o peso no golpe e a vida por chefão ("uma regra só para toda luta livre"; "deixar o papel decidir"): o equilíbrio das builds vem da defesa da arena de cada chefão (acima, na Reunião), e a dureza do papel saiu. A medida, as classes e as tabelas estão em `docs/bichinho-chefoes-luta.md` ("A defesa de cada chefão"). **O chamado do covil na luta solta** (07/12/2026, o segundo da ordem): a mesma luta do chefão de evento, nivelada, com a defesa de cada chefão, e cada bichinho com a força de verdade contra a régua do grau (`petreunion.force`: o dano por segundo em vezes o do nivelado e a vida que o golpe do cerco sente; `lair_ref`: a régua em vidas do monstrinho do nível do grau). O dano entra depois da defesa do chefão (a defesa segura o golpe do tamanho do nivelado) e a vida conta contra a do meio da sala (o golpe do grau tira de cada um o mesmo, seja qual for a sala). A vida do grau não mudou (a trava "sem liga nivelada") e cai a soma das partes, uma vez. Medido em `scripts/bichinho_covil_solto.py`: sozinho, a mediana das rodadas é a do cerco, e as quedas também; o chefão frágil cai mais depressa e o anti-golpe mais devagar, como no evento; o grupo é a soma (no cerco, o combo deixava o grupo até 3,6 vezes mais rápido que a soma). **A Rainha das Doze na luta solta** (07/12/2026, o último da ordem): cada fase luta como o chefão que ela veste, na régua do nível dela, sem o poder arcano próprio, e a imunidade segura o combo com o elemento da forma e o golpe e o poder de quem é dele, como no cerco. Medido com `scripts/bichinho_covil_solto.py --rainha` (os bichinhos levados ao ponto de projeto dela): a mediana dos times fica em 1,15 vez o tempo do cerco, e o `QUEEN_ROUNDS` fica em 200; sozinho cai na metade do tempo (o poder dela derrubava), em três leva 1,4 vez e ainda cai nas 3 h; a forma pesa mais (a frágil em 0,4 vez o tempo da forma do meio, o Kraken em 2,7); o tanque que só segura acelera o par frágil em 10% (no cerco, 27%).
 
+**Os motores da luta** (09/12/2026, `docs/bichinho-motor-unico.md`): o mesmo bichinho vira três lutadores, o da defesa
+(`petdefense.fighter`), o da arena (`petarena.fighter`, também o do Apito e da Ficha) e o dos chefões (`petreunion.brawler`),
+com o golpe, o crítico, a roda, o item e o efeito do elemento diferentes em cada um (o #90 tem 41% de crítico na defesa, 60%
+na arena e 75% nos chefões). O dono aprovou juntar: um lutador só, uma ficha por chefão e o contexto como dados, trocados
+por strangler fig com execução em paralelo (o lutador novo primeiro reproduz os três com diferença zero). A régua é
+`scripts/bichinho_motores.py`.
+
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
 de melhorar o item poderiam caber em menos telas; o álbum das formas raras poderia ser uma coluna do Monstrodex.
@@ -347,6 +354,7 @@ Para não repetir:
 | Os únicos (os lendários): o espelho (cada um contra o mesmo bichinho sem o efeito), o triângulo dos jeitos com cada um (a build que vira), o muro no lugar do elemento e o arcano de longe (os talentos de alcance com o Cachecol de Musgo) | `uv run python scripts/bichinho_unicos.py [--so arena\|triangulo\|muro\|longe] [--cruzado]` |
 | O refino com as pedras: as tentativas, o pó e as pedras do +A ao +B, com e sem a pedra contra a volta (do +16 em diante, o + de destino em pedras, desde 05/12) | `uv run python scripts/bichinho_refino.py [--de 5] [--ate 15] [--raridade lendario]` |
 | A pedra do lendário: as tentativas, os cristais, as comidas e as pedras até um elemento escolhido, com e sem a proteção, e a chance de partir antes | `uv run python scripts/bichinho_pedra.py` |
+| Os motores da luta lado a lado (09/12/2026, o motor único): o mesmo bichinho na defesa, na arena e no Apito, no evento e no covil (nivelado) e na Reunião e na Rainha (o golpe, o poder, o ritmo, o crítico, o alcance, a vida e a força do covil), e as regras que mudam de um motor para outro. É o "antes" da execução em paralelo | `uv run python scripts/bichinho_motores.py [regras] [fichas] [--pet N]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
@@ -486,6 +494,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   100/900, Ilha 482/13.000; e a força de cada morador na ficha dele, a pergunta do dono). **Conferir em 15/12** com `scripts/bichinho_expedicoes.py --guardiao-salas`:
   as trouxinhas que passam por destino (a Trilha, a maioria; a Ilha, raras) e o pó e os cristais a mais no `pet_flow`
   (origem `expedicao`).
+
+- **Três motores de luta** (09/12/2026, `docs/bichinho-motor-unico.md`): a direção aprovada, as etapas 1 a 3 sem mudar o
+  jogo (o lutador único com diferença zero) e a 4 em diante uma decisão por vez (o crítico, o segundo elemento e o efeito do
+  elemento nos chefões; o item em logaritmo na defesa por último, com a conversão).
 
 ## 10. Como este mapa se mantém
 

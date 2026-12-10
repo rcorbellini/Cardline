@@ -4313,3 +4313,23 @@ experiência das três contas que chamam (35 mil a 103 mil na semana), contra 80
   cada recurso, a distribuição do estoque e quanto cada conta foi carregada.
 - **Conferir em 16/12:** a curva da defesa por lugar (`bichinho_painel.py --parte defesa`), quanto as contas sobem por dia
   contra a semana antes (o boletim), o crescimento dos laços, e o custo do servidor nas rodadas (o fechamento de cada sala).
+
+## Um motor de luta só (09/12/2026, pedido do dono)
+
+O dono: "a ideia era que fosse uma engine única, reaproveitada em cada contexto pra facilitar nosso balanceamento". A medida
+(`scripts/bichinho_motores.py`) achou três motores: o da defesa, o da arena (também o do Apito e da Ficha) e o dos chefões
+(o da arena com ajustes). Eles têm o golpe, o crítico, a roda, a escala do item e o efeito do elemento diferentes. O mesmo
+bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o poder contra chefão não tem o efeito do elemento.
+
+- **A decisão:** um motor do jogador (como ele ataca, o ritmo, o crítico, o poder, os talentos e o elemento), uma ficha
+  por chefão (a base: os golpes, o momento, a defesa) e o contexto como dados, por cima e com nome (o evento nivelado, o
+  covil pelo grau, a fúria da Reunião, a dificuldade da Rainha, a camada do PvP). O dono: "é uma mudança muito grande, mas
+  presumo que pra saúde do jogo vai ser necessário".
+- **Como:** strangler fig com execução em paralelo (a escolha do dono, depois da pesquisa dos jogos grandes). O lutador
+  novo nasce ao lado dos três, primeiro com diferença zero; cada contexto passa a chamá-lo quando bate; só depois cada
+  diferença vira uma decisão medida, uma por commit. O trabalho fica no worktree `motor-unico`.
+- **O que fica para o dono, na hora de cada etapa:** cada diferença a convergir (o crítico, o segundo elemento e o efeito
+  do elemento nos chefões, a condição, os talentos que multiplicam), a escala do item na defesa (o logaritmo da arena,
+  espremendo os números de 10^137, com a conversão uma vez), a camada do PvP na Ficha e a dificuldade da Rainha.
+- A proposta, a pesquisa e as etapas: `docs/bichinho-motor-unico.md`. A sugestão #53 (as curvas das forças) entra por ele:
+  `docs/bichinho-sugestoes/53-curvas.md`.
