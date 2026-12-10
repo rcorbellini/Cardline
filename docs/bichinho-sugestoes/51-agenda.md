@@ -21,8 +21,9 @@ endpoint que vai informar isso precisa tá aberto".
 ## 3. O que foi feito
 - `cardline/petagenda.py` lê os lugares em que o jogo já procura cada luta (`petdefense.boss_at`, as linhas com dono de
   `pet_bosses`, `petreunion.next_start`, `petnoite.nights` e as sessões de `petsessions`). Nenhuma regra nova.
-- `GET /api/pet/eventos` abre sem entrar (`OPEN_READ`, no `AuthGate`) e pelo token: a agenda é a mesma para todo mundo e não
-  tem dado de ninguém. Só o `mine` (o chamado é seu) depende de quem pergunta.
+- `GET /api/pet/eventos`, com a sessão ou o token (a primeira versão abria sem entrar; o dono, no mesmo dia: "Nenhum
+  endpoint fica exposto sem token/login"). O covil, a Trombeta e a Rainha das relíquias dizem quem chamou (`by`): o bichinho
+  e o @ só para quem pode ver a conta, a regra do aviso no diário (`petlair.tell_here`).
 - A aba **Lugares → Eventos**: "Acontecendo agora" (com a vida e até que horas) e "Próximos 7 dias", por dia. As sessões do
   painel levam o selo Experimental, com a potência.
 - O contrato das automações diz ao agente para ler a agenda antes de anunciar um chefão no chat.

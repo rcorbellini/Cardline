@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.10.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.10.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -75,9 +75,9 @@ o `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que c
 bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
 ## Os eventos e os chefões no campo
-`GET /api/pet/eventos` é a agenda, a mesma para todo mundo (e abre até sem o token): em `now`, o que está acontecendo
-agora em todos os lugares (o chefão de evento, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,
-com o grau, a vida em % e até que horas ficam); em `next`, o que vem nos próximos sete dias, com o lugar e a hora. É a
+`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares
+(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,
+com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora. É a
 fonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os
 itens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão
 aguenta e bate o dobro), e o prêmio sai igual.
@@ -191,10 +191,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "
                                   "defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos."),
     ("GET", "/api/pet/eventos"): ("Chefões", "A agenda dos eventos",
-                                  "A mesma para todo mundo, e abre sem o token. `now`: o que está acontecendo agora (o chefão de evento, a "
-                                  "Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo), cada um com "
+                                  "A mesma para todo mundo. `now`: o que está acontecendo agora (o chefão de evento, o da Trombeta do "
+                                  "Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo), cada um com "
                                   "`kind`, `place`, `starts_at`, `ends_at` e, nos chefões, `bosses[]` com `hp_pct` e `down`; no chamado, "
-                                  "`tier` e `mine` (o chamado é da sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos "
+                                  "`tier`. No covil, na Trombeta e na Rainha chamada com as relíquias, `by` diz quem chamou: `pet` (o bichinho), "
+                                  "`handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos "
                                   "sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da "
                                   "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica."),
     ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",

@@ -2,6 +2,7 @@
   {
     "date": "2026-12-10",
     "changes": [
+      "Novo: em Lugares → Eventos, o chamado no covil, o chefão da Trombeta do Desafiante e a Rainha chamada com as relíquias dizem quem chamou: o bichinho, e o @ quando você pode ver a conta.",
       "Corrigido: na Arena, no desafio e no treino, quem andava até o outro chegava com os golpes da caminhada guardados e soltava todos de uma vez (até 50 num décimo de segundo): o primeiro a alcançar derrubava o outro no instante. Agora o golpe fica pronto e espera, e as lutas duram mais.",
       "Novo: a aba Eventos, em Lugares. Mostra o que está acontecendo agora em todos os lugares (o chefão de evento, a Reunião, a Noite da Arena e os chefões chamados no covil, com a vida e até que horas ficam) e tudo o que vem nos próximos sete dias, dia a dia. Tocar num evento abre o lugar no mapa. As sessões que a equipe chama para testar levam o selo Experimental (sugestão #51 da caixa).",
       "Mudou: o chefão que cai sai do mapa na hora e libera o lugar no mesmo segundo: dá para chamar o covil ou a Rainha logo em seguida, mesmo que a hora do chefão de evento ou da Reunião ainda não tenha acabado, e a Trombeta do Desafiante toca de novo assim que o chefão dela (ou o da agenda) cai. Antes, tudo isso esperava o fim da rodada, até 100 s depois da queda.",

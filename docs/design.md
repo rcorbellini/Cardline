@@ -1791,6 +1791,9 @@ com a razão em texto. "Como funciona o chamado" guarda as regras e a devoluçã
 - O selo **Experimental** (a sessão do painel do administrador) e o **Seu chamado** reaproveitam o `.betatag`: informação,
   não ação, cinza e com contorno. Com uma sessão experimental na tela, a frase que explica vem uma vez, embaixo do bloco.
 - Tocar na linha abre o lugar no mapa (`data-pet-event-map`, o mesmo do alerta do mapa). As regras da agenda ficam no (i).
+- **Quem chamou** (o covil, a Trombeta e a Rainha das relíquias) vai na linha pequena: "Chamado no covil por Musgo (@nome)".
+  O @ só aparece quando a conta é visível para quem olha (a regra do aviso no diário); o próprio chamado leva o selo
+  **Seu chamado** no lugar do nome.
 - **Conferido:** 390, 320 e 1200 px, escuro e claro, com a cópia local (sem rolagem lateral; as cinco sub-abas cabem em 320).
 
 A prévia põe **Sem amigos** e **Com amigos** lado a lado. Mostra o tempo até derrubar o chefão ou a fração da vida

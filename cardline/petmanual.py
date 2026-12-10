@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.10.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.10.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -425,7 +425,7 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 
 ### O chefão de evento
 A cada {_h(petdefense.BOSS_EVERY)} um chefão aparece num lugar do mapa e fica até {_h(petdefense.BOSS_STAY)} ou até cair.
-**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Reunião, a Noite da Arena e os
+**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Trombeta, a Reunião, a Noite da Arena e os
 chefões chamados no covil que estão no campo. O que tem o selo **Experimental** é uma sessão da equipe para validar o jogo: a
 potência dela pode deixar o chefão mais forte ou mais fraco, e o prêmio sai igual.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho

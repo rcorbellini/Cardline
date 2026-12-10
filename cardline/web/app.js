@@ -17388,7 +17388,8 @@ function petLeagueHtml(L) {
 // -- a agenda dos eventos (petagenda.py, 10/12/2026, o pedido do dono e a sugestão #51): o que está acontecendo agora em
 //    todos os lugares (o chefão de evento, a Reunião, a Noite da Arena e os chefões chamados no covil, com a vida) e o que
 //    vem nos próximos sete dias, por dia. A sessão do painel do administrador leva o selo Experimental. Tocar numa linha abre
-//    o lugar no mapa. A rota abre sem entrar (GET /api/pet/eventos): é a mesma para todo mundo
+//    o lugar no mapa. A rota (GET /api/pet/eventos) é a mesma para todo mundo e pede a sessão ou o token, como o resto. O
+//    covil, a Trombeta e a Rainha das relíquias dizem quem chamou
 async function loadAgenda(quiet = false) {
   const request = PET.agendaRequest = api('/api/pet/eventos');
   try {
@@ -17401,7 +17402,7 @@ async function loadAgenda(quiet = false) {
   }
   if (petTab === 'lugares' && petSub.lugares === 'eventos') renderPet();
 }
-const PET_AGENDA_ICON = { evento: 'coroa', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca' };
+const PET_AGENDA_ICON = { evento: 'coroa', trombeta: 'onda', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca' };
 function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
   const d = new Date(iso), t = new Date(), k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
   if (k === 0) return 'Hoje';
@@ -17411,9 +17412,12 @@ function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
 }
 function petAgendaRow(x, live) {
   const bosses = x.bosses || [];
-  const name = x.kind === 'covil' ? `${bosses[0]?.label} · grau ${x.roman}` : x.kind === 'evento' ? bosses[0]?.label
+  const name = x.kind === 'covil' ? `${bosses[0]?.label} · grau ${x.roman}` : x.kind === 'evento' || x.kind === 'trombeta' ? bosses[0]?.label
     : x.kind === 'rainha' ? 'Rainha das Doze' : x.kind_label;
-  const who = x.kind === 'reuniao' ? petAnd(bosses.map(b => b.label)) : x.kind === 'covil' ? 'Chamado no covil' : x.kind === 'evento' && live ? 'Chefão de evento' : '';
+  // quem chamou (o covil, a Rainha das relíquias e a Trombeta): o bichinho, e o @ só quando a conta é visível para quem olha
+  const by = x.by && !x.by.mine && (x.by.pet || x.by.handle) ? ` por ${[x.by.pet, x.by.handle && `(${x.by.handle})`].filter(Boolean).join(' ')}` : '';
+  const who = x.kind === 'reuniao' ? petAnd(bosses.map(b => b.label)) : x.kind === 'covil' ? `Chamado no covil${by}`
+    : x.kind === 'trombeta' ? `Trombeta${by}` : x.kind === 'rainha' && by ? `Chamada${by}` : x.kind === 'evento' && live ? 'Chefão de evento' : '';
   let state;
   if (live) {
     const up = bosses.filter(b => !b.down);
@@ -17421,7 +17425,7 @@ function petAgendaRow(x, live) {
       : !up.length ? 'caiu' : `${bosses.length > 1 ? `${nint(up.length)} de pé` : `${nint(up[0].hp_pct)}%`} · até ${petHour(x.ends_at)}`;
   } else state = `${petHour(x.starts_at)}–${petHour(x.ends_at)}`;
   const tags = (x.experimental ? `<span class="betatag">Experimental${x.power && x.power !== 1 ? ` ×${String(x.power).replace('.', ',')}` : ''}</span>` : '')
-    + (x.mine ? '<span class="betatag">Seu chamado</span>' : '');
+    + (x.by?.mine ? '<span class="betatag">Seu chamado</span>' : '');
   const bar = live && bosses.length === 1 && !bosses[0].down ? `<span class="petstatbar" aria-hidden="true"><i style="width:${bosses[0].hp_pct}%"></i></span>` : '';
   return `<li><button type="button" class="petagendarow${live ? ' live' : ''}" data-pet-event-map="${esc(x.place)}">${petIcon(PET_AGENDA_ICON[x.kind] || 'coroa')}
     <span class="petoptname"><b>${esc(name)} ${tags}</b><small>${esc((live ? [x.place_label, who, state] : [state, x.place_label, who]).filter(Boolean).join(' · '))}</small>${bar}</span>
@@ -17430,7 +17434,7 @@ function petAgendaRow(x, live) {
 function petAgendaHtml(p) {
   const A = S.agenda;
   if (!A || A.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Eventos</h3></div><p class="kvnote">${A?.error ? esc(A.error) : 'Carregando…'}</p></section>`;
-  const guide = 'A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 19h, e a Noite da Arena todo sábado às 20h. Os chamados no covil aparecem enquanto estão no campo. Toque num evento para ver o lugar no mapa.';
+  const guide = 'A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 19h, e a Noite da Arena todo sábado às 20h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa.';
   const exp = [...A.now, ...A.next].some(x => x.experimental) ? `<p class="kvnote petagendanote"><span class="betatag">Experimental</span> ${esc(A.experimental_text)}</p>` : '';
   const days = [];
   for (const x of A.next) {

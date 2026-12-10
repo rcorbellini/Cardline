@@ -13,20 +13,22 @@ Nada aqui é regra nova: a agenda só lê os lugares em que o jogo já procura c
 - a Noite da Arena: `petnoite.nights`;
 - as sessões do painel do administrador (`petsessions`): vêm com `experimental` e a potência, que muda a luta.
 
-A rota (`GET /api/pet/eventos`) abre sem entrar: a agenda é a mesma para todo mundo e não tem dado de ninguém. Com a
-conta, o chamado que é da própria conta vem com `mine`.
+A rota (`GET /api/pet/eventos`) pede a sessão ou o token, como o resto da API (10/12/2026, o dono: "Nenhum endpoint fica
+exposto sem token/login"). O chamado no covil, a Rainha chamada com as relíquias e o chefão da Trombeta do Desafiante vêm
+com quem chamou (`by`, o pedido do dono no mesmo dia): o bichinho com que chamou, como aparece no chat, e o @ só para quem
+pode ver a conta, a mesma regra do aviso no diário (`petlair.tell_here`).
 """
 
 from __future__ import annotations
 
 import sqlite3
 
-from . import pet, petdefense, petnoite, petreunion, petsessions
+from . import auth, feed, pet, petdefense, petnoite, petreunion, petsessions
 
 HORIZON = 7 * 86400.0  # até onde a agenda olha para a frente
 EXPERIMENTAL = ("Sessão experimental: a equipe está testando esta luta para validar o jogo. A potência pode deixar o "
                 "chefão mais forte ou mais fraco que o de sempre, e o prêmio sai igual, pela parte do dano.")
-KINDS = {"evento": "Chefão de evento", "covil": "Chamado no covil", "rainha": "Rainha das Doze", "reuniao": "Reunião dos Filhos",
+KINDS = {"evento": "Chefão de evento", "trombeta": petsessions.HORN_LABEL, "covil": "Chamado no covil", "rainha": "Rainha das Doze", "reuniao": "Reunião dos Filhos",
          "arena": "Noite da Arena"}
 
 
@@ -52,6 +54,18 @@ def _item(kind: str, start: float, end: float, now: float, place: str, session: 
     return out | extra
 
 
+def _by(con: sqlite3.Connection, slot: int, user_id: int, viewer: auth.User | None, seen: set[int] | None) -> dict:
+    """Quem chamou: o bichinho com que chamou (o que entrou na luta ao chamar; senão, o ativo de agora), o @ só para quem pode
+    ver a conta, e `mine`."""
+    r = con.execute("SELECT p.name FROM pet_boss_hits h JOIN pets p ON p.id = h.pet_id WHERE h.slot = ? AND h.user_id = ? LIMIT 1",
+                    (slot, user_id)).fetchone()
+    r = r or con.execute("SELECT name FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NULL ORDER BY id DESC LIMIT 1",
+                         (user_id,)).fetchone()
+    u = auth.get_user(con, user_id)
+    handle = f"@{u.handle}" if u and u.handle and seen is not None and user_id in seen else None
+    return {"pet": r["name"] if r else None, "handle": handle, "mine": viewer is not None and viewer.id == user_id}
+
+
 def _sessions(kind: str) -> dict[int, dict]:
     return {s["id"]: s for s in petsessions._of(kind)}
 
@@ -60,14 +74,21 @@ def _queen_session(slot: int) -> dict | None:
     return next((s for s in petsessions._of("rainha") if s["slot"] == slot), None)
 
 
-def now_items(con: sqlite3.Connection, now: float, user_id: int | None = None) -> list[dict]:
-    """O que está acontecendo agora: o chefão de evento, a Reunião, a Noite da Arena e os chefões chamados no campo."""
+def now_items(con: sqlite3.Connection, now: float, viewer: auth.User | None = None) -> list[dict]:
+    """O que está acontecendo agora: o chefão de evento (ou o da Trombeta), a Reunião, a Noite da Arena e os chefões
+    chamados no campo."""
     out = []
+    seen = feed.visible(con, viewer) if viewer is not None and viewer.id else None
     ev = petdefense.boss_at(now)
     if ev is not None:
-        s = _sessions("evento").get(ev.get("session")) if ev.get("session") else None
-        out.append(_item("evento", ev["start"], ev["end"], now, ev["place"], s,
-                         bosses=[{"key": ev["key"], "label": ev["label"], **_life(con, ev["slot"], now)}]))
+        life = [{"key": ev["key"], "label": ev["label"], **_life(con, ev["slot"], now)}]
+        horn = _sessions(petsessions.HORN).get(ev.get("session")) if ev.get("session") else None
+        if horn is not None:  # a Trombeta do Desafiante: um chefão de evento de verdade, chamado por quem joga
+            out.append(_item("trombeta", ev["start"], ev["end"], now, ev["place"], None, bosses=life,
+                             by=_by(con, ev["slot"], horn["by"], viewer, seen)))
+        else:
+            s = _sessions("evento").get(ev.get("session")) if ev.get("session") else None
+            out.append(_item("evento", ev["start"], ev["end"], now, ev["place"], s, bosses=life))
     rv = petreunion.at(now)
     if rv is not None:
         bros = petreunion.brothers(con, rv, now)
@@ -82,13 +103,14 @@ def now_items(con: sqlite3.Connection, now: float, user_id: int | None = None) -
         if r["tier"] == 0:  # a Rainha das Doze: a do painel ou a chamada com as doze relíquias
             boss = petdefense.called_at(con, r["place"], now)
             heads = {"key": boss["key"], "label": petdefense.QUEEN_LABEL} if boss and boss["slot"] == r["slot"] else {"key": "rainha", "label": petdefense.QUEEN_LABEL}
-            out.append(_item("rainha", r["t0"], r["t1"], now, r["place"], _queen_session(r["slot"]),
-                             bosses=[heads | _life(con, r["slot"], now)], mine=user_id is not None and r["owner"] == user_id))
+            s = _queen_session(r["slot"])  # a do painel é da equipe: sem quem chamou
+            out.append(_item("rainha", r["t0"], r["t1"], now, r["place"], s, bosses=[heads | _life(con, r["slot"], now)],
+                             **({} if s else {"by": _by(con, r["slot"], r["owner"], viewer, seen)})))
             continue
         b = petdefense.BOSSES[r["place"]]
         out.append(_item("covil", r["t0"], r["t1"], now, r["place"], None, tier=r["tier"], roman=petdefense._roman(r["tier"]),
                          bosses=[{"key": b["key"], "label": b["label"], **_life(con, r["slot"], now)}],
-                         mine=user_id is not None and r["owner"] == user_id))
+                         by=_by(con, r["slot"], r["owner"], viewer, seen)))
     return sorted(out, key=lambda x: x["ends_at"])
 
 
@@ -122,7 +144,7 @@ def next_items(now: float, horizon: float = HORIZON) -> list[dict]:
     return sorted(out, key=lambda x: x["starts_at"])
 
 
-def view(con: sqlite3.Connection, now: float, user_id: int | None = None) -> dict:
+def view(con: sqlite3.Connection, now: float, viewer: auth.User | None = None) -> dict:
     """A agenda inteira: `now` (acontecendo), `next` (os próximos sete dias) e o texto das sessões experimentais."""
-    return {"now": now_items(con, now, user_id), "next": next_items(now), "until": petdefense._iso(now + HORIZON),
+    return {"now": now_items(con, now, viewer), "next": next_items(now), "until": petdefense._iso(now + HORIZON),
             "experimental_text": EXPERIMENTAL, "kinds": KINDS}

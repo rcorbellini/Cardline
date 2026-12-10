@@ -927,8 +927,6 @@ def session_cookie(header: str | None) -> str | None:
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
 PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|pet|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
-# o que abre sem entrar e sem perfil: a agenda dos eventos do bichinho é a mesma para todo mundo e não tem dado de ninguém
-OPEN_READ = re.compile(r"/api/pet/eventos")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg|carrossel/\d{2}\.png|carrossel\.zip)")
 
@@ -955,8 +953,6 @@ class AuthGate:
         con = db.connect(self.settings.db_path)
         user = auth.request_user(con, self.settings, session_cookie(headers.get("cookie")))
         view = headers.get("x-cardline-owner", "")
-        if user is None and scope["method"] in ("GET", "HEAD") and OPEN_READ.fullmatch(path):
-            user = auth.ANONYMOUS
         if user is None:  # sem entrar: só ver um perfil público, e só o que a página dele usa
             if not (view.isdigit() and scope["method"] in ("GET", "HEAD") and PUBLIC_READ.fullmatch(path)
                     and auth.is_public(con, int(view))):
@@ -1990,12 +1986,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/pet/eventos")
     def pet_events_agenda():
-        """A agenda dos eventos, a mesma para todo mundo e aberta sem entrar: o que está acontecendo agora (o chefão de evento, a
-        Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida) e o que vem nos próximos sete dias, com o
-        lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a potência."""
-        v = auth.CURRENT.get()
-        uid = v.user.id if v and v.user.id else None
-        return pet_agenda_mod.view(con(), time.time(), uid)
+        """A agenda dos eventos, a mesma para todo mundo (com a sessão ou o token): o que está acontecendo agora (o chefão de
+        evento, a Trombeta, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida e quem chamou) e o
+        que vem nos próximos sete dias, com o lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a
+        potência."""
+        return pet_agenda_mod.view(con(), time.time(), viewer().user)
 
     @app.post("/api/pet/lair")
     def pet_lair_fight(body: PetLair):
