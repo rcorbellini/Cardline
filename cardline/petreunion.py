@@ -1052,10 +1052,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             key(p)
             p["cd"] -= DT
             gap = dist(p, g) - edge_r
-            if p["cd"] > 0:
-                continue
-            if gap > p["reach"] or on(p, "disarm"):  # pronto, sem bater: não guarda golpe (o mesmo ritmo da arena, 10/12/2026)
-                p["cd"] = 0.0
+            if p["cd"] > 0 or gap > p["reach"] or on(p, "disarm"):
                 continue
             p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
             far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS

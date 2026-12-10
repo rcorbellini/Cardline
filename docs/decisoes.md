@@ -4387,8 +4387,9 @@ bater assim sem ter nada investido pra isso".
   inteiro abaixo da dobra.
 - **O que as faixas tiram vira força** no golpe e no poder (`petpower.cadence`, como o `GARRA_OVER` da garra), para o golpe veloz
   não perder dano por bater o que a animação acompanha.
-- **O mesmo ritmo dos golpes nos três motores:** a defesa deixa de arredondar o ritmo para baixo (de 2,5 a 4,9 golpes/s dava o
-  mesmo), e a Reunião deixa de guardar os golpes da caminhada.
+- **O mesmo ritmo dos golpes na arena e na defesa:** a defesa deixa de arredondar o ritmo para baixo (de 2,5 a 4,9 golpes/s
+  dava o mesmo). Na Reunião, o conserto da caminhada guardada derruba um alvo de fúria da Gosmatriz e vai com o reajuste dela
+  (`bichinho-chefoes`).
 - **Medido** (`scripts/bichinho_curvas.py faixas`, `docs/bichinho-sugestoes/53-curvas.md`): o #72 vai de 23,1 para 1,7 golpes/s
   e o #163 de 19,6 para 1,4; o golpe veloz bate 2 a 2,4 vezes o golpe forte e perde a mesma fatia de dano que as outras builds
   (5 pontos a menos contra o golpe forte, igual contra as outras); o muro muda menos de 1%.

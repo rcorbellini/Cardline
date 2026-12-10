@@ -309,8 +309,10 @@ bem maior que quem não investe, caso contrário a build de golpe não fica viá
    monstrinhos aparecem a 100 do meio). O talento entra antes das faixas e conta inteiro abaixo da dobra.
 3. **O que as faixas tiram do ritmo vira força** no golpe e no poder (`petpower.cadence`), como a garra que passa de um por
    golpe: o golpe veloz bate o que a animação acompanha e não perde dano.
-4. **O mesmo ritmo dos golpes nos três motores:** o que sobra do passo passa para o próximo golpe e, pronto e sem bater, ele
-   não guarda golpe. A defesa deixa de arredondar o ritmo para baixo, e a Reunião deixa de soltar os golpes da caminhada.
+4. **O mesmo ritmo dos golpes na arena e na defesa:** o que sobra do passo passa para o próximo golpe e, pronto e sem bater,
+   ele não guarda golpe. A defesa deixa de arredondar o ritmo para baixo. Na Reunião, o mesmo conserto (ela guarda os golpes da
+   caminhada) derruba um alvo da Gosmatriz ("furiosa, as crias pesam mais no golpe": 0,770 contra 0,751 pedidos): ele fica
+   para o `bichinho-chefoes`, junto com o reajuste dela.
 
 **Antes e depois** (a versão no ar, d6ca2ec, contra a nova):
 
