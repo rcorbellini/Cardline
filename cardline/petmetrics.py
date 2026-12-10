@@ -43,8 +43,9 @@ from datetime import datetime
 KEEP_DAYS = 90  # quantos dias as lutas ficam (os contadores do dia são pequenos e ficam)
 ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada 100 s)
 # a versão do equilíbrio: suba a cada mudança de número ou de regra do bichinho (a data e uma letra), para comparar o antes e
-# o depois nas métricas
-BALANCE = "2026-12-09b"
+# o depois nas métricas. 2026-12-10: o ritmo e o alcance pelo foco e pelas faixas, o mesmo ritmo dos golpes nos três motores,
+# a defesa fora da vida e a casca do Golem (no ar desde as 14h28; as rodadas entre 14h28 e esta versão saíram com a anterior)
+BALANCE = "2026-12-10"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
