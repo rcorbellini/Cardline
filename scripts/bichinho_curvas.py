@@ -19,7 +19,15 @@ lendo (`mode=ro`), os bichinhos vivos de nível 30 para cima, com os itens vesti
 
     uv run python scripts/bichinho_curvas.py uso dobra
     uv run python scripts/bichinho_curvas.py dobra --pet 163
+- `foco`: o foco de cada força (o pedido do dono de 10/12/2026: "o que seria o foco desse status"). O que cada build treina
+  nos bichinhos de verdade; o quanto +25% em cada força rende a cada build (as builds de `arena_balance.py`: os talentos e as
+  escolhas de cada arquétipo e as forças de cada jeito de treinar, no nível 200 com itens 800 lendários); e o poder por
+  minuto de cada build na garra de hoje (por golpe) e nas três propostas: `relogio` (a garra enche no tempo, no ritmo do
+  centro do nível), `mana` (no tempo, e mais com a inteligência acima da média) e `centro` (por golpe, só até o ritmo do
+  centro). O ritmo do centro é o de quem tem a velocidade igual à média das próprias forças.
+
     uv run python scripts/bichinho_curvas.py noite --pets 72,163,105,178,90 --ciclos 20
+    uv run python scripts/bichinho_curvas.py foco
 
 Fica de fora: a rede aprendida (o humor muda o ritmo e o crítico no meio da luta), o tempo do lugar (a régua usa a
 Praça para os dois) e o jeito de cada contexto usar o número (a areia da arena cabe o maior alcance, `ZOOM`).
@@ -190,6 +198,74 @@ def cmd_noite(con, now, a) -> None:
             print(f"#{r['id']:<9} {g['pontos'] / a.ciclos:13.1f} {g['parte'] / a.ciclos:7.0%} {g['abate'] / a.ciclos:13.1f} {g['ultimo']:13}")
 
 
+def _center(f: dict, st: dict, k: float) -> float:
+    """O ritmo do centro: o de quem tem a velocidade igual à média das próprias forças (os mesmos talentos e itens)."""
+    stats = st["stats"]
+    mean = sum(stats.values()) / len(stats)
+    return f["rate"] * (1 + mean / k) / (1 + stats["velocidade"] / k)
+
+
+def garra_options(f: dict, st: dict, k: float) -> dict[str, float]:
+    """Os poderes por segundo na garra de hoje e nas três propostas."""
+    stats = st["stats"]
+    mean = sum(stats.values()) / len(stats)
+    c = _center(f, st, k)
+    every = max(1, f["every"])
+    return {"hoje": f["rate"] / every, "relogio": c / every, "mana": c * stats["inteligencia"] / mean / every,
+            "centro": min(f["rate"], c) / every}
+
+
+KITS = {"tanque": ("tanque", "tanque"), "golpe forte": ("golpe", "forte"), "golpe veloz": ("golpe", "veloz"),
+        "arcano": ("arcano", "sabio"), "atirador": ("golpe", "atirador")}
+
+
+def cmd_foco(con, now, a) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import arena_balance as AB
+    print("== o que cada build treina hoje (os bichinhos vivos de nível 30+; a parte de cada força no treino, sem os itens)")
+    by: dict[str, list] = {}
+    for r, st, it in pets(con, now):
+        by.setdefault(pettalents.lean(st) or "sem arquétipo", []).append(st["stats"])
+    print(f"{'build':14} {'n':>2} " + " ".join(f"{LABEL[s][:7]:>8}" for s in pet.STATS))
+    for lean, rows in sorted(by.items()):
+        share = {s: statistics.mean(x[s] / sum(x.values()) for x in rows) for s in pet.STATS}
+        print(f"{lean:14} {len(rows):2} " + " ".join(f"{share[s]:8.0%}" for s in pet.STATS))
+
+    print("\n== o quanto +25% em cada força rende a cada build (o dano por segundo e a vida que aguenta, em %; nível 200, itens 800 lendários)")
+    for name, (kit, train) in KITS.items():
+        row, st, items = AB.make(7, level=200, build=train, gear=(800, "lendario"), **{k: v for k, v in AB.BUILD_KITS[kit].items()})
+        c = petarena.coach(st, now, PLACE)
+        A0, D0 = arena(row, st, items, now, c), defense(row, st, items, now, c)
+        cells = []
+        for stat in pet.STATS:
+            up = dict(st, stats=dict(st["stats"], **{stat: st["stats"][stat] * 1.25}))
+            A1, D1 = arena(row, up, items, now, c), defense(row, up, items, now, c)
+            cells.append((A1["dps"] / A0["dps"] - 1, A1["ehp"] / A0["ehp"] - 1, D1["dps"] / D0["dps"] - 1, D1["ehp"] / D0["ehp"] - 1))
+        print(f"\n-- {name} (o talento do {kit}, o treino {train})")
+        print(f"{'força':14} {'arena dano':>10} {'arena vida':>10} {'defesa dano':>11} {'defesa vida':>11}")
+        for stat, (ad, av, dd, dv) in zip(pet.STATS, cells):
+            print(f"{LABEL[stat]:14} {ad:+10.0%} {av:+10.0%} {dd:+11.0%} {dv:+11.0%}")
+
+    print("\n== a garra: os poderes por minuto na arena (hoje, por golpe) e nas propostas; e o dano por segundo de cada uma, em vezes o de hoje")
+    print(f"{'quem':22} {'golpes/s':>8} {'a cada':>6} " + " ".join(f"{k:>8}" for k in ("hoje", "relogio", "mana", "centro")) + "   dano: " + " ".join(f"{k:>7}" for k in ("relogio", "mana", "centro")))
+
+    def show(label, f, st, c):
+        g = garra_options(f, st, petarena.RATE_V)
+        size = f["splash"] * petpower.POWER_K * petarena.through(c["armor"], True, f["splash"] * petpower.POWER_K)
+        crit = petpower.crit(f["crit"])
+        golpe = f["rate"] * f["dmg"] * (1 + crit * (petarena.CRIT_K + f["critdmg"] - 1)) * petarena.through(c["armor"], False, f["dmg"])
+        dps = lambda pw: golpe + pw * size  # noqa: E731
+        print(f"{label:22} {f['rate']:8.2f} {f['every']:6} " + " ".join(f"{g[k] * 60:8.1f}" for k in ("hoje", "relogio", "mana", "centro"))
+              + "   dano: " + " ".join(f"{dps(g[k]) / dps(g['hoje']):7.2f}" for k in ("relogio", "mana", "centro")))
+
+    for name, (kit, train) in KITS.items():
+        row, st, items = AB.make(7, level=200, build=train, gear=(800, "lendario"), **{k: v for k, v in AB.BUILD_KITS[kit].items()})
+        show(name, petarena.fighter(row, st, items, now, PLACE, "pvp"), st, petarena.coach(st, now, PLACE))
+    for r, st, it in pets(con, now):
+        show(f"#{r['id']} ({pettalents.lean(st) or '—'}, nv {st.get('level', 0)})", petarena.fighter(r, st, it, now, PLACE, "pvp"), st,
+             petarena.coach(st, now, PLACE))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["uso", "dobra"])
@@ -201,7 +277,7 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite}[part](con, now, a)
+        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco}[part](con, now, a)
         print()
 
 

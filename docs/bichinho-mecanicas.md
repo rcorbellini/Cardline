@@ -504,6 +504,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   A defesa fora da vida (a única força que acelerava) está feita no branch `motor-unico` e espera o reajuste da fúria do
   Kraken e da Sombra. O alcance não muda (a Noite de 09/12 mostrou que quem decide é a força). A velocidade segue em
   aberto. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`).
+- **O foco de cada força e a garra** (10/12/2026, `docs/bichinho-forcas-foco.md`): a velocidade serve a todas as builds
+  (+17% a +22% de dano por +25%), porque a garra enche por golpe nos três motores; a destreza rende quase nada a qualquer
+  build; o tanque e o arcano têm uma força só. A proposta (a garra pelo relógio, a defesa no golpe do tanque e as faixas no
+  alcance e no ritmo) espera o dono e entra pelo motor único.
 
 ## 10. Como este mapa se mantém
 
