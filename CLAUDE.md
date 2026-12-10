@@ -107,7 +107,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petmetrics.py` (as métricas do equilíbrio: o fluxo de tudo o que entra e sai, as rodadas da defesa com o placar de cada bichinho, a foto do dia e o uso; a leitura é o `scripts/bichinho_painel.py`; suba o `BALANCE` a cada mudança de número ou de regra), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petmanual.py`
   (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
   para os programas; revise a cada mudança de regra) e `petpower.py`
-  (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
+  (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petfighter.py` (o lutador, o motor único
+  do jogador: do kit para os números da luta, com um perfil por motor; nasceu em 10/12/2026 ao lado dos três de hoje, com
+  diferença zero, e cada contexto passa a chamá-lo um por vez, `docs/bichinho-motor-unico.md`), `petarena.py` (a luta da arena, em tempo real, com o kit da
   defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
   o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a

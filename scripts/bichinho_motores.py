@@ -8,10 +8,15 @@ execução em paralelo: quando o lutador único existir, ela compara o novo com 
 
 - `fichas`: por bichinho, o golpe, o poder (e de quantos em quantos golpes), o ritmo, o crítico efetivo, o alcance e a vida
   em cada contexto. Os números da defesa crescem em exponencial com o item: saem em notação científica;
-- `regras`: as regras que mudam de um motor para outro e o valor delas (a roda, o crítico, o acerto, a sorte no dano).
+- `regras`: as regras que mudam de um motor para outro e o valor delas (a roda, o crítico, o acerto, a sorte no dano);
+- `paralelo` (a etapa 1, 10/12/2026): o lutador único (`cardline/petfighter.py`) contra cada um dos três, campo a campo, em
+  todos os bichinhos vivos (acordados e como estão), em cada lugar e contexto que os campos de luta usam. Diferença zero quer
+  dizer o mesmo valor, ou a mesma conta numa ordem de multiplicação diferente (até 10⁻¹²). Mede também o tempo de cada um.
+  Só pedindo (não entra no padrão).
 
     uv run python scripts/bichinho_motores.py
     uv run python scripts/bichinho_motores.py fichas --pet 163
+    uv run python scripts/bichinho_motores.py paralelo
 
 O bichinho aparece pelo número, nunca pelo nome do dono. Fica de fora: o humor da rede (na defesa ele entra na ficha; na
 arena e nos chefões, no meio da luta) e o tempo do lugar (a régua usa a Praça).
@@ -27,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petarena, petdefense, petgear, petpower, petreunion, pettalents  # noqa: E402
+from cardline import pet, petarena, petdefense, petfighter, petgear, petpower, petreunion, pettalents  # noqa: E402
 
 DB = Path.home() / "cardline" / "data" / "cardline.db"
 PLACE = "praca"
@@ -91,6 +96,87 @@ def cmd_regras(con, now, a) -> None:
         print(f"{name:30} {d:40} {ar:42} {ch}")
 
 
+TOL = 1e-12  # a diferença relativa que ainda é a mesma conta (a ordem das multiplicações muda o último algarismo)
+
+
+def same(a, b) -> bool:
+    """O mesmo valor: igual, ou o mesmo número até `TOL` (relativo)."""
+    if isinstance(a, float) or isinstance(b, float):
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+            return a == b or abs(a - b) <= TOL * max(abs(a), abs(b))
+        return False
+    return a == b
+
+
+def diff(old: dict, new: dict) -> list[str]:
+    """Os campos que diferem entre a ficha de hoje e a do lutador único (os que faltam num dos dois também)."""
+    out = [f"{key}: só no de hoje" for key in old.keys() - new.keys()] + [f"{key}: só no novo" for key in new.keys() - old.keys()]
+    for key in old.keys() & new.keys():
+        if not same(old[key], new[key]):
+            out.append(f"{key}: {old[key]!r} → {new[key]!r}")
+    return out
+
+
+def cases():
+    """Os contextos que os campos de luta pedem hoje: (o nome, o de hoje, o do lutador único), cada um uma função do bichinho."""
+    surv, other = "praca", "campo"  # um lugar da caça e um sem ela (o passo da caça só vale na caça)
+    out = []
+    for place in (surv, other):
+        for owner in (True, False):
+            for ctx in (None, "evento", "pvm"):
+                out.append((f"defesa {place} {'dono' if owner else 'outro'} {ctx or '-'}",
+                            lambda r, st, it, now, p=place, o=owner, c=ctx: petdefense.fighter(r, st, it, now, o, p, c),
+                            lambda r, st, it, now, p=place, o=owner, c=ctx: petfighter.defense(r, st, it, now, o, p, c)))
+    for place, ctx in ((petarena.ARENA, None), ("campo", "pvp"), (surv, "pvm")):
+        out.append((f"arena {place} {ctx or '-'}",
+                    lambda r, st, it, now, p=place, c=ctx: petarena.fighter(r, st, it, now, p, c),
+                    lambda r, st, it, now, p=place, c=ctx: petfighter.arena(r, st, it, now, p, c)))
+    for level in (True, False):
+        out.append((f"chefões {'nivelado' if level else 'de verdade'}",
+                    lambda r, st, it, now, lv=level: petreunion.brawler(r, st, it, now, surv, lv),
+                    lambda r, st, it, now, lv=level: petfighter.brawler(r, st, it, now, surv, lv)))
+    return out
+
+
+def cmd_paralelo(con, now, a) -> None:
+    print("== o lutador único contra os três de hoje (a etapa 1: diferença zero, campo a campo)")
+    rows = []
+    for r in con.execute("SELECT * FROM pets WHERE retired_at IS NULL ORDER BY id").fetchall():  # os ativos e os da reserva (lutam na Arena)
+        if a.pet and r["id"] != a.pet:
+            continue
+        st = pet._open(r, now)
+        if st["dead"]:
+            continue
+        items = petgear.worn(con, r["id"])
+        rows.append((r, st, items))  # como está (dormindo, longe ou acordado)
+        rows.append((r, dict(st, sleep_until=0.0, trip=None), items))  # acordado e no lugar
+    bad = 0
+    print(f"{len(rows) // 2} bichinhos vivos (os ativos e os da reserva), cada um como está e acordado")
+    print(f"{'contexto':34} {'fichas':>6} {'campos':>7} {'diferem':>8} {'hoje ms':>8} {'novo ms':>8}")
+    for name, old_f, new_f in cases():
+        n = fields = wrong = 0
+        t_old = t_new = 0.0
+        shown = []
+        for r, st, items in rows:
+            t0 = time.perf_counter()
+            old = old_f(r, st, items, now)
+            t1 = time.perf_counter()
+            new = new_f(r, st, items, now)
+            t_old += t1 - t0
+            t_new += time.perf_counter() - t1
+            d = diff(old, new)
+            n += 1
+            fields += len(old)
+            wrong += len(d)
+            if d and len(shown) < 3:
+                shown.append(f"  #{r['id']}: " + "; ".join(d[:4]))
+        bad += wrong
+        print(f"{name:34} {n:6} {fields:7} {wrong:8} {1000 * t_old / max(1, n):8.2f} {1000 * t_new / max(1, n):8.2f}")
+        for line in shown:
+            print(line)
+    print("\ndiferença zero em todos os campos" if not bad else f"\n{bad} campos diferem")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["regras", "fichas"])
@@ -100,7 +186,7 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"fichas": cmd_fichas, "regras": cmd_regras}[part](con, now, a)
+        {"fichas": cmd_fichas, "regras": cmd_regras, "paralelo": cmd_paralelo}[part](con, now, a)
         print()
 
 

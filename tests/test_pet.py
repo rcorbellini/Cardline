@@ -11,7 +11,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -2901,6 +2901,46 @@ def test_the_reach_never_covers_the_screen_but_the_talent_still_counts():
     plain = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
     for f in (lambda st: petarena.fighter(row, st, [], T0), lambda st: petdefense.fighter(row, st, [], T0, True, "praca")):
         assert f(plain | {"talents": ["aguia"]})["reach"] > f(plain)["reach"] * 1.1
+
+
+def test_the_single_fighter_reproduces_the_three_motors():
+    """O motor único, etapa 1 (10/12/2026, docs/bichinho-motor-unico.md): o lutador (`petfighter`) nasce ao lado dos três de
+    hoje e dá a mesma ficha de cada um, campo a campo, em cada jeito de treinar, com e sem itens, doente e dormindo, em cada
+    lugar e contexto que os campos de luta pedem. Só a ordem das multiplicações pode mudar o último algarismo."""
+    def same(old, new):
+        assert old.keys() == new.keys()
+        for key, value in old.items():
+            if isinstance(value, float) and not isinstance(value, bool):
+                assert new[key] == pytest.approx(value, rel=1e-12, abs=1e-300), key
+            else:
+                assert new[key] == value, key
+
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "brasa", "seed": 7}
+    base = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
+    builds = {"tanque": {"talents": ["espinhos", "espinhos", "casca", "provocar", "vigor", "gelo"],
+                         "paths": {"10": "guarda", "20": "colosso", "30": "tita", "40": "montanha"}},
+              "golpe": {"talents": ["firme", "firme", "sangria", "letal", "duplo", "certeiro"],
+                        "paths": {"10": "furia", "20": "cadencia", "30": "cacador", "40": "dragao"}},
+              "arcano": {"talents": ["canalizar", "canalizar", "eco_arcano", "vastidao", "foco", "brilho"],
+                         "paths": {"10": "arcano", "20": "estouro", "30": "vidente", "40": "oraculo"}}}
+    gear = [{"id": 1, "kind": "luvas", "shape": 0, "rarity": "lendario", "level": 40, "element": "brasa", "seed": 3, "pet_id": 1},
+            {"id": 2, "kind": "elmo", "shape": 0, "rarity": "epico", "level": 25, "element": "mare", "seed": 5, "pet_id": 1}]
+    states = [base | b for b in builds.values()] + [base | builds["golpe"] | {"health": 20.0}, base | {"element2": "raio"},
+                                                     base | builds["arcano"] | {"sleep_until": T0 + 3600}]
+    for st in states:
+        for items in ([], gear):
+            for place in ("praca", "campo"):
+                for owner in (True, False):
+                    for ctx in (None, "evento", "pvm"):
+                        same(petdefense.fighter(row, st, items, T0, owner, place, ctx), petfighter.defense(row, st, items, T0, owner, place, ctx))
+            for place, ctx in ((petarena.ARENA, None), ("campo", "pvp")):
+                same(petarena.fighter(row, st, items, T0, place, ctx), petfighter.arena(row, st, items, T0, place, ctx))
+            for level in (True, False):
+                same(petreunion.brawler(row, st, items, T0, "praca", level), petfighter.brawler(row, st, items, T0, "praca", level))
+    # cada diferença entre os motores é um campo com nome no perfil: o que a arena e os chefões já dividem não aparece
+    profiles = petfighter.profiles()
+    apart = {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles["chefoes"], f)}
+    assert apart == {"crit_rule", "crit_top", "guard_top"}
 
 
 def test_the_defense_rate_is_not_rounded_down_to_the_step():
