@@ -252,7 +252,7 @@ def fighter_new(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
     s, a = eq["stats"], raw["stats"]
     if BASE:  # a base da vida, do golpe e do poder cresce com a escala dele: o número de golpes para derrubar fica o do nível 30
         k = max(1.0, sum(a.values()) / len(a) / S0)
-        for key, base, part in (("hp_max", petarena.HP0, petarena.HP_VIDA * a["vida"] + petarena.HP_DEF * a["defesa"]),
+        for key, base, part in (("hp_max", petarena.HP0, petarena.HP_VIDA * a["vida"]),
                                 ("dmg", petarena.DMG0, petarena.DMG_F * a["forca"]), ("splash", petarena.SPL0, petarena.SPL_I * a["inteligencia"])):
             out[key] = raw[key] / (base + part) * (base * k + part)
     out["rate"] = band(eq["rate"], RATE_BANDS)
@@ -492,7 +492,7 @@ def fighter_abs(row, state, items, now, place=petarena.ARENA, ctx=None) -> dict:
 def rebase(out: dict, raw: dict, a: dict) -> None:
     """A base da vida, do golpe e do poder cresce com a escala dele: o número de golpes para derrubar fica o do nível 30."""
     k = max(1.0, sum(a.values()) / len(a) / S0)
-    for key, base, part in (("hp_max", petarena.HP0, petarena.HP_VIDA * a["vida"] + petarena.HP_DEF * a["defesa"]),
+    for key, base, part in (("hp_max", petarena.HP0, petarena.HP_VIDA * a["vida"]),
                             ("dmg", petarena.DMG0, petarena.DMG_F * a["forca"]), ("splash", petarena.SPL0, petarena.SPL_I * a["inteligencia"])):
         out[key] = raw[key] / (base + part) * (base * k + part)
 

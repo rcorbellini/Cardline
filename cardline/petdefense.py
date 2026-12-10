@@ -65,7 +65,10 @@ SURV_SLOTS = ((-4.0, -3.0), (4.0, -3.0), (-4.0, 4.0), (4.0, 4.0))  # o time, jun
 SURV_STOP = 9.0  # a distância do meio em que o monstrinho chega no time e morde
 HUNT_SPEED = 18.0  # distância por segundo na caça
 SURV_BITE, ATK_K, BOSS_BITE = 1.5, .08, 15.0  # de quanto em quanto tempo morde, a fração da vida dele que a mordida tira, e o chefão
-SURV_HP0, SURV_VIDA, SURV_DEF = 40.0, 3.0, 1.0  # a vida do bichinho na sobrevivência (vezes o poder dos itens, como o golpe)
+SURV_HP0, SURV_VIDA = 40.0, 3.64  # a vida do bichinho na sobrevivência (vezes o poder dos itens, como o golpe). A defesa não
+# soma mais (a sugestão #53, a decisão do dono de 10/12/2026): ela contava duas vezes, na vida e na mordida que segura, e cada
+# ponto valia mais que o anterior (dobrar a defesa duas vezes dava 4,2 vezes a vida que aguenta). A vida por ponto foi de 3
+# para 3,64, a que deixa a mediana dos bichinhos de nível 30+ igual (docs/bichinho-sugestoes/53-curvas.md)
 SURV_HP = 1.0  # a vida dos monstrinhos da sobrevivência, perto da dos outros lugares
 
 
@@ -702,7 +705,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over, 3) if awake else 0.0,
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
-            "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"] + SURV_DEF * stats["defesa"]) * power * cond * m["hp"], 3) if awake else 0.0,
+            "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
             "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
             # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"],
