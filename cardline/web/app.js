@@ -21979,6 +21979,10 @@ const PET_NIGHT_KIND = { golpe: ['Golpe', 'o comum'], critico: ['Crítico', 'o g
   salto: ['Salto', 'o golpe de chegada'], poder: ['Poder', 'o arcano'], combo: ['Combo', 'soltou junto'], fogo: ['Efeito', 'queima e sangria'],
   espinhos: ['Espinhos', 'o que voltou'], areia: ['Areia', 'a areia que fecha'] };
 const petNightWho = p => p.owner ? petOwner(p.owner) : 'Outra conta';
+// o bichinho em destaque e a conta discreta ao lado (09/12/2026, o dono: "em vez do nome da conta deveria ter o nome do
+// bichinho, pode até ter de forma mais discreta a conta do lado"); o bichinho é o que mais lutou pela conta na Noite
+const petNightPet = p => p.pets?.[0]?.name || petNightWho(p);
+const petNightAcct = p => [p.pets?.[0]?.name && p.owner ? petOwner(p.owner) : '', p.me ? 'você' : ''].filter(Boolean).join(' · ');
 function petNightPanelHtml(R, p) {  // o painel de uma conta na Noite: o mesmo desenho do painel do treino
   const tile = (label, value, sub) => `<div class="petmetertile"><small>${esc(label)}</small><b class="num">${value}</b>${sub ? `<small class="petmetersub">${esc(sub)}</small>` : ''}</div>`;
   const tiles = tile('DPS', petBig(p.dps), 'por segundo de pé') + tile('Dano total', petBig(p.dano, 0)) + tile('Dano levado', petBig(p.levado, 0), `${petBig(p.dtps)} por segundo`);
@@ -21990,7 +21994,7 @@ function petNightPanelHtml(R, p) {  // o painel de uma conta na Noite: o mesmo d
     ['Combos', nint(p.combos)], ['Quedas', nint(p.quedas)], ['Tempo de pé', `${nint(Math.round(p.vivo / 60))} min`],
     ['Ciclos', `${nint(p.ciclos)} de ${nint(R.cycles)}`], ['Pontos', nint(p.pontos)], ...(pets.length ? [['Lutou', esc(pets.join(', '))]] : [])];
   const tag = [`${p.rank}º do placar`, ...(p.champion ? ['campeã'] : []), ...(p.ok ? [] : ['sem o baú'])].join(' · ');
-  return `<div class="petmeterhead"><b>${esc(petNightWho(p))}${p.me ? ' (você)' : ''}</b><small>${esc(tag)}</small></div>
+  return `<div class="petmeterhead"><b>${esc(petNightPet(p))} <small class="petnacct">${esc(petNightAcct(p))}</small></b><small>${esc(tag)}</small></div>
     <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
 }
 function petNightPrizeHtml(R) {  // o seu prêmio: a colocação, o que o baú tem e o botão de abrir (ou por que não veio)
@@ -22012,18 +22016,19 @@ function openNightReport(R) {
   let pick = Math.max(0, me);
   const face = (p, cls = 'petmini') => p.sprite ? petImg(p.sprite, cls) : `<span class="${cls} petnightnoface">${petIcon('perfil')}</span>`;
   const podium = [1, 0, 2].map(i => P[i] ? `<button type="button" class="petnightstep s${i + 1}${P[i].me ? ' me' : ''}" data-night-player="${i}">
-      <i class="petnightcrown">${P[i].champion ? petIcon('coroa') : ''}</i>${face(P[i], 'petnightpodimg')}<b>${esc(petNightWho(P[i]))}</b>
+      <i class="petnightcrown">${P[i].champion ? petIcon('coroa') : ''}</i>${face(P[i], 'petnightpodimg')}<b>${esc(petNightPet(P[i]))}</b><small class="petnacct">${esc(petNightAcct(P[i]))}</small>
       <small class="num">${nint(P[i].pontos)} pts</small><span class="petnightplace">${i + 1}º</span></button>` : '<span></span>').join('');
-  const I = R.item, who = I.mine ? 'para você!' : I.owner ? `para ${petOwner(I.owner)}.` : I.hidden ? 'para outra conta.' : '';
+  const I = R.item, won = I.owner && P.find(p => p.owner?.id === I.owner.id);  // o item vai para a conta: o bichinho dela e a conta ao lado
+  const who = I.mine ? 'para você!' : I.owner ? `para ${won?.pets?.[0]?.name ? `${won.pets[0].name} (${petOwner(I.owner)})` : petOwner(I.owner)}.` : I.hidden ? 'para outra conta.' : '';
   const item = `<p class="kvnote petnightitem">${petIcon('item')}<span>${esc(I.sure ? `Noite cheia (${nint(I.points)} pontos): o item sorteado foi lendário${who ? `, ${who}` : '.'}`
     : `A Noite somou ${nint(I.points)} de ${nint(I.min)} pontos: o item saiu com as chances normais${who ? `, ${who}` : '.'}`)}</span></p>`;
   const rows = P.map((p, i) => `<li><button type="button" class="petnightrow${p.me ? ' me' : ''}" data-night-player="${i}">
-      <span class="num petnpos">${i + 1}º</span>${face(p, 'petmini petnface')}<b>${esc(petNightWho(p))}${p.me ? ' (você)' : ''}${p.champion ? ` ${petIcon('coroa')}` : ''}</b>
+      <span class="num petnpos">${i + 1}º</span>${face(p, 'petmini petnface')}<b>${esc(petNightPet(p))}${p.champion ? ` ${petIcon('coroa')}` : ''} <small class="petnacct">${esc(petNightAcct(p))}</small></b>
       <span class="num petnpts">${nint(p.pontos)} pts</span><small class="num petnsub">${nint(p.ciclos)} ciclos${p.ok ? ' · baú' : ' · sem baú'}</small></button></li>`).join('');
   const ranks = PET_NIGHT_RANKS.map(([key, label, icon]) => {
     const top = (R.ranks[key] || [])[0];
     return `<button type="button" class="petnighthi" ${top ? `data-night-player="${top.player}"` : 'disabled'}>${petIcon(icon)}<small>${esc(label)}</small>
-      <b>${top ? esc(petNightWho(P[top.player])) : '—'}</b><small class="num">${top ? petBig(top.value, 0) : ''}</small></button>`;
+      <b>${top ? esc(petNightPet(P[top.player])) : '—'}</b><small class="num">${top ? [petBig(top.value, 0), petNightAcct(P[top.player])].filter(Boolean).map(esc).join(' · ') : ''}</small></button>`;
   }).join('');
   const info = `Pódio e participantes pelos pontos da Noite (derrubar, ajudar, estar no time de quem derrubou, ser o último em pé). Quem lutou ${R.presence} dos ${R.cycles} ciclos leva o baú: moedas e pó pela parte do placar, e uma pedra. O 1º é o campeão e leva a Trombeta do Desafiante. O item é sorteado entre quem levou o baú, pelos ciclos: lendário se a Noite somar ${nint(I.min)} pontos. Os destaques e o painel somam o dano, o que cada um levou e o que curou em todos os ciclos.`;
   $('#dlgbody').innerHTML = `<div class="editcard petnight">

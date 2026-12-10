@@ -3395,6 +3395,8 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
   background: color-mix(in srgb, var(--text) 6%, transparent); color: inherit; font: inherit; cursor: pointer; }
 .petnightstep b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .petnightstep small { color: var(--muted); font-size: 11px; }
+.petnacct { color: var(--muted); font-size: 11px; font-weight: 400; }
+.petnightstep .petnacct { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .petnightstep .petnightplace { display: block; width: 100%; margin-top: 4px; padding: 6px 0; border-radius: 8px 8px 0 0; font-weight: 700; text-align: center;
   background: color-mix(in srgb, var(--text) 10%, transparent); }
 .petnightstep.s1 .petnightplace { padding: 18px 0; background: color-mix(in srgb, #e8b830 40%, transparent); }
