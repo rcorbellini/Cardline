@@ -1607,7 +1607,9 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     # a Maré apaga a Brasa: quem desafia bate mais forte, e o outro, mais fraco
     element(mine, "mare")
     element(theirs, "brasa")
-    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0, energy=40.0, at=T0 + DAY)
+    # forte de sobra: sem a rajada guardada (10/12/2026), com 60 ele derrubava o outro 7 vezes e caía 2, e o último em pé, na
+    # areia fechando, saía no sorteio
+    patch_state(con, mine, stats={s: 90 for s in pet.STATS}, food=80.0, joy=80.0, energy=40.0, at=T0 + DAY)
     patch_state(con, theirs, food=80.0, joy=80.0, at=T0 + DAY)
     before = state_of(con, theirs)
     home = state_of(con, mine)["place"]
@@ -2823,6 +2825,22 @@ def test_the_arena_has_no_cap_on_rhythm_reach_steps_guard_or_thorns():
     _, rp = petarena.brawl(duel, [0, 1], T0, 1)
     same = Counter(sh[0] for sh in rp["shots"] if sh[1] == 0 and sh[4] in (0, 1, 3, 8))
     assert max(same.values()) > 1  # vários golpes no mesmo passo
+
+
+def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings):
+    """A rajada guardada (10/12/2026, o relato do dono: "o primeiro que chega no range do outro evapora o outro"): o tempo até o
+    próximo golpe parava de contar só quando ele batia. Andando fora do alcance, os golpes se acumulavam, e o primeiro passo no
+    alcance soltava todos de uma vez. Agora o golpe fica pronto e espera: nenhum passo passa do ritmo dele."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    fast = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), velocidade=6000, destreza=1), T0, 1) | WELL
+    duel = [petarena.fighter(row | {"id": 1, "seed": 7}, fast, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, fast, [], T0)]
+    for f, spot in zip(duel, ((5.0, 15.0), (95.0, 15.0))):  # longe um do outro: andam antes de alcançar
+        f["spot"] = spot
+    _, rp = petarena.brawl(duel, [0, 1], T0, 1, limit=8.0)
+    first = min(sh[0] for sh in rp["shots"] if sh[1] == 0)
+    assert first > 1.0  # andou um tempo antes do primeiro golpe
+    per_step = Counter(sh[0] for sh in rp["shots"] if sh[1] == 0 and sh[4] in (0, 1, 2, 3, 8))
+    assert max(per_step.values()) <= int(duel[0]["rate"] * petarena.DT) + 2
 
 
 def test_the_arena_life_grows_with_the_item_power_not_with_the_level():

@@ -27,7 +27,13 @@ lendo (`mode=ro`), os bichinhos vivos de nível 30 para cima, com os itens vesti
   centro). O ritmo do centro é o de quem tem a velocidade igual à média das próprias forças.
 
     uv run python scripts/bichinho_curvas.py noite --pets 72,163,105,178,90 --ciclos 20
+- `duelo`: o desafio entre dois bichinhos de verdade (`--pets`, os dois primeiros), como o jogo faz (a luta com volta), com
+  quanto cada um vive depois de entrar (a meta das decisões: a luta de dois dura de 20 a 30 s) e de onde vem o dano: hoje;
+  com a vida vezes 3, 10 e 30; com as faixas no ritmo e no alcance (`KNEE`, as dobras de antes de 30/11); e com as faixas e
+  a garra pelo relógio (o poder no ritmo do centro do nível, imitado aqui pelo preço: `every` vezes o ritmo ÷ o do centro).
+
     uv run python scripts/bichinho_curvas.py foco
+    uv run python scripts/bichinho_curvas.py duelo --pets 72,163 --ciclos 20
 
 Fica de fora: a rede aprendida (o humor muda o ritmo e o crítico no meio da luta), o tempo do lugar (a régua usa a
 Praça para os dois) e o jeito de cada contexto usar o número (a areia da arena cabe o maior alcance, `ZOOM`).
@@ -266,6 +272,77 @@ def cmd_foco(con, now, a) -> None:
              petarena.coach(st, now, PLACE))
 
 
+KNEE = {"rate": 3.0, "reach": 45.0}  # as dobras do ritmo e do alcance na arena (os tetos de antes de 30/11)
+
+
+def knee(raw: float, k: float, steps: tuple = ((1.5, 3), (2.0, 6)), last: float = 10.0) -> float:
+    """As faixas em unidades: até `k` vale inteiro; de `k` a 1,5 k custa 3 por ponto; de 1,5 k a 2 k, 6; depois, `last`."""
+    if raw <= k:
+        return raw
+    out, low, left = k, k, raw - k
+    for top, cost in steps:
+        span = (top * k - low) * cost
+        if left <= span:
+            return out + left / cost
+        out, low, left = top * k, top * k, left - span
+    return out + left / last
+
+
+def cmd_duelo(con, now, a) -> None:
+    from cardline import petarena as ar
+    ids = [int(x) for x in a.pets.split(",")][:2]
+    found = {r["id"]: (r, st, it) for r, st, it in pets(con, now) if r["id"] in ids}
+    rows = [found[i] for i in ids]
+
+    def curve(f):
+        f["rate"], f["reach"] = knee(f["rate"], KNEE["rate"]), knee(f["reach"], KNEE["reach"])
+
+    def clock(f):
+        st = f["state"]
+        c = _center(dict(f, rate=f["raw_rate"]), st, ar.RATE_V)
+        c = knee(c, KNEE["rate"])
+        f["every"] = max(1.0, f["every"] * f["rate"] / c)  # o poder sai no ritmo do centro, não no do golpe
+
+    rules = {"hoje": [], "vida ×3": [("hp", 3)], "vida ×10": [("hp", 10)], "vida ×30": [("hp", 30)],
+             "faixas": [("curve",)], "faixas + relógio": [("curve",), ("clock",)]}
+    print(f"== o desafio #{ids[0]} contra #{ids[1]} ({a.ciclos} lutas por regra, cada uma de {pet.ROUND_FIGHT:.0f} s com volta)")
+    print(f"{'regra':18} {'vive (s)':>9} {'quedas':>7} {'vence #' + str(ids[0]):>10} {'poderes/s':>10} {'ritmo':>13} {'alcance':>13} {'do poder':>9}")
+    for name, mods in rules.items():
+        lives, falls, wins, pw, dmg_power, dmg_all = [], 0, 0, 0.0, 0.0, 0.0
+        for c in range(a.ciclos):
+            fighters = []
+            for r, st, it in rows:
+                f = dict(ar.fighter(r, st, it, now, ar.ARENA), state=st)
+                f["raw_rate"] = f["rate"]
+                for m in mods:
+                    if m[0] == "hp":
+                        f["hp_max"] *= m[1]
+                    elif m[0] == "curve":
+                        curve(f)
+                    elif m[0] == "clock":
+                        clock(f)
+                fighters.append(f)
+            salt = 700_000 + c
+            side = ar.pacts(fighters, salt)
+            winners, rp = ar.brawl(fighters, side, now, salt, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+            wins += bool(winners) and winners[0] == 0
+            ups = {0: [0.0], 1: [0.0]}
+            for t, i in rp.get("ups", []):
+                ups[i].append(t)
+            for t, i in rp["downs"]:
+                came = max([u for u in ups[i] if u <= t], default=0.0)
+                lives.append(t - came)
+                falls += 1
+            pw += len(rp["powers"]) / rp["time"]
+            for s_ in rp["shots"]:
+                if s_[1] >= 0 and s_[1] != s_[2] and s_[3] > 0:
+                    dmg_all += s_[3]
+                    dmg_power += s_[3] if s_[4] in (2, 5) else 0.0
+        f0, f1 = fighters
+        print(f"{name:18} {statistics.median(lives) if lives else float('nan'):9.1f} {falls / a.ciclos:7.1f} {wins / a.ciclos:10.0%} {pw / a.ciclos:10.1f} "
+              f"{f0['rate']:6.1f}/{f1['rate']:<6.1f} {f0['reach']:6.0f}/{f1['reach']:<6.0f} {dmg_power / max(dmg_all, 1):9.0%}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["uso", "dobra"])
@@ -277,7 +354,7 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco}[part](con, now, a)
+        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco, "duelo": cmd_duelo}[part](con, now, a)
         print()
 
 

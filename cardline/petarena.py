@@ -832,11 +832,19 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         for i in ready:  # bater
             f = fighters[i]
             f["cd"] -= DT
-            if f["cd"] > 0 or f["stance"] == "hesita" or on(f, "stun") or f["target"] is None or f.get("passive"):
+            if f["cd"] > 0:
+                continue
+            # pronto, mas sem bater (andando fora do alcance, recuando, atordoado): o golpe fica pronto e não se acumula. Antes, o
+            # tempo seguia descendo e, no primeiro alcance, o laço dos vários golpes no mesmo passo soltava de uma vez todos os
+            # golpes da caminhada: o de 19 golpes/s chegava com uns 100 e derrubava o outro num décimo de segundo (10/12/2026, o
+            # relato do dono: "o primeiro que chega no range do outro evapora o outro"; a régua é `bichinho_curvas.py duelo`)
+            if f["stance"] == "hesita" or on(f, "stun") or f["target"] is None or f.get("passive"):
+                f["cd"] = 0.0
                 continue
             r = reach(f)
             near = [j for j in foes_of(i) if dist(f, fighters[j]) <= r]
             if not near:
+                f["cd"] = 0.0
                 continue
             j = f["target"] if f["target"] in near else min(near, key=lambda k: (dist(f, fighters[k]), k))
             rate = f["rate"] * (1 + md(f, "rate")) * (1 - on(f, "slow") / 2) * (1 - aura(i) / 2) * (1 - ROOT_RATE * on(f, "root")) \
