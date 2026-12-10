@@ -335,16 +335,34 @@ CRIT_BANDS = ((50, 1), (60, 10), (70, 30), (80, 50), (90, 70), (100, 100))  # o 
 # é para poucos (300% de bruto dão 65%), e 100% é praticamente impossível. A medida: docs/bichinho-sugestoes/critico-curva.md
 
 
-def crit(raw: float) -> float:
-    """O crítico que vale na luta (fração) a partir do bruto (a destreza, os talentos, os itens e o humor somados), pelas
-    faixas de `CRIT_BANDS`: no lugar do teto duro de 50%, cada ponto a mais custa mais."""
+SLOW_BANDS = CRIT_BANDS  # a lentidão em volta, na defesa (10/12/2026, a sugestão #53): a mesma forma do crítico no lugar do
+# teto duro de 50%, que 4 de 9 bichinhos de nível 30+ já tinham alcançado. Até 50% vale um por um; 100% (o monstrinho parado)
+# é praticamente impossível. A medida: docs/bichinho-sugestoes/53-curvas.md
+
+
+def band(raw: float, bands: tuple = CRIT_BANDS) -> float:
+    """O efetivo (fração) de um bruto pelas faixas: cada faixa vai até `top` pontos e custa `cost` pontos do bruto por ponto.
+    É a curva de tudo o que é fração e cresce com as forças (o crítico, a lentidão): nada de teto duro, cada ponto a mais
+    custa mais, e o número sempre sobe um pouco."""
     pts, left, low = 0.0, max(0.0, raw) * 100, 0
-    for top, cost in CRIT_BANDS:
+    for top, cost in bands:
         span = (top - low) * cost
         if left <= span:
             return (pts + left / cost) / 100
         pts, left, low = top, left - span, top
     return pts / 100
+
+
+def crit(raw: float) -> float:
+    """O crítico que vale na luta (fração) a partir do bruto (a destreza, os talentos, os itens e o humor somados), pelas
+    faixas de `CRIT_BANDS`: no lugar do teto duro de 50%, cada ponto a mais custa mais."""
+    return band(raw, CRIT_BANDS)
+
+
+def slow(raw: float) -> float:
+    """A lentidão em volta dele na defesa (fração) a partir do bruto (a defesa, os talentos e o humor), pelas faixas de
+    `SLOW_BANDS`."""
+    return band(raw, SLOW_BANDS)
 
 
 def crit_cost(raw: float) -> int:

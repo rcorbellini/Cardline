@@ -6242,6 +6242,24 @@ def test_the_crit_above_fifty_costs_more_by_band_instead_of_a_hard_cap(settings,
     assert atk["crit_cost"] >= 10
 
 
+def test_the_slow_around_him_bends_past_fifty_instead_of_stopping(settings, people):
+    """A lentidão em volta, na defesa (a sugestão #53, 10/12/2026): passa dos 50% pelas faixas do crítico, em vez de parar no
+    teto que 4 de 9 bichinhos de nível 30+ já tinham alcançado. Até 50% fica igual, e o monstrinho parado é praticamente
+    impossível."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Casco", now=T0)
+    base = {"vida": 300, "forca": 200, "inteligencia": 200, "destreza": 200, "velocidade": 200, "defesa": 300}
+    patch_state(con, pid, **WELL, stats=base)
+    row, state = row_of(con, pid), state_of(con, pid)
+    assert petpower.slow(.3) == pytest.approx(.3) and petpower.slow(.5) == pytest.approx(.5)
+    assert .5 < petpower.slow(1.5) < petpower.slow(3.0) < .7 and petpower.slow(20.0) < .95
+    assert petpower.crit(3.0) == petpower.slow(3.0)  # a mesma forma do crítico
+    low = petdefense.fighter(row, state | {"stats": base | {"defesa": 400}}, None, T0, True, "praca")["slow"]
+    high = petdefense.fighter(row, state | {"stats": base | {"defesa": 4000}}, None, T0, True, "praca")["slow"]
+    higher = petdefense.fighter(row, state | {"stats": base | {"defesa": 8000}}, None, T0, True, "praca")["slow"]
+    assert low < .5 < high < higher < .95
+
+
 def test_the_defense_fills_the_crate_of_the_place_and_opening_only_shows(settings, people, monkeypatch):
     """Os baús do lugar (24/11/2026, pedido do dono): o que a defesa rende vai para o bolso na hora, como sempre, e também
     para o caixote do lugar, que junta tudo até a pessoa abrir. Abrir só mostra o que entrou e tira o caixote do chão."""

@@ -4333,3 +4333,20 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   espremendo os números de 10^137, com a conversão uma vez), a camada do PvP na Ficha e a dificuldade da Rainha.
 - A proposta, a pesquisa e as etapas: `docs/bichinho-motor-unico.md`. A sugestão #53 (as curvas das forças) entra por ele:
   `docs/bichinho-sugestoes/53-curvas.md`.
+
+## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
+
+A sugestão pedia o rendimento decrescente do crítico no ritmo, no alcance e na defesa. A medida (`scripts/bichinho_curvas.py`)
+dobra cada força duas vezes: só a defesa acelerava (cada ponto valia mais que o anterior, porque somava na vida e também
+segurava o golpe), e a lentidão da defesa batia num teto de 50% em 4 de 9 bichinhos.
+
+- **A lentidão em faixas (no ar):** o teto de 50% vira as faixas do crítico (`petpower.slow`, `SLOW_BANDS`). Até 50% nada
+  muda; depois, cada ponto custa mais. As faixas passam a ser uma função só (`petpower.band`), a curva de toda fração que
+  cresce com as forças.
+- **A defesa fora da vida (a opção A, aprovada):** a defesa deixa de somar na vida, e a vida por ponto sobe (2 → 2,32 na
+  arena e nos chefões, 3 → 3,64 na defesa) para a mediana dos bichinhos de nível 30+ não mudar: de −9% a +9% de vida que
+  aguenta, e quem perde é a defesa maior que a vida. Espera o reajuste de dois alvos de fúria dos chefões (o Kraken e a
+  Sombra Faminta, `bichinho-chefoes`) antes de ir ao ar.
+- **O alcance não muda:** refeita a Noite de 09/12 com o alcance de todos igual, os dois líderes seguem com 85% dos pontos
+  (eram 98%). Quem decide é a força, e a trava "sem liga nivelada" é do dono.
+- **A velocidade:** em aberto (a regra do poder até o ritmo do centro do nível).

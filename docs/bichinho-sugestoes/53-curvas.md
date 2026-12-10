@@ -1,5 +1,12 @@
 # A sugestão #53: onde mais cabe a curva do crítico
 
+> **As decisões do dono (10/12/2026):**
+> 1. **A defesa: a opção A** (sai da vida, com a vida por ponto compensada). Feita no branch `motor-unico`, e espera o
+>    reajuste de dois alvos de fúria dos chefões (seção 12) antes de ir ao ar.
+> 2. **A lentidão: as faixas no lugar do teto de 50%.** No ar em 10/12/2026 (`petpower.slow`, `SLOW_BANDS`).
+> 3. **A velocidade:** o dono pediu a explicação de novo; segue em aberto.
+> 4. **O alcance:** medido com a Noite de 09/12 (seção 12): não é o que decide a arena, e não muda.
+
 ## 1. O resumo
 
 A sugestão pede o rendimento decrescente do crítico (cada ponto efetivo custa mais bruto) em outras forças, e cita o
@@ -235,3 +242,44 @@ Entram pelo motor único (`docs/bichinho-motor-unico.md`, etapa 4), cada uma num
 valer mais que o anterior, porque soma na vida e também segura o golpe. A velocidade vale para todas as builds porque
 acelera o golpe e o poder. O alcance tem a curva do lugar. A lentidão da defesa bate num teto de 50%. As propostas estão
 com a equipe."
+
+## 12. Depois do dono (10/12/2026)
+
+### O alcance, com a Noite de 09/12
+
+A Noite chamada pelo painel (22h às 24h, 42 ciclos) foi decidida por dois bichinhos: o #72 (alcance 226) fez 87 pontos por
+ciclo e 1.072 abates, e o #163 (alcance 436), 67 pontos e 812 abates; os outros três (alcance de 21 a 56) fizeram de 1 a 3
+pontos por ciclo e um abate somados. Para separar o alcance da força, a régua (`bichinho_curvas.py noite`) refaz a Noite com
+os cinco, 40 ciclos por regra, como o jogo faz (as alianças, a luta com volta e a areia que fecha):
+
+| Regra | #72 | #163 | #105 | #178 | #90 | Os dois líderes | Abates dos outros três, por ciclo |
+|---|---|---|---|---|---|---|---|
+| Hoje | 71% | 27% | 2% | 1% | 0% | **98%** | 0,0 |
+| Todos com o alcance 56 (a mediana) | 58% | 27% | 8% | 3% | 4% | **85%** | 0,3 |
+| O alcance nas faixas do crítico | 65% | 22% | 8% | 2% | 4% | **87%** | 0,6 |
+
+Com o mesmo alcance para todos, os dois seguem com 85% dos pontos e quase todos os abates: quem decide é a força (eles são
+de nível 427 e 488; os outros, de 98 a 351), e isso é a trava "sem liga nivelada". O alcance não muda.
+
+### A lentidão nas faixas (no ar)
+
+A lentidão em volta, na defesa, passa a `petpower.slow`: as faixas do crítico (`SLOW_BANDS`, a mesma `CRIT_BANDS`). Até 50%
+fica igual; 150% de bruto dão 60%, 300% dão 65%. Nos bichinhos de nível 30+, a mediana foi de 40% para 51% e o maior, de
+50% para 64%. O muro na Praça (a régua `bichinho_muro.py`, a versão no ar contra a nova): igual em 8 de 9 bichinhos; o #163
+vai de 3.973 para 3.952 (a leva mais lenta às vezes não termina no tempo da rodada). A arena e os chefões não usam essa
+lentidão.
+
+### A defesa fora da vida (no branch, esperando)
+
+Feita como a opção A: `petarena.HP_VIDA` 2 → 2,32 e `petdefense.SURV_VIDA` 3 → 3,64, sem a defesa na vida. A curva da defesa
+vai a 3,00 (era 3,46 na arena e 3,72 na defesa). Antes e depois:
+
+- **O muro** (a versão no ar contra a nova, no Bosque, no Abismo e na Praça): igual em 21 de 27 casos; no resto, de −21 a +3
+  níveis (menos de 1% do muro).
+- **A arena** (`arena_balance.py build treino`, 160 lutas por par): tudo dentro do ruído de ±4 a ±6 pontos. O tanque contra o
+  golpe fica em 88% (já estava, é o problema antigo do fim) e o tanque contra o atirador vai de 74% para 79%.
+- **Os chefões** (`tests/test_chefoes_identidade.py`, a régua do agente `bichinho-chefoes`): os trios e a dificuldade de todos
+  ficam dentro da faixa, mas dois alvos de fúria caem um pouco. O Kraken ("furioso, a tinta pega o golpe ainda mais": a fúria
+  fica igual, 41, e a Reunião sobe de 30 para 33, então a folga de 10 pontos vira 8) e a Sombra Faminta ("furiosa, some
+  mais": de 45,7 para 37,9, contra 39,0 pedidos). Por isso a defesa fora da vida espera o reajuste da fúria desses dois pelo
+  `bichinho-chefoes` antes de ir ao ar.

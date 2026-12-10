@@ -499,10 +499,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
 - **Três motores de luta** (09/12/2026, `docs/bichinho-motor-unico.md`): a direção aprovada, as etapas 1 a 3 sem mudar o
   jogo (o lutador único com diferença zero) e a 4 em diante uma decisão por vez (o crítico, o segundo elemento e o efeito do
   elemento nos chefões; o item em logaritmo na defesa por último, com a conversão).
-- **As curvas das forças** (09/12/2026, a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a defesa é a única força
-  que acelera (curva 3,5 na arena e 3,7 na defesa: soma na vida e segura o golpe); a lentidão em volta da defesa bate no
-  teto de 50% em 4 de 9 bichinhos; a velocidade vale para todas as builds (multiplica o golpe e o poder); a destreza já tem
-  curva e é a mais fraca. Espera a decisão do dono e entra pelo motor único.
+- **As curvas das forças** (a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a lentidão em volta, na defesa, usa as
+  faixas do crítico desde 10/12/2026 (`petpower.slow`; `petpower.band` é a curva de toda fração que cresce com as forças).
+  A defesa fora da vida (a única força que acelerava) está feita no branch `motor-unico` e espera o reajuste da fúria do
+  Kraken e da Sombra. O alcance não muda (a Noite de 09/12 mostrou que quem decide é a força). A velocidade segue em
+  aberto. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`).
 
 ## 10. Como este mapa se mantém
 
