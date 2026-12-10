@@ -1607,9 +1607,9 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     # a Maré apaga a Brasa: quem desafia bate mais forte, e o outro, mais fraco
     element(mine, "mare")
     element(theirs, "brasa")
-    # forte de sobra: sem a rajada guardada (10/12/2026), com 60 ele derrubava o outro 7 vezes e caía 2, e o último em pé, na
-    # areia fechando, saía no sorteio
-    patch_state(con, mine, stats={s: 90 for s in pet.STATS}, food=80.0, joy=80.0, energy=40.0, at=T0 + DAY)
+    # forte de sobra: sem a rajada guardada (10/12/2026), com 60 ele derrubava o outro 7 vezes e caía uma, perto do fim, sem
+    # tempo de voltar, e o último em pé era o outro
+    patch_state(con, mine, stats={s: 200 for s in pet.STATS}, food=80.0, joy=80.0, energy=40.0, at=T0 + DAY)
     patch_state(con, theirs, food=80.0, joy=80.0, at=T0 + DAY)
     before = state_of(con, theirs)
     home = state_of(con, mine)["place"]
@@ -3121,7 +3121,7 @@ def test_the_combo_comes_only_sometimes_and_whoever_powers_every_hit_joins_it(mo
     def arena(chance, every=None):
         monkeypatch.setattr(petpower, "COMBO_CHANCE", chance)
         total = 0
-        for k in range(6):
+        for k in range(12):  # 12 lutas: sem a rajada guardada (10/12/2026) saem menos poderes, e 6 empatavam as chances
             fs = [petarena.fighter({"id": i + 1, "user_id": i + 1, "name": f"P{i}", "element": e, "seed": 7 + i}, json.loads(json.dumps(st)), [], T0)
                   for i, e in enumerate(("mare", "brasa", "raio"))]
             if every:
