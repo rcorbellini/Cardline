@@ -18007,14 +18007,15 @@ function petBichosHtml(d, { derive = true } = {}) {
       : x.boss ? `<button type="button" class="btn ghost small" data-pet-act="voltar_rancho" data-arg="${x.id}">Tirar de lá</button>`
       : x.away && !x.arena ? ''  // na Arena ele troca (o ativo assume o posto); o "Trazer de volta" fica no cartão da Arena
       : `${byId.get(x.id) ? petSwapBtn(x) : ''}${x.arena ? petIconButton(petIcon('desafiar'), 'Ver a arena', 'data-pet-arenaopen')
-        : R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}`, !!byId.get(x.id))).join('');  // o Despedir fica na ficha
-  // quem descansa na reserva: trocar (vira o ativo) e pôr para morar na linha; a Arena e o Despedir, na ficha. Com muitos, os de baixo dobram
+        : R ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button>` : ''}${x.arena || !byId.get(x.id) ? '' : petBye(byId.get(x.id))}`, !!byId.get(x.id))).join('');
+  // o Despedir na linha de quem trabalha e de quem descansa (10/12/2026, o dono: "não acho o botão"; antes ficava só na ficha). Some
+  // só para quem está fora: na Arena, na expedição ou no chefão, como no servidor (`pet.release`). A Arena, na ficha. Com muitos, os de baixo dobram
   const resting = reserve.filter(r => !r.job), FEW = 4;
   const rest = resting.map(r => row(r, `${title(r, true)}
       <small>${petSpans([`nível ${nint(r.level || 1)}`, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
       <small class="petleaves">${petIcon('cristal')}${esc(petLeft(r.leaves))}</small>
       <small>${petMarksBtn(r.life, r.id)}</small>`,
-    r.away ? '' : `${petSwapBtn(r)}${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Morar</button>` : ''}`, true));
+    r.away ? '' : `${petSwapBtn(r)}${free.has(r.id) ? `<button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${r.id}">Morar</button>` : ''}${petBye(r)}`, true));
   const full = reserve.length >= d.reserve_max;
   const eggs = d.hall_eggs || 0, lived = Math.max(d.hall.length, (d.hall_total || 0) - eggs), gone = lived + eggs;
   const left = h => h.fused ? 'virou fusão' : h.legacy?.crystals ? `deixou ${plural(h.legacy.crystals, 'cristal', 'cristais')}` : '';
