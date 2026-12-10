@@ -2,6 +2,7 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Mudou: na Noite da Arena, o escalado luta com a saúde cheia, mesmo doente, e conta os ciclos para o baú; no fim, volta com a saúde que tinha.",
       "Mudou: a Noite da Arena aparece logo ao tocar na Arena no mapa: a faixa da Noite no alto do cartão (quando começa ou quanto falta) e a escalação na própria lista de quem luta, com o Escalar para a Noite como ação principal.",
       "Novo: a escalação da Noite da Arena. Quando o selo da Noite aparece, escolha na Arena quem luta pela conta (o ativo ou um morador). Ele aparece meio apagado em cima da Arena no mapa até a hora; às 20h sai sozinho de onde estiver (acorda, sai do chefão ou do covil), fica preso na Arena até o fim e volta para onde estava. Só os escalados lutam na Noite, e ninguém sai no meio.",
       "Mudou: o baú da Noite nunca vale menos que a sua defesa nessas duas horas, mesmo para quem fica no fim do placar. O item sorteado é lendário quando a Noite soma 5.000 pontos; abaixo disso, sai com as chances normais.",

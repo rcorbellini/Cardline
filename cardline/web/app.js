@@ -16897,7 +16897,7 @@ function petArenaNightCardHtml(p) {  // no alto do cartão da Arena, quando a No
   const hm = t => dtShort(t).split(' ').pop(), P = L?.pick && L.pick.night_start === N.starts_at ? L.pick : null;
   const when = N.live ? `até ${hm(N.ends_at)} (falta${petReuIn(N.ends_at).replace(/^em/, '')})` : `${dtShort(N.starts_at)} até ${hm(N.ends_at)} · começa ${petReuIn(N.starts_at)}`;
   const say = P ? {
-    escalado: `${P.name} está escalado: sai sozinho às ${hm(N.starts_at)}, luta até ${hm(N.ends_at)} e volta para onde estava.`,
+    escalado: `${P.name} está escalado: sai sozinho às ${hm(N.starts_at)}, luta até ${hm(N.ends_at)} com a saúde cheia e volta para onde estava, com a saúde de antes.`,
     a_caminho: `${P.name} está indo para a Arena.`, lutando: `${P.name} luta pela conta até ${hm(N.ends_at)}, preso na Arena.`,
     nao_foi: `${P.name} não pôde ir: ${P.why || 'ocupado'}. Escale outro.`, voltou: `${P.name} voltou.` }[P.status] || ''
     : N.live ? 'Ninguém da conta escalado: escolha quem luta na lista e ele vai na hora. Só os escalados lutam na Noite.'
@@ -17045,7 +17045,7 @@ function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora
   const horn = N.horns ? `<p class="kvnote petcommon pethorn">${petItemImg('trombeta', 'pethornimg')}<span>${esc(`${plural(N.horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas')}: chama um chefão de evento para todos, por uma hora, onde o seu bichinho está. Se ele cair com você batendo, o seu baú traz um épico ou melhor.`)}</span></p>
     <button type="button" class="btn ghost small pethornsend" data-pet-act="trombeta" data-write>${petItemImg('trombeta', 'pethornimg')}${esc(`Tocar a trombeta (${where})`)}</button>` : '';
   const mine = N.titles ? `<p class="kvnote petcommon">${esc(`Sua conta já foi campeã da Noite ${N.titles}×.`)}</p>` : '';
-  const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra), que nunca vale menos que a sua defesa nessas duas horas. Um item é sorteado entre todos, pelos ciclos lutados: se a Noite somar ${nint(N.legend_min || 0)} pontos, ele é lendário; abaixo disso, sai com as chances normais. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
+  const rule = `Quem lutar ${N.presence} dos ${N.cycles} ciclos leva o baú (moedas e pó pela parte do placar, e uma pedra), que nunca vale menos que a sua defesa nessas duas horas. Na Noite, o escalado luta com a saúde cheia e volta com a de antes. Um item é sorteado entre todos, pelos ciclos lutados: se a Noite somar ${nint(N.legend_min || 0)} pontos, ele é lendário; abaixo disso, sai com as chances normais. O 1º do placar é o campeão e leva a Trombeta do Desafiante, que só sai daqui.`;
   const result = N.result ? `<button type="button" class="btn ghost small" data-pet-night>${petIcon('taca')} ${esc(`Resultado da Noite de ${N.result.day}`)}</button>` : '';
   if (!N.live) return `<div class="pettriphead"><b>${esc(N.label)}</b><small>${esc(`${dtShort(N.starts_at)} até ${hm(N.ends_at)}`)}</small></div>
     <p class="kvnote petcommon petnightsoon">${petIcon('taca')} <b>${esc(`Começa ${petReuIn(N.starts_at)}`)}</b></p>
