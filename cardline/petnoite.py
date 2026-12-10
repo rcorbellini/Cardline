@@ -370,7 +370,7 @@ def report(con: sqlite3.Connection, user_id: int, now: float) -> dict:
     """O resultado da última Noite que acabou (até `BACK`): o painel de cada conta e os rankings de quem causou mais dano,
     quem levou mais (o tanque) e quem curou mais. Só tem nome quem a conta de quem olha vê (`feed.visible`, como a Arena ao
     vivo); os outros aparecem sem nome. Sem Noite acabada, LookupError."""
-    from . import auth, feed
+    from . import auth, feed, pet, petarena
     done = [n for n in nights(now - BACK, now) if n["end"] <= now]
     if not done:
         raise LookupError("Nenhuma Noite da Arena acabou ainda. O resultado aparece quando a próxima terminar.")
@@ -413,9 +413,17 @@ def report(con: sqlite3.Connection, user_id: int, now: float) -> dict:
             p["replay"] = best.get(uid if uid is not None else user_id)
     total = sum(t["pontos"] for t in table.values())
     legend = legend_to(con, night, table)
+    acts = pet.arena_tally(con, night["start"], night["end"])  # de onde vieram os pontos: abates, ajudas, time e último em pé
+    for p in players:  # o prêmio de cada um que a conta vê (10/12/2026, o dono: "no pódio podia mostrar os prêmios deles")
+        uid = p["owner"]["id"] if "owner" in p else (user_id if p["me"] else None)
+        if uid is None:
+            continue
+        p["acoes"] = {k: (acts.get(uid) or {}).get(k, 0) for k in petarena.POINTS}
+        if p["ok"]:
+            p["premio"] = _prize_of(con, uid, day, table, night) | {"item": "lendario" if legend == uid and total >= LEGEND_MIN else "sorteado" if legend == uid else None}
     item = {"sure": total >= LEGEND_MIN, "points": total, "min": LEGEND_MIN, "mine": legend == user_id,
             "owner": feed._person(con, legend, people) if legend is not None and legend in seen else None, "hidden": legend is not None and legend not in seen}
-    return {"label": LABEL, "day": day, "starts_at": _iso(night["start"]), "ends_at": _iso(night["end"]),
+    return {"label": LABEL, "day": day, "starts_at": _iso(night["start"]), "ends_at": _iso(night["end"]), "points_rule": petarena.POINTS,
             "cycles": cycles(night), "presence": PRESENCE, "players": players, "ranks": ranks, "item": item,
             "prize": _my_prize(con, user_id, day, table.get(user_id), night, now), "settled": night["end"] + SETTLE <= now}
 
@@ -446,6 +454,20 @@ def _faces(con: sqlite3.Connection, night: dict, viewer: int) -> tuple[dict[int,
         looks[uid] = petart.sprite(f["seed"], f["element"], f["stage"], f["form"], ("idle",), f.get("style"), f.get("form2"), f.get("element2"),
                                    f.get("body"), f.get("shiny", False), f.get("gear"), f.get("rarity", "comum"), f.get("quirks"), f.get("marks"), f.get("origin"))
     return looks, {uid: b[1] for uid, b in best.items()}
+
+
+def _prize_of(con: sqlite3.Connection, uid: int, day: str, table: dict, night: dict) -> dict:
+    """O que o baú da Noite deu (ou vai dar) a uma conta que o levou: o do baú, se já saiu; senão, a mesma conta do
+    pagamento (`settle`), que sai quando ela abrir o bichinho."""
+    from . import petlair
+    for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'liga' ORDER BY id DESC LIMIT 20", (uid,)):
+        d = json.loads(r["data"])
+        if (d.get("night") or {}).get("day") == day:
+            return {"coins": d.get("coins", 0), "po": (d.get("mats") or {}).get("po", 0), "pedra": (d.get("mats") or {}).get("pedra", 0),
+                    "trombeta": bool((d.get("night") or {}).get("champion"))}
+    best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (uid,)).fetchone()[0] or 1
+    p = prize(table[uid]["share"], petlair.tier_at(best), defense_coins(con, uid, night))
+    return {"coins": p["coins"], "po": p["po"], "pedra": p["pedra"], "trombeta": uid in champions(table)}
 
 
 def _my_prize(con: sqlite3.Connection, user_id: int, day: str, mine: dict | None, night: dict, now: float) -> dict:

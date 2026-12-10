@@ -2335,7 +2335,12 @@ aqui fica a história de cada tela.
   ciclos e o baú), **Destaques** (três botões: mais dano, o tanque, mais cura) e o painel do treino de quem está tocado,
   com **Ver a reprise do melhor ciclo** (`ghost`, abre a reprise de sempre, com o 2× e o Pular). As regras ficam no
   `infoBtn` do título. Em todo o resultado, o nome é o do bichinho que mais lutou pela conta, e a conta vem ao lado em
-  `.petnacct`, menor e apagada (o dono, 09/12/2026: "em vez do nome da conta deveria ter o nome do bichinho"). Fora da Noite, o cartão da Arena mostra a faixa do resultado (`.petnightresult`) com a colocação e
+  `.petnacct`, menor e apagada (o dono, 09/12/2026: "em vez do nome da conta deveria ter o nome do bichinho"). No painel
+  de quem está tocado, em cima, o **Prêmio** (`.petnightwon`: as pílulas das moedas, do pó, da pedra, do item e da Trombeta)
+  e **De onde vieram os pontos** (as quatro barras do placar, com "1.042 × 3"), o dono em 10/12/2026: "na hora de
+  selecionar o primeiro e o terceiro no pódio podia mostrar os prêmios deles" e "foi de kill? foi de último vivo?". A
+  reprise de um ciclo da Arena, no diálogo, usa a Arena em pé (a mesma de ao vivo), com a largura da caixa (até 380 px)
+  também no computador (`.petarenatall`; o `petFit` não usa os 540 px da tela larga dentro de um `dialog`). Fora da Noite, o cartão da Arena mostra a faixa do resultado (`.petnightresult`) com a colocação e
   **Ver o resultado** (`btn` com o baú esperando, `ghost` depois). Na primeira visita com o baú esperando, o diálogo abre
   sozinho, uma vez por Noite (`petnightseen`). Na faixa e no bloco da Noite, as frases ficaram curtas e o como funciona foi
   para o (i).

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.09.17"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.09.18"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -587,8 +587,9 @@ chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair
 **O resultado da Noite:** depois que ela acaba, o cartão da Arena mostra a sua colocação e o botão **Ver o resultado** (na
 primeira visita com o baú esperando, ele abre sozinho): o pódio, o seu prêmio (o que o baú tem, com o botão de abrir), o item
 da Noite e para quem foi, a lista de quem lutou (pontos, ciclos e se levou o baú) e os destaques de quem causou mais dano,
-quem levou mais (o tanque) e quem curou mais. Tocar num nome abre o painel dele, somado dos ciclos (o dano por segundo de
-pé, de onde o dano veio, o que levou, o que curou, os poderes, as quedas), com a reprise do melhor ciclo dele (com o 2×).
+quem levou mais (o tanque) e quem curou mais. Tocar num nome abre o painel dele: o prêmio que levou, de onde vieram os pontos (os abates, as
+ajudas, o time e o último em pé, cada um com o quanto vale), e o somado dos ciclos (o dano por segundo de pé, de onde o dano
+veio, o que levou, o que curou, os poderes, as quedas), com a reprise do melhor ciclo dele (com o 2×).
 Os destaques não pagam nada a mais: o prêmio é o do placar."""
 
 

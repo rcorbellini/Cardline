@@ -5659,7 +5659,7 @@ function petArenaRing(c, W, s) {  // a areia batida e rastelada, mais escura, a 
 }
 function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número inteiro de vezes o desenho; a em pé (H maior) tem a largura do celular
   PET_H = H;
-  const box = cv.parentElement.clientWidth, tall = H > 108, wide = tall && matchMedia('(min-width: 960px)').matches;
+  const box = cv.parentElement.clientWidth, tall = H > 108, wide = tall && matchMedia('(min-width: 960px)').matches && !cv.closest('dialog');  // no diálogo (a reprise), a largura da caixa
   const W = tall ? 188 : Math.max(90, Math.floor(box / (box >= 640 ? 3 : 2)));
   const zoom = tall ? (wide ? 540 : Math.min(box, 480)) / W : box >= 640 ? 3 : 2;
   // A pintura da Praça usa a densidade do aparelho; as coordenadas da defesa e do toque são lógicas.
@@ -21714,8 +21714,11 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     $('#dlgbody').onclick = null;
     if (!$('#dlg').open) $('#dlg').showModal();
   }
-  const tallH = opt.host && PET_TALL[place] || 0;  // o ciclo de agora no lugar da cena: a Arena em pé, como o lugar (a reprise no diálogo continua baixa)
+  // a Arena em pé, como o lugar: o ciclo de agora na cena e, desde 10/12/2026, a reprise de um ciclo no diálogo (o dono: "a
+  // reprise mostrou no mapa antigo da arena"); o treino e o desafio continuam na cena baixa
+  const tallH = (opt.host || (f.cycle && !opt.place)) && PET_TALL[place] || 0;
   const cv = $r('#pet-arena'), c = cv.getContext('2d'), H = tallH || 108, s = PET_SCENES[place];
+  if (tallH && !opt.host) cv.parentElement.classList.add('petarenatall');  // em pé no diálogo: a largura do celular, também no computador
   const copy = src => { const k = document.createElement('canvas'); k.width = src.width; k.height = src.height; k.getContext('2d').drawImage(src, 0, 0); return k; };
   let W, ground, front, props;
   const fit = () => {
@@ -21992,10 +21995,25 @@ function petNightPanelHtml(R, p) {  // o painel de uma conta na Noite: o mesmo d
   const pets = (p.pets || []).map(x => x.name).filter(Boolean);
   const rows = [['Curado', nint(p.curado)], ['Poderes', nint(p.poderes)], ['Dano por poder', p.por_poder == null ? '–' : nint(p.por_poder)],
     ['Combos', nint(p.combos)], ['Quedas', nint(p.quedas)], ['Tempo de pé', `${nint(Math.round(p.vivo / 60))} min`],
-    ['Ciclos', `${nint(p.ciclos)} de ${nint(R.cycles)}`], ['Pontos', nint(p.pontos)], ...(pets.length ? [['Lutou', esc(pets.join(', '))]] : [])];
+    ['Ciclos', `${nint(p.ciclos)} de ${nint(R.cycles)}`], ...(pets.length ? [['Lutou', esc(pets.join(', '))]] : [])];
   const tag = [`${p.rank}º do placar`, ...(p.champion ? ['campeã'] : []), ...(p.ok ? [] : ['sem o baú'])].join(' · ');
+  // o prêmio de quem está tocado (10/12/2026, o dono: "na hora de selecionar o primeiro e o terceiro no pódio podia mostrar
+  // os prêmios deles") e de onde vieram os pontos ("foi de kill? foi de último vivo?")
+  const Z = p.premio, prize = Z ? `<div class="petnightwon"><small>Prêmio</small><span class="petnightchips">${[`${petIcon('moeda')}${nint(Z.coins)} moedas`,
+    `${petIcon('po')}${nint(Z.po)} de pó`, ...(Z.pedra ? [`${petIcon('pedra')}${plural(Z.pedra, 'pedra', 'pedras')}`] : []),
+    ...(Z.item ? [`${petIcon('item')}${Z.item === 'lendario' ? 'o item lendário da Noite' : 'o item da Noite'}`] : []),
+    ...(Z.trombeta ? [`${petIcon('coroa')}Trombeta do Desafiante`] : [])].map(c => `<span class="petnightchip">${c}</span>`).join('')}</span></div>`
+    : p.ok === false && (p.owner || p.me) ? `<div class="petnightwon"><small>Prêmio</small><span class="muted">${esc(`sem baú: lutou ${p.ciclos} dos ${R.presence} ciclos`)}</span></div>` : '';
+  const A = p.acoes, rule = R.points_rule || {};
+  const why = A ? (() => {
+    const parts = [['abate', 'Abates', 'derrubou alguém'], ['ajuda', 'Ajudas', 'bateu em quem caiu logo depois'], ['time', 'No time', 'estava no lado de quem derrubou'], ['ultimo', 'Último em pé', 'o último vivo do ciclo']]
+      .map(([k, label, sub]) => [label, sub, A[k] || 0, (A[k] || 0) * (rule[k] || 0), rule[k] || 0]);
+    const most = Math.max(1, ...parts.map(x => x[3]));
+    return `<div class="petnighth"><b>De onde vieram os ${nint(p.pontos)} pontos</b></div><ul class="petmeterparts petnightpts">${parts.map(([label, sub, n, pts, each]) => `<li><span><b>${esc(label)}</b><small title="${esc(sub)}">${esc(`${nint(n)} × ${each}`)}</small></span>
+      <span class="petstatbar" aria-hidden="true"><i style="width:${(pts / most * 100).toFixed(1)}%"></i></span><b class="num">${nint(pts)}</b></li>`).join('')}</ul>`;
+  })() : '';
   return `<div class="petmeterhead"><b>${esc(petNightPet(p))} <small class="petnacct">${esc(petNightAcct(p))}</small></b><small>${esc(tag)}</small></div>
-    <div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
+    ${prize}${why}<div class="petmetertiles">${tiles}</div>${bars}<dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>`;
 }
 function petNightPrizeHtml(R) {  // o seu prêmio: a colocação, o que o baú tem e o botão de abrir (ou por que não veio)
   const Z = R.prize || { state: 'fora' }, chips = [];

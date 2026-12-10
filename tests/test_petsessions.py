@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petdefense, petlair, petlive, petreunion, petsessions
+from cardline import auth, db, pet, petarena, petdefense, petlair, petlive, petreunion, petsessions
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -330,6 +330,12 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert res["ranks"]["dano"][0]["value"] == max(p["dano"] for p in res["players"])
     # o resultado de relance: o seu baú (o que tinha), o item da Noite, o desenho e a reprise de cada um; os ciclos da Noite
     # guardam a luta (a reprise do resultado), não só os dois mais novos
+    for p in res["players"]:  # o prêmio de cada um (o mesmo do baú) e de onde vieram os pontos (10/12/2026, o dono)
+        assert sum(n * petarena.POINTS[k] for k, n in p["acoes"].items()) == p["pontos"]
+        if p["ok"]:
+            assert p["premio"]["coins"] > 0 and p["premio"]["trombeta"] == (p.get("owner", {}).get("id") in champ)
+    me_row = next(p for p in res["players"] if p["me"])
+    assert me_row["premio"]["coins"] == res["prize"]["coins"] and me_row["premio"]["po"] == res["prize"]["po"]
     assert res["prize"]["state"] == "aberto" and res["prize"]["coins"] > 0 and res["prize"]["rank"] in (1, 2)
     assert res["item"]["points"] == sum(t["pontos"] for t in table.values()) and res["item"]["min"] == petnoite.LEGEND_MIN
     assert all(p.get("sprite") and p.get("replay") for p in res["players"] if "owner" in p)

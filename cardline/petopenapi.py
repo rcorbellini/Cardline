@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.09.11"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.09.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -213,7 +213,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                       "`combos`, `quedas`, `vivo` em segundos, `pontos`, `rank`); em `ranks`, os rankings `dano`, `levado` e "
                                       "`curado`, cada linha com o índice em `players`, a posição e o valor (o seu sempre vem). Quem a conta "
                                       "não vê vem sem `owner`. Cada um traz o `sprite` e, em `replay`, o ciclo de mais pontos dele para a "
-                                      "reprise (em `/api/pet/battles/{id}`); `prize` é o seu prêmio (`state`: fechado, aberto, sem_bau, "
+                                      "reprise (em `/api/pet/battles/{id}`), em `acoes` os abates, as ajudas, o time e o último em pé (os pontos de cada um "
+                                      "em `points_rule`) e, em `premio`, o que o baú dele deu; `prize` é o seu prêmio (`state`: fechado, aberto, sem_bau, "
                                       "fora, a_caminho, ao_abrir; as moedas, o pó, a pedra e os itens) e `item` o item da Noite (`sure`, "
                                       "os pontos, o mínimo e para quem foi). 404 sem Noite acabada."),
     ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário). "

@@ -2,6 +2,8 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Novo: no resultado da Noite, tocar no 1º, no 3º ou em qualquer um mostra o prêmio dele e de onde vieram os pontos (abates, ajudas, time, último em pé).",
+      "Mudou: a reprise de um ciclo da Arena mostra a Arena de hoje, a mesma de ao vivo, no lugar da antiga.",
       "Mudou: no resultado da Noite, o nome do bichinho vem em destaque e a conta fica menor, ao lado.",
       "Mudou: o resultado da Noite da Arena se entende de relance: o pódio com o bichinho de cada um, o seu prêmio com o botão de abrir o baú, o item da Noite e para quem foi, a lista de quem lutou e os destaques. Na primeira visita com o baú esperando, ele abre sozinho, e o cartão da Arena mostra a sua colocação.",
       "Novo: a reprise do melhor ciclo de cada um, com o 2×, no painel do resultado da Noite. Os ciclos da Noite ficam guardados.",
