@@ -16902,7 +16902,8 @@ function petArenaNightCardHtml(p) {  // no alto do cartão da Arena, quando a No
     nao_foi: `${P.name} não pôde ir: ${P.why || 'ocupado'}. Escale outro.`, voltou: `${P.name} voltou.` }[P.status] || ''
     : N.live ? 'Ninguém da conta escalado: escolha quem luta na lista e ele vai na hora. Só os escalados lutam na Noite.'
     : `Escolha na lista quem luta pela conta: ele sai sozinho de onde estiver às ${hm(N.starts_at)} e volta no fim. Só os escalados lutam.`;
-  return `<div class="petnightbanner${N.live ? ' now' : ''}">${petIcon('taca')}<span><b>${esc(N.live ? `${N.label} agora` : N.label)}</b><small class="num">${esc(when)}</small>
+  const count = N.escalated != null ? ` · ${plural(N.escalated, 'conta escalada', 'contas escaladas')}` : '';  // quantos já escalaram (sem nomes)
+  return `<div class="petnightbanner${N.live ? ' now' : ''}">${petIcon('taca')}<span><b>${esc(N.live ? `${N.label} agora` : N.label)}</b><small class="num">${esc(when + count)}</small>
     <small>${esc(say)}</small></span></div>`;
 }
 function petArenaPickHtml(p) {  // no cartão da Arena: quem luta (um por conta), a ficha do escolhido, a ação e o "Ver a arena"

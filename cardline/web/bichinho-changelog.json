@@ -2,6 +2,8 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Corrigido: na Noite da Arena, quem tinha um morador posto na Arena e o ativo escalado não via a luta: a página seguia o morador, parado na Noite. Agora ela segue quem luta pela conta.",
+      "Novo: o aviso da Noite, no cartão da Arena, mostra quantas contas já escalaram alguém.",
       "Mudou: na Noite da Arena, o escalado luta com a saúde cheia, mesmo doente, e conta os ciclos para o baú; no fim, volta com a saúde que tinha.",
       "Mudou: a Noite da Arena aparece logo ao tocar na Arena no mapa: a faixa da Noite no alto do cartão (quando começa ou quanto falta) e a escalação na própria lista de quem luta, com o Escalar para a Noite como ação principal.",
       "Novo: a escalação da Noite da Arena. Quando o selo da Noite aparece, escolha na Arena quem luta pela conta (o ativo ou um morador). Ele aparece meio apagado em cima da Arena no mapa até a hora; às 20h sai sozinho de onde estiver (acorda, sai do chefão ou do covil), fica preso na Arena até o fim e volta para onde estava. Só os escalados lutam na Noite, e ninguém sai no meio.",

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.16. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -517,8 +517,9 @@ juntas: uma Noite cheia passa, duas ou três contas sozinhas não); abaixo disso
 antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma
 hora antes, o aviso chega no sino.
 
-**A escalação:** desde o selo (dois dias antes) e durante a Noite, escolha quem luta pela conta: o ativo ou um morador do
-rancho que não esteja numa expedição (um por conta; escalar outro troca). Na hora, ele sai sozinho de onde estiver e vai
+**A escalação:** desde o selo (dois dias antes) e durante a Noite, escolha quem luta pela conta, no cartão da Arena (que
+também mostra quantas contas já escalaram): o ativo ou um morador do rancho que não esteja numa expedição (um por conta;
+escalar outro troca). Na hora, ele sai sozinho de onde estiver e vai
 para a Arena, e a Noite vence tudo: dormindo, ele acorda; no chefão, no chamado ou no covil, sai da luta (o dano que já
 deu continua contando). Durante a Noite ele fica preso lá: ninguém tira, nem pela troca de ativo, nem levando a outro
 lugar, nem pondo para descansar. Só os escalados lutam: o morador que está no posto da Arena sem escala espera o fim. Entrar

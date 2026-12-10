@@ -288,6 +288,8 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
         out["result"] = {"day": datetime.fromtimestamp(ended[-1]["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m")}
     out["titles"] = titles(con, user_id)
     out["lineup"] = lineup(con, user_id, now)  # a escalação: quem vai, em que pé, e quem pode ir
+    if out["lineup"]["open"]:  # quantas contas já escalaram alguém (para o aviso da Noite; sem nomes)
+        out["escalated"] = len({r["user_id"] for r in _marked(con, night)})
     out["legend_min"] = LEGEND_MIN
     out["horns"] = petgear.mats(con, user_id).get(HORN_KEY, 0)
     return out

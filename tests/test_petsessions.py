@@ -423,6 +423,10 @@ def test_the_arena_night_lineup_goes_at_the_hour_stays_and_comes_back(settings, 
     lineup = pet.view(con, ana.id, ana, now=t1)["pet"]["arena_board"]["night"]["lineup"]
     assert lineup["open"] and lineup["pick"] is None and {x["pet"] for x in lineup["candidates"]} == {a}
     assert pet.act(con, ana.id, "escalar", str(a), now=t1)["text"]
+    ra = resident(con, ana.id, a, "Ametista", t1, seed=3)  # Ana tem também uma moradora posta na Arena, sem escala (o caso do dono)
+    with con:
+        pet.arena_post(con, ana.id, "ir", ra, t1)
+    assert pet.view(con, ana.id, ana, now=t1 + 1)["pet"]["arena_board"]["night"]["escalated"] == 1  # o aviso conta quem escalou
     lineup = pet.view(con, ana.id, ana, now=t1 + 1)["pet"]["arena_board"]["night"]["lineup"]
     assert lineup["pick"]["pet"] == a and lineup["pick"]["status"] == "escalado" and lineup["pick"]["back_to"] == "praca"
     pet.act(con, bia.id, "escalar", str(rb), now=t1)
@@ -441,7 +445,12 @@ def test_the_arena_night_lineup_goes_at_the_hour_stays_and_comes_back(settings, 
     sa, sb = state_of(con, a), state_of(con, rb)
     assert row_of(con, a)["place"] == "arena" and not pet.asleep(sa, go + 1) and sa["night"]["went"]
     assert sb.get("arena_post") and not sb.get("called") and sb["night"]["went"] and not sb["night"]["posted"]
-    assert pet.view(con, ana.id, ana, now=go + 1)["pet"]["arena_board"]["night"]["lineup"]["pick"]["status"] == "lutando"
+    seen = pet.view(con, ana.id, ana, now=go + 1)["pet"]
+    assert seen["arena_board"]["night"]["lineup"]["pick"]["status"] == "lutando"
+    # a página segue quem luta pela conta: o ativo escalado e o ciclo de agora, não a moradora posta, parada na Noite
+    # (09/12/2026, o dono: "arena acontecendo e eu não consigo ver a batalha")
+    assert seen["arena_board"]["fighter"]["id"] == a and seen["arena_round"]["battle"] == state_of(con, a)["arena"]["battle"]
+    assert ra not in {r["id"] for r, _, _ in pet.arena_people(con, go + 1)}
     # presa: ninguém tira
     for action, arg in (("ir", "praca"), ("descansar", None)):
         with pytest.raises(ValueError, match="até o fim"):

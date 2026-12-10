@@ -3616,14 +3616,18 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                                                                " AND json_extract(log, '$.revenge') IS NOT 1 AND json_extract(log, '$.round') IS NOT 1",
                                                                (owner_id, _day(now))).fetchone()[0])
         posted = next((r for r in petranch.residents(con, owner_id) if json.loads(r["state"]).get("arena_post")), None)
-        fighter_state = json.loads(posted["state"]) if posted else state
+        # quem luta pela conta: o que lutou por último entre o ativo na Arena e o morador posto. Na Noite da Arena, o morador
+        # posto sem escala para, e o ativo escalado luta: a página seguia o morador e ficava sem a luta (09/12/2026, o dono:
+        # "arena acontecendo e eu não consigo ver a batalha")
+        cands = ([(None, state)] if place == ARENA else []) + ([(posted, json.loads(posted["state"]))] if posted else [])
+        shown, fighter_state = max(cands, key=lambda c: ((c[1].get("arena") or {}).get("at", 0.0), c[0] is not None), default=(None, state))
         last_round = fighter_state.get("arena") or {}
         here = place == ARENA or posted is not None
         pet["arena_round"] = ({"battle": last_round["battle"], "champ": last_round["champ"], "at": _iso(last_round["at"]),
                                "next": _iso(last_round["at"] + ROUND_EVERY), "every": ROUND_EVERY // 60}
                               if here and last_round.get("battle") else {"every": ROUND_EVERY // 60} if here else None)
         pet["arena_board"] = arena_board(con, owner_id, now) | {
-            "fighter": ({"id": posted["id"], "name": posted["name"], "resident": True} if posted
+            "fighter": ({"id": shown["id"], "name": shown["name"], "resident": True} if shown is not None
                         else {"id": row["id"], "name": row["name"], "resident": False} if place == ARENA else None),
             "residents": [{"id": r["id"], "name": r["name"], "gear": len(petgear.worn(con, r["id"])), "away": bool(json.loads(r["state"]).get("trip"))}
                           for r in petranch.residents(con, owner_id)],
