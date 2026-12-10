@@ -29,6 +29,9 @@ As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chef
 - `elemento`: o quanto o golpe com o elemento que vence o dele tira a mais que o golpe de elemento neutro, em % (cada um
   dividido pelo dano por segundo da ficha dele, porque o elemento muda as forças; a roda sozinha dá uns +8%);
 - `combo`: a parte do dano do trio que sai dos combos, em %;
+- só na Reunião e na fúria, da reprise da sala (`watch`, 10/12/2026: os alvos de fúria medem o mecanismo, sem o ruído das
+  quedas): `escuro`, a parte da luta em que ele está no escuro e não está comendo, em %; `crias`, a parte dos golpes dos dois
+  bichinhos de golpe que acertou uma cria em vez dele, em %;
 - por peça P: `ga:P` (o dano que o golpe perde com ela ligada menos o que o arcano perde, em pontos: positivo é contra o
   golpe), `perde:P:<build>` (o dano perdido, em %), `quedas:P` e `sem_tanque:P` (as quedas a mais por hora com ela ligada),
   `elemento:P` e `combo:P` (o quanto ela muda o `elemento` e o `combo`, em pontos), `dano:P` (o dano do trio que ela tira,
@@ -74,9 +77,10 @@ GOLPE, ARCANO, BEATER = 1, 2, 3  # os índices na sala da régua (o 3 é o golpe
 # só roda as lutas e as peças que os alvos pedem (`RUNS`), então custa quase o mesmo que antes
 ROOM_SEEDS = 16
 # as lutas que cada medida pede (`take`): o dano de cada build sozinha (`solo`), o trio (o dano e as quedas), o par sem o tanque
-# (`bare`) e o trio sem os combos (`combo`). Na sala de seis, o `solo` e o trio saem da mesma luta
+# (`bare`) e o trio sem os combos (`combo`). Na sala de seis, o `solo` e o trio saem da mesma luta, e com `rec` ela grava a
+# reprise (o escuro e as crias, `watch`)
 RUNS = {"razao": {"solo"}, "elemento": {"solo"}, "ga": {"solo"}, "perde": {"solo"}, "dano": {"trio"}, "quedas": {"trio"},
-        "quedas_tanque": {"trio"}, "sem_tanque": {"bare"}, "combo": {"trio", "combo"}}
+        "quedas_tanque": {"trio"}, "sem_tanque": {"bare"}, "combo": {"trio", "combo"}, "escuro": {"rec"}, "crias": {"rec"}}
 EVERY_RUN = frozenset({"solo", "trio", "bare", "combo"})
 SKIP = float("nan")  # a luta que a conferência não rodou (o mesmo objeto sempre: duas medidas sem ela saem iguais)
 
@@ -177,19 +181,54 @@ def brothers(place: str, ctx: str) -> tuple[list[dict], int]:
     return out, R.ORDER.index(mine)
 
 
-def run(place: str, ctx: str, pets: list[dict], room: tuple[int, ...], seeds: int) -> tuple[list[float], list[float]]:
-    """O dano no chefão medido (menos a cura dele) e as quedas de cada bichinho da sala, na média das sementes."""
+def run(place: str, ctx: str, pets: list[dict], room: tuple[int, ...], seeds: int,
+        seen: dict | None = None) -> tuple[list[float], list[float]]:
+    """O dano no chefão medido (menos a cura dele) e as quedas de cada bichinho da sala, na média das sementes. Com `seen`, a
+    luta grava a reprise (o que não muda o sorteio) e `seen` recebe o que se mede nela (`watch`)."""
     bros, me = brothers(place, ctx)
     event = R.solo_event(place, {"keys": []}, 1, False) if ctx == "evento" else None
     dealt, falls = [[] for _ in room], [[] for _ in room]
     for s in range(seeds):
         sala = [pets[i] for i in room]
-        res = R.fight(sala, [me] * len(sala), [False] * len(sala), bros, f"habilidades:{ctx}:{place}:{room}:{s}", 1.0, event=event)
+        res = R.fight(sala, [me] * len(sala), [False] * len(sala), bros, f"habilidades:{ctx}:{place}:{room}:{s}", 1.0, event=event,
+                      record=seen is not None)
         net = res["net"][me]  # menos a cura dele (o Curandeiro se refaz; na Reunião, também é o que ele cura em si)
         for j, p in enumerate(res["pets"]):
             dealt[j].append(p["dealt"][me] * net)
             falls[j].append(p["falls"])
+        if seen is not None:
+            watch(res, me, [j for j, i in enumerate(room) if i in GOLPES], seen)
     return [statistics.mean(x) for x in dealt], [statistics.mean(x) for x in falls]
+
+
+GOLPES = (GOLPE, 4)  # os golpes da sala de seis (`take_room`): o de elemento neutro e o segundo
+
+
+def _span(xs: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Os trechos de tempo juntos, sem sobrepor."""
+    out: list[tuple[float, float]] = []
+    for a, b in sorted(xs):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def watch(res: dict, me: int, golpes: list[int], seen: dict) -> None:
+    """O que a reprise de uma luta mostra do mecanismo (10/12/2026, o dono: os alvos de fúria medem o mecanismo, sem o ruído das
+    quedas), somado em `seen`:
+    - `escuro`: os segundos em que ele está no escuro e não está comendo (o golpe não o acha), e os da luta;
+    - `crias`: os golpes dos bichinhos de golpe que acertaram uma cria, e os que acertaram ele (a cria segura o golpe)."""
+    rp, end = res["replay"], res["t"]
+    dark = _span([(a, min(b, end)) for a, k, b in rp["hides"] if k == me])
+    meals = _span([(a, b) for a, k, b, _ in rp["meals"] if k == me])
+    hidden = sum(b - a for a, b in dark) - sum(max(0.0, min(b, d) - max(a, c)) for a, b in dark for c, d in meals)
+    seen["dark"] = seen.get("dark", 0.0) + hidden
+    seen["time"] = seen.get("time", 0.0) + end
+    landed = [x for x in rp["shots"] if x[1] in golpes and x[3] in (0, 1, 2, 5)]  # o golpe, o crítico, o poder e o combo que acertaram
+    seen["on_brood"] = seen.get("on_brood", 0) + sum(1 for x in landed if x[2] >= 10)
+    seen["on_me"] = seen.get("on_me", 0) + sum(1 for x in landed if x[2] == me)
 
 
 def twin(p: dict, k: int) -> dict:
@@ -217,7 +256,9 @@ def take(place: str, ctx: str, pets: list[dict], seeds: int, runs: frozenset = E
 
 def take_room(place: str, ctx: str, pets: list[dict], seeds: int, runs: frozenset = EVERY_RUN) -> dict:
     sala = pets[:3] + [twin(pets[0], 1), twin(pets[BEATER] if len(pets) > BEATER else pets[GOLPE], 1), twin(pets[ARCANO], 1)]
-    dealt, falls = run(place, ctx, sala, tuple(range(6)), seeds) if runs & {"solo", "trio", "combo"} else ([SKIP] * 6, [SKIP] * 6)
+    seen: dict | None = {} if "rec" in runs else None
+    full = bool(runs & {"solo", "trio", "combo", "rec"})
+    dealt, falls = run(place, ctx, sala, tuple(range(6)), seeds, seen) if full else ([SKIP] * 6, [SKIP] * 6)
     bare = run(place, ctx, sala, (1, 2, 4, 5), seeds)[1] if "bare" in runs else [SKIP] * 4
     combo = SKIP
     if "combo" in runs:
@@ -227,8 +268,11 @@ def take_room(place: str, ctx: str, pets: list[dict], seeds: int, runs: frozense
     per = [(dealt[0] + dealt[3]) / 2, dealt[1], (dealt[2] + dealt[5]) / 2] + ([dealt[4]] if len(pets) > BEATER else [])
     if len(pets) <= BEATER:
         per[GOLPE] = (dealt[1] + dealt[4]) / 2
-    full = bool(runs & {"solo", "trio", "combo"})
-    return {"solo": per if full else [SKIP] * len(per),
+    out = {}
+    if seen is not None:  # o escuro (em % da luta) e as crias (em % dos golpes que acertaram a cria ou ele)
+        out = {"escuro": seen["dark"] / seen["time"] * 100 if seen["time"] else 0.0,
+               "crias": seen["on_brood"] / max(1, seen["on_brood"] + seen["on_me"]) * 100}
+    return out | {"solo": per if full else [SKIP] * len(per),
             "falls": [(falls[0] + falls[3]) / 2, (falls[1] + falls[4]) / 2, (falls[2] + falls[5]) / 2] if full else [SKIP] * 3,
             "bare": [(bare[0] + bare[2]) / 2, (bare[1] + bare[3]) / 2] if "bare" in runs else [SKIP] * 2,
             "trio": sum(dealt) if full else SKIP, "combo": combo}
@@ -243,7 +287,8 @@ def metrics(raw: dict, place: str) -> dict:
         return {"razao": s[GOLPE] / s[ARCANO] if s[ARCANO] else 0.0, "dano": r["trio"], "quedas_tanque": r["falls"][0] * HOUR,
                 "quedas": (r["falls"][1] + r["falls"][2]) * HOUR, "sem_tanque": sum(r["bare"]) * HOUR,
                 "elemento": (s[BEATER] / POWER[place][BEATER] / (s[GOLPE] / POWER[place][GOLPE]) - 1) * 100
-                if len(s) > BEATER and s[GOLPE] else 0.0, "combo": r["combo"]}
+                if len(s) > BEATER and s[GOLPE] else 0.0, "combo": r["combo"],
+                "escuro": r.get("escuro", SKIP), "crias": r.get("crias", SKIP)}
 
     out = flat(base)
     for part in PARTS:

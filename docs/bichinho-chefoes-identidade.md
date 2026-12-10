@@ -602,7 +602,7 @@ as peças que os alvos pedem: a diferença fica em ±3, e o teste custa quase o 
 44). O relatório sem `--conferir` segue medindo tudo com `--sementes`. Um alvo de fúria novo se escreve contra a medida da sala
 com essas sementes, nunca contra a de 8.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -634,6 +634,11 @@ e a fúria dele já está no máximo: com dois irmãos caídos, a tinta volta a 
 mais forte não mudaria nada). O dano do trio no evento subiu uns 5% (4.687 → 4.908 com 32 sementes; 5.198 com 8, 1,10 vez o de
 hoje), dentro da faixa.
 
+O ritmo dos golpes na Reunião (10/12/2026, o branch `reuniao-ritmo`): passa nos 9, mas a tinta fica menos anti-golpe na sala.
+Com 256 sementes, a Reunião vai de +26,7 para +21,3 e a fúria de +46,8 para +38,8 (a fúria − Reunião, +20,1 → +17,5; o limite,
++10): o golpe perde um pouco mais para a tinta (46% → 49% na Reunião), e o arcano bem mais (19% → 28% na Reunião, 22% → 36% na
+fúria).
+
 ### Gosmatriz (Curandeiro): 5 de 8 → 8 de 8 (feito em 09/12/2026)
 
 Contra o alvo único, a favor da área, pela ninhada (o golpe num só fica nas crias, o poder em área as limpa).
@@ -655,6 +660,19 @@ todos.
 Feito: a cria sente metade do golpe, a guarda 0,90 com cria e 0,85 sem, a ninhada de 16 em 16 s e mais vezes na fúria. Com
 8 sementes: a razão 0,47, a ninhada +38 contra a guarda +32, o tanque perde 70% contra 29% da área, a Reunião 0,92, a fúria
 0,63 (a da Reunião menos 0,29), e o dano 1,11 vez o de hoje. O detalhe está na ficha dela.
+
+O ritmo dos golpes na Reunião (10/12/2026, o branch `reuniao-ritmo`: pronto e sem bater, o bichinho não guarda golpe, como na
+arena e na defesa). Com 512 sementes, a fúria − Reunião da razão foi de −0,118 para −0,100 (o limite, −0,08): passa de verdade,
+com 0,02 de folga. Na conferência (128 sementes) falha, porque a amostra da Reunião saiu baixa (0,831, a média é 0,869) e a
+diferença varia ±0,03 com 128. O `fury` dela não devolve: 0,75 dá 0,754 de razão na fúria, 0,70 dá 0,773 (não anda numa direção
+só), e o dano da fúria fica o mesmo. O jeito segue (a ninhada sai 29 vezes por rodada na fúria e 17 na Reunião); o alvo é que fica
+na beira de verdade (ponto de melhoria 15).
+
+**O dono escolheu (b) em 10/12/2026:** o ritmo entra, e o alvo da fúria mede o mecanismo. "Furiosa, as crias seguram mais o
+golpe" (`crias`): a parte dos golpes dos dois bichinhos de golpe da sala que acerta uma cria em vez dela, na fúria contra a
+Reunião. Com o ritmo, as crias seguram muito mais o golpe na Reunião (61,6% → 70,6%, com 512 sementes): o bichinho não chega
+mais soltando a caminhada guardada nela. A fúria soma +3,2 em cima disso (73,8%; era +9,8 sem o ritmo), perto do teto, com o
+ruído de ±1,4 na conferência. O limite é a fúria acima da Reunião (`>=` a da Reunião); a conferência dá 71,0% → 74,4% (+3,3).
 
 ### Sombra Faminta (Golpe): 8 de 9 → 12 de 12 (feito em 09/12/2026)
 
@@ -694,6 +712,17 @@ falhar por acaso numa mudança do motor. A fúria dela está no máximo: com doi
 3,5 s, então ela só aparece para comer. O que separa a fúria da Reunião é a refeição à vista (furiosa, derruba mais e come mais
 vezes), o outro jeito dela. Subir o `fury` não muda nada; subir a margem pede mexer na refeição ou no alvo, e isso é do dono
 (ponto de melhoria 14).
+
+O ritmo dos golpes na Reunião (10/12/2026, o branch `reuniao-ritmo`) a tira do limite de verdade: com 256 sementes, a fúria −
+Reunião vai de +7,2 para +3,8 (a Reunião 33,2 → 33,8, a fúria 40,4 → 37,6; o limite, +5). Na fúria, o arcano perde mais para o
+escuro (25% → 29%), e o `net` dela cai (0,43 → 0,40): ela come mais. A refeição mais curta piora (com 256 sementes, 1,2 s dá
++3,2 e 1,0 s dá +1,5; a fase 3 da manhã fica mais dura, a `sobra` de −4,5% para −12% e −16%), porque come mais vezes sem susto. Nenhum número dela
+devolve: a decisão é do dono (ponto de melhoria 15).
+
+**O dono escolheu (b) em 10/12/2026:** o ritmo entra, e "furiosa, some mais" mede o tempo no escuro (`escuro`: a parte da luta em
+que ela está no escuro e não está comendo, o golpe não a acha), na fúria contra a Reunião. Com 512 sementes: 45,7% → 65,9% sem o
+ritmo e 45,6% → 65,4% com ele (+20,2 e +19,7, o ruído de ±0,6 na conferência): o ritmo não mexe no escuro dela. O limite: a fúria
+pelo menos 15 pontos acima da Reunião; a conferência dá 45,6% → 65,3% (+19,6).
 
 ### Devorador do abismo (Golpe): 6 de 10 → 15 de 15 (feito em 09/12/2026)
 
@@ -1006,7 +1035,22 @@ pelo dono antes de virar código.
     quedas, é o que a mostra ao golpe. Três caminhos, para o dono: (a) deixar como está e aceitar que o alvo pode falhar por
     acaso numa mudança do motor; (b) o alvo medir o sumir na fúria pelo tempo no escuro, sem o ruído das quedas; (c) a fúria
     encurtar a refeição (furiosa, come mais depressa), uma regra nova que mexe na comida da manhã. A recomendação: (b), porque
-    diz o mesmo jeito sem depender da sorte da sala, e (a) até o dono decidir.
+    diz o mesmo jeito sem depender da sorte da sala, e (a) até o dono decidir. (A refeição mais curta em todo contexto foi medida
+    em 10/12 e piora: o ponto 15.) **Resolvido em 10/12/2026:** o dono escolheu (b), com o ponto 15.
+
+15. ~~**O ritmo dos golpes na Reunião e duas fúrias na beira**~~ **O dono escolheu (b) em 10/12/2026:** o ritmo entra, e os dois
+    alvos medem o mecanismo (a Sombra, o tempo no escuro, `escuro`; a Gosmatriz, a parte do golpe que a cria segura, `crias`). O
+    que estava em jogo (10/12/2026, o branch `reuniao-ritmo`). O conserto do
+    ritmo (pronto e sem bater, o bichinho não guarda golpe; a arena e a defesa já têm) é a regra da sugestão #53 nos três motores.
+    Na Reunião, ele deixa dois alvos de fúria abaixo do limite: a Sombra, "furiosa, some mais", de verdade (+3,8 contra +5, com
+    256 sementes), e a Gosmatriz, "furiosa, as crias pesam mais no golpe", na amostra da conferência (de verdade passa por 0,02).
+    Nenhum número delas devolve (o `fury` das duas e a refeição da Sombra foram medidos). O jeito das duas segue (a fúria some
+    mais e solta mais crias); o que cai é o quanto isso aparece contra a Reunião, numa medida que as quedas embaralham. Para o
+    dono: (a) o ritmo fica fora da Reunião, como hoje, e a Reunião segue soltando os golpes da caminhada; (b) o ritmo entra, e os
+    dois alvos passam a medir o mecanismo, sem o ruído das quedas: a Sombra pelo tempo no escuro na fúria contra a Reunião (o ponto
+    14, b), a Gosmatriz pelas crias que seguram o golpe na fúria contra a Reunião; (c) o ritmo entra, e o dono afrouxa os dois
+    limites (a Sombra +3, a Gosmatriz −0,05). A recomendação: (b), porque o ritmo igual nos três motores é a regra que o dono
+    aprovou, e os dois alvos dizem o mesmo jeito sem depender da sorte da sala.
 
 ## O que mudou
 
@@ -1039,3 +1083,10 @@ pelo dono antes de virar código.
   sementes, nenhum dos dois mudou. A conferência passou a medir a Reunião e a fúria com 16 vezes as sementes, e só o que os alvos
   pedem (`ROOM_SEEDS`): 107 de 117 antes e depois da mudança, alvo por alvo. Nenhum chefão mudou. A fúria da Sombra ficou anotada
   como beira de verdade (ponto de melhoria 14).
+- **10/12/2026:** o ritmo dos golpes na Reunião (o branch `reuniao-ritmo`, sem juntar): pronto e sem bater, o bichinho não guarda
+  golpe. 109 de 117 alvos (eram 111): caem "furiosa, some mais" da Sombra (de verdade, +3,8 contra +5) e "furiosa, as crias pesam
+  mais no golpe" da Gosmatriz (na amostra da conferência). Nenhum número delas devolve; o dono decide (ponto de melhoria 15).
+- **10/12/2026:** o dono escolheu (b): o ritmo dos golpes entra na Reunião, e os dois alvos de fúria medem o mecanismo pela
+  reprise da sala, sem o ruído das quedas (`watch`): "furiosa, some mais" é o tempo no escuro da Sombra (a fúria pelo menos 15
+  pontos acima da Reunião; +19,6), e "furiosa, as crias seguram mais o golpe" é a parte do golpe que a cria da Gosmatriz segura
+  (a fúria acima da Reunião; +3,3). Nenhum chefão mudou.
