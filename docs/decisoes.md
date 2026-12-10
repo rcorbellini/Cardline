@@ -4350,3 +4350,22 @@ segurava o golpe), e a lentidão da defesa batia num teto de 50% em 4 de 9 bichi
 - **O alcance não muda:** refeita a Noite de 09/12 com o alcance de todos igual, os dois líderes seguem com 85% dos pontos
   (eram 98%). Quem decide é a força, e a trava "sem liga nivelada" é do dono.
 - **A velocidade:** em aberto (a regra do poder até o ritmo do centro do nível).
+
+## A rajada guardada na Arena (10/12/2026, o relato do dono)
+
+O dono: "a arena de hoje entre o Dante e o Jougofix é uma sequência desenfreada de golpe: o primeiro que chega no range do
+outro evapora o outro"; e, vendo 20 golpes num décimo de segundo: "claramente é um erro, ainda mais pras duas builds que mal
+investiram em velocidade, isso é inaceitável".
+
+- **O defeito:** na Arena (e no desafio e no treino, que usam a mesma luta), o tempo até o próximo golpe seguia descendo
+  enquanto o bichinho andava fora do alcance, recuava ou estava atordoado, e no primeiro passo no alcance o laço dos vários
+  golpes no mesmo passo soltava todos de uma vez: o de 19 golpes/s chegava com uns 100. Agora o golpe fica pronto e espera
+  (`petarena.brawl`). A defesa já parava no zero; a luta dos chefões guarda o tempo, mas dá um golpe por passo (vira uns
+  segundos a 5 golpes/s), e o conserto lá vem com o reajuste dos chefões, que foram calibrados com ela.
+- **Medido** (`scripts/bichinho_curvas.py duelo`, o desafio de 10/12 refeito): cada um vivia 1,2 s depois de entrar; agora,
+  4,8 s, e 29 s com as faixas no ritmo e no alcance (aprovadas, a meta é de 20 a 30 s). As lutas das builds sintéticas ficam
+  uns 30% mais longas. O tanque contra o arcano, no nível 60, cai de 17% para 2% (ele derrubava o arcano na rajada da
+  chegada): o triângulo, em que o arcano já vencia o golpe em 80%, pede uma rodada própria.
+- **O ritmo de quem não treinou velocidade:** o de 31 golpes/s treinou 15% em velocidade; os itens somam uma parte de todas
+  as forças e triplicam a velocidade no fim do jogo, e o ritmo cresce com o número absoluto. As faixas aprovadas (a próxima
+  etapa) levam quem não investiu a 4 ou 5 golpes/s e deixam o veloz 1,34 vez à frente.

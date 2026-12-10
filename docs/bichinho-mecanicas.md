@@ -508,6 +508,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   (+17% a +22% de dano por +25%), porque a garra enche por golpe nos três motores; a destreza rende quase nada a qualquer
   build; o tanque e o arcano têm uma força só. A proposta (a garra pelo relógio, a defesa no golpe do tanque e as faixas no
   alcance e no ritmo) espera o dono e entra pelo motor único.
+- **O triângulo das builds no nível 60** (10/12/2026, depois do conserto da rajada da Arena): o arcano vence o golpe em 80%
+  e o tanque em 98% (era 83%); o tanque vence o golpe em 89%. O triângulo pedido é tanque > golpe > arcano > tanque. A defesa
+  no golpe do tanque (aprovada) leva o tanque contra o arcano a 9% (25%) ou 19% (50%), mas o tanque contra o golpe vai a 95%
+  ou 98%: o golpe é a build fraca, e a rodada é dos talentos e das escolhas (`scripts/arena_balance.py build`).
 
 ## 10. Como este mapa se mantém
 
