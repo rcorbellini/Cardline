@@ -1813,6 +1813,20 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   corpo e o ferrão do fim do momento usam o mesmo verde. A reprise antiga, sem o golpe
   `ferrao`, continua como estava (o `sopro` dele desenha o esguicho). As capturas saíram de um servidor de teste com cinco
   bichinhos nas Dunas e uma sessão de evento, congelado em cada tempo.
+- **A casca do Golem na luta solta: só a rachadura entra** (10/12/2026; a regra: `petdefense.BOSS_TUNE["golem"]["seam"]`,
+  a lore: "Só a rachadura entra: a pedra que racha deixa o golpe passar"). O combo de dois bichinhos no Golem racha a casca e
+  passa inteiro (a guarda não o segura); o golpe e o poder de quem bate sozinho batem na casca. A reprise traz `cracks`
+  (`[t, irmão, quem fechou o combo]`); o combo continua em `shots` com o tipo 5. A cena (`petGolemSeam`, `petGolemSeamTag`,
+  `PET_GOLEM_SEAM`, em `petReuFreeDraw`) faz:
+  | O quê | Como |
+  |---|---|
+  | A rachadura (0,6 s) | por cima do combo, no ponto do acerto: a fenda em zigue-zague abre em 0,1 s para cima, para baixo e para o lado, com a beira escura embaixo à direita e o núcleo das runas aceso por dentro (`PET_GOLEM.RU`, mais largo e mais claro perto do acerto), a luz do núcleo saindo, o estalo branco, seis lascas de pedra (a face clara em cima) que pulam e caem e o pó; depois fecha das pontas para o meio: a pedra se junta |
+  | O número | o do combo que atravessou sai na cor clara do núcleo (e não no rosa do combo), com a fendinha (`PET_GLYPHS.seam`) do lado: o seu e o do seu par |
+  | O resvalo | o golpe de quem bate sozinho no Golem: o tique e as lascas cinza de `petReuGlance`, sem fenda e sem luz; o poder sozinho, o mesmo, mais claro. Só na reprise com `cracks` |
+  | A linha | "Tufo e Pingo racharam a casca do Golem." (o par vem do poder dele no mesmo irmão logo antes; sem o par, "O combo de Tufo rachou a casca do Golem.") |
+  | Reduzir movimento | a fenda meio aberta e as lascas paradas, sem a luz e o pó |
+  A reprise antiga, sem `cracks`, segue como estava (sem a rachadura e sem o resvalo). As capturas saíram de um servidor de
+  teste com cinco bichinhos na Pedreira e uma sessão de evento, congelado em cada tempo.
 - **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
   ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
   como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois

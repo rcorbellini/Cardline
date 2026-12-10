@@ -88,3 +88,8 @@ Gigante, no evento, ele fica no fundo da Pedreira e bate no chão de lá: o trem
   braçadeiras, as rachaduras que crescem, o núcleo à vista quando ferido, os punhos que sobem antes do pisão e o chão que
   racha, e a queda em monte de pedra com o núcleo rolando. As regras do desenho estão na bíblia (seção 2, "O Golem
   Colossal").
+- **10/12/2026:** na luta solta (o evento, o covil, a Reunião e a Rainha), só a rachadura entra: o combo de dois
+  bichinhos racha a casca e passa inteiro, e o golpe e o poder de quem bate sozinho resvalam na pedra. No desenho, a fenda
+  abre no ponto do acerto com o núcleo das runas aceso por dentro, as lascas de pedra pulam e caem, e em 0,6 s a pedra se
+  junta de novo; o número do combo que atravessou sai na cor do núcleo, com a fendinha do lado. O golpe sozinho fica no
+  tique cinza, sem fenda. As regras estão na bíblia (seção 8, "A casca do Golem na luta solta: só a rachadura entra").

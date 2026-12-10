@@ -158,11 +158,32 @@ def test_the_scorpion_stings_from_afar_who_sticks_to_him_and_the_venom_adds_up(m
     assert not any(h[2] == "sopro" for h in out["replay"]["hits"])  # não cospe mais fogo
 
 
+def test_the_golem_shell_holds_who_hits_alone_and_the_combo_cracks_it(monkeypatch):
+    """O Golem (10/12/2026): só a rachadura entra. O combo racha a casca e passa inteiro (a guarda não o segura); o golpe e o
+    poder de quem bate sozinho, não."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert petdefense.BOSS_TUNE["golem"].get("seam")
+    arcano = H.pets_for("pedreira")[2]
+    room = [dict(arcano, pet=910 + j, user=910 + j, every=2) for j in range(4)]  # quatro poderes juntos: sai combo
+    out = boss_fight("pedreira", "evento", room, "rachadura")
+    assert out["log"]["rachaduras"] == out["log"]["combos"] > 0 and out["replay"]["cracks"]
+    monkeypatch.setitem(petdefense.BOSS_TUNE, "golem", {})
+    shut = boss_fight("pedreira", "evento", room, "rachadura")
+    assert not shut["replay"]["cracks"]
+    assert sum(sum(p["dealt"]) for p in out["pets"]) > sum(sum(p["dealt"]) for p in shut["pets"])  # sem a rachadura, a guarda segura o combo
+    golpe = [dict(H.pets_for("pedreira")[1], pet=920, user=920, every=10**6)]  # sozinho e sem poder: a casca é a mesma
+    monkeypatch.setitem(petdefense.BOSS_TUNE, "golem", {"seam": True})
+    a = boss_fight("pedreira", "evento", golpe, "sozinho")
+    monkeypatch.setitem(petdefense.BOSS_TUNE, "golem", {})
+    b = boss_fight("pedreira", "evento", golpe, "sozinho")
+    assert sum(a["pets"][0]["dealt"]) == sum(b["pets"][0]["dealt"])
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

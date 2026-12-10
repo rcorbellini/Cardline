@@ -1114,7 +1114,7 @@ function petFrameBox(frame, x, y, native = false) {
 const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   z: ['####', '..#.', '.#..', '####'], zs: ['###', '.#.', '###'],
   heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
-  cross: ['#.#', '.#.', '#.#'], drop: ['.#.', '.#.', '###', '###'],
+  cross: ['#.#', '.#.', '#.#'], drop: ['.#.', '.#.', '###', '###'], seam: ['..#', '.#.', '.##', '#..', '.#.'],
   bowl: ['..##..', '#....#', '######', '.####.'],
   screen: ['#######', '#.....#', '#.....#', '#######', '..###..'],
   plus: ['.#.', '###', '.#.'], bang: ['#', '#', '#', '.', '#'],
@@ -14439,6 +14439,39 @@ function petSapoGulps(c, l, G, time, tick, things, actorOf, D) {  // a boca do S
   }
   l.sac = { fill: fill + (inside > 1 ? .25 * (inside - 1) : 0), kick };
 }
+// -- a rachadura do Golem na luta solta (10/12/2026; a regra: `petdefense.BOSS_TUNE["golem"]["seam"]`, "só a rachadura
+//    entra: a pedra que racha deixa o golpe passar"). O combo de dois bichinhos no Golem racha a casca e passa inteiro
+//    (`replay.cracks`); o golpe e o poder de quem bate sozinho resvalam na pedra (`petGolemGraze`)
+const PET_GOLEM_SEAM = [[0, 0], [2, -3], [1, -6], [4, -8], [3, -11]];  // a fenda, de baixo para cima a partir do acerto, em zigue-zague
+function petGolemSeam(c, x, y, u, tick, seed) {  // a casca que racha (u de 0 a 1 em 0,6 s): a fenda abre do acerto para os lados com o núcleo das runas aceso por dentro, as lascas de pedra pulam e caem, e a fenda fecha das pontas para o meio (a pedra se junta)
+  if (u < 0 || u >= 1) return;
+  const G = PET_GOLEM, ST = G.ST, RU = G.RU, calm = calmMotion(), d = seed % 2 ? -1 : 1;
+  const open = calm ? .8 : u < .15 ? petOut(u / .15) : u < .6 ? 1 : 1 - petSeg(u, .6, 1);  // abre rápido, segura e fecha
+  const arms = [PET_GOLEM_SEAM.map(([a, b]) => [d * a, b]), PET_GOLEM_SEAM.map(([a, b]) => [-d * a * .8, -b * .7]).slice(0, 4), [[0, 0], [d * 4, 1], [d * 7, 0]]];  // para cima, para baixo e o galho do lado
+  if (!calm) petHalo(c, x, y - 2, 6 + 6 * open, RU[1], .45 * open, 1);  // a luz do núcleo saindo pela rachadura
+  for (const arm of arms) {
+    const n = Math.max(1, Math.round((arm.length - 1) * open));
+    for (let j = 0; j < n; j++) {
+      const [a0, b0] = arm[j], [a1, b1] = arm[j + 1];
+      petRay(c, x + a0 + 1, y + b0 + 1, x + a1 + 1, y + b1 + 1, ST[0]);  // a beira escura da fenda (embaixo à direita: a luz vem de cima e da esquerda)
+      if (j < 2) petRay(c, x + a0 - 1, y + b0, x + a1 - 1, y + b1, RU[1]);  // perto do acerto, a fenda é mais larga
+      petRay(c, x + a0, y + b0, x + a1, y + b1, j < 2 && open > .6 ? RU[2] : RU[1]);  // o núcleo aceso por dentro, mais claro perto do acerto
+    }
+  }
+  if (u < .12 && !calm) petPx(c, '#ffffff', x - 1, y - 1, 3, 3);  // o estalo
+  for (let j = 0; j < 6; j++) {  // as lascas: pedaços da casca que pulam para os lados e caem
+    const a = -Math.PI / 2 + (j - 2.5) * .55 + (((seed + j) % 3) - 1) * .2, k = calm ? .35 : Math.min(1, u / .7), r = 3 + k * 13;
+    if (!calm && u >= .7) continue;
+    const lx = Math.round(x + Math.cos(a) * r), ly = Math.round(y + Math.sin(a) * r + k * k * 16), w = j % 3 ? 2 : 3;
+    petPx(c, ST[0], lx - 1, ly, w + 1, 2); petPx(c, j % 2 ? ST[4] : ST[3], lx - 1, ly, w, 1); petPx(c, ST[6], lx - 1, ly, 1, 1);  // a lasca cheia: a face de cima clara e a beira escura embaixo
+  }
+  if (!calm && u < .5) for (let j = 0; j < 3; j++) { const k = u / .5; c.globalAlpha = .5 * (1 - k); petDisc(c, ST[5], x + (j - 1) * 4, y - 2 - Math.round(k * 5), 1 + Math.round(k * 2), 1); c.globalAlpha = 1; }  // o pó da pedra
+}
+function petGolemSeamTag(c, x, y) {  // a rachadura pequena do lado do número do combo que atravessou (o número se lê "passou pela fenda")
+  const ST = PET_GOLEM.ST, RU = PET_GOLEM.RU;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.seam, x + dx, y + dy, '#1d1f27');
+  petGlyph(c, PET_GLYPHS.seam, x, y, RU[1]); petPx(c, RU[2], x + 1, y + 1, 1, 1); void ST;
+}
 function petReuGlance(c, x, y, q, ink, seed) {  // o golpe que bate na casca (a pedra do Golem, a raiz do Ent) e não entra: as lascas pulam para cima e caem
   const k = q / .25;
   if (k <= 0 || k >= 1) return;
@@ -14535,6 +14568,12 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
   }));  // só a Sombra come quem cai (o Devorador morde: a linha da mordida)
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'lingua' && got[0]) say(t, `${bro(k)} engoliu ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'escuro' && got[0]) say(t, `${bro(k)} mordeu ${name(got[0][0])} no escuro${P.feasts.has(`${Math.round(t * 10)}:${k}`) ? ' e se fartou' : ''}.`, got[0][0] === mine ? 1.5 : .3); });
+  petReuWin(rp.cracks, time - 2.6, time, ([t, k, i]) => {  // o combo que rachou a casca do Golem: os dois que soltaram o poder nele
+    let mate = null;
+    petReuWin(rp.shots, t - 1.3, t - .01, x => { if (x[2] === k && x[1] !== i && (x[3] === 2 || x[3] === 5)) mate = x[1]; });
+    const of = `${(L[k]?.v?.art || S.pet?.pet?.scene?.boss?.art) === 'a' ? 'da' : 'do'} ${bro(k)}`;
+    say(t, mate != null ? `${name(mate)} e ${name(i)} racharam a casca ${of}.` : `O combo de ${name(i)} rachou a casca ${of}.`, i === mine || mate === mine ? 1.2 : .4);
+  });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'ferrao' && got[0]) say(t, `${bro(k)} cravou o ferrão em ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   if (mine >= 0) { const n = petVenomDoses(rp, P, mine, time); if (n) petReuWin(rp.fx, time - 16.5, time, ([t, i, kind]) => { if (kind === 'veneno' && i === mine && time >= t + 2.6 && time < t + 5) say(time, `Envenenado${n > 1 ? ` · ${n} doses` : ''}: saia de perto`, .2); }); }  // o seu com o veneno, logo depois da picada: o que fazer (não ficar colado); depois a linha volta para o resto da luta
   petReuWin(rp.fx, time - 15, time, ([t, i, kind, t1]) => { if (kind === 'fome' && i === mine && time >= t + 2.6 && time < t1) say(time, `Mordida: sem cura · ${Math.max(1, Math.ceil(t1 - time))} s`, 2.5); });  // o seu com a fome: quanto falta para voltar a se curar
@@ -14772,6 +14811,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const shoot = (k2, at, tk2) => petVeil(k2, sk, k3 => at < .25 ? PET_SHOT_FX[el](k3, sx, sy, tx, ty, at / .25, tk2, kind === 1) : PET_HIT_FX[el](k3, tx, ty, Math.min(1, (at - .25) / .15), tk2, kind === 1));
     if (q <= .4 && !petLive(`rs${st}:${i}:${n}`, st, time, .4, (c2, p2, tk2) => shoot(c2, p2 * .4, tk2)) && q <= .4) things.push({ y: 998, draw: () => shoot(c, q, tick) });
     if (me(i) && kind === 1 && q >= .25) things.push({ y: 998, draw: () => petText(c, `${petDamage(dmg)}`, tx + 8, ty - 14 - Math.round((q - .25) * 20), '#ffe066') });
+    if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .5 && rp.cracks && (L[g]?.B.key === 'golem' || L[g]?.Q?.front === 'golem')) things.push({ y: 998, draw: () => petReuGlance(c, tx, ty, q - .25, PET_GOLEM.ST[4], n + i) });  // o Golem: o golpe de quem bate sozinho resvala na pedra (o tique cinza, sem fenda; só a reprise com `cracks`, a da casca)
     if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .7 && (L[g]?.B.key === 'escorpiao' || L[g]?.Q?.front === 'escorpiao')) things.push({ y: 998, draw: () => petEscorpiaoChip(c, tx, ty, (q - .25) / (kind === 1 ? .45 : .25), n + i, kind === 1) });  // a carapaça: o miúdo resvala, o crítico racha
   });
   // o poder: o do seu sempre e grande; o dos outros menor, meio transparente, e só os quatro mais novos (com muita gente,
@@ -14803,16 +14843,23 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       const [e1, e2b] = [el, e2];
       if (!D.reuSaid.has(`c${st}:${i}`) && (big || me(mate))) { D.reuSaid.add(`c${st}:${i}`); petBanner(`Combo: ${S.pet?.powers?.combos?.[petComboKey(e1, e2b)]?.label || petComboLabel(e1, e2b)}!`); petComboScreen(e1, e2b); }
       const mf = mate != null && foot(mate);
+      const crack = g < 10 && (rp.cracks || []).some(([ct, ck, ci]) => ck === g && ci === i && Math.abs(ct - st) < .06);  // o Golem: o combo racha a casca e passa inteiro
       things.push({ y: 997, draw: () => {
         if (pp < .35) { petRay(c, fx, fy - 12, gx, gy - 6, petK(e1)[3]); if (mf) petRay(c, mf[0], mf[1] - 12, gx, gy - 6, petK(e2b)[3]); }
         petVeil(c, keep, c3 => petComboFx(c3, gx, gy, Math.min(.999, pp), tick, e1, e2b, big || me(mate) ? .75 : .5));
-        if (big && pp < .6) petText(c, `${petDamage(dmg)}`, gx, gy - 28 - Math.round(pp * 10), '#ffb0ff');
+        if (crack && q < .6) petGolemSeam(c, hit[0], hit[1], q / .6, tick, Math.round(st * 10) + i);  // por cima do combo: a fenda acesa é o que se lê
+        if ((big || (crack && me(mate))) && pp < .6) {
+          const ny = gy - 28 - Math.round(pp * 10), txt = `${petDamage(dmg)}`;
+          petText(c, txt, gx, ny, crack ? PET_GOLEM.RU[2] : '#ffb0ff');  // o que atravessou: na cor do núcleo, com a fenda do lado
+          if (crack) petGolemSeamTag(c, Math.round(gx - (txt.length * 4 - 1) / 2) - 5, ny);
+        }
       } });
       continue;
     }
     if (!petLive(`rp${st}:${i}`, st, time, dur, (c2, p2, tk2) => petVeil(c2, keep, c3 => petPowerFx(el)(c3, gx, gy, p2, tk2, ps, from, []))))
       things.push({ y: gy + 3, draw: () => petVeil(c, keep, c3 => petPowerFx(el)(c3, gx, gy, pp, tick, ps, from, [])) });
     if (big && pp < .6) things.push({ y: 998, draw: () => petText(c, `${petDamage(dmg)}`, gx, gy - 30 - Math.round(pp * 10), '#ffe066') });
+    if (kind === 2 && g < 10 && rp.cracks && q < .25 && (L[g]?.B.key === 'golem' || L[g]?.Q?.front === 'golem')) things.push({ y: 998, draw: () => petReuGlance(c, hit[0], hit[1], q, PET_GOLEM.ST[5], Math.round(st * 10) + i) });  // o poder sozinho no Golem também resvala: as lascas cinza, sem a fenda
   }
   // -- o golpe dos irmãos: o de sempre do Golpe (as garras, a bicada, a mordida de cada um), a onda de sempre do pé até o
   //    raio dele (na rampa dele), a arrancada, o golpe da lore de cada filho (o mesmo desenho do covil, `PET_BOSS_MOVES`: o

@@ -383,7 +383,10 @@ ECHO_K = 1.5  # o Eco do arcano: o poder se repete pela metade (`petarena`)
 # 0,62 / 1,21 / 1,17). A medida: docs/bichinho-chefoes-luta.md, "A defesa de cada chefão" (scripts/bichinho_evento_solto.py
 # --motor --builds --chefoes)
 DEFENSE = {
-    "golem": (600.0, .9), "mamute": (400.0, .85),  # o tanque
+    "mamute": (400.0, .85),  # o tanque
+    # o Golem (10/12/2026, era 600 e 0,9): mais defesa e um pouco menos de guarda, porque o combo atravessa a casca
+    # (`BOSS_TUNE["golem"]["seam"]`)
+    "golem": (1300.0, .89),
     # o Escorpião: a carapaça (09/12/2026, era 400 e 0,85): muita defesa e pouca guarda. A defesa segura o golpe miúdo e o
     # grande racha (`petarena.through`); a guarda segurava os dois por igual e o deixava anti-golpe
     "escorpiao": (1200.0, .75),
@@ -701,7 +704,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                       down=None if p.get("awake", True) else -1e9, out=not p.get("awake", True), cd=rng.uniform(0, .8),
                       keys=[[0.0, round(x, 1), round(y, 1), 1.0 if p.get("awake", True) else 0.0]]))
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
-    rec = {"shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
+    rec = {"cracks": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
            "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": [], "moments_bro": [], "scares": [], "meals": []} if record else None
     powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
     tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
@@ -1114,6 +1117,11 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 kind = 2
                 if mate:
                     ck = petpower.key(p["element"], mate[3])
+                    if g["tune"].get("seam"):  # o Golem: só a rachadura entra, e o combo a abre (a guarda não o segura)
+                        splash = size * edge * petarena.through(g["defense"], True, size)
+                        log["rachaduras"] += 1
+                        if record:
+                            rec["cracks"].append([round(t, 1), g["k"], p["i"]])
                     splash *= PET_COMBO[1] * petdefense.weakness(g["element"], ck, 1 if event else 3 if len(alive()) == 1 else 1)
                     splash *= gate("combo", p, g, combo=ck)
                     if moment_on(g):

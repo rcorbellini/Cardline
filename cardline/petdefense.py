@@ -233,7 +233,7 @@ BOSSES = {
     "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
                "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."},
     "pedreira": {"key": "golem", "label": "Golem Colossal", "element": "rocha", "hp": 15.0, "speed": 3.0, "armor": .6, "skill": "pisao", "every": 8.0,
-                 "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto."},
+                 "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro."},
 }
 BOSS_KEYS = {b["key"] for b in BOSSES.values()}
 
@@ -255,6 +255,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
                  "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
+                 "golem": "faz o chão tremer (o time fica um segundo sem bater); a casca segura quem bate sozinho, e o combo a racha e passa inteiro",
                  "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
                  "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
@@ -274,6 +275,10 @@ BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
 # padrão acima. `one`/`area`: as mordidas; `spray`: o respingo; `bare`: o golpe num só em quem não provoca sai tantas
 # vezes mais forte (sem ninguém segurando, ele não se contém). A medida: docs/bichinho-chefoes-golpe.md
 BOSS_TUNE: dict[str, dict] = {
+    # o Golem (10/12/2026): só a rachadura entra (a lore). O combo racha a casca e passa inteiro (a guarda não o segura); o golpe
+    # e o poder de quem bate sozinho, não. Contra quem bate sozinho, a favor do grupo. A rachadura aberta por segundos (o golpe
+    # e o poder entrando por ela) foi medida e deixou a Reunião 50% mais fácil
+    "golem": {"seam": True},
     # o Dragão pede o tanque (o Fôlego de fogo atordoa quem mais bate, e o golpe não quebra a concentração dele): quem
     # provoca segura o fogo e se sustenta, perdendo um pouco (o dono, 01/12/2026); sem ninguém provocando, o fogo sai
     # triplo em quem mais bate. Era 15; subiu para 20 no mesmo dia ("a queda não significa perder, ele vai dar respawn,
@@ -374,6 +379,8 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {sk['every']:g} s, o ferrão alcança de longe o bichinho mais colado nele, que fica {sk['numb']:g} s dormente (sem bater), e deixa o veneno, que corre por"
                 f" {sk['secs']:g} s; quem segue colado leva outra picada com a primeira ainda correndo. Quem bate de longe leva uma"
                 " picada rasa. A carapaça segura o golpe miúdo, e o golpe forte (o crítico) a racha.")
+    if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra
+        out += " O combo racha a casca e passa inteiro: a guarda dele não o segura, e o golpe e o poder de quem bate sozinho, sim."
     if skill == "lingua":
         sk = petreunion.SKILLS[skill]
         out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"

@@ -401,19 +401,27 @@ O caminho, medido:
 | Reunião | o mesmo, com a fúria; o Escudo anda para a frente com alcance 10 | sim no ferrão e na carapaça; o andar segue contra a lore (ponto de melhoria 7) |
 | Rainha | a forma do evento | em parte: falta a versão difícil |
 
-### Golem Colossal (Pedreira, Rocha)
+### Golem Colossal (Pedreira, Rocha): feito em 10/12/2026, 9 de 9
 
 - **Quem é:** o colosso de blocos que guarda a Pedreira. Paciente, devagar, impossível de empurrar.
-- **O jeito:** o tanque maior: a casca segura mais da metade, e o grupo a quebra.
-- **As peças:** o pisão; tanque (600 / 0,90, a maior defesa); Escudo; o momento Casca de pedra (o golpe e o poder não
-  entram; o combo atravessa; dois combos a quebram; a resposta é o grupo).
+- **O jeito:** o tanque maior. Contra quem bate sozinho, a favor do grupo: **só a rachadura entra** (a lore), e o combo a abre.
+- **As peças:**
+  - **a casca** (`DEFENSE` 1.300 e 0,89, era 600 e 0,90): segura o golpe e o poder de quem bate sozinho;
+  - **a rachadura** (`BOSS_TUNE["golem"]["seam"]`): o combo racha a casca e passa inteiro (a guarda não o segura). Na
+    reprise, `replay.cracks`;
+  - o pisão (repartido com o Mamute); o Escudo; o momento Casca de pedra (o golpe e o poder não entram; o combo atravessa;
+    dois combos a quebram; a resposta é o grupo).
+- **O que não deu certo:** a rachadura aberta por segundos (o golpe e o poder do grupo entrando por ela depois do combo) é a
+  leitura mais fiel da lore, mas deixou a Reunião 50% mais fácil (8.250 → 12.654) em todo ajuste que passava nos alvos. E a
+  guarda 0,93 com 700 de defesa deixava o golpe a 0,39 do arcano na Reunião (0,23 na fúria): um anti-golpe. A defesa alta
+  com a guarda de antes segura quem bate sozinho sem castigar só o golpe.
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
 | Defesa | a casca 0,6, o pisão | sim |
-| Evento / covil | tudo; golpe e arcano perto (0,90) | sim |
-| Reunião | o pisão, a casca maior; fúria de Escudo (sente menos, blinda mais) | sim: a fúria casa com ele; falta a Casca de pedra |
-| Rainha | a forma do evento | em parte |
+| Evento / covil | a casca, a rachadura do combo, a Casca de pedra; o combo faz 16% do dano do trio (era 9%) | sim |
+| Reunião | o mesmo, com a fúria de Escudo; o combo faz 29% do dano da sala (era 22%), 44% na fúria | sim |
+| Rainha | a forma do evento | em parte: falta a versão difícil |
 
 ### A Rainha das Doze
 
@@ -900,20 +908,20 @@ ferrão no que cola. Os números de 09/12/2026, com 8 sementes (antes → agora)
 O que não deu certo no caminho: o veneno mais forte (0,30 e 0,40) derruba o arcano sozinho, e o `ga:lore` vira negativo
 (−17): o veneno inteiro em quem bate de longe o faz anti-arcano. A picada rasa de longe (`close`) é o que o mantém no que cola.
 
-### Golem Colossal (Escudo): 5 de 9
+### Golem Colossal (Escudo): 6 de 9 → 9 de 9 (feito em 10/12/2026)
 
-Contra quem bate sozinho, a favor do grupo, pela casca (o golpe e o poder não passam, o combo atravessa) e pela Casca de pedra.
+Contra quem bate sozinho, a favor do grupo, pela casca (o golpe e o poder não passam, o combo racha e atravessa) e pela
+Casca de pedra. Os números de 10/12/2026, com 8 sementes (antes → agora; com 16 sementes, entre parênteses):
 
-- ✗ o combo faz boa parte do dano: `combo` 9% (15 ou mais)
-- ✗ a casca segura o golpe e o poder, e o combo atravessa: `combo:defesa` +2 (8 ou mais)
-- ✓ a Casca de pedra só cede ao combo: `combo:momento` +6 (4 ou mais)
-- ✓ o tanque, o golpe não some: `razao` 0,74 (0,50 ou mais)
-- ✗ na Reunião, o combo atravessa a casca: `combo:defesa` −1 (8 ou mais)
-- ✗ na Reunião, o grupo pesa: `combo` 4% (12 ou mais)
-- ✓ furioso, só o grupo passa: `combo` 12% na fúria (o da Reunião mais 3)
-- ✓ ✓ a dificuldade: `dano` 6.143 (de 5.222 a 7.064)
-
-No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O combo vai a 25% do dano no evento e 26% na Reunião.
+- ✓ o combo faz boa parte do dano: `combo` 9% → 16% (17%; 15 ou mais)
+- ✓ a casca segura o golpe e o poder, e o combo atravessa: `combo:defesa` +2 → +10 (8 ou mais)
+- ✓ a Casca de pedra só cede ao combo: `combo:momento` +6 → +8 (4 ou mais)
+- ✓ o tanque, o golpe não some: `razao` 0,74 → 0,88 (0,50 ou mais)
+- ✓ na Reunião, o combo atravessa a casca: `combo:defesa` +5 → +13 (8 ou mais)
+- ✓ na Reunião, o grupo pesa: `combo` 22% → 29% (12 ou mais)
+- ✓ furioso, só o grupo passa: `combo` 44% na fúria (o da Reunião mais 3)
+- ✓ ✓ a dificuldade: `dano` 6.143 → 5.584 (−9%; de 5.222 a 7.064). Na Reunião, 8.250 → 7.867 (−5%); na fúria, 8.557 → 9.014
+  (+5%). O golpe ÷ arcano na Reunião, 0,66 → 0,62; na fúria, 0,45 → 0,37
 
 ### O que pede atenção de quem implementa
 
@@ -1071,6 +1079,9 @@ pelo dono antes de virar código.
   13% menor (`HP_UNIT`, aprovado pelo dono) para a noite continuar no limite: a terça de 08/12 refeita dura 172 rodadas (174 no
   motor de antes; 176 de verdade), e a medida `noite` virou alvo dos três irmãos daquela noite. A Sombra, furiosa, some mais
   depressa (`fury` 0,85). Os direcionamentos do dono ficaram no agente ("Os direcionamentos do dono").
+- **10/12/2026:** o Golem Colossal, o sétimo: só a rachadura entra. O combo racha a casca e passa inteiro (a guarda não o
+  segura), e a casca vai a 1.300 de defesa e 0,89 de guarda. 9 de 9 alvos; a régua dos doze, 113 de 117. A rachadura aberta
+  por segundos foi medida e recusada (a Reunião 50% mais fácil).
 - **09/12/2026:** o Escorpião-rei, o sexto: a carapaça (defesa 1.200 e guarda 0,75: segura o miúdo, o crítico racha) e o
   ferrão próprio, separado do sopro do Dragão (alcança de longe o mais colado, 1 s dormente e o veneno que soma em quem segue
   colado; raso em quem bate de longe). 9 de 9 alvos; a régua dos doze, 110 de 117.
