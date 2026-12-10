@@ -508,7 +508,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   a média 400 das forças, o ritmo segue a parte da velocidade (`petpower.focus_k`), com as faixas e o teto que ninguém alcança
   (`RATE_BANDS`, `REACH_BANDS`), e o que as faixas tiram vira força no golpe (`petpower.cadence`); o mesmo ritmo dos golpes
   na arena e na defesa (a Reunião espera o reajuste da Gosmatriz). **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
-  a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida).
+  a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida). **Aberto:** o duelo do topo
+  vive 47 s (a meta é de 20 a 30): o golpe comum não acompanha a vida que cresce com o Poder dos itens, o que o ritmo sem
+  teto compensava (`docs/bichinho-sugestoes/53-curvas.md`).
 - **O foco de cada força e a garra** (10/12/2026, `docs/bichinho-forcas-foco.md`): a velocidade serve a todas as builds
   (+17% a +22% de dano por +25%), porque a garra enche por golpe nos três motores; a destreza rende quase nada a qualquer
   build; o tanque e o arcano têm uma força só. As faixas no alcance e no ritmo estão no ar (pelo foco, acima); a garra pelo

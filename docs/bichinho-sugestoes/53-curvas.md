@@ -335,3 +335,9 @@ golpe forte fica 5 pontos abaixo (a média de quem treina velocidade sai uns 6% 
 - **O muro** (`bichinho_muro.py`, a Praça ou o lugar de cada um): o #72 vai de 3.845 para 3.824, o #163 de 3.981 para 3.964,
   e os outros sete variam de −6 a +3 níveis. O muro do topo vem do poder dos itens, não do ritmo.
 
+- **O duelo do topo** (`bichinho_curvas.py duelo --pets 72,163`, o desafio de 10/12 refeito, 20 lutas): cada um vive 47 s
+  depois de entrar (era 1,2 s com a rajada e 4,8 s sem ela). A meta das decisões é de 20 a 30 s. A causa é antiga: na arena, a
+  vida cresce com o Poder dos itens (`POWER_HP`), o poder acompanha numa fração (`POWER_SCALE`), e o golpe comum não ganhava
+  nada porque "compensa a vida com o ritmo sem teto" (o comentário do teste de 30/11). Com o ritmo pelo foco, essa compensação
+  acabou. O próximo passo, com a bateria: dar ao golpe a mesma fração do Poder dos itens que o poder já tem, medida para o duelo
+  do topo voltar à meta sem mexer nas lutas de nível baixo (onde o Poder dos itens é pequeno).
