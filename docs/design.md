@@ -2236,7 +2236,9 @@ aqui fica a história de cada tela.
 - **A ficha** (`.petsheet`) é uma lista de definições: fase, forma, criação, idade, elemento, vantagens e afinidades.
   Os ganhos de experiência e raridade e a origem dos elementos ficam em **Como evolui**.
 - **O treino:** uma linha por força, com o nome do mini jogo, a prática e um botão de duas setas para cima, com o
-  nome acessível “Treinar” seguido do atributo. No painel largo, as seis forças ficam em duas colunas. O **i** explica o
+  nome acessível “Treinar” seguido do atributo. No painel largo, as seis forças ficam em duas colunas. A barra de cada
+  força vem em quatro cores pela origem do ponto (nascimento, níveis, investido, talentos), com a legenda embaixo das
+  seis (o dono, 10/12/2026; as cores em `docs/bichinho-arte.md`, seção 7). O **i** explica o
   treino, e os números da build e o monitor de neurônios abrem ao toque. A chave "Sozinho" treina sem o
   jogo: é a alternativa para quem não pode ou não quer jogar (tempo de reação, toque fino), e a escolha fica guardada.
   Depois do treino, a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca**.

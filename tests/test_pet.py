@@ -273,6 +273,17 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
     state = state_of(con, out["pet"])
     assert state["cards"] == [{"id": "ruby_2", "name": "Maui"}] and state["rarity"] in pet.MON_RARITIES
     assert "de Maui" in diary(con, out["pet"], "born")[0]
+    # a barra das forças diz de onde veio cada ponto: o começo fica guardado; os níveis saem da conta; o resto foi investido
+    assert state["born_stats"] == state["stats"]
+    grown = state | {"level": 30, "stats": {k: v + pet.level_gain(state["rarity"], 30) + 7 for k, v in state["stats"].items()}}
+    origin = pet.stat_origin(con, row, grown)
+    assert all(origin[k] == {"born": state["stats"][k], "level": pet.level_gain(state["rarity"], 30), "invested": 7} for k in pet.STATS)
+    old = {k: v for k, v in grown.items() if k != "born_stats"}  # quem nasceu antes: o começo refeito das cartas
+    boost = pet.MON_RARITIES[state["rarity"]]["boost"]
+    assert {k: o["born"] for k, o in pet.stat_origin(con, row, old).items()} == {
+        k: round(v * boost) for k, v in pet.species(con, ["ruby_2"])["stats"].items()}
+    assert all(sum(o.values()) == grown["stats"][k] for k, o in pet.stat_origin(con, row, old).items())
+    assert {"born", "level", "invested"} == set(pet.view(con, boss.id, boss, now=T0)["pet"]["stats"][0]["origin"])
     # as mesmas cartas dão o mesmo monstrinho em qualquer conta e pipeline: a semente sai só delas
     other = done_run(settings, con, third.id, [("ruby_2", .3), ("sap_1", .1)], name="t.mp4")
     twin = pet.derive(con, third.id, other, ["ruby_2"], "Gêmeo", now=T0)

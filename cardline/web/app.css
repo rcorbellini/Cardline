@@ -13,6 +13,7 @@
   --on: rgb(52 199 89); --on-excl: rgb(175 82 222); --s-now: rgb(0 128 245); --s-spent: rgb(212 96 0); --s-open: rgb(0 145 130); --s-sealed: rgb(97 85 245);
   --net-youtube: rgb(240 40 48); --net-instagram: rgb(203 48 224); --net-tiktok: rgb(0 136 184);
   --vid-l: 58%; --vid-c: 0.2;  /* a cor de cada vídeo no gráfico das redes: só o matiz muda (videoColor) */
+  --st-l: 60%; --st-c: 0.13;  /* a origem das forças do bichinho (petStatsHtml): o mesmo tom, um matiz por origem */
   --dot-ring: var(--panel);  /* o anel dos pontos do gráfico, para descolar da linha */
   --danger: #c0392b;  /* fundo de ação destrutiva, texto branco */
   /* as cores da raridade (o bichinho): a escada de sempre dos jogos (verde, azul, roxo, dourado), mais escuras no claro */
@@ -28,6 +29,8 @@
     --on: rgb(48 209 88); --on-excl: rgb(191 90 242); --on-excl: rgb(191 90 242); --s-now: rgb(0 145 255); --s-spent: rgb(255 146 48); --s-open: rgb(0 218 195); --s-sealed: rgb(109 124 255);
     --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
     --vid-l: 72%; --vid-c: 0.19;
+  --st-l: 74%; --st-c: 0.12;
+    --st-l: 74%; --st-c: 0.12;
     --danger: #c43d3d;
     --lcd-bg: #b7c29c;
     --rar-incomum: #6ad476; --rar-raro: #6aaaf0; --rar-epico: #c58af4; --rar-lendario: #f6c64a;
@@ -3112,6 +3115,21 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petstatname small > span { white-space: nowrap; }
 .petstatbar { display: block; height: 8px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
 .petstatbar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--text) 72%, transparent); }
+/* a barra das forças pela origem (o dono, 10/12/2026): o nascimento, os níveis, o investido e os talentos da árvore, lado a
+   lado com 1 px de fresta. O matiz diz a origem; o tom é o mesmo nas quatro, para nenhuma gritar mais que a outra */
+.petstatbar.petorigin { display: flex; gap: 1px; }
+.petstatbar.petorigin i { flex: none; border-radius: 0; }
+.petstatbar.petorigin i:first-child { border-radius: 2px 0 0 2px; }
+.petstatbar.petorigin i:last-child { border-radius: 0 2px 2px 0; }
+.petstatbar.petorigin i:only-child { border-radius: 2px; }
+.petorigin .born, .petoriginkey .born { background: oklch(var(--st-l) var(--st-c) 60); }
+.petorigin .level, .petoriginkey .level { background: oklch(var(--st-l) var(--st-c) 175); }
+.petorigin .invested, .petoriginkey .invested { background: oklch(var(--st-l) var(--st-c) 250); }
+.petorigin .tree, .petoriginkey .tree { background: oklch(var(--st-l) var(--st-c) 330); }
+.petstats .petoriginrow { display: block; grid-column: 1 / -1; }
+.petoriginkeys { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
+.petoriginkey { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.petoriginkey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 /* a rede: uma linha por grupo de neurônios, com os disparos no tempo (da esquerda para a direita) e a taxa */
 .petgroups { display: grid; gap: 12px; }
 .petgroup { display: grid; gap: 5px; min-width: 0; }

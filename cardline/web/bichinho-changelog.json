@@ -2,6 +2,7 @@
   {
     "date": "2026-12-10",
     "changes": [
+      "Novo: no treino, a barra de cada força mostra de onde veio cada ponto, numa cor para cada origem: o nascimento, os níveis, o que você investiu e os talentos da árvore.",
       "Mudou: na defesa, a lentidão em volta do bichinho não para mais nos 50%: até lá cada ponto de defesa vale inteiro, e depois cada ponto a mais custa mais, como no crítico."
     ]
   },

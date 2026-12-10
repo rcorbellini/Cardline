@@ -2460,6 +2460,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
         share = petlegacy.heir_share(state["lineage"])
         for stat, value in json.loads(elder["state"])["stats"].items():
             _gain(state, stat, value * share)
+    state["born_stats"] = dict(state["stats"])  # o começo, para a barra das forças dizer de onde veio cada ponto
     with con if tx else contextlib.nullcontext():
         if con.execute("SELECT 1 FROM pets WHERE user_id = ? LIMIT 1", (user_id,)).fetchone():
             state["coins"], state["items"] = 0, {}  # o kit do começo é só do primeiro da conta: o bolso é da conta
@@ -3371,6 +3372,38 @@ def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:
             "arena": round(petarena.SPICE_EL.get(second, petarena.SPICE) * 100), "on": pettalents.lean(state) == "arcano"}
 
 
+def stat_origin(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> dict[str, dict[str, int]]:
+    """De onde veio cada força treinada: o que ele trouxe ao nascer (a espécie, a raridade e a herança), o que os níveis
+    deram e o resto, que foi investido (o treino, o campo, as pipelines, os itens, a forma rara). Quem nasceu antes de
+    guardar o começo (`born_stats`) tem o começo refeito: das cartas escolhidas, da semente do ovo ou, sem nenhuma das
+    duas, da média de uma espécie. A herança desses fica no investido."""
+    rarity = state.get("rarity", "comum")
+    born = state.get("born_stats")
+    if born is None:
+        boost = MON_RARITIES.get(rarity, MON_RARITIES["comum"])["boost"]
+        if state.get("parents"):  # a fusão: o sorteio do começo pela média, mais a parte das forças dos dois pais
+            mid = petlegacy.FUSE_BASE + (22 - petlegacy.FUSE_BASE) / 2
+            rows = con.execute(f"SELECT state FROM pets WHERE id IN ({','.join('?' * len(state['parents']))})", state["parents"]).fetchall()
+            parents = [json.loads(r["state"])["stats"] for r in rows]
+            base = {s: mid + petlegacy.FUSE_STATS * sum(p.get(s, 0) for p in parents) / boost for s in STATS}
+        elif state.get("cards"):
+            base = species(con, [c["id"] for c in state["cards"]])["stats"]
+        elif not row["run_id"]:
+            rng = random.Random(row["seed"])
+            base = {s: 6 + rng.randrange(17) for s in STATS}
+        else:
+            base = dict.fromkeys(STATS, 12)
+        born = {s: round(v * boost) for s, v in base.items()}
+    levels = level_gain(rarity, state.get("level") or 1)
+    out = {}
+    for s in STATS:
+        value = state["stats"][s]
+        b = max(0, min(value, born.get(s, 0)))
+        lv = max(0, min(value - b, levels))
+        out[s] = {"born": b, "level": lv, "invested": value - b - lv}
+    return out
+
+
 def _talent(value: float) -> str:
     return "alto" if value >= 1.25 else "baixo" if value < .9 else "médio"
 
@@ -3460,6 +3493,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     item = petgear.worn(con, row["id"])
     combat_stats = pettalents.stats(state)
     extra = petgear.bonus(item, combat_stats) if item else {}
+    origin = stat_origin(con, row, state)
     neighbors = _others(con, viewer, now, place, row["id"])
     pet = _card(con, row, state, now, people, petart.POSES) | {
         "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
@@ -3476,7 +3510,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "gain": round(LEVEL_GAIN * MON_RARITIES[state.get("rarity", "comum")]["level"], 2), "xp": XP},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
                    "tree_bonus": combat_stats[s] - state["stats"][s], "pull": element["pull"] == s,
-                   "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
+                   "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2), "origin": origin[s],
                    "game": GAMES[s]["label"]} for s in STATS],
         "rarity_info": {k: MON_RARITIES[state.get("rarity", "comum")][k] for k in ("talent", "level", "days")},
         "element_info": _element_info(first),

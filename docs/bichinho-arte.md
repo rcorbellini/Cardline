@@ -1066,6 +1066,15 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   (`aria-pressed`), sem cor de destaque.
 - **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de
   destaque. O gosto é uma palavra ("adora", "detesta"), não um número nem uma cor.
+- **A exceção: a barra das forças no treino mostra a origem de cada ponto** (o dono, 10/12/2026: "cor x pra parte que
+  representa de onde nasceu, cor y pro que veio dos talento, cor z pro que veio dos lvl, cor k pro que veio investido").
+  Quatro faixas lado a lado, com 1 px de fresta, nesta ordem: o nascimento, os níveis, o investido (o treino, o campo, as
+  pipelines, os itens, a forma rara) e os talentos da árvore (`petOriginBar`, `.petorigin`). As quatro cores têm o mesmo
+  tom em OKLCH (`--st-l`, `--st-c`; mais claro no escuro) e só o matiz muda (60 terra, 175 verde-água, 250 azul, 330
+  rosa), para nenhuma gritar mais que a outra e nenhuma lembrar a raridade, o dourado da ação ou o vermelho da barra
+  baixa. A legenda vem uma vez, embaixo das seis forças; o número de cada parte vai no nome acessível e no `title` da
+  barra. O bônus dos itens fica fora da barra (é o `+N` ao lado do número). O servidor divide em `pet.stat_origin`: o
+  começo guardado ao nascer (`born_stats`) ou, nos de antes, refeito das cartas, da semente do ovo ou dos pais da fusão.
 - **O fôlego da entrada na defesa** (03/12/2026; o dono: "nos primeiros segundos eles ganham uma vida extra bem elevada,
   e essa vida extra some ao longo de 2 a 3 segundos"; a regra em `docs/decisoes.md`). A barrinha do monstrinho ganha uma
   segunda barra de 2 px colada em cima da vida, na cor azul-gelo do ar (`PET_BREATH`: o miolo `#74cdf0`, a luz de cima

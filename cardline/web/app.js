@@ -15672,14 +15672,23 @@ const PET_STAT_INFO = {
 };
 const PET_POWER_INFO = 'O poder dos itens que ele veste. Os seis tipos pesam igual: subir só um item rende pouco, e o Poder cresce quando todos sobem juntos. Cada item vale pela raridade, pelo nível e pelo refino, e mais se for do elemento dele; o lugar vazio não soma nada, e a relíquia fica de fora. Na defesa, multiplica o golpe, o poder do elemento e, no Bosque e no Abismo, a vida dele: cada 10 a mais é 10 vezes mais forte, na mesma escala dos monstrinhos de cada nível. Na arena, aumenta bastante a vida e um pouco o golpe e o poder.';
 const PET_STAT_INFO_ALL = label => ` Quanto mais ${label}, mais fácil fica o mini jogo de ${label}.`;
+// a origem de cada ponto (o dono, 10/12/2026): a cor de cada parte da barra diz de onde ela veio
+const PET_ORIGIN = [['born', 'do nascimento', 'Nascimento'], ['level', 'dos níveis', 'Níveis'], ['invested', 'investidos', 'Investido'], ['tree', 'dos talentos', 'Talentos']];
+function petOriginBar(s, top) {
+  const parts = { ...s.origin, tree: s.tree_bonus || 0 }, shown = PET_ORIGIN.filter(([k]) => parts[k] > 0);
+  const label = `${s.label}: ${shown.map(([k, l]) => `${nint(parts[k])} ${l}`).join(', ')}`;
+  return `<span class="petstatbar petorigin" role="img" aria-label="${esc(label)}" title="${esc(label)}">${shown.map(([k]) => `<i class="${k}" style="width:${(parts[k] / top * 100).toFixed(1)}%"></i>`).join('')}</span>`;
+}
+const petOriginKeys = () => `<li class="petoriginrow"><p class="petoriginkeys kvnote">${PET_ORIGIN.map(([k, , l]) => `<span class="petoriginkey"><i class="${k}"></i>${esc(l)}</span>`).join('')}</p></li>`;
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
-  const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
+  const origin = p.stats.every(s => s.origin);
+  const top = Math.max(60, ...p.stats.map(s => s.value + (origin ? s.tree_bonus || 0 : 0))) * 1.1;
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
     ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : []),
     ...(s.tree_bonus ? [`+${nint(s.tree_bonus)} da árvore em combate`] : [])];
   return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${PET_STAT_INFO[s.key] ? infoBtn(PET_STAT_INFO[s.key] + (mine ? PET_STAT_INFO_ALL(s.label.toLowerCase()) : ''), `No que ${s.label.toLowerCase()} impacta`) : ''}</span>
-    <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
-    ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}${mine && p.loadout
+    ${origin ? petOriginBar(s, top) : `<span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span>`}<small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
+    ${mine ? petIconButton(petIcon('subir'), `Treinar ${s.label.toLowerCase()}`, `data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}`) : ''}</li>`).join('')}${origin ? petOriginKeys() : ''}${mine && p.loadout
     ? `<li class="petpowerrow"><span class="petstatname"><span>Poder${infoBtn(PET_POWER_INFO, 'No que o poder impacta')}</span><small>${p.gear?.length ? `dos itens: ${nint(Math.min(6, p.gear.filter(g => g.kind !== 'reliquia').length))} de 6 lugares, pesos iguais` : 'sem itens: vista algum no Equipamento'}</small></span><b class="num">${nint(p.loadout.rating)}</b><span></span></li>` : ''}</ul>`;
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado

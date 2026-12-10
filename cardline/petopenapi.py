@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.09.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.10.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -424,7 +424,7 @@ def spec(app) -> dict:
         "pet": {"type": ["object", "null"], "additionalProperties": True, "properties": {
             k: {"description": v} for k, v in {
                 "id": "o número do ativo", "name": "o nome", "level": "o nível", "place": "onde está", "needs": "as barras",
-                "health_band": "a faixa da saúde", "stats": "as forças", "coins": "as moedas", "items": "a sacola",
+                "health_band": "a faixa da saúde", "stats": "as forças; em cada uma, `origin` divide o treino permanente em `born` (o nascimento), `level` (os níveis) e `invested` (o resto), e `tree_bonus` é o que a árvore soma em combate", "coins": "as moedas", "items": "a sacola",
                 "talents": "a árvore e o que está oferecido", "gear": "o que veste", "goals": "os objetivos do dia, da semana e da vida",
                 "places": "os lugares, abertos ou não, com a defesa de cada um", "trips": "os destinos de expedição",
                 "arena_board": "o placar da Arena do dia; `night`, a Noite da Arena de agora ou a próxima (`starts_at`, `ends_at`, `live`, "

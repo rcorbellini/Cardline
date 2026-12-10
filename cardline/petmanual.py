@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.10.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.10.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -170,6 +170,10 @@ def _treino() -> str:
     return f"""\
 Seis forças: {_and([ST[s].lower() for s in pet.STATS])}. O treino pede pelo menos {_n(pet.TRAIN_ENERGY)} de energia e
 gasta 18 de energia e 8 de comida. Ele treina **onde está**, sem sair do lugar, então a defesa dele continua.
+
+A barra de cada força mostra de onde veio cada ponto, numa cor para cada origem: o que ele trouxe ao **nascer** (a
+espécie, a raridade e a herança), o que os **níveis** deram, o que foi **investido** (o treino, o Campo, as pipelines,
+os itens) e o que os **talentos** da árvore somam em combate.
 
 ### O mini jogo
 Cada força tem o seu. Uma nota a partir de {_pct(pet.GAME_DONE)} completa o treino; abaixo de {_pct(pet.GAME_FAIL)} conta

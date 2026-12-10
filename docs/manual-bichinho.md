@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.10.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.10.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -112,6 +112,10 @@ _O mini jogo, a teima, o Campo e o treinador._
 
 Seis forças: vida, força, inteligência, destreza, velocidade e defesa. O treino pede pelo menos 15 de energia e
 gasta 18 de energia e 8 de comida. Ele treina **onde está**, sem sair do lugar, então a defesa dele continua.
+
+A barra de cada força mostra de onde veio cada ponto, numa cor para cada origem: o que ele trouxe ao **nascer** (a
+espécie, a raridade e a herança), o que os **níveis** deram, o que foi **investido** (o treino, o Campo, as pipelines,
+os itens) e o que os **talentos** da árvore somam em combate.
 
 ### O mini jogo
 Cada força tem o seu. Uma nota a partir de 60% completa o treino; abaixo de 30% conta

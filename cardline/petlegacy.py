@@ -232,7 +232,8 @@ def fuse(con: sqlite3.Connection, user_id: int, a_id: int, b_id: int, name: str,
     stats = {k: round((FUSE_BASE + rng.randrange(23 - FUSE_BASE)) * info["boost"] + FUSE_STATS * (sa["stats"].get(k, 0) + sb["stats"].get(k, 0))) for k in pet.STATS}
     state = pet._fresh(stats, now, seed, {}, petart.body_of(seed, element))
     state.update(rarity=rarity, shiny=bool(sa.get("shiny") or sb.get("shiny")) and rng.random() < .5, cards=[], plus=plus,
-                 quirks=pet.roll_quirks(rng), origin=pet.origin_hues(con, []), origin_v=pet.ORIGIN_V, parents=[ra["id"], rb["id"]])
+                 quirks=pet.roll_quirks(rng), origin=pet.origin_hues(con, []), origin_v=pet.ORIGIN_V, parents=[ra["id"], rb["id"]],
+                 born_stats=dict(stats))
     state["span"] += info["days"] * pet.DAY
     state["home"] = petranch.placed(con, user_id)
     talents = [t[0] for t in (_top_talent(sa), _top_talent(sb)) if t]
