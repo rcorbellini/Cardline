@@ -17,7 +17,10 @@ Como os alvos foram escritos (o jeito aprovado pelo dono em 08/12/2026, a tabela
   mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
 - a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda);
 - o ruído da régua com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão (na fúria, mais). Os limites
-  têm essa folga; um alvo na beira se confere com `--sementes 16`.
+  têm essa folga; um alvo na beira se confere com `--sementes 16`. Na sala de seis (a Reunião e a fúria), as quedas fazem
+  o ruído ser o dobro: a diferença fúria − Reunião do `ga` variava ±10 pontos com 8 sementes (10/12/2026). Por isso a
+  conferência mede a sala com `ROOM_SEEDS` (16) vezes as sementes: ±3. Um alvo de fúria se escreve contra a medida da sala
+  com essas sementes, nunca contra a de 8.
 
 A medida de hoje de cada alvo, e o que se viu num protótipo de cada mudança, está na ficha.
 """

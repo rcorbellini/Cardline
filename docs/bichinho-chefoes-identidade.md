@@ -594,7 +594,15 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**A sala de seis tem o dobro do ruído** (10/12/2026). Na Reunião e na fúria, as quedas mandam no dano de cada build: com 8
+sementes, a diferença fúria − Reunião do `ga` variava ±10 pontos (o desvio de oito amostras de 8), e 0,5% a mais na vida de um
+bichinho só mexia 8 pontos nela. Os alvos de fúria, que comparam as duas, passavam ou não pela sorte da amostra. Desde então a
+conferência mede a sala com 16 vezes as sementes (`ROOM_SEEDS`; com `--sementes 8`, 128 na Reunião e na fúria), e só as lutas e
+as peças que os alvos pedem: a diferença fica em ±3, e o teste custa quase o mesmo (uns 50 s pelos cinco chefões feitos, eram
+44). O relatório sem `--conferir` segue medindo tudo com `--sementes`. Um alvo de fúria novo se escreve contra a medida da sala
+com essas sementes, nunca contra a de 8.
+
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -618,6 +626,13 @@ quem está nela, a tinta mais vezes na fúria e a cura própria 4,6 a 5 vezes a 
 Feito: a tinta de 90% por 7 s (a cada 9 s), os braços enquanto ela dura, a guarda 0,95 na tinta e 0,75 fora, a tinta 0,8 vez o
 tempo por nível de fúria e a cura própria 4,8 vezes (3,5 na Reunião). Com 16 sementes: a razão 0,51, a tinta +38 contra a
 guarda +27, o ajuste +20, a Reunião +27 (razão 0,66), a fúria +43 e o dano 1,01 vez o de hoje. O detalhe está na ficha dele.
+
+A defesa fora da vida (10/12/2026, o branch `motor-unico`; o dono: "a defesa dava vida também? é bug"): com 8 sementes, o alvo
+da fúria caiu (41,0 contra 32,8 + 10), mas era a amostra. Com 256 sementes, a fúria − Reunião foi de +17,2 para +20,1; na
+conferência (a sala com 16 vezes as sementes), a Reunião 26,1 → 25,6 e a fúria 44,3 → 46,7 (o limite, +10). O jeito não mudou,
+e a fúria dele já está no máximo: com dois irmãos caídos, a tinta volta a cada 3,7 s e dura 7 s, cobre a luta inteira (o `fury`
+mais forte não mudaria nada). O dano do trio no evento subiu uns 5% (4.687 → 4.908 com 32 sementes; 5.198 com 8, 1,10 vez o de
+hoje), dentro da faixa.
 
 ### Gosmatriz (Curandeiro): 5 de 8 → 8 de 8 (feito em 09/12/2026)
 
@@ -670,6 +685,15 @@ Os de 09/12/2026, com a refeição (12 de 12): a guarda 0,86, o escuro de 3,5 s 
 
 A guarda e o escuro se acertam juntos: o escuro mais longo com a guarda 0,78 passava o anti-golpe, mas a fúria não tinha mais
 como sumir (a refeição a tira do escuro, e furiosa ela come mais) e o dano passava da faixa.
+
+A defesa fora da vida (10/12/2026, o branch `motor-unico`): com 8 sementes, "furiosa, some mais" caiu (37,9 contra 34,0 + 5),
+mas era a amostra. Com 256 sementes, a fúria − Reunião foi de +6,5 para +7,2; na conferência (a sala com 16 vezes as sementes),
+a Reunião 31,4 → 31,8 e a fúria 42,4 → 40,9 (o limite, +5). O jeito não mudou. **Fica na beira:** os +45,7 contra +30,5 de
+09/12 (+15) eram a sorte das 8 sementes; o de verdade é uns +7, só 2 acima do limite, e com o ruído de ±3 da conferência pode
+falhar por acaso numa mudança do motor. A fúria dela está no máximo: com dois irmãos caídos, o escuro volta a cada 2,2 s e dura
+3,5 s, então ela só aparece para comer. O que separa a fúria da Reunião é a refeição à vista (furiosa, derruba mais e come mais
+vezes), o outro jeito dela. Subir o `fury` não muda nada; subir a margem pede mexer na refeição ou no alvo, e isso é do dono
+(ponto de melhoria 14).
 
 ### Devorador do abismo (Golpe): 6 de 10 → 15 de 15 (feito em 09/12/2026)
 
@@ -892,8 +916,9 @@ No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O com
    Os alvos da Reunião deles medem o que está lá; levar o resto é a decisão do momento na Reunião.
 8. **O que a régua não vê na Reunião:** a ferida da Brasa que a seiva do Ent não fecha (a cura é uma só para a sala, o `net`).
    O alvo dela fica no evento.
-9. **Alvos na beira:** a fúria da Gosmatriz (a razão da Reunião oscila ±0,06), a fúria do Escorpião (+6 no protótipo, no
-   limite) e o escuro contra a guarda da Sombra (31,7 contra 32,3 numa variante). Confira com `--sementes 16`.
+9. **Alvos na beira:** a fúria da Gosmatriz (a razão da Reunião oscila ±0,06; na conferência de 10/12, 0,77 contra 0,81), a
+   fúria do Escorpião (+6 no protótipo, no limite), o escuro contra a guarda da Sombra (31,7 contra 32,3 numa variante) e
+   "furiosa, some mais" da Sombra (uns +7 de verdade contra o limite +5, ponto de melhoria 14). Confira com `--sementes 16`.
 
 ## A Reunião de 08/12/2026, com os dados de verdade (os insumos)
 
@@ -975,6 +1000,14 @@ pelo dono antes de virar código.
     do Sapo-rei cega como a tinta do Kraken, o pisão é do Mamute e do Golem, o sopro do Dragão e do Escorpião, a arrancada
     da Ave e do Grifo, o escuro da Sombra e do Devorador. Mexer nela move o muro de quem joga: medir com `scripts/bichinho_muro.py`.
 
+14. **A fúria da Sombra está no limite de verdade** (10/12/2026). "Furiosa, some mais" (a fúria pelo menos 5 acima da Reunião no
+    `ga:lore`) vale uns +7 com 256 sementes, antes e depois da defesa fora da vida: os +15 de 09/12 eram a sorte das 8 sementes.
+    Furiosa, ela já fica no escuro o tempo todo em que não come (o `fury` está no máximo), e a refeição à vista, que cresce com as
+    quedas, é o que a mostra ao golpe. Três caminhos, para o dono: (a) deixar como está e aceitar que o alvo pode falhar por
+    acaso numa mudança do motor; (b) o alvo medir o sumir na fúria pelo tempo no escuro, sem o ruído das quedas; (c) a fúria
+    encurtar a refeição (furiosa, come mais depressa), uma regra nova que mexe na comida da manhã. A recomendação: (b), porque
+    diz o mesmo jeito sem depender da sorte da sala, e (a) até o dono decidir.
+
 ## O que mudou
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
@@ -1001,3 +1034,8 @@ pelo dono antes de virar código.
   deixa 14 s de fome, o corta-cura). Ele segura a sala derrubando e se fartando, não sumindo (o dono): o sumir de 1,5 s, e a régua
   separa a mordida e o roubo de vida (`noite:mordida`, `noite:roubo`, `noite:derruba`). A vida da Reunião, mais 2% menor. 15 de
   15 alvos.
+- **10/12/2026:** a defesa fora da vida (o branch `motor-unico`; o dono: "é bug, pode ajustar"). Os bichinhos da régua perdem de
+  3,5% a 5,3% da vida, e com 8 sementes dois alvos de fúria caíam (o Kraken e a Sombra). Era o ruído da sala de seis: com 256
+  sementes, nenhum dos dois mudou. A conferência passou a medir a Reunião e a fúria com 16 vezes as sementes, e só o que os alvos
+  pedem (`ROOM_SEEDS`): 107 de 117 antes e depois da mudança, alvo por alvo. Nenhum chefão mudou. A fúria da Sombra ficou anotada
+  como beira de verdade (ponto de melhoria 14).

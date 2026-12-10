@@ -38,6 +38,10 @@ As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chef
     uv run python scripts/bichinho_chefoes_habilidades.py --so praia --ctx evento
     uv run python scripts/bichinho_chefoes_habilidades.py --conferir             # cada chefão contra o alvo dele
     uv run python scripts/bichinho_chefoes_habilidades.py --conferir --so praia  # um só
+
+O relatório mede tudo com `--sementes`. A conferência mede só as peças e as lutas que os alvos pedem, e a Reunião e a fúria com
+`ROOM_SEEDS` vezes as sementes (a sala de seis tem o ruído das quedas): por isso o número de um alvo da Reunião na conferência
+pode sair diferente do relatório.
 """
 
 from __future__ import annotations
@@ -64,6 +68,17 @@ TERCA_PARTS = PARTS + ("mordida", "roubo")
 CTXS = ("evento", "reuniao", "furia")  # e `terca`, a Reunião de verdade (só com --ctx terca ou nos alvos)
 HOUR = 3600.0 / D.LEVEL_TIME  # rodadas por hora
 GOLPE, ARCANO, BEATER = 1, 2, 3  # os índices na sala da régua (o 3 é o golpe com o elemento que vence o chefão)
+# a conferência mede a sala de seis (a Reunião e a fúria) com tantas vezes as sementes (10/12/2026). Na sala, as quedas fazem
+# o ruído: com 8 sementes, a diferença fúria − Reunião do `ga` variava ±10 pontos (0,5% na vida de um bichinho só a mexia em 8
+# pontos), e os alvos de fúria, que comparam as duas, passavam ou não pela sorte da amostra. Com 16 vezes, ±3. A conferência
+# só roda as lutas e as peças que os alvos pedem (`RUNS`), então custa quase o mesmo que antes
+ROOM_SEEDS = 16
+# as lutas que cada medida pede (`take`): o dano de cada build sozinha (`solo`), o trio (o dano e as quedas), o par sem o tanque
+# (`bare`) e o trio sem os combos (`combo`). Na sala de seis, o `solo` e o trio saem da mesma luta
+RUNS = {"razao": {"solo"}, "elemento": {"solo"}, "ga": {"solo"}, "perde": {"solo"}, "dano": {"trio"}, "quedas": {"trio"},
+        "quedas_tanque": {"trio"}, "sem_tanque": {"bare"}, "combo": {"trio", "combo"}}
+EVERY_RUN = frozenset({"solo", "trio", "bare", "combo"})
+SKIP = float("nan")  # a luta que a conferência não rodou (o mesmo objeto sempre: duas medidas sem ela saem iguais)
 
 
 @contextlib.contextmanager
@@ -182,33 +197,41 @@ def twin(p: dict, k: int) -> dict:
     return dict(p, pet=p["pet"] + 1000 * k, user=p["user"] + 1000 * k)
 
 
-def take(place: str, ctx: str, pets: list[dict], seeds: int) -> dict:
+def take(place: str, ctx: str, pets: list[dict], seeds: int, runs: frozenset = EVERY_RUN) -> dict:
     """As medidas cruas de uma luta: o dano de cada build, as quedas com e sem o tanque, o elemento e o combo. No evento, cada
     build sozinha (o chefão é um só); na Reunião, uma sala de seis (dois de cada build, o segundo golpe com o elemento que vence
-    o chefão, se houver), porque um bichinho sozinho contra três irmãos passa a luta caído."""
+    o chefão, se houver), porque um bichinho sozinho contra três irmãos passa a luta caído. `runs` diz quais lutas rodar
+    (`RUNS`); a que fica de fora sai como `SKIP`."""
     if ctx != "evento":
-        return take_room(place, ctx, pets, seeds)
-    solo = [run(place, ctx, pets, (i,), seeds)[0][0] for i in range(len(pets))]
-    trio_d, falls = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds)
-    _, bare = run(place, ctx, pets, (GOLPE, ARCANO), seeds)
-    with without("combos", place):
-        trio_n, _ = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds)
-    return {"solo": solo, "falls": falls, "bare": bare, "trio": sum(trio_d),
-            "combo": (1 - sum(trio_n) / sum(trio_d)) * 100 if sum(trio_d) else 0.0}
+        return take_room(place, ctx, pets, seeds, runs)
+    solo = [run(place, ctx, pets, (i,), seeds)[0][0] for i in range(len(pets))] if "solo" in runs else [SKIP] * len(pets)
+    trio_d, falls = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds) if runs & {"trio", "combo"} else ([SKIP] * 3, [SKIP] * 3)
+    bare = run(place, ctx, pets, (GOLPE, ARCANO), seeds)[1] if "bare" in runs else [SKIP] * 2
+    combo = SKIP
+    if "combo" in runs:
+        with without("combos", place):
+            trio_n, _ = run(place, ctx, pets, (0, GOLPE, ARCANO), seeds)
+        combo = (1 - sum(trio_n) / sum(trio_d)) * 100 if sum(trio_d) else 0.0
+    return {"solo": solo, "falls": falls, "bare": bare, "trio": sum(trio_d) if runs & {"trio", "combo"} else SKIP, "combo": combo}
 
 
-def take_room(place: str, ctx: str, pets: list[dict], seeds: int) -> dict:
+def take_room(place: str, ctx: str, pets: list[dict], seeds: int, runs: frozenset = EVERY_RUN) -> dict:
     sala = pets[:3] + [twin(pets[0], 1), twin(pets[BEATER] if len(pets) > BEATER else pets[GOLPE], 1), twin(pets[ARCANO], 1)]
-    dealt, falls = run(place, ctx, sala, tuple(range(6)), seeds)
-    _, bare = run(place, ctx, sala, (1, 2, 4, 5), seeds)
-    with without("combos", place):
-        none, _ = run(place, ctx, sala, tuple(range(6)), seeds)
+    dealt, falls = run(place, ctx, sala, tuple(range(6)), seeds) if runs & {"solo", "trio", "combo"} else ([SKIP] * 6, [SKIP] * 6)
+    bare = run(place, ctx, sala, (1, 2, 4, 5), seeds)[1] if "bare" in runs else [SKIP] * 4
+    combo = SKIP
+    if "combo" in runs:
+        with without("combos", place):
+            none, _ = run(place, ctx, sala, tuple(range(6)), seeds)
+        combo = (1 - sum(none) / sum(dealt)) * 100 if sum(dealt) else 0.0
     per = [(dealt[0] + dealt[3]) / 2, dealt[1], (dealt[2] + dealt[5]) / 2] + ([dealt[4]] if len(pets) > BEATER else [])
     if len(pets) <= BEATER:
         per[GOLPE] = (dealt[1] + dealt[4]) / 2
-    return {"solo": per, "falls": [(falls[0] + falls[3]) / 2, (falls[1] + falls[4]) / 2, (falls[2] + falls[5]) / 2],
-            "bare": [(bare[0] + bare[2]) / 2, (bare[1] + bare[3]) / 2], "trio": sum(dealt),
-            "combo": (1 - sum(none) / sum(dealt)) * 100 if sum(dealt) else 0.0}
+    full = bool(runs & {"solo", "trio", "combo"})
+    return {"solo": per if full else [SKIP] * len(per),
+            "falls": [(falls[0] + falls[3]) / 2, (falls[1] + falls[4]) / 2, (falls[2] + falls[5]) / 2] if full else [SKIP] * 3,
+            "bare": [(bare[0] + bare[2]) / 2, (bare[1] + bare[3]) / 2] if "bare" in runs else [SKIP] * 2,
+            "trio": sum(dealt) if full else SKIP, "combo": combo}
 
 
 def metrics(raw: dict, place: str) -> dict:
@@ -390,8 +413,9 @@ def metrics_real(r: dict) -> dict:
             "sobra": (tk - r["healed"]) / tk * 100}
 
 
-def measure(place: str, ctx: str, seeds: int) -> tuple[dict, dict]:
-    """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos."""
+def measure(place: str, ctx: str, seeds: int, need: tuple | None = None) -> tuple[dict, dict]:
+    """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos. `need`
+    (as peças e as lutas, `wants`) limita o que se mede no evento, na Reunião e na fúria; sem ele, tudo."""
     if ctx == "manha":
         base = take_real(place)
         return ({}, {}) if base is None else ({"base": base}, metrics_real(base))
@@ -405,14 +429,23 @@ def measure(place: str, ctx: str, seeds: int) -> tuple[dict, dict]:
             with without(part, place):
                 raw[part] = take_terca(place)
         return raw, metrics_terca(raw)
+    parts, runs = need if need is not None else (PARTS, EVERY_RUN)
     pets = pets_for(place)
-    raw = {"base": take(place, ctx, pets, seeds)}
+    raw = {"base": take(place, ctx, pets, seeds, runs)}
     for part in PARTS:
+        if part not in parts:
+            continue
         with without(part, place):
-            off = take(place, ctx, pets, seeds)
+            off = take(place, ctx, pets, seeds, runs)
         if off != raw["base"]:
             raw[part] = off
     return raw, metrics(raw, place)
+
+
+def wants(metric: str) -> tuple[str | None, set[str]]:
+    """A peça (ou nenhuma) e as lutas que a medida `metric` do evento, da Reunião ou da fúria pede (`RUNS`)."""
+    head, _, rest = metric.partition(":")
+    return (rest.split(":")[0] or None) if rest else None, RUNS[head]
 
 
 def fmt(xs: list[float], k: float = 1.0, d: int = 0) -> str:
@@ -460,19 +493,29 @@ OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, ">": lambda a, b: a
 
 def check(place: str, seeds: int, cache: dict | None = None, skip: tuple = ()) -> list[tuple[str, str, str, float, str, float, bool]]:
     """Cada alvo do chefão de `place` (`scripts/bichinho_chefoes_alvos.py`) contra a medida de agora: (o que diz, o contexto,
-    a medida, o valor, a operação, o limite, se passa)."""
+    a medida, o valor, a operação, o limite, se passa). Mede só as peças e as lutas que os alvos pedem, e a sala de seis (a
+    Reunião e a fúria) com `ROOM_SEEDS` vezes as sementes."""
     from scripts.bichinho_chefoes_alvos import ALVOS
     key = D.BOSSES[place]["key"]
     out = []
     cache = {} if cache is None else cache
+    targets = [t for t in ALVOS.get(key, ()) if t[1] not in skip and not (isinstance(t[4], tuple) and t[4][0] in skip)]
+    need: dict[str, tuple[set, set]] = {}
+    for _, ctx, metric, _, limit in targets:
+        for c, m in ((ctx, metric),) + (((limit[0], limit[1]),) if isinstance(limit, tuple) else ()):
+            if c in CTXS:
+                part, runs = wants(m)
+                parts_, runs_ = need.setdefault(c, (set(), set()))
+                parts_.update({part} - {None})
+                runs_.update(runs)
+
     def get(ctx: str, metric: str) -> float | None:
         if ctx not in cache:
-            cache[ctx] = measure(place, ctx, seeds)[1]
+            n = seeds * (ROOM_SEEDS if ctx in ("reuniao", "furia") else 1)
+            cache[ctx] = measure(place, ctx, n, (need[ctx][0], frozenset(need[ctx][1])) if ctx in need else None)[1]
         return cache[ctx].get(metric)
 
-    for text, ctx, metric, op, limit in ALVOS.get(key, ()):
-        if ctx in skip or (isinstance(limit, tuple) and limit[0] in skip):
-            continue
+    for text, ctx, metric, op, limit in targets:
         value = get(ctx, metric)
         if isinstance(limit, tuple):  # o limite é outra medida (o contexto, a medida e o quanto a mais)
             ref = get(limit[0], limit[1])
