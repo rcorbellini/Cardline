@@ -129,11 +129,11 @@ PAINT = r"""
     add(`${key} ${lv}`, () => stall(c => petStall(c, 32, 56, key, 0, lv)));
   if (part === 'obra') for (const [key, from] of [['quitanda', 7], ['boticario', 2], ['ferreiro', 2], ['atelie', 2]]) for (let k = 0; k < PET_BUILD_LEN; k += 3)
     add(`${key} ${from}>${from + 1} q${k}`, () => stall(c => petStallBuild(c, 32, 56, key, k, { from, to: from + 1, k })));
-  if (part === 'golpes') {  // o golpe de cada chefão (`PET_BOSS_MOVES`), o mesmo desenho no tamanho do covil (o chefão de evento, grande, e os três postos) e no da Reunião (o campo solto, o irmão em z 1,1): da carga ao que fica, a 24 quadros por segundo
+  if (part === 'golpes') {  // o golpe de cada chefão (`PET_BOSS_MOVES`), o mesmo desenho no tamanho do covil (o chefão de evento, grande, e os três postos) e no da Reunião (o campo solto, o irmão em z 1,1 × 1,3): da carga ao que fica, a 24 quadros por segundo
     const EL = { dragao: 'brasa', kraken: 'mare', ent: 'folha', avetrovao: 'raio', sombra: 'sombra', saporei: 'folha', mamute: 'mare', escorpiao: 'brasa', grifo: 'raio', devoradorrei: 'sombra', golem: 'rocha', reigosma: null };
     const night = fundo === 'escuro';
     const setup = (key, where) => {  // quem solta, os alvos, a onda e quando começa (a carga)
-      const mv = PET_BOSS_MOVES[key], covil = where === 'covil', z = covil ? 1.7 : 1.1, bx = covil ? 54 : 44, by = covil ? 60 : 54;
+      const mv = PET_BOSS_MOVES[key], covil = where === 'covil', z = covil ? 1.7 : 1.1 * PET_BOSS_GROW, bx = covil ? 54 : 44, by = covil ? 60 : 54;
       const o = petBossO(key, bx, by, z, 1, 1, EL[key], covil ? PET_WAVE_SY : .72, 0);
       const T = (covil ? [[112, 102], [148, 88], [84, 118]] : [[100, 92], [134, 80], [76, 112]]).map(([px, py], i) => ({ x: px, y: py, top: py - 18, m: [px, py - (covil ? 12 : 9)], main: i === 0 }));
       const TT = !covil && (mv.kind === 'sopro' || mv.kind === 'arrancada') ? [T[0]] : T;  // na Reunião, o sopro e a arrancada vão num só
