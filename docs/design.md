@@ -2332,10 +2332,14 @@ aqui fica a história de cada tela.
   O nome falado do ponto diz "Noite da Arena em 5h 20min" ou "agora, até 22:00". No bloco da Noite, antes, a linha
   "Começa em…" com a taça; durante, o "até 22h (falta 1h 20min)" no cabeçalho.
 - **A escalação da Noite** (09/12/2026, o dono: "pode deixar a imagem do personagem selecionado acima em cor meio
-  opaco"): no bloco da Noite, o escalado num cartão (`.petnightpick`: o desenho, o pé em que está num `kindchip`, a frase
-  do que vai acontecer e o **Tirar**, `ghost`), e embaixo **Quem vai lutar**, a lista do ativo e dos moradores
-  (`.slist` com `.runrow`): **Escalar** (ou **Trocar**) em `ghost small` em quem pode, e o porquê em quem não pode, com o
-  desenho apagado. No mapa, até a hora, o escalado fica em cima do ponto da Arena, a 70% e parado, com um contorno branco de
+  opaco"; e depois: "ao clicar na arena já na primeira tela precisa tá mais claro que vai ter o evento… e ali mesmo
+  precisa trazer a parte de escala, pode usar a própria lista de personagem dali"): no cartão da Arena (o que abre ao
+  tocar no ponto do mapa), com a Noite anunciada ou acontecendo, a faixa da Noite no alto (`.petnightbanner`: a taça, o
+  roxo do selo, quando começa ou quanto falta e o que a escala faz) e a escala na própria lista **Quem luta**: o escalado
+  ganha o `kindchip` "escalado" e vem escolhido, e a ação principal (`btn`) vira **Escalar … para a Noite** (o **Levar**
+  ou **Mandar** de sempre fica `ghost` ao lado, antes da Noite); no escalado, **Tirar da escala** (`ghost`); em quem não
+  pode, o botão desligado e o porquê. Embaixo da Arena à vista, o bloco da Noite só mostra o escalado num cartão
+  (`.petnightpick`: o desenho, o pé em que está e o **Tirar**), sem uma segunda lista. No mapa, até a hora, o escalado fica em cima do ponto da Arena, a 70% e parado, com um contorno branco de
   1 px (`.petpinghost`): sem o contorno, meio transparente, ele sumia no chão do mapa. Lutando, ele aparece inteiro. Cabe em
   320 px.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado

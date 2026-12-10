@@ -16890,12 +16890,29 @@ function petArenaSheetHtml(x) {  // a ficha de relance: três números grandes (
     <div class="petmetertiles">${tile('Vida', nint(s.hp))}${tile('DPS', petDec(s.dps), 'dano por segundo')}${tile('Poder', nint(s.power), `a cada ${s.every} golpes`)}</div>
     <dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`;
 }
+function petArenaNightCardHtml(p) {  // no alto do cartão da Arena, quando a Noite está anunciada ou acontecendo (09/12/2026, o dono: "ao clicar
+  // na arena já na primeira tela precisa tá mais claro que vai ter o evento, sem precisar ir em ver a arena")
+  const N = p.arena_board?.night, L = N?.lineup;
+  if (!N || !(N.live || L?.open)) return '';
+  const hm = t => dtShort(t).split(' ').pop(), P = L?.pick && L.pick.night_start === N.starts_at ? L.pick : null;
+  const when = N.live ? `até ${hm(N.ends_at)} (falta${petReuIn(N.ends_at).replace(/^em/, '')})` : `${dtShort(N.starts_at)} até ${hm(N.ends_at)} · começa ${petReuIn(N.starts_at)}`;
+  const say = P ? {
+    escalado: `${P.name} está escalado: sai sozinho às ${hm(N.starts_at)}, luta até ${hm(N.ends_at)} e volta para onde estava.`,
+    a_caminho: `${P.name} está indo para a Arena.`, lutando: `${P.name} luta pela conta até ${hm(N.ends_at)}, preso na Arena.`,
+    nao_foi: `${P.name} não pôde ir: ${P.why || 'ocupado'}. Escale outro.`, voltou: `${P.name} voltou.` }[P.status] || ''
+    : N.live ? 'Ninguém da conta escalado: escolha quem luta na lista e ele vai na hora. Só os escalados lutam na Noite.'
+    : `Escolha na lista quem luta pela conta: ele sai sozinho de onde estiver às ${hm(N.starts_at)} e volta no fim. Só os escalados lutam.`;
+  return `<div class="petnightbanner${N.live ? ' now' : ''}">${petIcon('taca')}<span><b>${esc(N.live ? `${N.label} agora` : N.label)}</b><small class="num">${esc(when)}</small>
+    <small>${esc(say)}</small></span></div>`;
+}
 function petArenaPickHtml(p) {  // no cartão da Arena: quem luta (um por conta), a ficha do escolhido, a ação e o "Ver a arena"
   const B = p.arena_board, me = B.fighter, list = petArenaCands(p);
-  const who = list.find(x => x.id === PET.arenaWho) || list.find(x => x.id === me?.id) || list[0];
+  const N = B.night, L = N?.lineup, nightOpen = !!L?.open, cand = id => (L?.candidates || []).find(c => c.pet === id);  // a escalação da Noite, na mesma lista
+  const who = list.find(x => x.id === PET.arenaWho) || list.find(x => cand(x.id)?.picked) || list.find(x => x.id === me?.id) || list[0];
   const opts = list.map(x => {
     const on = me?.id === x.id, state = on ? 'Na areia agora' : x.away ? (x.active ? 'Na expedição' : `Na expedição${x.trip ? `, volta às ${petHour(x.trip.end)}` : ''}`) : x.asleep ? 'Dormindo' : '';
-    return `<button type="button" class="petopt pettripwho" data-pet-arenawho="${x.id}" aria-pressed="${x.id === who.id}">${x.sprite ? petImg(x.sprite) : ''}<span class="petoptname"><b>${esc(x.name)}</b>
+    const picked = nightOpen && cand(x.id)?.picked;
+    return `<button type="button" class="petopt pettripwho" data-pet-arenawho="${x.id}" aria-pressed="${x.id === who.id}">${x.sprite ? petImg(x.sprite) : ''}<span class="petoptname"><b>${esc(x.name)}${picked ? ' <span class="kindchip petnightchip">escalado</span>' : ''}</b>
       <small>${petSpans([x.active ? 'o ativo' : 'morador do rancho', ...(x.level ? [`nível ${nint(x.level)}`] : [])])}</small>${state ? `<small>${esc(state)}</small>` : ''}</span>
       <span class="petoptside">${x.sheet ? `<b class="num">${petDec(x.sheet.dps)}</b><small>DPS</small>` : ''}${x.id === who.id ? petIcon('feito') : ''}</span></button>`;
   }).join('');
@@ -16917,7 +16934,22 @@ function petArenaPickHtml(p) {  // no cartão da Arena: quem luta (um por conta)
     act = `<button type="button" class="btn" data-pet-act="arena_morador" data-arg="ir:${who.id}">${esc(`Mandar ${who.name}`)}</button>`;
     note = `${who.name} vai com o que veste e deixa o ofício enquanto luta; ${p.name} continua onde está.`;
   }
-  return `<div class="pettriphead"><b>Quem luta</b><small>um por conta</small></div><div class="petmenu pettripwholist" role="group" aria-label="Quem luta na Arena">${opts}</div>
+  if (nightOpen) {  // a Noite anunciada ou acontecendo: escalar é a ação principal; entrar à mão fora da Noite fica de lado
+    const c = cand(who.id), hm = t => dtShort(t).split(' ').pop();
+    if (c?.picked) {
+      const going = L.pick?.pet === who.id && ['a_caminho', 'lutando'].includes(L.pick.status);
+      act = going ? '' : `<button type="button" class="btn ghost" data-pet-act="desescalar" data-write>Tirar da escala</button>`;
+      note = going ? `${who.name} luta pela conta até ${hm(N.ends_at)}: ninguém sai no meio da Noite.` : `${who.name} está escalado para a Noite das ${hm(N.starts_at)}. Até lá, só vai em expedição que volte antes.`;
+    } else if (c?.can) {
+      const swap = L.pick && L.pick.night_start === N.starts_at && L.pick.pet !== who.id ? L.pick.name : '';
+      act = `<button type="button" class="btn" data-pet-act="escalar" data-arg="${who.id}" data-write>${petIcon('taca')}${esc(`Escalar ${who.name} para a Noite`)}</button>` + (N.live ? '' : act.replace('class="btn"', 'class="btn ghost"'));
+      note = N.live ? `${who.name} vai na hora e fica até ${hm(N.ends_at)}.` : `Às ${hm(N.starts_at)}, ${who.name} sai sozinho de onde estiver (acorda, sai do chefão ou do covil), fica até ${hm(N.ends_at)} e volta.${swap ? ` ${swap} sai da escala.` : ''}`;
+    } else {
+      act = `<button type="button" class="btn" disabled>${esc(`Escalar ${who.name}`)}</button>`;
+      note = c?.why_not ? `${who.name} não pode ir: ${c.why_not}.` : note;
+    }
+  }
+  return `${petArenaNightCardHtml(p)}<div class="pettriphead"><b>Quem luta</b><small>${nightOpen ? 'na Noite, só os escalados' : 'um por conta'}</small></div><div class="petmenu pettripwholist" role="group" aria-label="Quem luta na Arena">${opts}</div>
     ${petArenaSheetHtml(who)}
     <div class="actions">${act}<button type="button" class="btn ghost" data-pet-arenaview>Ver a arena</button></div>${note ? `<p class="kvnote">${esc(note)}</p>` : ''}`;
 }
@@ -17003,17 +17035,7 @@ function petNightLineupHtml(N, p) {  // a escalação da Noite (09/12/2026, o do
     head = `<p class="kvnote petcommon">${esc(`${P.name} voltou da última Noite${P.back_label ? ` (${P.back_label})` : ''}.`)}</p>`;
   }
   if (!L.open) return head;
-  const fighting = mine && ['lutando', 'a_caminho'].includes(mine.status);
-  if (fighting || (mine && mine.status === 'escalado' && !L.candidates.some(c => c.can))) return head;
-  const rows = L.candidates.map(c => {
-    const sprite = petNightSprite(p, c), why = c.picked ? 'escalado' : c.why_not;
-    return `<li class="runrow petnightcand${c.can ? '' : ' off'}">${sprite ? petImg(sprite) : ''}<span class="rinfo"><b>${esc(c.name)}</b>
-      <small>${esc([c.role === 'ativo' ? 'o ativo' : 'morador', `nível ${nint(c.level)}`, ...(why ? [why] : [])].join(' · '))}</small></span>
-      ${c.can ? `<button type="button" class="btn ghost small" data-pet-act="escalar" data-arg="${c.pet}" data-write>${mine ? 'Trocar' : 'Escalar'}</button>` : ''}</li>`;
-  }).join('');
-  const ask = N.live ? `Escale agora: ele vai na hora e fica até ${end}.` : `Escale quem vai lutar pela conta: às ${start} ele sai de onde estiver (acorda, sai do chefão ou do covil), fica na Arena até ${end} e volta sozinho.`;
-  return `${head}<div class="pettriphead"><b>${mine ? 'Trocar o escalado' : 'Quem vai lutar'}</b><small>só os escalados lutam na Noite</small></div>
-    <p class="kvnote petcommon">${esc(ask)}</p><ul class="slist petnightcands">${rows}</ul>`;
+  return head + (mine ? '' : `<p class="kvnote petcommon">${esc('Escale quem luta pela conta no cartão da Arena, em "Quem luta" (toque na Arena no mapa).')}</p>`);
 }
 function petArenaNightHtml(N, p) {  // a Noite da Arena (09/12/2026): a de agora ou a próxima, o campeão da última com a contagem e a trombeta
   if (!N) return '';

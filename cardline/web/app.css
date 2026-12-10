@@ -3029,6 +3029,15 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petpinnoite.now { background: #5b44c8; }
 .petpinnoite .petico { width: 10px; opacity: .7; }
 .petnightsoon { display: flex; align-items: center; gap: 6px; }
+/* a Noite no alto do cartão da Arena (09/12/2026): a faixa com a taça, quando começa e o que a escala faz; o roxo do selo */
+.petnightbanner { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, #5b44c8 14%, transparent); border: 1px solid color-mix(in srgb, #5b44c8 35%, transparent); }
+.petnightbanner.now { background: color-mix(in srgb, #5b44c8 24%, transparent); }
+.petnightbanner > .petico { width: 20px; flex: none; margin-top: 2px; }
+.petnightbanner > span { display: grid; gap: 2px; min-width: 0; }
+.petnightbanner small { font-size: 12px; color: var(--muted); }
+.petnightbanner small.num { color: var(--text); font-weight: 600; }
+.petnightchip { font-size: 10px; vertical-align: middle; }
 /* a escalação da Noite (09/12/2026): o escalado em cima do ponto da Arena, meio apagado até chegar; no bloco, ele com o pé
    em que está e a lista de quem pode ir (o ativo e os moradores), com o porquê de quem não pode */
 .petpinghost { opacity: .7; filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); animation: none; }
@@ -3037,8 +3046,6 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petnightpick > span small { color: var(--muted); font-size: 12px; }
 .petnightpick > span .kindchip { justify-self: start; }
 .petnightpick.soon .petmini { opacity: .6; }
-.petnightcand.off .petmini { opacity: .45; filter: grayscale(.6); }
-.petnightcand .rinfo { min-width: 0; }
 .petnightsoon .petico { width: 14px; }
 .petpin[aria-pressed="true"] .petpinreu { color: #fff; }
 .petpinreufig { display: block; margin: 0 -3px -2px; image-rendering: pixelated;
