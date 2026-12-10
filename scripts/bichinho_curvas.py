@@ -12,8 +12,14 @@ lendo (`mode=ro`), os bichinhos vivos de nível 30 para cima, com os itens vesti
   na vida que aguenta, na arena e na defesa. Com a força linear, a segunda dobra rende parecido com a primeira; com a
   curva (o crítico), bem menos. É a pergunta da sugestão: onde o número cresce sem que cada ponto valha menos.
 
+- `noite`: a Arena da Noite com os bichinhos de verdade (`--pets`, os da Noite de 09/12/2026), ciclo a ciclo como o jogo
+  faz (`pet._round`: as alianças, a luta com volta e a areia que fecha), em três regras do alcance: a de hoje, o alcance de
+  todos igual à mediana (o que sobra da vantagem não é do alcance) e o alcance nas faixas do crítico (`REACH_BANDS`). Mostra
+  os pontos por ciclo e a parte de cada um, os abates e quantas vezes foi o último em pé.
+
     uv run python scripts/bichinho_curvas.py uso dobra
     uv run python scripts/bichinho_curvas.py dobra --pet 163
+    uv run python scripts/bichinho_curvas.py noite --pets 72,163,105,178,90 --ciclos 20
 
 Fica de fora: a rede aprendida (o humor muda o ritmo e o crítico no meio da luta), o tempo do lugar (a régua usa a
 Praça para os dois) e o jeito de cada contexto usar o número (a areia da arena cabe o maior alcance, `ZOOM`).
@@ -26,6 +32,7 @@ import sqlite3
 import statistics
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -138,16 +145,63 @@ def cmd_dobra(con, now, a) -> None:
             print(f"{LABEL[stat]:14} {cols[0]:>11} {cols[1]} {cols[2]:>11} {cols[3]}   {what[stat]}")
 
 
+REACH_BANDS = petpower.CRIT_BANDS  # o alcance nas faixas do crítico, lido em unidades de alcance: até 50 inteiro, depois cada ponto custa 10, 30...
+
+
+def band(raw: float, bands: tuple) -> float:
+    """O efetivo de um bruto nas faixas (`petpower.crit`, em unidades em vez de porcentagem): cada faixa custa `cost` do
+    bruto por ponto; depois da última, o custo dela."""
+    pts, left, low = 0.0, max(0.0, raw), 0
+    for top, cost in bands:
+        span = (top - low) * cost
+        if left <= span:
+            return pts + left / cost
+        pts, left, low = top, left - span, top
+    return pts + left / bands[-1][1]
+
+
+def cmd_noite(con, now, a) -> None:
+    from cardline import petarena as ar
+    ids = [int(x) for x in a.pets.split(",")]
+    rows = {r["id"]: (r, st, it) for r, st, it in pets(con, now) if r["id"] in ids}
+    rows = [rows[i] for i in ids if i in rows]
+    base = [ar.fighter(r, st, it, now, ar.ARENA) for r, st, it in rows]
+    mid = statistics.median(f["reach"] for f in base)
+    rules = {"hoje": lambda f: f["reach"], f"todos com {mid:.0f}": lambda f: mid, "faixas": lambda f: band(f["reach"], REACH_BANDS)}
+    print(f"== a Noite refeita ({len(rows)} bichinhos, {a.ciclos} ciclos de {pet.ROUND_EVERY // 60} min por regra; o alcance de cada um em cada regra)")
+    print("   " + "  ".join(f"#{r['id']}: " + " / ".join(f"{fn(f):.0f}" for fn in rules.values()) for (r, _, _), f in zip(rows, base)))
+    for name, fn in rules.items():
+        got = {r["id"]: Counter() for r, _, _ in rows}
+        for c in range(a.ciclos):
+            fighters = [dict(ar.fighter(r, st, it, now, ar.ARENA), state=st) for r, st, it in rows]
+            for f in fighters:
+                f["reach"] = fn(f)
+            salt = 900_000 + c
+            side = ar.pacts(fighters, salt, None)
+            winners, replay = ar.brawl(fighters, side, now, salt, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+            acts = ar.score(replay, side, winners[0] if winners else None)
+            total = sum(x["pontos"] for x in acts) or 1
+            for (r, _, _), x in zip(rows, acts):
+                got[r["id"]].update(pontos=x["pontos"], abate=x["abate"], ultimo=x["ultimo"], parte=x["pontos"] / total)
+        print(f"\n-- {name}")
+        print(f"{'bichinho':10} {'pontos/ciclo':>13} {'parte':>7} {'abates/ciclo':>13} {'último em pé':>13}")
+        for (r, _, _) in rows:
+            g = got[r["id"]]
+            print(f"#{r['id']:<9} {g['pontos'] / a.ciclos:13.1f} {g['parte'] / a.ciclos:7.0%} {g['abate'] / a.ciclos:13.1f} {g['ultimo']:13}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["uso", "dobra"])
     p.add_argument("--pet", type=int, help="só este bichinho (o número)")
+    p.add_argument("--pets", default="72,163,105,178,90", help="a Noite: os bichinhos (os números)")
+    p.add_argument("--ciclos", type=int, default=20, help="a Noite: os ciclos de cada regra")
     a = p.parse_args()
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"uso": cmd_uso, "dobra": cmd_dobra}[part](con, now, a)
+        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite}[part](con, now, a)
         print()
 
 
