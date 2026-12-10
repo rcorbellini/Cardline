@@ -655,3 +655,101 @@ def test_the_reunion_chest_comes_right_after_the_end_with_everyone_counted(setti
                        (ana.id,)).fetchone()[0] == 1
     rows = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = ? AND idx = 3", (key,)).fetchone()["result"])
     assert {p["user"] for p in rows["pets"].values()} == {bia.id}
+
+
+def test_the_boss_that_falls_mid_round_leaves_the_map_and_frees_the_place_at_the_fall(settings, monkeypatch):
+    """O chefão que cai no começo da rodada (10/12/2026, o dono: "demora um tempo pra sumir do mapa o indicativo que o chefe
+    tá ali, demora um tempo pra liberar a chamada de um novo chefe"; na produção, o covil caía 1 s depois de chegar e a
+    rodada só fechava 100 s depois): a rodada fecha no segundo da queda, e no mesmo segundo ele sai do mapa, o covil chama
+    de novo e a conta anda dali (as levas voltam), sem esperar o fim da rodada."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    monkeypatch.setattr(petlive, "_FALLS", {})
+    at_grade(monkeypatch, 1e-6)
+    monkeypatch.setattr(R, "force", lambda *a, **k: [1e22, 1.0])  # como na produção: o dano passa da vida da luta (`EVENT_HP`) e ele cai nos primeiros golpes
+    [(ana, apid), _] = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-9, 'vulcao', 1e3, 1e3, ?, ?, ?, 1, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + HOUR), ana.id, T0, T0 + HOUR))
+    F = petlive.at(con, "vulcao", T0 + 1e-3)
+    with con:
+        row = petlive.ensure(con, F, T0 + 1e-3)  # a rodada abre; a queda dela fica marcada para o aviso ao vivo
+    fall = petlive._FALLS["vulcao"]
+    assert T0 < fall < T0 + L / 2 and row["closed"] is None
+    assert not petlive.due("vulcao", fall - 1e-3) and "vulcao" in petdefense.on_map(con, fall - 1e-3)
+
+    now = fall + 1
+    assert petlive.due("vulcao", now) and "vulcao" not in petlive._FALLS  # o aviso ao vivo fica com ela uma vez só
+    assert "vulcao" not in petdefense.on_map(con, now)  # o mapa fecha a rodada e o tira, no meio dela
+    life = petdefense.boss_life(con, F["boss"])
+    assert life["hp"] == 0 and life["done"] == pytest.approx(fall)
+    done = con.execute("SELECT closed, result FROM pet_live WHERE fight = 'chefao:-9' AND idx = 0").fetchone()
+    assert done["closed"] == pytest.approx(now) and json.loads(done["result"])["ended"] == pytest.approx(fall)
+    assert petlive.at(con, "vulcao", now) is None and petlive.fight_at(con, "vulcao", now)["kind"] == "levas"
+    hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -9").fetchall())
+    assert ana.id in hits and all(v > 0 for v in hits.values())  # quem chamou leva; quem não bateu antes da queda, não
+
+    # a conta anda da queda: a rodada do chefão conta, e o cursor fica no segundo dela (não no fim da rodada)
+    with con:
+        d, _ = petdefense.advance(con, row_of(con, apid), state_of(con, apid), now)
+    assert d["since"] == pytest.approx(fall)
+
+    # e o covil chama de novo na hora (antes, "já está no campo" até o fim da rodada)
+    state = state_of(con, apid)
+    with con:
+        state["items"] = {k: 999 for k in pet.ITEMS}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), apid))
+    out = petlair.summon(con, ana, "vulcao", 1, now + 1)
+    assert out["tier"] == 1 and petdefense.called_at(con, "vulcao", now + 2)["slot"] != -9
+
+
+def test_a_falling_boss_does_not_close_the_round_before_the_fall(settings, monkeypatch):
+    """A rodada que fecha na queda é a que já chegou nela: antes do segundo da queda, quem olha vê a rodada aberta, e o
+    chefão que não cai na rodada não marca nada."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    monkeypatch.setattr(petlive, "_FALLS", {})
+    at_grade(monkeypatch, 1e9)  # a régua alta: a vida do grau não acaba na rodada
+    [(ana, _)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-10, 'vulcao', 1e3, 1e3, ?, ?, ?, 1, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + HOUR), ana.id, T0, T0 + HOUR))
+    with con:
+        petlive.ensure(con, petlive.at(con, "vulcao", T0 + 1), T0 + 1)
+    for t in (T0 + 1, T0 + L / 2, T0 + L - 1):
+        assert "vulcao" in petdefense.on_map(con, t)
+    assert petlive._FALLS == {} and con.execute("SELECT closed FROM pet_live WHERE fight = 'chefao:-10'").fetchone()["closed"] is None
+
+
+def test_looking_at_the_map_does_not_open_a_round(settings, monkeypatch):
+    """Olhar o mapa (ou o bichinho) só fecha a rodada que já caiu: não abre rodada nenhuma, para quem só olha não entrar na
+    sala da luta (a sala é tirada quando a luta é pedida)."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    [(ana, _)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-11, 'vulcao', 1e3, 1e3, ?, ?, ?, 1, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + HOUR), ana.id, T0, T0 + HOUR))
+    assert "vulcao" in petdefense.on_map(con, T0 + 5)
+    assert petdefense.boss_view(con, T0 + 5, ana.id, place="vulcao")["down"] is False
+    assert con.execute("SELECT COUNT(*) FROM pet_live").fetchone()[0] == 0
+
+
+def test_the_live_stream_closes_the_round_at_the_fall(settings, monkeypatch):
+    """O aviso ao vivo (`GET /api/pet/ao-vivo`) fecha a rodada no segundo da queda, mesmo sem ninguém pedir a luta: quem
+    olha recebe a versão nova e a página busca a defesa (o chefão caído sai da cena)."""
+    monkeypatch.setattr("cardline.server.LIVE_STREAM", .4)
+    monkeypatch.setattr("cardline.server.LIVE_TICK", .05)
+    monkeypatch.setattr(petlive, "_FALLS", {"vulcao": 0.0})
+    settled: list[str] = []
+    monkeypatch.setattr(petlive, "settle", lambda con, place, now: settled.append(place))
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pid = pet.hatch(con, ana.id, None, "Gota", now=T0)
+    with con:
+        con.execute("UPDATE pets SET place = 'vulcao' WHERE id = ?", (pid,))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, ana.id))
+        with client.stream("GET", "/api/pet/ao-vivo") as r:
+            "".join(r.iter_text())
+    assert settled == ["vulcao"] and petlive._FALLS == {}

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.10.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.10.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -292,7 +292,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "berrante_rancho": ("feira", "—", "Compra o Berrante do rancho (ferreiro nível 7, 300 mil moedas, um por semana)."),
     "berrante": ("feira", "—", "Compra o Berrante de laço (um por semana)."),
     "trombeta": ("lugares", "—", "Toca a Trombeta do Desafiante (o prêmio do campeão da Noite da Arena) onde o ativo está: um chefão de evento para "
-                 "todos, por uma hora, fora das janelas do evento da agenda. Se ele cair com a conta batendo, o baú dela traz um épico ou melhor."),
+                 "todos, por uma hora, fora das janelas do evento da agenda (ou depois que ele caiu). Se ele cair com a conta batendo, o baú dela traz um épico ou melhor."),
     "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),

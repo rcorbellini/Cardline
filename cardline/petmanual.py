@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.10.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.10.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -409,7 +409,9 @@ def _chefoes() -> str:
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
 Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
-dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai.
+dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai. No mesmo
+segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil, a Rainha ou tocar a trombeta logo em seguida, mesmo
+que a hora dele ainda não tenha acabado.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
 covil), a hora da queda e o tempo de luta (ou com quanta vida o chefão foi embora), quantos bichinhos lutaram, quem mais
@@ -585,7 +587,7 @@ A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que pas
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
 **Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
-por {_n(petsessions.HORN_STAY / 60)} minutos, fora das horas do chefão da agenda. Quem bate nele leva o prêmio de sempre do
+por {_n(petsessions.HORN_STAY / 60)} minutos, fora das horas do chefão da agenda (ou depois que ele caiu). Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
 
 **O resultado da Noite:** depois que ela acaba, o cartão da Arena mostra a sua colocação e o botão **Ver o resultado** (na

@@ -581,3 +581,73 @@ def test_the_sick_lineup_fights_the_night_at_full_health_and_keeps_his_own(setti
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), a))
     assert a not in {r["id"] for r, _, _ in pet.arena_people(con, after + 90)}
     assert pet._arena_fit(pet._open(row_of(con, a), after + 90), after + 90)["health"] < pet.ROUND_MIN_HEALTH
+
+
+def _fall(con, boss: dict, at: float) -> None:
+    """A queda, como a luta ao vivo grava (`petlive._close`): a vida zera na hora da queda, e a sessão dele acaba nela."""
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, done) VALUES (?, ?, 0, 100, ?, ?, 1, ?)"
+                    " ON CONFLICT(slot) DO UPDATE SET hp = 0, done = excluded.done",
+                    (boss["slot"], boss["place"], petdefense._iso(boss["start"]), petdefense._iso(boss["end"]), at))
+        petsessions.end_fallen(con, at)
+
+
+def test_the_horn_blows_again_as_soon_as_the_event_boss_falls(settings):
+    """O chefão de evento que caiu não fecha mais a hora (10/12/2026, o dono: o jogo é ao vivo, e o prêmio já sai na queda):
+    a sessão da trombeta acaba na queda, e outra trombeta toca na hora; o chefão da agenda que já caiu também deixa tocar,
+    sem apagar o que ele lutou antes (a trombeta passa na frente dele só na hora dela)."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
+    [(u, _)] = crowd(con, "praca", ["Ana"], now)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 3, "teste")
+    pet.act(con, u.id, "trombeta", now=now + 1)
+    first = petdefense.boss_at(now + 60)
+    _fall(con, first, now + 120)
+    s = next(s for s in petsessions._events() if petsessions.event_slot(s) == first["slot"])
+    assert s["end"] == pytest.approx(now + 120)  # a sessão acabou na queda
+    assert petdefense.boss_at(now + 121) is None
+    pet.act(con, u.id, "trombeta", now=now + 121)  # e outra toca na hora (antes: "Já tem um chefão de evento")
+    assert petdefense.boss_at(now + 180)["slot"] != first["slot"]
+
+    sched = now  # o chefão da agenda: enquanto está de pé, a trombeta não toca; caído, toca
+    while petdefense.boss_at(sched) is None or petdefense.boss_at(sched).get("session"):
+        sched += 600.0
+    regular = petdefense.boss_at(sched + 1)
+    with pytest.raises(pet.Limit, match="chefão de evento"):
+        pet.act(con, u.id, "trombeta", now=sched + 1)
+    _fall(con, regular, sched + 300)
+    with con:
+        con.execute("UPDATE pets SET place = ? WHERE user_id = ?", (regular["place"], u.id))
+        con.execute("UPDATE pets SET state = json_set(state, '$.place', ?) WHERE user_id = ?", (regular["place"], u.id))
+    pet.act(con, u.id, "trombeta", now=sched + 301)
+    horn = petdefense.boss_at(sched + 400)
+    assert horn["session"] and horn["slot"] != regular["slot"]
+    assert petdefense.boss_at(sched + 200)["slot"] == regular["slot"]  # o que veio antes da trombeta segue sendo dele
+
+
+def test_the_lair_calls_where_the_event_boss_already_fell(settings):
+    """O covil e a Rainha não esperam a janela do chefão de evento que já caiu no lugar: chamam na hora, e o chamado é o
+    chefão do lugar dali em diante (no mapa e na luta)."""
+    con = db.connect(settings.db_path)
+    t = quiet_time()
+    while petdefense.boss_at(t) is None:
+        t += 600.0
+    ev = petdefense.boss_at(t)
+    [(u, pid)] = crowd(con, ev["place"], ["Ana"], t)
+    with con:
+        st = state_of(con, pid)
+        st["items"] = {k: 999 for k in pet.ITEMS}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+    if ev["place"] not in petlair.bosses():
+        pytest.skip("o chefão de evento deste trecho veio num lugar sem covil")
+    with pytest.raises(pet.Limit, match="de evento"):
+        petlair.summon(con, u, ev["place"], 1, t + 1)
+    _fall(con, ev, t + 60)
+    out = petlair.summon(con, u, ev["place"], 1, t + 61)
+    called = petdefense.present(con, ev["place"], t + 62)
+    assert out["tier"] == 1 and called["owner"] == u.id
+    assert petdefense.on_map(con, t + 62)[ev["place"]]["called"]
+    assert petlive.at(con, ev["place"], t + 62)["lair"]
+    assert petdefense.present(con, ev["place"], t + 30)["slot"] == ev["slot"]  # antes da queda, o lugar era do de evento

@@ -1921,6 +1921,13 @@ def create_app(settings: Settings) -> FastAPI:
             finally:
                 c.close()
 
+        def settle(place: str) -> None:
+            c = con()
+            try:
+                pet_live_mod.settle(c, place, time.time())
+            finally:
+                c.close()
+
         async def events():
             start = beat = looked = time.monotonic()
             place, last = await run_in_threadpool(where), None
@@ -1931,6 +1938,8 @@ def create_app(settings: Settings) -> FastAPI:
                 now_m = time.monotonic()
                 if now_m - looked > LIVE_PLACE:  # ele pode ter mudado de lugar
                     place, looked = await run_in_threadpool(where), now_m
+                if pet_live_mod.due(place, time.time()):  # o chefão caiu agora: a rodada fecha na queda, e a versão sobe
+                    await run_in_threadpool(settle, place)
                 ver = (place, pet_live_mod.version(place) if place else 0)
                 if ver != last:
                     last, beat = ver, now_m

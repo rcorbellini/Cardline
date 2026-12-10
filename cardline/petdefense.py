@@ -2055,7 +2055,7 @@ def boss_at(ts: float) -> dict | None:
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY or petreunion.replaces(slot):  # na janela da Reunião dos Filhos, o comum não vem
         return None
-    if petsessions.event_over(start, start + BOSS_STAY):  # nem na janela de uma sessão do painel
+    if petsessions.event_over(start, start + BOSS_STAY, horn=False):  # nem na janela de uma sessão do painel
         return None
     place = event_place(slot)
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
@@ -2131,7 +2131,8 @@ def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão que está neste lugar nessa hora: o de evento, se for a vez dele aqui; senão, o chamado no covil."""
     boss = boss_at(at)
     if boss is not None and boss["place"] == place:
-        return boss
+        called = called_at(con, place, at)  # o de evento que já caiu dá a vez ao chamado depois dele
+        return called if called is not None and called["start"] >= (boss_life(con, boss)["done"] or math.inf) else boss
     return called_at(con, place, at)
 
 
@@ -2143,6 +2144,7 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
     ev = boss_at(at)
     if ev is not None:
         places.add(ev["place"])
+    settle(con, places, at)
     for place in places:
         boss = present(con, place, at)
         if boss is None:
@@ -2154,6 +2156,19 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
                       "called": boss.get("owner") is not None, "tier": boss.get("tier"),
                       "queen": BOSSES[queen_form(boss["slot"], boss["queen_phase"])]["key"] if boss.get("queen") else None}
     return out
+
+
+def fallen(con: sqlite3.Connection, boss: dict | None) -> bool:
+    """Se o chefão já caiu (e não conta mais para fechar o lugar: o chamado, a trombeta e a sessão do painel passam)."""
+    return boss is not None and boss_life(con, boss)["done"] is not None
+
+
+def settle(con: sqlite3.Connection, places, at: float) -> None:
+    """A queda de agora vai ao banco antes de ler o chefão destes lugares (`petlive.settle`): a rodada ao vivo em que ele já
+    caiu fecha na hora, e ele sai do mapa e libera o lugar no mesmo segundo do prêmio."""
+    from . import petlive
+    for place in {p for p in places if p}:
+        petlive.settle(con, place, at)
 
 
 def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
@@ -2446,8 +2461,9 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     longe (é ele que está no campo), com `called`: o grau e de quem foi o chamado."""
     boss = boss_at(now)
     spot = here[0] if here else place  # onde o bichinho de quem olha está
+    settle(con, (spot, boss["place"] if boss else None), now)
     mine_here = called_at(con, spot, now) if spot else None
-    if mine_here is not None and (boss is None or boss["place"] != spot):
+    if mine_here is not None and (boss is None or boss["place"] != spot or fallen(con, boss)):
         boss = mine_here
     if boss is None:
         return None
@@ -2907,6 +2923,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     T = round_time(con, fighters, now)
     holders = pet.arena_holders(con, now)
     from . import petlive, petreunion
+    petlive.settle(con, d["place"], now)  # o chefão que já caiu nesta rodada sai agora, e a cena volta às levas
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora

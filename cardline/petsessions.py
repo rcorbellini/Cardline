@@ -88,9 +88,11 @@ def event_slot(session: dict) -> int:
     return EVENT_BASE + session["id"]
 
 
-def event_over(t0: float, t1: float) -> bool:
-    """Se alguma sessão de chefão de evento cruza o intervalo [t0, t1): o evento comum dessa janela sai."""
-    return any(s["start"] < t1 and s["end"] > t0 for s in _events())
+def event_over(t0: float, t1: float, horn: bool = True) -> bool:
+    """Se alguma sessão de chefão de evento cruza o intervalo [t0, t1): o evento comum dessa janela sai. Sem `horn`, só as
+    do painel: a trombeta só toca fora do evento da agenda ou depois que ele caiu (`horn`), e passa na frente dele só na
+    hora dela, sem apagar o que ele já lutou."""
+    return any(s["start"] < t1 and s["end"] > t0 for s in _events() if horn or s["kind"] != HORN)
 
 
 def arenas() -> list[dict]:
@@ -148,7 +150,10 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
         if any(n["start"] < t1 and n["end"] > t0 for n in petnoite.nights(t0, t1)):
             raise Invalid("Já tem uma Noite da Arena nesse horário: escolha outra hora, ou cancele a outra antes.")
         return
+    petdefense.settle(con, (place,), t0)  # o chefão que caiu agora já não fecha o horário
     reunion = petreunion.next_start(t0)
+    if reunion <= t0 and petreunion.over(con, petreunion.spec(reunion)):  # a de agora já caiu inteira: conta a próxima
+        reunion = petreunion.next_start(petreunion.spec(reunion)["end"])
     if kind in ("evento", HORN, "reuniao") and reunion < t1:
         raise Invalid(f"A Reunião dos Filhos de {_when(reunion)} cruza esse horário: escolha outra hora.")
     if kind == "reuniao" and any(int(s["start"] // 3600) == int(t0 // 3600) for s in reunions()):
@@ -166,10 +171,10 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
         step = 600.0
         t = t0
         while t < t1:
-            if (rv := petreunion.at(t)) is not None and rv["place"] == place:
+            if (rv := petreunion.at(t)) is not None and rv["place"] == place and not petreunion.over(con, rv):
                 raise Invalid(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
             ev = petdefense.boss_at(t)
-            if ev is not None and ev["place"] == place:
+            if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
                 raise Invalid(f"O chefão de evento vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
             t += step
 
@@ -236,15 +241,17 @@ def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
 def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
     """A Trombeta do Desafiante (o prêmio do campeão da Noite da Arena, 09/12/2026): chama na hora, para todos, um chefão de
     evento extra no lugar `place`, por `HORN_STAY`. Só cabe fora das janelas do chefão de evento da agenda (a trombeta nunca
-    tira o evento de ninguém), longe da Reunião e de um chamado do covil no lugar. Quem gasta a trombeta é quem chama."""
+    tira o evento de ninguém; o que já caiu, sim, 10/12/2026), longe da Reunião e de um chamado do covil no lugar. Quem gasta
+    a trombeta é quem chama."""
     from . import petdefense
     if place not in places(HORN):
         raise Invalid("A trombeta chama o chefão num lugar de defesa: leve o bichinho para um deles.")
     refresh(con)
     t0, t1 = now, now + HORN_STAY
+    petdefense.settle(con, {b["place"] for b in (petdefense.boss_at(now),) if b}, now)  # o de evento que caiu agora libera a trombeta
     t = t0
     while t <= t1:
-        if petdefense.boss_at(t) is not None:
+        if (ev := petdefense.boss_at(t)) is not None and not petdefense.fallen(con, ev):  # o que já caiu não fecha a hora
             raise Invalid("Já tem um chefão de evento agora ou na próxima hora: toque a trombeta quando ele for embora.")
         t += 300.0
     _check(con, HORN, place, t0, t1)
@@ -253,6 +260,23 @@ def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
                           (HORN, place, t0, t1, user_id, _iso(now)))
     refresh(con)
     return dict(_row(con.execute("SELECT * FROM pet_sessions WHERE id = ?", (cur.lastrowid,)).fetchone()))
+
+
+def end_fallen(con: sqlite3.Connection, now: float) -> None:
+    """A sessão de chefão (o evento do painel, a trombeta, a Rainha) cujo chefão caiu acaba na queda (10/12/2026, o dono: o
+    jogo é ao vivo, e o prêmio já sai na queda). Antes ela seguia "acontecendo" até o fim da janela, e o horário ficava
+    fechado para outro chefão de evento e para a trombeta. Chamada no fechamento de cada rodada de chefão (`petlive._close`)."""
+    changed = False
+    for s in list(_CACHE):
+        if s["kind"] not in ("evento", HORN, "rainha") or not s["start"] <= now < s["end"]:
+            continue
+        slot = s["slot"] if s["kind"] == "rainha" else event_slot(s)
+        r = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone() if slot is not None else None
+        if r is not None and r["done"] is not None and r["done"] < s["end"]:
+            con.execute("UPDATE pet_sessions SET t1 = ? WHERE id = ?", (max(s["start"], r["done"]), s["id"]))
+            changed = True
+    if changed:
+        refresh(con)
 
 
 def _reunion_slots(start: float) -> list[int]:

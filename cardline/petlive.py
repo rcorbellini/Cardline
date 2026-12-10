@@ -47,6 +47,7 @@ KEEP = 2 * 86400.0  # quanto as rodadas ficam guardadas
 REPLAYS = 12  # as reprises guardadas na memória (cada visita do lugar pede a mesma)
 
 _LOCK = threading.RLock()  # só para o que fica na memória (as versões, as reprises): o banco cuida das rodadas
+_FALLS: dict[str, float] = {}  # a hora em que o chefão de cada lugar cai na rodada de agora (`ensure`, `due`)
 _VER: dict[str, int] = {}
 _REPLAYS: collections.OrderedDict = collections.OrderedDict()
 
@@ -544,8 +545,72 @@ def _upto(con: sqlite3.Connection, F: dict, idx: int, now: float) -> sqlite3.Row
 
 def ensure(con: sqlite3.Connection, F: dict, now: float) -> sqlite3.Row | None:
     """A rodada de agora, com as de antes fechadas; None se a luta acabou. Sem trava no processo: abrir é `INSERT OR IGNORE`
-    e fechar é uma vez só (`_close`); quem chega junto espera a escrita do outro no banco."""
-    return _upto(con, F, min(index(F, now), last(F)), now)
+    e fechar é uma vez só (`_close`); quem chega junto espera a escrita do outro no banco. A rodada em que o chefão (ou o
+    último irmão da Reunião) já caiu fecha agora, sem esperar o fim dela (`_fall`)."""
+    row = _upto(con, F, min(index(F, now), last(F)), now)
+    if row is None or row["closed"] is not None or F["kind"] == "levas":
+        return row
+    t = _fall(F, row)
+    if t is None:
+        return row
+    if now < t:  # cai mais adiante nesta rodada: o aviso (`due`) fecha na hora certa, mesmo sem ninguém pedir
+        with _LOCK:
+            _FALLS[F["place"]] = t
+        return row
+    _close(con, F, row, now, ended=t)
+    with _LOCK:
+        _FALLS.pop(F["place"], None)
+    return None
+
+
+def _fall(F: dict, row: sqlite3.Row) -> float | None:
+    """Quando a luta acaba dentro desta rodada (a hora), pela luta com as ações até agora: o chefão no golpe que zera a vida
+    (`_cross`, a mesma conta da barra), a Reunião na queda do último irmão de pé. None se ela passa da rodada.
+
+    O jogo é ao vivo e o prêmio sai na queda (10/12/2026, o dono: "assim como o prêmio vem na mesma hora esses efeitos
+    deveriam se encerrar na hora"): antes, a queda só ia ao banco no fim da rodada (até `L` segundos depois), e até lá o
+    chefão seguia no mapa e o lugar seguia fechado para outro chamado. O que vem depois da queda não muda o que veio antes
+    (a luta é refeita com as ações, e o passado sai igual), então fechar na queda dá o mesmo resultado."""
+    a, res = _args(F, row), recorded(F, row)
+    if F["kind"] == "reuniao":
+        up = [b["k"] for b in a["bros"] if b["alive"]]
+        downs = [b["down"] for b in res["bros"] if b["k"] in up]
+        return row["t0"] + max(downs) if up and len(downs) == len(up) and all(d is not None for d in downs) else None
+    if not a.get("free"):  # a rodada guardada no cerco fecha no fim dela, como sempre
+        return None
+    total = sum(free_points(a, res, row["length"]).values()) / F["boss"].get("power", 1.0)
+    t_c = _cross(res.get("cum", []), a["life"], total)
+    return None if t_c is None else row["t0"] + t_c
+
+
+def settle(con: sqlite3.Connection, place: str, now: float) -> None:
+    """Fecha a rodada do chefão deste lugar se ele já caiu nela: quem olha o mapa, chama o covil ou marca uma sessão vê a
+    queda na hora, mesmo que ninguém esteja olhando a luta. Só fecha a rodada de agora que já está aberta: olhar não abre
+    rodada nenhuma (a sala dela é tirada quando a luta é pedida, `ensure`)."""
+    F = at(con, place, now)
+    if F is None:
+        return
+    row = _get(con, F, min(index(F, now), last(F)))
+    if row is None or row["closed"] is not None:
+        return
+    behind = con.execute("SELECT 1 FROM pet_live WHERE fight = ? AND idx < ? AND closed IS NULL LIMIT 1", (F["key"], row["idx"])).fetchone()
+    if behind is not None:  # uma rodada de antes ainda por fechar: as rodadas fecham em ordem, quando a luta é pedida
+        return
+    t = _fall(F, row)
+    if t is not None and now >= t:
+        with con:
+            ensure(con, F, now)
+
+
+def due(place: str | None, now: float) -> bool:
+    """Se a luta deste lugar tem uma queda marcada que já passou: o aviso ao vivo que pergunta primeiro fica com ela e fecha
+    a rodada (`settle`); os outros só recebem a versão nova."""
+    with _LOCK:
+        t = _FALLS.get(place) if place else None
+        if t is None or now < t:
+            return False
+        del _FALLS[place]
+        return True
 
 
 def passed(con: sqlite3.Connection, F: dict, cursor: float, now: float) -> tuple[float, dict | None] | None:
@@ -554,15 +619,20 @@ def passed(con: sqlite3.Connection, F: dict, cursor: float, now: float) -> tuple
     idx = min(index(F, cursor), last(F))
     t0, length = bounds(F, idx)
     end = t0 + length
-    if end > now:
-        return None
+    if end > now:  # só a rodada que fechou na queda do chefão (`ensure`) acaba antes do fim dela
+        row = _get(con, F, idx)
+        result = json.loads(row["result"]) if row is not None and row["result"] else None
+        if result is None or result.get("ended") is None or result["ended"] > now:
+            return None
+        return result["ended"], result
     row = _upto(con, F, idx, now)
     if row is None:
         return end, None
     if row["closed"] is None:
         _close(con, F, row, now)
         row = _get(con, F, idx)
-    return end, json.loads(row["result"]) if row["result"] else None
+    result = json.loads(row["result"]) if row["result"] else None
+    return (result or {}).get("ended") or end, result
 
 
 def finish(con: sqlite3.Connection, key: str, place: str, end: float, now: float) -> None:
@@ -573,15 +643,21 @@ def finish(con: sqlite3.Connection, key: str, place: str, end: float, now: float
         passed(con, F, end - 1e-3, now)
 
 
-def _close(con: sqlite3.Connection, F: dict, row: sqlite3.Row, now: float) -> None:
-    """A rodada acabou: a luta com todas as ações vale, uma vez só."""
+def _close(con: sqlite3.Connection, F: dict, row: sqlite3.Row, now: float, ended: float | None = None) -> None:
+    """A rodada acabou: a luta com todas as ações vale, uma vez só. `ended` é a hora da queda, quando ela fecha antes do fim
+    (`ensure`): as contas andam dali, e a defesa volta no segundo seguinte."""
     if row["closed"] is not None or not con.execute("UPDATE pet_live SET closed = ? WHERE fight = ? AND idx = ? AND closed IS NULL",
                                                     (now, F["key"], row["idx"])).rowcount:
         return
     a, res = _args(F, row), _run(F, row)
     result = (_close_waves(con, F, row, a, res) if F["kind"] == "levas" else _close_reunion(con, F, row, a, res) if F["kind"] == "reuniao"
               else _close_free(con, F, row, a, res) if a.get("free") else _close_boss(con, F, row, a, res))
+    if ended is not None:
+        result["ended"] = ended
     con.execute("UPDATE pet_live SET result = ? WHERE fight = ? AND idx = ?", (json.dumps(result), F["key"], row["idx"]))
+    if F["kind"] == "chefao":  # a sessão do painel (ou a trombeta) cujo chefão caiu acaba na queda
+        from . import petsessions
+        petsessions.end_fallen(con, now)
     bump(F["place"])
 
 

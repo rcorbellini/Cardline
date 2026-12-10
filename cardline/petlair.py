@@ -423,14 +423,15 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         raise pet.Limit(f"O salto vai até {JUMP} graus acima do seu melhor: até o grau {roman(best + JUMP)}.")
     if tier < 1:
         raise pet.Limit(f"Vença o grau {roman(max(1, best))} antes.")
+    petdefense.settle(con, (place,), now)  # o que caiu agora já libera o lugar (a rodada ao vivo fecha na queda)
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} já está no campo: ajude a derrubar antes de chamar de novo.")
-    for at in (now, now + STAY):  # o de evento e a Reunião dos Filhos têm a vez deles: não se chama em cima
-        if (rv := petreunion.at(at)) is not None and rv["place"] == place:
+    for at in (now, now + STAY):  # o de evento e a Reunião dos Filhos têm a vez deles: não se chama em cima (o que já caiu, sim)
+        if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
             raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame depois que ela acabar.")
         ev = petdefense.boss_at(at)
-        if ev is not None and ev["place"] == place:
+        if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
     c = path_cost(place, best, tier)  # o grau novo come a parte dele; o salto, a de cada grau do caminho
     spent = _pay(state, c)
@@ -667,14 +668,15 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     relics = queen_relics(con, user.id)
     if len(relics) < len(petgear.SET_BOSS):
         raise pet.Limit(f"A Rainha das Doze pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {len(relics)}.")
+    petdefense.settle(con, (place,), now)
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit("Já tem um chefão chamado aqui: ajude a derrubar antes.")
     for at in (now, now + QUEEN_STAY / 2, now + QUEEN_STAY):
-        if (rv := petreunion.at(at)) is not None and rv["place"] == place:
+        if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
             raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame a Rainha depois que ela acabar.")
         ev = petdefense.boss_at(at)
-        if ev is not None and ev["place"] == place:
+        if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
             raise pet.Limit(f"O chefão de evento vem {petdefense.IN[place]} nestas horas: chame a Rainha das Doze em outro lugar ou depois.")
     hp = queen_hp()
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)

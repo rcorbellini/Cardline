@@ -177,6 +177,12 @@ def spec(start: float) -> dict:
             "slots": [slot_of(rslot, k) for k in range(len(ORDER))], "power": s["power"] if s else 1.0}
 
 
+def over(con: sqlite3.Connection, rv: dict) -> bool:
+    """Se os três irmãos já caíram: a Reunião acabou, mesmo antes do fim da janela, e não fecha mais o lugar."""
+    done = [con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone() for s in rv["slots"]]
+    return all(r is not None and r["done"] is not None for r in done)
+
+
 def slot_of(rslot: int, k: int) -> int:
     return BASE + rslot * 4 + k
 
