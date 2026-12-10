@@ -209,7 +209,8 @@ Os chefões usam o lutador da arena (`petreunion.brawler`), então herdam o ritm
 
 ### Os ajustes de equilíbrio que esperam o motor (medidos hoje)
 
-1. **O triângulo** (`arena_balance.py build`, nível 60, as mesmas forças): o tanque vence o golpe em 85% e o arcano vence o
+1. **O triângulo** (`arena_balance.py build`, nível 60, as mesmas forças; **com os kits de antes da árvore de talentos**, que
+   nenhum bichinho vivo tem: pela árvore, os números são outros, na seção 10): o tanque vence o golpe em 85% e o arcano vence o
    tanque em 100%, como pedido. Mas o arcano também vence o golpe em 88%, quando o golpe deveria vencer. Era igual antes do
    foco (12% para o golpe). A régua nova (`arena_balance.py triangulo`) tira uma peça por vez e mostra a causa:
    - o arcano ganha com cinco peças de 20% a 38% cada, e as maiores são as duas que adiantam o poder em dois golpes (a
@@ -254,3 +255,133 @@ Os chefões usam o lutador da arena (`petreunion.brawler`), então herdam o ritm
    `bichinho-chefoes` recalibrando a vida.
 4. **A vida na arena:** uma regra que acompanhe a diferença de força, e não o Poder dos itens (o que a régua `vida` mostrou).
 5. **Por último, o item em logaritmo na defesa** (etapa 6), com a conversão e a explicação na página.
+
+## 10. O checklist (10/12/2026)
+
+O dono (10/12/2026): "vamos fazer o checklist e ir atacando, sempre ao final de cada etapa revisamos novamente o checklist. Um
+acréscimo: revisamos em conjunto os talentos pra poder fechar o triângulo, eles podem não estar balanceados."
+
+**A revisão** é um comando, ao fim de cada etapa: `uv run python scripts/bichinho_checklist.py` (cada número contra a meta,
+em uns 45 s; os alvos dos chefões com `chefoes`, e a tabela dos talentos com `talentos`). A linha de cada revisão entra na
+tabela "As revisões", abaixo.
+
+### Os itens
+
+**A. O lutador único (não muda o jogo)**
+- [x] 1. **Etapa 1:** o lutador (`cardline/petfighter.py`) ao lado dos três, com um perfil por motor (`Profile`: cada campo
+  que difere é uma decisão a convergir). Diferença zero em 29 bichinhos × 17 contextos (`bichinho_motores.py paralelo`) e no
+  teste com os três arquétipos, itens, doente e dormindo. Tão rápido quanto os de hoje.
+- [ ] 2. **Etapa 2:** cada contexto chama o lutador, um commit por contexto (a arena, o Apito e a Ficha; a defesa; os chefões;
+  a expedição), com a diferença zero e as lutas gravadas refeitas iguais.
+- [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva.
+
+**B. O triângulo e os talentos (muda o jogo; o dono decide junto)**
+- [x] 4. **A régua pela árvore de talentos** (achado da revisão 1): a bateria media o triângulo com os kits de antes da árvore
+  (`BUILD_KITS`: seis escolhas únicas no nível 60 e cada talento repetido somando inteiro). Todo bichinho vivo usa a árvore
+  (um ponto a cada cinco níveis, os graus de I a V, uma escolha por caminho fechado). Agora a bateria tem `tree_kit` e a parte
+  `arvore`, e o checklist mede por ela.
+- [ ] 5. **A revisão dos talentos em conjunto** (o pedido do dono): a tabela de cada talento (`bichinho_checklist.py
+  talentos`), os que dominam o galho e os que ninguém escolhe, decididos com o dono.
+- [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): A, o relógio; B, a mana; C, a mão do feitiço.
+- [ ] 7. **A defesa no golpe do tanque** (aprovada).
+- [ ] 8. **Os números das peças**, até cada lado do triângulo ficar de 65% a 80% em cada faixa de nível (a meta, a confirmar
+  com o dono).
+- [ ] 9. **O golpe veloz e o atirador:** o veloz perto do forte no começo; o atirador entre 35% e 65%.
+- [ ] 10. **As escolhas que dominam:** a Montanha, a Lua.
+
+**C. Os chefões (etapa 4, com o `bichinho-chefoes`)**
+- [ ] 11. O crítico nos chefões (as faixas, como em todo lugar).
+- [ ] 12. O segundo elemento na roda.
+- [ ] 13. O efeito do elemento no poder contra chefão.
+- [ ] 14. O acerto (três regras viram uma).
+- [ ] 15. A roda monstrinho × bichinho (fica no perfil, com nome).
+- [ ] 16. A condição na vida e a sorte no dano.
+- [ ] 17. A Ave-trovão e o Ent (os 3 alvos que faltam).
+
+**D. A vida na arena**
+- [ ] 18. A regra da vida que acompanha a diferença de força, e não o Poder dos itens.
+
+**E. O item e o covil**
+- [ ] 19. A ficha do chefão e o covil pelo grau (etapa 5).
+- [ ] 20. O item em logaritmo na defesa, com a conversão (etapa 6).
+
+**F. As réguas e as conferências**
+- [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).
+- [ ] 22. A hipótese da Fúria (o −10% de alcance), agora pela árvore.
+- [ ] 23. Conferir em 17/12: o muro na Praça (a lentidão acima de 50%), a Noite de sábado (`bichinho_arena_dia.py --desde`),
+  o painel por versão (`bichinho_painel.py --versao 2026-12-10`).
+
+### As revisões
+
+| Data | Depois de | Motor | Triângulo pela árvore: tanque>golpe · golpe>arcano · arcano>tanque (nv 60 / 120 / 200 / 400) | Veloz ÷ forte (60 / 200 / 400) | Forte × veloz | Atirador | Escolhas (Montanha × Dragão, × Oráculo; Lua × Sol, × Estrela; Ampulheta × Fênix) | Uma vida (30 / 60 / 120) |
+|---|---|---|---|---|---|---|---|---|
+| 10/12 | a etapa 1 | 0 campos | 47·88·7 / 90·83·25 / 100·23·90 / 100·68·77 | 0,81 / 1,00 / 1,10 | 65% | 18% a 28% | 70%, 87%; 73%, 78%; 57% | 9,5 / 23,3 / 35,4 s |
+
+**O que a revisão 1 mostrou:**
+- **O triângulo pela árvore não é o da régua antiga.** Com os kits de antes (nível 60), dava 85%, 12% e 100%: "o arcano
+  vence tudo". Pela árvore, ele muda de faixa em faixa: no 60 o arcano não passa do tanque (o tanque vence em 93%), o golpe
+  vence o arcano (88%) e o tanque e o golpe empatam (47%); no 120 o tanque vence o golpe em 90% e ainda segura o arcano; no 200
+  o tanque vence o golpe em 100% e o arcano vence o golpe (77%); no 400 o tanque vence o golpe em 100% e o arcano vence o
+  tanque em 77%. Nenhuma faixa tem os três lados de 65% a 80%. É a revisão dos
+  talentos (o item 5) que diz por quê.
+- **O golpe veloz** só fica atrás do forte no começo (0,81 no nível 60); no 200 e no 400, com os talentos de verdade, rende
+  igual ou mais.
+- O atirador, as escolhas e a vida seguem como na rodada de 10/12 (seção 9).
+
+### A tabela dos talentos (o material da revisão com o dono, item 5)
+
+`bichinho_checklist.py talentos`, 40 lutas por par (±8 pontos), em 10/12/2026: cada talento como o primeiro a fechar o caminho
+(no nível 60, ele no grau V com os quatro nós e uma escolha única; no 120, ele e o seguinte da ordem), contra os kits padrão
+dos outros dois, com os itens da faixa. No 400 todo o galho fecha (80 pontos), e a ordem deixa de importar. "Quem tem": os
+bichinhos vivos com o talento (entre parênteses, no grau V).
+
+| Golpe | Quem tem | Nv 60: contra tanque / arcano | Nv 120 |
+|---|---|---|---|
+| Sangria | 2 (0) | **75% / 90%** | 18% / 88% |
+| Firme | 1 (1) | 62% / 88% | 12% / 90% |
+| Letal | 2 (1) | 57% / 80% | 15% / 90% |
+| Duplo | 3 (2) | 50% / 88% | 12% / 90% |
+| Ímpeto | 3 (3) | 40% / 85% | 8% / 85% |
+| Águia | 3 (1) | 38% / 85% | 0% / 78% |
+| Ponta de lança | 0 | 20% / 80% | 8% / 85% |
+| Certeiro | 2 (0) | 18% / 75% | 2% / 80% |
+| Ritmo de caça | 1 (1) | 15% / 75% | 2% / 82% |
+| Talho rápido | 1 (0) | 15% / 78% | 2% / 82% |
+
+| Tanque | Quem tem | Nv 60: contra golpe / arcano | Nv 120 |
+|---|---|---|---|
+| Espinhos | 1 (0) | 72% / 60% | 95% / 72% |
+| Vigor | 6 (5) | 68% / 92% | 92% / 88% |
+| Casca | 7 (6) | 52% / 90% | 92% / 88% |
+| Gelo | 0 | 42% / 72% | 40% / 80% |
+| Provocar | 2 (1) | 32% / 52% | 57% / 78% |
+| Pedra | 1 (0) | 15% / 40% | 30% / 65% |
+| Aparo | 1 (1) | 18% / 38% | 30% / 62% |
+| Retomada | 1 (0) | 18% / 38% | 30% / 62% |
+| Guarda arcana | 1 (1) | 12% / 65% | 25% / 85% |
+
+| Arcano | Quem tem | Nv 60: contra golpe / tanque | Nv 120 |
+|---|---|---|---|
+| Foco | 4 (2) | 20% / 18% | **38% / 68%** |
+| Brilho | 5 (3) | 12% / 5% | 15% / 25% |
+| Canalizar | 5 (3) | 8% / 5% | 15% / 25% |
+| Eco arcano | 5 (3) | 2% / 0% | 12% / 18% |
+| Selo arcano | 3 (3) | 2% / 0% | 8% / 10% |
+| Vastidão | 2 (0) | 2% / 0% | 8% / 2% |
+| Alento arcano | 2 (2) | 2% / 0% | 5% / 5% |
+| Transbordo | 1 (0) | 2% / 0% | 8% / 2% |
+
+No 400, com o galho inteiro: o golpe vence o tanque em 0% e o arcano em 68%; o tanque vence o arcano em 22%; o arcano vence o
+tanque em 80%.
+
+**A leitura:**
+- **O tanque domina o começo e o meio:** no 120, com qualquer talento, ele vence o golpe em 92% a 95% (só Espinhos, Vigor e
+  Casca; os outros seis ficam de 25% a 57%) e ainda segura o arcano. No 400, ele vence o golpe sempre.
+- **O arcano perde de todos até o 120**, e só um talento pesa: o **Foco**, o que adianta o poder (no 120, 38% e 68%; o
+  segundo melhor, 15% e 25%). Os talentos que reforçam o poder (Brilho, Canalizar) e os novos (Selo, Alento, Transbordo,
+  Eco) quase não mexem. É o mesmo achado da régua antiga, por outro caminho: no arcano, o que vale é soltar o poder mais
+  vezes (a garra, o item 6).
+- **No golpe, os do crítico são armadilha no 60** (Certeiro, Ritmo de caça, Talho rápido, Ponta de lança: de 15% a 20%
+  contra o tanque, contra 50% a 75% da Sangria, do Firme, do Letal e do Duplo).
+- **No tanque, cinco de nove talentos são armadilha** (Pedra, Aparo, Retomada, Guarda arcana e Provocar), e os bichinhos de
+  verdade escolhem quase só Casca e Vigor: das 20 vezes que um bichinho vivo tem um talento do tanque, 13 são esses dois.

@@ -4333,6 +4333,12 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   espremendo os números de 10^137, com a conversão uma vez), a camada do PvP na Ficha e a dificuldade da Rainha.
 - A proposta, a pesquisa e as etapas: `docs/bichinho-motor-unico.md`. A sugestão #53 (as curvas das forças) entra por ele:
   `docs/bichinho-sugestoes/53-curvas.md`.
+- **O checklist (10/12/2026):** o dono: "vamos fazer o checklist e ir atacando, sempre ao final de cada etapa revisamos
+  novamente o checklist", e "revisamos em conjunto os talentos pra poder fechar o triângulo, eles podem não estar
+  balanceados". Os itens e as revisões estão na seção 10 do documento, e a revisão é um comando
+  (`scripts/bichinho_checklist.py`). A etapa 1 (o lutador único, `cardline/petfighter.py`, com diferença zero) está feita.
+  A primeira revisão achou a régua do triângulo medindo os talentos de antes da árvore: pela árvore, o triângulo é outro em
+  cada faixa de nível, e a revisão dos talentos parte dele.
 
 ## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
 

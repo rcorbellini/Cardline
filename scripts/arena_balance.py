@@ -10,6 +10,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
     uv run python scripts/arena_balance.py qualidade       # a qualidade dos atributos do lendário: o perfeito contra o médio
     uv run python scripts/arena_balance.py triangulo       # o triângulo peça a peça: cada escolha e cada talento tirado (só pedindo)
+    uv run python scripts/arena_balance.py arvore          # o triângulo pela árvore de talentos, em cada faixa de nível, com os itens
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
 50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
@@ -29,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petarena, petbrain, petgear, petpower  # noqa: E402
+from cardline import pet, petarena, petbrain, petgear, petpower, pettalents  # noqa: E402
 
 NOW = 1_790_000_000.0
 BUILDS = {  # o treino: quanto a mais, em vezes o nível, cada força ganha
@@ -47,6 +48,40 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
     "golpe": {"talents": ("firme", "firme", "sangria", "letal", "duplo", "certeiro"), "paths": ("furia", "cadencia", "cacador", "fenix", "sol", "dragao")},
     "arcano": {"talents": ("canalizar", "canalizar", "eco_arcano", "vastidao", "foco", "brilho"), "paths": ("arcano", "estouro", "vidente", "ampulheta", "lua", "oraculo")},
 }
+
+
+# a árvore de talentos (a versão 4, de 03/12/2026; todo bichinho vivo usa): um ponto a cada cinco níveis, e cada talento vai do
+# grau I ao V com os nós de atributo no caminho (o nó 1 libera o III, o 2 libera o IV e o V, o 3 e o 4 fecham o caminho e abrem
+# uma escolha única). Os kits de `BUILD_KITS` são da regra de antes (cada talento repetido somava inteiro e as seis escolhas já
+# valiam no nível 60): o triângulo medido com eles não é o do jogo. `tree_kit` gasta os pontos como os bichinhos de verdade
+# (10/12/2026: um talento até fechar o caminho, os pontos que sobram no próximo), na ordem de `TREE_ORDER`
+TREE_ORDER = {"golpe": ("firme", "duplo", "letal", "certeiro", "sangria", "impeto", "aguia", "ritmo_caca", "talho_rapido", "ponta_lanca"),
+              "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "pedra", "aparo", "retomada", "guarda_arcana"),
+              "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "vastidao", "alento_arcano", "transbordo")}
+TREE_ATTR = {"golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
+TREE_STEPS = ("grau", "grau", "1", "grau", "2", "grau", "grau", "3", "4")  # o caminho de um talento até fechar
+TREE_LEVELS = ((60, (280, "epico")), (120, (900, "epico")), (200, (800, "lendario")), (400, (1960, "lendario")))  # as faixas, com os itens de cada uma
+
+
+def tree_kit(build: str, level: int, first: str | None = None) -> dict:
+    """O kit de `build` no nível `level` pela árvore: os pontos gastos na ordem de `TREE_ORDER` (com `first` na frente: a revisão
+    dos talentos), e as escolhas únicas de `BUILD_KITS`, que valem uma por caminho fechado. O talento de um elemento só (o
+    Fogo vivo, a Maré cheia...) leva o elemento dele."""
+    order = ((first,) if first else ()) + tuple(k for k in TREE_ORDER[build] if k != first)
+    points, talents, gates = pettalents.earned(level), [], {}
+    for key in order:
+        for step in TREE_STEPS:
+            if not points:
+                break
+            if step == "grau":
+                talents.append(key)
+            else:
+                gates.setdefault(key, {})[step] = TREE_ATTR[build]
+            points -= 1
+    kit = {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates}, "paths": BUILD_KITS[build]["paths"]}
+    if first and petpower.TALENTS[first].get("element"):
+        kit["element"] = petpower.TALENTS[first]["element"]
+    return kit
 
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
@@ -243,6 +278,14 @@ def main() -> None:
                                  "golpe contra nada": ("golpe", None), "arcano contra nada": ("arcano", None)}.items():
                 r = battery(pool, [dict(level=60, **BUILD_KITS[x]), dict(level=60, **(BUILD_KITS[y] if y else {}))], n)
                 print(line(name, r))
+        if want("arvore"):
+            print("== o triângulo pela árvore de talentos (o kit de `tree_kit`, as mesmas forças, os itens de cada faixa): o primeiro vence o segundo")
+            for level, gear in TREE_LEVELS:
+                cells = []
+                for x, y in (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque")):
+                    r = battery(pool, [dict(level=level, gear=gear, **tree_kit(x, level)), dict(level=level, gear=gear, **tree_kit(y, level))], n)
+                    cells.append(f"{x} > {y} {r['win']:4.0%} ({r['time']:3.0f} s)")
+                print(f"   nível {level:3} ({pettalents.earned(level):2} pontos, itens {gear[0]} {gear[1]}): " + " · ".join(cells))
         if "triangulo" in a.only:  # só pedindo: o triângulo peça a peça (10/12/2026, a rodada do motor único)
             print("== o triângulo peça a peça (nível 60, as mesmas forças): a vitória do primeiro com o kit inteiro e sem cada")
             print("   peça de um dos dois; a peça que mais mexe é a que decide o par (o arcano vence o tanque e perde do golpe)")
