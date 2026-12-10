@@ -34,6 +34,11 @@ lendo (`mode=ro`), os bichinhos vivos de nível 30 para cima, com os itens vesti
 
     uv run python scripts/bichinho_curvas.py foco
     uv run python scripts/bichinho_curvas.py duelo --pets 72,163 --ciclos 20
+- `faixas`: o ritmo e o alcance pelo foco e pelas faixas (10/12/2026): para cada bichinho e cada build da bateria, a média
+  das forças, a parte da velocidade e da destreza nela, o talento e o ritmo e o alcance que valem na arena e na defesa, e o
+  dano por segundo de cada build contra o do golpe forte. Mede o código da árvore em que roda: o antes é a cópia publicada.
+
+    uv run python scripts/bichinho_curvas.py faixas
 
 Fica de fora: a rede aprendida (o humor muda o ritmo e o crítico no meio da luta), o tempo do lugar (a régua usa a
 Praça para os dois) e o jeito de cada contexto usar o número (a areia da arena cabe o maior alcance, `ZOOM`).
@@ -343,6 +348,45 @@ def cmd_duelo(con, now, a) -> None:
               f"{f0['rate']:6.1f}/{f1['rate']:<6.1f} {f0['reach']:6.0f}/{f1['reach']:<6.0f} {dmg_power / max(dmg_all, 1):9.0%}")
 
 
+def cmd_faixas(con, now, a) -> None:
+    """O ritmo e o alcance pelo foco e pelas faixas (`petpower.focus_k`, `RATE_BANDS`, `REACH_BANDS`, 10/12/2026). Mede o
+    código desta árvore: para o antes e o depois, rode aqui e na cópia publicada (`~/cardline-releases/<commit>`)."""
+    import contextlib
+    import io
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import arena_balance as AB
+    from cardline import petdefense as PD
+
+    def show(name, r, st, it):
+        k = PD.kit(r, st, it, now, PLACE, "pvp", caps=False)
+        s = k["stats"]
+        mean = sum(s.values()) / len(s)
+        f, d = petarena.fighter(r, st, it, now, PLACE, "pvp"), PD.fighter(r, st, it, now, True, PLACE)
+        print(f"{name:14} {mean:7.0f} {s['velocidade'] / mean:6.2f} {k['m']['rate']:5.2f} {f['rate']:7.2f} {d['rate']:7.2f} "
+              f"{s['destreza'] / mean:6.2f} {k['m']['reach']:5.2f} {f['reach']:7.1f} {d['reach']:7.1f}")
+        return arena(r, st, it, now)["dps"], defense(r, st, it, now)["dps"]
+
+    head = f"{'':14} {'média':>7} {'vel/m':>6} {'tal.':>5} {'ritmo A':>7} {'ritmo D':>7} {'des/m':>6} {'tal.':>5} {'alc. A':>7} {'alc. D':>7}"
+    print("== os bichinhos vivos de nível 30+ (a média das forças, a parte da velocidade e da destreza nela, o talento e o que vale)")
+    print(head)
+    for r, st, it in pets(con, now, a.pet):
+        show(f"#{r['id']} {pettalents.lean(st) or '-'}"[:14], r, st, it)
+    for lvl in (60, 200, 490):
+        print(f"\n== as builds da bateria no nível {lvl} (itens {min(800, lvl * 4)} lendários); o dano por segundo contra o do golpe forte")
+        print(head + f" {'dps A':>7} {'dps D':>7}")
+        rows = {}
+        for name, (kit, train) in KITS.items():
+            r, st, it = AB.make(7, level=lvl, build=train, gear=(min(800, lvl * 4), "lendario"), **dict(AB.BUILD_KITS[kit]))
+            rows[name] = (r, st, it)
+        out = {}
+        for name, (r, st, it) in rows.items():
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                dps = show(name, r, st, it)
+            out[name] = (buf.getvalue().rstrip("\n"), dps)
+        ref = out["golpe forte"][1]
+        for line, dps in out.values():
+            print(line + f" {dps[0] / ref[0]:7.2f} {dps[1] / ref[1]:7.2f}")
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["uso", "dobra"])
@@ -354,7 +398,7 @@ def main() -> None:
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco, "duelo": cmd_duelo}[part](con, now, a)
+        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco, "duelo": cmd_duelo, "faixas": cmd_faixas}[part](con, now, a)
         print()
 
 

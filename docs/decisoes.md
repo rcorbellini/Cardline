@@ -4345,11 +4345,11 @@ segurava o golpe), e a lentidão da defesa batia num teto de 50% em 4 de 9 bichi
   cresce com as forças.
 - **A defesa fora da vida (a opção A, aprovada):** a defesa deixa de somar na vida, e a vida por ponto sobe (2 → 2,32 na
   arena e nos chefões, 3 → 3,64 na defesa) para a mediana dos bichinhos de nível 30+ não mudar: de −9% a +9% de vida que
-  aguenta, e quem perde é a defesa maior que a vida. Espera o reajuste de dois alvos de fúria dos chefões (o Kraken e a
-  Sombra Faminta, `bichinho-chefoes`) antes de ir ao ar.
+  aguenta, e quem perde é a defesa maior que a vida. No ar desde 10/12/2026 (o dono: "é bug e pode ajustar"); os dois alvos de
+  fúria que pareciam cair (o Kraken e a Sombra Faminta) eram o ruído da régua, e nenhum chefão mudou.
 - **O alcance não muda:** refeita a Noite de 09/12 com o alcance de todos igual, os dois líderes seguem com 85% dos pontos
   (eram 98%). Quem decide é a força, e a trava "sem liga nivelada" é do dono.
-- **A velocidade:** em aberto (a regra do poder até o ritmo do centro do nível).
+- **A velocidade e o alcance:** pelo foco e pelas faixas (a entrada seguinte, "O ritmo e o alcance pelo foco").
 
 ## A rajada guardada na Arena (10/12/2026, o relato do dono)
 
@@ -4367,5 +4367,28 @@ investiram em velocidade, isso é inaceitável".
   uns 30% mais longas. O tanque contra o arcano, no nível 60, cai de 17% para 2% (ele derrubava o arcano na rajada da
   chegada): o triângulo, em que o arcano já vencia o golpe em 80%, pede uma rodada própria.
 - **O ritmo de quem não treinou velocidade:** o de 31 golpes/s treinou 15% em velocidade; os itens somam uma parte de todas
-  as forças e triplicam a velocidade no fim do jogo, e o ritmo cresce com o número absoluto. As faixas aprovadas (a próxima
-  etapa) levam quem não investiu a 4 ou 5 golpes/s e deixam o veloz 1,34 vez à frente.
+  as forças e triplicam a velocidade no fim do jogo, e o ritmo cresce com o número absoluto. Resolvido pelo foco (a entrada
+  seguinte).
+
+## O ritmo e o alcance pelo foco (10/12/2026, a sugestão #53 e o relato da arena)
+
+O dono: o alcance de fora a fora da tela "é um erro, mesmo com os talentos, mesmo com muito status, mas todos terem o mesmo
+alcance é um erro, o talento deve ser relevante"; o ritmo de antes "não deveria ser atingível mesmo com talento e muito
+status", e "quem investe em velocidade de forma significativa e tem status precisa ter velocidade bem maior que quem não
+investe, caso contrário a build de golpe não fica viável". E, sobre quem perde: "tudo bem perder força, era bug, não deveria
+bater assim sem ter nada investido pra isso".
+
+- **O foco** (`petpower.focus_k`): depois que a média das forças passa de 400, o ritmo é o de antes vezes 400 ÷ a média, e o
+  alcance e os passos contam a força nessa conta. Vale a parte da velocidade e da destreza nas forças, não o tamanho delas.
+  Só faixas no número absoluto não serviam: os itens somam em todas as forças, e no nível 200 o golpe veloz ficava só 1,3 vez
+  à frente.
+- **As faixas** (`petpower.band` com `unit`, `RATE_BANDS`, `REACH_BANDS`): o ritmo vale inteiro até 4 golpes/s, e o teto, 5 (um
+  por passo da luta), ninguém alcança; o alcance tem o teto de cada tela (45 na arena, 55 na defesa), e o talento conta
+  inteiro abaixo da dobra.
+- **O que as faixas tiram vira força** no golpe e no poder (`petpower.cadence`, como o `GARRA_OVER` da garra), para o golpe veloz
+  não perder dano por bater o que a animação acompanha.
+- **O mesmo ritmo dos golpes nos três motores:** a defesa deixa de arredondar o ritmo para baixo (de 2,5 a 4,9 golpes/s dava o
+  mesmo), e a Reunião deixa de guardar os golpes da caminhada.
+- **Medido** (`scripts/bichinho_curvas.py faixas`, `docs/bichinho-sugestoes/53-curvas.md`): o #72 vai de 23,1 para 1,7 golpes/s
+  e o #163 de 19,6 para 1,4; o golpe veloz bate 2 a 2,4 vezes o golpe forte e perde a mesma fatia de dano que as outras builds
+  (5 pontos a menos contra o golpe forte, igual contra as outras); o muro muda menos de 1%.

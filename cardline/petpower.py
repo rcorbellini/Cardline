@@ -340,17 +340,65 @@ SLOW_BANDS = CRIT_BANDS  # a lentidão em volta, na defesa (10/12/2026, a sugest
 # é praticamente impossível. A medida: docs/bichinho-sugestoes/53-curvas.md
 
 
-def band(raw: float, bands: tuple = CRIT_BANDS) -> float:
-    """O efetivo (fração) de um bruto pelas faixas: cada faixa vai até `top` pontos e custa `cost` pontos do bruto por ponto.
-    É a curva de tudo o que é fração e cresce com as forças (o crítico, a lentidão): nada de teto duro, cada ponto a mais
-    custa mais, e o número sempre sobe um pouco."""
-    pts, left, low = 0.0, max(0.0, raw) * 100, 0
+def band(raw: float, bands: tuple = CRIT_BANDS, unit: float = 100) -> float:
+    """O efetivo de um bruto pelas faixas: cada faixa vai até `top` pontos e custa `cost` pontos do bruto por ponto. É a
+    curva de tudo o que cresce com as forças e não pode crescer sem fim (o crítico, a lentidão, o ritmo, o alcance): nada de
+    teto duro, cada ponto a mais custa mais. `unit` diz quantos pontos vale um do bruto: 100 na fração (o crítico em pontos
+    de porcentagem), 1 no que já tem unidade (os golpes por segundo, o alcance)."""
+    pts, left, low = 0.0, max(0.0, raw) * unit, 0
     for top, cost in bands:
         span = (top - low) * cost
         if left <= span:
-            return (pts + left / cost) / 100
+            return (pts + left / cost) / unit
         pts, left, low = top, left - span, top
-    return pts / 100
+    return pts / unit
+
+
+# O ritmo e o alcance pelo foco (10/12/2026, a sugestão #53 e o relato da arena do dono: "quem investe em velocidade de forma
+# significativa e tem status precisa ter velocidade bem maior que quem não investe"; o ritmo de antes "não deveria ser
+# atingível mesmo com talento e muito status"). Os itens somam em todas as forças, então a velocidade e a destreza cresciam
+# com o nível e os itens de todo mundo: quem nunca treinou velocidade chegava a 23 golpes por segundo e alcançava a tela
+# inteira. Até a média das forças chegar a `FOCUS_MEAN`, nada muda; dali em diante, o ritmo é o de hoje vezes
+# `FOCUS_MEAN` ÷ a média (`focus_k`), e o alcance e os passos contam a força nessa mesma conta: vale a parte da força na
+# média (o foco da build), não o tamanho dela. A medida: `scripts/bichinho_curvas.py faixas`
+FOCUS_MEAN = 400.0
+# as faixas do ritmo, depois dos talentos (o talento conta inteiro até a dobra): cada faixa vai até `top` golpes por segundo e
+# custa `cost` de bruto por golpe. O teto, 5 (um golpe por passo da luta), pede 15,5 de bruto, três vezes o golpe veloz com
+# os talentos de ritmo. O que as faixas tiram do ritmo não se perde: vira força no golpe e no poder (`cadence`), como a garra
+# que passa de um por golpe (`GARRA_OVER`). Assim o golpe veloz segue rendendo, com os golpes que a animação acompanha
+RATE_BANDS = ((4.0, 1), (4.5, 3), (5.0, 20))
+# o alcance, na medida de cada tela: na arena, a areia tem 100 de largura e os rivais começam a 76 um do outro; na defesa, os
+# monstrinhos aparecem a 100 do meio. O teto fica longe da borda nos dois
+REACH_BANDS = {"arena": ((32.0, 1), (40.0, 2), (45.0, 16)), "defesa": ((30.0, 1), (40.0, 2), (50.0, 4), (55.0, 16))}
+
+
+def focus_k(stats: dict) -> float:
+    """O quanto o ritmo e a força do ritmo, do alcance e dos passos contam (`FOCUS_MEAN`): 1 até a média das forças chegar a
+    `FOCUS_MEAN`; depois, `FOCUS_MEAN` ÷ a média."""
+    mean = sum(stats.values()) / max(1, len(stats))
+    return min(1.0, FOCUS_MEAN / mean) if mean > 0 else 1.0
+
+
+def focus(stats: dict, key: str) -> float:
+    """A força `key` que o alcance e os passos contam: ela mesma até a média `FOCUS_MEAN`; depois, a parte dela na média
+    vezes `FOCUS_MEAN`."""
+    return stats[key] * focus_k(stats)
+
+
+def rate(raw: float) -> float:
+    """Os golpes por segundo que valem na luta, pelas faixas de `RATE_BANDS`."""
+    return band(raw, RATE_BANDS, 1)
+
+
+def cadence(raw: float) -> tuple[float, float]:
+    """Os golpes por segundo e o quanto cada golpe (e o poder) fica mais forte com o ritmo que as faixas tiraram."""
+    eff = rate(raw)
+    return eff, (raw / eff if eff > 0 else 1.0)
+
+
+def reach(raw: float, screen: str) -> float:
+    """O alcance que vale na luta, pelas faixas da tela (`REACH_BANDS`: `arena` ou `defesa`)."""
+    return band(raw, REACH_BANDS[screen], 1)
 
 
 def crit(raw: float) -> float:

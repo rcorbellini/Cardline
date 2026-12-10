@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.10.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.10.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -28,6 +28,11 @@ o **tanque** vence o **golpe**.
 - **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: Vida e Defesa.
 - **Golpe:** o golpe comum, o crítico e a velocidade. Forças: Força e Destreza.
 - **Arcano:** o poder do elemento. Forças: Inteligência e Velocidade.
+
+O ritmo e o alcance vão pelo **foco**: depois que a média das forças passa de 400, eles contam a parte da
+Velocidade e da Destreza nas forças, não o tamanho delas. Crescer não acelera quem não treina velocidade, e o
+golpe veloz bate bem mais que os outros. Acima de 4 golpes por segundo, cada golpe a mais custa
+mais, e o que as faixas tiram vira força no golpe; o teto, 5 por segundo, ninguém alcança.
 
 A comida rara de cada elemento: Pimenta-dragão (Brasa), Fruta-estrela (Folha), Castanha-de-ferro (Rocha), Mel-trovão (Raio), Alga-lunar (Maré) e Amora-da-noite (Sombra).
 

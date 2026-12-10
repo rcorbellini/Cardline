@@ -269,7 +269,7 @@ fica igual; 150% de bruto dão 60%, 300% dão 65%. Nos bichinhos de nível 30+, 
 vai de 3.973 para 3.952 (a leva mais lenta às vezes não termina no tempo da rodada). A arena e os chefões não usam essa
 lentidão.
 
-### A defesa fora da vida (no branch, esperando)
+### A defesa fora da vida (no ar, 10/12/2026)
 
 Feita como a opção A: `petarena.HP_VIDA` 2 → 2,32 e `petdefense.SURV_VIDA` 3 → 3,64, sem a defesa na vida. A curva da defesa
 vai a 3,00 (era 3,46 na arena e 3,72 na defesa). Antes e depois:
@@ -278,8 +278,58 @@ vai a 3,00 (era 3,46 na arena e 3,72 na defesa). Antes e depois:
   níveis (menos de 1% do muro).
 - **A arena** (`arena_balance.py build treino`, 160 lutas por par): tudo dentro do ruído de ±4 a ±6 pontos. O tanque contra o
   golpe fica em 88% (já estava, é o problema antigo do fim) e o tanque contra o atirador vai de 74% para 79%.
-- **Os chefões** (`tests/test_chefoes_identidade.py`, a régua do agente `bichinho-chefoes`): os trios e a dificuldade de todos
-  ficam dentro da faixa, mas dois alvos de fúria caem um pouco. O Kraken ("furioso, a tinta pega o golpe ainda mais": a fúria
-  fica igual, 41, e a Reunião sobe de 30 para 33, então a folga de 10 pontos vira 8) e a Sombra Faminta ("furiosa, some
-  mais": de 45,7 para 37,9, contra 39,0 pedidos). Por isso a defesa fora da vida espera o reajuste da fúria desses dois pelo
-  `bichinho-chefoes` antes de ir ao ar.
+- **Os chefões** (`tests/test_chefoes_identidade.py`, a régua do agente `bichinho-chefoes`): com 8 sementes, dois alvos de
+  fúria pareciam cair (o Kraken e a Sombra Faminta). Era o ruído da sala de seis: a diferença fúria − Reunião variava ±10
+  pontos. Com a sala medida com 16 vezes as sementes (`ROOM_SEEDS`), 107 de 117 alvos antes e depois, alvo por alvo, e nenhum
+  chefão mudou. O dono, no mesmo dia: "a defesa dava vida também? Se sim, é bug e pode ajustar".
+
+### O ritmo e o alcance pelo foco (no ar, 10/12/2026)
+
+O dono, depois do conserto da rajada: o alcance de fora a fora da tela "é um erro, mesmo com os talentos, mesmo com muito
+status, mas todos terem o mesmo alcance é um erro, o talento deve ser relevante"; o ritmo de antes "não deveria ser atingível
+mesmo com talento e muito status", e "quem investe em velocidade de forma significativa e tem status precisa ter velocidade
+bem maior que quem não investe, caso contrário a build de golpe não fica viável". E: "tudo bem perder força, era bug".
+
+**O que a medida mostrou** (`scripts/bichinho_curvas.py faixas`, os bichinhos vivos de nível 30+ e as builds da bateria):
+
+- os dois do topo (o #72 e o #163) têm a velocidade abaixo da média das próprias forças (0,84 e 0,87 vez a média) e batiam
+  23 e 19,6 golpes por segundo: os itens somam em todas as forças, e o ritmo crescia com o número absoluto;
+- só faixas no número absoluto não separam quem investe: no nível 200, o golpe veloz ficava 1,3 vez o ritmo dos outros;
+- a defesa batia no máximo um golpe por passo (5 por segundo) e arredondava o ritmo para baixo: de 2,5 a 4,9 golpes por
+  segundo dava o mesmo, e lá o golpe veloz não batia mais que o golpe forte.
+
+**A regra** (degrau 3, recontextualizar: as faixas do crítico e o `GARRA_OVER` da garra):
+
+1. **O foco** (`petpower.focus_k`, `FOCUS_MEAN` 400): até a média das forças chegar a 400 (o nível 100 a 120 de quem treina e
+   veste o normal), nada muda. Dali em diante, o ritmo é o de antes vezes 400 ÷ a média, e o alcance e os passos contam a
+   força nessa mesma conta. Vale a parte da velocidade e da destreza nas forças, não o tamanho delas.
+2. **As faixas com teto que ninguém alcança** (`petpower.band` com `unit`): o ritmo vale inteiro até 4 golpes por segundo, e o
+   teto, 5 (um por passo da luta, o que a defesa e os chefões já faziam), pede 15,5 de bruto. O alcance tem as faixas de cada
+   tela: na arena, inteiro até 32 e teto 45 (os rivais começam a 76 um do outro); na defesa, inteiro até 30 e teto 55 (os
+   monstrinhos aparecem a 100 do meio). O talento entra antes das faixas e conta inteiro abaixo da dobra.
+3. **O que as faixas tiram do ritmo vira força** no golpe e no poder (`petpower.cadence`), como a garra que passa de um por
+   golpe: o golpe veloz bate o que a animação acompanha e não perde dano.
+4. **O mesmo ritmo dos golpes nos três motores:** o que sobra do passo passa para o próximo golpe e, pronto e sem bater, ele
+   não guarda golpe. A defesa deixa de arredondar o ritmo para baixo, e a Reunião deixa de soltar os golpes da caminhada.
+
+**Antes e depois** (a versão no ar, d6ca2ec, contra a nova):
+
+| Quem | Ritmo (arena) | Alcance (arena / defesa) | Dano contra o do golpe forte (arena / defesa) |
+|---|---|---|---|
+| #72 (nível 495, arcano) | 23,1 → 1,7 | 208 / 106 → 27 / 17 | — |
+| #163 (nível 429, arcano, talento de alcance ×2,6) | 19,6 → 1,4 | 438 / 349 → 37 / 38 | — |
+| Os outros sete de verdade (nível 66 a 356) | de 1,3 a 3,2 → de 0,7 a 2,0 | iguais, ou o kite no teto (o #114: 40 / 32) | — |
+| Golpe veloz, nível 200 | 8,3 → 4,2 (2 vezes o golpe forte) | 34 / 18 → 25 / 13 | 0,87 / 0,82 → 0,82 / 0,77 |
+| Golpe veloz, nível 490 | 18,6 → 4,1 (2,4 vezes) | 61 / 30 → 24 / 13 | 0,93 / 0,90 → 0,88 / 0,85 |
+| Arcano, nível 200 / 490 | 3,5 / 6,8 → 1,9 / 1,6 | — | 0,52 / 0,80 → 0,49 / 0,76 (nível 200) |
+| Atirador, nível 200 / 490 | — | 72 / 35 → 40 / 24; 154 / 73 → 40 / 24 | igual (0,42 / 0,37) |
+| Tanque | 3,1 / 6,0 → 1,8 / 1,4 | — | igual (0,12 / 0,07) |
+| Nível 60, todas as builds | igual | igual | igual |
+
+O dano por segundo de todas as builds do nível 200 cai uns 40%, e o do nível 490, uns 70% (o ritmo de quem não investia).
+O golpe veloz perde a mesma fatia que as outras: contra o tanque, o arcano e o atirador, o lugar dele não muda, e contra o
+golpe forte fica 5 pontos abaixo (a média de quem treina velocidade sai uns 6% maior que a de quem treina força).
+
+- **O muro** (`bichinho_muro.py`, a Praça ou o lugar de cada um): o #72 vai de 3.845 para 3.824, o #163 de 3.981 para 3.964,
+  e os outros sete variam de −6 a +3 níveis. O muro do topo vem do poder dos itens, não do ritmo.
+

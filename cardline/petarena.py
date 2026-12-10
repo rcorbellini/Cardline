@@ -73,9 +73,9 @@ HP0, HP_VIDA = 150.0, 2.32  # a vida: a base e a vida. A defesa não soma mais (
 LIFE_K = .015  # cada vida a mais da casa (talentos, escolhas, itens) vale tanto de vida (a vida mesmo vem do `hp` das escolhas de tanque)
 DMG0, DMG_F = 10.0, .2  # o golpe: a base e a força
 SPL0, SPL_I = 10.0, .28  # o poder: a base e a inteligência
-RATE0, RATE_V = .8, 250.0  # o ritmo (golpes por segundo): cresce com a velocidade, sem teto
-REACH0, REACH_D = 14.0, 22.0  # o alcance: a base e a destreza, sem teto
-SPEED0, SPEED_V = 7.0, 30.0  # os passos por segundo, sem teto
+RATE0, RATE_V = .8, 250.0  # o ritmo (golpes por segundo): cresce com a velocidade pelo foco, nas faixas (`petpower.rate`)
+REACH0, REACH_D = 14.0, 22.0  # o alcance: a base e a destreza pelo foco, nas faixas da areia (`petpower.reach`)
+SPEED0, SPEED_V = 7.0, 30.0  # os passos por segundo, com a velocidade pelo foco
 ARMOR, POWER_ARMOR = .45, .85  # o quanto da defesa segura o golpe (o poder sente menos)
 REL_ARMOR = 5.0  # a defesa contra o tamanho do golpe: segura `a ÷ (a + REL_ARMOR × golpe)`, com `a = ARMOR × defesa` (a do
 # Path of Exile): o golpe grande fura mais, e o tanque não fica imortal quando a defesa cresce
@@ -154,18 +154,22 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     heart = k["cond"] * k["home"]
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
     every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"])
+    # o ritmo pelo foco e pelas faixas (`petpower.focus_k` e `cadence`, 10/12/2026): a parte da velocidade nas forças, não o
+    # tamanho dela, e um teto que ninguém alcança; o que as faixas tiram vira força no golpe e no poder (`push`)
+    pace, push = petpower.cadence(RATE0 * (1 + s["velocidade"] / RATE_V) * petpower.focus_k(s) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT)
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
-            "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
+            "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT * push,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
-            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),
-            "rate": RATE0 * (1 + s["velocidade"] / RATE_V) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT,
-            "reach": (REACH0 + s["destreza"] / REACH_D) * m["reach"] ** REACH_SOFT,
+            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push,
+            # o alcance e os passos pelo foco (`petpower.focus`): a parte da destreza e da velocidade, e as faixas da areia
+            "rate": pace,
+            "reach": petpower.reach((REACH0 + petpower.focus(s, "destreza") / REACH_D) * m["reach"] ** REACH_SOFT, "arena"),
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
             "every": every, "slow": AURA0 * m["slow"],
-            "speed": SPEED0 + s["velocidade"] / SPEED_V, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"], "dex": s["destreza"], "stats": s,
+            "speed": SPEED0 + petpower.focus(s, "velocidade") / SPEED_V, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
             # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
             # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder

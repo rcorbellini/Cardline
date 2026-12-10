@@ -150,7 +150,9 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 com o golpe, o crítico, a roda, o item e o efeito do elemento diferentes em cada um (o #90 tem 41% de crítico na defesa, 60%
 na arena e 75% nos chefões). O dono aprovou juntar: um lutador só, uma ficha por chefão e o contexto como dados, trocados
 por strangler fig com execução em paralelo (o lutador novo primeiro reproduz os três com diferença zero). A régua é
-`scripts/bichinho_motores.py`.
+`scripts/bichinho_motores.py`. **As primeiras peças comuns** (10/12/2026): o ritmo dos golpes (o que sobra do passo passa
+para o próximo, nada se guarda andando, no máximo um golpe por passo), o foco (`petpower.focus_k`) e as faixas
+(`petpower.band`, `rate`, `reach`) valem nos três.
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
@@ -354,6 +356,7 @@ Para não repetir:
 | Os únicos (os lendários): o espelho (cada um contra o mesmo bichinho sem o efeito), o triângulo dos jeitos com cada um (a build que vira), o muro no lugar do elemento e o arcano de longe (os talentos de alcance com o Cachecol de Musgo) | `uv run python scripts/bichinho_unicos.py [--so arena\|triangulo\|muro\|longe] [--cruzado]` |
 | O refino com as pedras: as tentativas, o pó e as pedras do +A ao +B, com e sem a pedra contra a volta (do +16 em diante, o + de destino em pedras, desde 05/12) | `uv run python scripts/bichinho_refino.py [--de 5] [--ate 15] [--raridade lendario]` |
 | A pedra do lendário: as tentativas, os cristais, as comidas e as pedras até um elemento escolhido, com e sem a proteção, e a chance de partir antes | `uv run python scripts/bichinho_pedra.py` |
+| O ritmo e o alcance pelo foco e pelas faixas (10/12/2026): para cada bichinho de nível 30+ e cada build da bateria nos níveis 60, 200 e 490, a média das forças, a parte da velocidade e da destreza, o talento, o ritmo e o alcance na arena e na defesa, e o dano contra o do golpe forte. Mede a árvore em que roda: o antes é a cópia publicada | `uv run python scripts/bichinho_curvas.py faixas` |
 | Os motores da luta lado a lado (09/12/2026, o motor único): o mesmo bichinho na defesa, na arena e no Apito, no evento e no covil (nivelado) e na Reunião e na Rainha (o golpe, o poder, o ritmo, o crítico, o alcance, a vida e a força do covil), e as regras que mudam de um motor para outro. É o "antes" da execução em paralelo | `uv run python scripts/bichinho_motores.py [regras] [fichas] [--pet N]` |
 | As curvas das forças (a sugestão #53): o que cada força vira na arena e na defesa (o menor, a mediana e o maior, e os tetos da defesa) e o quanto ela rende ao dobrar e ao dobrar de novo (a curva: 3 é linear; acima de 3, cada ponto vale mais que o anterior) | `uv run python scripts/bichinho_curvas.py [uso] [dobra] [--pet N]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
@@ -501,13 +504,16 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   elemento nos chefões; o item em logaritmo na defesa por último, com a conversão).
 - **As curvas das forças** (a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a lentidão em volta, na defesa, usa as
   faixas do crítico desde 10/12/2026 (`petpower.slow`; `petpower.band` é a curva de toda fração que cresce com as forças).
-  A defesa fora da vida (a única força que acelerava) está feita no branch `motor-unico` e espera o reajuste da fúria do
-  Kraken e da Sombra. O alcance não muda (a Noite de 09/12 mostrou que quem decide é a força). A velocidade segue em
-  aberto. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`).
+  A defesa fora da vida (a única força que acelerava) está no ar desde 10/12. **O ritmo e o alcance pelo foco** (10/12): passada
+  a média 400 das forças, o ritmo segue a parte da velocidade (`petpower.focus_k`), com as faixas e o teto que ninguém alcança
+  (`RATE_BANDS`, `REACH_BANDS`), e o que as faixas tiram vira força no golpe (`petpower.cadence`); o mesmo ritmo dos golpes
+  nos três motores. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
+  a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida).
 - **O foco de cada força e a garra** (10/12/2026, `docs/bichinho-forcas-foco.md`): a velocidade serve a todas as builds
   (+17% a +22% de dano por +25%), porque a garra enche por golpe nos três motores; a destreza rende quase nada a qualquer
-  build; o tanque e o arcano têm uma força só. A proposta (a garra pelo relógio, a defesa no golpe do tanque e as faixas no
-  alcance e no ritmo) espera o dono e entra pelo motor único.
+  build; o tanque e o arcano têm uma força só. As faixas no alcance e no ritmo estão no ar (pelo foco, acima); a garra pelo
+  relógio e a defesa no golpe do tanque esperam o dono. O golpe veloz rende de 0,82 a 0,88 do golpe forte (era 0,87 a 0,93):
+  a paridade dos dois golpes entra na rodada do triângulo.
 - **O triângulo das builds no nível 60** (10/12/2026, depois do conserto da rajada da Arena): o arcano vence o golpe em 80%
   e o tanque em 98% (era 83%); o tanque vence o golpe em 89%. O triângulo pedido é tanque > golpe > arcano > tanque. A defesa
   no golpe do tanque (aprovada) leva o tanque contra o arcano a 9% (25%) ou 19% (50%), mas o tanque contra o golpe vai a 95%

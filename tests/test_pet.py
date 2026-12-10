@@ -2806,25 +2806,24 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     assert {s[2] for s in rp["stances"]} == {"ataca"} and {0, 1} <= {s[1] for s in rp["shots"] if s[4] in (0, 1)}
 
 
-def test_the_arena_has_no_cap_on_rhythm_reach_steps_guard_or_thorns():
-    """Sem teto (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra balancear"): o que a
-    Ficha mostra é o que vale. Quem treina a velocidade bate e anda mais que todos, e quem treina a destreza alcança mais,
-    em qualquer nível; o ritmo acima de um golpe por passo dá vários golpes no mesmo passo."""
+def test_the_arena_bands_the_rhythm_and_reach_but_not_the_guard_or_the_thorns():
+    """Sem teto duro na arena (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra
+    balancear"), e o ritmo e o alcance nas faixas pelo foco (10/12/2026, o dono: o ritmo de antes "não deveria ser atingível
+    mesmo com talento e muito status"; o alcance de fora a fora da tela "é um erro"). O que a Ficha mostra é o que vale: quem
+    treina a velocidade bate e anda mais que todos, e quem treina a destreza alcança mais, em qualquer nível, abaixo do teto
+    das faixas. A guarda e os espinhos seguem sem teto."""
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     even = pet._fresh(dict.fromkeys(pet.STATS, 2000), T0, 1) | WELL
     fast = even | {"stats": dict(even["stats"], velocidade=5000)}
     far = even | {"stats": dict(even["stats"], destreza=5000)}
     f_even, f_fast, f_far = (petarena.fighter(row, st, [], T0) for st in (even, fast, far))
-    assert f_fast["rate"] > f_even["rate"] > 3 and f_fast["speed"] > f_even["speed"] > 24  # os tetos de antes: 3 golpes/s e 24 passos
-    assert f_far["reach"] > f_even["reach"] > 45  # e alcance 45
+    assert f_fast["rate"] > 1.5 * f_even["rate"] and f_fast["speed"] > f_even["speed"]
+    assert f_fast["rate"] < petpower.RATE_BANDS[-1][0]
+    assert petpower.REACH_BANDS["arena"][-1][0] >= f_far["reach"] > f_even["reach"]
     assert petarena.sheet(f_fast)["rate"] == round(f_fast["rate"], 2) and petarena.sheet(f_far)["reach"] == round(f_far["reach"], 1)
     tank = even | {"talents": ["espinhos"] * 3 + ["casca"] * 2, "paths": {"10": "guarda", "30": "colosso", "40": "tita", "60": "montanha"}}
     t = petarena.fighter(row, tank, [], T0)
     assert t["thorns"] > .25 and t["guard"] > .35  # os tetos de antes da guarda e dos espinhos
-    duel = [petarena.fighter(row | {"id": 1, "seed": 7}, fast, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, even, [], T0)]
-    _, rp = petarena.brawl(duel, [0, 1], T0, 1)
-    same = Counter(sh[0] for sh in rp["shots"] if sh[1] == 0 and sh[4] in (0, 1, 3, 8))
-    assert max(same.values()) > 1  # vários golpes no mesmo passo
 
 
 def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings):
@@ -2841,6 +2840,80 @@ def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings
     assert first > 1.0  # andou um tempo antes do primeiro golpe
     per_step = Counter(sh[0] for sh in rp["shots"] if sh[1] == 0 and sh[4] in (0, 1, 2, 3, 8))
     assert max(per_step.values()) <= int(duel[0]["rate"] * petarena.DT) + 2
+
+
+def _focused(share: float, mean: float, **extra) -> dict:
+    """As forças de média `mean` com a velocidade `share` vezes a média (as outras dividem o resto)."""
+    vel = share * mean
+    rest = (6 * mean - vel) / 5
+    return dict(dict.fromkeys(pet.STATS, rest), velocidade=vel, **extra)
+
+
+def test_the_rate_follows_the_part_of_speed_not_the_size_of_the_pet():
+    """O ritmo pelo foco (10/12/2026, o dono: "quem investe em velocidade de forma significativa e tem status precisa ter
+    velocidade bem maior que quem não investe"): os itens somam em todas as forças, e quem nunca treinou velocidade chegava a 23
+    golpes por segundo. Agora, passada a média `FOCUS_MEAN`, o ritmo segue a parte da velocidade: quem investe bate bem mais
+    que quem não investe, em qualquer tamanho, e quem não investe não acelera só por crescer."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    rate = lambda share, mean, mod=petarena: (  # noqa: E731
+        mod.fighter(row, pet._fresh(_focused(share, mean), T0, 1) | WELL, [], T0) if mod is petarena
+        else petdefense.fighter(row, pet._fresh(_focused(share, mean), T0, 1) | WELL, [], T0, True, "praca"))["rate"]
+    for mod in (petarena, petdefense):
+        for mean in (1000, 5000):
+            assert rate(2.4, mean, mod) >= 1.7 * rate(.85, mean, mod)
+        assert rate(.85, 5000, mod) <= rate(.85, petpower.FOCUS_MEAN, mod) * 1.01  # crescer não acelera quem não investe
+        assert rate(.85, 300, mod) < rate(.85, petpower.FOCUS_MEAN, mod)  # e até a média do foco, a velocidade conta como sempre
+
+
+def test_no_build_reaches_the_rate_top_and_what_the_bands_cut_becomes_hit_strength(monkeypatch):
+    """O ritmo de antes "não deveria ser atingível mesmo com talento e muito status" (o dono, 10/12/2026): o teto das faixas,
+    um golpe por passo da luta, fica longe até da velocidade toda com os talentos de ritmo. E o golpe veloz não fica inviável:
+    o que as faixas tiram do ritmo vira força no golpe e no poder, e o dano por segundo segue o ritmo de antes das faixas."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    top = petpower.RATE_BANDS[-1][0]
+    assert top <= 1 / petarena.DT  # o teto é um golpe por passo: o que a defesa e os chefões já faziam
+    allin = pet._fresh(_focused(4.0, 3000), T0, 1) | WELL | {"talents": ["impeto"] * 6}
+    for f in (petarena.fighter(row, allin, [], T0), petdefense.fighter(row, allin, [], T0, True, "praca")):
+        assert f["rate"] < top
+    fast = pet._fresh(_focused(3.0, 3000), T0, 1) | WELL | {"talents": ["impeto"] * 3}
+    for make in (lambda: petarena.fighter(row, fast, [], T0), lambda: petdefense.fighter(row, fast, [], T0, True, "praca")):
+        cut = make()
+        monkeypatch.setattr(petpower, "RATE_BANDS", ((1000.0, 1),))  # sem as faixas
+        free = make()
+        monkeypatch.undo()
+        assert cut["rate"] < free["rate"] and cut["dmg"] > free["dmg"]
+        assert cut["rate"] * cut["dmg"] == pytest.approx(free["rate"] * free["dmg"], rel=.01)
+    mid = pet._fresh(_focused(2.4, 3000), T0, 1) | WELL
+    plain = pet._fresh(_focused(2.4, 3000, forca=0.0), T0, 1) | WELL
+    f = petarena.fighter(row, mid, [], T0)
+    assert petarena.fighter(row, plain, [], T0)["rate"] >= f["rate"]  # a força a menos sobe a parte da velocidade
+
+
+def test_the_reach_never_covers_the_screen_but_the_talent_still_counts():
+    """O alcance (o dono, 10/12/2026: "alcançar fora a fora na tela é um erro, mesmo com os talentos, mesmo com muito status,
+    mas todos terem o mesmo alcance é um erro, o talento deve ser relevante"): na defesa os monstrinhos aparecem a 100 do meio, na
+    arena os rivais começam a 76 um do outro. O teto fica longe nos dois, e o talento de alcance pesa abaixo dele."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    huge = pet._fresh(dict(dict.fromkeys(pet.STATS, 1000), destreza=50000), T0, 1) | WELL
+    wide = huge | {"talents": ["aguia"] * 6}
+    assert petarena.fighter(row, wide, [], T0)["reach"] <= petpower.REACH_BANDS["arena"][-1][0] < 76
+    assert petdefense.fighter(row, wide, [], T0, True, "praca")["reach"] <= petpower.REACH_BANDS["defesa"][-1][0] < petdefense.PATH * .6
+    plain = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
+    for f in (lambda st: petarena.fighter(row, st, [], T0), lambda st: petdefense.fighter(row, st, [], T0, True, "praca")):
+        assert f(plain | {"talents": ["aguia"]})["reach"] > f(plain)["reach"] * 1.1
+
+
+def test_the_defense_rate_is_not_rounded_down_to_the_step():
+    """O mesmo ritmo dos golpes da arena na defesa (10/12/2026): o tempo parava no zero e o golpe só saía no passo seguinte, então
+    o ritmo de 2,5 a 4,9 golpes por segundo dava o mesmo (um golpe a cada dois passos). Agora o que sobra passa para o próximo:
+    o ritmo 3 bate às vezes em passos seguidos, e ninguém bate duas vezes no mesmo passo."""
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    f = petdefense.fighter(row, pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL, [], T0, True, "praca")
+    for rate in (3.0, 4.9):
+        shots = petdefense.simulate("praca", 20, [dict(f, rate=rate, every=99, double=0.0, dmg=f["dmg"] * .3)], record=True)["shots"]
+        mine = [s[0] for s in shots if s[1] == 0 and s[4] in (0, 1, 3)]
+        gaps = [round(b - a, 1) for a, b in zip(mine, mine[1:])]
+        assert min(gaps) == pytest.approx(petdefense.DT)
 
 
 def test_the_arena_life_grows_with_the_item_power_not_with_the_level():
@@ -2959,7 +3032,7 @@ def test_the_coach_measures_the_attack_and_the_defense_without_costing_or_paying
     assert meter[-1] == total and hit["sheet"]["crit"] > 0 and hit["fighters"][0]["sprite"] and hit["fighters"][1]["endless"]
     assert total["por_golpe"] == round(total["golpe"] / total["acertos"]) and total["por_poder"] == round(total["arcano"] / total["poderes"])
     # o bichinho forte demais não derruba o treinador na rajada: a rodada vai até os 30 s e mede o dano sustentado (a sugestão #52)
-    patch_state(con, pid, stats=dict.fromkeys(before["stats"], 60_000))
+    patch_state(con, pid, stats=dict.fromkeys(before["stats"], 200_000))  # (o ritmo pelo foco, 10/12/2026: o dano vem da força, não do ritmo)
     strong = pet.spar(con, boss.id, "ataque", now=T0 + 60)
     rp, total = strong["replay"], strong["total"]
     assert rp["time"] >= petarena.SPAR_TIME and not rp["downs"] and total["dano"] > petarena.SPAR_HP

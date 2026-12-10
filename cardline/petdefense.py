@@ -694,15 +694,18 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     first, second = pet.lead(row, state)
     # a garra do poder sai dos talentos e da trilha (`petpower.garra`, desde 30/11/2026): a inteligência deixa o poder mais forte
     every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
+    # o ritmo pelo foco e pelas faixas, como na arena (`petpower.focus_k` e `cadence`, 10/12/2026)
+    pace, push = petpower.cadence(.8 * (1 + stats["velocidade"] / 300) * petpower.focus_k(stats) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
-            "dmg": round((6 + .25 * (stats["forca"] + m["def_dmg"] * stats["defesa"])) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
-            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
-            "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
+            "dmg": round((6 + .25 * (stats["forca"] + m["def_dmg"] * stats["defesa"])) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"] * push, 3) if awake else 0.0,
+            # o alcance pelo foco e pelas faixas da tela, como na arena (`petpower.focus`)
+            "rate": round(pace, 3),
+            "reach": round(petpower.reach((9 + petpower.focus(stats, "destreza") / 45) * m["reach"] * (1 + md("reach")), "defesa"), 2),
             "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
             "every": every, "miss": round(md("miss"), 3),
-            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over, 3) if awake else 0.0,
+            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push, 3) if awake else 0.0,
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
@@ -1747,18 +1750,25 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if bc:
             boss_combo_turn()
         for i, (p, f) in enumerate(posts):  # bater
-            cool[i] = max(0.0, cool[i] - DT)
-            if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i] or t < away[i] or pdown[i] is not None:
+            # o ritmo dos golpes, o mesmo da arena (10/12/2026): o que sobra do passo passa para o próximo golpe. Antes, o tempo
+            # parava no zero e o golpe só saía no passo seguinte, então o ritmo virava 5, 2,5, 1,67... golpes por segundo: de 2,5
+            # a 4,9 dava o mesmo, e o golpe veloz não batia mais que o golpe forte. Pronto e sem bater, não guarda golpe
+            cool[i] -= DT
+            if cool[i] > 0:
+                continue
+            if not f["awake"] or f["dmg"] <= 0 or t < stun[i] or t < away[i] or pdown[i] is not None:
+                cool[i] = 0.0
                 continue
             near = [m for m in active if m["hp"] > 0 and m["seen"] and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
             if not near:
+                cool[i] = 0.0
                 continue
             if hunt:
                 # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
                 target = min(near, key=lambda m: (over_left(m) > 0, not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
             else:
                 target = max(near, key=lambda m: (not m.get("event"), over_left(m) <= 0, m["x"], -m["id"]))  # quem está sem fôlego primeiro
-            cool[i] = (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
+            cool[i] += (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
             step = round(slowk[i]) if t < slowp[i] and slowg[i] else 1  # o lento só no golpe: o poder não atrasa
             if step > 1 and (hits[i] + step) // f["every"] > hits[i] // f["every"]:
                 hits[i] = (hits[i] + step) // f["every"] * f["every"]
