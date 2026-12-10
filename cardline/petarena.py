@@ -67,7 +67,9 @@ BRAIN_MS = 100  # quanto a rede roda em cada escolha
 STUNG = 2 * DECIDE  # depois de levar um golpe de alguém, tanto tempo sem recuar: ele revida (24/11/2026, o dono: "não pode ficar parado como saco de pancada")
 STANCES = ("ataca", "defende", "especial", "hesita")  # avançar, guardar, cercar e recuar (os motores da luta, `petbrain.FIGHT`)
 # as forças na arena (medidas em `scripts/arena_balance.py`)
-HP0, HP_VIDA, HP_DEF = 150.0, 2.0, .5  # a vida: a base, a vida e a defesa
+HP0, HP_VIDA = 150.0, 2.32  # a vida: a base e a vida. A defesa não soma mais (a sugestão #53, 10/12/2026): ela já segura o
+# golpe (`through`), e somando também na vida cada ponto valia mais que o anterior (dobrar duas vezes dava 2,6 vezes a vida que
+# aguenta). A vida por ponto foi de 2 para 2,32, a que deixa a mediana dos bichinhos de nível 30+ igual
 LIFE_K = .015  # cada vida a mais da casa (talentos, escolhas, itens) vale tanto de vida (a vida mesmo vem do `hp` das escolhas de tanque)
 DMG0, DMG_F = 10.0, .2  # o golpe: a base e a força
 SPL0, SPL_I = 10.0, .28  # o poder: a base e a inteligência
@@ -155,7 +157,7 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
-            "hp_max": round((HP0 + HP_VIDA * s["vida"] + HP_DEF * s["defesa"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
+            "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
             "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
             "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]),

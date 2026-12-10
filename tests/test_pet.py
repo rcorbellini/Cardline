@@ -6260,6 +6260,23 @@ def test_the_slow_around_him_bends_past_fifty_instead_of_stopping(settings, peop
     assert low < .5 < high < higher < .95
 
 
+def test_each_point_of_defense_is_worth_the_same_as_the_last(settings, people):
+    """A defesa fora da vida (a sugestão #53, 10/12/2026): ela já segura o golpe, e somando também na vida cada ponto valia
+    mais que o anterior. Na arena (e nos chefões, que usam o lutador dela) e na sobrevivência da defesa, a defesa segura mais e
+    não muda a vida; a vida segue somando."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Casca", now=T0)
+    base = {"vida": 300, "forca": 200, "inteligencia": 200, "destreza": 200, "velocidade": 200, "defesa": 300}
+    patch_state(con, pid, **WELL, stats=base)
+    row, state = row_of(con, pid), state_of(con, pid)
+    wall, tougher = state | {"stats": base | {"defesa": 3000}}, state | {"stats": base | {"vida": 600}}
+    arena = lambda st: petarena.fighter(row, st, None, T0)  # noqa: E731
+    surv = lambda st: petdefense.fighter(row, st, None, T0, True, "bosque")  # noqa: E731
+    assert arena(wall)["hp_max"] == arena(state)["hp_max"] < arena(tougher)["hp_max"]
+    assert arena(wall)["armor"] > arena(state)["armor"]  # a defesa segura mais o golpe
+    assert surv(wall)["hp"] == surv(state)["hp"] < surv(tougher)["hp"]
+
+
 def test_the_defense_fills_the_crate_of_the_place_and_opening_only_shows(settings, people, monkeypatch):
     """Os baús do lugar (24/11/2026, pedido do dono): o que a defesa rende vai para o bolso na hora, como sempre, e também
     para o caixote do lugar, que junta tudo até a pessoa abrir. Abrir só mostra o que entrou e tira o caixote do chão."""
