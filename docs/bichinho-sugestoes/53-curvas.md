@@ -337,9 +337,29 @@ golpe forte fica 5 pontos abaixo (a média de quem treina velocidade sai uns 6% 
 - **O muro** (`bichinho_muro.py`, a Praça ou o lugar de cada um): o #72 vai de 3.845 para 3.824, o #163 de 3.981 para 3.964,
   e os outros sete variam de −6 a +3 níveis. O muro do topo vem do poder dos itens, não do ritmo.
 
-- **O duelo do topo** (`bichinho_curvas.py duelo --pets 72,163`, o desafio de 10/12 refeito, 20 lutas): cada um vive 47 s
-  depois de entrar (era 1,2 s com a rajada e 4,8 s sem ela). A meta das decisões é de 20 a 30 s. A causa é antiga: na arena, a
-  vida cresce com o Poder dos itens (`POWER_HP`), o poder acompanha numa fração (`POWER_SCALE`), e o golpe comum não ganhava
-  nada porque "compensa a vida com o ritmo sem teto" (o comentário do teste de 30/11). Com o ritmo pelo foco, essa compensação
-  acabou. O próximo passo, com a bateria: dar ao golpe a mesma fração do Poder dos itens que o poder já tem, medida para o duelo
-  do topo voltar à meta sem mexer nas lutas de nível baixo (onde o Poder dos itens é pequeno).
+- **O duelo do topo** (`bichinho_curvas.py duelo --pets 72,163`, o desafio de 10/12 refeito, 20 lutas): na primeira medida,
+  com uma versão anterior das faixas e o #72 de antes do treino da tarde, cada um vivia 47 s. Refeito com a versão no ar
+  (54faba8) e os bichinhos de agora: **22,8 s**, dentro da meta de 20 a 30 s (era 1,2 s com a rajada e 4,8 s sem ela). Essa
+  medida tem muito ruído: 20 lutas de dois mudam alguns segundos de uma rodada para outra.
+
+### A vida com menos poder do item (medido, não aplicado, 10/12/2026)
+
+O dono: "talvez devêssemos aplicar menos poder do item a vida/defesa? E talvez isso envolva rebalanceio dos chefes / defesa".
+Na arena, a vida cresce `1 ÷ POWER_HP` por ponto de Poder dos itens; a escala ganhou faixas (`petarena.LIFE_BANDS`, hoje
+sem dobra), e a régua `bichinho_curvas.py vida` refaz a Arena com os bichinhos de verdade em cada forma.
+
+- **Os chefões e a defesa não mudariam:** o evento, a Reunião e a Rainha nivelam os itens (o Poder de todos fica entre 14 e
+  17), e a defesa usa outra vida (`SURV_HP0`, `SURV_VIDA`). Qualquer forma com a dobra acima de 20 só mexe na Arena, na Noite
+  e no desafio.
+- **A Arena de verdade** (`bichinho_arena_dia.py --dias 2`, 773 ciclos, quase todos antes do foco): uma vida dura 59 s. Quem
+  mais luta são os bichinhos de nível 68 a 126, que o foco quase não mexeu: a luta longa é anterior.
+- **Os do meio** (#90, #178, #112, #113, #114, #179, 12 ciclos por forma): 50,7 s hoje; com a escala inteira até 100 e depois
+  1 ÷ 1,3, 46,4 s; 1 ÷ 1,6, 41,9 s; inteira até 50 e depois a metade, 36,6 s; até 30 e depois um terço, **27,1 s**; um quarto,
+  25,1 s; até 20 e depois um sexto, 19,7 s.
+- **O topo** com "até 30 e depois um terço": o duelo do #72 contra o #163 vai de 22,8 s para **7,0 s**. Lá quem derruba são as
+  forças (o #72 tem 12.837 de inteligência com os itens), não a vida dos itens; cortar a vida devolve a rajada que o dono não
+  quer.
+
+Por isso a escala fica como está. A vida longa dos do meio e a curta do topo vêm da mesma conta (as forças crescem com os
+itens e derrubam; a vida cresce com o Poder deles) e pedem uma regra que acompanhe a diferença de força, não o Poder dos
+itens: fica para a conversa com o dono.

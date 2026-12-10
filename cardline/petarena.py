@@ -23,12 +23,12 @@
   efeito único dos itens mudam o golpe, o ritmo, o alcance, o crítico, o poder e o efeito do elemento, e as vidas a mais
   da casa viram vida na arena. O poder dos itens, que na defesa cresce como os monstrinhos, aqui entra em escala de
   logaritmo (`GEAR_K`): o item melhor ajuda, sem decidir sozinho.
-- **Sem teto** (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra balancear"; a
-  análise em `docs/bichinho-arena-tetos.md`, seção 12): o ritmo, o alcance, os passos, a guarda e os espinhos não param
-  num máximo, e o que a Ficha mostra é o que vale. A escala da luta é o **Poder dos itens**, e não o nível: a vida da
-  arena cresce `1 ÷ POWER_HP` por ponto dele, e assim a luta dura parecido do nível 30 ao 300. O poder acompanha uma
-  fração dessa escala (`POWER_SCALE`): o golpe compensa a vida maior com o ritmo sem teto, e o poder, que sai no máximo
-  um por golpe, só com ela. A areia cabe o maior
+- **Sem teto duro** (30/11/2026, o dono: "se for preciso balanceio em arena evitar tetos, usar talentos pra balancear"; a
+  análise em `docs/bichinho-arena-tetos.md`, seção 12): a guarda e os espinhos não param num máximo, e o que a Ficha mostra
+  é o que vale. O ritmo, o alcance e os passos vão pelo foco e pelas faixas desde 10/12/2026 (`petpower.focus_k`,
+  `RATE_BANDS`, `REACH_BANDS`), com um teto que ninguém alcança. A escala da luta é o **Poder dos itens**, e não o nível: a
+  vida da arena cresce `1 ÷ POWER_HP` por ponto dele, nas faixas de `LIFE_BANDS` (inteiro até 100, menos depois). O poder
+  acompanha uma fração dessa escala (`POWER_SCALE`). A areia cabe o maior
   alcance da luta (`ZOOM`). O equilíbrio entre as builds mora nos talentos (as contrapartidas). A única exceção é o
   tempo do preso e do atordoado (`CAPS`): ficar parado não é jogo.
 - **O golpe** é o do elemento, de longe (o alcance vem da destreza), com o efeito pequeno dele (`petpower.BASIC`). A
@@ -81,6 +81,12 @@ REL_ARMOR = 5.0  # a defesa contra o tamanho do golpe: segura `a ÷ (a + REL_ARM
 # Path of Exile): o golpe grande fura mais, e o tanque não fica imortal quando a defesa cresce
 GEAR_K = .02  # o poder dos itens: tanto a mais no golpe e no poder por potência de dez
 POWER_HP = 15.0  # a escala da luta: a vida da arena cresce 1 ÷ POWER_HP por ponto de Poder dos itens (o número da Ficha)
+# as faixas da escala (10/12/2026, o dono: "talvez devêssemos aplicar menos poder do item a vida"): hoje sem dobra, cada ponto
+# vale inteiro. Medido com os bichinhos de verdade (`scripts/bichinho_curvas.py vida`): inteiro até 30 e um terço depois leva a
+# vida dos do meio de 51 para 27 s, mas a mesma conta leva o duelo do topo de 23 para 7 s, porque lá quem derruba são as
+# forças, não os itens. O evento, a Reunião e a Rainha nivelam os itens (Poder de 14 a 17), e a defesa usa outra
+# vida: nenhuma forma acima de 20 mexe neles
+LIFE_BANDS = ((1e6, 1.0),)
 POWER_SCALE = .1  # e o poder cresce com a mesma escala, elevada a esta fração (30/11/2026): sem ela, o arcano de Poder 900
 # tirava 2% da vida de quem ele antes derrubava; com 0,1 o jokenpô volta no nível 300 (o arcano vence o tanque); 0,15 já
 # virava o golpe contra o arcano no nível 90 (docs/bichinho-arena-tetos.md, seção 12.2)
@@ -143,6 +149,11 @@ CLOSE_HURT = .04  # e machuca tanto da vida de cada um por segundo, crescendo at
 CLOSE_MIN = 6.0  # o que sobra da areia fechada: a meia largura e o meio fundo
 
 
+def power_scale(rating: float) -> float:
+    """A escala da luta pelo Poder dos itens (o número da Ficha): `1 ÷ POWER_HP` por ponto, nas faixas de `LIFE_BANDS`."""
+    return 1 + petpower.band(rating, LIFE_BANDS, 1) / POWER_HP
+
+
 def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
     """O bichinho na arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
     únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede. O treino
@@ -151,6 +162,7 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     s, m, traits, will = k["stats"], k["m"], k["traits"], k["will"]
     rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
     gear = 1 + GEAR_K * rating / 10
+    scale = power_scale(rating)  # a escala da luta: a vida e uma fração do poder crescem com o Poder dos itens, nas faixas
     heart = k["cond"] * k["home"]
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
     every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"])
@@ -160,10 +172,10 @@ def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | 
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
-            "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * (1 + rating / POWER_HP)),
+            "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * scale),
             "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT * push,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
-            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * (1 + rating / POWER_HP) ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push,
+            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * scale ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push,
             # o alcance e os passos pelo foco (`petpower.focus`): a parte da destreza e da velocidade, e as faixas da areia
             "rate": pace,
             "reach": petpower.reach((REACH0 + petpower.focus(s, "destreza") / REACH_D) * m["reach"] ** REACH_SOFT, "arena"),

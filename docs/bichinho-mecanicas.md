@@ -358,6 +358,7 @@ Para não repetir:
 | Os únicos (os lendários): o espelho (cada um contra o mesmo bichinho sem o efeito), o triângulo dos jeitos com cada um (a build que vira), o muro no lugar do elemento e o arcano de longe (os talentos de alcance com o Cachecol de Musgo) | `uv run python scripts/bichinho_unicos.py [--so arena\|triangulo\|muro\|longe] [--cruzado]` |
 | O refino com as pedras: as tentativas, o pó e as pedras do +A ao +B, com e sem a pedra contra a volta (do +16 em diante, o + de destino em pedras, desde 05/12) | `uv run python scripts/bichinho_refino.py [--de 5] [--ate 15] [--raridade lendario]` |
 | A pedra do lendário: as tentativas, os cristais, as comidas e as pedras até um elemento escolhido, com e sem a proteção, e a chance de partir antes | `uv run python scripts/bichinho_pedra.py` |
+| A vida da arena pelo Poder dos itens (10/12/2026, `petarena.LIFE_BANDS`): a Arena refeita com os bichinhos de verdade em cada forma das faixas, com quanto dura uma vida e o primeiro que cai (a meta: de 20 a 30 s). Os bichinhos de forças muito diferentes juntos não servem para calibrar (o topo derruba os outros no primeiro segundo) | `uv run python scripts/bichinho_curvas.py vida --pets 90,178,112,113,114,179 --faixas "1e6:1;30:1,1e6:3"` |
 | O ritmo e o alcance pelo foco e pelas faixas (10/12/2026): para cada bichinho de nível 30+ e cada build da bateria nos níveis 60, 200 e 490, a média das forças, a parte da velocidade e da destreza, o talento, o ritmo e o alcance na arena e na defesa, e o dano contra o do golpe forte. Mede a árvore em que roda: o antes é a cópia publicada | `uv run python scripts/bichinho_curvas.py faixas` |
 | Os motores da luta lado a lado (09/12/2026, o motor único): o mesmo bichinho na defesa, na arena e no Apito, no evento e no covil (nivelado) e na Reunião e na Rainha (o golpe, o poder, o ritmo, o crítico, o alcance, a vida e a força do covil), e as regras que mudam de um motor para outro. É o "antes" da execução em paralelo | `uv run python scripts/bichinho_motores.py [regras] [fichas] [--pet N]` |
 | As curvas das forças (a sugestão #53): o que cada força vira na arena e na defesa (o menor, a mediana e o maior, e os tetos da defesa) e o quanto ela rende ao dobrar e ao dobrar de novo (a curva: 3 é linear; acima de 3, cada ponto vale mais que o anterior) | `uv run python scripts/bichinho_curvas.py [uso] [dobra] [--pet N]` |
@@ -510,9 +511,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   a média 400 das forças, o ritmo segue a parte da velocidade (`petpower.focus_k`), com as faixas e o teto que ninguém alcança
   (`RATE_BANDS`, `REACH_BANDS`), e o que as faixas tiram vira força no golpe (`petpower.cadence`); o mesmo ritmo dos golpes
   nos três motores. **Conferir em 17/12:** o muro na Praça dos bichinhos com a lentidão acima de 50% (`bichinho_muro.py`), e
-  a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida). **Aberto:** o duelo do topo
-  vive 47 s (a meta é de 20 a 30): o golpe comum não acompanha a vida que cresce com o Poder dos itens, o que o ritmo sem
-  teto compensava (`docs/bichinho-sugestoes/53-curvas.md`).
+  a Arena de verdade do sábado com o ritmo novo (`bichinho_arena_dia.py`: quanto dura uma vida). **Aberto:** na Arena de verdade,
+  uma vida dura 59 s (a meta é de 20 a 30), nos bichinhos do meio; o duelo do topo, 23 s. Cortar a vida dos itens
+  (`petarena.LIFE_BANDS`, a régua `bichinho_curvas.py vida`) acerta o meio e faz o topo evaporar de novo (7 s): pede outra
+  regra (`docs/bichinho-sugestoes/53-curvas.md`).
 - **O foco de cada força e a garra** (10/12/2026, `docs/bichinho-forcas-foco.md`): a velocidade serve a todas as builds
   (+17% a +22% de dano por +25%), porque a garra enche por golpe nos três motores; a destreza rende quase nada a qualquer
   build; o tanque e o arcano têm uma força só. As faixas no alcance e no ritmo estão no ar (pelo foco, acima); a garra pelo

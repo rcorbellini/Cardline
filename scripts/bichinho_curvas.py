@@ -39,6 +39,10 @@ lendo (`mode=ro`), os bichinhos vivos de nível 30 para cima, com os itens vesti
   dano por segundo de cada build contra o do golpe forte. Mede o código da árvore em que roda: o antes é a cópia publicada.
 
     uv run python scripts/bichinho_curvas.py faixas
+- `vida`: a escala da vida pelo Poder dos itens (`petarena.LIFE_BANDS`): a Arena refeita com os bichinhos de verdade
+  (`--pets`), em cada forma das faixas (`--faixas`), com quanto dura uma vida e o primeiro que cai (a meta: de 20 a 30 s).
+
+    uv run python scripts/bichinho_curvas.py vida --pets 72,163,105,90,178,112,113,114,179 --ciclos 10
 
 Fica de fora: a rede aprendida (o humor muda o ritmo e o crítico no meio da luta), o tempo do lugar (a régua usa a
 Praça para os dois) e o jeito de cada contexto usar o número (a areia da arena cabe o maior alcance, `ZOOM`).
@@ -387,18 +391,53 @@ def cmd_faixas(con, now, a) -> None:
         for line, dps in out.values():
             print(line + f" {dps[0] / ref[0]:7.2f} {dps[1] / ref[1]:7.2f}")
 
+def cmd_vida(con, now, a) -> None:
+    """A escala da vida pelo Poder dos itens (`petarena.LIFE_BANDS`, 10/12/2026, o dono: "talvez devêssemos aplicar menos
+    poder do item a vida"): a Arena refeita com os bichinhos de verdade (`--pets`), ciclo a ciclo como o jogo faz, em cada
+    forma das faixas (`--faixas`: as formas separadas por ponto e vírgula, cada faixa `até:custo`), com quanto dura uma vida
+    (`pet.arena_pace`, a mesma conta do `bichinho_arena_dia.py`) e o primeiro que cai. A meta das decisões: de 20 a 30 s."""
+    from cardline import petarena as ar
+    ids = [int(x) for x in a.pets.split(",")]
+    rows = {r["id"]: (r, st, it) for r, st, it in pets(con, now) if r["id"] in ids}
+    rows = [rows[i] for i in ids if i in rows]
+    forms = [tuple((float(top), float(cost)) for top, cost in (b.split(":") for b in f.split(","))) for f in a.faixas.split(";")]
+    print(f"== a Arena refeita ({len(rows)} bichinhos: {', '.join('#' + str(r['id']) for r, _, _ in rows)}; {a.ciclos} ciclos por forma)")
+    keep = ar.LIFE_BANDS
+    try:
+        for form in forms:
+            ar.LIFE_BANDS = form
+            lives, firsts = [], []
+            for c in range(a.ciclos):
+                fighters = [dict(ar.fighter(r, st, it, now, ar.ARENA), state=st) for r, st, it in rows]
+                salt = 900_000 + c
+                side = ar.pacts(fighters, salt, None)
+                _, replay = ar.brawl(fighters, side, now, salt, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+                pace = pet.arena_pace(replay, len(fighters))
+                if pace.get("life"):
+                    lives.append(pace["life"])
+                if pace.get("downs"):
+                    firsts.append(pace["first"])
+            scale = " ".join(f"{r_:.0f}→{ar.power_scale(r_):.1f}" for r_ in (50, 150, 300, 1000))
+            print(f"{str(form):34} vida {statistics.median(lives) if lives else float('nan'):6.1f} s · o primeiro cai em "
+                  f"{statistics.median(firsts) if firsts else float('nan'):6.1f} s · a escala (Poder → vezes): {scale}")
+    finally:
+        ar.LIFE_BANDS = keep
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["uso", "dobra"])
     p.add_argument("--pet", type=int, help="só este bichinho (o número)")
     p.add_argument("--pets", default="72,163,105,178,90", help="a Noite: os bichinhos (os números)")
     p.add_argument("--ciclos", type=int, default=20, help="a Noite: os ciclos de cada regra")
+    p.add_argument("--faixas", default="1e6:1;100:1,1e6:1.3;100:1,1e6:1.6;50:1,1e6:2",
+                   help="a vida: as formas de petarena.LIFE_BANDS, separadas por ponto e vírgula (cada faixa até:custo)")
     a = p.parse_args()
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco, "duelo": cmd_duelo, "faixas": cmd_faixas}[part](con, now, a)
+        {"uso": cmd_uso, "dobra": cmd_dobra, "noite": cmd_noite, "foco": cmd_foco, "duelo": cmd_duelo, "faixas": cmd_faixas, "vida": cmd_vida}[part](con, now, a)
         print()
 
 
