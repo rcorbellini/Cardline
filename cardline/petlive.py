@@ -863,7 +863,8 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]},
-            "team": {"dealt": round(sum(sum(r["dealt"]) for r in res["pets"]), 1), "falls": sum(r["falls"] for r in res["pets"])},
+            # o dano do time sai das mesmas partes arredondadas de cada um: a parte de um nunca passa do time
+            "team": {"dealt": round(sum(round(x, 2) for r in res["pets"] for x in r["dealt"]), 1), "falls": sum(r["falls"] for r in res["pets"])},
             "points": {str(u): round(v, 4) for u, v in pts.items()}}
 
 
@@ -918,7 +919,7 @@ def credit(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: d
         if free and tally is not None:
             boss = F["boss"]
             tally.add("chefao", place, ts, rounds=1, falls=mine["falls"], team_falls=result["team"]["falls"], combos=len(mine["combos"]),
-                      dealt=sum(mine["dealt"]), team_dealt=result["team"]["dealt"],
+                      dealt=round(sum(mine["dealt"]), 1), team_dealt=result["team"]["dealt"],  # arredondados do mesmo jeito: a parte nunca passa do time
                       label=petdefense.boss_the(boss) + (f" no grau {petdefense._roman(boss['tier'])}" if boss.get("tier") else ""))
         return True
     petdefense._combos(con, row, state, names, {"combos": mine["kinds"], "mates": {int(k): v for k, v in mine["mates"].items()},
@@ -930,7 +931,7 @@ def credit(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: d
         boss = F["boss"]
         team = result["team"]
         tally.add("chefao", place, ts, rounds=1, falls=mine["falls"], team_falls=team["falls"], combos=mine["combos"],
-                  dealt=mine["solo"] + mine["combo"], team_dealt=team["solo"] + team["combo"],
+                  dealt=round(mine["solo"], 1) + round(mine["combo"], 1), team_dealt=team["solo"] + team["combo"],  # arredondados como os do time
                   label=petdefense.boss_the(boss) + (f" no grau {petdefense._roman(boss['tier'])}" if boss.get("tier") else ""))
     return True
 
