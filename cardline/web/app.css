@@ -2974,6 +2974,19 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petencounterhp .petbossline { height: 8px; }
 .petencounteracts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .petencounteracts .pethornimg { width: 18px; height: 18px; }
+/* a agenda dos eventos (Lugares → Eventos): uma linha por evento, o dia como título pequeno */
+.petagenda { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.petagendarow { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; border: 0; border-radius: 12px; text-align: left;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.petagendarow.live { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petagendarow > .petico { flex: none; width: 18px; height: 18px; }
+.petagendarow .petoptname b { overflow-wrap: anywhere; }
+.petagendarow .betatag { margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.petagendarow .petstatbar { margin-top: 4px; }
+.petagendarow .chev { margin-left: auto; color: var(--muted); }
+.petagendaday { margin: 12px 2px 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.petagendaday:first-of-type { margin-top: 2px; }
+.petagendanote { margin-top: 8px; }
 .petlairfield { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petlairfield .petoptname { flex: 1 1 130px; }
 /* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases. No meio,

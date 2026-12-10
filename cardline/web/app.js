@@ -1075,11 +1075,11 @@ function renderRankings() {
 // redondos embaixo da cena são o menu: Cuidar (comer, carinho, brincar, bronca e dormir juntos), Treinar, Lugares, Ficha e
 // Mais. O que aparece embaixo é o do botão escolhido, e as sub-abas dele (`PET_SUBS`) separam o que antes rolava junto
 const PET_MODES = { cuidar: 'Cuidar', treino: 'Treinar', lugares: 'Lugares', ficha: 'Ficha', mais: 'Mais' };
-const PET_SUBS = { lugares: { mapa: 'Mapa', defesa: 'Defesa', chefao: 'Covil', turma: 'Turma' }, ficha: { resumo: 'Resumo', talentos: 'Talentos', itens: 'Itens', lacos: 'Laços' },
+const PET_SUBS = { lugares: { mapa: 'Mapa', defesa: 'Defesa', chefao: 'Covil', eventos: 'Eventos', turma: 'Turma' }, ficha: { resumo: 'Resumo', talentos: 'Talentos', itens: 'Itens', lacos: 'Laços' },
   mais: { diario: 'Diário', album: 'Álbum', manual: 'Manual', chat: 'Chat', changelog: 'Changelog' } };  // a Reserva e o Salão foram para o painel Bichinhos do Rancho (sugestão #10, 23/11/2026)
 // o `?aba=` dos avisos; reserva, salão e bichinhos abrem o painel Bichinhos no Rancho (`PET_RANCH_ABA`, em `petRanchOpen`)
 const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['lugares', 'mapa'], diario: ['mais', 'diario'], album: ['mais', 'album'], manual: ['mais', 'manual'], chat: ['mais', 'chat'], changelog: ['mais', 'changelog'], salao: ['lugares', 'mapa'], bichinhos: ['lugares', 'mapa'], cuidar: ['cuidar'],
-  mapa: ['lugares', 'mapa'], defesa: ['lugares', 'defesa'], chefao: ['lugares', 'chefao'], turma: ['lugares', 'turma'], talentos: ['ficha', 'talentos'], itens: ['ficha', 'itens'], lacos: ['ficha', 'lacos'] };  // o ?aba= dos avisos
+  mapa: ['lugares', 'mapa'], defesa: ['lugares', 'defesa'], chefao: ['lugares', 'chefao'], eventos: ['lugares', 'eventos'], turma: ['lugares', 'turma'], talentos: ['ficha', 'talentos'], itens: ['ficha', 'itens'], lacos: ['ficha', 'lacos'] };  // o ?aba= dos avisos
 let petTab = store.get('pettab', 'cuidar');
 const petSub = Object.assign({ lugares: 'mapa', ficha: 'resumo', mais: 'diario' }, store.get('petsub', {}));
 if (PET_ABA[petTab] && !(petTab in PET_MODES)) [petTab, petSub[PET_ABA[petTab][0]]] = PET_ABA[petTab];  // os nomes de antes (reserva, diário)
@@ -15331,6 +15331,7 @@ async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que n
   renderPet();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && !quiet) loadRanch();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'chefao') loadLair(quiet);
+  if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'eventos') loadAgenda(quiet);
   if (S.pet.pet && S.pet.mine && PET_OF[S.pet.pet.scene.place] && (!PET.def || PET.def.place !== S.pet.pet.scene.place)) loadDefense();
   if (PET.wantFight) { const id = PET.wantFight; PET.wantFight = null; openFight(id); }
   if (PET.pick && S.pet?.pet && !quiet) petGlance(PET.pick);
@@ -17384,6 +17385,65 @@ function petLeagueHtml(L) {
       O dia com ${nint(L.full)} pontos é um dia cheio (a Arena conta até ${R.arena} para ele): a cada ${R.stone_every} dias cheios vem uma pedra de proteção, e a cada ${R.nectar_every}, um néctar dourado. O contador nunca zera e não precisa de dias seguidos.
       O prêmio chega no dia seguinte, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver.</p></details></section>`;
 }
+// -- a agenda dos eventos (petagenda.py, 10/12/2026, o pedido do dono e a sugestão #51): o que está acontecendo agora em
+//    todos os lugares (o chefão de evento, a Reunião, a Noite da Arena e os chefões chamados no covil, com a vida) e o que
+//    vem nos próximos sete dias, por dia. A sessão do painel do administrador leva o selo Experimental. Tocar numa linha abre
+//    o lugar no mapa. A rota abre sem entrar (GET /api/pet/eventos): é a mesma para todo mundo
+async function loadAgenda(quiet = false) {
+  const request = PET.agendaRequest = api('/api/pet/eventos');
+  try {
+    const agenda = await request;
+    if (PET.agendaRequest !== request) return;
+    S.agenda = agenda;
+  } catch (e) {
+    if (PET.agendaRequest !== request || (quiet && S.agenda)) return;
+    S.agenda = { error: e.message };
+  }
+  if (petTab === 'lugares' && petSub.lugares === 'eventos') renderPet();
+}
+const PET_AGENDA_ICON = { evento: 'coroa', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca' };
+function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
+  const d = new Date(iso), t = new Date(), k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  if (k === 0) return 'Hoje';
+  if (k === 1) return 'Amanhã';
+  const w = d.toLocaleDateString('pt-BR', { weekday: 'long' });
+  return `${w[0].toUpperCase()}${w.slice(1)}, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+}
+function petAgendaRow(x, live) {
+  const bosses = x.bosses || [];
+  const name = x.kind === 'covil' ? `${bosses[0]?.label} · grau ${x.roman}` : x.kind === 'evento' ? bosses[0]?.label
+    : x.kind === 'rainha' ? 'Rainha das Doze' : x.kind_label;
+  const who = x.kind === 'reuniao' ? petAnd(bosses.map(b => b.label)) : x.kind === 'covil' ? 'Chamado no covil' : x.kind === 'evento' && live ? 'Chefão de evento' : '';
+  let state;
+  if (live) {
+    const up = bosses.filter(b => !b.down);
+    state = x.kind === 'arena' ? `até ${petHour(x.ends_at)}`
+      : !up.length ? 'caiu' : `${bosses.length > 1 ? `${nint(up.length)} de pé` : `${nint(up[0].hp_pct)}%`} · até ${petHour(x.ends_at)}`;
+  } else state = `${petHour(x.starts_at)}–${petHour(x.ends_at)}`;
+  const tags = (x.experimental ? `<span class="betatag">Experimental${x.power && x.power !== 1 ? ` ×${String(x.power).replace('.', ',')}` : ''}</span>` : '')
+    + (x.mine ? '<span class="betatag">Seu chamado</span>' : '');
+  const bar = live && bosses.length === 1 && !bosses[0].down ? `<span class="petstatbar" aria-hidden="true"><i style="width:${bosses[0].hp_pct}%"></i></span>` : '';
+  return `<li><button type="button" class="petagendarow${live ? ' live' : ''}" data-pet-event-map="${esc(x.place)}">${petIcon(PET_AGENDA_ICON[x.kind] || 'coroa')}
+    <span class="petoptname"><b>${esc(name)} ${tags}</b><small>${esc((live ? [x.place_label, who, state] : [state, x.place_label, who]).filter(Boolean).join(' · '))}</small>${bar}</span>
+    <span class="chev" aria-hidden="true">›</span></button></li>`;
+}
+function petAgendaHtml(p) {
+  const A = S.agenda;
+  if (!A || A.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Eventos</h3></div><p class="kvnote">${A?.error ? esc(A.error) : 'Carregando…'}</p></section>`;
+  const guide = 'A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 19h, e a Noite da Arena todo sábado às 20h. Os chamados no covil aparecem enquanto estão no campo. Toque num evento para ver o lugar no mapa.';
+  const exp = [...A.now, ...A.next].some(x => x.experimental) ? `<p class="kvnote petagendanote"><span class="betatag">Experimental</span> ${esc(A.experimental_text)}</p>` : '';
+  const days = [];
+  for (const x of A.next) {
+    const d = petAgendaDay(x.starts_at);
+    if (days.at(-1)?.d !== d) days.push({ d, items: [] });
+    days.at(-1).items.push(x);
+  }
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
+    ${A.now.length ? `<ul class="petagenda">${A.now.map(x => petAgendaRow(x, true)).join('')}</ul>` : '<p class="kvnote">Nenhum chefão no campo agora. O próximo está logo abaixo.</p>'}
+    ${exp}</section>
+    <section class="panel tradegroup petpane"><div class="blockhead"><h3>Próximos 7 dias</h3></div>
+    ${days.map(g => `<h4 class="petagendaday">${esc(g.d)}</h4><ul class="petagenda">${g.items.map(x => petAgendaRow(x, false)).join('')}</ul>`).join('')}</section>`;
+}
 // -- o covil dos chefões (petlair.py): o chefão do lugar em graus sem fim, chamado ao campo (23/11/2026, a sugestão #14: a
 //    luta é a do chefão de evento, coletiva, com a vida pelo grau), a mecânica da semana, os chamados do dia e a relíquia
 //    dele. Abre na sub-aba Chefão de Lugares
@@ -17773,6 +17833,7 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
       dos monstrinhos sozinho: escolha um lugar no <button type="button" class="linkbtn" data-pettab="lugares" data-petsub="mapa">mapa</button>.</p></section>`;
   if (part === 'turma') return petRanchHtml(p);
   if (part === 'chefao') return petLairHtml(p);
+  if (part === 'eventos') return petAgendaHtml(p);
   const here = p.places.find(x => x.here);
   const view = petMapView(p), open = p.places.filter(x => x.region && !x.locked && !x.visit).length, total = p.places.filter(x => x.region).length;
   const pick = petMapPick(p), event = p.event;
@@ -22466,6 +22527,7 @@ $('#home-bichinho').addEventListener('click', ev => {
     renderPet();
     if (petTab === 'lugares') loadRanch();
     if (petTab === 'lugares' && petSub.lugares === 'chefao') loadLair();
+    if (petTab === 'lugares' && petSub.lugares === 'eventos') loadAgenda();
     if (sub?.dataset.petsub === 'chat' && $('#pet-chat-log').getBoundingClientRect().top > innerHeight - 140) {
       $('#pet-bar').scrollIntoView({ block: 'start' });
     }

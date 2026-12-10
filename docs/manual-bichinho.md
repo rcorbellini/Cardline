@@ -370,6 +370,9 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 
 ### O chefão de evento
 A cada 6 horas um chefão aparece num lugar do mapa e fica até 3 horas ou até cair.
+**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Reunião, a Noite da Arena e os
+chefões chamados no covil que estão no campo. O que tem o selo **Experimental** é uma sessão da equipe para validar o jogo: a
+potência dela pode deixar o chefão mais forte ou mais fraco, e o prêmio sai igual.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
 acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada um anda pelo campo, na distância que a
 personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura

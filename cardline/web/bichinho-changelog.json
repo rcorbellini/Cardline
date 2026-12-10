@@ -2,6 +2,7 @@
   {
     "date": "2026-12-10",
     "changes": [
+      "Novo: a aba Eventos, em Lugares. Mostra o que está acontecendo agora em todos os lugares (o chefão de evento, a Reunião, a Noite da Arena e os chefões chamados no covil, com a vida e até que horas ficam) e tudo o que vem nos próximos sete dias, dia a dia. Tocar num evento abre o lugar no mapa. As sessões que a equipe chama para testar levam o selo Experimental (sugestão #51 da caixa).",
       "Mudou: o chefão que cai sai do mapa na hora e libera o lugar no mesmo segundo: dá para chamar o covil ou a Rainha logo em seguida, mesmo que a hora do chefão de evento ou da Reunião ainda não tenha acabado, e a Trombeta do Desafiante toca de novo assim que o chefão dela (ou o da agenda) cai. Antes, tudo isso esperava o fim da rodada, até 100 s depois da queda.",
       "Mudou: o Escorpião-rei tem o ferrão dele, e não mais o fogo do Dragão, no evento, no covil, na Reunião e na Rainha. A cada 8 s, o ferrão alcança de longe o bichinho mais colado nele, que fica 1 s sem bater, e deixa o veneno, que pinga por 16 s; quem segue colado leva outra picada, e as doses somam. Quem bate de longe leva só uma picada rasa. A carapaça também mudou: segura bem o golpe miúdo, e o golpe forte (o crítico) a racha. Contra ele, vale bater forte e não ficar colado.",
       "Novo: no treino, a barra de cada força mostra de onde veio cada ponto, numa cor para cada origem: o nascimento, os níveis, o que você investiu e os talentos da árvore.",

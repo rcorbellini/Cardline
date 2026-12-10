@@ -1783,6 +1783,16 @@ enquanto a lista e a prévia rolam no meio. **Ir para o lugar** acompanha a aç�
 A lista de disponíveis vem com a contagem de selecionados e aceita até três. Os indisponíveis ficam em "Indisponíveis",
 com a razão em texto. "Como funciona o chamado" guarda as regras e a devolução do Berrante.
 
+### A agenda dos eventos (Lugares → Eventos, 10/12/2026, pedido do dono)
+- Dois blocos: **Acontecendo agora** (a linha com o fundo raso e a barra da vida do chefão) e **Próximos 7 dias**, com o
+  dia como título pequeno e cinza (Hoje, Amanhã, "Sábado, 12/12"). Uma linha por evento (`petAgendaRow`, `.petagendarow`):
+  o ícone de pixel do tipo, o nome em negrito e a linha pequena. Nos próximos, **a hora vem primeiro** (é o que se procura
+  numa agenda) e o tipo não se repete em toda linha: a coroa já diz que é o chefão de evento.
+- O selo **Experimental** (a sessão do painel do administrador) e o **Seu chamado** reaproveitam o `.betatag`: informação,
+  não ação, cinza e com contorno. Com uma sessão experimental na tela, a frase que explica vem uma vez, embaixo do bloco.
+- Tocar na linha abre o lugar no mapa (`data-pet-event-map`, o mesmo do alerta do mapa). As regras da agenda ficam no (i).
+- **Conferido:** 390, 320 e 1200 px, escuro e claro, com a cópia local (sem rolagem lateral; as cinco sub-abas cabem em 320).
+
 A prévia põe **Sem amigos** e **Com amigos** lado a lado. Mostra o tempo até derrubar o chefão ou a fração da vida
 restante que o time tira. O texto diz quanto cada amigo ajuda. Se a ajuda for pequena, a confirmação fica junto do
 botão. Enquanto a seleção recalcula a prévia, o botão fica desabilitado. Se a luta mudou, o servidor devolve 409 com a
