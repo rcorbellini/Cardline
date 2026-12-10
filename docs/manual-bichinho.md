@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.09.16. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.09.17. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -534,10 +534,12 @@ A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que pas
 por 60 minutos, fora das horas do chefão da agenda. Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
 
-**O resultado da Noite:** depois que ela acaba, o botão **Resultado da Noite** na Arena abre os rankings de quem causou mais
-dano, quem levou mais (o tanque) e quem curou mais, e o painel de cada conta, somado dos ciclos da Noite: o dano por
-segundo de pé, de onde o dano veio (o golpe, o crítico, o poder, o efeito, o combo), o que levou, o que curou, os poderes,
-as quedas e o tempo de pé. Os rankings não pagam nada a mais: o prêmio é o do placar.
+**O resultado da Noite:** depois que ela acaba, o cartão da Arena mostra a sua colocação e o botão **Ver o resultado** (na
+primeira visita com o baú esperando, ele abre sozinho): o pódio, o seu prêmio (o que o baú tem, com o botão de abrir), o item
+da Noite e para quem foi, a lista de quem lutou (pontos, ciclos e se levou o baú) e os destaques de quem causou mais dano,
+quem levou mais (o tanque) e quem curou mais. Tocar num nome abre o painel dele, somado dos ciclos (o dano por segundo de
+pé, de onde o dano veio, o que levou, o que curou, os poderes, as quedas), com a reprise do melhor ciclo dele (com o 2×).
+Os destaques não pagam nada a mais: o prêmio é o do placar.
 
 **Pelo token:** `POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, `voltar:ID`) põe um morador; `escalar` (o id) e `desescalar` cuidam da Noite (a escala em `arena_board.night.lineup`). A liga em `GET /api/pet/ranch`.
 

@@ -284,8 +284,14 @@ def view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
         if shown:
             out["last"] = {"day": last["day"], "champions": shown}
     ended = [n for n in nights(now - BACK, now) if n["end"] <= now]
-    if ended:  # o resultado da última que acabou (`report`, em GET /api/pet/arena/noite)
-        out["result"] = {"day": datetime.fromtimestamp(ended[-1]["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m")}
+    if ended:  # o resultado da última que acabou (`report`, em GET /api/pet/arena/noite), com o baú da conta, se veio
+        rday = datetime.fromtimestamp(ended[-1]["start"], timezone(timedelta(hours=TZ))).strftime("%d/%m")
+        out["result"] = {"day": rday, "start": petdefense._iso(ended[-1]["start"])}
+        for r in con.execute("SELECT opened, data FROM pet_chests WHERE user_id = ? AND kind = 'liga' ORDER BY id DESC LIMIT 20", (user_id,)):
+            n = json.loads(r["data"]).get("night") or {}
+            if n.get("day") == rday:
+                out["result"].update(rank=n.get("rank"), of=n.get("of"), chest=not r["opened"], champion=bool(n.get("champion")))
+                break
     out["titles"] = titles(con, user_id)
     out["lineup"] = lineup(con, user_id, now)  # a escalação: quem vai, em que pé, e quem pode ir
     if out["lineup"]["open"]:  # quantas contas já escalaram alguém (para o aviso da Noite; sem nomes)
@@ -314,10 +320,15 @@ def tally(con: sqlite3.Connection, night: dict) -> dict[int, dict]:
     combos, as quedas e o tempo vivo. O bichinho que lutou por ela vai em `pets` (o nome e os ciclos de cada um)."""
     from . import pet
     out: dict[int, dict] = {}
-    for r in con.execute("SELECT json_extract(log, '$.combat') AS c, json_extract(log, '$.fighters') AS f FROM pet_battles"
+    for r in con.execute("SELECT json_extract(log, '$.combat') AS c, json_extract(log, '$.fighters') AS f, json_extract(log, '$.sheets') AS sh,"
+                         " json_extract(log, '$.who') AS who FROM pet_battles"
                          " WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.combat') IS NOT NULL"
                          " ORDER BY id", (pet._iso(night["start"]), pet._iso(night["end"]))):
-        fighters, combat = json.loads(r["f"] or "[]"), json.loads(r["c"] or "[]")
+        # quem é cada um: a lista dos lutadores; no ciclo que já perdeu a reprise (e a lista junto), as fichas, na mesma ordem
+        # (o resultado de 09/12 contava só os ciclos com a reprise: "2 ciclos" de quem lutou os 40)
+        who = json.loads(r["who"] or "{}")
+        fighters = json.loads(r["f"] or "null") or [{"user": x.get("user"), "name": who.get(str(x.get("user")))} for x in json.loads(r["sh"] or "[]")]
+        combat = json.loads(r["c"] or "[]")
         for f, c in zip(fighters, combat):
             if not f.get("user"):
                 continue
@@ -350,6 +361,8 @@ def _sheet(a: dict, table: dict | None) -> dict:
                levado_tipo={k: round(v) for k, v in sorted(a["levado_tipo"].items(), key=lambda kv: -kv[1]) if v >= 1},
                pets=[{"name": n, "ciclos": c} for n, c in sorted(a["pets"].items(), key=lambda kv: -kv[1])],
                pontos=(table or {}).get("pontos", 0), ok=bool((table or {}).get("ok")))
+    if table:  # os ciclos do placar (o mesmo que decide o baú)
+        out["ciclos"] = table["ciclos"]
     return out
 
 
@@ -388,9 +401,75 @@ def report(con: sqlite3.Connection, user_id: int, now: float) -> dict:
         if mine is not None and mine not in top:
             ranks[key].append({"player": mine, "pos": order.index(mine) + 1, "value": players[mine][key]})
     local = datetime.fromtimestamp(night["start"], timezone(timedelta(hours=TZ)))
-    return {"label": LABEL, "day": local.strftime("%d/%m"), "starts_at": _iso(night["start"]), "ends_at": _iso(night["end"]),
-            "cycles": cycles(night), "presence": PRESENCE, "players": players, "ranks": ranks,
-            "settled": night["end"] + SETTLE <= now}
+    day = local.strftime("%d/%m")
+    # o resultado que se entende de relance (09/12/2026, o dono: "nem consegui entender quem ganhou… nem vi meu prêmio… nem
+    # pódio nem participantes"): o desenho de cada um, o ciclo de cada um para a reprise, o seu baú e o item da Noite
+    looks, best = _faces(con, night, user_id)
+    for p in players:
+        uid = p["owner"]["id"] if "owner" in p else None
+        if uid is not None:
+            p["sprite"] = looks.get(uid)
+        if uid is not None or p["me"]:
+            p["replay"] = best.get(uid if uid is not None else user_id)
+    total = sum(t["pontos"] for t in table.values())
+    legend = legend_to(con, night, table)
+    item = {"sure": total >= LEGEND_MIN, "points": total, "min": LEGEND_MIN, "mine": legend == user_id,
+            "owner": feed._person(con, legend, people) if legend is not None and legend in seen else None, "hidden": legend is not None and legend not in seen}
+    return {"label": LABEL, "day": day, "starts_at": _iso(night["start"]), "ends_at": _iso(night["end"]),
+            "cycles": cycles(night), "presence": PRESENCE, "players": players, "ranks": ranks, "item": item,
+            "prize": _my_prize(con, user_id, day, table.get(user_id), night, now), "settled": night["end"] + SETTLE <= now}
+
+
+def _faces(con: sqlite3.Connection, night: dict, viewer: int) -> tuple[dict[int, dict], dict[int, int]]:
+    """O desenho do bichinho que mais lutou por cada conta na Noite (das reprises guardadas) e o ciclo de cada conta para a
+    reprise: o de mais pontos dela entre os que guardam a luta e que quem olha também lutou (só quem lutou vê o ciclo)."""
+    from . import pet, petart
+    counts: dict[int, dict] = {}
+    best: dict[int, tuple[int, int]] = {}
+    for r in con.execute("SELECT id, json_extract(log, '$.fighters') AS f, json_extract(log, '$.scores') AS sc, json_extract(log, '$.users') AS u"
+                         " FROM pet_battles WHERE at >= ? AND at < ? AND json_extract(log, '$.cycle') = 1"
+                         " AND json_extract(log, '$.replay') IS NOT NULL ORDER BY id", (pet._iso(night["start"]), pet._iso(night["end"]))):
+        users = set(json.loads(r["u"] or "[]"))
+        scores = json.loads(r["sc"] or "{}")
+        for f in json.loads(r["f"] or "[]"):
+            uid = f.get("user")
+            if uid is None:
+                continue
+            seen = counts.setdefault(uid, {})
+            seen[f["pet"]] = (seen.get(f["pet"], (0, f))[0] + 1, f)
+            pts = (scores.get(str(uid)) or {}).get("pontos", 0)
+            if viewer in users and pts >= best.get(uid, (-1, 0))[0]:
+                best[uid] = (pts, r["id"])
+    looks = {}
+    for uid, pets in counts.items():
+        f = max(pets.values(), key=lambda x: x[0])[1]
+        looks[uid] = petart.sprite(f["seed"], f["element"], f["stage"], f["form"], ("idle",), f.get("style"), f.get("form2"), f.get("element2"),
+                                   f.get("body"), f.get("shiny", False), f.get("gear"), f.get("rarity", "comum"), f.get("quirks"), f.get("marks"), f.get("origin"))
+    return looks, {uid: b[1] for uid, b in best.items()}
+
+
+def _my_prize(con: sqlite3.Connection, user_id: int, day: str, mine: dict | None, night: dict, now: float) -> dict:
+    """O prêmio da conta na Noite: o baú dela (o que tinha e se já abriu), ou por que não veio (os ciclos, o pagamento que
+    sai quando ela abre o bichinho depois do fim)."""
+    from . import petgear
+    for r in con.execute("SELECT id, opened, data FROM pet_chests WHERE user_id = ? AND kind = 'liga' ORDER BY id DESC LIMIT 20", (user_id,)):
+        d = json.loads(r["data"])
+        n = d.get("night") or {}
+        if n.get("day") != day:
+            continue
+        gear = []
+        for gid in d.get("gear", []):
+            g = con.execute("SELECT * FROM pet_gear WHERE id = ?", (gid,)).fetchone()
+            if g:
+                gear.append({"name": petgear.name(dict(g)), "rarity": g["rarity"]})
+        return {"state": "aberto" if r["opened"] else "fechado", "coins": d.get("coins", 0), "po": (d.get("mats") or {}).get("po", 0),
+                "pedra": (d.get("mats") or {}).get("pedra", 0), "gear": gear, "rank": n.get("rank"), "of": n.get("of"),
+                "champion": bool(n.get("champion")), "horns": n.get("horns", 0)}
+    if not mine:
+        return {"state": "fora"}
+    if not mine["ok"]:
+        return {"state": "sem_bau", "ciclos": mine["ciclos"], "need": PRESENCE}
+    return {"state": "a_caminho" if night["end"] + SETTLE > now else "ao_abrir"}
 
 
 def _iso(ts: float) -> str:

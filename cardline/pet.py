@@ -5855,9 +5855,10 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
                 con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
             else:
                 _save(con, r, st, now)
-        old = [x["id"] for x in con.execute("SELECT id FROM pet_battles WHERE json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.paid') IS NOT 1"
+        old = [x["id"] for x in con.execute("SELECT id, at FROM pet_battles WHERE json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.paid') IS NOT 1"
                                             " AND json_extract(log, '$.replay') IS NOT NULL AND json_extract(log, '$.open') IS NULL AND id < ?"
-                                            " ORDER BY id DESC", (battle["id"],))][ROUND_REPLAYS - 1:]
+                                            " ORDER BY id DESC", (battle["id"],)).fetchall()[ROUND_REPLAYS - 1:]
+               if petnoite.at(datetime.fromisoformat(x["at"]).timestamp()) is None]  # os da Noite da Arena ficam (a reprise do resultado)
         if old:  # a reprise dos ciclos velhos sai; o placar fica (a liga do dia lê)
             con.execute(f"UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE id IN ({','.join('?' * len(old))})", old)
     from . import petlive

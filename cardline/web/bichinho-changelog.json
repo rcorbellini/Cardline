@@ -2,6 +2,10 @@
   {
     "date": "2026-12-09",
     "changes": [
+      "Mudou: o resultado da Noite da Arena se entende de relance: o pódio com o bichinho de cada um, o seu prêmio com o botão de abrir o baú, o item da Noite e para quem foi, a lista de quem lutou e os destaques. Na primeira visita com o baú esperando, ele abre sozinho, e o cartão da Arena mostra a sua colocação.",
+      "Novo: a reprise do melhor ciclo de cada um, com o 2×, no painel do resultado da Noite. Os ciclos da Noite ficam guardados.",
+      "Corrigido: o resultado da Noite contava só os 2 ou 3 últimos ciclos (\"2 ciclos\" de quem lutou os 40): agora soma a Noite inteira.",
+      "Mudou: as explicações da Noite foram para o botão (i), e o cartão ficou com frases curtas.",
       "Corrigido: na Noite da Arena, quem tinha um morador posto na Arena e o ativo escalado não via a luta: a página seguia o morador, parado na Noite. Agora ela segue quem luta pela conta.",
       "Novo: o aviso da Noite, no cartão da Arena, mostra quantas contas já escalaram alguém.",
       "Mudou: na Noite da Arena, o escalado luta com a saúde cheia, mesmo doente, e conta os ciclos para o baú; no fim, volta com a saúde que tinha.",

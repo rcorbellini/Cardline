@@ -3386,6 +3386,56 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petnightrow > .num:first-child { color: var(--muted); }
 .petnightrow:hover, .petnightrow[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); }
 @media (max-width: 700px) { .petnightranks { grid-template-columns: minmax(0, 1fr); } }
+/* o resultado de relance (09/12/2026, o dono: "nem consegui entender quem ganhou… nem vi meu prêmio… nem pódio nem
+   participantes"): o pódio com o desenho de cada um (o 1º no meio e mais alto), o seu prêmio com o baú, o item da Noite,
+   a lista de quem lutou e os três destaques; as regras no "i" do título */
+.petnight h2 { display: flex; align-items: center; gap: 6px; }
+.petnightpodium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.petnightstep { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 4px 0; border: 0; border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: inherit; font: inherit; cursor: pointer; }
+.petnightstep b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.petnightstep small { color: var(--muted); font-size: 11px; }
+.petnightstep .petnightplace { display: block; width: 100%; margin-top: 4px; padding: 6px 0; border-radius: 8px 8px 0 0; font-weight: 700; text-align: center;
+  background: color-mix(in srgb, var(--text) 10%, transparent); }
+.petnightstep.s1 .petnightplace { padding: 18px 0; background: color-mix(in srgb, #e8b830 40%, transparent); }
+.petnightstep.s2 .petnightplace { padding: 11px 0; background: color-mix(in srgb, #a8b4c4 45%, transparent); }
+.petnightstep.s3 .petnightplace { background: color-mix(in srgb, #c0783a 40%, transparent); }
+.petnightstep.me b { text-decoration: underline; text-underline-offset: 3px; }
+.petnightstep[aria-pressed="true"] { outline: 2px solid color-mix(in srgb, var(--text) 30%, transparent); outline-offset: -2px; }
+.petnightpodimg { width: 48px; height: 48px; image-rendering: pixelated; }
+.petnightnoface { display: grid; place-items: center; opacity: .4; }
+.petnightcrown { display: block; height: 14px; color: #e8b830; }
+.petnightcrown .petico { width: 18px; }
+.petnightrow b .petico { display: inline-block; width: 14px; vertical-align: -2px; color: #e8b830; }
+.petnight .petmeterparts li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 8ch; }
+.petnightprize { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.petnightprize.new { background: color-mix(in srgb, #5b44c8 16%, transparent); border: 1px solid color-mix(in srgb, #5b44c8 35%, transparent); }
+.petnightprize > span { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.petnightprize h3 { margin: 0; font-size: 15px; }
+.petnightchips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.petnightchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.petnightchip .petico { width: 14px; }
+.petnightitem { display: flex; align-items: center; gap: 8px; margin: 0; }
+.petnightitem .petico { width: 16px; flex: none; }
+.petnighth { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; font-size: 14px; }
+.petnighth small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.petnightlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.petnightlist .petnightrow { grid-template-columns: 3ch 28px minmax(0, 1fr) auto; grid-template-areas: "pos face name pts" "pos face sub sub"; row-gap: 0; }
+.petnightlist .petnpos { grid-area: pos; align-self: center; color: var(--muted); }
+.petnightlist .petnface { grid-area: face; width: 28px; height: 28px; align-self: center; }
+.petnightlist .petnightrow > b { grid-area: name; }
+.petnightlist .petnpts { grid-area: pts; font-weight: 700; }
+.petnightlist .petnsub { grid-area: sub; color: var(--muted); font-size: 11px; }
+.petnighthis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.petnighthi { display: grid; justify-items: start; gap: 2px; min-width: 0; padding: 8px 10px; border: 0; border-radius: 12px; text-align: left;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: inherit; font: inherit; cursor: pointer; }
+.petnighthi .petico { width: 16px; }
+.petnighthi b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.petnighthi small { color: var(--muted); font-size: 11px; }
+.petnighthi[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.petnightresult { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, #5b44c8 12%, transparent); }
+.petnightresult > span { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.petnightresult small { color: var(--muted); font-size: 12px; }
 /* o mini jogo do treino: o tamanho vem do app.js (um número inteiro de vezes); o dedo não rola nem seleciona a tela */
 .petgame .petlcd { padding: 8px; }
 .petgamecv { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }

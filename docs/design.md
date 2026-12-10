@@ -2326,6 +2326,18 @@ aqui fica a história de cada tela.
   Cada linha é um botão: tocar troca o painel de baixo, que é o do treino (`#pet-meter`, `petNightPanelHtml`): o DPS
   (por segundo de pé), o dano total e o levado; o dano por tipo em barras; e a lista. A linha escolhida fica marcada com
   o fundo, sem a cor do destaque. Quem a conta não vê aparece como "Outra conta". Cabe em 320 px.
+- **O resultado da Noite refeito** (09/12/2026, o dono: "nem consegui entender quem ganhou… nem vi meu prêmio… nem pódio
+  nem participantes… monte de texto gigante que são explicativo que poderiam estar em um i"; e "a opção de reprise com
+  aquele 2× algo parecido com professor Apito"): o diálogo abre com o **pódio** (`.petnightpodium`: o 2º, o 1º e o 3º, o
+  1º no meio e mais alto, com o desenho de cada um a 48 px, a coroa do campeão em cima e o degrau em ouro, prata e cobre),
+  **Seu prêmio** (`.petnightprize`: o baú da liga, a colocação e o que tinha em pílulas; **Abrir o baú** em `btn` quando
+  fechado, o roxo da Noite em volta), a linha do item da Noite, **Participantes** (a lista com o desenho, os pontos, os
+  ciclos e o baú), **Destaques** (três botões: mais dano, o tanque, mais cura) e o painel do treino de quem está tocado,
+  com **Ver a reprise do melhor ciclo** (`ghost`, abre a reprise de sempre, com o 2× e o Pular). As regras ficam no
+  `infoBtn` do título. Fora da Noite, o cartão da Arena mostra a faixa do resultado (`.petnightresult`) com a colocação e
+  **Ver o resultado** (`btn` com o baú esperando, `ghost` depois). Na primeira visita com o baú esperando, o diálogo abre
+  sozinho, uma vez por Noite (`petnightseen`). Na faixa e no bloco da Noite, as frases ficaram curtas e o como funciona foi
+  para o (i).
 - **O selo da Noite no mapa** (09/12/2026, o dono: "ele avisa que horas vai ser e quanto tempo falta? Semelhante a batalha
   dos 3 chefes?"): o mesmo selo da Reunião (`.petpinnoite`, a pílula ao lado do nome do ponto), com a taça e o roxo da
   noite no lugar da coroa e do vermelho, `petnoite.TEASE` (48 h) antes: "5h", "2d"; durante, "agora", num roxo mais claro.

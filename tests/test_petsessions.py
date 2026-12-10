@@ -328,6 +328,19 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
         values = [r["value"] for r in res["ranks"][key]]
         assert values == sorted(values, reverse=True) and [r["pos"] for r in res["ranks"][key]] == list(range(1, len(values) + 1))
     assert res["ranks"]["dano"][0]["value"] == max(p["dano"] for p in res["players"])
+    # o resultado de relance: o seu baú (o que tinha), o item da Noite, o desenho e a reprise de cada um; os ciclos da Noite
+    # guardam a luta (a reprise do resultado), não só os dois mais novos
+    assert res["prize"]["state"] == "aberto" and res["prize"]["coins"] > 0 and res["prize"]["rank"] in (1, 2)
+    assert res["item"]["points"] == sum(t["pontos"] for t in table.values()) and res["item"]["min"] == petnoite.LEGEND_MIN
+    assert all(p.get("sprite") and p.get("replay") for p in res["players"] if "owner" in p)
+    assert pet.battle_json(con, mine["replay"], auth.get_user(con, fought[0]))["replay"]
+    kept = con.execute("SELECT COUNT(*) FROM pet_battles WHERE json_extract(log, '$.cycle') = 1 AND json_extract(log, '$.replay') IS NOT NULL").fetchone()[0]
+    assert kept >= 3
+    with con:  # o ciclo que perdeu a reprise (e a lista dos lutadores) ainda conta: as fichas dizem quem é quem
+        con.execute("UPDATE pet_battles SET log = json_remove(log, '$.replay', '$.fighters') WHERE json_extract(log, '$.cycle') = 1")
+    again = next(p for p in petnoite.report(con, fought[0], later)["players"] if p["me"])
+    assert again["dano"] == mine["dano"] and again["ciclos"] == table[fought[0]]["ciclos"] and again["ciclos"] >= 2
+    assert shown["result"].get("rank") is None and not shown["result"].get("chest")  # quem não lutou não tem colocação nem baú
     token, _ = auth.new_token(con, fought[1], "Agente", "bichinho", 30)
     monkeypatch.setattr("cardline.server.time.time", lambda: later)
     with TestClient(create_app(settings)) as client:
