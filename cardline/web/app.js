@@ -9335,7 +9335,7 @@ function petMamuteFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): 
 }
 const PET_ESCORPIAO = {  // o Escorpião-rei (a lore em docs/bichinho-lore/chefoes/escorpiao-rei.md)
   K: ['#0e0604', '#21110a', '#371d10', '#512b17', '#6e3d1f', '#94582c', '#c08650'],  // a casca de forno: castanho quase preto, com o reflexo de âmbar do sol (escura, ela se lê na areia)
-  V: ['#3a0a04', '#9a1e08', '#e04e16', '#ff9636', '#ffdc96', '#fff6dc'],  // o veneno quente, na bolsa do ferrão e no esguicho
+  V: ['#3a0a04', '#9a1e08', '#e04e16', '#ff9636', '#ffdc96', '#fff6dc'],  // o âmbar quente da casca (as faíscas da racha); o veneno é verde, `PET_VENENO` (09/12/2026)
   G: ['#3a2404', '#8a5a0c', '#d09a1e', '#f6d04a', '#fff2a8'],  // o ouro da coroa da tumba
   L: ['#0c1a4a', '#3a5ad0', '#9ab4ff'],  // o lápis-lazúli da coroa
   R: ['#5a0a0a', '#e8281a', '#ffb0a0'],  // bravo, vermelho
@@ -9421,7 +9421,7 @@ function petEscorpiao(c, x, y, z, f, o) {  // o rei das Dunas; `o.atk` 1 é o ra
   if (o.phase !== 4) { const [cx, cy] = px(...S.crown); petEscorpiaoCrown(c, cx - (ph === 3 ? 2 * d * k : 0), cy + (ph === 3 ? k : 0) + 1, k, d, ph === 3 ? -.6 : 0, tiny); }
 }
 function petEscorpiaoColor(id, t, fl, outer, behind, lit, top) {  // a cor de cada pixel do escultor: a casca, a bolsa de veneno (7) e a ponta do ferrão (8)
-  const K = PET_ESCORPIAO.K, V = PET_ESCORPIAO.V;
+  const K = PET_ESCORPIAO.K, V = PET_VENENO.V;  // a bolsa e o ferrão: o veneno verde (09/12/2026)
   if (id === 7) return outer ? V[0] : V[[1, 1, 2, 3, 4, 5][t - 1]];
   if (id === 8) return outer ? K[0] : [K[1], K[2], V[1], V[1], V[2], V[3]][t - 1];
   if (outer) return lit && top ? K[5] : lit ? K[4] : K[0];
@@ -9446,7 +9446,7 @@ function petEscorpiaoPoint(z, f, ph, atk, dir, which) {  // pontos dele, a parti
 }
 function petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele a cada quadro: a coroa que brilha ao sol, a bolsa do ferrão que acende antes do bote, o veneno que pinga (bravo) e a areia que cai da rachadura (ferido)
   if (calmMotion()) return;
-  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, V = PET_ESCORPIAO.V;
+  const d = dir < 0 ? -1 : 1, k = z >= 1.4 ? 2 : 1, V = PET_VENENO.V;
   const g = tick % 28;
   if (g < 4 && ph < 3) { const [cx, cy] = petEscorpiaoPoint(z, f, ph, atk, d, 'crown'), r = g < 2 ? g + 1 : 3 - g;  // o brilho da coroa ao sol
     petPx(c, '#ffffff', x + cx - r * k, y + cy, (2 * r + 1) * k, k); petPx(c, '#ffffff', x + cx, y + cy - r * k, k, (2 * r + 1) * k); }
@@ -9462,7 +9462,7 @@ function petEscorpiaoLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda ne
   }
 }
 function petEscorpiaoSpit(c, sx, sy, tx, ty, q, tick, far) {  // o esguicho (q de -0,4 a 1, e 0 é o bote): a gota que acende no ferrão, o veneno em arco até o bichinho e o respingo nele
-  const V = PET_ESCORPIAO.V, drop = (x, y, r) => { petPx(c, V[0], x - r, y - r, 2 * r + 1, 2 * r + 1); petPx(c, V[2], x - r + 1, y - r + 1, Math.max(1, 2 * r - 1), Math.max(1, 2 * r - 1)); petPx(c, V[4], x - r + 1, y - r + 1, 1, 1); };
+  const V = PET_VENENO.V, drop = (x, y, r) => { petPx(c, V[0], x - r, y - r, 2 * r + 1, 2 * r + 1); petPx(c, V[2], x - r + 1, y - r + 1, Math.max(1, 2 * r - 1), Math.max(1, 2 * r - 1)); petPx(c, V[4], x - r + 1, y - r + 1, 1, 1); };
   if (calmMotion()) { if (q >= 0 && q < .6) for (const [dx, dy] of [[-4, 2], [3, 0], [0, 5]]) drop(tx + dx, ty + dy, 1); return; }
   if (q < 0) {  // a gota que junta e acende na ponta do ferrão
     const p = (q + .4) / .4, r = p < .5 ? 0 : 1;
@@ -9499,12 +9499,100 @@ function petEscorpiaoSopro(c, D, way, W, bt, bid, tx, ty, q, tick, facing) {  //
   petEscorpiaoSpit(c, Math.round(W / 2) + sx, petEventBob(tick) + sy, tx, ty - 2, q, tick, true);
 }
 function petEscorpiaoVenom(c, ax, top, tick) {  // o bichinho picado: as bolhas de veneno que sobem e estouram ao lado da cabeça (em cima fica o balão)
-  const V = PET_ESCORPIAO.V;
+  const V = PET_VENENO.V;
   for (let i = 0; i < 2; i++) {
     const t = calmMotion() ? 2 : (tick + i * 5) % 10, side = i ? 1 : -1, bx = ax + side * (7 + (i ? 1 : 0)), by = top + 7 - t;
     if (t < 7) { petPx(c, V[0], bx - 1, by - 1, 3, 3); petPx(c, V[3], bx, by, 1, 1); }
     else if (t < 9) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2]]) petPx(c, V[3], bx + dx, by + dy, 1, 1);  // a bolha estoura
   }
+}
+// -- o ferrão na luta solta (09/12/2026; a regra: `petreunion.SKILLS["ferrao"]`, a cada 8 s): ele não chega perto, a cauda
+//    alcança. O rabo arma para trás e a bolsa acende (a carga), a cauda estica em arco do ferrão dele até quem está mais
+//    colado, crava (a estrela comprida e o respingo do veneno quente) e volta. Quem foi picado fica dormente 1 s (o "sem
+//    bater" de sempre) e com o veneno pingando 16 s; duas doses somadas pingam mais
+const PET_FERRAO = { early: .55, lead: .14, hold: .12, back: .26 };  // a carga, o bote (a cauda estica), cravada e a volta
+// o veneno do Escorpião-rei (09/12/2026, aprovado pelo dono): verde-arroxeado, para ler como veneno e não como fogo num
+//    chefão de brasa; a casca continua de forno. Um veneno só em todo contexto: a bolsa e a ponta do ferrão no corpo, a gota
+//    que pinga dele bravo, o esguicho da defesa do caminho e do evento, a marca do ferrão do fim do Enterrado e, na luta
+//    solta, a cauda, a picada, as gotas, a poça, as bolhas, a gota na ponta da vida e o número do pingo
+const PET_VENENO = { V: ['#1a0a24', '#4a1a6a', '#7a3ab0', '#6ad040', '#c0f070', '#f2ffd6'], ink: '#9ae05a' };
+function petEscorpiaoLash(c, sx, sy, tx, ty, q, tick, z = 1) {  // a cauda que estica (q de -early a hold + back, e 0 é a picada): os gomos em arco do ferrão até o alvo e o ferrão curvo na ponta
+  const F = PET_FERRAO, K = PET_ESCORPIAO.K, V = PET_VENENO.V, calm = calmMotion();
+  if (q < -F.lead) {  // a carga: a gota de veneno acende na ponta do ferrão, pulsando
+    if (calm) return;
+    const p = (q + F.early) / (F.early - F.lead), r = p < .5 ? 1 : 2;
+    petHalo(c, sx, sy, 5 + 3 * p, V[3], .25 + .3 * p, 1);
+    petPx(c, V[0], sx - r, sy - r + 1, 2 * r + 1, 2 * r + 1); petPx(c, (tick % 2) ? V[3] : V[4], sx - r + 1, sy - r + 2, Math.max(1, 2 * r - 1), Math.max(1, 2 * r - 1));
+    return;
+  }
+  const e = calm ? (q >= 0 && q < F.hold + F.back ? 1 : 0) : q < 0 ? petOut((q + F.lead) / F.lead) : q < F.hold ? 1 : 1 - petSeg(q, F.hold, F.hold + F.back) ** 2;
+  if (e <= 0) return;
+  const d = Math.hypot(tx - sx, ty - sy), h = Math.min(12, d * .18) + 3, cx = (sx + tx) / 2, cy = Math.min(sy, ty) - h;  // o arco baixo, quase reto: a cauda corta a cena até o alvo (alta, ela se confundia com o rabo dele quando o alvo está atrás)
+  const at = u => [(1 - u) ** 2 * sx + 2 * (1 - u) * u * cx + u * u * tx, (1 - u) ** 2 * sy + 2 * (1 - u) * u * cy + u * u * ty];
+  const n = Math.max(4, Math.round((d + h) / (3.5 * z))), last = Math.max(1, Math.round(n * e)), R = u => Math.max(1, Math.round((2.2 - 1 * u) * z));
+  const pts = []; for (let j = 0; j <= last; j++) pts.push(at(j / n));
+  c.globalAlpha = .8; for (const [j, [x, y]] of pts.entries()) petDisc(c, V[3], x, y, R(j / n) + 2); c.globalAlpha = 1;  // a borda de veneno aceso em volta: a cauda esticada lê por cima do corpo escuro dele e da areia
+  for (const [j, [x, y]] of pts.entries()) petDisc(c, K[0], x, y + 1, R(j / n) + 1);  // o contorno e a sombra embaixo
+  for (const [j, [x, y]] of pts.entries()) { const r = R(j / n); petDisc(c, j % 2 ? K[4] : K[5], x, y, r); petPx(c, K[6], Math.round(x) - r + 1, Math.round(y) - r, Math.max(1, r), 1); }  // os gomos, um tom mais claros que o corpo (a cauda esticada passa na frente dele), com o reflexo de âmbar em cima
+  for (let j = 1; j < pts.length; j += 2) { const [x, y] = pts[j]; petPx(c, V[3], Math.round(x), Math.round(y), 1, 1); }  // o veneno aceso correndo por dentro dos gomos, até a ponta
+  const [hx, hy] = pts.at(-1), [px, py] = pts.at(-2) || [sx, sy], L = Math.hypot(hx - px, hy - py) || 1, ux = (hx - px) / L, uy = (hy - py) / L;
+  petDisc(c, V[0], hx, hy, Math.round(2 * z) + 1); petDisc(c, V[2], hx, hy, Math.round(2 * z)); petPx(c, V[4], Math.round(hx) - 1, Math.round(hy) - 2, 2, 1);  // a bolsa de veneno na ponta
+  for (let s = 1; s <= Math.round(5 * z); s++) {  // o ferrão: a agulha curva que sai da bolsa na direção da cauda, dobrando para baixo
+    const bend = s * s * .06, x = Math.round(hx + ux * (2 + s)), y = Math.round(hy + uy * (2 + s) + bend);
+    petPx(c, K[0], x + 1, y, 1, 1); petPx(c, K[0], x, y + 1, 1, 1); petPx(c, s > 3 ? '#ffffff' : K[6], x, y, 1, 1);
+  }
+  if (q >= 0 && q < F.hold + .2) {  // a picada: a estrela comprida e o anel de veneno no alvo
+    const u = q / (F.hold + .2), tip = [Math.round(hx + ux * 6), Math.round(hy + uy * 6)];
+    petStar4(c, tip[0], tip[1], Math.max(2, Math.round((5 * z + 2) * (1 - u * .6))), [V[1], V[3], V[4], V[5]], tick);
+    if (!calm) petRing(c, tip[0], tip[1], Math.round(3 + u * 8 * z), .55, V[2], V[4], 0, u * .8, 5);
+  }
+}
+function petVenomDoses(rp, P, i, time) {  // quantas doses do ferrão correm nele agora (cada uma vale 16 s; a queda limpa todas, como na regra)
+  let n = 0;
+  petReuWin(rp.fx, time - 16.5, time, ([t0, j, kind, t1]) => { if (j === i && kind === 'veneno' && time < t1 && !P.falls[i]?.some(([dn]) => dn >= t0 - .01 && dn <= time)) n++; });
+  return n;
+}
+function petVenomDrip(c, x, foot, top, n, tick, seed = 0, layer = 'front') {  // o bichinho envenenado (n doses): a poça no pé (`floor`), a luz verde pulsando no corpo, as gotas que pingam e as bolhas que sobem e estouram; com duas doses, mais gotas, mais depressa, mais bolhas e a poça maior
+  const V = PET_VENENO.V, two = n >= 2, calm = calmMotion();
+  if (layer === 'floor') { const w = two ? 7 : 5; petDisc(c, V[0], x, foot, w + 1, 2); petDisc(c, V[1], x, foot, w, 1); petPx(c, V[3], x - w + 2, foot - 1, w, 1); return; }  // a poça
+  petHalo(c, x, top + 10, two ? 13 : 10, V[3], (two ? .32 : .2) * (calm ? 1 : .8 + .2 * Math.sin(tick / 2)), 1);
+  const drops = two ? 4 : 2, per = two ? 6 : 9;
+  for (let j = 0; j < drops; j++) {  // as gotas: juntam no corpo e caem até o pé
+    const t = calm ? 2 + j : (tick + j * Math.round(per / drops * 2) + seed) % per, gx = x + [-5, 4, -2, 6][j], y0 = top + 9 + (j % 2) * 3;
+    if (t < 2) { petPx(c, V[0], gx - 1, y0 - 1, 3, 3 + t); petPx(c, V[3], gx, y0, 1, 1 + t); }
+    else { const y = Math.min(foot - 2, y0 + Math.round((t - 1) * (t - 1) * 1.2)); petPx(c, V[0], gx - 1, y - 2, 3, 4); petPx(c, V[3], gx, y - 1, 1, 2); petPx(c, V[4], gx, y, 1, 1); }
+  }
+  for (let j = 0; j < (two ? 3 : 2); j++) {  // as bolhas: sobem ao lado da cabeça e estouram
+    const t = calm ? 3 : (tick + j * 4 + seed) % 11, side = j % 2 ? 1 : -1, bx = x + side * (8 + j), by = top + 8 - t;
+    if (t < 8) { petPx(c, V[0], bx - 1, by - 1, 3, 3); petPx(c, V[2], bx, by, 1, 1); if (two) petPx(c, V[4], bx - 1, by - 1, 1, 1); }
+    else if (t < 10) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2]]) petPx(c, V[4], bx + dx, by + dy, 1, 1);
+  }
+}
+function petVenomTag(c, x, y, n) {  // o ícone na ponta da vida: uma gota por dose (até três), com o contorno escuro
+  const V = PET_VENENO.V;
+  for (let j = 0; j < Math.min(3, n); j++) {
+    const gx = x + j * 4;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.drop, gx + dx, y + dy, '#1d1f27');
+    petGlyph(c, PET_GLYPHS.drop, gx, y, V[3]); petPx(c, V[5], gx + 1, y + 2, 1, 1);
+  }
+}
+function petEscorpiaoChip(c, x, y, u, seed, crit) {  // o golpe na carapaça (u de 0 a 1): o miúdo resvala (o tique e duas lascas escuras); o crítico racha (a fenda acesa de âmbar, as lascas da casca que pulam e as faíscas)
+  if (u < 0 || u >= 1) return;
+  const K = PET_ESCORPIAO.K, V = PET_ESCORPIAO.V;
+  if (!crit) { petReuGlance(c, x, y, u * .25, K[5], seed); return; }
+  if (u < .55) {  // a fenda: o zigue-zague aceso de dentro da casca de forno
+    c.globalAlpha = u < .35 ? 1 : (.55 - u) / .2;
+    let px = x - 3, py = y - 2;
+    for (const [dx, dy] of [[2, 1], [1, 2], [2, -1], [1, 2]]) { petRay(c, px, py + 1, px + dx, py + dy + 1, K[0]); petRay(c, px, py, px + dx, py + dy, u < .15 ? V[5] : V[3]); px += dx; py += dy; }
+    c.globalAlpha = 1;
+  }
+  for (let j = 0; j < 5; j++) {  // as lascas: pedaços da casca que pulam para cima e caem
+    const a = -Math.PI / 2 + (j - 2) * .6 + (((seed + j) % 3) - 1) * .2, r = 2 + u * 11;
+    const lx = Math.round(x + Math.cos(a) * r), ly = Math.round(y + Math.sin(a) * r + u * u * 14);
+    petPx(c, K[0], lx, ly + 1, 2, 1); petPx(c, j % 2 ? K[5] : K[3], lx, ly, 2, 1);
+  }
+  if (u < .4) petSparks(c, x, y, u / .4, 4, seed, [V[5], V[4], V[3], V[2]], { v: 22, g: 60 });  // as faíscas de brasa
+  if (u < .12) petPx(c, '#ffffff', x - 1, y - 1, 3, 3);
 }
 function petEscorpiaoFall(c, x, y, k, dir, tick, seed) {  // a queda (k de 0 a 1): o clarão, a coroa rola, a casca afunda na areia e fica o ferrão em pé no monte (a relíquia), com a coroa meio enterrada ao lado
   const d = dir < 0 ? -1 : 1, P = PET_ESCORPIAO, Dn = P.D, V = P.V, K = P.K, rest = [x + d * 15, y + 1];
@@ -11158,7 +11246,7 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
     if (o.one) petBossSpray(c, o, T, q, t);
   } },
   escorpiao: { kind: 'sopro', early: .6, lead: .2, len: 1.2, draw(c, o, T, q, tk, layer) {  // o ferrão: a gota acende na ponta, o bote solta o veneno em arco e a picada fura o alvo (a estrela comprida, o anel e o respingo), e fica a mancha de veneno no chão
-    const t = T.find(x => x.main) || T[0], V = PET_ESCORPIAO.V;
+    const t = T.find(x => x.main) || T[0], V = PET_VENENO.V;
     if (!t) return;
     if (layer === 'floor') { if (q >= 0 && q < 1.2) petFade(c, q < .7 ? 1 : (1.2 - q) / .5, g => { petPool(g, V[0], t.x + 1, t.y + 1, Math.round(4 * o.s + 3), 2); petPool(g, V[1], t.x, t.y, Math.round(3 * o.s + 2), 1); }); return; }
     if (layer !== 'air') return;
@@ -11169,7 +11257,7 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
       petRay(c, bx0, by0 + 1, hx, hy + 1, V[1]); petRay(c, bx0, by0, hx, hy, V[3]); petPx(c, V[4], hx - 1, hy - 1, 2, 2); petPx(c, V[5], hx - 1, hy - 1);
     }
     if (q >= 0 && q < .3) { const u = q / .3; petStar4(c, t.m[0], t.m[1], Math.max(2, Math.round((6 * o.s + 3) * (1 - u * .6))), [V[1], V[3], V[4], V[5]], tk); petRing(c, t.m[0], t.m[1], Math.round(3 + u * 10 * o.s), .55, V[3], '#ffffff', 0, u * .8, 5); }  // a picada: a estrela que fura e o anel
-    if (o.one) petBossSpray(c, o, T, q, t);
+    if (o.one) petBossSpray(c, { ...o, k: [V[0], V[1], V[3], V[4]] }, T, q, t);  // o respingo nos outros, no veneno verde
   } },
   saporei: { kind: 'tinta', early: .55, lead: .3, len: 1.4, draw(c, o, T, q, tk, layer) {  // a lama: o papo enche de lama na boca, ele cospe as bolas em arco, que estouram em coroa e deixam a poça; de longe, a língua vai em quem ele escolheu (o golpe num só) e a lama nos outros
     const main = T.find(x => x.main) || T[0], mud = T.filter(t => !o.one || t !== main);
@@ -11259,7 +11347,8 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
 //    engole (desenhada pelo efeito `gulp`, em `petSapoGulps`), e o escuro do Devorador, em que a boca morde
 //    (`petDevoradorNight`, `petDevoradorBite`); aqui ficam os tempos da pose de carga e de soltar
 const PET_REU_LORE = { 'saporei:lingua': { kind: 'lingua', early: PET_GULP.charge, lead: PET_GULP.lead },
-  'devoradorrei:escuro': { kind: 'escuro', early: PET_DV_BITE.early, lead: PET_DV_BITE.lead } };  // o escuro do Devorador: a boca da cena, a mordida e a fome (`petDevoradorNight`, `petDevoradorBite`, `petDevoradorHunger`)
+  'devoradorrei:escuro': { kind: 'escuro', early: PET_DV_BITE.early, lead: PET_DV_BITE.lead },  // o escuro do Devorador: a boca da cena, a mordida e a fome (`petDevoradorNight`, `petDevoradorBite`, `petDevoradorHunger`)
+  'escorpiao:ferrao': { kind: 'ferrao', early: PET_FERRAO.early, lead: PET_FERRAO.lead } };  // o ferrão do Escorpião-rei: o rabo arma, a cauda estica até o mais colado e crava (`petEscorpiaoLash`); o veneno pinga (`petVenomDrip`)  // o escuro do Devorador: a boca da cena, a mordida e a fome (`petDevoradorNight`, `petDevoradorBite`, `petDevoradorHunger`)
 // a onda de sempre (a do Escudo e a do Curandeiro na luta solta) de quem não a solta como a faixa no chão: o Sapo-rei cospe a
 //    lama (08/12/2026; a regra: `petdefense.BOSS_TUNE["saporei"]["mud"]`, que segura os passos). Os tempos como os do golpe
 const PET_BOSS_ONDA = {
@@ -13107,7 +13196,8 @@ const PET_MOMENT_FX = {  // o momento de cada chefão: `body` desenha o corpo no
       const k = petSeg(M.q, 0, .2), [tx, ty] = [Math.round(to[0]) + 9, Math.round(to[1])];
       c.globalAlpha = M.q < .5 ? 1 : (.7 - M.q) / .2;
       for (let i = 0; i < 5; i++) petPx(c, i % 2 ? '#5a1c14' : '#8a3420', tx - 2 + Math.round(Math.sin(i) * 2), ty - Math.round(i * 3 * k), 3, 3);
-      petTri(c, tx - 1, ty - Math.round(15 * k), tx + 3, ty - Math.round(15 * k), tx + 1, ty - Math.round(20 * k), '#ffd24a');
+      petTri(c, tx - 1, ty - Math.round(15 * k), tx + 3, ty - Math.round(15 * k), tx + 1, ty - Math.round(20 * k), PET_VENENO.V[3]);  // a ponta do ferrão, com o veneno verde
+      petPx(c, PET_VENENO.V[5], tx + 1, ty - Math.round(19 * k), 1, 1);
       petSandMound(c, tx, ty + 2, 1.4, t);
       c.globalAlpha = 1;
     },
@@ -13660,7 +13750,7 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
     return out;
   });
   const acts = rp.bros.map(() => []);  // [t, o quê] de cada irmão: a pose de carga antes e a de soltar depois
-  for (const [t, s, kind] of rp.hits || []) if (s >= 0 && s < 10) {  // o golpe da lore (`PET_BOSS_MOVES`): a carga dura o dele e a pose de soltar vem quando ele solta, não quando acerta
+  for (const [t, s, kind] of rp.hits || []) if (s >= 0 && s < 10 && kind !== 'veneno') {  // o pingo do veneno do ferrão não é golpe: sem pose. O golpe da lore (`PET_BOSS_MOVES`): a carga dura o dele e a pose de soltar vem quando ele solta, não quando acerta
     const key = rp.bros[s]?.key, own = kind === 'onda' ? PET_BOSS_ONDA[key] : PET_REU_LORE[`${key}:${kind}`];  // a lama do Sapo-rei e a língua dele têm os tempos delas
     if (own) {
       acts[s]?.push([t - own.lead, kind, Math.max(.2, own.early - own.lead)]);
@@ -13806,6 +13896,15 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
         fx += (px - fx) / dd * Math.min(9, dd * .35) * e; fy += (py - fy) / dd * Math.min(9, dd * .35) * e * .6;
       }
     }
+    if (B.skill === 'ferrao' && s.down == null && !calm) {  // o ferrão: ele não chega perto. Na carga, recua 2 px (arma o corpo); no bote, avança 3 px na direção de quem pica; e volta (só o desenho)
+      let sting = null;
+      petReuWin(rp.hits, time - .45, time + PET_FERRAO.early, ([ht, src, kind, got]) => { if (src === k && kind === 'ferrao' && got[0] && pets[got[0][0]]) sting = [ht, pets[got[0][0]]]; });
+      if (sting) {
+        const q = time - sting[0], F0 = PET_FERRAO, [px, py] = petReuPt(F, sting[1].x, sting[1].y), dd = Math.hypot(px - fx, py - fy) || 1;
+        const e = q < -F0.lead ? -2 * petSeg(q, -F0.early, -F0.lead) : q < 0 ? -2 + 5 * petOut((q + F0.lead) / F0.lead) : q < F0.hold ? 3 : 3 * Math.max(0, 1 - (q - F0.hold) / .3);
+        fx += (px - fx) / dd * e; fy += (py - fy) / dd * e * .5;
+      }
+    }
     // a refeição da Sombra: ela sai do escuro, chega até 8 px em quem caiu e se curva sobre ele (só o desenho); no fim, volta
     const meal = B.skill === 'some' && s.down == null ? petSombraMealAt(P.meals?.[k], time) : null, preyAt = meal?.m.prey != null ? petReuPet(P, meal.m.prey, time) : null;
     if (preyAt && (meal.st === 'eat' || meal.st === 'gulp')) {
@@ -13815,7 +13914,7 @@ function petReuBros(D, W, time, tick) {  // os três neste quadro: o corpo pinta
     }
     // para onde olha: o alvo do golpe dele (o de agora ou o que vem), ou o bichinho de pé mais perto
     let tx = null;
-    petReuWin(rp.hits, time - .5, time + .4, ([, src, , got]) => { if (src === k && got[0] && pets[got[0][0]]) tx = pets[got[0][0]].x; });
+    petReuWin(rp.hits, time - .5, time + .4, ([, src, kind, got]) => { if (src === k && kind !== 'veneno' && got[0] && pets[got[0][0]]) tx = pets[got[0][0]].x; });  // o pingo do veneno não vira o corpo
     petReuWin(rp.dashes, time - .5, time + .6, ([, dk, , , x1]) => { if (dk === k) tx = x1; });
     if (B.skill === 'escuro') petReuWin(rp.hits, time - PET_DV_BITE.fed, time + PET_DV_BITE.early, ([, src, kind, got]) => { if (src === k && kind === 'escuro' && got[0] && pets[got[0][0]]) tx = pets[got[0][0]].x; });  // da isca até o pedaço chegar, ele olha para quem mordeu (o golpe de sempre em outro, no meio, virava a lanterna para o outro lado)
     if (preyAt && meal.st !== 'scare') tx = preyAt.x;  // na refeição, para quem ela come
@@ -14432,11 +14531,18 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
   }));  // só a Sombra come quem cai (o Devorador morde: a linha da mordida)
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'lingua' && got[0]) say(t, `${bro(k)} engoliu ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'escuro' && got[0]) say(t, `${bro(k)} mordeu ${name(got[0][0])} no escuro${P.feasts.has(`${Math.round(t * 10)}:${k}`) ? ' e se fartou' : ''}.`, got[0][0] === mine ? 1.5 : .3); });
+  petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'ferrao' && got[0]) say(t, `${bro(k)} cravou o ferrão em ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
+  if (mine >= 0) { const n = petVenomDoses(rp, P, mine, time); if (n) petReuWin(rp.fx, time - 16.5, time, ([t, i, kind]) => { if (kind === 'veneno' && i === mine && time >= t + 2.6 && time < t + 5) say(time, `Envenenado${n > 1 ? ` · ${n} doses` : ''}: saia de perto`, .2); }); }  // o seu com o veneno, logo depois da picada: o que fazer (não ficar colado); depois a linha volta para o resto da luta
   petReuWin(rp.fx, time - 15, time, ([t, i, kind, t1]) => { if (kind === 'fome' && i === mine && time >= t + 2.6 && time < t1) say(time, `Mordida: sem cura · ${Math.max(1, Math.ceil(t1 - time))} s`, 2.5); });  // o seu com a fome: quanto falta para voltar a se curar
   const gm = P.gulps.find(g => g.i === mine && time >= g.t0 + 2.6 && time < g.t1);  // o seu na boca do Sapo-rei: quanto falta para ele cuspir (o castigo é o tempo)
   if (gm) say(time, `Na boca ${S.pet?.pet?.scene?.boss?.art === 'a' ? 'da' : 'do'} ${bro(Math.max(0, rp.bros.findIndex(b => b.key === 'saporei')))} · ${Math.max(1, Math.ceil(gm.t1 - time))} s`, 2.5);
   petReuWin(rp.tells, time - 2.6, time, ([t, boom]) => { if (time < boom) say(t, 'Saia do círculo vermelho!', 2); });
-  petReuWin(rp.downs, time - 2.6, time, ([t, i]) => say(t, i === mine ? `${name(i)} caiu. Volta em 10 s.` : `${name(i)} caiu.`, i === mine ? 3 : .5));
+  petReuWin(rp.downs, time - 2.6, time, ([t, i]) => {  // a queda pelo veneno: com o veneno correndo e sem golpe nele naquele instante
+    let hit = false;
+    petReuWin(rp.hits, t - .06, t + .06, ([, , kind, got]) => { if (kind !== 'veneno' && got.some(g => g[0] === i)) hit = true; });
+    const who = !hit && petVenomDoses(rp, P, i, t - .01) ? `O veneno derrubou ${name(i)}` : `${name(i)} caiu`;
+    say(t, i === mine ? `${who}. Volta em 10 s.` : `${who}.`, i === mine ? 3 : .5);
+  });
   petReuWin(rp.ups, time - 2, time, ([t, i]) => say(t, `${name(i)} voltou.`, i === mine ? 1 : 0));
   petReuWin(rp.bro_downs, time - 3, time, ([t, k]) => say(t, `${bro(k)} caiu! Fúria nos irmãos.`, 5));
   const mo = petReuMomentLine(L, time);  // o momento vem antes de tudo, menos da queda do seu
@@ -14564,6 +14670,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     let pulled = false, starved = false;
     petReuWin(rp.taunts, time - 8.5, time, ([t0, , who, t1]) => { if (who.includes(i) && time < t1) pulled = true; });
     petReuWin(rp.fx, time - 15, time, ([, who, kind, t1]) => { if (who === i && kind === 'fome' && time < t1) starved = true; });  // a fome do Devorador: o que falta na barra fica vinho (não volta)
+    const venom = petVenomDoses(rp, P, i, time);
     things.push({ y: 997, draw: () => {  // a vida em cima da cabeça; o seu com a moldura dourada; o puxado pelo Escudo leva a marca dele
       const bw = 14, bx = ax - 7, by = tp - 4, k = st.life;
       c.globalAlpha = .7; petPx(c, me(i) ? '#ffd24a' : '#000000', bx - 1, by - 1, bw + 2, 4); c.globalAlpha = 1;
@@ -14571,6 +14678,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       if (was > k) petPx(c, '#ffffff', bx, by, Math.max(1, Math.round(bw * was)), 2);
       petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', bx, by, Math.max(1, Math.round(bw * k)), 2);
       if (pulled) { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.shield, bx - 7 + dx, by - 2 + dy, '#1d1f27'); petGlyph(c, PET_GLYPHS.shield, bx - 7, by - 2, PET_REU_ROLE.escudo.ink); }
+      if (venom) petVenomTag(c, bx + bw + 2, by - 2, venom);  // envenenado: uma gota por dose na ponta da vida
     } });
   });
   // -- o que o golpe dos irmãos deixou: atordoado, sem bater, cego, preso, preso nos braços, empurrado e lento, durante todo
@@ -14582,6 +14690,14 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (kind === 'push' && time - t0 < .35) D.hurt.add(a.id);
     if (under) things.push({ y: fy - .6, draw: () => under(c, ax, fy, tp, time - t0, dur, tick, o) });
     things.push({ y: under ? fy + 1.3 : 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick, o) });
+  });
+  // -- o veneno do ferrão (`veneno`, 16 s por dose): a poça embaixo dele, as gotas pingando do corpo e as bolhas ao lado da
+  //    cabeça; duas doses somadas, mais gotas e o corpo pulsando (a gota na ponta da vida conta as doses)
+  if (rp.fx?.some(f => f[2] === 'veneno')) d.team.forEach((f, i) => {
+    const n = f.awake ? petVenomDoses(rp, P, i, time) : 0, a = n && actorOf(i);
+    if (!a || D.fallen.has(a.id) || D.gulp.has(a.id)) return;
+    const [ax, fy] = foot(i), tp = top(i);
+    things.push({ y: fy - .6, draw: () => petVenomDrip(c, ax, fy, tp, n, tick, i * 3, 'floor') }, { y: fy + 1.25, draw: () => petVenomDrip(c, ax, fy, tp, n, tick, i * 3) });
   });
   // -- a lama do Sapo-rei (`mud`): a poça embaixo dele e os pés atolados logo na frente, na ordem da cena, num trecho só
   //    enquanto as ondas renovam (`P.muds`)
@@ -14652,6 +14768,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const shoot = (k2, at, tk2) => petVeil(k2, sk, k3 => at < .25 ? PET_SHOT_FX[el](k3, sx, sy, tx, ty, at / .25, tk2, kind === 1) : PET_HIT_FX[el](k3, tx, ty, Math.min(1, (at - .25) / .15), tk2, kind === 1));
     if (q <= .4 && !petLive(`rs${st}:${i}:${n}`, st, time, .4, (c2, p2, tk2) => shoot(c2, p2 * .4, tk2)) && q <= .4) things.push({ y: 998, draw: () => shoot(c, q, tick) });
     if (me(i) && kind === 1 && q >= .25) things.push({ y: 998, draw: () => petText(c, `${petDamage(dmg)}`, tx + 8, ty - 14 - Math.round((q - .25) * 20), '#ffe066') });
+    if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .7 && (L[g]?.B.key === 'escorpiao' || L[g]?.Q?.front === 'escorpiao')) things.push({ y: 998, draw: () => petEscorpiaoChip(c, tx, ty, (q - .25) / (kind === 1 ? .45 : .25), n + i, kind === 1) });  // a carapaça: o miúdo resvala, o crítico racha
   });
   // o poder: o do seu sempre e grande; o dos outros menor, meio transparente, e só os quatro mais novos (com muita gente,
   // a cena virava uma nuvem de poder em cima do Curandeiro)
@@ -14701,6 +14818,18 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
   for (const [kk, v] of refs) if (v.until < time || v.from > time + 2) refs.delete(kk);
   petReuWin(rp.hits, time - 1.6, time + .95, ([ht, src, kind, got]) => {
     const q = time - ht, l = src >= 0 && src < 10 ? L[src] : null;
+    if (kind === 'veneno') {  // o pingo do veneno do ferrão (uns a cada 0,5 s): o número pequeno em âmbar com a gota do lado, de um lado e do outro da cabeça, sem o tranco do golpe
+      const [i, dmg] = got[0] || [], at = i != null && foot(i);
+      if (!at || !dmg || q < 0 || q >= .8) return;
+      const tp = top(i), side = Math.round(ht * 2) % 2 ? 8 : -8, txt = `${petDamage(dmg)}`, w = txt.length * 4 - 1;
+      things.push({ y: 998, draw: () => {
+        const yy = tp - 2 - Math.round(q * 8), x0 = at[0] + side + 3;
+        c.globalAlpha = q < .6 ? 1 : (.8 - q) / .2;
+        petText(c, txt, x0, yy, PET_VENENO.ink); petVenomTag(c, Math.round(x0 - w / 2) - 5, yy, 1);
+        c.globalAlpha = 1;
+      } });
+      return;
+    }
     if (l && (l.gone || l.s.down != null)) return;
     const all = got.map(([i, dmg]) => ({ i, dmg, p: foot(i), m: mid(i) })).filter(x => x.p);
     const targets = all.filter(x => !P.gulps.some(g => g.i === x.i && ht >= g.t0 - .01 && ht < g.t1));  // quem está na boca do Sapo-rei (ou entra nela agora) não apanha à vista: a língua e a papada contam
@@ -14728,6 +14857,16 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       return;
     }
     if (src === -1 || !l) return;  // o combo dos irmãos se desenha com o aviso dele
+    if (kind === 'ferrao') {  // o ferrão do Escorpião-rei: a cauda estica do ferrão dele até quem está mais colado, crava e volta (`petEscorpiaoLash`); a dormência e o veneno ficam nele (`PET_REU_FX.disarm`, `petVenomDrip`)
+      const x = targets[0], F0 = PET_FERRAO, dur = F0.early + F0.hold + F0.back;
+      if (!x || q < -F0.early || q >= F0.hold + F0.back) return;
+      const fx0 = l.x + (l.cv.width >> 1), fy0 = l.y + l.cv.height - 2;
+      const tip = a => l.Q ? l.Q.mouth : (([dx, dy]) => [fx0 + dx, fy0 + dy])(petEscorpiaoPoint(l.z, l.f, l.ph, a, l.dir, 'sting'));  // a Rainha: da boca da cabeça da frente
+      const s1 = tip(1), s2 = tip(2), tg = [x.m[0], x.m[1] + 2], z = l.z;
+      const draw = (cc, qq, tk) => { const sp = qq < -F0.lead ? s1 : s2; petEscorpiaoLash(cc, sp[0], sp[1], tg[0], tg[1], qq, tk, z); };
+      if (!petLive(`rf${ht}:${src}`, ht - F0.early, time, dur, (c2, p2, tk2) => draw(c2, -F0.early + p2 * dur, tk2))) things.push({ y: 996, draw: () => draw(c, q, tick) });
+      return;
+    }
     const key = l.B.key, mv = PET_BOSS_MOVES[key], R1 = (rp.bros[src]?.wave_r || 14) + R0, R2 = (rp.bros[src]?.skill_r || 18) + R0;
     const lore = !!mv && kind === mv.kind;
     if (kind === 'golpe') {  // o golpe de sempre do Golpe, num só: o de cada um (sem o dele, a boca de sombra)

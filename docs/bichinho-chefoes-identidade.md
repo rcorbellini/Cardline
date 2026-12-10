@@ -375,19 +375,31 @@ O caminho, medido:
 | Reunião | o pisão e a casca; fúria de Escudo; sem a Nevasca | em parte: sem a Nevasca, é um Golem mais fraco |
 | Rainha | a forma do evento | em parte |
 
-### Escorpião-rei (Dunas, Brasa)
+### Escorpião-rei (Dunas, Brasa): feito em 09/12/2026, 9 de 9
 
 - **Quem é:** o escorpião velho com a coroa do rei enterrado. Frio, orgulhoso, **não chega perto: o ferrão alcança de longe**.
-- **O jeito:** tanque de carapaça que se enterra (só quem vence a Brasa o acha).
-- **As peças:** o ferrão (`sopro`, o mesmo do Dragão: deixa sem bater); tanque; Escudo; o momento Enterrado (só quem vence a
-  Brasa acerta; três acertos o arrancam; senão, o ferrão no mais forte; a resposta é o elemento); na defesa, não queima.
+- **O jeito:** o tanque de carapaça. Contra o golpe miúdo e quem cola, a favor do golpe forte (o crítico) e de quem bate de
+  longe.
+- **As peças:**
+  - **a carapaça** (`DEFENSE` 1.200 e 0,75, era 400 e 0,85): muita defesa e pouca guarda. A defesa segura o golpe pequeno e
+    o grande racha (`petarena.through`); a guarda alta segurava os dois por igual e o deixava anti-golpe;
+  - **o ferrão** (`SKILLS["ferrao"]`, `LORE_SKILL`; era o `sopro` do Dragão): a cada 8 s, alcança de qualquer distância o
+    bichinho mais colado nele. A picada deixa 1 s dormente (a âncora da lore, "deixa o bichinho parado") e uma dose de
+    veneno, 20% da vida do meio, que pinga por 16 s (duas picadas: quem segue colado soma as doses). A dose é inteira até 8
+    de distância e cai até 10% dela a 14 (quem fica na ponta do alcance leva a picada rasa). A defesa e a guarda de quem é
+    picado contam na picada;
+  - o Escudo; o momento Enterrado (só quem vence a Brasa acerta; a resposta é o elemento); na defesa do lugar, o ferrão de
+    antes (2 s sem bater) e não queima.
+- **Ele e o Dragão** (o par do sopro, separado em 09/12/2026): o Dragão cospe fogo triplo em quem não provoca (pede o
+  tanque); o Escorpião crava em quem cola e envenena (castiga quem fica perto, não pede o tanque). Não dê ao Dragão o veneno
+  nem ao Escorpião o fogo.
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
-| Defesa | a casca 0,4, o ferrão | sim |
-| Evento / covil | tudo; golpe e arcano perto (0,98) | sim, mas o ferrão é o sopro do Dragão com outro nome |
-| Reunião | o "sopro" e a casca; o Escudo **anda para a frente** com alcance 10; sem o Enterrado | **não** no jeito: a lore diz que ele fica longe |
-| Rainha | a forma do evento | em parte |
+| Defesa | a casca 0,4, o ferrão de 2 s, não queima | sim |
+| Evento / covil | a carapaça, o ferrão com veneno, o Enterrado; o golpe faz 1,34 do arcano | sim |
+| Reunião | o mesmo, com a fúria; o Escudo anda para a frente com alcance 10 | sim no ferrão e na carapaça; o andar segue contra a lore (ponto de melhoria 7) |
+| Rainha | a forma do evento | em parte: falta a versão difícil |
 
 ### Golem Colossal (Pedreira, Rocha)
 
@@ -817,22 +829,23 @@ Contra o ritmo de todos, a favor do elemento que vence a Maré, pela Nevasca (le
 Ele já é quem a ficha diz. O alvo da Nevasca guarda o jeito contra a regra 2: o golpe mais fraco no ritmo de sempre vale para
 o enrosco; se valer para a Nevasca, ela vira anti-golpe e repete o Kraken.
 
-### Escorpião-rei (Escudo): 5 de 9
+### Escorpião-rei (Escudo): 5 de 9 → 9 de 9 (feito em 09/12/2026)
 
 Contra o golpe miúdo e quem cola, a favor do golpe forte, pela carapaça (segura o golpe pequeno, o grande racha) e pelo
-ferrão no que cola.
+ferrão no que cola. Os números de 09/12/2026, com 8 sementes (antes → agora):
 
-- ✓ o tanque, golpe e arcano perto: `razao` 0,83 (0,80 ou mais)
-- ✗ a carapaça segura o miúdo do tanque mais que o forte do golpe: `perde:defesa:tanque` 83 contra 86 do golpe (4 a mais)
-- ✗ a carapaça não é anti-golpe: `ga:defesa` +25 (até 18)
-- ✓ o ferrão no que cola, o golpe perde mais: `ga:lore` +12 (5 ou mais)
-- ✓ o ferrão não pede o tanque (não é o fogo do Dragão): `sem_tanque:lore` 41 contra `quedas:lore` 59 (até 10 a mais)
-- ✗ na Reunião, a carapaça segue: `perde:defesa:tanque` 85 contra 84 do golpe (4 a mais)
-- ✗ furioso, a carapaça fecha mais para o miúdo: `perde:defesa:tanque` 84 contra 86 do golpe, na fúria (6 a mais)
-- ✓ ✓ a dificuldade: `dano` 8.553 (de 7.270 a 9.836)
+- ✓ o tanque, golpe e arcano perto: `razao` 0,83 → 1,34 (0,80 ou mais). O golpe forte racha a carapaça: o golpe sozinho
+  vai de 1,29 a 1,65 da média, o arcano de 1,55 a 1,23 (o veneno pega o arcano sozinho, que é sempre o mais perto)
+- ✓ a carapaça segura o miúdo do tanque mais que o forte do golpe: `perde:defesa:tanque` 86 contra 81 do golpe
+- ✓ a carapaça não é anti-golpe: `ga:defesa` +25 → +13 (até 18)
+- ✓ o ferrão no que cola, o golpe perde mais: `ga:lore` +12 → +14 (com 16 sementes, +16)
+- ✓ o ferrão não pede o tanque: `sem_tanque:lore` 45 contra `quedas:lore` 54 (até 10 a mais)
+- ✓ na Reunião, a carapaça segue: `perde:defesa:tanque` 89 contra 81
+- ✓ furioso, a carapaça fecha mais: `perde:defesa:tanque` 87,7 contra 87,5 (na beira; com 16 sementes passa)
+- ✓ ✓ a dificuldade: `dano` 8.553 → 9.095 (+6%; de 7.270 a 9.836). Na Reunião, 14.575 → 14.652; na fúria, 15.601 → 16.389
 
-No protótipo, 9 de 9: a defesa 1.200 e a guarda 0,75 (era 400 e 0,85). Só a defesa, sem guarda, separa bem o miúdo do forte
-(+39), mas o dano vai a 3,9 vezes.
+O que não deu certo no caminho: o veneno mais forte (0,30 e 0,40) derruba o arcano sozinho, e o `ga:lore` vira negativo
+(−17): o veneno inteiro em quem bate de longe o faz anti-arcano. A picada rasa de longe (`close`) é o que o mantém no que cola.
 
 ### Golem Colossal (Escudo): 5 de 9
 
@@ -866,7 +879,8 @@ No protótipo, 9 de 9: a guarda não pega o combo (só o golpe e o poder). O com
    hoje (não há alvo de dano da Reunião).
 4. **As peças repartidas.** A tinta é do Kraken e do Sapo-rei: a regra da tinta (o golpe que erra carrega o poder) já tira
    do Sapo-rei o alvo "furioso, engole mais" (passava pela lama: 21 cai para 8). A língua dele o devolve. O pisão (Mamute e
-   Golem) e o sopro (Dragão e Escorpião) seguem repartidos em `SKILLS`: mudar um muda o outro. Separe a peça antes de mexer.
+   Golem) segue repartido em `SKILLS`: mudar um muda o outro. Separe a peça antes de mexer. O sopro se separou em 09/12/2026: o
+   Escorpião tem o ferrão (`ferrao`).
 5. **O Devorador como Escudo** (não vai mais: o dono decidiu em 09/12/2026 que ele continua o atacante). A vida dele na Reunião iria de 0,6 para 1,8 (o `KITS` do Escudo), os papéis ficariam 4, 4 e 4 e
    os trios da terça mudam. No evento, ele deixa de derrubar alguém (0 quedas no protótipo). A âncora da lore diz "some no
    escuro e come quem cai": a boca troca o escuro (o dono aprovou), mas o comer quem cai pode ficar com a boca do chão; se
@@ -980,6 +994,9 @@ pelo dono antes de virar código.
   13% menor (`HP_UNIT`, aprovado pelo dono) para a noite continuar no limite: a terça de 08/12 refeita dura 172 rodadas (174 no
   motor de antes; 176 de verdade), e a medida `noite` virou alvo dos três irmãos daquela noite. A Sombra, furiosa, some mais
   depressa (`fury` 0,85). Os direcionamentos do dono ficaram no agente ("Os direcionamentos do dono").
+- **09/12/2026:** o Escorpião-rei, o sexto: a carapaça (defesa 1.200 e guarda 0,75: segura o miúdo, o crítico racha) e o
+  ferrão próprio, separado do sopro do Dragão (alcança de longe o mais colado, 1 s dormente e o veneno que soma em quem segue
+  colado; raso em quem bate de longe). 9 de 9 alvos; a régua dos doze, 110 de 117.
 - **09/12/2026:** o Devorador, o quarto: o escuro fica e ganha a boca (a mordida de 40% atravessa a casca, vira vida dele e
   deixa 14 s de fome, o corta-cura). Ele segura a sala derrubando e se fartando, não sumindo (o dono): o sumir de 1,5 s, e a régua
   separa a mordida e o roubo de vida (`noite:mordida`, `noite:roubo`, `noite:derruba`). A vida da Reunião, mais 2% menor. 15 de

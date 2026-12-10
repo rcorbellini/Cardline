@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.10.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.10.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -361,7 +361,7 @@ passou não muda. Os bichinhos de quem você não segue (e que não têm o perfi
 - **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição. Defesa na luta solta: anti-golpe. Relíquia: Véu da Sombra Faminta (golpe).
 - **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar. Defesa na luta solta: equilibrado. Relíquia: Língua do Sapo-rei (golpe).
 - **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Presa do Mamute (tanque).
-- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).
+- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).
 - **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Defesa na luta solta: frágil. Relíquia: Pluma do Grifo (arcano).
 - **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Relíquia: Boca do Devorador (arcano).
 - **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Defesa na luta solta: tanque. Relíquia: Núcleo do Golem (tanque).

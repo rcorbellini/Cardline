@@ -134,7 +134,9 @@ Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados
    não uma escolha escondida (veja "Os direcionamentos do dono").
 4. **A diferença entre irmãos.** Os golpes da lore estão em pares (a tinta, o sopro, a arrancada, o escuro, o pisão). Cada
    proposta não pode aumentar essa sobreposição, e a que diferencia um par parte da lore dele (a língua do Sapo-rei, o ferrão
-   de longe do Escorpião, a boca do Devorador).
+   de longe do Escorpião, a boca do Devorador). Já separados: a tinta (a língua do Sapo-rei), o escuro (a boca do Devorador, a
+   refeição da Sombra) e o sopro (o ferrão com veneno do Escorpião, 09/12/2026). Faltam a arrancada (Ave e Grifo) e o pisão
+   (Mamute e Golem).
 5. **O poder decide contra quem** (o dono, 08/12/2026: "precisa ser algo alinhado às suas habilidades [...] o número é
    válido e deve existir, mas precisa ser alinhado com o poder de cada um"). O "contra quem" e o "a favor de quem" de cada
    chefão saem do que os poderes dele fazem; o número (a defesa, a guarda) é o corpo dele, quando a lore diz que é casca, ou vale

@@ -224,7 +224,7 @@ BOSSES = {
     "geleira": {"key": "mamute", "label": "Mamute de gelo", "element": "mare", "hp": 16.0, "speed": 2.8, "armor": .45, "skill": "pisao", "every": 7.0,
                 "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto."},
     "dunas": {"key": "escorpiao", "label": "Escorpião-rei", "element": "brasa", "hp": 14.0, "speed": 4.4, "armor": .4, "skill": "sopro", "every": 5.0,
-              "fireproof": True, "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima."},
+              "fireproof": True, "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele."},
     "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
                  "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes."},
     "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
@@ -251,6 +251,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
+                 "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
                  "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
                  "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
@@ -365,6 +366,11 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {f"{meal['every']:g}".replace(".", ",")} s, some por {f"{meal['secs']:g}".replace(".", ",")} s (só o poder e"
                 f" o combo a acham). Quando um bichinho cai perto, ela sai do escuro e come por {f"{meal['meal']:g}".replace(".", ",")} s,"
                 " à vista: o golpe a acha, e o poder ou o combo que a acerta a espanta, e ela não se cura.")
+    if skill == "ferrao":  # o Escorpião (09/12/2026): o ferrão de longe no que cola, com o veneno
+        sk = petreunion.SKILLS[skill]
+        out += (f" A cada {sk['every']:g} s, o ferrão alcança de longe o bichinho mais colado nele, que fica {sk['numb']:g} s dormente (sem bater), e deixa o veneno, que corre por"
+                f" {sk['secs']:g} s; quem segue colado leva outra picada com a primeira ainda correndo. Quem bate de longe leva uma"
+                " picada rasa. A carapaça segura o golpe miúdo, e o golpe forte (o crítico) a racha.")
     if skill == "lingua":
         sk = petreunion.SKILLS[skill]
         out += (f" A cada {sk['every']:g} s, estica a língua no bichinho que mais ameaça, de qualquer distância, e o engole por"

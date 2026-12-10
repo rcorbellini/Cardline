@@ -5,7 +5,7 @@ scripts/bichinho_chefoes_habilidades.py, e o alvo de cada um, em scripts/bichinh
 from __future__ import annotations
 
 from cardline import pet  # noqa: F401  (o pet primeiro: a ordem dos imports do jogo)
-from cardline import petdefense, petreunion as R
+from cardline import petarena, petdefense, petreunion as R
 from scripts import bichinho_chefoes_habilidades as H
 
 
@@ -135,11 +135,34 @@ def test_the_shadow_leaves_the_dark_to_eat_who_falls_and_the_power_scares_her_of
     assert all(m[2] - m[0] < sk["meal"] + .01 for m in scared["replay"]["meals"] if m[3] == "espantada")
 
 
+def test_the_scorpion_stings_from_afar_who_sticks_to_him_and_the_venom_adds_up(monkeypatch):
+    """O Escorpião-rei (09/12/2026): o ferrão é dele (não mais o sopro do Dragão). Alcança de longe o mais colado, deixa o
+    veneno, que pinga por `secs`, e soma em quem segue colado; quem bate de longe leva uma picada rasa. A carapaça é defesa
+    alta e guarda baixa: segura o golpe miúdo, e o grande racha."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert R.LORE_SKILL["escorpiao"] == "ferrao" and petdefense.BOSSES["vulcao"]["skill"] == "sopro"  # o Dragão segue com o fogo
+    sk = R.SKILLS["ferrao"]
+    assert sk["secs"] >= 2 * sk["every"]  # o castigo dura duas picadas: quem segue colado soma as doses
+    armor, guard = R.DEFENSE["escorpiao"]
+    assert armor > R.DEFENSE["mamute"][0] and guard < R.DEFENSE["mamute"][1]
+    assert petarena.through(armor, False, 50) > petarena.through(armor, False, 5)  # o golpe grande passa mais pela carapaça
+    golpe = H.pets_for("dunas")[1]
+    near = dict(golpe, pet=901, user=901, pref=.1, every=10**6)  # cola nele
+    far = dict(golpe, pet=902, user=902, pref=.95, every=10**6)  # fica na ponta do alcance
+    out = boss_fight("dunas", "evento", [near, far], "ferrao")
+    stings = [h for h in out["replay"]["hits"] if h[2] == "ferrao"]
+    assert sum(h[3][0][0] == 0 for h in stings) > len(stings) / 2  # o ferrão vai no mais colado (quem está de pé)
+    assert out["pets"][0]["taken"] > out["pets"][1]["taken"]
+    assert any(f[2] == "veneno" and f[1] == 0 for f in out["replay"]["fx"])
+    assert out["log"]["dano:veneno"] > 0 and out["log"]["picadas"] >= 2
+    assert not any(h[2] == "sopro" for h in out["replay"]["hits"])  # não cospe mais fogo
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

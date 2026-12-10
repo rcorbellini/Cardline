@@ -38,8 +38,8 @@ Debaixo das Dunas há uma tumba que ninguém achou, a de um rei que mandava no d
 escorpiões fazem ninho nas frestas dela, porque lá dentro a areia não queima. Um deles, o maior, entrou até a câmara do
 rei, e quando saiu trazia a coroa enganchada na casca, logo acima dos olhos. As múmias acordaram e foram atrás dele.
 
-O sol do deserto é tão forte que a casca dele virou couro de forno: o fogo não o queima. O veneno dele é quente como a
-areia do meio-dia, e ele não precisa encostar para picar: arma o rabo, e o ferrão esguicha o veneno longe, em arco, até
+O sol do deserto é tão forte que a casca dele virou couro de forno: o fogo não o queima. O veneno dele, verde e roxo como
+o que mofa nas frestas da tumba, arde como a areia do meio-dia, e ele não precisa encostar para picar: arma o rabo, e o ferrão esguicha o veneno longe, em arco, até
 o bichinho mais perto, que fica dormente dois segundos.
 
 Calmo, ele anda de rabo alto, e a coroa brilha ao sol. Bravo, os olhos ficam vermelhos, as pinças abrem e o veneno pinga
@@ -67,7 +67,7 @@ volta a cada dez níveis. Do monte de areia sobra o ferrão em pé, o Ferrão do
 | o maior de todos | o rabo maior que o corpo: o ponto mais alto do desenho, e o que se lê de longe |
 | o rei | a coroa de ouro da tumba na frente da cabeça, com três pontas e a pedra azul no meio (lápis-lazúli, a pedra dos reis do deserto). Azul, e não o rubi da coroa de jogo, que é a dos reis de gosma de outros jogos |
 | a casca de forno | o castanho quase preto com o reflexo cor de âmbar, que se lê como silhueta escura contra a areia clara |
-| o veneno quente | a bolsa do ferrão em âmbar aceso e a gota laranja |
+| o veneno da tumba | a bolsa do ferrão em verde aceso e a gota verde-arroxeada (`PET_VENENO`; até 09/12/2026, âmbar e laranja) |
 
 ## As âncoras (o que não pode mudar sem o dono)
 
@@ -89,3 +89,13 @@ volta a cada dez níveis. Do monte de areia sobra o ferrão em pé, o Ferrão do
   do desenho estão na bíblia (seção 2, "O Escorpião-rei").
 - **A fonte do esguicho:** alguns escorpiões do deserto de verdade (os *Parabuthus*, do sul da África) esguicham o
   veneno a até um metro. O jogo exagera o alcance.
+- **09/12/2026:** o ferrão é dele, e não mais o fogo do dragão, também na luta solta (o evento, o covil, a Reunião e a
+  Rainha). O ferrão alcança de longe o bichinho mais colado nele, que fica dormente um segundo, e deixa o veneno, que
+  arde por dezesseis; quem segue colado leva outra picada com a primeira ainda ardendo. Quem bate de longe leva só um
+  respingo. A casca de forno virou a carapaça: segura o golpe miúdo, e o golpe forte a racha.
+  No desenho, a cauda estica do ferrão até quem ele pica, crava e volta, e o crítico racha a carapaça (a fenda acesa e as
+  lascas). O veneno ficou verde-arroxeado em todo contexto (a bolsa e a ponta do ferrão, a gota que pinga dele bravo, o
+  esguicho da defesa e do evento, o ferrão do fim do Enterrado e a luta solta), decisão do dono de 09/12/2026: em âmbar, a
+  gota no bichinho lia como fogo num chefão de brasa. É uma troca do jeito, e não da identidade (o escorpião que pica com
+  veneno); a casca de forno continua castanha com o reflexo de âmbar. As regras estão na bíblia (seção 8, "O ferrão e o
+  veneno do Escorpião-rei na luta solta").

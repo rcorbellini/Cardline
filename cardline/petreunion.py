@@ -377,7 +377,10 @@ ECHO_K = 1.5  # o Eco do arcano: o poder se repete pela metade (`petarena`)
 # 0,62 / 1,21 / 1,17). A medida: docs/bichinho-chefoes-luta.md, "A defesa de cada chefão" (scripts/bichinho_evento_solto.py
 # --motor --builds --chefoes)
 DEFENSE = {
-    "golem": (600.0, .9), "mamute": (400.0, .85), "escorpiao": (400.0, .85),  # o tanque
+    "golem": (600.0, .9), "mamute": (400.0, .85),  # o tanque
+    # o Escorpião: a carapaça (09/12/2026, era 400 e 0,85): muita defesa e pouca guarda. A defesa segura o golpe miúdo e o
+    # grande racha (`petarena.through`); a guarda segurava os dois por igual e o deixava anti-golpe
+    "escorpiao": (1200.0, .75),
     # o Kraken: a guarda do anti-golpe é para quem está na tinta; fora dela, a do terceiro número (08/12/2026: o número
     # acompanha o poder, e a tinta, não a guarda fixa, é o que o faz anti-golpe)
     # a Gosmatriz: a guarda inteira enquanto a ninhada a protege; sem cria, a de fora (08/12/2026). Sem guarda nenhuma fora da
@@ -500,14 +503,20 @@ SKILLS = {
     # a fome por `bite_secs` (quem foi mordido não se cura: a regeneração, o roubo de vida e a cura do poder; o dobro do intervalo,
     # para o mordido não encher a vida antes da próxima). O pedaço vira vida dele (`drain`, o roubo de vida: "isso ajuda ele a ser
     # um atacante único"). O sumir é curto: ele segura a sala derrubando e se fartando, não se escondendo (o dono, 09/12/2026)
+    # o ferrão do Escorpião-rei (09/12/2026, separado do sopro do Dragão: a lore diz que ele não chega perto, o ferrão alcança
+    # de longe): crava em quem está mais colado nele, de qualquer distância, e deixa o veneno, `venom` da vida do meio ao longo de
+    # `secs` (duas doses do intervalo: quem segue colado leva a picada nova com a outra ainda correndo, e as doses somam). A
+    # carapaça segura o golpe miúdo; o ferrão castiga quem cola. A picada deixa dormente `numb` segundos (a âncora da lore: "deixa
+    # o bichinho parado"; o sopro do Dragão são 2). A resposta: a cura e não ficar colado
+    "ferrao": {"every": 8.0, "k": .06, "r": 0.0, "fx": "veneno", "secs": 16.0, "numb": 1.0, "venom": .20, "close": (8.0, 14.0, .1), "label": "o ferrão"},
     "escuro": {"every": 7.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 1.5, "bite": .4, "bite_fx": "fome", "bite_secs": 14.0,
                "drain": .7, "pierce": True, "label": "o escuro e a boca"},
 }
 # o golpe da lore na luta solta, quando não é o da defesa do lugar (`petdefense.BOSSES[...]["skill"]`, a lama do Sapo-rei no
 # caminho): o Sapo-rei estica a língua, e a lama fica na defesa (a peça dele, não mais a tinta do Kraken)
-LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro"}
+LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro", "escorpiao": "ferrao"}
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado",
-            "grab": "preso nos braços", "gulp": "na boca do Sapo-rei", "mud": "na lama", "fome": "não se cura"}
+            "grab": "preso nos braços", "gulp": "na boca do Sapo-rei", "mud": "na lama", "fome": "não se cura", "veneno": "envenenado"}
 
 
 # a Reunião na escala da Arena (08/12/2026, a opção A; o dono: "essa escala de grandeza quebra o jogo"): os bichinhos de
@@ -674,7 +683,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     cum: list[list] = []  # no chefão de evento: o dano que ele levou, menos a cura, de segundo em segundo (a vida na página e a queda)
     P: list[dict] = []
     for i, p in enumerate(pets):
-        stats = dict(i=i, aim=aim[i], auto=auto[i], hits=0, pulled=0.0, fx={}, push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], taken=0.0, starved=0.0,
+        stats = dict(i=i, aim=aim[i], auto=auto[i], hits=0, pulled=0.0, fx={}, push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], taken=0.0, starved=0.0, venom=[],
                      healed=0.0, falls=0, biggest=0.0, pulls=0, combos=[])
         if p.get("join"):  # entra depois: fica fora até o segundo dele, sem tirar nada do sorteio da sala
             P.append(dict(p, **stats, x=W / 2, y=H - 4.0, hp=0.0, down=-1e9, out=True, cd=0.0, keys=[]))
@@ -849,6 +858,19 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         if record and got:
             rec["hits"].append([round(t, 1), src, kind, got])
 
+    def poison(p: dict, amount: float) -> None:
+        """O veneno do ferrão pinga em `p` (já com a defesa e a guarda dele, contadas na picada)."""
+        p["taken"] += min(p["hp"], amount)
+        p["hp"] -= amount
+        log["dano:veneno"] += amount
+        p["dripped"] = p.get("dripped", 0.0) + amount
+        if record and p["dripped"] >= 1 and round(t / DT) % 5 == 0:
+            rec["hits"].append([round(t, 1), p["venom_of"], "veneno", [[p["i"], round(p["dripped"])]]])
+            p["dripped"] = 0.0
+        if p["hp"] <= 0:
+            p["venom"] = []
+            fall(p)
+
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
         """O dano de um bichinho num irmão (já com a defesa dele): o que ele sente (a fúria do Escudo, a blindagem do Escudo, a
         ninhada), em pontos de vida. No chamado do covil, vezes a força dele contra o grau (`q`, depois da defesa)."""
@@ -974,12 +996,19 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 continue
             if p["down"] is not None:
                 if t >= p["down"] + DOWN:
-                    p.update(down=None, hp=p["hp_max"], x=W / 2 + rng.uniform(-15, 15), y=H - 4.0, fx={}, push=0.0)
+                    p.update(down=None, hp=p["hp_max"], x=W / 2 + rng.uniform(-15, 15), y=H - 4.0, fx={}, push=0.0, venom=[])
                     if record:
                         key(p, True)
                         rec["ups"].append([round(t, 1), p["i"]])
                 continue
             p["threat"] *= THREAT_FADE
+            if p["venom"]:  # o veneno do ferrão: cada dose corre até o fim dela (a defesa e a guarda já contaram na picada)
+                p["venom"] = [v for v in p["venom"] if t < v[0]]
+                drip = sum(v[1] for v in p["venom"]) * DT
+                if drip > 0:
+                    poison(p, drip)
+                    if p["down"] is not None:
+                        continue
             if p["regen"] and on(p, "fome"):  # com a fome do Devorador, nada fecha: a cura que não entrou (para a régua)
                 p["starved"] += min(p["hp_max"] - p["hp"], p["hp_max"] * p["regen"] * DT)
             elif p["regen"]:
@@ -1305,6 +1334,22 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                     p["fx"]["chill"], p["chill_k"] = t + tune["drag"][0], tune["drag"][1]
                                 if record:
                                     rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
+                elif sk["fx"] == "veneno" and live_up:  # o ferrão: crava no mais colado e deixa a dose do veneno
+                    near = min(live_up, key=lambda p: dist(p, b))
+                    strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg_big, "disarm", sk["numb"])  # a picada deixa dormente
+                    if near["down"] is None:
+                        near["fx"]["veneno"] = t + sk["secs"]
+                        if record:
+                            rec["fx"].append([round(t, 1), near["i"], "veneno", round(t + sk["secs"], 1)])
+                        # crava fundo em quem cola e raso em quem bate de longe: a dose inteira até `close[0]` de distância, e cai até
+                        # `close[2]` dela em `close[1]` (quem fica na ponta do alcance)
+                        near_, far_, floor_ = sk["close"]
+                        gap = dist(near, b) - BOSS_R
+                        dose = sk["venom"] * mid * bdmg_big * max(floor_, min(1.0, 1 - (1 - floor_) * (gap - near_) / (far_ - near_)))
+                        dose *= boss_k * (1 - near["guard"]) * petarena.through(near["armor"], True, dose / max(1.0, near["hp_max"]) * 100)
+                        near["venom"].append((t + sk["secs"], dose / sk["secs"]))
+                        near["venom_of"] = b["k"]
+                        log["picadas"] += 1
                 elif sk.get("target") == "strong" and live_up:  # a língua: em quem provoca, senão no que mais ameaça
                     taunters = [p for p in live_up if p["taunt"]]
                     tgt = (max(taunters, key=lambda p: (p["taunt"], -p["i"])) if taunters

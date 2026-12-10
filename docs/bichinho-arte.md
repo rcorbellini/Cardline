@@ -491,10 +491,11 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | O quê | Como |
   |---|---|
   | A silhueta | o escorpião de verdade em três quartos: o corpo baixo e comprido, a cabeça chata na frente (uma peça à parte, com o contorno entre ela e as costas), as quatro pernas de cada lado (as de lá mais escuras), as duas pinças de mão grossa (a de lá mais alta, menor e mais escura) e o rabo de cinco gomos, que sobe das costas num arco alto e para a frente, com a bolsa do ferrão e a ponta curva por cima da cabeça (`petEscorpiaoShape`, pelo `petSculpt`). O rabo é maior que o corpo e é o ponto mais alto do desenho: o que se lê de longe (pedido do dono) |
-  | A cor | a casca de forno, castanho quase preto com o reflexo de âmbar em cima (`PET_ESCORPIAO.K`): dourado, ele sumia na areia (decisão de gosto, para o dono confirmar). As costas em placas (a borda de trás escura e a da frente acesa) e as juntas do rabo escuras, com o meio de cada gomo mais claro. A bolsa do ferrão é o veneno quente, em laranja aceso (`PET_ESCORPIAO.V`) |
+  | A cor | a casca de forno, castanho quase preto com o reflexo de âmbar em cima (`PET_ESCORPIAO.K`): dourado, ele sumia na areia (decisão de gosto, para o dono confirmar). As costas em placas (a borda de trás escura e a da frente acesa) e as juntas do rabo escuras, com o meio de cada gomo mais claro. A bolsa do ferrão é o veneno, em verde aceso (`PET_VENENO`; até 09/12/2026, laranja) |
   | A coroa | a coroa da tumba na frente da cabeça, desenhada à mão (`PET_ESCORPIAO_CROWN`): três pontas (a do meio mais alta) e a pedra de lápis-lazúli no meio, e não o rubi da coroa de jogo. O ouro é da cor da areia das Dunas: o que a separa do chão é o contorno escuro entre as pontas, e não a cor. Na defesa, 9×6; no evento, em 2 vezes; na miniatura, 5×3 |
   | As fases | bravo, os olhos vermelhos, as pinças abertas e o veneno pingando do ferrão; ferido, a coroa torta para trás, o dedo de cima da pinça de cá quebrado, a rachadura na casca com a beira acesa, o rabo mais baixo e a areia escorrendo da rachadura (`petEscorpiaoLive`). Calmo, a coroa brilha ao sol de tempos em tempos |
   | O ferrão | antes da hora, o rabo arma para trás, a bolsa acende e a gota junta na ponta (`o.atk` 1); na hora, o bote: o rabo estica para a frente, mais na ponta (`o.atk` 2), e o veneno voa em arco, com o rastro de gotas, e espirra no bichinho numa mancha (e não numa cruz: a cruz é a cura) e em gotas que caem (`petEscorpiaoSpit`). No evento, o arco é mais alto e sai do ferrão dele no fundo. O bichinho picado tem as bolhas de veneno que sobem e estouram ao lado da cabeça (`petEscorpiaoVenom`), no lugar das estrelas, a partir de quando o veneno chega. Alguns escorpiões do deserto de verdade esguicham o veneno (a lore) |
+  | O ferrão na luta solta | desde 09/12/2026, o golpe dele (`ferrao`), e não o sopro do Dragão: a cauda estica de longe até quem está mais colado, crava e deixa o veneno que pinga e soma; o crítico racha a carapaça (seção 8, "O ferrão e o veneno do Escorpião-rei na luta solta") |
   | A queda | o clarão, a coroa salta e rola na areia, a casca afunda recortada no chão (a fase 4 é ele sem a coroa), a areia sobe, e fica o monte de areia com a sombra, o ferrão em pé (a relíquia, esculpido com a mesma luz do corpo, `petEscorpiaoSting`) e a coroa meio enterrada na frente: o próximo que a achar vira o rei (`petEscorpiaoFall`). Com "reduzir movimento", o monte direto |
   | As medidas | na defesa, até 29 px acima do pé (5 de folga até a barra) e de 6 a 54 na tela de 56 (o meio vai um pixel para trás, para a pinça não encostar na beira). Na miniatura, `z` 0,54, o rabo mais enrolado e mais grosso por cima das costas, sem as pernas e a pinça de lá |
 - **O Grifo da tempestade, o chefão da Cidadela do céu** (20/11/2026; o dono: "Vamos trabalhar no grifo da tempestade").
@@ -1789,6 +1790,29 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   mudou: lá ela continua comendo do escuro. As capturas saíram da cópia com dados reais, com uma sessão de evento na Gruta,
   nove bichinhos na sala e a rodada refeita pelo `petreunion.fight` com os mais fracos perto dela (só para ter as duas
   refeições), congelada em cada tempo.
+- **O ferrão e o veneno do Escorpião-rei na luta solta** (09/12/2026; a regra: `petreunion.SKILLS["ferrao"]`, separado do
+  sopro do Dragão; a lore diz que ele "não chega perto, porque o ferrão alcança de longe"). Na luta solta (o evento, o covil,
+  a Rainha e a Reunião), a cada 8 s o ferrão crava em quem está mais colado nele, de qualquer distância: a picada pequena
+  (`hits`, o golpe `ferrao`), a dormência de 1 s (`fx` `disarm`, o "sem bater" de sempre) e uma dose de veneno que pinga
+  por 16 s (`fx` `veneno`; o pingo vem em `hits` como `[t, irmão, "veneno", [[bichinho, dano]]]`, uns a cada 0,5 s). Quem
+  segue colado leva outra picada com a primeira dose ainda correndo, e as doses somam. A cena (`PET_FERRAO`,
+  `petEscorpiaoLash`, `petVenomDrip`, `petVenomTag`, `petVenomDoses`, `PET_VENENO`, chamadas em `petReuBros` e em
+  `petReuFreeDraw`) faz:
+  | O quê | Como |
+  |---|---|
+  | A carga (0,55 s antes) | `PET_REU_LORE["escorpiao:ferrao"]`: o rabo arma para trás (`o.atk` 1) e o corpo recua 2 px; a gota de veneno acende na ponta do ferrão, pulsando, com a luz em volta |
+  | O bote (0,14 s) | o rabo dá o bote (`o.atk` 2) e o corpo avança 3 px na direção do alvo; a cauda estica do ferrão dele até o meio do bichinho num arco baixo, quase reto (alto, ele se confundia com o próprio rabo quando o alvo estava atrás): gomos um tom mais claros que o corpo, com o reflexo de âmbar em cima, o veneno aceso correndo por dentro e a borda verde de veneno em volta (é ela que separa a cauda do corpo escuro e da areia); na ponta, a bolsa de veneno e a agulha curva |
+  | A picada (0,12 s cravada, 0,26 s de volta) | a estrela comprida e o anel de veneno no alvo, o número da picada como o de sempre e o X cinza do "sem bater" em cima da cabeça por 1 s; a cauda volta encolhendo para o ferrão |
+  | O veneno (16 s por dose) | a poça embaixo dele, a luz verde pulsando no corpo, as gotas que juntam e pingam até o pé e as bolhas que sobem ao lado da cabeça e estouram; na ponta da vida, uma gota por dose. Duas doses: quatro gotas mais depressa, três bolhas, a poça maior e a luz mais forte. A queda limpa as doses (a regra também) |
+  | O pingo | o número pequeno em verde (`PET_VENENO.ink`), com a gota do lado, alternando os lados da cabeça e subindo devagar; sem o tranco do golpe, sem a pose de machucado e sem virar o chefão para ele |
+  | A carapaça | o golpe comum que acerta resvala (o tique e as lascas de `petReuGlance` na cor da casca); o crítico racha: a fenda acesa em zigue-zague, cinco lascas da casca que pulam e caem e as faíscas de brasa (`petEscorpiaoChip`). Só o desenho: a conta da carapaça é da regra (`DEFENSE["escorpiao"]`) |
+  | A linha | "Escorpião-rei cravou o ferrão em Taku." na picada; o seu, logo depois, "Envenenado · 2 doses: saia de perto" por uns 2 s; e "O veneno derrubou Taku." quando a queda vem com o veneno correndo e sem golpe nele naquele instante |
+  | Reduzir movimento | sem a carga, o bote do corpo e o anel: a cauda esticada parada enquanto vale, a estrela, as gotas e as bolhas paradas, sem a luz pulsando |
+  O veneno é verde-arroxeado (`PET_VENENO`), em todo contexto, desde 09/12/2026 (decisão do dono): em âmbar, a gota na
+  ponta da vida e as gotas no corpo liam como chama num chefão de brasa. O esguicho da defesa e do evento, a bolsa do
+  corpo e o ferrão do fim do momento usam o mesmo verde. A reprise antiga, sem o golpe
+  `ferrao`, continua como estava (o `sopro` dele desenha o esguicho). As capturas saíram de um servidor de teste com cinco
+  bichinhos nas Dunas e uma sessão de evento, congelado em cada tempo.
 - **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
   ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
   como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois
@@ -2258,6 +2282,18 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   está na beira da cena, ele pode sair dela. Se o dono achar pequeno, o "!" em dois tamanhos (maior no celular).
 - **O covil, a Rainha e a Reunião** não foram vistos no navegador: só o chefão de evento na Gruta. Na Rainha com a cabeça
   dela, o recuo do corpo não aparece (só o clarão, a onda, a fumaça e o "!"), e as gotas vão para a boca da cabeça da frente.
+
+### Pendências do ferrão e do veneno do Escorpião-rei (09/12/2026)
+- **A cor do veneno (resolvido em 09/12/2026, com o dono)**: o dono aprovou o verde-arroxeado (`PET_VENENO`), e ele vale
+  em todo contexto: a bolsa e a ponta do ferrão no corpo (`petEscorpiaoColor`), a gota que pinga dele bravo
+  (`petEscorpiaoLive`), o esguicho da defesa e do evento (`petEscorpiaoSpit`, `PET_BOSS_MOVES.escorpiao`, com o respingo
+  nos outros), a marca e a ponta do ferrão do fim do Enterrado (`petEscorpiaoVenom`) e a luta solta. A casca e as faíscas
+  da racha seguem em âmbar (`PET_ESCORPIAO.V`). Em âmbar, a gota no bichinho lia como chama num chefão de brasa.
+- **Colado de verdade (resolvido em 09/12/2026, com o dono: fica como está)**: com a sala inteira encostada nele, a cauda
+  vai curta e passa por cima do corpo; a borda verde é que a separa.
+- **O covil, a Rainha e a Reunião** não foram vistos no navegador: só o chefão de evento nas Dunas. Na Rainha, a cauda sai
+  da boca da cabeça da frente (`l.Q.mouth`), sem o bote do corpo.
+- **O texto da habilidade na defesa** (`petdefense`, o `sopro`) continua sendo da regra.
 
 ### Pendências da ninhada da Gosmatriz (08/12/2026)
 - **As bolsas murchas pesam pouco no celular**: no tamanho da luta solta (`z` 1,05 a 1,25) a bolsa tem uns 6 px, e a diferença

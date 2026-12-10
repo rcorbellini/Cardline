@@ -2,6 +2,7 @@
   {
     "date": "2026-12-10",
     "changes": [
+      "Mudou: o Escorpião-rei tem o ferrão dele, e não mais o fogo do Dragão, no evento, no covil, na Reunião e na Rainha. A cada 8 s, o ferrão alcança de longe o bichinho mais colado nele, que fica 1 s sem bater, e deixa o veneno, que pinga por 16 s; quem segue colado leva outra picada, e as doses somam. Quem bate de longe leva só uma picada rasa. A carapaça também mudou: segura bem o golpe miúdo, e o golpe forte (o crítico) a racha. Contra ele, vale bater forte e não ficar colado.",
       "Novo: no treino, a barra de cada força mostra de onde veio cada ponto, numa cor para cada origem: o nascimento, os níveis, o que você investiu e os talentos da árvore.",
       "Mudou: na defesa, a lentidão em volta do bichinho não para mais nos 50%: até lá cada ponto de defesa vale inteiro, e depois cada ponto a mais custa mais, como no crítico."
     ]
