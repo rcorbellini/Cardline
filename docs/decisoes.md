@@ -4388,9 +4388,10 @@ bater assim sem ter nada investido pra isso".
 - **O que as faixas tiram vira força** no golpe e no poder (`petpower.cadence`, como o `GARRA_OVER` da garra), para o golpe veloz
   não perder dano por bater o que a animação acompanha.
 - **O mesmo ritmo dos golpes nos três motores:** a defesa deixa de arredondar o ritmo para baixo (de 2,5 a 4,9 golpes/s dava o
-  mesmo), e a Reunião deixa de guardar os golpes da caminhada. Na Reunião, o conserto deixa dois alvos de fúria abaixo do limite
-  (a Gosmatriz e a Sombra), e nenhum número delas os devolve: o dono decide (`docs/bichinho-chefoes-identidade.md`, ponto de
-  melhoria 15).
+  mesmo), e a Reunião deixa de guardar os golpes da caminhada. Na Reunião, o conserto deixava dois alvos de fúria abaixo do
+  limite (a Gosmatriz e a Sombra), numa medida que as quedas embaralham. O dono escolheu (10/12/2026) que os dois medem o
+  mecanismo, sem o ruído das quedas: o tempo no escuro da Sombra e a parte do golpe que a cria segura
+  (`docs/bichinho-chefoes-identidade.md`, ponto de melhoria 15).
 - **Medido** (`scripts/bichinho_curvas.py faixas`, `docs/bichinho-sugestoes/53-curvas.md`): o #72 vai de 23,1 para 1,7 golpes/s
   e o #163 de 19,6 para 1,4; o golpe veloz bate 2 a 2,4 vezes o golpe forte e perde a mesma fatia de dano que as outras builds
   (5 pontos a menos contra o golpe forte, igual contra as outras); o muro muda menos de 1%.

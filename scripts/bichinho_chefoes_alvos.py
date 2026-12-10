@@ -75,7 +75,11 @@ ALVOS: dict[str, list[tuple]] = {
         ("o tanque, que bate num só, perde para a ninhada 10 pontos a mais que a área", "evento", "perde:lore:tanque", ">=",
          ("evento", "perde:lore:arcano", 10)),
         ("na Reunião, a área segue à frente", "reuniao", "razao", "<=", .95),
-        ("furiosa, as crias pesam mais no golpe", "furia", "razao", "<=", ("reuniao", "razao", -.08)),
+        # (10/12/2026, o dono escolheu medir o mecanismo, sem o ruído das quedas) a parte do golpe que a cria segura: furiosa, a
+        # ninhada vem mais vezes e segura mais. Era a razão da fúria contra a da Reunião menos 0,08 (−0,100 de verdade com o ritmo dos
+        # golpes na Reunião, na beira). Com o ritmo, as crias já seguram 71% do golpe na Reunião (eram 62%), e a fúria soma uns 3
+        # pontos perto do teto: a conferência dá +3,3 (71,0% → 74,4%; com 512 sementes, +3,2, o ruído de ±1,4)
+        ("furiosa, as crias seguram mais o golpe", "furia", "crias", ">=", ("reuniao", "crias")),
         *_faixa("reigosma"),
         *_noite(),
     ],
@@ -88,7 +92,10 @@ ALVOS: dict[str, list[tuple]] = {
         ("no escuro o poder a acha: o arcano quase não perde", "evento", "perde:lore:arcano", "<=", 10),
         ("o escuro vai à Reunião", "reuniao", "ga:lore", ">=", 10),
         ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .80),
-        ("furiosa, some mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 5)),
+        # (10/12/2026, o dono escolheu medir o mecanismo, sem o ruído das quedas) o tempo no escuro: na fúria, a fúria de dois
+        # irmãos a deixa no escuro o tempo todo em que não come. Era `ga:lore` da fúria contra o da Reunião mais 5, que as quedas e a
+        # comida embaralhavam (uns +7 de verdade; com o ritmo dos golpes na Reunião, +3,8). A conferência dá +19,6 (45,6% → 65,3%)
+        ("furiosa, some mais: fica no escuro pelo menos 15 pontos da luta a mais", "furia", "escuro", ">=", ("reuniao", "escuro", 15)),
         # comer a tira do escuro (09/12/2026, o dono: diferente do Devorador): a refeição é à vista e o poder a espanta. Medida na
         # fase 3 da manhã de 09/12 refeita (`manha`), onde a comida e o Curandeiro da semana a faziam não cair. O dono: a soma com
         # o afixo da semana não é problema (a roleta da semana); a comida segue segurando, e quem responde com o poder a corta
