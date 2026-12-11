@@ -53,7 +53,8 @@ ainda dorme na Geleira, e um deles acorda.
 |---|---|---|
 | o mais lento de todos | o mais velho e pesado, recém-acordado | as pernas grossas como colunas, o passo curto |
 | a casca segura quase metade do golpe | o gelo que cresceu no pelo | as placas de gelo azul nas costas e na corcova |
-| o pisão atordoa os perto | ele empina e bate as patas da frente | antes da hora, empinado e de tromba no alto; na hora, as patas no chão e as pontas de gelo estourando até o bichinho |
+| na defesa do caminho, o pisão atordoa os perto | ele empina e bate as patas da frente | antes da hora, empinado e de tromba no alto; na hora, as patas no chão e as pontas de gelo estourando até o bichinho |
+| na luta solta (o evento, o covil, a Reunião e a Rainha), desde 11/12/2026, as pontas de gelo (`petreunion.SKILLS["gelo"]`): o mais perto atordoado 2 s, e todos em volta com o pé no gelo, o golpe mais devagar por 20 s | ele empina e bate as patas da frente, e o gelo do chão estoura em pontas até o bichinho e prende o pé dele | empinado e de tromba no alto; as patas no chão, o anel de pontas em volta dele e a fila até cada um, a moita grande no da frente; depois, a crosta azul baixa em cada pé, que derrete no fim (`petMamuteGelo`, `petFrostFoot`) |
 | no evento, o tremor no time | ele bate no gelo do fundo | as pontas de gelo que correm pelo chão desde o fundo |
 | as fases (`petBossPhase`) | bravo, bufa; ferido, a casca racha | bravo, o olho vermelho e os jatos de vapor; ferido, as placas caídas, o pelo à vista e a presa quebrada |
 | a relíquia (a vida e a defesa) | a presa que ele deixa | a presa em cima do monte de neve, na queda |
@@ -82,3 +83,6 @@ ainda dorme na Geleira, e um deles acorda.
   Entraram a corcova e a cabeça alta em três quartos, o pelo em mechas, as placas de gelo, o vapor, o empinar e as pontas
   de gelo do pisão, a casca que racha e a presa quebrada quando ferido, e a queda em que fica a presa no monte de neve. As
   regras do desenho estão na bíblia (seção 2, "O Mamute de gelo").
+- **11/12/2026:** na luta solta, o pisão (que ele repartia com o Golem) virou as pontas de gelo, o golpe dele: o da
+  frente atordoado e o pé de todos em volta no gelo. O Golem segue com o pisão, que racha a pedra; na defesa do caminho, o
+  Mamute também segue com o pisão.

@@ -9412,6 +9412,91 @@ function petMamutePisao(c, D, way, W, bt, bid, tx, ty, q, tick, facing) {  // de
   const z = W >= 240 ? 2 : 1.7, [fx, fy] = petMamutePoint(z, 0, S.pet?.pet?.scene?.boss?.phase || 1, 2, facing, 'foot');
   petMamuteShards(c, Math.round(W / 2) + fx, petEventBob(tick) + fy, [[tx, ty]], q, tick, true);
 }
+// -- as pontas de gelo na luta solta (11/12/2026; a regra: `petreunion.SKILLS["gelo"]`, a cada 10 s; o pisão segue na defesa
+//    do caminho): ele empina (a pose 1, a neve caindo das patas no alto), bate as patas da frente (a pose 2) e o gelo do chão
+//    estoura em pontas, num anel em volta dele e numa fila do pé até cada um que pega; no da frente, o atordoado, a moita
+//    grande, que segura até ele voltar a si. O Golem racha a pedra (a fenda acesa e a laje); o Mamute levanta gelo azul, em
+//    pontas, e sem a onda de sempre. `lead` é o caminho da fila: as patas batem 0,22 s antes de o dano chegar
+const PET_MAMUTE_GELO = { early: .6, lead: .22, len: 1.2 };
+function petIceSpike(c, x, y, h, w, I) {  // uma ponta de gelo de pé em (x, y), h de alto e w de largura na base: a face da luz à esquerda, a de sombra à direita, a ponta branca e o pé escuro
+  h = Math.round(h);
+  if (h <= 0) return;
+  petPx(c, I[0], x - (w >> 1), y + 1, w, 1);
+  for (let r = 0; r < h; r++) {  // o gelo azul forte, com o contorno escuro do lado da sombra: na neve da Geleira, o claro some
+    const ww = Math.max(1, Math.round(w * (1 - r / h))), x0 = x - ((ww - 1) >> 1);
+    petPx(c, I[1], x0, y - r, ww, 1);
+    if (ww > 1) petPx(c, I[2], x0, y - r, ww >> 1, 1);
+    if (ww > 2) petPx(c, I[0], x0 + ww - 1, y - r, 1, 1);
+    if (ww > 1 && r < h * .6) petPx(c, I[4], x0, y - r, 1, 1);
+    if (r === h - 1) petPx(c, ww > 1 || h < 3 ? I[3] : '#ffffff', x0, y - r, 1, 1);
+  }
+}
+function petIceLife(life, hold) {  // a altura de uma ponta (0 a 1) pela vida dela: sobe em 0,06 s, fica `hold` e afunda em 0,12 s (depois, os cacos)
+  return life < 0 ? 0 : life < .06 ? life / .06 : life < .06 + hold ? 1 : Math.max(0, 1 - (life - .06 - hold) / .12);
+}
+function petMamuteGelo(c, o, T, q, tk, layer) {  // as pontas de gelo (q de -0,6 a 1,2, e 0 é quando o dano chega): 'back' e 'front', as metades do anel em volta dele (atrás e na frente do corpo) com a geada no chão; 'air', a fila até cada um e a moita no pé
+  const I = PET_MAMUTE.I, G = PET_MAMUTE_GELO, r = q + G.lead, s = o.s, [fx, fy] = o.src, R = o.R || Math.round(22 * s + 6);
+  if (calmMotion()) {  // reduzir movimento: a ponta parada no pé de quem pegou, enquanto o golpe pega
+    if (layer === 'air' && q >= 0 && q < .8) for (const t of T) petIceSpike(c, t.x, t.y + 1, t.main ? 7 : 4, t.main ? 5 : 3, I);
+    return;
+  }
+  if (r < 0) {  // empinado: a neve cai das patas no alto e o chão embaixo delas acende de geada
+    if (layer === 'air' && o.paw && r > -.38) for (let i = 0; i < 3; i++) { const k = (tk + i * 2) % 5; petPx(c, i % 2 ? I[4] : '#ffffff', o.paw[0] - 2 + i * 2, o.paw[1] + 1 + k, 1, 1); }
+    if (layer === 'back' && r > -.3) { c.globalAlpha = .5 + (r + .3); petRing(c, fx, fy, Math.round(3 + 3 * s), o.sy, I[3], '#ffffff', 0); c.globalAlpha = 1; }
+    return;
+  }
+  const ring = (n, rr, at, hold, half) => {  // um anel de pontas que estoura em `at`, uma a uma da frente para os lados, e afunda de volta no chão
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + .2, sn = Math.sin(a);
+      if ((half < 0) !== (sn < 0)) continue;
+      const x = Math.round(fx + Math.cos(a) * rr), y = Math.round(fy + sn * rr * o.sy), life = r - at - Math.abs(Math.cos(a)) * .03;
+      const g = petIceLife(life, hold), h = Math.round((4 + (i % 3 === 0 ? 2 : 0) + 3 * s) * g);
+      if (h > 0) petIceSpike(c, x, y, h, 3, I);
+    }
+  };
+  if (layer === 'back' || layer === 'front') {
+    const half = layer === 'back' ? -1 : 1;
+    if (layer === 'back' && r < 1) {  // a geada no chão: abre com o baque e some em pixel
+      const keep = r < .5 ? 1 : (1 - r) / .5, rr = Math.round(R * Math.min(1, .4 + r / .18 * .6));
+      petFade(c, keep, g => { petRing(g, fx, fy + 1, rr, o.sy, I[1], null, 0); petRing(g, fx, fy, rr, o.sy, I[3], '#ffffff', 0); });
+    }
+    ring(6, Math.round(R * .5), 0, .3, half);
+    ring(10, R, .08, .26, half);
+    if (r < .1) { c.globalAlpha = 1 - r / .1; petRing(c, fx, fy, Math.round(4 + r * 60 * s), o.sy, '#ffffff', null, half); c.globalAlpha = 1; }  // o baque das patas
+    return;
+  }
+  if (layer !== 'air') return;
+  for (const t of T) {  // a fila de pontas, do anel de dentro até o pé dele (chega quando o dano chega), e a moita no pé
+    const dx = t.x - fx, dy = (t.y - fy) / o.sy, dd = Math.hypot(dx, dy), from = Math.min(dd, R * .5), n = Math.max(0, Math.floor((dd - from) / 7));
+    for (let j = 1; j <= n; j++) {
+      const p = (from + (dd - from) * j / (n + 1)) / Math.max(1, dd), life = r - p * G.lead, h = Math.round((3 + (j % 2) + 2 * s) * petIceLife(life, .22));
+      const x = Math.round(fx + dx * p), y = Math.round(fy + (t.y - fy) * p);
+      if (h > 0) petIceSpike(c, x, y, h, 3, I);
+    }
+    const life = q, hold = t.main ? .62 : .3, g = petIceLife(life, hold);  // a moita: a grande no da frente (o atordoado), duas pequenas nos outros
+    const spikes = t.main ? [[0, 10, 5], [-5, 6, 3], [5, 7, 3]] : [[-3, 4, 3], [3, 5, 3]];
+    if (g > 0) for (const [ox, hh, w] of spikes) petIceSpike(c, t.x + ox, t.y + 1, Math.round((hh * (.6 + .4 * s)) * g), w, I);
+    if (life >= hold + .1 && life < hold + .8) petSparks(c, t.x, t.y - 3, life - hold - .1, t.main ? 6 : 3, t.x, ['#ffffff', I[4], I[3], I[1]], { v: 16, g: 50 });  // a moita quebra em cacos
+  }
+}
+// o gelo no pé (`frost`, 20 s, o golpe 1,3 vez mais devagar): a crosta azul em volta dos pés, baixa (com sete na cena, ela
+//    não pode pesar), que cresce no primeiro golpe, brilha de novo a cada golpe que a renova e derrete nos últimos 3 s (as
+//    gotas e a poça). A Nevasca (`petFrostMark`) é outra: a linha de geada e o floco em cima da cabeça
+function petFrostFoot(c, x, foot, u, left, since, tk) {  // u desde que prendeu, left o que falta, since desde a última renovada
+  const I = PET_MAMUTE.I, calm = calmMotion(), grow = calm ? 1 : Math.min(1, u / .25), melt = left < 3 ? left / 3 : 1, k = Math.min(grow, melt);
+  const h = Math.max(1, Math.round(3 * k));
+  if (left < 3) { petPx(c, I[2], x - 6, foot + 1, 12, 1); petPx(c, I[4], x - 4, foot + 1, 3, 1); }  // a poça do que derreteu
+  for (const [ox, w, hh] of [[-4, 5, h], [3, 4, Math.max(1, h - 1)]]) {  // a crosta: um bloco em cada pé, a face de cima clara
+    const y0 = foot + 1 - hh;
+    petPx(c, I[1], x + ox - (w >> 1), y0, w, hh);
+    petPx(c, I[3], x + ox - (w >> 1), y0, w - 1, 1);
+    petPx(c, I[4], x + ox - (w >> 1), y0, 1, Math.max(1, hh - 1));
+    if (k > .66) petPx(c, '#ffffff', x + ox - (w >> 1) + 1, y0, 1, 1);
+  }
+  if (k > .66) { petPx(c, I[3], x - 2, foot - 2, 1, 2); petPx(c, '#ffffff', x - 2, foot - 3, 1, 1); }  // a ponta que sobrou entre os pés
+  if (!calm && since < .3 && u > .3) petStar4(c, x - 3 + ((since * 30) | 0) % 3, foot - 2, 2, [I[1], I[3], I[4], '#ffffff'], tk);  // renovada: o brilho
+  if (!calm && left < 3) { const t = (tk + (x & 3)) % 6; petPx(c, I[3], x + ((x >> 2) % 2 ? 4 : -5), foot - 1 + (t >> 1), 1, 1); }  // a gota que pinga
+}
 function petMamuteFall(c, x, y, k, dir, tick, seed, z = PET_TRACK_Z) {  // a queda (k de 0 a 1): o clarão, ele ajoelha e deita, a casca estilhaça, a neve cobre e fica a presa em cima do monte (a relíquia)
   const d = dir < 0 ? -1 : 1, P = PET_MAMUTE;
   const mound = (a) => {  // o monte de neve com a sombra azulada (branco sozinho sumia na neve), os cacos da casca em volta e a presa deitada em cima
@@ -11455,6 +11540,7 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
 const PET_REU_LORE = { 'saporei:lingua': { kind: 'lingua', early: PET_GULP.charge, lead: PET_GULP.lead },
   'devoradorrei:escuro': { kind: 'escuro', early: PET_DV_BITE.early, lead: PET_DV_BITE.lead },  // o escuro do Devorador: a boca da cena, a mordida e a fome (`petDevoradorNight`, `petDevoradorBite`, `petDevoradorHunger`)
   'escorpiao:ferrao': { kind: 'ferrao', early: PET_FERRAO.early, lead: PET_FERRAO.lead },
+  'mamute:gelo': { kind: 'gelo', early: PET_MAMUTE_GELO.early, lead: PET_MAMUTE_GELO.lead },  // as pontas de gelo do Mamute: empinado na carga, as patas no chão quando a fila sai (`petMamuteGelo`); o gelo no pé (`petFrostFoot`)
   'avetrovao:raio': { kind: 'raio', early: PET_AVE_RAIO.early, lead: PET_AVE_RAIO.lead } };  // o raio da Ave-trovão: a crista e as asas carregam lá no alto, e a tempestade cai em todos (`petAveRaio`); o choque no mais frágil (`petAveZap`)  // o ferrão do Escorpião-rei: o rabo arma, a cauda estica até o mais colado e crava (`petEscorpiaoLash`); o veneno pinga (`petVenomDrip`)  // o escuro do Devorador: a boca da cena, a mordida e a fome (`petDevoradorNight`, `petDevoradorBite`, `petDevoradorHunger`)
 // a onda de sempre (a do Escudo e a do Curandeiro na luta solta) de quem não a solta como a faixa no chão: o Sapo-rei cospe a
 //    lama (08/12/2026; a regra: `petdefense.BOSS_TUNE["saporei"]["mud"]`, que segura os passos). Os tempos como os do golpe
@@ -13932,7 +14018,7 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
   if (mos.some(m => m.length)) {
     const lore = new Set(zaps);  // o efeito que o golpe da lore deixou (o pisão atordoa, o sopro desarma, a tinta cega, as raízes prendem, o raio grande dá o choque): um por alvo
     for (const h of rp.hits || []) {
-      const kind = { pisao: 'stun', sopro: 'disarm', tinta: 'blind', raiz: 'root' }[h[2]];
+      const kind = { pisao: 'stun', gelo: 'stun', sopro: 'disarm', tinta: 'blind', raiz: 'root' }[h[2]];
       if (kind) for (const [i] of h[3]) {
         let got = false;
         petReuWin(rp.fx, h[0] - .05, h[0] + .05, f => { if (!got && !lore.has(f) && f[1] === i && f[2] === kind) { lore.add(f); got = true; } });
@@ -13987,7 +14073,15 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
     meals[k].push({ s, e, how, prey, scare, gain: ate.reduce((a, x) => a + x[3], 0) });
   }
   const blazes = new Map((rp.breaths || []).map(([t, k, i, x]) => [`${t}:${k}`, [i, x]]));  // o sopro do Dragão: em quem e quantas vezes (3, o triplo; 1, o tanque segurou)
-  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts, meals, raios, zaps, blazes };
+  // as pontas de gelo do Mamute (11/12/2026): o da frente de cada golpe (o `stun` no mesmo segundo, a moita grande) e o gelo no
+  //    pé de cada um (`frost`), juntado em trechos: o golpe a cada 10 s renova os 20 s, e a crosta fica até o último acabar
+  const gelos = new Map(), frosts = [];
+  for (const h of rp.hits || []) if (h[2] === 'gelo') { const f = (rp.fx || []).find(f => f[2] === 'stun' && Math.abs(f[0] - h[0]) < .05 && h[3].some(([i]) => i === f[1])); gelos.set(`${h[0]}:${h[1]}`, f ? f[1] : h[3][0]?.[0]); }
+  for (const [t0, i, kind, t1] of (rp.fx || []).filter(f => f[2] === 'frost').sort((a, b) => a[0] - b[0])) {
+    const last = frosts.findLast(x => x.i === i);
+    if (last && t0 <= last.t1 + .05) { last.t1 = Math.max(last.t1, t1); last.at.push(t0); } else frosts.push({ i, t0, t1, at: [t0] });
+  }
+  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts, meals, raios, zaps, blazes, gelos, frosts };
   PET_REU_PREP.set(rp, P);
   return P;
 }
@@ -14813,6 +14907,12 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
     const of = (L[k]?.v?.art || S.pet?.pet?.scene?.boss?.art) === 'a' ? 'da' : 'do';
     say(t, x > 1 ? `Fogo triplo em ${name(i)}: chegou perto sem provocar.` : `${name(i)} provocou e segurou o fogo ${of} ${bro(k)}.`, i === mine ? 1.2 : x > 1 ? .4 : .2);
   });
+  petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => {  // as pontas de gelo do Mamute: o pé de quem pegou no gelo (o seu primeiro; mais de dois, a conta), curta para a pílula de 390 px
+    if (kind !== 'gelo' || !got.length) return;
+    const who = got.map(([i]) => i).sort((a, b) => (b === mine) - (a === mine)), n = who.length;
+    const of = n === 1 ? name(who[0]) : n === 2 ? `${name(who[0])} e ${name(who[1])}` : who[0] === mine ? `${name(mine)} e mais ${n - 1}` : `${n} bichinhos`;
+    say(t, `Gelo no pé de ${of}: golpe mais lento.`, who[0] === mine ? 1 : .2);
+  });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'ferrao' && got[0]) say(t, `${bro(k)} cravou o ferrão em ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => {  // o raio da Ave-trovão: uma linha só, na entrada do grande (a última do segundo), com quem ficou sem bater ou segurou o choque
     const i = P.raios.get(`${t}:${k}`);
@@ -14984,6 +15084,15 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (under) things.push({ y: fy - .6, draw: () => under(c, ax, fy, tp, time - t0, dur, tick, o) });
     things.push({ y: under ? fy + 1.3 : 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick, o) });
   });
+  // -- o gelo no pé (as pontas de gelo do Mamute, `frost`): a crosta baixa na frente dos pés, do primeiro golpe até o último
+  //    trecho acabar (cada golpe renova os 20 s e brilha), derretendo no fim (`petFrostFoot`)
+  for (const g of P.frosts) {
+    if (time < g.t0 || time >= g.t1) continue;
+    const a = actorOf(g.i);
+    if (!a || D.fallen.has(a.id) || D.gulp.has(a.id)) continue;
+    const [ax, fy] = foot(g.i), last = g.at.findLast(t => t <= time) ?? g.t0;
+    things.push({ y: fy + 1.2, draw: () => petFrostFoot(c, ax, fy, time - g.t0, g.t1 - time, time - last, tick) });
+  }
   // -- o fogo triplo do Dragão (`breaths` com 3): chamuscado de verdade, com as chamas pequenas no corpo no primeiro segundo e a
   //    fumaça por 3,5 s (passa dos 2 s sem bater: o X some e a fumaça fica)
   petReuWin(rp.breaths, time - 3.5, time, ([t0, , i, x]) => {
@@ -15143,12 +15252,12 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const all = got.map(([i, dmg]) => ({ i, dmg, p: foot(i), m: mid(i) })).filter(x => x.p);
     const targets = all.filter(x => !P.gulps.some(g => g.i === x.i && ht >= g.t0 - .01 && ht < g.t1));  // quem está na boca do Sapo-rei (ou entra nela agora) não apanha à vista: a língua e a papada contam
     if (q >= 0 && q < .3) for (const x of targets) { const a = actorOf(x.i); if (a) D.hurt.add(a.id); }
-    if (q >= 0 && q < .2 && all.some(x => me(x.i)) && !D.shook.has(`h${ht}:${src}`) && ['arrancada', 'pisao', 'combo', 'tinta', 'raiz', 'sopro', 'lingua', 'escuro'].includes(kind)) {
+    if (q >= 0 && q < .2 && all.some(x => me(x.i)) && !D.shook.has(`h${ht}:${src}`) && ['arrancada', 'pisao', 'combo', 'tinta', 'raiz', 'sopro', 'lingua', 'escuro'].includes(kind)) {  // as pontas de gelo, como o raio, sem tremor (o suco só no poder e no combo)
       D.shook.add(`h${ht}:${src}`); petScreenFx({ shake: [kind === 'combo' || kind === 'arrancada' ? 3 : 2, 380], flash: ['#ff3a2a', .16, 260] });
     }
     if (kind === 'lingua') return;  // a língua do Sapo-rei se desenha pela boca dele (`petSapoGulps`)
     const bolt = kind === 'raio' ? P.raios.get(`${ht}:${src}`) : null, zapBig = bolt != null && got.length === 1 && got[0][0] === bolt;  // o raio grande da Ave-trovão (a última entrada do segundo)
-    const k = l ? petReuInk(l.v.el) : PET_REU_RED.slice(0, 4), big = ['arrancada', 'combo', 'pisao', 'escuro'].includes(kind) || zapBig || (kind === 'sopro' && P.blazes.get(`${ht}:${src}`)?.[1] > 1);  // o fogo triplo do Dragão: o número dourado
+    const k = l ? petReuInk(l.v.el) : PET_REU_RED.slice(0, 4), big = ['arrancada', 'combo', 'pisao', 'gelo', 'escuro'].includes(kind) || zapBig || (kind === 'sopro' && P.blazes.get(`${ht}:${src}`)?.[1] > 1);  // o fogo triplo do Dragão: o número dourado
     if (q >= 0 && q < .7) for (const x of targets) {  // o dano, subindo em cima de quem levou (o grande, dourado); o da mordida do Devorador, do lado de lá da lanterna (ela fica em cima de quem ele morde, e o pedaço chega nela)
       const tp = top(x.i), away = kind === 'escuro' && l ? (petDevoradorBiteO(l).lure[0] <= x.p[0] ? 11 : -11) : ((x.i * 5) % 7) - 3;
       things.push({ y: 998, draw: () => petText(c, `${petDamage(x.dmg)}`, x.p[0] + away, tp - 8 - Math.round(q * 12), big ? '#ffd24a' : me(x.i) ? '#ff5040' : '#ff8a7a') });
@@ -15186,6 +15295,18 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       const id = `ra${ht}:${src}:${zapBig ? 1 : 0}`;
       refs.set(id, { o, T, from: ht - A0.early, until: ht + A0.len });  // a camada de 30 quadros lê a crista de agora: se ela mergulha na carga, a carga vai junto e o raio sai de onde ela chegou
       if (!petLive(id, ht - A0.early, time, dur, (c2, p2, tk2) => { const r = refs.get(id); if (r) petAveRaio(c2, r.o, r.T, -A0.early + p2 * dur, tk2); })) things.push({ y: 996, draw: () => petAveRaio(c, o, T, q, tick) });
+      return;
+    }
+    if (kind === 'gelo') {  // as pontas de gelo do Mamute: empinado, as patas no chão e o gelo estoura em pontas, no anel em volta dele (as metades atrás e na frente do corpo) e na fila até cada um, com a moita grande no da frente (`petMamuteGelo`)
+      const G0 = PET_MAMUTE_GELO, dur = G0.early + G0.len;
+      if (q < -G0.early || q >= G0.len) return;
+      const o = petBossO('mamute', l.fx, l.fy + 1, l.z, l.ph, l.dir, l.v.el ?? null, F.sy / F.sx, l.f), first = P.gelos.get(`${ht}:${src}`);
+      const paw = petMamutePoint(l.z, l.f, l.ph, 1, l.dir, 'foot');
+      Object.assign(o, { R: Math.round((rp.bros[src]?.skill_r || 18) * F.sx * .8), paw: [l.fx + paw[0], l.fy + 1 + paw[1] - Math.round(6 * l.z)] });
+      if (l.Q) Object.assign(o, { src: l.Q.claw, paw: l.Q.claw });  // a Rainha: das garras no chão da cabeça da frente
+      const T = targets.map(x => ({ x: x.p[0], y: x.p[1], m: x.m, top: top(x.i), main: x.i === first }));
+      things.push({ y: l.fy - .5, draw: () => petMamuteGelo(c, o, T, q, tick, 'back') }, { y: l.fy + .5, draw: () => petMamuteGelo(c, o, T, q, tick, 'front') });
+      if (!petLive(`mg${ht}:${src}`, ht - G0.early, time, dur, (c2, p2, tk2) => petMamuteGelo(c2, o, T, -G0.early + p2 * dur, tk2, 'air'))) things.push({ y: 996, draw: () => petMamuteGelo(c, o, T, q, tick, 'air') });
       return;
     }
     const key = l.B.key, mv = PET_BOSS_MOVES[key], R1 = (rp.bros[src]?.wave_r || 14) + R0, R2 = (rp.bros[src]?.skill_r || 18) + R0;

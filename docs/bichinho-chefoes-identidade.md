@@ -361,18 +361,25 @@ O caminho, medido:
 | Reunião | as raízes e a cura; sem a Raiz funda | quase: a fúria de Curandeiro casa com ele |
 | Rainha | a forma do evento | em parte |
 
-### Mamute de gelo (Geleira, Maré)
+### Mamute de gelo (Geleira, Maré): feito em 11/12/2026, 11 de 11
 
 - **Quem é:** o mamute que dormiu mil anos no gelo, pacato e enorme. Acordado, bufa e pisa.
 - **O jeito:** tanque de casca que pede o elemento (a Nevasca poupa quem vence a Maré).
-- **As peças:** o pisão (`pisao`, igual ao do Golem: atordoa em volta); tanque (400 / 0,85); Escudo; o momento Nevasca (o time
-  bate num terço do ritmo, menos quem vence a Maré; a resposta é o elemento).
+- **As peças:**
+  - **as pontas de gelo** (`SKILLS["gelo"]`, `LORE_SKILL`, desde 11/12/2026; era o pisão do Golem): a cada 10 s, o da frente
+    fica 2 s atordoado, e todos em volta (18) ficam com o pé no gelo, o golpe 1,3 vez mais devagar por 20 s (`frost`, à parte do
+    enrosco da Nevasca). O Golem atordoa todos em volta; o Mamute tira o ritmo deles. Na defesa do caminho, segue o pisão;
+  - tanque (400 / 0,85); Escudo; o momento Nevasca (o time bate num terço do ritmo, menos quem vence a Maré; a resposta é o
+    elemento).
+- **O que não deu certo:** as pontas em linha (só quem estava na fila do primeiro, a leitura mais fiel do "até o bichinho")
+  deixavam a Reunião 13% e a fúria 23% mais fáceis: na sala cheia, a fila pega um ou dois. O gelo que cresce a cada ponta não
+  mudou nada. E o gelo no enrosco da Nevasca esticava o 3× dela por 20 s (o evento 36% mais difícil): por isso o `frost` à parte.
 
 | Contexto | Como ele aparece | Tangível? |
 |---|---|---|
 | Defesa | a casca 0,45, o pisão | sim |
 | Evento / covil | tudo; golpe e arcano perto (0,97) | sim |
-| Reunião | o pisão e a casca; fúria de Escudo; sem a Nevasca | em parte: sem a Nevasca, é um Golem mais fraco |
+| Reunião | as pontas de gelo, a casca e a Nevasca; fúria de Escudo | sim |
 | Rainha | a forma do evento | em parte |
 
 ### Escorpião-rei (Dunas, Brasa): feito em 09/12/2026, 9 de 9
@@ -409,7 +416,7 @@ O caminho, medido:
   - **a casca** (`DEFENSE` 1.300 e 0,89, era 600 e 0,90): segura o golpe e o poder de quem bate sozinho;
   - **a rachadura** (`BOSS_TUNE["golem"]["seam"]`): o combo racha a casca e passa inteiro (a guarda não o segura). Na
     reprise, `replay.cracks`;
-  - o pisão (repartido com o Mamute); o Escudo; o momento Casca de pedra (o golpe e o poder não entram; o combo atravessa;
+  - o pisão (só dele na luta solta desde 11/12/2026, quando o Mamute ganhou as pontas de gelo); o Escudo; o momento Casca de pedra (o golpe e o poder não entram; o combo atravessa;
     dois combos a quebram; a resposta é o grupo).
 - **O que não deu certo:** a rachadura aberta por segundos (o golpe e o poder do grupo entrando por ela depois do combo) é a
   leitura mais fiel da lore, mas deixou a Reunião 50% mais fácil (8.250 → 12.654) em todo ajuste que passava nos alvos. E a
@@ -894,7 +901,14 @@ sementes (antes → agora; com 16, entre parênteses):
 - ✓ ✓ a dificuldade: `dano` 9.062 → 9.062 (9.180; de 8.373 a 11.329). Na Reunião, 10.334 → 10.696 (+3,5%); na fúria,
   16.672 → 18.392 (+10%): quem vence a Folha tira dele o que a cura não devolve
 
-### Mamute de gelo (Escudo): 9 de 9
+### Mamute de gelo (Escudo): 9 de 9 → 11 de 11 (feito em 11/12/2026)
+
+Em 11/12/2026, as pontas de gelo no lugar do pisão do Golem, com 16 sementes: o dano do trio 8.406 → 7.653 no evento (−9%),
+11.281 → 10.536 na Reunião (−7%), 10.482 → 10.923 na fúria (+4%); a terça de 08/12 refeita 98,3%. A margem de "furioso, o gelo
+pesa mais" é curta (26,6 contra 26,0): a fúria do Escudo blinda a casca e não mexe no golpe da lore, então o gelo pesa mais só
+porque a luta dura mais. O Golem e o Escorpião vivem a mesma coisa.
+
+Antes:
 
 Contra o ritmo de todos, a favor do elemento que vence a Maré, pela Nevasca (lenta em todos, menos em quem vence) e pelo pisão.
 
@@ -1033,6 +1047,8 @@ pelo dono antes de virar código.
    Fora do momento, o Sapo-rei é um Kraken fraco, o Devorador é uma Sombra frágil, o Mamute é um Golem menor e o Escorpião
    cospe o fogo do Dragão. Os que mais pedem a diferença: o Sapo-rei (a língua), o Escorpião (o ferrão de longe) e o
    Devorador (comer o poder).
+   **Resolvido na luta solta em 11/12/2026:** cada um tem o golpe dele (a língua, o ferrão, o raio, a mordida no escuro, as
+   pontas de gelo). Na defesa do caminho os pares seguem (o ponto 13).
 7. **O jeito de andar contra a lore:** o Escorpião é Escudo e vai para a frente com alcance 10, e a lore diz que ele não
    chega perto. O Devorador tem a lore de casca dura e é frágil (já anotado em `bichinho-chefoes-luta.md`).
 8. **Falta a medida da identidade na Reunião e na Rainha.** A tabela das builds acima é só do evento. Uma régua por chefão
@@ -1125,3 +1141,5 @@ pelo dono antes de virar código.
 - **10/12/2026:** o Ent Ancião: 9 de 9. A seiva não fecha a queimada em nenhum contexto (o protótipo da ficha).
 - **11/12/2026:** o Dragão de Brasa: 8 de 8, sem mudar a luta. O fogo triplo no texto (o manual e o cartão) e no desenho; o
   sopro segue no mais perto (o alvo em quem mais ameaça foi medido e o deixava sem dente contra o tanque).
+- **11/12/2026:** o Mamute de gelo: 11 de 11. As pontas de gelo, separadas do pisão do Golem: o da frente atordoado, o pé de todos
+  em volta no gelo (`frost`, o golpe 1,3 vez mais devagar por 20 s). Os pares de golpes da lore se acabaram na luta solta.

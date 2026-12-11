@@ -234,11 +234,29 @@ def test_the_dragon_fire_is_triple_on_who_comes_near_without_taunting_in_every_c
             assert {b[3] for b in out["replay"]["breaths"]} == {mult}, ctx
 
 
+def test_the_mammoth_ice_stuns_the_front_one_and_freezes_the_feet_around_and_the_golem_keeps_the_stomp(monkeypatch):
+    """O Mamute (11/12/2026): as pontas de gelo, separadas do pisão do Golem. O da frente fica atordoado, e todos em volta
+    ficam com o pé no gelo (`frost`) por dois intervalos, à parte do enrosco da Nevasca. O Golem segue com o pisão."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert R.LORE_SKILL["mamute"] == "gelo" and "golem" not in R.LORE_SKILL
+    sk = R.SKILLS["gelo"]
+    assert sk["secs"] >= 2 * sk["every"]  # o efeito que castiga cobre dois intervalos do golpe que o põe
+    for ctx in ("evento", "reuniao"):
+        out = boss_fight("geleira", ctx, [dict(p) for p in H.pets_for("geleira")[:3]], "gelo")
+        hits = [h for h in out["replay"]["hits"] if h[2] == "gelo"]
+        frosts = [f for f in out["replay"]["fx"] if f[2] == "frost"]
+        assert hits and frosts and out["log"]["gelos"] > 0, ctx
+        assert all(round(f[3] - f[0]) == sk["secs"] for f in frosts)
+        assert any(f[2] == "stun" for f in out["replay"]["fx"])
+    golem = boss_fight("pedreira", "evento", [dict(p) for p in H.pets_for("pedreira")[:3]], "pisao")
+    assert not [f for f in golem["replay"]["fx"] if f[2] == "frost"]
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao", "geleira"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

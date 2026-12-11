@@ -225,7 +225,7 @@ BOSSES = {
     "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
                 "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar."},
     "geleira": {"key": "mamute", "label": "Mamute de gelo", "element": "mare", "hp": 16.0, "speed": 2.8, "armor": .45, "skill": "pisao", "every": 7.0,
-                "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto."},
+                "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Gigante, as pontas de gelo atordoam o da frente e prendem o pé de todos em volta: o golpe sai mais devagar."},
     "dunas": {"key": "escorpiao", "label": "Escorpião-rei", "element": "brasa", "hp": 14.0, "speed": 4.4, "armor": .4, "skill": "sopro", "every": 5.0,
               "fireproof": True, "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele."},
     "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
@@ -253,6 +253,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "arrancada": "solta raios num bichinho do time (um segundo e meio sem bater)", "some": "apaga a luz (o time erra metade dos golpes)",
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
+                 "mamute": "bate as patas no chão e o gelo estoura em pontas: o da frente fica atordoado e todos em volta ficam com o pé no gelo (o golpe mais devagar)",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
                  "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
                  "avetrovao": "do alto, solta o raio em todo o time; o grande deixa o mais frágil um segundo e meio sem bater (quem tem vida segura o choque), e mergulha em arrancadas até quem mais ameaça",
@@ -392,6 +393,11 @@ def _lore_text(key: str) -> str:
     if tune.get("bare", 1.0) > 1:  # o Dragão (11/12/2026): o sopro no mais perto pede o tanque, em todo contexto
         out += (" O sopro vai no bichinho mais perto: quem provoca segura o fogo, e quem chega perto sem provocar leva o fogo"
                 f" {tune['bare']:g} vezes mais forte.")
+    if skill == "gelo":  # o Mamute (11/12/2026): as pontas de gelo, separadas do pisão do Golem
+        sk = petreunion.SKILLS[skill]
+        out += (f" A cada {sk['every']:g} s, bate as patas no chão e o gelo estoura em pontas: o bichinho da frente fica"
+                f" {sk['stun']:g} s atordoado, e todos em volta ficam com o pé no gelo, com o golpe"
+                f" {f"{sk['chill']:g}".replace(".", ",")} vez mais devagar por {sk['secs']:g} s.")
     if tune.get("burn"):  # o Ent (10/12/2026): a seiva não fecha a queimada
         out += " A seiva fecha as feridas dele, menos as que quem vence a Folha abriu: a queimada fica."
     if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra

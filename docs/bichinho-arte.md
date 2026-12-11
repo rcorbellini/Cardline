@@ -479,7 +479,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | A cor | o pelo marrom-acinzentado (`PET_MAMUTE.F`): o que é de gelo nele é a casca, e não o pelo; branco, ele sumia na neve (decisão de gosto, para o dono confirmar). O pelo tem a franja que pende da barriga e das pernas (o pixel de baixo da beira desce, pelo hash) e mechas em riscos compridos e raros (riscos curtos e muitos viraram camuflagem e depois tricô) |
   | A casca | as placas angulosas de gelo azul nas costas e na corcova, com a face de cima clara, a do lado escura e um brilho branco em cada uma (`PET_MAMUTE.I`) |
   | As fases | bravo, o olho vermelho, a sobrancelha de pelo descendo e o vapor da tromba em jatos; ferido, metade das placas caiu, a ponta da presa de cá quebrou, a cabeça baixa e os cacos de gelo caindo (`petMamuteLive`). Calmo, ele bufa vapor de vez em quando |
-  | O pisão | antes da hora, ele empina: as patas da frente sobem dobradas, o corpo inclina e a tromba vai para o alto (`o.atk` 1); na hora, as patas no chão e a cabeça baixa (`o.atk` 2). Do pé, o anel de geada abre e as pontas de gelo estouram do chão, uma atrás da outra, até o bichinho, e depois viram cacos (`petMamuteShards`); no evento, as pontas vêm do fundo. É outro pisão que o do Golem (o chão que racha) |
+  | O pisão | antes da hora, ele empina: as patas da frente sobem dobradas, o corpo inclina e a tromba vai para o alto (`o.atk` 1); na hora, as patas no chão e a cabeça baixa (`o.atk` 2). Do pé, o anel de geada abre e as pontas de gelo estouram do chão, uma atrás da outra, até o bichinho, e depois viram cacos (`petMamuteShards`); no evento, as pontas vêm do fundo. É outro pisão que o do Golem (o chão que racha). Desde 11/12/2026, na luta solta, ele solta as pontas de gelo (`petMamuteGelo`, seção 8, "As pontas de gelo do Mamute na luta solta"); o pisão fica na defesa do caminho |
   | A queda | o clarão, ele ajoelha e deita (o corpo desce recortado no chão), a casca estilhaça em cacos que voam e a neve sobe; fica o monte de neve com a sombra azulada (branco sozinho sumia), os cacos em volta e a presa deitada em cima, a relíquia (`petMamuteFall`). Com "reduzir movimento", o monte com a presa direto |
   | As medidas | na defesa, até 25 px acima do pé (30 empinado, com a tromba) e de 12 a 51 na tela de 56. Na miniatura, `z` 0,5, o corpo 3 unidades para trás, sem as pernas de lá, a franja e as placas (no lugar delas, três pontinhos de gelo) |
 - **O Escorpião-rei, o chefão das Dunas** (19/11/2026; o dono: "faz o refactory e tente encaixar junto uma coroa e um
@@ -1866,6 +1866,30 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   Na Tempestade (o momento, sumida no céu), o raio cai do alto da cena. A arrancada da defesa do Pico (`petAveDash`) e o raio
   do evento antigo (`petAveStrike`) seguem como estavam. As capturas saíram de um servidor de teste com cinco bichinhos no
   Pico e uma sessão de evento, congelado em cada tempo.
+- **As pontas de gelo do Mamute na luta solta** (11/12/2026; a regra: `petreunion.SKILLS["gelo"]` e
+  `LORE_SKILL["mamute"]`, separado do pisão do Golem; a lore: "ele empina nas patas de trás, levanta a tromba e bate as da
+  frente no chão, e o gelo do chão estoura em pontas até o bichinho"). Na luta solta (o evento, o covil, a Reunião e a
+  Rainha), a cada 10 s: o mais perto fica atordoado 2 s (`fx` `stun`), e todos em volta (até 18 do corpo; ninguém perto, o
+  gelo corre até o mais perto) levam o dano (`hits`, o golpe `gelo`) e ficam com o pé no gelo, o golpe 1,3 vez mais devagar
+  por 20 s (`fx` `frost`, à parte do enrosco da Nevasca). Na defesa do caminho, o pisão segue como estava
+  (`petMamutePisao`, `PET_BOSS_MOVES.mamute`). A cena (`PET_MAMUTE_GELO`, `petMamuteGelo`, `petIceSpike`, `petIceLife`,
+  `petFrostFoot`, `PET_REU_LORE["mamute:gelo"]`, `petReuPrep` com `gelos` e `frosts`) faz:
+  | O quê | Como |
+  |---|---|
+  | A empinada (0,38 s) | a pose 1 de `petMamute`: as patas da frente no alto e a tromba levantada; a neve cai das patas e o chão embaixo delas acende de geada |
+  | As patas no chão (0,22 s antes do dano) | a pose 2; o baque é o anel branco que abre no chão (sem o clarão: o branco sobre a neve lia como um borrão) |
+  | O anel de pontas | dois anéis de pontas de gelo em volta dele (6 no de dentro, 10 no de fora, no raio do golpe), que estouram da frente para os lados, ficam 0,3 s e afundam de volta no chão, sem cacos (com sete na cena, os cacos dos anéis viravam chuvisco). A metade de lá vai atrás do corpo; a de cá, na frente. A geada no chão abre com o baque e some em pixel |
+  | A fila até cada um | do anel de dentro até o pé de cada um que pega, uma ponta a cada 7 px, uma atrás da outra; a última chega quando o dano chega |
+  | A moita no pé | no da frente (o atordoado), três pontas grandes que seguram 0,6 s e quebram em cacos; nos outros, duas pequenas, 0,3 s |
+  | A ponta | `petIceSpike`: o azul forte da casca (`PET_MAMUTE.I`), a face da luz à esquerda, o contorno escuro do lado da sombra e o pé escuro; o azul claro sozinho sumia na neve da Geleira |
+  | O gelo no pé (20 s) | `petFrostFoot`: um bloco baixo de gelo em cada pé (3 px de alto), com a face de cima clara e a pontinha entre os pés; cresce em 0,25 s, brilha (a estrela pequena) a cada golpe que o renova e derrete nos últimos 3 s (encolhe, a poça embaixo e a gota que pinga). Os trechos se juntam: o golpe a cada 10 s renova os 20 s, então a crosta fica enquanto ele estiver perto, e por isso é baixa e sem nada em cima da cabeça |
+  | Contra a Nevasca e o atordoado | a Nevasca (`petFrostMark`, o `slow` e o `chill`) é a linha de geada no chão e o floco girando em cima da cabeça; o atordoado são as estrelas tontas. O gelo no pé fica só no pé, em azul forte |
+  | A linha | "Gelo no pé de Bolota e Musgo: golpe mais lento."; mais de dois, "Gelo no pé de Bolota e mais 4: ..." quando o seu está entre eles, senão "Gelo no pé de 5 bichinhos: ...". A frase do pedido ("As pontas de gelo prendem o pé de...: o golpe sai mais devagar.") cortava na pílula de 390 px |
+  | Sem tremor | como o raio: o suco só no poder e no combo. O número do golpe sai dourado, como o do pisão |
+  | Reduzir movimento | sem a empinada, os anéis e a fila: a ponta parada no pé de quem pegou enquanto o golpe pega, e a crosta parada (sem o brilho e a gota) |
+  O pisão do Golem racha a pedra (a fenda acesa, a laje e a onda de poeira); o Mamute levanta gelo azul em pontas e não tem a
+  onda de sempre. As capturas saíram de um servidor de teste com cinco bichinhos na Geleira e uma sessão de evento,
+  congelado em cada tempo.
 - **A queimada do Ent Ancião na luta solta** (10/12/2026; a regra: `petdefense.BOSS_TUNE["ent"]["burn"]`, a lore: "a seiva
   dele fecha qualquer ferida, menos a queimada: árvore tem medo de fogo"). Na luta solta (o evento, o covil, a Reunião e a
   Rainha), o dano de quem vence a Folha (a Brasa e a Sombra, `pet.edge`) não entra na ferida que a cura do Curandeiro fecha.

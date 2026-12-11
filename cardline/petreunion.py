@@ -492,6 +492,12 @@ KITS = {
 # o bichinho mais perto) e o efeito, por quanto tempo
 SKILLS = {
     "pisao": {"every": 10.0, "k": .08, "r": 18.0, "fx": "stun", "secs": 2.0, "label": "o pisão"},
+    # as pontas de gelo do Mamute (11/12/2026, separadas do pisão do Golem; a lore: "bate as patas da frente no chão, e o gelo
+    # do chão estoura em pontas até o bichinho"): o primeiro da frente fica atordoado (o pisão dele, num só), e o gelo pega o
+    # pé de todos em volta, com o golpe mais devagar (`frost`, à parte do enrosco da Nevasca) por dois intervalos. O Golem
+    # atordoa todos em volta; o Mamute tira o ritmo deles. A linha (só quem estava na fila do primeiro) foi medida e deixava a
+    # Reunião 13% e a fúria 23% mais fáceis: na sala cheia, em volta dele, a fila pega um ou dois
+    "gelo": {"every": 10.0, "k": .08, "r": 18.0, "fx": "gelo", "secs": 20.0, "chill": 1.3, "stun": 2.0, "label": "as pontas de gelo"},
     "sopro": {"every": 8.0, "k": .20, "r": 0.0, "fx": "disarm", "secs": 2.0, "label": "o sopro"},
     "tinta": {"every": 9.0, "k": .08, "r": 22.0, "fx": "blind", "secs": 3.0, "label": "a tinta"},
     "raiz": {"every": 9.0, "k": .06, "r": 20.0, "fx": "root", "secs": 2.5, "label": "as raízes"},
@@ -532,9 +538,9 @@ SKILLS = {
 }
 # o golpe da lore na luta solta, quando não é o da defesa do lugar (`petdefense.BOSSES[...]["skill"]`, a lama do Sapo-rei no
 # caminho): o Sapo-rei estica a língua, e a lama fica na defesa (a peça dele, não mais a tinta do Kraken)
-LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro", "escorpiao": "ferrao", "avetrovao": "raio"}
+LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro", "escorpiao": "ferrao", "avetrovao": "raio", "mamute": "gelo"}
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado",
-            "grab": "preso nos braços", "gulp": "na boca do Sapo-rei", "mud": "na lama", "fome": "não se cura", "veneno": "envenenado"}
+            "grab": "preso nos braços", "gulp": "na boca do Sapo-rei", "mud": "na lama", "fome": "não se cura", "veneno": "envenenado", "frost": "no gelo"}
 
 
 # a Reunião na escala da Arena (08/12/2026, a opção A; o dono: "essa escala de grandeza quebra o jogo"): os bichinhos de
@@ -1080,7 +1086,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if gap > p["reach"] or on(p, "disarm"):  # pronto, sem bater: não guarda golpe (o mesmo ritmo da arena, 10/12/2026)
                 p["cd"] = 0.0
                 continue
-            p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
+            p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0) * (p.get("frost_k", 1.0) if on(p, "frost") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
             far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS
             # o golpe que erra na tinta do Kraken carrega o poder (o `INK_GARRA` do cerco, 08/12/2026): a tinta tira o golpe, e o
             # poder e o combo não erram. Antes, o erro não contava, e a tinta tirava o golpe e o poder juntos (a régua:
@@ -1350,6 +1356,21 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     log["crias"] += len(born)
                     if record and born:
                         rec["broods"].append([round(t, 1), b["k"], born])
+                elif sk["fx"] == "gelo" and live_up:  # as pontas de gelo: o primeiro atordoado, o pé de todos em volta no gelo
+                    near = min(live_up, key=lambda p: (dist(p, b), p["i"]))
+                    row_ = [p for p in live_up if dist(b, p) - BOSS_R <= sk["r"]] or [near]
+                    strike(b["k"], b["skill"], row_, sk["k"] * mid * bdmg_big)
+                    if sk.get("stun") and near["down"] is None:  # a ponta que estoura no primeiro: o pisão dele, num só
+                        near["fx"]["stun"] = max(near["fx"].get("stun", 0.0), t + sk["stun"])
+                        if record:
+                            rec["fx"].append([round(t, 1), near["i"], "stun", round(t + sk["stun"], 1)])
+                    for p in row_:
+                        if p["down"] is None:  # o gelo no pé: o golpe mais devagar, à parte do enrosco (a Nevasca)
+                            p["fx"]["frost"], p["frost_k"] = t + sk["secs"], sk["chill"]
+                            if record:
+                                rec["fx"].append([round(t, 1), p["i"], "frost", round(t + sk["secs"], 1)])
+                    log["gelos"] += 1
+                    log["gelados"] += len(row_)
                 elif sk["r"]:
                     hit_ = [p for p in live_up if dist(b, p) - BOSS_R <= sk["r"]]
                     tune = b["tune"]

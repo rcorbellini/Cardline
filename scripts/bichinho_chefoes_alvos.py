@@ -192,15 +192,16 @@ ALVOS: dict[str, list[tuple]] = {
         *_faixa("ent"),
     ],
     # Escudo. Contra o ritmo de todos, a favor do elemento que vence a Maré: a Nevasca (lenta em todos, menos em quem vence) e
-    # o pisão. A casca de gelo no corpo
+    # as pontas de gelo (o da frente atordoado, o pé de todos em volta no gelo; separadas do pisão do Golem em 11/12/2026). A casca
+    # de gelo no corpo
     "mamute": [
         ("só quem vence a Maré bate no ritmo", "evento", "elemento", ">=", 30),
         ("a Nevasca é a resposta do elemento", "evento", "elemento:momento", ">=", 25),
         ("a Nevasca pega o ritmo de todos: não vira anti-golpe", "evento", "ga:momento", "<=", 8),
         ("a Nevasca pega o ritmo de todos: não vira anti-arcano", "evento", "ga:momento", ">=", -8),
         ("a Nevasca tira o ritmo de verdade", "evento", "perde:momento:golpe", ">=", 15),
-        ("na Reunião, o pisão tira o ritmo de todos", "reuniao", "dano:lore", ">=", 8),
-        ("furioso, pisa mais", "furia", "dano:lore", ">=", ("reuniao", "dano:lore", 8)),
+        ("na Reunião, as pontas de gelo tiram o ritmo de todos", "reuniao", "dano:lore", ">=", 8),
+        ("furioso, o gelo pesa mais", "furia", "dano:lore", ">=", ("reuniao", "dano:lore", 8)),
         *_faixa("mamute"),
         *_noite(),
     ],
