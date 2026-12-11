@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.10.9"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.11.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -171,7 +171,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "
                                   "novo quando `ver` mudar. Com `lugar=arena`, a Arena: quem chegou ou saiu do ciclo de agora; busque "
-                                  "o ciclo (`pet.arena_round.battle`) em `GET /api/pet/battles/{id}`. A conexão fecha sozinha em 10 "
+                                  "o ciclo (`pet.arena_round.battle`) em `GET /api/pet/battles/{id}`. Fora da Arena vem também o evento "
+                                  "`cena` (`place`, `ver`) quando outro bichinho do lugar cuida, treina, veste ou aprende um talento: "
+                                  "`GET /api/pet` traz o efeito em `pet.scene.others[].shown` (`fx`, o mesmo da resposta de quem agiu, "
+                                  "e `ago`, os segundos desde que começou), por alguns segundos. A conexão fecha sozinha em 10 "
                                   "minutos; reconecte. Opcional: quem lê de tempos em tempos não precisa dele."),
     ("POST", "/api/pet/defense/post"): ("Lugares e defesa", "Arrumar o time nos postos",
                                         "Só no Forte (o único lugar com posto desde 09/12/2026). `slot` de 0 a 3; `pet` é o seu ou o de "

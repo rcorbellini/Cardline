@@ -263,6 +263,15 @@ SYNC_MAX = 20  # pipelines absorvidas por leitura (o resto fica para a próxima)
 DIARY = 30
 RANCH = 30
 NEIGHBORS = 6  # bichinhos de outras pessoas na cena de um lugar
+# o que um bichinho acabou de fazer, para quem está no mesmo lugar ver a mesma animação (11/12/2026, o dono: "a ideia é
+# todos verem o mais próximo possível do que o outro está vendo"): o efeito da cena do cuidado, do treino, do item e do
+# talento fica `SHOWN_FOR` segundos no cartão dele (`scene.others[].shown`, com quanto tempo faz), e o contador da cena do
+# lugar sobe para o `GET /api/pet/ao-vivo` avisar quem olha (o evento `cena`). A animação mais longa dura 4,3 s
+SHOWN_FOR = 8.0
+SHOWN_FX = ("comer", "carinho", "bronca", "brincar", "acordar", "treino", "vestir", "teima", "talento")
+SHOWN_KEYS = ("kind", "arg", "taste", "liked", "felt", "rare", "stat", "done")  # o que o desenho usa (nada da sacola nem da rede)
+_SCENE_LOCK = threading.Lock()
+_SCENE_VER: dict[str, int] = {}
 SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "xo", "le", "da", "tu", "vi")
 
 # a comida: o que enche, o que alegra, o preço na loja (0: não se vende), o elemento que ela puxa e a raridade. As raras
@@ -1193,6 +1202,34 @@ def album(con: sqlite3.Connection, user_id: int) -> dict:
     return {"found": len(found), "total": len(RARE_FORMS), "elements": groups, "waiting": waiting}
 
 
+def scene_version(place: str | None) -> int:
+    """Sobe a cada efeito novo de um bichinho no lugar (`_shown`): quem escuta o `ao-vivo` busca o bichinho de novo."""
+    return _SCENE_VER.get(place, 0) if place else 0
+
+
+def _shown(state: dict, out: dict, now: float) -> bool:
+    """Guarda o efeito da cena do que ele acabou de fazer, para os outros do lugar verem (`SHOWN_FX`). Devolve se guardou:
+    quem chama avisa o lugar (`_scene_bump`) depois de gravar."""
+    fx = out.get("fx")
+    if not fx or fx.get("kind") not in SHOWN_FX:
+        return False
+    state["shown"] = {"fx": {k: fx[k] for k in SHOWN_KEYS if k in fx}, "at": now}
+    return True
+
+
+def _scene_bump(place: str) -> None:
+    with _SCENE_LOCK:
+        _SCENE_VER[place] = _SCENE_VER.get(place, 0) + 1
+
+
+def shown_of(state: dict, now: float) -> dict | None:
+    """O efeito recente dele, com `ago` (os segundos desde que começou): a página começa a animação do mesmo quadro."""
+    s_ = state.get("shown")
+    if not s_ or not 0 <= now - s_["at"] < SHOWN_FOR:
+        return None
+    return {"fx": s_["fx"], "ago": round(now - s_["at"], 2), "at": s_["at"]}
+
+
 def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
     return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NULL ORDER BY id DESC LIMIT 1",
                        (user_id,)).fetchone()
@@ -1506,7 +1543,10 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             mode = arg or "livre"
             out["text"] = _respec(con, row, state, mode, now)
         _event(con, row, "talent", out["text"], now)
+        shown = _shown(state, out, now)
         _save(con, row, state, now)
+    if shown:
+        _scene_bump(state["place"])
     return out
 
 
@@ -3220,7 +3260,7 @@ def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str |
         out.append(_card(con, row, state, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry")) | {
             "bond": bond_level(tie.get("combos", 0)), "rival": bool((mine or {}).get("rivals", {}).get(str(row["id"]))),
             "following": row["user_id"] in close, "fight_block": block, "can_fight": block is None,
-            "can_cheer": not _cheered(con, row["id"], viewer.id, now)})
+            "can_cheer": not _cheered(con, row["id"], viewer.id, now), "shown": shown_of(state, now)})
     out.sort(key=lambda p: (not p["following"], -p["trophies"], p["id"]))
     return out
 
@@ -4813,11 +4853,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     else:
         raise ValueError("Esse cuidado não existe.")
     out["learned"] = _changed(learned0, state["learned"])
+    shown = _shown(state, out, now)
     with con:
         if action in ("comer", "carinho", "bronca", "brincar"):
             petgoals.tick(con, row, state, "cuidado", now)
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
+    if shown:
+        _scene_bump(state["place"])
     if action == "ir" and state["place"] == ARENA:  # chegou na arena: se já tem com quem lutar, a rodada sai agora
         with con:  # um lutador por conta: o morador que estava lá volta para o rancho
             for r in petranch.residents(con, user_id):
@@ -5023,8 +5066,11 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
                                               f"{name} obedeceu. Agora é com você: {game['label']}."),
                    game={"stat": stat, "stat_label": STAT_LABELS[stat], "key": game["key"], "label": game["label"], "how": game["how"],
                          "ease": state["game"]["ease"], "token": state["game"]["token"], "seed": rng.randrange(2 ** 31)})
+    shown = _shown(state, out, now)  # a teima (o treino que sai vai no `train_finish`)
     with con:
         _save(con, row, state, now)
+    if shown:
+        _scene_bump(state["place"])
     return out
 
 
@@ -5102,10 +5148,13 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
         out.update(pose="attack", text=f"{name} treinou pela metade: +{gain} de {what}. Um elogio agora ensina.")
     if mates:
         out["text"] += f" Treinou junto de {_names(mates)}: +{round((together - 1) * 100)}%."
+    shown = _shown(state, out, now)
     with con:
         petgoals.tick(con, row, state, "treino", now)
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
+    if shown:
+        _scene_bump(state["place"])
     return out
 
 

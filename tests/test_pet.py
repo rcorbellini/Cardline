@@ -1458,6 +1458,22 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
     assert pet.ranch(con, boss, now=T0 + 20 * DAY) == [] and theirs
 
 
+def test_who_shares_the_place_sees_the_care_animation_of_the_other_pet(settings, people):
+    """O dono, 11/12/2026: "a ideia é todos verem o mais próximo possível do que o outro está vendo"."""
+    con, boss, friend, third = people
+    pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    pet.hatch(con, third.id, None, "Trovão", now=T0)
+    for uid in (boss.id, third.id):
+        pet.act(con, uid, "ir", "praca", now=T0)
+    assert pet.view(con, boss.id, boss, now=T0 + 10)["pet"]["scene"]["others"][0]["shown"] is None  # ir não é animação de cuidado
+    ver = pet.scene_version("praca")
+    out = pet.act(con, third.id, "carinho", next(iter(pet.PETTING)), now=T0 + 20)
+    assert pet.scene_version("praca") == ver + 1  # quem escuta o ao-vivo na praça é avisado
+    shown = pet.view(con, boss.id, boss, now=T0 + 21.5)["pet"]["scene"]["others"][0]["shown"]
+    assert shown["fx"] == {k: out["fx"][k] for k in pet.SHOWN_KEYS if k in out["fx"]} and shown["ago"] == 1.5  # a mesma animação, do mesmo quadro
+    assert pet.view(con, boss.id, boss, now=T0 + 20 + pet.SHOWN_FOR)["pet"]["scene"]["others"][0]["shown"] is None  # e passa
+
+
 def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)

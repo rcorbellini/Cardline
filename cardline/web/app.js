@@ -5695,11 +5695,27 @@ function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estã
     const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
     cast.set(a.id, Object.assign(old, a));
   }
+  petShownCast(cast, W);
   if (PET.enter && cast.has('me')) {  // chegou de viagem: entra pela borda
     const me = cast.get('me');
     me.x = PET.enter < 0 ? -PET_S : W; me.plan = { act: 'passear', phase: 'go', x: W * .4, y: me.y, dur: 0 }; PET.enter = 0;
   }
   PET.actors = cast;
+}
+// o que o bichinho de outra conta acabou de fazer (11/12/2026, o dono: "a ideia é todos verem o mais próximo possível do que
+// o outro está vendo"): a mesma animação que o dono vê (`PET_FX`), começada do quadro em que ela está na tela dele (`ago`,
+// a 8 quadros por segundo). Cada efeito toca uma vez; o do treino leva ele ao canto da força, como o seu
+const PET_SHOWN = new Set();
+function petShownCast(cast, W) {
+  for (const a of cast.values()) {
+    const s = a.card?.shown, key = s && `${a.id}:${s.at}`;
+    if (!s || PET_SHOWN.has(key)) continue;
+    PET_SHOWN.add(key);
+    const k = Math.round(s.ago * 8);
+    if (!PET_FX[s.fx.kind] || k >= (PET_FX_LEN[s.fx.kind] || 0)) continue;
+    a.fx = { ...s.fx, t0: PET.tick - k };
+    if (s.fx.kind === 'treino' && s.fx.stat && PET.layout?.key === 'campo') { PET.actors = cast; petAtStation(s.fx.stat, W, a.id); }
+  }
 }
 // -- a vida à toa: sem nada para fazer, cada bichinho escolhe uma atividade pelos hábitos dele (a personalidade, o
 //    elemento, o corpo e como ele está, que vêm do servidor: `habits`) e pelo que tem no lugar, e às vezes chama outro
@@ -7049,8 +7065,8 @@ const PET_DRILL_FX = {  // o exercício de cada força no canto dela do campo: (
   vida(c, x, y, top, k) { for (let i = 0; i < 4; i++) { const u = (k * 2 + i * 7) % 16; petPx(c, '#cfeaff', x + 6 + i * 4, top + 4 - u, 2, 2); petPx(c, '#ffffff', x + 6 + i * 4, top + 4 - u); } },
 };
 const PET_STATIONS = { forca: 'smash', velocidade: 'hurdle', destreza: 'fruittree', inteligencia: 'tiles', defesa: 'shieldwall', vida: 'pond' };  // o canto de cada força no campo
-function petAtStation(stat, W) {  // no campo, ele aparece no canto da força que acabou de treinar, de frente para ele
-  const me = PET.actors.get('me'), o = (PET.layout?.props || []).find(q => q.kind === PET_STATIONS[stat]);
+function petAtStation(stat, W, id = 'me') {  // no campo, ele aparece no canto da força que acabou de treinar, de frente para ele
+  const me = PET.actors.get(id), o = (PET.layout?.props || []).find(q => q.kind === PET_STATIONS[stat]);
   if (!me || !o) return;
   const [dx, dy] = { smash: [-32, -24], hurdle: [-34, -24], fruittree: [-24, -24], tiles: [-12, -30], shieldwall: [-32, -24], pond: [-12, -28] }[o.kind] || [-12, -24];
   const right = o.x + dx < 4;  // o canto encostado na borda esquerda: ele fica do outro lado, olhando para trás
@@ -12224,14 +12240,17 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
 // embora, troca o foco), a versão sobe e a página busca a luta de novo: o passado é o mesmo, então a cena segue do mesmo
 // segundo. Fora da luta, da aba ou com a página escondida, a conexão fecha.
-const PET_AOVIVO = { es: null, ver: null, url: null };
+// Fora da luta, a mesma conexão traz a cena (o evento `cena`, 11/12/2026): quando outro bichinho do lugar cuida, treina ou
+// veste, a página relê o bichinho e toca a animação dele (`petShownCast`), em qualquer lugar fora do rancho.
+const PET_AOVIVO = { es: null, ver: null, url: null, scene: null };
 function petLiveSync() {
   const page = !document.hidden && !!S.pet?.mine && currentView() === 'resumo' && homeTab === 'bichinho' && typeof EventSource === 'function';
   const arena = page && !!$('#pet-arenalive');  // o ciclo de agora da Arena à vista (05/12/2026: a arena ao vivo)
-  const url = arena ? '/api/pet/ao-vivo?lugar=arena' : page && PET.def?.data?.live ? '/api/pet/ao-vivo' : null;
+  const p = S.pet?.pet, there = !!p && !p.trip && p.scene.place !== 'rancho';  // no rancho ninguém de fora aparece
+  const url = arena ? '/api/pet/ao-vivo?lugar=arena' : page && (PET.def?.data?.live || there) ? '/api/pet/ao-vivo' : null;
   if (PET_AOVIVO.es && PET_AOVIVO.url !== url) {
     PET_AOVIVO.es.close();
-    PET_AOVIVO.es = PET_AOVIVO.ver = null;
+    PET_AOVIVO.es = PET_AOVIVO.ver = PET_AOVIVO.scene = null;
   }
   if (url && !PET_AOVIVO.es) {
     const es = PET_AOVIVO.es = new EventSource(url);
@@ -12245,6 +12264,13 @@ function petLiveSync() {
         else loadDefense(true);
       }
       PET_AOVIVO.ver = ver;
+    });
+    es.addEventListener('cena', ev => {
+      let v;
+      try { v = JSON.parse(ev.data); } catch { return; }
+      const ver = `${v.place}:${v.ver}`;
+      if (PET_AOVIVO.scene !== null && PET_AOVIVO.scene !== ver) loadPet(true);
+      PET_AOVIVO.scene = ver;
     });
   }
 }
@@ -13022,12 +13048,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         a.y = Math.min(PET_FLOOR.bottom, Math.max((PET.band || 0) - 6, post[1] + kick[1]));
         a.moving = kick[3] === 'walk'; a.flip = kick[4] > 0; atPost = false;  // de frente para o Kraken: vai de costas e volta olhando para ele
       }
-      const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
+      const afx = a.me ? fx : a.fx && PET.tick - a.fx.t0 < (PET_FX_LEN[a.fx.kind] || 0) && PET_FX[a.fx.kind] ? a.fx : null;  // o efeito dele: o seu ou o do cuidado do outro (`petShownCast`)
+      const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep && !afx);
       // A Praça só encena atividades no intervalo sorteado. Os demais lugares usam os hábitos livres.
       const life = post ? null : square ? intentions.get(a.id) : petStep(a, W, roam);
       if (square && !post && !life) { a.moving = false; a.plan = null; }
       if (PET.band && a.y < PET.band - 6) a.y = PET.band - 6;  // o plano de antes do chefão chegar, ou o caminho da caçada: ninguém pisa na faixa dele
-      const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
+      const mod = (afx ? PET_FX[afx.kind](afx, PET.tick - afx.t0, a, W) : life) || {};
       const rp = atPost && D.data.replay;
       const slot = rp ? D.data.team.findIndex(f => (f.mine ? 'me' : f.pet) === a.id) : -1;
       const cue = rp && !mod.pose && !D.fallen?.has(a.id) && petLayers.cue(a.sprite, free ? petReuPrep(rp).cue : rp.shots, slot, now);
@@ -15633,6 +15660,7 @@ async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que n
   if (Date.now() - PET.sayAt > 20e3) PET.say = null;
   if (Date.now() - PET.sayAt > 90e3) PET.brain = PET.did = null;
   renderPet();
+  petLiveSync();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && !quiet) loadRanch();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'chefao') loadLair(quiet);
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && petSub.lugares === 'eventos') loadAgenda(quiet);

@@ -1024,6 +1024,12 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   clarão branco num quadro e o recuo.
 - **Cada cuidado tem a cena dele** (`PET_FX`, com a duração em `PET_FX_LEN`, em quadros), e no fim o balão diz o que ele
   achou. A cena não contradiz a frase: o resultado vem do servidor (`fx`).
+- **Quem está no mesmo lugar vê a mesma cena** (11/12/2026, o dono: "a ideia é todos verem o mais próximo possível do que o
+  outro está vendo"): o efeito do cuidado, do treino, do item e do talento de um bichinho toca também no bichinho dele na
+  tela dos outros, do quadro em que está na tela do dono (`scene.others[].shown`, com `ago`; `petShownCast`; o aviso vem
+  pelo evento `cena` do `ao-vivo`). Por isso um `PET_FX` novo desenha só com o que recebe (o efeito, o quadro e o
+  bichinho), nunca com o estado do seu bichinho; e o que vai em `fx` é o que o desenho usa (`pet.SHOWN_KEYS`), nada da
+  sacola nem da rede. O balão com a frase continua só do dono.
 - **Com "reduzir movimento"** (`calmMotion()`): nada anda, nada treme nem clareia, e a luta mostra só o resultado. Toda
   animação nova respeita isso.
 - **A 8 quadros por segundo, cada tempo pede dois ou três quadros** (19/11/2026, a divisão da Gosmatriz): o que dura

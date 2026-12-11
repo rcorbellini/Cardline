@@ -1907,7 +1907,8 @@ def create_app(settings: Settings) -> FastAPI:
     async def pet_live_stream(request: Request, lugar: str | None = None):
         """A luta ao vivo do lugar onde o bichinho de quem entrou está, por SSE (`text/event-stream`): um evento `luta` a cada
         mudança (uma ação ao vivo, uma rodada que fechou, a mudança de lugar), com a versão, e a página busca a defesa de
-        novo (`GET /api/pet/defense`). Com `lugar=arena`, a Arena (o ciclo de agora, onde pode lutar um morador): a página
+        novo (`GET /api/pet/defense`). Um evento `cena` quando outro bichinho do lugar cuidou, treinou, vestiu ou aprendeu
+        um talento: a página busca o bichinho de novo (`GET /api/pet`) e toca a animação dele (`scene.others[].shown`). Com `lugar=arena`, a Arena (o ciclo de agora, onde pode lutar um morador): a página
         busca o ciclo de novo (`GET /api/pet/battles/{id}`). Fecha sozinho depois de `LIVE_STREAM` segundos (o navegador volta
         sozinho) e manda um comentário a cada `LIVE_BEAT`: o Cloudflare corta a conexão parada em 100 s."""
         uid = me()
@@ -1931,7 +1932,7 @@ def create_app(settings: Settings) -> FastAPI:
 
         async def events():
             start = beat = looked = time.monotonic()
-            place, last = await run_in_threadpool(where), None
+            place, last, seen = await run_in_threadpool(where), None, None
             yield "retry: 3000\n\n"
             while time.monotonic() - start < LIVE_STREAM:
                 if await request.is_disconnected():
@@ -1942,9 +1943,13 @@ def create_app(settings: Settings) -> FastAPI:
                 if pet_live_mod.due(place, time.time()):  # o chefão caiu agora: a rodada fecha na queda, e a versão sobe
                     await run_in_threadpool(settle, place)
                 ver = (place, pet_live_mod.version(place) if place else 0)
+                scene = (place, pet_mod.scene_version(place))  # alguém do lugar cuidou, treinou ou vestiu: a cena mostra a animação
                 if ver != last:
                     last, beat = ver, now_m
                     yield f"event: luta\ndata: {json.dumps({'place': place, 'ver': ver[1]})}\n\n"
+                if scene != seen and lugar != pet_mod.ARENA:
+                    seen, beat = scene, now_m
+                    yield f"event: cena\ndata: {json.dumps({'place': place, 'ver': scene[1]})}\n\n"
                 elif now_m - beat > LIVE_BEAT:
                     beat = now_m
                     yield ": ping\n\n"
