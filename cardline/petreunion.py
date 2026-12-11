@@ -582,7 +582,9 @@ def _brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level
             "lifesteal": f.get("lifesteal", 0.0), "spell_heal": f.get("spell_heal", 0.0), "taunt": f.get("taunt", 0.0),
             # o kit inteiro da arena (07/12/2026): o Eco do arcano, a Sangria e o Duplo do golpe e o Golpe firme
             "echo": f.get("echo", 0.0), "bleed": f.get("bleed", 0.0), "double": f.get("double", 0.0), "disrupt": f.get("disrupt", 0.0),
-            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0)}
+            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
+            # EXPERIMENTO (a garra no ritmo do centro, docs/bichinho-garra-relogio.md): cada golpe vale o centro ÷ o ritmo
+            **({"gain": f["clock"] / f["rate"]} if petarena.CLOCK in ("golpe", "piso") else {})}
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -1101,8 +1103,14 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["shots"].append([round(t, 1), p["i"], g["k"] if "kit" in g else 10 + g["j"], 3, 0])
                 continue
             missed = inked and roll > aim_ * p.get("blind_k", .5)  # errou na tinta
-            p["hits"] += 1
-            power = p["hits"] % p["every"] == 0
+            if "gain" in p:  # EXPERIMENTO: a garra fracionada, a sobra guardada
+                p["hits"] += p["gain"]
+                power = p["hits"] >= p["every"]
+                if power:
+                    p["hits"] -= p["every"]
+            else:
+                p["hits"] += 1
+                power = p["hits"] % p["every"] == 0
             if missed:
                 log["errou na tinta"] += 1
                 if record:

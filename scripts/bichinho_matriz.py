@@ -24,6 +24,9 @@ As partes:
 - `reais` (com `--pets 72,163,12,...`): os bichinhos de verdade (o banco só para ler, com os itens vestidos), cada par em
   duelo (o desafio da arena, metade com os papéis trocados) e todos juntos na arena contínua (a rodada da Noite, com volta,
   `--ciclos`): os pontos por ciclo, a parte de cada um, os abates e o último em pé. É a régua de "quem perde com a mudança";
+- `chefoes` (com `--pets`): os mesmos bichinhos de verdade contra os doze chefões (`petreunion.fight`, pela régua dos
+  chefões, `bichinho_chefoes_habilidades.run`): no evento (nivelado, cada um sozinho) e na Reunião (as forças de verdade, a
+  sala junta, com os irmãos de pé); o dano de cada um no chefão, na média das `--sementes`;
 - `dominantes` (com `--ler ARQ`): o critério do dono sobre os números de uma rodada gravada, sem lutar de novo. A régua não
   pede que cada combinação fique de 60% a 80%: com o elemento a favor, uma build pende mais sobre a outra. O que não pode é a
   combinação que não perde de ninguém (ninguém a vence com mais de 55%) ou que vence por 75% ou mais a maioria das outras. A
@@ -314,6 +317,38 @@ def part_reais(pool, n: int, ids: list[int], cycles: int, out: dict) -> None:
         out["reais"]["arena"] = noite
 
 
+def _boss_job(args):
+    """Um chefão: o dano de cada bichinho de verdade, sozinho no evento (nivelado) e junto na Reunião (de verdade)."""
+    import bichinho_chefoes_habilidades as H
+    from cardline import petreunion as R
+    place, rows, now, seeds = args
+    out = {}
+    for ctx, level in (("evento", True), ("reuniao", False)):
+        pets = [R.brawler(r, st, it, now, place, level) | {"awake": True, "auto_k": 0} for r, st, it in rows]
+        if ctx == "evento":
+            out[ctx] = [H.run(place, ctx, pets, (i,), seeds)[0][0] for i in range(len(pets))]
+        else:
+            out[ctx] = H.run(place, ctx, pets, tuple(range(len(pets))), seeds)[0]
+    return place, out
+
+
+def part_chefoes(pool, ids: list[int], seeds: int, out: dict) -> None:
+    from cardline import petdefense as D
+    from cardline import petreunion as R
+    rows, now = real_pets(ids)
+    names = [f"#{r['id']}" for r, _, _ in rows]
+    places = [x for x in D.BOSSES if x in R.ROLE_OF]
+    garra = {True: "o relógio", "golpe": "o ritmo do centro", "piso": "o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], "a de hoje")
+    print(f"== os bichinhos de verdade contra os {len(places)} chefões ({seeds} sementes), a garra: {garra}")
+    res = dict(pool.map(_boss_job, [(x, rows, now, seeds) for x in places]))
+    out["chefoes"] = {ctx: {x: {n: round(v, 1) for n, v in zip(names, res[x][ctx])} for x in places} for ctx in ("evento", "reuniao")}
+    for ctx, title in (("evento", "o evento (nivelado, cada um sozinho)"), ("reuniao", "a Reunião (de verdade, a sala junta)")):
+        print(f"\n-- {title}: o dano no chefão")
+        print(f"{'chefão':12}" + "".join(f"{x:>10}" for x in names))
+        for x in places:
+            print(f"{x:12}" + "".join(f"{v:10.0f}" for v in res[x][ctx]))
+
+
 def part_dominantes(path: str) -> None:
     """O critério do dono sobre os números já gravados (`--saida` de uma rodada anterior): as combinações da matriz e os
     jeitos de personalidade que não perdem de nenhuma build."""
@@ -410,6 +445,7 @@ def main() -> None:
     p.add_argument("--ler", help="na parte `dominantes`: o JSON de uma rodada anterior")
     p.add_argument("--pets", default="72,163,105,12,178,114", help="na parte `reais`: os bichinhos de verdade, pelo número")
     p.add_argument("--ciclos", type=int, default=30, help="na parte `reais`: as rodadas da arena contínua com todos")
+    p.add_argument("--sementes", type=int, default=4, help="na parte `chefoes`: as lutas de cada bichinho com cada chefão")
     p.add_argument("--treino", choices=list(TRAININGS), default="igual", help="as forças: iguais (só os talentos) ou o treino de cada arquétipo")
     p.add_argument("--garra", choices=list(GARRAS), default="hoje", help="a garra: a de hoje, o relógio (no tempo) ou o centro (no golpe, no ritmo do centro)")
     a = p.parse_args()
@@ -426,6 +462,8 @@ def main() -> None:
             part_personalidade(pool, a.lutas, levels, out)
         if "reais" in a.parts:
             part_reais(pool, a.lutas, [int(x) for x in a.pets.split(",")], a.ciclos, out)
+        if "chefoes" in a.parts:
+            part_chefoes(pool, [int(x) for x in a.pets.split(",")], a.sementes, out)
         if "dominantes" in a.parts:
             part_dominantes(a.ler)
         if "jeitos" in a.parts:

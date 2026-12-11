@@ -61,6 +61,7 @@ curvas das forças, da sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`).
 | Vida | 40 + 3·vida + defesa, vezes o item e a condição | 150 + 2·vida + 0,5·defesa, vezes a escala; a condição não conta | = arena; o golpe do chefão é uma fração da vida do bichinho do meio |
 | **Efeito do elemento no poder**, o tempero do arcano, a Estrela | sim | sim (o fogo 0,4, o atordoado 0,5) | **não existe** |
 | Sorte no dano | nenhuma | ±15% | nenhuma |
+| **O poder e o golpe** (11/12/2026) | o poder toma o lugar do golpe | o poder toma o lugar do golpe | **o poder soma ao golpe** (o golpe sai inteiro) |
 | O único do item | `pve` | `pvp` | `pvm` |
 
 ### O mesmo bichinho em cada motor (`bichinho_motores.py fichas`, 09/12/2026)
@@ -337,6 +338,10 @@ tabela "As revisões", abaixo.
 **E. O item e o covil**
 - [ ] 19. A ficha do chefão e o covil pelo grau (etapa 5).
 - [ ] 20. O item em logaritmo na defesa, com a conversão (etapa 6).
+
+**G. A garra** (`docs/bichinho-garra-relogio.md`)
+- [ ] 24. O poder e o golpe numa regra só: nos chefões o poder soma ao golpe, na arena e na defesa ele toma o lugar. Decide
+  quanto a garra pesa contra chefão (com B, a sala tira 12% a mais na Reunião, porque lá mais poder é ganho puro).
 
 **F. As réguas e as conferências**
 - [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).

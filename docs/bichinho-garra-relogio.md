@@ -136,6 +136,30 @@ no limite). Com o treino de cada um, o arcano só de inteligência no piso ganha
 passa a perder dele (46%, 52% e 30%; hoje, 62%, 61% e 42%). Nos bichinhos de verdade, hoje só o #72 está no piso; o #105
 (a velocidade 0,41 da média) ganharia o dobro de força se chegasse lá.
 
+## 4.2 Contra os chefões (a pergunta do dono, 11/12/2026: "e como fica contra chefes?")
+
+A luta dos chefões (`petreunion.fight`: o evento, o covil, a Reunião e a Rainha) ganhou o mesmo experimento: cada golpe vale o
+ritmo do centro ÷ o próprio, com a sobra guardada. Lá o poder **soma** ao golpe (o golpe sai inteiro e o poder vem junto); na
+arena e na defesa, ele **toma o lugar** do golpe. Por isso, nos chefões, mais poderes é ganho puro, e menos é perda pura.
+
+Os bichinhos de verdade (`bichinho_matriz.py chefoes --pets 72,163,105,12,178,114 --sementes 6`), o dano no chefão com B ÷ o
+de hoje, na média dos doze chefões (B e B' dão o mesmo: nos chefões, o #72 solta o poder a cada 3 golpes, longe do piso):
+
+| | #72 | #163 | #105 | #12 (golpe veloz) | #178 (tanque) | #114 (golpe) |
+|---|---|---|---|---|---|---|
+| O evento (nivelado, sozinho) | ×1,12 | ×1,28 | ×1,44 | ×1,01 | ×1,08 | ×1,02 |
+| A Reunião (de verdade, a sala junta) | ×1,06 | ×1,15 | ×1,94 | ×0,93 | ×1,16 | ×1,01 |
+
+- **O #72 bate mais em todos os chefões** (+12% no evento, +6% na Reunião); a parte dele no dano da sala cai de 69% para
+  66%, porque os outros sobem mais.
+- **A sala inteira tira 12% a mais** na Reunião (de ×1,00 a ×1,36, conforme o chefão): os chefões ficam mais fáceis. A vida
+  deles e os alvos (`bichinho_chefoes_habilidades.py --conferir`) pedem a régua de novo, com o `bichinho-chefoes` (a etapa 2).
+- **O golpe veloz perde um pouco na Reunião** (o #12, −7%): ele solta menos poderes, e lá o poder não volta em golpe.
+- **Com o motor único:** a montagem da ficha já é uma só (a etapa 1, com zero diferença), e a garra entraria nela uma vez,
+  para os três laços de luta. O que mudaria estes números são as regras que o motor único ainda vai juntar de propósito, e
+  esta é uma delas: o poder soma ao golpe nos chefões e o substitui na arena e na defesa (`docs/bichinho-motor-unico.md`, a
+  tabela das contas e o item 24 do checklist).
+
 ## 5. O que muda para quem joga (com B)
 
 - **O poder sai no ritmo do centro:** cada golpe enche mais a garra de quem treinou pouca velocidade e menos a de quem
