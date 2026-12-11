@@ -21,6 +21,9 @@ As partes:
   matriz das builds para cada personalidade que pesa;
 - `jeitos`: cada jeito de personalidade (os mesmos da parte `personalidade`) em cada build, contra o neutro de cada build, nos
   sete elementos: o quanto cada personalidade muda cada lado do triângulo, ao lado do neutro;
+- `reais` (com `--pets 72,163,12,...`): os bichinhos de verdade (o banco só para ler, com os itens vestidos), cada par em
+  duelo (o desafio da arena, metade com os papéis trocados) e todos juntos na arena contínua (a rodada da Noite, com volta,
+  `--ciclos`): os pontos por ciclo, a parte de cada um, os abates e o último em pé. É a régua de "quem perde com a mudança";
 - `dominantes` (com `--ler ARQ`): o critério do dono sobre os números de uma rodada gravada, sem lutar de novo. A régua não
   pede que cada combinação fique de 60% a 80%: com o elemento a favor, uma build pende mais sobre a outra. O que não pode é a
   combinação que não perde de ninguém (ninguém a vence com mais de 55%) ou que vence por 75% ou mais a maioria das outras. A
@@ -73,7 +76,8 @@ LOSS, BIG = .45, .75
 SPREAD = 2 * 100_000  # a distância entre as sementes de dois pares
 # --garra: a de hoje (por golpe), `relogio` (a garra A, enchendo no tempo) ou `centro` (no golpe, cada golpe valendo o ritmo
 # do centro ÷ o próprio); o experimento em `petarena.CLOCK` e `petdefense.CLOCK`
-GARRAS = {"hoje": False, "golpe": False, "relogio": True, "centro": "golpe"}
+GARRAS = {"hoje": False, "golpe": False, "relogio": True, "centro": "golpe", "piso": "piso"}  # piso: o centro, e quem já solta um
+# poder por golpe transforma a sobra inteira em força do poder (e não só `GARRA_OVER`)
 CLOCK: list = [False]
 
 
@@ -231,6 +235,85 @@ def dominant(win: dict[str, dict[str, float]]) -> list[str]:
     return out
 
 
+def real_pets(ids: list[int]) -> tuple[list[tuple], float]:
+    """Os bichinhos de verdade de `ids` (vivos, acordados, com os itens vestidos), em dicionários (para os processos)."""
+    import sqlite3
+    con = sqlite3.connect(f"file:{Path.home() / 'cardline' / 'data' / 'cardline.db'}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    now = time.time()
+    from cardline import petgear
+    found = {}
+    for r in con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND id IN ({','.join('?' * len(ids))})", ids).fetchall():
+        st = pet._open(r, now)  # também os da reserva: o golpe do 400 (#12) está lá
+        if not st["dead"]:
+            found[r["id"]] = (dict(r), dict(st, sleep_until=0.0, trip=None), [dict(i) for i in petgear.worn(con, r["id"])])
+    return [found[i] for i in ids if i in found], now
+
+
+def _real_duel(args):
+    """Um desafio entre dois bichinhos de verdade (o primeiro desafia), como `arena_balance.fight`."""
+    from cardline import petarena
+    pair, k, now = args
+    at = now + k * 3 * 3600
+    fighters = [petarena.fighter(*x, at) for x in pair]
+    side = petarena.pacts(fighters, k, (0, 1))
+    winners, _ = petarena.brawl(fighters, side, at, k, petarena.TIME, last=True, hunt=True)
+    return winners
+
+
+def _real_round(args):
+    """Uma rodada da arena contínua com todos (com volta), como `pet._round`: os pontos de cada um."""
+    from cardline import petarena
+    rows, c, now = args
+    at = now + c * 3 * 3600
+    fighters = [petarena.fighter(*x, at) for x in rows]
+    salt = 900_000 + c
+    side = petarena.pacts(fighters, salt, None)
+    winners, replay = petarena.brawl(fighters, side, at, salt, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+    return petarena.score(replay, side, winners[0] if winners else None)
+
+
+def part_reais(pool, n: int, ids: list[int], cycles: int, out: dict) -> None:
+    rows, now = real_pets(ids)
+    names = [f"#{r['id']}" for r, _, _ in rows]
+    garra = {True: "o relógio", "golpe": "o ritmo do centro", "piso": "o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], "a de hoje")
+    print(f"== os bichinhos de verdade ({', '.join(names)}), a garra: {garra}")
+    pairs = list(itertools.combinations(range(len(rows)), 2))
+    jobs = []
+    for i, j in pairs:
+        for k in range(n):
+            jobs.append((((rows[j], rows[i]) if k % 2 else (rows[i], rows[j])), 7_000 + k, now))
+    results = list(pool.map(_real_duel, jobs, chunksize=2))
+    win = {}
+    for p, (i, j) in enumerate(pairs):
+        a = b = 0
+        for k in range(n):
+            winners = results[p * n + k]
+            first = 1 if k % 2 else 0
+            a += first in winners
+            b += (1 - first) in winners
+        win[i, j], win[j, i] = (a / (a + b), b / (a + b)) if a + b else (.5, .5)
+    print(f"\n-- os duelos ({n} por par): a vitória da linha contra a coluna")
+    print(" " * 8 + "".join(f"{x:>7}" for x in names) + "   a média")
+    for i, x in enumerate(names):
+        cells = [f"{win[i, j]:7.0%}" if i != j else "      —" for j in range(len(rows))]
+        print(f"{x:8}" + "".join(cells) + f"   {statistics.mean(win[i, j] for j in range(len(rows)) if j != i):5.0%}")
+    out.setdefault("reais", {})["duelos"] = {f"{names[i]}>{names[j]}": round(v, 3) for (i, j), v in win.items()}
+    if cycles:
+        acts = list(pool.map(_real_round, [(rows, c, now) for c in range(cycles)]))
+        print(f"\n-- a arena contínua com todos ({cycles} ciclos, a rodada com volta)")
+        print(f"{'bichinho':10} {'pontos/ciclo':>13} {'parte':>7} {'abates/ciclo':>13} {'último em pé':>13}")
+        noite = {}
+        for i, x in enumerate(names):
+            pts = sum(a[i]["pontos"] for a in acts) / cycles
+            part = statistics.mean(a[i]["pontos"] / (sum(y["pontos"] for y in a) or 1) for a in acts)
+            kills = sum(a[i]["abate"] for a in acts) / cycles
+            last = sum(a[i]["ultimo"] for a in acts)
+            noite[x] = {"pontos": round(pts, 1), "parte": round(part, 3), "abates": round(kills, 2), "ultimo": last}
+            print(f"{x:10} {pts:13.1f} {part:7.0%} {kills:13.1f} {last:13}")
+        out["reais"]["arena"] = noite
+
+
 def part_dominantes(path: str) -> None:
     """O critério do dono sobre os números já gravados (`--saida` de uma rodada anterior): as combinações da matriz e os
     jeitos de personalidade que não perdem de nenhuma build."""
@@ -263,7 +346,7 @@ def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: boo
     pairs = list(itertools.combinations_with_replacement(range(len(cells)), 2))
     title = f", com o {persona} no máximo no primeiro de cada par (e o gêmeo neutro do outro lado)" if persona else ""
     print(f"== a matriz da arena: {len(cells)} células ({len(groups)} builds × {len(ELEMENTS)} elementos; o treino {TRAINING[0]}), "
-          f"{len(pairs)} pares, {n} lutas cada{title}" + {True: " — a garra pelo relógio", "golpe": " — a garra no ritmo do centro"}.get(CLOCK[0], ""))
+          f"{len(pairs)} pares, {n} lutas cada{title}" + {True: " — a garra pelo relógio", "golpe": " — a garra no ritmo do centro", "piso": " — o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], ""))
     hot = NEUTRAL | {persona: 1.5} if persona else None
     for level, gear in levels:
         t0 = time.time()
@@ -325,6 +408,8 @@ def main() -> None:
     p.add_argument("--grades", action="store_true", help="as grades de elemento contra elemento de cada par de builds")
     p.add_argument("--saida", help="o JSON com todos os números")
     p.add_argument("--ler", help="na parte `dominantes`: o JSON de uma rodada anterior")
+    p.add_argument("--pets", default="72,163,105,12,178,114", help="na parte `reais`: os bichinhos de verdade, pelo número")
+    p.add_argument("--ciclos", type=int, default=30, help="na parte `reais`: as rodadas da arena contínua com todos")
     p.add_argument("--treino", choices=list(TRAININGS), default="igual", help="as forças: iguais (só os talentos) ou o treino de cada arquétipo")
     p.add_argument("--garra", choices=list(GARRAS), default="hoje", help="a garra: a de hoje, o relógio (no tempo) ou o centro (no golpe, no ritmo do centro)")
     a = p.parse_args()
@@ -339,6 +424,8 @@ def main() -> None:
     with ProcessPoolExecutor(a.procs, initializer=setup, initargs=(a.mexe, CLOCK[0])) as pool:
         if "personalidade" in a.parts:
             part_personalidade(pool, a.lutas, levels, out)
+        if "reais" in a.parts:
+            part_reais(pool, a.lutas, [int(x) for x in a.pets.split(",")], a.ciclos, out)
         if "dominantes" in a.parts:
             part_dominantes(a.ler)
         if "jeitos" in a.parts:

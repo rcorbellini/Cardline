@@ -749,7 +749,8 @@ def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place
             "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
             "every": every, "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push
-                           * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe" else 1.0), 3) if awake else 0.0,
+                           * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe"
+                              else max(1.0, clock / (pace * every)) if CLOCK == "piso" else 1.0), 3) if awake else 0.0,
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
@@ -1824,11 +1825,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 hits[i] = (hits[i] + step) // f["every"] * f["every"]
             else:
                 hits[i] += step
-            if CLOCK == "golpe" and hits[i] < f["every"]:
+            if CLOCK in ("golpe", "piso") and hits[i] < f["every"]:
                 hits[i] += step
             if (hits[i] >= f["every"]) if CLOCK else (hits[i] % f["every"] == 0):  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
                 if CLOCK:
-                    hits[i] = max(0.0, hits[i] - f["every"]) if CLOCK == "golpe" else 0.0
+                    hits[i] = max(0.0, hits[i] - f["every"]) if CLOCK in ("golpe", "piso") else 0.0
                 # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
                 # ficava fora dos combos com alcance menor que 26
                 ready = [j for j, (pj, g) in enumerate(posts)

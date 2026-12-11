@@ -21,7 +21,7 @@
   vence com folga 12 das 20 outras combinações, uma acima do limite (hoje, 9).
 - **Na defesa e na personalidade, nada muda de verdade:** o muro dos bichinhos de verdade muda menos de 1%, e os jeitos que
   pesam são os mesmos de hoje.
-- **A recomendação:** o ritmo do centro. É o degrau 2 da escada (ligar): o preço da garra (8, 6 na trilha do arcano, menos
+- **A recomendação, depois da pergunta do dono sobre o #72:** B', o ritmo do centro com o piso inteiro (seção 4.1). Antes: É o degrau 2 da escada (ligar): o preço da garra (8, 6 na trilha do arcano, menos
   os talentos) fica como está, e o que passa de um poder por golpe vira força do poder (`GARRA_OVER`), como hoje.
 
 ## 1. O que existe hoje
@@ -110,6 +110,32 @@ o mesmo. Na defesa, o muro quase não depende de quantos poderes saem.
 - **O tanque do treino de cada um domina no 400 nas três garras** (vence qualquer golpe por mais de 90%): é a régua do
   treino, e não da garra. Fica nas lacunas, com a ressalva de que o golpe aparece em três treinos e pesa mais na conta.
 
+## 4.1 O arcano do topo (#72): a pergunta do dono
+
+> O dono (11/12/2026): "qual desses formatos fortalece mais o [#72], que é nosso principal arcano? Ele deveria não ser
+> penalizado com esse ajuste".
+
+O #72 já solta um poder por golpe (o piso). Com B, a sobra da garra dele (o golpe vale 1,10) quase não rende (`GARRA_OVER`:
++1% de força), enquanto os outros que treinaram pouca velocidade passam a soltar mais poderes. Daí a variante **B', o piso
+inteiro:** quem já solta um poder por golpe transforma a sobra inteira em força do poder (o #72: +10%). É a conta coerente
+com B: o poder de todos segue o ritmo do centro, em mais poderes (quem está acima do piso) ou em força (quem está nele).
+
+Os bichinhos de verdade (`bichinho_matriz.py reais --pets 72,163,105,12,178,114`): os duelos (60 por par) dão o mesmo nas
+quatro garras para o #72 (vence o #105, o #12, o #178 e o #114 sempre; perde do #163 sempre). Na arena contínua com os seis
+(40 ciclos):
+
+| O #72 | Pontos por ciclo | A parte | Abates por ciclo | Último em pé |
+|---|---|---|---|---|
+| Hoje | 68,4 | 27% | 21,0 | 4 |
+| A. O relógio puro | 49,7 (−27%) | 21% | 13,6 | 0 |
+| B. O ritmo do centro | 62,6 (−8%) | 24% | 18,8 | 1 |
+| **B'. O ritmo do centro, o piso inteiro** | **67,4 (−1%)** | **25%** | **20,4** | **6** |
+
+**B' na matriz do 400:** com as forças iguais, 76 · 72 · 74 e nenhuma dominante (melhor que B, que tinha o arcano da maré
+no limite). Com o treino de cada um, o arcano só de inteligência no piso ganha de 50% a 74% de força no poder, e o golpe
+passa a perder dele (46%, 52% e 30%; hoje, 62%, 61% e 42%). Nos bichinhos de verdade, hoje só o #72 está no piso; o #105
+(a velocidade 0,41 da média) ganharia o dobro de força se chegasse lá.
+
 ## 5. O que muda para quem joga (com B)
 
 - **O poder sai no ritmo do centro:** cada golpe enche mais a garra de quem treinou pouca velocidade e menos a de quem
@@ -137,5 +163,6 @@ o mesmo. Na defesa, o muro quase não depende de quantos poderes saem.
 
 ## 8. O que o dono decide
 
-1. **B, o ritmo do centro (recomendada)**, A, o relógio puro, ou ficar como hoje?
-2. Com B: o arcano da maré uma combinação acima do limite no 400 fica como está, ou ajusto a Maré cheia junto?
+1. **B', o ritmo do centro com o piso inteiro (recomendada depois da pergunta do #72)**, B, A, ou ficar como hoje?
+2. Com B': o arcano de muita inteligência no piso fica forte contra o golpe na régua do treino de cada um. Fica como está
+   (hoje só o #72 está no piso, e ganha 10%), ou a força do piso ganha um teto (por exemplo, a metade da sobra)?

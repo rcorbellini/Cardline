@@ -190,7 +190,8 @@ def _fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str |
             "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT * push,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
             "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * scale ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push
-            * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe" else 1.0),  # EXPERIMENTO: o que passa do piso vira força
+            * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe"
+               else max(1.0, clock / (pace * every)) if CLOCK == "piso" else 1.0),  # EXPERIMENTO: o que passa do piso vira força (no "piso", inteira)
             # o alcance e os passos pelo foco (`petpower.focus`): a parte da destreza e da velocidade, e as faixas da areia
             "rate": pace, **({"clock": clock} if CLOCK else {}),
             "reach": petpower.reach((REACH0 + petpower.focus(s, "destreza") / REACH_D) * m["reach"] ** REACH_SOFT, "arena"),
@@ -589,7 +590,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         group = [i] + (ready if ready and combo_rng.random() < petpower.COMBO_CHANCE else [])
         for j in group:
             # EXPERIMENTO: no ritmo do centro, quem soltou guarda a sobra do golpe (a garra fracionada não se perde)
-            fighters[j]["charge"] = max(0.0, fighters[j]["charge"] - every(fighters[j])) if CLOCK == "golpe" and j == i else 0
+            fighters[j]["charge"] = max(0.0, fighters[j]["charge"] - every(fighters[j])) if CLOCK in ("golpe", "piso") and j == i else 0
             fighters[j]["cd"] = max(fighters[j]["cd"], .6)
             fire(j, target)
         if len(group) >= 2:
