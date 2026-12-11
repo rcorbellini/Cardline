@@ -1693,7 +1693,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Ent Ancião | as raízes: num só no evento (e a seiva que cura os monstrinhos); na Reunião, prendem | a raiz por baixo do chão e o Cipó no alvo | dois riscos marrom e verde; a onda verde | a bengala acende, a raiz corre por baixo do chão até cada um levantando a terra, e as raízes furam o chão em volta dos pés (as de lá atrás dele), apertam com o estalo e o broto e se esfarelam em lascas de casca |
   | Mamute de gelo | o pisão (atordoa os perto); no evento, o jato num só | as pontas de gelo, o jato da tromba e a Onda no alvo | as pontas de gelo e o anel de geada (o mesmo do Golem) | as patas batem quando a onda de gelo sai, as pontas estouram até cada um e os cacos voam; de longe, o jato gelado em quem ele escolheu |
   | Golem Colossal | o pisão, de área | a rachadura até cada um e a onda cinza genérica | a rachadura e o anel de geada do Mamute | os punhos batem quando a onda de poeira e pedra sai, a rachadura acesa de brasa (o núcleo dele) corre até cada um, e a laje fura o chão do lado de cada um, racha acesa e desmorona |
-  | Ave-trovão | a arrancada; no evento, o raio num só | o raio da crista e a Corrente no alvo | o salto com as cópias vermelhas e o clarão vermelho; a mordida de sombra | a crista junta a carga e o raio cai (da crista no covil; do alto, no fim do mergulho, com o raio no caminho), o clarão, o chão rachado de luz e a Corrente pulando para os outros; as garras em raio com a faísca |
+  | Ave-trovão | a arrancada; no evento, o raio num só | o raio da crista e a Corrente no alvo | o salto com as cópias vermelhas e o clarão vermelho; a mordida de sombra | a crista junta a carga e o raio cai (da crista no covil; do alto, no fim do mergulho, com o raio no caminho), o clarão, o chão rachado de luz e a Corrente pulando para os outros; as garras em raio com a faísca. Na luta solta, desde 10/12/2026, o raio em todo o time e o grande no mais frágil, e o mergulho sem dano (a seguir, "O raio e o mergulho da Ave-trovão na luta solta") |
   | Grifo da tempestade | a arrancada; no evento, de área | as fitas de vento até o alvo e a onda amarela do raio | o salto com as cópias vermelhas; a mordida de sombra | a faísca nas pontas das asas, as três fitas de vento com as penas e o redemoinho no alvo, e a onda de vento com as penas em todos; no mergulho, as linhas de vento; as garras em vento com a pena |
   | Sombra Faminta | o escuro, de área (na Reunião, some) | a luz puxada para a boca, o apagão e a onda roxa genérica | a mordida de sombra e o salto vermelho | a luz de cada um corre para a boca dela, a onda de sombra e as mãos que sobem do chão em volta de cada um; o apagão continua; as garras de sombra e o salto roxo |
   | Devorador do abismo | o escuro, de área; na luta solta, desde 09/12/2026, o escuro com a boca (a mordida num só) | a boca que fecha sobre a cena e a onda roxa genérica | a mordida (a dele) e o salto roxo | a lanterna incha e puxa a luz de cada um, a onda escura com as brasas da lanterna e os dentes que sobem do chão e fecham em volta de cada um; a boca sobre a cena e a mordida continuam. Na luta solta, a boca que fecha sobre a cena, a isca, a cabeça que morde e a fome (a seguir, "O escuro, a boca e a fome do Devorador na luta solta") |
@@ -1827,6 +1827,31 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Reduzir movimento | a fenda meio aberta e as lascas paradas, sem a luz e o pó |
   A reprise antiga, sem `cracks`, segue como estava (sem a rachadura e sem o resvalo). As capturas saíram de um servidor de
   teste com cinco bichinhos na Pedreira e uma sessão de evento, congelado em cada tempo.
+- **O raio e o mergulho da Ave-trovão na luta solta** (10/12/2026; a regra: `petreunion.SKILLS["raio"]`,
+  `LORE_SKILL["avetrovao"]`, e a arrancada sem dano, que voltou no mesmo dia por decisão do dono; a lore: "Quando sobe inteira, gigante, no evento, ela fica no alto e
+  atira os raios de lá" e "ela carrega o raio na crista e nas asas e o solta no bichinho"). A cada 9 s a tempestade cai em
+  todo o time: `hits` traz duas entradas `raio` no mesmo segundo, a dos outros e, por último, a do raio grande no mais
+  frágil (a menor vida); se ele o machucou de verdade, o `stun` de 1,5 s no mesmo segundo (o choque). Quem tem vida segura
+  o choque: leva o raio sem o `stun` (o choque vale de 10% da vida dele para cima). A arrancada é o jeito de ela chegar ao
+  alvo: `dashes` traz o mergulho, uns a cada 8 s, até quem mais ameaça, e `hits` não traz golpe `arrancada` dela (sem
+  dano). A cena (`PET_AVE_RAIO`, `petAveRaio`, `petAveZap`, `PET_REU_LORE["avetrovao:raio"]`, `petReuPrep` com `raios` e
+  `zaps`, e `petAveDash` no mergulho) faz:
+  | O quê | Como |
+  |---|---|
+  | A pose | a carga do raio é sempre a do alto (`atk` 3 em `petAveShape`: as asas para cima, o bico aberto e o raio estalando entre as asas e a crista, `petAveLive`), em qualquer tamanho; antes, abaixo de z 1,4, a carga virava a pose do mergulho. O mergulho tem a pose própria (`atk` 4: as asas para trás e o corpo esticado), de 0,2 s antes a 0,15 s depois da chegada, e vence a carga |
+  | O mergulho | só deslocamento: o corpo vai do começo ao fim em 0,2 s, com as cópias pelo caminho e o raio que fica no rastro (`petAveDash`; no salto curto, menos de 10 px do fim, a cópia não sai, porque ficava em cima dela e a apagava). Sem a mira vermelha do pulo que bate, sem número e sem o tranco no bichinho. A linha: "Ave-trovão mergulhou até Pingo." |
+  | O raio e o mergulho juntos | caem no mesmo segundo às vezes (a cada 9 s e a cada 8 s). A carga e o raio leem a crista de agora a cada quadro (a camada de 30 quadros passa pelo `D.moveRef`): se ela mergulha na carga, a bola da crista vai junto, e o raio sai da crista do mergulho, de onde ela chegou; a pose do mergulho dura só 0,35 s e volta para a do alto |
+  | A carga (0,55 s antes) | a crista junta o raio grande (`petStrikeGather`); as pontas das asas acendem, com a faísca pulando |
+  | O raio em todos (0,22 s) | as asas soltam o raio para cima e ele cai fino, do alto (64 px acima), em cada um, com o estalo lá em cima, o clarão pequeno e as faíscas |
+  | O raio grande (0,34 s) | sai da crista até o mais frágil, mais grosso (o tronco dobrado), com o clarão maior; o número dele em dourado |
+  | O choque (1,5 s) | dois arcos de raio que atravessam o corpo e passam da beira dele, trocando de lugar a cada quadro, com a sombra escura embaixo (lê no corpo claro e na neve), as estrelas tontas e a pose de machucado (parado) enquanto vale; pisca no fim (`petAveZap`). O choque não conta como ataque da Tempestade (`mfx`) |
+  | Quem segura | o raio bate e escorre: as gotas de luz descem do meio do corpo até o pé e o anel amarelo abre no chão e se quebra; sem estrelas |
+  | A linha | "O raio da Ave-trovão caiu em todo o time; Pingo ficou sem bater." ou "...; Pingo segurou o choque."; se o raio o derrubou, só "caiu em todo o time" (a queda tem a linha dela) |
+  | Sem tremor | o raio não treme a tela nem a pisca (o suco só no poder e no combo) |
+  | Reduzir movimento | sem a carga e as faíscas: os raios parados enquanto valem, o anel parado em quem segura e os arcos fixos no choque |
+  Na Tempestade (o momento, sumida no céu), o raio cai do alto da cena. A arrancada da defesa do Pico (`petAveDash`) e o raio
+  do evento antigo (`petAveStrike`) seguem como estavam. As capturas saíram de um servidor de teste com cinco bichinhos no
+  Pico e uma sessão de evento, congelado em cada tempo.
 - **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
   ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
   como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois

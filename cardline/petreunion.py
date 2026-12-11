@@ -517,13 +517,22 @@ SKILLS = {
     # `secs` (duas doses do intervalo: quem segue colado leva a picada nova com a outra ainda correndo, e as doses somam). A
     # carapaça segura o golpe miúdo; o ferrão castiga quem cola. A picada deixa dormente `numb` segundos (a âncora da lore: "deixa
     # o bichinho parado"; o sopro do Dragão são 2). A resposta: a cura e não ficar colado
+    # o raio da Ave-trovão (10/12/2026, separado da arrancada do Grifo): lá do alto, a tempestade cai em todos, `k` da vida do
+    # meio em cada um (a mesma conta para todos: quem tem mais vida sente menos, e o tanque não puxa o raio), e o raio grande
+    # deixa o mais frágil (a menor vida) `secs` sem bater (a âncora da lore: "fica um segundo e meio sem bater"), se o machucou de verdade
+    # (`jolt` da vida dele: quem tem vida segura o choque). A arrancada fica com ela em todo contexto (o dono, 10/12/2026: "não
+    # gosto de algo exclusivo em algum lugar, dificulta o balanceamento"), como o jeito de chegar no alvo: a do papel Golpe, a
+    # cada 8 s, sem dano (`dash`, a parte do dano dela). Com o dano da arrancada inteiro, o trio tirava de 20% a 30% menos; o
+    # choque a partir de 6% da vida, somado ao mergulho, também (o raio prende o frágil e ela mergulha nele). Contra quem luta
+    # frágil; a resposta é a vida
+    "raio": {"every": 9.0, "k": .24, "r": 0.0, "fx": "raio", "secs": 1.5, "jolt": .10, "dash": 0.0, "label": "o raio"},
     "ferrao": {"every": 8.0, "k": .06, "r": 0.0, "fx": "veneno", "secs": 16.0, "numb": 1.0, "venom": .20, "close": (8.0, 14.0, .1), "label": "o ferrão"},
     "escuro": {"every": 7.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 1.5, "bite": .4, "bite_fx": "fome", "bite_secs": 14.0,
                "drain": .7, "pierce": True, "label": "o escuro e a boca"},
 }
 # o golpe da lore na luta solta, quando não é o da defesa do lugar (`petdefense.BOSSES[...]["skill"]`, a lama do Sapo-rei no
 # caminho): o Sapo-rei estica a língua, e a lama fica na defesa (a peça dele, não mais a tinta do Kraken)
-LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro", "escorpiao": "ferrao"}
+LORE_SKILL = {"saporei": "lingua", "devoradorrei": "escuro", "escorpiao": "ferrao", "avetrovao": "raio"}
 FX_LABEL = {"stun": "atordoado", "disarm": "sem bater", "blind": "erra a metade", "root": "preso", "slow": "lento", "push": "empurrado",
             "grab": "preso nos braços", "gulp": "na boca do Sapo-rei", "mud": "na lama", "fome": "não se cura", "veneno": "envenenado"}
 
@@ -675,7 +684,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                   "tune": petdefense.BOSS_TUNE.get(b["key"]) or {}, "pts": 1.0 if event else HP * crowd / top / boss_k,
                   "hp": EVENT_HP if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
-                  "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and spec_["skill"] != "arrancada" else None,
+                  "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and skill != "arrancada" else None,
                   "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "meal": None, "bleed": None, "bled": 0.0,
                   "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0], "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
                   "guard_out": (DEFENSE.get(b["key"], (0.0, 0.0)) + (None,))[2],
@@ -941,7 +950,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         if record:
             rec["dashes"].append([round(t, 1), b["k"], round(x0, 1), round(y0, 1), round(b["x"], 1), round(b["y"], 1), far["i"]])
         b["target"] = far["i"]
-        strike(b["k"], "arrancada", [far], amount)
+        if amount > 0:  # a da Ave só a leva ao alvo (sem o número zero na reprise)
+            strike(b["k"], "arrancada", [far], amount)
 
     while t < length - 1e-9 and alive():
         t = round(t + DT, 6)
@@ -1351,6 +1361,16 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                     p["fx"]["chill"], p["chill_k"] = t + tune["drag"][0], tune["drag"][1]
                                 if record:
                                     rec["fx"].append([round(t, 1), p["i"], "push", round(t + 4.0, 1)])
+                elif sk["fx"] == "raio" and live_up:  # o raio: cai em todos, e o grande deixa sem bater o mais frágil
+                    big_ = min(live_up, key=lambda p: (p["hp_max"], p["i"]))
+                    strike(b["k"], b["skill"], [p for p in live_up if p is not big_], sk["k"] * mid * bdmg_big)
+                    before_ = big_["taken"]
+                    strike(b["k"], b["skill"], [big_], sk["k"] * mid * bdmg_big)
+                    if big_["down"] is None and (big_["taken"] - before_) >= sk["jolt"] * big_["hp_max"]:  # quem tem vida segura o choque
+                        big_["fx"]["stun"] = t + sk["secs"]
+                        if record:
+                            rec["fx"].append([round(t, 1), big_["i"], "stun", round(t + sk["secs"], 1)])
+                    log["raios"] += 1
                 elif sk["fx"] == "veneno" and live_up:  # o ferrão: crava no mais colado e deixa a dose do veneno
                     near = min(live_up, key=lambda p: dist(p, b))
                     strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg_big, "disarm", sk["numb"])  # a picada deixa dormente
@@ -1383,7 +1403,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     b["dash"] = DASH[0] * brate * FURY_POWER ** fz * b["quick"]
                     live_up = [p for p in up if p["down"] is None]
                     if live_up:
-                        dash(b, live_up, DASH[1] * mid * bdmg)
+                        dash(b, live_up, DASH[1] * mid * bdmg * b["sk"].get("dash", 1.0))  # a Ave: a arrancada a leva ao alvo, e quem bate é o raio
             b["x"], b["y"] = min(W - 4.0, max(4.0, b["x"])), min(H - 4.0, max(6.0, b["y"]))
             key(b)
 

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.10.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.10.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -166,7 +166,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. Na Reunião, no chefão de "
                                   "evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, "
-                                  "`replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]); na Rainha das Doze, o chefão da reprise é a forma da fase dela."),
+                                  "`replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]; o raio da Ave-trovão vem em `replay.hits` com o golpe \"raio\", em todo o time, e o choque dele, no mais frágil, é o efeito \"stun\" em `replay.fx`); na Rainha das Doze, o chefão da reprise é a forma da fase dela."),
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "

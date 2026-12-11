@@ -231,14 +231,14 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 
 - **Quem é:** a tempestade em forma de ave, caçadora que nunca pousa. Bate primeiro e rápido, porque não aguenta apanhar.
 - **O jeito:** glass cannon que voa: o golpe não alcança lá em cima, e os raios pedem o tanque.
-- **As peças:** a arrancada (`arrancada`, igual à do Grifo); frágil; Golpe; o momento Tempestade (some no alto, só o poder
+- **As peças:** o raio (`raio`, dela, desde 10/12/2026); a arrancada (em todo contexto; na luta, só para chegar ao alvo, sem dano); frágil; Golpe; o momento Tempestade (some no alto, só o poder
   e o combo; um raio por segundo atordoa, quem provoca puxa; a resposta é o tanque); na defesa, voa.
 
 | Contexto | Como ela aparece | Tangível? |
 |---|---|---|
 | Defesa | voa, arranca | sim |
-| Evento / covil | tudo; o golpe faz 1,36 do arcano | sim |
-| Reunião | a arrancada, sem a Tempestade; fúria de Golpe | em parte: sem o momento, é um Grifo mais lento |
+| Evento / covil | o raio em todos (o choque no frágil), a arrancada sem dano até o alvo e a Tempestade; o golpe faz 3,0 do arcano | sim |
+| Reunião | o raio e a Tempestade; a fúria acelera o raio | sim (10/12/2026: antes, a arrancada fazia dela um Grifo mais lento) |
 | Rainha | a forma do evento | em parte |
 
 ### Grifo da tempestade (Cidadela, Raio)
@@ -809,21 +809,30 @@ Contra o arcano, a favor do golpe, pelo vento (o Escudo de vento desvia o poder 
 
 Com a regra da tinta (o vento também cega), segue 8 de 8 (o vento a −11 com 16 sementes).
 
-### Ave-trovão Gigante (Golpe): 6 de 9
+### Ave-trovão Gigante (Golpe): 6 de 9 → 9 de 9 (feito em 10/12/2026)
 
-Contra quem não é tanque (o frágil), a favor da vida, pelo raio em todos (no lugar da arrancada do Grifo) e pela Tempestade.
+Contra quem não é tanque (o frágil), a favor da vida, pelo raio em todos e pela Tempestade.
+O raio (`SKILLS["raio"]`): a cada 9 s, 24% da vida do meio em cada bichinho, a mesma conta para todos (quem tem vida sente
+menos), e o raio grande deixa o mais frágil 1,5 s sem bater, se tirou 10% da vida dele ou mais (a âncora da lore, "um
+segundo e meio sem bater"; quem tem vida segura o choque). A arrancada fica com ela em todo contexto (o dono, 10/12/2026:
+"não gosto de algo exclusivo em algum lugar, dificulta o balanceamento"): na luta, a do papel Golpe, a cada 8 s, é o jeito de
+chegar a quem mais ameaça, sem dano (`dash` 0 no raio); quem bate é o raio. Os números de 10/12/2026, com 8 sementes (antes →
+agora; com 16, entre parênteses):
 
-- ✓ o golpe vale bem mais que o arcano: `razao` 2,56 (1,80 ou mais)
-- ✗ o raio poupa quem tem vida: `perde:lore:tanque` 33 contra 28 do arcano (10 a menos)
-- ✓ o raio derruba os frágeis: `quedas:lore` 189 (30 ou mais)
-- ✓ o tanque não puxa o raio: `sem_tanque:lore` 90 contra `quedas:lore` 189 (até 40 a mais)
-- ✗ na Reunião, o raio também derruba: `quedas:lore` 16 (20 ou mais)
-- ✗ na Reunião, o tanque perde menos que o arcano: `perde:lore:tanque` 10 contra 0 (5 a menos)
-- ✓ furiosa, o raio derruba mais: `quedas:lore` 290 na fúria (a da Reunião mais 30)
-- ✓ ✓ a dificuldade: `dano` 41.773 (de 35.507 a 48.039)
+- ✓ o golpe vale bem mais que o arcano: `razao` 2,56 → 3,00 (3,21; 1,80 ou mais)
+- ✓ o raio poupa quem tem vida: `perde:lore:tanque` 33 → 6 contra 33 do arcano (16 sementes)
+- ✓ o raio derruba os frágeis: `quedas:lore` 189 → 63 (16 sementes; 30 ou mais)
+- ✓ o tanque não puxa o raio: `sem_tanque:lore` 70 contra `quedas:lore` 63 (até 40 a mais)
+- ✓ na Reunião, o raio também derruba: `quedas:lore` 16 → 63 (20 ou mais)
+- ✓ na Reunião, o tanque perde menos que o arcano para o raio: `perde:lore:tanque` 10 contra 0 → 2 contra 8
+- ✓ furiosa, o raio derruba mais: `quedas:lore` 235 na fúria (a da Reunião mais 30)
+- ✓ ✓ a dificuldade: `dano` 40.641 → 38.290 (−6%; 36.917 com 16; de 35.507 a 48.039). Na Reunião, 49.105 → 42.747 (−13%); na
+  fúria, 48.714 → 46.241 (−5%). O golpe ÷ arcano na Reunião, 1,57 → 1,43; na fúria, 0,94 → 1,33
 
-No protótipo, 9 de 9: o raio em todos, 18% da vida do meio a cada 9 s, sem atordoar. Atordoando todos, o trio perde 20% e o
-dano sai do limite (0,77 a 0,81 vez).
+O que não deu: a arrancada com o dano inteiro, somada ao raio, tirava do trio de 20% a 30% em todo ajuste. Sem dano, o mergulho
+ainda pesa junto com o choque (o raio prende o frágil e ela mergulha nele): o choque a partir de 6% da vida tirava 15%, e
+espaçar o raio ou a arrancada quase não mudava. O choque no que mais ameaça (o tanque) deixava o tanque perder mais que o
+arcano: o choque só pega quem o raio machucou de verdade.
 
 ### Dragão de Brasa (Golpe): 7 de 8
 
@@ -1101,3 +1110,5 @@ pelo dono antes de virar código.
   reprise da sala, sem o ruído das quedas (`watch`): "furiosa, some mais" é o tempo no escuro da Sombra (a fúria pelo menos 15
   pontos acima da Reunião; +19,6), e "furiosa, as crias seguram mais o golpe" é a parte do golpe que a cria da Gosmatriz segura
   (a fúria acima da Reunião; +3,3). Nenhum chefão mudou.
+- **10/12/2026:** a Ave-trovão: 9 de 9. O raio em todos, com o choque só no frágil, separado da arrancada do Grifo. A
+  arrancada segue em todo contexto (o dono: nada exclusivo de um lugar); na luta, sem dano, só leva ela ao alvo.

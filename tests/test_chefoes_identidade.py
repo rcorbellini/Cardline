@@ -179,11 +179,30 @@ def test_the_golem_shell_holds_who_hits_alone_and_the_combo_cracks_it(monkeypatc
     assert sum(a["pets"][0]["dealt"]) == sum(b["pets"][0]["dealt"])
 
 
+def test_the_thunderbird_bolt_falls_on_everyone_and_only_the_frail_feel_the_jolt(monkeypatch):
+    """A Ave-trovão (10/12/2026): o raio é dela (não mais a arrancada do Grifo como golpe da lore). Cai em todo o time, a mesma
+    conta para todos, e o raio grande deixa o mais frágil sem bater, se o machucou de verdade: o tanque segura o choque. A
+    arrancada fica com ela em todo contexto, como o jeito de chegar no alvo, sem dano (o dono: nada exclusivo de um lugar)."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert R.LORE_SKILL["avetrovao"] == "raio" and petdefense.BOSSES["cidadela"]["skill"] == "arrancada"  # o Grifo segue com ela
+    pets = [dict(p, pet=930 + j, user=930 + j) for j, p in enumerate(H.pets_for("pico"))]
+    out = boss_fight("pico", "evento", pets, "raio")
+    bolts = [h for h in out["replay"]["hits"] if h[2] == "raio"]
+    assert out["log"]["raios"] >= 2 and bolts
+    first = bolts[0][0]
+    assert {i for h in bolts if h[0] == first for i, _ in h[3]} == set(range(len(pets)))  # o primeiro raio pega todos
+    tough = max(range(len(pets)), key=lambda i: (out["pets"][i]["hp_max"], -i))
+    stuns = [f for f in out["replay"]["fx"] if f[2] == "stun"]
+    assert stuns and all(f[1] != tough for f in stuns)  # o choque vai no frágil de pé; quem tem mais vida o segura
+    assert out["replay"]["dashes"]  # e mergulha até o alvo
+    assert not any(h[2] == "arrancada" for h in out["replay"]["hits"])  # sem dano: quem bate é o raio
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

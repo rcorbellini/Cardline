@@ -219,7 +219,7 @@ BOSSES = {
     "bosque": {"key": "ent", "label": "Ent Ancião", "element": "folha", "hp": 11.0, "speed": 3.5, "armor": .3, "skill": "raiz", "regen": .015,
                "text": "Fecha as feridas depressa, menos queimando."},
     "pico": {"key": "avetrovao", "label": "Ave-trovão Gigante", "art": "a", "element": "raio", "hp": 9.5, "speed": 4.6, "armor": .1, "skill": "arrancada",
-             "every": 5.0, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente."},
+             "every": 5.0, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Gigante, solta o raio em todo o time, e quem tem vida segura o choque."},
     "gruta": {"key": "sombra", "label": "Sombra Faminta", "art": "a", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
               "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição."},
     "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
@@ -255,6 +255,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
                  "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
+                 "avetrovao": "do alto, solta o raio em todo o time; o grande deixa o mais frágil um segundo e meio sem bater (quem tem vida segura o choque), e mergulha em arrancadas até quem mais ameaça",
                  "golem": "faz o chão tremer (o time fica um segundo sem bater); a casca segura quem bate sozinho, e o combo a racha e passa inteiro",
                  "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
                  "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
@@ -379,6 +380,11 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {sk['every']:g} s, o ferrão alcança de longe o bichinho mais colado nele, que fica {sk['numb']:g} s dormente (sem bater), e deixa o veneno, que corre por"
                 f" {sk['secs']:g} s; quem segue colado leva outra picada com a primeira ainda correndo. Quem bate de longe leva uma"
                 " picada rasa. A carapaça segura o golpe miúdo, e o golpe forte (o crítico) a racha.")
+    if skill == "raio":  # a Ave-trovão (10/12/2026): o raio em todos, separado da arrancada do Grifo
+        sk = petreunion.SKILLS[skill]
+        out += (f" A cada {sk['every']:g} s, a tempestade cai em todo o time, a mesma conta para todos (quem tem mais vida sente"
+                f" menos), e o raio grande deixa o mais frágil {f"{sk['secs']:g}".replace(".", ",")} s sem bater, se o machucou de"
+                " verdade: quem tem vida segura o choque. E mergulha na arrancada até quem mais ameaça, sem bater nela: quem bate é o raio.")
     if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra
         out += " O combo racha a casca e passa inteiro: a guarda dele não o segura, e o golpe e o poder de quem bate sozinho, sim."
     if skill == "lingua":

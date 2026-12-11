@@ -77,3 +77,9 @@ deixa quem a leva tão rápido quanto ela.
   amarelos soltos em volta das asas. Entraram as fases no corpo (furiosa e ferida), os rastros da arrancada, o raio do
   evento saindo da crista e a queda na chuva de penas, com a pena de ouro da relíquia. As regras do desenho estão na
   bíblia (seção 2, "A Ave-trovão Gigante").
+- **10/12/2026:** o raio na luta solta (o evento, o covil, a Reunião e a Rainha). Ela fica no alto, como diz a lore: a crista e as asas carregam, as asas soltam a
+  tempestade, que cai fina em todo o time, e a crista solta o raio grande no mais frágil, que fica com o choque (os arcos no
+  corpo e as estrelas) 1,5 s sem bater; quem tem vida segura o choque, e o raio escorre até o chão. No mesmo dia, o dono
+  trouxe a arrancada de volta para a luta solta, em todo contexto, sem dano: é o jeito de ela chegar ao alvo, o gavião que
+  mergulha até quem mais ameaça, com as asas para trás e o raio no rastro, e depois volta para o alto. As regras do desenho
+  estão na bíblia (seção 8, "O raio e o mergulho da Ave-trovão na luta solta").
