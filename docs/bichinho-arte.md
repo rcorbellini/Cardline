@@ -1217,9 +1217,23 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     0,35 s). Na ficha, fecha o bloco do baú no cartão aceso do lendário (`.petlootcrystal`, `prar-lendario`), com o
     desenho em 48 px e o que ele faz ("Troca o efeito único de um item épico ou lendário e vai de presente para um
     amigo"). O brilho do baú que traz cristal sobe para o lendário no servidor (`petchest._tier`).
-  - **O ovo no baú, sem a raridade** (03/12/2026): o ovo de prêmio vai para a chocadeira (`itens/chocadeira.md` na lore),
-    e o baú diz só "Um ovo para abrir na chocadeira", com o botão principal "Abrir na chocadeira". Na abertura do baú, ele
-    voa como o ovo selvagem (o desenho creme da expedição), sem o feixe: a cor da raridade é da chocadeira.
+  - **O ovo no baú, com o que se sabe dele** (11/12/2026; o dono: "Quando vem um ovo tá ruim a experiência, nem tá
+    mostrando como um item lendário, e se o ovo for lendário não tem distinção alguma de um ovo normal"). Substitui a regra
+    de 03/12 ("o ovo no baú, sem a raridade"). O servidor manda o que se sabe (`pet.egg_known`: a raridade fixa, ou o piso,
+    o teto e a chance do lendário da tabela) em `eggs` e em `chests[].eggs`, com o desenho do ovo de verdade
+    (`petchest` guarda os `egg_ids`). A surpresa da tabela continua na chocadeira (a decisão de 03/12): mostra-se o piso,
+    nunca o resultado.
+    - **Na abertura** (`petLootFly`), o ovo voa depois de tudo, até do cristal, com o desenho dele (recortado do 24×24,
+      `petCrop`, mais alto que os itens: o pé fica no mesmo lugar e o leque abre 15 px em vez de 12). O ovo lendário tem o
+      tratamento do cristal: 0,8 s de suspense, o halo grande, o feixe de ouro e duas estrelas. O de sorteio tem o
+      suspense curto e o feixe na cor do piso (o azul do raro na Reunião); o piso comum (o covil) não acende: o brilho não
+      promete o que o sorteio não garante. Cada destaque soma o suspense dele na duração (`petLootWait`).
+    - **Na ficha** (`petLootEggHtml`), o ovo fecha o bloco do baú, depois do cristal, no mesmo cartão aceso
+      (`.petlootcrystal.petlootegg`, `prar-<raridade ou piso>`), com o desenho em 48 px e a sombra na cor do cartão: "Um
+      ovo lendário · Ele nasce lendário. Abra na chocadeira do rancho." ou "Um ovo raro ou melhor · 3,4% de lendário · a
+      raridade sai na hora de abrir". No baú da Reunião, o mesmo bloco, com "você estava em N das 3 quedas"; sem ovo, a
+      linha de antes (a chance pela presença). O texto solto "Um ovo para abrir na chocadeira" saiu das notas.
+    - **O brilho do baú fechado** sobe para o lendário quando traz o ovo lendário (`petchest._tier`).
   - **A ficha** (`petLootSheet`): com um baú, o bloco dele (o desenho com o brilho, a história, a fileira em ícones e o
     equipamento); com mais de um, primeiro o total (a fileira somada e o equipamento do pior ao melhor) e embaixo "De
     onde veio", uma linha curta por baú. O equipamento leva uma seta verde (`.petup`, ▲) quando o nível do item passa o
@@ -1244,8 +1258,22 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     (parado com "reduzir movimento"). Tocar nela abre a lista (`petHatchery`).
   - **No painel Bichinhos do rancho:** o bloco "Chocadeira" (a figura em 2 vezes, quantos ovos e o "Abrir a chocadeira");
     com ovo esperando, no alto do painel; vazia, junto do "Novo monstrinho", que é onde se nasce.
-  - **A lista:** cada ovo com o desenho dele em 48 px, "Ovo da Reunião dos Filhos" (de onde veio) e quando chegou, e o
-    Chocar (o principal com um ovo só; com vários, todos `ghost`). A raridade não aparece.
+  - **A lista:** cada ovo com o desenho dele em 48 px, "Ovo da Reunião dos Filhos" (de onde veio), o que se sabe e quando
+    chegou, e o Chocar (o principal com um ovo só; com vários, todos `ghost`). Desde 11/12/2026: o ovo lendário vem no
+    cartão aceso do lendário (`li.prar-lendario`, a sombra de ouro no desenho) com o chip "Lendário"; o de sorteio diz
+    "Raro ou melhor · 3,4% de lendário" (ou "Comum ou melhor · até raro", quando o lendário fica abaixo de 0,1%); o
+    selvagem, "Comum".
+  - **O ovo lendário tem casca própria** (`petEggDress`, 11/12/2026), em todo lugar onde o ovo aparece (a lista, a
+    figura da chocadeira, o baú, a ficha e a abertura do nascimento): a casca vira ouro pela luz (cada tom do desenho
+    sobe, na mesma ordem, na rampa `PET_EGG_GOLD.ramp`, do ouro na sombra ao quase branco), o contorno marrom-escuro, a
+    cinta na cintura (a linha de cima branca do lado da luz e dourada clara, a de baixo na sombra do ouro) e a estrela de
+    quatro pontas no alto, à direita; as pintas ficam as do bichinho (o tom bem mais saturado que a casca). Lê como "o
+    ovo de ouro" a um olhar, na cena pequena e em 48 px. Testados: só o contorno e a cinta de ouro numa casca comum (a
+    casca rosa do neutro com uma faixa amarela não se distinguia do ovo comum de longe). O **ovo de sorteio** mostra o
+    piso de forma discreta: a cinta fina de 1 px na cor do piso (`PET_LOOT_GLOW[piso]`, o claro do lado da luz); o piso
+    comum não marca nada. No **ovinho da chocadeira** (6×8, `petMiniEgg`), o lendário leva a casca nos tons do ouro e o
+    contorno escuro, com a cinta clara na linha 6; o de sorteio, a cinta na cor do piso. O lendário vai sempre entre os
+    três à vista.
   - **A abertura** (`petHatchShow`, a mesma para o ovo da chocadeira, a pipeline e a fusão; o canvas de 64×48 do visor, a
     16 quadros por segundo, para o pixel andar inteiro), nos três tempos dos efeitos:
     - a antecipação: a manivela gira, a lamparina acende e o ovo balança no ninho, enquanto o servidor responde (no mínimo
@@ -2279,6 +2307,11 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   grama e as pedras, lê bem. Correção barata, se incomodar: o contorno de um pixel mais escuro só no ícone.
 
 ### Pendências da chocadeira e do cristal (03/12/2026)
+
+- **O ovo nos baús de antes de 11/12/2026** não traz o desenho dele (o baú não guardava o `egg_ids`): a ficha usa o ovo
+  creme da expedição, vestido pelo tipo do baú (a Rainha, lendário; a Reunião, raro ou melhor).
+- **A cerejeira da Praça cobre a pilha das arcas** quando o lugar escolhido fica atrás dela (`petLootSpots` não conta as
+  copas): a abertura acontece por trás das folhas. Visto ao conferir o ovo (11/12/2026); é do lugar, não do ovo.
 
 - **O nome depois de ver:** a página manda o nome novo em `POST /api/pet/eggs/name` (`{pet_id, name}`, devolve o `view`),
   que o servidor ainda precisa ter; sem ela, o nome sugerido fica.

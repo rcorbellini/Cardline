@@ -1764,10 +1764,10 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
         rng.choices(list(egg_odds()), weights=list(egg_odds().values()))  # a sorte que a raridade gastava aqui: o resto não muda
         mother = petdefense.BOSSES[rng.choice(rv["trio"])]
         seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode())
-        pet.lay_egg(con, row["user_id"], now, seed, "reuniao", "da Reunião dos Filhos", odds_=egg_odds(), element=mother.get("element"))
+        egg_id = pet.lay_egg(con, row["user_id"], now, seed, "reuniao", "da Reunião dos Filhos", odds_=egg_odds(), element=mother.get("element"))
         petgear.give(con, row["user_id"], "cristal", CRYSTALS, SRC)
         petchest._merge(chest, {"mats": {"cristal": CRYSTALS}})
-        chest.update(egg="Um ovo da Reunião, para abrir na chocadeira do rancho")
+        chest.update(egg="Um ovo da Reunião, para abrir na chocadeira do rancho", egg_ids=[egg_id])
         notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo para abrir na chocadeira do rancho e {CRYSTALS} cristal de memória. "
                    f"Você estava em {n} de {len(rv['slots'])} quedas.", link="#/inicio/bichinho?aba=lugares")
         pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo (para abrir na "

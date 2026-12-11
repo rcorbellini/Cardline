@@ -663,7 +663,9 @@ morador; a ficha de cada morador (o toque no nome dele) mostra a força dele con
 ### A chocadeira
 Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) ficam guardados até você abri-los na
 **chocadeira do rancho** (o painel Bichinhos). A raridade já está decidida no ovo: abrir depois não muda. O bichinho
-nasce na reserva."""
+nasce na reserva. O que já se sabe aparece antes de abrir, no baú e na chocadeira: o ovo da Rainha é sempre lendário (a
+casca de ouro) e o selvagem, sempre comum; o da Reunião e o do covil são de sorteio, e mostram o piso ("raro ou melhor") e
+a chance de sair lendário. Esses só contam a raridade quando a casca racha."""
 
 
 def _ovos() -> str:

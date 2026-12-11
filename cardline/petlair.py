@@ -463,14 +463,14 @@ def egg_odds(tier: int) -> dict[str, float]:
     return pet.odds(round(worth(tier)))
 
 
-def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: random.Random, now: float) -> str:
+def _egg(con: sqlite3.Connection, user_id: int, spec: dict, tier: int, rng: random.Random, now: float) -> tuple[str, int]:
     """O ovo do elemento do chefão (a Gosmatriz, sem elemento, dá um neutro): fica guardado para abrir na chocadeira do rancho,
     com a raridade do grau sorteada na abertura (03/12/2026, o dono: o ovo precisa ser aberto)."""
     rng.random()  # a sorte que a raridade gastava aqui: os sorteios de depois continuam os mesmos
     seed = zlib.crc32(f"covil-ovo:{user_id}:{spec['key']}:{tier}:{now}".encode())
-    pet.lay_egg(con, user_id, now, seed, "covil", f"d{'a' if spec.get('art') == 'a' else 'o'} {spec['label']}", odds_=egg_odds(tier),
-                element=spec["element"])
-    return "um ovo para abrir na chocadeira do rancho"
+    egg_id = pet.lay_egg(con, user_id, now, seed, "covil", f"d{'a' if spec.get('art') == 'a' else 'o'} {spec['label']}", odds_=egg_odds(tier),
+                         element=spec["element"])
+    return "um ovo para abrir na chocadeira do rancho", egg_id
 
 
 def jump_from(con: sqlite3.Connection, slot: int | None, paid: int) -> int | None:
@@ -565,8 +565,10 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
                 else:
                     chest["relics"].append(got[-1])
             if rng.random() < EGG_CHANCE * pz["part"]:
-                got.append(_egg(con, user_id, spec, tier, rng, now))
-                chest["egg"] = got[-1]
+                said, egg_id = _egg(con, user_id, spec, tier, rng, now)
+                got.append(said)
+                chest["egg"] = said
+                chest.setdefault("egg_ids", []).append(egg_id)  # o ovo de verdade, para o baú mostrar o que se sabe dele
         if frags:
             petgear.give(con, user_id, frag, pz["frags"])
             mats[frag] = mats.get(frag, 0) + pz["frags"]
@@ -764,7 +766,7 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     petgear.give(con, user_id, "pedra", 1)
     got += [f"{dust:,} de pó de forja".replace(",", "."), "uma pedra de proteção"]
     seed = zlib.crc32(f"ovo-rainha:{user_id}:{now}".encode())
-    pet.lay_egg(con, user_id, now, seed, "rainha", "da Rainha das Doze", rarity="lendario")  # sempre lendário: abre na chocadeira
+    chest.setdefault("egg_ids", []).append(pet.lay_egg(con, user_id, now, seed, "rainha", "da Rainha das Doze", rarity="lendario"))  # sempre lendário: abre na chocadeira
     got.append("um ovo lendário, para abrir na chocadeira do rancho")
     chest["egg"] = "Um ovo lendário, para abrir na chocadeira do rancho"
     petchest.boss(con, user_id, place, "covil", now, chest)

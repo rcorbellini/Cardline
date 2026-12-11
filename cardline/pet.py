@@ -1918,7 +1918,7 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
                 petgear.flow(con, row["user_id"], "moedas", f["n"], "expedicao")
                 bag["coins"] += f["n"]
             elif kind == "ovo":  # o ovo selvagem fica guardado: abre na chocadeira do rancho
-                lay_egg(con, row["user_id"], now, trip["seed"], "expedicao", "selvagem da expedição")
+                bag.setdefault("egg_ids", []).append(lay_egg(con, row["user_id"], now, trip["seed"], "expedicao", "selvagem da expedição"))
                 bag["egg"] = "Um ovo selvagem, para abrir na chocadeira do rancho"
             got.append(_find_label(f))
         if trip.get("guard"):
@@ -2404,10 +2404,32 @@ def lay_egg(con: sqlite3.Connection, user_id: int, now: float, seed: int, origin
     return cur.lastrowid
 
 
+def egg_known(row) -> dict:
+    """O que se sabe de um ovo guardado antes de abrir (11/12/2026, o dono: "se o ovo for lendário não tem distinção alguma
+    de um ovo normal"): a raridade fixa (`rarity`, a da Rainha é sempre lendária; o ovo selvagem, sem tabela, é sempre
+    comum) ou, no ovo de tabela, o piso (`floor`, a menor raridade que pode sair), o teto (`best`, a maior com ao menos
+    0,1%) e a chance de cada uma (`odds`), com a do lendário à parte (`legend`). A surpresa fica na abertura só quando há o que sortear (a decisão de 03/12/2026)."""
+    order = list(MON_RARITIES)
+    table = json.loads(row["odds"]) if row["odds"] else None
+    if row["rarity"] or not table:
+        r = row["rarity"] or "comum"
+        return {"rarity": r, "floor": r, "best": r, "legend": 1.0 if r == "lendario" else 0.0, "odds": None}
+    table = {k: v for k, v in table.items() if k in MON_RARITIES and v >= .001}
+    floor = min(table, key=order.index)
+    return {"rarity": None, "floor": floor, "best": max(table, key=order.index), "legend": round(table.get("lendario", 0.0), 4),
+            "odds": [{"key": k, "label": MON_RARITIES[k]["label"], "chance": round(table[k], 4)} for k in order if k in table]}
+
+
+def egg_view(row) -> dict:
+    """Um ovo guardado como a página e as automações o veem: de onde veio, o desenho e o que se sabe dele (`egg_known`)."""
+    return {"id": row["id"], "origin": row["origin"], "label": row["label"], "at": row["at"],
+            "egg": _egg(row["seed"], row["element"] or "neutro"), **egg_known(row)}
+
+
 def eggs(con: sqlite3.Connection, user_id: int) -> list[dict]:
-    """Os ovos guardados da conta, para a chocadeira: de onde veio e o desenho do ovo (a raridade só aparece ao abrir)."""
-    return [{"id": r["id"], "origin": r["origin"], "label": r["label"], "at": r["at"], "egg": _egg(r["seed"], r["element"] or "neutro")}
-            for r in con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND hatched IS NULL ORDER BY at", (user_id,))]
+    """Os ovos guardados da conta, para a chocadeira: de onde veio, o desenho e o que se sabe dele (a raridade fixa, ou o
+    piso e a chance do lendário; o sorteio da tabela só acontece ao abrir)."""
+    return [egg_view(r) for r in con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND hatched IS NULL ORDER BY at", (user_id,))]
 
 
 def open_egg(con: sqlite3.Connection, user_id: int, egg_id: int, name: str | None = None, now: float | None = None) -> dict:

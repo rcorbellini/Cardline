@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -3718,7 +3718,10 @@ def test_the_island_can_bring_a_crystal_and_a_wild_egg_and_the_sweep_brings_him_
     # o ovo selvagem fica guardado (03/12/2026, o dono: o ovo precisa ser aberto): ninguém nasce até abrir na chocadeira
     assert _stashed(con, boss.id) == stashed and notes(con, boss.id)[-1] == "Brisa voltou da expedição."
     [laid] = pet.eggs(con, boss.id)
-    assert laid["origin"] == "expedicao" and "rarity" not in laid and laid["egg"]["frames"]
+    assert laid["origin"] == "expedicao" and laid["egg"]["frames"]
+    assert laid["rarity"] == "comum" and laid["legend"] == 0 and laid["odds"] is None  # sem tabela: o ovo selvagem é sempre comum, e a chocadeira diz
+    bag = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'trouxa'", (boss.id,)).fetchone()["data"])
+    assert bag["egg_ids"] == [laid["id"]]  # a trouxinha guarda o ovo de verdade, para a ficha mostrar o desenho dele
     born = pet.open_egg(con, boss.id, laid["id"], "Selva", now=T0 + 9 * HOUR)
     assert _stashed(con, boss.id) == stashed + 1 and not pet.eggs(con, boss.id)
     assert born["rarity"] == "comum" and born["name"] == "Selva" and born["sprite"] and "ovo selvagem" in diary(con, born["pet"], "born")[-1]
@@ -6423,6 +6426,14 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
     assert mats["frag:rainha"] == petlair.QUEEN_FRAGS and mats["cristal"] >= petlair.QUEEN_CRYSTALS
     assert con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? AND kind != 'reliquia' AND rarity = 'lendario' AND source = 'rainha'", (boss.id,)).fetchone()
     egg = con.execute("SELECT id FROM pet_eggs WHERE user_id = ? AND origin = 'rainha'", (boss.id,)).fetchone()
+    # o ovo dela se mostra lendário desde o baú (11/12/2026, o dono: "se o ovo for lendário não tem distinção alguma"): na
+    # chocadeira, no brilho do baú e na ficha, com o desenho dele
+    [known] = [e for e in pet.eggs(con, boss.id) if e["id"] == egg["id"]]
+    assert known["rarity"] == "lendario" and known["floor"] == "lendario" and known["legend"] == 1.0
+    queen_chest = next(b for here in petchest.pending(con, boss.id).values() for b in here["bosses"] if b["kind"] == "covil")
+    assert queen_chest["tier"] == "lendario"
+    opened = [ch for place in petchest.pending(con, boss.id) for ch in petchest.open_place(con, boss.id, place, later_at + 1) if ch.get("queen")]
+    assert opened[0]["eggs"][0]["rarity"] == "lendario" and opened[0]["eggs"][0]["egg"]["frames"] and not opened[0]["eggs"][0]["hatched"]
     assert pet.open_egg(con, boss.id, egg["id"], None)["rarity"] == "lendario"  # o ovo dela é sempre lendário, aberto na chocadeira
     assert 0 < petgear.mats(con, friend.id).get("frag:rainha", 0) <= petlair.QUEEN_FRAGS  # quem ajudou: os fragmentos dela, pela parte
     gain = {(r["user_id"], r["src"]): r["gain"] for r in con.execute("SELECT user_id, src, SUM(gain) gain FROM pet_flow WHERE res = 'po' GROUP BY user_id, src")}
@@ -7407,6 +7418,11 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     assert tale.endswith(f"caiu {int(tally['falls'] + .5)} vezes.")
     # o ovo fica guardado para a chocadeira, sem a raridade à vista; ao abrir, sai da tabela da Reunião (raro ou melhor)
     [laid] = [e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]
+    # o que se sabe antes de abrir: o piso (raro) e a chance do lendário, da tabela da Reunião; a raridade, só na abertura
+    assert laid["rarity"] is None and laid["floor"] == "raro" and laid["legend"] == round(R.egg_odds()["lendario"], 4)
+    assert [o["key"] for o in laid["odds"]] == ["raro", "epico", "lendario"]
+    chest = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'reuniao'", (user.id,)).fetchone()["data"])
+    assert chest["egg_ids"] == [laid["id"]]
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs
     assert any("ovo" in t and "Rainha" in t for t in notes(con, user.id))
     # pagar de novo não paga duas vezes

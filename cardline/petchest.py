@@ -116,6 +116,9 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
                 best = r["rarity"]
     if best is None and data.get("looks"):
         return "raro"
+    egg = _egg_best(con, user_id, data)
+    if egg == "lendario":  # o ovo lendário (o da Rainha das Doze) é o maior prêmio do baú (11/12/2026, o dono: "nem tá mostrando como um item lendário")
+        return "lendario"
     if data.get("trip") and (data.get("egg") or (data.get("mats") or {}).get("cristal")):
         return "epico"  # a trouxinha brilha pelo ovo selvagem e pelo cristal de memória
     if (data.get("mats") or {}).get("cristal"):  # o cristal de memória chega como o lendário (03/12/2026, o dono: "um dos itens mega importante")
@@ -126,6 +129,25 @@ def _tier(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
         mats = data.get("mats") or {}
         return "epico" if mats.get("nectar") else "raro" if mats.get("pedra") else best
     return best
+
+
+def _eggs(con: sqlite3.Connection, user_id: int, data: dict) -> list:
+    """Os ovos que o baú trouxe (`egg_ids`, gravados desde 11/12/2026), as linhas de `pet_eggs` (abertos ou não)."""
+    ids = [int(i) for i in data.get("egg_ids") or []]
+    if not ids:
+        return []
+    rows = {r["id"]: r for r in con.execute(f"SELECT * FROM pet_eggs WHERE user_id = ? AND id IN ({','.join('?' * len(ids))})", (user_id, *ids))}
+    return [rows[i] for i in ids if i in rows]
+
+
+def _egg_best(con: sqlite3.Connection, user_id: int, data: dict) -> str | None:
+    """A raridade fixa do melhor ovo do baú (o lendário da Rainha), ou None quando o ovo é de tabela ou não há ovo."""
+    from . import pet
+    order = list(pet.MON_RARITIES)
+    fixed = [r["rarity"] for r in _eggs(con, user_id, data) if r["rarity"] in order]
+    if not fixed and data.get("queen") and data.get("egg"):
+        fixed = ["lendario"]  # os baús da Rainha de antes do `egg_ids`: o ovo dela é sempre lendário
+    return max(fixed, key=order.index) if fixed else None
 
 
 def _fill(data: dict) -> int:
@@ -187,7 +209,7 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> di
                                                for g in data.get("dusted") or []],
             "gone": len([i for i in ids if i not in {g["id"] for g in gear}]) + data.get("scrapped", 0),
             "relics": data.get("relics") or [], "looks": [petlook.LOOKS.get(k, {}).get("label", k) for k in data.get("looks") or []],
-            "egg": data.get("egg")}
+            "egg": data.get("egg"), "eggs": [pet.egg_view(r) | {"hatched": r["hatched"] is not None} for r in _eggs(con, user_id, data)]}
 
 
 def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) -> list[dict]:

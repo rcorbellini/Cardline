@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.11.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.11.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -107,7 +107,9 @@ TAGS = [
 # (método, caminho) -> (tag, resumo, quando usar). Toda rota que o token alcança precisa estar aqui (o teste confere).
 GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("GET", "/api/pet"): ("Ler", "A tela do bichinho, com o diário e o boletim",
-                          "Comece toda sessão por aqui. Traz o ativo (`pet`), a reserva, o salão, os ovos, os baús e o "
+                          "Comece toda sessão por aqui. Traz o ativo (`pet`), a reserva, o salão, os ovos (`eggs`: de onde veio e o "
+                          "que se sabe antes de abrir: `rarity` quando é fixa, senão o piso `floor`, o teto `best`, a chance do "
+                          "lendário `legend` e a tabela `odds`), os baús e o "
                           "`diary` (as últimas 30 linhas; o boletim da hora tem `kind` = `report` e os números em `data`). "
                           "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
@@ -188,7 +190,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
                                        "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
                                        "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário. `chests[].dusted` lista "
-                                       "o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`)."),
+                                       "o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`). `chests[].eggs` traz o ovo "
+                                       "que veio, como em `eggs` do `GET /api/pet`, mais `hatched` (já aberto na chocadeira)."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e "
                                   "os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, "
                                   "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "

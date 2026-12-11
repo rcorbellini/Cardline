@@ -37,7 +37,7 @@ deixa o vale escuro em volta por um instante.
 | A regra | Na lore |
 |---|---|
 | O ovo de prêmio fica guardado (`pet_eggs`) até a pessoa abrir | o ovo espera no calor da lamparina |
-| A raridade não vem na lista nem no baú; só na abertura | ninguém sabe o que tem dentro da casca |
+| A raridade sorteada não vem na lista nem no baú; só na abertura. A que já está decidida (o ovo da Rainha, sempre lendário) e o piso do sorteio aparecem desde o baú | ninguém sabe o que tem dentro da casca, mas o ovo que a Rainha manda já vem dourado: o ouro dela não se esconde |
 | A pessoa dá o nome depois de ver quem nasceu | quem gira a manivela é quem recebe ele |
 | A pipeline e a fusão também nascem de um ovo, com a mesma abertura | todo bichinho do vale sai de uma casca |
 
@@ -60,3 +60,6 @@ a lamparina, a manivela, a raridade escondida até a casca abrir e a abertura ig
 ## O que mudou
 
 - **03/12/2026:** nasceu, com a abertura nova (`petHatchShow`) no lugar da revelação da pipeline.
+- **11/12/2026:** o ovo lendário ganhou a casca de ouro (o dono: "se o ovo for lendário não tem distinção alguma de um ovo
+  normal"), e a lista diz o que se sabe de cada ovo (lendário, ou o piso e a chance do lendário). A surpresa continua para
+  o ovo de sorteio; a âncora "a raridade escondida até a casca abrir" vale para ele.
