@@ -4360,7 +4360,8 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   ainda vencia o golpe em 85% no 400, e com 58%, em 76% (a seção 13). Segue abaixo dos 60% dos Óculos.
 - **Pender pode; dominar não (11/12/2026):** o dono, "Só pra deixar registrado, não tem problema em ser um pouco mais pendente pra uma build em cima de outra, ainda mais quando elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria". A meta de 65% a 80% é a média de cada lado do
   triângulo; a regra dura é outra: nenhuma combinação de build, elemento e personalidade sem derrota, nem vencendo por muito
-  a maioria. A régua: `scripts/bichinho_matriz.py dominantes`.
+  a maioria. A régua: `scripts/bichinho_matriz.py dominantes`. O limite vale no 400 ("se no 400 não tem dominante tá bom,
+  durante o caminho não é um problema").
 - **O arcano não tinha talentos a menos no jogo; tinha na régua (11/12/2026):** o dono, "acho que arcano tá com talentos a
   menos". A régua não gastava os pontos do arcano no talento do elemento (8 dos 80 sem gastar no 400), e era isso o golpe
   vencendo o arcano em 82%; com o talento, 72%, na meta. No jogo, o arcano tem nove talentos (os oito e o do elemento), como

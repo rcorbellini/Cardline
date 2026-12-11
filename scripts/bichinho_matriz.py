@@ -54,6 +54,12 @@ import arena_balance as AB  # noqa: E402
 from cardline import pet, petbrain, petpower, pettalents  # noqa: E402
 
 BUILDS = pettalents.BRANCHES
+# `--treino natural`: cada arquétipo com o jeito de treinar dele (`arena_balance.BUILDS`): o tanque na vida e na defesa, o golpe
+# na força, na velocidade ou na destreza, o arcano na inteligência. Com `igual` (o padrão), as seis forças iguais, e a régua
+# compara só os talentos. A garra pelo relógio só aparece com `natural`: com as forças iguais, a velocidade já é a média
+TRAININGS = {"igual": {b: ("equilibrado",) for b in BUILDS},
+             "natural": {"tanque": ("tanque",), "golpe": ("forte", "veloz", "atirador"), "arcano": ("sabio",)}}
+TRAINING = ["igual"]
 ELEMENTS = tuple(pet.WHEEL) + ("neutro",)
 SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))  # quem deve vencer quem
 NEUTRAL = dict.fromkeys(petbrain.TRAITS, 1.0)  # o temperamento do meio (a personalidade zero em todos os traços)
@@ -65,10 +71,33 @@ RELEVANT = .06  # o quanto a vitória contra o gêmeo neutro precisa mudar para 
 # mais de mais da metade das outras
 LOSS, BIG = .45, .75
 SPREAD = 2 * 100_000  # a distância entre as sementes de dois pares
+# --garra: a de hoje (por golpe), `relogio` (a garra A, enchendo no tempo) ou `centro` (no golpe, cada golpe valendo o ritmo
+# do centro ÷ o próprio); o experimento em `petarena.CLOCK` e `petdefense.CLOCK`
+GARRAS = {"hoje": False, "golpe": False, "relogio": True, "centro": "golpe"}
+CLOCK: list = [False]
 
 
-def cell(build: str, element: str, level: int, gear: tuple) -> dict:
-    return dict(level=level, gear=gear, **AB.tree_kit(build, level, element=element))
+def setup(changes: list[str], clock) -> None:
+    """Em cada processo da bateria: o `--mexe` e a garra."""
+    import bichinho_checklist as CL
+    from cardline import petarena, petdefense
+    CL.tweak(changes)
+    petarena.CLOCK = petdefense.CLOCK = clock
+
+
+def cell(build: str, element: str, level: int, gear: tuple, training: str | None = None) -> dict:
+    """A spec de uma célula: o arquétipo pela árvore, o elemento e o jeito de treinar (o primeiro do arquétipo em `TRAINING`)."""
+    training = training or TRAININGS[TRAINING[0]][build][0]
+    return dict(level=level, gear=gear, build=training, **AB.tree_kit(build, level, element=element))
+
+
+def kinds() -> list[tuple[str, str]]:
+    """Os arquétipos com os jeitos de treinar de `--treino`: (o arquétipo, o treino)."""
+    return [(b, t) for b in BUILDS for t in TRAININGS[TRAINING[0]][b]]
+
+
+def label(build: str, training: str) -> str:
+    return build if training == "equilibrado" or training == build else f"{build} {training}"
 
 
 def probes() -> dict[str, dict]:
@@ -228,17 +257,22 @@ def part_dominantes(path: str) -> None:
 
 
 def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: bool) -> None:
-    cells = [(b, e) for b in BUILDS for e in ELEMENTS]
+    groups = [label(b, t) for b, t in kinds()]
+    spec_of = {label(b, t): (b, t) for b, t in kinds()}
+    cells = [(g, e) for g in groups for e in ELEMENTS]
     pairs = list(itertools.combinations_with_replacement(range(len(cells)), 2))
     title = f", com o {persona} no máximo no primeiro de cada par (e o gêmeo neutro do outro lado)" if persona else ""
-    print(f"== a matriz da arena: {len(cells)} células (3 builds × {len(ELEMENTS)} elementos), {len(pairs)} pares, {n} lutas cada{title}")
+    print(f"== a matriz da arena: {len(cells)} células ({len(groups)} builds × {len(ELEMENTS)} elementos; o treino {TRAINING[0]}), "
+          f"{len(pairs)} pares, {n} lutas cada{title}" + {True: " — a garra pelo relógio", "golpe": " — a garra no ritmo do centro"}.get(CLOCK[0], ""))
     hot = NEUTRAL | {persona: 1.5} if persona else None
     for level, gear in levels:
         t0 = time.time()
         win: dict[tuple[int, int], float] = {}
         games = []
         for p, (i, j) in enumerate(pairs):
-            a, b = cell(*cells[i], level, gear), cell(*cells[j], level, gear)
+            (ga, ea), (gb, eb) = cells[i], cells[j]
+            a = cell(spec_of[ga][0], ea, level, gear, spec_of[ga][1])
+            b = cell(spec_of[gb][0], eb, level, gear, spec_of[gb][1])
             if persona:
                 a |= {"temper": hot, "learned": {}}
                 b |= {"temper": NEUTRAL, "learned": {}}
@@ -252,27 +286,29 @@ def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: boo
         out.setdefault("matriz", {})[key] = {f"{cells[i][0]}/{cells[i][1]}>{cells[j][0]}/{cells[j][1]}": round(v, 3) for (i, j), v in win.items()}
         print(f"\n-- nível {level} (itens {gear[0]} {gear[1]}; {time.time() - t0:.0f} s)")
         idx = {c: k for k, c in enumerate(cells)}
-        for x, y in SIDES:
-            every = [win[idx[x, ex], idx[y, ey]] for ex in ELEMENTS for ey in ELEMENTS]
-            same = [win[idx[x, e], idx[y, e]] for e in ELEMENTS]
-            print(f"   {x} > {y}: {statistics.mean(every):4.0%} em todas as {len(every)} combinações de elemento "
-                  f"(de {min(every):.0%} a {max(every):.0%}); {statistics.mean(same):4.0%} com o mesmo elemento")
-        print("   a força de cada célula (a vitória média contra as 21):")
+        for bx, by in SIDES:
+            for x in [g for g in groups if spec_of[g][0] == bx]:
+                for y in [g for g in groups if spec_of[g][0] == by]:
+                    every = [win[idx[x, ex], idx[y, ey]] for ex in ELEMENTS for ey in ELEMENTS]
+                    same = [win[idx[x, e], idx[y, e]] for e in ELEMENTS]
+                    print(f"   {x} > {y}: {statistics.mean(every):4.0%} em todas as {len(every)} combinações de elemento "
+                          f"(de {min(every):.0%} a {max(every):.0%}); {statistics.mean(same):4.0%} com o mesmo elemento")
+        print(f"   a força de cada célula (a vitória média contra as {len(cells)}):")
         force = {c: statistics.mean(win[idx[c], j] for j in range(len(cells))) for c in cells}
-        for build in BUILDS:
-            print(f"     {build:7} " + "  ".join(f"{e} {force[build, e]:.0%}" for e in ELEMENTS))
+        for g in groups:
+            print(f"     {g:16} " + "  ".join(f"{e} {force[g, e]:.0%}" for e in ELEMENTS))
         found = dominant({f"{a}/{ea}": {f"{b}/{eb}": win[idx[a, ea], idx[b, eb]] for b, eb in cells if (b, eb) != (a, ea)}
                           for a, ea in cells})
         print("   as combinações dominantes (não perdem de ninguém, ou vencem por muito a maioria): " + ("; ".join(found) or "nenhuma"))
-        flips = [(x, ex, y, ey, win[idx[x, ex], idx[y, ey]]) for x, y in SIDES for ex in ELEMENTS for ey in ELEMENTS
-                 if win[idx[x, ex], idx[y, ey]] < .35]
+        flips = [(x, ex, y, ey, win[idx[x, ex], idx[y, ey]]) for bx, by in SIDES for x in groups if spec_of[x][0] == bx
+                 for y in groups if spec_of[y][0] == by for ex in ELEMENTS for ey in ELEMENTS if win[idx[x, ex], idx[y, ey]] < .35]
         if flips:
             flips.sort(key=lambda f: f[4])
-            print(f"   o triângulo virado (quem devia vencer vence menos de 35%): {len(flips)} de {3 * len(ELEMENTS) ** 2}")
+            print(f"   o triângulo virado (quem devia vencer vence menos de 35%): {len(flips)}")
             print("     " + "; ".join(f"{x}/{ex} > {y}/{ey} {w:.0%}" for x, ex, y, ey, w in flips[:12]) + (" ..." if len(flips) > 12 else ""))
         if grids:
-            for x in BUILDS:
-                for y in BUILDS:
+            for x in groups:
+                for y in groups:
                     print(f"   {x} (linhas) contra {y} (colunas): " + " ".join(f"{e[:4]:>5}" for e in ELEMENTS))
                     for ex in ELEMENTS:
                         print(f"   {ex:>26} " + " ".join(f"{win[idx[x, ex], idx[y, ey]]:5.0%}" for ey in ELEMENTS))
@@ -289,15 +325,18 @@ def main() -> None:
     p.add_argument("--grades", action="store_true", help="as grades de elemento contra elemento de cada par de builds")
     p.add_argument("--saida", help="o JSON com todos os números")
     p.add_argument("--ler", help="na parte `dominantes`: o JSON de uma rodada anterior")
+    p.add_argument("--treino", choices=list(TRAININGS), default="igual", help="as forças: iguais (só os talentos) ou o treino de cada arquétipo")
+    p.add_argument("--garra", choices=list(GARRAS), default="hoje", help="a garra: a de hoje, o relógio (no tempo) ou o centro (no golpe, no ritmo do centro)")
     a = p.parse_args()
     wanted = {int(x) for x in a.niveis.split(",") if x}
     levels = [x for x in AB.TREE_LEVELS if x[0] in wanted]
-    out: dict = {"quando": time.strftime("%Y-%m-%d %H:%M"), "lutas": a.lutas, "mexe": a.mexe, "balance": None}
+    TRAINING[0], CLOCK[0] = a.treino, GARRAS[a.garra]
+    out: dict = {"quando": time.strftime("%Y-%m-%d %H:%M"), "lutas": a.lutas, "mexe": a.mexe, "balance": None,
+                 "treino": a.treino, "garra": a.garra}
     from cardline import petmetrics
     out["balance"] = petmetrics.BALANCE
-    import bichinho_checklist as CL
-    CL.tweak(a.mexe)
-    with ProcessPoolExecutor(a.procs, initializer=CL.tweak, initargs=(a.mexe,)) as pool:
+    setup(a.mexe, CLOCK[0])
+    with ProcessPoolExecutor(a.procs, initializer=setup, initargs=(a.mexe, CLOCK[0])) as pool:
         if "personalidade" in a.parts:
             part_personalidade(pool, a.lutas, levels, out)
         if "dominantes" in a.parts:

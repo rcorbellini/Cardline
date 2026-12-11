@@ -104,6 +104,11 @@ FAR_MISS = .3  # da metade do alcance até a ponta, a chance de acertar cai até
 REACH_SOFT = .5  # o alcance a mais dos talentos e das escolhas vale menos que na defesa (senão quem alcança longe nunca é alcançado)
 AURA0 = .05  # a lentidão em volta dele: a base, que os talentos multiplicam (Pele de pedra, Guarda, Titã, Montanha)
 PAIN_CHARGE = .12  # cada tanto da vida perdido vira um ponto de garra
+# EXPERIMENTO (a garra A, o relógio: docs/bichinho-garra-relogio.md): a garra enche no tempo, no ritmo do centro (o de quem
+# tem a velocidade igual à média das próprias forças), e não a cada golpe. Desligado: a régua liga (`CLOCK = True`). Com
+# `CLOCK = "golpe"`, a garra segue enchendo no golpe, mas cada golpe vale o ritmo do centro ÷ o próprio (quem bate mais
+# rápido que o centro enche menos por golpe): o poder por segundo é o do centro, e a garra só enche batendo
+CLOCK = False
 EDGE = {1: 1.08, -1: .93, 0: 1.0}  # o elemento na arena: forte e fraco pesam menos que contra os monstrinhos (entre bichinhos, o resto também conta)
 SPICE = .25  # o tempero do arcano na arena: a fração do efeito do segundo elemento no poder (na defesa, `petpower.SPICE`)
 SPICE_EL = {"brasa": .05}  # o segundo elemento que pesa demais na luta de dois entra com menos (medido em `arena_balance.py tempero`)
@@ -176,15 +181,18 @@ def _fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str |
     # o ritmo pelo foco e pelas faixas (`petpower.focus_k` e `cadence`, 10/12/2026): a parte da velocidade nas forças, não o
     # tamanho dela, e um teto que ninguém alcança; o que as faixas tiram vira força no golpe e no poder (`push`)
     pace, push = petpower.cadence(RATE0 * (1 + s["velocidade"] / RATE_V) * petpower.focus_k(s) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT)
+    center = sum(s.values()) / len(s)  # EXPERIMENTO: o relógio da garra, o ritmo com a velocidade na média das forças
+    clock, _ = petpower.cadence(RATE0 * (1 + center / RATE_V) * petpower.focus_k(s) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT)
     return {"row": row, "state": state, "item": items, "element": first, "element2": second,
             "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
             "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
             "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * scale),
             "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT * push,
             # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
-            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * scale ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push,
+            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * scale ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push
+            * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe" else 1.0),  # EXPERIMENTO: o que passa do piso vira força
             # o alcance e os passos pelo foco (`petpower.focus`): a parte da destreza e da velocidade, e as faixas da areia
-            "rate": pace,
+            "rate": pace, **({"clock": clock} if CLOCK else {}),
             "reach": petpower.reach((REACH0 + petpower.focus(s, "destreza") / REACH_D) * m["reach"] ** REACH_SOFT, "arena"),
             "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
             "every": every, "slow": AURA0 * m["slow"],
@@ -580,7 +588,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                  and dist(fighters[j], fighters[target]) <= reach(fighters[j]) + petpower.JOIN_REACH]
         group = [i] + (ready if ready and combo_rng.random() < petpower.COMBO_CHANCE else [])
         for j in group:
-            fighters[j]["charge"] = 0
+            # EXPERIMENTO: no ritmo do centro, quem soltou guarda a sobra do golpe (a garra fracionada não se perde)
+            fighters[j]["charge"] = max(0.0, fighters[j]["charge"] - every(fighters[j])) if CLOCK == "golpe" and j == i else 0
             fighters[j]["cd"] = max(fighters[j]["cd"], .6)
             fire(j, target)
         if len(group) >= 2:
@@ -832,6 +841,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             if f.get("healed", 0.0) >= 1 and round(t / DT) % 5 == 0:
                 shots.append([round(t, 1), -1, i, -round(f["healed"], 1), 7])
                 f["healed"] = 0.0
+            if CLOCK is True and f["hp"] > 0 and not on(f, "stun"):  # EXPERIMENTO: o relógio enche a garra (a lentidão atrasa, como o golpe)
+                tick = f["clock"] * (1 + md(f, "rate")) * (1 - on(f, "slow") / 2) * (1 - aura(i) / 2) * (1 - ROOT_RATE * on(f, "root"))
+                f["charge"] = min(every(f), f["charge"] + DT * tick)
             if f["stance"] == "defende" and not on(f, "stun"):
                 f["breath"] += DT / GUARD_CHARGE
             elif f["stance"] == "hesita":
@@ -884,7 +896,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             for _ in range(many):
                 if fighters[j]["hp"] <= 0 or f["hp"] <= 0:
                     break
-                f["charge"] += 1
+                f["charge"] += 0 if CLOCK is True else f["clock"] / f["rate"] if CLOCK else 1
                 if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):
                     power(i, j)
                 else:
