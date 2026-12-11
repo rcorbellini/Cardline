@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -237,7 +237,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O troféu da Arena:** com o campeão do dia na sala, a cada 4 rodadas vencidas cada conta que
   venceu sobe um nível a mais.
 - **Os tipos de mapa:** a caça (Praça, Vulcão, Praia, Bosque, Pico, Gruta, Pedreira, Pântano, Geleira, Dunas, Cidadela do céu e Abismo: os monstrinhos vêm de
-  todo lado e mordem o time, e passa quem chega ao fim de pé) e o Forte (o Primeiro Ovo no meio, quatro lados). No
+  todo lado atrás do Primeiro Ovo, no meio, e mordem o time; a rodada acaba quando a leva cai ou o tempo passa, e
+  passa quem chega ao fim com alguém de pé) e o Forte (quatro lados, e as vidas são do Ovo, que eles mordem). No
   Forte, a conta que dá o nível da sala arruma quem fica em cada posto.
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.

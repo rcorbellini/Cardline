@@ -39,6 +39,7 @@ cai, deixa um ovo novo no lugar do que veio buscar.
 | A rodada cai quando as vidas acabam | a casca se abre, e o pedaço vai embora com a leva |
 | As vidas sobem com a vida do bichinho (até 30) | quem guarda o lugar segura a casca inteira por mais tempo |
 | A Rainha deixa sempre um ovo quando cai | ela devolve um ovo pelo que veio buscar |
+| Na caça (todo lugar menos o Forte, desde 09/12/2026), o relicário fica no meio e passa quem chega ao fim com alguém de pé | as levas vêm de todo lado atrás do Ovo, e o time faz a roda em volta dele: cada um que cai é um lasco, e se o time todo cai a casca abre |
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 

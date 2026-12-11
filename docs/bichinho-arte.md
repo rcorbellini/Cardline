@@ -982,6 +982,13 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     só o halo (que respira) e as três faíscas (que piscam uma de cada vez) andam. Com "reduzir movimento", o halo fica parado e as
     faíscas, acesas.
   - Na beira da cena (o Vulcão), o pilar entra inteiro: o meio fica a 8 da borda.
+  - **No meio da sobrevivência (11/12/2026).** Com a defesa ao vivo (09/12), todo lugar menos o Forte virou
+    sobrevivência, e a cena dela não pintava o relicário: o Ovo tinha sumido. O dono: "perdemos a casca do ovo, ela
+    deveria ficar no centro onde os monstrinhos estão tentando chegar". Ele voltou no `road.center` (o mesmo ponto do
+    Forte: o meio da plataforma nas cenas de pixel e a rosa dos ventos no pátio da Praça), e o time luta em volta dele.
+    A regra não mudou (passa quem chega ao fim com alguém de pé), então o Ovo conta o time: as "vidas" são os de pé
+    sobre os acordados, a casca racha com as quedas e pisca a cada uma. A linha da cena diz o critério: "N de M de pé ·
+    segure X s", e no fim "Passou do nível N, com X de pé no fim!" ou "Não segurou o nível N: o time todo caiu".
   - **O tamanho (03/12/2026):** o dono achou pequeno ("Olhando na sena achei um pouco pequeno, faz umas versões 20 e 40%
     maior") e, entre 120% e 140% na cena, escolheu o 140% (`PET_RELIC.zoom`, só na Praça pintada): o Ovo fica quase na
     altura dos pilares do portão, e o relicário vira o monumento da entrada. Fora do múltiplo inteiro, uma coluna de

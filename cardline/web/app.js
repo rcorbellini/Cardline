@@ -12537,7 +12537,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   // Sem esta saída, ler os golpes quebrava cada quadro e o `renderPet` no meio, e a página só voltava (o covil, o mapa) no
   // refresh (o dono, 11/12/2026)
   if (!rp.shots) {
-    if (!road.survival) things.push({ y: hy, draw: () => petRelic(c, Math.max(8, Math.min(W - 8, hx + 8)), hy + 1, 1, 1, false, time, tick) });
+    things.push({ y: hy, draw: () => petRelic(c, Math.max(8, Math.min(W - 8, hx + 8)), hy + 1, 1, 1, false, time, tick) });
     petHud2(petBannerText() || `Nível ${nint(d.room?.level ?? d.level)} · a próxima leva já vem`);
     return;
   }
@@ -12833,15 +12833,24 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   if (road.survival) lives = rp.lives_max - (rp.post_out ? rp.post_out.filter(([t0, , t1]) => t0 <= time && (t1 == null || time < t1)) : (rp.post_downs || []).filter(x => x != null && x <= time)).length;  // (no chefão que derruba, quem cai volta)
   const bitten = (rp.core_log || []).some(([bt]) => time >= bt && time < bt + .4);
   if (road.lanes && !road.survival) things.push({ y: hy - 2, draw: () => { for (const { pts } of road.lanes) { const [x0, y0] = pts[0]; petDisc(c, '#0a0a10', Math.max(4, Math.min(W - 4, x0)), Math.max(3, Math.min(PET_H - 3, y0)), 6, 4); } } });  // as quatro tocas, nas beiradas
-  if (!road.survival) things.push({ y: hy, draw: () => {  // a casa que eles defendem: o relicário do Primeiro Ovo, que pisca quando um monstrinho chega (no Forte, quando morde)
-    const hit = bitten || rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4);
+  // a casa que eles defendem: o relicário do Primeiro Ovo, que pisca quando um monstrinho chega (no Forte, quando morde). Na
+  // sobrevivência (todo lugar menos o Forte desde 09/12/2026), ele fica no meio, onde as levas querem chegar, e o time o
+  // cerca: a casca racha com quem cai (as "vidas" são os de pé) e pisca a cada queda (o dono, 11/12/2026: "perdemos a casca
+  // do ovo, ela deveria ficar no centro")
+  const fell = road.survival ? [...(rp.post_downs || []).filter(x => x != null), ...(rp.post_out || []).map(([t0]) => t0)] : [];
+  things.push({ y: hy, draw: () => {
+    const hit = bitten || (road.survival ? fell.some(ft => time >= ft && time < ft + .4) : rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4));
     petRelic(c, Math.max(8, Math.min(W - 8, hx + 8)), hy + 1, lives, rp.lives_max, hit, time, tick);  // na beira da cena, o pilar inteiro para dentro
   } });
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
   const lv = d.room?.level ?? d.level;  // a defesa ao vivo: a cena é a da sala, no nível dela
-  const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? `Passou do nível ${nint(lv)}!` : `Não segurou o nível ${nint(lv)}`)
-    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
+  // na sobrevivência, o critério na linha (o dono, 11/12/2026: "não ficou claro qual é o critério de passar ou perder"):
+  // quantos do time estão de pé e quanto falta; passa quem chega ao fim (a leva limpa ou o tempo acabou) com alguém de pé
+  const left = Math.max(0, Math.ceil((d.round || rp.time) - time)), hunt = road.survival && !rp.lair;  // (no covil, passa quem derruba o chefão)
+  const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? (hunt ? `Passou do nível ${nint(lv)}, com ${nint(D.lives)} de pé no fim!` : `Passou do nível ${nint(lv)}!`)
+      : `Não segurou o nível ${nint(lv)}${hunt ? ': o time todo caiu' : ''}`)
+    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${hunt ? `${nint(D.lives)} de ${nint(rp.lives_max)} de pé · segure ${left} s` : road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
   petHud2(text);
 }
 function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
@@ -12850,7 +12859,7 @@ function petHud2(text) {  // a linha da defesa: por cima da cena e, no computado
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até o Primeiro Ovo; quem chega tira vidas dele. O poder em área (o arcano) limpa as levas.'],
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o Primeiro Ovo, que eles mordem até rachar. É o lugar de ir em grupo.'],
-  sobrevivencia: ['Sobrevivência', 'Cada bichinho acordado persegue os monstrinhos no próprio ritmo. As levas vêm de todos os lados e mordem de perto. Passa quem chega ao fim com alguém de pé.'],
+  sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados atrás do Primeiro Ovo, no meio, e mordem quem as segura. Cada bichinho acordado persegue os monstrinhos no próprio ritmo; quem cai sai da luta, e a casca racha a cada queda. A rodada acaba quando a leva cai ou o tempo passa: passa quem chega ao fim com alguém de pé. Se o time todo cair, a casca abre e a sala não passa.'],
 };
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
   const hp = (rp.post_hp || []).slice(), hurt = [];  // hurt: a vida de antes da última mordida de cada um (o pedaço que some fica branco um instante)

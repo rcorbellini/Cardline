@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.11.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.11.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -290,7 +290,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O troféu da Arena:** com o campeão do dia na sala, a cada {petdefense.TROPHY_EVERY} rodadas vencidas cada conta que
   venceu sobe um nível a mais.
 - **Os tipos de mapa:** a caça ({_and([pet.PLACES[p]['label'] for p in petdefense.SURVIVAL])}: os monstrinhos vêm de
-  todo lado e mordem o time, e passa quem chega ao fim de pé) e o Forte (o Primeiro Ovo no meio, quatro lados). No
+  todo lado atrás do Primeiro Ovo, no meio, e mordem o time; a rodada acaba quando a leva cai ou o tempo passa, e
+  passa quem chega ao fim com alguém de pé) e o Forte (quatro lados, e as vidas são do Ovo, que eles mordem). No
   Forte, a conta que dá o nível da sala arruma quem fica em cada posto.
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** {_and([_n(m) for m in petdefense.MILESTONES])} em cada lugar dão uma peça a resgatar.
