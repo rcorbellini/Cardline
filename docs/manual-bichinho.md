@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -364,7 +364,7 @@ todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo segui
 passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
 
 - **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta. Defesa na luta solta: anti-golpe. Relíquia: Geleia da Gosmatriz (tanque).
-- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Defesa na luta solta: frágil. Relíquia: Coração do Dragão (golpe).
+- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura. Defesa na luta solta: frágil. Relíquia: Coração do Dragão (golpe).
 - **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega. Defesa na luta solta: anti-golpe. Relíquia: Tentáculo do Kraken (tanque).
 - **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Defesa na luta solta: equilibrado. Relíquia: Raiz do Ent Ancião (tanque).
 - **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Gigante, solta o raio em todo o time, e quem tem vida segura o choque. Defesa na luta solta: frágil. Relíquia: Pena da Ave-trovão (golpe).

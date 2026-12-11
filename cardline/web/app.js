@@ -8304,31 +8304,64 @@ function petDragaoBreath(c, mx, my, tx, ty, q, tick) {  // o sopro, na defesa (q
   for (let i = 0; i < 3; i++) if (h > .15) petDragaoFlame(c, tx - 5 + i * 5, ty + 5 - (i === 1 ? 1 : 0), ((tick >> 1) + i) % 2, 1);
   if (q > .4) { c.globalAlpha = .55 * h; petDisc(c, '#9a8e8a', tx, ty - 6 - Math.round((q - .4) * 14), 2 + Math.round((q - .4) * 5), 2); c.globalAlpha = 1; }
 }
-function petDragaoFireball(c, mx, my, tx, ty, q, tick, arc = 16) {  // o fogo do evento (q de -0,4 a 1, e 0 é quando pega): a puxada na boca dele, no fundo, a bola de fogo em arco (arc, a altura) e a explosão no bichinho
-  const G = PET_DRAGAO.G;
-  if (calmMotion()) { if (q >= 0 && q < .5) petDragaoFlame(c, tx, ty + 4, 0, 1); return; }
-  if (q < -.28) {  // a puxada: o fogo junta na boca
-    const k = (q + .4) / .12;
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + tick * .4, r = 1 + 10 * (1 - k); petPx(c, G[i % 2 ? 3 : 4], Math.round(mx + Math.cos(a) * r), Math.round(my + Math.sin(a) * r * .7), 2, 2); }
-    petDisc(c, G[4], mx, my, 1 + Math.round(k * 2), 1 + Math.round(k * 2));
+function petDragaoFireball(c, mx, my, tx, ty, q, tick, arc = 16, hot = 1, guard = 0) {  // o fogo do evento (q de -0,4 a 1, e 0 é quando pega): a puxada na boca dele, no fundo, a bola de fogo em arco (arc, a altura) e a explosão no bichinho. Na luta solta, `hot` 1,5 é o fogo triplo (quem chegou perto sem provocar: a puxada, a bola e a explosão maiores, as chamas mais tempo) e `guard` (-1 ou 1, o lado de onde o fogo vem) é o tanque que segura: a bola bate no escudo dele, as brasas desviam e o fogo não pega no corpo (`petDragaoGuard`)
+  const G = PET_DRAGAO.G, big = hot > 1;
+  if (calmMotion()) {
+    if (guard) { if (q >= 0 && q < .5) petDragaoGuard(c, tx, ty, guard, 0, tick); return; }
+    if (q >= 0 && q < (big ? .9 : .5)) { petDragaoFlame(c, tx, ty + 4, 0, 1); if (big) { petDragaoFlame(c, tx - 5, ty + 5, 1, 1); petDragaoFlame(c, tx + 5, ty + 5, 1, 1); } }
     return;
   }
-  if (q < 0) {  // a bola em arco, com o rastro
-    const p = (q + .28) / .28;
-    for (let i = 4; i >= 0; i--) {
+  if (q < -.28) {  // a puxada: o fogo junta na boca (no triplo, de mais longe e mais brasas)
+    const k = (q + .4) / .12, n = big ? 9 : 6;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + tick * .4, r = 1 + (big ? 15 : 10) * (1 - k); petPx(c, G[i % 2 ? 3 : 4], Math.round(mx + Math.cos(a) * r), Math.round(my + Math.sin(a) * r * .7), 2, 2); }
+    petDisc(c, G[4], mx, my, 1 + Math.round(k * (big ? 3 : 2)), 1 + Math.round(k * (big ? 3 : 2)));
+    return;
+  }
+  if (q < 0) {  // a bola em arco, com o rastro (no triplo, a bola de 6 com o miolo branco e o rastro mais comprido)
+    const p = (q + .28) / .28, n = big ? 6 : 4, R = big ? 6 : 4;
+    for (let i = n; i >= 0; i--) {
       const pp = Math.max(0, p - i * .07), bx = Math.round(mx + (tx - mx) * pp), by = Math.round(my + (ty - my) * pp - Math.sin(pp * Math.PI) * arc);
-      if (i) { c.globalAlpha = .7 - i * .12; petDisc(c, G[Math.max(1, 4 - i)], bx, by, 3 - (i >> 1), 3 - (i >> 1)); c.globalAlpha = 1; }
-      else { petDisc(c, G[2], bx, by, 4, 4); petDisc(c, G[4], bx, by, 3, 3); petDisc(c, G[5], bx - 1, by - 1, 1, 1); }
+      if (i) { const r = Math.max(1, R - 1 - (i >> 1)); c.globalAlpha = Math.max(.15, .7 - i * .1); petDisc(c, G[Math.max(1, 4 - Math.min(3, i))], bx, by, r, r); c.globalAlpha = 1; }
+      else { petDisc(c, G[2], bx, by, R, R); petDisc(c, G[4], bx, by, R - 1, R - 1); petDisc(c, G[5], bx - 1, by - 1, big ? 2 : 1, big ? 2 : 1); }
     }
     return;
   }
-  if (q < .12) { c.globalAlpha = .85; petDisc(c, G[5], tx, ty, 9, 6); c.globalAlpha = 1; }  // o clarão do acerto
-  if (q < .6) for (let i = 0; i < 8; i++) {  // as brasas voando para os lados
-    const a = Math.PI * (1.05 + .9 * i / 7), r = 3 + q * 22;
-    petPx(c, G[i % 2 ? 3 : 4], Math.round(tx + Math.cos(a) * r), Math.round(ty + 4 + Math.sin(a) * r * .6 + q * q * 30), 1, 1);
+  if (guard) {  // o tanque segura: a bola estoura no escudo dele, do lado de onde veio, e as brasas voltam para o lado do dragão
+    const sx = tx + guard * 11;
+    if (q < .08) { c.globalAlpha = .85; petDisc(c, G[5], sx, ty, 4, 5); c.globalAlpha = 1; }  // o clarão pequeno, no escudo
+    if (q < .45) petDragaoGuard(c, tx, ty, guard, q / .45, tick);
+    if (q < .5) for (let i = 0; i < 8; i++) {  // as brasas desviam pela borda do escudo, para cima e para baixo, longe do corpo
+      const up = i % 2 ? -1 : 1, a = (i >> 1) * .22 + .25, r = 2 + q * 26;
+      petPx(c, G[i % 4 < 2 ? 4 : 3], Math.round(sx + guard * Math.cos(a) * r * .8), Math.round(ty + up * (3 + Math.sin(a) * r * .55) + q * q * 18), 1, 1);
+    }
+    if (q > .15 && q < .7) { c.globalAlpha = .45 * (1 - q / .7); petDisc(c, '#9a8e8a', sx, ty - 4 - Math.round(q * 10), 2, 2); c.globalAlpha = 1; }  // um fio de fumaça no escudo
+    return;
   }
-  for (let i = 0; i < 3; i++) if (q < .85) petDragaoFlame(c, tx - 5 + i * 5, ty + 5 - (i === 1 ? 1 : 0), ((tick >> 1) + i) % 2, 1);
-  if (q > .3) { c.globalAlpha = .55 * (1 - q); petDisc(c, '#9a8e8a', tx, ty - 6 - Math.round((q - .3) * 14), 2 + Math.round((q - .3) * 5), 2); c.globalAlpha = 1; }
+  if (q < (big ? .16 : .12)) { c.globalAlpha = .85; petDisc(c, G[5], tx, ty, big ? 13 : 9, big ? 9 : 6); c.globalAlpha = 1; }  // o clarão do acerto
+  const nb = big ? 14 : 8;
+  if (q < (big ? .75 : .6)) for (let i = 0; i < nb; i++) {  // as brasas voando para os lados
+    const a = Math.PI * (1.05 + .9 * i / (nb - 1)), r = 3 + q * (big ? 32 : 22);
+    petPx(c, G[i % 2 ? 3 : 4], Math.round(tx + Math.cos(a) * r), Math.round(ty + 4 + Math.sin(a) * r * .6 + q * q * 30), big && i % 3 === 0 ? 2 : 1, big && i % 3 === 0 ? 2 : 1);
+  }
+  const nf = big ? 5 : 3, step = big ? 4 : 5, x0 = tx - step * (nf - 1) / 2;
+  for (let i = 0; i < nf; i++) if (q < (big ? 1.1 : .85)) petDragaoFlame(c, x0 + i * step, ty + 5 - (i === nf >> 1 ? 1 : 0), ((tick >> 1) + i) % 2, 1);
+  if (q > .3) for (let i = 0; i < (big ? 2 : 1); i++) {  // a fumaça (no triplo, duas)
+    const end = big ? 1.2 : 1;
+    if (q >= end) break;
+    c.globalAlpha = .55 * (1 - q / end); petDisc(c, i ? '#7a706c' : '#9a8e8a', tx + (i ? 5 : 0), ty - 6 - Math.round((q - .3) * 14) - i * 2, 2 + Math.round((q - .3) * (big ? 7 : 5)), 2 + (big ? 1 : 0)); c.globalAlpha = 1;
+  }
+}
+function petDragaoGuard(c, tx, ty, side, u, tick) {  // o escudo do tanque contra o fogo (u de 0 a 1): o arco de luz na cor do Escudo, do lado de onde o fogo vem, que acende branco e apaga em pixel
+  const ink = PET_REU_ROLE.escudo.ink, x = tx + side * 9;  // fora do corpo (o bichinho tem uns 8 px de cada lado)
+  petFade(c, u < .5 ? 1 : (1 - u) / .5, g => {
+    for (let dy = -9; dy <= 7; dy++) {
+      const bend = Math.round(dy * dy / 20), px = x + side * (2 - bend);
+      petPx(g, '#1d1f27', px + side, ty + dy, 1, 1);  // a beira escura de fora, para ler no fogo e na lava
+      petPx(g, u < .2 && Math.abs(dy) < 4 ? '#ffffff' : ink, px, ty + dy, 1, 1);
+    }
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(g, PET_GLYPHS.shield, x + side * 2 - 2 + dx, ty - 3 + dy, '#1d1f27');
+    petGlyph(g, PET_GLYPHS.shield, x + side * 2 - 2, ty - 3, u < .3 ? '#ffffff' : ink);  // o escudo no meio do arco, com o contorno
+  });
 }
 function petDragaoSopro(c, D, way, W, bt, bid, tx, ty, q, tick, facing) {  // de onde sai o sopro: da boca do dragão no caminho (o jato) ou da boca dele no fundo, no evento (a bola de fogo)
   if (bid) {
@@ -11295,10 +11328,11 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
   dragao: { kind: 'sopro', early: .45, lead: .28, len: 1.2, draw(c, o, T, q, tk, layer) {  // o sopro: as brasas entram na boca, a bola de fogo vai em arco e explode no alvo (o clarão, as brasas, as chamas e a fumaça), e o chão fica queimado, rachado de brasa
     const t = T.find(x => x.main) || T[0];
     if (!t) return;
-    if (layer === 'floor') { petScorch(c, t.x, t.y, q, o.s, o.k); return; }
+    const side = o.guard ? (o.src[0] >= t.m[0] ? 1 : -1) : 0;  // na luta solta, o tanque segura: o escudo do lado de onde o fogo vem
+    if (layer === 'floor') { if (side) petScorch(c, t.x + side * 9, t.y, q, o.s * .4, o.k); else petScorch(c, t.x, t.y, q, o.s * (o.hot || 1), o.k); return; }  // o triplo queima mais chão; o segurado, só o pé do escudo
     if (layer !== 'air') return;
-    petDragaoFireball(c, o.src[0], o.src[1], t.m[0], t.m[1], q, tk, Math.round(16 * o.s));
-    if (q >= 0 && q < .16) petFlare(c, t.m[0], t.m[1], 2 + 3 * o.s, o.k);
+    petDragaoFireball(c, o.src[0], o.src[1], t.m[0], t.m[1], q, tk, Math.round(16 * o.s), o.hot || 1, side);
+    if (!side && q >= 0 && q < .16) petFlare(c, t.m[0], t.m[1], (2 + 3 * o.s) * (o.hot || 1), o.k);
     if (o.one) petBossSpray(c, o, T, q, t);
   } },
   escorpiao: { kind: 'sopro', early: .6, lead: .2, len: 1.2, draw(c, o, T, q, tk, layer) {  // o ferrão: a gota acende na ponta, o bote solta o veneno em arco e a picada fura o alvo (a estrela comprida, o anel e o respingo), e fica a mancha de veneno no chão
@@ -12352,6 +12386,21 @@ function petFrostMark(c, ax, foot, top, tick) {  // a nevasca: a geada no pé e 
   const fy = top - 6 + (calmMotion() ? 0 : (tick >> 2) % 2);
   for (const [dx, dy] of [[0, -2], [0, 2], [-2, 0], [2, 0], [-1, -1], [1, 1], [1, -1], [-1, 1]]) petPx(c, '#bfe6ff', ax + dx, fy + dy, 1, 1);
   petPx(c, '#ffffff', ax, fy, 1, 1);
+}
+function petDragaoScorched(c, ax, foot, top, u, tick) {  // o fogo triplo do Dragão no bichinho (u de 0 a 3,5 s): as chamas no corpo enquanto ele não bate (2 s, duas e depois uma, piscando no fim), a fuligem e as brasas grudadas nele, as fagulhas que sobem e a fumaça da chamuscada (`petBurntMark`), que somem em pixel depois de 2,5 s
+  const G = PET_DRAGAO.G, calm = calmMotion(), keep = u < 2.5 ? 1 : Math.max(0, (3.5 - u));
+  petFade(c, keep, g => {
+    const h = Math.max(6, foot - top);
+    for (const [dx, fy, hot] of [[-5, .62, 0], [-2, .78, 1], [2, .7, 0], [5, .84, 1], [0, .55, 0], [-4, .9, 0]]) {  // a fuligem: o carvão no corpo, com a brasa acesa em dois pontos (apaga com 2 s)
+      const y = Math.round(top + h * fy);
+      petPx(g, '#2a1c1a', ax + dx, y, 2, 1);
+      if (hot && u < 2) petPx(g, (tick >> 2) % 2 && !calm ? G[4] : G[3], ax + dx + (dx < 0 ? 0 : 1), y, 1, 1);
+    }
+    petBurntMark(g, ax, top, tick);
+    if (!calm) for (let i = 0; i < 2; i++) { const k = (tick + i * 5) % 10; petPx(g, G[k < 4 ? 4 : 3], ax - 3 + i * 6 + ((k >> 1) % 2), top + 4 - k, 1, 1); }  // as fagulhas subindo
+  });
+  const fl = u < 1.2 ? [[-5, 0], [5, 1]] : u < 2 ? [[1, 0]] : [];  // as chamas, enquanto ele não bate
+  if (calm || u < 1.6 || (tick >> 1) % 2) for (const [dx, f] of fl) petDragaoFlame(c, ax + dx, foot - 3, calm ? f : ((tick >> 1) + f) % 2, 1);
 }
 function petGustMark(c, ax, top, tick) {  // a rajada do Grifo: o vento nos olhos
   for (let i = 0; i < 3; i++) { const k = calmMotion() ? 2 : (tick + i * 3) % 8; petPx(c, '#ffffff', ax - 8 + k * 2, top + 3 + i * 2, 4, 1); }
@@ -13910,7 +13959,8 @@ function petReuPrep(rp) {  // o que se lê uma vez por reprise: as quedas de cad
     }
     meals[k].push({ s, e, how, prey, scare, gain: ate.reduce((a, x) => a + x[3], 0) });
   }
-  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts, meals, raios, zaps };
+  const blazes = new Map((rp.breaths || []).map(([t, k, i, x]) => [`${t}:${k}`, [i, x]]));  // o sopro do Dragão: em quem e quantas vezes (3, o triplo; 1, o tanque segurou)
+  P = { falls, tracks, escapes, acts, cue, mos, mfx, mfxBro, combos, combosBro, gulps, muds, guards, feasts, meals, raios, zaps, blazes };
   PET_REU_PREP.set(rp, P);
   return P;
 }
@@ -14732,6 +14782,10 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
     const of = `${(L[k]?.v?.art || S.pet?.pet?.scene?.boss?.art) === 'a' ? 'da' : 'do'} ${bro(k)}`;
     say(t, mate != null ? `${name(mate)} e ${name(i)} racharam a casca ${of}.` : `O combo de ${name(i)} rachou a casca ${of}.`, i === mine || mate === mine ? 1.2 : .4);
   });
+  petReuWin(rp.breaths, time - 2.6, time, ([t, k, i, x]) => {  // o sopro do Dragão no mais perto: o fogo triplo em quem chegou sem provocar, ou o tanque que segurou
+    const of = (L[k]?.v?.art || S.pet?.pet?.scene?.boss?.art) === 'a' ? 'da' : 'do';
+    say(t, x > 1 ? `Fogo triplo em ${name(i)}: chegou perto sem provocar.` : `${name(i)} provocou e segurou o fogo ${of} ${bro(k)}.`, i === mine ? 1.2 : x > 1 ? .4 : .2);
+  });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => { if (kind === 'ferrao' && got[0]) say(t, `${bro(k)} cravou o ferrão em ${name(got[0][0])}.`, got[0][0] === mine ? 1.5 : .3); });
   petReuWin(rp.hits, time - 2.6, time, ([t, k, kind, got]) => {  // o raio da Ave-trovão: uma linha só, na entrada do grande (a última do segundo), com quem ficou sem bater ou segurou o choque
     const i = P.raios.get(`${t}:${k}`);
@@ -14903,6 +14957,14 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (under) things.push({ y: fy - .6, draw: () => under(c, ax, fy, tp, time - t0, dur, tick, o) });
     things.push({ y: under ? fy + 1.3 : 995, draw: () => draw(c, ax, fy, tp, time - t0, dur, tick, o) });
   });
+  // -- o fogo triplo do Dragão (`breaths` com 3): chamuscado de verdade, com as chamas pequenas no corpo no primeiro segundo e a
+  //    fumaça por 3,5 s (passa dos 2 s sem bater: o X some e a fumaça fica)
+  petReuWin(rp.breaths, time - 3.5, time, ([t0, , i, x]) => {
+    const a = x > 1 && actorOf(i), u = time - t0;
+    if (!a || u < .1 || D.fallen.has(a.id) || D.gulp.has(a.id)) return;
+    const [ax, fy] = foot(i), tp = top(i);
+    things.push({ y: 995, draw: () => petDragaoScorched(c, ax, fy, tp, u, tick) });
+  });
   // -- o veneno do ferrão (`veneno`, 16 s por dose): a poça embaixo dele, as gotas pingando do corpo e as bolhas ao lado da
   //    cabeça; duas doses somadas, mais gotas e o corpo pulsando (a gota na ponta da vida conta as doses)
   if (rp.fx?.some(f => f[2] === 'veneno')) d.team.forEach((f, i) => {
@@ -15059,7 +15121,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     }
     if (kind === 'lingua') return;  // a língua do Sapo-rei se desenha pela boca dele (`petSapoGulps`)
     const bolt = kind === 'raio' ? P.raios.get(`${ht}:${src}`) : null, zapBig = bolt != null && got.length === 1 && got[0][0] === bolt;  // o raio grande da Ave-trovão (a última entrada do segundo)
-    const k = l ? petReuInk(l.v.el) : PET_REU_RED.slice(0, 4), big = ['arrancada', 'combo', 'pisao', 'escuro'].includes(kind) || zapBig;
+    const k = l ? petReuInk(l.v.el) : PET_REU_RED.slice(0, 4), big = ['arrancada', 'combo', 'pisao', 'escuro'].includes(kind) || zapBig || (kind === 'sopro' && P.blazes.get(`${ht}:${src}`)?.[1] > 1);  // o fogo triplo do Dragão: o número dourado
     if (q >= 0 && q < .7) for (const x of targets) {  // o dano, subindo em cima de quem levou (o grande, dourado); o da mordida do Devorador, do lado de lá da lanterna (ela fica em cima de quem ele morde, e o pedaço chega nela)
       const tp = top(x.i), away = kind === 'escuro' && l ? (petDevoradorBiteO(l).lure[0] <= x.p[0] ? 11 : -11) : ((x.i * 5) % 7) - 3;
       things.push({ y: 998, draw: () => petText(c, `${petDamage(x.dmg)}`, x.p[0] + away, tp - 8 - Math.round(q * 12), big ? '#ffd24a' : me(x.i) ? '#ff5040' : '#ff8a7a') });
@@ -15120,6 +15182,8 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     // quem está no meio, a de cá e o chão na frente, e o resto na camada dos efeitos, andando com quem apanha)
     const o = petBossO(key, l.fx, l.fy + 1, l.z, l.ph, l.dir, l.v.el ?? null, F.sy / F.sx, l.f);
     Object.assign(o, { core: [l.mx, l.my], both: true, th: 9, seed: Math.round(ht * 10) + src, lite: kind === 'onda', dash: kind === 'arrancada' });
+    const blaze = kind === 'sopro' ? P.blazes.get(`${ht}:${src}`) : null;  // o sopro do Dragão: o fogo triplo em quem chegou perto sem provocar, ou o tanque que segura (`replay.breaths`; a reprise antiga, sem ele, segue como estava)
+    if (blaze) Object.assign(o, blaze[1] > 1 ? { hot: 1.5 } : { guard: true });
     if (l.Q) Object.assign(o, { src: ['mamute', 'golem', 'ent'].includes(key) ? l.Q.claw : l.Q.mouth, mouth: l.Q.mouth });  // a Rainha: o golpe da forma sai da boca da cabeça da frente; o pisão e a raiz, das garras no chão
     const T = targets.map((x, j) => ({ x: x.p[0], y: x.p[1], m: x.m, top: top(x.i), main: j === 0 })), ond = kind === 'onda' && PET_BOSS_ONDA[key];  // a onda dele que não é a faixa no chão (a lama do Sapo-rei): cada um apanha na hora da regra
     if ((kind === 'onda' && !ond) || (lore && (mv.area || key === 'mamute') && kind !== 'arrancada')) petBossAim(o, T, Math.round((kind === 'onda' ? R1 : R2) * F.sx), l.fx, l.fy + 1, .25);  // a onda sai antes e chega em cada um na hora dele

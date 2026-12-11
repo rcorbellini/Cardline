@@ -212,7 +212,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | o mesmo; a fúria a faz bater mais forte e sumir mais depressa | sim: a fúria derruba mais e dá mais comida, e o poder a espanta |
 | Rainha | a forma do evento | em parte: falta a versão difícil |
 
-### Dragão de Brasa (Vulcão, Brasa)
+### Dragão de Brasa (Vulcão, Brasa): feito em 11/12/2026, 8 de 8
 
 - **Quem é:** a brasa viva, velha e paciente. Não corre atrás: espera chegar perto e sopra.
 - **O jeito:** glass cannon que pede o tanque: bate muito, sem casca, e castiga quem enfrenta sem alguém provocando.
@@ -224,7 +224,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 |---|---|---|
 | Defesa | o sopro, não queima | sim |
 | Evento / covil | tudo; o golpe faz 1,42 do arcano | sim |
-| Reunião | o sopro comum, sem o Fôlego de fogo e sem o fogo triplo; fúria de Golpe | em parte: bate como glass cannon, mas o "pede o tanque" some |
+| Reunião | tudo: o sopro no mais perto, o fogo triplo em quem não provoca e o Fôlego de fogo (desde 09/12/2026); fúria de Golpe | sim |
 | Rainha | a forma do evento | em parte: falta a versão difícil |
 
 ### Ave-trovão Gigante (Pico, Raio)
@@ -834,7 +834,16 @@ ainda pesa junto com o choque (o raio prende o frágil e ela mergulha nele): o c
 espaçar o raio ou a arrancada quase não mudava. O choque no que mais ameaça (o tanque) deixava o tanque perder mais que o
 arcano: o choque só pega quem o raio machucou de verdade.
 
-### Dragão de Brasa (Golpe): 7 de 8
+### Dragão de Brasa (Golpe): 7 de 8 → 8 de 8 (feito em 11/12/2026)
+
+Em 11/12/2026 já passava 8 de 8: o ajuste levado a todo contexto (09/12) fechou o alvo da Reunião. A vez dele ficou no texto e
+no desenho: o manual e o cartão contam o fogo triplo em quem chega perto sem provocar, e a luta mostra o fogo triplo e o fogo
+que o tanque segura. **O alvo do sopro segue o mais perto**, e não quem mais ameaça (a regra do chefão do evento na defesa
+do lugar): medido com 16 sementes, o sopro em quem provoca, senão em quem mais ameaça, põe todo o fogo no tanque quando há
+um, e o Dragão some contra o trio (furioso, o fogo derruba −3,5 contra 20 ou mais; o trio tira 11% a mais). O mais perto
+pede o tanque na frente, que é o jeito dele.
+
+Antes (08/12/2026):
 
 Contra quem luta sem tanque, com dano; a favor do tanque, pelo fogo no que mais bate, triplo em quem não provoca.
 
@@ -1114,3 +1123,5 @@ pelo dono antes de virar código.
 - **10/12/2026:** a Ave-trovão: 9 de 9. O raio em todos, com o choque só no frágil, separado da arrancada do Grifo. A
   arrancada segue em todo contexto (o dono: nada exclusivo de um lugar); na luta, sem dano, só leva ela ao alvo.
 - **10/12/2026:** o Ent Ancião: 9 de 9. A seiva não fecha a queimada em nenhum contexto (o protótipo da ficha).
+- **11/12/2026:** o Dragão de Brasa: 8 de 8, sem mudar a luta. O fogo triplo no texto (o manual e o cartão) e no desenho; o
+  sopro segue no mais perto (o alvo em quem mais ameaça foi medido e o deixava sem dente contra o tanque).

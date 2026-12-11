@@ -213,11 +213,32 @@ def test_the_ent_sap_closes_every_wound_but_the_burnt_one(monkeypatch):
     assert healed(burnt) < healed(wet)  # a queimada a seiva não fecha
 
 
+def test_the_dragon_fire_is_triple_on_who_comes_near_without_taunting_in_every_context(monkeypatch):
+    """O Dragão (11/12/2026): o sopro vai no mais perto, e quem chega perto sem provocar leva o fogo triplo; quem provoca
+    o segura. Vale no evento e na Reunião (o mesmo jeito em todo contexto)."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert petdefense.BOSS_TUNE["dragao"]["bare"] == 3.0
+    tanque, golpe = H.pets_for("vulcao")[:2]
+    assert tanque.get("taunt") and not golpe.get("taunt")
+    for ctx in ("evento", "reuniao"):
+        taken = {}
+        for bare in (1.0, 3.0):
+            monkeypatch.setitem(petdefense.BOSS_TUNE, "dragao", {"one": 20.0, "bare": bare})
+            taken[bare] = [boss_fight("vulcao", ctx, [dict(p)], "fogo")["pets"][0]["taken"] for p in (tanque, golpe)]
+        assert taken[3.0][1] > taken[1.0][1] * 1.1, ctx  # sem provocar, o fogo pesa (e ele cai mais)
+        assert taken[3.0][0] == taken[1.0][0], ctx  # quem provoca segura: o triplo não muda nada
+        for p, mult in ((tanque, 1.0), (golpe, 3.0)):  # a reprise conta qual dos dois foi, para a cena (`replay.breaths`)
+            out = boss_fight("vulcao", ctx, [dict(p)], "fogo")
+            sopros = [h for h in out["replay"]["hits"] if h[2] == "sopro"]
+            assert sopros and [[b[0], b[2]] for b in out["replay"]["breaths"]] == [[h[0], h[3][0][0]] for h in sopros], ctx
+            assert {b[3] for b in out["replay"]["breaths"]} == {mult}, ctx
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

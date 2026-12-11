@@ -213,7 +213,7 @@ BOSSES = {
     "praca": {"key": "reigosma", "label": "Gosmatriz", "art": "a", "element": None, "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "divide",
               "text": "Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta."},
     "vulcao": {"key": "dragao", "label": "Dragão de Brasa", "element": "brasa", "hp": 13.0, "speed": 4.2, "armor": .25, "skill": "sopro",
-               "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima."},
+               "every": 6.0, "fireproof": True, "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura."},
     "praia": {"key": "kraken", "label": "Kraken", "element": "mare", "hp": 13.0, "speed": 3.8, "armor": .2, "skill": "tinta", "every": 7.0,
               "swim": True, "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega."},
     "bosque": {"key": "ent", "label": "Ent Ancião", "element": "folha", "hp": 11.0, "speed": 3.5, "armor": .3, "skill": "raiz", "regen": .015,
@@ -389,6 +389,9 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {sk['every']:g} s, a tempestade cai em todo o time, a mesma conta para todos (quem tem mais vida sente"
                 f" menos), e o raio grande deixa o mais frágil {f"{sk['secs']:g}".replace(".", ",")} s sem bater, se o machucou de"
                 " verdade: quem tem vida segura o choque. E mergulha na arrancada até quem mais ameaça, sem bater nela: quem bate é o raio.")
+    if tune.get("bare", 1.0) > 1:  # o Dragão (11/12/2026): o sopro no mais perto pede o tanque, em todo contexto
+        out += (" O sopro vai no bichinho mais perto: quem provoca segura o fogo, e quem chega perto sem provocar leva o fogo"
+                f" {tune['bare']:g} vezes mais forte.")
     if tune.get("burn"):  # o Ent (10/12/2026): a seiva não fecha a queimada
         out += " A seiva fecha as feridas dele, menos as que quem vence a Folha abriu: a queimada fica."
     if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra

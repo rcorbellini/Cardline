@@ -397,7 +397,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | A silhueta | o dragão pesado de quatro patas, em três quartos: o peito largo, o pescoço curvo, a cabeça alta com a sobrancelha pesada, o rabo comprido que arrasta e a asa de morcego levantada, com o cotovelo, o pulso e três dedos de vãos fundos. Na defesa, só a asa de cá (a de lá embolava com ela); no tamanho grande, as duas |
   | A cor | a casca vermelho-escura, mais escura que o chão do Vulcão, com a cinza clara assentada em cima (o contorno de cima é cinza, e não preto, e separa ele do fundo escuro) e o fogo de dentro acendendo a borda de baixo (`PET_DRAGAO`). Os chifres de obsidiana e as garras claras. Contra a lava, ele é a silhueta escura |
   | As fases | calmo, poucas rachaduras, a borda da asa quase apagada e um fio de fumaça na narina; bravo, as rachaduras se espalham e acendem, o coração aparece no peito, o olho fica branco, a pele da asa acende perto da borda e as brasas sobem; ferido, duas placas caíram (o fogo à vista onde estavam, com a chama que escapa), as asas furadas com a borda queimando e a cabeça mais baixa (`petDragaoLive`) |
-  | O sopro | na defesa, a puxada (as brasas entram na boca e o fogo junta nela, antes da hora), o jato da boca até o bichinho no quadro em que a regra o atordoa, e as chamas e a fumaça nele (`petDragaoBreath`). No evento, a bola de fogo em arco, que sai da boca dele no fundo e pega na hora certa (`petDragaoFireball`). O bichinho chamuscado solta fumaça ao lado da cabeça, em vez das estrelas (em cima fica o balão) |
+  | O sopro | na defesa, a puxada (as brasas entram na boca e o fogo junta nela, antes da hora), o jato da boca até o bichinho no quadro em que a regra o atordoa, e as chamas e a fumaça nele (`petDragaoBreath`). No evento, a bola de fogo em arco, que sai da boca dele no fundo e pega na hora certa (`petDragaoFireball`). Na luta solta, o fogo triplo é maior e mais quente, e o tanque que provoca o segura no escudo (seção 8, "O fogo triplo do Dragão na luta solta"). O bichinho chamuscado solta fumaça ao lado da cabeça, em vez das estrelas (em cima fica o balão) |
   | A queda | o clarão, o fogo que apaga (o corpo quente some devagar sobre o frio, de cinza), ele desmorona de cima para baixo, e no monte de cinza sobra a brasa do coração, a relíquia, piscando (`petDragaoFall`). Com "reduzir movimento", o monte com a brasa direto |
   | As medidas | na defesa, até 30 px acima do pé (5 de folga até a barra) e de 50 a 52 de largura, dentro da tela de 56. No evento, ele olha para a esquerda (`PET_EVENT_DIR`), porque a tocha do Vulcão ficava na frente da cabeça. Na miniatura, `z` 0,46 e o modo mínimo: o rabo enrolado para cima, a cabeça maior e o chifre em pé, com um pixel de folga de cada lado |
 - **O Kraken, o chefão da Praia** (19/11/2026; o dono: "Faz o próximo"). O terceiro lugar que o dono mais joga (a defesa
@@ -1870,6 +1870,25 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Reduzir movimento | sem a beira acesa, a fagulha e o respirar; a fresta esfria do mesmo jeito, as folhinhas já abertas e a fumaça parada em cima da marca |
   As capturas saíram de um servidor de teste com cinco bichinhos no Bosque (três da Brasa, um da Sombra) e uma sessão de
   Reunião, congelado em cada tempo, com os golpes antes de uma cura voltados para o Ent.
+- **O fogo triplo do Dragão na luta solta: ele pede o tanque** (11/12/2026; a regra: `petreunion.SKILLS["sopro"]` e
+  `petdefense.BOSS_TUNE["dragao"]["bare"]`, a lore: "Não corre atrás de ninguém: espera chegar perto e sopra"). Na luta
+  solta (o evento, o covil, a Reunião e a Rainha), a cada 8 s o sopro vai no mais perto, com 2 s sem bater: sem Provocação,
+  o fogo sai triplo; com ela, normal. A reprise traz `breaths` (`[t, irmão, bichinho, 3 ou 1]`: 3, o triplo; 1, o tanque
+  segurou), no mesmo segundo do golpe `sopro` em `hits`; a luta sai idêntica com o campo (conferido com a mesma semente). A
+  cena (`petDragaoFireball` com `hot` e `guard`, `petDragaoGuard`, `petDragaoScorched`, `PET_BOSS_MOVES.dragao`,
+  `petReuPrep` com `blazes`) faz:
+  | O quê | Como |
+  |---|---|
+  | O fogo triplo | os três tempos maiores: a puxada junta 9 brasas de 15 px (eram 6 de 10), a bola tem 6 px com o miolo branco e o rastro de 6 cópias, o clarão 13×9 (era 9×6), 14 brasas mais longe, cinco chamas até 1,1 s e duas fumaças; o chão queima 1,5 vez; o número sai dourado, como o dos golpes grandes |
+  | Chamuscado (3,5 s) | as chamas no corpo enquanto ele não bate (duas até 1,2 s, uma até 2 s, piscando no fim), a fuligem no corpo com duas brasas acesas, as fagulhas que sobem e a fumaça da chamuscada (`petBurntMark`); depois dos 2 s, o X some e a fuligem e a fumaça ficam até 3,5 s, sumindo em pixel |
+  | O tanque segura | a bola chega do mesmo tamanho e estoura no escudo: o arco de luz na cor do Escudo (`PET_REU_ROLE.escudo.ink`, com a beira escura de fora) a 9 px do corpo, do lado de onde o fogo vem, com o escudinho no meio, que acende branco e apaga em pixel em 0,45 s; o clarão pequeno no escudo, as brasas que desviam pela borda (para cima, para baixo e para o lado do dragão), um fio de fumaça e o chão queimado só no pé do escudo. Sem chamas no corpo; o X dos 2 s sem bater segue (a regra) |
+  | A linha | "Fogo triplo em Gota: chegou perto sem provocar." (curta: cabe na pílula de 390 px) ou "Tufo provocou e segurou o fogo do Dragão." |
+  | Sem tremor novo | o sopro no seu segue com o tremor de sempre; o triplo não treme mais (o suco é o tamanho) |
+  | Reduzir movimento | na luta solta, o anel parado de sempre (`petBossCalm`) nos dois; o triplo deixa as chamas, a fuligem e a fumaça paradas no corpo. Fora dela (`petDragaoFireball` direto), o triplo com três chamas paradas e o segurado com o escudo parado |
+  O Fôlego de fogo (o momento) e a defesa do Vulcão seguem como estavam. A reprise antiga, sem `breaths`, também. As
+  capturas saíram de um servidor de teste com cinco bichinhos no Vulcão e uma sessão de evento, congelado em cada tempo
+  (sem o momento, para a linha aparecer; o segurado, com o sopro marcado à mão, porque os bichinhos do teste não
+  provocam), e de uma folha quadro a quadro das três versões.
 - **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
   ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
   como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois

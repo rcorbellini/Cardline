@@ -63,6 +63,7 @@ time: o dragão velho sabe quem é a ameaça.
 | o fogo não o queima | o fogo é ele | o fogo mora dentro dele: nas rachaduras, na barriga, no coração e na boca |
 | o sopro no bichinho mais perto, dois segundos sem bater | ele puxa o ar e sopra o fogo de dentro | a puxada (o peito acende e as brasas entram na boca), o jato e as chamas no bichinho |
 | no evento, o sopro no mais forte | o dragão velho sabe quem é a ameaça | a bola de fogo sai da boca dele, no fundo, e cai no bichinho |
+| na luta solta (o evento, o covil, a Reunião e a Rainha), a cada 8 s o sopro no mais perto: sem Provocação, o fogo sai triplo (`BOSS_TUNE["dragao"]["bare"]`); com ela, normal (11/12/2026: "pede o tanque") | ele não corre atrás de ninguém: espera chegar perto e sopra. Quem chega sem provocar leva o fogo de dentro inteiro; o tanque que provoca o apara | o fogo triplo: a puxada de mais longe, a bola maior com o miolo branco, o clarão e as brasas maiores, cinco chamas, o número dourado e o bichinho chamuscado por 3,5 s (as chamas no corpo enquanto não bate, a fuligem, as fagulhas e a fumaça). O segurado: a bola estoura no escudo do tanque (o arco de luz do lado do fogo), as brasas desviam para o lado do dragão e o fogo não pega no corpo. A linha: "Fogo triplo em Gota: chegou perto sem provocar." ou "Tufo provocou e segurou o fogo do Dragão." |
 | as fases (dois terços e um terço da vida, `petBossPhase`) | cada golpe racha a casca | furioso, as rachaduras abertas e acesas e o olho branco; ferido, a casca caindo, as asas furadas e o fogo escapando |
 | volta a cada dez níveis | a brasa acende de novo do coração que fica | — |
 | a relíquia: o golpe sangra e o efeito dura mais | um pedaço do coração, uma brasa que queima devagar | na queda, a brasa acesa que sobra no monte de cinza |
@@ -97,3 +98,6 @@ time: o dragão velho sabe quem é a ameaça.
   saindo da boca dele (no evento ele olha para a esquerda, porque a tocha do Vulcão ficava na frente da cabeça), o
   bichinho chamuscado e a queda em cinza, com a brasa do coração. As regras do desenho estão na bíblia (seção 2, "O
   Dragão de Brasa").
+- **11/12/2026:** o fogo triplo na luta solta. A regra (`petreunion`, o sopro no mais perto, triplo em quem não provoca)
+  ganhou o desenho e a linha: o fogo triplo maior e mais quente, e o tanque que segura com o escudo. A reprise traz
+  `breaths` (bíblia, seção 8, "O fogo triplo do Dragão na luta solta").

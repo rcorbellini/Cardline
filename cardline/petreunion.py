@@ -720,7 +720,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                       down=None if p.get("awake", True) else -1e9, out=not p.get("awake", True), cd=rng.uniform(0, .8),
                       keys=[[0.0, round(x, 1), round(y, 1), 1.0 if p.get("awake", True) else 0.0]]))
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
-    rec = {"cracks": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
+    rec = {"cracks": [], "breaths": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
            "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": [], "moments_bro": [], "scares": [], "meals": []} if record else None
     powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
     tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
@@ -1407,6 +1407,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     # o fogo do Dragão: triplo em quem não provoca, em todo contexto (09/12/2026, o dono: o mesmo jeito)
                     bare = b["tune"].get("bare", 1.0) if not near["taunt"] else 1.0
                     strike(b["k"], b["skill"], [near], sk["k"] * mid * bdmg_big * bare, sk["fx"], sk["secs"])
+                    if record and b["tune"].get("bare", 1.0) > 1:  # para a cena: o fogo triplo (ninguém provocava) ou o que o tanque segurou
+                        rec["breaths"].append([round(t, 1), b["k"], near["i"], round(bare, 1)])
             if b["dash"] is not None:
                 b["dash"] -= DT
                 if b["dash"] <= 0:
