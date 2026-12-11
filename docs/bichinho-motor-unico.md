@@ -303,7 +303,9 @@ tabela "As revisões", abaixo.
   - [x] 5d. **O arcano contra o tanque no 400** (49% nos seis): a Fresta Arcana, o décimo talento do arcano (o dono, 11/12:
     "pode criar o novo talento"), 35% no grau V, só na arena: 76% · 70% · 73% no 400.
   - [ ] 5e. **O arcano do começo e do meio:** o golpe vence o arcano em 94% no 60 e em 47% no 200 (o Foco e o piso da garra),
-    e o arcano perde do tanque até o 120 (8% e 32%). Com a garra A (item 6), medindo de novo.
+    e o arcano perde do tanque até o 120 (8% e 32%). Com a garra no ritmo do centro (11/12): 93% no 60 e 51% no 200, e o
+    arcano contra o tanque 9% e 43% no 60 e no 120. Melhorou no meio; o começo segue. O dono (11/12): "durante o caminho não
+    é um problema", então fica para depois do fim de jogo fechado.
   - [ ] 5f. **O elemento na arena:** com a mesma build, o arcano da maré vence o tanque em 82%, e o da rocha, em 29%. A revisão
     dos seis talentos de elemento.
   - [ ] 5c. Os que não pesam: a Pedra, o Aparo e a Retomada (a régua da defesa e dos chefões por talento); no golpe, o Talho
@@ -332,7 +334,13 @@ tabela "As revisões", abaixo.
 - [ ] 14. O acerto (três regras viram uma).
 - [ ] 15. A roda monstrinho × bichinho (fica no perfil, com nome).
 - [ ] 16. A condição na vida e a sorte no dano.
-- [ ] 17. A Ave-trovão e o Ent (os 3 alvos que faltam).
+- [x] 17. A Ave-trovão e o Ent (os 3 alvos que faltam): feitos na sessão dos chefões (10/12); com a garra nova, os 117 alvos
+  passam (11/12).
+- [ ] 25. **Compensar a garra pela vida em todo lugar** (o dono, 11/12: "ok na subida da vida se for pra compensar a
+  dificuldade e manter como tava, o mesmo vale pra todo lugar"). Feita a Reunião (`HP_UNIT` de 6,7 para 7,4 milhões, a noite
+  de volta a 98,9%). Faltam, com o `bichinho-chefoes`: o evento (o trio tira de 2% a 11% a mais; uns 2% de pontos com a conta
+  côncava), a Rainha (as três contas mais fortes de 3,8 h para 3,5 h), o covil (a beira uns 19% mais rápida: compensar só o
+  que a garra mudou, a defasagem antiga fica na etapa 5) e o chefão da defesa (medir).
 
 **D. A vida na arena**
 - [ ] 18. A regra da vida que acompanha a diferença de força, e não o Poder dos itens.
@@ -359,6 +367,7 @@ tabela "As revisões", abaixo.
 | 10/12 (2) | as métricas e o paralelo (1b) | 0 campos | 52·88·5 / 92·90·25 / 100·18·92 / 100·68·80 | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
 | 11/12 | a Ponta da Lança (5a), 320 lutas no triângulo (só a maré) | 0 campos | 45·88·9 / 84·77·21 / 79·35·85 / 72·82·67 (antes, com 320: 45·88·9 / 86·87·21 / 96·33·85 / 99·72·67) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
 | 11/12 (2) | a régua do arcano (o talento do elemento) e os seis elementos; a Lança com 58% (5b); 960 lutas no 120, no 200 e no 400 | 0 campos | 59·94·8 / 81·75·32 / 83·47·72 / 76·72·49 (a régua nova, antes da Lança: 85·74·32 / 89·44·72 / 85·72·49) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
+| 11/12 (3) | a garra no ritmo do centro (6), 320 lutas nos seis elementos | 0 campos | 59·93·9 / 84·77·43 / 84·51·73 / **76·67·76** | 0,81 / 1,00 / 1,10 | 62% | 18% a 35% | 80%, 88%; 72%, 82%; 65% | 10,1 / 24,3 / 39,6 s |
 
 **O que a revisão 1 mostrou:**
 - **O triângulo pela árvore não é o da régua antiga.** Com os kits de antes (nível 60), dava 85%, 12% e 100%: "o arcano

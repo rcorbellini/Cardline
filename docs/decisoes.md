@@ -4364,6 +4364,9 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   puro (a garra enchendo no tempo) ficou de fora: no 400, 78%, 82% e 57%, duas combinações dominantes e o arcano do topo com
   27% menos pontos na arena contínua. Com B', 76%, 72% e 74%, nenhuma dominante, o arcano do topo igual a hoje na arena e
   de 6% a 12% mais forte nos chefões; a defesa muda menos de 1%. A Ficha mostra o poder em segundos.
+- **A vida dos chefões compensa a garra em todo lugar (11/12/2026):** o dono, sobre a Reunião (`HP_UNIT` de 6,7 para 7,4
+  milhões): "pra mim ok na subida da vida se for pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar".
+  A mudança dos bichinhos não deixa os chefões mais fáceis: em cada contexto, a vida volta a dificuldade à de antes.
 - **Pender pode; dominar não (11/12/2026):** o dono, "Só pra deixar registrado, não tem problema em ser um pouco mais pendente pra uma build em cima de outra, ainda mais quando elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria". A meta de 65% a 80% é a média de cada lado do
   triângulo; a regra dura é outra: nenhuma combinação de build, elemento e personalidade sem derrota, nem vencendo por muito
   a maioria. A régua: `scripts/bichinho_matriz.py dominantes`. O limite vale no 400 ("se no 400 não tem dominante tá bom,
