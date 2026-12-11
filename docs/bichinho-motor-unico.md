@@ -312,7 +312,9 @@ tabela "As revisões", abaixo.
 - [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). Entra no lutador depois da
   etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
 - [ ] 7. **A defesa no golpe do tanque** (aprovada).
-- [ ] 8. **Os números das peças**, até cada lado do triângulo ficar na meta do nível. O dono (10/12): "a meta pode ter valores
+- [ ] 8. **Os números das peças**, até cada lado do triângulo ficar na meta do nível (a média do lado; o dono, 11/12:
+  "não tem como ser flat [...] o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente
+  ganha da maioria": a régua dura é a `dominantes` da matriz). O dono (10/12): "a meta pode ter valores
   diferentes ao longo da jornada, mas late game precisa ter essa meta de 65 a 80; hoje o que considero late game é por
   volta de 400, quando já fechou os talentos". A meta (`bichinho_checklist.TRIANGLE`): de 65% a 80% no 400; antes, mais
   larga, enquanto a build se forma: de 50% a 85% no 60, de 55% a 85% no 120 e de 60% a 85% no 200.
@@ -745,6 +747,11 @@ piso da garra, a seção 13).
 
 **A força de cada célula no 400** (a vitória média contra as 21): o golpe vai de 38% (o sem elemento) a 51% (a maré); o
 tanque, de 38% (a folha) a 61% (a brasa); o arcano, de 43% (o raio) a 62% (a folha e a maré).
+
+**As combinações dominantes** (o dono, logo depois: "Só pra deixar registrado, não tem problema em ser um pouco mais pendente pra uma build em cima de outra, ainda mais quando elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria"): nenhuma no 60 e no 400. No 120, o tanque da folha e o da
+maré vencem por 75% ou mais 12 e 11 das 20 outras, e o tanque, como build, não perde de nenhuma com qualquer personalidade
+(16 dos 18 jeitos): é o arcano fraco do meio, o que a garra A mexe. No 200, o arcano sem elemento não perde de ninguém (a
+pior, 55%), mas nenhum bichinho passa do nível 4 sem despertar um elemento: fica só na régua.
 
 **Um achado:** o tanque contra o tanque no 400 nunca termina antes do tempo: todas as lutas passam dos 60 s e acabam quando a
 areia fecha (perto de 78 s), com os dois quase sem vida. Quem aguenta o fim da areia é o elemento (o tanque da folha e o da

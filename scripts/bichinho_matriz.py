@@ -21,6 +21,10 @@ As partes:
   matriz das builds para cada personalidade que pesa;
 - `jeitos`: cada jeito de personalidade (os mesmos da parte `personalidade`) em cada build, contra o neutro de cada build, nos
   sete elementos: o quanto cada personalidade muda cada lado do triângulo, ao lado do neutro;
+- `dominantes` (com `--ler ARQ`): o critério do dono sobre os números de uma rodada gravada, sem lutar de novo. A régua não
+  pede que cada combinação fique de 60% a 80%: com o elemento a favor, uma build pende mais sobre a outra. O que não pode é a
+  combinação que não perde de ninguém (ninguém a vence com mais de 55%) ou que vence por 75% ou mais a maioria das outras. A
+  matriz também mostra isso a cada nível;
 - `--grades`: as grades de elemento contra elemento de cada par de builds.
 
 O resultado fica em JSON (`--saida`), para comparar o antes e o depois de uma mudança (a garra, um talento).
@@ -54,6 +58,12 @@ ELEMENTS = tuple(pet.WHEEL) + ("neutro",)
 SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))  # quem deve vencer quem
 NEUTRAL = dict.fromkeys(petbrain.TRAITS, 1.0)  # o temperamento do meio (a personalidade zero em todos os traços)
 RELEVANT = .06  # o quanto a vitória contra o gêmeo neutro precisa mudar para o traço pesar
+# a combinação dominante (o dono, 11/12/2026: "não tem problema em ser um pouco mais pendente pra uma build em cima de outra,
+# ainda mais quando o elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas
+# variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria"):
+# a que não perde de nenhuma (nenhuma a vence: a vitória dela fica acima de `LOSS` contra todas) ou a que vence por `BIG` ou
+# mais de mais da metade das outras
+LOSS, BIG = .45, .75
 SPREAD = 2 * 100_000  # a distância entre as sementes de dois pares
 
 
@@ -178,6 +188,45 @@ def part_jeitos(pool, n: int, levels, out: dict) -> None:
             print(f"{name:20} " + " ".join(cells))
 
 
+def dominant(win: dict[str, dict[str, float]]) -> list[str]:
+    """As combinações dominantes de uma matriz (`win[a][b]`: quanto `a` vence `b`, sem o espelho): as que não perdem de
+    ninguém e as que vencem por muito a maioria."""
+    out = []
+    for a, row in win.items():
+        losses = [b for b, v in row.items() if v < LOSS]
+        big = [b for b, v in row.items() if v >= BIG]
+        if not losses:
+            out.append(f"{a} não perde de ninguém (a pior: {min(row.values()):.0%})")
+        elif len(big) > len(row) / 2:
+            out.append(f"{a} vence por {BIG:.0%} ou mais {len(big)} das {len(row)}")
+    return out
+
+
+def part_dominantes(path: str) -> None:
+    """O critério do dono sobre os números já gravados (`--saida` de uma rodada anterior): as combinações da matriz e os
+    jeitos de personalidade que não perdem de nenhuma build."""
+    data = json.loads(Path(path).read_text())
+    print(f"== as combinações dominantes em {path} ({data.get('quando')}, {data.get('balance')})")
+    for level, cells in data.get("matriz", {}).items():
+        win: dict[str, dict[str, float]] = {}
+        for key, v in cells.items():
+            a, b = key.split(">")
+            if a != b:
+                win.setdefault(a, {})[b] = v
+        found = dominant(win)
+        print(f"   nível {level}: " + ("; ".join(found) if found else "nenhuma"))
+    for level, cells in data.get("jeitos", {}).items():
+        win = {}
+        for key, v in cells.items():
+            name, pair = key.split("|")
+            x, y = pair.split(">")
+            win.setdefault(f"{x} {name}", {})[y] = v
+        found = [f for f in dominant(win) if "não perde" in f]
+        builds = sorted({f.split()[0] for f in found})
+        print(f"   os jeitos no nível {level}: " + (f"não perdem de nenhuma build: {', '.join(builds)} "
+                                                  f"({len(found)} de {len(win)} jeitos)" if found else "nenhum sem derrota"))
+
+
 def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: bool) -> None:
     cells = [(b, e) for b in BUILDS for e in ELEMENTS]
     pairs = list(itertools.combinations_with_replacement(range(len(cells)), 2))
@@ -212,6 +261,9 @@ def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: boo
         force = {c: statistics.mean(win[idx[c], j] for j in range(len(cells))) for c in cells}
         for build in BUILDS:
             print(f"     {build:7} " + "  ".join(f"{e} {force[build, e]:.0%}" for e in ELEMENTS))
+        found = dominant({f"{a}/{ea}": {f"{b}/{eb}": win[idx[a, ea], idx[b, eb]] for b, eb in cells if (b, eb) != (a, ea)}
+                          for a, ea in cells})
+        print("   as combinações dominantes (não perdem de ninguém, ou vencem por muito a maioria): " + ("; ".join(found) or "nenhuma"))
         flips = [(x, ex, y, ey, win[idx[x, ex], idx[y, ey]]) for x, y in SIDES for ex in ELEMENTS for ey in ELEMENTS
                  if win[idx[x, ex], idx[y, ey]] < .35]
         if flips:
@@ -236,6 +288,7 @@ def main() -> None:
     p.add_argument("--persona", choices=list(petbrain.TRAITS), help="na matriz: o traço no máximo no primeiro de cada par")
     p.add_argument("--grades", action="store_true", help="as grades de elemento contra elemento de cada par de builds")
     p.add_argument("--saida", help="o JSON com todos os números")
+    p.add_argument("--ler", help="na parte `dominantes`: o JSON de uma rodada anterior")
     a = p.parse_args()
     wanted = {int(x) for x in a.niveis.split(",") if x}
     levels = [x for x in AB.TREE_LEVELS if x[0] in wanted]
@@ -247,6 +300,8 @@ def main() -> None:
     with ProcessPoolExecutor(a.procs, initializer=CL.tweak, initargs=(a.mexe,)) as pool:
         if "personalidade" in a.parts:
             part_personalidade(pool, a.lutas, levels, out)
+        if "dominantes" in a.parts:
+            part_dominantes(a.ler)
         if "jeitos" in a.parts:
             part_jeitos(pool, a.lutas, levels, out)
         if "matriz" in a.parts:

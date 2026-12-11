@@ -230,6 +230,13 @@ Nada aqui se propõe desfazer sem o dono pedir.
   quem invista em talento pra isso tenha vantagem sobre quem não invista" (o que passa vira lentidão e dano levado; a
   medida está na seção 12.1). A análise: `docs/bichinho-arena-tetos.md` (seção 12),
   `scripts/arena_tetos.py` (`--regras poder`, e `arena` para a arena de seis) e `scripts/bichinho_garra.py`.
+- **Pender pode; dominar não** (o dono, 11/12/2026): "Só pra deixar registrado, não tem problema em ser um pouco mais pendente pra uma build em cima de outra, ainda mais quando elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria". A meta do triângulo (de 65% a 80% no 400, mais larga antes)
+  é a média de cada lado, nunca uma faixa para cada combinação: com o elemento a favor, uma build pode vencer a outra por
+  mais. O que a régua não aceita é a combinação (a build, o elemento e a personalidade) que não perde de ninguém (nenhuma a
+  vence com mais de 55%) ou que vence por 75% ou mais a maioria das outras (`scripts/bichinho_matriz.py`, a parte
+  `dominantes` e a linha de cada nível da matriz). Em 11/12: o tanque da folha e o da maré no 120 (vencem por muito 12 e 11
+  das 20) e, como build, o tanque do 120, que não perde de nenhuma com qualquer personalidade; o arcano sem elemento no 200
+  não perde de ninguém, mas só existe na régua (nenhum bichinho passou do nível 4 sem despertar). O 60 e o 400, nenhuma.
 - **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
 - **Os elementos e a raridade:**
   - a natureza (o elemento do nascimento) é fixa e nunca sai do par. Desde 24/11 (o dono, na sugestão #20: "troca tudo,

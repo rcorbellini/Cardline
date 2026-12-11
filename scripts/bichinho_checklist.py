@@ -74,7 +74,9 @@ SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))  # quem
 BRANCHES = list(pettalents.BRANCHES)  # --galho: só um galho nas partes `talentos` e `sem`
 # a meta do triângulo por nível: de 65% a 80% no fim (o dono, 10/12/2026: "a meta pode ter valores diferentes ao longo da
 # jornada, mas late game precisa ter essa meta de 65 a 80; hoje o late game é por volta do 400, quando já fechou os
-# talentos"). Antes, mais larga: no 60 a build tem um talento fechado, e o lado certo só precisa ganhar mais que perder
+# talentos"). Antes, mais larga: no 60 a build tem um talento fechado, e o lado certo só precisa ganhar mais que perder.
+# É a média de cada lado, não a faixa de cada combinação (o dono, 11/12/2026: "não vai ser sempre 60-80%, não tem como ser
+# flat"); a regra dura, nenhuma combinação dominante, mede a `bichinho_matriz.py dominantes`
 TRIANGLE = {60: (.50, .85), 120: (.55, .85), 200: (.60, .85), 400: (.65, .80)}
 EVEN, PARITY, LIFE = (.35, .65), (.9, 1.1), (20.0, 30.0)
 DOMINANT = (("montanha", "dragao"), ("montanha", "oraculo"), ("lua", "sol"), ("lua", "estrela"), ("ampulheta", "fenix"))
