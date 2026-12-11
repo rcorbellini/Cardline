@@ -60,17 +60,31 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 # (11/12/2026: a fresta do crítico, a resposta do golpe ao tanque) entra como o terceiro do golpe, depois do Firme e do Duplo
 TREE_ORDER = {"golpe": ("firme", "duplo", "ponta_lanca", "letal", "certeiro", "sangria", "impeto", "aguia", "ritmo_caca", "talho_rapido"),
               "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "pedra", "aparo", "retomada", "guarda_arcana"),
-              "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "vastidao", "alento_arcano", "transbordo")}
+              "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "vastidao", "alento_arcano", "transbordo", "elemento")}
+# "elemento": o talento do elemento do bichinho (a Maré cheia na maré, o Fogo vivo na brasa...), o nono do arcano. Até 11/12/2026
+# a régua não tinha: o arcano do 400 deixava 8 dos 80 pontos sem gastar (o dono: "acho que o arcano tá com talentos a menos"),
+# e os arcanos de verdade gastam todos (o #72 tem o Fogo vivo no V)
+ELEMENT_TALENT = {spec["element"]: key for key, spec in petpower.TALENTS.items() if spec.get("element")}
 TREE_ATTR = {"golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
 TREE_STEPS = ("grau", "grau", "1", "grau", "2", "grau", "grau", "3", "4")  # o caminho de um talento até fechar
 TREE_LEVELS = ((60, (280, "epico")), (120, (900, "epico")), (200, (800, "lendario")), (400, (1960, "lendario")))  # as faixas, com os itens de cada uma
 
 
-def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = ()) -> dict:
+def tree_order(build: str, element: str = "mare") -> tuple:
+    """A ordem de `TREE_ORDER` com o talento do elemento no lugar de "elemento" (sem ele no elemento que não tem)."""
+    return tuple(ELEMENT_TALENT.get(element) if k == "elemento" else k for k in TREE_ORDER[build] if k != "elemento" or element in ELEMENT_TALENT)
+
+
+def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = (), element: str = "mare") -> dict:
     """O kit de `build` no nível `level` pela árvore: os pontos gastos na ordem de `TREE_ORDER` (com `first` na frente: a revisão
     dos talentos; sem os de `skip`: o quanto cada um pesa no galho), e as escolhas únicas de `BUILD_KITS`, que valem uma por
-    caminho fechado. O talento de um elemento só (o Fogo vivo, a Maré cheia...) leva o elemento dele."""
-    order = ((first,) if first else ()) + tuple(k for k in TREE_ORDER[build] if k != first and k not in skip)
+    caminho fechado. O bichinho é do `element`; o talento de um elemento só (o Fogo vivo, a Maré cheia...) em `first` leva o
+    elemento dele, e os talentos dos outros elementos ficam de fora."""
+    if first and petpower.TALENTS[first].get("element"):
+        element = petpower.TALENTS[first]["element"]
+    own = tree_order(build, element)
+    order = ((first,) if first else ()) + tuple(k for k in own if k != first and k not in skip
+                                                 and petpower.TALENTS[k].get("element", element) == element)
     points, talents, gates = pettalents.earned(level), [], {}
     for key in order:
         for step in TREE_STEPS:
@@ -81,10 +95,8 @@ def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = ())
             else:
                 gates.setdefault(key, {})[step] = TREE_ATTR[build]
             points -= 1
-    kit = {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates}, "paths": BUILD_KITS[build]["paths"]}
-    if first and petpower.TALENTS[first].get("element"):
-        kit["element"] = petpower.TALENTS[first]["element"]
-    return kit
+    return {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates}, "paths": BUILD_KITS[build]["paths"],
+            "element": element}
 
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),

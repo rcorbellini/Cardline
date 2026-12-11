@@ -296,8 +296,15 @@ tabela "As revisões", abaixo.
   - [x] 5a. **O tanque contra o golpe** (11/12): o dono recusou as três opções que mexiam nos espinhos ("nem a nem b nem c,
     calibre criando ou substituindo um talento do golpe que ajude ele a virar"). A Ponta da Lança virou a fresta do crítico
     (seção 12): o tanque vence o golpe em 72% no 400 (era 99%).
-  - [ ] 5b. O golpe contra o arcano no 400 (82%, dois pontos acima da meta) e o arcano do começo: a revisão do arcano, junto
-    com a garra A.
+  - [x] 5b. **O golpe contra o arcano no 400** (11/12, seção 13): era a régua (o arcano sem o talento do elemento, 8 pontos
+    sem gastar); com ele, 72%, na meta. A régua passou a medir nos seis elementos, e a Lança foi a 58% no grau V (o tanque
+    contra o golpe: 76% no 400 nos seis; eram 85%).
+  - [ ] 5d. **O arcano contra o tanque no 400** (49% nos seis): a Fresta Arcana, proposta na seção 13 (o dono decide: criar
+    o décimo talento ou trocar o Transbordo).
+  - [ ] 5e. **O arcano do começo e do meio:** o golpe vence o arcano em 94% no 60 e em 47% no 200 (o Foco e o piso da garra),
+    e o arcano perde do tanque até o 120 (8% e 32%). Com a garra A (item 6), medindo de novo.
+  - [ ] 5f. **O elemento na arena:** com a mesma build, o arcano da maré vence o tanque em 82%, e o da rocha, em 29%. A revisão
+    dos seis talentos de elemento.
   - [ ] 5c. Os que não pesam: a Pedra, o Aparo e a Retomada (a régua da defesa e dos chefões por talento); no golpe, o Talho
     Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual).
 - [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). Entra no lutador depois da
@@ -338,7 +345,8 @@ tabela "As revisões", abaixo.
 |---|---|---|---|---|---|---|---|---|
 | 10/12 | a etapa 1 | 0 campos | 47·88·7 / 90·83·25 / 100·23·90 / 100·68·77 | 0,81 / 1,00 / 1,10 | 65% | 18% a 28% | 70%, 87%; 73%, 78%; 57% | 9,5 / 23,3 / 35,4 s |
 | 10/12 (2) | as métricas e o paralelo (1b) | 0 campos | 52·88·5 / 92·90·25 / 100·18·92 / 100·68·80 | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
-| 11/12 | a Ponta da Lança (5a), 320 lutas no triângulo | 0 campos | 45·88·9 / 84·77·21 / 79·35·85 / 72·82·67 (antes, com 320: 45·88·9 / 86·87·21 / 96·33·85 / 99·72·67) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
+| 11/12 | a Ponta da Lança (5a), 320 lutas no triângulo (só a maré) | 0 campos | 45·88·9 / 84·77·21 / 79·35·85 / 72·82·67 (antes, com 320: 45·88·9 / 86·87·21 / 96·33·85 / 99·72·67) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
+| 11/12 (2) | a régua do arcano (o talento do elemento) e os seis elementos; a Lança com 58% (5b); 960 lutas no 120, no 200 e no 400 | 0 campos | 59·94·8 / 81·75·32 / 83·47·72 / 76·72·49 (a régua nova, antes da Lança: 85·74·32 / 89·44·72 / 85·72·49) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
 
 **O que a revisão 1 mostrou:**
 - **O triângulo pela árvore não é o da régua antiga.** Com os kits de antes (nível 60), dava 85%, 12% e 100%: "o arcano
@@ -600,3 +608,110 @@ changelog conta.
   ponta_lanca.pierce=0.25` dá outro número com a mesma régua; `talentos sem --galho golpe` a tabela e o galho sem cada um.
 - `bichinho_muro.py --bichinho 114 --lugar forte --variantes troca:impeto:ponta_lanca`: o muro de quem escolhesse outro
   talento com os mesmos pontos.
+
+## 13. O arcano contra o golpe: o talento que faltava na régua, os seis elementos e a Fresta Arcana (11/12/2026)
+
+> O dono (11/12/2026): "Bora ver arcano contra golpe, e acho que arcano tá com talentos a menos".
+
+### Resumo
+
+- **Ele tinha razão, na régua:** a ordem do arcano (`arena_balance.TREE_ORDER`) tinha oito talentos e não tinha o do
+  elemento (a Maré cheia, o Fogo vivo...). No nível 400 (80 pontos), o arcano deixava 8 sem gastar. O "golpe vence o arcano
+  em 82%" da seção 12 era isso: com o talento do elemento, 73% (a maré, 320 lutas), dentro da meta. No jogo, todo arcano tem
+  nove (os oito e o do elemento dele), como o tanque; o golpe tem dez.
+- **A régua media só a maré, o melhor elemento do arcano na arena.** Nos seis (os dois lados do mesmo elemento, a média), o
+  quadro é outro: no 400, o arcano vence o tanque em 49% (79% na maré, de 29% a 44% na rocha, na folha, na brasa e no raio),
+  e o tanque ainda vence o golpe em 85% (a Lança, calibrada na maré, deixava 72% lá). Agora o checklist mede nos seis.
+- **O arcano contra o golpe está na meta no 120 e no 400** (75% e 72%) e fora no 60 (94%) e no 200 (47%: o arcano vence o
+  golpe). As duas pontas são o Foco (o poder sai mais vezes) e o piso da garra: o arcano ganha o Foco no grau V perto do 200 e
+  passa a soltar um poder por golpe. É a garra A (item 6) que muda isso; mexer num talento agora seria refeito depois dela.
+- **Feito (número dentro do que o dono aprovou):** a Ponta da Lança de 50% para **58% no grau V** (o tanque contra o golpe:
+  81%, 83% e 76% no 120, no 200 e no 400, nos seis elementos).
+- **A proposta (o dono decide):** a **Fresta Arcana**, o décimo talento do arcano: o poder acha a fresta e atravessa parte da
+  guarda de quem leva (35% no grau V), só na arena. É a irmã da Lança, a peça contra quem vence o arcano no fim (o tanque).
+  Com ela, o 400 fica com os três lados na meta: 76% · 70% · 73%.
+
+### O que existe hoje, medido (960 lutas por par: 160 em cada elemento, cada um com as suas sementes)
+
+| | Nv 120 | Nv 200 | Nv 400 |
+|---|---|---|---|
+| A régua de antes (só a maré, o arcano com 72 dos 80 pontos; 320 lutas) | 84 · 77 · 21 | 79 · 35 · 85 | 72 · 82 · 67 |
+| A régua nova (os seis elementos, o arcano com o talento do elemento) | 85 · 74 · 32 | 89 · 44 · 72 | 85 · 72 · 49 |
+
+No 60, nos seis: 59 · 94 · 8. Por elemento, no 400 (tanque>golpe · golpe>arcano · arcano>tanque): a brasa 78·78·43, a maré
+72·82·82, a folha 91·54·31, o raio 89·74·44, a sombra 86·76·68 e a rocha 94·66·29.
+
+**O que pesa no arcano** (a maré, 80 lutas; o galho do 400 sem cada um, contra o golpe e o tanque): o Canalizar (24% → 2% e
+78% → 35%), o Brilho, o Eco e o Selo pesam; o Foco não pesa no 400 (o arcano já está no piso da garra), e a Vastidão, o
+Transbordo e o Alento mexem 2 pontos contra o golpe (são do poder em área e da cura: a arena de muitos e a defesa). Os
+arcanos de verdade do 300 para cima põem de 15 a 20 graus nos talentos do tanque (a Casca, o Vigor, o Provocar, a Guarda
+arcana, o Aparo) e no Ímpeto, e não na Vastidão nem no Transbordo (ninguém os tem no grau V).
+
+**A guarda é a defesa do tanque contra o poder:** no 400, o tanque da régua segura 49% do poder (a guarda 0,65 vezes
+`POWER_GUARD` 0,55, mais a Guarda arcana 0,13); o golpe e o arcano seguram 7%. As forças são as mesmas nos três (a régua
+compara os talentos), então a defesa (a armadura) não separa os arquétipos: a guarda separa.
+
+### O que os jogos ensinam
+
+- **A penetração mágica é a ferramenta de quem solta feitiço contra quem acumula resistência:** no League of Legends, cada
+  ponto de resistência mágica é 1% a mais de vida contra magia, e a penetração tira esses pontos antes da conta; ela vale
+  muito contra o tanque e quase nada contra quem não tem resistência
+  ([Magic penetration](https://wiki.leagueoflegends.com/en-us/Magic_penetration),
+  [Magic resistance](https://wiki.leagueoflegends.com/en-us/Magic_resistance)).
+- **A mesma lição da seção 12:** a resposta ao que segura o dano mora em quem ataca, numa escolha, e não numa regra para
+  todos.
+
+### A escada
+
+- **Ajustar um número:** a Lança (feito) e o talento do elemento na régua (feito). Não alcança o arcano contra o tanque no
+  400: nenhum número de talento do arcano de hoje passa pela guarda.
+- **Ligar e recontextualizar:** o poder de longe do Cachecol de Musgo (`far_spell`) num talento do arcano, no lugar do
+  Transbordo, deixa o arcano mais forte contra os dois lados (o golpe vence o arcano em 56% e 46%, com 30% e 50% no V): quebra
+  a roda. Recusado na medida.
+- **Estender (degrau 4):** a fresta (`pierce`, dos Óculos do Grifo e da Lança) passa ao poder, na guarda: `spell_pierce`, a
+  mesma conta (a guarda vezes 1 menos a fresta), num talento do arcano. A guarda é quase só do tanque, então a fresta do poder
+  é contra ele e quase nada contra o golpe. Na defesa e na Reunião não vale (os monstrinhos não têm guarda contra o poder; a
+  Lança também não vale na Reunião).
+- **Criar ou substituir:** o dono decide. Criar dá ao arcano os dez talentos do golpe (o "talento a menos" que ele viu) e não
+  tira nada de ninguém. Substituir o Transbordo mantém nove, e os 2 bichinhos que o têm (nos graus baixos) recebem os pontos
+  de volta.
+
+### O número, medido (a Fresta como o sexto talento do arcano, depois do Selo; a Lança com 58%; 960 lutas por par)
+
+| No 400 | tanque>golpe | golpe>arcano | arcano>tanque |
+|---|---|---|---|
+| A régua nova, a Lança com 50% | 85% | 72% | 49% |
+| A Lança com 55% | 80% | 72% | 49% |
+| **A Lança com 58%** | **76%** | **72%** | **49%** |
+| A Lança com 55% e a Fresta com 30% no V | 80% | 71% | 70% |
+| A Lança com 55% e a Fresta com 40% no V | 80% | 70% | 75% |
+| **A Lança com 58% e a Fresta com 35% no V** | **76%** | **70%** | **73%** |
+
+Com a Lança em 58%, no 120 e no 200: 81 · 75 · 32 e 83 · 47 · 72. A Fresta só chega no 400 (o sexto talento fecha perto do
+nível 270), então não mexe no 60, no 120 nem no 200.
+
+**A leitura:**
+- **A Fresta é contra o tanque e não contra o golpe:** o arcano contra o tanque sobe 24 pontos, e o golpe contra o arcano
+  muda 2. O poder de longe, no mesmo lugar, mexia os dois.
+- **O elemento ainda separa muito:** com a Fresta, o arcano da maré vence o tanque em 90%, e o da folha, em 55%. O que a maré
+  tem (a lentidão e o empurrão) é o jeito de o arcano manter o tanque longe; é a revisão dos talentos de elemento, depois.
+- **A Lança com 58% segue abaixo dos Óculos (60%)** e não mexe no muro: o #114 ganha +4 níveis com ela no lugar do Golpe
+  certeiro (era +3), e o #12, +5 em 3.584 (era +11; ruído).
+- **O resto do checklist não muda:** o paralelo segue com zero campos (27 bichinhos); o golpe veloz, o atirador, as
+  escolhas e a vida dão os números da revisão 2.
+
+### O que muda para quem joga
+
+- **No ar:** a Ponta da Lança atravessa um pouco mais (de 18,5% no grau I a 58% no V). Ninguém a tem ainda.
+- **Se o dono aprovar a Fresta:** a árvore do arcano mostra um décimo talento, "Fresta Arcana: o poder acha a fresta e
+  atravessa parte da guarda de quem leva", de 11% no grau I a 35% no V, só na arena. O ícone é do `bichinho-arte`.
+
+### As réguas desta etapa
+
+- `bichinho_checklist.py triangulo` mede nos seis elementos (o padrão, `--elemento todos`: a média, e cada elemento na linha
+  de baixo; as lutas divididas entre eles, cada um com as suas sementes). `--elemento mare` volta à régua de antes. Com as
+  mesmas sementes nos seis, a média tinha o ruído de um elemento só (uma rodada deu o arcano contra o tanque em 59%, e a de
+  sementes separadas, 49%).
+- O arcano da régua gasta os pontos que sobram no talento do elemento ("elemento" em `TREE_ORDER`, `arena_balance.tree_order`).
+- O experimento da Fresta (o `spell_pierce` no `petarena.hurt`, o talento no `petpower`): 40 linhas, refeito na etapa, se
+  aprovado.

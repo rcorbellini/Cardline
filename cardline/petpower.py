@@ -189,10 +189,11 @@ TALENTS = {
     # a Ponta da Lança (11/12/2026, o dono: "calibre criando ou substituindo um talento do golpe que ajude ele a virar"): a
     # regra dos Óculos do Grifo (o crítico que atravessa a defesa, a guarda e os espinhos) na árvore do golpe, no lugar da
     # Mira de longe (o golpe mais forte na ponta do alcance), que nenhum bichinho escolheu. É a resposta do golpe ao tanque:
-    # o crítico acha a fresta da casca e não leva os espinhos inteiros. O grau V atravessa 50%, abaixo dos 60% dos Óculos (o
-    # lendário segue a fresta maior). A medida: docs/bichinho-motor-unico.md, seção 12
+    # o crítico acha a fresta da casca e não leva os espinhos inteiros. O grau V atravessa 58%, abaixo dos 60% dos Óculos (o
+    # lendário segue a fresta maior). Era 50% (11/12), medido só na maré; nos seis elementos, o tanque ainda vencia o golpe em
+    # 85% no 400, e com 58%, em 76% (11/12, a seção 13). A medida: docs/bichinho-motor-unico.md, seções 12 e 13
     "ponta_lanca": {"tier": "raro", "build": "golpe", "label": "Ponta da Lança", "text": "O crítico acha a fresta: atravessa parte da defesa, da guarda e dos espinhos de quem leva. Não soma com outra fresta: vale a maior.",
-                   "trait": "curioso", "mod": {"pierce": .2273}, "mark": "alvo", "tree_only": True},
+                   "trait": "curioso", "mod": {"pierce": .2636}, "mark": "alvo", "tree_only": True},
     "ritmo_caca": {"tier": "raro", "build": "golpe", "label": "Ritmo de Caça", "text": "Acertos seguidos no mesmo alvo acumulam chance de Golpe Duplo, até três vezes. O duplo ou a troca de alvo reiniciam a sequência.",
                   "trait": "arisco", "mod": {"hunt_streak": .025}, "mark": "riscos", "tree_only": True},
     "talho_rapido": {"tier": "raro", "build": "golpe", "label": "Talho Rápido", "text": "Um crítico adianta parte da sua Sangria e encurta a ferida na mesma proporção.",

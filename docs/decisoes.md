@@ -4356,6 +4356,14 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   I, 50% no V), a Mira de longe sai do jogo, e a fresta não soma (vale a maior), para a Lança com os Óculos não atravessar
   tudo. O tanque contra o golpe: de 86%, 96% e 99% para 84%, 79% e 72% no 120, no 200 e no 400; o custo é o golpe contra o
   arcano no 400, de 72% para 82%, que fica com a revisão do arcano. A medida: `docs/bichinho-motor-unico.md`, seção 12.
+  **No mesmo dia, a Lança foi a 58% no grau V** (18,5% no I): a primeira medida era só a maré; nos seis elementos, o tanque
+  ainda vencia o golpe em 85% no 400, e com 58%, em 76% (a seção 13). Segue abaixo dos 60% dos Óculos.
+- **O arcano não tinha talentos a menos no jogo; tinha na régua (11/12/2026):** o dono, "acho que arcano tá com talentos a
+  menos". A régua não gastava os pontos do arcano no talento do elemento (8 dos 80 sem gastar no 400), e era isso o golpe
+  vencendo o arcano em 82%; com o talento, 72%, na meta. No jogo, o arcano tem nove talentos (os oito e o do elemento), como
+  o tanque; o golpe tem dez. A régua passou a medir nos seis elementos, e o que falta ao arcano no fim é contra o tanque:
+  a Fresta Arcana (o poder atravessa a guarda), proposta, com a decisão do dono entre criar o décimo talento e trocar o
+  Transbordo.
 
 ## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
 

@@ -49,8 +49,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # a versão do equilíbrio: suba a cada mudança de número ou de regra do bichinho (a data e uma letra), para comparar o antes e
 # o depois nas métricas. 2026-12-10: o ritmo e o alcance pelo foco e pelas faixas, o mesmo ritmo dos golpes nos três motores,
 # a defesa fora da vida e a casca do Golem (no ar desde as 14h28; as rodadas entre 14h28 e esta versão saíram com a anterior).
-# 2026-12-11: a Ponta da Lança atravessa (a fresta do crítico na árvore do golpe, no lugar da Mira de longe)
-BALANCE = "2026-12-11"
+# 2026-12-11: a Ponta da Lança atravessa (a fresta do crítico na árvore do golpe, no lugar da Mira de longe).
+# 2026-12-11b: a Lança de 50% para 58% no grau V (medida nos seis elementos, e não só na maré)
+BALANCE = "2026-12-11b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
