@@ -4009,7 +4009,7 @@ function petLootEggHtml(e, extra = '') {  // o bloco aceso do ovo na ficha: o de
   const k = e.known, gold = k.rarity === 'lendario', tier = petEggLootTier(k);
   const title = gold ? 'Um ovo lendário' : k.rarity ? `Um ovo ${(PET_EGG_WORD[k.rarity] || k.rarity).toLowerCase()}` : `Um ovo ${(PET_EGG_WORD[k.floor] || k.floor).toLowerCase()} ou melhor`;
   const odds = gold || k.rarity ? '' : petEggSay(k).split(' · ').slice(1).join(' · ');  // o piso já está no título: aqui, a chance do lendário (ou até onde vai)
-  const what = e.raw.hatched ? 'Já foi aberto na chocadeira.' : gold ? 'Ele nasce lendário. Abra na chocadeira do rancho.' : 'A raridade sai na hora de abrir, na chocadeira do rancho.';
+  const what = e.raw.hatched ? 'Já foi aberto na chocadeira.' : e.raw.warm ? 'Fica esquentando na chocadeira até a Rainha das Doze cair ou ir embora. Se ela cair com você lá, ela choca o ovo melhor.' : gold ? 'Ele nasce lendário. Abra na chocadeira do rancho.' : 'A raridade sai na hora de abrir, na chocadeira do rancho.';
   return `<div class="petlootcrystal petlootegg prar prar-${tier}${gold ? ' gold' : ''}"><img class="petlootcrystalimg petlooteggimg" src="${e.art.toDataURL()}" alt="" width="48" height="48">
     <span class="petoptname"><b>${esc(title)}</b><small>${esc([odds, extra].filter(Boolean).join(' · '))}${odds || extra ? '<br>' : ''}${esc(what)}</small></span></div>`;
 }
@@ -15656,13 +15656,14 @@ function petReunionBarsHtml(R) {  // as três barras pequenas no topo da cena, c
   return `<div class="petbossbar petreubars">${R.bros.map(b => `<span class="petreubar${b.down ? ' down' : ''}" data-role="${esc(b.role)}"><b>${esc(b.role_label)}</b>${petBossLayerLine(petBossLayer(b.down ? 0 : b.hp / (b.hp_max || 1)))}</span>`).join('')}</div>`;
 }
 function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os três com o papel e a vida, o prêmio e o foco da conta
-  const when = R.now ? (R.done ? 'Os três caíram.' : `Agora, até ${petHour(R.ends_at)}. ${plural(R.fighters, 'bichinho lutando', 'bichinhos lutando')}.`)
+  const when = R.now ? (R.done ? (R.queen ? `Os três caíram. ${R.queen.text}` : 'Os três caíram.') : `Agora, até ${petHour(R.ends_at)}. ${plural(R.fighters, 'bichinho lutando', 'bichinhos lutando')}.`)
     : `Começa ${petReuIn(R.starts_at)} (${R.when}) e fica 5 horas.`;
   const bros = R.bros.map(b => `<li><b>${esc(b.label)}</b> · ${esc(b.role_label)}${b.element ? ` · ${esc(b.element)}` : ''}${R.now ? (b.down ? ' · caiu' : ` · ${Math.round(b.hp / (b.hp_max || 1) * 100)}%${b.furious ? ' · furioso' : ''}`) : ''}<br><small>${esc(b.role_text)}</small></li>`).join('');
   const focus = R.focus_options.map(o => `<button type="button" class="petlairaff${R.focus === o.key ? ' hot' : ''}" data-pet-reufocus="${o.key}" aria-pressed="${R.focus === o.key}" title="${esc(o.text)}"><span>${esc(o.label)}</span></button>`).join('');
   return `<div class="petreunion"><p class="kvnote"><b>Reunião dos Filhos</b>: três chefões ao mesmo tempo. ${esc(when)}</p>
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
+    ${R.prize.queen ? `<p class="kvnote">A Rainha das Doze: ${esc(R.prize.queen)}.</p>` : ''}
     <div class="petlairaffs" role="group" aria-label="Em quem os seus bichinhos batem">${focus}</div>
     ${R.now && !R.done ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button>${petRanchCallBtn()}</div>` : ''}</div>`;
 }
@@ -18837,8 +18838,8 @@ function petHatchery(note = '') {  // a chocadeira: os ovos guardados, de onde v
     <div class="pethatchhead">${petHatchImg(eggs)}<p class="kvnote">${eggs.length ? `${plural(eggs.length, 'ovo esperando', 'ovos esperando')} no calor da lamparina. Quem vai nascer só aparece quando ele sai da casca${eggs.some(e => !e.rarity) ? '; no ovo de sorteio, a raridade também' : ''}.`
       : 'Nenhum ovo esperando. Eles vêm da Reunião dos Filhos, do covil, da Rainha das Doze e das expedições, e chocam aqui.'}</p></div>
     ${eggs.length ? `<ul class="petshoplist pethatchlist">${eggs.map(e => { const k = petEggKnown(e, e.origin); return `<li class="${petRar(k.rarity || 'comum').trim()}"><img class="pethatchegg" src="${petEggArt({ ...e, known: k })[0].toDataURL()}" alt="" width="48" height="48">
-      <span class="petoptname"><b>${esc(`Ovo ${e.label}`)}</b><small>${k.rarity === 'lendario' ? petRarChip(k.rarity, petEggSay(k)) : esc(petEggSay(k))} · ${esc(petEggWhen(e))}</small></span>
-      <button type="button" class="btn small${one ? '' : ' ghost'}" data-egg-open="${e.id}">Chocar</button></li>`; }).join('')}</ul>` : ''}
+      <span class="petoptname"><b>${esc(`Ovo ${e.label}`)}</b><small>${k.rarity === 'lendario' ? petRarChip(k.rarity, petEggSay(k)) : esc(petEggSay(k))} · ${esc(e.warm ? e.warm.text : petEggWhen(e))}</small></span>
+      <button type="button" class="btn small${one ? '' : ' ghost'}" data-egg-open="${e.id}"${e.warm ? ' disabled' : ''}>${e.warm ? 'Esquentando' : 'Chocar'}</button></li>`; }).join('')}</ul>` : ''}
     <p class="error" role="alert"${note ? '' : ' hidden'}>${esc(note)}</p></div>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) { $('#dlg').showModal(); $('#dlg').addEventListener('close', () => { if (PET.hatchDirty) { PET.hatchDirty = false; loadPet(true); } }, { once: true }); }

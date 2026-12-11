@@ -427,6 +427,8 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} já está no campo: ajude a derrubar antes de chamar de novo.")
+    if petreunion.holds(con, place, now, now + STAY):  # a Rainha da Reunião (a fase 2) vem ou está aqui
+        raise pet.Limit(f"A Rainha das Doze da Reunião desce {petdefense.IN[place]} nesta hora: chame depois que ela acabar.")
     for at in (now, now + STAY):  # o de evento e a Reunião dos Filhos têm a vez deles: não se chama em cima (o que já caiu, sim)
         if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
             raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame depois que ela acabar.")
@@ -678,6 +680,8 @@ def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     up = petdefense.called_at(con, place, now)
     if up is not None and petdefense.boss_life(con, up)["done"] is None:
         raise pet.Limit("Já tem um chefão chamado aqui: ajude a derrubar antes.")
+    if petreunion.holds(con, place, now, now + QUEEN_STAY):  # a Rainha da Reunião (a fase 2) vem ou está aqui
+        raise pet.Limit(f"A Rainha das Doze da Reunião desce {petdefense.IN[place]} nesta hora: chame a sua depois que ela acabar, ou em outro lugar.")
     for at in (now, now + QUEEN_STAY / 2, now + QUEEN_STAY):
         if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
             raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame a Rainha depois que ela acabar.")

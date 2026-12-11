@@ -32,11 +32,19 @@ Quando um irmão cai, os outros dois se enfurecem. Quando sobra um, ele luta fer
 da mãe acabar. Se os três caem, a Rainha, ainda dormindo, manda um presente para quem acordou o vale: um ovo, um irmão
 mais novo, e um cristal de memória.
 
+Desde 11/12/2026, a Reunião começa mais cedo, às 16h, e o sonho termina de outro jeito. Se os três caem antes de a noite
+acabar, a queda do último acorda a mãe. Ela leva um quarto de hora para subir do fundo do vale e desce no mesmo lugar, com
+as cabeças dos três filhos da noite na frente, na ordem em que caíram: ela vem buscar os que perderam. O ovo que ela mandou
+ainda está frio, e fica esquentando na chocadeira. Se ela cair, choca o ovo com o calor dela (ele sai melhor) e deixa um
+cristal a quem estava; se ela for embora, o ovo sai como veio. Se algum filho segura até o fim, a mãe não acorda.
+
 ## A regra contada pela lore
 
 | A regra | Na lore |
 |---|---|
-| Toda terça, das 19h às 24h, no lugar do evento comum daquela hora (`petreunion.DAY`, `HOUR`, `STAY`, `host`) | a noite em que a mãe sonha; o filho daquele lugar recebe os irmãos |
+| Toda terça, das 16h às 21h (era das 19h às 24h até 08/12/2026), no lugar do evento comum daquela hora (`petreunion.DAY`, `HOUR`, `STAY`, `host`) | a noite em que a mãe sonha; o filho daquele lugar recebe os irmãos |
+| Os três caem dentro da janela: a Rainha das Doze desce no mesmo lugar 15 min depois, por 3 h, com as cabeças dos três na ordem da queda e sem fúria (`descend`, `PREP`, 11/12/2026) | a queda do último acorda a mãe, que vem buscar os filhos que perderam; ela não vem com raiva, vem como mãe |
+| O ovo da Reunião esquentando até ela cair ou ir embora; se ela cai, o ovo sai só do épico para cima, e quem estava ganha um cristal; um ovo lendário vai para alguém que estava (`settle_queen`) | o ovo frio que ela mandou só choca com o calor dela |
 | O selo no mapa 48 h antes, o aviso 1 h antes | o vale já sabe do sonho |
 | Os três ao mesmo tempo, cada um com a vida em cima da cabeça | uma reunião, não uma fila |
 | O papel de cada um (`ROLE_OF`): o Escudo (a Pedreira, a Geleira, as Dunas), o Curandeiro (o Bosque, a Praia, o Pântano, a Praça) e o Golpe (o Vulcão, o Pico, a Cidadela, a Gruta, o Abismo) | os de casca e de peso seguram; os de raiz, de água e de gosma refazem; os de fogo, de raio e de sombra batem |

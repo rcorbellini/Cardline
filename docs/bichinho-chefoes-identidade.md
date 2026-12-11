@@ -22,7 +22,7 @@ O chefão é o mesmo bicho em todo lugar. O que muda de um contexto para outro �
 | O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)`; a vida de cada um, `petdefense.event_hp` |
 | O covil | o chamado, num grau | **respeita o nível invocado**: a força de verdade contra a régua do grau | `petlair`, `petreunion.lair_ref` e `_forced` |
 | A Reunião dos Filhos | três chefões juntos, toda terça | **o tipo potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte | `petreunion` (`ROLES`, `KITS`, `FURY_*`) |
-| A Rainha das Doze | uma cabeça de filho por fase | **a versão difícil** do chefão da forma | `petdefense.queen_form`, `petlive._room` (`queen`) |
+| A Rainha das Doze | uma cabeça de filho por fase; na Reunião (a fase 2, 11/12/2026), as cabeças são os três filhos da noite na ordem em que caíram, cada uma sem fúria | **a versão difícil** do chefão da forma | `petdefense.queen_form` (`heads`), `petlive._room` (`queen`, `reunion`), `petreunion.descend` |
 
 ## As peças da identidade e onde cada uma vale
 

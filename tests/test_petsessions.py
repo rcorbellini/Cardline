@@ -651,3 +651,30 @@ def test_the_lair_calls_where_the_event_boss_already_fell(settings):
     assert petdefense.on_map(con, t + 62)[ev["place"]]["called"]
     assert petlive.at(con, ev["place"], t + 62)["lair"]
     assert petdefense.present(con, ev["place"], t + 30)["slot"] == ev["slot"]  # antes da queda, o lugar era do de evento
+
+
+def test_a_panel_reunion_brings_both_phases_with_its_power(settings):
+    """A Reunião do painel traz as duas fases (11/12/2026, o dono): os três caem dentro da duração dela e a Rainha das Doze
+    desce 15 min depois, no mesmo lugar, com a potência da sessão; ela segura o lugar e entra no painel; encerrar a sessão
+    leva a Rainha embora também."""
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    start = now + 3 * HOUR
+    s = petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 2.0, now)
+    rv = petreunion.at(start + 60)
+    with con:
+        for k, slot in enumerate(rv["slots"]):
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, 'bosque', 0, 100, '', '', ?, 1)",
+                        (slot, start + 600 * (3 - k)))
+        assert petreunion.descend(con, rv)
+    q = petreunion.queen_row(con, rv)
+    assert q["t0"] == start + 1800 + petreunion.PREP and json.loads(q["heads"]) == rv["trio"][::-1]
+    queen = petdefense.called_at(con, "bosque", q["t0"] + 60)
+    assert queen["queen"] and queen["reunion"] and queen["power"] == 2.0
+    line = [x for x in petsessions.view(con, start + 60)["items"] if x["id"] == s["id"]][0]
+    assert [b.get("queen", False) for b in line["bosses"]] == [False, False, False, True]
+    with pytest.raises(petsessions.Invalid, match="Rainha"):  # a chamada avulsa do painel não desce em cima dela
+        petsessions.create(con, boss_admin(con), "rainha", "bosque", q["t0"] + 60, None, 1.0, start + 60)
+    petsessions.stop(con, s["id"], q["t0"] + 120)
+    assert petreunion.queen_row(con, rv)["t1"] == q["t0"] + 120
+    assert petdefense.called_at(con, "bosque", q["t0"] + 180) is None

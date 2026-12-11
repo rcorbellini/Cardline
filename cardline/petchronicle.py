@@ -129,7 +129,7 @@ def boss_tale(con: sqlite3.Connection, slot: int, user_id: int) -> str:
     from . import petdefense
     b = con.execute("SELECT place, starts_at, owner, tier FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
     spec = petdefense.BOSSES[b["place"]]
-    queen = b["owner"] is not None and b["tier"] == 0
+    queen = b["tier"] == 0  # a chamada com as relíquias, a do painel e a da Reunião (a fase 2)
     name = "da Rainha das Doze" if queen else petdefense.boss_the(spec, before="de")
     return tale(con, [slot], b["place"], datetime.fromisoformat(b["starts_at"]).timestamp(), f"O relato {name} {petdefense.IN[b['place']]}",
                 f"chefao:{slot}", user_id, names={slot: "a Rainha das Doze"} if queen else None)

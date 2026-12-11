@@ -54,7 +54,8 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-11c: a Fresta Arcana, o décimo talento do arcano (o poder atravessa a guarda, na arena).
 # 2026-12-11d: a garra no ritmo do centro (cada golpe enche o centro ÷ o próprio ritmo; o piso inteiro vira força).
 # 2026-12-11e: a vida dos chefões compensa a garra (o evento por chefão, a Rainha, o covil e a Reunião)
-BALANCE = "2026-12-11e"
+# 2026-12-11f: a Reunião às 16h e a Rainha das Doze como fase 2 (as cabeças na ordem da queda, sem fúria; o prêmio repartido)
+BALANCE = "2026-12-11f"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
@@ -215,11 +216,11 @@ def summarize_bosses(con: sqlite3.Connection, now: float) -> int:
             continue
         hits = con.execute("SELECT user_id, pet_id, dmg, combos FROM pet_boss_hits WHERE slot = ? ORDER BY dmg DESC", (b["slot"],)).fetchall()
         total = sum(h["dmg"] for h in hits) or 0.0
-        queen = b["owner"] is not None and b["tier"] == 0
+        queen = b["tier"] == 0  # a chamada, a do painel e a da Reunião (sem dono)
         from . import petreunion
         bro = petreunion.of_slot(b["slot"])  # um irmão da Reunião: o lugar da linha é o da Reunião, o chefão é o irmão
         bro = bro if bro and bro[1] < len(petreunion.ORDER) else None
-        ctx = "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None else "reuniao_fim" if bro else "evento_fim"
+        ctx = "reuniao_rainha_fim" if queen and b["owner"] is None else "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None else "reuniao_fim" if bro else "evento_fim"
         key = ("rainha" if queen else petdefense.BOSSES[bro[0]["trio"][bro[1]]]["key"] if bro
                else petdefense.BOSSES.get(b["place"], {}).get("key", b["place"]))
         fight(con, ctx, b["place"], key, b["tier"] or 0, b["owner"], None, b["done"] is not None, end - start, b["hp_max"], {

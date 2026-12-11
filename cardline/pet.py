@@ -2395,12 +2395,13 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
 
 
 def lay_egg(con: sqlite3.Connection, user_id: int, now: float, seed: int, origin: str, label: str, rarity: str | None = None,
-            odds_: dict[str, float] | None = None, element: str | None = None) -> int:
+            odds_: dict[str, float] | None = None, element: str | None = None, warm: int | None = None) -> int:
     """Guarda um ovo (03/12/2026, o dono: "o ovo de recompensa precisa ser um ovo, e ele precisa ser aberto [...] no rancho,
     numa chocadeira"): o bichinho só nasce quando a pessoa abre (`open_egg`). A raridade fixa (`rarity`) ou a tabela
-    (`odds_`), sorteada ao abrir, para a surpresa ficar na abertura. Grava dentro da transação de quem chama."""
-    cur = con.execute("INSERT INTO pet_eggs(user_id, at, origin, label, seed, rarity, odds, element) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                      (user_id, now, origin, label, int(seed) & 0x7FFFFFFF, rarity, json.dumps(odds_) if odds_ else None, element))
+    (`odds_`), sorteada ao abrir, para a surpresa ficar na abertura. Com `warm` (a hora da Reunião), o ovo fica esquentando:
+    não abre até a Rainha das Doze dela cair ou ir embora (`petreunion.warming`). Grava dentro da transação de quem chama."""
+    cur = con.execute("INSERT INTO pet_eggs(user_id, at, origin, label, seed, rarity, odds, element, warm) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (user_id, now, origin, label, int(seed) & 0x7FFFFFFF, rarity, json.dumps(odds_) if odds_ else None, element, warm))
     return cur.lastrowid
 
 
@@ -2420,16 +2421,21 @@ def egg_known(row) -> dict:
             "odds": [{"key": k, "label": MON_RARITIES[k]["label"], "chance": round(table[k], 4)} for k in order if k in table]}
 
 
-def egg_view(row) -> dict:
-    """Um ovo guardado como a página e as automações o veem: de onde veio, o desenho e o que se sabe dele (`egg_known`)."""
+def egg_view(row, con: sqlite3.Connection | None = None, now: float | None = None) -> dict:
+    """Um ovo guardado como a página e as automações o veem: de onde veio, o desenho e o que se sabe dele (`egg_known`). O
+    ovo da Reunião que espera a Rainha vem com `warm` (até quando ela fica e o texto), quando há o banco para conferir."""
+    warm = None
+    if con is not None and row["warm"] is not None and row["hatched"] is None:
+        warm = petreunion.warming(con, row["user_id"], row["warm"], _ts(now))
     return {"id": row["id"], "origin": row["origin"], "label": row["label"], "at": row["at"],
-            "egg": _egg(row["seed"], row["element"] or "neutro"), **egg_known(row)}
+            "egg": _egg(row["seed"], row["element"] or "neutro"), "warm": warm, **egg_known(row)}
 
 
-def eggs(con: sqlite3.Connection, user_id: int) -> list[dict]:
+def eggs(con: sqlite3.Connection, user_id: int, now: float | None = None) -> list[dict]:
     """Os ovos guardados da conta, para a chocadeira: de onde veio, o desenho e o que se sabe dele (a raridade fixa, ou o
-    piso e a chance do lendário; o sorteio da tabela só acontece ao abrir)."""
-    return [egg_view(r) for r in con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND hatched IS NULL ORDER BY at", (user_id,))]
+    piso e a chance do lendário; o sorteio da tabela só acontece ao abrir) e, no ovo que espera a Rainha, `warm`."""
+    now = _ts(now)
+    return [egg_view(r, con, now) for r in con.execute("SELECT * FROM pet_eggs WHERE user_id = ? AND hatched IS NULL ORDER BY at", (user_id,))]
 
 
 def open_egg(con: sqlite3.Connection, user_id: int, egg_id: int, name: str | None = None, now: float | None = None) -> dict:
@@ -2442,6 +2448,8 @@ def open_egg(con: sqlite3.Connection, user_id: int, egg_id: int, name: str | Non
         raise LookupError("Esse ovo não está na sua chocadeira.")
     if row["hatched"] is not None:
         raise ValueError("Esse ovo já foi aberto.")
+    if row["warm"] is not None and (w := petreunion.warming(con, user_id, row["warm"], now)):
+        raise ValueError(w["text"])
     rarity = row["rarity"]
     if rarity is None and row["odds"]:
         table = json.loads(row["odds"])
@@ -3485,7 +3493,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     gone = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NOT NULL", (owner_id,)).fetchone()[0]
     gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX,
              "hall_total": gone, "hall_eggs": hall_eggs(con, owner_id),  # o salão inteiro e os ovos que ele só conta
-             "eggs": eggs(con, owner_id),  # os ovos guardados, para a chocadeira do rancho
+             "eggs": eggs(con, owner_id, now),  # os ovos guardados, para a chocadeira do rancho
              "legacy": petlegacy.view(con, owner_id), "dex": petdex.view(con, viewer)} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)

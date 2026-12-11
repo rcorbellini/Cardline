@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.11.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.11.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -166,7 +166,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "parou no seu muro (`walled`) e quantas contas estão nela (`accounts`): vencendo, toda conta até o "
                                   "nível da sala sobe um. `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
-                                  "e `reunion.command_have` mostra quantos Berrantes de comando você tem. Na Reunião, no chefão de "
+                                  "e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: "
+                                  "depois que os três caem dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "
+                                  "foi_embora; `descends_at`, `ends_at`, `heads[]` na ordem em que os filhos caíram, `head` a cabeça de agora, `hp`, "
+                                  "`hp_max` e `text`), e `reunion.prize.queen` diz o prêmio dela. Na Reunião, no chefão de "
                                   "evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, "
                                   "`replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]; o raio da Ave-trovão vem em `replay.hits` com o golpe \"raio\", em todo o time, e o choque dele, no mais frágil, é o efeito \"stun\" em `replay.fx`; o sopro do Dragão de Brasa vem em `replay.breaths`, [segundo, k, bichinho, 3 ou 1]: 3 é o fogo triplo em quem chegou perto sem provocar, 1 o fogo que quem provoca segurou; as pontas de gelo do Mamute vêm em `replay.hits` com o golpe \"gelo\", e o pé no gelo de quem estava em volta é o efeito \"frost\" em `replay.fx` (o golpe mais devagar, à parte do enrosco da Nevasca); o da frente fica com o \"stun\"); na Rainha das Doze, o chefão da reprise é a forma da fase dela."),
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
@@ -189,7 +192,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                          "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
                                        "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
-                                       "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário. `chests[].dusted` lista "
+                                       "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário; a arca da Rainha da Reunião "
+                                       "(`reunion_queen: true`, a fase 2) traz a mesma lista para a luta dela, com `heads` (as cabeças na ordem), `fell`, "
+                                       "`present` (você estava na queda) e `egg_hatched` (ela chocou o seu ovo da Reunião). `chests[].dusted` lista "
                                        "o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`). `chests[].eggs` traz o ovo "
                                        "que veio, como em `eggs` do `GET /api/pet`, mais `hatched` (já aberto na chocadeira)."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e "
@@ -198,7 +203,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos."),
     ("GET", "/api/pet/eventos"): ("Chefões", "A agenda dos eventos",
                                   "A mesma para todo mundo. `now`: o que está acontecendo agora (o chefão de evento, o da Trombeta do "
-                                  "Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo), cada um com "
+                                  "Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo; a Rainha "
+                                  "que a Reunião trouxe vem com `reunion: true` e sem `by`), cada um com "
                                   "`kind`, `place`, `starts_at`, `ends_at` e, nos chefões, `bosses[]` com `hp_pct` e `down`; no chamado, "
                                   "`tier`. No covil, na Trombeta e na Rainha chamada com as relíquias, `by` diz quem chamou: `pet` (o bichinho), "
                                   "`handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos "
@@ -210,7 +216,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
                                 "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um)."),
     ("POST", "/api/pet/lair/rainha"): ("Chefões", "Chamar a Rainha das Doze", "Gasta as doze relíquias com todas as estrelas."),
-    ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 19h às 24h)",
+    ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 16h às 21h)",
                                         "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
                                         "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi)."),
     ("POST", "/api/pet/reuniao/comando"): ("Chefões", "Mirar com o Berrante de comando",
@@ -251,7 +257,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                            "Sem nenhum monstrinho: o ovo do rancho (só `name`). Com `run_id`, uma pipeline vira monstrinho "
                            "(com um ativo, ele vai para a reserva)."),
     ("PATCH", "/api/pet"): ("Monstrinhos da conta", "Mudar o nome do ativo", "Um nome que uma pessoa daria."),
-    ("POST", "/api/pet/eggs/open"): ("Monstrinhos da conta", "Abrir um ovo guardado", "A chocadeira do rancho; o bichinho nasce na reserva."),
+    ("POST", "/api/pet/eggs/open"): ("Monstrinhos da conta", "Abrir um ovo guardado",
+                                     "A chocadeira do rancho; o bichinho nasce na reserva. O ovo da Reunião com `warm` (em `eggs[]` da tela: `until` e "
+                                     "`text`) está esquentando até a Rainha das Doze cair ou ir embora, e abrir antes responde 400 com o texto."),
     ("POST", "/api/pet/eggs/name"): ("Monstrinhos da conta", "Dar nome ao que nasceu na reserva", "Depois da chocadeira e da fusão."),
     ("POST", "/api/pet/swap"): ("Monstrinhos da conta", "Trocar o ativo",
                                 "Corpo `{pet_id, cost}`. O bichinho (da reserva ou do rancho, não em expedição) vira o ativo, e o "

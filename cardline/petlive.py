@@ -79,7 +79,7 @@ def at(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
     boss = petdefense.present(con, place, ts)
     # o chefão de evento (o periódico), o chamado do covil e a Rainha das Doze lutam na luta solta, como a Reunião (07/12/2026)
     lair = boss.get("owner") is not None and (boss.get("tier") or 0) > 0
-    queen = boss.get("owner") is not None and bool(boss.get("queen"))
+    queen = bool(boss.get("queen"))  # a chamada com as doze relíquias, a do painel e a da Reunião (a fase 2, sem dono)
     free = place in petreunion.ROLE_OF and (lair or queen or (bool(ev["synced"]) and boss.get("owner") is None))
     return {"key": f"chefao:{boss['slot']}", "kind": "chefao", "place": place, "start": boss["start"], "end": boss["end"],
             "boss": boss, "synced": bool(ev["synced"]), "free": free, "lair": lair and free, "queen": queen and free}
@@ -273,16 +273,19 @@ def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
         if F.get("queen"):  # a Rainha das Doze: a forma da fase de agora (o papel, o golpe, o momento e a defesa do chefão dela),
             # imune ao elemento dele nos primeiros `QUEEN_IMMUNE` segundos da fase, na régua do nível dela
             r = con.execute("SELECT phase_n, phase_at, t0 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
-            home = petdefense.queen_form(boss["slot"], (r["phase_n"] if r else None) or 1)
+            home = petdefense.queen_form(boss["slot"], (r["phase_n"] if r else None) or 1, boss.get("heads"))
             since = ((r["phase_at"] or r["t0"]) if r else None) or boss["start"]
-            immune = [petdefense.BOSSES[home]["element"], max(0.0, since + petdefense.QUEEN_IMMUNE - t0)]
+            el = petdefense.BOSSES[home]["element"]  # a Gosmatriz (cabeça possível na Reunião) não tem elemento: sem imunidade
+            immune = [el, max(0.0, since + petdefense.QUEEN_IMMUNE - t0)] if el else None
         elif F.get("lair"):  # o covil: a régua do grau
             ref = petreunion.lair_ref(petlair.level(boss["tier"])) | {"rounds": petlair.ROUNDS}
         spec = petdefense.BOSSES[home]
         bros = [{"k": 0, "slot": boss["slot"], "place": home, "key": spec["key"], "label": boss.get("label") or spec["label"],
                  "element": spec.get("element"), "role": petreunion.ROLE_OF[home], "hp": 1.0, "hp_max": 1.0, "alive": True,
                  "power": boss.get("power", 1.0)}]  # a potência da sessão do painel: o golpe dele bate tantas vezes mais
-        event = petreunion.solo_event(home, petdefense._boss_affixes(boss, life, t0), ev["phase"], bool(ev["fury"]), ref, immune)
+        calm = bool(boss.get("reunion"))  # a Rainha da Reunião: cada cabeça entra sem fúria (11/12/2026, o dono)
+        event = petreunion.solo_event(home, petdefense._boss_affixes(boss, life, t0), 1 if calm else ev["phase"], False if calm else bool(ev["fury"]),
+                                      ref, immune)
         if F.get("queen"):  # ela bate do jeito que ela é: o golpe tem o tamanho dela, seja qual for a sala (08/12/2026, o dono)
             event |= {"mid": petlair.QUEEN_MID, "queen": True}
         return {"pets": members, "bros": bros, "event": event, "crowd": len(members), "life": life["hp"], "hp_max": life["hp_max"]}
@@ -703,6 +706,7 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
     for u, stats in combat.items():
         petreunion.seen(con, rv, u, end)
         petreunion.record_combat(con, rv["rslot"], u, stats)
+    petreunion.descend(con, rv)  # o último caiu dentro da janela: a Rainha das Doze desce no mesmo lugar (a fase 2)
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]}, "command": res["command"]}
@@ -867,6 +871,8 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
     t_c = _cross(res.get("cum", []), a["life"], sum(pts.values()) / boss.get("power", 1.0))
     if t_c is not None:  # caiu nesta rodada: no segundo certo
         con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND ABS(done - ?) < 1e-6", (row["t0"] + t_c, boss["slot"], at_))
+    if boss.get("reunion"):  # a Rainha da Reunião: quem estava lutando fica na presença (o ovo chocado e o sorteio) e na arca dela
+        petreunion.queen_round(con, boss["slot"], a["pets"], row["t0"] + (t_c if t_c is not None else row["length"]))
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]},

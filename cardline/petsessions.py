@@ -13,7 +13,9 @@ Nenhuma sessão é um sistema novo de chefão: cada uma entra no lugar em que o 
 - **evento**: `petdefense.boss_at` devolve o da sessão enquanto ela dura, com o `slot` `EVENT_BASE` + o número dela (longe
   dos trechos de seis horas, dos chamados e da Reunião). O evento comum cuja janela cruza a da sessão sai, como sai para a
   Reunião (`replaces`).
-- **reuniao**: entra na agenda (`petreunion.next_start`, `begin`, `host` e `spec`), como as avulsas de antes (`EXTRA`).
+- **reuniao**: entra na agenda (`petreunion.next_start`, `begin`, `host` e `spec`), como as avulsas de antes (`EXTRA`), com as
+  duas fases: se os três caem dentro da duração dela, a Rainha das Doze desce `petreunion.PREP` depois (11/12/2026), com a
+  mesma potência.
 - **arena** (09/12/2026): a Noite da Arena fora da agenda (`petnoite.nights` a lê daqui), no lugar da Arena, sem chefão e
   sem potência: a Arena contínua de sempre, com o prêmio da Noite no fim.
 - **rainha**: a mesma linha de `pet_bosses` que o chamado com as doze relíquias grava (`petlair.summon_queen`), sem gastar
@@ -151,9 +153,10 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
             raise Invalid("Já tem uma Noite da Arena nesse horário: escolha outra hora, ou cancele a outra antes.")
         return
     petdefense.settle(con, (place,), t0)  # o chefão que caiu agora já não fecha o horário
-    reunion = petreunion.next_start(t0)
-    if reunion <= t0 and petreunion.over(con, petreunion.spec(reunion)):  # a de agora já caiu inteira: conta a próxima
-        reunion = petreunion.next_start(petreunion.spec(reunion)["end"])
+    reunion = petreunion.next_start(t0, full=True)  # a janela vai até o fim mais tarde da Rainha (a fase 2)
+    if reunion <= t0 and petreunion.finished(con, petreunion.spec(reunion), t0):  # a de agora já caiu inteira: conta a próxima
+        rv = petreunion.spec(reunion)
+        reunion = petreunion.next_start(rv["end"] + petreunion.tail(rv["start"]), full=True)
     if kind in ("evento", HORN, "reuniao") and reunion < t1:
         raise Invalid(f"A Reunião dos Filhos de {_when(reunion)} cruza esse horário: escolha outra hora.")
     if kind == "reuniao" and any(int(s["start"] // 3600) == int(t0 // 3600) for s in reunions()):
@@ -164,6 +167,8 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
         if con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND done IS NULL AND t0 < ? AND t1 > ?",
                        (place, t1, t0)).fetchone():
             raise Invalid(f"Tem um chefão chamado {petdefense.IN[place]} nesse horário: escolha outro lugar.")
+    if petreunion.holds(con, place, t0, t1):
+        raise Invalid(f"A Rainha das Doze da Reunião vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
     if kind == "rainha":
         if con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND done IS NULL AND t0 < ? AND t1 > ?",
                        (place, t1, t0)).fetchone():
@@ -282,7 +287,7 @@ def end_fallen(con: sqlite3.Connection, now: float) -> None:
 def _reunion_slots(start: float) -> list[int]:
     from . import petreunion
     rslot = int(start // 3600)
-    return [petreunion.slot_of(rslot, k) for k in range(len(petreunion.ORDER))]
+    return [petreunion.slot_of(rslot, k) for k in range(len(petreunion.ORDER))] + [petreunion.queen_slot(rslot)]  # e a Rainha dela
 
 
 def _status(r: sqlite3.Row, now: float) -> str:
@@ -303,6 +308,9 @@ def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
             b = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()
             out.append({"label": petdefense.BOSSES[place]["label"], "hp_pct": round(100 * b["hp"] / max(1e-9, b["hp_max"])) if b else 100,
                         "down": bool(b and b["done"] is not None)})
+        if (q := petreunion.queen_row(con, rv)) is not None:  # a fase 2: a Rainha, depois dos três
+            out.append({"label": petdefense.QUEEN_LABEL, "hp_pct": round(100 * q["hp"] / max(1e-9, q["hp_max"])), "down": q["done"] is not None,
+                        "queen": True, "starts_at": petdefense._iso(q["t0"]), "ends_at": petdefense._iso(q["t1"])})
         return {"bosses": out}
     slot = r["slot"] if r["kind"] == "rainha" else EVENT_BASE + r["id"]
     b = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone()

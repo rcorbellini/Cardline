@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 90
+SCHEMA_VERSION = 91
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -571,7 +571,7 @@ CREATE TABLE IF NOT EXISTS pet_fights (  -- as lutas de chefão, para calibrar (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     at       REAL NOT NULL,
     day      TEXT NOT NULL,
-    ctx      TEXT NOT NULL,     -- defesa | evento | chamado | rainha (a rodada) | evento_fim | chamado_fim | rainha_fim | reuniao_fim (a vida inteira)
+    ctx      TEXT NOT NULL,     -- defesa | evento | chamado | rainha (a rodada) | evento_fim | chamado_fim | rainha_fim | reuniao_fim | reuniao_rainha_fim (a vida inteira)
     place    TEXT NOT NULL,
     boss     TEXT NOT NULL,     -- a chave do chefão (petdefense.BOSSES) ou "rainha"
     level    INTEGER,           -- o nível da defesa ou o grau do chamado
@@ -680,7 +680,8 @@ CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho d
     t0        REAL,  -- quando o chamado chegou e quando vai embora (segundos desde 1970)
     t1        REAL,
     phase_n   INTEGER,  -- a Carta Primeira: a fase de agora (1 a 3, pela vida) e quando ela começou (a imunidade vale nos 20 minutos dela)
-    phase_at  REAL
+    phase_at  REAL,
+    heads     TEXT   -- JSON: a Rainha da Reunião (petreunion.descend): os três filhos da noite na ordem em que caíram (as cabeças dela)
 );
 
 CREATE TABLE IF NOT EXISTS pet_chests (  -- os baús do lugar (petchest.py): o que a defesa e cada chefão renderam, até a pessoa abrir
@@ -727,6 +728,7 @@ CREATE TABLE IF NOT EXISTS pet_reunion (  -- a Reunião dos Filhos (petreunion.p
     seen    TEXT,                        -- JSON: os trechos [de, até] em que a conta lutou (quem estava em cada queda)
     legend  INTEGER NOT NULL DEFAULT 0,  -- esta conta levou o lendário garantido da Reunião (um por Reunião)
     combat  TEXT,                        -- JSON: dano recebido, autocura, combos e quedas nas rodadas fechadas
+    queen_egg INTEGER NOT NULL DEFAULT 0, -- esta conta levou o ovo lendário sorteado da Rainha da Reunião (um por Reunião)
     PRIMARY KEY (rslot, user_id)
 );
 CREATE INDEX IF NOT EXISTS pet_reunion_user ON pet_reunion(user_id);
@@ -755,7 +757,8 @@ CREATE TABLE IF NOT EXISTS pet_eggs (  -- os ovos guardados (pet.lay_egg): o bic
     odds    TEXT,              -- JSON: a tabela da raridade, sorteada ao abrir
     element TEXT,              -- o elemento do ovo (o do chefão), ou vazio: neutro
     hatched REAL,              -- quando foi aberto (vazio: guardado)
-    pet_id  INTEGER            -- o bichinho que nasceu
+    pet_id  INTEGER,           -- o bichinho que nasceu
+    warm    INTEGER            -- o ovo da Reunião esquentando: a hora dela (rslot); não abre até a Rainha cair ou ir embora
 );
 
 CREATE TABLE IF NOT EXISTS pet_decor (  -- os itens do rancho da conta (petranch.py): a máquina de cápsulas dá, o dono põe no rancho
@@ -1037,6 +1040,8 @@ MIGRATIONS = {
     88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
     89: _lair_step,  # o degrau do covil de 50 para 10 níveis: o grau guardado vira o do mesmo nível
     90: lambda con: None,  # as métricas do equilíbrio (pet_rounds e pet_snapshots nascem pelo SCHEMA)
+    91: lambda con: (_add_column(con, "pet_bosses", "heads", "TEXT"), _add_column(con, "pet_eggs", "warm", "INTEGER"),
+                     _add_column(con, "pet_reunion", "queen_egg", "INTEGER NOT NULL DEFAULT 0")),  # a Rainha na Reunião (a fase 2)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

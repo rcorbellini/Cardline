@@ -98,11 +98,16 @@ def now_items(con: sqlite3.Connection, now: float, viewer: auth.User | None = No
     if night is not None:
         s = _sessions("arena").get(night["session"]) if night["session"] else None
         out.append(_item("arena", night["start"], night["end"], now, pet.ARENA, s))
-    for r in con.execute("SELECT slot, place, owner, tier, t0, t1 FROM pet_bosses WHERE owner IS NOT NULL AND t0 <= ? AND t1 > ?"
+    for r in con.execute("SELECT slot, place, owner, tier, t0, t1 FROM pet_bosses WHERE (owner IS NOT NULL OR tier = 0) AND t0 <= ? AND t1 > ?"
                          " AND (done IS NULL OR done > ?) ORDER BY t0", (now, now, now)):
         if r["tier"] == 0:  # a Rainha das Doze: a do painel ou a chamada com as doze relíquias
             boss = petdefense.called_at(con, r["place"], now)
             heads = {"key": boss["key"], "label": petdefense.QUEEN_LABEL} if boss and boss["slot"] == r["slot"] else {"key": "rainha", "label": petdefense.QUEEN_LABEL}
+            if r["owner"] is None:  # a da Reunião (a fase 2): ninguém chamou, a Reunião trouxe
+                rv = petreunion.of_slot(r["slot"])[0]
+                out.append(_item("rainha", r["t0"], r["t1"], now, r["place"], petsessions.reunion_from(rv["start"]),
+                                 bosses=[heads | _life(con, r["slot"], now)], reunion=True))
+                continue
             s = _queen_session(r["slot"])  # a do painel é da equipe: sem quem chamou
             out.append(_item("rainha", r["t0"], r["t1"], now, r["place"], s, bosses=[heads | _life(con, r["slot"], now)],
                              **({} if s else {"by": _by(con, r["slot"], r["owner"], viewer, seen)})))

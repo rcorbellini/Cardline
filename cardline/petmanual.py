@@ -512,9 +512,15 @@ fragmentos dela e pó pela parte do dano, e {_pct(petlair.QUEEN_HELP_RELIC)} de 
 def _reuniao() -> str:
     roles = "\n".join(f"- **{r['label']}:** {r['text']}" for r in petreunion.ROLES.values())
     return f"""\
-Toda **terça, das {petreunion.HOUR}h à meia-noite**, três filhos da Rainha descem juntos, um de cada papel, no lugar do
+Toda **terça, das {petreunion.HOUR}h às {petreunion.HOUR + int(petreunion.STAY // 3600)}h**, três filhos da Rainha descem juntos, um de cada papel, no lugar do
 chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreunion.TEASE)} antes, e o sino avisa
-{_h(petreunion.WARN)} antes.
+{_h(petreunion.WARN)} antes. Na terça, os chefões de evento das {petreunion.HOUR}h e das 22h não vêm: a janela vai até o fim
+mais tarde da Rainha.
+
+A Reunião tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
+{_h(petreunion.PREP)} depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica {_h(petlair.QUEEN_STAY)}. As três
+cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
+das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce.
 
 {roles}
 
@@ -531,7 +537,7 @@ escolhido, inclusive quem entrar depois. Quem tocou pode trocar ou liberar o alv
 alvo cai ou o foco é liberado, cada bichinho volta a escolher com a preferência da sua conta.
 
 ### O prêmio
-Tudo vem num baú só, o da Reunião, logo depois da queda do último irmão (se algum ficar de pé até a meia-noite, logo
+Tudo vem num baú só, o da Reunião, logo depois da queda do último irmão (se algum ficar de pé até o fim da janela, logo
 depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o prêmio de um chefão de evento, mais moedas
 ({_n(petreunion.COINS[0])} + {_n(petreunion.COINS[1])} × a sua parte), um item da tabela dele e:
 - **O pó pelo seu grau:** o de um chamado do covil no grau do seu recorde da defesa, vezes {_n(petreunion.PO_K)} + a sua
@@ -540,7 +546,8 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   mesmo grau.
 - **O remédio:** quem estava lutando em alguma queda leva um remédio comum.
 - **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo
-  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho.
+  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho. Se a Rainha vier, o ovo fica
+  **esquentando**: não abre até ela cair ou ir embora.
 - **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
   lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
@@ -548,7 +555,19 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   bateu, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
   para ver a parte do dano, a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas
   de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
-- Se nenhum irmão cair, não há prêmio, ovo nem lendário."""
+- Se nenhum irmão cair, não há prêmio, ovo nem lendário.
+
+### O prêmio da Rainha (a fase 2)
+O baú da Reunião não muda: quem derrubou os três e perdeu a Rainha leva tudo o que está acima. A Rainha só paga se cair, numa
+arca dela, no lugar:
+- **Pelo dano:** o pó e as moedas de um irmão (as mesmas contas de cima, pela sua parte nela) e
+  {petlair.QUEEN_HELP} × a sua parte em fragmentos dela.
+- **Pela presença na queda:** ela choca o ovo da noite. O seu ovo da Reunião, se ainda não foi aberto, passa a sair só do
+  épico para cima (o lendário vai de {_pct(petreunion.egg_odds()['lendario'])} para
+  {_pct(petreunion.egg_odds(petreunion.QUEEN_EGG_FROM)['lendario'])}): o mesmo ovo, nenhum a mais. E
+  {petreunion.CRYSTALS} cristal de memória.
+- **Um ovo lendário**, sorteado entre quem estava lutando na queda dela.
+- Se ela for embora de pé, o ovo sai da chocadeira como veio, sem prêmio da Rainha."""
 
 
 def _arena() -> str:
@@ -665,7 +684,8 @@ Os ovos ganhos (da Reunião, do covil, da Rainha e o selvagem das expedições) 
 **chocadeira do rancho** (o painel Bichinhos). A raridade já está decidida no ovo: abrir depois não muda. O bichinho
 nasce na reserva. O que já se sabe aparece antes de abrir, no baú e na chocadeira: o ovo da Rainha é sempre lendário (a
 casca de ouro) e o selvagem, sempre comum; o da Reunião e o do covil são de sorteio, e mostram o piso ("raro ou melhor") e
-a chance de sair lendário. Esses só contam a raridade quando a casca racha."""
+a chance de sair lendário. Esses só contam a raridade quando a casca racha. O ovo da Reunião com a Rainha a caminho fica esquentando: abre quando ela
+cair ou for embora."""
 
 
 def _ovos() -> str:
@@ -729,7 +749,7 @@ def _objetivos() -> str:
 - A Arena: um ciclo a cada {_h(pet.ROUND_EVERY)}.
 - O clima: muda a cada {_h(pet.WEATHER_STEP)}.
 - O chefão de evento: a cada {_h(petdefense.BOSS_EVERY)}.
-- A Reunião dos Filhos: toda terça, das {petreunion.HOUR}h à meia-noite.
+- A Reunião dos Filhos: toda terça, das {petreunion.HOUR}h às {petreunion.HOUR + int(petreunion.STAY // 3600)}h, e a Rainha das Doze {_h(petreunion.PREP)} depois da queda do último filho.
 - O dia vira à meia-noite (horário de Brasília): os limites, a liga, os objetivos e o estoque do ferreiro.
 - A semana: a mecânica dos chefões, o prêmio grande do covil e a pedra do ferreiro.
 

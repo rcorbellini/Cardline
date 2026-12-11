@@ -2172,33 +2172,44 @@ def _queen_level() -> int:
     return petlair.QUEEN_LEVEL
 
 
-def queen_form(slot: int, n: int) -> str:
-    """O lugar do chefão cuja forma a Rainha das Doze veste na fase `n` (1 a 3): uma ordem sorteada por chamado."""
-    order = random.Random(f"rainha:{slot}").sample(QUEEN_FORMS, 3)
-    return order[min(2, max(1, n) - 1)]
+def queen_heads(slot: int, heads: list[str] | None = None) -> list[str]:
+    """As três cabeças da Rainha das Doze (os lugares dos chefões, na ordem das fases): na Rainha da Reunião, os três filhos
+    da noite na ordem em que caíram (`heads`, guardada em `pet_bosses.heads`); na chamada avulsa, uma ordem sorteada por chamado."""
+    if heads:
+        return list(heads)[:3]
+    return random.Random(f"rainha:{slot}").sample(QUEEN_FORMS, 3)
 
 
-def queen_spec(slot: int, n: int, since: float, at: float) -> dict:
+def queen_form(slot: int, n: int, heads: list[str] | None = None) -> str:
+    """O lugar do chefão cuja forma a Rainha das Doze veste na fase `n` (1 a 3)."""
+    return queen_heads(slot, heads)[min(2, max(1, n) - 1)]
+
+
+def queen_spec(slot: int, n: int, since: float, at: float, heads: list[str] | None = None) -> dict:
     """A Rainha das Doze na fase `n`, que começou em `since`: o ataque, o elemento e o desenho do chefão que ela veste, e a
-    imunidade ao elemento dele nos primeiros 20 minutos da fase."""
-    form = BOSSES[queen_form(slot, n)]
+    imunidade ao elemento dele nos primeiros 20 minutos da fase. Com `heads`, é a Rainha da Reunião (`reunion`): as cabeças
+    são os filhos da noite na ordem da queda, e cada uma entra sem fúria (11/12/2026, o dono)."""
+    form = BOSSES[queen_form(slot, n, heads)]
     shield = at < since + QUEEN_IMMUNE
     return {**form, "label": QUEEN_LABEL, "art": "a", "queen": True, "as": form["label"], "queen_phase": n,
             "immune": form["element"] if shield else None, "form_element": form["element"], "immune_until": since + QUEEN_IMMUNE if shield else None,
-            "arcane": QUEEN_ARCANE * hp_at(_queen_level()) * ATK_K}
+            "arcane": QUEEN_ARCANE * hp_at(_queen_level()) * ATK_K, "heads": queen_heads(slot, heads), "reunion": bool(heads)}
 
 
 def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão chamado no covil (`petlair.summon`) que está neste lugar nessa hora, ou None. É o mesmo chefão do evento,
     com a vida fixa pelo grau e uma hora no campo; quem estiver no lugar bate nele como no de evento."""
-    r = con.execute("SELECT slot, owner, tier, t0, t1, phase_n, phase_at FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND t0 <= ? AND t1 > ?"
-                    " ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
+    # a Rainha da Reunião (a fase 2, `petreunion.descend`) é a linha do grau 0 sem dono: a Reunião a chama, ninguém gasta nada
+    r = con.execute("SELECT slot, owner, tier, t0, t1, phase_n, phase_at, heads FROM pet_bosses WHERE place = ? AND (owner IS NOT NULL OR tier = 0)"
+                    " AND t0 <= ? AND t1 > ? ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
     if r is None:
         return None
-    from . import petsessions
-    spec = queen_spec(r["slot"], r["phase_n"] or 1, r["phase_at"] or r["t0"], at) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Rainha das Doze
+    from . import petreunion, petsessions
+    heads = json.loads(r["heads"]) if r["heads"] else None
+    spec = queen_spec(r["slot"], r["phase_n"] or 1, r["phase_at"] or r["t0"], at, heads) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Rainha das Doze
+    power = petreunion.queen_power(r["slot"]) if heads else petsessions.power_of(r["slot"])  # a da Reunião: a potência da sessão dela
     return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"],
-            "power": petsessions.power_of(r["slot"]), **spec}
+            "power": power, **spec}
 
 
 def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
@@ -2228,7 +2239,7 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
             continue
         out[place] = {"key": boss["key"], "label": boss["label"], "phase": phase(life), "ends_at": _iso(boss["end"]),
                       "called": boss.get("owner") is not None, "tier": boss.get("tier"),
-                      "queen": BOSSES[queen_form(boss["slot"], boss["queen_phase"])]["key"] if boss.get("queen") else None}
+                      "queen": BOSSES[queen_form(boss["slot"], boss["queen_phase"], boss.get("heads"))]["key"] if boss.get("queen") else None}
     return out
 
 
@@ -2567,10 +2578,10 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
             "top": [{"name": r["name"] or "?", "dmg": r["dmg"], "combos": r["combos"]} for r in top],
             "mine": {"dmg": mine["dmg"], "combos": mine["combos"]} if mine else None,
             "called": {"tier": boss["tier"], "roman": _roman(boss["tier"]) if boss["tier"] else None, "mine": boss["owner"] == user_id} if boss.get("owner") is not None else None,
-            "queen": {"as": boss["as"], "phase": boss["queen_phase"], "element": pet.ELEMENTS[boss["form_element"]]["label"],
+            "queen": {"as": boss["as"], "phase": boss["queen_phase"], "element": pet.ELEMENTS[boss["form_element"]]["label"] if boss["form_element"] else None,  # a Gosmatriz, cabeça da Reunião, não tem elemento
                      "immune": pet.ELEMENTS[boss["immune"]]["label"] if boss["immune"] else None,
                      "until": _iso(boss["immune_until"]) if boss["immune_until"] else None,
-                     "heads": [BOSSES[queen_form(boss["slot"], n)]["key"] for n in (1, 2, 3)]} if boss.get("queen") else None}  # as três cabeças do chamado, para o desenho (a da fase na frente, as outras atrás)
+                     "heads": [BOSSES[p]["key"] for p in boss["heads"]], "reunion": boss.get("reunion", False)} if boss.get("queen") else None}  # as três cabeças do chamado, para o desenho (a da fase na frente, as outras atrás)
 
 
 def _roman(n: int) -> str:

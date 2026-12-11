@@ -4484,3 +4484,32 @@ quem está no nível 10 (`petshop.has_prize`; vale também para quem já estava 
   diante (as quatro de antes não mudam). Se o dono quis outra coisa, é uma constante (`RARE_BEYOND`).
 - **Não medido:** a economia do baú e da comida rara não foi medida contra o banco; a quinta rara custa 121 mil, perto do
   que as contas mais ricas ganham por dia (170 a 285 mil).
+
+## A Rainha das Doze em duas fases, a etapa 1 (11/12/2026, decisão do dono)
+
+A Reunião dos Filhos passa a ser a porta de todos para a Rainha, sem fechar a chamada avulsa com as doze relíquias (as
+"duas portas"; a avulsa muda na etapa 3). O degrau da escada: ligar (a Reunião chama a Rainha que já existe, a mesma linha
+do grau 0 em `pet_bosses`, a mesma luta solta), sem sistema novo de chefão.
+
+- **O horário:** a Reunião começa às 16h da terça (era às 19h), com a mesma batalha (a vida `HP_UNIT`, a luta e a janela
+  de 5 h, até as 21h). O dono recusou mexer na vida dos filhos ("mais um complicômetro pra ficar balanceando"). As terças
+  de antes de 11/12/2026 ficam às 19h (`HOUR_BEFORE`, `SINCE`): o que aconteceu não muda.
+- **A janela da agenda** vai das 16h até o fim mais tarde da Rainha (21h + 15 min + 3 h = 00h15), porque a agenda é uma
+  função do tempo, sem o banco: os eventos comuns das 16h e das 22h da terça saem (antes, só o das 22h), mesmo na semana
+  em que a Rainha não desce. A Noite da Arena (sábado) não muda.
+- **A fase 2:** o último filho cai dentro da janela, e a Rainha desce no mesmo lugar 15 min depois (`PREP`), por 3 h. As
+  três cabeças são os filhos da noite na ordem em que caíram (`pet_bosses.heads`), e cada uma entra sem fúria (na avulsa,
+  a segunda e a terceira vinham furiosas pela vida). A imunidade de 20 min fica. Com filho de pé às 21h, ela não desce.
+  O aviso da preparação vai no sino e no celular de todas as contas com bichinho vivo.
+- **O prêmio repartido:** a fase 1 não muda. A fase 2 só paga se ela cair: pelo dano, o pó e as moedas de um irmão e os
+  fragmentos dela (`QUEEN_HELP` × a parte); pela presença na queda, 1 cristal e "a Rainha choca o ovo da noite" (o ovo da
+  Reunião fica esquentando, `pet_eggs.warm`, e, se ela cair com a conta lá, passa para a tabela só do épico para cima: o
+  lendário de 3,4% para 17,4%, o mesmo ovo); e um ovo lendário sorteado entre quem estava. Tudo na arca dela, com a parte
+  de cada um e as cabeças, para a etapa de apresentação.
+- **Os números** (`scripts/bichinho_rainha_reuniao.py`, o banco de 11/12, as 7 contas da Reunião de 08/12 na queda, cada
+  uma com 1/7): +2.127 de pó por semana sobre 173.583 (1,2%), +7 cristais sobre 55 (+13%), +9.000 moedas, um ovo a mais
+  (o lendário sorteado). A luta dos filhos não mudou: a régua (`scripts/bichinho_chefoes_habilidades.py --conferir`)
+  segue com os 117 alvos de pé.
+- **Fica para depois:** a luta da cabeça nova (a cabeça só cansa com a resposta do filho: a etapa 2), o desenho da
+  descida, da contagem e do relatório final (o `bichinho-arte`) e a chamada avulsa (a etapa 3). A visita à fronteira e
+  os chamados (o Berrante) voltam quando os três caem, como antes: quem veio de fora para a Reunião não fica para a Rainha.

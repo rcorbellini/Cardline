@@ -209,7 +209,7 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> di
                                                for g in data.get("dusted") or []],
             "gone": len([i for i in ids if i not in {g["id"] for g in gear}]) + data.get("scrapped", 0),
             "relics": data.get("relics") or [], "looks": [petlook.LOOKS.get(k, {}).get("label", k) for k in data.get("looks") or []],
-            "egg": data.get("egg"), "eggs": [pet.egg_view(r) | {"hatched": r["hatched"] is not None} for r in _eggs(con, user_id, data)]}
+            "egg": data.get("egg"), "eggs": [pet.egg_view(r, con) | {"hatched": r["hatched"] is not None} for r in _eggs(con, user_id, data)]}
 
 
 def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) -> list[dict]:
@@ -224,10 +224,14 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
         found = {"kind": r["kind"], "at": r["at"], "until": r["updated"], "tier": tier, **_things(con, user_id, data, now),
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
                                             "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
-                                            "streak", "bros", "present", "egg_chance", "egg_rarity", "legend", "night") if k in data}}
+                                            "streak", "bros", "present", "egg_chance", "egg_rarity", "legend", "night", "heads", "fell", "reunion_queen",
+                                            "egg_warm", "egg_hatched") if k in data}}
         if r["kind"] == "reuniao" and "rslot" in data:
             from . import petreunion
             found["contributions"] = petreunion.contributions(con, data["rslot"], user_id)
+        elif data.get("queen_rslot") is not None:  # a arca da Rainha da Reunião (a fase 2): a parte de cada um nela
+            from . import petreunion
+            found["contributions"] = petreunion.contributions(con, data["queen_rslot"], user_id, queen=True)
         out.append(found)
     rank_t = {None: 0, **{t: i + 1 for i, t in enumerate(TIERS)}}
     out.sort(key=lambda c: (c["kind"] != "defesa", c["kind"] == "trouxa", c["kind"] == "liga", rank_t.get(c["tier"], 0)))

@@ -7319,7 +7319,7 @@ def test_the_reunion_fury_of_each_role_adds_on_top_and_changes_nothing_while_all
 
 
 def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_prize_of_all_three(settings, people, monkeypatch):
-    """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 19h às 24h, três chefões ao mesmo tempo no
+    """A Reunião dos Filhos (02/12/2026, o pedido do dono): toda terça, das 16h às 21h, três chefões ao mesmo tempo no
     lugar do evento comum daquela hora. Cada um tem o papel dele (o Escudo blinda os irmãos, o Curandeiro os cura, o Golpe
     bate mais forte), quem cai deixa os outros furiosos, e cada conta escolhe o foco. O mapa anuncia 48 h antes, o sino
     avisa 1 h antes, cada irmão que cai paga o item, o pó e as moedas da Reunião a quem bateu, e quem bateu nos três ganha o
@@ -7430,11 +7430,19 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
         petdefense.collect_boss(con, row_of(con, pid), state_of(con, pid), later + HOUR)
     assert len([e for e in pet.eggs(con, user.id) if e["origin"] == "reuniao"]) == 1
     assert con.execute("SELECT COUNT(*) FROM pet_events WHERE ref = ?", (f"reuniao-relato:{rv['rslot']}",)).fetchone()[0] == 1
-    born = pet.open_egg(con, user.id, laid["id"], None, now=later + 2 * HOUR)
+    # os três caíram dentro da janela: a Rainha desce 15 min depois, e o ovo fica esquentando até ela cair ou ir embora
+    queen = R.queen_row(con, rv)
+    assert queen is not None and queen["t0"] == pytest.approx(max(downs.values()) + R.PREP)
+    assert laid["warm"] and box["egg_warm"]
+    with pytest.raises(ValueError, match="esquentando"):
+        pet.open_egg(con, user.id, laid["id"], None, now=later + 2 * 60)
+    gone = queen["t1"] + 1  # ela foi embora de pé (ninguém lutou nela): o ovo sai da chocadeira como veio
+    born = pet.open_egg(con, user.id, laid["id"], None, now=gone)
     assert born["rarity"] in ("raro", "epico", "lendario") and born["origin_label"] == "da Reunião dos Filhos"
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
-    # depois da Reunião, a página volta ao comum
-    assert R.view(con, user.id, start + R.STAY + HOUR) is None or not R.view(con, user.id, start + R.STAY + HOUR)["now"]
+    # depois da Reunião e da Rainha, a página volta ao comum
+    after = max(gone, start + R.STAY) + HOUR
+    assert R.view(con, user.id, after) is None or not R.view(con, user.id, after)["now"]
 
 
 def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to_someone_present(settings, people):
@@ -8313,3 +8321,173 @@ def test_level_ten_prizes_of_each_stall_owner(settings, people):
         con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'bau', 140)", (boss.id,))
     assert petgear.chest(con, boss.id) == 280 and petgear.chest_base(con, boss.id) == 140  # sempre sobre o baú de agora
     assert [c["owned"] for c in petshop.chests(con, boss.id)] == [True, True, True, True]  # as compras seguem pelo baú sem o prêmio
+
+
+def test_the_reunion_starts_at_four_and_the_past_tuesdays_stay_at_seven(monkeypatch):
+    """A Reunião passa a começar às 16h (11/12/2026, o dono), na mesma terça e com a mesma janela de 5 h; a janela da
+    agenda vai das 16h até o fim mais tarde da Rainha, e o evento comum que cai nela sai. As terças de antes ficam às 19h."""
+    from datetime import datetime, timedelta, timezone
+
+    from cardline import petreunion as R
+    tz = timezone(timedelta(hours=R.TZ))
+    start = R.next_start(T0)
+    local = datetime.fromtimestamp(start, tz)
+    assert (local.weekday(), local.hour) == (R.DAY, 16) and R.spec(start)["end"] - start == R.STAY
+    past = datetime(2026, 12, 1, 12, tzinfo=tz).timestamp()  # uma terça de antes: ficou às 19h, sem a Rainha
+    assert datetime.fromtimestamp(R.next_start(past), tz).hour == 19 and R.tail(R.next_start(past)) == 0
+    assert R.tail(start) == R.PREP + petlair.QUEEN_STAY
+    # os eventos comuns da terça: o das 16h e o das 22h saem (a Rainha pode ficar até 00h15); o das 10h fica
+    for hour, gone in ((10, False), (16, True), (22, True)):
+        t = start + (hour - 16) * HOUR + 60
+        assert (petdefense.boss_at(t) is None) == gone, hour
+
+
+def test_the_queen_descends_after_the_three_in_the_order_they_fell_and_hatches_the_egg(settings, people):
+    """A fase 2 (11/12/2026, o dono): o último filho cai dentro da janela e a Rainha das Doze desce no mesmo lugar 15 min
+    depois, com as três cabeças na ordem em que os filhos caíram, cada uma sem fúria, e o aviso no sino de todas as contas. A
+    fase 1 paga como sempre, mas o ovo da Reunião fica esquentando. Se ela cai: pelo dano, o pó, as moedas e os fragmentos
+    dela; pela presença na queda, ela choca o ovo melhor e dá o cristal; e um ovo lendário vai para alguém que estava."""
+    from cardline import petchest, petlive
+    from cardline import petreunion as R
+    con, *_ = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    falls = [start + R.STAY - 1200, start + 1200, start + 2000]  # o Escudo (20 min antes do fim), o Curandeiro e o Golpe: o Curandeiro cai primeiro
+    (full, fid), (part, pid_), (late, lid) = _crowd_at(settings, con, rv["place"], 3, start)
+    with con:
+        for k, slot in enumerate(rv["slots"]):
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, ?, 0, 100, ?, ?, ?, 1)",
+                        (slot, rv["place"], petdefense._iso(start), petdefense._iso(rv["end"]), falls[k]))
+            for u, p_ in ((full, fid), (part, pid_)):
+                con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 10, 0)", (slot, u.id, p_))
+        for ts in range(int(start), int(falls[0]) + 1, 100):
+            R.seen(con, rv, full.id, ts)
+            R.seen(con, rv, part.id, ts)
+        assert R.descend(con, rv) and not R.descend(con, rv)  # uma vez só
+    q = R.queen_row(con, rv)
+    assert json.loads(q["heads"]) == [rv["trio"][1], rv["trio"][2], rv["trio"][0]] and q["owner"] is None and q["tier"] == 0
+    assert q["t0"] == falls[0] + R.PREP and q["t1"] - q["t0"] == petlair.QUEEN_STAY
+    for u in (full, part, late):  # o aviso da preparação, para todas as contas com bichinho vivo
+        assert any(t.startswith("A Rainha das Doze desce às") and "nesta ordem" in t for t in notes(con, u.id))
+    # na preparação, ela ainda não está no campo; depois, é a Rainha das cabeças da noite, na luta solta
+    assert petdefense.called_at(con, rv["place"], q["t0"] - 1) is None
+    queen = petdefense.called_at(con, rv["place"], q["t0"] + 1)
+    assert queen["queen"] and queen["reunion"] and queen["as"] == petdefense.BOSSES[rv["trio"][1]]["label"]
+    F = petlive.at(con, rv["place"], q["t0"] + 1)
+    assert F["kind"] == "chefao" and F["queen"] and F["free"]
+    # a preparação e a Rainha seguram o lugar: ninguém chama o covil em cima
+    assert R.holds(con, rv["place"], q["t0"] - 600, q["t0"] - 300)
+    # a terceira cabeça entra sem fúria (na chamada avulsa, a última fase vinha furiosa)
+    with con:
+        con.execute("UPDATE pet_bosses SET hp = hp_max * .2, phase_n = 3, phase_at = ? WHERE slot = ?", (q["t0"] + 60, q["slot"]))
+    room = petlive._room(con, petlive.at(con, rv["place"], q["t0"] + 120), q["t0"] + 120, q["t0"] + 120)
+    assert room["event"]["fury_levels"] == 0 and room["event"]["key"] == petdefense.BOSSES[rv["trio"][0]]["key"]
+    with con:
+        con.execute("UPDATE pet_bosses SET hp = hp_max, phase_n = 1, phase_at = t0 WHERE slot = ?", (q["slot"],))
+    # a página: a fase 2, a descida e a ordem das cabeças
+    page = R.view(con, full.id, q["t0"] - 60)
+    assert page["phase"] == 2 and page["queen"]["state"] == "preparo" and [h["place"] for h in page["queen"]["heads"]] == json.loads(q["heads"])
+    assert R.view(con, full.id, rv["end"] + 30 * 60)["queen"]["state"] == "luta"  # depois das 21h, a Rainha segue na página
+    # a fase 1 paga como sempre (o baú da Reunião), e o ovo fica esquentando
+    later = R.due(con, rv) + 1
+    for p_ in (fid, pid_):
+        with con:
+            st = state_of(con, p_)
+            petdefense.collect_boss(con, row_of(con, p_), st, later)
+            pet._save(con, row_of(con, p_), st, later)
+    [egg] = [e for e in pet.eggs(con, full.id, later) if e["origin"] == "reuniao"]
+    assert egg["warm"] and "esquentando" in egg["warm"]["text"]
+    with pytest.raises(ValueError, match="esquentando"):
+        pet.open_egg(con, full.id, egg["id"], None, now=later)
+    # a luta dela: as duas primeiras batem, só a primeira está na queda; a terceira nem veio
+    done = q["t0"] + 1800
+    with con:
+        R.queen_round(con, q["slot"], [{"user": full.id, "pet": fid}, {"user": part.id, "pet": pid_}], q["t0"] + 600)
+        con.execute("UPDATE pet_boss_hits SET dmg = ? WHERE slot = ? AND user_id = ?", (60.0, q["slot"], full.id))
+        con.execute("UPDATE pet_boss_hits SET dmg = ? WHERE slot = ? AND user_id = ?", (40.0, q["slot"], part.id))
+        R.seen(con, rv, full.id, done)
+        con.execute("UPDATE pet_bosses SET hp = 0, done = ? WHERE slot = ?", (done, q["slot"]))
+    paid = {}
+    for u, p_ in ((full, fid), (part, pid_), (late, lid)):
+        with con:
+            st = state_of(con, p_)
+            petdefense.collect_boss(con, row_of(con, p_), st, done + 1)
+            pet._save(con, row_of(con, p_), st, done + 1)
+            petdefense.collect_boss(con, row_of(con, p_), state_of(con, p_), done + HOUR)  # de novo: não paga duas vezes
+        paid[u.id] = {r["res"]: r["gain"] for r in con.execute("SELECT res, SUM(gain) gain FROM pet_flow WHERE user_id = ? AND src = ? GROUP BY res",
+                                                                (u.id, R.QUEEN_SRC))}
+    assert paid[full.id]["cristal"] == R.CRYSTALS and paid[full.id]["po"] >= R.PO[0] and paid[full.id]["moedas"] >= R.COINS[0]
+    assert "cristal" not in paid[part.id] and paid[part.id]["po"] >= R.PO[0]  # bateu, mas não estava na queda: só o prêmio do dano
+    assert not paid[late.id]
+    assert petgear.mats(con, full.id)["frag:rainha"] == round(petlair.QUEEN_HELP * .6)
+    # a Rainha chocou o ovo de quem estava: a tabela só do épico para cima, e ele abre
+    odds = json.loads(con.execute("SELECT odds FROM pet_eggs WHERE id = ?", (egg["id"],)).fetchone()[0])
+    assert set(odds) == {"epico", "lendario"} and odds["lendario"] > .15
+    born = pet.open_egg(con, full.id, egg["id"], None, now=done + 2)
+    assert born["rarity"] in ("epico", "lendario")
+    # o ovo lendário sorteado: só quem estava na queda (aqui, uma conta só)
+    assert [tuple(r) for r in con.execute("SELECT user_id, rarity FROM pet_eggs WHERE origin = 'rainha'")] == [(full.id, "lendario")]
+    # a arca dela, com as cabeças, quem estava e a parte de cada um
+    [chest] = [c for c in petchest.open_place(con, full.id, rv["place"], done + 3) if c.get("reunion_queen")]
+    assert chest["present"] and len(chest["heads"]) == 3
+    assert [round(c["damage_share"], 2) for c in chest["contributions"]] == [.6, .4]
+
+
+def test_no_queen_while_a_brother_stands_and_the_egg_opens_right_away(settings, people):
+    """Se às 21h algum filho está de pé, a fase 1 paga o que caiu (como sempre) e a Rainha não desce: o ovo não esquenta."""
+    from cardline import petreunion as R
+    con, *_ = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    [(user, pid)] = _crowd_at(settings, con, rv["place"], 1, start)
+    with con:
+        for k, slot in enumerate(rv["slots"]):
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, ?, ?, 100, ?, ?, ?, 1)",
+                        (slot, rv["place"], 0 if k else 40, petdefense._iso(start), petdefense._iso(rv["end"]), start + 600 * k if k else None))
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 10, 0)", (slot, user.id, pid))
+        for ts in range(int(start), int(rv["end"]), 100):
+            R.seen(con, rv, user.id, ts)
+        assert not R.descend(con, rv)
+        # o último cair depois da janela também não traz a Rainha
+        con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (rv["end"] + 1, rv["slots"][0]))
+        assert not R.descend(con, rv)
+        con.execute("UPDATE pet_bosses SET done = NULL, hp = 40 WHERE slot = ?", (rv["slots"][0],))
+    assert R.queen_row(con, rv) is None and petdefense.called_at(con, rv["place"], rv["end"] + R.PREP + 60) is None
+    later = R.due(con, rv) + 1
+    with con:
+        st = state_of(con, pid)
+        petdefense.collect_boss(con, row_of(con, pid), st, later)
+        pet._save(con, row_of(con, pid), st, later)
+    box = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'reuniao'", (user.id,)).fetchone()[0])
+    assert box["present"] == 2 and not box.get("egg_warm")
+    for e in pet.eggs(con, user.id, later):
+        assert e["warm"] is None
+        assert pet.open_egg(con, user.id, e["id"], None, now=later)["rarity"] in ("raro", "epico", "lendario")
+
+
+def test_the_reunion_queen_columns_migrate(settings):
+    """A Rainha da Reunião guarda as cabeças em `pet_bosses.heads`, o ovo esquentando em `pet_eggs.warm` e o sorteio em
+    `pet_reunion.queen_egg` (o esquema 91)."""
+    con = db.connect(settings.db_path)
+    for table, col in (("pet_bosses", "heads"), ("pet_eggs", "warm"), ("pet_reunion", "queen_egg")):
+        con.execute(f"ALTER TABLE {table} DROP COLUMN {col}")
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (1, 'praia', 1, 1, '', '')")
+    con.execute("PRAGMA user_version = 90")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert "heads" in {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")}
+    assert "warm" in {r[1] for r in con.execute("PRAGMA table_info(pet_eggs)")}
+    assert "queen_egg" in {r[1] for r in con.execute("PRAGMA table_info(pet_reunion)")}
+    assert con.execute("SELECT heads FROM pet_bosses WHERE slot = 1").fetchone()[0] is None
+
+
+def test_the_slime_mother_can_be_a_queen_head_without_immunity():
+    """Na Reunião, as cabeças são os filhos da noite, e a Gosmatriz (da Praça, sem elemento) pode ser uma: essa cabeça não
+    tem imunidade (não há elemento a segurar); as outras seguem imunes nos 20 minutos delas."""
+    heads = ["praca", "vulcao", "pedreira"]
+    first = petdefense.queen_spec(1, 1, T0, T0 + 60, heads)
+    second = petdefense.queen_spec(1, 2, T0, T0 + 60, heads)
+    assert first["key"] == petdefense.BOSSES["praca"]["key"] and first["immune"] is None and first["reunion"]
+    assert second["immune"] == petdefense.BOSSES["vulcao"]["element"] and second["heads"] == heads

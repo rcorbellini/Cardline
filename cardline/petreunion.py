@@ -12,7 +12,7 @@ Não é um sistema novo de chefão: é o chefão de evento (`petdefense`) com tr
 a de todos (`petlive`, 05/12/2026): uma rodada só por vez, a mesma para quem está no lugar, e todo bichinho acordado
 luta (a regra da multidão, `petdefense.crowd_k`).
 
-- **Quando:** toda `DAY` (terça), das `HOUR` (19h, horário de Brasília) por `STAY` (5 h), no lugar do evento comum que
+- **Quando:** toda `DAY` (terça), das `HOUR` (16h desde 11/12/2026; era 19h, horário de Brasília) por `STAY` (5 h), no lugar do evento comum que
   cairia nessa janela (`replaces`). O lugar é o do evento que sai (`host`), ou o escolhido para aquela Reunião
   (`HOSTS`). O dia e a hora são constantes: o dono mediu o movimento das contas (o pico é das 21h às 24h; a terça à noite
   é a segunda janela mais cheia).
@@ -38,6 +38,9 @@ luta (a regra da multidão, `petdefense.crowd_k`).
   e as três, 100%. Um lendário por Reunião (`LEGEND`) é garantido: sai para uma conta que estava presente, sorteada com o
   peso das quedas que ela viu, e entra no baú mesmo cheio. Tudo entra no fluxo com a origem "reuniao". Os números estão
   medidos em `scripts/bichinho_reuniao.py`, e a luta refeita em `scripts/bichinho_reuniao_luta.py`.
+- **A Rainha das Doze, a fase 2** (11/12/2026, o dono; a seção "a Rainha das Doze (a fase 2)" abaixo): os três caem dentro
+  da janela e ela desce no mesmo lugar `PREP` depois, com as cabeças nos filhos da noite na ordem da queda; o prêmio dela é
+  à parte e só sai se ela cair, e o ovo da Reunião esquenta até lá.
 - **O relato** (`chronicle`, 05/12/2026): com o baú, o diário de cada um que lutou ganha a Reunião inteira: as quedas com
   a hora, quem mais bateu, quem mais caiu (a conta das rodadas, `petchronicle.count_falls`), quem mais fez combos,
   quem levou o lendário e a parte da conta.
@@ -55,8 +58,15 @@ from datetime import datetime, timedelta, timezone
 
 from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower, petsessions
 
-DAY, HOUR, TZ = 1, 19, -3  # a terça (segunda é 0), às 19h, no horário de Brasília (UTC-3)
+DAY, HOUR, TZ = 1, 16, -3  # a terça (segunda é 0), às 16h, no horário de Brasília (UTC-3)
+# a Reunião em duas fases (11/12/2026, o dono): ela começa às 16h (era 19h), com a mesma batalha e a mesma janela de 5 h, e
+# a Rainha das Doze desce depois dos três. As terças de antes de `SINCE` foram às 19h, sem a Rainha (o que aconteceu fica)
+HOUR_BEFORE = 19
+SINCE = "2026-12-11T00:00:00-03:00"
 STAY = 5 * 3600.0  # quanto os três ficam no lugar
+PREP = 15 * 60.0  # a preparação: a Rainha desce no mesmo lugar tanto depois da queda do último filho (o aviso no sino e no celular)
+QUEEN_BASE = 20_000_000  # o `slot` da Rainha de cada Reunião: QUEEN_BASE + a hora do começo (longe dos irmãos e do quarto do chamado)
+QUEEN_EGG_FROM = "epico"  # "a Rainha choca o ovo da noite": o ovo da Reunião troca para a mesma tabela só do épico para cima
 TEASE = 48 * 3600.0  # o selo com a contagem no mapa, antes de começar
 WARN = 3600.0  # o aviso no sino e no celular, antes de começar
 WEEK = 7 * 86400.0
@@ -118,24 +128,47 @@ def _br(n: int) -> str:
 
 # --- a agenda -------------------------------------------------------------------------------------
 
-def next_start(ts: float) -> float:
-    """O começo da primeira Reunião que ainda não acabou em `ts` (a de agora ou a próxima)."""
-    shift = TZ * 3600.0
-    local = ts + shift
+_SINCE = datetime.fromisoformat(SINCE).timestamp()
+
+
+def _weekly(day: int) -> float:
+    """O começo da Reunião da terça `day` (dias desde 01/01/1970, no horário de Brasília): às `HOUR`, ou às `HOUR_BEFORE` antes de `SINCE`."""
+    midnight = day * 86400.0 - TZ * 3600.0
+    return midnight + (HOUR if midnight >= _SINCE else HOUR_BEFORE) * 3600.0
+
+
+def _queen_stay() -> float:
+    from . import petlair  # o petlair importa este módulo
+    return petlair.QUEEN_STAY
+
+
+def tail(start: float) -> float:
+    """O que a fase 2 pode somar depois do fim da janela: a preparação e as três horas da Rainha (zero antes de `SINCE`)."""
+    return PREP + _queen_stay() if start >= _SINCE else 0.0
+
+
+def next_start(ts: float, full: bool = False) -> float:
+    """O começo da primeira Reunião que ainda não acabou em `ts` (a de agora ou a próxima). Com `full`, a Reunião vai até o
+    fim mais tarde da Rainha (`tail`): a agenda é uma função do tempo, então a janela guarda a fase 2 mesmo quando ela não vem."""
+    def ends(start: float, end: float) -> float:
+        return end + (tail(start) if full else 0.0)
+    local = ts + TZ * 3600.0
     day = int(local // 86400)
-    back = ((day + 3) % 7 - DAY) % 7  # 01/01/1970 foi uma quinta (3)
-    start = (day - back) * 86400.0 + HOUR * 3600.0 - shift
-    while start + STAY <= ts:
-        start += WEEK
-    extra = [t for t in (datetime.fromisoformat(x).timestamp() for x in EXTRA) if t + STAY > ts]  # as avulsas que ainda não acabaram
-    extra += [s["start"] for s in petsessions.reunions() if s["end"] > ts]  # e as do painel do administrador
+    day -= ((day + 3) % 7 - DAY) % 7  # 01/01/1970 foi uma quinta (3)
+    start = _weekly(day)
+    while ends(start, start + STAY) <= ts:
+        day += 7
+        start = _weekly(day)
+    extra = [t for t in (datetime.fromisoformat(x).timestamp() for x in EXTRA) if ends(t, t + STAY) > ts]  # as avulsas que ainda não acabaram
+    extra += [s["start"] for s in petsessions.reunions() if ends(s["start"], s["end"]) > ts]  # e as do painel do administrador
     return min([start, *extra])
 
 
 def replaces(slot: int) -> bool:
-    """Se o evento comum do trecho `slot` cai na janela de uma Reunião (e sai para ela entrar)."""
+    """Se o evento comum do trecho `slot` cai na janela de uma Reunião, das 16h até o fim mais tarde da Rainha (e sai para
+    ela entrar)."""
     w0 = slot * petdefense.BOSS_EVERY + petdefense.BOSS_DELAY
-    return next_start(w0) < w0 + petdefense.BOSS_STAY
+    return next_start(w0, full=True) < w0 + petdefense.BOSS_STAY
 
 
 def host(start: float) -> str:
@@ -200,9 +233,12 @@ def begin(rslot: int) -> float:
 
 
 def of_slot(slot: int) -> tuple[dict, int] | None:
-    """A Reunião e o irmão (o índice do papel) de um `slot` de `pet_bosses`, ou None se ele não é da Reunião."""
+    """A Reunião e o irmão (o índice do papel) de um `slot` de `pet_bosses`, ou None se ele não é da Reunião. A Rainha da
+    Reunião (a fase 2) vem com o índice `len(ORDER)`."""
     if slot < BASE:
         return None
+    if slot >= QUEEN_BASE:
+        return spec(begin(slot - QUEEN_BASE)), len(ORDER)
     rslot, k = divmod(slot - BASE, 4)
     return spec(begin(rslot)), k
 
@@ -1520,9 +1556,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
 # --- o prêmio -------------------------------------------------------------------------------------
 
-def egg_odds() -> dict[str, float]:
-    """A raridade do ovo de quem bate nos três: a tabela do gacha (`pet.odds(EGG_POOL)`), só do raro para cima."""
-    odds = {r: p for r, p in pet.odds(EGG_POOL).items() if r in ("raro", "epico", "lendario")}
+def egg_odds(floor: str = "raro") -> dict[str, float]:
+    """A raridade do ovo de quem bate nos três: a tabela do gacha (`pet.odds(EGG_POOL)`), só do raro para cima. Com a Rainha
+    caída (`floor` = `QUEEN_EGG_FROM`), a mesma tabela só do épico para cima: o lendário vai de ~3,4% para ~17%."""
+    keep = ("raro", "epico", "lendario")
+    keep = keep[keep.index(floor):]
+    odds = {r: p for r, p in pet.odds(EGG_POOL).items() if r in keep}
     total = sum(odds.values())
     return {r: p / total for r, p in odds.items()}
 
@@ -1552,15 +1591,16 @@ def record_combat(con: sqlite3.Connection, rslot: int, user_id: int, round_stats
     con.execute("UPDATE pet_reunion SET combat = ? WHERE rslot = ? AND user_id = ?", (json.dumps(stats), rslot, user_id))
 
 
-def contributions(con: sqlite3.Connection, rslot: int, user_id: int) -> list[dict]:
-    """A parte de cada conta na Reunião. Nos registros antigos só há o dano creditado e os combos dele."""
-    slots = [slot_of(rslot, k) for k in range(len(ORDER))]
+def contributions(con: sqlite3.Connection, rslot: int, user_id: int, queen: bool = False) -> list[dict]:
+    """A parte de cada conta na Reunião (com `queen`, na Rainha dela, a fase 2). Nos registros antigos só há o dano creditado
+    e os combos dele; na Rainha, também (o dano recebido, a cura e as quedas são dos três irmãos)."""
+    slots = [queen_slot(rslot)] if queen else [slot_of(rslot, k) for k in range(len(ORDER))]
     players = {}
-    for h in con.execute("SELECT user_id, pet_id, dmg, combos FROM pet_boss_hits WHERE slot IN (?, ?, ?) ORDER BY slot", slots):
+    for h in con.execute(f"SELECT user_id, pet_id, dmg, combos FROM pet_boss_hits WHERE slot IN ({','.join('?' * len(slots))}) ORDER BY slot", slots):
         player = players.setdefault(h["user_id"], {"pet": h["pet_id"], "damage": 0.0, "combos": 0})
         player["damage"] += h["dmg"]
         player["combos"] += h["combos"]
-    for r in con.execute("SELECT user_id, combat FROM pet_reunion WHERE rslot = ? AND combat IS NOT NULL", (rslot,)):
+    for r in ([] if queen else con.execute("SELECT user_id, combat FROM pet_reunion WHERE rslot = ? AND combat IS NOT NULL", (rslot,))):
         players.setdefault(r["user_id"], {"damage": 0.0}).update(json.loads(r["combat"]))
     if user_id not in players:
         return []
@@ -1634,7 +1674,9 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
     """O baú da Reunião da conta, uma vez, quando ela acaba (`due`): o prêmio de cada irmão em que ela bateu e que caiu, o
     ovo pela presença nas quedas e, para a escolhida, o lendário. Todos os irmãos da conta saem juntos, no primeiro que
     chega aqui; os outros já estão pagos. Devolve se pagou."""
-    rv, _ = of_slot(hit_["slot"])
+    rv, k = of_slot(hit_["slot"])
+    if k == len(ORDER):  # a Rainha da Reunião (a fase 2): o prêmio dela, à parte
+        return settle_queen(con, row, state, rv, hit_, now)
     if now < due(con, rv):
         return False
     _finish(con, rv, now)
@@ -1764,14 +1806,25 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
         rng.choices(list(egg_odds()), weights=list(egg_odds().values()))  # a sorte que a raridade gastava aqui: o resto não muda
         mother = petdefense.BOSSES[rng.choice(rv["trio"])]
         seed = zlib.crc32(f"reuniao-ovo:{row['user_id']}:{rv['rslot']}".encode())
-        egg_id = pet.lay_egg(con, row["user_id"], now, seed, "reuniao", "da Reunião dos Filhos", odds_=egg_odds(), element=mother.get("element"))
+        q = queen_row(con, rv)
+        warm = rv["rslot"] if q is not None and q["done"] is None and q["t1"] > now else None  # a Rainha vem: o ovo esquenta até ela cair ou ir embora
+        egg_id = pet.lay_egg(con, row["user_id"], now, seed, "reuniao", "da Reunião dos Filhos", odds_=egg_odds(), element=mother.get("element"), warm=warm)
+        chest.update(egg_ids=[egg_id])
         petgear.give(con, row["user_id"], "cristal", CRYSTALS, SRC)
         petchest._merge(chest, {"mats": {"cristal": CRYSTALS}})
-        chest.update(egg="Um ovo da Reunião, para abrir na chocadeira do rancho", egg_ids=[egg_id])
-        notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo para abrir na chocadeira do rancho e {CRYSTALS} cristal de memória. "
-                   f"Você estava em {n} de {len(rv['slots'])} quedas.", link="#/inicio/bichinho?aba=lugares")
-        pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo (para abrir na "
-                   f"chocadeira do rancho) e {CRYSTALS} cristal de memória.", now)
+        if warm is None:
+            chest.update(egg="Um ovo da Reunião, para abrir na chocadeira do rancho")
+            notify.add(con, row["user_id"], "pet", f"A Rainha mandou um presente: um ovo para abrir na chocadeira do rancho e {CRYSTALS} cristal de memória. "
+                       f"Você estava em {n} de {len(rv['slots'])} quedas.", link="#/inicio/bichinho?aba=lugares")
+            pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião, e a Rainha mandou um ovo (para abrir na "
+                       f"chocadeira do rancho) e {CRYSTALS} cristal de memória.", now)
+        else:
+            chest.update(egg=WARM_TEXT, egg_warm=True)
+            notify.add(con, row["user_id"], "pet", f"Um ovo da Reunião e {CRYSTALS} cristal de memória: o ovo fica esquentando na chocadeira até a Rainha "
+                       f"cair ou ir embora. Se ela cair com você lá, ela choca o ovo melhor. Você estava em {n} de {len(rv['slots'])} quedas.",
+                       link="#/inicio/bichinho?aba=lugares")
+            pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião e ganhou um ovo, que fica esquentando "
+                       f"na chocadeira até a Rainha das Doze cair ou ir embora, e {CRYSTALS} cristal de memória.", now)
     elif n:
         pet._event(con, row, "boss", f"{row['name']} estava em {n} das {len(rv['slots'])} quedas da Reunião ({int(n * EGG_STEP * 100 + .5)}% de "
                    "chance do ovo), e desta vez o ovo não veio.", now)
@@ -1789,6 +1842,213 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
         notify.add(con, row["user_id"], "pet", f"A Rainha escolheu você entre quem estava na Reunião: {petgear.name(item)} (lendário), no baú da Reunião.",
                    link="#/inicio/bichinho?aba=lugares")
         pet._event(con, row, "boss", f"A Rainha escolheu {row['name']} entre quem estava na Reunião: {petgear.name(item)} (lendário).", now)
+
+
+# --- a Rainha das Doze (a fase 2) -----------------------------------------------------------------
+# 11/12/2026, o dono: quando o último dos três filhos cai dentro da janela, a Rainha das Doze desce no mesmo lugar `PREP`
+# depois e fica `petlair.QUEEN_STAY`. As três cabeças são os três filhos da noite, na ordem em que caíram (a primeira a
+# cair é a primeira cabeça), e cada uma entra sem fúria. A luta é a da Rainha de sempre (a linha do grau 0 em `pet_bosses`,
+# a luta solta de `petlive`, a imunidade de `petdefense.QUEEN_IMMUNE`), sem dono: ninguém gasta nada. Se às 21h algum filho
+# está de pé, a fase 1 paga o que caiu e a Rainha não desce. O prêmio dela só sai se ela cair (`settle_queen`).
+
+WARM_TEXT = "Um ovo da Reunião, esquentando na chocadeira do rancho: abre quando a Rainha das Doze cair ou for embora"
+QUEEN_SRC = "reuniao:rainha"
+
+
+def queen_slot(rslot: int) -> int:
+    return QUEEN_BASE + rslot
+
+
+def queen_row(con: sqlite3.Connection, rv: dict) -> sqlite3.Row | None:
+    """A linha da Rainha desta Reunião em `pet_bosses`, ou None se ela não desceu."""
+    return con.execute("SELECT * FROM pet_bosses WHERE slot = ?", (queen_slot(rv["rslot"]),)).fetchone()
+
+
+def queen_power(slot: int) -> float:
+    """A potência da Rainha da Reunião: a da sessão do painel que a chamou (1 na terça de sempre)."""
+    return spec(begin(slot - QUEEN_BASE)).get("power", 1.0)
+
+
+def heads_of(con: sqlite3.Connection, rv: dict) -> list[str] | None:
+    """Os três filhos (os lugares) na ordem em que caíram, ou None se algum ainda está de pé. Na mesma hora, o papel desempata."""
+    dones = [r["done"] if r else None for r in (con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone() for s in rv["slots"])]
+    if any(d is None for d in dones):
+        return None
+    return [rv["trio"][k] for k in sorted(range(len(ORDER)), key=lambda k: (dones[k], k))]
+
+
+def descend(con: sqlite3.Connection, rv: dict) -> bool:
+    """O último filho caiu dentro da janela: a Rainha das Doze desce `PREP` depois, no mesmo lugar, com as cabeças na ordem da
+    queda, e o aviso vai a todas as contas com bichinho vivo. Uma vez por Reunião (dentro do fechamento da rodada da queda,
+    `petlive._close_reunion`). Devolve se ela desceu agora."""
+    if tail(rv["start"]) <= 0:  # as Reuniões de antes da fase 2
+        return False
+    heads = heads_of(con, rv)
+    if heads is None:
+        return False
+    last = max(con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone()["done"] for s in rv["slots"])
+    if last >= rv["end"]:
+        return False
+    from . import petlair
+    t0 = last + PREP
+    t1 = t0 + petlair.QUEEN_STAY
+    hp = petlair.queen_hp()
+    if not con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, tier, t0, t1, phase_n, phase_at, heads)"
+                       " VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1, ?, ?)",
+                       (queen_slot(rv["rslot"]), rv["place"], hp, hp, petdefense._iso(t0), petdefense._iso(t1), t0, t1, t0, json.dumps(heads))).rowcount:
+        return False
+    names = ", ".join(petdefense.BOSSES[p]["label"] for p in heads)
+    text = (f"A Rainha das Doze desce às {_hhmm(t0)} {petdefense.IN[rv['place']]}. As cabeças, nesta ordem: {names}. "
+            "Se ela cair com você lá, ela choca o seu ovo da Reunião.")
+    for r in con.execute(f"SELECT DISTINCT user_id FROM pets WHERE {pet.LIVE}").fetchall():
+        notify.add(con, r["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
+    return True
+
+
+def queen_round(con: sqlite3.Connection, slot: int, pets: list[dict], ts: float) -> None:
+    """Uma rodada da Rainha da Reunião fechada (`petlive._close_free`): quem lutou nela fica na presença (`seen`, a mesma dos
+    irmãos: o ovo chocado e o sorteio saem dela) e entra no placar dela, mesmo sem dano (a arca é de quem estava)."""
+    rv, _ = of_slot(slot)
+    for p in pets:
+        seen(con, rv, p["user"], ts)
+        con.execute("INSERT OR IGNORE INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, p["user"], p["pet"]))
+
+
+def holds(con: sqlite3.Connection, place: str, t0: float, t1: float) -> bool:
+    """Se a Rainha de uma Reunião (já anunciada, na preparação ou no campo, de pé) ocupa este lugar em [t0, t1): o covil, a
+    chamada avulsa e as sessões do painel esperam ela acabar."""
+    return con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND slot >= ? AND done IS NULL AND t0 - ? < ? AND t1 > ?",
+                       (place, QUEEN_BASE, PREP, t1, t0)).fetchone() is not None
+
+
+def finished(con: sqlite3.Connection, rv: dict, ts: float) -> bool:
+    """Se a Reunião acabou inteira em `ts` (os três caíram e a Rainha, se desceu, caiu ou foi embora): não fecha mais o lugar."""
+    if not over(con, rv):
+        return False
+    q = queen_row(con, rv)
+    return q is None or q["done"] is not None or q["t1"] <= ts
+
+
+def warming(con: sqlite3.Connection, user_id: int, rslot: int, now: float) -> dict | None:
+    """O ovo da Reunião `rslot` ainda esquentando: até quando e o texto; None se ele já abre. Ele esquenta enquanto a Rainha
+    está para descer ou de pé e, depois, até o prêmio dela sair para a conta (é ali que ela choca o ovo)."""
+    q = con.execute("SELECT done, t0, t1 FROM pet_bosses WHERE slot = ?", (queen_slot(rslot),)).fetchone()
+    if q is None:
+        return None
+    up = q["done"] is None and q["t1"] > now
+    h = con.execute("SELECT paid FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (queen_slot(rslot), user_id)).fetchone()
+    if not up and (h is None or h["paid"]):
+        return None
+    text = (f"Esse ovo está esquentando: abre quando a Rainha das Doze cair ou for embora (até as {_hhmm(q['t1'])})." if up
+            else "A Rainha das Doze já saiu do campo: o ovo sai da chocadeira assim que o prêmio dela chegar.")
+    return {"until": petdefense._iso(q["t1"]), "text": text}
+
+
+def queen_present(con: sqlite3.Connection, rv: dict, user_id: int, done: float | None) -> bool:
+    """Se a conta estava lutando quando a Rainha caiu (a mesma régua das quedas dos irmãos, `was_there`)."""
+    r = con.execute("SELECT seen FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rv["rslot"], user_id)).fetchone()
+    return was_there(json.loads(r["seen"]) if r and r["seen"] else [], done)
+
+
+def queen_egg_to(con: sqlite3.Connection, rv: dict, done: float) -> int | None:
+    """A conta que leva o ovo lendário sorteado da Rainha da Reunião: a escolhida uma vez (`queen_egg`), entre quem estava
+    lutando na queda dela, todos com o mesmo peso. None se ninguém estava."""
+    r = con.execute("SELECT user_id FROM pet_reunion WHERE rslot = ? AND queen_egg = 1", (rv["rslot"],)).fetchone()
+    if r:
+        return r["user_id"]
+    there = [u["user_id"] for u in con.execute("SELECT user_id FROM pet_reunion WHERE rslot = ? AND seen IS NOT NULL ORDER BY user_id", (rv["rslot"],))
+             if queen_present(con, rv, u["user_id"], done)]
+    if not there:
+        return None
+    winner = random.Random(zlib.crc32(f"reuniao-rainha-ovo:{rv['rslot']}".encode())).choice(there)
+    con.execute("UPDATE pet_reunion SET queen_egg = 1 WHERE rslot = ? AND user_id = ?", (rv["rslot"], winner))
+    return winner
+
+
+def queen_po(con: sqlite3.Connection, user_id: int, share: float) -> int:
+    """O pó da Rainha da Reunião pela parte do dano: o de um irmão (`PO`, `PO_K`, no grau do recorde da conta)."""
+    from . import petlair
+    best = con.execute("SELECT MAX(best) FROM pet_defense WHERE user_id = ?", (user_id,)).fetchone()[0] or 1
+    return max(PO[0] + int(PO[1] * share), round(petlair.po(petlair.tier_at(best)) * (PO_K + share)))
+
+
+def _queen_pay(con: sqlite3.Connection, row: sqlite3.Row, state: dict, share: float) -> tuple[dict, list[str]]:
+    """O prêmio pelo dano na Rainha da Reunião: o pó e as moedas de um irmão (`queen_po`, `COINS`) e os fragmentos dela pela
+    parte (`petlair.QUEEN_HELP`, como quem ajuda na chamada avulsa)."""
+    from . import petlair
+    po = queen_po(con, row["user_id"], share)
+    coins = COINS[0] + int(COINS[1] * share)
+    frags = max(1, round(petlair.QUEEN_HELP * share))
+    state["coins"] += coins
+    petgear.flow(con, row["user_id"], "moedas", coins, QUEEN_SRC)
+    petgear.give(con, row["user_id"], "po", po, QUEEN_SRC)
+    petgear.give(con, row["user_id"], "frag:rainha", frags)
+    return ({"coins": coins, "mats": {"po": po, "frag:rainha": frags}},
+            [f"{_br(coins)} moedas", f"{_br(po)} de pó de forja", f"{frags} fragmentos da Rainha das Doze"])
+
+
+def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, hit_: sqlite3.Row, now: float) -> bool:
+    """O prêmio da Rainha da Reunião para a conta, uma vez, quando ela cai ou vai embora. Só paga se ela cair: pelo dano, o pó,
+    as moedas e os fragmentos dela (`_queen_pay`); pela presença na queda, ela choca o ovo da noite (o ovo da Reunião da
+    conta, se ainda não aberto, troca para a tabela só do épico para cima) e dá `CRYSTALS` cristal; e um ovo lendário
+    sorteado entre quem estava (`queen_egg_to`). Tudo na arca dela (`petchest.boss`, com a parte de cada um, as cabeças e
+    quem estava). Se ela vai embora de pé, só a linha do diário."""
+    q = queen_row(con, rv)
+    if q is None:
+        return False
+    if q["done"] is None and now >= q["t1"]:  # foi embora: as rodadas que faltam fecham antes (o dano e a presença de todos)
+        from . import petlive  # o petlive importa este módulo
+        petlive.finish(con, f"chefao:{q['slot']}", rv["place"], q["t1"], now)
+        q = queen_row(con, rv)
+    if now < (q["done"] if q["done"] is not None else q["t1"]) + petdefense.BOSS_SETTLE:
+        return False
+    h = con.execute("SELECT * FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (q["slot"], row["user_id"])).fetchone()
+    if h is None or h["paid"]:
+        return False
+    where = petdefense.IN[rv["place"]]
+    heads = json.loads(q["heads"]) if q["heads"] else []
+    fell = q["done"] is not None
+    there = fell and queen_present(con, rv, row["user_id"], q["done"])
+    total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (q["slot"],)).fetchone()[0] or 0.0
+    share = h["dmg"] / total if total else 0.0
+    pos, of = petchest.rank(con, q["slot"], row["user_id"])
+    chest: dict = {"boss": "rainha", "label": petdefense.QUEEN_LABEL, "queen": True, "reunion_queen": True, "queen_rslot": rv["rslot"],
+                   "heads": [petdefense.BOSSES[p]["key"] for p in heads], "fell": fell, "present": there, "share": round(share, 3),
+                   "place_rank": pos, "of": of, "combos": h["combos"]}
+    con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (q["slot"], row["user_id"]))
+    if not fell:
+        pet._event(con, row, "boss", f"A Rainha das Doze foi embora {where} com {int(q['hp'] / q['hp_max'] * 100 + .5)}% da vida: "
+                   "o prêmio dela fica para a próxima, e o ovo da Reunião sai da chocadeira como veio.", now)
+        return True
+    got: list[str] = []
+    if h["dmg"] > 0:
+        gain, got = _queen_pay(con, row, state, share)
+        petchest._merge(chest, gain)
+    if there:
+        hatched = con.execute("UPDATE pet_eggs SET odds = ?, label = ? WHERE user_id = ? AND origin = 'reuniao' AND warm = ? AND hatched IS NULL",
+                              (json.dumps(egg_odds(QUEEN_EGG_FROM)), "da Reunião dos Filhos, chocado pela Rainha", row["user_id"], rv["rslot"])).rowcount
+        petgear.give(con, row["user_id"], "cristal", CRYSTALS, QUEEN_SRC)
+        petchest._merge(chest, {"mats": {"cristal": CRYSTALS}})
+        got.append(f"{CRYSTALS} cristal de memória")
+        if hatched:
+            chest["egg_hatched"] = True
+            got.append("a Rainha chocou o ovo da Reunião (agora só do épico para cima)")
+    if queen_egg_to(con, rv, q["done"]) == row["user_id"]:
+        seed = zlib.crc32(f"reuniao-rainha-ovo:{row['user_id']}:{rv['rslot']}".encode())
+        pet.lay_egg(con, row["user_id"], now, seed, "rainha", "da Rainha das Doze", rarity="lendario")
+        chest.update(egg="Um ovo lendário da Rainha, para abrir na chocadeira do rancho", legend=True)
+        got.append("um ovo lendário, sorteado entre quem estava")
+        notify.add(con, row["user_id"], "pet", "A Rainha das Doze escolheu você entre quem estava na queda dela: um ovo lendário, para abrir na chocadeira do rancho.",
+                   link="#/inicio/bichinho?aba=lugares")
+    petchest.boss(con, row["user_id"], rv["place"], "covil", now, chest)
+    pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}, depois dos três filhos! {row['name']} "
+               + (f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}." if got else "estava na Reunião, mas não na queda dela."), now)
+    pet._event(con, row, "boss", petchronicle.boss_tale(con, q["slot"], row["user_id"]), now, ref=f"relato:{q['slot']}")
+    return True
+
+
+def _hhmm(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone(timedelta(hours=TZ))).strftime("%Hh%M").replace("h00", "h")
 
 
 # --- o aviso e a página ---------------------------------------------------------------------------
@@ -1818,8 +2078,12 @@ def _clock(ts: float) -> str:
 
 def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | None:
     """A Reunião para a página: no anúncio (`TEASE` antes), o lugar, os três e quando começa; durante, as vidas, o foco
-    da conta, a parte dela em cada irmão e quantos bichinhos estão lutando. Fora disso, None."""
+    da conta, a parte dela em cada irmão e quantos bichinhos estão lutando; na fase 2, a Rainha (`queen`: a descida, a ordem
+    das cabeças e a vida). Fora disso, None."""
     start = next_start(now)
+    cur = next_start(now, full=True)  # a de antes, se a Rainha dela ainda vai descer ou está no campo depois da janela
+    if cur < start and (q := queen_row(con, spec(cur))) is not None and q["done"] is None and q["t1"] > now:
+        start = cur
     if now < start - TEASE:
         return None
     rv = spec(start)
@@ -1834,7 +2098,11 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
            "prize": {"each": f"cada irmão: o prêmio do chefão de evento, um item da tabela do chefão, o pó de meio chamado do covil no seu grau (mais pela sua parte), a comida rara dele e {_br(COINS[0])} a {_br(sum(COINS))} moedas",
                      "all": f"cada queda em que você estiver lutando vale {round(EGG_STEP * 100)}% do ovo raro ou melhor (nas três, 100%), com {CRYSTALS} cristal de memória; estar em alguma vale um remédio comum",
                      "legend": "um lendário garantido, sorteado entre quem estava nas quedas",
-                     "chest": "tudo num baú só, o da Reunião, quando ela acabar"},
+                     "chest": "tudo num baú só, o da Reunião, quando ela acabar",
+                     "queen": (f"se os três caírem até as {_hhmm(rv['end'])}, a Rainha das Doze desce {_span(PREP)} depois, no mesmo lugar, com as cabeças "
+                               "na ordem em que eles caíram; o ovo da Reunião fica esquentando até ela cair ou ir embora. Se ela cair: pelo dano, "
+                               "o pó e as moedas de um irmão e os fragmentos dela; com você lá, ela choca o ovo melhor (só do épico para cima) "
+                               f"e dá {CRYSTALS} cristal; e um ovo lendário, sorteado entre quem estava")},
            "present": sum(presence(con, rv, user_id)) if user_id and on else 0,
            "bros": []}
     for b in bros:
@@ -1848,4 +2116,27 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
                             "furious": on and b["alive"] and any(not x["alive"] for x in bros),
                             "mine": round(mine["dmg"], 2) if mine else 0.0})
     out["done"] = on and all(b["down"] for b in out["bros"])
+    out["queen"] = queen_view(con, rv, user_id, now)
+    out["phase"] = 2 if out["queen"] else 1
     return out
+
+
+def queen_view(con: sqlite3.Connection, rv: dict, user_id: int | None, now: float) -> dict | None:
+    """A Rainha da Reunião para a página (a fase 2), ou None se ela não desceu: `state` (preparo, luta, caiu ou foi embora),
+    o começo da descida, até quando fica, as cabeças na ordem (a de agora em `head`), a vida e a parte da conta."""
+    q = queen_row(con, rv)
+    if q is None:
+        return None
+    heads = json.loads(q["heads"]) if q["heads"] else []
+    state = "caiu" if q["done"] is not None and q["done"] <= now else "preparo" if now < q["t0"] else "luta" if now < q["t1"] else "foi_embora"
+    mine = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (q["slot"], user_id)).fetchone() if user_id else None
+    names = ", ".join(petdefense.BOSSES[p]["label"] for p in heads)
+    text = {"preparo": f"A Rainha das Doze desce às {_hhmm(q['t0'])}. As cabeças, nesta ordem: {names}.",
+            "luta": f"A Rainha das Doze está no campo até as {_hhmm(q['t1'])}. As cabeças, nesta ordem: {names}.",
+            "caiu": "A Rainha das Doze caiu: o prêmio dela vai para a arca de quem bateu.",
+            "foi_embora": "A Rainha das Doze foi embora de pé."}[state]
+    return {"state": state, "slot": q["slot"], "descends_at": petdefense._iso(q["t0"]), "ends_at": petdefense._iso(q["t1"]), "prep": PREP,
+            "heads": [{"key": petdefense.BOSSES[p]["key"], "place": p, "label": petdefense.BOSSES[p]["label"], "el": petdefense.BOSSES[p].get("element"),
+                       "role": ROLE_OF.get(p)} for p in heads],
+            "head": min(3, max(1, q["phase_n"] or 1)), "hp": round(q["hp"], 2), "hp_max": q["hp_max"], "down": q["done"] is not None,
+            "mine": round(mine["dmg"], 4) if mine else 0.0, "text": text}

@@ -40,6 +40,12 @@ enquanto a mãe sonha (`itens/primeiro-ovo.md`, 03/12/2026).
 Quando cai, às vezes ela deixa uma parte de si: a escama, a garra ou o olho. E sempre deixa um ovo, um filho novo, ainda
 sem lugar no vale, que nasce lendário.
 
+Há uma segunda porta (11/12/2026): na terça, se os três filhos da Reunião caem antes de o sonho acabar, a queda do último a
+acorda sem relíquia nenhuma. Ela sobe do fundo do vale em um quarto de hora e desce onde os filhos caíram, com as cabeças
+deles na frente, na ordem em que caíram. Nessa noite, ninguém a chamou: ela não deixa a escama, a garra nem o olho, mas
+choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário, para um deles
+(`reuniao-dos-filhos.md`).
+
 ## A regra contada pela lore
 
 | A regra | Na lore |
@@ -52,6 +58,7 @@ sem lugar no vale, que nasce lendário.
 | A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
 | 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
 | O ovo lendário garantido | um filho novo, que ainda não escolheu lugar |
+| Na Reunião (a fase 2, 11/12/2026): desce 15 min depois da queda do último filho, sem custo, com as cabeças dos três filhos da noite na ordem da queda e cada uma sem fúria; a chamada avulsa com as doze relíquias continua | a queda do último a acorda; ela vem buscar os filhos que perderam, como mãe, não com raiva |
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 
@@ -75,3 +82,4 @@ sem lugar no vale, que nasce lendário.
 - As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e a cabeça da frente que luta como o filho dela.
 - É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
 - O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.
+- Na Reunião, as cabeças são sempre os filhos daquela noite, na ordem em que caíram.
