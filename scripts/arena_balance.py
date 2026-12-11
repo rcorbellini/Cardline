@@ -65,11 +65,11 @@ TREE_STEPS = ("grau", "grau", "1", "grau", "2", "grau", "grau", "3", "4")  # o c
 TREE_LEVELS = ((60, (280, "epico")), (120, (900, "epico")), (200, (800, "lendario")), (400, (1960, "lendario")))  # as faixas, com os itens de cada uma
 
 
-def tree_kit(build: str, level: int, first: str | None = None) -> dict:
+def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = ()) -> dict:
     """O kit de `build` no nível `level` pela árvore: os pontos gastos na ordem de `TREE_ORDER` (com `first` na frente: a revisão
-    dos talentos), e as escolhas únicas de `BUILD_KITS`, que valem uma por caminho fechado. O talento de um elemento só (o
-    Fogo vivo, a Maré cheia...) leva o elemento dele."""
-    order = ((first,) if first else ()) + tuple(k for k in TREE_ORDER[build] if k != first)
+    dos talentos; sem os de `skip`: o quanto cada um pesa no galho), e as escolhas únicas de `BUILD_KITS`, que valem uma por
+    caminho fechado. O talento de um elemento só (o Fogo vivo, a Maré cheia...) leva o elemento dele."""
+    order = ((first,) if first else ()) + tuple(k for k in TREE_ORDER[build] if k != first and k not in skip)
     points, talents, gates = pettalents.earned(level), [], {}
     for key in order:
         for step in TREE_STEPS:

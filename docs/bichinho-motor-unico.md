@@ -291,11 +291,15 @@ tabela "As revisões", abaixo.
   (um ponto a cada cinco níveis, os graus de I a V, uma escolha por caminho fechado). Agora a bateria tem `tree_kit` e a parte
   `arvore`, e o checklist mede por ela.
 - [ ] 5. **A revisão dos talentos em conjunto** (o pedido do dono): a tabela de cada talento (`bichinho_checklist.py
-  talentos`), os que dominam o galho e os que ninguém escolhe, decididos com o dono.
-- [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): A, o relógio; B, a mana; C, a mão do feitiço.
+  talentos`), os que dominam o galho e os que ninguém escolhe, decididos com o dono. **Começa pelo tanque** (o dono,
+  10/12): a proposta na seção 11, com o antes e o depois (`--mexe`).
+- [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). Entra no lutador depois da
+  etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
 - [ ] 7. **A defesa no golpe do tanque** (aprovada).
-- [ ] 8. **Os números das peças**, até cada lado do triângulo ficar de 65% a 80% em cada faixa de nível (a meta, a confirmar
-  com o dono).
+- [ ] 8. **Os números das peças**, até cada lado do triângulo ficar na meta do nível. O dono (10/12): "a meta pode ter valores
+  diferentes ao longo da jornada, mas late game precisa ter essa meta de 65 a 80; hoje o que considero late game é por
+  volta de 400, quando já fechou os talentos". A meta (`bichinho_checklist.TRIANGLE`): de 65% a 80% no 400; antes, mais
+  larga, enquanto a build se forma: de 50% a 85% no 60, de 55% a 85% no 120 e de 60% a 85% no 200.
 - [ ] 9. **O golpe veloz e o atirador:** o veloz perto do forte no começo; o atirador entre 35% e 65%.
 - [ ] 10. **As escolhas que dominam:** a Montanha, a Lua.
 
@@ -326,6 +330,7 @@ tabela "As revisões", abaixo.
 | Data | Depois de | Motor | Triângulo pela árvore: tanque>golpe · golpe>arcano · arcano>tanque (nv 60 / 120 / 200 / 400) | Veloz ÷ forte (60 / 200 / 400) | Forte × veloz | Atirador | Escolhas (Montanha × Dragão, × Oráculo; Lua × Sol, × Estrela; Ampulheta × Fênix) | Uma vida (30 / 60 / 120) |
 |---|---|---|---|---|---|---|---|---|
 | 10/12 | a etapa 1 | 0 campos | 47·88·7 / 90·83·25 / 100·23·90 / 100·68·77 | 0,81 / 1,00 / 1,10 | 65% | 18% a 28% | 70%, 87%; 73%, 78%; 57% | 9,5 / 23,3 / 35,4 s |
+| 10/12 (2) | as métricas e o paralelo (1b) | 0 campos | 52·88·5 / 92·90·25 / 100·18·92 / 100·68·80 | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
 
 **O que a revisão 1 mostrou:**
 - **O triângulo pela árvore não é o da régua antiga.** Com os kits de antes (nível 60), dava 85%, 12% e 100%: "o arcano
@@ -395,3 +400,101 @@ tanque em 80%.
   contra o tanque, contra 50% a 75% da Sangria, do Firme, do Letal e do Duplo).
 - **No tanque, cinco de nove talentos são armadilha** (Pedra, Aparo, Retomada, Guarda arcana e Provocar), e os bichinhos de
   verdade escolhem quase só Casca e Vigor: das 20 vezes que um bichinho vivo tem um talento do tanque, 13 são esses dois.
+
+**O que a revisão 2 mostrou:** o jogo não mudou (as métricas e a troca por entrada só medem); as diferenças da revisão 1
+são do sorteio das lutas (±8 pontos com 40 lutas). A meta do triângulo agora é por nível (o item 8).
+
+## 11. A revisão dos talentos: o tanque (proposta, 10/12/2026)
+
+O dono (10/12/2026): "podemos começar com tank". A régua: `bichinho_checklist.py` (o triângulo pela árvore, a tabela dos
+talentos e o galho inteiro do 400 sem cada talento), 40 lutas por par (±8 pontos), os itens de cada faixa.
+
+### O problema, medido
+
+- **O tanque vence o golpe sempre no fim:** 92% no 120, 100% no 200 e no 400 (a meta: de 55% a 85% no 120, de 60% a 85% no
+  200, de 65% a 80% no 400). Nenhum talento do golpe muda isso (de 0% a 18% contra o tanque no 120 e 0% no 400).
+- **Quem segura é o Espinhos.** O galho inteiro do 400 sem cada talento: sem os Espinhos, o tanque vence o golpe em 78%
+  (dentro da meta); sem a Casca, o Vigor ou qualquer outro, ele segue em 92% a 100%. No 120, os Espinhos como o primeiro
+  talento vencem o golpe em 95%.
+- **A conta que cresce sem freio:** os espinhos devolvem uma fração de tudo o que o tanque leva, e a fração soma o talento
+  (15% por grau, 33% no grau V) e as escolhas únicas do tanque (mais 6% e 8%): 47% no 400. Na arena, os talentos que somam
+  não têm teto (`caps=False`), e o golpe, que bate muito, morre no próprio dano.
+- **Só baixar o número não fecha o fim:** com os Espinhos de 15% para 6% por grau, o tanque cai para 70% no 120 e 72% no 200,
+  mas segue em 98% no 400 (as escolhas somam por cima). Com 3%, 88% no 400 e 50% no 120 (abaixo da meta).
+- **Na defesa, os espinhos são todo o dano do tanque** (`bichinho_painel.py --parte builds`, 09 e 10/12: o jeito tanque, 100%
+  do dano pelos espinhos). Mexer neles na defesa derruba o muro de todo tanque.
+
+### O que os jogos ensinam
+
+- **A devolução de dano tem regra própria:** no Path of Exile, o dano refletido é um tipo à parte, com a redução dele
+  ("reduced reflected damage taken") e a defesa de quem bate ([o wiki: Reflected damage](https://pathofexile.fandom.com/wiki/Reflected_damage)).
+  O jogo trata a devolução como algo que não pode escalar com o dano do outro sem freio.
+- **As faixas no secundário** (a mesma referência da #53, [Maxroll](https://maxroll.gg/wow/resources/stat-diminishing-returns)):
+  o número sempre sobe, e cada faixa rende menos. É a curva do crítico, da lentidão, do ritmo e do alcance.
+
+### A escada
+
+- **Ajustar um número (degrau 1)** não basta: fecha o meio e não o fim (acima).
+- **Recontextualizar (degrau 3):** as faixas (`petpower.band`), que já são a curva de "tudo o que cresce com as forças e não
+  pode crescer sem fim", passam a valer para os espinhos na arena. Nada novo: nem recurso, nem tela, nem talento.
+
+### As opções
+
+| | O que muda | Tanque × golpe (nv 60 / 120 / 200 / 400) | Arcano × tanque | O muro |
+|---|---|---|---|---|
+| Hoje | — | 52% · 92% · 100% · 100% | 5% · 25% · 92% · 80% | — |
+| **A. Os espinhos pelas faixas na arena (recomendada)** | na arena (o PvP), a fração devolvida passa pelas faixas: até 12% vale inteiro, de 12% a 16% cada ponto custa 3, de 16% a 20% custa 12 (os 47% do 400 viram uns 18%; os 33% do grau V sozinho, uns 17%) | **52% · 72% · 70% · 72%** | 5% · 30% · 88% · 80% | não muda (a defesa e os chefões seguem como hoje) |
+| B. Só o número | os Espinhos de 15% para 6% por grau, em todo lugar | 52% · 70% · 72% · 98% | 5% · 32% · 92% · 80% | cai: os espinhos são todo o dano do tanque na defesa |
+| C. A e, depois, as faixas também na defesa | a mesma curva na defesa, junto com a defesa no golpe do tanque (o item 7), que dá a ele um dano que não é só devolver | como A | como A | a medir com o item 7 |
+
+Com A, **o 400 fecha o triângulo pela primeira vez: 72%, 68% e 80%**, os três lados dentro da meta. O que segue fora é
+do arcano (perde de todos até o 120; no 200, vence o golpe em 78% e o tanque em 88%), que é a garra A e a revisão dele.
+
+### A tabela do tanque, antes e depois (A)
+
+| Talento | Nv 60: contra golpe / arcano | Nv 120 | Galho do 400 sem ele: contra golpe / arcano |
+|---|---|---|---|
+| Vigor | 68% / 92% → 70% / 92% | 92% / 88% → 72% / 82% | 92% / 2% → **12% / 2%** |
+| Casca | 52% / 90% → 52% / 90% | 92% / 88% → 72% / 82% | 100% / 8% → 40% / 8% |
+| Espinhos | **72% / 60% → 28% / 40%** | **95% / 72% → 65% / 70%** | 78% / 20% → 65% / 22% |
+| Provocar | 32% / 52% → 28% / 52% | 57% / 78% → 57% / 78% | 100% / 15% → 55% / 15% |
+| Gelo | 42% / 72% → 40% / 72% | 40% / 80% → 40% / 80% | 100% / 20% → 70% / 22% |
+| Guarda arcana | 12% / 65% → 8% / 65% | 25% / 85% → 25% / 85% | 100% / 8% → 78% / 8% |
+| Pedra | 15% / 40% → 12% / 42% | 30% / 65% → 30% / 65% | 100% / 20% → 78% / 20% |
+| Aparo | 18% / 38% → 15% / 40% | 30% / 62% → 30% / 62% | 100% / 20% → 78% / 22% |
+| Retomada | 18% / 38% → 15% / 40% | 30% / 62% → 30% / 62% | 100% / 20% → 78% / 22% |
+| O galho inteiro (400) | 100% / 22% → **72% / 25%** | | |
+
+**A leitura do depois:**
+- **Os Espinhos deixam de mandar:** no 120, eram o melhor primeiro talento (95% contra o golpe); com A, ficam com 65%, ao lado
+  da Casca e do Vigor (72%). No 60, sozinhos, ficam fracos (28%): o tanque de nível 60 escolhe a Casca ou o Vigor primeiro,
+  como os bichinhos de verdade já fazem.
+- **O Vigor é o pilar do tanque:** sem ele, o galho do 400 vence o golpe em 12%. A Casca vem depois (40%).
+- **A Guarda arcana é a peça contra o arcano**, e não armadilha: sem ela, o tanque do 400 vence o arcano em 8%, e não 25%.
+- **Pedra, Aparo e Retomada não pesam na arena** (sem eles, nada muda além do sorteio): o lugar deles é outro. A Pedra deixa
+  os monstrinhos lentos na defesa, a Retomada responde ao atordoamento e à raiz (os chefões), e o Aparo é o revide do
+  tanque, que cresce com a defesa no golpe dele (o item 7). Antes de mexer neles, a régua da defesa e dos chefões por
+  talento (o próximo passo da revisão do tanque).
+
+### O que muda para quem joga
+
+Na arena, o tanque com Espinhos devolve menos quando soma o talento com as escolhas únicas: dos 47% do 400 para uns 18%; até
+12%, nada muda. Na defesa, nos chefões e no muro, nada muda. A explicação entra no manual (a seção dos talentos e da arena)
+e no changelog.
+
+### As etapas (cada uma num commit, com o antes e o depois)
+
+1. Os espinhos pelas faixas na arena: `THORNS_BANDS` em `petpower`, no motor da arena de hoje e no perfil `arena` do lutador
+   (o paralelo segue com zero diferença), com o teste do comportamento, o `BALANCE`, o manual e o changelog.
+2. A régua da defesa por talento (o muro de um tanque com cada talento primeiro) e a dos chefões, para a Pedra, o Aparo e a
+   Retomada.
+3. A defesa no golpe do tanque (o item 7), e então o Aparo e a opção C.
+
+### O que o dono decide
+
+1. **Os espinhos na arena:** A (as faixas, recomendada), B (só o número) ou C (A, e as faixas também na defesa junto com o
+   item 7)?
+2. A Pedra, o Aparo e a Retomada esperam a régua da defesa e dos chefões (recomendado), ou mexemos já pelo que a arena mostra?
+
+O antes e o depois se refazem com `bichinho_checklist.py triangulo talentos sem --galho tanque --espinhos-faixas "12,1;16,3;20,12"`.
+

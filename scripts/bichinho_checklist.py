@@ -8,8 +8,10 @@ Cada item mede um número contra a meta e diz se passou. Rode ao fim de cada eta
 - `triangulo`: os três lados pela árvore de talentos (`arena_balance.tree_kit`: os pontos de cada nível gastos como os
   bichinhos de verdade, as escolhas únicas de cada caminho fechado), as mesmas forças, nos níveis 60, 120, 200 e 400 com os
   itens de cada faixa (`arena_balance.TREE_LEVELS`). Meta: o tanque vence o golpe, o golpe vence o arcano e o arcano vence o
-  tanque, cada lado de 65% a 80% (a meta proposta em 10/12/2026). Até 10/12 a régua usava os kits de antes da árvore
-  (`BUILD_KITS`, nível 60): 85%, 12% e 100%, um triângulo que nenhum bichinho vivo tem;
+  tanque, cada lado na faixa do nível (`TRIANGLE`): de 65% a 80% no 400, o fim do jogo com os talentos fechados (o dono,
+  10/12/2026: "late game precisa ter essa meta de 65 a 80"), e mais larga antes, enquanto a build se forma. Até 10/12 a
+  régua usava os kits de antes da árvore (`BUILD_KITS`, nível 60): 85%, 12% e 100%, um triângulo que nenhum bichinho vivo
+  tem;
 - `golpe`: o dano por segundo do golpe veloz em vezes o do golpe forte, na arena, com o kit do golpe pela árvore nos níveis
   60, 200 e 400 e os itens de cada faixa, e o forte contra o veloz no nível 30. Meta: de 0,9 a 1,1 vez, e de 35% a 65%;
 - `atirador`: quem treina destreza contra cada outro jeito de treinar, no nível 30. Meta: de 35% a 65% (a de todos os
@@ -21,7 +23,8 @@ Cada item mede um número contra a meta e diz se passou. Rode ao fim de cada eta
 - `talentos` (só pedindo; a revisão dos talentos em conjunto, o pedido do dono de 10/12/2026): cada talento como o primeiro a
   fechar o caminho no kit do arquétipo dele, e o quanto o arquétipo vence os outros dois em cada faixa; ao lado, quantos
   bichinhos vivos têm o talento (algum grau, e no grau V). O talento que vence muito mais que os outros do mesmo galho domina;
-  o que vence menos e ninguém escolhe é a armadilha.
+  o que vence menos e ninguém escolhe é a armadilha;
+- `sem` (só pedindo): o galho inteiro no nível 400 sem cada talento, um por vez: o quanto cada um pesa no fim do jogo.
 
 O bichinho de verdade aparece pelo número, nunca pelo nome do dono; o banco é só lido (`mode=ro`).
 
@@ -29,6 +32,12 @@ O bichinho de verdade aparece pelo número, nunca pelo nome do dono; o banco é 
     uv run python scripts/bichinho_checklist.py triangulo golpe
     uv run python scripts/bichinho_checklist.py chefoes
     uv run python scripts/bichinho_checklist.py talentos
+    uv run python scripts/bichinho_checklist.py triangulo --mexe espinhos.thorns=0.10   # o depois de uma proposta
+
+Com `--mexe TALENTO.CAMPO=VALOR` (pode repetir), o efeito do talento muda só nesta rodada (`petpower.TALENTS`, o grau I; os
+outros graus seguem os pesos da árvore): é o antes e o depois de cada proposta da revisão dos talentos, com a mesma régua.
+Com `--espinhos-faixas "12,1;16,3;20,12"`, os espinhos da arena passam pelas faixas (`petpower.band`: até cada topo, em
+pontos, quanto bruto custa cada ponto), a proposta do tanque de 10/12/2026 (a seção 11 do documento).
 """
 
 from __future__ import annotations
@@ -57,7 +66,12 @@ from cardline import pet, petgear, petpower, pettalents  # noqa: E402
 
 DB = Path.home() / "cardline" / "data" / "cardline.db"
 SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))  # quem deve vencer quem
-TRIANGLE, EVEN, PARITY, LIFE = (.65, .80), (.35, .65), (.9, 1.1), (20.0, 30.0)
+BRANCHES = list(pettalents.BRANCHES)  # --galho: só um galho nas partes `talentos` e `sem`
+# a meta do triângulo por nível: de 65% a 80% no fim (o dono, 10/12/2026: "a meta pode ter valores diferentes ao longo da
+# jornada, mas late game precisa ter essa meta de 65 a 80; hoje o late game é por volta do 400, quando já fechou os
+# talentos"). Antes, mais larga: no 60 a build tem um talento fechado, e o lado certo só precisa ganhar mais que perder
+TRIANGLE = {60: (.50, .85), 120: (.55, .85), 200: (.60, .85), 400: (.65, .80)}
+EVEN, PARITY, LIFE = (.35, .65), (.9, 1.1), (20.0, 30.0)
 DOMINANT = (("montanha", "dragao"), ("montanha", "oraculo"), ("lua", "sol"), ("lua", "estrela"), ("ampulheta", "fenix"))
 OTHERS = ("equilibrado", "forte", "veloz", "sabio", "tanque")
 
@@ -83,17 +97,19 @@ def part_motor(pool, n) -> None:
     row(f"o lutador único contra os três ({pets} bichinhos)", f"{bad} campos", "0 (até a etapa 4)", bad == 0)
 
 
-def side(pool, n, x: str, y: str, level: int, gear: tuple, first: str | None = None) -> float:
-    """Quanto `x` (com `first` fechando primeiro) vence `y`, pela árvore, no nível e com os itens da faixa."""
-    specs = [dict(level=level, gear=gear, **AB.tree_kit(x, level, first)), dict(level=level, gear=gear, **AB.tree_kit(y, level))]
+def side(pool, n, x: str, y: str, level: int, gear: tuple, first: str | None = None, skip: tuple = ()) -> float:
+    """Quanto `x` (com `first` fechando primeiro, sem os talentos de `skip`) vence `y`, pela árvore, no nível e com os itens da
+    faixa."""
+    specs = [dict(level=level, gear=gear, **AB.tree_kit(x, level, first, skip)), dict(level=level, gear=gear, **AB.tree_kit(y, level))]
     return AB.battery(pool, specs, n)["win"]
 
 
 def part_triangulo(pool, n) -> None:
     for level, gear in AB.TREE_LEVELS:
         wins = [side(pool, n, x, y, level, gear) for x, y in SIDES]
-        row(f"tanque>golpe · golpe>arcano · arcano>tanque (nv {level})", " · ".join(f"{w:.0%}" for w in wins), "65% a 80% cada",
-            all(inside(w, TRIANGLE) for w in wins))
+        low, high = TRIANGLE[level]
+        row(f"tanque>golpe · golpe>arcano · arcano>tanque (nv {level})", " · ".join(f"{w:.0%}" for w in wins),
+            f"{low:.0%} a {high:.0%} cada", all(inside(w, TRIANGLE[level]) for w in wins))
 
 
 def part_golpe(pool, n) -> None:
@@ -169,7 +185,7 @@ def part_talentos(pool, n) -> None:
     levels = (AB.TREE_LEVELS[0], AB.TREE_LEVELS[1], AB.TREE_LEVELS[3])
     print("\n== os talentos, um por vez como o primeiro a fechar o caminho (o resto do kit na ordem de `TREE_ORDER`): o quanto o")
     print("   arquétipo vence cada um dos outros dois, em cada faixa; \"quem tem\": os bichinhos vivos com o talento (no grau V)")
-    for build in pettalents.BRANCHES:
+    for build in BRANCHES:
         foes = [b for b in pettalents.BRANCHES if b != build]
         head = " ".join(f"{'nv ' + str(lv):>13}" for lv, _ in levels)
         print(f"\n-- {build}: contra {foes[0]} / {foes[1]}")
@@ -183,19 +199,57 @@ def part_talentos(pool, n) -> None:
             print(f"{key:16} {got[0]:4} ({got[1]}) " + " ".join(f"{c:>13}" for c in cells))
 
 
+def part_sem(pool, n) -> None:
+    """O galho inteiro (o nível 400, o fim do jogo) sem cada talento: o quanto cada um pesa contra os outros dois arquétipos."""
+    level, gear = AB.TREE_LEVELS[3]
+    print(f"\n== o galho inteiro no nível {level} sem cada talento (os pontos dele ficam sem gastar): o quanto o arquétipo vence")
+    for build in BRANCHES:
+        foes = [b for b in pettalents.BRANCHES if b != build]
+        print(f"\n-- {build}: contra {foes[0]} / {foes[1]}")
+        for key in (None,) + AB.TREE_ORDER[build]:
+            a, b = (side(pool, n, build, foe, level, gear, skip=(key,) if key else ()) for foe in foes)
+            print(f"{'(o galho inteiro)' if key is None else 'sem ' + key:24} {a:5.0%} / {b:4.0%}")
+
+
 PARTS = {"motor": part_motor, "triangulo": part_triangulo, "golpe": part_golpe, "atirador": part_atirador,
          "escolhas": part_escolhas, "vida": part_vida, "chefoes": part_chefoes,
-         "talentos": part_talentos}
+         "talentos": part_talentos, "sem": part_sem}
+
+
+def tweak(changes: list[str], thorn_bands: str | None = None) -> None:
+    """Aplica `--mexe` (em cada processo da bateria): `espinhos.thorns=0.10` muda o efeito do grau I do talento. E
+    `--espinhos-faixas`: os espinhos do lutador da arena pelas faixas."""
+    for change in changes:
+        key, _, rest = change.partition(".")
+        field, _, value = rest.partition("=")
+        petpower.TALENTS[key]["mod"][field] = float(value)
+    from cardline import petarena
+    if thorn_bands and not getattr(petarena._fighter, "banded", False):  # uma vez só (o processo herda o do pai)
+        bands = tuple(tuple(float(x) for x in b.split(",")) for b in thorn_bands.split(";"))
+        plain = petarena._fighter
+
+        def banded(*args, **kw):
+            out = plain(*args, **kw)
+            return out | {"thorns": petpower.band(out["thorns"], bands)}
+        banded.banded = True
+        petarena._fighter = banded
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("parts", nargs="*", default=[k for k in PARTS if k not in ("chefoes", "talentos")])
+    p.add_argument("parts", nargs="*", default=[k for k in PARTS if k not in ("chefoes", "talentos", "sem")])
     p.add_argument("--lutas", type=int, default=40, help="as lutas de cada par (metade com os papéis trocados)")
     p.add_argument("--procs", type=int, default=8)
+    p.add_argument("--mexe", action="append", default=[], help="TALENTO.CAMPO=VALOR: o efeito do talento só nesta rodada")
+    p.add_argument("--galho", choices=pettalents.BRANCHES, help="só este galho nas partes `talentos` e `sem`")
+    p.add_argument("--espinhos-faixas", help='os espinhos da arena pelas faixas, "topo,custo;topo,custo" (a proposta do tanque)')
     a = p.parse_args()
-    print(f"== a revisão do checklist do motor único ({time.strftime('%d/%m/%Y %H:%M')}, {a.lutas} lutas por par)")
-    with ProcessPoolExecutor(a.procs) as pool:
+    if a.galho:
+        BRANCHES[:] = [a.galho]
+    tweak(a.mexe, a.espinhos_faixas)
+    print(f"== a revisão do checklist do motor único ({time.strftime('%d/%m/%Y %H:%M')}, {a.lutas} lutas por par)"
+          + (f", com {', '.join(a.mexe)}" if a.mexe else "") + (f", espinhos pelas faixas {a.espinhos_faixas}" if a.espinhos_faixas else ""))
+    with ProcessPoolExecutor(a.procs, initializer=tweak, initargs=(a.mexe, a.espinhos_faixas)) as pool:
         for part in a.parts:
             PARTS[part](pool, a.lutas)
 

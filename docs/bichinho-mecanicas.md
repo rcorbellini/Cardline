@@ -546,7 +546,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   47%, 88% e 7% no nível 60 (tanque > golpe, golpe > arcano, arcano > tanque); 90%, 83% e 25% no 120; 100%, 23% e 90% no 200;
   100%, 68% e 77% no 400. Nenhuma faixa tem os três lados de 65% a 80%. O golpe veloz rende 0,81 do forte no 60 e 1,00 e 1,10
   no 200 e no 400. A revisão dos talentos com o dono (o checklist do motor único, item 5) parte da tabela de cada talento
-  (`bichinho_checklist.py talentos`).
+  (`bichinho_checklist.py talentos`). **O tanque** (10/12, a proposta na seção 11 de `docs/bichinho-motor-unico.md`): quem
+  segura o golpe em 100% no fim são os espinhos, que somam o talento e as escolhas (47% no 400) sem teto na arena; a
+  proposta é a curva das faixas nos espinhos da arena (o degrau 3), que leva o tanque contra o golpe a 52%, 72%, 70% e 72% e
+  fecha o 400 em 72%, 68% e 80%. Na defesa, os espinhos são todo o dano do tanque e ficam como estão. Espera o dono.
 
 ## 10. Como este mapa se mantém
 
