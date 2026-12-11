@@ -913,7 +913,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         lost = amount * b["pts"]
         b["hp"] = max(0.0, b["hp"] - lost)
         b["taken"] += lost
-        b["wound"] += lost
+        if not (b["tune"].get("burn") and beats(p, b)):  # o Ent: a queimada a seiva não fecha
+            b["wound"] += lost
+        elif b["tune"].get("burn"):
+            log["queimado"] += lost
         if b["hp"] <= 0 and b["down"] is None:  # caiu nesta rodada: os outros ficam furiosos (a queda de verdade é a do banco)
             b["down"] = t
             if command and command["role"] == b["role"]:

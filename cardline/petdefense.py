@@ -256,6 +256,7 @@ EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
                  "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
                  "avetrovao": "do alto, solta o raio em todo o time; o grande deixa o mais frágil um segundo e meio sem bater (quem tem vida segura o choque), e mergulha em arrancadas até quem mais ameaça",
+                 "ent": "prende o time nas raízes e a seiva fecha as feridas dele, menos as que quem vence a Folha abriu (a queimada fica)",
                  "golem": "faz o chão tremer (o time fica um segundo sem bater); a casca segura quem bate sozinho, e o combo a racha e passa inteiro",
                  "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
                  "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
@@ -276,6 +277,9 @@ BOSS_ONE, BOSS_AREA, BOSS_SPRAY = 30.0, 12.0, .15
 # padrão acima. `one`/`area`: as mordidas; `spray`: o respingo; `bare`: o golpe num só em quem não provoca sai tantas
 # vezes mais forte (sem ninguém segurando, ele não se contém). A medida: docs/bichinho-chefoes-golpe.md
 BOSS_TUNE: dict[str, dict] = {
+    # o Ent (10/12/2026): a seiva fecha qualquer ferida, menos a queimada (a lore: "árvore tem medo de fogo"). O que quem vence
+    # a Folha tira dele não entra na ferida que a cura fecha (`burn`), em todo contexto. A resposta: o elemento que vence o dele
+    "ent": {"burn": True},
     # o Golem (10/12/2026): só a rachadura entra (a lore). O combo racha a casca e passa inteiro (a guarda não o segura); o golpe
     # e o poder de quem bate sozinho, não. Contra quem bate sozinho, a favor do grupo. A rachadura aberta por segundos (o golpe
     # e o poder entrando por ela) foi medida e deixou a Reunião 50% mais fácil
@@ -385,6 +389,8 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {sk['every']:g} s, a tempestade cai em todo o time, a mesma conta para todos (quem tem mais vida sente"
                 f" menos), e o raio grande deixa o mais frágil {f"{sk['secs']:g}".replace(".", ",")} s sem bater, se o machucou de"
                 " verdade: quem tem vida segura o choque. E mergulha na arrancada até quem mais ameaça, sem bater nela: quem bate é o raio.")
+    if tune.get("burn"):  # o Ent (10/12/2026): a seiva não fecha a queimada
+        out += " A seiva fecha as feridas dele, menos as que quem vence a Folha abriu: a queimada fica."
     if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra
         out += " O combo racha a casca e passa inteiro: a guarda dele não o segura, e o golpe e o poder de quem bate sozinho, sim."
     if skill == "lingua":

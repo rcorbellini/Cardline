@@ -198,11 +198,26 @@ def test_the_thunderbird_bolt_falls_on_everyone_and_only_the_frail_feel_the_jolt
     assert not any(h[2] == "arrancada" for h in out["replay"]["hits"])  # sem dano: quem bate é o raio
 
 
+def test_the_ent_sap_closes_every_wound_but_the_burnt_one(monkeypatch):
+    """O Ent (10/12/2026): a seiva fecha qualquer ferida, menos a queimada (a lore). O que quem vence a Folha tira dele não
+    entra na ferida que a cura fecha; o dos outros, sim."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    assert petdefense.BOSS_TUNE["ent"].get("burn") and petdefense.BOSSES["bosque"]["element"] == "folha"
+    golpe = H.pets_for("bosque")[1]
+    fire = dict(golpe, pet=940, user=940, element="brasa")
+    sea = dict(golpe, pet=941, user=941, element="mare")  # a Maré não vence a Folha
+    burnt = boss_fight("bosque", "evento", [fire], "seiva")
+    wet = boss_fight("bosque", "evento", [sea], "seiva")
+    assert burnt["log"]["queimado"] > 0 and not wet["log"]["queimado"]
+    healed = lambda out: sum(h[3] for h in out["replay"]["heals"])
+    assert healed(burnt) < healed(wet)  # a queimada a seiva não fecha
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico"):
+    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque"):
         # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
         failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
         assert not failed, (place, failed)

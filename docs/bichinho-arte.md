@@ -1852,6 +1852,24 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   Na Tempestade (o momento, sumida no céu), o raio cai do alto da cena. A arrancada da defesa do Pico (`petAveDash`) e o raio
   do evento antigo (`petAveStrike`) seguem como estavam. As capturas saíram de um servidor de teste com cinco bichinhos no
   Pico e uma sessão de evento, congelado em cada tempo.
+- **A queimada do Ent Ancião na luta solta** (10/12/2026; a regra: `petdefense.BOSS_TUNE["ent"]["burn"]`, a lore: "a seiva
+  dele fecha qualquer ferida, menos a queimada: árvore tem medo de fogo"). Na luta solta (o evento, o covil, a Reunião e a
+  Rainha), o dano de quem vence a Folha (a Brasa e a Sombra, `pet.edge`) não entra na ferida que a cura do Curandeiro fecha.
+  A reprise não tem um campo para isso: a cena acha a queimada pelo elemento de quem bate (`d.team[i].element` contra o do
+  Ent, `PET_WHEEL_EDGE`) em cada golpe dele no Ent (`shots`; o erro e o golpe no escuro não contam, e a sangria conta na
+  linha sem deixar marca). A cena (`PET_ENT_BURN`, `petEntBurns`, `petEntHealBurns`, `petEntScorch`, `petEntSap`,
+  `petEntLeaf`, `petEntSmoke`) faz:
+  | O quê | Como |
+  |---|---|
+  | A marca | no ponto do acerto (o mesmo `petSpread` do golpe), andando com o corpo: o carvão torto (3, 5 e 3 blocos, em blocos de 2 px no corpo grande) com a fresta em brasa no meio, um fio em zigue-zague. Um ponto aceso no escuro lia como o olho dele (os olhos bravos são laranja): a fresta é o que separa. Na Sombra, a brasa é roxa |
+  | O esfriar (9 s) | no acerto, a beira acesa um instante e a fagulha que sobe; a fresta esfria das pontas para o meio em quatro passos (amarelo, laranja, vermelho, vinho) e respira de vez em quando no fim; fria, vira cinza com a luz em cima e à esquerda, e some no pontilhado no último 1,5 s. Dura mais que os 5 s entre duas curas, então a cura sempre a encontra. As quatro mais novas de cada Ent |
+  | A cura no Ent | as folhinhas novas brotam na casca (o caule que sobe e as duas folhas em V, verdes de broto, contra a copa velha dele) em três pontos longe das marcas: em cima da queimada não brota. Por cima, a luz verde e as cruzes de sempre (`petReuMend`) |
+  | A fumaça | na cura que deixou queimada (houve queimada nos 5 s antes dela), cada marca solta um fio de fumaça cinza que sobe balançando: a seiva não fecha a queimada, e a marca segue |
+  | A linha | "A seiva do Ent não fecha a queimada de Bolota e Gota." (os dois últimos que queimaram), uma por cura, no lugar de "Ent se curou." |
+  | Sem tremor | nada de clarão nem tremor: o suco é a brasa pequena |
+  | Reduzir movimento | sem a beira acesa, a fagulha e o respirar; a fresta esfria do mesmo jeito, as folhinhas já abertas e a fumaça parada em cima da marca |
+  As capturas saíram de um servidor de teste com cinco bichinhos no Bosque (três da Brasa, um da Sombra) e uma sessão de
+  Reunião, congelado em cada tempo, com os golpes antes de uma cura voltados para o Ent.
 - **O momento de cada irmão na Reunião solta** (09/12/2026; o dono: "o chefe que dá poder no covil não pode simplesmente não
   ter esses poderes em outro contexto"): a reprise da Reunião traz o momento de cada irmão em `moments_bro` (`[início, fim,
   como, janela, irmão]`, desencontrados de 8 s), e o do chefão de evento sozinho continua em `moments`. A cena junta os dois

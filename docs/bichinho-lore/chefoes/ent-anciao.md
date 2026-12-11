@@ -87,3 +87,8 @@ folhas voam, o tronco afunda na terra e fica só uma raiz com um broto: a Raiz d
   Entraram o tronco curvado em três quartos, as raízes abertas, a bengala, a sobrancelha e o nariz de nó, os galhos
   secos, as folhinhas da cura, a bengala cravada e a seiva correndo pelo chão no evento e a queda em que ele tomba e fica
   a raiz com o broto. As regras do desenho estão na bíblia (seção 2, "O Ent Ancião").
+- **10/12/2026:** a regra da queimada chegou à luta solta (o evento, o covil, a Reunião e a Rainha): o que quem vence a
+  Folha tira dele não entra na ferida que a seiva fecha (`petdefense.BOSS_TUNE["ent"]["burn"]`). No desenho, o golpe de
+  fogo deixa a marca de carvão com a fresta em brasa que esfria, as folhinhas da cura brotam longe dela, a marca solta
+  fumaça na cura e a linha diz "A seiva do Ent não fecha a queimada de...". A identidade não mudou: é a âncora "para de
+  se curar quando queima" contada na luta. As regras estão na bíblia (seção 8, "A queimada do Ent Ancião na luta solta").

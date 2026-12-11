@@ -869,20 +869,21 @@ lama na onda (3 s), parado, e o corpo 270 e 0,87. Com 8 sementes: a razão 0,88,
 sozinho, não escolhe o golpe (−2), na Reunião o tanque perde 30% contra 8% do golpe, na fúria 46%, e o dano 1,09 vez o de
 hoje. O detalhe está na ficha dele.
 
-### Ent Ancião (Curandeiro): 8 de 9
+### Ent Ancião (Curandeiro): 8 de 9 → 9 de 9 (feito em 10/12/2026)
 
 Contra o dano lento, a favor da Brasa (queimando não se cura) e da explosão, pela cura, pelas raízes e pela Raiz funda.
+A seiva fecha qualquer ferida, menos a queimada (`BOSS_TUNE["ent"]["burn"]`): o que quem vence a Folha tira dele não entra
+na ferida que a cura fecha, em todo contexto (antes, só a regeneração da defesa sabia disso). Os números de 10/12/2026, com 8
+sementes (antes → agora; com 16, entre parênteses):
 
-- ✓ ✓ o equilibrado: `razao` 1,01 (de 0,70 a 1,30)
-- ✓ só quem vence a Folha corta a raiz: `elemento` +52% (30 ou mais)
-- ✓ a Raiz funda é a resposta do elemento: `elemento:momento` +42 (25 ou mais)
-- ✗ a seiva não fecha a queimadura: `elemento:papel` 0 (10 ou mais)
-- ✓ na Reunião, a seiva se refaz: `perde:papel:golpe` 13 (8 ou mais)
-- ✓ furioso, cura mais: `perde:papel:golpe` 28 na fúria (a da Reunião mais 8)
-- ✓ ✓ a dificuldade: `dano` 9.851 (de 8.373 a 11.329)
-
-No protótipo, 9 de 9: a cura não fecha a ferida de quem é da Brasa (a lore: "fecha qualquer ferida, menos a queimada"), e o
-`elemento:papel` vai a +21.
+- ✓ ✓ o equilibrado: `razao` 1,01 → 1,00 (0,99; de 0,70 a 1,30)
+- ✓ só quem vence a Folha corta a raiz: `elemento` +54% → +76% (30 ou mais)
+- ✓ a Raiz funda é a resposta do elemento: `elemento:momento` +42 → +50 (25 ou mais)
+- ✓ a seiva não fecha a queimadura: `elemento:papel` 0 → +22 (10 ou mais)
+- ✓ na Reunião, a seiva se refaz: `perde:papel:golpe` 13 → 9 (8 ou mais)
+- ✓ furioso, cura mais: `perde:papel:golpe` 21 na fúria (a da Reunião mais 8)
+- ✓ ✓ a dificuldade: `dano` 9.062 → 9.062 (9.180; de 8.373 a 11.329). Na Reunião, 10.334 → 10.696 (+3,5%); na fúria,
+  16.672 → 18.392 (+10%): quem vence a Folha tira dele o que a cura não devolve
 
 ### Mamute de gelo (Escudo): 9 de 9
 
@@ -1112,3 +1113,4 @@ pelo dono antes de virar código.
   (a fúria acima da Reunião; +3,3). Nenhum chefão mudou.
 - **10/12/2026:** a Ave-trovão: 9 de 9. O raio em todos, com o choque só no frágil, separado da arrancada do Grifo. A
   arrancada segue em todo contexto (o dono: nada exclusivo de um lugar); na luta, sem dano, só leva ela ao alvo.
+- **10/12/2026:** o Ent Ancião: 9 de 9. A seiva não fecha a queimada em nenhum contexto (o protótipo da ficha).

@@ -14546,6 +14546,85 @@ function petReuGlance(c, x, y, q, ink, seed) {  // o golpe que bate na casca (a 
   c.globalAlpha = 1;
   if (k < .3) petPx(c, '#ffffff', x - 1, y - 1, 2, 2);  // o tique do acerto na casca
 }
+// -- a queimada do Ent na luta solta (10/12/2026; a regra: `petdefense.BOSS_TUNE["ent"]["burn"]`, a lore: "a seiva dele fecha
+//    qualquer ferida, menos a queimada: árvore tem medo de fogo"). O dano de quem vence o elemento dele (a Brasa e a Sombra,
+//    `PET_WHEEL_EDGE`) não entra na ferida que a cura fecha. A reprise não traz um campo para isso: a cena acha a queimada
+//    pelo elemento de quem bate (`d.team[i].element`) em cada golpe dele no Ent (`replay.shots`). O golpe deixa a marca de
+//    carvão na casca, com a brasa que esfria; a cura faz brotar as folhinhas longe dela, a marca solta fumaça e fica
+const PET_ENT_BURN = {
+  life: 9, max: 4, fade: 1.5, cool: [.35, 1.6, 3.5, 6],  // a marca dura 9 s (passa da cura seguinte, de 5 em 5 s), as quatro mais novas; a brasa esfria em quatro passos
+  E: { brasa: ['#fff0a0', '#ffb02a', '#e0561a', '#7a2410'], sombra: ['#f4e0ff', '#b070ff', '#6a2ab0', '#3a1460'] },  // a brasa, da mais quente à mais fria (a da Sombra queima roxa)
+  C: ['#120904', '#2a1810', '#4a3a30', '#6e5e50'],  // o carvão: o contorno, o miolo, a cinza fria e a luz da cinza (em cima e à esquerda)
+  LEAF: ['#1d3a14', '#2a8a40', '#4ab05a', '#c4ec7a'],  // as folhinhas novas da cura (`petEntLeaf`): o contorno, o caule, a folha e a ponta clara
+};
+function petEntBurns(rp, d, l, a, b) {  // as queimadas no Ent `l` com o acerto entre a e b: [acerto, quem, tipo, elemento, hora do golpe]
+  if (l?.B?.key !== 'ent' || !rp.shots) return [];
+  const el = l.Q?.el ?? l.v?.el ?? 'folha', out = [];
+  petReuWin(rp.shots, a - .25, b, ([st, i, g, kind]) => {  // o golpe, o crítico, o poder, a sangria e o combo (o erro e o golpe no escuro não acertam)
+    if (g !== l.k || kind === 3 || kind === 6) return;
+    const e = d.team[i]?.element, at = st + (kind < 2 ? .25 : .1);
+    if (at >= a && at <= b && PET_WHEEL_EDGE(e, el) > 0) out.push([at, i, kind, e, st]);
+  });
+  return out;
+}
+function petEntHealBurns(rp, d, L, ht, k, r) {  // a cura que deixou queimada: o Ent que se curou (ou curou) e as queimadas desde a cura anterior
+  const l = L[r]?.B?.key === 'ent' ? L[r] : L[k]?.B?.key === 'ent' ? L[k] : null;
+  if (!l) return null;
+  const burns = petEntBurns(rp, d, l, ht - 4.95, ht);  // desde a cura anterior: o Curandeiro cura de 5 em 5 s (`HEAL_EVERY`), e a reprise só guarda a que subiu a vida
+  return burns.length ? { l, burns } : null;
+}
+const PET_ENT_CRACK = [[-3, 1], [-2, 0], [-1, 0], [0, -1], [1, -1], [2, 0], [3, 0]];  // a fresta acesa dentro do carvão: um fio em zigue-zague (um ponto aceso no escuro lia como o olho dele)
+function petEntScorch(c, x, y, age, el, seed, k = 1) {  // a marca na casca (age em segundos desde o acerto; k o bloco, 2 no corpo grande): o carvão com a fresta em brasa, que esfria das pontas para o meio e vira cinza, e some no pontilhado no fim
+  const B = PET_ENT_BURN, life = B.life;
+  if (age < 0 || age >= life) return;
+  const E = B.E[el] || B.E.brasa, C = B.C, calm = calmMotion(), s = seed % 2 ? -1 : 1, cool = B.cool;
+  const lit = age < cool[0] ? 7 : age < cool[1] ? 5 : age < cool[2] ? 3 : age < cool[3] ? 1 : 0, ember = E[age < cool[0] ? 0 : age < cool[1] ? 1 : age < cool[2] ? 2 : 3];
+  petFade(c, age > life - B.fade ? (life - age) / B.fade : 1, g => {
+    if (age < cool[0] && !calm) for (const [dx, dy] of [[-3, 0], [3, 0], [0, -2], [0, 2]]) petPx(g, E[1], x + dx * k, y + dy * k, k, k);  // o acerto: a beira acesa em volta, um instante
+    petPx(g, C[0], x - k, y - k, 3 * k, k); petPx(g, C[0], x - 2 * k, y, 5 * k, k); petPx(g, C[0], x - k + s * k, y + k, 3 * k, k);  // o carvão, torto: 3, 5 e 3 blocos
+    petPx(g, C[1], x - k, y, 3 * k, k); petPx(g, C[1], x + (s > 0 ? 0 : -k), y - k, k, k);
+    if (lit) {
+      const skip = (7 - lit) >> 1;  // a fresta esfria das pontas para o meio
+      PET_ENT_CRACK.slice(skip, 7 - skip).forEach(([dx, dy]) => petPx(g, ember, x + Math.round(dx * s * k / 2 * 1.3), y + Math.round(dy * k / 2 * 1.5)));
+      if (lit === 1 && !calm && ((age * 8 | 0) + seed) % 5 === 0) petPx(g, E[1], x, y);  // a brasa que ainda respira
+      if (age < 1.2 && !calm) { const q = age / 1.2, fx = x + s * Math.round(q * 2 * k), fy = y - 2 * k - Math.round(q * 6 * k); petPx(g, q < .5 ? E[1] : E[2], fx, fy); }  // a fagulha que sobe
+    } else { petPx(g, C[2], x - k, y, 2 * k, 1); petPx(g, C[3], x - k, y - k, 1, 1); }  // fria: a cinza, com a luz em cima e à esquerda
+  });
+}
+function petEntSmoke(c, x, y, u, seed) {  // o tique de fumaça na cura (u de 0 a 1 em 1 s): a seiva não fecha a queimada, e a marca solta um fio cinza
+  if (u < 0 || u >= 1) return;
+  if (calmMotion()) { petPx(c, '#8a8478', x, y - 4, 2, 1); return; }
+  petFade(c, 1 - u, g => {
+    for (let j = 0; j < 3; j++) {
+      const k = u * 1.2 - j * .15;
+      if (k < 0 || k >= 1) continue;
+      const sx = x + Math.round(Math.sin(k * 5 + seed + j) * 1.5), sy = y - 2 - Math.round(k * 10);
+      petPx(g, j ? '#5a5650' : '#8a8478', sx, sy, j === 1 ? 1 : 2, 1); if (!j) petPx(g, '#b4aea0', sx, sy - 1);
+    }
+  });
+}
+function petEntLeaf(c, x, y, h, j) {  // a folhinha que brota da casca (h de 1 a 3, crescendo): o caule curto e as duas folhas em V, com a luz em cima e à esquerda
+  const L = PET_ENT_BURN.LEAF, s = j % 2 ? 1 : -1;
+  petPx(c, L[1], x, y - h + 1, 1, h);  // o caule
+  if (h < 2) { petPx(c, L[3], x, y - h); return; }  // o broto fechado
+  petPx(c, L[0], x - 3, y - h + 1, 3, 1); petPx(c, L[0], x + 1, y - h, 3, 1);  // a beira de baixo das folhas
+  petPx(c, L[2], x - 3, y - h, 3, 1); petPx(c, L[2], x + 1, y - h - 1, 3, 1);  // as folhas abertas, uma mais alta
+  petPx(c, L[3], x - 3, y - h); petPx(c, L[3], x + (s > 0 ? 1 : 2), y - h - 1); petPx(c, L[3], x, y - h - 1);  // a luz e a ponta
+}
+function petEntSap(c, recv, sap, u, ht, spread) {  // a cura no Ent (u de 0 a 0,95): as folhinhas brotam na casca longe das marcas (a seiva fecha a ferida), e cada marca de queimada solta a fumaça (não fecha)
+  const l = sap.l, calm = calmMotion(), marks = l.scorch || [];
+  if (recv === l && u < .95) {
+    const h = calm ? 3 : 1 + Math.round(Math.min(1, u / .3) * 2);
+    let n = 0;
+    for (let j = 0; j < 8 && n < 3; j++) {
+      const [dx, dy] = spread(l.k, petHitSeed(ht, 40 + j, 0));
+      if (marks.some(m => Math.abs(m.off[0] - dx) <= 6 && Math.abs(m.off[1] - dy) <= 5)) continue;  // em cima da queimada não brota
+      n++;
+      petFade(c, u > .7 ? (.95 - u) / .25 : 1, g => petEntLeaf(g, l.mx + dx, l.my + dy, h, j));
+    }
+  }
+  if (sap.burnt) for (const m of marks) if (m.at <= ht) petEntSmoke(c, l.mx + m.off[0], l.my + m.off[1], u / .95, m.sd);
+}
 function petReuWarn(c, l, tick) {  // o aviso do momento (1 s antes): o "!" amarelo grande piscando em cima da barra, como no cerco (na multidão, as barras dos bichinhos ficam na mesma altura)
   if (!l.warnAt || (!calmMotion() && tick % 4 >= 3)) return;
   const [x, y] = l.warnAt;
@@ -14623,6 +14702,12 @@ function petReuFreeLine(D, L, time) {  // a linha de baixo: o último acontecime
   petReuWin(rp.broods, time - 2.6, time, ([t, k]) => say(t, `${bro(k)} soltou a ninhada.`));
   petReuWin(rp.hides, time - 2.6, time, ([t, k]) => say(t, `${bro(k)} sumiu no escuro.`));
   petReuWin(rp.heals, time - 2.6, time, ([t, k, r]) => { if (!P.feasts.has(`${Math.round(t * 10)}:${k}`)) say(t, r === k ? `${bro(k)} se curou.` : `${bro(k)} curou ${bro(r)}.`, -.5); });  // o roubo de vida do Devorador vai na linha da mordida
+  petReuWin(rp.heals, time - 2.6, time, ([t, k, r]) => {  // a cura do Ent que deixou queimada: uma linha por cura, com quem queimou (no lugar de "se curou")
+    const hb = petEntHealBurns(rp, d, L, t, k, r);
+    if (!hb) return;
+    const who = [...new Set(hb.burns.map(b => b[1]))], names = who.slice(-2).map(name), of = (hb.l.v?.art || S.pet?.pet?.scene?.boss?.art) === 'a' ? 'da' : 'do';
+    say(t, `A seiva ${of} ${bro(hb.l.k)} não fecha a queimada de ${names.join(' e ')}.`, who.includes(mine) ? .5 : -.3);
+  });
   petReuWin(rp.taunts, time - 2.6, time, ([t, k, who]) => say(t, `${bro(k)} chamou ${who.length > 1 ? `${who.length} bichinhos` : name(who[0])}.`, .2));
   petReuWin(rp.dashes, time - 2.6, time, ([t, k, , , , , i]) => say(t, rp.bros[k]?.key === 'avetrovao' ? `${bro(k)} mergulhou até ${name(i)}.` : `${bro(k)} pulou em ${name(i)}!`, i === mine ? 1 : 0));  // o mergulho da Ave-trovão não bate: só chega
   petReuWin(rp.eats, time - 2.6, time, ([t, k, i]) => say(t, `${bro(k)} comeu ${name(i)}.`, .3));
@@ -14707,8 +14792,12 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const esc = L.find(e => e.B.role === 'escudo' && !e.gone && e.s.down == null), guard = esc && esc !== l && Math.hypot(esc.s.x - l.s.x, esc.s.y - l.s.y) <= (rp.guard_r ?? 18);
     // a ninhada de pé guarda a mãe: a bolha abre quando a ninhada sai e estoura quando a última cria cai (`petReuBubble`)
     const G = l.B.skill === 'divide' ? P.guards[l.k] || [] : [], brood = G.find(([a, b]) => time >= a && time < b), burst = !brood && !calm && G.find(([, b]) => time >= b && time - b < .55);
+    // a queimada do Ent: as marcas de carvão no ponto de cada acerto de quem vence a Folha, andando com o corpo (`petEntScorch`)
+    l.scorch = l.B.key === 'ent' ? petEntBurns(rp, d, l, time - PET_ENT_BURN.life, time).filter(b => b[2] !== 4).slice(-PET_ENT_BURN.max)
+      .map(([at, i, kind, e, st]) => ({ at, e, sd: i + Math.round(st * 10), off: spreadL(l.k, petHitSeed(st, i, kind === 1 ? 0 : kind)) })) : [];
     things.push({ y: l.fy + 12, draw: () => {
       petReuBody(c, l, D, time, tick);
+      if (!l.moOwn) for (const m of l.scorch) petEntScorch(c, l.mx + m.off[0], l.my + m.off[1], time - m.at, m.e, m.sd, l.z >= 1.4 ? 2 : 1);
       if (guard && !l.hide) petReuShell(c, l, tick);
       if (brood) petReuBubble(c, l, tick, (time - brood[0]) / .3); else if (burst) petReuBubblePop(c, l, (time - burst[1]) / .55, l.k * 5 + 1);
     } }, { y: 993, draw: () => petReuRim(c, l, tick) });  // o pé 12 px à frente: quem encosta nele fica atrás do corpo (o Devorador é baixo e sumia atrás deles)
@@ -15040,10 +15129,12 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (q >= 0) healAt[r] = Math.max(healAt[r] ?? -9, ht + .3);
     if (q < 0) { things.push({ y: 996, draw: () => petStrikeGather(c, a.mx, a.my, PET_REU_HEAL, (q + .4) / .4, tick, 14) }); return; }
     const dano = (rp.bros[r]?.pts || rp.bros[k]?.pts) ? pts / (rp.bros[r]?.pts || rp.bros[k].pts) : null;
+    const sap = (b.B.key === 'ent' || a.B.key === 'ent') && { l: b.B.key === 'ent' ? b : a, burnt: petEntHealBurns(rp, d, L, ht, k, r) };  // o Ent: as folhinhas brotam longe da queimada, e a queimada solta fumaça
     things.push({ y: 996, draw: () => {
       if (r !== k) petReuBeam(c, a.mx, a.my, b.mx, b.my, q / .6, tick);
       else if (q < .6) for (let j = 0; j < 6; j++) { const ang = j / 6 * Math.PI * 2 + q * 6, rr = Math.round(a.w / 2 + 2 - q * 6); petPx(c, PET_REU_HEAL[j % 2 ? 2 : 3], a.mx + Math.round(Math.cos(ang) * rr), a.my + Math.round(Math.sin(ang) * rr * .7), 2, 2); }  // nela mesma: as gotas que voltam para o corpo
       if (q >= .25) petReuMend(c, b.mx, b.my, (q - .25) / 1);
+      if (sap && q >= .25) petEntSap(c, b, sap, q - .25, ht, spreadL);
       if (pts > 0 && q >= .3 && q < 1.2) petText(c, `+${dano != null ? petDamage(dano) : (pts).toFixed(1)}`, b.mx + 10, b.top - 2 - Math.round((q - .3) * 12), PET_REU_HEAL[2]);
     } });
   });
