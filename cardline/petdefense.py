@@ -229,7 +229,7 @@ BOSSES = {
     "dunas": {"key": "escorpiao", "label": "Escorpião-rei", "element": "brasa", "hp": 14.0, "speed": 4.4, "armor": .4, "skill": "sopro", "every": 5.0,
               "fireproof": True, "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele."},
     "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
-                 "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes."},
+                 "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder."},
     "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
                "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."},
     "pedreira": {"key": "golem", "label": "Golem Colossal", "element": "rocha", "hp": 15.0, "speed": 3.0, "armor": .6, "skill": "pisao", "every": 8.0,
@@ -254,6 +254,7 @@ EVENT_TEXT = {  # o que o chefão de evento faz na defesa do lugar dele, de long
     "pisao": "faz o chão tremer (o time fica um segundo sem bater)"}
 EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez golpes; o poder não erra) e os prende nos braços",
                  "mamute": "bate as patas no chão e o gelo estoura em pontas: o da frente fica atordoado e todos em volta ficam com o pé no gelo (o golpe mais devagar)",
+                 "grifo": "bate as asas e a rajada de vento deixa um bichinho um segundo e meio sem bater; mergulha em arrancadas, mais vezes, no que mais ameaça",
                  "saporei": "estica a língua e engole quem mais ameaça por 8 s (quem provoca se oferece), e a lama segura os passos",
                  "escorpiao": "o ferrão alcança de longe quem está mais colado nele e deixa o veneno, que soma em quem segue colado; a carapaça segura o golpe miúdo",
                  "avetrovao": "do alto, solta o raio em todo o time; o grande deixa o mais frágil um segundo e meio sem bater (quem tem vida segura o choque), e mergulha em arrancadas até quem mais ameaça",
@@ -398,6 +399,9 @@ def _lore_text(key: str) -> str:
         out += (f" A cada {sk['every']:g} s, bate as patas no chão e o gelo estoura em pontas: o bichinho da frente fica"
                 f" {sk['stun']:g} s atordoado, e todos em volta ficam com o pé no gelo, com o golpe"
                 f" {f"{sk['chill']:g}".replace(".", ",")} vez mais devagar por {sk['secs']:g} s.")
+    if key in petreunion.QUICK and petreunion.QUICK[key] < 1:  # o Grifo (11/12/2026): a arrancada dele, mais vezes
+        out += (" Mergulha em arrancadas no bichinho que mais ameaça (no empate, o mais longe) e bate nele, mais vezes que os"
+                " outros chefões.")
     if tune.get("burn"):  # o Ent (10/12/2026): a seiva não fecha a queimada
         out += " A seiva fecha as feridas dele, menos as que quem vence a Folha abriu: a queimada fica."
     if tune.get("seam"):  # o Golem (10/12/2026): só a rachadura entra

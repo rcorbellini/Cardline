@@ -241,7 +241,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | o raio e a Tempestade; a fúria acelera o raio | sim (10/12/2026: antes, a arrancada fazia dela um Grifo mais lento) |
 | Rainha | a forma do evento | em parte |
 
-### Grifo da tempestade (Cidadela, Raio)
+### Grifo da tempestade (Cidadela, Raio): feito em 11/12/2026, 8 de 8
 
 - **Quem é:** o guardião das ruínas do céu, sempre em arrancada. Bate primeiro, bate rápido, é leve.
 - **O jeito:** glass cannon de golpe: o vento desvia o poder, o golpe de perto passa.
@@ -252,7 +252,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 |---|---|---|
 | Defesa | voa, arranca mais vezes | sim |
 | Evento / covil | tudo; o golpe faz 1,45 do arcano (o mais pró-golpe) | sim |
-| Reunião | a arrancada mais vezes; fúria de Golpe; sem o Escudo de vento | quase: a fúria casa com ele |
+| Reunião | a arrancada mais vezes e o Escudo de vento (desde 09/12/2026); fúria de Golpe | sim: a fúria casa com ele |
 | Rainha | a forma do evento | em parte |
 
 ### Devorador do abismo (Abismo, Sombra): feito em 09/12/2026, 15 de 15
@@ -802,7 +802,12 @@ O que pede atenção:
   momento, os dois de Golpe, com a resposta no golpe. A diferença é o escuro com a fome, que só se vê com quem se cura.
 - **Uma noite só:** os limites da terça (30 quedas, 2%, 40%) são de uma sala de sete. A próxima terça, com outras contas, confirma.
 
-### Grifo da tempestade (Golpe): 8 de 8
+### Grifo da tempestade (Golpe): 8 de 8 (conferido em 11/12/2026)
+
+Em 11/12/2026, sem mudar a luta: a arrancada já é só dele (a Ave tem o raio desde 10/12), e o desenho já mostra o mergulho, a
+rajada e o Escudo de vento. Faltava o texto: o manual e o cartão contam o mergulho no que mais ameaça e o vento das asas, e o
+chefão do evento na defesa deixou de dizer "solta raios" (era o texto da arrancada de quando a Ave a repartia).
+
 
 Contra o arcano, a favor do golpe, pelo vento (o Escudo de vento desvia o poder e o combo) e pela arrancada, mais vezes.
 
@@ -1143,3 +1148,4 @@ pelo dono antes de virar código.
   sopro segue no mais perto (o alvo em quem mais ameaça foi medido e o deixava sem dente contra o tanque).
 - **11/12/2026:** o Mamute de gelo: 11 de 11. As pontas de gelo, separadas do pisão do Golem: o da frente atordoado, o pé de todos
   em volta no gelo (`frost`, o golpe 1,3 vez mais devagar por 20 s). Os pares de golpes da lore se acabaram na luta solta.
+- **11/12/2026:** o Grifo da tempestade: 8 de 8, sem mudar a luta; o texto do mergulho e do vento. Os doze chefões trabalhados.
