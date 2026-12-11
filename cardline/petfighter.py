@@ -17,15 +17,27 @@ continuam os seus, porque o lugar, a areia e o chefão são campos diferentes.
 **A etapa 1 (10/12/2026):** o lutador nasce ao lado dos três de hoje (`petdefense.fighter`, `petarena.fighter` e
 `petreunion.brawler`) e reproduz cada um com diferença zero, conferida campo a campo nos bichinhos do banco
 (`scripts/bichinho_motores.py paralelo`) e nos testes. Nenhum contexto o chama ainda: isso é a etapa 2, um contexto por vez.
+
+**A troca e o paralelo no jogo de verdade (10/12/2026, antes da etapa 2).** O dono: "antes de começar a pôr no novo motor,
+mesmo que só pra testar, é importante ver se ele tem as métricas e conseguimos distinguir da forma atual". As três entradas
+de hoje (`petdefense.fighter`, `petarena.fighter`, `petreunion.brawler`) passam por `route`: `ON` diz quais já usam o
+lutador (a etapa 2 põe uma por commit), e o outro motor roda ao lado, quieto (sem contar a rede duas vezes), para conferir
+campo a campo. Tudo vai para as métricas (`pet_stats`, área `motor`): quantas vezes cada motor respondeu, quantas fichas o
+paralelo conferiu, quantas diferiram e em que campo, os erros e o tempo de cada um. Cada luta gravada leva o motor de agora
+(`stage`). A leitura é `scripts/bichinho_painel.py --parte motor`.
 """
 
 from __future__ import annotations
 
+import logging
 import math
+import time
 from dataclasses import dataclass, replace
 from functools import cache
 
-from . import pet, petarena, petdefense, petpower, pettalents
+from . import pet, petarena, petdefense, petmetrics, petpower, pettalents
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -185,9 +197,10 @@ def defense(row, state: dict, items, now: float, owner: bool, place: str, ctx: s
     return as_defense(fighter(row, state, items, now, place, "defesa", ctx), owner, place, ctx)
 
 
-def arena(row, state: dict, items, now: float, place: str = petarena.ARENA, ctx: str | None = None) -> dict:
-    """O bichinho na arena pelo lutador (o `petarena.fighter` de hoje)."""
-    return as_arena(fighter(row, state, items, now, place, "arena", ctx))
+def arena(row, state: dict, items, now: float, place: str | None = None, ctx: str | None = None) -> dict:
+    """O bichinho na arena pelo lutador (o `petarena.fighter` de hoje). Sem `place`, a Arena (lida na hora: quem importa a
+    arena primeiro chega aqui antes dela terminar de carregar)."""
+    return as_arena(fighter(row, state, items, now, place or petarena.ARENA, "arena", ctx))
 
 
 def brawler(row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
@@ -195,3 +208,107 @@ def brawler(row, state: dict, items, now: float, place: str, level: bool = True)
     na Reunião e na Rainha."""
     state, items = leveled(state, items) if level else (state, list(items or ()))
     return as_brawler(fighter(row, state, items, now, place, "chefoes", "pvm"))
+
+
+# --- a troca e o paralelo (a etapa 2) -------------------------------------------------------------------------------------
+
+ENTRIES = ("defesa", "arena", "chefoes")  # as três entradas de hoje: petdefense.fighter, petarena.fighter, petreunion.brawler
+ON: frozenset[str] = frozenset()  # as que já respondem pelo lutador (a etapa 2 põe uma por commit)
+SHADOW_SECS = 300.0  # o paralelo confere cada bichinho, em cada variação da entrada, no máximo uma vez a cada 5 min
+TOL = 1e-12  # a diferença relativa que ainda é a mesma conta (a ordem das multiplicações muda o último algarismo)
+_seen: dict[tuple, float] = {}
+
+
+def stage() -> str:
+    """O motor de agora, o que cada luta gravada leva (`motor`): "antigo" (os três de hoje), "unico" (o lutador em tudo) ou
+    as entradas que já trocaram ("defesa+arena")."""
+    if not ON:
+        return "antigo"
+    if ON >= set(ENTRIES):
+        return "unico"
+    return "+".join(e for e in ENTRIES if e in ON)
+
+
+def same(a, b) -> bool:
+    """O mesmo valor: igual, ou o mesmo número até `TOL` (relativo), entrando nos dicionários e nas listas."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+            return a == b or abs(a - b) <= TOL * max(abs(a), abs(b)) or (math.isnan(a) and math.isnan(b))
+        return False
+    return a == b
+
+
+def differ(old: dict, new: dict) -> list[str]:
+    """Os campos que diferem entre a ficha do motor de hoje e a do lutador (os que faltam num dos dois também)."""
+    return sorted((old.keys() ^ new.keys()) | {k for k in old.keys() & new.keys() if not same(old[k], new[k])})
+
+
+def _copy(x):
+    """Uma cópia do que a entrada recebe, para o paralelo não mexer no bichinho do jogo (a linha do banco não muda)."""
+    if isinstance(x, dict):
+        return {k: _copy(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_copy(v) for v in x]
+    if isinstance(x, tuple):
+        return tuple(_copy(v) for v in x)
+    if isinstance(x, set):
+        return {_copy(v) for v in x}
+    return x  # os números, os textos e as linhas do banco (sqlite3.Row), que não mudam
+
+
+def route(entry: str, old, new, variant: tuple, row, *args) -> dict:
+    """Uma entrada de hoje (`entry`) pelo motor que responde agora (`ON`), com o outro ao lado, de vez em quando, conferindo.
+
+    - responde o lutador (`new`) quando a entrada está em `ON`; senão, o motor de hoje (`old`). Se o lutador falhar, o de
+      hoje responde, e o erro conta (`falha:<entrada>`): a troca nunca derruba a luta;
+    - o paralelo: no máximo uma vez a cada `SHADOW_SECS` por bichinho e por variação (`variant`: o dono, o lugar, o
+      contexto), o outro motor calcula a mesma ficha com uma cópia do que a entrada recebeu, dentro de
+      `petmetrics.quiet` (a rede não conta duas vezes), e as duas são comparadas campo a campo. Um erro no paralelo só
+      conta (`erro:<entrada>`), nunca chega ao jogo;
+    - as métricas (área `motor`, por conta e dia): `usa:<entrada>:<motor>` (as respostas, com o tempo), `confere:<entrada>`
+      (as fichas conferidas), `ms:<entrada>:<motor>` (o tempo de cada um na mesma ficha), `difere:<entrada>` e
+      `campo:<entrada>:<campo>` (o que diferiu)."""
+    mine = entry in ON
+    user = row["user_id"]
+    key = (entry, row["id"], variant)
+    clock = time.monotonic()
+    shadow = clock - _seen.get(key, -math.inf) >= SHADOW_SECS
+    twin_args = _copy(args) if shadow else None  # antes da resposta: se ela mexer no que recebeu, o paralelo não vê
+    t0 = time.perf_counter()
+    if mine:
+        try:
+            out = new(row, *args)
+        except Exception:
+            log.exception("o lutador único falhou na entrada %s (o bichinho #%s); o motor de hoje respondeu", entry, row["id"])
+            petmetrics.note(user, "motor", f"falha:{entry}")
+            mine, shadow = False, False
+            out = old(row, *args)
+    else:
+        out = old(row, *args)
+    took = (time.perf_counter() - t0) * 1000
+    petmetrics.note(user, "motor", f"usa:{entry}:{'unico' if mine else 'antigo'}", 1, took)
+    if not shadow:
+        return out
+    _seen[key] = clock
+    try:
+        t1 = time.perf_counter()
+        with petmetrics.quiet():
+            twin = (old if mine else new)(row, *twin_args)
+        other = (time.perf_counter() - t1) * 1000
+        bad = differ(twin, out) if mine else differ(out, twin)
+    except Exception:
+        log.exception("o paralelo do motor único falhou na entrada %s (o bichinho #%s)", entry, row["id"])
+        petmetrics.note(user, "motor", f"erro:{entry}")
+        return out
+    petmetrics.note(user, "motor", f"confere:{entry}")
+    petmetrics.note(user, "motor", f"ms:{entry}:{'unico' if mine else 'antigo'}", 1, took)
+    petmetrics.note(user, "motor", f"ms:{entry}:{'antigo' if mine else 'unico'}", 1, other)
+    if bad:
+        petmetrics.note(user, "motor", f"difere:{entry}")
+        for name in bad:
+            petmetrics.note(user, "motor", f"campo:{entry}:{name}")
+    return out

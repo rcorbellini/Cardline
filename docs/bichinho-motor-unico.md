@@ -271,8 +271,18 @@ tabela "As revisões", abaixo.
 - [x] 1. **Etapa 1:** o lutador (`cardline/petfighter.py`) ao lado dos três, com um perfil por motor (`Profile`: cada campo
   que difere é uma decisão a convergir). Diferença zero em 29 bichinhos × 17 contextos (`bichinho_motores.py paralelo`) e no
   teste com os três arquétipos, itens, doente e dormindo. Tão rápido quanto os de hoje.
+- [x] 1b. **As métricas e o paralelo no jogo de verdade** (o dono, 10/12/2026: "antes de começar a pôr no novo motor, mesmo
+  que só pra testar, é importante ver se ele tem as métricas e conseguimos distinguir da forma atual"). As três entradas de
+  hoje passam por `petfighter.route`: `ON` diz quais respondem pelo lutador (nenhuma ainda); o outro motor calcula a mesma
+  ficha ao lado (uma vez a cada 5 min por bichinho e variação, com uma cópia do que a entrada recebeu e a rede quieta, para
+  não contar duas vezes) e as duas são comparadas campo a campo. Se o lutador falhar numa entrada trocada, o de hoje
+  responde. As métricas (`pet_stats`, área `motor`): quem respondeu, as fichas conferidas, as que diferiram e em que campo,
+  os erros e o tempo de cada um na mesma ficha. Cada rodada da defesa, luta de chefão e ciclo da arena grava o `motor`
+  (`stage`: `antigo`, as entradas trocadas, `unico`). A leitura: `bichinho_painel.py --parte motor`, e `--motor` nas partes
+  da defesa, das builds e do carregar. **A regra da troca:** uma entrada só entra em `ON` depois de uns dias de paralelo
+  com zero fichas diferentes e zero erros naquela entrada.
 - [ ] 2. **Etapa 2:** cada contexto chama o lutador, um commit por contexto (a arena, o Apito e a Ficha; a defesa; os chefões;
-  a expedição), com a diferença zero e as lutas gravadas refeitas iguais.
+  a expedição), com a diferença zero e as lutas gravadas refeitas iguais. Trocar é pôr a entrada em `petfighter.ON`.
 - [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva.
 
 **B. O triângulo e os talentos (muda o jogo; o dono decide junto)**

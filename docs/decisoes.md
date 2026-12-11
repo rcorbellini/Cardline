@@ -4339,6 +4339,15 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   (`scripts/bichinho_checklist.py`). A etapa 1 (o lutador único, `cardline/petfighter.py`, com diferença zero) está feita.
   A primeira revisão achou a régua do triângulo medindo os talentos de antes da árvore: pela árvore, o triângulo é outro em
   cada faixa de nível, e a revisão dos talentos parte dele.
+- **A garra, a meta do triângulo e as métricas do motor (10/12/2026):** o dono escolheu a **garra A** (o relógio: a garra
+  enche no tempo, no ritmo do centro do nível, `docs/bichinho-forcas-foco.md`). A meta: "pode ter valores diferentes ao
+  longo da jornada, mas late game precisa ter essa meta de 65 a 80; hoje o que considero late game é por volta de 400,
+  quando já fechou os talentos". As faixas de antes ficaram comigo, mais largas enquanto a build se forma: de 50% a 85% no
+  nível 60, de 55% a 85% no 120 e de 60% a 85% no 200 (`bichinho_checklist.TRIANGLE`). A revisão dos talentos começa pelo
+  tanque. E, antes da etapa 2: "antes de começar a pôr no novo motor, mesmo que só pra testar, é importante ver se ele tem
+  as métricas e conseguimos distinguir da forma atual". Por isso as três entradas passam por `petfighter.route`, com o
+  lutador conferindo ao lado no jogo de verdade e as métricas de cada motor (`bichinho_painel.py --parte motor`), antes de
+  qualquer contexto trocar.
 
 ## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
 

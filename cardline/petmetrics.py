@@ -22,6 +22,10 @@ feirante evoluído; da rede neural, onde ela mais está sendo usada na prática"
 - **`pet_snapshots`**: a foto de cada bichinho vivo uma vez por dia (`snapshot`): a força, os níveis da conta em cada
   lugar, o estoque.
 - **O uso** (`pet_stats`, área `uso`): as rotas do bichinho que cada conta chamou no dia (`visit`).
+- **O motor único** (`pet_stats`, área `motor`, desde 10/12/2026): quem calculou cada lutador (o motor de hoje ou o lutador
+  único, `petfighter.route`), o paralelo que confere os dois no jogo de verdade (os campos que diferem, os erros) e o tempo
+  de cada um. Cada rodada da defesa, luta de chefão e ciclo da arena leva o `motor` (`petfighter.stage`), para separar o
+  antes e o depois de cada troca.
 
 Toda linha nova leva a versão do equilíbrio (`BALANCE`): suba a cada mudança de número ou de regra, para comparar o antes
 e o depois (o jeito dos jogos que publicam o equilíbrio por versão). A leitura de tudo é o `scripts/bichinho_painel.py`.
@@ -63,8 +67,24 @@ def count(con: sqlite3.Connection, user_id: int, area: str, key: str, n: int = 1
                 (_day(at), user_id, area, key, n, float(v)))
 
 
+_QUIET: contextvars.ContextVar[bool] = contextvars.ContextVar("pet_metrics_quiet", default=False)
+
+
+@contextlib.contextmanager
+def quiet():
+    """Nada do que roda dentro do bloco entra nas métricas da memória (`note`): o paralelo do motor único
+    (`petfighter.route`) calcula o mesmo bichinho de novo, e a rede dele não pode contar duas vezes."""
+    token = _QUIET.set(True)
+    try:
+        yield
+    finally:
+        _QUIET.reset(token)
+
+
 def note(user_id: int, area: str, key: str, n: int = 1, v: float = 0.0) -> None:
     """O mesmo que `count`, guardado na memória até o próximo `flush` (para quem não tem a conexão à mão: a rede)."""
+    if _QUIET.get():
+        return
     with _lock:
         cell = _pending[(user_id, area, key)]
         cell[0] += n
@@ -110,7 +130,10 @@ def learned(user_id: int, where: str, before: dict[str, float], after: dict[str,
 
 def fight(con: sqlite3.Connection, ctx: str, place: str, boss: str, level: int, user_id: int | None, pet_id: int | None,
           won: bool | None, secs: float | None, hp: float | None, data: dict, at: float, ref: str | None = None) -> None:
-    """Uma luta de chefão. Com `ref`, entra uma vez só (o resumo do chefão de evento que acabou)."""
+    """Uma luta de chefão. Com `ref`, entra uma vez só (o resumo do chefão de evento que acabou). O `data` leva o motor que
+    calculou os lutadores (`petfighter.stage`)."""
+    from . import petfighter  # o petfighter importa quem importa este módulo
+    data = data | {"motor": petfighter.stage()}
     con.execute("INSERT OR IGNORE INTO pet_fights(at, day, ctx, place, boss, level, user_id, pet_id, won, secs, hp, ref, data)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (at, _day(at), ctx, place, boss, level, user_id, pet_id, None if won is None else int(won),
@@ -277,7 +300,10 @@ def visit(user_id: int, route: str) -> None:
 def round_row(con: sqlite3.Connection, at: float, place: str, map_: str, level: int | None, passed: bool | None, held: bool,
               secs: float | None, pets: int, users: int, kills: int | None, leaks: int | None, falls: int | None, boss: bool,
               special: str | None, grade: int | None, data: dict) -> None:
-    """Uma rodada da defesa de um lugar (a sala de todos). `data` leva cada bichinho e cada conta."""
+    """Uma rodada da defesa de um lugar (a sala de todos). `data` leva cada bichinho e cada conta, e o motor que calculou os
+    lutadores (`petfighter.stage`)."""
+    from . import petfighter  # o petfighter importa quem importa este módulo
+    data = data | {"motor": petfighter.stage()}
     con.execute("INSERT INTO pet_rounds(at, day, place, map, level, passed, held, secs, pets, users, kills, leaks, falls, boss, special, grade, ver, data)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (at, _day(at), place, map_, level, None if passed is None else int(passed), int(held), None if secs is None else round(secs, 1),

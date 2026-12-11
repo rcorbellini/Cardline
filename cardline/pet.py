@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petnoite, petreport, pettalents
+from . import petfighter, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -5410,7 +5410,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
                            json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
                                        "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why,
                                        "sheets": _round_sheets(fighters, [(r, st, False) for r, st in people], side),
-                                       "combat": petarena.combat(replay, len(people)), "duel": 1, "pace": arena_pace(replay, len(people))})))
+                                       "combat": petarena.combat(replay, len(people)), "duel": 1, "pace": arena_pace(replay, len(people)),
+                                       "motor": petfighter.stage()})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
         told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
@@ -5722,7 +5723,7 @@ def _arena_log(live: dict, winners: list[int], replay: dict) -> dict:
     return {"fighters": _snaps(fighters, live["stages"], live["side"]), "replay": replay, "winners": winners[:1],
             "users": sorted({r["user_id"] for r, _, _ in people}), "who": {str(r["user_id"]): r["name"] for r, _, _ in people},
             "pets": {str(r["user_id"]): r["id"] for r, _, _ in people}, "residents": [r["id"] for r, _, resident in people if resident],
-            "sheets": _round_sheets(fighters, people, live["side"])}
+            "sheets": _round_sheets(fighters, people, live["side"]), "motor": petfighter.stage()}
 
 
 def _arena_store(con: sqlite3.Connection, battle_id: int, live: dict, fight: tuple[list[int], dict]) -> None:

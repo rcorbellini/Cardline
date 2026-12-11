@@ -17,9 +17,14 @@ As partes:
   e saiu, de onde e para onde, e o saldo por dia.
 - **estoque**: a distribuição do que as contas guardam (a mediana, o p90 e o maior), da foto do dia.
 - **uso**: as contas ativas por dia, as rotas mais chamadas e a energia gasta em cada coisa.
+- **motor** (o motor único, `cardline/petfighter.py`, desde 10/12/2026): por entrada (a defesa, a arena, os chefões), quem
+  respondeu (o motor de hoje ou o lutador único), quantas fichas o paralelo conferiu no jogo de verdade, quantas diferiram
+  e em que campo, os erros e o tempo de cada motor na mesma ficha; e quantas rodadas, lutas de chefão e ciclos da arena
+  cada motor calculou. Com `--motor`, as partes da defesa, das builds e do carregar ficam só com as rodadas daquele motor
+  (o que veio antes de 10/12 conta como `antigo`).
 
 Como ler: mediana e p90, nunca só a média (uma conta que joga muito puxa a média). Compare sempre a mesma parte antes e
-depois de uma mudança, pela versão (`--versao`).
+depois de uma mudança, pela versão (`--versao`) ou pelo motor (`--motor antigo`, `--motor defesa`, `--motor unico`).
 """
 
 from __future__ import annotations
@@ -35,6 +40,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHANNELS = ("golpe", "critico", "poder", "combo", "salto", "fogo", "sangria", "espinhos")
+MOTOR: str | None = None  # --motor: só as rodadas daquele motor (petfighter.stage)
+MOTOR_SQL = " AND COALESCE(json_extract(data, '$.motor'), 'antigo') = ?"
 
 
 def pct(values: list[float], q: float) -> float:
@@ -56,6 +63,8 @@ def defense(con: sqlite3.Connection, since: str, ver: str | None, size: int) -> 
     where, args = "day >= ?", [since]
     if ver:
         where, args = where + " AND ver = ?", args + [ver]
+    if MOTOR:
+        where, args = where + MOTOR_SQL, args + [MOTOR]
     rows = con.execute(f"SELECT * FROM pet_rounds WHERE {where} ORDER BY at", args).fetchall()
     if not rows:
         print("(nenhuma rodada no período)\n")
@@ -93,6 +102,8 @@ def builds(con: sqlite3.Connection, since: str, ver: str | None) -> None:
     where, args = "day >= ? AND held = 0", [since]
     if ver:
         where, args = where + " AND ver = ?", args + [ver]
+    if MOTOR:
+        where, args = where + MOTOR_SQL, args + [MOTOR]
     groups: dict[str, list[dict]] = defaultdict(list)
     for r in con.execute(f"SELECT data, secs FROM pet_rounds WHERE {where}", args):
         for pid, p in json.loads(r["data"]).get("pets", {}).items():
@@ -123,6 +134,8 @@ def carry(con: sqlite3.Connection, since: str, ver: str | None) -> None:
     where, args = "day >= ? AND passed = 1", [since]
     if ver:
         where, args = where + " AND ver = ?", args + [ver]
+    if MOTOR:
+        where, args = where + MOTOR_SQL, args + [MOTOR]
     up: dict[str, Counter] = defaultdict(Counter)
     for r in con.execute(f"SELECT level, data FROM pet_rounds WHERE {where}", args):
         for u, o in json.loads(r["data"]).get("users", {}).items():
@@ -198,7 +211,38 @@ def usage(con: sqlite3.Connection, since: str) -> None:
     print()
 
 
-PARTS = {"defesa": defense, "builds": builds, "carregar": carry, "economia": economy, "estoque": stock, "uso": usage}
+def motor(con: sqlite3.Connection, since: str) -> None:
+    print("## O motor único: quem respondeu, o paralelo e o tempo\n")
+    cells: dict[str, list[float]] = defaultdict(lambda: [0, 0.0])
+    for r in con.execute("SELECT key, SUM(n) n, SUM(v) v FROM pet_stats WHERE area = 'motor' AND day >= ? GROUP BY key", (since,)):
+        cells[r["key"]] = [r["n"], r["v"]]
+    entries = sorted({k.split(":")[1] for k in cells})
+    for entry in entries:
+        old, new = cells[f"usa:{entry}:antigo"], cells[f"usa:{entry}:unico"]
+        checked, bad = cells[f"confere:{entry}"][0], cells[f"difere:{entry}"][0]
+        ms = {m: cells[f"ms:{entry}:{m}"] for m in ("antigo", "unico")}
+        times = ", ".join(f"{m} {c[1] / c[0]:.2f} ms" for m, c in ms.items() if c[0])
+        print(f"{entry}: respondeu o de hoje {old[0]:.0f}, o lutador {new[0]:.0f}; o paralelo conferiu {checked:.0f} fichas, "
+              f"{bad:.0f} diferiram" + (f"; na mesma ficha: {times}" if times else ""))
+        fields = sorted(((k.split(":", 2)[2], c[0]) for k, c in cells.items() if k.startswith(f"campo:{entry}:")), key=lambda x: -x[1])
+        if fields:
+            print("   os campos que diferiram: " + ", ".join(f"{f} {n:.0f}" for f, n in fields[:12]))
+        for kind, what in (("erro", "erros no paralelo"), ("falha", "falhas do lutador (o de hoje respondeu)")):
+            if cells[f"{kind}:{entry}"][0]:
+                print(f"   {what}: {cells[f'{kind}:{entry}'][0]:.0f}")
+    tags = [("as rodadas da defesa", "SELECT COALESCE(json_extract(data, '$.motor'), 'antigo') m, COUNT(*) n FROM pet_rounds WHERE day >= ? GROUP BY m"),
+            ("as lutas de chefão", "SELECT COALESCE(json_extract(data, '$.motor'), 'antigo') m, COUNT(*) n FROM pet_fights WHERE day >= ? GROUP BY m"),
+            ("os ciclos e desafios da arena", "SELECT COALESCE(json_extract(log, '$.motor'), 'antigo') m, COUNT(*) n FROM pet_battles WHERE substr(at, 1, 10) >= ? GROUP BY m")]
+    for label, sql in tags:
+        rows = con.execute(sql, (since,)).fetchall()
+        if rows:
+            print(f"{label}, por motor: " + ", ".join(f"{r['m']} {r['n']}" for r in rows))
+    if not cells:
+        print("(o paralelo ainda não rodou no período: ele entra com a publicação de 10/12/2026)")
+    print()
+
+
+PARTS = {"defesa": defense, "builds": builds, "carregar": carry, "economia": economy, "estoque": stock, "uso": usage, "motor": motor}
 
 
 def main() -> None:
@@ -208,18 +252,21 @@ def main() -> None:
     p.add_argument("--parte", action="append", choices=sorted(PARTS), help="só estas partes (pode repetir)")
     p.add_argument("--versao", help="só as linhas desta versão do equilíbrio (petmetrics.BALANCE)")
     p.add_argument("--faixa", type=int, default=100, help="o tamanho da faixa de nível na curva da defesa")
+    p.add_argument("--motor", help="só as rodadas deste motor (antigo, unico ou as entradas trocadas, como defesa+arena)")
     a = p.parse_args()
+    global MOTOR
+    MOTOR = a.motor
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     since = (date.fromtimestamp(time.time()) - timedelta(days=a.dias - 1)).isoformat()
-    print(f"# O painel do bichinho, desde {since}" + (f", versão {a.versao}" if a.versao else "") + "\n")
+    print(f"# O painel do bichinho, desde {since}" + (f", versão {a.versao}" if a.versao else "") + (f", motor {a.motor}" if a.motor else "") + "\n")
     for name in a.parte or list(PARTS):
         fn = PARTS[name]
         if name in ("defesa",):
             fn(con, since, a.versao, a.faixa)
         elif name in ("builds", "carregar"):
             fn(con, since, a.versao)
-        elif name in ("economia", "uso"):
+        elif name in ("economia", "uso", "motor"):
             fn(con, since)
         else:
             fn(con)

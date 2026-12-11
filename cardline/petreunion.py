@@ -552,7 +552,14 @@ def tame(p: dict) -> float:
 
 
 def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
-    """O bichinho na luta solta: as forças da arena (`petarena.fighter`, o kit da defesa com as regras da arena), niveladas
+    """O bichinho na luta dos chefões. Responde o motor da entrada (`petfighter.route`: o de hoje, `_brawler`, ou o lutador
+    único), com o outro conferindo ao lado."""
+    from . import petfighter  # o petfighter importa este módulo
+    return petfighter.route("chefoes", _brawler, petfighter.brawler, (place, level), row, state, items, now, place, level)
+
+
+def _brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
+    """O motor de hoje dos chefões, na luta solta: as forças da arena (`petarena._fighter`, o kit da defesa com as regras da arena), niveladas
     como no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`). Com
     `level` falso, as forças e os itens de verdade, na escala da arena (o Poder dos itens). A personalidade decide a
     distância: o valente cola, o sensível fica na ponta do alcance."""
@@ -560,7 +567,7 @@ def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level:
     total = sum(stats.values()) or 1
     lv = state | {"stats": {k: round(petdefense.EVENT_STATS * v / total) for k, v in stats.items()}} if level else state
     gear = [dict(i, level=petdefense.EVENT_LEVEL) for i in (items or ())] if level else list(items or ())
-    f = petarena.fighter(row, lv, gear, now, place, "pvm")
+    f = petarena._fighter(row, lv, gear, now, place, "pvm")  # o motor de hoje inteiro (a entrada da arena não conta aqui)
     traits = pet.personality(row["seed"], lv)
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
             "hp_max": float(f["hp_max"]), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],

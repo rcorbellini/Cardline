@@ -125,15 +125,15 @@ def cases():
         for owner in (True, False):
             for ctx in (None, "evento", "pvm"):
                 out.append((f"defesa {place} {'dono' if owner else 'outro'} {ctx or '-'}",
-                            lambda r, st, it, now, p=place, o=owner, c=ctx: petdefense.fighter(r, st, it, now, o, p, c),
+                            lambda r, st, it, now, p=place, o=owner, c=ctx: petdefense._fighter(r, st, it, now, o, p, c),
                             lambda r, st, it, now, p=place, o=owner, c=ctx: petfighter.defense(r, st, it, now, o, p, c)))
     for place, ctx in ((petarena.ARENA, None), ("campo", "pvp"), (surv, "pvm")):
         out.append((f"arena {place} {ctx or '-'}",
-                    lambda r, st, it, now, p=place, c=ctx: petarena.fighter(r, st, it, now, p, c),
+                    lambda r, st, it, now, p=place, c=ctx: petarena._fighter(r, st, it, now, p, c),
                     lambda r, st, it, now, p=place, c=ctx: petfighter.arena(r, st, it, now, p, c)))
     for level in (True, False):
         out.append((f"chefões {'nivelado' if level else 'de verdade'}",
-                    lambda r, st, it, now, lv=level: petreunion.brawler(r, st, it, now, surv, lv),
+                    lambda r, st, it, now, lv=level: petreunion._brawler(r, st, it, now, surv, lv),
                     lambda r, st, it, now, lv=level: petfighter.brawler(r, st, it, now, surv, lv)))
     return out
 

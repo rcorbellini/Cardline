@@ -692,7 +692,14 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
 
 
 def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
-    """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
+    """O bichinho como torre: o que cada força vira na defesa. Responde o motor da entrada (`petfighter.route`: o de hoje,
+    `_fighter`, ou o lutador único), com o outro conferindo ao lado."""
+    from . import petfighter  # o petfighter importa este módulo
+    return petfighter.route("defesa", _fighter, petfighter.defense, (owner, place, ctx), row, state, item, now, owner, place, ctx)
+
+
+def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
+    """O motor de hoje da defesa: o que cada força vira na torre. O equipamento soma nas forças e multiplica o golpe."""
     if ctx == "evento":
         stats = state["stats"]
         total = sum(stats.values()) or 1

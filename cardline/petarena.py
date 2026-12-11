@@ -155,7 +155,14 @@ def power_scale(rating: float) -> float:
 
 
 def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
-    """O bichinho na arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
+    """O bichinho na arena. Responde o motor da entrada (`petfighter.route`: o de hoje, `_fighter`, ou o lutador único), com o
+    outro conferindo ao lado."""
+    from . import petfighter  # o petfighter importa este módulo
+    return petfighter.route("arena", _fighter, petfighter.arena, (place, ctx), row, state, items, now, place, ctx)
+
+
+def _fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
+    """O motor de hoje da arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
     únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede. O treino
     com o treinador (`spar`) usa a mesma conta no campo, com as regras da arena (`ctx`)."""
     k = petdefense.kit(row, state, items, now, place, ctx, caps=False)  # na arena, os talentos que somam também não têm teto

@@ -30,7 +30,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petarena, petbrain, petgear, petpower, pettalents  # noqa: E402
+from cardline import pet, petarena, petbrain, petfighter, petgear, petpower, pettalents  # noqa: E402
+
+petfighter.SHADOW_SECS = float("inf")  # a bateria não confere o lutador ao lado: o paralelo é do jogo de verdade
 
 NOW = 1_790_000_000.0
 BUILDS = {  # o treino: quanto a mais, em vezes o nível, cada força ganha
