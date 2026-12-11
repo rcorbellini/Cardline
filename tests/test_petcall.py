@@ -528,6 +528,40 @@ def test_the_called_go_home_when_the_three_brothers_fall_before_the_reunion_ends
     assert petcall.home(con, row, live, now + 200) and live["place"] == other
 
 
+def test_the_called_stay_for_the_queen_when_she_descends_after_the_three_brothers(settings, people, monkeypatch):
+    """A Rainha da Reunião (a fase 2) segura quem veio pelo Berrante (11/12/2026, o dono): com ela anunciada ou no campo, ele
+    fica; quando ela cai (ou vai embora), ele volta."""
+    from cardline import petreunion as R
+    con, boss, _, third = people
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    other = next(p for p in ("praca", "bosque", "vulcao") if p != rv["place"])
+    now = start + 60
+    mine = pet.hatch(con, boss.id, None, "Dono", now=start - 2 * HOUR)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(80))
+    pet.act(con, boss.id, "ir", rv["place"], now=start - 2 * HOUR + 1)
+    pid = pet.hatch(con, third.id, None, "Amigo", now=start - 2 * HOUR)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(80), stats=dict.fromkeys(pet.STATS, 240))
+    pet.act(con, third.id, "ir", other, now=start - 2 * HOUR + 2)
+    patch_state(con, pid, bonds={})
+    patch_state(con, mine, bonds={str(pid): {"name": "Amigo", "combos": 12}})
+    petgear.give(con, boss.id, "berrante", 1)
+    petcall.call(con, boss.id, [pid], petcall.preview(con, boss.id, now)["ver"], now=now)
+    with con:
+        for sl in rv["slots"]:
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, done) VALUES (?, ?, 0, 1, ?, ?, 1, ?)"
+                        " ON CONFLICT(slot) DO UPDATE SET done = excluded.done", (sl, rv["place"], petdefense._iso(rv["start"]), petdefense._iso(rv["end"]), now + 100))
+        assert R.descend(con, rv)
+    q = R.queen_row(con, rv)
+    row = con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+    live = state_of(con, pid)
+    assert not petcall.home(con, row, live, now + 200) and live["place"] == rv["place"]  # na preparação, fica
+    assert not petcall.home(con, row, live, q["t0"] + 600) and live["place"] == rv["place"]  # com ela no campo, fica
+    with con:
+        con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ?", (q["t0"] + 900, q["slot"]))
+    assert petcall.home(con, row, live, q["t0"] + 1000) and live["place"] == other  # ela caiu: volta
+
+
 def test_reinforcements_only_help_the_caller_and_return_after_five_wins(settings, people, monkeypatch):
     con, *_ = people
     caller, mine, [(friend, pid)], _ = _world(settings, people, monkeypatch, friends=1)

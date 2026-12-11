@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -467,7 +467,8 @@ mais tarde da Rainha.
 A Reunião tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 15 minutos depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica 3 horas. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
-das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce.
+das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
+ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
 
 - **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais.
 - **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai.

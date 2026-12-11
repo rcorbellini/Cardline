@@ -1864,6 +1864,16 @@ def queen_row(con: sqlite3.Connection, rv: dict) -> sqlite3.Row | None:
     return con.execute("SELECT * FROM pet_bosses WHERE slot = ?", (queen_slot(rv["rslot"]),)).fetchone()
 
 
+def queen_end(con: sqlite3.Connection, slots: list[int]) -> float | None:
+    """Até quando a Rainha da Reunião dos irmãos `slots` segura quem veio de fora (a visita à fronteira e o chamado do Berrante,
+    11/12/2026, o dono: quem veio para a Reunião fica para a Rainha): a queda dela ou o fim da estada. None se ela não desceu."""
+    found = of_slot(slots[0]) if slots else None
+    if found is None:
+        return None
+    q = queen_row(con, found[0])
+    return None if q is None else (q["done"] if q["done"] is not None else q["t1"])
+
+
 def queen_power(slot: int) -> float:
     """A potência da Rainha da Reunião: a da sessão do painel que a chamou (1 na terça de sempre)."""
     return spec(begin(slot - QUEEN_BASE)).get("power", 1.0)

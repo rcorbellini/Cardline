@@ -4320,11 +4320,14 @@ def visit_home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     fell = len(dones) == len(slots) and all(t is not None and t <= now for t in dones)
     if not fell and now < v["until"]:
         return False
-    at = max(state["stay"]["at"], min(now, v["until"], max(dones) if fell else now))
+    queen = petreunion.queen_end(con, slots) if fell and v.get("slots") else None  # a Rainha desceu: ele fica para ela
+    if queen is not None and now < queen:
+        return False
+    at = max(state["stay"]["at"], queen if queen is not None else min(now, v["until"], max(dones) if fell else now))
     back = v["from"] if v.get("from") in PLACES and not locked_for(state, v["from"]) else "rancho"
     _travel(con, row, state, back, at)
-    who = "os três filhos da Reunião" if v.get("slots") else petdefense.boss_the(petdefense.BOSSES[v["place"]])
-    gone = ("caíram" if fell else "foram embora") if v.get("slots") else ("caiu" if fell else "foi embora")
+    who = "a Rainha das Doze" if queen is not None else "os três filhos da Reunião" if v.get("slots") else petdefense.boss_the(petdefense.BOSSES[v["place"]])
+    gone = ("foi embora" if queen is not None else "caíram" if fell else "foram embora") if v.get("slots") else ("caiu" if fell else "foi embora")
     _event(con, row, "call", f"{row['name']} voltou para {_to(back)}: {who} {gone}, e {_to(v['place'])} abre no nível {PLACES[v['place']]['min']}.", at)
     return True
 

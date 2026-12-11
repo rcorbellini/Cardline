@@ -4511,5 +4511,7 @@ do grau 0 em `pet_bosses`, a mesma luta solta), sem sistema novo de chefão.
   (o lendário sorteado). A luta dos filhos não mudou: a régua (`scripts/bichinho_chefoes_habilidades.py --conferir`)
   segue com os 117 alvos de pé.
 - **Fica para depois:** a luta da cabeça nova (a cabeça só cansa com a resposta do filho: a etapa 2), o desenho da
-  descida, da contagem e do relatório final (o `bichinho-arte`) e a chamada avulsa (a etapa 3). A visita à fronteira e
-  os chamados (o Berrante) voltam quando os três caem, como antes: quem veio de fora para a Reunião não fica para a Rainha.
+  descida, da contagem e do relatório final (o `bichinho-arte`) e a chamada avulsa (a etapa 3). Quem veio de fora para a
+  Reunião (a visita à fronteira e o Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora
+  (`petreunion.queen_end`; o dono aprovou em 11/12/2026, junto com a terça sem o evento das 22h e a Gosmatriz como a única
+  cabeça sem a imunidade).

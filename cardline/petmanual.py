@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.11.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.11.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -520,7 +520,8 @@ mais tarde da Rainha.
 A Reunião tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 {_h(petreunion.PREP)} depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica {_h(petlair.QUEEN_STAY)}. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
-das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce.
+das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
+ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
 
 {roles}
 

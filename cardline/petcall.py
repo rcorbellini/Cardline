@@ -433,10 +433,14 @@ def home(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
         fell = boss is not None and boss["done"] is not None and boss["done"] <= now
     if not fell and now < (c.get("until") or 0):
         return False
+    from . import petreunion
+    queen = petreunion.queen_end(con, slots) if fell and slots else None  # a Rainha desceu: ele fica para ela (a fase 2)
+    if queen is not None and now < queen:
+        return False
     back = c["from"] if c.get("from") in pet.PLACES else "praca"
     pet._travel(con, row, state, back, now, call_return=True)
-    who = "os três filhos da Reunião" if slots else petdefense.boss_the(petdefense.BOSSES[c['place']])
-    gone = ("caíram" if fell else "foram embora") if slots else ("caiu" if fell else "foi embora")
+    who = "a Rainha das Doze" if queen is not None else "os três filhos da Reunião" if slots else petdefense.boss_the(petdefense.BOSSES[c['place']])
+    gone = "foi embora" if queen is not None else ("caíram" if fell else "foram embora") if slots else ("caiu" if fell else "foi embora")
     note_departure(con, row, c, f"{row['name']} voltou para {pet._to(back)}: {who} {gone}.", now)
     return True
 
