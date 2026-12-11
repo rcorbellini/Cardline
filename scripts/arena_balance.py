@@ -103,16 +103,18 @@ def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = (),
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
          gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None,
-         rivals: dict | None = None, talent_tree: dict | None = None, unique: str | None = None):
+         rivals: dict | None = None, talent_tree: dict | None = None, unique: str | None = None, learned: dict | None = None):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
-    dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida. Com
-    `unique` (uma chave de `petunique.UNIQUES`), a peça daquele tipo vira o lendário único (a regra dele vale)."""
+    dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida; `learned`
+    dá o que ela aprendeu, ligação por ligação (a régua da personalidade, `bichinho_matriz.py`). Com `unique` (uma chave de
+    `petunique.UNIQUES`), a peça daquele tipo vira o lendário único (a regra dele vale)."""
     stats = {s: 14 + level for s in pet.STATS}
     for s, k in BUILDS[build].items():
         stats[s] += round(k * level)
     st = pet._fresh(stats, NOW, seed)
     rng = random.Random(seed)
-    learned = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
+    drawn = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
+    learned = drawn if learned is None else learned
     st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
               paths={str(10 * (i + 1)): p for i, p in enumerate(paths) if p}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
     if talent_tree is not None:

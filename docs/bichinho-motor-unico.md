@@ -307,6 +307,8 @@ tabela "As revisões", abaixo.
     dos seis talentos de elemento.
   - [ ] 5c. Os que não pesam: a Pedra, o Aparo e a Retomada (a régua da defesa e dos chefões por talento); no golpe, o Talho
     Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual).
+- [x] 5g. **A régua como matriz completa** (11/12, o pedido do dono antes da garra; seção 14): as 3 builds × 7 elementos
+  contra todas, e a personalidade que pesa (o Valente, o Dorminhoco e a rede aprendida). No 400, 75% · 65% · 77%.
 - [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). Entra no lutador depois da
   etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
 - [ ] 7. **A defesa no golpe do tanque** (aprovada).
@@ -716,3 +718,72 @@ nível 270), então não mexe no 60, no 120 nem no 200.
 - O arcano da régua gasta os pontos que sobram no talento do elemento ("elemento" em `TREE_ORDER`, `arena_balance.tree_order`).
 - A Fresta: `spell_pierce` em `petpower` (o talento, `NO_MOD`, `TREE_COMBAT_MODS`, a frase) e no `petarena.hurt` (a guarda
   do poder vezes 1 menos a fresta); o teste `test_the_arcane_crack_lets_the_power_through_the_guard_only_in_the_arena`.
+
+## 14. A matriz completa da arena e a personalidade (11/12/2026): o antes da garra
+
+> O dono (11/12/2026): "vamos trabalhar na nova forma da garra, mas antes você precisa garantir que a régua seja uma matriz
+> completa, todos elementos de todos os tipos de build vs todos elementos de todos tipos de builds e se a personalidade/rede
+> neural influenciar em algo de forma relevante com todas as personalidades que afetam também".
+
+A régua: `scripts/bichinho_matriz.py` (as partes `matriz`, `personalidade` e `jeitos`; os números em JSON, em
+`data/regua/`). As builds pela árvore (`arena_balance.tree_kit`, com a Fresta Arcana e a Lança com 58%), os itens de cada
+faixa, e cada par com as suas sementes.
+
+### A matriz: 21 células (3 builds × 6 elementos e o sem elemento) contra as 21, 40 lutas por par
+
+| Nível | tanque>golpe | golpe>arcano | arcano>tanque | A meta | O triângulo virado (menos de 35%) |
+|---|---|---|---|---|---|
+| 60 | 53% | **87%** | **15%** | 50–85% | 52 de 147 combinações |
+| 120 | 78% | 70% | **40%** | 55–85% | 21 de 147 |
+| 200 | 83% | **44%** | 75% | 60–85% | 13 de 147 |
+| 400 | **75%** | **65%** | **77%** | 65–80% | 3 de 147 (o arcano da folha contra o golpe da rocha, do raio e do sem elemento) |
+
+A média é de todas as 49 combinações de elemento de cada par de builds (a roda entra, e se compensa); só com os pares do mesmo
+elemento, os números ficam a 4 pontos destes. **No 400, os três lados estão na meta** (era o que a Fresta e a Lança
+buscavam). No começo e no meio, o arcano é quem sai: fraco no 60 e no 120, forte demais contra o golpe no 200 (o Foco e o
+piso da garra, a seção 13).
+
+**A força de cada célula no 400** (a vitória média contra as 21): o golpe vai de 38% (o sem elemento) a 51% (a maré); o
+tanque, de 38% (a folha) a 61% (a brasa); o arcano, de 43% (o raio) a 62% (a folha e a maré).
+
+**Um achado:** o tanque contra o tanque no 400 nunca termina antes do tempo: todas as lutas passam dos 60 s e acabam quando a
+areia fecha (perto de 78 s), com os dois quase sem vida. Quem aguenta o fim da areia é o elemento (o tanque da folha e o da
+rocha perdem de quase todos). Não é do triângulo; fica nas lacunas.
+
+### A personalidade: o que pesa na luta da arena
+
+Na arena, a personalidade entra por três caminhos: o Valente bate até 15% mais forte e o Dorminhoco até 10% mais devagar
+(vezes a fase, `pet.will`); o temperamento (os seis traços, de 0,6 a 1,5) multiplica o que a rede sente; e o que a rede
+aprendeu com os cuidados muda a jogada que ela escolhe (atacar, guardar, cercar, recuar). As marcas da criação (o
+disciplinado, o mimado, o arisco, o sereno) e o teimoso não entram na luta da arena.
+
+Cada jeito na build da coluna, contra o neutro de cada build (o temperamento no meio, a rede sem nada aprendido), nos sete
+elementos (196 lutas por célula, o ruído perto de 4 pontos): o quanto muda do neutro. Só o que passa do ruído:
+
+| Jeito | No 120 | No 400 |
+|---|---|---|
+| Valente no máximo | o golpe +12 a +20; o tanque +7 a +10 | o golpe contra o golpe +12; o tanque contra o arcano +8 |
+| Valente no mínimo | o golpe −12 e −13; o tanque contra o arcano −19 | o tanque contra o arcano −13; o arcano contra o arcano −11 |
+| Dorminhoco no máximo | de −6 a −18 em todas as builds | o golpe contra o tanque −11 |
+| A rede que aprendeu a guardar | contra o arcano: o golpe −27, o tanque −31; o tanque contra o golpe +16 | o golpe contra o arcano −12, o tanque contra o arcano −14; o tanque contra o golpe +10 |
+| A rede que aprendeu a cercar | o arcano +15 contra o golpe, +21 contra o tanque | o arcano +6 a +9 |
+| A rede que aprendeu a atacar | o golpe contra o arcano +10 | o tanque contra o arcano +9 |
+
+O Guloso, o Curioso, o Carinhoso e o Sensível ficam dentro do ruído (o arcano contra o arcano no 120 tem o neutro baixo por
+acaso, 42%: as diferenças dessa coluna estão uns 8 pontos para cima).
+
+**A leitura:**
+- **A personalidade pesa tanto quanto um talento** no meio do jogo, e um pouco menos no fim. É o pilar da personalidade
+  funcionando ("mais forte no jovem e no adulto").
+- **A rede faz o seu próprio pedra-papel-tesoura:** guardar é bom contra o golpe e ruim contra o arcano (o poder passa pela
+  guarda); cercar é a jogada do arcano (ele espera a garra perto do alvo). A garra A muda a jogada de cercar (a garra passa a
+  encher no tempo), então esta tabela é o antes dela.
+- **A matriz de cima usa a personalidade ao acaso** (cada semente, um temperamento e uma rede), a média da população.
+
+### Os comandos
+
+- `bichinho_matriz.py matriz --lutas 40 --grades` (as quatro faixas, uns 20 minutos com 14 processos);
+- `bichinho_matriz.py personalidade --lutas 160 --niveis 120,400` (cada jeito no espelho, na maré);
+- `bichinho_matriz.py jeitos --lutas 28 --niveis 120,400` (cada jeito contra as três builds, nos sete elementos; uns 35
+  minutos);
+- `--mexe TALENTO.CAMPO=VALOR`, como no checklist; `--saida` grava o JSON para o antes e o depois.

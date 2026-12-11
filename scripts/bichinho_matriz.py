@@ -1,0 +1,260 @@
+"""A matriz completa da arena: cada build em cada elemento contra cada build em cada elemento, e a personalidade (o dono,
+11/12/2026: "antes você precisa garantir que a régua seja uma matriz completa, todos elementos de todos os tipos de build vs
+todos elementos de todos tipos de builds e se a personalidade/rede neural influenciar em algo de forma relevante com todas as
+personalidades que afetam também").
+
+Até 11/12/2026 o triângulo era medido com os dois lados na maré, depois com os dois lados do mesmo elemento. Aqui entram
+todas as combinações: as três builds (pela árvore, `arena_balance.tree_kit`: o arcano gasta os pontos que sobram no talento
+do elemento) nos seis elementos e no sem elemento (a Estrela), contra todas, nos níveis da régua (`TREE_LEVELS`, com os itens
+de cada faixa). Cada par de células tem as suas sementes.
+
+As partes:
+- `personalidade`: o que cada traço e a rede pesam na luta, cada um sozinho contra um gêmeo neutro (a mesma build, o mesmo
+  elemento, o temperamento no meio e a rede sem nada aprendido). Na arena, a personalidade entra por três caminhos: o
+  Valente bate mais forte e o Dorminhoco bate mais devagar (`petarena._fighter`, vezes a fase, `pet.will`); o temperamento
+  (os seis traços, de 0,6 a 1,5) multiplica o que a rede sente; e o que a rede aprendeu (as ligações que levam a atacar, a
+  guardar, a cercar e a recuar) muda o jeito que ela escolhe a cada jogada. As marcas da criação (o disciplinado, o mimado,
+  o arisco, o sereno) e o teimoso não entram na luta da arena. Um traço "pesa" quando muda a vitória em mais de `RELEVANT`;
+- `matriz`: as 21 células (3 builds × 7 elementos) contra as 21, em cada nível. Mostra o triângulo pela média de todas as
+  combinações de elemento (e só os pares do mesmo elemento), a força de cada célula (a vitória média contra todas) e as
+  células fora do lugar. Com `--persona TRAÇO`, os dois lados do par levam o traço no máximo de um lado de cada vez: a
+  matriz das builds para cada personalidade que pesa;
+- `jeitos`: cada jeito de personalidade (os mesmos da parte `personalidade`) em cada build, contra o neutro de cada build, nos
+  sete elementos: o quanto cada personalidade muda cada lado do triângulo, ao lado do neutro;
+- `--grades`: as grades de elemento contra elemento de cada par de builds.
+
+O resultado fica em JSON (`--saida`), para comparar o antes e o depois de uma mudança (a garra, um talento).
+
+    uv run python scripts/bichinho_matriz.py personalidade --lutas 160
+    uv run python scripts/bichinho_matriz.py matriz --lutas 40 --niveis 120,400 --saida /tmp/matriz.json
+    uv run python scripts/bichinho_matriz.py matriz --lutas 40 --niveis 400 --mexe fresta_arcana.spell_pierce=0.2
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import statistics
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+
+import arena_balance as AB  # noqa: E402
+
+from cardline import pet, petbrain, petpower, pettalents  # noqa: E402
+
+BUILDS = pettalents.BRANCHES
+ELEMENTS = tuple(pet.WHEEL) + ("neutro",)
+SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))  # quem deve vencer quem
+NEUTRAL = dict.fromkeys(petbrain.TRAITS, 1.0)  # o temperamento do meio (a personalidade zero em todos os traços)
+RELEVANT = .06  # o quanto a vitória contra o gêmeo neutro precisa mudar para o traço pesar
+SPREAD = 2 * 100_000  # a distância entre as sementes de dois pares
+
+
+def cell(build: str, element: str, level: int, gear: tuple) -> dict:
+    return dict(level=level, gear=gear, **AB.tree_kit(build, level, element=element))
+
+
+def probes() -> dict[str, dict]:
+    """Os jeitos de personalidade, cada um sozinho: o traço no máximo e no mínimo, e a rede que aprendeu a puxar cada jogada
+    (todas as ligações que levam a ela no máximo, `petbrain.LEARN_MAX`), e a rede que aprendeu ao acaso (como a régua)."""
+    out = {}
+    for trait in petbrain.TRAITS:
+        out[f"{trait} alto"] = {"temper": NEUTRAL | {trait: 1.5}, "learned": {}}
+        out[f"{trait} baixo"] = {"temper": NEUTRAL | {trait: .6}, "learned": {}}
+    for move in petbrain.FIGHT:
+        links = {f"{a}>{b}": petbrain.LEARN_MAX for a, b in petbrain.PLASTIC if b == move}
+        out[f"rede: {move}"] = {"temper": NEUTRAL, "learned": links}
+    out["rede ao acaso"] = {"temper": NEUTRAL, "learned": None, "mood": 1.0}
+    return out
+
+
+def _job(args):
+    """Uma luta, com o temperamento de cada lado posto à mão (`temper`, pela semente) quando a spec pede."""
+    specs, k = args
+    table = {s["seed"]: s["temper"] for s in specs if s.get("temper")}
+    real = petbrain.temperament
+    petbrain.temperament = lambda seed: table.get(seed) or real(seed)
+    try:
+        clean = [{x: v for x, v in s.items() if x != "temper"} for s in specs]
+        r = AB.fight(clean, k)
+    finally:
+        petbrain.temperament = real
+    return r["winners"], r["closed"]
+
+
+def duels(pool, games: list[tuple[dict, dict, int]], n: int) -> list[tuple[float, float]]:
+    """Cada jogo (`a`, `b`, a semente de partida): `n` lutas de `a` contra `b`, metade com os papéis trocados, todas numa leva
+    só (a bateria inteira de um nível nos processos ao mesmo tempo). Devolve a vitória de cada um em cada jogo (o que falta é
+    a luta que fechou sem vencedor)."""
+    jobs = []
+    for a, b, base in games:
+        for k in range(n):
+            s = [dict(a, seed=base + 7 * k), dict(b, seed=base + 7 * k + 1)]
+            jobs.append(((s[::-1] if k % 2 else s), k))
+    results = list(pool.map(_job, jobs, chunksize=4))
+    out = []
+    for g in range(len(games)):
+        wins = [0, 0]
+        for k in range(n):
+            winners, _ = results[g * n + k]
+            first = 1 if k % 2 else 0
+            wins[0] += first in winners
+            wins[1] += (1 - first) in winners
+        out.append((wins[0] / n, wins[1] / n))
+    return out
+
+
+def part_personalidade(pool, n: int, levels, out: dict) -> None:
+    print("== a personalidade na arena: cada jeito sozinho contra um gêmeo neutro (a mesma build e o mesmo elemento, o maré;")
+    print(f"   o temperamento no meio e a rede sem nada aprendido). A vitória do jeito; pesa (*) se passa de {RELEVANT:.0%} do empate")
+    table = probes()
+    for level, gear in levels:
+        print(f"\n-- nível {level} ({n} lutas por par)")
+        print(f"{'jeito':22} " + " ".join(f"{b:>8}" for b in BUILDS))
+        games, keys = [], []
+        for p, (name, probe) in enumerate(table.items()):
+            for b, build in enumerate(BUILDS):
+                me = cell(build, "mare", level, gear) | {"temper": probe["temper"]}
+                if probe.get("learned") is not None:
+                    me["learned"] = probe["learned"]
+                if "mood" in probe:
+                    me["mood"] = probe["mood"]
+                twin = cell(build, "mare", level, gear) | {"temper": NEUTRAL, "learned": {}}
+                games.append((me, twin, SPREAD * (1 + p * 10 + b) + level))
+                keys.append((name, build))
+        scores = {}
+        for (name, build), (win, lose) in zip(keys, duels(pool, games, n)):
+            scores[name, build] = win / (win + lose) if win + lose else .5
+            out.setdefault("personalidade", {}).setdefault(str(level), {}).setdefault(name, {})[build] = round(scores[name, build], 3)
+        for name in table:
+            print(f"{name:22} " + " ".join(f"{scores[name, b]:7.0%}" + ("*" if abs(scores[name, b] - .5) > RELEVANT else " ") for b in BUILDS))
+
+
+def dressed(spec: dict, probe: dict) -> dict:
+    """A spec com o jeito: o temperamento, a rede aprendida (ou o acaso dela, `mood`)."""
+    spec = spec | {"temper": probe["temper"]}
+    if probe.get("learned") is not None:
+        spec["learned"] = probe["learned"]
+    if "mood" in probe:
+        spec["mood"] = probe["mood"]
+    return spec
+
+
+def part_jeitos(pool, n: int, levels, out: dict) -> None:
+    """Cada jeito de personalidade contra as três builds, nos sete elementos (os dois lados do mesmo): a vitória dele contra o
+    neutro de cada build, ao lado da do neutro da mesma build. A diferença é o quanto o jeito muda cada lado do triângulo."""
+    table = {"neutro": {"temper": NEUTRAL, "learned": {}}} | probes()
+    print("== a personalidade contra as builds: cada jeito (linhas) na build da coluna, contra o neutro de cada build, nos sete")
+    print(f"   elementos ({n} lutas em cada, os dois lados do mesmo elemento); entre parênteses, o quanto muda do neutro")
+    for level, gear in levels:
+        games, keys = [], []
+        for p, (name, probe) in enumerate(table.items()):
+            for x in BUILDS:
+                for y in BUILDS:
+                    for e, element in enumerate(ELEMENTS):
+                        me = dressed(cell(x, element, level, gear), probe)
+                        foe = dressed(cell(y, element, level, gear), table["neutro"])
+                        games.append((me, foe, SPREAD * (1 + p * 100 + BUILDS.index(x) * 10 + BUILDS.index(y)) + e * 10_000 + level))
+                        keys.append((name, x, y))
+        acc: dict[tuple, list[float]] = {}
+        for key, (w, l) in zip(keys, duels(pool, games, n)):
+            acc.setdefault(key, []).append(w / (w + l) if w + l else .5)
+        score = {k: statistics.mean(v) for k, v in acc.items()}
+        out.setdefault("jeitos", {})[str(level)] = {f"{a}|{x}>{y}": round(v, 3) for (a, x, y), v in score.items()}
+        print(f"\n-- nível {level}: " + "  ".join(f"{x[:3]}>{y[:3]}" for x in BUILDS for y in BUILDS))
+        for name in table:
+            cells = []
+            for x in BUILDS:
+                for y in BUILDS:
+                    v, base = score[name, x, y], score["neutro", x, y]
+                    cells.append(f"{v:4.0%}" + (f"({100 * (v - base):+3.0f})" if name != "neutro" else "     "))
+            print(f"{name:20} " + " ".join(cells))
+
+
+def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: bool) -> None:
+    cells = [(b, e) for b in BUILDS for e in ELEMENTS]
+    pairs = list(itertools.combinations_with_replacement(range(len(cells)), 2))
+    title = f", com o {persona} no máximo no primeiro de cada par (e o gêmeo neutro do outro lado)" if persona else ""
+    print(f"== a matriz da arena: {len(cells)} células (3 builds × {len(ELEMENTS)} elementos), {len(pairs)} pares, {n} lutas cada{title}")
+    hot = NEUTRAL | {persona: 1.5} if persona else None
+    for level, gear in levels:
+        t0 = time.time()
+        win: dict[tuple[int, int], float] = {}
+        games = []
+        for p, (i, j) in enumerate(pairs):
+            a, b = cell(*cells[i], level, gear), cell(*cells[j], level, gear)
+            if persona:
+                a |= {"temper": hot, "learned": {}}
+                b |= {"temper": NEUTRAL, "learned": {}}
+            games.append((a, b, SPREAD * (p + 1) + level))
+        for (i, j), (x, y) in zip(pairs, duels(pool, games, n)):
+            done = x + y or 1.0
+            win[i, j], win[j, i] = x / done, y / done
+            if i == j and not persona:
+                win[i, j] = .5
+        key = f"{level}" + (f":{persona}" if persona else "")
+        out.setdefault("matriz", {})[key] = {f"{cells[i][0]}/{cells[i][1]}>{cells[j][0]}/{cells[j][1]}": round(v, 3) for (i, j), v in win.items()}
+        print(f"\n-- nível {level} (itens {gear[0]} {gear[1]}; {time.time() - t0:.0f} s)")
+        idx = {c: k for k, c in enumerate(cells)}
+        for x, y in SIDES:
+            every = [win[idx[x, ex], idx[y, ey]] for ex in ELEMENTS for ey in ELEMENTS]
+            same = [win[idx[x, e], idx[y, e]] for e in ELEMENTS]
+            print(f"   {x} > {y}: {statistics.mean(every):4.0%} em todas as {len(every)} combinações de elemento "
+                  f"(de {min(every):.0%} a {max(every):.0%}); {statistics.mean(same):4.0%} com o mesmo elemento")
+        print("   a força de cada célula (a vitória média contra as 21):")
+        force = {c: statistics.mean(win[idx[c], j] for j in range(len(cells))) for c in cells}
+        for build in BUILDS:
+            print(f"     {build:7} " + "  ".join(f"{e} {force[build, e]:.0%}" for e in ELEMENTS))
+        flips = [(x, ex, y, ey, win[idx[x, ex], idx[y, ey]]) for x, y in SIDES for ex in ELEMENTS for ey in ELEMENTS
+                 if win[idx[x, ex], idx[y, ey]] < .35]
+        if flips:
+            flips.sort(key=lambda f: f[4])
+            print(f"   o triângulo virado (quem devia vencer vence menos de 35%): {len(flips)} de {3 * len(ELEMENTS) ** 2}")
+            print("     " + "; ".join(f"{x}/{ex} > {y}/{ey} {w:.0%}" for x, ex, y, ey, w in flips[:12]) + (" ..." if len(flips) > 12 else ""))
+        if grids:
+            for x in BUILDS:
+                for y in BUILDS:
+                    print(f"   {x} (linhas) contra {y} (colunas): " + " ".join(f"{e[:4]:>5}" for e in ELEMENTS))
+                    for ex in ELEMENTS:
+                        print(f"   {ex:>26} " + " ".join(f"{win[idx[x, ex], idx[y, ey]]:5.0%}" for ey in ELEMENTS))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("parts", nargs="*", default=["personalidade", "matriz"])
+    p.add_argument("--lutas", type=int, default=40, help="as lutas de cada par (metade com os papéis trocados)")
+    p.add_argument("--procs", type=int, default=14)
+    p.add_argument("--niveis", default="60,120,200,400", help="as faixas, separadas por vírgula")
+    p.add_argument("--mexe", action="append", default=[], help="TALENTO.CAMPO=VALOR: o efeito do talento só nesta rodada")
+    p.add_argument("--persona", choices=list(petbrain.TRAITS), help="na matriz: o traço no máximo no primeiro de cada par")
+    p.add_argument("--grades", action="store_true", help="as grades de elemento contra elemento de cada par de builds")
+    p.add_argument("--saida", help="o JSON com todos os números")
+    a = p.parse_args()
+    wanted = {int(x) for x in a.niveis.split(",") if x}
+    levels = [x for x in AB.TREE_LEVELS if x[0] in wanted]
+    out: dict = {"quando": time.strftime("%Y-%m-%d %H:%M"), "lutas": a.lutas, "mexe": a.mexe, "balance": None}
+    from cardline import petmetrics
+    out["balance"] = petmetrics.BALANCE
+    import bichinho_checklist as CL
+    CL.tweak(a.mexe)
+    with ProcessPoolExecutor(a.procs, initializer=CL.tweak, initargs=(a.mexe,)) as pool:
+        if "personalidade" in a.parts:
+            part_personalidade(pool, a.lutas, levels, out)
+        if "jeitos" in a.parts:
+            part_jeitos(pool, a.lutas, levels, out)
+        if "matriz" in a.parts:
+            part_matriz(pool, a.lutas, levels, out, a.persona, a.grades)
+    if a.saida:
+        Path(a.saida).write_text(json.dumps(out, ensure_ascii=False))
+        print(f"\nos números: {a.saida}")
+
+
+if __name__ == "__main__":
+    main()
