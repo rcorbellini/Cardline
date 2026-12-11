@@ -4351,8 +4351,13 @@ def _smith_sold(state: dict, day: str) -> list[int]:
 
 
 def _smith_stock(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
-    level = level_of(state["xp"])  # o ferreiro vende do teto do item (da temporada 1 em diante): mais caro e mais útil (o combustível do elevar)
-    return petshop.stock(row["user_id"], _day(now), petgear.cap(level, now) or level, petshop.level(con, row["user_id"], "ferreiro"), _worn_levels(con, row))
+    return petshop.stock(row["user_id"], _day(now), _smith_top(con, row, state, now), petshop.level(con, row["user_id"], "ferreiro"), _worn_levels(con, row))
+
+
+def _smith_top(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
+    """O nível mais alto do ferreiro: o teto do item do bichinho, sem passar do recorde da defesa da conta (`petshop.smith_top`)."""
+    level = level_of(state["xp"])
+    return petshop.smith_top(con, row["user_id"], petgear.cap(level, now) or level)
 
 
 def _worn_levels(con: sqlite3.Connection, row: sqlite3.Row) -> dict[str, int]:
@@ -4418,7 +4423,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
     worn = _worn_levels(con, row)
     smith = [petgear.describe({**item, "id": i, "pet_id": None}, el) | {"price": petgear.price(item), "sold": i in sold} | _up_mark(item, worn)
              for i, item in enumerate(_smith_stock(con, row, state, now))]
-    item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
+    item_level = _smith_top(con, row, state, now)  # o ferreiro: até o recorde da defesa da conta
     smith_lv = petshop.level(con, user_id, "ferreiro")
     return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
             "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": petgear.stored(con, user_id), "cap": petgear.chest(con, user_id),
@@ -4656,7 +4661,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: o {petshop.BERRANTE_LABEL}, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state, now)
-        item_level = petgear.cap(level_of(state["xp"]), now) or level_of(state["xp"])
+        item_level = _smith_top(con, row, state, now)  # o ferreiro: até o recorde da defesa da conta
         if action == "investir":
             out.update(pose="happy", text=petshop.invest(con, row, state, arg or ""))
         elif action == "pedra_ferreiro":

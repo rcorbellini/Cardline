@@ -4418,3 +4418,25 @@ bater assim sem ter nada investido pra isso".
 - **Medido** (`scripts/bichinho_curvas.py faixas`, `docs/bichinho-sugestoes/53-curvas.md`): o #72 vai de 23,1 para 1,7 golpes/s
   e o #163 de 19,6 para 1,4; o golpe veloz bate 2 a 2,4 vezes o golpe forte e perde a mesma fatia de dano que as outras builds
   (5 pontos a menos contra o golpe forte, igual contra as outras); o muro muda menos de 1%.
+
+## O teto do ferreiro (11/12/2026, pedido do dono)
+
+O dono: "nenhuma fonte deveria passar o teto da defesa mais alta da conta, pode até passar mas devia ser coisa pouca pra
+poder destravar o teto". Depois da análise: "covil não me incomoda, se ele tá com base no lvl do próprio covil é justo o
+item cair referente a isso; a rainha pode dropar itens mais fortes, não vejo problema; agora o ferreiro não pode, ele tá
+atalhando tempo de farm e isso não dá".
+
+- **A regra:** o estoque, a encomenda e a aposta do ferreiro vão até o menor entre o teto do bichinho (12 × o nível) e o
+  recorde da defesa da conta (o maior `best` + o começo da região, como o item da defesa conta) × 1,1, no mínimo
+  recorde + 50 (`petshop.smith_top`). Os preços da encomenda e da aposta seguem o nível novo.
+- **Ficam como estão:** a defesa, a Trombeta, a Reunião e a Noite (já vão até o recorde), o marco (exige vencer o nível),
+  o covil (o nível do grau vencido) e a Rainha (o teto do bichinho).
+- **Não retroage:** o que já foi comprado fica.
+- **Por que a folga de 10%:** a simulação do muro (`scripts/bichinho_muro.py`, na Praça, banco de 11/12) com os itens
+  vestidos cortados no recorde: o muro para entre 0,97 e 1,10 × o recorde (o bichinho do administrador: 4.049 → 3.787;
+  o de uma conta com bichinho alto e defesa atrasada: 3.271 → 2.786, abaixo do recorde). Com 1,1 × o recorde, o do
+  administrador fica em 4.000: o muro anda.
+- **O efeito em 11/12:** muda para quem tem bichinho alto e defesa atrasada. Três das nove contas ativas: o ferreiro do
+  administrador ia até 5.184, agora 3.774; nas outras duas, de 6.036 para 3.142 (52%) e de 1.536 para 1.289. As demais
+  ficam iguais, porque o teto do bichinho já é menor que o recorde. Antes, a aposta tinha dado um épico 5.450 com a
+  defesa da conta em 2.857.

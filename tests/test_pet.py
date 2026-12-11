@@ -2123,6 +2123,7 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     con, boss, friend, _ = people
     pet_id = pet.hatch(con, boss.id, None, "Feirante", now=T0)
     patch_state(con, pet_id, coins=50_000, xp=pet.xp_for(12))
+    _defense_record(con, boss.id, 10_000)  # a defesa longe: o teto do bichinho manda no ferreiro
     far = pet.market(con, boss.id, now=T0)
     assert not far["here"] and [s["key"] for s in far["stalls"]] == list(pet.STALLS)
     stall = {s["key"]: s for s in far["stalls"]}
@@ -5076,7 +5077,42 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
             petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
         assert state["coins"] - before == coins
     top = petgear.CAP_K * 20  # o teto do nível 20
+    _defense_record(con, boss.id, 10_000)  # a defesa longe: o teto do bichinho manda
     assert all(.85 * top - 1 <= i["level"] <= top for i in pet._smith_stock(con, row, state, T0))  # sem nada vestido, perto do teto
+
+
+def _defense_record(con, user_id: int, best: int, place: str = "praca") -> None:
+    """O recorde da defesa da conta num lugar (a régua do ferreiro desde 11/12/2026)."""
+    with con:
+        con.execute("INSERT INTO pet_defense(user_id, place, level, best, updated_at) VALUES (?, ?, ?, ?, '') "
+                    "ON CONFLICT(user_id, place) DO UPDATE SET best = excluded.best", (user_id, place, best + 1, best))
+
+
+def test_the_smith_never_goes_past_the_account_defense_record_plus_a_small_margin(settings, people):
+    """O teto do ferreiro (11/12/2026, o dono: "o ferreiro não pode, ele tá atalhando tempo de farm"): o estoque, a
+    encomenda e a aposta vão até o teto do bichinho e até o recorde da defesa da conta (com o começo da região) mais 10%,
+    no mínimo 50 níveis. O preço segue o nível novo. O covil e a defesa não mudam."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Bigorna", now=T0)
+    patch_state(con, pid, coins=50_000_000, xp=pet.xp_for(300), place=pet.SHOP)  # o teto do bichinho: 3.600
+    with con:
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'loja:ferreiro', 10)", (boss.id,))
+    assert petshop.smith_top(con, boss.id, 3_600) == 50  # sem defesa nenhuma: só a folga mínima
+    _defense_record(con, boss.id, 1_000)
+    _defense_record(con, boss.id, 1_430, "abismo")  # o abismo começa no 70: conta 1.500
+    assert petshop.defense_record(con, boss.id) == 1_500 and petshop.smith_top(con, boss.id, 3_600) == 1_650
+    assert petshop.smith_top(con, boss.id, 1_200) == 1_200  # o teto do bichinho abaixo: ele manda
+    _defense_record(con, boss.id, 200, "bosque")
+    assert petshop.smith_top(con, boss.id, 10_000) == 1_650  # um lugar baixo não puxa o recorde para baixo
+    market = pet.market(con, boss.id, now=T0)
+    assert market["smith"] and all(i["level"] <= 1_650 for i in market["smith"])
+    assert market["smith_more"]["gamble_price"] == petshop.gamble_price(1_650)
+    assert market["smith_more"]["order_price"] == petshop.order_price(1_650)
+    got = pet.act(con, boss.id, "encomenda", "luvas::praca", now=T0 + 1)["order_item"]
+    assert got["level"] <= 1_650
+    gambled = [pet.act(con, boss.id, "aposta", kind, now=T0 + 2 + n) for n, kind in enumerate(("botas", "elmo"))]
+    levels = [r[0] for r in con.execute("SELECT level FROM pet_gear WHERE user_id = ? AND source = 'ferreiro:aposta'", (boss.id,))]
+    assert len(gambled) == 2 and levels == [1_650, 1_650]
 
 
 
@@ -7757,6 +7793,7 @@ def test_the_smith_varies_the_level_around_what_the_pet_wears_and_marks_the_upgr
     pid = pet.hatch(con, boss.id, None, "Malho", now=T0)
     patch_state(con, pid, coins=10_000_000, xp=pet.xp_for(100), place=pet.SHOP)
     cap = petgear.CAP_K * 100
+    _defense_record(con, boss.id, 10_000)  # a defesa longe: o teto do bichinho manda
     with con:
         for n, kind in enumerate(petgear.KINDS):
             item_id = petgear.add(con, boss.id, petgear.make(random.Random(n), cap // 2) | {"kind": kind, "level": cap // 2}, "teste", T0)

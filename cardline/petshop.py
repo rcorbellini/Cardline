@@ -211,6 +211,31 @@ SMITH_LOW = .7
 SMITH_FLOOR = .25  # quem veste abaixo disto do teto (o item do começo) é tratado como o lugar vazio: o ferreiro não faz sucata
 
 
+# o teto do ferreiro (11/12/2026, o dono: "o ferreiro não pode, ele tá atalhando tempo de farm"): o ferreiro faz até o
+# teto do bichinho (12 × o nível dele) e também até o recorde da defesa da conta (o nível mais alto já passado, com o
+# começo da região, como o item da defesa conta), mais uma folga pequena (`SMITH_MARGIN`, no mínimo `SMITH_SLACK`
+# níveis) para destravar o muro. Antes ele fazia no teto do bichinho, e quem tinha bichinho alto e defesa atrasada
+# comprava item de 2 vezes o recorde (um épico 5.450 da aposta com a defesa em 2.857). A simulação do muro (docs/decisoes.md):
+# com os itens cortados no recorde exato o muro para perto dele (0,97 a 1,10 × o recorde); com 10% a mais, anda.
+# O covil, a Rainha e a defesa ficam como estão: o covil e a defesa rendem o nível que se venceu
+SMITH_MARGIN = 1.1
+SMITH_SLACK = 50
+
+
+def defense_record(con: sqlite3.Connection, user_id: int) -> int:
+    """O recorde da defesa da conta: o nível mais alto já passado num lugar, mais o começo da região dele (0 sem defesa)."""
+    from . import petdefense  # aqui dentro: petdefense importa a feira pelo pet
+    rows = con.execute("SELECT place, best FROM pet_defense WHERE user_id = ?", (user_id,)).fetchall()
+    return max([r[1] + petdefense.REGIONS.get(r[0], {}).get("start", 0) for r in rows if r[1]] or [0])
+
+
+def smith_top(con: sqlite3.Connection, user_id: int, top: int) -> int:
+    """O nível mais alto do que o ferreiro faz (o estoque, a encomenda e a aposta): o teto do bichinho (`top`), sem
+    passar do recorde da defesa da conta mais a folga."""
+    record = defense_record(con, user_id)
+    return max(1, min(int(top), max(int(record * SMITH_MARGIN), record + SMITH_SLACK)))
+
+
 def smith_level(rng: random.Random, top: int, worn: int | None, up: float = SMITH_UP) -> int:
     """O nível de um item do ferreiro: passa o vestido no mesmo lugar (`worn`) com a chance `up`, até o teto; senão fica
     entre `SMITH_LOW` do vestido e ele. Sorteia sempre dois números, para o resto do estoque não mudar com o vestido."""

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.11.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.11.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -397,7 +397,10 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 ### O ferreiro
 O estoque muda todo dia ({petgear.STOCK} itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns {_pct(petshop.SMITH_UP)} passam (a seta verde ▲), e os outros ficam entre
-{_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta. O {petshop.BERRANTE_LABEL} sai daqui
+{_pct(petshop.SMITH_LOW)} do vestido e ele; na encomenda, {_pct(petshop.ORDER_UP)} passam. O lugar vazio sempre ganha a seta.
+O ferreiro não faz item acima do recorde da defesa da conta mais {_pct(petshop.SMITH_MARGIN - 1)} (no mínimo
+{petshop.SMITH_SLACK} níveis acima), nem acima do teto do bichinho: o estoque, a encomenda e a aposta. O item mais alto vem
+da defesa e do covil. O {petshop.BERRANTE_LABEL} sai daqui
 ({_n(petshop.BERRANTE_PRICE)} moedas, um por semana). No nível {petshop.RANCH_HORN_LEVEL}, ele vende o {petshop.RANCH_HORN_LABEL}
 ({_n(petshop.RANCH_HORN_PRICE)} moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
 {_n(petshop.HORNS['berrante_reforco'][1])} moedas cada. Antes de comprar pelo nível,

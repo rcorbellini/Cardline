@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -334,7 +334,10 @@ bichinho. As barracas são da conta: valem para os próximos bichinhos também.
 ### O ferreiro
 O estoque muda todo dia (4 itens, do tamanho dele); o lendário não se vende. O nível de cada item parte do
 que o bichinho veste no mesmo lugar: uns 30% passam (a seta verde ▲), e os outros ficam entre
-70% do vestido e ele; na encomenda, 50% passam. O lugar vazio sempre ganha a seta. O Berrante de laço sai daqui
+70% do vestido e ele; na encomenda, 50% passam. O lugar vazio sempre ganha a seta.
+O ferreiro não faz item acima do recorde da defesa da conta mais 10% (no mínimo
+50 níveis acima), nem acima do teto do bichinho: o estoque, a encomenda e a aposta. O item mais alto vem
+da defesa e do covil. O Berrante de laço sai daqui
 (4.500 moedas, um por semana). No nível 7, ele vende o Berrante do rancho
 (300.000 moedas, um por semana). O ferreiro também vende um Berrante de reforço e um Berrante de comando por dia, a
 4.500 moedas cada. Antes de comprar pelo nível,
