@@ -353,6 +353,20 @@ tabela "As revisões", abaixo.
 - [ ] 24. O poder e o golpe numa regra só: nos chefões o poder soma ao golpe, na arena e na defesa ele toma o lugar. Decide
   quanto a garra pesa contra chefão (com B, a sala tira 12% a mais na Reunião, porque lá mais poder é ganho puro).
 
+**H. Para rever com o dono (11/12/2026, anotados por ele)**
+- [ ] 26. **O arcano do topo parece cadenciado** (o dono: "o Dante não parece tá muito arcano [...] antes tava quebrado,
+  impossível de manter, mas agora me parece meio cadenciado demais, e eu acho que ele investiu em tudo que dava pra ser o
+  mais caster possível"). O #72 (a inteligência 4.120, mais que o dobro das outras forças): antes das faixas no ritmo
+  (10/12), 31,6 golpes por segundo e uns 31 poderes por segundo; desde elas, 2,06 golpes por segundo e um poder por golpe
+  na arena (2,06 por segundo), e um a cada 3 golpes na defesa e nos chefões (0,80 e 0,76 por segundo com a garra nova; eram
+  0,73 e 0,69). A diferença: na arena, os itens de PvP adiantam o poder (o preço vai de 3 a 1). A garra nova não mudou a
+  contagem dele (já está no piso), só a força (+10%). A rever: o lançador que solta o poder no próprio ritmo, além de um
+  por golpe, ou o preço do arcano fora da arena.
+- [ ] 27. **Todo mundo ataca de perto** (o dono: "mesmo com os talentos de alcance ainda ataco bem próximo"). O alcance na
+  arena, pelas faixas (até 45): o #163 tem 40 (três graus do Olho de águia), o #72, 29, num campo de 100 × 30. Quem ataca
+  chega a 80% do próprio alcance (`petarena`, o andar), e só recua para a ponta quando o outro alcança menos. A rever: medir
+  a distância de verdade dos golpes nas reprises (por build e alcance) e o andar de quem tem o alcance maior.
+
 **F. As réguas e as conferências**
 - [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).
 - [ ] 22. A hipótese da Fúria (o −10% de alcance), agora pela árvore.
