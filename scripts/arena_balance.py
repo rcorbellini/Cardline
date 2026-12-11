@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petarena, petbrain, petfighter, petgear, petpower, pettalents  # noqa: E402
+from cardline import pet, petarena, petbrain, petfighter, petgear, petpower, pettalents, petunique  # noqa: E402
 
 petfighter.SHADOW_SECS = float("inf")  # a bateria não confere o lutador ao lado: o paralelo é do jogo de verdade
 
@@ -56,8 +56,9 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 # grau I ao V com os nós de atributo no caminho (o nó 1 libera o III, o 2 libera o IV e o V, o 3 e o 4 fecham o caminho e abrem
 # uma escolha única). Os kits de `BUILD_KITS` são da regra de antes (cada talento repetido somava inteiro e as seis escolhas já
 # valiam no nível 60): o triângulo medido com eles não é o do jogo. `tree_kit` gasta os pontos como os bichinhos de verdade
-# (10/12/2026: um talento até fechar o caminho, os pontos que sobram no próximo), na ordem de `TREE_ORDER`
-TREE_ORDER = {"golpe": ("firme", "duplo", "letal", "certeiro", "sangria", "impeto", "aguia", "ritmo_caca", "talho_rapido", "ponta_lanca"),
+# (10/12/2026: um talento até fechar o caminho, os pontos que sobram no próximo), na ordem de `TREE_ORDER`. A Ponta da Lança
+# (11/12/2026: a fresta do crítico, a resposta do golpe ao tanque) entra como o terceiro do golpe, depois do Firme e do Duplo
+TREE_ORDER = {"golpe": ("firme", "duplo", "ponta_lanca", "letal", "certeiro", "sangria", "impeto", "aguia", "ritmo_caca", "talho_rapido"),
               "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "pedra", "aparo", "retomada", "guarda_arcana"),
               "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "vastidao", "alento_arcano", "transbordo")}
 TREE_ATTR = {"golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
@@ -88,9 +89,10 @@ def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = ())
 
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
          gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5, relic: tuple | None = None,
-         rivals: dict | None = None, talent_tree: dict | None = None):
+         rivals: dict | None = None, talent_tree: dict | None = None, unique: str | None = None):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
-    dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida."""
+    dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida. Com
+    `unique` (uma chave de `petunique.UNIQUES`), a peça daquele tipo vira o lendário único (a regra dele vale)."""
     stats = {s: 14 + level for s in pet.STATS}
     for s, k in BUILDS[build].items():
         stats[s] += round(k * level)
@@ -110,6 +112,11 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
             items.append({"id": seed * 10 + k, "kind": kind, "shape": 0, "rarity": rarity, "level": lvl, "element": None,
                           "seed": rng.randrange(2 ** 31), "pet_id": seed, "refine": refine,
                           "quality": json.dumps(dict.fromkeys(pet.STATS, quality)) if quality is not None else None})
+    if unique:
+        kind = petunique.UNIQUES[unique]["kind"]
+        for it in items:
+            if it["kind"] == kind:
+                it.update(rarity="lendario", effect=unique)
     if relic:  # `relic`: (o efeito, as estrelas), no sétimo lugar
         items.append({"id": seed * 10 + 9, "kind": petgear.RELIC, "shape": 0, "rarity": "lendario", "level": 650, "element": None,
                       "seed": seed, "pet_id": seed, "effect": relic[0], "refine": relic[1], "source": "covil"})

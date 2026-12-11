@@ -426,7 +426,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if 0 <= i != j and kind != 9:
             f = fighters[i]
             if g["thorns"] and f["hp"] > 0 and kind in (0, 1, 6, 8):  # os Espinhos: devolve uma parte do golpe comum a quem bateu (o poder vem de longe)
-                back = dmg * g["thorns"] * (1 - min(1.0, f.get("pierce", 0.0)) if kind == 1 else 1.0)  # o crítico que atravessa (o lendário) passa pelos espinhos
+                back = dmg * g["thorns"] * (1 - min(1.0, f.get("pierce", 0.0)) if kind == 1 else 1.0)  # o crítico que atravessa (o lendário, a Ponta da Lança) passa pelos espinhos
                 f["hp"] = max(0.0, f["hp"] - back)
                 shots.append([round(t, 1), j, i, round(back, 1), 9])
             if g.get("reflect") and f["hp"] > 0 and kind == 2:  # o reflexo: os espinhos do poder (uma parte volta a quem soltou)
@@ -597,10 +597,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             talent_memory[i].pop("streak", None)
             return
         crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
-        pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário): a defesa segura menos
+        pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário, a Ponta da Lança): a defesa segura menos
         base = edge(f, g) * (through(g["armor"] * (on(g, "crack") or 1.0) * (1 - pierce), False, f["dmg"]) if pierce else mitigate(g, False, f["dmg"]))
-        distance = pettalents.ranged(f.get("far_strike", 0.0), dist(f, g), reach(f))
-        dmg = f["dmg"] * (1 + md(f, "dmg")) * base * distance * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
+        dmg = f["dmg"] * (1 + md(f, "dmg")) * base * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
         hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)
         if f["disrupt"] and g["charge"] > 0 and rng.random() < f["disrupt"]:  # o Golpe firme quebra a concentração: tira garra (o poder atrasa)
             g["charge"] -= 1

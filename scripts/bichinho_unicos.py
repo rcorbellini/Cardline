@@ -124,7 +124,7 @@ FAR_TALENTS = ("canalizar", "canalizar", "eco_arcano", "aguia", "foco", "brilho"
 
 
 def _far(job):
-    """O arcano de longe (a ideia do dono, 02/12/2026): os talentos de alcance, a mira de longe da árvore e o Cachecol de
+    """O arcano de longe (a ideia do dono, 02/12/2026): os talentos de alcance (a mira de longe da árvore saiu em 11/12) e o Cachecol de
     Musgo, contra o estilo `foe` sem único. `far` liga os talentos de alcance; `item`, o Cachecol."""
     far, item, foe, k = job
     real = ab.make
@@ -137,9 +137,7 @@ def _far(job):
         return row, st, items
 
     ab.make = with_item
-    real_fighter = ab.petarena.fighter
-    if far:  # e a Mira de longe da árvore (`far_strike`, a variação de 10% pela distância), no arcano
-        ab.petarena.fighter = lambda row, *a, **kw: (lambda f: f | {"far_strike": f["far_strike"] + .1} if row["seed"] % 2 == 0 else f)(real_fighter(row, *a, **kw))
+    real_fighter = ab.petarena.fighter  # (a Mira de longe da árvore, que somava aqui, saiu em 11/12/2026: ficou o Olho de águia)
     try:
         talents = FAR_TALENTS if far else ab.BUILD_KITS["arcano"]["talents"]
         a = dict(element="folha", level=LEVEL, gear=GEAR, build=TRAIN["arcano"], unique="cachecol_musgo" if item else None, seed=3000 + 2 * k,

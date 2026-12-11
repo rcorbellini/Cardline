@@ -186,8 +186,13 @@ TALENTS = {
                  "mod": {"radius": 1.3}, "mark": "estrela"},
     "eco_arcano": {"tier": "raro", "build": "arcano", "label": "Eco arcano", "text": "Um poder em cada quatro se repete, com metade da força.",
                    "trait": "curioso", "mod": {"echo": .25}, "mark": "testa"},
-    "ponta_lanca": {"tier": "raro", "build": "golpe", "label": "Ponta da Lança", "text": "O golpe comum fica mais forte na ponta do alcance e mais fraco de perto.",
-                   "trait": "curioso", "mod": {"far_strike": .10}, "mark": "alvo", "tree_only": True},
+    # a Ponta da Lança (11/12/2026, o dono: "calibre criando ou substituindo um talento do golpe que ajude ele a virar"): a
+    # regra dos Óculos do Grifo (o crítico que atravessa a defesa, a guarda e os espinhos) na árvore do golpe, no lugar da
+    # Mira de longe (o golpe mais forte na ponta do alcance), que nenhum bichinho escolheu. É a resposta do golpe ao tanque:
+    # o crítico acha a fresta da casca e não leva os espinhos inteiros. O grau V atravessa 50%, abaixo dos 60% dos Óculos (o
+    # lendário segue a fresta maior). A medida: docs/bichinho-motor-unico.md, seção 12
+    "ponta_lanca": {"tier": "raro", "build": "golpe", "label": "Ponta da Lança", "text": "O crítico acha a fresta: atravessa parte da defesa, da guarda e dos espinhos de quem leva. Não soma com outra fresta: vale a maior.",
+                   "trait": "curioso", "mod": {"pierce": .2273}, "mark": "alvo", "tree_only": True},
     "ritmo_caca": {"tier": "raro", "build": "golpe", "label": "Ritmo de Caça", "text": "Acertos seguidos no mesmo alvo acumulam chance de Golpe Duplo, até três vezes. O duplo ou a troca de alvo reiniciam a sequência.",
                   "trait": "arisco", "mod": {"hunt_streak": .025}, "mark": "riscos", "tree_only": True},
     "talho_rapido": {"tier": "raro", "build": "golpe", "label": "Talho Rápido", "text": "Um crítico adianta parte da sua Sangria e encurta a ferida na mesma proporção.",
@@ -269,16 +274,18 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           # (a sangria, o crítico mais forte) e o arcano (o estouro maior, o eco), e o roubo de vida das relíquias
           "guard": 0.0, "thorns": 0.0, "chill": 0.0, "hp": 1.0, "regen": 0.0, "taunt": 0.0, "bleed": 0.0, "critdmg": 0.0, "radius": 1.0,
           "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0,
-          "far_strike": 0.0, "hunt_streak": 0.0, "bleed_cashout": 0.0, "riposte": 0.0, "spell_guard": 0.0,
+          "hunt_streak": 0.0, "bleed_cashout": 0.0, "riposte": 0.0, "spell_guard": 0.0,
           "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0,
           # as regras dos lendários de 02/12/2026 (petunique, o dono: "itens que mudem a forma de jogar"): o crítico que
-          # atravessa a defesa e a guarda, o poder que acerta crítico, o reflexo do poder (os espinhos dele) e as forças que
-          # contam como outras (a defesa no golpe, a velocidade na defesa e no poder), e o poder de longe (a Mira de longe da
-          # árvore, `far_strike`, vale para o golpe; esta, para o poder: mais forte na ponta do alcance, mais fraco colado)
+          # atravessa a defesa e a guarda (desde 11/12/2026, também a Ponta da Lança da árvore do golpe; a maior vale, não
+          # somam), o poder que acerta crítico, o reflexo do poder (os espinhos dele) e as forças que contam como outras (a
+          # defesa no golpe, a velocidade na defesa e no poder), e o poder de longe (mais forte na ponta do alcance, mais
+          # fraco colado; a mesma conta valia no golpe pela Mira de longe da árvore, que saiu em 11/12/2026)
           "pierce": 0.0, "spell_crit": 0.0, "reflect": 0.0, "def_dmg": 0.0, "vel_armor": 0.0, "vel_spell": 0.0, "far_spell": 0.0}
-TREE_COMBAT_MODS = ("far_strike", "hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
+TREE_COMBAT_MODS = ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
                     "spell_mark", "overflow_spell", "spell_heal", "focused_spell")
-ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras que só os lendários trazem
+ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras dos lendários (a fresta também na Ponta da Lança)
+TAKE_MAX = ("basic_chance", "pierce")  # os que não somam: vale a maior fonte (a Raiz funda; a fresta do crítico, 11/12/2026)
 COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES  # o que vai do kit para o lutador, na defesa e na arena
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam; o resto soma
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
@@ -302,8 +309,8 @@ def mods(talents: list[str], extra: list[dict] | None = None, caps: bool = True)
         for name, value in spec.items():
             if name in MULT:
                 out[name] *= value ** k
-            elif name == "basic_chance":
-                out[name] = max(out[name], value)
+            elif name in TAKE_MAX:
+                out[name] = max(out[name], value * k if name == "pierce" else value)
             elif name in ("every", "chain", "lives"):
                 out[name] += round(value * k) if k < 1 else value
             else:
@@ -451,7 +458,6 @@ def _phrases(vals: dict[str, float]) -> list[str]:
             "def_dmg": f"{pc}% da defesa conta como força no golpe",
             "vel_armor": f"{pc}% da velocidade conta como defesa",
             "vel_spell": f"{pc}% da velocidade conta como inteligência no poder",
-            "far_strike": f"até {pc}% de variação no dano conforme a distância",
             "far_spell": f"o poder bate até {pc}% mais forte na ponta do alcance (e mais fraco colado)",
             "hunt_streak": f"{pc} pontos de chance de duplo por acerto na sequência",
             "bleed_cashout": f"antecipa {pc}% da ferida restante",

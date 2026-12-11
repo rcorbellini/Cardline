@@ -156,6 +156,12 @@ valem nos três. Na Reunião, o ritmo deixava dois alvos de fúria abaixo do lim
 quedas embaralham: o dono escolheu que eles medem o mecanismo (o tempo no escuro, as crias que seguram o golpe; a ficha dos
 chefões, ponto de melhoria 15).
 
+**As regras que mudam o jeito de lutar** (os lendários de 02/12/2026, `petpower.ITEM_RULES`, e os talentos da árvore,
+`TREE_COMBAT_MODS`) são uma família só: a mesma conta vale venha de onde vier. Desde 11/12/2026, a fresta do crítico
+(`pierce`: atravessa a defesa, a guarda e os espinhos) vem dos Óculos do Grifo e da Ponta da Lança, e não soma (vale a maior,
+`petpower.TAKE_MAX`); a conta da distância ficou só no poder (o Cachecol de Musgo). Quando um jeito precisa de uma resposta,
+a regra de um lendário pode virar talento (e o contrário) antes de nascer uma regra nova.
+
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
 de melhorar o item poderiam caber em menos telas; o álbum das formas raras poderia ser uma coluna do Monstrodex.
@@ -302,9 +308,13 @@ Para não repetir:
     economia não muda: o mesmo prêmio, sem a espera. Mediana de 05 a 08/12: 20 min no covil (229 baús) e 23 min no evento
     (58);
   - os lados da arena vinham do laço (os mesmos sempre juntos) e a luta parava no lado que sobrava: desde 19/11, a
-    aliança é sorteada a cada luta e a luta vai até sobrar um.
+    aliança é sorteada a cada luta e a luta vai até sobrar um;
+  - a Ponta da Lança fazia o golpe mais forte na ponta do alcance e mais fraco colado (a Mira de longe, `far_strike`): em
+    11/12 virou a fresta do crítico, a resposta do golpe ao tanque, e a Mira saiu do jogo (nenhum bichinho a tinha).
 - **Propostas que o dono recusou** (porque tiravam progresso): a média geométrica das forças, a exigência de força para
-  usar o item e a experiência só dos chefões.
+  usar o item e a experiência só dos chefões. E (11/12/2026) mexer nos espinhos para todos contra o golpe (as faixas na
+  arena, o número menor, as faixas também na defesa): "nem a nem b nem c, calibre criando ou substituindo um talento do golpe
+  que ajude ele a virar". Era a trava de 30/11 ("Equilibrar sem teto"): o que está fraco ganha um talento contra quem o vence.
 - **Como ler isso:** as voltas são mais caras que as mecânicas. Mudar a regra de quem já joga pede conversão (`_rescale`,
   `rarity_v`, `xp_v`) e explicação.
 
@@ -313,7 +323,7 @@ Para não repetir:
 | Para medir | Ferramenta |
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
-| O muro de um bichinho e o peso de cada peça (itens, talentos, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
+| O muro de um bichinho e o peso de cada peça (itens, talentos, forças); `troca:DE:PARA` dá o muro de quem pusesse os pontos de um talento em outro do mesmo galho | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1,troca:certeiro:ponta_lanca` |
 | A arrumação do time na defesa (02/12): o mesmo time em cada jeito de ocupar os postos, num nível (passa, vidas, tempo, golpes e poderes de cada um) e o muro do time em cada arrumação | `uv run python scripts/bichinho_postos.py [--dono 12 --ajudantes 90 --lugar praca --nivel N] [--sem-muro]` |
 | Quem ganha na Arena de verdade, dia a dia: o placar de cada bichinho (os pontos por ciclo, o último em pé contra o esperado, os abates), a ficha (o nível, o par, o arquétipo, as forças com os itens, os itens), as médias por elemento, arquétipo, nível e raridade, as alianças e o ritmo (quanto dura uma vida). Cada ciclo grava a ficha (`sheets`) e o ritmo (`pace`) desde 25/11 | `uv run python scripts/bichinho_arena_dia.py [--dias 7] [--dia AAAA-MM-DD] [--desde AAAA-MM-DDTHH:MM]` |
 | O ritmo da arena contínua simulado (níveis iguais e misturados), com a vida vezes 1, 1,5, 2 e 3 | `uv run python scripts/arena_balance.py ritmo` |
@@ -361,7 +371,7 @@ Para não repetir:
 | A vida da arena pelo Poder dos itens (10/12/2026, `petarena.LIFE_BANDS`): a Arena refeita com os bichinhos de verdade em cada forma das faixas, com quanto dura uma vida e o primeiro que cai (a meta: de 20 a 30 s). Os bichinhos de forças muito diferentes juntos não servem para calibrar (o topo derruba os outros no primeiro segundo) | `uv run python scripts/bichinho_curvas.py vida --pets 90,178,112,113,114,179 --faixas "1e6:1;30:1,1e6:3"` |
 | O ritmo e o alcance pelo foco e pelas faixas (10/12/2026): para cada bichinho de nível 30+ e cada build da bateria nos níveis 60, 200 e 490, a média das forças, a parte da velocidade e da destreza, o talento, o ritmo e o alcance na arena e na defesa, e o dano contra o do golpe forte. Mede a árvore em que roda: o antes é a cópia publicada | `uv run python scripts/bichinho_curvas.py faixas` |
 | Os motores da luta lado a lado (09/12/2026, o motor único): o mesmo bichinho na defesa, na arena e no Apito, no evento e no covil (nivelado) e na Reunião e na Rainha (o golpe, o poder, o ritmo, o crítico, o alcance, a vida e a força do covil), e as regras que mudam de um motor para outro. É o "antes" da execução em paralelo. `paralelo` (10/12): o lutador único contra os três, campo a campo, em todos os bichinhos vivos e em cada contexto, com o tempo de cada um | `uv run python scripts/bichinho_motores.py [regras] [fichas] [paralelo] [--pet N]` |
-| A revisão do checklist do motor único (10/12/2026, o pedido do dono: revisar ao fim de cada etapa): cada item contra a meta (o lutador contra os três, o triângulo pela árvore em cada faixa com a meta do nível, o golpe veloz, o atirador, as escolhas que dominavam, quanto dura uma vida), em uns 45 s; os alvos dos chefões, a tabela dos talentos (cada um fechando primeiro, contra os outros dois arquétipos, e quem o tem) e o galho inteiro do 400 sem cada talento (`sem`) só pedindo; `--mexe TALENTO.CAMPO=VALOR` dá o depois de uma proposta com a mesma régua | `uv run python scripts/bichinho_checklist.py [triangulo] [golpe] [chefoes] [talentos] [sem] [--mexe espinhos.thorns=0.10]` |
+| A revisão do checklist do motor único (10/12/2026, o pedido do dono: revisar ao fim de cada etapa): cada item contra a meta (o lutador contra os três, o triângulo pela árvore em cada faixa com a meta do nível, o golpe veloz, o atirador, as escolhas que dominavam, quanto dura uma vida), em uns 45 s; os alvos dos chefões, a tabela dos talentos (cada um fechando primeiro, contra os outros dois arquétipos, e quem o tem) e o galho inteiro do 400 sem cada talento (`sem`) só pedindo; `--mexe TALENTO.CAMPO=VALOR` dá o depois de uma proposta com a mesma régua (`=-` tira o efeito), `--ordem GALHO=t1,t2,...` a ordem em que o galho gasta os pontos, `--unico GALHO=CHAVE` o lendário único vestido nas faixas de lendários e `--niveis 200,400` só essas faixas | `uv run python scripts/bichinho_checklist.py [triangulo] [golpe] [chefoes] [talentos] [sem] [--mexe ponta_lanca.pierce=0.25] [--unico golpe=oculos_grifo]` |
 | O motor único no jogo de verdade (10/12/2026, o dono: "ver se ele tem as métricas e conseguimos distinguir da forma atual"): por entrada (a defesa, a arena, os chefões), quem respondeu, quantas fichas o paralelo conferiu e quantas diferiram (e em que campo), os erros e o tempo de cada motor na mesma ficha; e as rodadas, as lutas de chefão e os ciclos da arena de cada motor. `--motor` deixa as partes da defesa, das builds e do carregar só com um motor | `uv run python scripts/bichinho_painel.py --parte motor` (`--motor antigo`) |
 | As curvas das forças (a sugestão #53): o que cada força vira na arena e na defesa (o menor, a mediana e o maior, e os tetos da defesa) e o quanto ela rende ao dobrar e ao dobrar de novo (a curva: 3 é linear; acima de 3, cada ponto vale mais que o anterior) | `uv run python scripts/bichinho_curvas.py [uso] [dobra] [--pet N]` |
 | A caixa de sugestões: a lista (só lendo) e a troca do status pela rota da página | `uv run python scripts/sugestoes.py [--decidir N --status S --resposta "…"]` |
@@ -392,7 +402,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   das lutas, pelos espinhos (sem eles, o golpe vence 57%). O dono preferiu reequilibrar pelos únicos, e não pelas regras:
   o Óculos do Grifo leva o golpe a 36% contra o tanque. O Coração da Raiz Antiga (+38 contra o arcano) e a Medalha do
   Eclipse (+39 contra o tanque) são os únicos mais fortes, e ficam como estão. O alcance sozinho piora o arcano na arena
-  (ele recua e bate de costas): o Olho de águia só vale com o Cachecol de Musgo.
+  (ele recua e bate de costas): o Olho de águia só vale com o Cachecol de Musgo. Em 11/12, a regra dos Óculos foi também
+  para a árvore do golpe (a Ponta da Lança, abaixo), e a fresta não soma: com os dois, vale a maior.
 - **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem. Em 19/11 a
   cápsula do rancho foi de 80 para 2.000 moedas (o ralo num sistema que existe: a coleção inteira no ★★★ pede ~900
   cápsulas, 1,8 milhão de moedas). **Conferir em 26/11:** o estoque das contas (`scripts/economia_bichinho.py`) e as
@@ -547,9 +558,16 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   100%, 68% e 77% no 400. Nenhuma faixa tem os três lados de 65% a 80%. O golpe veloz rende 0,81 do forte no 60 e 1,00 e 1,10
   no 200 e no 400. A revisão dos talentos com o dono (o checklist do motor único, item 5) parte da tabela de cada talento
   (`bichinho_checklist.py talentos`). **O tanque** (10/12, a proposta na seção 11 de `docs/bichinho-motor-unico.md`): quem
-  segura o golpe em 100% no fim são os espinhos, que somam o talento e as escolhas (47% no 400) sem teto na arena; a
-  proposta é a curva das faixas nos espinhos da arena (o degrau 3), que leva o tanque contra o golpe a 52%, 72%, 70% e 72% e
-  fecha o 400 em 72%, 68% e 80%. Na defesa, os espinhos são todo o dano do tanque e ficam como estão. Espera o dono.
+  segura o golpe em 100% no fim são os espinhos, que somam o talento e as escolhas (47% no 400) sem teto na arena. O dono
+  recusou mexer nos espinhos (11/12) e pediu um talento do golpe: **a Ponta da Lança** (seção 12 do mesmo documento) virou a
+  fresta dos Óculos do Grifo (o crítico atravessa a defesa, a guarda e os espinhos; 50% no grau V, abaixo dos 60% dos
+  Óculos; não soma com eles). Com 320 lutas por par, o tanque contra o golpe foi de 45%, 86%, 96% e 99% para 45%, 84%, 79% e
+  72% (no 60 a Lança ainda não tem ponto), e o 400 ficou em 72%, 82% e 67%: o golpe contra o arcano subiu 10 pontos (a fresta
+  também passa pela defesa do arcano), dois acima da meta, para a revisão do arcano com a garra A. Na defesa, a Lança rende
+  como o talento que troca (de 0 a +4 níveis no muro do #114).
+- **O Forte cobra o ritmo ou o alcance do golpe** (11/12/2026, achado na medida da Lança, de antes dela): o #114 (nível 127)
+  sem o Ímpeto cai de 790 para 248 no muro do Forte, com qualquer talento no lugar, menos o Olho de águia. A régua da defesa
+  por talento (o checklist do motor único, 5c) diz se é o chefão do Forte ou o lugar.
 
 ## 10. Como este mapa se mantém
 

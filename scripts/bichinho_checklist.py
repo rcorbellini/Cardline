@@ -33,10 +33,13 @@ O bichinho de verdade aparece pelo número, nunca pelo nome do dono; o banco é 
     uv run python scripts/bichinho_checklist.py chefoes
     uv run python scripts/bichinho_checklist.py talentos
     uv run python scripts/bichinho_checklist.py triangulo --mexe espinhos.thorns=0.10   # o depois de uma proposta
+    uv run python scripts/bichinho_checklist.py triangulo --mexe ponta_lanca.pierce=0.3 --unico golpe=oculos_grifo \
+        --ordem golpe=firme,ponta_lanca,duplo,letal,certeiro,sangria,impeto,aguia,ritmo_caca,talho_rapido
 
 Com `--mexe TALENTO.CAMPO=VALOR` (pode repetir), o efeito do talento muda só nesta rodada (`petpower.TALENTS`, o grau I; os
 outros graus seguem os pesos da árvore): é o antes e o depois de cada proposta da revisão dos talentos, com a mesma régua.
-Com `--espinhos-faixas "12,1;16,3;20,12"`, os espinhos da arena passam pelas faixas (`petpower.band`: até cada topo, em
+Com `--ordem GALHO=t1,t2,...`, o galho gasta os pontos nessa ordem; com `--unico GALHO=CHAVE`, o arquétipo veste o lendário
+único nas faixas de lendários (o nível 200 e o 400). Com `--espinhos-faixas "12,1;16,3;20,12"`, os espinhos da arena passam pelas faixas (`petpower.band`: até cada topo, em
 pontos, quanto bruto custa cada ponto), a proposta do tanque de 10/12/2026 (a seção 11 do documento).
 """
 
@@ -74,6 +77,8 @@ TRIANGLE = {60: (.50, .85), 120: (.55, .85), 200: (.60, .85), 400: (.65, .80)}
 EVEN, PARITY, LIFE = (.35, .65), (.9, 1.1), (20.0, 30.0)
 DOMINANT = (("montanha", "dragao"), ("montanha", "oraculo"), ("lua", "sol"), ("lua", "estrela"), ("ampulheta", "fenix"))
 OTHERS = ("equilibrado", "forte", "veloz", "sabio", "tanque")
+UNIQUE: dict[str, str] = {}  # --unico: o lendário único que o arquétipo veste (`petunique.UNIQUES`)
+LEVELS: list[int] = []  # --niveis: só estas faixas no triângulo
 
 
 def row(item: str, value: str, goal: str, ok: bool | None) -> None:
@@ -99,13 +104,16 @@ def part_motor(pool, n) -> None:
 
 def side(pool, n, x: str, y: str, level: int, gear: tuple, first: str | None = None, skip: tuple = ()) -> float:
     """Quanto `x` (com `first` fechando primeiro, sem os talentos de `skip`) vence `y`, pela árvore, no nível e com os itens da
-    faixa."""
+    faixa (e o lendário único de `--unico`, nas faixas de lendários)."""
     specs = [dict(level=level, gear=gear, **AB.tree_kit(x, level, first, skip)), dict(level=level, gear=gear, **AB.tree_kit(y, level))]
+    for spec, build in zip(specs, (x, y)):
+        if build in UNIQUE and gear[1] == "lendario":
+            spec["unique"] = UNIQUE[build]
     return AB.battery(pool, specs, n)["win"]
 
 
 def part_triangulo(pool, n) -> None:
-    for level, gear in AB.TREE_LEVELS:
+    for level, gear in [x for x in AB.TREE_LEVELS if not LEVELS or x[0] in LEVELS]:
         wins = [side(pool, n, x, y, level, gear) for x, y in SIDES]
         low, high = TRIANGLE[level]
         row(f"tanque>golpe · golpe>arcano · arcano>tanque (nv {level})", " · ".join(f"{w:.0%}" for w in wins),
@@ -216,13 +224,20 @@ PARTS = {"motor": part_motor, "triangulo": part_triangulo, "golpe": part_golpe, 
          "talentos": part_talentos, "sem": part_sem}
 
 
-def tweak(changes: list[str], thorn_bands: str | None = None) -> None:
-    """Aplica `--mexe` (em cada processo da bateria): `espinhos.thorns=0.10` muda o efeito do grau I do talento. E
-    `--espinhos-faixas`: os espinhos do lutador da arena pelas faixas."""
+def tweak(changes: list[str], thorn_bands: str | None = None, orders: list[str] = ()) -> None:
+    """Aplica `--mexe` (em cada processo da bateria): `espinhos.thorns=0.10` muda o efeito do grau I do talento, e o valor
+    `-` tira o efeito (`firme.disrupt=-`). `--ordem golpe=firme,duplo,...`: a ordem em que o galho gasta os pontos
+    (`arena_balance.TREE_ORDER`). E `--espinhos-faixas`: os espinhos do lutador da arena pelas faixas."""
     for change in changes:
         key, _, rest = change.partition(".")
         field, _, value = rest.partition("=")
-        petpower.TALENTS[key]["mod"][field] = float(value)
+        if value == "-":
+            petpower.TALENTS[key]["mod"].pop(field, None)
+        else:
+            petpower.TALENTS[key]["mod"][field] = float(value)
+    for order in orders:
+        build, _, keys = order.partition("=")
+        AB.TREE_ORDER[build] = tuple(keys.split(","))
     from cardline import petarena
     if thorn_bands and not getattr(petarena._fighter, "banded", False):  # uma vez só (o processo herda o do pai)
         bands = tuple(tuple(float(x) for x in b.split(",")) for b in thorn_bands.split(";"))
@@ -242,14 +257,20 @@ def main() -> None:
     p.add_argument("--procs", type=int, default=8)
     p.add_argument("--mexe", action="append", default=[], help="TALENTO.CAMPO=VALOR: o efeito do talento só nesta rodada")
     p.add_argument("--galho", choices=pettalents.BRANCHES, help="só este galho nas partes `talentos` e `sem`")
+    p.add_argument("--ordem", action="append", default=[], help="GALHO=t1,t2,...: a ordem em que o galho gasta os pontos, só nesta rodada")
+    p.add_argument("--unico", action="append", default=[], help="GALHO=CHAVE: o arquétipo veste o lendário único (nas faixas de lendários)")
+    p.add_argument("--niveis", help="só estas faixas no triângulo, separadas por vírgula (200,400)")
     p.add_argument("--espinhos-faixas", help='os espinhos da arena pelas faixas, "topo,custo;topo,custo" (a proposta do tanque)')
     a = p.parse_args()
     if a.galho:
         BRANCHES[:] = [a.galho]
-    tweak(a.mexe, a.espinhos_faixas)
+    tweak(a.mexe, a.espinhos_faixas, a.ordem)
+    UNIQUE.update(x.split("=", 1) for x in a.unico)
+    LEVELS.extend(int(x) for x in (a.niveis or "").split(",") if x)
     print(f"== a revisão do checklist do motor único ({time.strftime('%d/%m/%Y %H:%M')}, {a.lutas} lutas por par)"
-          + (f", com {', '.join(a.mexe)}" if a.mexe else "") + (f", espinhos pelas faixas {a.espinhos_faixas}" if a.espinhos_faixas else ""))
-    with ProcessPoolExecutor(a.procs, initializer=tweak, initargs=(a.mexe, a.espinhos_faixas)) as pool:
+          + (f", com {', '.join(a.mexe)}" if a.mexe else "") + (f", espinhos pelas faixas {a.espinhos_faixas}" if a.espinhos_faixas else "")
+          + (f", na ordem {'; '.join(a.ordem)}" if a.ordem else "") + (f", vestindo {'; '.join(a.unico)}" if a.unico else ""))
+    with ProcessPoolExecutor(a.procs, initializer=tweak, initargs=(a.mexe, a.espinhos_faixas, a.ordem)) as pool:
         for part in a.parts:
             PARTS[part](pool, a.lutas)
 

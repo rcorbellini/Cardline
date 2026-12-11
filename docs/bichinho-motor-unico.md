@@ -293,6 +293,13 @@ tabela "As revisões", abaixo.
 - [ ] 5. **A revisão dos talentos em conjunto** (o pedido do dono): a tabela de cada talento (`bichinho_checklist.py
   talentos`), os que dominam o galho e os que ninguém escolhe, decididos com o dono. **Começa pelo tanque** (o dono,
   10/12): a proposta na seção 11, com o antes e o depois (`--mexe`).
+  - [x] 5a. **O tanque contra o golpe** (11/12): o dono recusou as três opções que mexiam nos espinhos ("nem a nem b nem c,
+    calibre criando ou substituindo um talento do golpe que ajude ele a virar"). A Ponta da Lança virou a fresta do crítico
+    (seção 12): o tanque vence o golpe em 72% no 400 (era 99%).
+  - [ ] 5b. O golpe contra o arcano no 400 (82%, dois pontos acima da meta) e o arcano do começo: a revisão do arcano, junto
+    com a garra A.
+  - [ ] 5c. Os que não pesam: a Pedra, o Aparo e a Retomada (a régua da defesa e dos chefões por talento); no golpe, o Talho
+    Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual).
 - [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). Entra no lutador depois da
   etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
 - [ ] 7. **A defesa no golpe do tanque** (aprovada).
@@ -331,6 +338,7 @@ tabela "As revisões", abaixo.
 |---|---|---|---|---|---|---|---|---|
 | 10/12 | a etapa 1 | 0 campos | 47·88·7 / 90·83·25 / 100·23·90 / 100·68·77 | 0,81 / 1,00 / 1,10 | 65% | 18% a 28% | 70%, 87%; 73%, 78%; 57% | 9,5 / 23,3 / 35,4 s |
 | 10/12 (2) | as métricas e o paralelo (1b) | 0 campos | 52·88·5 / 92·90·25 / 100·18·92 / 100·68·80 | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
+| 11/12 | a Ponta da Lança (5a), 320 lutas no triângulo | 0 campos | 45·88·9 / 84·77·21 / 79·35·85 / 72·82·67 (antes, com 320: 45·88·9 / 86·87·21 / 96·33·85 / 99·72·67) | 0,81 / 1,00 / 1,10 | 70% | 18% a 30% | 72%, 90%; 75%, 85%; 62% | 9,6 / 23,2 / 39,8 s |
 
 **O que a revisão 1 mostrou:**
 - **O triângulo pela árvore não é o da régua antiga.** Com os kits de antes (nível 60), dava 85%, 12% e 100%: "o arcano
@@ -404,7 +412,13 @@ tanque em 80%.
 **O que a revisão 2 mostrou:** o jogo não mudou (as métricas e a troca por entrada só medem); as diferenças da revisão 1
 são do sorteio das lutas (±8 pontos com 40 lutas). A meta do triângulo agora é por nível (o item 8).
 
-## 11. A revisão dos talentos: o tanque (proposta, 10/12/2026)
+## 11. A revisão dos talentos: o tanque (proposta, 10/12/2026; recusada em 11/12, a seção 12)
+
+> **Recusada.** O dono (11/12): "nem a nem b nem c, calibre criando ou substituindo um talento do golpe que ajude ele a
+> virar". As três opções mexiam na regra dos espinhos para todos, contra a trava de 30/11 (`docs/bichinho-mecanicas.md`,
+> "Equilibrar sem teto": o que está fraco ganha um talento que o ajuda contra quem o vence). O que segue é o registro da
+> medida, que continua valendo (os espinhos seguram o golpe no fim, o Vigor é o pilar, a Guarda arcana é a peça contra o
+> arcano). A resposta está na seção 12.
 
 O dono (10/12/2026): "podemos começar com tank". A régua: `bichinho_checklist.py` (o triângulo pela árvore, a tabela dos
 talentos e o galho inteiro do 400 sem cada talento), 40 lutas por par (±8 pontos), os itens de cada faixa.
@@ -498,3 +512,91 @@ e no changelog.
 
 O antes e o depois se refazem com `bichinho_checklist.py triangulo talentos sem --galho tanque --espinhos-faixas "12,1;16,3;20,12"`.
 
+
+## 12. A Ponta da Lança: a resposta do golpe ao tanque (11/12/2026)
+
+O dono (11/12/2026): "nem a nem b nem c, calibre criando ou substituindo um talento do golpe que ajude ele a virar
+equilibrar". É a trava de 30/11 (`docs/bichinho-mecanicas.md`, "Equilibrar sem teto"): o que está fraco ganha um talento
+contra quem o vence, e a regra dos espinhos fica como está para todos.
+
+### O problema, medido (320 lutas por par, os itens de cada faixa)
+
+- **O tanque vence o golpe:** 45% no 60, 86% no 120, 96% no 200 e 99% no 400 (a meta: 50–85%, 55–85%, 60–85% e 65–80%).
+- **Nenhum talento do golpe mudava isso:** na tabela dos talentos (10/12), qualquer um como o primeiro dava ao golpe de 0% a
+  18% contra o tanque no 120 e 0% no 400. Quem segura são os espinhos (seção 11), que somam o talento e as escolhas do
+  tanque (47% no 400) e devolvem o golpe que bate muito.
+
+### O que os jogos ensinam
+
+- **A resposta ao dano devolvido mora em quem bate:** no Path of Exile, quem sofre com o reflexo pega a redução do dano
+  refletido na árvore de passivos, nos frascos e nos itens; o reflexo segue igual para todos
+  ([o wiki: Reflected damage](https://pathofexile.fandom.com/wiki/Reflected_damage)).
+- **O ataque que atravessa a armadura** é a peça clássica contra quem segura dano: em vez de mudar a defesa de todos, quem
+  ataca escolhe uma ferramenta que passa por ela ([Armor-Piercing Attack](https://AllTheTropes.org/wiki/Armor_Piercing)).
+
+### A escada
+
+- **Recontextualizar (degrau 3):** a regra dos Óculos do Grifo (desde 02/12: o crítico que atravessa a defesa, a guarda e
+  os espinhos, `pierce`) vira o efeito de um talento do golpe. A regra, o texto e a conta já existem nos três motores e no
+  lutador único; nada novo na luta.
+- **Substituir, e não criar:** a Ponta da Lança fazia o golpe mais forte na ponta do alcance e mais fraco de perto (a Mira
+  de longe, `far_strike`). Nenhum bichinho a tinha (0 de 191, contando os aposentados e a linhagem; nenhuma tabela do banco
+  a cita), então a troca não pede conversão. O nome serve ainda melhor ("a ponta fura a casca"), e o ícone da lança fica.
+- **O que sai:** a Mira de longe, e com ela a conta da distância no golpe da arena e da defesa. O jogo fica com uma regra a
+  menos, e a fresta ganha uma segunda fonte. A conta da distância segue no poder (o Cachecol de Musgo, `far_spell`).
+- **Ligar o que existe:** a fresta não soma, vale a maior (`petpower.TAKE_MAX`), como a chance de enroscar da Raiz funda.
+  Sem isso, a Lança com os Óculos passa de 100% (o crítico atravessa tudo), e o tanque vence o golpe em 4% no 400.
+
+### O número, medido
+
+O grau I da Lança atravessa 16%; os graus seguem os pesos da árvore: 27%, 36%, 43% e **50% no grau V**, abaixo dos 60% dos
+Óculos (o lendário segue a fresta maior). Na régua, a Lança é o terceiro talento do golpe (`arena_balance.TREE_ORDER`: o
+Firme, o Duplo, a Lança). O triângulo (tanque>golpe · golpe>arcano · arcano>tanque):
+
+| | Nv 60 | Nv 120 | Nv 200 | Nv 400 |
+|---|---|---|---|---|
+| Hoje (320 lutas) | 45 · 88 · 9 | 86 · 87 · 21 | 96 · 33 · 85 | 99 · 72 · 67 |
+| **A Lança, 50% no V (320 lutas)** | **45 · 88 · 9** | **84 · 77 · 21** | **79 · 35 · 85** | **72 · 82 · 67** |
+| A Lança, 33% no V (40 lutas) | 52 · 88 · 5 | 92 · 80 · 25 | 88 · 15 · 92 | 90 · 72 · 80 |
+| A Lança, 44% no V, como o 4º (40 lutas; no 120 ainda sem ponto) | 52 · 88 · 5 | 92 · 90 · 25 | 82 · 20 · 92 | 80 · 72 · 80 |
+| A Lança, 55% no V (160 lutas) | 44 · 89 · 7 | 81 · 74 · 19 | 77 · 36 · 86 | 68 · 81 · 71 |
+| A Lança, 66% no V, como o 4º (40 lutas) | 52 · 88 · 5 | 92 · 90 · 25 | 72 · 25 · 92 | 40 · 78 · 80 |
+| A Lança, 77% no V (40 lutas) | 52 · 88 · 5 | 75 · 82 · 25 | 42 · 35 · 92 | 18 · 80 · 80 |
+| A Lança como o 2º talento, 55% no V (80 lutas) | 66 · 81 · 5 | 80 · 78 · 20 | 74 · 29 · 90 | 69 · 75 · 78 |
+
+Com os Óculos do Grifo no golpe (320 lutas; o tanque contra o golpe no 200 e no 400): hoje, 57% e 73%; com a Lança e a
+fresta maior valendo, 75% e 65%; se somassem, 20% e 4%.
+
+**A leitura:**
+- **O tanque contra o golpe entra na meta no 120, no 200 e no 400** (84%, 79% e 72%; eram 86%, 96% e 99%). No 60 nada muda:
+  a Lança ainda não tem ponto. Com o lado trocado no sorteio (o golpe primeiro), o 400 dá 77%: o mesmo resultado.
+- **O custo: o golpe contra o arcano sobe 10 pontos no 400** (72% → 82%, dois acima da meta; 83% com o lado trocado). A
+  fresta também passa pela defesa do arcano. Baixar a Lança não resolve (com 50% e 55% no V, de 81% a 82% nas amostras de
+160 e 320 lutas; com menos, o tanque volta a passar de 80%): é a
+  revisão do arcano (o item 5b), que já está fora no começo (o arcano perde do tanque em 91% no 60) e espera a garra A.
+- **É a peça contra o tanque:** o galho do 400 sem a Lança vence o tanque em 0% (com ela, de 16% a 28%, conforme a amostra).
+  Sem o Talho Rápido ou o Ritmo de Caça, o galho vence igual: são os próximos da revisão do golpe (5c).
+- **Mais forte que isso, o golpe vira:** 66% no V dá ao golpe 60% contra o tanque no 400, e 77% no V, 82%.
+- **Na defesa, empata com o que troca:** o muro do bichinho golpe de verdade (#114, nível 127) com a Lança no lugar do Golpe
+  certeiro, do Ímpeto ou do Golpe letal: de 0 a +4 níveis na Praça, no Pico e no Forte. Nem armadilha, nem a única escolha.
+- **O resto do checklist não muda:** o paralelo segue com zero campos (27 bichinhos); o golpe veloz, o atirador, as
+  escolhas e a vida dão os números da revisão 2 (a régua deles não usa a Lança).
+
+**Um achado de passagem (de antes da troca):** no Forte, o mesmo #114 sem o Ímpeto cai de 790 para 248 níveis, com
+qualquer talento no lugar, menos o Olho de águia (790). O código publicado (b74a5af) dá o mesmo. O Forte cobra o ritmo ou o
+alcance do golpe; fica nas lacunas do mapa, para a régua da defesa por talento.
+
+### O que muda para quem joga
+
+A Ponta da Lança, na árvore do golpe, diz e faz outra coisa: "O crítico acha a fresta: atravessa parte da defesa, da guarda
+e dos espinhos de quem leva. Não soma com outra fresta: vale a maior." Ninguém a tinha, então ninguém perde nada. O golpe
+que a escolhe passa a vencer o tanque no meio e no fim, na arena; na defesa, ela rende como os outros talentos do golpe. O
+changelog conta.
+
+### As réguas desta etapa
+
+- `bichinho_checklist.py triangulo --lutas 320` (o antes: `--ordem golpe=firme,duplo,letal,...` sem a Lança); `--unico
+  golpe=oculos_grifo` veste o lendário nas faixas de lendários; `--niveis 200,400` só mede essas faixas; `--mexe
+  ponta_lanca.pierce=0.25` dá outro número com a mesma régua; `talentos sem --galho golpe` a tabela e o galho sem cada um.
+- `bichinho_muro.py --bichinho 114 --lugar forte --variantes troca:impeto:ponta_lanca`: o muro de quem escolhesse outro
+  talento com os mesmos pontos.

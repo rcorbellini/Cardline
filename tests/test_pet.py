@@ -5161,6 +5161,39 @@ def test_the_new_legendaries_change_how_the_pet_fights():
     assert back and not [sh for sh in _rule_duel(mirror, wise, {"reflect": 0.0, "thorns": 0.0})["shots"] if sh[1] == 0 and sh[4] == 9]
 
 
+def test_the_spear_tip_lets_the_crit_through_the_tank_and_does_not_stack_with_the_goggles():
+    """A Ponta da Lança (11/12/2026, o dono: "calibre criando ou substituindo um talento do golpe que ajude ele a virar"): a
+    regra dos Óculos do Grifo na árvore do golpe, no lugar da Mira de longe. O crítico atravessa a defesa, a guarda e os
+    espinhos de quem leva, na arena e na defesa; a fresta do talento e a do lendário não somam: vale a maior."""
+    from cardline import pettalents
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "folha", "seed": 7}
+    plain = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), destreza=3000), T0, 1) | WELL | {"talent_tree": pettalents.new_tree(), "talents": []}
+    spear = plain | {"talents": ["ponta_lanca"] * 5}
+    arena = petarena.fighter(row, spear, [], T0)
+    assert arena["pierce"] > 0 and petarena.fighter(row, plain, [], T0)["pierce"] == 0
+    assert petdefense.fighter(row, spear, [], T0, True, "praca")["pierce"] == arena["pierce"]  # e na defesa
+    assert "atravessa" in pettalents.effect("ponta_lanca", 5)["total"] and pettalents.effect("ponta_lanca", 2)["gain"]
+    assert "far_strike" not in petpower.NO_MOD  # a Mira de longe saiu: ninguém tinha
+    # a fresta não soma: com os Óculos, vale a maior das duas
+    goggles = [{"id": 1, "kind": "oculos", "shape": 0, "rarity": "lendario", "level": 100, "element": None, "seed": 3, "pet_id": 1,
+                "effect": "oculos_grifo"}]
+    alone = petarena.fighter(row, plain, goggles, T0)["pierce"]
+    assert 0 < alone and petarena.fighter(row, spear, goggles, T0)["pierce"] == max(alone, arena["pierce"])
+    # na luta: contra os espinhos, o crítico de quem tem a lança devolve menos (a parte que atravessa não volta)
+    shell = petarena.fighter(row | {"id": 2, "name": "B", "seed": 8}, pet._fresh(dict(dict.fromkeys(pet.STATS, 300), vida=3000), T0, 2) | WELL, [], T0)
+
+    def back_per_hit(f):
+        sent = back = 0.0
+        for k in range(4):
+            for sh in petarena.brawl([dict(f), dict(shell, thorns=.5)], [0, 1], T0, k)[1]["shots"]:
+                sent += sh[3] if sh[1] == 0 and sh[4] in (0, 1, 8) else 0.0
+                back += sh[3] if sh[1] == 1 and sh[2] == 0 and sh[4] == 9 else 0.0
+        return back / sent
+
+    bare = petarena.fighter(row, plain, [], T0)
+    assert back_per_hit(arena) < .9 * back_per_hit(bare)
+
+
 def test_the_legendary_effect_swap_draws_another_unique_of_the_kind_never_the_same(settings, people, monkeypatch):
     """A troca do efeito do lendário (o dono, 02/12/2026): continua um sorteio entre os outros únicos do tipo, nunca o
     atual; com três ou quatro por tipo, os óculos de arcano chegam ao de golpe e ao de tanque."""

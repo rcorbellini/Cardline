@@ -11,7 +11,9 @@ As variantes (separadas por vírgula; a primeira linha é sempre o bichinho como
 - `sem_talentos`: sem os talentos e as escolhas únicas;
 - `forcas:F`: todas as forças vezes F (`forcas:1.1` é 10% a mais);
 - `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`);
-- `qualidade:Q`: todos os atributos dos lendários vestidos na qualidade Q (0, 25, 50, 75 ou 100; o 100 é a peça perfeita).
+- `qualidade:Q`: todos os atributos dos lendários vestidos na qualidade Q (0, 25, 50, 75 ou 100; o 100 é a peça perfeita);
+- `troca:DE:PARA`: os pontos do talento DE (os graus, os nós e a variante) passam para o talento PARA, do mesmo galho: o muro
+  de quem escolhesse o outro (`troca:talho_rapido:ponta_lanca`).
 
 Abre o banco só para ler (`mode=ro`): roda contra o de produção sem risco. Ele defende acordado, com a hora fixa da
 primeira conta (o humor da rede muda de hora em hora), e sozinho (os amigos ficam de fora: o muro é dele). O bichinho
@@ -33,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petdefense, petgear, pettalents  # noqa: E402
+from cardline import pet, petdefense, petgear, petpower, pettalents  # noqa: E402
 
 TOP = 20_000  # acima disto, o muro é "mais que"
 
@@ -80,6 +82,17 @@ def variant(spec: str, state: dict, items: list) -> tuple[dict, list]:
         if q not in petgear.QUALITY:
             raise SystemExit(f"qualidade desconhecida: {q} (as qualidades: {', '.join(map(str, petgear.QUALITY))})")
         items = [dict(i) | ({"quality": json.dumps(dict.fromkeys(petgear.STATS, q))} if petgear.has_quality(i) else {}) for i in items]
+    elif spec.startswith("troca:"):
+        _, old, new = spec.split(":")
+        if not state.get("talent_tree") or old not in state.get("talents", ()):
+            raise SystemExit(f"o bichinho não tem o talento {old} na árvore")
+        if old in petpower.TALENTS and new in petpower.TALENTS and petpower.TALENTS[old]["build"] != petpower.TALENTS[new]["build"]:
+            raise SystemExit(f"{old} e {new} são de galhos diferentes")
+        state["talents"] = [new if k == old else k for k in state["talents"]]
+        tree = state["talent_tree"]
+        for part in ("gates", "variants"):
+            if old in tree.get(part, {}):
+                tree[part][new] = tree[part].pop(old)
     else:
         raise SystemExit(f"variante desconhecida: {spec}")
     return state, items

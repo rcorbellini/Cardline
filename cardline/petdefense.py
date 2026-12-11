@@ -1830,9 +1830,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
-            base = _edge(f, target) * (1 - armor * (CRIT_PIERCE * (1 - min(1.0, f.get("pierce", 0.0))) if crit else 1))  # o lendário que atravessa fura mais
-            distance = 1.0 if target.get("event") else pettalents.ranged(f.get("far_strike", 0.0), pdist(i, target), f["reach"])
-            dmg = f["dmg"] * base * distance * (2 + f.get("critdmg", 0.0) if crit else 1)
+            base = _edge(f, target) * (1 - armor * (CRIT_PIERCE * (1 - min(1.0, f.get("pierce", 0.0))) if crit else 1))  # o lendário e a Ponta da Lança furam mais
+            dmg = f["dmg"] * base * (2 + f.get("critdmg", 0.0) if crit else 1)
             hurt(target, dmg + talent_memory[i].pop("riposte", 0.0) * base, i, 1 if crit else 0)
             if target["hp"] > 0 and not shielded(target, i):
                 cut = pettalents.bleed_cut(on(target, "bleed"), t, i, f.get("bleed_cashout", 0.0)) if crit else 0.0

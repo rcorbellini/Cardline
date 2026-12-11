@@ -4348,6 +4348,14 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   as métricas e conseguimos distinguir da forma atual". Por isso as três entradas passam por `petfighter.route`, com o
   lutador conferindo ao lado no jogo de verdade e as métricas de cada motor (`bichinho_painel.py --parte motor`), antes de
   qualquer contexto trocar.
+- **O tanque contra o golpe se resolve no golpe (11/12/2026):** às três opções que mexiam nos espinhos (as faixas na arena,
+  o número menor, as faixas também na defesa), o dono respondeu: "nem a nem b nem c, calibre criando ou substituindo um
+  talento do golpe que ajude ele a virar equilibrar". É a trava dele de 30/11 (o que está fraco ganha um talento contra quem
+  o vence), que a proposta tinha deixado de lado. A resposta reaproveita uma regra e tira outra: **a Ponta da Lança** (que
+  ninguém tinha) passa a ser a fresta dos Óculos do Grifo (o crítico atravessa a defesa, a guarda e os espinhos; 16% no grau
+  I, 50% no V), a Mira de longe sai do jogo, e a fresta não soma (vale a maior), para a Lança com os Óculos não atravessar
+  tudo. O tanque contra o golpe: de 86%, 96% e 99% para 84%, 79% e 72% no 120, no 200 e no 400; o custo é o golpe contra o
+  arcano no 400, de 72% para 82%, que fica com a revisão do arcano. A medida: `docs/bichinho-motor-unico.md`, seção 12.
 
 ## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
 
