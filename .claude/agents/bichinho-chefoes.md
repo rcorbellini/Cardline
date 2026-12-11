@@ -111,6 +111,9 @@ após nossos ajustes que estamos fazendo e que vamos fazer". Isso é uma trava:
 - **A dificuldade da Reunião não cai.** Toda mudança num chefão confere o contexto `reuniao` e `furia` da régua: o dano do trio
   perto do de hoje (de 0,85 a 1,15). Mudança que deixa a Reunião mais fácil precisa devolver a dureza por outra peça do mesmo
   chefão, como o Kraken e o Sapo-rei fizeram.
+- **As lutas de verdade da régua ficam numa cópia fixa**, `data/regua/lutas-reais.db` (fora do git): a terça de 08/12 e a manhã
+  de 09/12. O `pet_live` do banco apaga as rodadas antigas a cada luta nova, e a régua lendo o banco vivo ficava sem a terça
+  (10/12/2026). Para medir por outra luta de verdade, copie as rodadas dela para lá antes que sumam.
 - **O tanque por último, arrastado, está certo:** "sabíamos que deixar o enrage dele pro fim ia dar isso, e o dano dele não era o
   que nós tínhamos medo; o medo era ele aguentar mais do que nós podíamos bater, e isso ficou bom". Não encurte a fúria do Escudo
   sem o dono pedir.

@@ -311,7 +311,10 @@ def metrics(raw: dict, place: str) -> dict:
 # Reunião de verdade (`TERCA`, a chave da luta) com o motor de agora (`petlive._run`), com os bichinhos de verdade na escala da
 # Arena, e mede o irmão do lugar. Só lê o banco (`mode=ro`)
 TERCA = "reuniao:499102"  # a Praça, 08/12/2026: o Mamute, a Gosmatriz e o Devorador, sete bichinhos
-TERCA_DB = "data/cardline.db"
+# a cópia fixa das lutas de verdade da régua (fora do git): a terça de 08/12 (as 176 rodadas, tiradas do backup de antes do
+# esquema 90) e a manhã de 09/12 da Sombra (`REAL`). O `pet_live` apaga as rodadas antigas a cada luta nova (`petlive`, KEEP), e
+# a régua lendo o banco vivo perdia a terça aos poucos (10/12/2026: sobravam 67). Luta nova na régua? Copie as rodadas para cá
+TERCA_DB = "data/regua/lutas-reais.db"
 TERCA_EVERY = 3  # uma rodada a cada tantas (a de 08/12 tem 176)
 _ROWS: dict = {}
 
