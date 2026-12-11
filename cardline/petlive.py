@@ -826,10 +826,17 @@ def credit_waves(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict
             tens = [lv for lv in range(mine["from"], top + 1) if lv % 10 == 0]
             if tens:
                 counts |= {"bosses": len(tens), "boss_last": tens[-1]}
-        else:  # o muro (a sala não passou, ou segurou sem lutar): a rodada conta como segurada no nível dela
-            counts |= {"lost_from": mine["from"], "lost_to": mine["from"]}
-            if team is None:
-                counts |= {"won": 0, "lost": 1}
+        elif mine["outcome"] == "muro" or (result.get("held") and result.get("level") in (None, mine["from"])):
+            # o muro da conta: a sala tentou o nível dela e não passou (com o motivo, 11/12/2026, a sugestão #57), ou ficou
+            # parada nele, segurando (todos no muro: a sala vem sem nível, com a luta de mostra, e não tenta de novo)
+            counts |= {"lost_from": mine["from"], "lost_to": mine["from"], "won": 0, "lost": 1}
+            if mine["outcome"] == "muro" and team is not None:
+                counts |= {"wall_tries": 1, "wall_secs": team["time"], "wall_wipes": int(team["survival"] and team["lives"] <= 0 < team["lives_max"]),
+                           "wall_asleep": int(team["survival"] and team["lives_max"] <= 0),  # no fim, ninguém acordado na sala (dormiu ou saiu)
+                           "wall_boss": int(mine["from"] % 10 == 0)}
+        else:  # a sala lutou no nível de outra conta, e o da conta não andou. Não é derrota dela: antes contava como perdida
+            # no nível dela, com os abates da sala lá embaixo (a sugestão #57: "perdeu com 235/235 abatidos")
+            counts |= {"won": 0, "lost": 0, "held": 1}
         tally.add("defesa", place, ts, **counts, coins=state["coins"] - coins, items=len(petdefense._away(d)["gear"]) - gear,
                   **petdefense._lost(lost))
     return True

@@ -12856,6 +12856,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
 function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
   for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) if (el.textContent !== text) el.textContent = text;
 }
+function petWallWhy(w) {  // o porquê do muro, da última tentativa do nível da conta (11/12/2026, a sugestão #57)
+  if (w.survival && !w.lives_max) return `Na última tentativa, no fim da rodada ninguém do time estava acordado na sala (dormiu ou saiu). A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas.`;
+  const why = w.survival ? (w.lives <= 0 ? 'o time todo caiu' : 'a sala não passou') : 'as vidas do Primeiro Ovo acabaram';
+  return `Na última tentativa, ${why} aos ${nint(Math.round(w.time))} s${w.level % 10 === 0 ? ', com o chefão do nível de pé' : ''}, ${w.kills ? `com ${plural(w.kills, 'abate', 'abates')}` : 'sem nenhum abate'}.`
+    + (w.level % 2000 === 0 ? ' É um marco de grau: os monstrinhos ficam mais fortes de uma vez.' : '')
+    + ` A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas. Treino, itens melhores e amigos na sala ajudam.`;
+}
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até o Primeiro Ovo; quem chega tira vidas dele. O poder em área (o arcano) limpa as levas.'],
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o Primeiro Ovo, que eles mordem até rachar. É o lugar de ir em grupo.'],
@@ -17803,6 +17810,8 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
+      ${d.siege ? '' : `<div><dt>Objetivo</dt><dd>${d.survival ? `Ficar de pé até o fim<small>A rodada acaba quando a leva toda cai ou quando passam ${nint(d.round)} s. Passa se pelo menos um bichinho do time estiver de pé. Os monstrinhos vêm atrás do Primeiro Ovo, mas quem eles mordem é o time; o que sobrar no fim não conta.</small>`
+        : 'Segurar o Primeiro Ovo<small>Cada monstrinho que chega ao Ovo tira vida dele. Passa se sobrar vida quando a leva acabar.</small>'}</dd></div>`}
       ${d.room && d.room.level != null ? `<div><dt>Sala</dt><dd>Nível ${nint(d.room.level)}${d.room.accounts > 1 ? ` · ${d.room.accounts} contas` : ''}<small>${
         d.room.mine < d.room.level ? `Você está no ${nint(d.room.mine)} e sobe um a cada rodada que a sala vence.`
         : d.room.mine > d.room.level ? `Você está no ${nint(d.room.mine)}: segura o seu nível enquanto a sala luta abaixo dele.`
@@ -17813,6 +17822,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
         ${infoBtn('Nos marcos de 2.000, 4.000 e 6.000, os monstrinhos ficam mais fortes de uma vez e cada chefão traz mais um desafio. O número do nível não muda. Com o equipamento do grau, dá para entrar nele. Para chegar ao próximo, é preciso melhorar os itens.', 'Sobre os graus')}</dd></div>` : ''}
       ${d.special ? `<div><dt>Desafio</dt><dd>${esc(d.special.label)}<small>${esc(d.special.text)}</small></dd></div>` : ''}
       ${d.next_special ? `<div><dt>Próximo desafio</dt><dd>Nível ${nint(d.next_special.level)} · ${esc(d.next_special.label)}<small>${esc(d.next_special.text)}</small></dd></div>` : ''}
+      ${d.wall && !d.siege ? `<div><dt>Muro</dt><dd>Parou no nível ${nint(d.wall.level)}<small>${esc(petWallWhy(d.wall))}</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}
         ${infoBtn(d.holding ? 'A cada 50 minutos segurando o nível, o time recebe moedas e pode ganhar um item. Treino, equipamento e amigos ajudam a avançar.' : 'Cada rodada vencida abre o próximo nível.', 'Sobre o recorde')}</dd></div>
       <div><dt>Time ${infoBtn(`Todo bichinho acordado no lugar luta na sala, de todas as contas. Quem ajuda ganha uma moeda por nível de outra conta e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>

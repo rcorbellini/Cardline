@@ -70,7 +70,12 @@ def test_the_defense_tells_each_hour_what_it_won_lost_and_let_through(world):
     assert held and all(r["lost_to"] == out["level"] for r in held)
     assert total(held, "leaks") > 0 and total(held, "lives_lost") > 0  # perdeu porque passaram e tiraram as vidas
     late = max(held, key=lambda r: r["rounds"])
-    assert late["won"] == 0 and f"perdeu as {late['lost']} rodadas (no nível {out['level']})" in late["text"]
+    assert late["won"] == 0 and f"não passou no nível {out['level']} nas {late['lost']} rodadas" in late["text"]
+    assert "segurou o seu muro sem tentar de novo" in late["text"]  # sozinho, a sala espera no muro dele (a luta de mostra)
+    tried = [r for r in rows if r.get("wall_tries")]
+    assert tried and "as vidas do Primeiro Ovo acabaram" in tried[0]["text"]  # o porquê do muro (a sugestão #57)
+    assert out["holding"] and out["wall"]["level"] == out["level"] and out["wall"]["retry"] == petdefense.WALL_RETRY  # a Defesa conta o muro
+    assert out["wall"]["time"] > 0 and not out["wall"]["survival"] and "pets" not in out["wall"]
     assert "passaram pela defesa" in late["text"] and "vidas" in late["text"]
     assert total(rows, "bosses") == 0 and out["best"] < 10
     # mais forte, ele passa o chefão do nível 10: o chefão vai no boletim, não numa linha a cada dez níveis
@@ -170,6 +175,20 @@ def test_the_arena_hour_tells_the_cycles_the_points_by_kind_and_the_falls(world)
         downs = sum(sum(1 for _, i in lg["replay"]["downs"] if lg["who"][str(user.id)] == lg["fighters"][i]["name"]) for lg in logs if lg.get("replay"))
         assert total(rows, "downs") == downs
         assert "na Arena" in rows[-1]["text"] and "2 ciclos" in rows[-1]["text"] and all(r["via"] is None for r in rows)
+
+
+def test_the_report_tells_the_wall_apart_from_the_room_fighting_another_level():
+    """A sugestão #57: a conta no muro do 4.000 via "perdeu" com "235 de 235 abatidos", porque as rodadas em que a sala
+    lutou no nível de outra conta contavam como perdidas no dela. Agora são três coisas: passou, não passou (com o porquê
+    das tentativas) e a sala em outro nível, sem mexer no nível da conta."""
+    d = {"what": "defesa", "place": "praca", "map": "sobrevivencia", "hour": T0, "rounds": 10, "won": 0, "lost": 6, "held": 4,
+         "lost_from": 4000, "lost_to": 4000, "wall_tries": 6, "wall_secs": 44.4, "wall_wipes": 6, "wall_boss": 6,
+         "monsters": 488, "kills": 470, "leaks": 18, "falls": 6, "team_falls": 24}
+    text = petreport.text("Gota", d)
+    assert "não passou no nível 4.000 em 6 rodadas e, em 4, a sala lutou em outro nível, sem mexer no seu" in text
+    assert "Nas 6 tentativas, o time todo caiu, em média aos 7 s, com o chefão do nível de pé." in text
+    only = petreport.text("Gota", {"what": "defesa", "place": "praca", "map": "sobrevivencia", "hour": T0, "rounds": 4, "held": 4})
+    assert "em 4 rodadas, a sala lutou em outro nível, sem mexer no seu" in only and "não passou" not in only
 
 
 def test_the_report_text_names_each_kind_of_point():

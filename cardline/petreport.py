@@ -90,6 +90,10 @@ def _span(a: int | None, b: int | None) -> str:
     return f"no nível {_num(a)}" if a == b else f"do nível {_num(a)} ao {_num(b)}"
 
 
+def _and(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} e{'' if parts[-1].startswith(',') else ' '}{parts[-1]}"
+
+
 def _when(hour: float) -> str:
     h = datetime.fromtimestamp(hour).hour
     return f"Das {h}h às {(h + 1) % 24}h"
@@ -108,15 +112,32 @@ def _defense(name: str, d: dict) -> str:
     from .petdefense import OF
     hunt = d.get("map") == "sobrevivencia"
     where = f"na {'caça' if hunt else 'defesa'} {OF.get(d['place'], '')}"
-    rounds, won, lost = d.get("rounds", 0), d.get("won", 0), d.get("lost", 0)
+    rounds, won, lost, held = d.get("rounds", 0), d.get("won", 0), d.get("lost", 0), d.get("held", 0)
     won_at, lost_at = _span(d.get("from"), d.get("to")), _span(d.get("lost_from"), d.get("lost_to"))
-    if won and lost:
-        head = f"{_n(rounds, 'rodada', 'rodadas')}; passou {won} ({won_at}) e perdeu {lost} ({lost_at})"
-    elif lost:
-        head = f"perdeu {'a rodada' if lost == 1 else f'as {lost} rodadas'} ({lost_at})"
-    else:
-        head = f"passou {'a rodada' if won == 1 else f'as {won} rodadas'} ({won_at})"
+    # três jeitos de uma rodada passar pela conta (11/12/2026, a sugestão #57): ela passou do nível dela, a sala tentou o
+    # nível dela e não passou (o muro, com o motivo), ou a sala lutou em outro nível e o dela ficou (segurou)
+    parts = []
+    if won:
+        parts.append(f"passou {'a rodada' if won == 1 else f'{won} rodadas'} ({won_at})")
+    if lost:
+        parts.append(f"não passou {lost_at} em {_n(lost, 'rodada', 'rodadas')}" if won or held
+                     else f"não passou {lost_at} {'na rodada' if lost == 1 else f'nas {lost} rodadas'}")
+    if held:
+        parts.append(f"{', em ' + _num(held) if parts else 'em ' + _n(held, 'rodada', 'rodadas')}, a sala lutou em outro nível, sem mexer no seu")
+    head = (f"{_n(rounds, 'rodada', 'rodadas')}; " if len(parts) > 1 else "") + _and(parts) if parts else _n(rounds, "rodada", "rodadas")
     out = [f"{_when(d['hour'])} {where}: {head}."]
+    tries = d.get("wall_tries", 0)
+    if tries:  # o motivo do muro: o time todo caiu (na caça) ou as vidas do Ovo acabaram
+        secs, wipes = d.get("wall_secs", 0) / tries, d.get("wall_wipes", 0)
+        asleep = d.get("wall_asleep", 0)
+        why = ("o time todo caiu" if wipes >= tries else f"o time todo caiu em {wipes}") if wipes else (
+            ("no fim, ninguém do time estava acordado na sala (dormiu ou saiu)" if asleep >= tries else f"no fim de {asleep}, ninguém do time estava acordado na sala") if asleep else "as vidas do Primeiro Ovo acabaram")
+        out.append(f"{('Na única tentativa' if lost > 1 else 'Na tentativa') if tries == 1 else f'Nas {tries} tentativas'}, {why}, {'aos' if tries == 1 else 'em média aos'} {_num(secs)} s"
+                   + (", com o chefão do nível de pé" if d.get("wall_boss") else "") + ".")
+    if lost > tries:
+        rest = lost - tries
+        out.append(f"{'Na outra' if tries and rest == 1 else f'Nas outras {rest}' if tries else 'A sala'}"
+                   f"{'' if not tries else ', a sala'} segurou o seu muro sem tentar de novo.")
     monsters, kills, leaks = d.get("monsters", 0), d.get("kills", 0), d.get("leaks", 0)
     if monsters:
         if hunt:

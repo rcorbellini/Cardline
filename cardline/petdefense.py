@@ -3031,6 +3031,9 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "special": None if ev or rv else special(shown), "next_special": next_special(shown, bool(ev or rv)), "grade": grade_view(shown),
         "since": d["since"], "now": now, "round": T, "pace": pace, "replay_since": replay_since, "replay_pace": replay_pace,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None or rv is not None,
+        # o porquê do muro (11/12/2026, a sugestão #57): a última tentativa do nível da conta, guardada no fechamento da sala
+        "wall": {k: v for k, v in d["state"]["fail_res"].items() if k != "pets"} | {"level": d["level"], "retry": WALL_RETRY}
+        if d["state"].get("fail", [None])[0] == d["level"] and d["state"].get("fail_res") else None,
         "reunion": petreunion.view(con, user.id, now) if rv else None,
         "solo_k": SOLO_K, "boss_meter": meter,
         "boss_round": shown % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),

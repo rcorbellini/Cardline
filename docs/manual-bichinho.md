@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -231,6 +231,10 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O nível da sala:** a sala luta no nível mais alto entre as contas dela que ainda não pararam no muro. Quando ela
   vence, cada conta até esse nível sobe um, com o prêmio do próprio nível; quem está acima segura o dele. Um amigo forte
   leva você além do seu muro.
+- **O objetivo da rodada:** na caça, **ficar de pé**: a rodada acaba quando a leva toda cai ou quando o tempo passa, e
+  passa se pelo menos um bichinho do time estiver de pé no fim. Os monstrinhos vêm atrás do Primeiro Ovo, no meio, mas
+  quem eles mordem é o time, e o que sobrar no fim não conta. No Forte, **segurar o Ovo**: cada monstrinho que chega tira
+  vida dele, e passa se sobrar vida.
 - **O muro:** quando a sala não passa do seu nível, você **segura o recorde** e continua rendendo um pouco, e a sala desce
   para o próximo nível. Ela tenta o seu de novo quando muda quem está nela e, com a mesma sala, a cada
   30 rodadas, para o treino e o item novo valerem.
@@ -256,8 +260,10 @@ O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4
 bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
 
 ### O boletim
-O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas e perdidas, os monstrinhos que passaram e o que
-rendeu; no chefão, o dano e as quedas; na Arena, os pontos. É o retorno do que você mudou.
+O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas, as que pararam no seu muro (com o porquê das
+tentativas: o time todo caiu, ou as vidas do Ovo acabaram, e em quantos segundos), as que a sala lutou no nível de outra
+conta sem mexer no seu, os monstrinhos que passaram e o que rendeu; no chefão, o dano e as quedas; na Arena, os pontos.
+É o retorno do que você mudou.
 
 **Pelo token:** `/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do `diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê (pelo token, as últimas 30 e sem os retratos; guarde o `last_id` e mande em `after` para receber só as novas; `to_me` marca quem mencionou um bichinho seu), `POST /api/pet-chat` envia com `text` e devolve o ID, `GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma mensagem sua. Para compartilhar uma peça, procure com `q=%25` e o nome, e envie a `tag` da sugestão. A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. As notas de publicação estão em `GET /api/pet/changelog`.
 

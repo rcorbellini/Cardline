@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.11.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.11.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -376,7 +376,13 @@ REPORT_FIELDS = {
     "place": "o lugar", "hour": "o começo da hora (segundos desde 1970)",
     "map": "defesa: `passagem` (o caminho), `centro` (o Forte) ou `sobrevivencia` (a caça)",
     "rounds": "defesa e chefão: as rodadas da hora", "won": "defesa: as rodadas passadas (cada uma é um nível a mais)",
-    "lost": "defesa: as rodadas perdidas (segurando o muro)", "from": "defesa: o primeiro nível passado", "to": "defesa: o último nível passado",
+    "lost": "defesa: as rodadas no muro da conta (a sala tentou o nível dela e não passou, ou esperou nele)",
+    "held": "defesa: as rodadas em que a sala lutou no nível de outra conta, sem mexer no seu (não são derrota)",
+    "wall_tries": "defesa: das rodadas no muro, as tentativas de verdade (a sala lutou no nível da conta)",
+    "wall_secs": "defesa: a soma dos segundos que as tentativas do muro duraram (a média é `wall_secs` / `wall_tries`)",
+    "wall_wipes": "defesa (caça): as tentativas do muro em que o time todo caiu",
+    "wall_boss": "defesa: as tentativas do muro num nível de chefão",
+    "wall_asleep": "defesa (caça): as tentativas do muro em que, no fim, ninguém do time estava acordado na sala (dormiu ou saiu)", "from": "defesa: o primeiro nível passado", "to": "defesa: o último nível passado",
     "lost_from": "defesa: o menor nível em que perdeu", "lost_to": "defesa: o maior nível em que perdeu",
     "monsters": "defesa: os monstrinhos que vieram", "kills": "defesa: os abatidos",
     "leaks": "defesa: os que passaram pela defesa (na caça, os que ficaram de pé no fim)",
