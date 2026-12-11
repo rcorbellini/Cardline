@@ -4362,8 +4362,8 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   menos". A régua não gastava os pontos do arcano no talento do elemento (8 dos 80 sem gastar no 400), e era isso o golpe
   vencendo o arcano em 82%; com o talento, 72%, na meta. No jogo, o arcano tem nove talentos (os oito e o do elemento), como
   o tanque; o golpe tem dez. A régua passou a medir nos seis elementos, e o que falta ao arcano no fim é contra o tanque:
-  a Fresta Arcana (o poder atravessa a guarda), proposta, com a decisão do dono entre criar o décimo talento e trocar o
-  Transbordo.
+  a Fresta Arcana (o poder atravessa a guarda, 35% no grau V, só na arena). O dono escolheu criar o décimo talento ("pode
+  criar o novo talento"), e o arcano fica com dez, como o golpe: no 400, 76%, 70% e 73% nos seis elementos.
 
 ## As curvas das forças (10/12/2026, a sugestão #53 da caixa)
 

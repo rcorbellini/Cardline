@@ -412,6 +412,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             guard *= 1 - min(1.0, fighters[i]["pierce"])
         if kind == 2:
             guard = power_guard(g)
+            if 0 <= i != j and fighters[i].get("spell_pierce"):  # a Fresta Arcana: o poder atravessa parte da guarda
+                guard *= 1 - min(1.0, fighters[i]["spell_pierce"])
         elif kind in (0, 1, 6, 8):
             guard -= .5 * g.get("spell_guard", 0.0)
         dmg = max(1.0, dmg * (1 - guard))

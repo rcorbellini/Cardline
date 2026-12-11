@@ -210,6 +210,13 @@ TALENTS = {
                    "trait": "curioso", "mod": {"overflow_spell": .20}, "mark": "estrela", "tree_only": True},
     "alento_arcano": {"tier": "raro", "build": "arcano", "label": "Alento Arcano", "text": "Converte parte do dano direto do poder no alvo principal em cura própria, nas lutas em que ele pode se ferir.",
                       "trait": "sereno", "mod": {"spell_heal": .06}, "mark": "testa", "tree_only": True},
+    # a Fresta Arcana (11/12/2026, o dono: "acho que arcano tá com talentos a menos"; "pode criar o novo talento"): o décimo do
+    # arcano, a irmã da Ponta da Lança no poder. A guarda (a Casca, o Provocar, a Guarda arcana) é a defesa do tanque contra o
+    # poder; a fresta atravessa parte dela, então pesa contra o tanque e quase nada contra quem não tem guarda. Só na arena (os
+    # monstrinhos da defesa não têm guarda contra o poder; a Reunião fica fora, como a Lança). O grau V atravessa 35%. A
+    # medida: docs/bichinho-motor-unico.md, seção 13
+    "fresta_arcana": {"tier": "raro", "build": "arcano", "label": "Fresta Arcana", "text": "O poder acha a fresta: atravessa parte da guarda de quem leva, na Arena.",
+                      "trait": "disciplinado", "mod": {"spell_pierce": .1591}, "mark": "estrela", "tree_only": True},
 }
 BUILDS = {"tanque": "Tanque", "golpe": "Golpe", "arcano": "Arcano"}  # os arquétipos: o que cada talento, escolha e efeito puxa
 for _k in ("duplo", "certeiro", "impeto"):
@@ -276,7 +283,7 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           "guard": 0.0, "thorns": 0.0, "chill": 0.0, "hp": 1.0, "regen": 0.0, "taunt": 0.0, "bleed": 0.0, "critdmg": 0.0, "radius": 1.0,
           "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0,
           "hunt_streak": 0.0, "bleed_cashout": 0.0, "riposte": 0.0, "spell_guard": 0.0,
-          "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0,
+          "recover_control": 0.0, "spell_mark": 0.0, "overflow_spell": 0.0, "spell_heal": 0.0, "focused_spell": 0.0, "spell_pierce": 0.0,
           # as regras dos lendários de 02/12/2026 (petunique, o dono: "itens que mudem a forma de jogar"): o crítico que
           # atravessa a defesa e a guarda (desde 11/12/2026, também a Ponta da Lança da árvore do golpe; a maior vale, não
           # somam), o poder que acerta crítico, o reflexo do poder (os espinhos dele) e as forças que contam como outras (a
@@ -284,7 +291,7 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           # fraco colado; a mesma conta valia no golpe pela Mira de longe da árvore, que saiu em 11/12/2026)
           "pierce": 0.0, "spell_crit": 0.0, "reflect": 0.0, "def_dmg": 0.0, "vel_armor": 0.0, "vel_spell": 0.0, "far_spell": 0.0}
 TREE_COMBAT_MODS = ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
-                    "spell_mark", "overflow_spell", "spell_heal", "focused_spell")
+                    "spell_mark", "overflow_spell", "spell_heal", "focused_spell", "spell_pierce")
 ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras dos lendários (a fresta também na Ponta da Lança)
 TAKE_MAX = ("basic_chance", "pierce")  # os que não somam: vale a maior fonte (a Raiz funda; a fresta do crítico, 11/12/2026)
 COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES  # o que vai do kit para o lutador, na defesa e na arena
@@ -468,6 +475,7 @@ def _phrases(vals: dict[str, float]) -> list[str]:
             "spell_mark": f"o segundo impacto bate {pc}% mais forte",
             "overflow_spell": f"redireciona {pc}% do dano excedente",
             "spell_heal": f"converte {pc}% do dano direto em cura",
+            "spell_pierce": f"o poder atravessa {pc}% da guarda",
             "focused_spell": f"o alvo principal recebe {pc}% mais dano direto do poder",
             "every": f"o poder sai {abs(round(v))} {'golpe' if abs(round(v)) == 1 else 'golpes'} {'antes' if v < 0 else 'depois'}",
             "chain": f"o raio salta em mais {round(v)}",

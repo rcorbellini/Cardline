@@ -1069,6 +1069,14 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 - **Os ícones são de pixel e de uma cor** (`PET_ICONS`, `PET_SKILL_ICONS`): viram SVG na cor do texto (`petIcon`). No
   medalhão do talento, o desenho em branco sobre a cor da raridade (`petSkillBadge`). Ícones de um mesmo conjunto têm
   silhuetas diferentes entre si (os iguais levam a toque errado).
+- **O ícone do talento junta as marcas do que ele mexe.** O escudo é a guarda (a Casca, a Pedra, a Guarda arcana); o
+  leque de raios é o poder que estoura (a Vastidão, o Estouro); a lança na diagonal é o crítico (a Ponta da Lança). O
+  desenho que fica dentro do escudo protege (a Guarda arcana tem a estrela entalhada no meio); o que fura sai da
+  silhueta. A **Fresta Arcana** (11/12/2026, a irmã da Ponta da Lança no poder) é o escudo de topo reto, partido de
+  cima a baixo por uma fresta de 1 pixel em zigue-zague, e o leque do poder saindo do outro lado, separado por uma
+  linha vazia. A estrela em cima do escudo e a fresta com a estrela dentro foram testadas e descartadas: a primeira
+  lia como brasão, e a segunda como a cruz de um escudo de cruzado. O ícone se confere no medalhão de verdade, a 44, 34
+  e 26 px, nos dois temas, ao lado dos vizinhos da árvore (`bichinho_vitrine.py --parte icones` mostra todos juntos).
 - **Os botões redondos do menu** têm 48 px (44 até 359 px), com o ícone e o nome embaixo; o escolhido fica mais escuro
   (`aria-pressed`), sem cor de destaque.
 - **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de

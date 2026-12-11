@@ -159,7 +159,9 @@ chefões, ponto de melhoria 15).
 **As regras que mudam o jeito de lutar** (os lendários de 02/12/2026, `petpower.ITEM_RULES`, e os talentos da árvore,
 `TREE_COMBAT_MODS`) são uma família só: a mesma conta vale venha de onde vier. Desde 11/12/2026, a fresta do crítico
 (`pierce`: atravessa a defesa, a guarda e os espinhos) vem dos Óculos do Grifo e da Ponta da Lança, e não soma (vale a maior,
-`petpower.TAKE_MAX`); a conta da distância ficou só no poder (o Cachecol de Musgo). Quando um jeito precisa de uma resposta,
+`petpower.TAKE_MAX`); a conta da distância ficou só no poder (o Cachecol de Musgo). A fresta também passou ao poder, na
+guarda (`spell_pierce`, a Fresta Arcana, o décimo talento do arcano, 11/12/2026): a guarda é a defesa do tanque contra o
+poder, então a fresta do poder é a peça do arcano contra ele, só na arena. Quando um jeito precisa de uma resposta,
 a regra de um lendário pode virar talento (e o contrário) antes de nascer uma regra nova.
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
@@ -568,8 +570,8 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   a menos"; a seção 13): os 82% eram a régua, que não tinha o talento do elemento do arcano (8 dos 80 pontos sem gastar no
   400); e a régua media só a maré, o melhor elemento do arcano. Nos seis elementos (960 lutas por par), com a Lança em 58% no
   grau V: 59%, 94% e 8% no 60; 81%, 75% e 32% no 120; 83%, 47% e 72% no 200; 76%, 72% e 49% no 400. Falta o arcano contra o
-  tanque no fim (a Fresta Arcana, proposta: 76%, 70% e 73% no 400) e o arcano do começo e do meio (o Foco e o piso da
-  garra, com a garra A).
+  tanque no fim (a Fresta Arcana, aprovada pelo dono e no ar: 76%, 70% e 73% no 400) e o arcano do começo e do meio (o
+  Foco e o piso da garra, com a garra A).
 - **O elemento pesa mais que a build na arena do fim** (11/12/2026, achado na régua dos seis elementos): com os mesmos
   talentos e os dois lados do mesmo elemento, o arcano vence o tanque em 82% na maré e em 29% na rocha (31% na folha); o
   tanque vence o golpe em 72% na maré e em 94% na rocha. A lentidão e o empurrão da maré são o jeito de manter o tanque

@@ -60,10 +60,12 @@ BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o 
 # (11/12/2026: a fresta do crítico, a resposta do golpe ao tanque) entra como o terceiro do golpe, depois do Firme e do Duplo
 TREE_ORDER = {"golpe": ("firme", "duplo", "ponta_lanca", "letal", "certeiro", "sangria", "impeto", "aguia", "ritmo_caca", "talho_rapido"),
               "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "pedra", "aparo", "retomada", "guarda_arcana"),
-              "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "vastidao", "alento_arcano", "transbordo", "elemento")}
+              "arcano": ("canalizar", "brilho", "eco_arcano", "foco", "selo_arcano", "fresta_arcana", "vastidao", "alento_arcano", "elemento",
+                         "transbordo")}
 # "elemento": o talento do elemento do bichinho (a Maré cheia na maré, o Fogo vivo na brasa...), o nono do arcano. Até 11/12/2026
 # a régua não tinha: o arcano do 400 deixava 8 dos 80 pontos sem gastar (o dono: "acho que o arcano tá com talentos a menos"),
-# e os arcanos de verdade gastam todos (o #72 tem o Fogo vivo no V)
+# e os arcanos de verdade gastam todos (o #72 tem o Fogo vivo no V). A Fresta Arcana (11/12/2026, o décimo do arcano) entra
+# como o sexto, depois do Selo: a peça contra o tanque, que o arcano pega quando o núcleo fecha; o Transbordo fica por último
 ELEMENT_TALENT = {spec["element"]: key for key, spec in petpower.TALENTS.items() if spec.get("element")}
 TREE_ATTR = {"golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
 TREE_STEPS = ("grau", "grau", "1", "grau", "2", "grau", "grau", "3", "4")  # o caminho de um talento até fechar

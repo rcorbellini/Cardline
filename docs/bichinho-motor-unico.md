@@ -299,8 +299,8 @@ tabela "As revisões", abaixo.
   - [x] 5b. **O golpe contra o arcano no 400** (11/12, seção 13): era a régua (o arcano sem o talento do elemento, 8 pontos
     sem gastar); com ele, 72%, na meta. A régua passou a medir nos seis elementos, e a Lança foi a 58% no grau V (o tanque
     contra o golpe: 76% no 400 nos seis; eram 85%).
-  - [ ] 5d. **O arcano contra o tanque no 400** (49% nos seis): a Fresta Arcana, proposta na seção 13 (o dono decide: criar
-    o décimo talento ou trocar o Transbordo).
+  - [x] 5d. **O arcano contra o tanque no 400** (49% nos seis): a Fresta Arcana, o décimo talento do arcano (o dono, 11/12:
+    "pode criar o novo talento"), 35% no grau V, só na arena: 76% · 70% · 73% no 400.
   - [ ] 5e. **O arcano do começo e do meio:** o golpe vence o arcano em 94% no 60 e em 47% no 200 (o Foco e o piso da garra),
     e o arcano perde do tanque até o 120 (8% e 32%). Com a garra A (item 6), medindo de novo.
   - [ ] 5f. **O elemento na arena:** com a mesma build, o arcano da maré vence o tanque em 82%, e o da rocha, em 29%. A revisão
@@ -672,9 +672,10 @@ compara os talentos), então a defesa (a armadura) não separa os arquétipos: a
   mesma conta (a guarda vezes 1 menos a fresta), num talento do arcano. A guarda é quase só do tanque, então a fresta do poder
   é contra ele e quase nada contra o golpe. Na defesa e na Reunião não vale (os monstrinhos não têm guarda contra o poder; a
   Lança também não vale na Reunião).
-- **Criar ou substituir:** o dono decide. Criar dá ao arcano os dez talentos do golpe (o "talento a menos" que ele viu) e não
-  tira nada de ninguém. Substituir o Transbordo mantém nove, e os 2 bichinhos que o têm (nos graus baixos) recebem os pontos
-  de volta.
+- **Criar ou substituir:** criar dá ao arcano os dez talentos do golpe (o "talento a menos" que ele viu) e não tira nada de
+  ninguém; substituir o Transbordo mantinha nove, com os pontos de volta para os 2 bichinhos que o têm. **O dono escolheu
+  criar** (11/12/2026: "pode criar o novo talento, vamos trabalhar na nova forma da garra, mas antes você precisa garantir
+  que a régua seja uma matriz completa"). Na régua, a Fresta é o sexto talento do arcano, e o Transbordo, o último.
 
 ### O número, medido (a Fresta como o sexto talento do arcano, depois do Selo; a Lança com 58%; 960 lutas por par)
 
@@ -703,8 +704,8 @@ nível 270), então não mexe no 60, no 120 nem no 200.
 ### O que muda para quem joga
 
 - **No ar:** a Ponta da Lança atravessa um pouco mais (de 18,5% no grau I a 58% no V). Ninguém a tem ainda.
-- **Se o dono aprovar a Fresta:** a árvore do arcano mostra um décimo talento, "Fresta Arcana: o poder acha a fresta e
-  atravessa parte da guarda de quem leva", de 11% no grau I a 35% no V, só na arena. O ícone é do `bichinho-arte`.
+- **A Fresta Arcana (aprovada, no ar):** a árvore do arcano mostra um décimo talento, "Fresta Arcana: o poder acha a fresta e
+  atravessa parte da guarda de quem leva, na Arena", de 11% no grau I a 35% no V. O ícone é do `bichinho-arte`.
 
 ### As réguas desta etapa
 
@@ -713,5 +714,5 @@ nível 270), então não mexe no 60, no 120 nem no 200.
   mesmas sementes nos seis, a média tinha o ruído de um elemento só (uma rodada deu o arcano contra o tanque em 59%, e a de
   sementes separadas, 49%).
 - O arcano da régua gasta os pontos que sobram no talento do elemento ("elemento" em `TREE_ORDER`, `arena_balance.tree_order`).
-- O experimento da Fresta (o `spell_pierce` no `petarena.hurt`, o talento no `petpower`): 40 linhas, refeito na etapa, se
-  aprovado.
+- A Fresta: `spell_pierce` em `petpower` (o talento, `NO_MOD`, `TREE_COMBAT_MODS`, a frase) e no `petarena.hurt` (a guarda
+  do poder vezes 1 menos a fresta); o teste `test_the_arcane_crack_lets_the_power_through_the_guard_only_in_the_arena`.

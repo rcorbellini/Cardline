@@ -4518,8 +4518,8 @@ def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch():
     st = {"talent_tree": pettalents.new_tree(), "talents": []}
     assert [pettalents.earned(lvl) for lvl in (4, 268, 395, 400, 1000)] == [0, 53, 79, 80, 80]
     arcano = [key for key, spec in petpower.TALENTS.items() if spec["build"] == "arcano" and not spec.get("element")]
-    assert len(arcano) == 8
-    for key in arcano:
+    assert len(arcano) == 9  # com a Fresta Arcana (11/12/2026); os 80 pontos fecham oito deles e sobram 8
+    for key in arcano[:8]:
         for rank in (1, 2, 3, 4, 5):
             if rank in (3, 4):
                 pettalents.buy_gate(st, 400, "neutro", f"{key}:{rank - 2}:inteligencia")
@@ -4563,7 +4563,7 @@ def test_tree_combat_effects_track_the_primary_action_and_the_original_bleed_sou
     from cardline import pettalents
 
     keys = [key for key, spec in petpower.TALENTS.items() if spec.get("tree_only")]
-    assert len(keys) == 9
+    assert len(keys) == 10  # três em cada galho, e a Fresta Arcana (11/12/2026)
     assert all(pettalents.effect(key, n)["gain"] for key in keys for n in range(2, 6))
     assert pettalents.effect("casca", 5)["total"] == "segura 22% do dano"
     assert all(pettalents.effect("foco", n)["gain"] for n in range(2, 6))
@@ -5244,6 +5244,30 @@ def test_the_spear_tip_lets_the_crit_through_the_tank_and_does_not_stack_with_th
 
     bare = petarena.fighter(row, plain, [], T0)
     assert back_per_hit(arena) < .9 * back_per_hit(bare)
+
+
+def test_the_arcane_crack_lets_the_power_through_the_guard_only_in_the_arena():
+    """A Fresta Arcana (11/12/2026, o dono: "pode criar o novo talento"): o décimo do arcano, a irmã da Ponta da Lança no
+    poder. O poder atravessa parte da guarda de quem leva, na arena: contra quem segura com a guarda (o tanque), ele entra
+    mais; contra quem não tem guarda, é o mesmo poder."""
+    from cardline import pettalents
+    arcane = [k for k, t in petpower.TALENTS.items() if t["build"] == "arcano" and not t.get("element")]
+    assert "fresta_arcana" in arcane and len(arcane) + 1 == sum(t["build"] == "golpe" for t in petpower.TALENTS.values())
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    plain = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), inteligencia=3000), T0, 1) | WELL | {"talent_tree": pettalents.new_tree(), "talents": []}
+    crack = plain | {"talents": ["fresta_arcana"] * 5}
+    with_crack, bare = petarena.fighter(row, crack, [], T0), petarena.fighter(row, plain, [], T0)
+    assert with_crack["spell_pierce"] > 0 and bare["spell_pierce"] == 0
+    assert "guarda" in pettalents.effect("fresta_arcana", 5)["total"] and pettalents.effect("fresta_arcana", 2)["gain"]
+    foe = petarena.fighter(row | {"id": 2, "name": "B", "seed": 8}, pet._fresh(dict(dict.fromkeys(pet.STATS, 300), vida=3000), T0, 2) | WELL, [], T0)
+
+    def per_power(f, guard):
+        hits = [sh[3] for k in range(4) for sh in petarena.brawl([dict(f), dict(foe, guard=guard)], [0, 1], T0, k)[1]["shots"]
+                if sh[1] == 0 and sh[2] == 1 and sh[4] == 2]
+        return sum(hits) / len(hits)
+
+    assert per_power(with_crack, .6) > 1.08 * per_power(bare, .6)  # contra a guarda, o poder entra mais
+    assert abs(per_power(with_crack, 0.0) / per_power(bare, 0.0) - 1) < .05  # sem guarda, nada muda
 
 
 def test_the_legendary_effect_swap_draws_another_unique_of_the_kind_never_the_same(settings, people, monkeypatch):
