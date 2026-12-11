@@ -316,19 +316,76 @@ TERCA = "reuniao:499102"  # a Praça, 08/12/2026: o Mamute, a Gosmatriz e o Devo
 # a régua lendo o banco vivo perdia a terça aos poucos (10/12/2026: sobravam 67). Luta nova na régua? Copie as rodadas para cá
 TERCA_DB = "data/regua/lutas-reais.db"
 TERCA_EVERY = 3  # uma rodada a cada tantas (a de 08/12 tem 176)
+# a garra no ritmo do centro (`petpower.GARRA_CENTRO`, 11/12/2026): o quanto cada golpe enche a garra (`gain`) sai das forças, e a
+# rodada guardada não as tem. Sem ele, a luta refeita não via a garra: a `noite` saía 98,3% com ela ligada e desligada, e a de
+# verdade, com o `gain` de cada um, era 77,8%. O `gain` de cada bichinho sai do estado de hoje dele, no banco de produção (só para
+# ler; a proporção da velocidade nas forças muda devagar), e na Reunião a conta côncava (`tame`) se refaz com ele
+LIVE_DB = Path.home() / "cardline" / "data" / "cardline.db"
+_RAW: dict = {}
 _ROWS: dict = {}
 
 
+def _gains(ids: set, place: str, level: bool) -> dict[int, float]:
+    """O `gain` de hoje de cada bichinho de `ids` (vazio com a garra desligada ou sem o banco)."""
+    if not petpower.GARRA_CENTRO or not ids or not LIVE_DB.exists():
+        return {}
+    import sqlite3
+    import time
+    from cardline import petgear
+    con = sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    now, out = time.time(), {}
+    try:
+        for row in con.execute(f"SELECT * FROM pets WHERE id IN ({','.join('?' * len(ids))})", sorted(ids)).fetchall():
+            st = dict(pet._open(row, now), sleep_until=0.0, trip=None)
+            out[row["id"]] = R.brawler(row, st, petgear.worn(con, row["id"]), now, place, level=level)["gain"]
+    finally:
+        con.close()
+    return out
+
+
+def _with_garra(rows: list, key: str) -> list:
+    """As rodadas guardadas com o `gain` de cada bichinho que não o tem (e, na Reunião, a conta côncava refeita com ele)."""
+    import json
+    ids: set = set()
+    for r in rows:
+        ids |= {p["pet"] for p in json.loads(r["room"]).get("pets", ())}
+        ids |= {e[2]["pet"] for e in json.loads(r["inputs"]) if e[1] == "entra" and isinstance(e[2], dict)}
+    gains = _gains(ids, rows[0]["place"], not key.startswith("reuniao:")) if rows else {}
+    if not gains:
+        return rows
+
+    def fill(p: dict) -> None:
+        if "gain" not in p:
+            p["gain"] = gains.get(p["pet"], 1.0)
+            if "tame" in p:
+                p["tame"] = R.tame(p)
+
+    out = []
+    for r in rows:
+        room, inputs = json.loads(r["room"]), json.loads(r["inputs"])
+        for p in room.get("pets", ()):
+            fill(p)
+        for e in inputs:
+            if e[1] == "entra" and isinstance(e[2], dict):
+                fill(e[2])
+        out.append(dict(r) | {"room": json.dumps(room), "inputs": json.dumps(inputs)})
+    return out
+
+
 def terca_rows(key: str = TERCA) -> list:
-    if key not in _ROWS:
+    if key not in _RAW:
         import sqlite3
         db = Path(__file__).resolve().parent.parent / TERCA_DB
         if not db.exists():  # num worktree, o banco é o da pasta principal
             db = Path.home() / "cardline" / TERCA_DB
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
-        _ROWS[key] = con.execute("SELECT * FROM pet_live WHERE fight = ? AND result IS NOT NULL ORDER BY idx", (key,)).fetchall()
-    return _ROWS[key]
+        _RAW[key] = con.execute("SELECT * FROM pet_live WHERE fight = ? AND result IS NOT NULL ORDER BY idx", (key,)).fetchall()
+    tag = (key, petpower.GARRA_CENTRO)
+    if tag not in _ROWS:
+        _ROWS[tag] = _with_garra(_RAW[key], key)
+    return _ROWS[tag]
 
 
 def take_terca(place: str, key: str = TERCA) -> dict | None:

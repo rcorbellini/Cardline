@@ -51,8 +51,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # a defesa fora da vida e a casca do Golem (no ar desde as 14h28; as rodadas entre 14h28 e esta versão saíram com a anterior).
 # 2026-12-11: a Ponta da Lança atravessa (a fresta do crítico na árvore do golpe, no lugar da Mira de longe).
 # 2026-12-11b: a Lança de 50% para 58% no grau V (medida nos seis elementos, e não só na maré).
-# 2026-12-11c: a Fresta Arcana, o décimo talento do arcano (o poder atravessa a guarda, na arena)
-BALANCE = "2026-12-11c"
+# 2026-12-11c: a Fresta Arcana, o décimo talento do arcano (o poder atravessa a guarda, na arena).
+# 2026-12-11d: a garra no ritmo do centro (cada golpe enche o centro ÷ o próprio ritmo; o piso inteiro vira força)
+BALANCE = "2026-12-11d"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

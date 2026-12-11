@@ -15,7 +15,8 @@ Como os alvos foram escritos (o jeito aprovado pelo dono em 08/12/2026, a tabela
   (`ga:lore >= ga:defesa`); nos de casca, a defesa é o jeito dele (a carapaça do Escorpião, a casca do Golem);
 - o jeito vale na Reunião (desde 09/12/2026, com o momento de cada irmão: o dono quer o mesmo chefão em todo contexto) e fica
   mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
-- a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda);
+- a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda); desde a garra no
+  ritmo do centro (11/12/2026), o de hoje é o de 08/12 vezes o que a garra muda em cada um (`GARRA_K`);
 - o ruído da régua com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão (na fúria, mais). Os limites
   têm essa folga; um alvo na beira se confere com `--sementes 16`. Na sala de seis (a Reunião e a fúria), as quedas fazem
   o ruído ser o dobro: a diferença fúria − Reunião do `ga` variava ±10 pontos com 8 sementes (10/12/2026). Por isso a
@@ -27,17 +28,32 @@ A medida de hoje de cada alvo, e o que se viu num protótipo de cada mudança, e
 
 from __future__ import annotations
 
+from cardline import pet  # noqa: F401  (o pet primeiro: a ordem dos imports do jogo)
+from cardline import petpower
+
 # o dano do trio numa rodada no evento, hoje (08/12/2026, a régua com 8 sementes, antes de qualquer mudança da unicidade): a
 # régua da dificuldade de cada um
 DANO_HOJE = {
     "reigosma": 6426, "dragao": 51795, "kraken": 4708, "ent": 9851, "avetrovao": 41773, "sombra": 7342,
     "saporei": 12247, "mamute": 8635, "escorpiao": 8553, "grifo": 45732, "devoradorrei": 32184, "golem": 6143,
 }
+# a garra no ritmo do centro (11/12/2026, a escolha do dono; docs/bichinho-garra-relogio.md): o poder sai no ritmo do centro, e
+# na luta dos chefões ele soma ao golpe. É uma regra dos bichinhos, de propósito e igual para os doze, e não de um chefão: o trio
+# tira de 2% a 11% a mais no evento (a mediana, 5,5%). A régua da dificuldade passa a ser a de 08/12 com a garra: o `DANO_HOJE`
+# vezes o quanto a garra muda o trio em cada chefão (com e sem ela, as mesmas 256 sementes; o ruído, ±1%). A faixa segue pegando
+# a mudança no chefão, e não a dos bichinhos. O Sapo-rei saía dela (1,105 vez o de 08/12 antes, 1,166 com a garra) com o fator
+# da mediana: a garra não mexe no jeito dele, só o achou perto do teto. No evento de verdade, a conta côncava
+# (`petdefense.FREE_EXPONENT`) faz desses 5,5% uns 2% de pontos
+GARRA_K = {
+    "reigosma": 1.107, "dragao": 1.024, "kraken": 1.066, "ent": 1.056, "avetrovao": 1.028, "sombra": 1.055,
+    "saporei": 1.055, "mamute": 1.058, "escorpiao": 1.055, "grifo": 1.023, "devoradorrei": 1.026, "golem": 1.091,
+}
 
 
 def _faixa(key: str) -> list[tuple]:
-    """A dificuldade de hoje, com 15% para cada lado: a vida não muda, então o dano do trio é o tempo da queda."""
-    hoje = DANO_HOJE[key]
+    """A dificuldade de hoje, com 15% para cada lado: a vida não muda, então o dano do trio é o tempo da queda. Com a garra no
+    ritmo do centro, a de 08/12 vezes o que ela muda (`GARRA_K`)."""
+    hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0)
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
             ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15))]
 

@@ -74,7 +74,7 @@ O dono já decidiu cada um destes pontos. Releia antes de propor, para não traz
   O número segue o poder.
 - **A dureza da Reunião se acerta pela escala, não pelo jeito.** Levar golpes e momentos para a Reunião a deixa mais dura.
   Ela volta ao limite pela vida dos irmãos (`petreunion.HP_UNIT`, aprovado pelo dono em 09/12/2026: −13% e, com o roubo de vida
-  do Devorador, mais 2%: de 7.820.000 para 6.700.000), e a medida é a terça refeita: a noite de 08/12 inteira refeita no motor
+  do Devorador, mais 2%: de 7.820.000 para 6.700.000; com a garra no ritmo do centro, 11/12/2026, para 7.400.000), e a medida é a terça refeita (com o `gain` de cada bichinho, `bichinho_chefoes_habilidades._with_garra`): a noite de 08/12 inteira refeita no motor
   novo dura o mesmo que no de antes (`noite` 98,9% das 176 rodadas, ±5%).
   Não devolva a dureza tirando golpe nem enfraquecendo o momento de ninguém. Se a vida mudar, refaça a noite e anote o
   número novo aqui e na ficha.

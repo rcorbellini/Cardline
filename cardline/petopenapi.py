@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.11.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.11.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -269,7 +269,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/train/finish"): ("Cuidar", "Terminar o mini jogo", "Mande o `token` do começo e a nota de 0 a 1."),
     ("POST", "/api/pet/spar"): ("Cuidar", "Medir com o treinador",
                                 "`ataque` ou `defesa`: uma rodada simulada, sem gastar nem render. Use para comparar antes e "
-                                "depois de trocar item ou talento."),
+                                "depois de trocar item ou talento. No ataque, a ficha traz `power_s`: de quantos em quantos "
+                                "segundos o poder sai batendo sem parar (a garra enche no ritmo do centro, então a velocidade "
+                                "não o acelera); `every` é o preço da garra em golpes."),
     ("POST", "/api/pet/{pet_id}/cheer"): ("Outras contas", "Torcer por um bichinho", "Uma por dia em cada um."),
     ("POST", "/api/pet/{pet_id}/play"): ("Outras contas", "Brincar junto", "No mesmo lugar, uma vez por dia em cada par."),
     ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "Da sua sacola; um presente por dia em cada um."),

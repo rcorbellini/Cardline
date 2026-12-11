@@ -474,8 +474,12 @@ EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto d
 # simplesmente não ter esses poderes em outro contexto") e o Devorador com o escuro e a boca, a terça de 08/12 refeita levava 14%
 # mais rodadas: a vida volta a durar a mesma noite (a trava do dono, "a tensão de não passar"). A medida: as rodadas guardadas de
 # 08/12 (`pet_live`), refeitas pelo motor (`scripts/bichinho_chefoes_habilidades.py`, a terça; a `noite`, 98,9% como no motor de
-# antes). Os últimos 2% vieram com o roubo de vida da mordida do Devorador
-HP_UNIT = 6_700_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta pela conta côncava (`tame`): a que faz a
+# antes). Os últimos 2% vieram com o roubo de vida da mordida do Devorador. 11/12/2026: × 1,104 (era 6.700.000). A garra no ritmo
+# do centro (o dono: docs/bichinho-garra-relogio.md) solta mais poderes de quem treinou pouca velocidade, e na luta dos chefões o
+# poder soma ao golpe: a terça refeita, com o `gain` de cada um, durava 77,8% da noite. Com a conta côncava vendo a garra (`tame`),
+# 89,8%; com esta vida, 98,9% (sem a garra, 98,3%), e a sala de todos de hoje leva as mesmas 3,8 h. A parte do #72 (o arcano do
+# topo, que a garra quase não acelera) fica onde estava: 28,0% → 28,6% na terça refeita
+HP_UNIT = 7_400_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta pela conta côncava (`tame`): a que faz a
 # sala de todos os ativos de 08/12/2026, de verdade e no Automático, derrubar o Mamute, o Sapo-rei e o Dragão no mesmo tempo da
 # Reunião nivelada de antes (4,1 h; `scripts/bichinho_chefoes_arena.py --so reuniao --calibrar`). Antes era 3.330.000 no dano
 # nivelado (a sala de 03/12 derrubava o trio da Praça em 2 h), e sem a conta mais forte a Reunião não caía
@@ -552,8 +556,11 @@ TAME_REF = 500.0  # o dano por segundo que entra inteiro (o do bichinho do meio 
 
 
 def tame(p: dict) -> float:
-    """O quanto o dano de um bichinho de verdade vale na Reunião: a conta côncava do evento no dano por segundo dele."""
-    dps = p["rate"] * (p["dmg"] + p["splash"] / max(1, p["every"]))
+    """O quanto o dano de um bichinho de verdade vale na Reunião: a conta côncava do evento no dano por segundo dele, com o
+    poder no ritmo da garra (`gain`, `petpower.GARRA_CENTRO`: no máximo um por golpe). No evento e na Rainha a conta côncava
+    vai no dano que cada um tirou, e já vê a garra; aqui ela sai da ficha, e sem o `gain` a garra passava inteira: a terça de
+    08/12 refeita encurtava 21%, contra 9% com ele (11/12/2026)."""
+    dps = p["rate"] * (p["dmg"] + p["splash"] * min(1.0, p.get("gain", 1.0) / max(1, p["every"])))
     return (max(dps, 1e-9) / TAME_REF) ** (petdefense.FREE_EXPONENT - 1)
 
 
@@ -583,8 +590,7 @@ def _brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level
             # o kit inteiro da arena (07/12/2026): o Eco do arcano, a Sangria e o Duplo do golpe e o Golpe firme
             "echo": f.get("echo", 0.0), "bleed": f.get("bleed", 0.0), "double": f.get("double", 0.0), "disrupt": f.get("disrupt", 0.0),
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
-            # EXPERIMENTO (a garra no ritmo do centro, docs/bichinho-garra-relogio.md): cada golpe vale o centro ÷ o ritmo
-            **({"gain": f["clock"] / f["rate"]} if petarena.CLOCK in ("golpe", "piso") else {})}
+            "gain": f["gain"]}  # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): o quanto cada golpe enche
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -1103,14 +1109,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["shots"].append([round(t, 1), p["i"], g["k"] if "kit" in g else 10 + g["j"], 3, 0])
                 continue
             missed = inked and roll > aim_ * p.get("blind_k", .5)  # errou na tinta
-            if "gain" in p:  # EXPERIMENTO: a garra fracionada, a sobra guardada
-                p["hits"] += p["gain"]
-                power = p["hits"] >= p["every"]
-                if power:
-                    p["hits"] -= p["every"]
-            else:
-                p["hits"] += 1
-                power = p["hits"] % p["every"] == 0
+            p["hits"] += p.get("gain", 1.0)  # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): a sobra fica para o próximo
+            power = p["hits"] >= p["every"] - 1e-9
+            if power:
+                p["hits"] = max(0.0, p["hits"] - p["every"])
             if missed:
                 log["errou na tinta"] += 1
                 if record:
@@ -1168,7 +1170,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     splash *= gate("power", p, g)
                 powers.append((t, g["k"], p["i"], p["element"]))
                 amount += splash
-                if g["meal"] is not None and splash > 0:  # o poder ou o combo a espanta da refeição: ela não come
+                # o poder ou o combo a espanta da refeição: ela não come. Só enquanto a refeição dura: no passo em que ela acaba, os
+                # golpes vêm antes do fim (`meal_end`), e o poder desse passo espantava uma refeição já comida (11/12/2026)
+                if g["meal"] is not None and splash > 0 and t < g["meal"]["until"] - 1e-6:
                     log["espantada"] += 1
                     log["comida perdida"] += g["meal"]["gain"]
                     if record:

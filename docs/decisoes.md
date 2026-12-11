@@ -4358,6 +4358,12 @@ bichinho tem 41% de crítico na defesa, 60% na arena e 75% nos chefões, e o pod
   arcano no 400, de 72% para 82%, que fica com a revisão do arcano. A medida: `docs/bichinho-motor-unico.md`, seção 12.
   **No mesmo dia, a Lança foi a 58% no grau V** (18,5% no I): a primeira medida era só a maré; nos seis elementos, o tanque
   ainda vencia o golpe em 85% no 400, e com 58%, em 76% (a seção 13). Segue abaixo dos 60% dos Óculos.
+- **A garra no ritmo do centro (11/12/2026):** o dono, depois da proposta medida (`docs/bichinho-garra-relogio.md`): "ok pra
+  b". Entrou a versão B' que eu recomendei: cada golpe enche a garra no ritmo do centro (a velocidade na média das forças)
+  dividido pelo ritmo do bichinho, com a sobra guardada, e quem já solta um poder por golpe ganha a sobra em força. O relógio
+  puro (a garra enchendo no tempo) ficou de fora: no 400, 78%, 82% e 57%, duas combinações dominantes e o arcano do topo com
+  27% menos pontos na arena contínua. Com B', 76%, 72% e 74%, nenhuma dominante, o arcano do topo igual a hoje na arena e
+  de 6% a 12% mais forte nos chefões; a defesa muda menos de 1%. A Ficha mostra o poder em segundos.
 - **Pender pode; dominar não (11/12/2026):** o dono, "Só pra deixar registrado, não tem problema em ser um pouco mais pendente pra uma build em cima de outra, ainda mais quando elemento é forte quanto a ele; não vai ser sempre 60-80%, não tem como ser flat porque temos muitas variáveis; o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente ganha da maioria". A meta de 65% a 80% é a média de cada lado do
   triângulo; a regra dura é outra: nenhuma combinação de build, elemento e personalidade sem derrota, nem vencendo por muito
   a maioria. A régua: `scripts/bichinho_matriz.py dominantes`. O limite vale no 400 ("se no 400 não tem dominante tá bom,

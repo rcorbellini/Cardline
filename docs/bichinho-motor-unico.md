@@ -310,8 +310,10 @@ tabela "As revisões", abaixo.
     Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual).
 - [x] 5g. **A régua como matriz completa** (11/12, o pedido do dono antes da garra; seção 14): as 3 builds × 7 elementos
   contra todas, e a personalidade que pesa (o Valente, o Dorminhoco e a rede aprendida). No 400, 75% · 65% · 77%.
-- [ ] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). A proposta medida (11/12):
-  `docs/bichinho-garra-relogio.md`; o relógio puro quebra o 400, e o ritmo do centro (no golpe) o mantém na meta. Entra no lutador depois da
+- [x] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). A proposta medida (11/12):
+  `docs/bichinho-garra-relogio.md`; o relógio puro quebra o 400, e o ritmo do centro (no golpe) o mantém na meta. O dono
+  aprovou B (11/12, "ok pra b"): no ar na versão B' (o piso inteiro), nos três motores e no lutador único (o paralelo em
+  zero), com `petpower.GARRA_CENTRO`. Entra no lutador depois da
   etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
 - [ ] 7. **A defesa no golpe do tanque** (aprovada).
 - [ ] 8. **Os números das peças**, até cada lado do triângulo ficar na meta do nível (a média do lado; o dono, 11/12:

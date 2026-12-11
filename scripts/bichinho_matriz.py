@@ -77,19 +77,17 @@ RELEVANT = .06  # o quanto a vitória contra o gêmeo neutro precisa mudar para 
 # mais de mais da metade das outras
 LOSS, BIG = .45, .75
 SPREAD = 2 * 100_000  # a distância entre as sementes de dois pares
-# --garra: a de hoje (por golpe), `relogio` (a garra A, enchendo no tempo) ou `centro` (no golpe, cada golpe valendo o ritmo
-# do centro ÷ o próprio); o experimento em `petarena.CLOCK` e `petdefense.CLOCK`
-GARRAS = {"hoje": False, "golpe": False, "relogio": True, "centro": "golpe", "piso": "piso"}  # piso: o centro, e quem já solta um
-# poder por golpe transforma a sobra inteira em força do poder (e não só `GARRA_OVER`)
-CLOCK: list = [False]
+# --garra: a de hoje (no ritmo do centro, `petpower.GARRA_CENTRO`, desde 11/12/2026) ou a antiga (um ponto por golpe), para
+# comparar. O relógio puro (a garra enchendo no tempo) foi medido e recusado: docs/bichinho-garra-relogio.md
+GARRAS = {"hoje": True, "antiga": False}
+CLOCK: list = [True]
 
 
 def setup(changes: list[str], clock) -> None:
     """Em cada processo da bateria: o `--mexe` e a garra."""
     import bichinho_checklist as CL
-    from cardline import petarena, petdefense
     CL.tweak(changes)
-    petarena.CLOCK = petdefense.CLOCK = clock
+    petpower.GARRA_CENTRO = clock
 
 
 def cell(build: str, element: str, level: int, gear: tuple, training: str | None = None) -> dict:
@@ -279,7 +277,7 @@ def _real_round(args):
 def part_reais(pool, n: int, ids: list[int], cycles: int, out: dict) -> None:
     rows, now = real_pets(ids)
     names = [f"#{r['id']}" for r, _, _ in rows]
-    garra = {True: "o relógio", "golpe": "o ritmo do centro", "piso": "o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], "a de hoje")
+    garra = "a de hoje (no ritmo do centro)" if CLOCK[0] else "a antiga (um ponto por golpe)"
     print(f"== os bichinhos de verdade ({', '.join(names)}), a garra: {garra}")
     pairs = list(itertools.combinations(range(len(rows)), 2))
     jobs = []
@@ -338,7 +336,7 @@ def part_chefoes(pool, ids: list[int], seeds: int, out: dict) -> None:
     rows, now = real_pets(ids)
     names = [f"#{r['id']}" for r, _, _ in rows]
     places = [x for x in D.BOSSES if x in R.ROLE_OF]
-    garra = {True: "o relógio", "golpe": "o ritmo do centro", "piso": "o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], "a de hoje")
+    garra = "a de hoje (no ritmo do centro)" if CLOCK[0] else "a antiga (um ponto por golpe)"
     print(f"== os bichinhos de verdade contra os {len(places)} chefões ({seeds} sementes), a garra: {garra}")
     res = dict(pool.map(_boss_job, [(x, rows, now, seeds) for x in places]))
     out["chefoes"] = {ctx: {x: {n: round(v, 1) for n, v in zip(names, res[x][ctx])} for x in places} for ctx in ("evento", "reuniao")}
@@ -381,7 +379,7 @@ def part_matriz(pool, n: int, levels, out: dict, persona: str | None, grids: boo
     pairs = list(itertools.combinations_with_replacement(range(len(cells)), 2))
     title = f", com o {persona} no máximo no primeiro de cada par (e o gêmeo neutro do outro lado)" if persona else ""
     print(f"== a matriz da arena: {len(cells)} células ({len(groups)} builds × {len(ELEMENTS)} elementos; o treino {TRAINING[0]}), "
-          f"{len(pairs)} pares, {n} lutas cada{title}" + {True: " — a garra pelo relógio", "golpe": " — a garra no ritmo do centro", "piso": " — o ritmo do centro, a sobra do piso em força"}.get(CLOCK[0], ""))
+          f"{len(pairs)} pares, {n} lutas cada{title}" + ("" if CLOCK[0] else " — a garra antiga"))
     hot = NEUTRAL | {persona: 1.5} if persona else None
     for level, gear in levels:
         t0 = time.time()
@@ -447,7 +445,7 @@ def main() -> None:
     p.add_argument("--ciclos", type=int, default=30, help="na parte `reais`: as rodadas da arena contínua com todos")
     p.add_argument("--sementes", type=int, default=4, help="na parte `chefoes`: as lutas de cada bichinho com cada chefão")
     p.add_argument("--treino", choices=list(TRAININGS), default="igual", help="as forças: iguais (só os talentos) ou o treino de cada arquétipo")
-    p.add_argument("--garra", choices=list(GARRAS), default="hoje", help="a garra: a de hoje, o relógio (no tempo) ou o centro (no golpe, no ritmo do centro)")
+    p.add_argument("--garra", choices=list(GARRAS), default="hoje", help="a garra: a de hoje (no ritmo do centro) ou a antiga (um ponto por golpe)")
     a = p.parse_args()
     wanted = {int(x) for x in a.niveis.split(",") if x}
     levels = [x for x in AB.TREE_LEVELS if x[0] in wanted]

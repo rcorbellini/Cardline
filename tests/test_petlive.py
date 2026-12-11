@@ -598,9 +598,10 @@ def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_an
     assert 1e3 - left == pytest.approx(sum(hits.values()), rel=1e-6)  # a vida em pontos da conta dela
 
     # a imunidade: com todos do elemento da forma, o combo deles não pega enquanto ela dura
-    # (com os de antes, nivelados e com o golpe da sala: os recém-nascidos do teste quase não soltam o poder de verdade)
+    # (com os de antes, nivelados e com o golpe da sala: os recém-nascidos do teste quase não soltam o poder de verdade). O poder
+    # a cada 2 golpes: a cada 8, o combo dependia da sorte de uma semente, e a garra no ritmo do centro (11/12/2026) a mudou
     lev = [R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0 + L, home) | {"awake": True} for _, pid in people]
-    same = [dict(p, element=form["element"], element2=None) for p in lev]
+    same = [dict(p, element=form["element"], element2=None, every=2) for p in lev]
     soft = {k: v for k, v in a["event"].items() if k != "mid"}
     bare = {k: v for k, v in soft.items() if k != "immune"}
     open_ = R.fight(same, a["aim"], a["auto"], a["bros"], "imune", 1.0, L, event=bare)

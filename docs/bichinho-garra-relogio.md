@@ -1,5 +1,10 @@
 # A garra no tempo (a garra A): a proposta medida (11/12/2026)
 
+> **Decidido e no ar (11/12/2026):** o dono aprovou B ("ok pra b"), na versão B' que eu tinha recomendado (o ritmo do
+> centro, com a sobra do piso virando força do poder). A regra está em `petpower.GARRA_CENTRO` (`centered`, `garra_gain`),
+> nos três motores e no lutador único; a Ficha mostra o poder em segundos (`petarena.power_secs`). O relógio puro (A) saiu
+> do código. A régua compara com a garra antiga: `bichinho_matriz.py --garra antiga`.
+
 > O dono escolheu a garra A em 10/12/2026 ("o relógio": a garra enche no ritmo do centro do nível, e não no ritmo de cada
 > um; `docs/bichinho-forcas-foco.md`, seção 4.2). Em 11/12: "se no 400 não tem dominante tá bom, durante o caminho não é
 > um problema, vamos partir pra proposta da garra no tempo".
@@ -72,8 +77,8 @@ bater mais.
 
 ## 4. As opções, medidas
 
-As réguas: `scripts/bichinho_matriz.py` com `--garra hoje|relogio|centro` (o experimento em `petarena.CLOCK` e
-`petdefense.CLOCK`, desligado no jogo). A matriz pela média das 49 combinações de elemento de cada par de builds; "forças
+As réguas: `scripts/bichinho_matriz.py` com a garra de cada opção (na proposta, um experimento desligado no jogo; desde que
+B' entrou, `--garra hoje` é ela e `--garra antiga` é a de um ponto por golpe). A matriz pela média das 49 combinações de elemento de cada par de builds; "forças
 iguais" compara só os talentos; "o treino de cada um" põe o tanque na vida e na defesa, o golpe na força, na velocidade ou
 na destreza, e o arcano na inteligência (`--treino natural`).
 

@@ -16739,7 +16739,7 @@ function petBuildHtml(p) {  // os números da build, sem lutar: a mesma conta da
     <p class="petbuildhead">Ataque</p>
     ${kv([['Dano por segundo', petDec(a.dps), 'golpe comum, com os críticos'], ['Golpes por segundo', petDec(a.rate, 2)],
       ['Crítico', soft ? `${petDec(a.crit * 100)}%` : petShare(a.crit), soft ? `só o golpe comum; ${petShare(a.raw_crit)} de bruto` : 'só o golpe comum'], ['O crítico multiplica por', petDec(a.crit_k), 'só o golpe comum'],
-      ['O poder sai a cada', `${nint(a.every)} golpes`, 'o poder não dá crítico'], ['Alcance', petDec(a.reach)]])}
+      ['O poder sai a cada', a.power_s != null ? `${petDec(a.power_s)} s` : `${nint(a.every)} golpes`, 'o poder não dá crítico'], ['Alcance', petDec(a.reach)]])}
     ${soft ? `<p class="kvnote">Acima de 50%, cada ponto de crítico custa mais pontos do bruto (a destreza, os talentos e os itens): 10 até 60%, 30 até 70%, 50 até 80%, 70 até 90% e 100 depois. O próximo de ${esc(p.name)} custa ${nint(a.crit_cost)}.</p>` : ''}
     <p class="petbuildhead">Defesa</p>
     ${kv([['Segura do golpe', petShare(d.hold)], ['Segura do poder', petShare(d.hold_power), 'o poder sente menos a defesa'], ['Esquiva', petShare(d.dodge)],
@@ -17500,7 +17500,7 @@ function petArenaSheetHtml(x) {  // a ficha de relance: três números grandes (
   const rows = [['Forças', s.top.map(([k, v]) => `${k} ${nint(v)}`).join(', ')], ['Crítico', petShare(s.crit)],
     ['Alcance', petDec(s.reach)], ['Itens', s.gear ? plural(s.gear, 'vestido', 'vestidos') : 'nenhum'], ['Build', s.lean ? PET_BUILDS[s.lean] : 'sem lado']];
   return `<div class="petarenasheet" aria-live="polite"><div class="pettriphead"><b>${esc(x.name)}</b><small>${esc([...(x.level ? [`nível ${nint(x.level)}`] : []), s.element_label, s.power_label].join(' · '))}</small></div>
-    <div class="petmetertiles">${tile('Vida', nint(s.hp))}${tile('DPS', petDec(s.dps), 'dano por segundo')}${tile('Poder', nint(s.power), `a cada ${s.every} golpes`)}</div>
+    <div class="petmetertiles">${tile('Vida', nint(s.hp))}${tile('DPS', petDec(s.dps), 'dano por segundo')}${tile('Poder', nint(s.power), s.power_s != null ? `a cada ${petDec(s.power_s)} s` : `a cada ${s.every} golpes`)}</div>
     <dl class="petmeterkv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`;
 }
 function petNightRules(N) {  // como funciona a Noite, para o "i" (o cartão e o bloco)
@@ -17828,7 +17828,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p></details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência a força do poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele (os monstrinhos perto andam mais devagar) e a vida, ${d.survival
-        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas do Primeiro Ovo'}. O poder sai a cada 8 golpes (6 para quem segue o arcano), e os talentos adiantam ou atrasam. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
+        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas do Primeiro Ovo'}. O poder pede 8 golpes (6 para quem segue o arcano), os talentos adiantam ou atrasam, e cada golpe enche no ritmo do centro: quem treinou muita velocidade enche menos por golpe, e quem treinou pouca, mais. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
 }
 // -- a liga do dia da arena (petleague.py, diária e sem divisões desde 23/11/2026), em cima da Turma: os pontos de hoje, o
 //    prêmio que eles valem, o dia cheio e a tabela de hoje entre quem se vê (sem prêmio por posição)
@@ -22637,7 +22637,7 @@ function petMeterHtml(r, m) {  // o painel do treino: três números grandes, de
     ...(atk ? [['Efeito', m.efeito, 'queima e sangria']] : [])];  // o treinador não tem elemento: na defesa, nada fica
   const top = Math.max(1, m.dano);
   const each = v => v == null ? '–' : nint(v);  // a média de cada golpe e de cada poder (a sugestão #52 da caixa)
-  const gap = m.recarga != null ? `${petDec(m.recarga)} s` : atk ? `${nint(r.sheet.every)} golpes` : '–';  // a recarga medida; antes do 2º poder, a regra
+  const gap = m.recarga != null ? `${petDec(m.recarga)} s` : atk ? (r.sheet.power_s != null ? `${petDec(r.sheet.power_s)} s` : `${nint(r.sheet.every)} golpes`) : '–';  // a recarga medida; antes do 2º poder, a regra
   const bars = `<ul class="petmeterparts">${parts.map(([label, v, sub]) => `<li><span><b>${label}</b><small>${esc(sub)}</small></span>
     <span class="petstatbar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><b class="num">${nint(v)}</b></li>`).join('')}</ul>`;
   const rows = atk
@@ -22767,7 +22767,7 @@ function openSpar(r) {
   const at = time => time >= end ? total : r.meter.filter(m => m.t <= time + 1e-6).at(-1) || zero;
   const fell = !atk && total.caiu != null;
   const sheet = atk  // o que a rodada não mede: o resto (o crítico, o ritmo, os acertos) vem medido no painel, com o andar e o humor da luta
-    ? `O crítico multiplica o dano por ${petDec(S_.crit_k)}, o poder sai a cada ${nint(S_.every)} golpes, e ${petShare(S_.through)} do golpe passa pela defesa do treinador.`
+    ? `O crítico multiplica o dano por ${petDec(S_.crit_k)}, o poder sai a cada ${S_.power_s != null ? `${petDec(S_.power_s)} s` : `${nint(S_.every)} golpes`}, e ${petShare(S_.through)} do golpe passa pela defesa do treinador.`
     : `A defesa segura ${petShare(S_.hold)} do golpe e ${petShare(S_.hold_power)} do poder${S_.thorns ? `, os espinhos devolvem ${petShare(S_.thorns)} do golpe` : ''}${S_.regen ? `, a vida volta ${petDec(S_.regen)} por segundo` : ''}, e guardando ele segura metade do golpe (o poder passa).`;
   const say = atk ? PET_STANCE_SAY : { ataca: 'encarou o treinador', especial: 'rodeou o treinador', defende: 'levantou a guarda', hesita: 'recuou' };
   const cond = r.cond < 1 ? ` ${name} não está bem (fome, tristeza ou doença): os números saem ${petShare(1 - r.cond)} menores que o normal.` : '';

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -26,13 +26,19 @@ escolher e deixar ele no lugar certo.
 São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
 o **tanque** vence o **golpe**.
 - **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: Vida e Defesa.
-- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: Força e Destreza.
-- **Arcano:** o poder do elemento. Forças: Inteligência e Velocidade.
+- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: Força, Velocidade e Destreza.
+- **Arcano:** o poder do elemento. Força: Inteligência.
 
 O ritmo e o alcance vão pelo **foco**: depois que a média das forças passa de 400, eles contam a parte da
 Velocidade e da Destreza nas forças, não o tamanho delas. Crescer não acelera quem não treina velocidade, e o
 golpe veloz bate bem mais que os outros. Acima de 4 golpes por segundo, cada golpe a mais custa
 mais, e o que as faixas tiram vira força no golpe; o teto, 5 por segundo, ninguém alcança.
+
+O poder sai no **ritmo do centro**: a garra pede 8 golpes (6 para quem segue o arcano, e os
+talentos adiantam ou atrasam), e cada golpe enche o tanto do ritmo de quem tem a Velocidade igual à média das
+próprias forças. Quem treinou muita Velocidade bate mais golpes comuns e solta o poder no mesmo ritmo dos outros;
+quem treinou pouca enche mais a cada golpe. Quem já solta um poder por golpe transforma a sobra em força do poder. A Ficha
+mostra de quantos em quantos segundos o poder sai.
 
 A comida rara de cada elemento: Pimenta-dragão (Brasa), Fruta-estrela (Folha), Castanha-de-ferro (Rocha), Mel-trovão (Raio), Alga-lunar (Maré) e Amora-da-noite (Sombra).
 

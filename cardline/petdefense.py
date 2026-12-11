@@ -340,8 +340,6 @@ BOSS_TUNE: dict[str, dict] = {
 # não muda (o poder é pouco do dano dele; no Kraken, 46% → 47%), o arcano nada (o poder dele sai a cada golpe, e o poder
 # não erra), e quem perde é o tanque (Kraken 41% → 45%, Sombra 19% → 25%): pune a build errada, e fica como está
 INK_GARRA = MISS_GARRA = True
-CLOCK = False  # EXPERIMENTO (a garra A, o relógio: docs/bichinho-garra-relogio.md): a garra enche no tempo, não a cada golpe;
-# "golpe": no golpe, cada um valendo o ritmo do centro ÷ o próprio (petarena.CLOCK)
 BOSS_BROKEN = .1  # o golpe interrompido (o `disrupt` da build de golpe) sai com tanto da força
 EVENT_BITE = 500.0  # a mordida do evento: com as forças igualadas, o de golpe aguenta umas 24; o tanque, umas 66
 
@@ -737,20 +735,20 @@ def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place
     every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
     # o ritmo pelo foco e pelas faixas, como na arena (`petpower.focus_k` e `cadence`, 10/12/2026)
     pace, push = petpower.cadence(.8 * (1 + stats["velocidade"] / 300) * petpower.focus_k(stats) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
-    center = sum(stats.values()) / len(stats)  # EXPERIMENTO: o relógio da garra
-    clock, _ = petpower.cadence(.8 * (1 + center / 300) * petpower.focus_k(stats) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
+    # a garra no ritmo do centro, como na arena (`petpower.GARRA_CENTRO`)
+    c = petpower.centered(stats)
+    center, _ = petpower.cadence(.8 * (1 + c["velocidade"] / 300) * petpower.focus_k(c) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
+    gain, floor = petpower.garra_gain(pace, center, every)
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
             "dmg": round((6 + .25 * (stats["forca"] + m["def_dmg"] * stats["defesa"])) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"] * push, 3) if awake else 0.0,
             # o alcance pelo foco e pelas faixas da tela, como na arena (`petpower.focus`)
-            "rate": round(pace, 3), **({"clock": round(clock, 3)} if CLOCK else {}),
+            "rate": round(pace, 3), "gain": gain,
             "reach": round(petpower.reach((9 + petpower.focus(stats, "destreza") / 45) * m["reach"] * (1 + md("reach")), "defesa"), 2),
             "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
             "every": every, "miss": round(md("miss"), 3),
-            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push
-                           * (petpower.GARRA_OVER ** max(0.0, 1 - every * pace / clock) if CLOCK == "golpe"
-                              else max(1.0, clock / (pace * every)) if CLOCK == "piso" else 1.0), 3) if awake else 0.0,
+            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push * floor, 3) if awake else 0.0,
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
@@ -1795,8 +1793,6 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if bc:
             boss_combo_turn()
         for i, (p, f) in enumerate(posts):  # bater
-            if CLOCK is True and f["awake"] and f["dmg"] > 0 and t >= stun[i] and t >= away[i] and pdown[i] is None:  # EXPERIMENTO: o relógio
-                hits[i] = min(f["every"], hits[i] + DT * f["clock"] / (slowk[i] if t < slowp[i] and not slowg[i] else 1.0))
             # o ritmo dos golpes, o mesmo da arena (10/12/2026): o que sobra do passo passa para o próximo golpe. Antes, o tempo
             # parava no zero e o golpe só saía no passo seguinte, então o ritmo virava 5, 2,5, 1,67... golpes por segundo: de 2,5
             # a 4,9 dava o mesmo, e o golpe veloz não batia mais que o golpe forte. Pronto e sem bater, não guarda golpe
@@ -1817,19 +1813,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 target = max(near, key=lambda m: (not m.get("event"), over_left(m) <= 0, m["x"], -m["id"]))  # quem está sem fôlego primeiro
             cool[i] += (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
             step = round(slowk[i]) if t < slowp[i] and slowg[i] else 1  # o lento só no golpe: o poder não atrasa
-            if CLOCK is True:
-                step = 0
-            elif CLOCK:
-                step *= f["clock"] / f["rate"] if f["rate"] else 1.0
-            elif step > 1 and (hits[i] + step) // f["every"] > hits[i] // f["every"]:
-                hits[i] = (hits[i] + step) // f["every"] * f["every"]
-            else:
-                hits[i] += step
-            if CLOCK in ("golpe", "piso") and hits[i] < f["every"]:
-                hits[i] += step
-            if (hits[i] >= f["every"]) if CLOCK else (hits[i] % f["every"] == 0):  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
-                if CLOCK:
-                    hits[i] = max(0.0, hits[i] - f["every"]) if CLOCK in ("golpe", "piso") else 0.0
+            # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): cada golpe enche `gain`, e `hits` guarda o que falta para o
+            # próximo poder (a sobra fica); no lento, o poder não atrasa e a sobra se perde, como antes
+            add = step * f.get("gain", 1.0)
+            power_now = hits[i] + add >= f["every"] - 1e-9
+            hits[i] = (0.0 if step > 1 else max(0.0, hits[i] + add - f["every"])) if power_now else hits[i] + add
+            if power_now:  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
                 # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
                 # ficava fora dos combos com alcance menor que 26
                 ready = [j for j, (pj, g) in enumerate(posts)
@@ -1850,7 +1839,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
                 if not MISS_GARRA or (not INK_GARRA and t < blind[i]):  # o erro sem garra: o golpe não conta para o poder
-                    hits[i] -= step
+                    hits[i] -= add
                 if record:
                     shots.append([round(t, 1), i, target["id"], 0, 3])
                 continue

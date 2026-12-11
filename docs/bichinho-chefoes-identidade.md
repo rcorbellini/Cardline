@@ -49,7 +49,8 @@ esses poderes em outro contexto, isso perde a identidade dele". Os golpes, o mom
 são os mesmos no evento, no covil, na Reunião e na Rainha. O contexto muda só o modo: nivelado, o grau, a fúria e, depois, a
 versão difícil. A defesa do lugar é a origem e pode ser diferente. Na Reunião, o momento de cada irmão começa 8 s depois do
 anterior (`MOMENT_LAG`), para os três não caírem juntos. A dureza que isso somou voltou pela vida dos irmãos (`HP_UNIT` 13% menor),
-conferida na terça de 08/12 refeita (`noite`).
+conferida na terça de 08/12 refeita (`noite`). Em 11/12/2026, a garra no ritmo do centro (uma regra dos bichinhos) deixou a sala
+mais forte contra os chefões, e a vida voltou 10% maior: "A garra no ritmo do centro nos chefões", abaixo.
 
 ## Os dois eixos do "tipo"
 
@@ -602,7 +603,9 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
   passar);
 - **os contextos:** o jeito vale na Reunião (com o golpe da lore, o ajuste, a defesa e o papel; o momento ainda não vai para lá,
   é decisão aberta) e fica mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
-- **a dificuldade:** o dano do trio no evento entre 0,85 e 1,15 vez o de hoje (`DANO_HOJE`). A vida não muda.
+- **a dificuldade:** o dano do trio no evento entre 0,85 e 1,15 vez o de hoje (`DANO_HOJE`). A vida não muda. Desde a garra
+  no ritmo do centro (11/12/2026), o de hoje é o de 08/12 vezes o que a garra muda em cada chefão (`GARRA_K`, de 1,023 a
+  1,107): a faixa pega a mudança no chefão, e não a regra dos bichinhos ("A garra no ritmo do centro nos chefões").
 
 **Como se usa:** `uv run python scripts/bichinho_chefoes_habilidades.py --conferir` (os doze, cerca de 1 min) ou
 `--conferir --so praia` (um só). O agente `bichinho-chefoes` confere **antes e depois de toda mudança em chefão**, e nenhuma
@@ -617,7 +620,9 @@ as peças que os alvos pedem: a diferença fica em ±3, e o teste custa quase o 
 44). O relatório sem `--conferir` segue medindo tudo com `--sementes`. Um alvo de fúria novo se escreve contra a medida da sala
 com essas sementes, nunca contra a de 8.
 
-**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+**Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em 11/12/2026 (a garra no ritmo do centro, no branch `motor-unico`, e a terça e a manhã refeitas com o
+`gain` de cada bichinho): **117 de 117** sem a garra; com ela e a base de 08/12, **116 de 117** (o Sapo-rei sai da dificuldade);
+com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -880,7 +885,8 @@ tinta do Kraken. O Dragão castiga com dano; ele, com tempo.
 - ✓ a língua não escolhe o golpe (não é a tinta do Kraken): `ga:lore` −9 (até 10)
 - ✗ na Reunião, quem provoca se oferece: `perde:lore:tanque` 10 contra 14 do golpe (10 a mais)
 - ✓ furioso, engole mais: `perde:lore:tanque` 21 na fúria (a da Reunião mais 8; hoje passa pela lama)
-- ✓ ✓ a dificuldade: `dano` 12.247 (de 10.410 a 14.084)
+- ✓ ✓ a dificuldade: `dano` 12.247 (de 10.410 a 14.084). Com a garra no ritmo do centro (11/12/2026, 256 sementes): 1,105 vez o
+  de 08/12 antes dela e 1,166 com ela, a mesma alta da mediana dos doze (×1,055): passa na base com a garra (de 10.983 a 14.859)
 
 No protótipo, 8 de 8: a língua como golpe da lore (8 s a cada 12 s), a defesa 300 e a guarda 0,87. Sem a lama e sem mexer no
 corpo, o dano passa 1,24 vez.
@@ -1025,6 +1031,64 @@ A terça na Praça (19h às 24h): o Mamute (Escudo), a Gosmatriz (Curandeiro) e 
   peças desligadas uma a uma sobre os bichinhos de verdade), para conferir o jeito de cada irmão na escala real. Hoje ela mede com
   as builds niveladas do `arena_balance`.
 
+## A garra no ritmo do centro nos chefões (11/12/2026)
+
+O dono escolheu a garra no ritmo do centro (a B', `docs/bichinho-garra-relogio.md`): cada golpe enche a garra o ritmo do centro
+÷ o do bichinho, e quem já solta um poder por golpe transforma a sobra em força do poder. É uma regra dos bichinhos, igual para os
+doze. Na luta dos chefões o poder soma ao golpe: quem treinou pouca velocidade (os arcanos, os tanques) solta mais poderes e bate
+mais; o golpe veloz quase não muda.
+
+**A matriz da identidade:** nenhuma peça de nenhum chefão muda, em nenhum contexto. Muda a força da sala, e a escala responde:
+
+| Contexto | O que a garra faz | A escala |
+|---|---|---|
+| Defesa | o muro dos bichinhos de verdade muda menos de 1% (o documento da garra) | nada |
+| Evento | o trio da régua tira de 2% a 11% a mais (a mediana, 5,5%; 256 sementes). No jogo, a conta côncava (`FREE_EXPONENT` 0,33) faz disso uns 2% de pontos | nada; a régua da dificuldade passa à base com a garra (`GARRA_K`) |
+| Covil | a régua do covil, na beira, leva uns 19% menos rodadas (`LAIR_DPS` medido: 10,76 → 13,34). O covil soma o dano sem a conta côncava | nada agora: o ponto de melhoria 16 |
+| Reunião | a terça de 08/12 refeita, com o `gain` de cada um, durava 77,8% da noite (sem a garra, 98,3%) | a conta côncava vê a garra (`tame`) e a vida dos irmãos vai a 7.400.000 (era 6.700.000): 98,9% |
+| Rainha | as três contas mais fortes: 3,8 h → 3,5 h (a estadia é 3 h); a mais forte, 9,6 → 9,3 h; todas, 2,7 → 2,6 h | nada: a conta côncava já vê a garra, e ela segue acima do limiar |
+
+**A guarda do jeito** (a conferência, 8 sementes): a razão golpe ÷ arcano cai em todos (de 0,89 a 0,95 vez: o arcano ganha mais
+poderes que o golpe), e a classe segue no número. Os frágeis de 2,10 (o Dragão; o piso é 1,80) a 3,12; os anti-golpe de 0,41 a
+0,49 (o teto é 0,80); os equilibrados 0,80 (o Sapo-rei; o piso é 0,70) e 0,92 (o Ent); os tanques de 0,76 a 1,23. Nenhuma medida
+de jeito saiu do limite. Duas se mexem, pelo jeito de cada um:
+- **a Sombra na manhã de 09/12 refeita:** mais poderes a espantam mais. A comida cai de 53,9% para 45,7% do dano (o piso é 40), o
+  susto sobe de 37% para 44%, e a fase 3 segue dura (fica 0,0% do dano nela; o teto é 5%). É o segundo jeito dela, respondível;
+- **o Devorador na terça refeita:** cada golpe dele tira 13,4% da vida do bichinho mais forte (eram 7,8%). A boca vai em quem
+  mais ameaça, e a ameaça passa às contas que a garra acelera.
+
+**Por que a base da dificuldade, e não o Sapo-rei.** Com a garra, 116 de 117 alvos passavam: o Sapo-rei saía de "o trio não tira
+muito mais que hoje" (1,166 vez o de 08/12, o teto é 1,15). A alta dele é a da mediana dos doze (×1,055); ele saiu porque já
+estava em 1,105, o número do retrabalho que o dono aprovou. Mexer no corpo dele (a defesa 270 e 0,87) para pagar uma regra dos
+bichinhos o deixaria o único chefão compensado, e o corpo do rei pesado mexe na razão e na língua. A faixa existe para pegar a
+mudança num chefão. Por isso a base passou a ser a de 08/12 vezes o que a garra muda em cada um (`GARRA_K`, de 1,023 no Grifo a
+1,107 na Gosmatriz, que a área contra a ninhada favorece). Com 16 sementes, o Sapo-rei fica em 14.232, dentro da faixa nova
+(de 10.983 a 14.859).
+
+**Por que a conta côncava e a vida, e o #72.** A trava do dono: a dificuldade da Reunião não cai. A vida dos irmãos é a escala
+dela, e a conta côncava (`tame`) é a régua de quanto cada bichinho vale lá. No evento e na Rainha a conta côncava vai no dano que
+cada conta tirou, e já comprime a garra. Na Reunião ela sai da ficha do bichinho (o dano por segundo com um poder a cada
+`every` golpes), e sem o `gain` a garra passava inteira. Medido na terça refeita e na sala de todos de hoje (o Mamute, o
+Sapo-rei e o Dragão, no Automático, `scripts/bichinho_chefoes_arena.py --so reuniao`):
+
+| | A noite (terça refeita) | A sala de todos | A parte do #72 (terça · sala de todos) |
+|---|---|---|---|
+| Sem a garra, 6.700.000 | 98,3% | 3,8 h | 28,0% · 22% |
+| A garra, a conta côncava sem ela, 6.700.000 | 77,8% | — | 25,6% · — |
+| A garra, a conta côncava sem ela, 8.500.000 | 98,9% | 3,6 h | ~25,6% · 18% |
+| A garra, a conta côncava com ela, 6.700.000 | 89,8% | 3,4 h | 28,6% · 20% |
+| **A garra, a conta côncava com ela, 7.400.000** | **98,9%** | **3,8 h** | **28,6% · 20%** |
+
+Só com a vida (8,5 milhões, +27%), o #72, que a garra quase não acelera (ele já treina a velocidade perto da média: o `gain`
+1,10), perdia parte para quem treinou pouca velocidade (o #105, `gain` 1,88). Com a conta côncava vendo a garra, a vida sobe 10% e
+a parte dele quase não muda. O dono quer que o arcano do topo não seja penalizado: na parte, que é o prêmio, ele fica entre −2 e
++0,6 ponto.
+
+**A régua passou a ver a garra.** A rodada guardada em `pet_live` não tem as forças, então a terça e a manhã refeitas não tinham o
+`gain` de ninguém: a `noite` saía 98,3% com a garra ligada e desligada. Desde 11/12/2026, a régua tira o `gain` de cada bichinho
+do estado de hoje dele (o banco de produção, só para ler) e, na Reunião, refaz a conta côncava com ele
+(`bichinho_chefoes_habilidades._with_garra`). Com a garra desligada, as rodadas ficam como estão.
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -1100,6 +1164,13 @@ pelo dono antes de virar código.
     limites (a Sombra +3, a Gosmatriz −0,05). A recomendação: (b), porque o ritmo igual nos três motores é a regra que o dono
     aprovou, e os dois alvos dizem o mesmo jeito sem depender da sorte da sala.
 
+16. **O covil com a garra no ritmo do centro** (11/12/2026). O covil soma o dano de cada um sem a conta côncava (`petlive.free_points`,
+    a vida do grau pelo `LAIR_DPS`), então a garra passa inteira: a régua do covil (`scripts/bichinho_covil_solto.py --calibrar`)
+    mede o `LAIR_DPS` em 10,76 sem ela e 13,34 com ela (na beira, uns 19% menos rodadas). Só que o jogo está com 22,8 (a calibragem
+    de 07/12/2026), e a medida de hoje, sem a garra, já dá menos da metade disso: a calibragem do covil andou com os motores, e
+    refazê-la é a etapa 5 do motor único (o covil inteiro, `docs/bichinho-motor-unico.md`). A garra leva a medida para perto do
+    número do jogo, não para longe. A recomendação: nada agora; a garra entra na régua do covil quando a etapa 5 o recalibrar.
+
 ## O que mudou
 
 - **08/12/2026:** o levantamento, a pedido do dono, e o agente `bichinho-chefoes`.
@@ -1149,3 +1220,10 @@ pelo dono antes de virar código.
 - **11/12/2026:** o Mamute de gelo: 11 de 11. As pontas de gelo, separadas do pisão do Golem: o da frente atordoado, o pé de todos
   em volta no gelo (`frost`, o golpe 1,3 vez mais devagar por 20 s). Os pares de golpes da lore se acabaram na luta solta.
 - **11/12/2026:** o Grifo da tempestade: 8 de 8, sem mudar a luta; o texto do mergulho e do vento. Os doze chefões trabalhados.
+- **11/12/2026:** a garra no ritmo do centro (a escolha do dono, uma regra dos bichinhos) chega aos chefões sem mudar peça
+  nenhuma ("A garra no ritmo do centro nos chefões"). A régua da dificuldade do evento passa à base com a garra (`GARRA_K`): o
+  Sapo-rei saía dela pela alta da mediana, perto do teto. A conta côncava da Reunião vê a garra (`petreunion.tame`), e a vida dos
+  irmãos volta a segurar a noite (`HP_UNIT` 6.700.000 → 7.400.000: a terça refeita, 77,8% → 98,9%; a parte do #72, 28,0% →
+  28,6%). A terça e a manhã refeitas passam a ter o `gain` de cada bichinho (a régua não via a garra). A Rainha fica (3,8 h →
+  3,5 h para as três contas mais fortes, acima do limiar); o covil, para a etapa 5 do motor único (ponto de melhoria 16). 117 de
+  117 alvos.

@@ -335,6 +335,26 @@ def mods(talents: list[str], extra: list[dict] | None = None, caps: bool = True)
 # frequente. A medida: docs/bichinho-arena-tetos.md, seção 12, e scripts/bichinho_garra.py
 GARRA, GARRA_ARCANO = 8, 6
 GARRA_OVER = 1.1  # um poder por golpe é o mais que dá: cada golpe que os talentos ainda adiantariam vira tanto de força do poder
+# a garra no ritmo do centro (a garra A, 11/12/2026, o dono: "ok pra b"; docs/bichinho-garra-relogio.md): cada golpe enche a
+# garra o tanto do ritmo do centro (o de quem tem a velocidade igual à média das próprias forças) ÷ o ritmo dele. Quem bate
+# mais rápido que o centro enche menos por golpe e quem bate mais devagar, mais: o poder sai no ritmo do centro para todos, e
+# a velocidade deixa de soltar mais poderes (ela fica com o golpe). Quem já solta um poder por golpe transforma a sobra
+# inteira em força do poder (o piso inteiro). Desligada (`False`), é a garra de antes: um ponto por golpe (a régua compara)
+GARRA_CENTRO = True
+
+
+def centered(stats: dict) -> dict:
+    """As forças com a velocidade na média delas: o centro, de onde sai o ritmo da garra (`GARRA_CENTRO`)."""
+    return stats | {"velocidade": sum(stats.values()) / max(1, len(stats))}
+
+
+def garra_gain(pace: float, center: float, every: int) -> tuple[float, float]:
+    """O quanto cada golpe enche da garra (o ritmo do centro ÷ o do bichinho) e a força a mais do poder de quem já solta um
+    por golpe (a sobra do piso). Com `GARRA_CENTRO` desligada, um ponto por golpe e nada a mais."""
+    if not GARRA_CENTRO or pace <= 0:
+        return 1.0, 1.0
+    gain = center / pace
+    return gain, max(1.0, gain / max(1, every))
 
 
 def garra(arcane: bool, every: float, mood: float = 0.0) -> tuple[int, float]:

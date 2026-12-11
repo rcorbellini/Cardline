@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.11.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.11.10"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -88,13 +88,19 @@ escolher e deixar ele no lugar certo.
 São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
 o **tanque** vence o **golpe**.
 - **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: {ST['vida']} e {ST['defesa']}.
-- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: {ST['forca']} e {ST['destreza']}.
-- **Arcano:** o poder do elemento. Forças: {ST['inteligencia']} e {ST['velocidade']}.
+- **Golpe:** o golpe comum, o crítico e a velocidade. Forças: {ST['forca']}, {ST['velocidade']} e {ST['destreza']}.
+- **Arcano:** o poder do elemento. Força: {ST['inteligencia']}.
 
 O ritmo e o alcance vão pelo **foco**: depois que a média das forças passa de {_n(petpower.FOCUS_MEAN)}, eles contam a parte da
 {ST['velocidade']} e da {ST['destreza']} nas forças, não o tamanho delas. Crescer não acelera quem não treina velocidade, e o
 golpe veloz bate bem mais que os outros. Acima de {_n(petpower.RATE_BANDS[0][0])} golpes por segundo, cada golpe a mais custa
 mais, e o que as faixas tiram vira força no golpe; o teto, {_n(petpower.RATE_BANDS[-1][0])} por segundo, ninguém alcança.
+
+O poder sai no **ritmo do centro**: a garra pede {petpower.GARRA} golpes ({petpower.GARRA_ARCANO} para quem segue o arcano, e os
+talentos adiantam ou atrasam), e cada golpe enche o tanto do ritmo de quem tem a {ST['velocidade']} igual à média das
+próprias forças. Quem treinou muita {ST['velocidade']} bate mais golpes comuns e solta o poder no mesmo ritmo dos outros;
+quem treinou pouca enche mais a cada golpe. Quem já solta um poder por golpe transforma a sobra em força do poder. A Ficha
+mostra de quantos em quantos segundos o poder sai.
 
 A comida rara de cada elemento: {_and([f"{rare[e]} ({EL[e]})" for e in pet.WHEEL])}."""
 

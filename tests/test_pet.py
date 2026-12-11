@@ -5270,6 +5270,37 @@ def test_the_arcane_crack_lets_the_power_through_the_guard_only_in_the_arena():
     assert abs(per_power(with_crack, 0.0) / per_power(bare, 0.0) - 1) < .05  # sem guarda, nada muda
 
 
+def test_the_garra_fills_at_the_center_rhythm_so_speed_does_not_buy_more_powers(monkeypatch):
+    """A garra no ritmo do centro (11/12/2026, o dono: "ok pra b"): cada golpe enche o ritmo de quem tem a velocidade na
+    média das forças ÷ o ritmo dele. Quem treinou muita velocidade enche menos por golpe e solta menos poderes; quem treinou
+    pouca, mais; quem já solta um por golpe ganha a sobra em força. Vale nos três motores e no lutador único."""
+    from cardline import petfighter, pettalents
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    base = dict.fromkeys(pet.STATS, 1000)
+    fast = pet._fresh(base | {"velocidade": 4000}, T0, 1) | WELL | {"talent_tree": pettalents.new_tree(), "talents": []}
+    slow = pet._fresh(base | {"velocidade": 200}, T0, 1) | WELL | {"talent_tree": pettalents.new_tree(), "talents": []}
+    f_fast, f_slow = petarena.fighter(row, fast, [], T0), petarena.fighter(row, slow, [], T0)
+    assert f_fast["gain"] < 1 < f_slow["gain"]
+    assert petdefense.fighter(row, fast, [], T0, True, "praca")["gain"] < 1 < petdefense.fighter(row, slow, [], T0, True, "praca")["gain"]
+    assert petreunion.brawler(row, fast, [], T0, "praca", False)["gain"] < 1
+    assert petfighter.arena(row, fast, [], T0)["gain"] == f_fast["gain"]  # o lutador único dá a mesma conta
+    # a Ficha mostra o poder em segundos: no ritmo do centro, e não no do golpe
+    assert petarena.sheet(f_fast)["power_s"] > f_fast["every"] / f_fast["rate"]
+    # na luta, quem bate rápido solta menos poderes do que soltava com um ponto por golpe
+    foe = petarena.fighter(row | {"id": 2, "name": "B", "seed": 8}, pet._fresh(base | {"vida": 6000}, T0, 2) | WELL, [], T0)
+
+    def powers(f):
+        return sum(sum(1 for pw in petarena.brawl([dict(f), dict(foe)], [0, 1], T0, k)[1]["powers"] if pw[1] == 0) for k in range(3))
+
+    now = powers(f_fast)
+    monkeypatch.setattr(petpower, "GARRA_CENTRO", False)
+    before = petarena.fighter(row, fast, [], T0)
+    assert before["gain"] == 1.0 and now < powers(before)
+    # o piso: com a garra cheia a cada golpe, a sobra vira força do poder
+    monkeypatch.setattr(petpower, "GARRA_CENTRO", True)
+    assert petpower.garra_gain(1.0, 1.5, 1) == (1.5, 1.5) and petpower.garra_gain(1.0, 1.5, 4) == (1.5, 1.0)
+
+
 def test_the_legendary_effect_swap_draws_another_unique_of_the_kind_never_the_same(settings, people, monkeypatch):
     """A troca do efeito do lendário (o dono, 02/12/2026): continua um sorteio entre os outros únicos do tipo, nunca o
     atual; com três ou quatro por tipo, os óculos de arcano chegam ao de golpe e ao de tanque."""
