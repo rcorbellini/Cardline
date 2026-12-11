@@ -3,7 +3,8 @@
     "date": "2026-12-11",
     "changes": [
       "Mudou: a Ponta da Lança, na árvore do golpe, agora atravessa. O crítico de quem tem o talento acha a fresta e passa por parte da defesa, da guarda e dos espinhos de quem leva (de 16% no grau I a 50% no grau V), na arena e na defesa. É a resposta do golpe ao tanque: o crítico não volta inteiro nos espinhos. A fresta é a mesma dos Óculos do Grifo e não soma com ela: com os dois, vale a maior. O golpe mais forte na ponta do alcance saiu do jogo (nenhum bichinho tinha escolhido).",
-      "Mudou: o ferreiro não faz mais item acima do recorde da defesa da sua conta mais 10% (no mínimo 50 níveis acima), nem acima do teto do bichinho. Vale para o estoque, a encomenda e a aposta, e o preço da encomenda e da aposta acompanha. Quem tinha bichinho de nível alto e a defesa atrasada comprava item de até duas vezes o recorde, e o ferreiro pulava o farm. O item mais alto agora vem da defesa e do covil. O que você já comprou fica como está."
+      "Mudou: o ferreiro não faz mais item acima do recorde da defesa da sua conta mais 10% (no mínimo 50 níveis acima), nem acima do teto do bichinho. Vale para o estoque, a encomenda e a aposta, e o preço da encomenda e da aposta acompanha. Quem tinha bichinho de nível alto e a defesa atrasada comprava item de até duas vezes o recorde, e o ferreiro pulava o farm. O item mais alto agora vem da defesa e do covil. O que você já comprou fica como está.",
+      "Corrigido: quando o chefão do covil caía (ou o bichinho chegava num lugar com a defesa parada), a cena e o mapa ficavam vazios e o botão de chamar o covil só voltava com o refresh. Agora a cena espera a próxima leva, e o covil, o mapa e o prêmio aparecem na hora."
     ]
   },
   {

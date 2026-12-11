@@ -12371,6 +12371,15 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const actorOf = slot => petDefActor(D, slot);
   if (time >= d.round * (d.pace || 1)) { if (!PET.defBusy) loadDefense(); }
   const [hx, hy] = road.center ? [road.center[0] - 8, road.center[1] + 6] : (([x, y]) => [Math.round(x) - 8, Math.round(y) + 4])(petAlong(road, 94));
+  // a sala parada (o lugar vazio, ou o chefão do covil que acabou de cair): a rodada vem só com o `held`, sem golpes nem
+  // monstrinhos, e a cena espera a próxima leva (a sala que segura no muro também tem `held`, mas com a luta de mostra).
+  // Sem esta saída, ler os golpes quebrava cada quadro e o `renderPet` no meio, e a página só voltava (o covil, o mapa) no
+  // refresh (o dono, 11/12/2026)
+  if (!rp.shots) {
+    if (!road.survival) things.push({ y: hy, draw: () => petRelic(c, Math.max(8, Math.min(W - 8, hx + 8)), hy + 1, 1, 1, false, time, tick) });
+    petHud2(petBannerText() || `Nível ${nint(d.room?.level ?? d.level)} · a próxima leva já vem`);
+    return;
+  }
   if (!road.lanes && road.pts[0][0] < 6) { const ey = Math.round(petAlong(road, 2)[1]); things.push({ y: ey - 4, draw: () => { petBlob(c, 4, ey - 4, 7, 8, ['#0a0a10', '#1a1a24', '#24242e', '#30303c']); petPx(c, '#000', 0, ey - 8, 6, 12); } }); }  // a toca de onde eles saem, quando o caminho entra pela beira (na Praça eles entram pelo portão do muro)
   // a vida de cada um: os golpes até agora (andando para a frente; voltando, recomeça)
   if (time < D.last) { D.hp = new Map(); D.shot = 0; PET.live?.clear(); }
@@ -15488,8 +15497,14 @@ function petSquareIntentions(D, now, tick, still, fx) {
     enabled:d.mine && !document.hidden && !fx && !PET.busy && !(PET.pose && Date.now() < PET.until) && !p.asleep
       && !(p.scene.boss && !p.scene.boss.down) && !(p.reunion?.now && p.reunion.place === p.scene.place)});
 }
+// um quadro da cena que não derruba o resto: um erro no desenho fica no console (uma vez por mensagem) e não impede o mapa,
+// o covil e as releituras que vêm depois do `renderPet` (o dono, 11/12/2026: a tela vazia até o refresh)
+const PET_DRAW_ERR = new Set();
+function petFrame() {
+  try { petDraw(); } catch (e) { if (!PET_DRAW_ERR.has(e.message)) { PET_DRAW_ERR.add(e.message); console.error(e); } }
+}
 function petAnimate() {  // oito quadros por segundo, só com a cena à vista; com "reduzir movimento", um quadro parado
-  petDraw();
+  petFrame();
   if (PET.timer || (calmMotion() && S.pet?.pet?.scene.place !== 'praca')) return;
   PET.timer = setInterval(() => {
     if (document.hidden) return;
@@ -15507,7 +15522,7 @@ function petAnimate() {  // oito quadros por segundo, só com a cena à vista; c
       return;
     }
     PET.tick++;
-    petDraw();
+    petFrame();
     petMapDraw();
   }, calmMotion() ? 500 : 125);
 }

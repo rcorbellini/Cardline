@@ -124,7 +124,7 @@ for (const kind of ['comer','examinar']) {
   let poll, draws=0;
   vm.runInNewContext(animate+'\npetAnimate();',{
     S:{pet:{mine:true,pet:{scene:{place:'praca'}}}},PET:{def:d,layout:{square:true}},
-    petDraw:()=>draws++,calmMotion:()=>true,setInterval:fn=>{poll=fn;return 1;},currentView:()=>'resumo',homeTab:'bichinho',
+    petDraw:()=>draws++,petFrame:()=>draws++,calmMotion:()=>true,setInterval:fn=>{poll=fn;return 1;},currentView:()=>'resumo',homeTab:'bichinho',
     $:()=>({parentElement:{clientWidth:320}}),document:{hidden:false},petTripOn:()=>false,petDefTime:()=>45,
     petSquareIntentions:(...args)=>seen.push(args)
   });
