@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.11.12. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -312,7 +312,7 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Desmontar:** vira moedas e pó (comum 1, incomum 3, raro 8, épico 20 e lendário 50 de pó pela raridade). O item refinado devolve só metade do pó do refino.
 
 ### O baú
-Cabem 60 itens guardados (o que um bichinho está vestindo não ocupa lugar; tirar o item pode passar do limite); o ateliê vende baús maiores: 80 lugares (ateliê 3, 80.000 moedas), 100 lugares (ateliê 5, 200.000 moedas), 120 lugares (ateliê 7, 400.000 moedas) e 140 lugares (ateliê 9, 750.000 moedas). **Com o baú cheio**, o item novo entra no lugar do
+Cabem 60 itens guardados (o que um bichinho está vestindo não ocupa lugar; tirar o item pode passar do limite); o ateliê vende baús maiores: 80 lugares (ateliê 3, 80.000 moedas), 100 lugares (ateliê 5, 200.000 moedas), 120 lugares (ateliê 7, 400.000 moedas) e 140 lugares (ateliê 9, 750.000 moedas). No nível 10 do ateliê, o prêmio **Baú Dobrado** dobra o que o baú for (o de 140 vira 280). **Com o baú cheio**, o item novo entra no lugar do
 pior guardado de raridade menor (o épico tira um raro, o raro tira um incomum ou comum): o de raridade mais baixa,
 depois o de nível mais baixo, que ninguém veste, sem refino e que não é relíquia. Sem nenhum assim, o novo é desmontado.
 O desmanche paga as moedas e o pó de sempre. O lendário garantido da Reunião e o da Rainha entram mesmo cheio. **O que
@@ -333,10 +333,10 @@ Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca p
 30 minutos sem comprar, volta sozinho para onde estava (dormindo, ele volta quando acordar). Cada
 compra recomeça a contagem.
 
-- **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior); no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia; no 9, a quarta comida rara de cada elemento por dia.
-- **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia.
-- **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção e o Berrante do rancho, um de cada por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário.
-- **Ateliê** (Mestra Agulha): Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também. O que cada nível abre: no 3, o baú de 80 lugares (uma vez por conta); no 5, o baú de 100 lugares (uma vez por conta); no 7, o baú de 120 lugares (uma vez por conta); no 9, o baú de 140 lugares (uma vez por conta).
+- **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior); no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia; no 9, a quarta comida rara de cada elemento por dia; no 10, o prêmio: a Cornucópia, o dobro de comida rara por dia (oito de cada; da quinta em diante o preço triplica de novo).
+- **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia; no 10, o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho.
+- **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção e o Berrante do rancho, um de cada por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário, e o prêmio: a Prateleira de Mestre, um lugar a mais de item no rancho.
+- **Ateliê** (Mestra Agulha): Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também. O que cada nível abre: no 3, o baú de 80 lugares (uma vez por conta); no 5, o baú de 100 lugares (uma vez por conta); no 7, o baú de 120 lugares (uma vez por conta); no 9, o baú de 140 lugares (uma vez por conta); no 10, o prêmio: o Baú Dobrado, o dobro do espaço do baú que você tem (o de 140 vira 280).
 
 ### Subir as barracas
 Cada barraca sobe até o nível 10, pagando moedas (5.000 no 2, 12.000 no 3 e 25.000 no 4
@@ -586,7 +586,7 @@ A máquina sorteia um item do rancho por 2.000 moedas (comum 50%, incomum 30%, r
 comida, alegria, colheita, saúde.
 
 ### Os moradores
-Até 3 bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
+Até 3 bichinhos da reserva podem morar no rancho (o rancho com mais lugares abre mais, e o Leito de Ervas, prêmio do nível 10 do boticário, dá mais uma vaga). Cada um tem o **ofício** do
 elemento e rende por dia; ele sobe de nível até 10 abaixo do ativo e pode lutar na Arena pela conta.
 Em casa ele **descansa**: a energia enche de 0 a 100 em 8 h, e os itens de descanso (a cama, a rede, a
 nuvem) encurtam até 4 h. Quem vem do rancho para ser o ativo chega descansado, e isso permite o
@@ -660,7 +660,7 @@ Dois do salão viram um ovo, com fragmentos de chefões (7 por estrela dos dois)
 das forças de cada um e pode subir de raridade.
 
 ### O Monstrodex
-Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbum). Os marcos: 25 espécies, 10 cristais de memória; 50 espécies, 5 cápsulas da máquina do rancho; 75 espécies, uma vaga a mais de morador no rancho; 100 espécies, o amuleto brilhante: o dobro da chance de brilhante.
+Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbum). Os marcos: 25 espécies, 10 cristais de memória; 50 espécies, 5 cápsulas da máquina do rancho; 75 espécies, um lugar a mais de item no rancho; 100 espécies, o amuleto brilhante: o dobro da chance de brilhante.
 
 **Pelo token:** `GET /api/pet/{id}` lê a ficha de um seu fora do ativo (`mine: true`), sem trocar. `POST /api/pet/swap` com `{pet_id, cost}`: `cost` é o `swap_cost` lido (em `reserve[]`, `pet.residents.list[]` ou na ficha); preço diferente responde 409 com o preço novo. `POST /api/pet` com `run_id`; `/release`, `/retire`, `/fuse`; `POST /api/pet/eggs/name`.
 

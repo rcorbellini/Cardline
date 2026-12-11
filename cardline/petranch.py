@@ -208,9 +208,9 @@ def owned(con: sqlite3.Connection, user_id: int) -> dict[str, sqlite3.Row]:
     return {r["key"]: r for r in con.execute("SELECT * FROM pet_decor WHERE user_id = ? ORDER BY at, key", (user_id,))}
 
 
-def slots(found: int) -> int:
-    """Quantos lugares o rancho tem com tantos itens diferentes."""
-    return SLOTS + sum(found >= n for n in SLOTS_MORE)
+def slots(found: int, bonus: int = 0) -> int:
+    """Quantos lugares o rancho tem com tantos itens diferentes (mais o `bonus`: o Monstrodex em 75% e o ferreiro no 10)."""
+    return SLOTS + sum(found >= n for n in SLOTS_MORE) + bonus
 
 
 def placed(con: sqlite3.Connection, user_id: int) -> list[list]:
@@ -280,7 +280,7 @@ def arrange(con: sqlite3.Connection, user_id: int, arg: str) -> str:
     (`guardar:lugar`). Devolve a frase."""
     verb, _, rest = (arg or "").partition(":")
     mine = owned(con, user_id)
-    room = slots(len(mine))
+    room = slots(len(mine), _slot_bonus(con, user_id))
     try:
         slot = int(rest.split(":")[0])
     except ValueError:
@@ -308,13 +308,14 @@ def view(con: sqlite3.Connection, user_id: int, state: dict, element: str | None
     """O rancho para a página: os lugares (com o item de cada um), os guardados, o que tudo junto faz por ele, a máquina e
     a coleção (quantos já saíram de quantos)."""
     mine = owned(con, user_id)
-    room = slots(len(mine))
+    bonus = _slot_bonus(con, user_id)
+    room = slots(len(mine), bonus)
     by_slot = {r["slot"]: k for k, r in mine.items() if r["slot"]}
     now_placed = placed(con, user_id)
     more = next((n for n in SLOTS_MORE if len(mine) < n), None)
     return {"slots": [{"n": n, "item": item(by_slot[n], level_of(mine[by_slot[n]]["copies"]), mine[by_slot[n]]) if n in by_slot else None}
                       for n in range(1, room + 1)],
-            "room": room, "room_max": SLOTS + len(SLOTS_MORE), "more_at": more,
+            "room": room, "room_max": SLOTS + len(SLOTS_MORE) + bonus, "more_at": more,
             "stored": [item(k, level_of(r["copies"]), r) for k, r in mine.items() if not r["slot"] and k in ITEMS],
             "effects": summary(now_placed, element), "price": PRICE, "capsules": state.get("capsules", 0), "coins": state["coins"],
             "found": len(mine), "total": len(ITEMS), "levels": list(LEVELS),
@@ -357,13 +358,21 @@ MEAL_FOODS = ("biscoito", "pimenta", "alga", "fruta", "mel", "amora", "castanha"
 
 
 def resident_slots(found: int, bonus: int = 0) -> int:
-    """As vagas de morador: 3, mais uma por lugar a mais do rancho, até 5; o Monstrodex em 75% dá mais uma (`bonus`)."""
+    """As vagas de morador: 3, mais uma por lugar a mais do rancho (o dos itens diferentes, não o dos prêmios), até 5; o
+    Leito de Ervas do boticário no nível 10 dá mais uma (`bonus`)."""
     return min(RESIDENTS_MAX + bonus, RESIDENTS + slots(found) - SLOTS + bonus)
 
 
-def _dex_bonus(con: sqlite3.Connection, user_id: int) -> int:
-    from . import petdex
-    return int(petdex.has(con, user_id, "vaga"))
+def _slot_bonus(con: sqlite3.Connection, user_id: int) -> int:
+    """Os lugares de item a mais do rancho: o Monstrodex em 75% e a Prateleira de Mestre do ferreiro no nível 10."""
+    from . import petdex, petshop
+    return int(petdex.has(con, user_id, "vaga")) + int(petshop.has_prize(con, user_id, "ferreiro"))
+
+
+def _resident_bonus(con: sqlite3.Connection, user_id: int) -> int:
+    """A vaga de morador a mais: o Leito de Ervas do boticário no nível 10."""
+    from . import petshop
+    return int(petshop.has_prize(con, user_id, "boticario"))
 
 
 def residents(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
@@ -428,7 +437,7 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
         raise LookupError("Esse monstrinho não está na reserva.")
     state = json.loads(row["state"])
     if on:
-        room = resident_slots(len(owned(con, user_id)), _dex_bonus(con, user_id))
+        room = resident_slots(len(owned(con, user_id)), _resident_bonus(con, user_id))
         if len(residents(con, user_id)) >= room:
             raise ValueError(f"O rancho tem {room} vagas de morador agora: o rancho com mais lugares abre mais.")
         state["job"] = {"at": now, "acc": 0.0, "xp": 0.0}
@@ -551,6 +560,6 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]
     rest_h = rest_hours(effects(state.get("home") or placed(con, user_id), None)["rest"])
-    return {"list": rows, "room": resident_slots(len(owned(con, user_id)), _dex_bonus(con, user_id)), "max": RESIDENTS_MAX + _dex_bonus(con, user_id), "free": free,
+    return {"list": rows, "room": resident_slots(len(owned(con, user_id)), _resident_bonus(con, user_id)), "max": RESIDENTS_MAX + _resident_bonus(con, user_id), "free": free,
             "rest_h": round(rest_h, 1),
             "cap": max(1, pet.level_of(state["xp"]) - RES_GAP), "xp_day": RES_XP}

@@ -6,7 +6,7 @@ proposta está em `docs/bichinho-feira-rancho-dex.md`.
 - **A pesquisa de cada espécie** (1 a 5, como o Pokémon Legends: Arceus): criar (1), chegar a jovem (2), a adulto (3),
   a veterano (4) e ter uma forma rara ou um brilhante dela (5).
 - **Os marcos da conta**, pelas espécies criadas, pagos uma vez (`pet_mats`, chave `dex:<marco>`): 25% dá cristais de
-  memória; 50%, cápsulas; 75%, uma vaga a mais de morador no rancho; 100%, o amuleto brilhante, o dobro da chance de
+  memória; 50%, cápsulas; 75%, um lugar a mais de item no rancho; 100%, o amuleto brilhante, o dobro da chance de
   brilhante no gacha.
 - **As formas raras** continuam no álbum de sempre (`pet.album`), embaixo.
 """
@@ -21,7 +21,7 @@ from . import feed, pet, petart, petgear
 
 ELEMENTS = ("brasa", "mare", "folha", "raio", "sombra", "rocha", "neutro")  # a roda (pet.WHEEL) e o sem elemento
 MILESTONES = ((25, "cristal", 10, "10 cristais de memória"), (50, "capsulas", 5, "5 cápsulas da máquina do rancho"),
-              (75, "vaga", 1, "uma vaga a mais de morador no rancho"), (100, "amuleto", 1, "o amuleto brilhante: o dobro da chance de brilhante"))
+              (75, "vaga", 1, "um lugar a mais de item no rancho"), (100, "amuleto", 1, "o amuleto brilhante: o dobro da chance de brilhante"))
 STAGE_RANK = {"filhote": 1, "jovem": 2, "adulto": 3, "veterano": 4}
 
 

@@ -5460,7 +5460,7 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     assert state_of(con, pid)["coins"] == coins + 350
     assert state_of(con, pid)["items"]["iguaria"] == 0
     # no nível 9 da quitanda, uma quarta rara de cada por dia, pelo triplo de novo; a venda de volta segue no preço base
-    assert [petshop.rare_day(n) for n in (4, 5, 8, 9, 10)] == [0, 3, 3, 4, 4]
+    assert [petshop.rare_day(n) for n in (4, 5, 8, 9, 10)] == [0, 3, 3, 4, 8]
     assert [petshop.RARE_PRICE * petshop.day_k("pimenta_dragao", n) for n in range(4)] == [500, 1_500, 4_500, 13_500]
     assert petshop.day_k("bolo", 3) == 1 and petshop.food_prices()["pimenta_dragao"] == petshop.RARE_PRICE
     # o ateliê sobe só com moedas e vende o baú maior (23/11/2026): o de 80 no nível 3, o de 100 no 5, uma vez por conta
@@ -5564,12 +5564,13 @@ def test_the_monstrodex_counts_species_research_and_pays_milestones_once(setting
     pet.view(con, boss.id, boss, now=T0 + 2)
     pet.view(con, boss.id, boss, now=T0 + 3)
     assert petgear.mats(con, boss.id)["cristal"] == before + 10
-    # com 48 (75%), as cápsulas e a vaga a mais de morador
+    # com 48 (75%), as cápsulas e o lugar a mais de item no rancho (desde o prêmio do boticário, a vaga de morador saiu daqui)
     monkeypatch.setattr(petdex, "research", lambda con, uid: {f"x{i}": 1 for i in range(48)})
     caps = state_of(con, pid).get("capsules", 0)
     pet.view(con, boss.id, boss, now=T0 + 4)
     assert state_of(con, pid)["capsules"] == caps + 5 and petdex.has(con, boss.id, "vaga")
-    assert petranch.residents_view(con, boss.id, state_of(con, pid))["room"] == petranch.RESIDENTS + 1
+    assert petranch.residents_view(con, boss.id, state_of(con, pid))["room"] == petranch.RESIDENTS
+    assert petranch.view(con, boss.id, state_of(con, pid), None)["room"] == petranch.SLOTS + 1
     assert not petdex.has(con, boss.id, "amuleto")
 
 
@@ -8267,3 +8268,32 @@ def test_a_full_chest_keeps_the_better_item_and_says_what_turned_to_dust(setting
         petchest.defense(con, boss.id, "vulcao", T0, level=31, best=30, dusted=lost)
     opened = petchest.open_place(con, boss.id, "vulcao", T0 + 1)
     assert [g["name"] for g in opened[0]["dusted"]] == [x["name"] for x in lost] and opened[0]["dusted"][0]["rarity_label"] == "Raro"
+
+
+def test_level_ten_prizes_of_each_stall_owner(settings, people):
+    """Os prêmios do nível 10 (o dono: "prêmios pra quem chegar no lvl 10 de cada feirante, coisas únicas"): o ferreiro dá
+    um lugar de item no rancho, o boticário uma vaga de morador (que saiu do Monstrodex, onde virou lugar de item), a
+    quitanda dobra a comida rara do dia (da quinta em diante o preço triplica de novo) e o ateliê dobra o baú de agora."""
+    from cardline import petranch, petshop
+    con, boss, *_ = people
+    assert petgear.ATELIE_TOP == petshop.TOP
+    base_items, base_res = petranch.slots(0), petranch.resident_slots(0)
+    assert petranch.view(con, boss.id, {"coins": 0}, None)["room"] == base_items
+    assert petshop.rare_day(9) == 4 and petshop.rare_day(10) == 8
+    assert [petshop.RARE_PRICE * petshop.day_k("pimenta_dragao", n) for n in range(6)] == [500, 1_500, 4_500, 13_500, 121_500, 364_500]
+    for shop in petshop.SHOPS:  # no nível 9 ninguém leva nada
+        with con:
+            con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, 9) ON CONFLICT(user_id, key) DO UPDATE SET n = 9", (boss.id, f"loja:{shop}"))
+        assert not petshop.has_prize(con, boss.id, shop)
+    assert petgear.chest(con, boss.id) == 60 and petranch.view(con, boss.id, {"coins": 0}, None)["room"] == base_items
+    for shop in petshop.SHOPS:
+        with con:
+            con.execute("UPDATE pet_mats SET n = 10 WHERE user_id = ? AND key = ?", (boss.id, f"loja:{shop}"))
+    assert petranch.view(con, boss.id, {"coins": 0}, None)["room"] == base_items + 1  # o ferreiro
+    assert petranch.resident_slots(0, petranch._resident_bonus(con, boss.id)) == base_res + 1  # o boticário
+    assert petshop.day_limit(con, boss.id, "pimenta_dragao") == 8  # a quitanda
+    assert petgear.chest(con, boss.id) == 120  # o ateliê: o dobro dos 60 de agora
+    with con:
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'bau', 140)", (boss.id,))
+    assert petgear.chest(con, boss.id) == 280 and petgear.chest_base(con, boss.id) == 140  # sempre sobre o baú de agora
+    assert [c["owned"] for c in petshop.chests(con, boss.id)] == [True, True, True, True]  # as compras seguem pelo baú sem o prêmio

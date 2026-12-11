@@ -43,20 +43,29 @@ MATERIAL = {  # o que cada barraca pede além das moedas, pelo nível de destino
 UNLOCKS = {  # o que cada nível abre, em palavras (a página)
     "ferreiro": {1: "o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana)", 2: "um item a mais no estoque", 3: "a encomenda: um item por dia do tipo e conjunto escolhidos", 4: "mais épicos",
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção e o Berrante do rancho, um de cada por semana",
-                 8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
+                 8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário, e o prêmio: a Prateleira de Mestre, um lugar a mais de item no rancho"},
     "quitanda": {3: "a compra das comuns e raras por 30% do preço e das épicas por 15%", 5: "a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior)",
                  7: "a compra das comuns e raras por 70% do preço e das épicas por 30%", 8: "o bolo de festa, um por dia",
-                 9: "a quarta comida rara de cada elemento por dia"},
+                 9: "a quarta comida rara de cada elemento por dia",
+                 10: "o prêmio: a Cornucópia, o dobro de comida rara por dia (oito de cada; da quinta em diante o preço triplica de novo)"},
     "atelie": {3: "o baú de 80 lugares (uma vez por conta)", 5: "o baú de 100 lugares (uma vez por conta)",
-               7: "o baú de 120 lugares (uma vez por conta)", 9: "o baú de 140 lugares (uma vez por conta)"},
+               7: "o baú de 120 lugares (uma vez por conta)", 9: "o baú de 140 lugares (uma vez por conta)",
+               10: "o prêmio: o Baú Dobrado, o dobro do espaço do baú que você tem (o de 140 vira 280)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho)",
-                  9: "dois açaís por dia"},
+                  9: "dois açaís por dia", 10: "o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho"},
+}
+PRIZES = {  # o prêmio de quem leva a barraca ao nível 10 (18/12/2026, o dono: "prêmios pra quem chegar no lvl 10 de cada feirante, coisas únicas")
+    "ferreiro": ("A Prateleira de Mestre", "um lugar a mais de item no rancho"),
+    "boticario": ("O Leito de Ervas", "uma vaga a mais de morador no rancho"),
+    "quitanda": ("A Cornucópia", "o dobro de comida rara por dia (8 de cada), e da quinta em diante o preço triplica de novo"),
+    "atelie": ("O Baú Dobrado", "o dobro do espaço do baú, sempre sobre o baú de agora"),
 }
 ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
 ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
 RARE_PRICE, CAKE_PRICE = 500, 3_000  # o preço base (o da primeira do dia e o da venda de volta)
-RARE_DAY = {5: 3, 9: 4}  # quantas de cada comida rara a quitanda vende por dia, pelo nível dela
+RARE_DAY = {5: 3, 9: 4, 10: 8}  # quantas de cada comida rara a quitanda vende por dia, pelo nível dela
+RARE_BEYOND = 4  # o teto de antes do prêmio (`RARE_DAY[9]`): da quinta compra do dia em diante, o preço triplica de novo
 RARE_STEP = 3  # cada compra da mesma rara no dia custa o triplo da anterior (a venda de volta fica no `RARE_PRICE`)
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
@@ -119,6 +128,11 @@ ELIXIR_PRICE = 20_000  # um por semana por conta: o limite é o custo de verdade
 CHESTS = {80: (3, 80_000), 100: (5, 200_000), 120: (7, 400_000), 140: (9, 750_000)}
 SELL = {3: .3, 7: .7}
 SELL_EPIC = {3: .15, 7: .3}  # as épicas têm preço alto e são um prêmio para usar no bichinho
+
+
+def has_prize(con: sqlite3.Connection, user_id: int, shop: str) -> bool:
+    """Se a conta levou essa barraca ao nível 10 (o prêmio do feirante)."""
+    return level(con, user_id, shop) >= TOP
 
 
 def level(con: sqlite3.Connection, user_id: int, shop: str) -> int:
@@ -478,7 +492,9 @@ def day_limit(con: sqlite3.Connection, user_id: int, key: str) -> int:
 
 def day_k(key: str, bought: int) -> int:
     """O quanto a comida de nível alto custa a mais pelas já compradas hoje: a rara triplica a cada uma, o bolo não muda."""
-    return RARE_STEP ** bought if key in pet.RARE_OF.values() else 1
+    if key not in pet.RARE_OF.values():
+        return 1
+    return RARE_STEP ** bought * (RARE_STEP if bought >= RARE_BEYOND else 1)
 
 
 # --- o Elixir do avesso (o boticário) --------------------------------------------------------------
@@ -509,7 +525,7 @@ def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
 def chests(con: sqlite3.Connection, user_id: int) -> list[dict]:
     """Os baús maiores do ateliê para a página: os lugares, o preço, o nível que vende e se já é seu (o maior cobre os
     menores)."""
-    have, lvl = petgear.chest(con, user_id), level(con, user_id, "atelie")
+    have, lvl = petgear.chest_base(con, user_id), level(con, user_id, "atelie")
     return [{"size": size, "price": price, "level": need, "open": lvl >= need, "owned": have >= size}
             for size, (need, price) in CHESTS.items()]
 
@@ -521,8 +537,8 @@ def buy_chest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, size: int)
     need, price = CHESTS[size]
     if level(con, row["user_id"], "atelie") < need:
         raise ValueError(f"O baú de {size} lugares abre no nível {need} do ateliê.")
-    if petgear.chest(con, row["user_id"]) >= size:
-        raise ValueError(f"Seu baú já tem {petgear.chest(con, row['user_id'])} lugares.")
+    if petgear.chest_base(con, row["user_id"]) >= size:
+        raise ValueError(f"Seu baú já tem {petgear.chest_base(con, row['user_id'])} lugares.")
     if state["coins"] < price:
         raise ValueError(f"Faltam moedas: o baú de {size} lugares custa {price}.")
     state["coins"] -= price
@@ -535,5 +551,5 @@ def buy_chest(con: sqlite3.Connection, row: sqlite3.Row, state: dict, size: int)
 def view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
     """O nível de cada barraca para a página: o de agora, o teto pelo bichinho, o próximo e o que ele abre."""
     top = cap(pet.level_of(state["xp"]))
-    return {k: {"level": level(con, user_id, k), "top": TOP, "cap": top, "next": next_cost(k, level(con, user_id, k)),
+    return {k: {"level": level(con, user_id, k), "top": TOP, "cap": top, "prize": {"name": PRIZES[k][0], "text": PRIZES[k][1], "won": has_prize(con, user_id, k)}, "next": next_cost(k, level(con, user_id, k)),
                 "unlocks": [{"level": n, "text": t} for n, t in sorted(UNLOCKS[k].items())]} for k in SHOPS}

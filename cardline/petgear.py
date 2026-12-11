@@ -1057,10 +1057,20 @@ def release(con: sqlite3.Connection, pet_id: int, item_id: int | None = None) ->
         con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ? AND id = ?", (pet_id, item_id))
 
 
-def chest(con: sqlite3.Connection, user_id: int) -> int:
-    """Quantos itens cabem no baú da conta: 60, ou o baú maior comprado no ateliê."""
+ATELIE_TOP = 10  # o nível do ateliê que dobra o baú (o mesmo de `petshop.TOP`; um teste confere)
+
+
+def chest_base(con: sqlite3.Connection, user_id: int) -> int:
+    """O baú que a conta tem sem o prêmio do ateliê: 60, ou o baú maior comprado nele (a conta das compras)."""
     got = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = 'bau'", (user_id,)).fetchone()
     return max(CHEST, got["n"] if got else 0)
+
+
+def chest(con: sqlite3.Connection, user_id: int) -> int:
+    """Quantos itens cabem no baú da conta: 60, ou o baú maior comprado no ateliê. No nível 10 do ateliê, o dobro do que
+    ele for (o prêmio do feirante: sempre sobre o baú de agora, então o baú de 140 vira 280)."""
+    lvl = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = 'loja:atelie'", (user_id,)).fetchone()
+    return chest_base(con, user_id) * (2 if lvl and lvl["n"] >= ATELIE_TOP else 1)
 
 
 def stored(con: sqlite3.Connection, user_id: int) -> int:

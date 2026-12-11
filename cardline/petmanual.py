@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.11.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.11.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -374,7 +374,7 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 - **Desmontar:** vira moedas e pó ({po} de pó pela raridade). O item refinado devolve só metade do pó do refino.
 
 ### O baú
-Cabem {petgear.CHEST} itens guardados (o que um bichinho está vestindo não ocupa lugar; tirar o item pode passar do limite); o ateliê vende baús maiores: {chests}. **Com o baú cheio**, o item novo entra no lugar do
+Cabem {petgear.CHEST} itens guardados (o que um bichinho está vestindo não ocupa lugar; tirar o item pode passar do limite); o ateliê vende baús maiores: {chests}. No nível 10 do ateliê, o prêmio **Baú Dobrado** dobra o que o baú for (o de 140 vira 280). **Com o baú cheio**, o item novo entra no lugar do
 pior guardado de raridade menor (o épico tira um raro, o raro tira um incomum ou comum): o de raridade mais baixa,
 depois o de nível mais baixo, que ninguém veste, sem refino e que não é relíquia. Sem nenhum assim, o novo é desmontado.
 O desmanche paga as moedas e o pó de sempre. O lendário garantido da Reunião e o da Rainha entram mesmo cheio. **O que
@@ -636,7 +636,7 @@ A máquina sorteia um item do rancho por {_n(petranch.PRICE)} moedas ({odds}). A
 comida, alegria, colheita, saúde.
 
 ### Os moradores
-Até {petranch.RESIDENTS} bichinhos da reserva podem morar no rancho (mais com o Monstrodex). Cada um tem o **ofício** do
+Até {petranch.RESIDENTS} bichinhos da reserva podem morar no rancho (o rancho com mais lugares abre mais, e o Leito de Ervas, prêmio do nível 10 do boticário, dá mais uma vaga). Cada um tem o **ofício** do
 elemento e rende por dia; ele sobe de nível até {petranch.RES_GAP} abaixo do ativo e pode lutar na Arena pela conta.
 Em casa ele **descansa**: a energia enche de 0 a 100 em {petranch.RES_REST:g} h, e os itens de descanso (a cama, a rede, a
 nuvem) encurtam até {petranch.RES_REST_FAST:g} h. Quem vem do rancho para ser o ativo chega descansado, e isso permite o

@@ -299,7 +299,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
                 "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
                 "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
-                "A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda), cada uma pelo triplo da anterior; "
+                "A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda, oito no 10), cada uma pelo triplo da anterior (da quinta do dia em diante, o triplo de novo); "
                 "`items[].daily` diz o limite do dia e `items[].left` quantas ainda há."),
     "vender": ("feira", "a comida", "A quitanda compra de volta pelo preço mostrado."),
     "ferreiro": ("feira", "o id do estoque do dia", "Compra um equipamento do ferreiro. `smith[].upgrade` diz se o nível passa o do item vestido no mesmo lugar (`smith[].worn_level`)."),

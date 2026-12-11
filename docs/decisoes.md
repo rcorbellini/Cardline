@@ -4461,3 +4461,26 @@ atalhando tempo de farm e isso não dá".
   administrador ia até 5.184, agora 3.774; nas outras duas, de 6.036 para 3.142 (52%) e de 1.536 para 1.289. As demais
   ficam iguais, porque o teto do bichinho já é menor que o recorde. Antes, a aposta tinha dado um épico 5.450 com a
   defesa da conta em 2.857.
+
+## Os prêmios do nível 10 de cada feirante (11/12/2026, pedido do dono)
+
+O dono: "vamos por prêmios pra quem chegar no lvl 10 de cada feirante, os prêmios vão ser coisas únicas; encaixa cada um no
+feirante que faz sentido e trabalhe pra que fique visualmente algo especial". Os quatro prêmios, um por barraca, valem para
+quem está no nível 10 (`petshop.has_prize`; vale também para quem já estava lá):
+
+- **Ferreiro, a Prateleira de Mestre:** um lugar a mais de item no rancho (`petranch._slot_bonus`). Na barraca, a tábua de
+  ouro na parede, com o elmo dourado, o martelo e o brilho.
+- **Boticário, o Leito de Ervas:** uma vaga a mais de morador, até 6 (`petranch._resident_bonus`). Na barraca, a rede de
+  ervas de corda dourada, com a mudinha dormindo.
+- **Quitanda, a Cornucópia:** o dobro da comida rara por dia, oito de cada (`RARE_DAY[10]`), e da quinta compra do dia em
+  diante o preço triplica de novo (`RARE_BEYOND`: 121,5 mil na quinta, 364,5 mil na sexta). Na barraca, o corno de ouro com
+  uma comida de cada elemento.
+- **Ateliê, o Baú Dobrado:** o dobro do espaço do baú que a conta tem (`petgear.chest`; o de 140 vira 280, o de 60 vira
+  120). As compras de baú seguem pelo baú sem o prêmio (`petgear.chest_base`), então comprar o de 140 ainda dobra para 280.
+  Na barraca, o segundo baú de ouro lado a lado com o primeiro.
+- **O Monstrodex em 75% deixou de dar a vaga de morador** (a chave `dex:vaga` ficou, para não repagar quem já recebeu): agora
+  dá um lugar de item no rancho. Quem tinha recebido a vaga de morador perde essa vaga até chegar ao boticário 10.
+- **A leitura que escolhi no "triplicando o valor, quando passar o teto atual":** o triplo a mais só da quinta compra em
+  diante (as quatro de antes não mudam). Se o dono quis outra coisa, é uma constante (`RARE_BEYOND`).
+- **Não medido:** a economia do baú e da comida rara não foi medida contra o banco; a quinta rara custa 121 mil, perto do
+  que as contas mais ricas ganham por dia (170 a 285 mil).
