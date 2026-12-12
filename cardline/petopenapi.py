@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.11.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.12.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -164,7 +164,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "`team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. Nas levas, `room` diz o nível "
                                   "da sala (`level`: o mais alto entre as contas que não estão no muro), o seu (`mine`), se a sala "
                                   "parou no seu muro (`walled`) e quantas contas estão nela (`accounts`): vencendo, toda conta até o "
-                                  "nível da sala sobe um. `reinforcement` indica a meta, "
+                                  "nível da sala sobe um. Na caça, passa com alguém de pé (`replay.lives` > 0) e até "
+                                  "`replay.survivor_limit` monstros vivos (`replay.leaks`). O limite aumenta com a maior Defesa equipada "
+                                  "entre quem está de pé, por faixas, até metade da leva prevista. `replay.survivor_limits` registra "
+                                  "[segundo, bichinhos de pé, limite] a cada mudança. `wall.survivor_limit` guarda o limite da tentativa "
+                                  "perdida, junto com os monstros que sobraram (`wall.leaks`). `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: "
                                   "depois que os três caem dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "

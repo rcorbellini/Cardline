@@ -12912,28 +12912,41 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
   const lv = d.room?.level ?? d.level;  // a defesa ao vivo: a cena é a da sala, no nível dela
-  // na sobrevivência, o critério na linha (o dono, 11/12/2026: "não ficou claro qual é o critério de passar ou perder"):
-  // quantos do time estão de pé e quanto falta; passa quem chega ao fim (a leva limpa ou o tempo acabou) com alguém de pé
   const left = Math.max(0, Math.ceil((d.round || rp.time) - time)), hunt = road.survival && !rp.lair;  // (no covil, passa quem derruba o chefão)
-  const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? (hunt ? `Passou do nível ${nint(lv)}, com ${nint(D.lives)} de pé no fim!` : `Passou do nível ${nint(lv)}!`)
-      : `Não segurou o nível ${nint(lv)}${hunt ? ': o time todo caiu' : ''}`)
-    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${hunt ? `${nint(D.lives)} de ${nint(rp.lives_max)} de pé · segure ${left} s` : road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
-  petHud2(text);
+  const over = time >= rp.time;
+  const status = hunt && rp.survivor_limits?.findLast(([at]) => at <= time);
+  let text;
+  if (over && hunt && rp.lives > 0 && rp.survivor_limit != null) {
+    text = `${rp.passed ? 'Passou' : 'Não passou'} · ${plural(rp.leaks, 'monstro vivo', 'monstros vivos')} · limite ${nint(rp.survivor_limit)}`;
+  } else if (over) {
+    const reason = hunt && !rp.lives ? (rp.lives_max ? ' · o time todo caiu' : ' · ninguém acordado') : '';
+    text = `${rp.passed ? 'Passou do nível' : 'Não segurou o nível'} ${nint(lv)}${reason}`;
+  } else if (status) {
+    const [, standing, limit] = status;
+    text = `Nível ${nint(lv)} · ${nint(standing)} de pé · limite ${nint(limit)} · ${nint(left)} s`;
+  } else {
+    text = `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`;
+  }
+  petHud2(petBannerText() || text);
 }
 function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
   for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) if (el.textContent !== text) el.textContent = text;
 }
 function petWallWhy(w) {  // o porquê do muro, da última tentativa do nível da conta (11/12/2026, a sugestão #57)
   if (w.survival && !w.lives_max) return `Na última tentativa, no fim da rodada ninguém do time estava acordado na sala (dormiu ou saiu). A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas.`;
+  const retry = ` A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas. Treino, itens melhores e amigos na sala ajudam.`;
+  if (w.survival && w.lives > 0 && w.survivor_limit != null && w.leaks > w.survivor_limit) {
+    return `Na última tentativa, ficaram ${nint(w.leaks)} monstros vivos ao fim do tempo. O limite era ${nint(w.survivor_limit)}.` + retry;
+  }
   const why = w.survival ? (w.lives <= 0 ? 'o time todo caiu' : 'a sala não passou') : 'as vidas do Primeiro Ovo acabaram';
   return `Na última tentativa, ${why} aos ${nint(Math.round(w.time))} s${w.level % 10 === 0 ? ', com o chefão do nível de pé' : ''}, ${w.kills ? `com ${plural(w.kills, 'abate', 'abates')}` : 'sem nenhum abate'}.`
     + (w.level % 2000 === 0 ? ' É um marco de grau: os monstrinhos ficam mais fortes de uma vez.' : '')
-    + ` A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas. Treino, itens melhores e amigos na sala ajudam.`;
+    + retry;
 }
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até o Primeiro Ovo; quem chega tira vidas dele. O poder em área (o arcano) limpa as levas.'],
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o Primeiro Ovo, que eles mordem até rachar. É o lugar de ir em grupo.'],
-  sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados atrás do Primeiro Ovo, no meio, e mordem quem as segura. Cada bichinho acordado persegue os monstrinhos no próprio ritmo; quem cai sai da luta, e a casca racha a cada queda. A rodada acaba quando a leva cai ou o tempo passa: passa quem chega ao fim com alguém de pé. Se o time todo cair, a casca abre e a sala não passa.'],
+  sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados atrás do Primeiro Ovo, no meio, e mordem quem as segura. Cada bichinho acordado persegue os monstrinhos no próprio ritmo. A sala precisa terminar com alguém de pé e respeitar o limite de monstros vivos. A maior Defesa entre os que estão de pé aumenta esse limite.'],
 };
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
   const hp = (rp.post_hp || []).slice(), hurt = [];  // hurt: a vida de antes da última mordida de cada um (o pedaço que some fica branco um instante)
@@ -16340,12 +16353,12 @@ function petRadarHtml(p) {
 }
 // o "i" de cada força: no que ela pesa (as contas de `petdefense.defender`, `petarena.fighter` e `pet.ease`)
 const PET_STAT_INFO = {
-  vida: 'Na arena, é a vida dele: aguenta mais golpes antes de cair. No Bosque e no Abismo também, porque lá os monstrinhos mordem o time. Nas outras defesas, cada 60 pontos dão uma vida a mais ao Primeiro Ovo.',
+  vida: 'Na arena e nas caças do mapa, é a vida dele: aguenta mais golpes antes de cair. No Forte, cada 60 pontos dão uma vida a mais ao Primeiro Ovo.',
   forca: 'O dano de cada golpe, na defesa e na arena.',
   inteligencia: 'A força do poder do elemento, o golpe especial que sai de tantos em tantos golpes: acerta todos em volta e traz o efeito do elemento. Na defesa, ele passa pela casca dos monstrinhos blindados, que segura boa parte do golpe comum. Na arena, a defesa do outro segura menos o poder do que o golpe comum.',
   destreza: 'O alcance e a chance de crítico. Na arena, também a chance de acertar, contra a velocidade de quem leva. Depois que a média das forças passa de 400, o alcance conta a parte da destreza nelas, e ninguém alcança a tela inteira.',
   velocidade: 'O ritmo: quantos golpes por segundo, na defesa e na arena. Na arena, ele também anda mais rápido e desvia mais dos golpes. Depois que a média das forças passa de 400, o ritmo conta a parte da velocidade nelas: quem treina velocidade bate bem mais que quem não treina. Acima de 4 golpes por segundo, o ritmo vira força em cada golpe.',
-  defesa: 'Segura parte do dano que ele leva na arena, nos chefões, no Bosque e no Abismo: cada ponto dá o mesmo tanto de vida a mais que o anterior. Na defesa, deixa mais lentos os monstrinhos perto dele: até 50% cada ponto vale inteiro, e depois cada ponto a mais custa mais, como no crítico.',
+  defesa: 'Segura parte do dano que ele leva na arena, nos chefões e nas caças do mapa. Na defesa, desacelera os monstrinhos perto dele. Acima de 50% de lentidão, cada ponto extra de lentidão custa mais Defesa. Na caça, a maior Defesa entre os bichinhos de pé também aumenta o limite de monstros vivos, com ganhos cada vez menores.',
 };
 const PET_POWER_INFO = 'O poder dos itens que ele veste. Os seis tipos pesam igual: subir só um item rende pouco, e o Poder cresce quando todos sobem juntos. Cada item vale pela raridade, pelo nível e pelo refino, e mais se for do elemento dele; o lugar vazio não soma nada, e a relíquia fica de fora. Na defesa, multiplica o golpe, o poder do elemento e, no Bosque e no Abismo, a vida dele: cada 10 a mais é 10 vezes mais forte, na mesma escala dos monstrinhos de cada nível. Na arena, aumenta bastante a vida e um pouco o golpe e o poder.';
 const PET_STAT_INFO_ALL = label => ` Quanto mais ${label}, mais fácil fica o mini jogo de ${label}.`;
@@ -17878,7 +17891,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
-      ${d.siege ? '' : `<div><dt>Objetivo</dt><dd>${d.survival ? `Ficar de pé até o fim<small>A rodada acaba quando a leva toda cai ou quando passam ${nint(d.round)} s. Passa se pelo menos um bichinho do time estiver de pé. Os monstrinhos vêm atrás do Primeiro Ovo, mas quem eles mordem é o time; o que sobrar no fim não conta.</small>`
+      ${d.siege ? '' : `<div><dt>Objetivo</dt><dd>${d.survival ? `Proteger o Primeiro Ovo<small>Para passar, termine a rodada com alguém de pé e com os monstros vivos dentro do limite da cena. A maior Defesa entre os bichinhos de pé aumenta o limite, até metade da leva prevista.</small>`
         : 'Segurar o Primeiro Ovo<small>Cada monstrinho que chega ao Ovo tira vida dele. Passa se sobrar vida quando a leva acabar.</small>'}</dd></div>`}
       ${d.room && d.room.level != null ? `<div><dt>Sala</dt><dd>Nível ${nint(d.room.level)}${d.room.accounts > 1 ? ` · ${d.room.accounts} contas` : ''}<small>${
         d.room.mine < d.room.level ? `Você está no ${nint(d.room.mine)} e sobe um a cada rodada que a sala vence.`

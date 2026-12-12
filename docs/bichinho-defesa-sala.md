@@ -5,6 +5,20 @@ caça em todo lugar e as métricas novas; as decisões estão em `docs/decisoes.
 as métricas do equilíbrio"). O que segue é a análise e a medida de antes. A régua é
 `uv run python scripts/bichinho_defesa_sala.py` (lê o banco só para ler e mede numa cópia de `petdefense`, com ganchos).
 
+## Limite de monstros vivos (12/12/2026)
+
+A caça precisa terminar com alguém de pé e com, no máximo, 9 monstros vivos mais o bônus da maior Defesa equipada
+entre os sobreviventes. Cada monstro vivo conta uma vez, inclusive o chefão da leva. O limite fica em, no máximo,
+metade da leva prevista. A escala aproveita as faixas do crítico (`petpower.band`). As três primeiras vagas custam 150
+pontos de Defesa cada. As próximas trincas custam 500, 1.250, 2.500 e 5.000 pontos por vaga. Em uma leva grande,
+450 de Defesa dá limite 12, 2.000 dá 15 e 10.000 dá 19. O limite máximo é 24.
+
+No histórico de caça, 1.326 de 5.095 vitórias deixaram mais de nove monstros vivos. Nas 3.790 vitórias para as quais ainda
+havia ficha da sala, a estimativa com a maior armadura entre os participantes barraria pelo menos 782. Essa estimativa
+inclui quem caiu e, por isso, tende a superestimar a Defesa disponível no fim. Entre as 1.759 vitórias sem quedas, a mesma
+estimativa barraria 85. O corte se concentra nas salas acima do nível 3.000. As rodadas novas registram o limite em
+`pet_rounds.data.survivor_limit` e usam a versão de equilíbrio `2026-12-12a`.
+
 ## O pedido
 
 O dono: "agora a única batalha que não é ao vivo é a defesa". A ideia é trazer a defesa para o modelo da luta ao vivo

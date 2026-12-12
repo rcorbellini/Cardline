@@ -165,7 +165,7 @@ def as_defense(f: dict, owner: bool, place: str, ctx: str | None) -> dict:
             "lives": min(petdefense.LIVES_MAX - petdefense.LIVES, int(s["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": f["mind"]["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
             "basic_chance": m["basic_chance"], "talents": k["talents"], "bonds": k["bonds"], "hp": round(f["hp"], 3),
-            "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
+            "defense_stat": s["defesa"], "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
             **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}
 
 

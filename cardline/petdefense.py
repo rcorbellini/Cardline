@@ -70,6 +70,8 @@ SURV_HP0, SURV_VIDA = 40.0, 3.64  # a vida do bichinho na sobrevivência (vezes 
 # ponto valia mais que o anterior (dobrar a defesa duas vezes dava 4,2 vezes a vida que aguenta). A vida por ponto foi de 3
 # para 3,64, a que deixa a mediana dos bichinhos de nível 30+ igual (docs/bichinho-sugestoes/53-curvas.md)
 SURV_HP = 1.0  # a vida dos monstrinhos da sobrevivência, perto da dos outros lugares
+HUNT_LIMIT = 9  # as dez vidas da defesa antiga deixavam passar até nove monstrinhos comuns
+HUNT_DEFENSE_BANDS = ((3, 150), (6, 500), (9, 1250), (12, 2500), (15, 5000))
 
 
 def has_posts(place: str) -> bool:
@@ -752,7 +754,8 @@ def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
-            "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
+            "defense_stat": stats["defesa"], "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"],
+            "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
             # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"],
             "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.COMBAT_MODS}}
@@ -852,6 +855,12 @@ def _edge(f: dict, m: dict) -> float:
 
 
 # --- a rodada -------------------------------------------------------------------------------------
+
+def hunt_limit(defense: float, wave_size: int) -> int:
+    """Quantos monstrinhos podem sobrar na caça. A Defesa rende por faixas, como o crítico."""
+    extra = int(petpower.band(defense, HUNT_DEFENSE_BANDS, unit=1))
+    return min(wave_size // 2, HUNT_LIMIT + extra)
+
 
 def simulate(place: str, level: int, fighters: list[dict], record: bool = False, event: dict | None = None, siege: bool = False,
              lair: dict | None = None, seed: str | None = None, inputs: tuple | list = (), shared: bool = False) -> dict:
@@ -1038,6 +1047,20 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 
     def standing() -> list[int]:
         return [i for i, (p, f) in enumerate(posts) if f["awake"] and pdown[i] is None]
+
+    # As salas que já abriram guardaram só a armadura. As novas trazem o atributo equipado separado.
+    defenses = [f.get("defense_stat", f.get("defense", 0.0)) for _, f in posts] if hunt else []
+    limits: list[list] = []
+
+    def hunt_status(at: float, live: list[int]) -> int:
+        limit = hunt_limit(max((defenses[i] for i in live), default=0.0), len(queue))
+        if record and (not limits or limits[-1][1:] != [len(live), limit]):
+            limits.append([round(at, 1), len(live), limit])
+        return limit
+
+    last_live = standing() if hunt and record else []
+    if hunt and record:
+        hunt_status(0.0, last_live)
 
     def bite(m: dict, live: list[int] | None = None) -> None:
         """A mordida na sobrevivência: no que provoca, se alguém provoca; senão no mais perto. A guarda e a defesa seguram,
@@ -1711,7 +1734,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         cold = on(m, "slow")
                         m["bite"] = SURV_BITE * (1 + (cold[1] if cold else 0.0)) * (.5 if lair and m.get("boss") and t >= lair.get("fury_at", 1e9) else 1.0)
                         bite(m, close)
-            for i in standing():
+            live = standing()
+            for i in live:
                 f = posts[i][1]
                 if f.get("regen"):  # o Vigor, o Colosso: as feridas fecham devagar
                     before = php[i]
@@ -1721,7 +1745,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if record and gored[i] and round(t / DT) % 5 == 0:
                     bites.append([round(t, 1), -1, i, -round(gored[i], 1)])
                     gored[i] = 0.0
-            if not standing() and not arc:  # caíram todos: a rodada acabou (no chefão que derruba, eles voltam)
+            if hunt and record and live != last_live:
+                hunt_status(t, live)
+                last_live = live
+            if not live and not arc:  # caíram todos: a rodada acabou (no chefão que derruba, eles voltam)
                 break
         elif fort:  # no Forte, quem chega no cristal para ali e bate nele até cair
             for m in active:
@@ -1904,8 +1931,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         leaks += 1
         m.update(end=round(t, 1), fate="casa")
         m["keys"].append([m["end"], round(m["x"], 1)])
-    if surv:  # passa quem chega ao fim com alguém de pé: as "vidas" são os de pé
-        lives, lives_max = len(standing()), sum(1 for _, f in posts if f["awake"])
+    if surv:  # as "vidas" são os bichinhos que ficaram de pé
+        live = standing()
+        lives, lives_max = len(live), sum(1 for _, f in posts if f["awake"])
+    if hunt:
+        leaks = sum(m["hp"] > 0 for m in active)
+        limit = hunt_status(t, live)
     boss_left = max((m["hp"] for m in tracks or active if m.get("boss")), default=0.0) if lair else 0.0
     if lair:  # no covil, passa quem derruba o chefão (com alguém de pé)
         downed = all(m["hp"] <= 0 for m in (tracks if record else active) if m.get("boss")) and nxt > 0 and not any(m.get("boss") for m in active)
@@ -1915,7 +1946,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         falls_by[i] += 1
     for i, d in enumerate(pdown):
         falls_by[i] += d is not None
-    out = {"level": level, "passed": lives > 0,
+    out = {"level": level, "passed": lives > 0 and (not hunt or leaks <= limit),
            "post_stats": [{k: round(v, 1) for k, v in sorted(c.items())} for c in pst], "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "falls_by": falls_by,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
@@ -1925,6 +1956,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "moments": moments, "moments_x": moments_x, "boss_combos": boss_combos, "siege": siege, "falls": len(out_log) + sum(d is not None for d in pdown) if arc else 0, "fort": fort, "survival": surv,
            "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None,
            "bosses": [b.summary(t) for b in tallies]}
+    if hunt:
+        out["survivor_limit"] = limit
+        if record:
+            out["survivor_limits"] = limits
     if shared:
         out["by_post"] = [{"solo": round(b["solo"], 1), "combo": round(b["combo"], 1), "by": {k: round(v, 1) for k, v in b["by"].items()},
                            "combos": b["combos"], "mates": dict(b["mates"]), "kinds": dict(b["kinds"]), "falls": falls_by[i]} for i, b in enumerate(by_post)]

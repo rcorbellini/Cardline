@@ -4106,7 +4106,7 @@ def test_builds_tank_strike_and_arcane_reach_the_arena_and_the_defense():
 
 
 def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds():
-    """Os tipos de mapa: na sobrevivência os monstrinhos vêm de todos os lados e mordem; passa quem chega ao fim de pé."""
+    """Na caça, os monstros mordem os bichinhos. No Forte, mordem o Ovo."""
     assert (petdefense.map_type("praca"), petdefense.map_type("forte"), petdefense.map_type("bosque"), petdefense.map_type("abismo")) == (
         "sobrevivencia", "centro", "sobrevivencia", "sobrevivencia")  # todo lugar é de caça desde 09/12/2026, menos o Forte
     base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
@@ -4115,7 +4115,8 @@ def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds
     assert plain["hp"] > 0 and plain["defense"] == 100
     res = petdefense.simulate("bosque", 12, [plain], record=True)
     assert res["survival"] and res["bites"] and res["post_hp"] == [round(plain["hp"])]
-    assert res["passed"] == (res["post_downs"][0] is None) and res["lives_max"] == 1
+    assert res["passed"] == (res["post_downs"][0] is None and res["leaks"] <= res["survivor_limit"])
+    assert res["lives_max"] == 1
     assert all(len(t["keys"]) and 0 <= t["lane"] < len(petdefense.SURV_LANES) for t in res["tracks"])
     # quem cai não bate mais: nenhum golpe dele depois da queda
     hard = petdefense.simulate("bosque", 40, [plain], record=True)
@@ -4128,7 +4129,31 @@ def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds
     duo = petdefense.simulate("bosque", 12, [plain, tank], record=True)
     bitten = Counter(b[2] for b in duo["bites"] if b[1] >= 0)
     assert bitten[1] > bitten[0] and any(s[4] == 9 and s[1] == 1 for s in duo["shots"])  # as mordidas vão nele, e os espinhos voltam
-    assert not petdefense.simulate("forte", 12, [plain], record=True)["bites"]  # no Forte eles mordem o cristal
+    fort = petdefense.simulate("forte", 12, [plain], record=True)
+    assert not fort["bites"] and "survivor_limit" not in fort  # no Forte eles mordem o cristal
+
+
+def test_the_hunt_uses_the_best_defense_still_standing_at_the_end(monkeypatch):
+    place = "bosque"
+    state = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL | {"place": place}
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    fighter = petdefense.fighter(row, state, None, T0, True, place)
+    fighter |= {"hp": 1e12, "defense_stat": 0, "defense": 1000, "dmg": 1e5, "splash": 1e5}
+    spec = petdefense.MONSTERS["gosma"]
+    early = petdefense._monster("gosma", spec, 1, 0.0, "folha", None)
+    late = petdefense._monster("gosma", spec, 1e10, 30.0, "folha", None)
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [early] * 10 + [late] * 10)
+
+    alone = petdefense.simulate(place, 1, [fighter])
+    assert alone["lives"] == 1 and alone["leaks"] == 10 and alone["survivor_limit"] == 9 and not alone["passed"]
+    tank = fighter | {"pet": 2, "owner": False, "defense_stat": 150}
+    team = petdefense.simulate(place, 1, [fighter, tank], record=True)
+    assert team["leaks"] == team["survivor_limit"] == 10 and team["passed"]
+    left = petdefense.simulate(place, 1, [fighter, tank], record=True, inputs=[(55, "sai", 1)], shared=True)
+    assert left["survivor_limits"] == [[0, 2, 10], [55, 1, 9]]
+    assert left["leaks"] == 10 and not left["passed"]
+    assert [petdefense.hunt_limit(stat, 65) for stat in (0, 150, 450, 1000, 2000, 5000, 10000, 100000)] == [9, 10, 12, 13, 15, 17, 19, 24]
+    assert petdefense.hunt_limit(10000, 13) == 6
 
 
 @pytest.mark.parametrize("place", ["bosque", "abismo"])

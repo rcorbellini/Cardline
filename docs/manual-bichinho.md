@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.11.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.12.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -231,10 +231,11 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **O nível da sala:** a sala luta no nível mais alto entre as contas dela que ainda não pararam no muro. Quando ela
   vence, cada conta até esse nível sobe um, com o prêmio do próprio nível; quem está acima segura o dele. Um amigo forte
   leva você além do seu muro.
-- **O objetivo da rodada:** na caça, **ficar de pé**: a rodada acaba quando a leva toda cai ou quando o tempo passa, e
-  passa se pelo menos um bichinho do time estiver de pé no fim. Os monstrinhos vêm atrás do Primeiro Ovo, no meio, mas
-  quem eles mordem é o time, e o que sobrar no fim não conta. No Forte, **segurar o Ovo**: cada monstrinho que chega tira
-  vida dele, e passa se sobrar vida.
+- **O objetivo da rodada:** na caça, proteja o Primeiro Ovo. A rodada acaba quando a leva cai ou o tempo passa. Para
+  vencer, pelo menos um bichinho precisa ficar de pé e o número de monstros vivos precisa ficar dentro do limite da cena.
+  O limite começa em 9 e usa a maior Defesa equipada entre os bichinhos de pé. Cada vaga a mais custa
+  mais Defesa. Com 10 mil, o limite é 19. Nas levas menores, vale no máximo metade da leva
+  prevista. No Forte, cada monstrinho que chega tira vida do Ovo, e passa se sobrar vida.
 - **O muro:** quando a sala não passa do seu nível, você **segura o recorde** e continua rendendo um pouco, e a sala desce
   para o próximo nível. Ela tenta o seu de novo quando muda quem está nela e, com a mesma sala, a cada
   30 rodadas, para o treino e o item novo valerem.
@@ -246,10 +247,9 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   A ida e a volta de quem foi chamado ficam nos Diários.
 - **O troféu da Arena:** com o campeão do dia na sala, a cada 4 rodadas vencidas cada conta que
   venceu sobe um nível a mais.
-- **Os tipos de mapa:** a caça (Praça, Vulcão, Praia, Bosque, Pico, Gruta, Pedreira, Pântano, Geleira, Dunas, Cidadela do céu e Abismo: os monstrinhos vêm de
-  todo lado atrás do Primeiro Ovo, no meio, e mordem o time; a rodada acaba quando a leva cai ou o tempo passa, e
-  passa quem chega ao fim com alguém de pé) e o Forte (quatro lados, e as vidas são do Ovo, que eles mordem). No
-  Forte, a conta que dá o nível da sala arruma quem fica em cada posto.
+- **Os tipos de mapa:** na caça (Praça, Vulcão, Praia, Bosque, Pico, Gruta, Pedreira, Pântano, Geleira, Dunas, Cidadela do céu e Abismo), os monstrinhos vêm de
+  todo lado atrás do Primeiro Ovo e mordem o time. No Forte, eles vêm pelos quatro caminhos e mordem o Ovo. A conta que
+  dá o nível da sala arruma quem fica em cada posto do Forte.
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.
 - **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em

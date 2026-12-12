@@ -6,9 +6,11 @@ ajudar o outro"), e sozinho é a defesa de antes. A medida e as escolhas: docs/b
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
 from cardline import auth, db, pet, petdefense, petlive
 from cardline.config import Settings
+from cardline.server import create_app
 
 pytestmark = pytest.mark.contas
 
@@ -125,6 +127,33 @@ def test_everyone_in_the_place_sees_the_same_round(world, monkeypatch):
     data = json.loads(row["data"])
     assert set(data["pets"]) == {str(a), str(b)} and set(data["users"]) == {str(ana.id), str(bia.id)}
     assert all("stats" in p and "dps" in p for p in data["pets"].values()) and row["map"] == "sobrevivencia"
+
+
+def test_the_hunt_records_the_wall_when_monsters_exceed_the_limit(world, tmp_path, monkeypatch):
+    con, ana, _ = world
+    place = "bosque"
+    fighter = petdefense.fighter
+
+    def durable(*args, **kwargs):
+        return fighter(*args, **kwargs) | {"hp": 1e12, "dmg": 0, "splash": 0}
+
+    monkeypatch.setattr(petdefense, "fighter", durable)
+    a = bring(con, ana, "Aninha", place, 1, T0)
+    now = T0 + L + 1
+    d = walk(con, ana, a, now)
+    assert d["level"] == 1 and d["best"] == 0
+    assert d["state"]["fail_res"]["leaks"] == 12
+    assert d["state"]["fail_res"]["lives"] == 1
+    view = petdefense.view
+    monkeypatch.setattr(petdefense, "view", lambda c, user, _now: view(c, user, now))
+    token, _ = auth.new_token(con, ana.id, "Defesa", "bichinho", 30)
+    settings = Settings(root=tmp_path, admin_email="ana@teste.dev")
+    with TestClient(create_app(settings), headers={"Authorization": f"Bearer {token}"}) as client:
+        response = client.get("/api/pet/defense")
+    assert response.status_code == 200
+    defense = response.json()["defense"]
+    assert defense["wall"]["survivor_limit"] == defense["replay"]["survivor_limit"] == 6
+    assert defense["wall"]["leaks"] == 12 and not defense["replay"]["passed"]
 
 
 def test_arriving_at_an_empty_place_starts_the_round_now(world):

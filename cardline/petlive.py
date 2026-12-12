@@ -752,6 +752,8 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
                                       "combos": sum(res["combos"].values()),
                                       "pets": {str(f["pet"]): (res.get("falls_by") or [])[i] if i < len(res.get("falls_by") or []) else 0
                                                for i, f in enumerate(a["fighters"])}}  # o muro guardado: as rodadas seguradas contam como esta
+            if "survivor_limit" in res:
+                d["state"]["fail_res"]["survivor_limit"] = res["survivor_limit"]
         else:  # acima do nível da sala, ou abaixo dela numa sala que não passou, ou todos no muro
             outcome[u] = {"from": mine, "to": mine, "best": d["best"], "outcome": "segurou"}
         petdefense.store(con, d, end)  # lida agora: o `since` (o crédito da conta) fica como estava
@@ -775,7 +777,8 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
                              len(members), len({f["user"] for f in members}), team and team["kills"], team and team["leaks"],
                              team and team["falls"], level is not None and level % 10 == 0,
                              "+".join(challenge["keys"]) if challenge else None, petdefense.grade(level) if level is not None else None,
-                             {"pets": pets, "users": outcome, "sig": sig})
+                             {"pets": pets, "users": outcome, "sig": sig} |
+                             ({"survivor_limit": res["survivor_limit"]} if "survivor_limit" in res else {}))
         if not held and level is not None:
             first = con.execute("SELECT * FROM pets WHERE id = ?", (members[0]["pet"],)).fetchone()
             if first is not None:

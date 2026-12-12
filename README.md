@@ -399,19 +399,21 @@ bichinhos dos outros e, sem cuidado, **morre**.
   **Tempero:** o poder é da natureza; quem pende para o arcano (mais talentos e escolhas de arcano que de tanque ou de
   golpe) leva, na defesa, metade do efeito do poder do segundo elemento (a Labareda de quem tem Raio em segundo também
   salta). Na arena, não: lá ele desequilibrava os arquétipos.
-- **A defesa dos lugares** (fora do rancho): os monstrinhos entram por um lado do lugar e andam pelo caminho até a casa
-  do outro lado; o bichinho fica num posto ao lado do caminho e bate em quem passa. A força dá o golpe, a velocidade o
-  ritmo, a destreza o alcance e o crítico, a inteligência o poder do elemento (acerta todos em volta e atravessa a casca),
-  a defesa a lentidão em volta dele e a vida, as vidas da casa; o elemento pesa como na luta, e o equipamento
+- **A defesa dos lugares** (fora do rancho): os monstrinhos vêm atrás do Primeiro Ovo. Na caça, os bichinhos perseguem
+  a leva e aguentam as mordidas. No Forte, o time luta em postos pelos quatro caminhos do Ovo. A força dá o golpe, a
+  velocidade o ritmo, a destreza o alcance e o crítico, e a inteligência o poder do elemento (acerta todos em volta e
+  atravessa a casca). A Defesa desacelera os monstrinhos por perto. O elemento pesa como na luta, e o equipamento
   multiplica. **Os níveis não acabam:** a vida dos monstrinhos cresce 7,5% por nível, vêm mais deles, os tipos novos
   chegam aos poucos (gosma, morcego, besouro, assombração, cogumelo, lesma de cristal), um chefão a cada dez níveis, e do
   50 em diante as levas ganham jeitos (veloz, blindado, gigante, esquivo, furioso). **Anda sozinha**, como os jogos
   idle: uma rodada a cada 100 segundos enquanto ele está lá, até 12 horas sem você olhar. Passou, o próximo nível (com
   moedas, às vezes comida e equipamento; o chefão sempre dá equipamento e comida rara); não passou, ele segura o último
-  e rende um pouco a cada dez rodadas. **Os amigos ajudam:** os bichinhos acordados das contas que você pode ver e que
-  estão no mesmo lugar ocupam os outros três postos, e quem ajuda ganha uma moeda por nível (até dez por dia em cada
-  lugar de cada amigo). Cada lugar tem o seu
+  e rende um pouco a cada dez rodadas. **Os amigos ajudam:** na caça, todos os bichinhos acordados no lugar lutam na
+  mesma sala. Quem ajuda ganha uma moeda por nível (até dez por dia em cada lugar de cada amigo). Cada lugar tem o seu
   nível e o seu recorde, por conta, e eles ficam quando o bichinho se vai.
+  Nas caças do mapa, a sala passa se terminar com alguém de pé e respeitar o limite de monstros vivos mostrado na cena.
+  A maior Defesa equipada entre os bichinhos de pé aumenta esse limite por faixas, até metade da leva prevista.
+  No Forte, as vidas são do Primeiro Ovo, e ele precisa terminar com pelo menos uma.
 - **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra. O primeiro é a **natureza**: vem das cores das cartas de que
   ele nasceu e não muda (quem nasce sem elemento desperta na primeira afinidade que chega a 6, e daí fica). Ela decide o
   poder, a força que ele puxa, contra quem é forte e as formas raras. O **segundo** vem da afinidade, que sobe com as
