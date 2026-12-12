@@ -2653,3 +2653,5 @@ Na Defesa e na Arena, o bichinho vira para o alvo registrado na reprise desde a 
 ### Inseto de Folha
 
 O casco turquesa, a viseira dourada e a gema dorsal identificam a família do Jougofix. A afinidade ocupa o dorso e deixa os olhos visíveis. No veterano de Maré, a nadadeira azul e as mechas claras precisam continuar legíveis na escala do rancho. [Referência das idades e afinidades](bichinho-lore/bichinhos/inseto-de-folha.md)
+
+A miniatura do Jougofix é conferida ao lado de Taku, Bibi e Dante em 48 px. O desenho de cada idade nasce numa grade pequena com pixels quadrados. No adulto e no veterano, cada célula ocupa 8 × 8 px do atlas e volta a um pixel no retrato. O cristal tem poucas faces e a borda dourada da viseira continua inteira na redução.

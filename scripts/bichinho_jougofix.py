@@ -5,12 +5,11 @@ import json
 import math
 from pathlib import Path
 
-import cv2
-import numpy as np
 from PIL import Image, ImageDraw
 
+from scripts.bichinho_jougofix_pixel import body
+
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "cardline/petjougofix_art/corpos.png"
 TARGET = ROOT / "cardline/web/pets/jougofix"
 ELEMENTS = ("folha", "brasa", "mare", "rocha", "raio", "sombra")
 STAGES = ("child", "young", "adult", "veteran")
@@ -56,124 +55,32 @@ DURATIONS = {
 }
 
 
-def legs(rgb, width, height):
-    """A placa turquesa marca o fêmur de cada pata na base das seis anatomias."""
-    red, green, blue, alpha = rgb.astype(float).transpose(2, 0, 1)
-    plates = (green > red * 1.7) & (blue > red * 1.5) & (green > 65) & (alpha > 0)
-    plates[: height - int(0.24 * width)] = False
-    _, _, stats, _ = cv2.connectedComponentsWithStats(plates.astype("uint8"))
-    joints = []
-    for x, y, w, h, area in stats[1:]:
-        if (
-            area > 0.001 * width**2
-            and 0.045 * width < w < 0.22 * width
-            and h > 0.045 * width
-        ):
-            joints.append((x + w / 2, y, w))
-    return sorted(joints)
-
-
-def paint_skin(pixels):
-    """Reserva cinco tons tingíveis para o casco e o rosto; a pedra mantém a luz original."""
-    red, green, blue, alpha = pixels.astype(float).transpose(2, 0, 1)
-    skin = (
-        (green > red * 1.55) & (blue > red * 1.45) & (green > blue * 0.99) & (alpha > 0)
-    )
-    skin[: int(0.49 * pixels.shape[0])] = False
-    shade = np.digitize(green[skin], [76, 122, 163, 210])
-    colors = np.asarray([list(bytes.fromhex(c[1:])) for c in SKIN], dtype="uint8")
-    pixels[skin, :3] = colors[shade]
-
-
-def eyelids(pixels, row):
-    """Fecha a pálpebra no contorno da íris clara sob a viseira."""
-    red, green, blue, alpha = pixels.astype(float).transpose(2, 0, 1)
-    h, w = alpha.shape
-    yy, xx = np.indices((h, w))
-    eye_y = h - (36, 49, 55, 94)[row]
-    pale = (red > 170) & (green > 0.79 * red) & (blue > 0.55 * red) & (alpha > 0)
-    pale &= (abs(yy - eye_y) < 0.067 * w) & (xx > 0.58 * w)
-    _, _, stats, centers = cv2.connectedComponentsWithStats(pale.astype("uint8"))
-    for far in (False, True):
-        options = [
-            (box, center)
-            for box, center in zip(stats[1:], centers[1:])
-            if box[3] > 0.035 * w and (center[0] > 0.87 * w) == far
-        ]
-        if not options:
-            continue
-        box, _ = (
-            min(options, key=lambda entry: abs(entry[1][1] - eye_y))
-            if far
-            else max(options, key=lambda entry: entry[0][4])
-        )
-        x, y, width, height, _ = box
-        center = (round(x + width * (0.45 if far else 0.92)), round(y + height * 0.48))
-        radius = (
-            max(2, round(width * (0.65 if far else 1.12))),
-            max(2, round(height * 0.57)),
-        )
-        mask = np.zeros((h, w), np.uint8)
-        cv2.ellipse(mask, center, radius, -8, 0, 360, 1, -1)
-        pixels[mask.astype(bool), :3] = [17, 153, 149]
-        cv2.ellipse(
-            pixels, center, radius, -8, 5, 165, (10, 65, 65, 255), max(1, round(w / 95))
-        )
-
-    pixels[:, :, 3] = alpha.astype("uint8")
-
-
-def textures(image, row, folder, element):
-    # Uma margem local deixa a pata sair da silhueta original durante a passada.
-    w, h = image.size
-    original = np.array(image)
-    joints = legs(original, w, h)
-    paint_skin(original)
-    shut = original.copy()
-    eyelids(shut, row)
-    yy, xx = np.indices((h + 16, w + 16), dtype="float32")
-    xx -= 8
-    yy -= 8
-    scale = SCALES[row]
-    native = (round((w + 16) * scale), round((h + 16) * scale))
-    # A linha y=365 coincide com o primeiro pixel transparente depois da pata em repouso.
-    left = 192 - native[0] // 2
+def textures(row, folder, element):
+    """Conserva o enquadramento da prancha e pinta a animação na grade dos contornos."""
+    rest = body(row, element).getbbox()
+    # A caixa em repouso permanece fixa; o passo pode passar da borda dela.
+    # O pixel quadrado do mestre ocupa um bloco inteiro no atlas.
+    # Adulto e veterano chegam a um pixel por célula no retrato de 48 px.
+    sx = sy = (4, 6, 8, 8)[row]
     for track in ("idle", "walk", "sleep"):
         atlas = Image.new("RGBA", (SIZE * 4, SIZE))
         for i in range(4):
-            sx, sy = xx.copy(), yy.copy()
-            beat = (0, 1, 0, -1)[i]
-            if track == "walk":
-                # As patas alternam os apoios; a rotação se dissipa na raiz do fêmur.
-                for n, (cx, cy, plate_width) in enumerate(joints):
-                    side = -1 if n % 2 else 1
-                    influence = np.clip(
-                        (plate_width * 1.25 - abs(xx - cx)) / (plate_width * 0.6), 0, 1
-                    )
-                    influence *= np.clip(
-                        (yy - cy + 2) / max(4, plate_width * 0.7), 0, 1
-                    )
-                    angle = math.radians(18) * beat * side * influence
-                    dx, dy = xx - cx, yy - cy
-                    sx += dx * (np.cos(angle) - 1) + dy * np.sin(angle)
-                    sy += -dx * np.sin(angle) + dy * (np.cos(angle) - 1)
-            else:
-                # O cristal acompanha o casco, enquanto as pontas das patas ficam no chão.
-                sy += (0, 1.3, 2.2, 0.9)[i] * np.clip((h - yy) / (0.26 * w), 0, 1)
-            pose = cv2.remap(
-                shut if track == "sleep" else original,
-                sx,
-                sy,
-                cv2.INTER_NEAREST,
-                borderMode=cv2.BORDER_CONSTANT,
+            stride = (0, 2, 0, -2)[i] if track == "walk" else 0
+            breath = (0, 0, 1, 1)[i] if track != "walk" else 0
+            source = body(
+                row, element, closed=track == "sleep", stride=stride, breath=breath
             )
-            frame = Image.fromarray(pose).resize(native, Image.Resampling.NEAREST)
-            # O arredondamento da ampliação depende da altura da anatomia.
-            if i == 0:
-                ground = frame.getbbox()[3]
-            atlas.alpha_composite(frame, (SIZE * i + left, 365 - ground))
+            box = source.getbbox()
+            left = round(GROUND[0] + (box[0] - (rest[0] + rest[2]) / 2) * sx)
+            top = round(GROUND[1] + (box[1] - rest[3]) * sy)
+            right = round(GROUND[0] + (box[2] - (rest[0] + rest[2]) / 2) * sx)
+            bottom = round(GROUND[1] + (box[3] - rest[3]) * sy)
+            frame = source.crop(box).resize(
+                (right - left, bottom - top), Image.Resampling.NEAREST
+            )
+            atlas.alpha_composite(frame, (SIZE * i + left, top))
         atlas.save(folder / f"{track}-{element}.webp", lossless=True, method=4)
-    return round(w * scale), round(h * scale)
+    return (rest[2] - rest[0]) * sx, (rest[3] - rest[1]) * sy
 
 
 def frame(row, size, pose, stance):
@@ -349,7 +256,7 @@ def manifest(folder, stage, row, sizes):
         "frameDurationMs": 125,
         "showEquipment": False,
         "sceneScale": 1.15,
-        "portraitPad": 24,
+        "portraitPad": 0,
         "skinColors": [[c] for c in SKIN],
         "layers": [base, card]
         + (rare_layers(folder) if stage in ("adult", "veteran") else []),
@@ -362,19 +269,11 @@ def manifest(folder, stage, row, sizes):
 
 
 def build(target):
-    with Image.open(SOURCE) as source:
-        for row, stage in enumerate(STAGES):
-            folder = target if stage == "adult" else target / stage
-            folder.mkdir(parents=True, exist_ok=True)
-            sizes = {}
-            for col, element in enumerate(ELEMENTS):
-                cell = source.crop(
-                    (256 * col, 288 * row, 256 * (col + 1), 288 * (row + 1))
-                )
-                sizes[element] = textures(
-                    cell.crop(cell.getbbox()), row, folder, element
-                )
-            manifest(folder, stage, row, sizes)
+    for row, stage in enumerate(STAGES):
+        folder = target if stage == "adult" else target / stage
+        folder.mkdir(parents=True, exist_ok=True)
+        sizes = {element: textures(row, folder, element) for element in ELEMENTS}
+        manifest(folder, stage, row, sizes)
 
 
 if __name__ == "__main__":

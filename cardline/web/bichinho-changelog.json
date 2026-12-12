@@ -2,6 +2,7 @@
   {
     "date": "2026-12-12",
     "changes": [
+      "Redesenhamos o inseto de Folha na escala da lista e do rancho. A viseira, os olhos e o dorso elemental do Jougofix ficam legíveis mesmo na miniatura.",
       "Mudou: para proteger o Primeiro Ovo na caça, o time precisa terminar com alguém de pé e respeitar o limite de monstros vivos. A maior Defesa entre os bichinhos de pé aumenta o limite, com ganhos menores conforme o atributo sobe. A cena mostra o limite e o muro explica quando sobraram monstros demais.",
       "Mudou: na cena da caça, o contador mostra quantos monstros ainda estão vivos e o limite, como 12/17. Ele atualiza a cada entrada ou abate e fica vermelho quando passa do limite."
     ]

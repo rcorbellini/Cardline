@@ -372,3 +372,15 @@ def test_rock_dragon_keeps_affinities_in_the_body_throughout_each_animation():
                     if pose in ("idle", "run", "attack"):
                         silhouette = variant.convert("RGBA").getchannel("A")
                         assert ImageChops.difference(neutral, silhouette).getbbox(), (age, pose, element)
+
+
+def test_jougofix_portrait_preserves_the_authored_pixels():
+    from scripts.bichinho_jougofix_pixel import body
+
+    # Um pixel no retrato adulto corresponde a uma célula inteira do desenho.
+    for row, folder in ((2, ART.parent / "jougofix"), (3, ART.parent / "jougofix/veteran")):
+        for element in ("folha", "mare", "brasa", "raio", "rocha", "sombra"):
+            model = body(row, element)
+            with Image.open(folder / f"idle-{element}.webp") as atlas:
+                tile = atlas.crop((0, 0, 384, 384)).resize((48, 48), Image.Resampling.NEAREST)
+            assert tile.crop(tile.getbbox()).tobytes() == model.crop(model.getbbox()).tobytes()
