@@ -309,7 +309,16 @@ tabela "As revisões", abaixo.
   - [ ] 5f. **O elemento na arena:** com a mesma build, o arcano da maré vence o tanque em 82%, e o da rocha, em 29%. A revisão
     dos seis talentos de elemento.
   - [ ] 5c. Os que não pesam: a Pedra, o Aparo e a Retomada (a régua da defesa e dos chefões por talento); no golpe, o Talho
-    Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual).
+    Rápido e o Ritmo de Caça (o galho do 400 sem eles vence igual). **Medido em 11/12** (a garra nova; o galho do 400 sem
+    cada um, nos seis elementos, 240 lutas; e o muro dos bichinhos de verdade com os pontos movidos, `troca`):
+    - na arena, o tanque (75% contra o golpe, 24% contra o arcano) só sente o Vigor (29% e 8% sem ele), os Espinhos (31%
+      contra o golpe) e o Gelo (60%); a Casca, o Provocar, a Pedra, o Aparo, a Retomada e a Guarda arcana mexem até 5 pontos;
+    - no golpe, o Ritmo de Caça já pesa um pouco (−8 contra o tanque); o Talho Rápido nem entra no kit do 400 (é o décimo);
+    - na defesa, todos mexem até 1% do muro (o #178, o #112, o #163, o #12; o #105 para no marco do 4.000 com ou sem o
+      Aparo): o muro mede o bichinho sozinho e pelo dano, e não vê o papel de time (o Provocar, a Pedra);
+    - **o Aparo virando a defesa no golpe (o item 7)**: no 400, o tanque vence o golpe em 82% (20% no grau V) ou 87% (30%), e
+      o arcano cai para 66% contra ele (eram 76% e 76%). O tanque já está no alto da meta: mais golpe nele a estoura.
+    O próximo passo: medir os talentos de time na arena de muitos (a de seis, o alvo do dono de 30/11) antes de mexer.
 - [x] 5g. **A régua como matriz completa** (11/12, o pedido do dono antes da garra; seção 14): as 3 builds × 7 elementos
   contra todas, e a personalidade que pesa (o Valente, o Dorminhoco e a rede aprendida). No 400, 75% · 65% · 77%.
 - [x] 6. **A garra** (`docs/bichinho-forcas-foco.md`): **A, o relógio** (o dono escolheu em 10/12). A proposta medida (11/12):
@@ -317,7 +326,8 @@ tabela "As revisões", abaixo.
   aprovou B (11/12, "ok pra b"): no ar na versão B' (o piso inteiro), nos três motores e no lutador único (o paralelo em
   zero), com `petpower.GARRA_CENTRO`. Entra no lutador depois da
   etapa 2 (os três campos de luta enchem a garra cada um do seu jeito; com os contextos no lutador, a regra mora num lugar).
-- [ ] 7. **A defesa no golpe do tanque** (aprovada).
+- [ ] 7. **A defesa no golpe do tanque** (aprovada). Medida em 11/12 no Aparo (5c): estoura o tanque no 400 (82% a 87%
+  contra o golpe). Só com um contrapeso; volta ao dono.
 - [ ] 8. **Os números das peças**, até cada lado do triângulo ficar na meta do nível (a média do lado; o dono, 11/12:
   "não tem como ser flat [...] o que não pode ter é uma combinação dominante que não perde de ninguém ou que massivamente
   ganha da maioria": a régua dura é a `dominantes` da matriz). O dono (10/12): "a meta pode ter valores
