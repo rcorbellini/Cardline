@@ -330,8 +330,9 @@ class Course:
 
 def fall(course: Course, n: int, aff: dict, ref: float, exp: float, hp: float, crowd_exp: float) -> tuple[int, list[float], list[int]]:
     """As rodadas até cair (ou `LONG`), a parte de cada conta e as quedas de cada bichinho até ali."""
-    if course.solta:  # a vida de cada chefão na solta (`--vida-chefao`): a que tira o excesso do papel dele
-        hp *= HP_BY.get(course.place, 1.0)
+    if course.solta:  # a vida de cada chefão na solta: a do jogo (`event_hp`, a garra; 11/12/2026) e, com `--vida-chefao`, a que tira
+        # o excesso do papel dele
+        hp *= D.event_hp(course.place) / D.BOSS_HP * HP_BY.get(course.place, 1.0)
     life, part, falls = hp, [0.0] * n, [0] * n
     crowd = (D.CROWD_REF / max(1, n)) ** crowd_exp
     fury_ok = "furioso" in aff["keys"]

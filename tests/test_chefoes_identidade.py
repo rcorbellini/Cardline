@@ -4,8 +4,11 @@ scripts/bichinho_chefoes_habilidades.py, e o alvo de cada um, em scripts/bichinh
 
 from __future__ import annotations
 
+import pytest
+
+from cardline import db
 from cardline import pet  # noqa: F401  (o pet primeiro: a ordem dos imports do jogo)
-from cardline import petarena, petdefense, petreunion as R
+from cardline import petarena, petdefense, petlair, petreunion as R
 from scripts import bichinho_chefoes_habilidades as H
 
 
@@ -257,6 +260,23 @@ def test_each_boss_meets_the_target_the_agent_set_for_him():
     Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
     verdade, no banco de produção) se conferem pela régua, fora dos testes."""
     for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao", "geleira", "cidadela"):
-        # a terça e a manhã de 09/12 leem o banco de produção: ficam de fora
-        failed = [r for r in H.check(place, 8, skip=("terca", "manha")) if not r[-1]]
+        # a terça, a manhã de 09/12 e as salas da semana leem o banco de produção: ficam de fora
+        failed = [r for r in H.check(place, 8, skip=("terca", "manha", "semana")) if not r[-1]]
         assert not failed, (place, failed)
+
+
+def test_the_boss_life_makes_up_for_the_claw_in_every_context_and_only_goes_up(tmp_path):
+    """A garra no ritmo do centro (11/12/2026) soltou mais poderes contra os chefões, e o dono: "ok na subida da vida se for pra
+    compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar". Cada chefão de evento tem a vida dele
+    (`EVENT_HP_K`: a Gosmatriz e a Sombra pedem mais), e ela nasce assim quando ninguém bateu ainda; a Rainha, o covil e a
+    Reunião sobem a escala deles. Nenhuma vida desce: a compensação devolve a dificuldade, nunca a deixa mais fácil."""
+    keys = {b["key"] for b in petdefense.BOSSES.values()}
+    assert set(petdefense.EVENT_HP_K) == keys and all(1.0 < k < 1.2 for k in petdefense.EVENT_HP_K.values())
+    assert max(petdefense.EVENT_HP_K, key=petdefense.EVENT_HP_K.get) == "reigosma"  # a área limpa a ninhada dela
+    for place, b in petdefense.BOSSES.items():
+        assert petdefense.event_hp(place) == pytest.approx(petdefense.BOSS_HP * petdefense.EVENT_HP_K[b["key"]])
+    assert petdefense.event_hp(None) == petdefense.BOSS_HP  # sem lugar, a vida de sempre
+    con = db.connect(tmp_path / "chefoes.db")
+    fresh = petdefense.boss_life(con, {"slot": 77, "place": "gruta", **petdefense.BOSSES["gruta"]})
+    assert fresh["hp"] == fresh["hp_max"] == pytest.approx(petdefense.event_hp("gruta"))
+    assert petlair.QUEEN_POINTS > 1_070 and R.LAIR_DPS > 22.8 and R.HP_UNIT > 6_700_000  # as escalas de antes da garra

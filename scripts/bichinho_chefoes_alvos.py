@@ -15,8 +15,9 @@ Como os alvos foram escritos (o jeito aprovado pelo dono em 08/12/2026, a tabela
   (`ga:lore >= ga:defesa`); nos de casca, a defesa é o jeito dele (a carapaça do Escorpião, a casca do Golem);
 - o jeito vale na Reunião (desde 09/12/2026, com o momento de cada irmão: o dono quer o mesmo chefão em todo contexto) e fica
   mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
-- a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje (a vida dos chefões não muda); desde a garra no
-  ritmo do centro (11/12/2026), o de hoje é o de 08/12 vezes o que a garra muda em cada um (`GARRA_K`);
+- a dificuldade: o dano do trio no evento fica entre 0,85 e 1,15 vez o de hoje; desde a garra no ritmo do centro (11/12/2026),
+  o de hoje é o de 08/12 vezes o que a garra muda em cada um (`GARRA_K`). E o "como tava" da vida: a vida de cada chefão de
+  evento (`petdefense.EVENT_HP_K`) devolve o tempo de queda das salas de verdade de antes da garra, com 5% de folga (`semana`);
 - o ruído da régua com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão (na fúria, mais). Os limites
   têm essa folga; um alvo na beira se confere com `--sementes 16`. Na sala de seis (a Reunião e a fúria), as quedas fazem
   o ruído ser o dobro: a diferença fúria − Reunião do `ga` variava ±10 pontos com 8 sementes (10/12/2026). Por isso a
@@ -42,8 +43,10 @@ DANO_HOJE = {
 # tira de 2% a 11% a mais no evento (a mediana, 5,5%). A régua da dificuldade passa a ser a de 08/12 com a garra: o `DANO_HOJE`
 # vezes o quanto a garra muda o trio em cada chefão (com e sem ela, as mesmas 256 sementes; o ruído, ±1%). A faixa segue pegando
 # a mudança no chefão, e não a dos bichinhos. O Sapo-rei saía dela (1,105 vez o de 08/12 antes, 1,166 com a garra) com o fator
-# da mediana: a garra não mexe no jeito dele, só o achou perto do teto. No evento de verdade, a conta côncava
-# (`petdefense.FREE_EXPONENT`) faz desses 5,5% uns 2% de pontos
+# da mediana: a garra não mexe no jeito dele, só o achou perto do teto. O trio quase não sente a garra (o arcano dele já solta
+# um poder por golpe, e o golpe e o tanque treinam a velocidade perto da média): na conta côncava, de 1% a 2% de pontos. As salas
+# de verdade sentem de 6% a 13%, e a vida de cada chefão de evento as compensa (`petdefense.EVENT_HP_K`, 11/12/2026). A faixa
+# segue no trio e na vida de antes: ela pega a mudança no jeito do chefão, e o "como tava" da vida é a `semana`
 GARRA_K = {
     "reigosma": 1.107, "dragao": 1.024, "kraken": 1.066, "ent": 1.056, "avetrovao": 1.028, "sombra": 1.055,
     "saporei": 1.055, "mamute": 1.058, "escorpiao": 1.055, "grifo": 1.023, "devoradorrei": 1.026, "golem": 1.091,
@@ -51,11 +54,14 @@ GARRA_K = {
 
 
 def _faixa(key: str) -> list[tuple]:
-    """A dificuldade de hoje, com 15% para cada lado: a vida não muda, então o dano do trio é o tempo da queda. Com a garra no
-    ritmo do centro, a de 08/12 vezes o que ela muda (`GARRA_K`)."""
+    """A dificuldade de hoje, com 15% para cada lado: o dano do trio é o tempo da queda dele. Com a garra no ritmo do centro, a
+    de 08/12 vezes o que ela muda (`GARRA_K`). E a vida do chefão de evento (`petdefense.EVENT_HP_K`): as salas de verdade dos
+    eventos de 07 a 11/12/2026, com os bichinhos de hoje, caem no tempo de antes da garra, com 5% de folga (`semana`, 11/12/2026:
+    o dono, "ok na subida da vida se for pra compensar a dificuldade e manter como tava")."""
     hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0)
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
-            ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15))]
+            ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15)),
+            ("como tava: a vida devolve o tempo de queda das salas de verdade de antes da garra", "semana", "desvio", "<=", 5)]
 
 
 # a noite de 08/12 inteira refeita (`noite`, em % das 176 rodadas de verdade): no motor de antes dos ajustes da Reunião (09/12/2026),

@@ -232,8 +232,8 @@ def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(setti
     life = petdefense.boss_life(con, boss)
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 9").fetchall())
     assert set(hits) == {ana.id, bia.id, duda.id, eva.id} and all(v_ > 0 for v_ in hits.values())
-    assert life["hp"] == pytest.approx(petdefense.BOSS_HP - sum(hits.values()))
-    assert petdefense.BOSS_HP - life["hp"] == pytest.approx(expected, rel=1e-4)  # a barra da página bateu com o fechamento
+    assert life["hp"] == pytest.approx(petdefense.event_hp("vulcao") - sum(hits.values()))  # a vida do Dragão (`EVENT_HP_K`)
+    assert petdefense.event_hp("vulcao") - life["hp"] == pytest.approx(expected, rel=1e-4)  # a barra da página bateu com o fechamento
     # a parte de cada um: os pontos do bichinho dele, pela conta côncava, com a regra da multidão da sala do começo (três)
     result = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = 'chefao:9' AND idx = 0").fetchone()["result"])
     assert hits[ana.id] == pytest.approx(result["points"][str(ana.id)], rel=1e-4)  # o resultado guarda quatro casas

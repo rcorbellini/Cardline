@@ -336,11 +336,12 @@ tabela "As revisões", abaixo.
 - [ ] 16. A condição na vida e a sorte no dano.
 - [x] 17. A Ave-trovão e o Ent (os 3 alvos que faltam): feitos na sessão dos chefões (10/12); com a garra nova, os 117 alvos
   passam (11/12).
-- [ ] 25. **Compensar a garra pela vida em todo lugar** (o dono, 11/12: "ok na subida da vida se for pra compensar a
-  dificuldade e manter como tava, o mesmo vale pra todo lugar"). Feita a Reunião (`HP_UNIT` de 6,7 para 7,4 milhões, a noite
-  de volta a 98,9%). Faltam, com o `bichinho-chefoes`: o evento (o trio tira de 2% a 11% a mais; uns 2% de pontos com a conta
-  côncava), a Rainha (as três contas mais fortes de 3,8 h para 3,5 h), o covil (a beira uns 19% mais rápida: compensar só o
-  que a garra mudou, a defasagem antiga fica na etapa 5) e o chefão da defesa (medir).
+- [x] 25. **Compensar a garra pela vida em todo lugar** (o dono, 11/12: "ok na subida da vida se for pra compensar a
+  dificuldade e manter como tava, o mesmo vale pra todo lugar"), com o `bichinho-chefoes`: a Reunião (`HP_UNIT` de 6,7 para
+  7,4 milhões, a noite de volta a 98,9%); o evento, por chefão (`petdefense.EVENT_HP_K`, de ×1,058 a ×1,126, pelas salas de
+  verdade de 07 a 11/12: o tempo de queda volta a 99,5%–100,7% do de antes); a Rainha (`QUEEN_POINTS` 1.070 → 1.166: as três
+  contas mais fortes voltam às 3,63 h); o covil (`LAIR_DPS` 22,8 → 26,4, só a garra; a defasagem antiga fica na etapa 5); a
+  defesa não muda (menos de 0,3% do muro). Os alvos dos chefões: 129 de 129 (um "como tava" por chefão).
 
 **D. A vida na arena**
 - [ ] 18. A regra da vida que acompanha a diferença de força, e não o Poder dos itens.

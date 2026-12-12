@@ -19,7 +19,7 @@ O chefão é o mesmo bicho em todo lugar. O que muda de um contexto para outro �
 | Contexto | O que é | A escala (o que o dono definiu) | No código |
 |---|---|---|---|
 | A defesa do lugar | o chefão do caminho, a cada dez níveis | a origem: a regra da lore em números pequenos | `petdefense.BOSSES` (o cerco) |
-| O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)` |
+| O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)`; a vida de cada um, `petdefense.event_hp` |
 | O covil | o chamado, num grau | **respeita o nível invocado**: a força de verdade contra a régua do grau | `petlair`, `petreunion.lair_ref` e `_forced` |
 | A Reunião dos Filhos | três chefões juntos, toda terça | **o tipo potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte | `petreunion` (`ROLES`, `KITS`, `FURY_*`) |
 | A Rainha das Doze | uma cabeça de filho por fase | **a versão difícil** do chefão da forma | `petdefense.queen_form`, `petlive._room` (`queen`) |
@@ -50,7 +50,8 @@ são os mesmos no evento, no covil, na Reunião e na Rainha. O contexto muda só
 versão difícil. A defesa do lugar é a origem e pode ser diferente. Na Reunião, o momento de cada irmão começa 8 s depois do
 anterior (`MOMENT_LAG`), para os três não caírem juntos. A dureza que isso somou voltou pela vida dos irmãos (`HP_UNIT` 13% menor),
 conferida na terça de 08/12 refeita (`noite`). Em 11/12/2026, a garra no ritmo do centro (uma regra dos bichinhos) deixou a sala
-mais forte contra os chefões, e a vida voltou 10% maior: "A garra no ritmo do centro nos chefões", abaixo.
+mais forte contra os chefões, e a vida subiu em todo lugar para a dificuldade voltar à de antes: a dos irmãos 10%, a de cada chefão
+de evento de 6% a 13%, a da Rainha 9% e a régua do covil 16% ("A garra no ritmo do centro nos chefões", abaixo).
 
 ## Os dois eixos do "tipo"
 
@@ -603,11 +604,14 @@ chefão, em `scripts/bichinho_chefoes_alvos.py`. Cada um cobre:
   passar);
 - **os contextos:** o jeito vale na Reunião (com o golpe da lore, o ajuste, a defesa e o papel; o momento ainda não vai para lá,
   é decisão aberta) e fica mais forte na fúria (o limite é a medida da Reunião mais alguma coisa);
-- **a dificuldade:** o dano do trio no evento entre 0,85 e 1,15 vez o de hoje (`DANO_HOJE`). A vida não muda. Desde a garra
-  no ritmo do centro (11/12/2026), o de hoje é o de 08/12 vezes o que a garra muda em cada chefão (`GARRA_K`, de 1,023 a
-  1,107): a faixa pega a mudança no chefão, e não a regra dos bichinhos ("A garra no ritmo do centro nos chefões").
+- **a dificuldade:** o dano do trio no evento entre 0,85 e 1,15 vez o de hoje (`DANO_HOJE`). Desde a garra no ritmo do centro
+  (11/12/2026), o de hoje é o de 08/12 vezes o que a garra muda em cada chefão (`GARRA_K`, de 1,023 a 1,107): a faixa pega a
+  mudança no chefão, e não a regra dos bichinhos ("A garra no ritmo do centro nos chefões");
+- **o "como tava" da vida** (11/12/2026, um em cada chefão): a vida do chefão de evento (`petdefense.EVENT_HP_K`) devolve o tempo
+  de queda das salas de verdade de 07 a 11/12 de antes da garra, com 5% de folga (`semana`, `desvio` até 5). A medida de cada um
+  está em "A vida compensa a garra em todo lugar" (de 0,0 a 0,7 ponto).
 
-**Como se usa:** `uv run python scripts/bichinho_chefoes_habilidades.py --conferir` (os doze, cerca de 1 min) ou
+**Como se usa:** `uv run python scripts/bichinho_chefoes_habilidades.py --conferir` (os doze, uns 2 min com a `semana`) ou
 `--conferir --so praia` (um só). O agente `bichinho-chefoes` confere **antes e depois de toda mudança em chefão**, e nenhuma
 mudança num chefão derruba o alvo de outro. O ruído com 8 sementes é de uns ±5 pontos no `ga`, ±5% no dano e ±0,05 na razão
 (na fúria, mais): um alvo na beira se confere com `--sementes 16`. Mudar um alvo é mudar o jeito, e isso é do dono.
@@ -622,7 +626,7 @@ com essas sementes, nunca contra a de 8.
 
 **Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em 11/12/2026 (a garra no ritmo do centro, no branch `motor-unico`, e a terça e a manhã refeitas com o
 `gain` de cada bichinho): **117 de 117** sem a garra; com ela e a base de 08/12, **116 de 117** (o Sapo-rei sai da dificuldade);
-com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -1040,13 +1044,13 @@ mais; o golpe veloz quase não muda.
 
 **A matriz da identidade:** nenhuma peça de nenhum chefão muda, em nenhum contexto. Muda a força da sala, e a escala responde:
 
-| Contexto | O que a garra faz | A escala |
+| Contexto | O que a garra faz | A escala (o dono, 11/12/2026: "ok na subida da vida se for pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar") |
 |---|---|---|
-| Defesa | o muro dos bichinhos de verdade muda menos de 1% (o documento da garra) | nada |
-| Evento | o trio da régua tira de 2% a 11% a mais (a mediana, 5,5%; 256 sementes). No jogo, a conta côncava (`FREE_EXPONENT` 0,33) faz disso uns 2% de pontos | nada; a régua da dificuldade passa à base com a garra (`GARRA_K`) |
-| Covil | a régua do covil, na beira, leva uns 19% menos rodadas (`LAIR_DPS` medido: 10,76 → 13,34). O covil soma o dano sem a conta côncava | nada agora: o ponto de melhoria 16 |
+| Defesa | o muro dos bichinhos de verdade muda menos de 1% (o documento da garra). O chefão de dez em dez níveis anda com ele: +1,6 nível no muro do chefão, +0,9 no comum (108 pares de bichinho e lugar) | nada: o chefão muda o que a defesa inteira muda, e menos que o ruído dela |
+| Evento | o trio da régua tira de 2% a 11% a mais (de 1% a 2% de pontos). As salas de verdade, de 6% a 13% de pontos: o tempo de queda cai para 88,8% (a Gosmatriz) a 94,5% (o Devorador) do de antes | a vida de cada chefão (`petdefense.EVENT_HP_K`, de ×1,058 a ×1,126): de 99,5% a 100,7% (`semana`). A faixa da dificuldade do trio segue a base com a garra (`GARRA_K`) |
+| Covil | com as constantes do jogo, a mediana das rodadas na beira (solta ÷ cerco) cai de 1,62 para 1,40 (16% mais depressa). O covil soma o dano sem a conta côncava | a régua do grau (`petreunion.LAIR_DPS`) vai de 22,8 a 26,4 (×1,16): a beira volta ao tempo de antes. A defasagem antiga fica para a etapa 5 (o ponto de melhoria 16) |
 | Reunião | a terça de 08/12 refeita, com o `gain` de cada um, durava 77,8% da noite (sem a garra, 98,3%) | a conta côncava vê a garra (`tame`) e a vida dos irmãos vai a 7.400.000 (era 6.700.000): 98,9% |
-| Rainha | as três contas mais fortes: 3,8 h → 3,5 h (a estadia é 3 h); a mais forte, 9,6 → 9,3 h; todas, 2,7 → 2,6 h | nada: a conta côncava já vê a garra, e ela segue acima do limiar |
+| Rainha | as três contas mais fortes: 3,63 h → 3,33 h (a estadia é 3 h; 16 sementes); a mais forte, 9,3 → 9,0 h; todas, 2,64 → 2,46 h | a vida (`petlair.QUEEN_POINTS`) vai de 1.070 a 1.166 (×1,09): as três voltam às 3,63 h |
 
 **A guarda do jeito** (a conferência, 8 sementes): a razão golpe ÷ arcano cai em todos (de 0,89 a 0,95 vez: o arcano ganha mais
 poderes que o golpe), e a classe segue no número. Os frágeis de 2,10 (o Dragão; o piso é 1,80) a 3,12; os anti-golpe de 0,41 a
@@ -1088,6 +1092,67 @@ a parte dele quase não muda. O dono quer que o arcano do topo não seja penaliz
 `gain` de ninguém: a `noite` saía 98,3% com a garra ligada e desligada. Desde 11/12/2026, a régua tira o `gain` de cada bichinho
 do estado de hoje dele (o banco de produção, só para ler) e, na Reunião, refaz a conta côncava com ele
 (`bichinho_chefoes_habilidades._with_garra`). Com a garra desligada, as rodadas ficam como estão.
+
+### A vida compensa a garra em todo lugar (11/12/2026)
+
+O dono, depois da vida dos irmãos: "pra mim ok na subida da vida se for pra compensar a dificuldade e manter como tava, o mesmo vale
+pra todo lugar". Em cada contexto, a escala dele volta a dificuldade à de antes da garra, medida com a garra ligada e desligada
+(`petpower.GARRA_CENTRO`) nos mesmos bichinhos e no mesmo sorteio. Nenhuma peça de chefão muda; nenhuma vida desce.
+
+**O evento: a vida de cada chefão** (`petdefense.EVENT_HP_K` e `event_hp`; nasce assim no primeiro golpe, e o evento que já está no
+ar fica com a dele). A medida são as salas de verdade dos eventos de 07 a 11/12/2026 (quem bateu em cada um: onze salas, de duas
+a seis contas, em 19 eventos; o #19, que morreu, sai da sala dele), com os bichinhos de hoje nivelados, na conta côncava do jogo e
+nas três fases, 32 sementes. O tempo de queda com a garra, em % do de antes, e a vida que o devolve:
+
+| Chefão | Com a garra, a vida de antes | A vida (× `BOSS_HP`) | Com a vida nova (`semana`) | O trio da régua (pontos) |
+|---|---|---|---|---|
+| Gosmatriz | 88,8% | 1,126 | 100,5% | ×1,023 |
+| Sombra Faminta | 90,7% | 1,102 | 100,7% | ×1,020 |
+| Golem Colossal | 92,7% | 1,079 | 99,6% | ×1,019 |
+| Kraken | 93,4% | 1,070 | 100,0% | ×1,016 |
+| Grifo da tempestade | 93,6% | 1,068 | 99,5% | ×1,008 |
+| Sapo-rei | 93,7% | 1,067 | 99,8% | ×1,011 |
+| Escorpião-rei | 93,9% | 1,065 | 100,1% | ×1,019 |
+| Ave-trovão Gigante | 93,9% | 1,065 | 100,4% | ×1,014 |
+| Mamute de gelo | 94,0% | 1,064 | 100,1% | ×1,013 |
+| Ent Ancião | 94,2% | 1,062 | 100,0% | ×1,014 |
+| Dragão de Brasa | 94,2% | 1,061 | 99,9% | ×1,009 |
+| Devorador do abismo | 94,5% | 1,058 | 99,9% | ×1,012 |
+
+- **A Gosmatriz e a Sombra pedem mais, pelo jeito delas:** os poderes a mais limpam a ninhada da Gosmatriz (a área), e espantam a
+  Sombra da refeição (o segundo jeito dela, respondível). A vida devolve o tempo, e o jeito fica.
+- **Por que as salas de verdade, e não o trio:** o trio da régua quase não sente a garra (de 1% a 2% de pontos: o arcano dele já
+  solta um poder por golpe, e o golpe e o tanque treinam a velocidade perto da média), e as contas de hoje sentem de 4% a 16%
+  (a sala de todos; a das quatro que vêm a quase todo evento, o #72, o #105, o #163 e o #178, de 7% a 14%). Com a vida pelo trio,
+  o evento seguiria de 4% a 10% mais curto para quem joga.
+- **A régua dos alvos:** a faixa da dificuldade (`dano`) segue no trio, com a base de 08/12 vezes o que a garra muda nele
+  (`GARRA_K`): ela pega a mudança no jeito de um chefão. Voltar a faixa à base sem a garra pela vida nova não faz sentido, porque o
+  trio não é a sala de verdade: pela conta côncava, a vida da Gosmatriz valeria 43% de dano a mais para ele, e ela sairia da faixa
+  sem mudar nada nela. O "como tava" ganhou um alvo próprio em cada chefão (`semana`, `desvio` até 5): as mesmas salas, com a garra
+  e a vida do jogo contra sem a garra e a vida de antes (2 sementes por sala com `--sementes 8`, uns 24 s pelos doze). Ele lê o
+  banco de produção (só para ler), como a terça: o teste dos alvos o deixa de fora.
+
+**A Rainha: a vida** (`petlair.QUEEN_POINTS` 1.070 → 1.166, ×1,09). As três contas mais fortes de hoje (o #72, o #163 e o #105), na
+regra do jogo (o golpe `QUEEN_MID`, a conta côncava com `QUEEN_REF`, 16 sementes): sem a garra, 3,63 h; com a garra e a vida de
+antes, 3,33 h; com a vida nova, 3,63 h. A mais forte, 9,3 → 9,0 → 9,8 h; as duas, 4,72 → 4,47 → 4,89 h; todas, 2,64 → 2,46 → 2,68 h.
+As 3,8 h da medida da manhã eram os bichinhos de então: eles cresceram ao longo do dia, e a razão da garra é a mesma (×1,09).
+
+**O covil: a régua do grau** (`petreunion.LAIR_DPS` 22,8 → 26,4, ×1,16). Com as constantes do jogo e o cerco de sem a garra como
+referência, a mediana das rodadas na beira (solta ÷ cerco, a convenção da calibração) cai de 1,62 para 1,40 com a garra (16
+sementes, 84 pares de bichinho e chefão; por bichinho, com 8: o #105 cai 1,41 vez mais depressa, o #163 1,29, o #72 1,14, o
+#114 quase nada). A razão
+1,16 sobre o número do jogo devolve a beira. Os 13,34 ÷ 10,76 (×1,24) da primeira medida refaziam a calibragem inteira (o
+`LAIR_DMG`, o `LAIR_HP` e o cerco junto com a garra; refeita hoje, 10,6 → 12,4, ×1,17): pegavam a garra e a defasagem antiga
+juntas. Sem a garra, a régua de hoje mede 14,0, e não 22,8: essa defasagem fica para a etapa 5 do motor único.
+
+**A defesa: nada.** O chefão de dez em dez níveis (`petdefense.simulate`), nos 9 bichinhos vivos e nos 12 lugares de chefão (108
+pares), o primeiro nível de chefão que ele não passa sozinho: com a garra, +1,6 nível na média (22 subiram um a três chefões, 13
+desceram, 73 iguais). O muro comum (os níveis sem chefão), nos mesmos pares: +0,9 nível (45 subiram, 19 desceram, 44 iguais; o
+desvio, 4,9 níveis). O chefão anda com a defesa inteira (a diferença, +0,7 nível, é menor que o ruído), e a defesa muda menos de
+0,3% do muro, como o documento da garra mediu. A vida do chefão do caminho fica.
+
+**A Reunião** já tinha voltado (a vida dos irmãos, acima). Com os bichinhos de hoje, a terça refeita dá 97,7% da noite (o limite é
+de 94 a 103,8%).
 
 ## Os pontos de melhoria
 
@@ -1164,12 +1229,12 @@ pelo dono antes de virar código.
     limites (a Sombra +3, a Gosmatriz −0,05). A recomendação: (b), porque o ritmo igual nos três motores é a regra que o dono
     aprovou, e os dois alvos dizem o mesmo jeito sem depender da sorte da sala.
 
-16. **O covil com a garra no ritmo do centro** (11/12/2026). O covil soma o dano de cada um sem a conta côncava (`petlive.free_points`,
-    a vida do grau pelo `LAIR_DPS`), então a garra passa inteira: a régua do covil (`scripts/bichinho_covil_solto.py --calibrar`)
-    mede o `LAIR_DPS` em 10,76 sem ela e 13,34 com ela (na beira, uns 19% menos rodadas). Só que o jogo está com 22,8 (a calibragem
-    de 07/12/2026), e a medida de hoje, sem a garra, já dá menos da metade disso: a calibragem do covil andou com os motores, e
-    refazê-la é a etapa 5 do motor único (o covil inteiro, `docs/bichinho-motor-unico.md`). A garra leva a medida para perto do
-    número do jogo, não para longe. A recomendação: nada agora; a garra entra na régua do covil quando a etapa 5 o recalibrar.
+16. ~~**O covil com a garra no ritmo do centro**~~ (11/12/2026). Resolvido no mesmo dia, pelo dono ("ok na subida da vida se for
+    pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar"): só o que a garra mudou, com as constantes do jogo
+    e o cerco de sem a garra, a mediana das rodadas na beira cai 1,16 vez, e o `LAIR_DPS` vai de 22,8 a 26,4 ("A vida compensa a
+    garra em todo lugar"). Fica aberta a defasagem antiga: a régua do covil, sem a garra, mede 14,0 contra os 22,8 do jogo (a
+    calibragem de 07/12/2026 andou com os motores), e refazê-la é a etapa 5 do motor único (o covil inteiro,
+    `docs/bichinho-motor-unico.md`).
 
 ## O que mudou
 
@@ -1227,3 +1292,9 @@ pelo dono antes de virar código.
   28,6%). A terça e a manhã refeitas passam a ter o `gain` de cada bichinho (a régua não via a garra). A Rainha fica (3,8 h →
   3,5 h para as três contas mais fortes, acima do limiar); o covil, para a etapa 5 do motor único (ponto de melhoria 16). 117 de
   117 alvos.
+- **11/12/2026:** a vida compensa a garra em todo lugar (o dono: "o mesmo vale pra todo lugar"; "A vida compensa a garra em todo
+  lugar"). O evento ganha a vida de cada chefão (`petdefense.EVENT_HP_K`, de ×1,058 no Devorador a ×1,126 na Gosmatriz): as salas
+  de verdade de 07 a 11/12 voltam ao tempo de queda de antes (de 88,8%–94,5% para 99,5%–100,7%). A Rainha, 1.070 → 1.166 (as três
+  contas mais fortes, 3,33 h → 3,63 h, o de antes). O covil, `LAIR_DPS` 22,8 → 26,4 (fecha o ponto de melhoria 16; a defasagem
+  antiga fica para a etapa 5). A defesa fica: o chefão do caminho anda com o muro inteiro (+1,6 contra +0,9 nível, menos que o
+  ruído). Cada chefão ganha o alvo do "como tava" (`semana`): 129 de 129 alvos.

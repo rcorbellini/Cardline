@@ -68,7 +68,8 @@ from scripts.bichinho_chefao_golpe import BUILDS, TRAINING, neutral  # noqa: E40
 PARTS = ("lore", "momento", "ajuste", "defesa", "golpe", "papel")
 # na terça, também a mordida sozinha (quem tem `bite` no golpe da lore): separa o que ele segura derrubando do que segura sumindo
 TERCA_PARTS = PARTS + ("mordida", "roubo")
-CTXS = ("evento", "reuniao", "furia")  # e `terca`, a Reunião de verdade (só com --ctx terca ou nos alvos)
+CTXS = ("evento", "reuniao", "furia")  # e `terca` (a Reunião de verdade), `manha` (o evento de verdade da Sombra) e `semana`
+# (as salas de verdade dos eventos e a vida de cada chefão): só com --ctx ou nos alvos
 HOUR = 3600.0 / D.LEVEL_TIME  # rodadas por hora
 GOLPE, ARCANO, BEATER = 1, 2, 3  # os índices na sala da régua (o 3 é o golpe com o elemento que vence o chefão)
 # a conferência mede a sala de seis (a Reunião e a fúria) com tantas vezes as sementes (10/12/2026). Na sala, as quedas fazem
@@ -518,12 +519,95 @@ def metrics_real(r: dict) -> dict:
             "sobra": (tk - r["healed"]) / tk * 100}
 
 
+# --- as salas de verdade do evento (11/12/2026): o "como tava" da vida de cada chefão --------------------------------------
+# a garra no ritmo do centro (`petpower.GARRA_CENTRO`) solta mais poderes de quem treinou pouca velocidade, e na luta solta o
+# poder soma ao golpe: as salas de verdade derrubavam o chefão de evento de 6% a 13% mais depressa. O trio da régua quase não
+# sente (o arcano dele já solta um poder por golpe, e o golpe e o tanque treinam a velocidade perto da média: de 1% a 2% de
+# pontos), e a faixa da dificuldade (`dano`) segue a dele (`GARRA_K`). A vida de cada chefão (`petdefense.EVENT_HP_K`, o dono:
+# "ok na subida da vida se for pra compensar a dificuldade e manter como tava") devolve o tempo de queda das salas de verdade, e
+# o contexto `semana` confere: as salas dos eventos de 07 a 11/12/2026 (quem bateu em cada um, `pet_boss_hits`; o #19, que
+# morreu, sai da sala dele), com os bichinhos de hoje (o banco de produção, só para ler), refeitas com a garra e a vida do jogo
+# e sem a garra com a vida de antes (`BOSS_HP`), nas três fases. `queda` é o tempo de queda de agora em % do de antes (a média
+# geométrica das salas, cada uma pelos eventos que teve), e `desvio`, a distância dele aos 100%
+SEMANA = (((163, 105, 72, 178), 4), ((105, 72, 178), 3), ((72, 178), 3), ((163, 105, 72), 2), ((105, 72, 113), 1),
+          ((163, 72, 178), 1), ((72, 113, 178), 1), ((163, 90, 72, 178), 1), ((105, 72, 112, 114, 178, 179), 1),
+          ((163, 105, 72, 112, 178, 179), 1), ((163, 105, 72, 114, 178, 179), 1))
+SEMANA_EVERY = 4  # as sementes da semana: as da régua ÷ tanto (a de 8 dá 2; as onze salas, nas três fases, pagam o ruído)
+_LIVE: dict = {}
+
+
+def _live_pets(ids: set) -> dict:
+    """Os bichinhos de `ids` como estão hoje no banco de produção (só para ler), acordados: (a linha, o estado, os itens)."""
+    import sqlite3
+    import time
+    from cardline import petgear
+    want = set(ids) - set(_LIVE)
+    if want and LIVE_DB.exists():
+        con = sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        now = time.time()
+        try:
+            for row in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND id IN ({','.join('?' * len(want))})", sorted(want)).fetchall():
+                st = pet._open(row, now)
+                if not st.get("dead"):
+                    _LIVE[row["id"]] = (row, dict(st, sleep_until=0.0, trip=None), petgear.worn(con, row["id"]), now)
+        finally:
+            con.close()
+    return {i: _LIVE[i] for i in ids if i in _LIVE}
+
+
+def take_semana(place: str, seeds: int) -> dict | None:
+    """O tempo de queda (numa vida de um ponto) de cada sala da semana, sem a garra e com ela: a conta côncava do evento
+    (`free_points`, com a regra da multidão), um terço da vida em cada fase."""
+    live = _live_pets({i for room, _ in SEMANA for i in room})
+    if not live:
+        return None
+    spec = D.BOSSES[place]
+    bros = [{"k": 0, "place": place, "key": spec["key"], "label": spec["label"], "element": spec.get("element"),
+             "role": R.ROLE_OF[place], "hp": 1.0, "hp_max": 1.0, "alive": True}]
+    keep, out = petpower.GARRA_CENTRO, []
+    try:
+        for room, weight in SEMANA:
+            ids = [i for i in room if i in live]
+            if not ids:
+                continue
+            t = {}
+            for garra in (False, True):
+                petpower.GARRA_CENTRO = garra
+                pets = [R.brawler(live[i][0], live[i][1], live[i][2], live[i][3], place) | {"awake": True} for i in ids]
+                n = len(pets)
+                t[garra] = 0.0
+                for phase in (1, 2, 3):
+                    ev = R.solo_event(place, {"keys": []}, phase, False)
+                    dealt = [0.0] * n
+                    for s in range(seeds):
+                        res = R.fight(pets, [0] * n, [True] * n, bros, f"semana:{place}:{','.join(map(str, ids))}:{phase}:{s}", 1.0, event=ev)
+                        for j, p in enumerate(res["pets"]):
+                            dealt[j] += sum(p["dealt"]) * res["net"][0] / seeds
+                    pts = sum(D.free_points(d) for d in dealt) * D.crowd_k(n)
+                    t[garra] += (1 / 3) / pts if pts > 0 else float("inf")
+            out.append((weight, t[False], t[True]))
+    finally:
+        petpower.GARRA_CENTRO = keep
+    return {"rooms": out, "hp_k": D.EVENT_HP_K.get(spec["key"], 1.0)} if out else None
+
+
+def metrics_semana(r: dict) -> dict:
+    import math
+    w = sum(x for x, _, _ in r["rooms"])
+    q = math.exp(sum(x * math.log(on * r["hp_k"] / off) for x, off, on in r["rooms"]) / w) * 100
+    return {"queda": q, "desvio": abs(q - 100)}
+
+
 def measure(place: str, ctx: str, seeds: int, need: tuple | None = None) -> tuple[dict, dict]:
     """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos. `need`
     (as peças e as lutas, `wants`) limita o que se mede no evento, na Reunião e na fúria; sem ele, tudo."""
     if ctx == "manha":
         base = take_real(place)
         return ({}, {}) if base is None else ({"base": base}, metrics_real(base))
+    if ctx == "semana":
+        base = take_semana(place, max(1, seeds // SEMANA_EVERY))
+        return ({}, {}) if base is None else ({"base": base}, metrics_semana(base))
     if ctx == "terca":
         base = take_terca(place)
         if base is None:
@@ -558,6 +642,15 @@ def fmt(xs: list[float], k: float = 1.0, d: int = 0) -> str:
 
 
 def report(place: str, ctx: str, raw: dict, m: dict) -> None:
+    if ctx == "semana":
+        if not m:
+            print("### semana\n\n- sem as salas (o banco de produção)\n")
+            return
+        b = raw["base"]
+        print(f"### semana ({len(b['rooms'])} salas, a vida {b['hp_k']:.3f} vez a de antes)\n")
+        print(f"- a garra sozinha encurta a queda {statistics.fmean(off / on for _, off, on in b['rooms']):.3f} vez (a média das salas);"
+              f" com a vida, a queda fica em {m['queda']:.1f}% da de antes\n")
+        return
     if ctx == "terca":
         if not m:
             print("### terca\n\n- ele não estava na Reunião guardada\n")

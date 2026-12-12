@@ -1984,6 +1984,24 @@ NECTAR_EVERY, NECTAR_BOSS = 100, .1
 
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
 BOSS_HP = 195.8  # pontos por aparição, calibrados em scripts/bichinho_evento_dificuldade.py
+# a vida do chefão de evento de cada um, em vezes `BOSS_HP` (11/12/2026; o dono: "ok na subida da vida se for pra compensar a
+# dificuldade e manter como tava, o mesmo vale pra todo lugar"). A garra no ritmo do centro (`petpower.GARRA_CENTRO`) solta mais
+# poderes de quem treinou pouca velocidade, e na luta solta o poder soma ao golpe: as salas de verdade dos eventos de 07 a
+# 11/12/2026 (quem bateu em cada um), com os bichinhos de hoje, derrubavam cada chefão de 6% a 13% mais depressa, já na conta
+# côncava (32 sementes, as três fases). A Gosmatriz e a Sombra pedem mais: a área dos poderes a mais limpa a ninhada, e mais
+# poderes a espantam da refeição. Com esta vida, o tempo de queda volta ao de antes da garra (a régua confere: o contexto
+# `semana` de `scripts/bichinho_chefoes_habilidades.py`, com 5% de folga)
+EVENT_HP_K = {
+    "reigosma": 1.126, "dragao": 1.061, "kraken": 1.070, "ent": 1.062, "avetrovao": 1.065, "sombra": 1.102,
+    "saporei": 1.067, "mamute": 1.064, "escorpiao": 1.065, "grifo": 1.068, "devoradorrei": 1.058, "golem": 1.079,
+}
+
+
+def event_hp(place: str | None) -> float:
+    """A vida do chefão de evento de `place`, em pontos: `BOSS_HP` vezes o que a garra pede nele (`EVENT_HP_K`)."""
+    return BOSS_HP * EVENT_HP_K.get(BOSSES[place]["key"], 1.0) if place in BOSSES else BOSS_HP
+
+
 EVENT_LEVEL, EVENT_STATS = 30, 360  # equipamento, campo e orçamento de forças no evento
 EVENT_REFERENCE, EVENT_EXPONENT = 94_498, .23
 # o chefão de evento na luta solta (07/12/2026, docs/bichinho-chefoes-luta.md): a mesma conta côncava por conta do cerco, na
@@ -2230,7 +2248,8 @@ def settle(con: sqlite3.Connection, places, at: float) -> None:
 def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
     """A vida que sobra do chefão (cheia, se ninguém bateu ainda) e se já caiu."""
     r = con.execute("SELECT hp, hp_max, done, sync_v FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
-    return {"hp": r["hp"] if r else BOSS_HP, "hp_max": r["hp_max"] if r else BOSS_HP, "done": r["done"] if r else None,
+    full = event_hp(boss.get("place"))  # a vida cheia de quem ninguém bateu ainda (a do chefão dele)
+    return {"hp": r["hp"] if r else full, "hp_max": r["hp_max"] if r else full, "done": r["done"] if r else None,
             "synced": boss.get("owner") is None and (not r or bool(r["sync_v"]))}
 
 
@@ -2373,7 +2392,7 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
     if not called:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"
                     " ON CONFLICT(slot) DO UPDATE SET peak = MAX(COALESCE(peak, 0), excluded.peak)",
-                    (boss["slot"], place, BOSS_HP, BOSS_HP, _iso(boss["start"]), _iso(boss["end"]), team))
+                    (boss["slot"], place, event_hp(place), event_hp(place), _iso(boss["start"]), _iso(boss["end"]), team))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
     if done is not None and at > done:  # na mesma hora da queda ainda conta: na luta ao vivo, a rodada da queda é de todos
         return

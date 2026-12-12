@@ -619,10 +619,14 @@ QUEEN_PO, QUEEN_PO_CALLS, QUEEN_PITY = 200, 10, 3
 # sem a regra da multidão) e o golpe dela tem um tamanho só (`QUEEN_MID`, a vida que o golpe dela mede): cinco vezes a vida do
 # meio das três contas mais fortes de 08/12/2026, e o tanque nível alto perde 1,3 vida por rodada. A vida (`QUEEN_POINTS`)
 # deixa essas três contas juntas no limiar das três horas (scripts/bichinho_chefoes_arena.py --so rainha). Um item a mais
-# (10% de dano) é 3% de pontos: a régua não anda com cada item, só com o treino e os talentos de todos
+# (10% de dano) é 3% de pontos: a régua não anda com cada item, só com o treino e os talentos de todos.
+# 11/12/2026: × 1,09 (era 1.070). A garra no ritmo do centro (`petpower.GARRA_CENTRO`) solta mais poderes de quem treinou pouca
+# velocidade, e na luta solta o poder soma ao golpe: as três contas mais fortes de hoje a derrubavam em 3,33 h, e não em 3,63 h
+# (16 sementes; a mais forte, de 9,3 h para 9,0 h; todas, de 2,64 h para 2,46 h). Com esta vida, as três voltam às 3,63 h (o
+# dono: "ok na subida da vida se for pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar")
 QUEEN_REF = 80_000.0
 QUEEN_MID = 2_800_000.0
-QUEEN_POINTS = 1_070.0
+QUEEN_POINTS = 1_166.0
 
 
 def queen_hp() -> float:

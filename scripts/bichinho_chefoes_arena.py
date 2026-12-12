@@ -13,7 +13,7 @@ itens em logaritmo (`petarena.fighter`). Esta régua põe os bichinhos de verdad
   força na régua da defesa (log10) ao lado.
 - **O chefão de evento:** a sala com todos os bichinhos e cada um sozinho, em quatro chefões (um de cada defesa). Os pontos
   de cada conta por rodada são a conta côncava do evento (`petdefense.free_points`, o expoente `FREE_EXPONENT`), com a
-  referência da A calibrada para a sala de todos tirar o mesmo de hoje (a vida `BOSS_HP` não muda). O golpe do chefão se
+  referência da A calibrada para a sala de todos tirar o mesmo de hoje (a vida de cada um, `event_hp`, não muda). O golpe do chefão se
   mede pela vida do bichinho do meio da sala, como hoje.
 - **A Reunião:** o trio (`--trio`) contra a sala de todos, no Automático, a luta inteira. Hoje (nivelada, a vida cai o dano
   de verdade, `HP_UNIT`), a A com a mesma conta (a vida recalibrada para a sala de todos levar o mesmo tempo) e a A com a
@@ -159,7 +159,7 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
     k = statistics.median(total(cells[pl, True]["own"], ref0, len(pets)) / total(cells[pl, False]["own"], ref0, len(pets)) for pl in places)
     ref_a = ref0 * k ** (1 / D.FREE_EXPONENT)
     print(f"a referência da conta côncava: hoje {ref0:,.0f}; na A, {ref_a:,.0f} (a sala de todos tira o mesmo de hoje, na mediana dos chefões)")
-    print(f"a vida: {D.BOSS_HP} pontos; {len(pets)} bichinhos na sala de todos\n")
+    print(f"a vida: {D.BOSS_HP} pontos vezes a de cada chefão (`EVENT_HP_K`); {len(pets)} bichinhos na sala de todos\n")
     print(f"{'bichinho':>8} {'nível':>5} | {'sozinho hoje':>12} {'na A':>8} | {'parte na sala: hoje':>19} {'A':>6} | {'quedas por rodada na sala: hoje':>31} {'A':>5}")
     for p in sorted(pets, key=lambda p: -p.level):
         sh, sa, ph, pa, fh, fa = [], [], [], [], [], []
@@ -167,7 +167,7 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
             for real, ref, sol, par, fal in ((False, ref0, sh, ph, fh), (True, ref_a, sa, pa, fa)):
                 c = cells[place, real]
                 d, _ = c["solo"][p.id]
-                sol.append(minutes(D.BOSS_HP, pts(d, ref, 1)))
+                sol.append(minutes(D.event_hp(place), pts(d, ref, 1)))
                 tot = total(c["own"], ref, len(pets))
                 par.append(pts(c["own"].get(p.user, 0.0), ref, len(pets)) / tot if tot else 0.0)
                 fal.append(c["falls"].get(p.id, 0.0))
@@ -176,7 +176,7 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
     print("\na sala de todos (o tempo até cair, na mediana dos chefões), e a estabilidade:")
     top = max(pets, key=lambda p: cells[places[0], True]["own"].get(p.user, 0.0))
     for name, real, ref in (("hoje", False, ref0), ("A", True, ref_a)):
-        base = statistics.median(minutes(D.BOSS_HP, total(cells[pl, real]["own"], ref, len(pets))) for pl in places)
+        base = statistics.median(minutes(D.event_hp(pl), total(cells[pl, real]["own"], ref, len(pets))) for pl in places)
         alt = []
         for drop in (True, False):
             ts = []
@@ -184,7 +184,7 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
                 room = [m for m in cells[pl, real]["room"] if m["user"] != top.user] if drop else \
                     cells[pl, real]["room"] + [member(top, pl, real, 1)]
                 own, _ = solo_avg(room, pl, phases=(2,))
-                ts.append(minutes(D.BOSS_HP, total(own, ref, len(room))))
+                ts.append(minutes(D.event_hp(pl), total(own, ref, len(room))))
             alt.append(statistics.median(ts))
         print(f"- {name:<4}: todos {fmt_min(base)}; sem o mais forte (#{top.id}) {fmt_min(alt[0])}; com ele em dobro {fmt_min(alt[1])}")
     return ref_a

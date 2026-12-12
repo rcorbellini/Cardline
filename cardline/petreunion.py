@@ -431,8 +431,14 @@ def defense_kind(key: str) -> str:
 #   chefão caem na mesma faixa do cerco na beira, e o tanque segue caindo menos;
 # - `LAIR_DPS`: o dano por segundo do nivelado na régua, na luta solta, o que iguala a mediana das rodadas na beira à do
 #   cerco. Entre bichinhos e chefões vai de 0,08 a 13 vezes (a metade entre a metade e o dobro): o chefão frágil cai em 0,2 a
-#   0,4 vez o tempo do cerco e o anti-golpe em 1 a 2,5 vezes, como no evento; a beira de cada um muda em 18 de 74 (um grau)
-LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 22.8
+#   0,4 vez o tempo do cerco e o anti-golpe em 1 a 2,5 vezes, como no evento; a beira de cada um muda em 18 de 74 (um grau).
+#   11/12/2026: × 1,16 (era 22,8). A garra no ritmo do centro (`petpower.GARRA_CENTRO`) solta mais poderes de quem treinou pouca
+#   velocidade, e na luta solta o poder soma ao golpe: com as constantes do jogo e o cerco de sem a garra, a mediana das rodadas
+#   na beira (solta ÷ cerco) caiu de 1,62 para 1,40 (16 sementes, 84 pares de bichinho e chefão: o #105 cai 1,4 vez mais depressa,
+#   o #114 quase nada). Esta régua devolve a beira ao tempo de antes da garra (o dono: "ok na subida da vida se for pra compensar a
+#   dificuldade e manter como tava, o mesmo vale pra todo lugar"). Só a garra: a régua de hoje, sem ela, já mede 14,0, e não 22,8
+#   (a calibragem andou com os motores), e refazê-la é a etapa 5 do motor único
+LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 26.4
 # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro, a língua): vem uma vez só. O Sapo-rei entrou em
 # 08/12/2026: com a língua como golpe da lore, o momento A língua engolia o que mais bate enquanto o tanque já estava na boca
 LORE_MOMENT = ("reigosma", "sombra", "saporei")

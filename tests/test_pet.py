@@ -2503,7 +2503,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     life = petdefense.boss_life(con, fixed)
     aff = petdefense._boss_affixes(fixed, life, T0 + 60)
     damage = petdefense.boss_felt(fixed, 1, aff, 0, {"mare+raio": 100, "brasa+brasa": 100}, 0)
-    assert life["hp"] == pytest.approx(1000 - petdefense.event_points(damage) * petdefense.crowd_k(petdefense.crowd(con, "vulcao", T0 + 60)))  # a regra da multidão
+    assert life["hp"] == pytest.approx(petdefense.event_hp("vulcao") - petdefense.event_points(damage) * petdefense.crowd_k(petdefense.crowd(con, "vulcao", T0 + 60)))  # a regra da multidão
     assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "key": "dragao", "phase": 1, "element": "brasa", "fury": False, "synced": True, "slot": 9,
                                                             **petdefense.boss_strike("dragao")} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
@@ -2683,7 +2683,7 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     assert seen["level"] == 1 and seen["siege"] and seen["replay"]["free"] and seen["log"][0]["siege"]  # a luta solta (07/12/2026)
     life = petdefense.boss_life(con, fixed)
     hit = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()
-    assert 0 < hit["dmg"] and hit["combos"] == 0 and life["hp"] == pytest.approx(petdefense.BOSS_HP - hit["dmg"])
+    assert 0 < hit["dmg"] and hit["combos"] == 0 and life["hp"] == pytest.approx(petdefense.event_hp("vulcao") - hit["dmg"])
     # as quedas do bichinho nesta luta, rodada a rodada, para o relato do diário (`petchronicle`): na conta da defesa, pelo slot
     st_ = json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = 'vulcao'", (boss_user.id,)).fetchone()[0])
     assert "chefao:3" in st_["boss_falls"] and st_["boss_falls"]["chefao:3"] >= 0
@@ -3795,16 +3795,16 @@ def test_each_account_records_only_the_part_its_own_pet_took_from_the_event_boss
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 700.0, 7, T0 + 120, own={"combo": 100.0, "by": {}, "solo": 0.0, "combos": 2})
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 7").fetchall())
     assert 0 < hits[third.id] < hits[boss_user.id]
-    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()))
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(petdefense.event_hp("praca") - sum(hits.values()))
     with con:
         petdefense._boss_hit(con, row_of(con, theirs), "praca", 700, 7, T0 + 130, own={"combo": 100, "by": {}, "solo": 0, "combos": 2}, pace=.5)
-    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()) - hits[third.id] / 2)
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(petdefense.event_hp("praca") - sum(hits.values()) - hits[third.id] / 2)
     # O posto acordado que só ajudou mantém o prêmio de presença, sem tirar vida por conta do vizinho.
     supporter = pet.hatch(con, friend.id, None, "Escudo", now=T0)
     with con:
         petdefense._boss_hit(con, row_of(con, supporter), "praca", 700, 7, T0 + 140, own={"combo": 0, "by": {}, "solo": 0, "combos": 0})
     assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (friend.id,)).fetchone()[0] == 0
-    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(1000 - sum(hits.values()) - hits[third.id] / 2)
+    assert petdefense.boss_life(con, fixed)["hp"] == pytest.approx(petdefense.event_hp("praca") - sum(hits.values()) - hits[third.id] / 2)
 
 
 def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people, monkeypatch):
@@ -4917,7 +4917,7 @@ def test_the_next_event_ignores_a_previous_damage_peak(settings, people, monkeyp
     assert petdefense.boss_life(con, first)["done"] is not None
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praia", 10.0, 1, T0 + 6 * HOUR + 60)
-    assert petdefense.boss_life(con, later)["hp_max"] == petdefense.BOSS_HP
+    assert petdefense.boss_life(con, later)["hp_max"] == petdefense.event_hp("praia")
 
 
 def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(settings, people):
@@ -6822,7 +6822,7 @@ def test_forecast_matches_points_debited_for_a_full_event_round(settings, people
     with con:  # a primeira rodada: ele chegou com ela aberta e entrou no segundo seguinte (a luta ao vivo)
         petdefense.advance(con, row, st, at)
     before = petdefense.boss_life(con, boss)["hp"]
-    assert before < petdefense.BOSS_HP
+    assert before < petdefense.event_hp("praca")
     petdefense.view(con, user, at)  # a página abre a rodada de agora, com a sala de agora
     row, st = row_of(con, pid), state_of(con, pid)
     forecast = petdefense.forecast(con, row, st, at)  # a prévia é a mesma luta e a mesma conta do fechamento
@@ -6855,7 +6855,7 @@ def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_th
     with con:  # as duas rodadas do periódico e a primeira do chamado, que chega quando o periódico vai embora
         petdefense.advance(con, row, st, T0 + 3*dt)
     hits = dict(con.execute("SELECT slot, dmg FROM pet_boss_hits"))
-    assert 0 < hits[7] < petdefense.BOSS_HP
+    assert 0 < hits[7] < petdefense.event_hp("praca")
     assert hits[-99] == pytest.approx(called_damage)
     assert hits[-99] > hits[7]
 
