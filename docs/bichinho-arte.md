@@ -1071,6 +1071,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 
 ## 7. A interface do bichinho
 
+- **Garra na luta:** faixa lilás (`#bb9af0`) de 1 px, da largura da vida e um pixel abaixo dela. O fundo escuro fica
+  visível quando está vazia. No quadro do poder, baixa para a garra que sobrou e o pedaço gasto deixa um rastro breve.
+
 - **A página segue o vidro líquido** (`docs/design.md` e a skill `layout`). Por cima da cena, as pílulas escuras com
   texto branco (`.pethudchip`, `rgb(12 14 24 / .62)`), porque o token de texto some no chão claro.
 - **Os ícones são de pixel e de uma cor** (`PET_ICONS`, `PET_SKILL_ICONS`): viram SVG na cor do texto (`petIcon`). No

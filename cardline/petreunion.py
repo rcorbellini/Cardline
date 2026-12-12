@@ -778,6 +778,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
     rec = {"cracks": [], "breaths": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
            "dashes": [], "bro_downs": [], "broods": [], "joins": [], "leaves": [], "aims": [], "moments": [], "moments_bro": [], "scares": [], "meals": []} if record else None
+    charge_tracks = [[[0.0, 0.0]] for _ in P] if record else []
     powers: list[tuple] = []  # (tempo, irmão, bichinho, elemento)
     tell = None  # o combo dos irmãos no ar: (hora do estouro, x, y, força, o par, a chave)
     pair_cd = PAIR_FIRST
@@ -1152,9 +1153,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 continue
             missed = inked and roll > aim_ * p.get("blind_k", .5)  # errou na tinta
             p["hits"] += p.get("gain", 1.0)  # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): a sobra fica para o próximo
-            power = p["hits"] >= p["every"] - 1e-9
+            charged = p["hits"]
+            power = charged >= p["every"] - 1e-9
             if power:
-                p["hits"] = max(0.0, p["hits"] - p["every"])
+                p["hits"] = max(0.0, charged - p["every"])
+            if record:
+                petpower.record_charge(charge_tracks[p["i"]], t, p["hits"], p["every"], charged if power else None)
             if missed:
                 log["errou na tinta"] += 1
                 if record:
@@ -1543,7 +1547,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         # dele); de cada irmão, o raio da onda e o do golpe da lore, e os pontos de vida por unidade de dano (`pts`: a cura
         # vira o mesmo número dos golpes)
         rec.update(free=True, time=round(t, 1), field=list(FIELD), mid=round(mid), boss_r=BOSS_R, guard_r=GUARD_R, taunt_r=TAUNT_R,
-                   tracks=[p["keys"] for p in P], hp_max=[round(p["hp_max"]) for p in P],
+                   tracks=[p["keys"] for p in P], hp_max=[round(p["hp_max"]) for p in P], charge=charge_tracks,
                    bros=[{"k": b["k"], "role": b["role"], "key": b["key"], "skill": b["skill"], "skill_label": b["sk"]["label"], "down": False,
                           "wave_r": b["kit"]["atk"][2], "skill_r": b["sk"]["r"], "pts": b["pts"],
                           "track": b["keys"]} if b else {"k": x["k"], "role": x["role"], "key": x["key"], "down": True, "track": []}

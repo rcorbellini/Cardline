@@ -357,6 +357,21 @@ def garra_gain(pace: float, center: float, every: int) -> tuple[float, float]:
     return gain, max(1.0, gain / max(1, every))
 
 
+def record_charge(track: list[list], at: float, charge: float, cost: int, before: float | None = None) -> None:
+    """Guarda só mudanças na fração da garra e, quando gasta, a fração antes de soltar o poder."""
+    at = round(at, 1)
+    fill = round(max(0.0, min(1.0, charge / cost)), 3)
+    spent = round(min(1.0, before / cost), 3) if before is not None else 0.0
+    if track and track[-1][0] == at:
+        last = track.pop()
+        if len(last) == 3:
+            spent = max(spent, last[2])
+    if spent > fill:
+        track.append([at, fill, spent])
+    elif not track or track[-1][1] != fill:
+        track.append([at, fill])
+
+
 def garra(arcane: bool, every: float, mood: float = 0.0) -> tuple[int, float]:
     """A cada quantos golpes sai o poder e o quanto ele fica mais forte: o preço da trilha (`GARRA` ou `GARRA_ARCANO`) mais
     o que os talentos, as escolhas e os itens mexem (`every`) e menos o humor que adianta (`mood`). Abaixo de um golpe, o

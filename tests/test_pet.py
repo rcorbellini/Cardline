@@ -3031,6 +3031,19 @@ def test_the_defense_rate_is_not_rounded_down_to_the_step():
         assert min(gaps) == pytest.approx(petdefense.DT)
 
 
+def test_defense_replay_shows_charge_and_keeps_the_fraction_left_after_power():
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
+    fighter = petdefense.fighter(row, state, [], T0, True, "praca")
+    fighter.update(every=3, gain=1.25)
+    replay = petdefense.simulate("praca", 20, [fighter], record=True)
+    charges = replay["charge"][0]
+    assert [c[1] for c in charges[:3]] == [0, .417, .833]
+    at, left, before = charges[3]
+    assert (left, before) == (.25, 1)
+    assert any(shot[0] == at and shot[1] == 0 and shot[4] == 2 for shot in replay["shots"])
+
+
 def test_the_arena_life_grows_with_the_item_power_not_with_the_level():
     """A escala da luta é o Poder dos itens (o dono, 30/11/2026: "não gosto de amarrar o balanceio ao nível, já temos o poder
     dos itens"): o mesmo bichinho com itens mais fortes aguenta mais; o nível sozinho não muda a vida."""
@@ -5835,6 +5848,9 @@ def test_arena_fight_goes_until_one_is_left_the_alliance_breaks_and_the_sand_clo
     weak = _adult(2, "folha", stats=dict.fromkeys(pet.STATS, 20))
     trio = [_adult(0), _adult(1, "brasa"), weak]
     winners, rp = petarena.brawl(trio, [0, 0, 2], T0, 4, last=True, hunt=False)
+    assert len(rp["charge"]) == len(trio)
+    assert all(any(key[0] == at and len(key) == 3 and key[1] < key[2] for key in rp["charge"][who])
+               for at, who, *_ in rp["powers"])
     assert len(winners) == 1 and rp["breaks"] and rp["breaks"][0][1] == [0, 1]
     broke = rp["breaks"][0][0]
     assert any(s[0] >= broke and {s[1], s[2]} == {0, 1} for s in rp["shots"])  # os ex-aliados se batem
@@ -7260,6 +7276,8 @@ def test_the_reunion_fight_is_free_and_each_brother_plays_its_role(monkeypatch):
     res = R.fight(pets, aim, auto, bros(), "teste", 1.0, record=True)
     rp = res["replay"]
     assert rp["free"] and len(rp["tracks"]) == len(pets) and all(len(b["track"]) > 10 for b in rp["bros"])
+    assert len(rp["charge"]) == len(pets)
+    assert any(len(key) == 3 and key[1:] == [0, 1] for key in rp["charge"][0])
     # o tanque chama só quem está no Automático
     assert rp["taunts"] and all(set(x[2]) <= {3, 4, 5} for x in rp["taunts"])
     # o Curandeiro cura à vista: a vida de um irmão sobe na reprise

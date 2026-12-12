@@ -3495,6 +3495,8 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .pethp b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pethp > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pethp .petstatbar i { transition: width .3s ease; }
+.pethp .petchargebar { height: 4px; background: #322641; }
+.pethp .petchargebar i { width: 0; background: #bb9af0; transition: none; }
 @media (prefers-reduced-motion: reduce) { .pethp .petstatbar i { transition: none; } }
 @media (max-width: 560px) {
   .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2239,6 +2239,8 @@ aqui fica a história de cada tela.
   A mordida é um risco branco e o número vermelho
   em quem levou (a cura, verde), cada bichinho tem a barrinha de vida em cima, e quem cai fica deitado e apagado até a
   próxima rodada. A linha de baixo diz "Nível N · X de pé"; o painel da defesa e o cartão do lugar dizem o tipo do mapa.
+- **A garra na luta** aparece em lilás logo abaixo da vida do bichinho na cena e nas fichas de vida da Arena. Cada barra
+  acompanha o saldo da reprise. No Forte, onde a vida é a do cristal, a garra aparece sozinha acima de cada bichinho.
 - **A linha de sub-abas** (um `.seg` com `aria-pressed`) fica embaixo do card do bichinho, que não sai da tela ao trocar.
   Só aparece com Lugares, Ficha e Mais. O estado vai em `patch()`, e a marcação do seletor fora dele.
 - **O retrato na ficha** (18/11/2026, o dono: "uma imagem maior dele pra poder ver os detalhes"): no alto da Ficha, o

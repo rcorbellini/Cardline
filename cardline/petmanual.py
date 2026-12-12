@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.12.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.12.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -100,7 +100,8 @@ O poder sai no **ritmo do centro**: a garra pede {petpower.GARRA} golpes ({petpo
 talentos adiantam ou atrasam), e cada golpe enche o tanto do ritmo de quem tem a {ST['velocidade']} igual à média das
 próprias forças. Quem treinou muita {ST['velocidade']} bate mais golpes comuns e solta o poder no mesmo ritmo dos outros;
 quem treinou pouca enche mais a cada golpe. Quem já solta um poder por golpe transforma a sobra em força do poder. A Ficha
-mostra de quantos em quantos segundos o poder sai.
+mostra de quantos em quantos segundos o poder sai. Na luta, a barra lilás abaixo da vida mostra a garra do bichinho. Ela
+enche conforme ele ganha carga e baixa quando solta o poder ou participa de um combo.
 
 A comida rara de cada elemento: {_and([f"{rare[e]} ({EL[e]})" for e in pet.WHEEL])}."""
 

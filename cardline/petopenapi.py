@@ -17,7 +17,9 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.12.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.12.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
+                 "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
 PATH = "/api/pet/openapi"
 
@@ -168,7 +170,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "`replay.survivor_limit` monstros vivos (`replay.leaks`). O limite aumenta com a maior Defesa equipada "
                                   "entre quem está de pé, por faixas, até metade da leva prevista. `replay.survivor_limits` registra "
                                   "[segundo, bichinhos de pé, limite] a cada mudança. `wall.survivor_limit` guarda o limite da tentativa "
-                                  "perdida, junto com os monstros que sobraram (`wall.leaks`). `reinforcement` indica a meta, "
+                                  "perdida, junto com os monstros que sobraram (`wall.leaks`)." + CHARGE_REPLAY + " `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: "
                                   "depois que os três caem dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "
@@ -251,7 +253,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                       "os pontos, o mínimo e para quem foi). 404 sem Noite acabada."),
     ("GET", "/api/pet/battles/{battle_id}"): ("Ler", "Uma luta guardada", "A reprise e o placar de uma luta da Arena (o `link` da linha do diário). "
                                               "No ciclo de agora (`live`), o placar vem vazio até o ciclo acabar, e a reprise "
-                                              "traz quem chegou e saiu no meio (`replay.joins`, `replay.leaves`)."),
+                                              "traz quem chegou e saiu no meio (`replay.joins`, `replay.leaves`)." + CHARGE_REPLAY),
     ("GET", "/api/pet/{pet_id}"): ("Outras contas", "A ficha de um bichinho: de outra conta ou um seu fora do ativo",
                                    "De outra conta: o que dá para ver dele e o que o seu pode fazer com ele. Um seu (o morador, "
                                    "o da Arena, o da expedição ou o da reserva): a ficha só para ler (`mine: true`), com a "
@@ -286,14 +288,14 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "`ataque` ou `defesa`: uma rodada simulada, sem gastar nem render. Use para comparar antes e "
                                 "depois de trocar item ou talento. No ataque, a ficha traz `power_s`: de quantos em quantos "
                                 "segundos o poder sai batendo sem parar (a garra enche no ritmo do centro, então a velocidade "
-                                "não o acelera); `every` é o preço da garra em golpes."),
+                                "não o acelera); `every` é o preço da garra em golpes. A reprise vem dentro de `result`." + CHARGE_REPLAY),
     ("POST", "/api/pet/{pet_id}/cheer"): ("Outras contas", "Torcer por um bichinho", "Uma por dia em cada um."),
     ("POST", "/api/pet/{pet_id}/play"): ("Outras contas", "Brincar junto", "No mesmo lugar, uma vez por dia em cada par."),
     ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "Da sua sacola; um presente por dia em cada um."),
     ("POST", "/api/pet/{pet_id}/battle"): ("Outras contas", "Desafiar",
                                            "5 desafios por dia, até 3 contra o mesmo. Um contra um, sem sair do lugar: a luta de um "
                                            "ciclo da Arena só com os dois (quem cai volta, a areia fecha, vence o último em pé). "
-                                           "Quem é desafiado nunca perde nada."),
+                                           "Quem é desafiado nunca perde nada." + CHARGE_REPLAY),
     ("GET", "/api/notifications"): ("Sino", "Os avisos", "Fome, a volta da expedição, o chefão, o placar da Arena."),
     ("POST", "/api/notifications/read"): ("Sino", "Marcar os avisos como lidos", "Depois de ler."),
 }

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.12.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.12.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -38,7 +38,8 @@ O poder sai no **ritmo do centro**: a garra pede 8 golpes (6 para quem segue o a
 talentos adiantam ou atrasam), e cada golpe enche o tanto do ritmo de quem tem a Velocidade igual à média das
 próprias forças. Quem treinou muita Velocidade bate mais golpes comuns e solta o poder no mesmo ritmo dos outros;
 quem treinou pouca enche mais a cada golpe. Quem já solta um poder por golpe transforma a sobra em força do poder. A Ficha
-mostra de quantos em quantos segundos o poder sai.
+mostra de quantos em quantos segundos o poder sai. Na luta, a barra lilás abaixo da vida mostra a garra do bichinho. Ela
+enche conforme ele ganha carga e baixa quando solta o poder ou participa de um combo.
 
 A comida rara de cada elemento: Pimenta-dragão (Brasa), Fruta-estrela (Folha), Castanha-de-ferro (Rocha), Mel-trovão (Raio), Alga-lunar (Maré) e Amora-da-noite (Sombra).
 

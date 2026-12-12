@@ -938,6 +938,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     zones = [(i, f["reach"], f["slow"]) for i, (p, f) in enumerate(posts) if f["awake"]]  # (na sobrevivência, quem cai deixa de deixar lento)
     lives = lives_max = LIVES + (fighters[0]["lives"] if fighters else 0)
     cool, hits = [0.0] * len(posts), [0] * len(posts)
+    charge_tracks = [[[0.0, 0.0]] if f["awake"] and f["dmg"] > 0 else [] for _, f in posts] if record else []
     active: list[dict] = []
     tracks: list[dict] = []
     shots: list[list] = []
@@ -1843,9 +1844,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): cada golpe enche `gain`, e `hits` guarda o que falta para o
             # próximo poder (a sobra fica); no lento, o poder não atrasa e a sobra se perde, como antes
             add = step * f.get("gain", 1.0)
-            power_now = hits[i] + add >= f["every"] - 1e-9
-            hits[i] = (0.0 if step > 1 else max(0.0, hits[i] + add - f["every"])) if power_now else hits[i] + add
+            charged = hits[i] + add
+            power_now = charged >= f["every"] - 1e-9
+            hits[i] = (0.0 if step > 1 else max(0.0, charged - f["every"])) if power_now else charged
             if power_now:  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
+                if record:
+                    petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], charged)
                 # o chefão de evento todos alcançam, como no golpe: sem isso, o primeiro posto (o do dono, a 34 do meio)
                 # ficava fora dos combos com alcance menor que 26
                 ready = [j for j, (pj, g) in enumerate(posts)
@@ -1855,6 +1859,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if ready and combo_rng.random() < petpower.COMBO_CHANCE:  # o sorteio falhou: o amigo guarda a garra
                     for j in ready:
                         group.append(j)
+                        if record:
+                            petpower.record_charge(charge_tracks[j], t, 0.0, posts[j][1]["every"], hits[j])
                         hits[j] = 0
                         cool[j] = max(cool[j], 1 / posts[j][1]["rate"])
                 for j in group:
@@ -1868,8 +1874,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if not MISS_GARRA or (not INK_GARRA and t < blind[i]):  # o erro sem garra: o golpe não conta para o poder
                     hits[i] -= add
                 if record:
+                    petpower.record_charge(charge_tracks[i], t, hits[i], f["every"])
                     shots.append([round(t, 1), i, target["id"], 0, 3])
                 continue
+            if record:
+                petpower.record_charge(charge_tracks[i], t, hits[i], f["every"])
             crit = rng.random() < f["crit"]
             crack = on(target, "crack")
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
@@ -1972,6 +1981,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                          for m in tracks]
         out["boss_log"] = boss_log
         out["bites"] = bites
+        out["charge"] = charge_tracks
         out["post_hp"] = [round(h) for h in php_max] if surv or arc else []
         out["post_downs"] = pdown if surv else []
         if arc:  # as quedas e as voltas, com a forma do golpe (alvo único ou onda) para o desenho

@@ -12950,6 +12950,25 @@ const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o q
   centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o Primeiro Ovo, que eles mordem até rachar. É o lugar de ir em grupo.'],
   sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados atrás do Primeiro Ovo, no meio, e mordem quem as segura. Cada bichinho acordado persegue os monstrinhos no próprio ritmo. A sala precisa terminar com alguém de pé e respeitar o limite de monstros vivos. A maior Defesa entre os que estão de pé aumenta esse limite.'],
 };
+function petChargeAt(track, time) {  // a garra muda no golpe, sem interpolar entre os valores da reprise
+  if (!track?.length) return;
+  let lo = 0, hi = track.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (track[mid][0] <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return track[lo - 1];
+}
+function petChargeBar(c, x, y, w, charge, time) {
+  const [at, fill, before] = charge, filled = Math.round(w * fill);
+  petPx(c, '#322641', x, y, w, 1);
+  if (before != null && time - at < .18 && !calmMotion()) {
+    const used = Math.round(w * before) - filled;
+    if (used > 0) petPx(c, '#68547c', x + filled, y, used, 1);  // o rastro do que acabou de gastar
+  }
+  if (filled > 0) petPx(c, '#bb9af0', x, y, filled, 1);
+}
 function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
   const hp = (rp.post_hp || []).slice(), hurt = [];  // hurt: a vida de antes da última mordida de cada um (o pedaço que some fica branco um instante)
   for (const [bt0, mid, slot, dmg] of rp.bites || []) {
@@ -12984,11 +13003,14 @@ function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobreviv
       return;
     }
     if (!rp.post_out && down != null && down <= time) { D.fallen.add(a.id); return; }
-    const k = hp[slot] / full, by = top - 4, h = hurt[slot], was = h && time - h[0] < .45 ? Math.min(1, h[1] / full) : 0;
+    const f = D.data.team[slot];
+    const charge = time >= (f.join ?? 0) && time < (f.leave ?? Infinity) ? petChargeAt(rp.charge?.[slot], time) : undefined;
+    const k = hp[slot] / full, by = top - (charge ? 6 : 4), h = hurt[slot], was = h && time - h[0] < .45 ? Math.min(1, h[1] / full) : 0;
     things.push({ y: 997, draw: () => {
       c.globalAlpha = .55; petPx(c, '#000000', ax - 8, by - 1, 16, 4); c.globalAlpha = 1;
       if (was > k) petPx(c, '#ffffff', ax - 7, by, Math.max(1, Math.round(14 * was)), 2);  // o pedaço que a mordida levou, branco um instante
       petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', ax - 7, by, Math.max(1, Math.round(14 * k)), 2);
+      if (charge) petChargeBar(c, ax - 7, by + 3, 14, charge, time);
     } });
   });
 }
@@ -13241,6 +13263,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const mod = (afx ? PET_FX[afx.kind](afx, PET.tick - afx.t0, a, W) : life) || {};
       const rp = atPost && D.data.replay;
       const slot = rp ? D.data.team.findIndex(f => (f.mine ? 'me' : f.pet) === a.id) : -1;
+      if (rp && !free && !road.survival && !rp.post_out) {  // no Forte, a vida é a do cristal
+        const charge = petChargeAt(rp.charge?.[slot], now);
+        if (charge) {
+          const x = Math.round(a.x) + 5, y = Math.round(a.y) + petTopRow(a.sprite) - 4;
+          things.push({ y: 997, draw: () => petChargeBar(c, x, y, 14, charge, now) });
+        }
+      }
       const cue = rp && !mod.pose && !D.fallen?.has(a.id) && petLayers.cue(a.sprite, free ? petReuPrep(rp).cue : rp.shots, slot, now);
       const spell = rp && !free && !mod.pose && petCastAim(rp.powers_log, slot, now);
       const combo = rp && !free && !mod.pose && petCastAim(rp.combos_log, slot, now, true);
@@ -15162,12 +15191,14 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     petReuWin(rp.taunts, time - 8.5, time, ([t0, , who, t1]) => { if (who.includes(i) && time < t1) pulled = true; });
     petReuWin(rp.fx, time - 15, time, ([, who, kind, t1]) => { if (who === i && kind === 'fome' && time < t1) starved = true; });  // a fome do Devorador: o que falta na barra fica vinho (não volta)
     const venom = petVenomDoses(rp, P, i, time);
+    const charge = petChargeAt(rp.charge?.[i], time);
     things.push({ y: 997, draw: () => {  // a vida em cima da cabeça; o seu com a moldura dourada; o puxado pelo Escudo leva a marca dele
-      const bw = 14, bx = ax - 7, by = tp - 4, k = st.life;
+      const bw = 14, bx = ax - 7, by = tp - (charge ? 6 : 4), k = st.life;
       c.globalAlpha = .7; petPx(c, me(i) ? '#ffd24a' : '#000000', bx - 1, by - 1, bw + 2, 4); c.globalAlpha = 1;
       petPx(c, starved ? PET_DEVORADOR.M[1] : '#2a2a34', bx, by, bw, 2);
       if (was > k) petPx(c, '#ffffff', bx, by, Math.max(1, Math.round(bw * was)), 2);
       petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', bx, by, Math.max(1, Math.round(bw * k)), 2);
+      if (charge) petChargeBar(c, bx, by + 3, bw, charge, time);
       if (pulled) { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, PET_GLYPHS.shield, bx - 7 + dx, by - 2 + dy, '#1d1f27'); petGlyph(c, PET_GLYPHS.shield, bx - 7, by - 2, PET_REU_ROLE.escudo.ink); }
       if (venom) petVenomTag(c, bx + bw + 2, by - 2, venom);  // envenenado: uma gota por dose na ponta da vida
     } });
@@ -22524,7 +22555,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     ${opt.host ? '' : '<button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>'}
     <h2>${opt.title ? esc(opt.title) : opt.host ? `O ciclo de agora <small class="muted">${n} na areia</small>` : f.round ? `Rodada da arena <small class="muted">${n} na areia</small>` : `Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${n > 2 ? ` <small class="muted">e mais ${n - 2}</small>` : ''}`}</h2>
     ${opt.hps === false ? '' : `<div class="pethps petarenahps">${F.map((x, i) => x.endless ? '' : `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${teams[0].colors[i]}"></i> ${esc(x.name)}</b><small class="num"></small></span>
-      <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`}
+      <span class="petstatbar"><i></i></span>${R.charge?.[i]?.length ? `<span class="petstatbar petchargebar" role="meter" aria-label="Garra de ${esc(x.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></span>` : ''}<small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>`}
     <div class="petlcd petarenabox" style="background:${PET_SCENES[place].ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="${esc(opt.label || `A luta na arena entre ${names(F.map((_, i) => i))}`)}"></canvas></div>
     <p class="petsay" id="pet-fightline" role="status"></p>
     ${opt.meter ? '<div class="petmeter" id="pet-meter"></div>' : ''}
@@ -22594,6 +22625,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
   const draw = () => {
     const time = clock(), tick = Math.floor(time * 8), over = time >= end, now = performance.now();
     const team = teams.findLast(t => t.at <= time) || teams[0];
+    const charge = R.charge?.map(track => petChargeAt(track, time));
     const hp = F.map((x, i) => R.hp_max[i]), hurtAt = F.map(() => -9), shotAt = F.map(() => -9), back = F.map((_, i) => lastUp(i, time));
     for (const [st, from, to, dmg, kind] of R.shots) {
       const hit = st + shotDelay(kind);
@@ -22647,9 +22679,10 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
         if (cup) petTrophyFront(c, sx, top, tick, x.sprite, sy, flip);
         if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
         if (!down && !over && !x.endless) {  // a vida, em cima da cabeça
-          const k = hp[i] / R.hp_max[i], bw = 14, by = top - 4;
+          const k = hp[i] / R.hp_max[i], bw = 14, by = top - (charge?.[i] ? 6 : 4);
           c.globalAlpha = .55; petPx(c, '#000000', fx - bw / 2 - 1, by - 1, bw + 2, 4); c.globalAlpha = 1;
           petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', fx - bw / 2, by, Math.max(1, Math.round(bw * k)), 2);
+          if (charge?.[i]) petChargeBar(c, fx - bw / 2, by + 3, bw, charge[i], time);
           const st = R.stances.filter(e => e[1] === i && e[0] <= time && time - e[0] < 1.1).at(-1), sign = st && PET_STANCE_SIGN[st[2]];
           if (sign) petGlyph(c, PET_GLYPHS[sign[0]], fx + 7, by - 8, sign[1]);  // o jeito que a rede acabou de escolher
         }
@@ -22730,6 +22763,11 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       const text = `${Math.round(hp[i])}/${R.hp_max[i]}`, num = el.querySelector('small');
       if (num.textContent !== text) num.textContent = text;
       el.querySelector('.petstatbar i').style.width = `${hp[i] / R.hp_max[i] * 100}%`;
+      const meter = el.querySelector('.petchargebar'), fill = String(Math.round((charge?.[i]?.[1] ?? 0) * 100));
+      if (meter && meter.getAttribute('aria-valuenow') !== fill) {
+        meter.firstElementChild.style.width = `${fill}%`;
+        meter.setAttribute('aria-valuenow', fill);
+      }
       el.classList.toggle('down', downSince(i, time) <= time);
       el.hidden = absent(i, time);  // quem ainda não chegou (ou já foi embora) fica fora da lista
       const dot = el.querySelector('.petside');
