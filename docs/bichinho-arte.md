@@ -2649,3 +2649,7 @@ O primeiro desenho do Dante, o dragão de placas dorsais e cauda articulada, pas
 O Leiteiro e a Bibi também usam peças articuladas. As pedras do Leiteiro conservam o peso pelo apoio no chão e pelo tempo de preparação. A Bibi tem movimento secundário nas barbatanas e na cauda. Cada uma tem seus próprios pivôs e encaixes.
 
 Na Defesa e na Arena, o bichinho vira para o alvo registrado na reprise desde a antecipação. O projétil usa a mesma direção e a âncora do quadro de saída. O chefão vira para o alvo principal do golpe, inclusive quando a onda também alcança outros bichinhos.
+
+### Inseto de Folha
+
+O casco turquesa, a viseira dourada e a gema dorsal identificam a família do Jougofix. A afinidade ocupa o dorso e deixa os olhos visíveis. No veterano de Maré, a nadadeira azul e as mechas claras precisam continuar legíveis na escala do rancho. [Referência das idades e afinidades](bichinho-lore/bichinhos/inseto-de-folha.md)

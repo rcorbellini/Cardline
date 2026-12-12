@@ -11,6 +11,7 @@ A Bolota de Raio usa três corpos RGBA de 384 × 384. O filhote nasce no nível 
 | Bípede de Rocha | `bipede` + `rocha` | Dragão de placas dorsais. A cauda contrabalança o tronco e o material das escamas acompanha a afinidade. |
 | Golem de Brasa | `golem` + `brasa` | O veio de quartzo do filhote dá lugar aos ombros cristalinos e aos punhos pesados. A antecipação é baixa e a batida é curta. |
 | Bolota de Maré | `bolota` + `mare` | As primeiras pregas se abrem em barbatanas. A cauda se alonga e ondula ao caminhar. |
+| Inseto de Folha | `inseto` + `folha` | O cristal cresce da gema entre as folhas até o engaste dourado. O veterano tem mechas claras sob a viseira. |
 | Serpente de Sombra | `serpente` + `sombra` | A volta de trás aparece conforme o pescoço se ergue. No bote, cabeça e pescoço giram sobre a rodilha apoiada. |
 
 As espécies da tabela usam o modelo correspondente para todas as contas e todas as sementes. A regra usa a família e a natureza de nascimento. O segundo elemento acrescenta anatomia. A Brasa e a Maré pertencem ao catálogo do jogo. As referências do pacote chamadas Gelo não viraram afinidade.

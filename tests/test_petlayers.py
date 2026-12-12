@@ -126,13 +126,14 @@ def test_species_selection_is_independent_of_name_rarity_and_equipment():
     for (body, element), model in petart.MODULAR_SPECIES.items():
         for stage, suffix in (("filhote","/child"), ("jovem","/young"), ("adulto",""), ("veterano","")):
             for seed in (17, 45):
-                options = dict(body=body, poses=("idle",), rarity="lendario", hat="laco", element2="folha")
+                affinity = "mare" if element == "folha" else "folha"
+                options = dict(body=body, poses=("idle",), rarity="lendario", hat="laco", element2=affinity)
                 bare = petart.sprite(seed, element, stage, **options)
                 assert petart.sprite(seed, element, stage, gear=gear, **options) == bare
-                assert bare["modular"]["model"] == model + suffix
+                assert bare["modular"]["model"] == model + ("/veteran" if model == "jougofix" and stage == "veterano" else suffix)
                 assert bare["modular"]["veteran"] == (stage == "veterano")
                 assert bare["modular"]["card"] and bare["modular"]["hat"] == "laco"
-                assert bare["modular"]["element2"] == "folha"
+                assert bare["modular"]["element2"] == affinity
         same_element = petart.sprite(1, element, "adulto", body="ave", poses=("idle",))
         other = "rocha" if element == "sombra" else "sombra"
         other_element = petart.sprite(1, other, "adulto", body=body, poses=("idle",))
@@ -143,7 +144,10 @@ def test_species_use_five_anatomical_affinities_and_frame_specific_anchors():
     from cardline import petpower
 
     for (_, element), model in petart.MODULAR_SPECIES.items():
-        for age, subdir in (("adult",""), ("child","child"), ("young","young")):
+        stages = [("adult", ""), ("child", "child"), ("young", "young")]
+        if model == "jougofix":
+            stages.append(("veteran", "veteran"))
+        for age, subdir in stages:
             folder = ART.parent / model / subdir
             plan = json.loads((folder / "manifest.json").read_text())
             assert plan["origin"] == [192,365] and plan["frameSize"] == 384

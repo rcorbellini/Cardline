@@ -2684,6 +2684,7 @@ MODULAR_SPECIES = {
     ("golem", "brasa"): "leiteiro",
     ("bolota", "mare"): "bibi",
     ("serpente", "sombra"): "silvao",
+    ("inseto", "folha"): "jougofix",
 }
 
 
@@ -2713,6 +2714,8 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
                                  quirks, marks, origin, talents, rare, paint, hat, hat_colors, trail)
     if modular:
         age = {"filhote": "/child", "jovem": "/young", "adulto": "", "veterano": ""}.get(stage, "/child")
+        if modular == "jougofix" and stage == "veterano":
+            age = "/veteran"
         result["modular"] = {
             "model": modular + age, "veteran": stage == "veterano", "card": rarity == "lendario",
             "element2": element2 if element2 in TONES and element2 not in (element, "neutro") else None,
