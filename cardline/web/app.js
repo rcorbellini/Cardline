@@ -12594,6 +12594,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   const D = PET.def, d = D.data, rp = d.replay;
   if (rp.free) { petReuFreeDraw(c, W, t, things); return; }  // a Reunião solta: o campo em pé, cada um andando no caminho dele
   const road = petRoad(W, d.place), time = petDefTime(), tick = PET.tick;
+  const hunt = road.survival && rp.survivor_limit != null;  // só as levas da caça têm limite de monstros vivos
   if (d.boss_meter) patch($('#pet-bossbar'), petBossBarHtml(S.pet?.pet));
   const way = m => road.lanes ? road.lanes[m.lane || 0] : road;  // o caminho de cada monstrinho (no Forte, o lado de onde ele veio)
   const actorOf = slot => petDefActor(D, slot);
@@ -12619,12 +12620,15 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (flag === 10) D.sealAt.set(id, st + ((held ?? 0) <= 1 ? .25 : 0));  // o protegido: a bolha acende quando o golpe chega
     else if (flag === 7) D.healAt.set(id, st); else if (dmg > 0 && flag !== 4) D.hitAt.set(id, st + (flag === 2 || flag === 5 ? 0 : .25));  // o golpe comum chega depois do voo
   }
-  let lives = rp.lives_max;
+  let lives = rp.lives_max, monsters = 0;
   for (const m of rp.tracks) {
     if (m.event) continue;  // o chefão de evento (as levas param): o desenho grande dele já está no fundo
     if (!road.lanes && m.fate === 'casa' && m.end <= time) lives -= m.lives || 1;
-    const boss = m.boss && PET_BOSS_ART[m.kind], gone = m.fate === 'caiu' ? (boss ? 1.2 : .6) : 0;
-    if (time < m.keys[0][0] || time > m.end + gone) continue;
+    if (time < m.keys[0][0]) continue;
+    const fell = m.fate === 'caiu';
+    if (hunt && (!fell || time < m.end)) monsters++;  // conta desde que nasce, sem incluir a animação da queda
+    const boss = m.boss && PET_BOSS_ART[m.kind], gone = fell ? (boss ? 1.2 : .6) : 0;
+    if (time > m.end + gone) continue;
     const born = !calmMotion() && petGosmaBirths(D).get(m.id), rise = born ? (time - born.land) / .35 : 1;  // a cria da Gosmatriz: aparece quando pousa
     if (rise < 0 && time <= m.end) continue;
     const u = Math.min(petTrack(m, time), 100), [x, y, dir] = petAlong(way(m), u), dead = time > m.end;
@@ -12912,25 +12916,23 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
   const lv = d.room?.level ?? d.level;  // a defesa ao vivo: a cena é a da sala, no nível dela
-  const left = Math.max(0, Math.ceil((d.round || rp.time) - time)), hunt = road.survival && !rp.lair;  // (no covil, passa quem derruba o chefão)
+  const left = Math.max(0, Math.ceil((d.round || rp.time) - time));
   const over = time >= rp.time;
-  const status = hunt && rp.survivor_limits?.findLast(([at]) => at <= time);
+  const status = hunt ? rp.survivor_limits?.findLast(([at]) => at <= time) : null;
   let text;
-  if (over && hunt && rp.lives > 0 && rp.survivor_limit != null) {
-    text = `${rp.passed ? 'Passou' : 'Não passou'} · ${plural(rp.leaks, 'monstro vivo', 'monstros vivos')} · limite ${nint(rp.survivor_limit)}`;
-  } else if (over) {
+  if (over) {
     const reason = hunt && !rp.lives ? (rp.lives_max ? ' · o time todo caiu' : ' · ninguém acordado') : '';
     text = `${rp.passed ? 'Passou do nível' : 'Não segurou o nível'} ${nint(lv)}${reason}`;
   } else if (status) {
-    const [, standing, limit] = status;
-    text = `Nível ${nint(lv)} · ${nint(standing)} de pé · limite ${nint(limit)} · ${nint(left)} s`;
+    text = `Nível ${nint(lv)} · ${nint(status[1])} de pé · ${nint(left)} s`;
   } else {
     text = `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(lv)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`;
   }
-  petHud2(petBannerText() || text);
+  petHud2(petBannerText() || text, over ? rp.leaks : monsters, hunt ? (over ? rp.survivor_limit : status?.[2]) : null);
 }
-function petHud2(text) {  // a linha da defesa: por cima da cena e, no computador com a Praça em pé, no cartão do lado
-  for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) if (el.textContent !== text) el.textContent = text;
+function petHud2(text, monsters, limit) {  // a linha da defesa na cena e no cartão ao lado, no computador
+  const count = limit == null ? '' : `<span class="pethuntcount${monsters > limit ? ' down' : ''}" title="Monstros vivos / limite">${nint(monsters)}/${nint(limit)}</span> vivos · `;
+  for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) patch(el, count + esc(text));
 }
 function petWallWhy(w) {  // o porquê do muro, da última tentativa do nível da conta (11/12/2026, a sugestão #57)
   if (w.survival && !w.lives_max) return `Na última tentativa, no fim da rodada ninguém do time estava acordado na sala (dormiu ou saiu). A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas.`;
@@ -17891,7 +17893,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
-      ${d.siege ? '' : `<div><dt>Objetivo</dt><dd>${d.survival ? `Proteger o Primeiro Ovo<small>Para passar, termine a rodada com alguém de pé e com os monstros vivos dentro do limite da cena. A maior Defesa entre os bichinhos de pé aumenta o limite, até metade da leva prevista.</small>`
+      ${d.siege ? '' : `<div><dt>Objetivo</dt><dd>${d.survival ? `Proteger o Primeiro Ovo<small>O contador da cena mostra quantos monstros estão vivos e o limite permitido. Para passar, termine a rodada dentro do limite e com alguém de pé. A maior Defesa entre os bichinhos de pé aumenta o limite, até metade da leva prevista.</small>`
         : 'Segurar o Primeiro Ovo<small>Cada monstrinho que chega ao Ovo tira vida dele. Passa se sobrar vida quando a leva acabar.</small>'}</dd></div>`}
       ${d.room && d.room.level != null ? `<div><dt>Sala</dt><dd>Nível ${nint(d.room.level)}${d.room.accounts > 1 ? ` · ${d.room.accounts} contas` : ''}<small>${
         d.room.mine < d.room.level ? `Você está no ${nint(d.room.mine)} e sobe um a cada rodada que a sala vence.`

@@ -2130,8 +2130,9 @@ aqui fica a história de cada tela.
   barrinha fina de vida em cima só depois de apanhar. A linha de baixo da cena (`.pethudlow`, a mesma pílula escura do
   topo) diz o nível e as vidas e, no fim da rodada, se passou. A página só reprisa o que o servidor simulou, no tempo
   dele.
-  Na caça, a pílula mostra quantos bichinhos estão de pé, o limite de monstros vivos e os segundos restantes. No fim,
-  mostra quantos monstros sobraram e o limite da rodada, ou informa que o time caiu ou ficou sem ninguém acordado.
+  Na caça, `vivos/limite` na pílula e no cartão lateral muda conforme os monstros entram ou caem. Só a fração fica
+  vermelha quando passa do limite. Na cena, o vermelho tem fundo escuro para manter o contraste com o cenário.
+  O contador acompanha os avisos de combo e, no fim, mostra a contagem usada no resultado.
 - **O painel da defesa** abre a aba Lugares (`petDefenseHtml`): o recorde (e, segurando, por que e como empurrar o muro),
   o time, as últimas rodadas em pílulas (a que não passou com `--down` de fundo leve: é o único vermelho, e diz
   "não passou" no `title`), os monstrinhos com o desenho (os que ainda não apareceram, apagados, com o nível em que

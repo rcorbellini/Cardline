@@ -2282,6 +2282,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .pethudchip { display: block; height: 24px; padding: 0 9px; border: 0; border-radius: 999px; background: rgb(12 14 24 / .62); color: #fff;
   font: 650 12px/24px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pethudchip:empty { display: none; }
+#pet-hud2 .pethuntcount.down { color: #ffabab; background: #421926; border-radius: 4px; }
 .pethudlow { inset: auto 8px 8px; grid-template-columns: minmax(0, 1fr); }  /* embaixo: o nível e as vidas da defesa */
 .petaway { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 14px; }
 .petteam { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
