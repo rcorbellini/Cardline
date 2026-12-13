@@ -1,10 +1,12 @@
 """O covil pelo token (08/12/2026): o programa lê os graus com o degrau de 10 níveis e a parte do prêmio do grau novo,
 como a página."""
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petlair
+from cardline import auth, db, pet, petdefense, petlair, petreunion
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -48,3 +50,42 @@ def test_the_token_reads_the_lair_tiers_with_the_step_and_the_new_tier_part(worl
     assert client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}, headers=headers).status_code == 200
     far = client.post("/api/pet/lair", json={"place": "praca", "tier": 12 + petlair.JUMP + 1}, headers=headers)
     assert far.status_code >= 400 and "salto" in far.text
+
+
+def test_the_token_can_offer_one_cake_for_missing_rare_food_on_a_jump(world, monkeypatch):
+    client, con, user = world
+    monkeypatch.setattr(petdefense, "boss_at", lambda _: None)
+    monkeypatch.setattr(petreunion, "at", lambda _: None)
+    token, _ = auth.new_token(con, user.id, "Meu agente", "bichinho", 30)
+    headers = {"Authorization": f"Bearer {token}"}
+    pid = pet.hatch(con, user.id, None, "Musgo")
+    assert client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}, headers=headers).status_code == 200
+    c = petlair.path_cost("praca", 0, 5)
+    bag = {c["common"]: c["n"], pet.RARE_OF["mare"]: c["rare_n"] - 3, "bolo": 1}
+    with con:
+        con.execute("UPDATE pets SET state = json_set(state, '$.items', json(?)) WHERE id = ?", (json.dumps(bag), pid))
+    assert client.get("/api/pet/lair", headers=headers).json()["cake"]["rare_max"] == 3
+    body = {"place": "praca", "tier": 5}
+    assert client.post("/api/pet/lair", json=body, headers=headers).status_code == 429
+    r = client.post("/api/pet/lair", json=body | {"use_cake": True}, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["result"]["spent"] == bag
+    assert r.json()["result"]["grades"] == 5
+    after = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+    assert all(after["items"][item] == 0 for item in bag)
+
+
+@pytest.mark.parametrize(("common", "rares", "cakes", "use_cake", "paid"), [
+    (1, 4, 1, True, {"biscoito": 1, "amora_noite": 4}),
+    (1, 3, 1, True, {"biscoito": 1, "amora_noite": 3, "bolo": 1}),
+    (1, 0, 2, True, None),
+    (1, 3, 0, True, None),
+    (0, 3, 1, True, None),
+    (1, 3, 1, False, None),
+])
+def test_cake_only_covers_the_missing_rare_food(common, rares, cakes, use_cake, paid):
+    bag = {"biscoito": common, "amora_noite": rares, "bolo": cakes, "mel_trovao": 10}
+    state = {"items": bag.copy()}
+    cost = {"common": "biscoito", "n": 1, "rare": "amora_noite", "rare_n": 4}
+    assert petlair._pay(state, cost, use_cake) == paid
+    assert state["items"] == {key: n - (paid or {}).get(key, 0) for key, n in bag.items()}

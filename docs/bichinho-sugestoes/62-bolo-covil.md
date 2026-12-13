@@ -1,9 +1,15 @@
 # 62 — Bolo de festa como pagamento no covil
 
-Triagem de 13/12/2026. A proposta é usar bolo para substituir parte da comida rara do chamado. A pessoa escolhe na confirmação.
+Em 13/12/2026, o dono aprovou usar Bolo de festa na confirmação do Covil. A chave começa desmarcada a cada chamado. Um bolo cobre até três raras que faltarem no pagamento. A prévia mostra as comidas que saem da sacola.
 
-O chamado soma a comida comum e a rara do elemento do chefão em cada grau do salto. A Gosmatriz aceita qualquer rara. Num chamado cheio, a exigência de raras começa em 1 no grau I, chega a 7 no 46 e a 12 no 246. A quitanda vende até um bolo por dia a partir do nível 8. São 3.000 moedas no preço base e 900 com o desconto de épico. O preço base de uma rara é 500. Em 13/12, o estoque de nove bichinhos ativos era de 787 bolos em oito contas, com até 193 em uma conta. Nos sete dias anteriores, sete contas fizeram 594 chamados.
+## Regra e equilíbrio
 
-Recomendo medir um bolo por chamado, valendo até três raras, para cobrir a quantidade que falta. A caixa começa desmarcada e a prévia mostra o pagamento inteiro, inclusive num salto. Vale comparar com duas raras se três fizerem do bolo a compra padrão na quitanda.
+O chamado soma a comida comum e a rara do elemento do chefão em cada grau do salto. A Gosmatriz aceita raras de qualquer elemento. Num chamado cheio, a exigência de raras começa em 1 no grau I, chega a 7 no 46 e a 12 no 246.
 
-O estoque registrado representa até 2.361 unidades de comida rara substituídas, conforme os custos reais. O principal efeito está nas contas do meio e do fim que já chamam e têm bolo guardado. Mais chamados viáveis podem acelerar experiência de graus novos, pó, fragmentos e relíquias. A força da luta, Arena, builds, personalidade e consumo de energia são independentes do pagamento. Medir substituição efetiva por conta e prêmios antes de escolher o valor.
+Ao marcar a opção, a comida rara disponível entra primeiro. Se faltarem uma, duas ou três, o bolo cobre a diferença. A sobra do bolo expira. Com raras suficientes, ele fica guardado. Se faltarem quatro ou mais, ou se faltar a comida comum, o chamado não é feito e nada sai da sacola. Num salto, vale um bolo para a soma dos graus.
+
+A quitanda vende um bolo por dia a partir do nível 8 por 3.000 moedas. Paga até 900 na revenda. A primeira rara de um elemento custa 500, a segunda 1.500, a terceira 4.500. Comprar um bolo para cobrir três faltantes pode compensar compras caras do mesmo elemento. A Gosmatriz já pode usar raras de elementos diferentes. Desde 07/12, duas contas compraram 257 raras por 679.500 moedas. Nenhuma comprou ou vendeu bolo no recorte.
+
+Em 13/12, nove bichinhos ativos guardavam 787 bolos em oito contas, com até 193 em uma conta. Nos sete dias anteriores, sete contas fizeram 594 chamados. O estoque observado pode cobrir até 2.361 raras, conforme o déficit dos chamados. O efeito concentra-se no meio e no fim, em quem já chama e guardou bolo. Mais chamados viáveis podem adiantar experiência de graus novos, pó, fragmentos e relíquias. A força da luta, Arena, builds, personalidade e consumo de energia seguem as regras atuais.
+
+Conferir em 20/12/2026 o gasto de bolo no Covil, a compra de raras, os chamados por conta e os prêmios por dia. Acompanhar a mesma medida se a #63 entrar depois, porque as levas de Defesa voltariam a render comida durante os chamados.

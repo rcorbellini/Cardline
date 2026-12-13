@@ -4519,3 +4519,7 @@ do grau 0 em `pet_bosses`, a mesma luta solta), sem sistema novo de chefão.
 ## A troca de alvo na Defesa (13/12/2026, sugestão #54 da caixa)
 
 O humor que a rede já calcula decide quanto o bichinho insiste num alvo imune. O dono escolheu limitar a troca a quem já está ao alcance. Assim, a Defesa aproveita outro alvo útil sem mudar a perseguição, e o protegido ainda serve de centro para um poder em área ou combo. A troca responde ao bloqueio da ação, ponto importante para uma eventual mudança na imunidade da sugestão #64. Veja a [medida perto do muro](bichinho-sugestoes/54-troca-de-alvo.md).
+
+## Bolo de festa no Covil (13/12/2026, sugestão #62 da caixa)
+
+Um Bolo de festa cobre até três raras que faltarem no chamado, uma vez por pagamento, inclusive no salto. A pessoa opta na confirmação. A comida comum é cobrada inteira e o bolo só é gasto quando completa as raras que faltam. [Análise da sugestão](bichinho-sugestoes/62-bolo-covil.md)

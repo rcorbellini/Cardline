@@ -75,6 +75,7 @@ JUMPS = (5, 10)  # os saltos que a página oferece, além do grau seguinte
 # (um dia e meio de defesa) e o covil era 78% a 92% da experiência de quem chama; repetir o grau dá o item, o pó e as moedas
 XP_GRADE = 20
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
+CAKE_RARES = 3  # um Bolo de festa cobre até três raras que faltam no chamado inteiro
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
@@ -276,23 +277,27 @@ def jump_view(place: str, best: int, tier: int) -> dict:
             "egg": round(some([EGG_CHANCE * p["part"] for p in pz]), 3), "level": level(tier)}
 
 
-def _pay(state: dict, c: dict) -> dict[str, int] | None:
-    """Tira a comida do chamado da bolsa; sem o bastante, não tira nada (None). Qualquer rara: das que ele tem mais."""
+def _pay(state: dict, c: dict, use_cake: bool = False) -> dict[str, int] | None:
+    """Tira a comida da bolsa. Qualquer rara: das que ele tem mais. O bolo só cobre o que faltar."""
     items = state["items"]
     if items.get(c["common"], 0) < c["n"]:
         return None
+    have = items.get(c["rare"], 0) if c["rare"] else sum(items.get(key, 0) for key in pet.RARE_OF.values())
+    missing = max(0, c["rare_n"] - have)
+    spent = {c["common"]: c["n"]}
+    if missing:
+        if not use_cake or not items.get("bolo", 0) or missing > CAKE_RARES:
+            return None
+        spent["bolo"] = 1
+    left = c["rare_n"] - missing
     if c["rare"]:
-        rares = {c["rare"]: c["rare_n"]} if items.get(c["rare"], 0) >= c["rare_n"] else None
+        if left:
+            spent[c["rare"]] = left
     else:
-        rares, left = {}, c["rare_n"]
         for key in sorted(pet.RARE_OF.values(), key=lambda k: -items.get(k, 0)):
             take = min(left, items.get(key, 0))
             if take:
-                rares[key], left = take, left - take
-        rares = rares if not left else None
-    if rares is None:
-        return None
-    spent = {c["common"]: c["n"], **rares}
+                spent[key], left = take, left - take
     for key, n in spent.items():
         items[key] -= n
     return spent
@@ -380,7 +385,7 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                     "jumps": [jump_view(place, best, best + k) for k in JUMPS if k <= JUMP]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "jump": JUMP, "rares": sorted(pet.RARE_OF.values()),
             "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
-            "stay": STAY, "first": FIRST, "step": STEP, "queen": queen_view(con, user_id, here, now)}
+            "stay": STAY, "first": FIRST, "step": STEP, "cake": {"rare_max": CAKE_RARES}, "queen": queen_view(con, user_id, here, now)}
 
 
 def tell_here(con: sqlite3.Connection, user: auth.User, place: str, slot: int, what: str, until: float, now: float) -> int:
@@ -399,20 +404,35 @@ def tell_here(con: sqlite3.Connection, user: auth.User, place: str, slot: int, w
     return told
 
 
-def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float) -> dict:
-    """Chama o chefão do lugar onde o seu está, no grau escolhido: ele come a comida do grau (`cost`) e chega no campo por
-    `STAY` segundos. O prêmio sai quando ele cai (`settle`)."""
-    found = pet._living(con, user.id, now)
+def _summoner(con: sqlite3.Connection, user_id: int, place: str, spec: dict, now: float) -> tuple[sqlite3.Row, dict]:
+    """Confere quem pode chamar o chefão no lugar."""
+    found = pet._living(con, user_id, now)
     if found is None:
         raise LookupError("Choque um ovo antes.")
     row, state = found
-    spec = bosses().get(place)
-    if spec is None:
-        raise ValueError("Esse lugar não tem chefão.")
     if state["place"] != place:
         raise pet.Limit(f"O covil {petdefense.boss_the(spec, before='de')} fica {petdefense.IN[place]}: vá até lá.")
     if pet.asleep(state, now) or state.get("trip"):
         raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
+    return row, state
+
+
+def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now: float, use_cake: bool = False) -> dict:
+    """Chama o chefão com a comida do grau. O bolo só é gasto se a pessoa marcou e a comida rara faltar."""
+    spec = bosses().get(place)
+    if spec is None:
+        raise ValueError("Esse lugar não tem chefão.")
+    _summoner(con, user.id, place, spec, now)
+    petdefense.settle(con, (place,), now)  # o que caiu agora já libera o lugar (a rodada ao vivo fecha na queda)
+    with con:
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")  # confere a vaga e a bolsa juntas, inclusive entre dois chamados concorrentes
+        row, state = _summoner(con, user.id, place, spec, now)
+        return _summon(con, user, row, state, spec, place, tier, now, use_cake)
+
+
+def _summon(con: sqlite3.Connection, user: auth.User, row: sqlite3.Row, state: dict, spec: dict,
+            place: str, tier: int, now: float, use_cake: bool) -> dict:
     wk, day = week(now), datetime.fromtimestamp(now).date().isoformat()
     r = _row(con, user.id, spec["key"])
     if r["day"] != day:
@@ -424,9 +444,11 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         raise pet.Limit(f"O salto vai até {JUMP} graus acima do seu melhor: até o grau {roman(best + JUMP)}.")
     if tier < 1:
         raise pet.Limit(f"Vença o grau {roman(max(1, best))} antes.")
-    petdefense.settle(con, (place,), now)  # o que caiu agora já libera o lugar (a rodada ao vivo fecha na queda)
     up = petdefense.called_at(con, place, now)
-    if up is not None and petdefense.boss_life(con, up)["done"] is None:
+    # Outro chamado pode ter gravado primeiro usando um horário posterior ao desta requisição.
+    overlapping = con.execute("SELECT 1 FROM pet_bosses WHERE place = ? AND owner IS NOT NULL AND tier > 0"
+                              " AND t0 > ? AND t0 < ? AND done IS NULL LIMIT 1", (place, now, now + STAY)).fetchone()
+    if overlapping or (up is not None and petdefense.boss_life(con, up)["done"] is None):
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} já está no campo: ajude a derrubar antes de chamar de novo.")
     if petreunion.holds(con, place, now, now + STAY):  # a Rainha da Reunião (a fase 2) vem ou está aqui
         raise pet.Limit(f"A Rainha das Doze da Reunião desce {petdefense.IN[place]} nesta hora: chame depois que ela acabar.")
@@ -437,11 +459,13 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
         if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
     c = path_cost(place, best, tier)  # o grau novo come a parte dele; o salto, a de cada grau do caminho
-    spent = _pay(state, c)
+    spent = _pay(state, c, use_cake)
     if spent is None:
         rare = pet.ITEMS[c["rare"]]["label"].lower() if c["rare"] else "comida rara (qualquer uma)"
+        hint = (f"Confira a sacola. Um Bolo de festa cobre no máximo {CAKE_RARES} raras que faltarem."
+                if use_cake else "A comum cai na defesa e se compra na quitanda. A rara cai nos chefões da defesa.")
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} pede {c['n']} de {pet.ITEMS[c['common']]['label'].lower()} e {c['rare_n']} de "
-                        f"{rare} no grau {roman(tier)}. A comum cai na defesa e se compra na quitanda; a rara cai nos chefões da defesa.")
+                        f"{rare} no grau {roman(tier)}. {hint}")
     hp = tier_hp(place, tier)
     slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
     if not fresh(con, user.id, place, tier, now):
@@ -449,14 +473,13 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
     jump = f", um salto de {c['grades']} graus (se cair, paga o prêmio de cada um)" if c["grades"] > 1 else ""
     text = (f"{row['name']} chamou {petdefense.boss_the(spec)} no grau {roman(tier)}{jump}! {'Ela' if spec.get('art') == 'a' else 'Ele'} fica uma hora "
             f"no campo: quem estiver {petdefense.IN[place]} bate junto.")
-    with con:
-        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + STAY), user.id, tier, now, now + STAY))
-        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))  # quem chamou recebe, mesmo sem bater
-        _save(con, user.id, spec["key"], r)
-        pet._event(con, row, "boss", text, now)
-        tell_here(con, user, place, slot, f"{petdefense.boss_the(spec)} no grau {roman(tier)}", now + STAY, now)
-        pet._save(con, row, state, now)
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + STAY), user.id, tier, now, now + STAY))
+    con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))  # quem chamou recebe, mesmo sem bater
+    _save(con, user.id, spec["key"], r)
+    pet._event(con, row, "boss", text, now)
+    tell_here(con, user, place, slot, f"{petdefense.boss_the(spec)} no grau {roman(tier)}", now + STAY, now)
+    pet._save(con, row, state, now)
     return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
             "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent, "grades": c["grades"]}
 

@@ -99,6 +99,8 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ## Componentes
 
 ### Campos e formulários
+- **Chamado do Covil:** a confirmação mostra o pagamento do grau escolhido antes de cobrar. A chave do Bolo de festa
+  começa desligada a cada abertura. Ao ligar, a prévia mostra a comida comum, as raras que saem da sacola e o bolo.
 - `input` e `select` são um poço raso: o preenchimento leve, a borda fina interna e uma sombra de dentro. Não têm
   lente, halo nem desfoque. O foco é um anel de 2 px na cor do destaque.
 - **Criar ou adicionar algo é um diálogo, nunca um formulário aberto na página** (o dono prefere o pop-up, 15/10/2026):
