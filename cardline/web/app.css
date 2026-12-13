@@ -2647,6 +2647,7 @@ a.petround { text-decoration: none; }
 .pettalenttree [data-track="golpe"], .pettalenttree[data-track="golpe"] { --track: light-dark(#824637, #e2a48a); }
 .pettalenttree [data-track="tanque"], .pettalenttree[data-track="tanque"] { --track: light-dark(#2b664f, #8ad2b0); }
 .pettalenttree [data-track="arcano"], .pettalenttree[data-track="arcano"] { --track: light-dark(#59459d, #bda8f5); }
+.pettalenttree [data-track="suporte"], .pettalenttree[data-track="suporte"] { --track: light-dark(#266376, #94d3e1); }
 .pettalenttop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 28px; padding: 6px 0 1px; }
 .pettalenttitle h3 { margin: 0; font-size: clamp(24px, 5vw, 33px); line-height: 1.1; letter-spacing: -.035em; }
 .pettalenttitle > span, .pettalentbudget small, .pettalentbudgetnotes { color: var(--muted); font-size: 12px; }
@@ -2658,7 +2659,7 @@ a.petround { text-decoration: none; }
 .pettalentpips i { height: 6px; border-radius: 2px;
   background: linear-gradient(to right, var(--text) 0 var(--used), var(--muted) var(--used) var(--earned),
     color-mix(in srgb, var(--text) 13%, transparent) var(--earned)); }
-.pettalentseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pettalentseg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .pettalentseg button { scroll-margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 58px; padding: 7px 8px;
   border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--text); cursor: pointer; font: inherit; text-align: start; }
 .pettalentseg button > .petico { flex: none; width: 24px; height: 24px; color: var(--track); }
@@ -2762,7 +2763,8 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
   .pettalentbranch ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container pet-talents (max-width: 420px) {
-  .pettalentseg button { flex-direction: column; gap: 4px; padding: 7px 3px 8px; text-align: center; }
+  .pettalentseg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pettalentseg button { justify-content: flex-start; gap: 7px; padding: 6px 9px; }
   .pettalentseg button > .petico { width: 18px; height: 18px; }
   .pettalentseg b { font-size: 13px; }
   .pettalentbranch { padding: 6px; }

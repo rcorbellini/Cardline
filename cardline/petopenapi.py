@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.12.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.13.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -337,7 +337,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
     "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
     "talento": ("crescer", "`chave:grau`, o grau que vai aprender (ex.: `brilho:3`); no grau V com duas versões, `chave:5:versao`",
-                "Gasta um ponto de talento. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º."),
+                "Gasta um ponto na árvore de golpe, tanque, arcano ou suporte. As versões disponíveis vêm na ficha. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º."),
     "atributo_talento": ("crescer", "`chave:etapa:atributo`, a etapa de 1 a 4 e um dos dois atributos do ramo (ex.: `brilho:1:inteligencia`)",
                          "Gasta um ponto: soma no atributo e destrava os graus seguintes do talento; o 4º completa o talento e libera a próxima escolha única."),
     "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),

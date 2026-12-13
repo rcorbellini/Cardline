@@ -1998,12 +1998,12 @@ aqui fica a história de cada tela.
   o link "Escolha única: …" abre a subaba Talentos. **O caminho** (`petRoadHtml`, `.petroad`) lista os próximos seis
   níveis que trazem alguma coisa, com a pílula do nível à esquerda e o que vem em cada marco ao lado.
 - **A árvore de talentos:** a Ficha usa toda a largura da aba no computador e mantém a cena em um resumo acima da
-  árvore. Golpe, Tanque e Arcano têm um seletor com ícone de pixel e pontos investidos. A régua dos pontos
+  árvore. Golpe, Tanque, Arcano e Suporte ocupam quatro colunas no computador e duas no celular. Cada trilha tem um seletor com ícone de pixel e pontos investidos. A régua dos pontos
   compartilhados agrupa os pontos. O tom do texto marca o gasto, o médio marca o disponível e o apagado vem com o
   nível. Cada talento tem um medalhão da raridade e uma régua com traços para os graus, losangos para os atributos e uma
   estrela no fim. As marcas completas ficam cheias. A próxima, quando pode ser comprada, fica contornada.
 - **O caminho de cada talento** fica ao lado da grade em tela larga e abaixo dela nas demais. O primeiro trecho conecta
-  I, II, atributo, III, atributo, IV e V. No V, Golpe firme, Espinhos e Vastidão bifurcam em duas versões. O segundo
+  I, II, atributo, III, atributo, IV e V. No grau V, os talentos com especialização oferecem as duas versões no próprio detalhe. O segundo
   trecho conecta os dois atributos finais à estrela da escolha única. O último atributo completa o talento e libera
   a próxima escolha. Tocar a estrela mostra o requisito ou abre a seção das escolhas, sem gastar ponto. Dá para abrir
   os nós bloqueados e ver o que eles dão e o que falta. O custo aparece em pontos de talento. A recompensa dos

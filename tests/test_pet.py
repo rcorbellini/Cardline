@@ -1202,7 +1202,7 @@ def test_a_completed_talent_unlocks_the_original_unique_choice(settings, people)
     assert pettalents.spent(state) == 9 and state["path_due"] == [10]
     view = pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["talents"]
     assert view["tree"]["completed"] == 1 and view["path_offer"]["slot"] == 1
-    assert [opt["key"] for opt in view["path_offer"]["options"]] == ["furia", "guarda", "arcano"]
+    assert [opt["key"] for opt in view["path_offer"]["options"]] == ["furia", "guarda", "arcano", "dupla_confianca"]
     with pytest.raises(ValueError, match="não está entre"):
         pet.act(con, boss.id, "caminho", "estouro", now=T0 + 5)
     pet.act(con, boss.id, "caminho", "furia", now=T0 + 6)
@@ -4604,7 +4604,7 @@ def test_tree_combat_effects_track_the_primary_action_and_the_original_bleed_sou
     from cardline import pettalents
 
     keys = [key for key, spec in petpower.TALENTS.items() if spec.get("tree_only")]
-    assert len(keys) == 10  # três em cada galho, e a Fresta Arcana (11/12/2026)
+    assert len(keys) == 18  # dez no triângulo de duelos e oito no Suporte
     assert all(pettalents.effect(key, n)["gain"] for key in keys for n in range(2, 6))
     assert pettalents.effect("casca", 5)["total"] == "segura 22% do dano"
     assert all(pettalents.effect("foco", n)["gain"] for n in range(2, 6))

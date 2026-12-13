@@ -10,6 +10,7 @@ e os jeitos que a rede escolhe). Não toca no banco.
     uv run python scripts/arena_balance.py royale          # todos contra todos até sobrar um: o tempo e o lugar de quem vence
     uv run python scripts/arena_balance.py qualidade       # a qualidade dos atributos do lendário: o perfeito contra o médio
     uv run python scripts/arena_balance.py triangulo       # o triângulo peça a peça: cada escolha e cada talento tirado (só pedindo)
+    uv run python scripts/arena_balance.py suporte --lutas 12  # a árvore sozinha e a disputa das duplas
     uv run python scripts/arena_balance.py arvore          # o triângulo pela árvore de talentos, em cada faixa de nível, com os itens
 
 As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real" e "A rodada da arena"): dois iguais, perto de
@@ -30,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cardline import pet, petarena, petbrain, petfighter, petgear, petpower, pettalents, petunique  # noqa: E402
+from cardline import pet, petarena, petbrain, petfighter, petgear, petpower, petsupport, pettalents, petunique  # noqa: E402
 
 petfighter.SHADOW_SECS = float("inf")  # a bateria não confere o lutador ao lado: o paralelo é do jogo de verdade
 
@@ -67,7 +68,10 @@ TREE_ORDER = {"golpe": ("firme", "duplo", "ponta_lanca", "letal", "certeiro", "s
 # e os arcanos de verdade gastam todos (o #72 tem o Fogo vivo no V). A Fresta Arcana (11/12/2026, o décimo do arcano) entra
 # como o sexto, depois do Selo: a peça contra o tanque, que o arcano pega quando o núcleo fecha; o Transbordo fica por último
 ELEMENT_TALENT = {spec["element"]: key for key, spec in petpower.TALENTS.items() if spec.get("element")}
-TREE_ATTR = {"golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
+# O suporte fecha os oito talentos (72 pontos); os oito restantes no teto entram no Firme.
+TREE_ORDER["suporte"] = (*petsupport.TALENTS, "firme")
+SUPPORT_PATHS = ("dupla_confianca", "cupula_emergencia", "tomar_frente", "tita", "mare_socorro", "ultimo_de_pe")
+TREE_ATTR = {"suporte": "aid_force", "golpe": "forca", "tanque": "vida", "arcano": "inteligencia"}  # onde vão os nós de atributo
 TREE_STEPS = ("grau", "grau", "1", "grau", "2", "grau", "grau", "3", "4")  # o caminho de um talento até fechar
 TREE_LEVELS = ((60, (280, "epico")), (120, (900, "epico")), (200, (800, "lendario")), (400, (1960, "lendario")))  # as faixas, com os itens de cada uma
 
@@ -95,9 +99,11 @@ def tree_kit(build: str, level: int, first: str | None = None, skip: tuple = (),
             if step == "grau":
                 talents.append(key)
             else:
-                gates.setdefault(key, {})[step] = TREE_ATTR[build]
+                gates.setdefault(key, {})[step] = TREE_ATTR[petpower.TALENTS[key]["build"]]
             points -= 1
-    return {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates}, "paths": BUILD_KITS[build]["paths"],
+    variants = {key: next(iter(options)) for key, options in pettalents.VARIANTS.items() if talents.count(key) == 5}
+    return {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates, "variants": variants},
+            "paths": SUPPORT_PATHS if build == "suporte" else BUILD_KITS[build]["paths"],
             "element": element}
 
 
@@ -219,6 +225,43 @@ def line(label: str, r: dict) -> str:
             f" · poderes {r['powers']:.1f} · combos {r['combos']:.1f} · {mix}")
 
 
+def support_match(job):
+    """Times do mesmo nível e equipamento, com lados fixados para medir a ajuda durante a aliança."""
+    level, gear, roles, k = job
+    training = {"golpe": "forte", "arcano": "sabio", "tanque": "tanque", "suporte": "equilibrado"}
+    half = len(roles) // 2
+    fighters = []
+    wheel = list(pet.WHEEL)
+    now = NOW + k * 3 * 3600
+    for i, role in enumerate(roles):
+        element = wheel[(k + i % half) % len(wheel)]
+        kit = tree_kit(role, level, element=element)
+        trained = make(7 * k + i + 1, level=level, gear=gear, build=training[role], **kit)
+        fighters.append(petarena.fighter(*trained, now))
+    if k % 2:
+        fighters = fighters[half:] + fighters[:half]
+    side = [0] * half + [1] * half
+    winners, replay = petarena.brawl(fighters, side, now, k, last=half == 1)
+    return side[winners[0]] == k % 2, bool(replay.get("support")), replay["time"]
+
+
+def support_battery(pool, n):
+    """O 1×1 contra o triângulo e as mesmas duplas trocando um dos integrantes."""
+    for level, gear in TREE_LEVELS:
+        cases = [("suporte", rival) for rival in ("golpe", "tanque", "arcano")]
+        if level in (120, 400):
+            cases.extend((first, "golpe", "tanque", "arcano") for first in ("golpe", "suporte"))
+            cases.append(("suporte", "suporte", "tanque", "arcano"))
+            cases.extend((first, "arcano", "golpe", "tanque") for first in ("golpe", "suporte"))
+        for roles in cases:
+            rows = list(pool.map(support_match, ((level, gear, roles, k) for k in range(n))))
+            wins, help_count, times = zip(*rows)
+            half = len(roles) // 2
+            pair = " + ".join(roles[:half]) + " contra " + " + ".join(roles[half:])
+            print(f"Nível {level}, {pair}: {sum(wins)}/{n} vitórias, {sum(help_count)} lutas com ajuda, "
+                  f"duração mediana {statistics.median(times):.1f} s", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("only", nargs="*")
@@ -228,6 +271,8 @@ def main() -> None:
     n = a.lutas
     want = lambda name: not a.only or name in a.only  # noqa: E731
     with ProcessPoolExecutor(a.procs) as pool:
+        if "suporte" in a.only:
+            support_battery(pool, n)
         if want("espelho"):
             print("== dois iguais (a semente muda o temperamento)")
             for level in (3, 15, 30, 60, 90):

@@ -48,6 +48,21 @@ a necessidade somando até +50%. Assim, com a Praça aberta 24 h, a energia fica
 saciedade e a alegria só caem mais devagar. A cena sai mesmo com a barra cheia, sem ganho. O troféu da Arena no time
 encurta o intervalo e impede essas ações. A régua por ação e os pesos ficam em `petintent.py`.
 
+### A árvore de Suporte (13/12/2026)
+
+Oito talentos usam os pontos e os graus da ficha. Golpe de Socorro e Bolha de Guarda substituem ações ofensivas até
+quando o suporte está sozinho. Ombro Amigo e Reserva de Vida custam vida própria. Partilha de Fôlego e Abrir a Guarda
+cedem garra e dano ao companheiro. Limpar a Ferida troca um golpe por uma limpeza, e Passo de Resgate leva o suporte
+até um aliado ferido. Os nós intermediários investem em alcance ou força da ajuda.
+
+Há seis opções únicas de Suporte nos marcos existentes. Último de Pé e Chamado de Volta disputam o último marco.
+Manto Elemental e Revezamento são versões de grau V. A imunidade dura dois segundos e cada alvo só a recebe de novo
+para o mesmo elemento após doze segundos. Chamado corta 30% da espera restante uma vez por queda, onde há retorno.
+No Forte, o cristal não recebe ajuda. Abrir a Guarda e Partilha de Fôlego servem aos companheiros que o defendem.
+
+O crédito nos chefões redistribui até 20% da participação existente conforme a ajuda efetiva. As regras partilhadas
+ficam em `petsupport.py`. Os testes comparam a mesma leva e o mesmo chefe com e sem apoio.
+
 ## 2. O ciclo central
 
 1. **Nascer:** a pipeline vira um ovo. O cardline escolhe as cartas, e o servidor sorteia a raridade e o brilho.

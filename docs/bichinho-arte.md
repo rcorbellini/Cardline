@@ -1087,6 +1087,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   linha vazia. A estrela em cima do escudo e a fresta com a estrela dentro foram testadas e descartadas: a primeira
   lia como brasão, e a segunda como a cruz de um escudo de cruzado. O ícone se confere no medalhão de verdade, a 44, 34
   e 26 px, nos dois temas, ao lado dos vizinhos da árvore (`bichinho_vitrine.py --parte icones` mostra todos juntos).
+- **Suporte** (13/12/2026). O medalhão do ramo mostra a cruz sobre a mão. Cada talento tem silhueta de 9×9. Na luta, a cura acende uma cruz no aliado, a bolha desenha o arco azul enquanto a proteção absorve dano e o manto conserva o arco na cor do elemento enquanto vale. O chamado marca o caído com uma ampulheta.
 - **Os botões redondos do menu** têm 48 px (44 até 359 px), com o ícone e o nome embaixo; o escolhido fica mais escuro
   (`aria-pressed`), sem cor de destaque.
 - **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de

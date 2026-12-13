@@ -194,7 +194,7 @@ def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings,
                         (slot, ana.id, apid))
         R.seen(con, rv, bia.id, rv["end"])
         for _ in range(2):
-            R.record_combat(con, rv["rslot"], bia.id, {"pet": bpid, "taken": 75, "healed": 50, "combos": 1, "falls": 2})
+            R.record_combat(con, rv["rslot"], bia.id, {"pet": bpid, "taken": 75, "healed": 50, "support": 32, "combos": 1, "falls": 2})
         # Este baú e o relato vieram de uma versão que só registrava dano.
         petchest.reunion(con, ana.id, place, now - 1, {"rslot": rv["rslot"], "coins": 200})
         ref = f"reuniao-relato:{rv['rslot']}"
@@ -213,7 +213,7 @@ def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings,
         assert next(c for c in chest.json()["chests"] if c["kind"] == "reuniao")["contributions"] == diary
     assert diary == [
         {"name": "Bicho de Ana", "mine": True, "damage": 240, "damage_share": 1, "taken": None, "healed": None, "combos": 6, "falls": None},
-        {"name": None, "mine": False, "damage": 0, "damage_share": 0, "taken": 150, "healed": 100, "combos": 2, "falls": 4},
+        {"name": None, "mine": False, "damage": 0, "damage_share": 0, "taken": 150, "healed": 100, "support": 64, "combos": 2, "falls": 4},
     ]
 
 

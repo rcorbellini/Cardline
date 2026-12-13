@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.12.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.13.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -23,11 +23,13 @@ escolher e deixar ele no lugar certo.
 - **Feche os objetivos do dia**: os três juntos dão 1.000 moedas a mais.
 
 ### As builds
-São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
+Três builds formam o triângulo de duelos: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
 o **tanque** vence o **golpe**.
 - **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: Vida e Defesa.
 - **Golpe:** o golpe comum, o crítico e a velocidade. Forças: Força, Velocidade e Destreza.
 - **Arcano:** o poder do elemento. Força: Inteligência.
+
+- **Suporte:** troca golpes, garra e vida por ajuda a outros bichinhos. Em duelo, continua pagando o custo das ações de apoio.
 
 O ritmo e o alcance vão pelo **foco**: depois que a média das forças passa de 400, eles contam a parte da
 Velocidade e da Destreza nas forças, não o tamanho delas. Crescer não acelera quem não treina velocidade, e o
@@ -181,16 +183,29 @@ Até travar, a ficha mostra as duas barras e o jeito que sairia hoje, com o vizi
 5 pontos para virar. Pelo token, o mesmo vem em `pet.raising`.
 
 ### Os talentos
-Um ponto a cada 5 níveis, até 80 pontos. A árvore tem três ramos (golpe, tanque e
-arcano), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
+Um ponto a cada 5 níveis, até 80 pontos. A árvore tem quatro ramos (golpe, tanque,
+arcano e suporte), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
 somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus IV e V, o 3º (+7) vem depois do grau V e o 4º (+9) completa o talento.
 
 - **A trava do grau III:** para aprender o grau III de um talento, escolha antes o primeiro nó de atributo dele. Para
   os graus IV e V, o segundo nó.
 - **O grau V** de alguns talentos tem duas versões: escolha uma.
-- **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: **O jeito de lutar** (Fúria, Guarda e Arcano); **O despertar do poder** (Estouro, Eco do elemento e Cadência); **O instinto** (Caçador, Vidente e Colosso); **A lenda** (Fênix, Ampulheta e Titã); **A ascensão** (Sol, Lua e Estrela-guia); **O mito** (Dragão, Oráculo e Montanha).
+- **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: **O jeito de lutar** (Fúria, Guarda, Arcano e Dupla de Confiança); **O despertar do poder** (Estouro, Eco do elemento, Cadência e Cúpula de Emergência); **O instinto** (Caçador, Vidente, Colosso e Tomar a Frente); **A lenda** (Fênix, Ampulheta e Titã); **A ascensão** (Sol, Lua, Estrela-guia e Maré de Socorro); **O mito** (Dragão, Oráculo, Montanha, Último de Pé e Chamado de Volta).
 - **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam 650 moedas e
   2,5 de pó por nível, e o preço dobra a cada vez.
+- **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
+  entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
+  remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
+  do ferido e Reserva de Vida separa parte da vida máxima do suporte para impedir uma queda.
+- **Nós de suporte:** cada ponto de Alcance de ajuda aumenta o raio em 0,12 unidade. Cada ponto de Força da ajuda
+  acrescenta 0,3% à cura, à bolha de absorção, à garra entregue e ao dano preparado para outro atacante.
+- **Versões do grau V:** Manto Elemental substitui a absorção por dois segundos de imunidade ao elemento primário
+  ativo do suporte. Cada aliado pode receber o manto do mesmo elemento a cada 12 segundos. Revezamento deixa a limpeza
+  adiantar o ataque de quem foi socorrido, cedendo tempo do próprio suporte.
+- **Seis escolhas únicas de suporte:** Dupla de Confiança fortalece a cura do primeiro parceiro, Cúpula de Emergência
+  segura a bolha até a pancada, Tomar a Frente provoca ao terminar o resgate e Maré de Socorro divide a cura. No último
+  marco, Último de Pé usa a vida do suporte para completar a reserva ou Chamado de Volta gasta um poder para cortar
+  30% do tempo de retorno que resta ao aliado. O chamado só vale uma vez por queda e enquanto a luta permite voltar.
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   3 opções).
 

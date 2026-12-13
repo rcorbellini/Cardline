@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.12.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.13.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -85,11 +85,13 @@ escolher e deixar ele no lugar certo.
 - **Feche os objetivos do dia**: os três juntos dão {_n(petgoals.DAY_BONUS)} moedas a mais.
 
 ### As builds
-São três jeitos de lutar, e cada um vence o seguinte: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
+Três builds formam o triângulo de duelos: o **golpe** vence o **arcano**, o **arcano** vence o **tanque** e
 o **tanque** vence o **golpe**.
 - **Tanque:** aguenta, provoca, segura e devolve o dano. Forças: {ST['vida']} e {ST['defesa']}.
 - **Golpe:** o golpe comum, o crítico e a velocidade. Forças: {ST['forca']}, {ST['velocidade']} e {ST['destreza']}.
 - **Arcano:** o poder do elemento. Força: {ST['inteligencia']}.
+
+- **Suporte:** troca golpes, garra e vida por ajuda a outros bichinhos. Em duelo, continua pagando o custo das ações de apoio.
 
 O ritmo e o alcance vão pelo **foco**: depois que a média das forças passa de {_n(petpower.FOCUS_MEAN)}, eles contam a parte da
 {ST['velocidade']} e da {ST['destreza']} nas forças, não o tamanho delas. Crescer não acelera quem não treina velocidade, e o
@@ -237,8 +239,8 @@ Até travar, a ficha mostra as duas barras e o jeito que sairia hoje, com o vizi
 {pet.STYLE_NEAR} pontos para virar. Pelo token, o mesmo vem em `pet.raising`.
 
 ### Os talentos
-Um ponto a cada {pettalents.MILESTONES[0]} níveis, até {pettalents.CAP} pontos. A árvore tem três ramos (golpe, tanque e
-arcano), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
+Um ponto a cada {pettalents.MILESTONES[0]} níveis, até {pettalents.CAP} pontos. A árvore tem quatro ramos (golpe, tanque,
+arcano e suporte), e cada talento vai do grau I ao V. Entre os graus há os **nós de atributo**, que também gastam um ponto e
 somam no atributo do ramo: {gates}.
 
 - **A trava do grau III:** para aprender o grau III de um talento, escolha antes o primeiro nó de atributo dele. Para
@@ -247,6 +249,19 @@ somam no atributo do ramo: {gates}.
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: {paths}.
 - **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam {_n(pet.RESPEC['coins'])} moedas e
   {_n(pet.RESPEC['po'])} de pó por nível, e o preço dobra a cada vez.
+- **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
+  entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
+  remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
+  do ferido e Reserva de Vida separa parte da vida máxima do suporte para impedir uma queda.
+- **Nós de suporte:** cada ponto de Alcance de ajuda aumenta o raio em 0,12 unidade. Cada ponto de Força da ajuda
+  acrescenta 0,3% à cura, à bolha de absorção, à garra entregue e ao dano preparado para outro atacante.
+- **Versões do grau V:** Manto Elemental substitui a absorção por dois segundos de imunidade ao elemento primário
+  ativo do suporte. Cada aliado pode receber o manto do mesmo elemento a cada 12 segundos. Revezamento deixa a limpeza
+  adiantar o ataque de quem foi socorrido, cedendo tempo do próprio suporte.
+- **Seis escolhas únicas de suporte:** Dupla de Confiança fortalece a cura do primeiro parceiro, Cúpula de Emergência
+  segura a bolha até a pancada, Tomar a Frente provoca ao terminar o resgate e Maré de Socorro divide a cura. No último
+  marco, Último de Pé usa a vida do suporte para completar a reserva ou Chamado de Volta gasta um poder para cortar
+  30% do tempo de retorno que resta ao aliado. O chamado só vale uma vez por queda e enquanto a luta permite voltar.
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   {petlegacy.MEMORY} opções)."""
 
@@ -817,7 +832,7 @@ SECTIONS: list[dict] = [
      "body": _crescer, "api": "`/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, "
      "`chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: "
      "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (`livre`, `completo` ou `pago`), `lembranca`. "
-     "A árvore em `pet.talents`.", "sources": ("pet", "pettalents", "petpower", "petlegacy")},
+     "A árvore em `pet.talents`.", "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy")},
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "

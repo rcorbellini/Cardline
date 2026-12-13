@@ -35,7 +35,7 @@ import time
 from dataclasses import dataclass, replace
 from functools import cache
 
-from . import pet, petarena, petdefense, petmetrics, petpower, pettalents
+from . import pet, petarena, petdefense, petmetrics, petpower, pettalents, petsupport
 
 log = logging.getLogger(__name__)
 
@@ -193,7 +193,7 @@ def as_brawler(f: dict) -> dict:
             "guard": f["guard"], "thorns": m["thorns"], "regen": m["regen"], "lifesteal": m["lifesteal"], "spell_heal": m.get("spell_heal", 0.0),
             "taunt": m["taunt"], "echo": m["echo"], "bleed": m["bleed"], "double": m["double"], "disrupt": m["disrupt"],
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
-            "gain": f["gain"]}
+            "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}}
 
 
 def defense(row, state: dict, items, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:

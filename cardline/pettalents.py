@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from . import petpower
+from . import petpower, petsupport
 
 MILESTONES = tuple(range(5, 401, 5))
 CAP = len(MILESTONES)
@@ -18,11 +18,16 @@ GATES = {
 }
 TREE_VERSION = 4  # a 4 (03/12/2026): um refazer completo grátis para quem já existia (`full_reset`)
 PATH_SLOTS = tuple(petpower.PATHS)
-BRANCHES = ("golpe", "tanque", "arcano")
-ATTRIBUTES = {"golpe": (("forca", "Força"), ("destreza", "Destreza")),
+BRANCHES = ("golpe", "tanque", "arcano", "suporte")
+ATTRIBUTES = {"suporte": (("aid_range", "Alcance de ajuda"), ("aid_force", "Força da ajuda")),
+              "golpe": (("forca", "Força"), ("destreza", "Destreza")),
               "tanque": (("vida", "Vida"), ("defesa", "Defesa")),
               "arcano": (("inteligencia", "Inteligência"), ("velocidade", "Velocidade"))}
 VARIANTS = {
+    "bolha": {"absorcao": ("Bolha reforçada", "Continua absorvendo dano de qualquer origem por quatro segundos."),
+              "manto": ("Manto Elemental", "Substitui a bolha por dois segundos de imunidade ao elemento primário ativo do suporte. Cada aliado pode recebê-lo uma vez por elemento a cada 12 segundos.")},
+    "limpar_ferida": {"limpeza": ("Limpeza rápida", "Reduz o intervalo da limpeza para sete segundos."),
+                      "revezamento": ("Revezamento", "Ao limpar, cede parte do tempo do próprio ataque ao aliado para ele agir antes.")},
     "firme": {"impacto": ("Impacto imediato", "Reforça o dano da pancada."),
               "corte": ("Corte profundo", "Converte o reforço da pancada em sangramento.")},
     "espinhos": {"devolucao": ("Contra-ataque", "Devolve mais dano a quem bate."),
@@ -228,13 +233,21 @@ def stats(state: dict) -> dict:
     if tree and tree["version"] >= 2:
         for gates in tree["gates"].values():
             for stage, attr in gates.items():
-                values[attr] += GATES[stage][1]
+                if attr in values:
+                    values[attr] += GATES[stage][1]
     return values
 
 
 def spec_at(key: str, rank: int, variant: str | None = None) -> dict:
     """Efeito acumulado do grau. Cada inteiro tem marcos próprios para o ponto sempre render."""
     raw = petpower.TALENTS[key]["mod"]
+    if key in petsupport.TALENTS:
+        out = {petsupport.TALENTS[key][0]: rank}
+        if rank == 5 and variant == "manto":
+            out["aid_mantle"] = 1
+        if rank == 5 and variant == "revezamento":
+            out["aid_relay"] = 1
+        return out
     if not rank:
         return {name: petpower.NO_MOD[name] for name in raw}
     weight = WEIGHTS[rank]
@@ -267,7 +280,12 @@ def learned_mods(state: dict, gear: list[dict], caps: bool = True) -> dict:
         return petpower.mods(ranks + paths, gear, caps)
     effects = [spec_at(key, min(rank, 5), tree["variants"].get(key))
                for key, rank in sorted(Counter(ranks).items()) if key in petpower.TALENTS]
-    return petpower.mods(paths, gear + effects, caps)
+    support_nodes = Counter()
+    for gates in tree["gates"].values():
+        for stage, attr in gates.items():
+            if attr in ("aid_range", "aid_force"):
+                support_nodes[attr] += GATES[stage][1]
+    return petpower.mods(paths, gear + effects + [support_nodes], caps)
 
 
 def lean(state: dict) -> str | None:
@@ -284,6 +302,11 @@ def lean(state: dict) -> str | None:
 
 
 def effect(key: str, rank: int, variant: str | None = None) -> dict:
+    if key in petsupport.TALENTS:
+        total = petsupport.grade_text(key, rank)
+        if variant:
+            total += " " + VARIANTS[key][variant][1]
+        return {"total": total, "gain": petsupport.grade_gain(key, rank) if rank > 1 else None}
     current = spec_at(key, rank, variant)
     before = spec_at(key, rank - 1, variant)
     gain = {k: v / before.get(k, 1) if k in petpower.MULT else v - before.get(k, 0) for k, v in current.items()}
@@ -293,6 +316,14 @@ def effect(key: str, rank: int, variant: str | None = None) -> dict:
 def variant_view(key: str, variant: str) -> dict:
     label, text = VARIANTS[key][variant]
     return {"key": variant, "label": label, "text": text}
+
+
+def _node_text(attr: str, label: str, amount: int) -> str:
+    if attr == "aid_range":
+        return f"+{petpower._pct(amount * .12)} de distância para ajudar aliados."
+    if attr == "aid_force":
+        return f"+{petpower._pct(amount * .3)}% de força na cura, na bolha, na garra cedida e na abertura."
+    return f"+{amount} pontos de {label} na base de combate."
 
 
 def view(state: dict, level: int, nature: str) -> dict:
@@ -315,7 +346,7 @@ def view(state: dict, level: int, nature: str) -> dict:
                 reason = gate_reason(state, key, rank, stage, points)
                 gates.append({"stage": int(stage), "opens": opens, "chosen": chosen.get(stage), "reason": reason, "can_buy": not reason,
                               "options": [{"key": attr, "label": label, "points": amount,
-                                           "text": f"+{amount} pontos de {label} na base de combate."} for attr, label in ATTRIBUTES[build]]})
+                                           "text": _node_text(attr, label, amount)} for attr, label in ATTRIBUTES[build]]})
             variants = [variant_view(key, v) | {"effect": effect(key, 5, v)} for v in VARIANTS.get(key, {})]
             next_rank = None
             if rank < 5:

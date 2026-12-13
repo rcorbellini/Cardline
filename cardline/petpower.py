@@ -25,6 +25,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from . import petsupport
+
 POWERS = {
     "brasa": {"label": "Labareda", "text": "Explode em fogo: quem está em volta queima por uns segundos.", "fx": {"burn": (3.0, .3)}},
     "mare": {"label": "Onda", "text": "Empurra os monstrinhos para trás, e os molhados andam e batem mais devagar.",
@@ -218,7 +220,11 @@ TALENTS = {
     "fresta_arcana": {"tier": "raro", "build": "arcano", "label": "Fresta Arcana", "text": "O poder acha a fresta: atravessa parte da guarda de quem leva, na Arena.",
                       "trait": "disciplinado", "mod": {"spell_pierce": .1591}, "mark": "estrela", "tree_only": True},
 }
-BUILDS = {"tanque": "Tanque", "golpe": "Golpe", "arcano": "Arcano"}  # os arquétipos: o que cada talento, escolha e efeito puxa
+for _key, (_mod, _label, _text) in petsupport.TALENTS.items():
+    TALENTS[_key] = {"tier": "raro", "build": "suporte", "label": _label, "text": _text,
+                     "trait": "carinhoso", "mod": {_mod: 1}, "mark": "estrela", "tree_only": True}
+
+BUILDS = {"suporte": "Suporte", "tanque": "Tanque", "golpe": "Golpe", "arcano": "Arcano"}  # os arquétipos: o que cada talento, escolha e efeito puxa
 for _k in ("duplo", "certeiro", "impeto"):
     TALENTS[_k]["build"] = "golpe"
 for _k in ("foco", "brilho"):
@@ -265,6 +271,10 @@ PATHS = {
         "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas a mais no Primeiro Ovo e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
                      "mod": {"lives": 8, "slow": 2.0, "guard": .08, "thorns": .08, "hp": 1.1}}}},
 }
+for _level, _options in petsupport.PATHS.items():
+    for _key, (_mod, _label, _text) in _options.items():
+        PATHS[_level]["options"][_key] = {"build": "suporte", "label": _label, "text": _text, "mod": {_mod: 1}}
+
 # as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
 LEGACY_PATHS = {30: {"sentinela": {"label": "Sentinela", "build": "golpe", "text": "Alcança 40% mais longe.", "mod": {"reach": 1.4}}}}
 for _tier, _keys in {"golpe": ("furia", "cadencia", "cacador", "fenix", "sol", "estrela", "dragao"),
@@ -290,7 +300,8 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           # defesa no golpe, a velocidade na defesa e no poder), e o poder de longe (mais forte na ponta do alcance, mais
           # fraco colado; a mesma conta valia no golpe pela Mira de longe da árvore, que saiu em 11/12/2026)
           "pierce": 0.0, "spell_crit": 0.0, "reflect": 0.0, "def_dmg": 0.0, "vel_armor": 0.0, "vel_spell": 0.0, "far_spell": 0.0}
-TREE_COMBAT_MODS = ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
+NO_MOD.update(dict.fromkeys(petsupport.MODS, 0))
+TREE_COMBAT_MODS = petsupport.MODS + ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
                     "spell_mark", "overflow_spell", "spell_heal", "focused_spell", "spell_pierce")
 ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras dos lendários (a fresta também na Ponta da Lança)
 TAKE_MAX = ("basic_chance", "pierce")  # os que não somam: vale a maior fonte (a Raiz funda; a fresta do crítico, 11/12/2026)

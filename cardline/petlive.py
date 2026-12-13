@@ -408,6 +408,16 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
     return petdefense.simulate(F["place"], a["level"], a["fighters"], record, event=a["ev"], siege=True, seed=salt, inputs=a["inputs"], shared=True)
 
 
+def _share_support(points: dict, aid: dict) -> dict:
+    """Reparte a participação existente da rodada. Cura e proteção não tiram vida extra do chefão."""
+    total, help_ = sum(points.values()), sum(aid.values())
+    if total <= 0 or help_ <= 0:
+        return points
+    # Até um quinto dos pontos pelo apoio efetivo. Um socorro pequeno dá uma parte pequena.
+    pool = min(.2, help_ / (help_ + total))
+    return {u: value * (1 - pool) + total * pool * aid.get(u, 0.0) / help_ for u, value in points.items()}
+
+
 def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
     """Na luta solta, o quanto cada conta tira da vida na rodada, pela parte do bichinho dela (o dano dele, menos a cura do
     chefão). No chefão de evento, a conta côncava do evento (`petdefense.free_points`) com a regra da multidão da sala do
@@ -431,6 +441,13 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
         k = petdefense.crowd_k(a["crowd"]) * length / L
         parts = {u: petdefense.free_points(d) * k for u, d in own.items()}
     out: dict[int, float] = {}  # cada parte volta para a conta dona dela (o prêmio é um por conta)
+    help_ = collections.Counter()
+    for p, r in zip(a["pets"], res["pets"]):
+        help_[p.get("part") or p["user"]] += r.get("support", 0.0)
+    # A fração usa pontos na mesma unidade do dano, mesmo nos eventos com escala côncava.
+    if sum(own.values()) and sum(help_.values()):
+        ratio = sum(parts.values()) / sum(own.values())
+        parts = _share_support(parts, {u: value * ratio for u, value in help_.items()})
     for key, v in parts.items():
         out[user_of[key]] = out.get(user_of[key], 0.0) + v
     return out
@@ -672,6 +689,7 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
     B = {b["k"]: b for b in res["bros"]}
     part: dict[int, list[float]] = collections.defaultdict(lambda: [0.0] * len(petreunion.ORDER))
     combat: dict[int, dict] = {}
+    aid = collections.Counter()
     for p, r in zip(a["pets"], res["pets"]):
         for k, dealt in enumerate(r["dealt"]):
             if k in B and dealt > 0:
@@ -681,8 +699,17 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
             stats["pet"] = p["pet"]
         stats["taken"] += r["taken"]
         stats["healed"] += r["healed"]
+        aid[p["user"]] += r.get("support", 0.0)
+        stats["support"] = stats.get("support", 0) + r.get("support", 0.0)
         stats["combos"] += len(r["combos"])
         stats["falls"] += r["falls"]
+    total_dmg = sum(sum(r["dealt"]) for r in res["pets"])
+    if total_dmg and sum(aid.values()):
+        for k in B:
+            points = {u: part[u][k] for u in combat}
+            ratio = sum(points.values()) / total_dmg
+            for u, value in _share_support(points, {u: v * ratio for u, v in aid.items()}).items():
+                part[u][k] = value
     for k, b in B.items():
         slot = rv["slots"][k]
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, 0)"
@@ -707,7 +734,8 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
         petreunion.seen(con, rv, u, end)
         petreunion.record_combat(con, rv["rslot"], u, stats)
     petreunion.descend(con, rv)  # o último caiu dentro da janela: a Rainha das Doze desce no mesmo lugar (a fase 2)
-    return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
+    return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
+                                    **({"support": round(r["support"], 2)} if r.get("support") else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]}, "command": res["command"]}
 
@@ -876,7 +904,8 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
         con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND ABS(done - ?) < 1e-6", (row["t0"] + t_c, boss["slot"], at_))
     if boss.get("reunion"):  # a Rainha da Reunião: quem estava lutando fica na presença (o ovo chocado e o sorteio) e na arca dela
         petreunion.queen_round(con, boss["slot"], a["pets"], row["t0"] + (t_c if t_c is not None else row["length"]))
-    return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"]}
+    return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
+                                    **({"support": round(r["support"], 2)} if r.get("support") else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]},
             # o dano do time sai das mesmas partes arredondadas de cada um: a parte de um nunca passa do time

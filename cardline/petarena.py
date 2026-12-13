@@ -55,7 +55,7 @@ import math
 import random
 from collections import Counter
 
-from . import pet, petbrain, petdefense, petmetrics, petpower, pettalents
+from . import pet, petbrain, petdefense, petmetrics, petpower, petsupport, pettalents
 
 ARENA = "arena"
 MAX = 6  # quantos lutam juntos
@@ -320,10 +320,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     W, H = FIELD
     side = list(side)
     zoom = max(1.0, max(f["reach"] for f in base) / ZOOM)  # a areia cabe o maior alcance da luta: o número de ninguém muda
+    support = petsupport.Support(fighters)
     spots = list(SPOTS)
     if not hunt:
         rng.shuffle(spots)
     for i, f in enumerate(fighters):
+        if f.get("aid_reserve"):
+            full = f.setdefault("unreserved_hp", f["hp_max"])
+            f["hp_max"] = support.reserve(i, full)
         x, y = f.get("spot") or spots[i % len(spots)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
                  guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
@@ -380,6 +384,86 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         f = fighters[i]
         petpower.record_charge(charge_tracks[i], t, f["charge"], every(f), before)
 
+    def mates(i: int) -> list[int]:
+        return [j for j in alive() if i != j and side[i] == side[j]]
+
+    def near_mates(i: int) -> list[int]:
+        radius = support.reach(i)
+        return [j for j in mates(i) if dist(fighters[i], fighters[j]) <= radius]
+
+    def relay(i: int, j: int) -> None:
+        interval = min(max(0.0, fighters[j]["cd"]), 1 / max(.2, fighters[i]["rate"]))
+        fighters[j]["cd"] -= interval
+        fighters[i]["cd"] += interval
+
+    def cleanse(j: int, apply: bool) -> float:
+        statuses = fighters[j]["st"]
+        effects = {key: (statuses[key][0] - t) * on(fighters[j], key)
+                   for key in ("burn", "bleed") if on(fighters[j], key)}
+        if not effects:
+            return 0.0
+        strongest = max(effects, key=effects.get)
+        if apply:
+            statuses.pop(strongest)
+        return effects[strongest]
+
+    def support_basic(i: int) -> bool:
+        hp = [f["hp"] for f in fighters]
+        spent = support.basic(i, t, near_mates(i), hp, [f["hp_max"] for f in fighters],
+                              fighters[i]["dmg"], cleanse, relay)
+        if spent:
+            for j, after in enumerate(hp):
+                if after > fighters[j]["hp"]:
+                    amount = after - fighters[j]["hp"]
+                    fighters[j]["hp"] = after
+                    shots.append([round(t, 1), i, j, -round(amount, 1), 7])
+        return spent
+
+    def support_damage(j: int, damage: float, element=None) -> float:
+        hp = [f["hp"] for f in fighters]
+        members = mates(j)
+        close = [i for i in members if dist(fighters[i], fighters[j]) <= support.reach(i)]
+        damage = support.incoming(j, t, damage, element, close, hp, members=members)
+        for i, after in enumerate(hp):
+            before = fighters[i]["hp"]
+            if after != before:
+                fighters[i]["hp"] = after
+                shots.append([round(t, 1), -1, i, round(before - after, 1), 9 if before > after else 7])
+        return damage
+
+    def gain_for(i: int, gain: float) -> float:
+        if support.holding(i, t):
+            return 0.0
+        if not fighters[i].get("aid_share"):
+            return gain
+        charge = [f["charge"] for f in fighters]
+        eligible = [j for j in near_mates(i) if not support.holding(j, t)]
+        kept = support.share(i, gain, eligible, charge, [every(f) for f in fighters])
+        for j, value in enumerate(charge):
+            if fighters[j]["charge"] != value:
+                fighters[j]["charge"] = value
+                keep_charge(j)
+        return kept
+
+    def pending_returns(i: int) -> list[int]:
+        if respawn is None or t >= limit:
+            return []
+        return sorted((j for j, f in enumerate(fighters) if j != i and side[j] == side[i] and
+                       f["down"] is not None and not f["out"] and not f.get("called")),
+                      key=lambda j: -fighters[j]["down"])
+
+    def cast_aid(i: int) -> bool:
+        down = pending_returns(i) if fighters[i].get("aid_call") else []
+
+        def advance(j: int, fraction: float) -> None:
+            f = fighters[j]
+            remaining = max(0.0, f["down"] + respawn - t)
+            f["return_at"] = t + remaining * (1 - fraction)
+            f["called"] = True
+
+        f = fighters[i]
+        return support.cast(i, t, near_mates(i), f["splash"] * petpower.POWER_K, f["element"], down, advance)
+
     def mark(f: dict, kind: str, secs: float, value: float = 0.0, src: int = -1) -> None:
         """Um efeito num lutador: vale o mais longo e o mais forte. O preso e o atordoado são a exceção da regra sem teto:
         o tempo para em `CAPS`, o que os talentos esticam além dele vira lentidão (`TRIP`), e o mesmo controle repetido até
@@ -410,7 +494,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         """O quanto do golpe passa pela defesa de `f` (`through`): rachada, vale menos, e o poder sente menos."""
         return through(f["armor"] * (on(f, "crack") or 1.0), power, size)
 
-    def hurt(i: int, j: int, dmg: float, kind: int) -> float:
+    def hurt(i: int, j: int, dmg: float, kind: int, element=None) -> float:
         """O dano em `j`: a marca aumenta, e a guarda segura o golpe comum (presa, não segura; o poder e o combo passam)."""
         g = fighters[j]
         dmg *= 1 + on(g, "vuln")
@@ -427,6 +511,12 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         elif kind in (0, 1, 6, 8):
             guard -= .5 * g.get("spell_guard", 0.0)
         dmg = max(1.0, dmg * (1 - guard))
+        if support.active:
+            if element is None and kind in (2, 6) and i >= 0:
+                element = "raio" if kind == 6 else fighters[i]["element"]
+            dmg = support_damage(j, dmg, element)
+            if dmg <= 0:
+                return 0.0
         g["hp"] = g["hp_max"] if g.get("endless") else max(0.0, g["hp"] - dmg)  # o treinador (`endless`) não cai: a vida volta cheia
         if kind in (0, 1, 2, 6, 8) and g["hp"] > 0:
             pettalents.ready_riposte(talent_memory[j], g, dmg, g["hp_max"])
@@ -439,19 +529,24 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             f = fighters[i]
             if g["thorns"] and f["hp"] > 0 and kind in (0, 1, 6, 8):  # os Espinhos: devolve uma parte do golpe comum a quem bateu (o poder vem de longe)
                 back = dmg * g["thorns"] * (1 - min(1.0, f.get("pierce", 0.0)) if kind == 1 else 1.0)  # o crítico que atravessa (o lendário, a Ponta da Lança) passa pelos espinhos
+                if support.active:
+                    back = support_damage(i, back)
                 f["hp"] = max(0.0, f["hp"] - back)
                 shots.append([round(t, 1), j, i, round(back, 1), 9])
             if g.get("reflect") and f["hp"] > 0 and kind == 2:  # o reflexo: os espinhos do poder (uma parte volta a quem soltou)
                 back = dmg * g["reflect"]
+                if support.active:
+                    back = support_damage(i, back)
                 f["hp"] = max(0.0, f["hp"] - back)
                 shots.append([round(t, 1), j, i, round(back, 1), 9])
             if g["chill"] and kind in (0, 1, 8):  # a Pele gelada: quem bate de perto no golpe comum fica lento
                 mark(f, "slow", CHILL_TIME, g["chill"])
             if f["lifesteal"] and f["hp"] > 0:  # o roubo de vida (as relíquias): cura com o dano
                 heal(i, dmg * f["lifesteal"])
-        if g["pain"] >= PAIN_CHARGE:  # apanhar enche a garra: quem está perdendo solta o poder antes
+        if g["pain"] >= PAIN_CHARGE and not (support.active and support.holding(j, t)):  # apanhar enche a garra: quem está perdendo solta o poder antes
             g["pain"] -= PAIN_CHARGE
-            g["charge"] = min(every(g), g["charge"] + 1)
+            gain = gain_for(j, 1.0) if support.active else 1
+            g["charge"] = min(every(g), g["charge"] + gain)
             keep_charge(j)
         shots.append([round(t, 1), i, j, round(dmg, 1), kind])
         return dmg
@@ -565,7 +660,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         tx, ty = fighters[target]["x"], fighters[target]["y"]
         hit = [j for j in foes_of(group[0]) if math.hypot(fighters[j]["x"] - tx, fighters[j]["y"] - ty) <= petpower.COMBO_RADIUS]
         for j in hit:
-            hurt(group[0], j, boom * mitigate(fighters[j], True, boom), 5)
+            hurt(group[0], j, boom * mitigate(fighters[j], True, boom), 5, tuple(els))
         hops = fx.pop("chain", 0)
         if hops:
             hit = chain(group[0], target, hops, total * CHAIN_K * .5, list(hit))
@@ -588,8 +683,16 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         """O poder sai; os parceiros com o poder pela metade que alcançam o ponto às vezes soltam junto (o combo, em
         `petpower.COMBO_CHANCE` das vezes; quando o sorteio falha, eles guardam a garra)."""
         ready = [j for j in alive() if j != i and side[j] == side[i] and not on(fighters[j], "stun")
+                 and not (support.active and (support.aid_due(j) or support.holding(j, t) or
+                                             (fighters[j].get("aid_call") and pending_returns(j))))
                  and petdefense.half(fighters[j]["charge"], every(fighters[j]), every(fighters[i]))
                  and dist(fighters[j], fighters[target]) <= reach(fighters[j]) + petpower.JOIN_REACH]
+        if support.active and cast_aid(i):
+            before = fighters[i]["charge"]
+            fighters[i]["charge"] = max(0.0, before - every(fighters[i]))
+            fighters[i]["cd"] = max(fighters[i]["cd"], .6)
+            keep_charge(i, before)
+            return
         group = [i] + (ready if ready and combo_rng.random() < petpower.COMBO_CHANCE else [])
         for j in group:
             # quem soltou guarda a sobra do golpe (a garra no ritmo do centro é fracionada); quem soltou junto zera
@@ -597,6 +700,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             fighters[j]["charge"] = max(0.0, fighters[j]["charge"] - every(fighters[j])) if j == i else 0
             keep_charge(j, before)
             fighters[j]["cd"] = max(fighters[j]["cd"], .6)
+            if support.active and j != i:
+                cast_aid(j)  # o parceiro também gastou um poder e adianta sua próxima bolha
             fire(j, target)
         if len(group) >= 2:
             together(group, target)
@@ -605,6 +710,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         """O golpe de todo dia: acerta ou erra (a destreza contra a velocidade, e o humor frustrado), o crítico, o golpe
         duplo, o efeito pequeno do elemento e a faísca do Raio."""
         f, g = fighters[i], fighters[j]
+        if support.active and (f.get("aid_heal") or f.get("aid_cleanse")) and support_basic(i):
+            return
         far = max(0.0, dist(f, g) / reach(f) - .5) * FAR_MISS  # de longe, erra mais
         chance = min(1.0, max(0.0, hit_chance(f["dex"], g["vel"]) + .1 * on(g, "slow") - far)) * (1 - md(f, "miss"))
         if on(g, "root") or on(g, "stun"):  # preso ou tonto, não se esquiva
@@ -617,6 +724,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário, a Ponta da Lança): a defesa segura menos
         base = edge(f, g) * (through(g["armor"] * (on(g, "crack") or 1.0) * (1 - pierce), False, f["dmg"]) if pierce else mitigate(g, False, f["dmg"]))
         dmg = f["dmg"] * (1 + md(f, "dmg")) * base * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
+        if support.active:
+            dmg = support.hit(i, j, t, dmg, mates(i))
         hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)
         if f["disrupt"] and g["charge"] > 0 and rng.random() < f["disrupt"]:  # o Golpe firme quebra a concentração: tira garra (o poder atrasa)
             g["charge"] = max(0.0, g["charge"] - 1)  # a garra fracionada (o ritmo do centro) não fica negativa
@@ -626,6 +735,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             cut = pettalents.bleed_cut(g["st"].get("bleed"), t, i, f.get("bleed_cashout", 0.0)) if crit else 0.0
             if cut:
                 cut *= 1 + on(g, "vuln")
+                if support.active:
+                    cut = support_damage(j, cut)
                 g["hp"] = max(0.0, g["hp"] - cut)
                 shots.append([round(t, 1), i, j, round(cut, 1), 4])
             elif f["bleed"]:
@@ -650,6 +761,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         me, foes = fighters[i], foes_of(i)
         if not foes:
             return None
+        forced = me.get("aid_taunt")
+        if forced and forced[0] > t and forced[1] in foes:
+            return forced[1]
         recent = {p[1]: p[5] for p in powers if p[0] >= t - 2.0}  # quem soltou o poder agora há pouco e em quem
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
@@ -728,8 +842,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 if theirs > r + 2 and d > r:  # o outro alcança mais longe: corre direto, sem rodear
                     side_k = 0.0
         elif stance == "defende":
-            mates = [j for j in alive() if j != i and side[j] == side[i]]
-            mate = min(mates, key=lambda j: dist(me, fighters[j])) if mates else None
+            partners = mates(i)
+            mate = min(partners, key=lambda j: dist(me, fighters[j])) if partners else None
             if mate is not None and dist(me, fighters[mate]) > 14:  # cola no parceiro
                 m = fighters[mate]
                 dm = dist(me, m)
@@ -741,6 +855,27 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             n_ = fighters[near]
             dn = dist(me, n_) or .01
             ux, uy, go, side_k = (n_["x"] - me["x"]) / dn, (n_["y"] - me["y"]) / dn, -.8, .2
+        if me.get("aid_step") and support.active:
+            ally = me.get("rescue_target")
+            if ally not in mates(i):
+                ally = None
+            if ally is None:
+                near = [j for j in mates(i) if support.reach(i) < dist(me, fighters[j]) <= support.rescue_reach(i)]
+                ally = support.step(i, t, near, [f["hp"] for f in fighters], [f["hp_max"] for f in fighters])
+            me["rescue_target"] = ally
+            if ally is not None:
+                partner = fighters[ally]
+                distance = dist(me, partner)
+                if distance > SEP + 1:
+                    ux, uy = (partner["x"] - me["x"]) / distance, (partner["y"] - me["y"]) / distance
+                    go, side_k = 1.0, 0.0
+                else:
+                    me["rescue_target"] = None
+                    if me.get("aid_front"):
+                        assailants = [j for j in foes_of(i) if fighters[j]["target"] == ally]
+                        if assailants:
+                            attacker = min(assailants, key=lambda j: dist(fighters[j], partner))
+                            fighters[attacker].update(target=i, aid_taunt=(t + 2.0, i))
         vx = ux * go + -uy * side_k * me.get("strafe", 1)
         vy = uy * go + ux * side_k * me.get("strafe", 1)
         norm = math.hypot(vx, vy)
@@ -801,6 +936,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if not f["out"]:
             keep_charge(i)
     while t < end:
+        if support.active:
+            support.tick(t)
         while events and events[0][0] <= t + 1e-6:  # quem chega e quem vai embora neste segundo
             e = events.pop(0)
             f = fighters[e[2]]
@@ -815,15 +952,21 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 keep_charge(e[2])
             elif e[1] == "sai" and not f["out"]:
                 f.update(hp=0.0, down=-1e9, out=True, target=None)
+                if support.active:
+                    support.reset_life(e[2])
                 f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
                 leaves.append([round(t, 1), e[2]])
         if respawn is not None and t < limit:  # quem caiu volta, inteiro, num ponto sorteado (depois do tempo, não volta mais)
             for i, f in enumerate(fighters):
-                if f["hp"] <= 0 and f["down"] is not None and not f["out"] and t >= f["down"] + respawn - 1e-6:
+                if f["hp"] <= 0 and f["down"] is not None and not f["out"] and t >= f.get("return_at", f["down"] + respawn) - 1e-6:
                     x, y = rng.choice(SPOTS)
                     f.update(hp=f["hp_max"], x=x, y=y, st={}, down=None, charge=f["every"] // 2, cd=rng.uniform(.3, .8), back=False,
                              stance="ataca", target=None, next=t, breath=0.0, pain=0.0)
                     talent_memory[i].clear()
+                    if support.active:
+                        f.pop("return_at", None)
+                        f.pop("called", None)
+                        support.reset_life(i)
                     f["keys"].append([round(t, 1), round(x, 1), round(y, 1)])
                     ups.append([round(t, 1), i])
                     keep_charge(i)
@@ -839,6 +982,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             burn = on(f, "burn") + on(f, "bleed")  # o fogo e a ferida da Sangria
             if burn:
                 dmg = burn * DT * (1 + on(f, "vuln"))
+                if support.active:
+                    dmg = sum(support_damage(i, on(f, effect) * DT * (1 + on(f, "vuln")),
+                                             "brasa" if effect == "burn" else None)
+                              for effect in ("burn", "bleed") if on(f, effect))
                 f["hp"] = max(0.0, f["hp"] - dmg)
                 f["burned"] = f.get("burned", 0.0) + dmg
             if f.get("burned") and (f["hp"] <= 0 or round(t / DT) % 5 == 0):
@@ -854,13 +1001,16 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             if f.get("healed", 0.0) >= 1 and round(t / DT) % 5 == 0:
                 shots.append([round(t, 1), -1, i, -round(f["healed"], 1), 7])
                 f["healed"] = 0.0
+            if support.active and support.holding(i, t):
+                continue
             if f["stance"] == "defende" and not on(f, "stun"):
                 f["breath"] += DT / GUARD_CHARGE
             elif f["stance"] == "hesita":
                 f["breath"] += DT / BACK_CHARGE
             if f["breath"] >= 1:
                 f["breath"] -= 1
-                f["charge"] = min(every(f), f["charge"] + 1)
+                gift = gain_for(i, 1.0) if support.active else 1
+                f["charge"] = min(every(f), f["charge"] + gift)
                 keep_charge(i)
         for i in alive():
             if t >= fighters[i]["next"] - 1e-6:  # o relógio anda em somas de 0,2: sem a folga, a escolha escorrega um passo
@@ -887,7 +1037,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             # tempo seguia descendo e, no primeiro alcance, o laço dos vários golpes no mesmo passo soltava de uma vez todos os
             # golpes da caminhada: o de 19 golpes/s chegava com uns 100 e derrubava o outro num décimo de segundo (10/12/2026, o
             # relato do dono: "o primeiro que chega no range do outro evapora o outro"; a régua é `bichinho_curvas.py duelo`)
-            if f["stance"] == "hesita" or on(f, "stun") or f["target"] is None or f.get("passive"):
+            if f["stance"] == "hesita" or on(f, "stun") or f["target"] is None or f.get("passive") or f.get("rescue_target") is not None:
                 f["cd"] = 0.0
                 continue
             r = reach(f)
@@ -907,7 +1057,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             for _ in range(many):
                 if fighters[j]["hp"] <= 0 or f["hp"] <= 0:
                     break
-                f["charge"] += f.get("gain", 1.0)  # no ritmo do centro (`petpower.GARRA_CENTRO`); o treinador, um por golpe
+                gain = f.get("gain", 1.0)
+                f["charge"] += gain_for(i, gain) if support.active else gain  # no ritmo do centro (`petpower.GARRA_CENTRO`); o treinador, um por golpe
                 if f["charge"] >= every(f) or (f["stance"] == "especial" and f["charge"] >= every(f) - 1):
                     power(i, j)
                 else:
@@ -918,6 +1069,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             if f.get("endless"):  # o treinador não cai nem com o fogo e os espinhos: a rodada vai até o fim (a sugestão #52 da caixa)
                 f["hp"] = f["hp_max"]
             if f["hp"] <= 0 and f["down"] is None:
+                if support.active:
+                    support.reset_life(i)
+                    f.pop("rescue_target", None)
+                    f.pop("aid_taunt", None)
                 f["down"] = round(t, 1)
                 f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
                 downs.append([round(t, 1), i])
@@ -935,6 +1090,11 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         breaks.append([round(t, 1), moved, new])
         for i, s in zip(moved, new):
             side[i] = s
+        if support.active:
+            support.reset_alliances()
+            for f in fighters:
+                f.pop("aid_taunt", None)
+                f.pop("rescue_target", None)
         for i in live:
             fighters[i]["target"] = pick(i)
             fighters[i]["next"] = t
@@ -946,6 +1106,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
               "powers": powers, "combos": combos, "fx": marks, "downs": downs, "ups": ups, "breaks": breaks, "close": limit if last else None,
               "joins": joins, "leaves": leaves, "charge": charge_tracks,
               "hp": [round(f["hp"]) for f in fighters], "hp_max": [f["hp_max"] for f in fighters]}
+    if support.active:
+        replay.update(support=support.events, support_credit=support.credit)
     if last:  # o campeão: o último em pé; caíram juntos, quem caiu por último (no empate, a sorte); no fim, a mais vida
         if not left:
             final = max(f["down"] for f in fighters)
@@ -1014,7 +1176,8 @@ def combat(replay: dict, n: int) -> list[dict]:
     return [{"dealt": r(o["dealt"]), "dealt_total": round(sum(o["dealt"].values()), 1), "taken": r(o["taken"]),
              "taken_total": round(sum(o["taken"].values()), 1), "healed": round(o["healed"], 1), "miss": o["miss"], "powers": o["powers"],
              "combos": o["combos"], "cc_taken": r(o["cc_taken"]), "stance": r(o["stance"]),
-             "alive": round(o["alive"], 1), "downs": o["downs"]} for o in out]
+             "alive": round(o["alive"], 1), "downs": o["downs"],
+             **({"support": round(replay["support_credit"][i], 1)} if replay.get("support_credit") else {})} for i, o in enumerate(out)]
 
 
 # --- o treino com o treinador (19/11/2026, pedido do dono): validar o ataque ou a defesa ------------------------------

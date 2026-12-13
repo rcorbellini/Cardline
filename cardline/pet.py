@@ -3222,7 +3222,9 @@ def _why(fighters: list[dict], winners: list[int]) -> dict | None:
     trained = lambda f: sum(f["state"]["stats"].values())  # noqa: E731
     lw, ll = lean(w), lean(l)
     lines, tips = [], []
-    if lw and ll and BEATS[lw] == ll:
+    if ll == "suporte" and len(fighters) == 2:
+        lines.append("No duelo, o suporte gasta golpes e poderes de ajuda sem um aliado para recebê-los.")
+    if lw and ll and BEATS.get(lw) == ll:
         counter = next(k for k, v in BEATS.items() if v == lw)
         lines.append(f"O jeito: {w['row']['name']} puxa para {BUILD_WORD[lw]}, que vence {BUILD_WORD[ll]}.")
         tips.append(f"{BUILD_WORD[counter][0].upper()}{BUILD_WORD[counter][1:]} vence {BUILD_WORD[lw]}: use um conjunto salvo de itens "
