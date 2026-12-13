@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.13.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.13.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -319,6 +319,9 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **Os tipos de mapa:** na caça ({_and([pet.PLACES[p]['label'] for p in petdefense.SURVIVAL])}), os monstrinhos vêm de
   todo lado atrás do Primeiro Ovo e mordem o time. No Forte, eles vêm pelos quatro caminhos e mordem o Ovo. A conta que
   dá o nível da sala arruma quem fica em cada posto do Forte.
+- **Alvo protegido:** nas levas a partir do nível {petdefense.PROTECTED[-1][0]}, alguns monstrinhos bloqueiam o próprio
+  elemento. O humor da rede decide quantas vezes o bichinho insiste. Depois, se houver outro alvo ao alcance, pode
+  mudar o ataque. Um combo ou um poder que acerta outros inimigos na área ainda pode aproveitar o alvo original.
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** {_and([_n(m) for m in petdefense.MILESTONES])} em cada lugar dão uma peça a resgatar.
 - **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em
@@ -533,11 +536,13 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreuni
 {_h(petreunion.WARN)} antes. Na terça, os chefões de evento das {petreunion.HOUR}h e das 22h não vêm: a janela vai até o fim
 mais tarde da Rainha.
 
-A Reunião tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
+A Reunião de terça tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 {_h(petreunion.PREP)} depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica {_h(petlair.QUEEN_STAY)}. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
 das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
 ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
+
+Nas sessões experimentais chamadas pelo painel, a equipe pode escolher se a Rainha vem depois dos três.
 
 {roles}
 

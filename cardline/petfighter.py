@@ -163,7 +163,8 @@ def as_defense(f: dict, owner: bool, place: str, ctx: str | None) -> dict:
             "dmg": round(f["dmg"], 3), "rate": round(f["rate"], 3), "gain": f["gain"], "reach": round(f["reach"], 2), "crit": round(f["crit"], 3),
             "every": f["every"], "miss": round(f["miss"], 3), "splash": round(f["splash"], 3), "slow": round(f["slow"], 3),
             "lives": min(petdefense.LIVES_MAX - petdefense.LIVES, int(s["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": f["mind"]["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
+            "mood": f["mind"]["label"], "retarget_tries": petdefense.RETARGET_TRIES.get(f["mind"].get("top"), 2),
+            "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
             "basic_chance": m["basic_chance"], "talents": k["talents"], "bonds": k["bonds"], "hp": round(f["hp"], 3),
             "defense_stat": s["defesa"], "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
             **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}

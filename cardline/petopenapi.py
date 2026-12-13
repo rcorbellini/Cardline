@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.13.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.13.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -52,6 +52,8 @@ saber em `api`). Leia antes da primeira sessão e de novo quando o `version` del
    chefão, lute na Arena.
 5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as
    sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.
+   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para
+   outro inimigo que já esteja ao alcance.
 
 ## As respostas
 Quase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros

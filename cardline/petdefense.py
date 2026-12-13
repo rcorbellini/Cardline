@@ -504,6 +504,7 @@ MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que m
 # amigo no lugar (o combo, ou o golpe de outro elemento), mais vida ou outro lugar. No Forte não vem (no cristal, ele
 # morderia até o fim). A medida: scripts/bichinho_imunes.py e docs/bichinho-imunes.md
 PROTECTED = ((2000, 2), (1500, 3), (1000, 4))  # a partir de que nível (o que a pessoa vê), um a cada quantos da leva
+RETARGET_TRIES = {"alerta": 1, "curioso": 1, "foco": 3, "frustrado": 3}  # os outros humores insistem duas vezes
 
 # A partir do nível 100, cada chefão traz um desafio; a sequência se repete a cada 50 níveis.
 SPECIALS = (
@@ -752,7 +753,8 @@ def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place
             "every": every, "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push * floor, 3) if awake else 0.0,
             "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
+            "mood": mind["label"], "retarget_tries": RETARGET_TRIES.get(mind.get("top"), 2),
+            "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
             "defense_stat": stats["defesa"], "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"],
             "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
@@ -920,6 +922,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     fronts = [None] * len(posts)
     pdown: list[float | None] = [None] * len(posts)  # quando caiu (na sobrevivência)
     talent_memory: list[dict] = [{} for _ in posts]  # as sequências e os revides duram uma rodada
+    can_retarget = level >= PROTECTED[-1][0] and not (event or lair or siege)
+    retarget_tries = [f.get("retarget_tries", 0) if can_retarget else 0 for _, f in posts]
+    blocked_targets: list[tuple[int | None, int]] = [(None, 0)] * len(posts)
     arc = bool(siege and (event or {}).get("arcane"))  # o chefão que tira vida: quem cai volta (`QUEEN_DOWN`)
     out_log: list[list] = []  # [caiu, posto, voltou]: as quedas e as voltas, para a página e as réguas
     bites: list[list] = []  # as mordidas: [t, monstrinho, posto, dano]
@@ -1465,6 +1470,37 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O protegido não sente quem tem o elemento dele (o combo passa: quem chama checa)."""
         return bool(m.get("immune")) and 0 <= i < len(posts) and posts[i][1]["element"] == m["immune"]
 
+    def attack_target(i: int, near: list[dict]) -> dict:
+        if not hunt:  # quem está sem fôlego primeiro
+            return max(near, key=lambda m: (not m.get("event"), over_left(m) <= 0, m["x"], -m["id"]))
+        f = posts[i][1]
+        # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
+        return min(near, key=lambda m: (over_left(m) > 0, not m.get("regen_break"),
+                                       m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
+
+    def retarget(i: int, target: dict, near: list[dict]) -> dict:
+        previous, attempts = blocked_targets[i]
+        if previous == target["id"] and attempts >= retarget_tries[i]:
+            valid = [m for m in near if not shielded(m, i)]
+            if valid:
+                return attack_target(i, valid)
+        return target
+
+    def remember_block(i: int, target: dict, blocked: bool) -> None:
+        previous, attempts = blocked_targets[i]
+        blocked_targets[i] = (target["id"], 1 + (attempts if previous == target["id"] else 0)) if blocked else (None, 0)
+
+    def power_blocked(i: int, target: dict) -> bool:
+        """O protegido ainda serve de centro se o poder pode atingir outro monstrinho."""
+        if not shielded(target, i):
+            return False
+        f = posts[i][1]
+        radius = petpower.POWER_RADIUS * f.get("radius", 1.0)
+        fx = petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0))
+        if fx.get("chain"):
+            radius = max(radius, CHAIN_REACH)
+        return not any(m["hp"] > 0 and m["seen"] and not shielded(m, i) and mdist(m, target) <= radius for m in active)
+
     def hurt(m: dict, dmg: float, i: int, kind: int, through: bool = False) -> float:
         if not m["seen"]:  # ainda fora da cena: o estouro e o raio não pegam
             return 0.0
@@ -1680,6 +1716,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             support.tick(t)
         while events_in and events_in[0][0] <= t + 1e-6:  # quem entra e quem sai neste segundo (a luta ao vivo)
             e = events_in.pop(0)
+            blocked_targets[e[2]] = (None, 0)
             if support.active:
                 support.reset_life(e[2])
             posts[e[2]][1]["awake"] = e[1] == "entra"
@@ -1918,11 +1955,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if not near:
                 cool[i] = 0.0
                 continue
-            if hunt:
-                # Tirar um inimigo ferido da leva reduz as próximas mordidas, mesmo que outro esteja mais perto.
-                target = min(near, key=lambda m: (over_left(m) > 0, not m.get("regen_break"), m["hp"] > f["dmg"] * _edge(f, m) * (1 - m["armor"]), pdist(i, m), m["id"]))
-            else:
-                target = max(near, key=lambda m: (not m.get("event"), over_left(m) <= 0, m["x"], -m["id"]))  # quem está sem fôlego primeiro
+            target = attack_target(i, near)
             cool[i] += (slowk[i] if t < slowp[i] else 1.0) / f["rate"]  # na nevasca e na onda do Kraken, mais devagar
             step = round(slowk[i]) if t < slowp[i] and slowg[i] else 1  # o lento só no golpe: o poder não atrasa
             # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): cada golpe enche `gain`, e `hits` guarda o que falta para o
@@ -1963,10 +1996,18 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                             petpower.record_charge(charge_tracks[j], t, 0.0, posts[j][1]["every"], hits[j])
                         hits[j] = 0
                         cool[j] = max(cool[j], 1 / posts[j][1]["rate"])
+                if retarget_tries[i] and len(group) == 1:
+                    blocked = power_blocked(i, target)
+                    chosen = retarget(i, target, near) if blocked else target
+                    if chosen is target:
+                        remember_block(i, target, blocked)
+                    target = chosen
                 for j in group:
                     fire(j, target)
                 if len(group) >= 2:
                     together(group, target)
+                    for j in group:
+                        blocked_targets[j] = (None, 0)
                 continue
             if i in medics:
                 friends = partners(i)
@@ -1979,6 +2020,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                             if php[j] != before_hp[j]:
                                 bites.append([round(t, 1), -1, j, round(before_hp[j] - php[j], 1)])
                     continue
+            original_target = target
+            if retarget_tries[i] and shielded(target, i):
+                target = retarget(i, target, near)
             if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
                     or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 talent_memory[i].pop("streak", None)
@@ -1990,6 +2034,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 continue
             if record:
                 petpower.record_charge(charge_tracks[i], t, hits[i], f["every"])
+            if retarget_tries[i] and target is original_target:
+                remember_block(i, target, shielded(target, i))
             crit = rng.random() < f["crit"]
             crack = on(target, "crack")
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0

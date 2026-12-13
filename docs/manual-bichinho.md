@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.13.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.13.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -266,6 +266,9 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
 - **Os tipos de mapa:** na caça (Praça, Vulcão, Praia, Bosque, Pico, Gruta, Pedreira, Pântano, Geleira, Dunas, Cidadela do céu e Abismo), os monstrinhos vêm de
   todo lado atrás do Primeiro Ovo e mordem o time. No Forte, eles vêm pelos quatro caminhos e mordem o Ovo. A conta que
   dá o nível da sala arruma quem fica em cada posto do Forte.
+- **Alvo protegido:** nas levas a partir do nível 1000, alguns monstrinhos bloqueiam o próprio
+  elemento. O humor da rede decide quantas vezes o bichinho insiste. Depois, se houver outro alvo ao alcance, pode
+  mudar o ataque. Um combo ou um poder que acerta outros inimigos na área ainda pode aproveitar o alvo original.
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.
 - **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em
@@ -480,11 +483,13 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas ant
 1 hora antes. Na terça, os chefões de evento das 16h e das 22h não vêm: a janela vai até o fim
 mais tarde da Rainha.
 
-A Reunião tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
+A Reunião de terça tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 15 minutos depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica 3 horas. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
 das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
 ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
+
+Nas sessões experimentais chamadas pelo painel, a equipe pode escolher se a Rainha vem depois dos três.
 
 - **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais.
 - **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai.

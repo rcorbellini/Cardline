@@ -4515,3 +4515,7 @@ do grau 0 em `pet_bosses`, a mesma luta solta), sem sistema novo de chefão.
   Reunião (a visita à fronteira e o Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora
   (`petreunion.queen_end`; o dono aprovou em 11/12/2026, junto com a terça sem o evento das 22h e a Gosmatriz como a única
   cabeça sem a imunidade).
+
+## A troca de alvo na Defesa (13/12/2026, sugestão #54 da caixa)
+
+O humor que a rede já calcula decide quanto o bichinho insiste num alvo imune. O dono escolheu limitar a troca a quem já está ao alcance. Assim, a Defesa aproveita outro alvo útil sem mudar a perseguição, e o protegido ainda serve de centro para um poder em área ou combo. A troca responde ao bloqueio da ação, ponto importante para uma eventual mudança na imunidade da sugestão #64. Veja a [medida perto do muro](bichinho-sugestoes/54-troca-de-alvo.md).

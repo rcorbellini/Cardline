@@ -2451,6 +2451,36 @@ def test_from_level_1000_some_monsters_shrug_off_their_own_element_but_not_a_com
     assert not any(b["key"] == "protegido" for b in petdefense.bestiary(1000, "forte"))
 
 
+def test_defense_mood_changes_how_long_a_pet_insists_on_a_protected_target(monkeypatch):
+    place = "pico"
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "raio", "seed": 1}
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL | {"place": place}
+    monster = petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 3_000, 0.0, "raio", None) | {"lane": 0}
+    protected = monster | {"immune": "raio"}
+    monsters = [protected, monster]
+    monkeypatch.setattr(petdefense, "roster", lambda *_: monsters)
+
+    def fight(mood, every=1_000):
+        monkeypatch.setattr(pet, "mind", lambda *_: {"mods": {}, "label": None, "top": mood})
+        fighter = petdefense.fighter(row, state, None, T0, True, place)
+        fighter.update(reach=100, every=every, gain=1.0, dmg=1.0)
+        return petdefense.simulate(place, 1_000, [fighter], record=True)
+
+    def swings(result):
+        return [s for s in result["shots"] if s[4] in (0, 1) or (s[4] == 10 and s[5] in (0, 1))]
+
+    curious = swings(fight("curioso"))
+    focused = swings(fight("foco"))
+    assert curious[0][2] == 1 and curious[0][4] == 10
+    assert all(s[2] == 2 and s[4] in (0, 1) for s in curious[1:4])
+    assert all(s[2] == 1 and s[4] == 10 for s in focused[:3])
+    assert focused[3][2] == 2 and focused[3][4] in (0, 1)
+    assert any(s[2] == 1 and s[4:] == [10, 2] for s in fight("curioso", every=1)["shots"])
+    monsters.pop()
+    alone = swings(fight("curioso"))
+    assert len(alone) >= 4 and all(s[4] == 10 for s in alone)
+
+
 def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypatch):
     state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1)  # um time que segura o chefão um tempo (o forte o derruba antes de ele atacar)
     def team(place, element="rocha"):
