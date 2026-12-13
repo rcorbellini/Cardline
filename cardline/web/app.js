@@ -18172,23 +18172,23 @@ function petLairWallet(L, p) {
   const have = key => key ? bag[key] || 0 : L.rares.reduce((n, rare) => n + (bag[rare] || 0), 0);
   const foodName = key => key ? (L.foods[key] || key).toLowerCase() : 'comida rara (qualquer uma)';
   const cakeMax = L.cake?.rare_max || 0;
-  const canUseCake = c => {
-    const missing = c.rare_n - have(c.rare);
-    return have('bolo') > 0 && missing > 0 && missing <= cakeMax;
-  };
+  const missingRare = c => Math.max(0, c.rare_n - have(c.rare));
+  const canUseCake = c => have('bolo') > 0 && missingRare(c) > 0 && missingRare(c) <= cakeMax;
   const afford = (c, cake = false) => have(c.common) >= c.n && (have(c.rare) >= c.rare_n || (cake && canUseCake(c)));
-  return { have, foodName, cakeMax, canUseCake, afford };
+  return { have, foodName, cakeMax, missingRare, canUseCake, afford };
 }
 function petConfirmLair(tier) {
   const L = S.lair, p = S.pet?.pet, here = L?.bosses.find(b => b.here);
   const grade = here && [...here.tiers, ...(here.jumps || [])].find(g => g.tier === tier);
   if (!p || !grade || $('dialog[open]') || PET.lairCalling) return;
-  const c = grade.cost, { have, foodName, cakeMax, canUseCake, afford } = petLairWallet(L, p);
+  const c = grade.cost, { have, foodName, cakeMax, missingRare, canUseCake, afford } = petLairWallet(L, p);
+  const missing = missingRare(c);
+  const commonShort = c.n - have(c.common);
   const words = (key, n) => `${nint(n)} de ${foodName(key)}`;
   const manual = canUseCake(c) ? `Cobre até ${nint(cakeMax)} raras que faltarem.`
-    : have(c.rare) >= c.rare_n ? 'Você já tem a comida rara deste chamado.'
-    : !have('bolo') ? 'Você está sem Bolo de festa.'
-    : `Faltam mais de ${nint(cakeMax)} raras para este chamado.`;
+    : missing === 0 ? 'Você já tem a comida rara deste chamado.'
+    : !have('bolo') ? `${missing === 1 ? 'Falta' : 'Faltam'} ${words(c.rare, missing)}. Você está sem Bolo de festa.`
+    : `Faltam ${words(c.rare, missing)}. O bolo cobre até ${nint(cakeMax)}. Consiga mais ${nint(missing - cakeMax)} para usá-lo.`;
   const dlg = document.createElement('dialog');
   dlg.className = 'dlg ask';
   dlg.setAttribute('aria-labelledby', 'petlair-confirm-title');
@@ -18205,8 +18205,10 @@ function petConfirmLair(tier) {
     const useCake = !!cake?.checked;
     const rare = useCake ? have(c.rare) : c.rare_n;
     const items = [words(c.common, c.n), ...(rare ? [words(c.rare, rare)] : []), ...(useCake ? ['1 Bolo de festa'] : [])];
-    payment.textContent = `Você gasta ${petAnd(items)}.${afford(c, useCake) ? '' : ' Falta comida para chamar.'}`;
-    send.disabled = !afford(c, useCake);
+    const ready = afford(c, useCake);
+    payment.textContent = `${ready ? 'Você gasta' : 'O chamado custa'} ${petAnd(items)}.`
+      + (commonShort > 0 ? ` ${commonShort === 1 ? 'Falta' : 'Faltam'} ${words(c.common, commonShort)}.` : '');
+    send.disabled = !ready;
   };
   cake?.addEventListener('change', draw);
   send.onclick = () => {
@@ -18294,7 +18296,7 @@ function petLairHtml(p) {
     const rares = L.rares, { have, afford, foodName } = petLairWallet(L, p);
     // o salto (08/12/2026, o dono: "estou no 10, quero ter opção de ir pro 11 e também de ir pro 15 e 20 direto"): o ×5 e o
     // ×10 vêm na grade depois do grau aberto. O toque escolhe (o custo e o prêmio trocam para os somados do caminho) e passa a
-    // cor da ação para ele; o segundo toque chama. Assim o salto, que come a comida de todos os graus, nunca sai de um toque só
+    // cor da ação para ele; o segundo toque abre a confirmação do pagamento.
     const jumps = here.jumps || [], J = PET.lairJump?.place === here.place ? jumps.find(j => j.tier === PET.lairJump.tier) : null;
     const t0 = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], c0 = J ? J.cost : t0.cost, r0 = J ? J.roman : t0.roman;
     const romanOf = n => (here.tiers.find(x => x.tier === n) || {}).roman || nint(n);
@@ -18305,16 +18307,17 @@ function petLairHtml(p) {
     const tiers = here.tiers.map(t => {
       const won = here.won.includes(t.tier) && t.tier !== here.best, shut = t.tier > here.open, next = t.tier === here.open && !won;
       if (next && J) return `<button type="button" class="petlairtier pick" data-pet-lairpick="0" aria-label="${esc(`Grau ${t.roman}, um grau só: ver o custo e o prêmio`)}">${crown(t)}<b>${t.roman}</b><small>×1</small></button>`;
-      const fed = afford(t.cost, true), off = shut || !fed || busy;
-      const cls = won ? ' won' : shut ? ' shut' : next ? ' next' : '';
-      const sub = won ? ico('feito') : shut ? ico('cadeado') : next ? `<small>${fed ? 'chamar' : 'comida'}</small>` : !t.big ? `<small>${ico('frag')}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
-      const say = `${off ? 'Grau' : 'Chamar no grau'} ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : !t.big ? 'abaixo da beira, só fragmentos' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}${!shut && !fed ? `, falta comida (${t.cost.n} de ${foodName(t.cost.common)} e ${t.cost.rare_n} de ${foodName(t.cost.rare)})` : ''}`;
+      const fed = afford(t.cost, true), off = shut || busy;
+      const cls = won ? ' won' : shut ? ' shut' : !fed ? ' pick' : next ? ' next' : '';
+      const sub = won ? ico('feito') : shut ? ico('cadeado') : !fed ? '<small>ver custo</small>' : next ? '<small>chamar</small>'
+        : !t.big ? `<small>${ico('frag')}</small>` : `<small>${ico('reliquia')}${petPct(t.relic)}</small>`;
+      const say = `${off ? 'Grau' : fed ? 'Chamar no grau' : 'Ver custo do grau'} ${t.roman}: ${won ? 'vencido nesta semana (agora só fragmentos)' : shut ? 'fechado' : !t.big ? 'abaixo da beira, só fragmentos' : `relíquia ${petPct(t.relic)}`}${t.tier === here.best ? ', o seu melhor' : ''}${!shut && !fed ? `, falta comida (${t.cost.n} de ${foodName(t.cost.common)} e ${t.cost.rare_n} de ${foodName(t.cost.rare)})` : ''}`;
       return `<button type="button" class="petlairtier${cls}" data-pet-lair="${t.tier}" aria-label="${esc(say)}"${off ? ' disabled' : ''}>${crown(t)}<b>${t.roman}</b>${sub}</button>`;
     }).join('') + jumps.map(j => {
       const fed = afford(j.cost, true), path = `${j.grades} graus de uma vez, do ${romanOf(j.from)} ao ${j.roman}`;
       if (j !== J) return `<button type="button" class="petlairtier pick" data-pet-lairpick="${j.tier}" aria-label="${esc(`Salto ao grau ${j.roman}: ${path}. Ver o custo e o prêmio`)}"><b>${j.roman}</b><small>${ico('subir')}×${j.grades}</small></button>`;
-      const say = `Chamar no grau ${j.roman}: ${path}${fed ? '' : `, falta comida (${j.cost.n} de ${foodName(j.cost.common)} e ${j.cost.rare_n} de ${foodName(j.cost.rare)})`}`;
-      return `<button type="button" class="petlairtier next" data-pet-lair="${j.tier}" data-pet-leap aria-label="${esc(say)}"${!fed || busy ? ' disabled' : ''}><b>${j.roman}</b><small>${fed ? 'chamar' : 'comida'}</small></button>`;
+      const say = `${fed ? 'Chamar no grau' : 'Ver custo do grau'} ${j.roman}: ${path}${fed ? '' : `, falta comida (${j.cost.n} de ${foodName(j.cost.common)} e ${j.cost.rare_n} de ${foodName(j.cost.rare)})`}`;
+      return `<button type="button" class="petlairtier ${fed ? 'next' : 'pick'}" data-pet-lair="${j.tier}" aria-label="${esc(say)}"${busy ? ' disabled' : ''}><b>${j.roman}</b><small>${fed ? 'chamar' : 'ver custo'}</small></button>`;
     }).join('');
     const legend = infoBtn(`O visto marca um grau vencido na semana. O cadeado marca um grau fechado e a coroa, o seu melhor. O fragmento marca um grau abaixo da beira, que só dá fragmentos. Toque num grau disponível para conferir o pagamento e chamar.${jumps.length ? ` O ×${jumps.map(j => j.grades).join(' e o ×')} são os saltos: o primeiro toque mostra o custo e o prêmio somados, e o segundo abre a confirmação.` : ''}`, 'Como ler os graus');
     const t = here.tiers.find(x => x.tier === here.open) || here.tiers[here.tiers.length - 1], again = here.won.includes(t.tier) && t.tier !== here.best;
@@ -23477,15 +23480,14 @@ $('#home-bichinho').addEventListener('click', ev => {
   const affBtn = hit('[data-pet-aff]');
   if (affBtn) { const i = +affBtn.dataset.petAff; PET.lairAff = PET.lairAff === i ? null : i; renderPet(); return; }
   const lairPick = hit('[data-pet-lairpick]');
-  if (lairPick) {  // o salto escolhido (0: o grau aberto); a cor da ação passa para ele, e o segundo toque chama
+  if (lairPick) {  // o salto escolhido (0: o grau aberto); o segundo toque abre a confirmação
     const tier = +lairPick.dataset.petLairpick, here = S.lair?.bosses?.find(b => b.here);
-    PET.lairJump = tier && here ? { place: here.place, tier, at: Date.now() } : null;
+    PET.lairJump = tier && here ? { place: here.place, tier } : null;
     renderPet();
-    ($('.petlairtiers .next:not(:disabled)') || $('.petlairtiers .pick'))?.focus({ preventScroll: true });  // sem comida, o escolhido fica desabilitado
+    ($(`.petlairtiers [data-pet-lair="${tier || here?.open}"]:not(:disabled)`) || $('.petlairtiers .pick'))?.focus({ preventScroll: true });
     return;
   }
   const lairBtn = hit('[data-pet-lair]');
-  if (lairBtn && lairBtn.hasAttribute('data-pet-leap') && Date.now() - (PET.lairJump?.at || 0) < 500) return;  // o toque duplo sem querer não chama o salto
   if (lairBtn) { petConfirmLair(+lairBtn.dataset.petLair); return; }
   const queenBtn = hit('[data-pet-queen]');
   if (queenBtn) { petQueenCall(queenBtn); return; }
