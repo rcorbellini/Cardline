@@ -154,6 +154,29 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
         assert sum(1 for x in log if x.get("reunion")) == 1
 
 
+def test_reunion_power_hits_nearby_brother_and_spares_distant_one(settings, monkeypatch):
+    con = db.connect(settings.db_path)
+    [(_, pid)] = crowd(con, "praca", [("Ana", True)], T0 - HOUR)
+    fighter = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0, "praca")
+    fighter.update(awake=True, reach=100.0, rate=5.0, every=1, gain=1.0, dex=1e9, echo=0.0, splash=100.0)
+    monkeypatch.setattr(R, "HP_UNIT", 10000.0)
+    monkeypatch.setattr(R, "FIELD", (40.0, 40.0))
+    monkeypatch.setattr(R, "KITS", {role: kit | {"speed": 0.0} for role, kit in R.KITS.items()})
+    bros = [dict(k=k, place=place, key=petdefense.BOSSES[place]["key"], element=None, role=role, hp=R.HP, alive=True)
+            for k, (place, role) in enumerate((("pedreira", "escudo"), ("praca", "cura"), ("vulcao", "golpe")))]
+
+    res = R.fight([fighter], [0], [False], bros, "estouro", length=.8, record=True)
+    direct, nearby, distant = res["pets"][0]["dealt"]
+    assert direct > 0 and nearby > 0 and distant == 0
+    assert res["replay"]["bros"][1]["track"][-1][3] < R.HP
+    assert {shot[2] for shot in res["replay"]["shots"]} == {0}  # o estouro sai uma vez, no irmão mirado
+
+    fighter["every"] = 100
+    res = R.fight([fighter], [0], [False], bros, "estouro", length=.8)
+    direct, nearby, distant = res["pets"][0]["dealt"]
+    assert direct > 0 and nearby == distant == 0
+
+
 def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings, monkeypatch):
     """O token vê o mesmo grupo nos dois painéis, inclusive quem participou sem dano e o que já existia antes."""
     con = db.connect(settings.db_path)

@@ -510,7 +510,7 @@ QUICK = {"grifo": .75}  # o Grifo dá arrancadas mais vezes (a lore dele)
 BROOD = {"max": 6, "hp": 2.5, "hit": .03, "every": 1.6, "reach": 5.0, "speed": 6.0, "guard": .5}  # as crias da Gosmatriz: a vida
 # (em segundos do dano da sala inteira: na sala de 03/12, cada uma vive uns 4 s, e a sala pequena não passa a luta nelas) e o
 # golpe (da vida do meio); enquanto houver uma, a mãe sente a metade
-SPLASH_R = 10.0  # o poder em área pega as crias até tanto do alvo
+SPLASH_R = 10.0  # o alcance do estouro, além da borda quando o alvo é um irmão
 EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto da vida volta (meio ponto de 100)
 # 09/12/2026: × 0,857 (era 7.820.000). Com o momento de cada irmão na Reunião (o dono: "o chefe que dá poder no covil não pode
 # simplesmente não ter esses poderes em outro contexto") e o Devorador com o escuro e a boca, a terça de 08/12 refeita levava 14%
@@ -802,6 +802,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         if b["tune"].get("window") == "ninhada":
             return any(s["down"] is None and s["of"] == b["k"] for s in S)
         return on(p, "blind")
+
+    def guard(b: dict, p: dict) -> float:
+        return b["guard"] if b["guard_out"] is None or window(b, p) else b["guard_out"]
+
+    def power_damage(b: dict, size: float, edge: float, gd: float) -> float:
+        return size * edge * petarena.through(b["defense"], True, size) * (1 - gd * petarena.POWER_GUARD)
 
     def moment_on(b: dict) -> bool:
         return b["mo"] is not None and b["mo"]["until"] is not None and t < b["mo"]["until"]
@@ -1184,7 +1190,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
-            gd = g["guard"] if g["guard_out"] is None or window(g, p) else g["guard_out"]
+            gd = guard(g, p)
             basic *= petarena.through(g["defense"], False, basic) * (1 - gd)  # a defesa e a guarda do chefão, a conta da arena
             basic *= gate("hit", p, g, crit)
             if basic > 0 and moment_on(g) and g["MO"].get("pass") == "weak" and beats(p, g):
@@ -1192,7 +1198,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             amount, kind = basic * edge, 1 if crit else 0
             if power:  # o poder (com a força do estouro da arena e o Eco do arcano), e o combo com o de outro bichinho no mesmo irmão
                 size = p["splash"] * petpower.POWER_K * (ECHO_K if p.get("echo") and kit_rng.random() < p["echo"] else 1.0)
-                splash = size * edge * petarena.through(g["defense"], True, size) * (1 - gd * petarena.POWER_GUARD)
+                splash = power_damage(g, size, edge, gd)
                 mate = next((x for x in reversed(powers) if x[1] == g["k"] and x[2] != p["i"] and t - x[0] <= PET_COMBO[0]), None)
                 if mate and combo_rng.random() >= petpower.COMBO_CHANCE:  # o combo dos bichinhos sai às vezes, como na defesa
                     mate = None
@@ -1240,12 +1246,23 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     else:
                         p["hp"] += gain
                         p["healed"] += gain
+            felt_ = bro_hurt(g, amount, p) if amount > 0 else 0.0
+            area_damage = 0.0
+            if power:
+                # O mesmo estouro alcança os irmãos vizinhos. Cada um sente o poder pela própria defesa.
+                for b in alive():
+                    if b is g or dist(b, g) > SPLASH_R + BOSS_R:
+                        continue
+                    edge_b = petarena.EDGE[pet.edge(p["element"], b["element"])]
+                    nearby = power_damage(b, size, edge_b, guard(b, p)) * gate("power", p, b)
+                    if nearby > 0:
+                        area_damage += bro_hurt(b, nearby, p)
             if amount <= 0:
                 log["no escuro"] += 1
-                if record:  # o golpe comum que atravessa quem sumiu no escuro, para a cena
-                    rec["shots"].append([round(t, 1), p["i"], g["k"], 6, 0])
-                continue
-            felt_ = bro_hurt(g, amount, p)
+                if area_damage <= 0:
+                    if record:  # o golpe comum que atravessa quem sumiu no escuro, para a cena
+                        rec["shots"].append([round(t, 1), p["i"], g["k"], 6, 0])
+                    continue
             if not power and basic > 0 and g["down"] is None:
                 if p.get("double") and kit_rng.random() < p["double"]:  # o Duplo: o golpe sai de novo
                     again = bro_hurt(g, basic * edge, p)
@@ -1257,7 +1274,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     if not g["bleed"] or t >= g["bleed"][0] or rate_ >= g["bleed"][1]:
                         g["bleed"] = (t + petarena.BLEED_TIME, rate_, p["i"])
             p["threat"] += felt_
-            if p["lifesteal"]:
+            if p["lifesteal"] and amount > 0:
                 gain = min(p["hp_max"] - p["hp"], felt_ * p["lifesteal"])
                 if on(p, "fome"):
                     p["starved"] += gain

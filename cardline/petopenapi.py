@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.12.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.12.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -224,7 +224,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/lair/rainha"): ("Chefões", "Chamar a Rainha das Doze", "Gasta as doze relíquias com todas as estrelas."),
     ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 16h às 21h)",
                                         "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
-                                        "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi)."),
+                                        "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi). "
+                                        "O poder pode atingir outros irmãos dentro da área do estouro."),
     ("POST", "/api/pet/reuniao/comando"): ("Chefões", "Mirar com o Berrante de comando",
                                            "Na Reunião ao vivo, mande `focus` igual a `escudo`, `cura` ou `golpe`. "
                                            "Começar uma ordem requer dois irmãos vivos e gasta um Berrante de comando. "

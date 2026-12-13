@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.12.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.12.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -477,6 +477,7 @@ ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou 
 
 Cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos itens. O dano de cada um nos irmãos entra
 pela conta côncava do chefão de evento: quem bate mais tira mais, sem decidir sozinho, e a Reunião não depende de uma conta só.
+O poder estoura ao redor do irmão mirado e também causa dano aos irmãos e às crias dentro da área.
 
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
