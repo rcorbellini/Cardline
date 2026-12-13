@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.13.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.13.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -501,6 +501,7 @@ grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anter
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+  O equipamento sai com {petlair.GEAR_PERCENT}% do nível de defesa do grau, até o teto do seu bichinho, em qualquer lugar.
 - **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
   {petlair.roman(petlair.x_tier())}: no máximo {petlair.prize(petlair.x_tier(), petlair.NEW_PART)["xp"]} por grau. Repetir
   um grau já vencido não dá experiência.

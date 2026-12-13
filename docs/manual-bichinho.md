@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.13.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.13.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -446,6 +446,7 @@ grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns dua
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
   primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+  O equipamento sai com 90% do nível de defesa do grau, até o teto do seu bichinho, em qualquer lugar.
 - **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
   46: no máximo 40 por grau. Repetir
   um grau já vencido não dá experiência.

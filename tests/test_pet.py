@@ -4876,6 +4876,24 @@ def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(s
     assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
 
 
+@pytest.mark.parametrize(("pet_level", "expected"), [(250, 2700), (200, 2400)])
+def test_lair_equipment_follows_the_grade_and_pet_cap_in_every_region(people, pet_level, expected):
+    from cardline import petlair
+
+    con, boss, _, _ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, xp=pet.xp_for(pet_level))
+    tier = 241  # nível 3.000
+    with con:
+        for place in ("praca", "abismo"):
+            key = petlair.bosses()[place]["key"]
+            con.execute("INSERT INTO pet_lairs(user_id, boss, best) VALUES (?, ?, ?)", (boss.id, key, tier))
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), place, tier, 1.0, T0 + 10)
+            item = con.execute("SELECT level FROM pet_gear WHERE user_id = ? AND source = ? AND kind != ?",
+                               (boss.id, f"covil:{key}:{tier}", petgear.RELIC)).fetchone()
+            assert item["level"] == expected
+
+
 def test_the_lair_xp_comes_only_from_new_tiers_and_stops_growing_at_the_x(settings, people):
     """A experiência do covil (09/12/2026, a opção B do dono): só o grau vencido pela primeira vez dá experiência, e ela para
     de crescer no X, como a pedra; repetir o grau dá o item, o pó e as moedas, sem experiência."""

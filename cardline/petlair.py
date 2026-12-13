@@ -53,6 +53,7 @@ TIERS = 10  # o X de antes, no grau de antes (`worth`): daqui em diante a pedra 
 # min). Com 10 (2,1 vezes, 08/12/2026, o dono: "de um lvl pra outro você passa de derrotar o chefe rapidamente para não tirar
 # nada de dano"), uns 4,5 graus de luta por bichinho (scripts/bichinho_covil_degrau.py)
 FIRST, STEP = 600, 10
+GEAR_PERCENT = 90  # o equipamento acompanha o grau, com menos folga sobre a força necessária para vencer
 # o degrau em que os prêmios foram medidos (até 08/12/2026): o prêmio e o custo de um grau são os do grau de antes no mesmo
 # nível (`worth`), e o grau novo, vencido pela primeira vez, paga a parte dele (`NEW_PART`): subir 50 níveis rende o mesmo de antes
 BASE_STEP = 50
@@ -541,7 +542,7 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
             if worth(tier) >= TIERS:
                 petgoals.tick(con, row, state, "covil_x", now)
     if (big or top) and (pz["part"] >= 1 or rng.random() < pz["part"]):  # o item do grau (no grau novo, na chance da parte dele)
-        item_level = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
+        item_level = level(tier) * GEAR_PERCENT // 100
         item = petgear.make(rng, item_level, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
         lost: list = []  # o baú cheio: o que virou pó, o novo ou o guardado que saiu para ele (a sugestão #49 da caixa)
