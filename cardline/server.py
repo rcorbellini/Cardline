@@ -749,6 +749,7 @@ class BossSessionBody(BaseModel):
     place: str
     starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
     minutes: float | None = None  # a duração; vazio: a de sempre do tipo
+    queen: bool = False  # na Reunião, chama a Rainha depois dos três
     power: float = 1.0  # a potência só desta sessão: a vida e o golpe do chefão
 
 
@@ -3085,7 +3086,7 @@ def create_app(settings: Settings) -> FastAPI:
             start = when.timestamp()
         c, now = con(), time.time()
         try:
-            made = petsessions.create(c, me(), body.kind, body.place, start, body.minutes, body.power, now)
+            made = petsessions.create(c, me(), body.kind, body.place, start, body.minutes, body.power, now, body.queen)
         except petsessions.Invalid as e:
             raise HTTPException(400, str(e)) from e
         pet_live_mod.bump(made["place"])

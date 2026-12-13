@@ -30800,6 +30800,7 @@ function bossFormHtml() {
       ${f.kind === 'arena' ? setNote('A Noite da Arena fora da agenda: a Arena de sempre, e no fim quem lutou os ciclos mínimos leva o baú da Noite e entra no sorteio do lendário. Não tem potência.') : `${setRow('<label for="boss-power">Potência</label>', `<input type="range" id="boss-power-range" min="${v.power.min}" max="${Math.min(5, v.power.max)}" step="0.1" value="${Math.min(5, f.power)}" aria-label="Potência">
         <input type="number" id="boss-power" min="${v.power.min}" max="${v.power.max}" step="0.1" value="${f.power}" inputmode="decimal">`)}
       ${setNote('A potência vale só para esta sessão e mexe nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois. Com 1, é a luta de sempre. O prêmio não muda.')}`}
+      ${f.kind === 'reuniao' ? formSwitch('boss-queen', 'Chamar a Rainha depois dos três', !!f.queen) : ''}
       ${f.kind === 'evento' ? setNote('O chefão de evento comum cuja janela cruza a da sessão não vem.') : ''}
       ${f.kind === 'rainha' ? setNote('A Rainha vem sem gastar relíquia, com você como quem chamou.') : ''}
       <div class="actions"><button class="btn" id="boss-go">${f.now ? 'Chamar agora' : 'Agendar'}</button></div>
@@ -30811,7 +30812,7 @@ function bossItemHtml(i) {
   return `<li class="bossrow"><span class="rinfo">
       <span class="rtitle"><b>${esc(i.kind_label)}</b> · ${esc(i.place_label)}${i.kind === 'arena' ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
         <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
-      <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
+      <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.kind === 'reuniao' ? (i.queen ? ' · com Rainha' : ' · sem Rainha') : ''}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
       <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>
     ${soon || live ? `<button type="button" class="btn ghost small${live ? ' danger' : ''}" data-boss-stop="${i.id}">${live ? 'Encerrar' : 'Cancelar'}</button>` : ''}</li>`;
 }
@@ -30834,6 +30835,7 @@ function renderBossPanel() {
 }
 function bossFormRedraw() {  // guarda o que foi digitado e redesenha o formulário (trocou o tipo ou o quando)
   const f = S.bossForm;
+  if ($('#boss-queen')) f.queen = $('#boss-queen').checked;
   f.place = $('#boss-place')?.value || f.place;
   f.at = $('#boss-at')?.value || f.at;
   f.power = +$('#boss-power')?.value || f.power;
@@ -30863,11 +30865,11 @@ $('#view-chefoes').addEventListener('submit', async ev => {
   const at = $('#boss-at').value;
   if (!f.now && !at) { err.textContent = 'Escolha o dia e a hora, ou marque Agora.'; err.hidden = false; return; }
   const body = { kind: f.kind, place: $('#boss-place').value, minutes: +$('#boss-minutes').value || null, power: +$('#boss-power')?.value || 1,
-                 starts_at: f.now ? null : new Date(at).toISOString() };
+                 starts_at: f.now ? null : new Date(at).toISOString(), queen: !!$('#boss-queen')?.checked };
   go.disabled = true; err.hidden = true;
   try {
     S.bossPanel = await api('/api/admin/chefoes', json(body, 'POST'));
-    Object.assign(f, { place: body.place, power: body.power, minutes: body.minutes, at });
+    Object.assign(f, { place: body.place, power: body.power, minutes: body.minutes, queen: body.queen, at });
     renderBossPanel();
   } catch (e) { err.textContent = e.message; err.hidden = false; }
   go.disabled = false;

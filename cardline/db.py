@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 91
+SCHEMA_VERSION = 92
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -740,6 +740,7 @@ CREATE TABLE IF NOT EXISTS pet_sessions (  -- as sessões manuais de chefão do 
     t0         REAL NOT NULL,     -- quando começa e quando acaba (segundos desde 1970); encerrar antes muda o t1
     t1         REAL NOT NULL,
     power      REAL NOT NULL DEFAULT 1,  -- a potência só desta sessão: a vida e o golpe do chefão (2 = o dobro; 0,5 = a metade)
+    queen      INTEGER NOT NULL DEFAULT 1,  -- sessões antigas mantêm a Rainha
     slot       INTEGER,           -- a linha da Rainha em pet_bosses
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
@@ -1040,6 +1041,7 @@ MIGRATIONS = {
     88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
     89: _lair_step,  # o degrau do covil de 50 para 10 níveis: o grau guardado vira o do mesmo nível
     90: lambda con: None,  # as métricas do equilíbrio (pet_rounds e pet_snapshots nascem pelo SCHEMA)
+    92: lambda con: _add_column(con, "pet_sessions", "queen", "INTEGER NOT NULL DEFAULT 1"),
     91: lambda con: (_add_column(con, "pet_bosses", "heads", "TEXT"), _add_column(con, "pet_eggs", "warm", "INTEGER"),
                      _add_column(con, "pet_reunion", "queen_egg", "INTEGER NOT NULL DEFAULT 0")),  # a Rainha na Reunião (a fase 2)
 }

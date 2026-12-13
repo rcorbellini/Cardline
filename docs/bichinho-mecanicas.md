@@ -673,3 +673,5 @@ Lidas em 18/11/2026, para montar este mapa e o agente.
   polinomial e o *prestige* (aqui, a temporada e a herança).
 - **Os laços e os arcos:** Daniel Cook (Lost Garden): o laço ensina com a repetição e o arco conta uma vez (o nascimento,
   a fase, a morte) ([notas](https://mechanicsofmagic.com/2022/05/04/sketchnote-loops-and-arcs-2/)).
+
+A Reunião chamada pelo painel pode incluir a Rainha depois dos três, por opção da sessão. Sem ela, a janela termina com os irmãos e o ovo segue o prêmio normal.

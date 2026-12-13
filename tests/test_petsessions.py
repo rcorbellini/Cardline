@@ -660,7 +660,7 @@ def test_a_panel_reunion_brings_both_phases_with_its_power(settings):
     con = db.connect(settings.db_path)
     now = quiet_time()
     start = now + 3 * HOUR
-    s = petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 2.0, now)
+    s = petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 2.0, now, queen=True)
     rv = petreunion.at(start + 60)
     with con:
         for k, slot in enumerate(rv["slots"]):
@@ -678,3 +678,19 @@ def test_a_panel_reunion_brings_both_phases_with_its_power(settings):
     petsessions.stop(con, s["id"], q["t0"] + 120)
     assert petreunion.queen_row(con, rv)["t1"] == q["t0"] + 120
     assert petdefense.called_at(con, "bosque", q["t0"] + 180) is None
+
+
+def test_panel_reunion_without_queen(settings):
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    start = now + 3 * HOUR
+    session = petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 1.0, now)
+    petsessions.refresh(con)
+    rv = petreunion.spec(start)
+    assert not session["queen"] and petreunion.tail(start) == 0
+    with con:
+        for slot in rv["slots"]:
+            con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, 'bosque', 0, 100, '', '', ?, 1)", (slot, start + 600))
+        assert not petreunion.descend(con, rv)
+    assert petreunion.queen_row(con, rv) is None
+    assert petreunion.finished(con, rv, start + 601)

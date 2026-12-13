@@ -14,8 +14,8 @@ Nenhuma sessão é um sistema novo de chefão: cada uma entra no lugar em que o 
   dos trechos de seis horas, dos chamados e da Reunião). O evento comum cuja janela cruza a da sessão sai, como sai para a
   Reunião (`replaces`).
 - **reuniao**: entra na agenda (`petreunion.next_start`, `begin`, `host` e `spec`), como as avulsas de antes (`EXTRA`), com as
-  duas fases: se os três caem dentro da duração dela, a Rainha das Doze desce `petreunion.PREP` depois (11/12/2026), com a
-  mesma potência.
+  opção de segunda fase: se marcada e os três caem dentro da duração, a Rainha das Doze desce `petreunion.PREP` depois,
+  com a mesma potência.
 - **arena** (09/12/2026): a Noite da Arena fora da agenda (`petnoite.nights` a lê daqui), no lugar da Arena, sem chefão e
   sem potência: a Arena contínua de sempre, com o prêmio da Noite no fim.
 - **rainha**: a mesma linha de `pet_bosses` que o chamado com as doze relíquias grava (`petlair.summon_queen`), sem gastar
@@ -52,7 +52,7 @@ class Invalid(ValueError):
 
 def _row(r: sqlite3.Row) -> dict:
     return {"id": r["id"], "kind": r["kind"], "place": r["place"], "start": r["t0"], "end": r["t1"], "power": r["power"], "slot": r["slot"],
-            "by": r["created_by"]}
+            "by": r["created_by"], "queen": bool(r["queen"])}
 
 
 def refresh(con: sqlite3.Connection) -> None:
@@ -185,7 +185,7 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
 
 
 def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: float | None, minutes: float | None,
-           power: float, now: float) -> dict:
+           power: float, now: float, queen: bool = False) -> dict:
     """Marca uma sessão (na hora, sem `start`) e devolve a linha dela."""
     from . import petdefense, petlair, petreunion
     if kind not in PANEL:
@@ -214,8 +214,8 @@ def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: 
             con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at)"
                         " VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)",
                         (slot, place, hp, hp, petdefense._iso(t0), petdefense._iso(t1), user_id, t0, t1, t0))
-        cur = con.execute("INSERT INTO pet_sessions(kind, place, t0, t1, power, slot, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                          (kind, place, t0, t1, power, slot, user_id, _iso(now)))
+        cur = con.execute("INSERT INTO pet_sessions(kind, place, t0, t1, power, slot, created_by, created_at, queen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                          (kind, place, t0, t1, power, slot, user_id, _iso(now), int(queen)))
     refresh(con)
     return dict(_row(con.execute("SELECT * FROM pet_sessions WHERE id = ?", (cur.lastrowid,)).fetchone()))
 
@@ -328,7 +328,7 @@ def view(con: sqlite3.Connection, now: float) -> dict:
     for r in rows:
         items.append({"id": r["id"], "kind": r["kind"], "kind_label": LABELS[r["kind"]], "place": r["place"],
                       "place_label": pet.PLACES[r["place"]]["label"], "starts_at": petdefense._iso(r["t0"]), "ends_at": petdefense._iso(r["t1"]),
-                      "power": r["power"], "status": _status(r, now), "created_at": r["created_at"], **_boss_line(con, r)})
+                      "power": r["power"], "queen": bool(r["queen"]), "status": _status(r, now), "created_at": r["created_at"], **_boss_line(con, r)})
     ev = petdefense.boss_at(now)
     nxt = None
     t = now

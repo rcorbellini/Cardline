@@ -144,7 +144,8 @@ def _queen_stay() -> float:
 
 def tail(start: float) -> float:
     """O que a fase 2 pode somar depois do fim da janela: a preparação e as três horas da Rainha (zero antes de `SINCE`)."""
-    return PREP + _queen_stay() if start >= _SINCE else 0.0
+    s = petsessions.reunion_from(start)
+    return PREP + _queen_stay() if start >= _SINCE and (s is None or s["queen"]) else 0.0
 
 
 def next_start(ts: float, full: bool = False) -> float:
@@ -2272,7 +2273,7 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
                      "queen": (f"se os três caírem até as {_hhmm(rv['end'])}, a Rainha das Doze desce {_span(PREP)} depois, no mesmo lugar, com as cabeças "
                                "na ordem em que eles caíram; o ovo da Reunião fica esquentando até ela cair ou ir embora. Se ela cair: pelo dano, "
                                "o pó e as moedas de um irmão e os fragmentos dela; com você lá, ela choca o ovo melhor (só do épico para cima) "
-                               f"e dá {CRYSTALS} cristal; e um ovo lendário, sorteado entre quem estava")},
+                               f"e dá {CRYSTALS} cristal; e um ovo lendário, sorteado entre quem estava") if tail(start) else None},
            "present": sum(presence(con, rv, user_id)) if user_id and on else 0,
            "bros": []}
     for b in bros:

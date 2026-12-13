@@ -219,3 +219,16 @@ def test_the_reunion_combat_migration_keeps_earlier_results(tmp_path):
         assert tuple(con.execute("SELECT paid, seen, combat FROM pet_reunion").fetchone()) == (1, "[[1, 2]]", None)
         db.MIGRATIONS[85](con)  # pode rodar outra vez
         assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 85
+
+
+def test_panel_reunion_queen_migration_keeps_old_sessions(tmp_path):
+    import sqlite3
+    path = tmp_path / "sessoes.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE pet_sessions (id INTEGER PRIMARY KEY, kind TEXT)")
+        old.execute("INSERT INTO pet_sessions VALUES (1, 'reuniao')")
+        old.execute("PRAGMA user_version = 91")
+    with db.connect(path) as con:
+        assert con.execute("SELECT queen FROM pet_sessions WHERE id = 1").fetchone()[0] == 1
+        db.MIGRATIONS[92](con)
+        assert con.execute("SELECT queen FROM pet_sessions WHERE id = 1").fetchone()[0] == 1
