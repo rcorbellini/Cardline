@@ -339,6 +339,14 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
     cor chapada, lê como vela.
   - **O gigante cresce em volta da cabeça e a asa cresce menos que o corpo** (`span`), para caber na caixa de 28.
   - Os pontinhos de pelo espalhados no corpo viraram ruído: o pelo se lê pela beira serrilhada.
+- **O Besouro da Praça** (13/12/2026) parte da prancha do dono. A pose é quase frontal, com mandíbulas separadas
+  e os olhos dourados dentro da cavidade escura. A carapaça de placas sobrepostas mostra o material pelo contraste
+  entre as fendas profundas e os reflexos curtos nas quinas. O primeiro estudo, desenhado em planos num canvas,
+  foi recusado porque repetia a silhueta antiga e ficava aquém da pintura da prancha.
+  A pintura original veio do ImageGen e entra por `web/monstrinhos/besouro-v1.webp`. A caixa de 28 unidades serve
+  para colocar o desenho no caminho. `petBesouroPraca` pinta na densidade da cena, colore as placas de acordo com
+  o elemento e inclina o corpo de um lado para o outro em quatro quadros. O blindado leva a placa na carapaça
+  e o furioso leva três chamas. A identidade está em `bichinho-lore/monstrinhos/besouro.md`.
 - **Recusada (03/12/2026; o dono: "Ficou feio, trabalhe em cima dessa referência"): a proposta do Morcego da Praça no traço novo.** O que vale agora é a prancha do Morceguinho que ele mandou, descrita em `monstrinhos/morcego.md` ("O que mudou"). A proposta recusada, para registro: A lore em
   `docs/bichinho-lore/monstrinhos/morcego.md`: o ladrão de cereja das cerejeiras da Praça. Duas opções, no mesmo
   caminho da Gosma (a densidade da cena, três quartos, o contorno seletivo grosso, a luz pela forma):
@@ -2114,8 +2122,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 **Prioridade 3: a coerência do estilo**
 
-10. **Os monstrinhos são de outro estilo.** (Em andamento: a Gosma (03/12/2026) e o Morcego (04/12/2026) da Praça já estão no traço dos personagens novos, seção 2; o próximo é o Besouro, e depois os outros da Praça, um por vez.) Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
-   esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
+10. **Os monstrinhos são de outro estilo.** Gosma, Morcego e Besouro da Praça já estão no traço dos personagens novos
+   (seção 2). A Assombração e o Cogumelo ainda têm desenho mais chapado. As espécies dos lugares são quase todas o corpo cinza com uma peça por
    cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
    múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o
    `petVol` nos corpos de `PET_MON`; a cor do lugar no corpo da espécie, e não só na peça.

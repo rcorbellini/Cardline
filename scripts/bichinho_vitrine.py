@@ -251,6 +251,8 @@ async def run(a) -> None:
         page.on("pageerror", lambda e: print("erro de JavaScript:", e))
         await page.goto(url + "/")
         await page.wait_for_function("typeof PET_SCENES !== 'undefined'")
+        if "monstros" in parts:
+            await page.wait_for_function("petBesouroAsset()")
         for part in parts:
             got = await page.evaluate(PAINT, [part, a.largura, a.fundo, UNIQ])
             items = []

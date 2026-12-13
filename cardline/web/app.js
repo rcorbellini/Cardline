@@ -12115,8 +12115,62 @@ function petMorcegoCria(D, el, f, b = 1, mad = false) {
   cv.getContext('2d').putImageData(new ImageData(out, N, N), 0, 0);
   return cv;
 }
-const PET_MON_HD = { gosma: { paint: petGosmaCria, frames: 8 }, morcego: { paint: petMorcegoCria, frames: 4 } };  // quem já está no traço novo: o pintor e quantos quadros tem o movimento
-const petMonHD = (kind, species) => !!PET_MON_HD[kind] && (!species || species === kind);  // só a espécie de sempre (a da Praça): as peles dos outros lugares continuam no corpo antigo
+// Arte pintada do Besouro da Praça. Os olhos e os metais dourados mantêm a cor; os élitros acompanham o elemento.
+const PET_BESOURO_DYES = {
+  rocha: [1.04, 1.00, 1.03], brasa: [1.75, .76, .44], mare: [.52, 1.02, 1.68],
+  raio: [1.53, 1.04, .45], sombra: [1.30, .69, 1.65],
+};
+const PET_BESOURO_STEP = [0, .55, 0, .55];
+let petBesouroImage;
+function petBesouroAsset() {
+  if (!petBesouroImage) {
+    petBesouroImage = new Image();
+    petBesouroImage.onload = () => {
+      // A cena pode ter desenhado o corpo de reserva antes de a pintura chegar.
+      for (const cache of [petMonFlash, petSealCv, petMonUrls]) {
+        for (const key of cache.keys()) if (key.startsWith('besouro:')) cache.delete(key);
+      }
+      renderPet();
+    };
+    petBesouroImage.src = '/monstrinhos/besouro-v1.webp';
+  }
+  return petBesouroImage.naturalWidth > 0;
+}
+function petBesouroPraca(D, el, f, b = 1) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 28 * D;
+  const c = cv.getContext('2d');
+  c.scale(D, D);
+  c.imageSmoothingQuality = 'high';
+  c.filter = 'brightness(1.15) saturate(1.10)';
+  // O peso alterna entre os lados a cada passo. A base encosta no mesmo ponto do caminho.
+  const step = f % 4, bob = PET_BESOURO_STEP[step], tilt = [0, -.045, 0, .045][step];
+  const w = Math.min(25, 22.5 * b), h = w * petBesouroImage.naturalHeight / petBesouroImage.naturalWidth;
+  c.translate(14, 25.8 - bob);
+  c.transform(1, tilt, tilt * .55, 1, 0, 0);
+  c.drawImage(petBesouroImage, -w / 2, -h, w, h);
+
+  const dye = PET_BESOURO_DYES[el || 'rocha'];
+  if (dye) {
+    const paint = c.getImageData(0, 0, cv.width, cv.height), data = paint.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3]) continue;
+      const r = data[i], g = data[i + 1], blue = data[i + 2];
+      const weight = Math.max(0, Math.min(1, (g - r + 3) / 18, (g - blue) / 19));
+      const value = .22 * r + .68 * g + .10 * blue;
+      for (let j = 0; j < 3; j++) data[i + j] += (value * dye[j] - data[i + j]) * weight;
+    }
+    c.putImageData(paint, 0, 0);
+  }
+  return cv;
+}
+const PET_MON_HD = {  // o pintor, os quadros e, quando necessário, a âncora dos enfeites de combate
+  gosma: { paint: petGosmaCria, frames: 8 },
+  morcego: { paint: petMorcegoCria, frames: 4 },
+  besouro: { paint: petBesouroPraca, frames: 4, anchor: f => [13, 8.8 - PET_BESOURO_STEP[f % 4]] },
+};
+// Só as espécies da Praça usam o traço novo. O Besouro usa o desenho de reserva enquanto a pintura carrega.
+const petMonHD = (kind, species) => !!PET_MON_HD[kind] && (!species || species === kind) && (kind !== 'besouro' || petBesouroAsset());
 // o monstrinho cabe sempre na caixa de 28 da cena: desenhe com petMonBlit (ou com a largura e a altura 28), porque o do
 // traço novo tem D pixels por unidade
 const petMonBlit = (c, cv, x, y) => c.drawImage(cv, x, y, 28, 28);
@@ -12131,12 +12185,14 @@ function petMonster(kind, element, mod, f, species = kind, d = 2) {  // o monstr
     else { cv = document.createElement('canvas'); c = cv.getContext('2d'); cv.width = cv.height = 28;
       (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso'); }
     if (species && species.includes('.')) petSkin(c, species, kind, f);
-    // a Gosma do traço novo leva a placa e as chamas no alto dela (que sobe e desce com o pulo), no pixel dela
+    // A placa e as chamas acompanham o alto do corpo no traço novo.
     const px = hd ? (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x * D) / D, Math.round(y * D) / D, Math.max(1, Math.round(w * D)) / D, Math.max(1, Math.round(h * D)) / D); } : (col, x, y, w, h) => petPx(c, col, x, y, w, h);
-    const gos = kind === 'gosma', top = hd ? (gos ? petGosmaTop(f, mod === 'gigante' ? 1.3 : 1) : 8.2 + [0, .5, 1, .5][f % 4]) : 9, q = hd ? 1 / D : 1,
-      cx = hd ? (gos ? 14 + PET_GOSMA_HOP[f % 8][2] * .6 : 14.6) : 14;  // no Morcego, a placa fica na testa, entre as orelhas
+    const gos = kind === 'gosma', q = hd ? 1 / D : 1;
+    const [cx, top] = !hd ? [14, 9] : PET_MON_HD[kind].anchor?.(f) || (gos
+      ? [14 + PET_GOSMA_HOP[f % 8][2] * .6, petGosmaTop(f, mod === 'gigante' ? 1.3 : 1)]
+      : [14.6, 8.2 + [0, .5, 1, .5][f % 4]]);
     if (mod === 'blindado' && hd) {  // a placa de ferro deitada em cima da cabeça, com a luz de cima e da esquerda e os rebites
-      const y0 = top + 1.4, w0 = 7.5, x0 = cx - 4.2;  // afundada um pouco na gelatina, mais estreita que o corpo
+      const y0 = top + 1.4, w0 = 7.5, x0 = cx - 4.2;
       px('#1c2026', x0 + q, y0, w0 - 2 * q, 2.4); px('#1c2026', x0, y0 + q, w0, 2.4 - 2 * q);
       px('#5a6470', x0 + q, y0 + q, w0 - 2 * q, 2.4 - 2 * q); px('#3a424e', x0 + q, y0 + 1.6, w0 - 2 * q, .8 - q);
       px('#9aa4b2', x0 + 2 * q, y0 + q, w0 * .6, Math.max(q, .5)); px('#dce2e8', x0 + 2 * q, y0 + q, 1.2, q);
@@ -13058,10 +13114,11 @@ function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que
   const key = `${kind}:${element}`;
   if (!petMonUrls.has(key)) {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = 48;  // 2 pixels por unidade: a Gosma do traço novo cabe inteira; os outros dobram
-    const c = cv.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
+    const density = kind === 'besouro' ? 4 : 2;  // A pintura ganha pixels nas telas de alta densidade.
+    cv.width = cv.height = 24 * density;
+    const c = cv.getContext('2d'); c.setTransform(density, 0, 0, density, 0, 0); c.imageSmoothingEnabled = false;
     if (PET_BOSS_ART[kind]) PET_BOSS_ART[kind](c, 12, 23, PET_BOSS_MINI[kind] || .62, 0, { dir: 1, phase: 1, tick: 0, el: element });  // a Gosmatriz sem elemento fica perolada
-    else { const base = kind.includes('.') ? kind.split('.')[1] : kind; petMonBlit(c, petMonster(base, element, null, 0, kind, 2), -2, -3); }  // a espécie do lugar ("vulcao.gosma")
+    else { const base = kind.includes('.') ? kind.split('.')[1] : kind; petMonBlit(c, petMonster(base, element, null, 0, kind, density), -2, -3); }  // a espécie do lugar ("vulcao.gosma")
     petMonUrls.set(key, cv.toDataURL());
   }
   return `<img class="petmini" src="${petMonUrls.get(key)}" alt="" width="48" height="48">`;

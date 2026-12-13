@@ -2135,6 +2135,8 @@ aqui fica a história de cada tela.
   Na caça, `vivos/limite` na pílula e no cartão lateral muda conforme os monstros entram ou caem. Só a fração fica
   vermelha quando passa do limite. Na cena, o vermelho tem fundo escuro para manter o contraste com o cenário.
   O contador acompanha os avisos de combo e, no fim, mostra a contagem usada no resultado.
+  Os monstrinhos redesenhados são pintados na densidade da cena e ocupam a mesma caixa de 28 unidades do caminho.
+  Confira o contorno e o rosto também na miniatura de 48 px. A bíblia de arte reúne as referências e as poses de cada um.
 - **O painel da defesa** abre a aba Lugares (`petDefenseHtml`): o recorde (e, segurando, por que e como empurrar o muro),
   o time, as últimas rodadas em pílulas (a que não passou com `--down` de fundo leve: é o único vermelho, e diz
   "não passou" no `title`), os monstrinhos com o desenho (os que ainda não apareceram, apagados, com o nível em que
