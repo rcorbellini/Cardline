@@ -690,8 +690,12 @@ def test_the_boss_that_falls_mid_round_leaves_the_map_and_frees_the_place_at_the
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     monkeypatch.setattr(petlive, "_FALLS", {})
     at_grade(monkeypatch, 1e-6)
-    monkeypatch.setattr(R, "force", lambda *a, **k: [1e22, 1.0])  # como na produção: o dano passa da vida da luta (`EVENT_HP`) e ele cai nos primeiros golpes
+    # como na produção: o dano de quem chamou passa da vida da luta (`EVENT_HP`) e ele cai no primeiro golpe dela; o de quem ajuda
+    # é pequeno (com os dois enormes, a queda dependia de quem acertava primeiro no sorteio)
+    strong: set = set()
+    monkeypatch.setattr(R, "force", lambda row, *a, **k: [1e22 if row["user_id"] in strong else 1e-6, 1.0])
     [(ana, apid), _] = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    strong.add(ana.id)
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-9, 'vulcao', 1e3, 1e3, ?, ?, ?, 1, ?, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + HOUR), ana.id, T0, T0 + HOUR))

@@ -22,9 +22,10 @@ def kraken_fight(ctx: str, pets: list[dict], salt: str = "kraken", **kw) -> dict
     return boss_fight("praia", ctx, pets, salt, **kw)
 
 
-def test_a_miss_in_the_ink_still_charges_the_power_but_a_plain_miss_does_not(monkeypatch):
+def test_a_miss_in_the_ink_still_charges_the_power_and_the_power_takes_the_place_of_the_hit(monkeypatch):
     """A tinta tira o golpe, e o poder e o combo não erram (08/12/2026): o golpe que erra na tinta conta para o poder. O
-    erro de sempre (a mira) segue sem contar, e sem tinta a luta sai igual à de antes (o mesmo sorteio decide os dois)."""
+    erro de sempre (a mira) segue sem contar. E o poder toma o lugar do golpe (o pacote 1 do motor único, 16/12/2026, a regra
+    da arena e da defesa): com o poder a cada ataque, nenhum golpe sai junto com ele."""
     golpe, arcano = H.pets_for("praia")[1:3]
     monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {"ink": (1.0, 1e3)})  # a tinta que nunca acaba e erra tudo
     blind = kraken_fight("evento", [arcano], "tinta")
@@ -33,6 +34,10 @@ def test_a_miss_in_the_ink_still_charges_the_power_but_a_plain_miss_does_not(mon
     assert landed and all(s[3] == 2 for s in landed)  # na tinta, só o poder entra
     clear = kraken_fight("evento", [golpe], "tinta")
     assert sum(clear["pets"][0]["dealt"]) > 0
+    monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {})
+    caster = kraken_fight("evento", [dict(arcano, every=1, gain=1.0)], "poder")
+    mine = [s for s in caster["replay"]["shots"] if s[1] == 0 and s[2] == caster["me"] and s[3] != 3]  # os ataques que acertaram
+    assert mine and all(s[3] in (2, 5) for s in mine)  # um poder a cada ataque: o golpe não sai junto
 
 
 def test_the_kraken_takes_his_ink_and_arms_to_every_context_and_his_fury_brings_the_ink_more_often():
@@ -227,7 +232,8 @@ def test_the_dragon_fire_is_triple_on_who_comes_near_without_taunting_in_every_c
         taken = {}
         for bare in (1.0, 3.0):
             monkeypatch.setitem(petdefense.BOSS_TUNE, "dragao", {"one": 20.0, "bare": bare})
-            taken[bare] = [boss_fight("vulcao", ctx, [dict(p)], "fogo")["pets"][0]["taken"] for p in (tanque, golpe)]
+            # três sementes: o que ele leva para na vida dele (cai e volta), e uma rodada só varia com o sorteio
+            taken[bare] = [sum(boss_fight("vulcao", ctx, [dict(p)], f"fogo{s}")["pets"][0]["taken"] for s in range(3)) for p in (tanque, golpe)]
         assert taken[3.0][1] > taken[1.0][1] * 1.1, ctx  # sem provocar, o fogo pesa (e ele cai mais)
         assert taken[3.0][0] == taken[1.0][0], ctx  # quem provoca segura: o triplo não muda nada
         for p, mult in ((tanque, 1.0), (golpe, 3.0)):  # a reprise conta qual dos dois foi, para a cena (`replay.breaths`)

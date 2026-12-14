@@ -53,12 +53,24 @@ GARRA_K = {
 }
 
 
+# o pacote 1 do motor único (16/12/2026, o dono: "Ok", 14/12/2026): o bichinho contra o chefão segue a regra da arena (o
+# crítico pelas faixas, a guarda sem teto, o segundo elemento na roda, o acerto, a sorte no dano e o poder no lugar do golpe). É
+# uma regra dos bichinhos, igual para os doze, como a garra: o trio do evento muda de 0,88 a 1,08 vez (a mediana, 0,97; o poder
+# no lugar do golpe tira mais do golpe, e os glass cannons, que se vencem pelo golpe, são os que mais sentem). O trio depois ÷
+# antes, as mesmas 256 sementes, com o corpo de antes de cada chefão (o ajuste da carapaça do Escorpião fica fora do fator). A
+# faixa segue pegando a mudança no chefão; a vida de cada contexto devolve o tempo de queda
+MOTOR_K = {
+    "reigosma": 1.076, "saporei": .966, "mamute": .973, "escorpiao": .942, "grifo": .891, "devoradorrei": .880,
+    "dragao": .902, "kraken": 1.005, "ent": .967, "avetrovao": .905, "sombra": .984, "golem": .973,
+}
+
+
 def _faixa(key: str) -> list[tuple]:
     """A dificuldade de hoje, com 15% para cada lado: o dano do trio é o tempo da queda dele. Com a garra no ritmo do centro, a
     de 08/12 vezes o que ela muda (`GARRA_K`). E a vida do chefão de evento (`petdefense.EVENT_HP_K`): as salas de verdade dos
     eventos de 07 a 11/12/2026, com os bichinhos de hoje, caem no tempo de antes da garra, com 5% de folga (`semana`, 11/12/2026:
     o dono, "ok na subida da vida se for pra compensar a dificuldade e manter como tava")."""
-    hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0)
+    hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0) * MOTOR_K[key]
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
             ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15)),
             ("como tava: a vida devolve o tempo de queda das salas de verdade de antes da garra", "semana", "desvio", "<=", 5)]

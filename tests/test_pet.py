@@ -4734,9 +4734,9 @@ def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(s
     real, lev = R.brawler(row, st, [], T0, "praca", level=False), R.brawler(row, st, [], T0, "praca")
     assert real["hp_max"] > 5 * lev["hp_max"]  # o treino conta de verdade (o nivelado soma `EVENT_STATS` só)
     # a conta côncava: quem bate 3.000 vezes o `TAME_REF` tira umas 14 vezes
-    dps = lambda p: p["rate"] * (p["dmg"] + p["splash"] / max(1, p["every"]))  # noqa: E731
-    at = dict(real, dmg=R.TAME_REF / real["rate"], splash=0.0)
-    big = dict(at, dmg=3000 * at["dmg"])
+    dps = R.dps  # o golpe e, na vez da garra, o poder no lugar dele (o pacote 1 do motor único)
+    at = dict(real, dmg=R.TAME_REF / real["rate"], splash=R.TAME_REF / real["rate"])
+    big = dict(at, dmg=3000 * at["dmg"], splash=3000 * at["splash"])
     assert R.tame(at) == pytest.approx(1.0) and 12 < dps(big) * R.tame(big) / dps(at) < 16
     # a Rainha bate do jeito que ela é: o golpe se mede pelo `mid` dela, não pela sala
     ev = R.solo_event("vulcao", {"keys": []}, 1, False) | {"mid": petlair.QUEEN_MID, "queen": True}
