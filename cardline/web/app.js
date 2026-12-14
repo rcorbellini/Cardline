@@ -15811,8 +15811,24 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
     ${R.prize.queen ? `<p class="kvnote">A Rainha das Doze: ${esc(R.prize.queen)}.</p>` : ''}
+    ${petReunionOfferHtml(R)}
     <div class="petlairaffs" role="group" aria-label="Em quem os seus bichinhos batem">${focus}</div>
     ${R.now && !R.done ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open>${petItemImg('berrante', 'pethornimg')}Chamar amigos</button>${petRanchCallBtn()}</div>` : ''}</div>`;
+}
+function petReunionOfferHtml(R) {  // a oferenda das doze relíquias: quem ofereceu ou, para quem pode, o botão (o desenho vem com a arte)
+  if (R.offering) return `<p class="kvnote"><b>${esc(R.offering.mine ? 'Você' : R.offering.by)} ofereceu as doze relíquias</b>: se os três caírem até as ${petHour(R.ends_at)}, a Rainha das Doze desce ${esc(R.in)}.</p>`;
+  if (!R.offer) return '';
+  return `<p class="kvnote">Sem oferenda, a Rainha não desce. ${R.offer.can ? 'Você tem as doze relíquias com todas as estrelas: elas só vão com ela se ela cair.' : `A oferenda pede as ${R.offer.need} relíquias de chefão com todas as estrelas: você tem ${R.offer.have}.`}</p>
+    ${R.offer.can ? '<div class="petencounteracts"><button type="button" class="btn small" data-pet-reuoffer>Oferecer as doze relíquias</button></div>' : ''}`;
+}
+async function petReunionOffer(btn) {
+  btn.disabled = true;
+  try {
+    S.pet = await api('/api/pet/reuniao/oferenda', json({}));
+    petSay(S.pet.result);
+    loadDefense(true);
+  } catch (e) { petSay({ text: e.message, pose: 'sad' }); }
+  renderPet();
 }
 async function petReunionFocus(focus, btn) {
   btn.disabled = true;
@@ -18235,34 +18251,23 @@ async function petLairFight(place, tier, useCake) {
   PET.lairCalling = false;
   renderPet();
 }
-async function petQueenCall(btn) {  // a Rainha das Doze: as doze relíquias devolvidas a acordam (consome todas)
-  if (!confirm('As doze relíquias de chefão com todas as estrelas voltam para ela e somem. A Rainha das Doze vem aqui por três horas. Chamar?')) return;
-  btn.disabled = true;
-  try {
-    const r = await api('/api/pet/lair/rainha', json({}));
-    S.pet = r; PET.lairResult = r.result; petSay({ text: r.result.text, pose: 'happy' });
-    loadDefense(true);
-  } catch (e) { PET.lairResult = { text: e.message, won: false }; }
-  await loadLair();
-  renderPet();
-}
-// a Rainha das Doze de relance: as relíquias prontas, o que ela dá e o botão (só com as doze)
+// a Rainha das Doze de relance: as relíquias prontas e o que ela dá. Desde 14/12/2026 (o dono) ela não se chama avulsa: as doze
+// são a oferenda da Reunião dos Filhos, e o botão fica na tela da Reunião (`petReunionOfferHtml`)
 const PET_OF_BOSS = label => esc(`d${/^(Ave|Sombra)/.test(label) ? 'a' : 'o'} ${label}`);  // "do Dragão de Brasa", "da Sombra Faminta"
 function petQueenHtml(p, L) {
   const K = L.queen;
   if (!K) return '';
   const ico = name => petIcon(name, PET_ICONS[name]);
-  const ok = K.ready >= K.need && !K.up && !p.asleep && !p.trip && L.bosses.some(b => b.here);
   const legend = K.legend.map(x => `<li>${petGearImg({ kind: 'reliquia', relic: x.key, shape: 0, colors: ['#000', '#000', '#000', '#000'] })}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(PET_BUILDS[x.build] || x.build)} · ${esc(x.text)}</small></span></li>`).join('');
   return `<details class="petmore" data-pet-fold="covil:${esc(p.scene.place)}:rainha"><summary>A Rainha das Doze · ${nint(K.ready)}/${nint(K.need)} relíquias</summary>
     <img class="petqueenportrait" src="${petQueenImg('dragao', null, 96, 44)}" alt="A Rainha das Doze: a serpente coroada, com a cabeça do Dragão de Brasa na frente e outras duas atrás" width="288" height="132">
-    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, devolvidas acordam a Rainha das Doze: a mãe dos chefões, uma quimera com uma cabeça de cada filho. Ela vem ao lugar onde o seu está por três horas, com uma cabeça de cada vez na frente: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela: o combo com ele não pega. A cabeça da frente luta como o chefão dela (o papel, o golpe, o momento e a defesa dele), e quem cai fica 10 segundos fora. O time precisa de um tanque treinado em vida e defesa, mais de um elemento, itens lendários e o conjunto fechado. As relíquias somem no chamado. O ovo que ela deixa é sempre lendário, e quem ajudou também tem uma chance pequena da relíquia lendária.</p>
+    <p class="kvnote">As doze relíquias de chefão, cada uma com todas as estrelas, são a oferenda que acorda a Rainha das Doze: a mãe dos chefões, uma quimera com uma cabeça de cada filho. Ela não vem por chamado: ofereça as doze na Reunião dos Filhos (a terça), e se os três filhos caírem até as 21h ela desce no lugar deles por três horas, com uma cabeça de cada vez na frente: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela: o combo com ele não pega. A cabeça da frente luta como o chefão dela (o papel, o golpe, o momento e a defesa dele), e quem cai fica 10 segundos fora. O time precisa de um tanque treinado em vida e defesa, mais de um elemento, itens lendários e o conjunto fechado. As relíquias só vão com ela se ela cair; se ela não descer ou for embora de pé, você não perde nada. Quem ofereceu leva o lendário, o ovo lendário e a chance da relíquia lendária.</p>
     <span class="petstatbar petqueenbar" role="meter" aria-label="Relíquias prontas" aria-valuemin="0" aria-valuemax="${K.need}" aria-valuenow="${K.ready}"><i style="width:${Math.min(100, K.ready / K.need * 100)}%"></i></span>
     <div class="petlairloot">${[['reliquia', petPct(K.relic), 'relíquia'], ['frag', nint(K.frags), 'fragm.'], ['item', '', 'lendário'], ['ovo', '', 'ovo'], ['cristal', nint(K.crystals), 'cristais'], ['po', nint(K.po), 'pó']]
       .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
     <ul class="petshoplist">${legend}</ul>
     <p class="kvnote">Fragmentos da Rainha das Doze: ${nint(K.have_frags)}. Eles sobem a relíquia lendária de estrela; quem ajuda na luta também ganha. ${K.pity_left ? `A relíquia lendária vem garantida em até ${plural(K.pity_left, 'vitória', 'vitórias')}.` : ''}</p>
-    <div class="actions"><button type="button" class="btn small" data-pet-queen${ok ? '' : ' disabled'}>${K.up ? 'Ela está no campo' : 'Chamar a Rainha das Doze'}</button></div></details>`;
+    </details>`;
 }
 const PET_AFFIX_ICONS = { blindado: () => PET_SKILL_ICONS.casca, espelho: () => PET_ICONS.espelho, furioso: () => PET_SKILL_ICONS.furia,
   curandeiro: () => PET_ICONS.curandeiro, imune: () => PET_ICONS.imune };
@@ -18380,8 +18385,8 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const damageLabel = n => e.event_affixes ? nf.format(n) : nbig(n);
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de dano">${share(x.dmg)}</span></li>`).join('');
-  const origin = e.queen ? 'Chamado do covil' : e.called ? `Chamado do covil · grau ${e.called.roman}` : 'Evento';
-  const help = e.queen ? 'A Rainha das Doze fica três horas no campo. Quem a chamou leva o ovo lendário. Quem ajudou ganha fragmentos e tem chance de receber a relíquia.'
+  const origin = e.queen ? 'Rainha das Doze' : e.called ? `Chamado do covil · grau ${e.called.roman}` : 'Evento';
+  const help = e.queen ? 'A Rainha das Doze fica três horas no campo. Quem ofereceu as doze relíquias leva o prêmio dela. Quem bateu ganha o pó, as moedas e os fragmentos dela; quem estava na queda, o ovo chocado e o sorteio do ovo lendário.'
     : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela parte do dano.'
     : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão.';
   const layer = petBossLayer(e.hp / e.hp_max);
@@ -23469,6 +23474,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (command) { petCommandAct(command); return; }
   const reuBtn = hit('[data-pet-reufocus]');
   if (reuBtn) { petReunionFocus(reuBtn.dataset.petReufocus, reuBtn); return; }
+  const reuOffer = hit('[data-pet-reuoffer]');
+  if (reuOffer) { petReunionOffer(reuOffer); return; }
   const postsBtn = hit('[data-pet-posts]');
   if (postsBtn) { PET.arrange = postsBtn.dataset.petPosts === 'open'; PET.arrangePet = null; renderPet(); return; }
   const postPick = hit('[data-pet-postpick]');
@@ -23489,8 +23496,6 @@ $('#home-bichinho').addEventListener('click', ev => {
   }
   const lairBtn = hit('[data-pet-lair]');
   if (lairBtn) { petConfirmLair(+lairBtn.dataset.petLair); return; }
-  const queenBtn = hit('[data-pet-queen]');
-  if (queenBtn) { petQueenCall(queenBtn); return; }
   if (luta) { openFight(+luta.dataset.petLuta); return; }
   if (hit('[data-pet-brain]')) { PET.brainOpen = !PET.brainOpen; renderPet(); $('[data-pet-brain]')?.focus({ preventScroll: true }); return; }
   if (hit('[data-pet-all]')) { PET.all = !PET.all; renderPet(); return; }

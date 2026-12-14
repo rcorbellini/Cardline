@@ -4516,6 +4516,36 @@ do grau 0 em `pet_bosses`, a mesma luta solta), sem sistema novo de chefão.
   (`petreunion.queen_end`; o dono aprovou em 11/12/2026, junto com a terça sem o evento das 22h e a Gosmatriz como a única
   cabeça sem a imunidade).
 
+## A Rainha só com a oferenda (12/12/2026 e 14/12/2026, decisões do dono)
+
+12/12: "A Rainha não deve vir sempre, ela vem só com oferenda, se não perde o especial dela; caso contrário é um evento
+normal dos 3 irmãos." 14/12: a Rainha não pode mais ser chamada avulsa; ela é só uma opção do evento dos três, pela
+oferenda na terça. O degrau da escada: recontextualizar (o preço da chamada avulsa vira a oferenda da Reunião; o prêmio de
+quem chamava vira o de quem ofereceu, `petlair.settle_queen` sem mudança), sem recurso nem tabela nova.
+
+- **Quem e quando:** a conta com as doze relíquias de chefão na 5ª estrela (`petlair.queen_relics`) e bichinho vivo, do
+  selo no mapa (48 h antes) até a queda do último filho, dentro da janela (`petreunion.offer`, `POST /api/pet/reuniao/oferenda`,
+  o escopo `bichinho`). Uma por Reunião: a primeira vale (um `INSERT ... WHERE NOT EXISTS`, atômico); a segunda conta
+  recebe quem já ofereceu. Sem custo de energia (a chamada avulsa pedia 20): a oferenda não é a ação do bichinho, e lutar já
+  gasta. O aviso vai ao sino e ao celular de todas as contas com bichinho vivo, e o JSON da Reunião traz `offering`.
+- **As relíquias:** só vão se a Rainha cair, na queda (`spend`, no fechamento da rodada dela ou, no máximo, no pagamento).
+  Se ela não descer ou for embora de pé, nada é gasto. Se a conta desmontou uma das doze no meio, a regra mais simples e
+  honesta: na descida, a oferenda não vale (a Rainha não desce, a conta é avisada e nada é gasto); na queda, nada é gasto
+  e o prêmio de quem ofereceu não sai (o resto da fase 2 paga como sempre). Sem esquema novo: `pet_mats`
+  `oferenda:<rslot>` (a hora) e `oferenda:<rslot>:gasta` (1 ou 0).
+- **O prêmio de quem ofereceu:** o de quem chamava, numa arca à parte (o lendário, a chance da relíquia lendária e a
+  garantia, os fragmentos, os cristais, o pó, a pedra e o ovo lendário), além do da fase 2 se ele lutou. Quem ofereceu
+  entra no placar dela com 0 de dano, mesmo sem vir.
+- **Sem oferenda:** a Reunião de sempre (o baú de antes da etapa 1; o ovo não esquenta). **A agenda não volta** ao que era:
+  o evento comum das 22h da terça segue fora, porque a agenda é uma função do tempo usada em toda parte (o mapa, a
+  varredura, `replaces`, a agenda dos eventos) e não sabe da oferenda, que só se decide até as 21h. Trazer o evento das
+  22h de volta pediria que a agenda lesse o banco. Fica para o dono decidir.
+- **O painel:** a Reunião do painel com a Rainha marcada (13/12/2026) vale como a oferenda do administrador, sem relíquia
+  e sem o prêmio de quem ofereceu. A sessão "rainha" do painel fica só para o teste do administrador.
+- **Medido** (o banco de 14/12, só leitura): uma conta tem as doze relíquias na 5ª estrela hoje (as outras, 3 e 1);
+  nenhuma Rainha foi chamada avulsa por quem joga, e nenhuma está no campo. A economia só muda na terça com oferenda: a
+  Rainha que vinha toda terça com os três caídos passa a vir só quando essa conta (ou outra que chegar às doze) oferecer.
+
 ## A troca de alvo na Defesa (13/12/2026, sugestão #54 da caixa)
 
 O humor que a rede já calcula decide quanto o bichinho insiste num alvo imune. O dono escolheu limitar a troca a quem já está ao alcance. Assim, a Defesa aproveita outro alvo útil sem mudar a perseguição, e o protegido ainda serve de centro para um poder em área ou combo. A troca responde ao bloqueio da ação, ponto importante para uma eventual mudança na imunidade da sugestão #64. Veja a [medida perto do muro](bichinho-sugestoes/54-troca-de-alvo.md).

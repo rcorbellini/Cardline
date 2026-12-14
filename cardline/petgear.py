@@ -110,7 +110,7 @@ RELICS = {
     "grifo": {"label": "Pluma do Grifo", "build": "arcano", "text": "O poder estoura 25% mais longe e 10% mais forte.", "mod": {"radius": 1.25, "splash": 1.1}},
     "devoradorrei": {"label": "Boca do Devorador", "build": "arcano", "text": "Cura 8% do dano que faz.", "mod": {"lifesteal": .08}},
     "golem": {"label": "Núcleo do Golem", "build": "tanque", "text": "Segura 10% do dano e devolve 12% a quem bateu.", "mod": {"guard": .1, "thorns": .12}},
-    # as relíquias lendárias (23/11/2026, ideia do dono): as três partes da Rainha das Doze (`petlair.summon_queen`), uma por
+    # as relíquias lendárias (23/11/2026, ideia do dono): as três partes da Rainha das Doze (`petreunion.offer`, a oferenda na Reunião), uma por
     # estilo, que só caem dela. Juntam os efeitos de duas relíquias do mesmo estilo (na 5ª estrela, um pouco acima das duas
     # de chefão); sobem de estrela com os fragmentos dela (`frag`), não com os de um chefão
     "escama": {"label": "Escama da Rainha das Doze", "build": "tanque", "frag": "rainha", "legend": True,

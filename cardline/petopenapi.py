@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.13.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.14.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -44,7 +44,7 @@ saber em `api`). Leia antes da primeira sessão e de novo quando o `version` del
    (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:
    rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da
    Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil
-   ou a Rainha onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora
+   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora
    de ficar e bater junto (quem bate ganha pela parte do dano).
 3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se
    compra na feira).
@@ -175,7 +175,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "perdida, junto com os monstros que sobraram (`wall.leaks`)." + CHARGE_REPLAY + " `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: "
-                                  "depois que os três caem dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "
+                                  "com a oferenda das doze relíquias (`reunion.offering`, `POST /api/pet/reuniao/oferenda`) e os três caídos dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "
                                   "foi_embora; `descends_at`, `ends_at`, `heads[]` na ordem em que os filhos caíram, `head` a cabeça de agora, `hp`, "
                                   "`hp_max` e `text`), e `reunion.prize.queen` diz o prêmio dela. Na Reunião, no chefão de "
                                   "evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, "
@@ -216,7 +216,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo; a Rainha "
                                   "que a Reunião trouxe vem com `reunion: true` e sem `by`), cada um com "
                                   "`kind`, `place`, `starts_at`, `ends_at` e, nos chefões, `bosses[]` com `hp_pct` e `down`; no chamado, "
-                                  "`tier`. No covil, na Trombeta e na Rainha chamada com as relíquias, `by` diz quem chamou: `pet` (o bichinho), "
+                                  "`tier`. No covil e na Trombeta, `by` diz quem chamou: `pet` (o bichinho), "
                                   "`handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos "
                                   "sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da "
                                   "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica."),
@@ -228,7 +228,14 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "`tier` vai até `jump` graus acima do "
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
                                 "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um)."),
-    ("POST", "/api/pet/lair/rainha"): ("Chefões", "Chamar a Rainha das Doze", "Gasta as doze relíquias com todas as estrelas."),
+    ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
+                                            "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
+                                            "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "
+                                            "antes) até a queda do último filho, uma por Reunião: a primeira vale, e a segunda responde 429 com quem "
+                                            "já ofereceu. Nada é gasto na hora: as doze só vão se a Rainha cair, e quem ofereceu leva o prêmio dela "
+                                            "(o lendário, a chance da relíquia lendária, os fragmentos, os cristais, o pó, a pedra e o ovo lendário) "
+                                            "além do da fase 2. O aviso vai ao sino de todas as contas. `reunion.offering` (`by`, `at`, `mine`) diz "
+                                            "quem ofereceu; `reunion.offer` (`have`, `need`, `can`) diz se a sua conta pode."),
     ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 16h às 21h)",
                                         "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
                                         "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi). "
@@ -394,7 +401,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
-          ("POST", "/api/pet/lair"), ("POST", "/api/pet/lair/rainha"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
+          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

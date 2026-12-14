@@ -58,7 +58,8 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 | A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
 | 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
 | O ovo lendário garantido | um filho novo, que ainda não escolheu lugar |
-| Na Reunião (a fase 2, 11/12/2026): desce 15 min depois da queda do último filho, sem custo, com as cabeças dos três filhos da noite na ordem da queda e cada uma sem fúria; a chamada avulsa com as doze relíquias continua | a queda do último a acorda; ela vem buscar os filhos que perderam, como mãe, não com raiva |
+| Na Reunião (a fase 2, 11/12/2026): desce 15 min depois da queda do último filho, com as cabeças dos três filhos da noite na ordem da queda e cada uma sem fúria | a queda do último a acorda; ela vem buscar os filhos que perderam, como mãe, não com raiva |
+| A oferenda (12/12/2026, o dono: "ela vem só com oferenda, se não perde o especial dela"): ela só desce se alguém ofereceu as doze relíquias naquela Reunião; as doze vão com ela se ela cair. Desde 14/12/2026 ela não se chama avulsa (`petreunion.offer`) | a mãe não atende a um chamado: ela acorda quando os doze pedaços voltam para ela, devolvidos na noite em que os filhos se reúnem. Sem os pedaços, o sono dela segue fundo, e a terça é só dos três filhos |
 
 ## De onde sai cada parte do desenho (para o `bichinho-arte`)
 
@@ -78,7 +79,8 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 ## As âncoras (o que não pode mudar sem o dono)
 
 - O nome, Rainha das Doze, e o papel: a mãe dos doze chefões.
-- O preço: as doze relíquias com todas as estrelas, consumidas inteiras.
+- O preço: as doze relíquias com todas as estrelas, consumidas inteiras, agora como a oferenda da Reunião (só se ela cair).
+- Ela é rara: vem só na Reunião e só com a oferenda (o dono, 12/12 e 14/12/2026).
 - As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e a cabeça da frente que luta como o filho dela.
 - É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
 - O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.

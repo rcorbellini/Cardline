@@ -38,7 +38,8 @@ luta (a regra da multidão, `petdefense.crowd_k`).
   e as três, 100%. Um lendário por Reunião (`LEGEND`) é garantido: sai para uma conta que estava presente, sorteada com o
   peso das quedas que ela viu, e entra no baú mesmo cheio. Tudo entra no fluxo com a origem "reuniao". Os números estão
   medidos em `scripts/bichinho_reuniao.py`, e a luta refeita em `scripts/bichinho_reuniao_luta.py`.
-- **A Rainha das Doze, a fase 2** (11/12/2026, o dono; a seção "a Rainha das Doze (a fase 2)" abaixo): os três caem dentro
+- **A Rainha das Doze, a fase 2** (11/12/2026, o dono; a seção "a Rainha das Doze (a fase 2)" abaixo): só com a oferenda
+  das doze relíquias (12/12/2026, o dono: "ela vem só com oferenda, se não perde o especial dela"; `offer`), os três caem dentro
   da janela e ela desce no mesmo lugar `PREP` depois, com as cabeças nos filhos da noite na ordem da queda; o prêmio dela é
   à parte e só sai se ela cair, e o ovo da Reunião esquenta até lá.
 - **O relato** (`chronicle`, 05/12/2026): com o baú, o diário de cada um que lutou ganha a Reunião inteira: as quedas com
@@ -2006,10 +2007,11 @@ def _crown(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dict, the
 
 
 # --- a Rainha das Doze (a fase 2) -----------------------------------------------------------------
-# 11/12/2026, o dono: quando o último dos três filhos cai dentro da janela, a Rainha das Doze desce no mesmo lugar `PREP`
+# 11/12/2026, o dono: quando o último dos três filhos cai dentro da janela (e, desde 12/12/2026, só se alguém fez a oferenda
+# das doze relíquias, `offer`; na sessão do painel, a Rainha marcada vale como oferenda), a Rainha das Doze desce no mesmo lugar `PREP`
 # depois e fica `petlair.QUEEN_STAY`. As três cabeças são os três filhos da noite, na ordem em que caíram (a primeira a
 # cair é a primeira cabeça), e cada uma entra sem fúria. A luta é a da Rainha de sempre (a linha do grau 0 em `pet_bosses`,
-# a luta solta de `petlive`, a imunidade de `petdefense.QUEEN_IMMUNE`), sem dono: ninguém gasta nada. Se às 21h algum filho
+# a luta solta de `petlive`, a imunidade de `petdefense.QUEEN_IMMUNE`), sem dono: só quem ofereceu gasta, e só se ela cair. Se às 21h algum filho
 # está de pé, a fase 1 paga o que caiu e a Rainha não desce. O prêmio dela só sai se ela cair (`settle_queen`).
 
 WARM_TEXT = "Um ovo da Reunião, esquentando na chocadeira do rancho: abre quando a Rainha das Doze cair ou for embora"
@@ -2060,7 +2062,16 @@ def descend(con: sqlite3.Connection, rv: dict) -> bool:
     last = max(con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone()["done"] for s in rv["slots"])
     if last >= rv["end"]:
         return False
+    panel = petsessions.reunion_from(rv["start"]) is not None  # a sessão do painel com a Rainha marcada (o teste do administrador) vale como oferenda
+    off = None if panel else offering(con, rv["rslot"])
+    if off is None and not panel:  # sem a oferenda, a terça é a Reunião de sempre (12/12/2026, o dono)
+        return False
     from . import petlair
+    if off is not None and len(petlair.queen_relics(con, off["user_id"])) < len(petgear.SET_BOSS):  # desmontou uma no meio: a oferenda não vale
+        if con.execute("INSERT OR IGNORE INTO pet_mats(user_id, key, n) VALUES (?, ?, 0)", (off["user_id"], spent_key(rv["rslot"]))).rowcount:
+            notify.add(con, off["user_id"], "pet", "Os três filhos caíram, mas faltava uma das doze relíquias que você ofereceu: a Rainha das Doze "
+                       "não desceu, e nada foi gasto.", link="#/inicio/bichinho?aba=lugares")
+        return False
     t0 = last + PREP
     t1 = t0 + petlair.QUEEN_STAY
     hp = petlair.queen_hp()
@@ -2068,12 +2079,119 @@ def descend(con: sqlite3.Connection, rv: dict) -> bool:
                        " VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1, ?, ?)",
                        (queen_slot(rv["rslot"]), rv["place"], hp, hp, petdefense._iso(t0), petdefense._iso(t1), t0, t1, t0, json.dumps(heads))).rowcount:
         return False
+    if off is not None:  # quem ofereceu entra na arca dela mesmo sem bater (como quem chamava no covil)
+        mine = pet.active(con, off["user_id"])
+        con.execute("INSERT OR IGNORE INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)",
+                    (queen_slot(rv["rslot"]), off["user_id"], mine["id"] if mine else None))
     names = ", ".join(petdefense.BOSSES[p]["label"] for p in heads)
-    text = (f"A Rainha das Doze desce às {_hhmm(t0)} {petdefense.IN[rv['place']]}. As cabeças, nesta ordem: {names}. "
+    by = f", pela oferenda de {off['who']}" if off is not None else ""
+    text = (f"A Rainha das Doze desce às {_hhmm(t0)} {petdefense.IN[rv['place']]}{by}. As cabeças, nesta ordem: {names}. "
             "Se ela cair com você lá, ela choca o seu ovo da Reunião.")
     for r in con.execute(f"SELECT DISTINCT user_id FROM pets WHERE {pet.LIVE}").fetchall():
         notify.add(con, r["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
     return True
+
+
+# --- a oferenda das doze relíquias ------------------------------------------------------------------
+# 12/12/2026, o dono: "A Rainha não deve vir sempre, ela vem só com oferenda, se não perde o especial dela; caso contrário é
+# um evento normal dos 3 irmãos." Uma conta com as doze relíquias de chefão com todas as estrelas (`petlair.queen_relics`, a
+# mesma exigência do chamado avulso) as oferece, do selo no mapa (`TEASE`) até a queda do último filho. Uma por Reunião: a
+# primeira vale. As relíquias só somem se a Rainha cair (`spend`, na queda); se ela não desce ou vai embora de pé, a conta
+# não perde nada. Na queda, quem ofereceu leva o prêmio de quem chama (`petlair.settle_queen`) além do da fase 2. Fica em
+# `pet_mats` (sem esquema novo): `oferenda:<rslot>` com a hora, na conta que ofereceu, e `oferenda:<rslot>:gasta` (1: as
+# doze foram com ela; 0: faltava uma na hora, nada foi gasto e o prêmio de quem ofereceu não sai).
+
+def offer_key(rslot: int) -> str:
+    return f"oferenda:{rslot}"
+
+
+def spent_key(rslot: int) -> str:
+    return f"oferenda:{rslot}:gasta"
+
+
+def _who(con: sqlite3.Connection, user_id: int) -> str:
+    u = auth.get_user(con, user_id)
+    return f"@{u.handle}" if u and u.handle else (u.name if u and u.name else "Alguém")
+
+
+def offering(con: sqlite3.Connection, rslot: int) -> dict | None:
+    """A oferenda desta Reunião: a conta, o nome (`@nome`) e a hora; None se ninguém ofereceu."""
+    r = con.execute("SELECT user_id, n FROM pet_mats WHERE key = ? ORDER BY n, user_id LIMIT 1", (offer_key(rslot),)).fetchone()
+    return None if r is None else {"user_id": r["user_id"], "who": _who(con, r["user_id"]), "at": float(r["n"])}
+
+
+def offer_open(con: sqlite3.Connection, now: float) -> tuple[dict | None, str | None]:
+    """A Reunião que aceita a oferenda agora (do selo no mapa até a queda do último filho), ou o porquê de não aceitar."""
+    start = next_start(now)
+    if now < start - TEASE:
+        return None, "A oferenda abre com o selo da Reunião no mapa, dois dias antes."
+    rv = spec(start)
+    if petsessions.reunion_from(start) is not None:
+        return None, "Esta Reunião é uma sessão do painel: a Rainha vem pela escolha de quem a marcou."
+    if tail(start) <= 0:
+        return None, "Esta Reunião não tem a Rainha."
+    if over(con, rv) or now >= rv["end"]:
+        return None, "Os três filhos já caíram: a oferenda fecha na queda do último."
+    return rv, None
+
+
+def offer(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+    """Oferece as doze relíquias à Reunião de agora (ou à próxima, com o selo no mapa): se os três caírem dentro da janela, a
+    Rainha das Doze desce. Nada é gasto aqui; o aviso vai ao sino e ao celular de todas as contas com bichinho vivo."""
+    from . import petlair  # o petlair importa este módulo
+    if pet._living(con, user.id, now) is None:
+        raise LookupError("Choque um ovo antes.")
+    rv, why = offer_open(con, now)
+    if rv is None:
+        raise pet.Limit(why)
+    have = len(petlair.queen_relics(con, user.id))
+    if have < len(petgear.SET_BOSS):
+        raise pet.Limit(f"A oferenda pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {have}.")
+    with con:  # um comando só: a primeira oferenda vale, mesmo com duas ao mesmo tempo
+        ok = con.execute("INSERT INTO pet_mats(user_id, key, n) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pet_mats WHERE key = ?)",
+                         (user.id, offer_key(rv["rslot"]), int(now), offer_key(rv["rslot"]))).rowcount
+        off = offering(con, rv["rslot"])
+        if not ok:
+            if off["user_id"] == user.id:
+                raise pet.Limit("Você já ofereceu as doze relíquias nesta Reunião.")
+            raise pet.Limit(f"{off['who']} já ofereceu as doze relíquias nesta Reunião: se os três filhos caírem até as "
+                            f"{_hhmm(rv['end'])}, a Rainha das Doze desce {petdefense.IN[rv['place']]}.")
+        text = (f"{off['who']} ofereceu as doze relíquias: se os três filhos caírem até as {_hhmm(rv['end'])}, a Rainha das Doze desce "
+                f"{petdefense.IN[rv['place']]}.")
+        for r in con.execute(f"SELECT DISTINCT user_id FROM pets WHERE {pet.LIVE}").fetchall():
+            notify.add(con, r["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
+    return {"text": text + " As relíquias só vão com ela se ela cair.", "offering": offer_view(con, rv, user.id)}
+
+
+def offer_view(con: sqlite3.Connection, rv: dict, user_id: int | None) -> dict | None:
+    """A oferenda para a página: quem e quando, e se é da conta."""
+    off = offering(con, rv["rslot"])
+    if off is None:
+        return None
+    return {"by": off["who"], "at": petdefense._iso(off["at"]), "mine": off["user_id"] == user_id}
+
+
+def spend(con: sqlite3.Connection, rv: dict) -> bool | None:
+    """A Rainha da Reunião caiu: as doze relíquias de quem ofereceu vão com ela, uma vez. Se faltava uma na hora (desmontou
+    no meio), nada é gasto e o prêmio de quem ofereceu não sai. Devolve se as doze foram (None sem oferenda)."""
+    off = offering(con, rv["rslot"])
+    if off is None:
+        return None
+    r = con.execute("SELECT n FROM pet_mats WHERE user_id = ? AND key = ?", (off["user_id"], spent_key(rv["rslot"]))).fetchone()
+    if r is not None:
+        return r["n"] == 1
+    from . import petlair
+    relics = petlair.queen_relics(con, off["user_id"])
+    ok = len(relics) >= len(petgear.SET_BOSS)
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?)", (off["user_id"], spent_key(rv["rslot"]), int(ok)))
+    if ok:
+        con.executemany("DELETE FROM pet_gear WHERE id = ?", [(x["id"],) for x in relics])
+        notify.add(con, off["user_id"], "pet", "A Rainha das Doze caiu, e as doze relíquias que você ofereceu foram com ela: o prêmio de quem "
+                   "ofereceu vai para a arca dela.", link="#/inicio/bichinho?aba=lugares")
+    else:
+        notify.add(con, off["user_id"], "pet", "A Rainha das Doze caiu, mas faltava uma das doze relíquias que você ofereceu: nada foi gasto, "
+                   "e o prêmio de quem ofereceu não sai.", link="#/inicio/bichinho?aba=lugares")
+    return ok
 
 
 def queen_round(con: sqlite3.Connection, slot: int, pets: list[dict], ts: float) -> None:
@@ -2083,6 +2201,9 @@ def queen_round(con: sqlite3.Connection, slot: int, pets: list[dict], ts: float)
     for p in pets:
         seen(con, rv, p["user"], ts)
         con.execute("INSERT OR IGNORE INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, p["user"], p["pet"]))
+    q = queen_row(con, rv)
+    if q is not None and q["done"] is not None:  # caiu nesta rodada: as relíquias de quem ofereceu vão com ela
+        spend(con, rv)
 
 
 def holds(con: sqlite3.Connection, place: str, t0: float, t1: float) -> bool:
@@ -2191,6 +2312,9 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dic
         pet._event(con, row, "boss", f"A Rainha das Doze foi embora {where} com {int(q['hp'] / q['hp_max'] * 100 + .5)}% da vida: "
                    "o prêmio dela fica para a próxima, e o ovo da Reunião sai da chocadeira como veio.", now)
         return True
+    if spend(con, rv) and offering(con, rv["rslot"])["user_id"] == row["user_id"]:  # quem ofereceu: o prêmio de quem chama, na arca dele
+        from . import petlair
+        petlair.settle_queen(con, row, state, rv["place"], share, now, {"place_rank": pos, "of": of, "combos": h["combos"], "offering": True})
     got: list[str] = []
     if h["dmg"] > 0:
         gain, got = _queen_pay(con, row, state, share)
@@ -2270,10 +2394,11 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
                      "all": f"cada queda em que você estiver lutando vale {round(EGG_STEP * 100)}% do ovo raro ou melhor (nas três, 100%), com {CRYSTALS} cristal de memória; estar em alguma vale um remédio comum",
                      "legend": "um lendário garantido, sorteado entre quem estava nas quedas",
                      "chest": "tudo num baú só, o da Reunião, quando ela acabar",
-                     "queen": (f"se os três caírem até as {_hhmm(rv['end'])}, a Rainha das Doze desce {_span(PREP)} depois, no mesmo lugar, com as cabeças "
+                     "queen": (f"só com a oferenda das doze relíquias: se alguém as oferecer e os três caírem até as {_hhmm(rv['end'])}, a Rainha das Doze desce {_span(PREP)} depois, no mesmo lugar, com as cabeças "
                                "na ordem em que eles caíram; o ovo da Reunião fica esquentando até ela cair ou ir embora. Se ela cair: pelo dano, "
                                "o pó e as moedas de um irmão e os fragmentos dela; com você lá, ela choca o ovo melhor (só do épico para cima) "
-                               f"e dá {CRYSTALS} cristal; e um ovo lendário, sorteado entre quem estava") if tail(start) else None},
+                               f"e dá {CRYSTALS} cristal; e um ovo lendário, sorteado entre quem estava. Quem ofereceu leva também o prêmio de quem chama "
+                               "a Rainha, e as doze só vão com ela se ela cair") if tail(start) else None},
            "present": sum(presence(con, rv, user_id)) if user_id and on else 0,
            "bros": []}
     for b in bros:
@@ -2287,6 +2412,14 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
                             "furious": on and b["alive"] and any(not x["alive"] for x in bros),
                             "mine": round(mine["dmg"], 2) if mine else 0.0})
     out["done"] = on and all(b["down"] for b in out["bros"])
+    out["offering"] = offer_view(con, rv, user_id)  # a oferenda das doze relíquias: sem ela, a Rainha não desce
+    open_ = offer_open(con, now)[0] if user_id and out["offering"] is None else None
+    if open_ is not None and open_["rslot"] == rv["rslot"]:  # o botão "Oferecer as doze relíquias", com quantas a conta tem
+        from . import petlair
+        have = len(petlair.queen_relics(con, user_id))
+        out["offer"] = {"have": have, "need": len(petgear.SET_BOSS), "can": have >= len(petgear.SET_BOSS)}
+    else:
+        out["offer"] = None
     out["queen"] = queen_view(con, rv, user_id, now)
     out["phase"] = 2 if out["queen"] else 1
     return out

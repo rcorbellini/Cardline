@@ -6439,8 +6439,8 @@ def test_the_economy_log_migrates(settings):
 
 
 def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(settings, people, monkeypatch):
-    """A Rainha das Doze (23/11/2026, ideia do dono): as doze relíquias de chefão com todas as estrelas a chamam, e somem. Ela é
-    o chefão chamado, por três horas, em três formas pela vida; nos primeiros 20 minutos de cada forma é imune ao elemento
+    """A Rainha das Doze (23/11/2026, ideia do dono): as doze relíquias de chefão com todas as estrelas são o preço dela (desde
+    14/12/2026, a oferenda na Reunião; aqui, a linha que a sessão do painel grava, com dono). Ela é o chefão chamado, por três horas, em três formas pela vida; nos primeiros 20 minutos de cada forma é imune ao elemento
     dela. Quem chamou leva o lendário, a chance da relíquia lendária, os fragmentos dela, os cristais e o ovo lendário; quem
     ajudou, os fragmentos e uma chance menor da relíquia."""
     from cardline import petlair
@@ -6455,18 +6455,19 @@ def test_the_twelve_relics_wake_the_queen_who_changes_heads_and_pays_the_legend(
         for k, key in enumerate(keys[:-1]):
             con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, ?, ?, 'covil', ?, 5)",
                         (boss.id, k, pet._iso(T0), key))
-    with pytest.raises(pet.Limit, match="você tem 11"):  # falta uma
-        petlair.summon_queen(con, boss, T0 + 10)
+    assert len(petlair.queen_relics(con, boss.id)) == 11  # falta uma
     with con:
         con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, 99, ?, 'covil', ?, 4)",
                     (boss.id, pet._iso(T0), keys[-1]))
-    with pytest.raises(pet.Limit, match="você tem 11"):  # com quatro estrelas não conta
-        petlair.summon_queen(con, boss, T0 + 10)
+    assert len(petlair.queen_relics(con, boss.id)) == 11  # com quatro estrelas não conta
     with con:
         con.execute("UPDATE pet_gear SET refine = 5 WHERE user_id = ?", (boss.id,))
     assert petlair.view(con, boss.id, "vulcao", T0 + 15)["queen"]["ready"] == 12
-    petlair.summon_queen(con, boss, T0 + 20)
-    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()[0] == 0  # as doze somem
+    with con:  # a linha da Rainha com dono (a da sessão "rainha" do painel; o chamado avulso de quem joga saiu em 14/12/2026)
+        con.execute("DELETE FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,))
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at) VALUES (-1, 'vulcao', ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)",
+                    (petlair.queen_hp(), petlair.queen_hp(), pet._iso(T0 + 20), pet._iso(T0 + 20 + petlair.QUEEN_STAY), boss.id, T0 + 20, T0 + 20 + petlair.QUEEN_STAY, T0 + 20))
+        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (-1, ?, ?, 0, 0)", (boss.id, pid))
     # os primeiros 20 minutos da forma são imunes ao elemento dela; depois, a mesma forma sem a imunidade
     first, later = petdefense.called_at(con, "vulcao", T0 + 30), petdefense.called_at(con, "vulcao", T0 + 20 + petdefense.QUEEN_IMMUNE + 5)
     assert first["queen"] and first["immune"] == first["element"] and later["as"] == first["as"] and later["immune"] is None
@@ -7183,6 +7184,21 @@ def test_the_dragon_asks_for_a_tank():
 
 # --- a luta sem limite e a Reunião dos Filhos (02/12/2026) -------------------------------------------
 
+def _twelve(con, user_id: int, stars: int | None = None) -> None:
+    """As doze relíquias de chefão da conta, com todas as estrelas (o preço da oferenda à Rainha)."""
+    with con:
+        for k, key in enumerate(sorted(petgear.SET_BOSS)):
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, ?, ?, 'covil', ?, ?)",
+                        (user_id, k, pet._iso(T0), key, stars or petgear.STARS_MAX))
+
+
+def _offered(con, user_id: int, rv: dict, at: float) -> None:
+    """A oferenda das doze relíquias desta Reunião, gravada direto (para os testes da descida, que montam a queda à mão)."""
+    _twelve(con, user_id)
+    with con:
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?)", (user_id, f"oferenda:{rv['rslot']}", int(at)))
+
+
 def _crowd_at(settings, con, place: str, n: int, now: float) -> list[tuple]:
     """`n` contas públicas, cada uma com um bichinho acordado no lugar (a defesa de lá contando desde `now`)."""
     out = []
@@ -7442,6 +7458,9 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
         R.set_focus(con, user.id, "rainha", start)
     R.set_focus(con, user.id, "golpe", start - HOUR)
     assert R.focus_of(con, rv["rslot"], user.id) == "golpe" and R.focus_of(con, rv["rslot"], other.id) == "auto"
+    # a oferenda (12/12/2026, o dono): a outra conta oferece as doze relíquias, e a Rainha pode descer depois dos três
+    _twelve(con, other.id)
+    R.offer(con, other, start - HOUR)
     # a luta: com pouca vida, os três caem um depois do outro, e o bichinho passa para o próximo vivo
     me = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), start, rv["place"])
     monkeypatch.setattr(R, "HP_UNIT", (me["dmg"] + me["splash"] / me["every"]) * me["rate"] * 120)  # o Golpe cai na primeira rodada
@@ -7531,6 +7550,10 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     born = pet.open_egg(con, user.id, laid["id"], None, now=gone)
     assert born["rarity"] in ("raro", "epico", "lendario") and born["origin_label"] == "da Reunião dos Filhos"
     assert con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user.id,)).fetchone()[0] == eggs + 1
+    # ela foi embora de pé: quem ofereceu não perde nenhuma das doze
+    with con:
+        petdefense.collect_boss(con, row_of(con, oid), state_of(con, oid), gone + 60)
+    assert len(petlair.queen_relics(con, other.id)) == len(petgear.SET_BOSS)
     # depois da Reunião e da Rainha, a página volta ao comum
     after = max(gone, start + R.STAY) + HOUR
     assert R.view(con, user.id, after) is None or not R.view(con, user.id, after)["now"]
@@ -8454,6 +8477,8 @@ def test_the_queen_descends_after_the_three_in_the_order_they_fell_and_hatches_t
         for ts in range(int(start), int(falls[0]) + 1, 100):
             R.seen(con, rv, full.id, ts)
             R.seen(con, rv, part.id, ts)
+    _offered(con, late.id, rv, start)  # quem ofereceu (e nem veio lutar)
+    with con:
         assert R.descend(con, rv) and not R.descend(con, rv)  # uma vez só
     q = R.queen_row(con, rv)
     assert json.loads(q["heads"]) == [rv["trio"][1], rv["trio"][2], rv["trio"][0]] and q["owner"] is None and q["tier"] == 0
@@ -8509,7 +8534,12 @@ def test_the_queen_descends_after_the_three_in_the_order_they_fell_and_hatches_t
                                                                 (u.id, R.QUEEN_SRC))}
     assert paid[full.id]["cristal"] == R.CRYSTALS and paid[full.id]["po"] >= R.PO[0] and paid[full.id]["moedas"] >= R.COINS[0]
     assert "cristal" not in paid[part.id] and paid[part.id]["po"] >= R.PO[0]  # bateu, mas não estava na queda: só o prêmio do dano
-    assert not paid[late.id]
+    assert not paid[late.id]  # quem ofereceu não bateu nem estava: nada do prêmio da fase 2...
+    # ...mas leva o de quem chamava a Rainha (`petlair.settle_queen`), e as doze relíquias foram com ela, na queda
+    assert petlair.queen_relics(con, late.id) == [] and con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ? AND kind = 'reliquia' AND source = 'covil'", (late.id,)).fetchone()[0] == 0
+    assert petgear.mats(con, late.id)["frag:rainha"] == petlair.QUEEN_FRAGS and petgear.mats(con, late.id)["cristal"] >= petlair.QUEEN_CRYSTALS
+    assert con.execute("SELECT rarity FROM pet_gear WHERE user_id = ? AND source = 'rainha' AND kind != 'reliquia'", (late.id,)).fetchone()[0] == "lendario"
+    assert any("doze relíquias que você ofereceu foram com ela" in t for t in notes(con, late.id))
     assert petgear.mats(con, full.id)["frag:rainha"] == round(petlair.QUEEN_HELP * .6)
     # a Rainha chocou o ovo de quem estava: a tabela só do épico para cima, e ele abre
     odds = json.loads(con.execute("SELECT odds FROM pet_eggs WHERE id = ?", (egg["id"],)).fetchone()[0])
@@ -8517,11 +8547,12 @@ def test_the_queen_descends_after_the_three_in_the_order_they_fell_and_hatches_t
     born = pet.open_egg(con, full.id, egg["id"], None, now=done + 2)
     assert born["rarity"] in ("epico", "lendario")
     # o ovo lendário sorteado: só quem estava na queda (aqui, uma conta só)
-    assert [tuple(r) for r in con.execute("SELECT user_id, rarity FROM pet_eggs WHERE origin = 'rainha'")] == [(full.id, "lendario")]
+    assert [tuple(r) for r in con.execute("SELECT user_id, rarity FROM pet_eggs WHERE origin = 'rainha' AND user_id != ?", (late.id,))] == [(full.id, "lendario")]
+    assert con.execute("SELECT rarity FROM pet_eggs WHERE origin = 'rainha' AND user_id = ?", (late.id,)).fetchone()[0] == "lendario"  # o ovo de quem ofereceu
     # a arca dela, com as cabeças, quem estava e a parte de cada um
     [chest] = [c for c in petchest.open_place(con, full.id, rv["place"], done + 3) if c.get("reunion_queen")]
     assert chest["present"] and len(chest["heads"]) == 3
-    assert [round(c["damage_share"], 2) for c in chest["contributions"]] == [.6, .4]
+    assert [round(c["damage_share"], 2) for c in chest["contributions"]] == [.6, .4, 0.0]  # quem ofereceu entra na arca com a parte dele (zero)
 
 
 def test_no_queen_while_a_brother_stands_and_the_egg_opens_right_away(settings, people):
@@ -8554,6 +8585,114 @@ def test_no_queen_while_a_brother_stands_and_the_egg_opens_right_away(settings, 
     for e in pet.eggs(con, user.id, later):
         assert e["warm"] is None
         assert pet.open_egg(con, user.id, e["id"], None, now=later)["rarity"] in ("raro", "epico", "lendario")
+
+
+def test_the_queen_comes_only_with_the_offering_of_the_twelve_relics(settings, people):
+    """A oferenda (12/12/2026, o dono: "A Rainha não deve vir sempre, ela vem só com oferenda, se não perde o especial dela;
+    caso contrário é um evento normal dos 3 irmãos"). Sem oferenda, os três caem e nada da Rainha: o ovo abre na hora. Quem
+    tem as doze relíquias com todas as estrelas oferece do selo no mapa até a queda do último; a primeira vale, e o aviso vai
+    a todos. Nada é gasto na hora, e quem desmontou uma no meio não traz a Rainha nem perde as outras."""
+    from cardline import petreunion as R
+    con, *_ = people
+
+    def fall(rv, at):
+        with con:
+            for k, slot in enumerate(rv["slots"]):
+                con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, ?, 0, 100, ?, ?, ?, 1)",
+                            (slot, rv["place"], petdefense._iso(rv["start"]), petdefense._iso(rv["end"]), at + 60 * k))
+                con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 10, 0)", (slot, user.id, pid))
+            for ts in range(int(rv["start"]), int(at) + 200, 100):
+                R.seen(con, rv, user.id, ts)
+
+    start = R.next_start(T0)
+    rv = R.spec(start)
+    (user, pid), (rich, rid), (poor, _) = _crowd_at(settings, con, rv["place"], 3, start - 3 * HOUR)
+    _twelve(con, rich.id)
+    _twelve(con, poor.id, stars=petgear.STARS_MAX - 1)
+    # antes do selo no mapa, não; sem as doze com todas as estrelas, não
+    with pytest.raises(pet.Limit, match="selo"):
+        R.offer(con, rich, start - R.TEASE - HOUR)
+    with pytest.raises(pet.Limit, match="você tem 0"):
+        R.offer(con, poor, start - HOUR)
+    page = R.view(con, rich.id, start - HOUR)
+    assert page["offering"] is None and page["offer"] == {"have": 12, "need": 12, "can": True}
+    assert R.view(con, poor.id, start - HOUR)["offer"]["can"] is False
+    # a primeira oferenda vale, e o sino de todos avisa quem ofereceu
+    out = R.offer(con, rich, start - HOUR)
+    handle = f"@{auth.get_user(con, rich.id).handle}"
+    assert out["offering"]["by"] == handle and out["offering"]["mine"]
+    for u in (user, rich, poor):
+        assert any(t.startswith(f"{handle} ofereceu as doze relíquias") for t in notes(con, u.id))
+    assert R.view(con, user.id, start - HOUR)["offering"]["by"] == handle and R.view(con, user.id, start - HOUR)["offer"] is None
+    with pytest.raises(pet.Limit, match="Você já ofereceu"):
+        R.offer(con, rich, start - HOUR + 60)
+    _twelve(con, poor.id)  # agora tem as doze, mas outra conta já ofereceu
+    with pytest.raises(pet.Limit, match=f"{handle} já ofereceu"):
+        R.offer(con, poor, start)
+    # nada se gasta na oferenda; ela desmonta uma no meio: os três caem, a Rainha não desce, e nada some
+    assert len(petlair.queen_relics(con, rich.id)) == 12
+    with con:
+        con.execute("DELETE FROM pet_gear WHERE id = (SELECT MIN(id) FROM pet_gear WHERE user_id = ? AND kind = 'reliquia')", (rich.id,))
+    fall(rv, start + HOUR)
+    with con:
+        assert not R.descend(con, rv) and not R.descend(con, rv)
+    assert R.queen_row(con, rv) is None and len(petlair.queen_relics(con, rich.id)) == 11
+    assert sum("faltava uma das doze" in t for t in notes(con, rich.id)) == 1
+    with pytest.raises(pet.Limit, match="já caíram"):  # e depois da queda do último, a oferenda fecha
+        R.offer(con, poor, start + 2 * HOUR)
+    # a terça seguinte, sem oferenda: a Reunião de sempre (o prêmio de antes da Rainha, e o ovo abre na hora)
+    nxt = R.spec(R.next_start(rv["end"] + R.tail(rv["start"]) + 1))
+    assert nxt["start"] - rv["start"] == R.WEEK
+    fall(nxt, nxt["start"] + HOUR)
+    with con:
+        assert not R.descend(con, nxt)
+    assert R.queen_row(con, nxt) is None
+    later = R.due(con, nxt) + 1
+    with con:
+        st = state_of(con, pid)
+        petdefense.collect_boss(con, row_of(con, pid), st, later)
+        pet._save(con, row_of(con, pid), st, later)
+    box = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'reuniao' ORDER BY id DESC", (user.id,)).fetchone()[0])
+    assert box["present"] == 3 and box["egg_chance"] == 1 and not box.get("egg_warm") and "esquentando" not in box["egg"]
+    [egg] = [e for e in pet.eggs(con, user.id, later) if e["origin"] == "reuniao" and e["warm"] is None][-1:]
+    assert pet.open_egg(con, user.id, egg["id"], None, now=later)["rarity"] in ("raro", "epico", "lendario")
+    # com a oferenda e as doze inteiras, ela desce, e as relíquias ficam até ela cair
+    third = R.spec(R.next_start(nxt["end"] + R.tail(nxt["start"]) + 1))
+    if pet._living(con, poor.id, third["start"] - 2 * HOUR) is None:  # duas semanas sem cuidar: um bichinho novo para oferecer
+        pet.hatch(con, poor.id, None, "Nova", now=third["start"] - 2 * HOUR)
+    R.offer(con, poor, third["start"] - HOUR)
+    fall(third, third["start"] + HOUR)
+    with con:
+        assert R.descend(con, third)
+    q = R.queen_row(con, third)
+    assert len(petlair.queen_relics(con, poor.id)) == 12
+    assert any("pela oferenda de" in t for t in notes(con, user.id))
+    assert con.execute("SELECT 1 FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (q["slot"], poor.id)).fetchone()  # quem ofereceu está na arca dela
+
+
+def test_the_offering_works_by_the_bichinho_token_and_the_lone_queen_call_is_gone(settings, people, monkeypatch):
+    """A oferenda pela página também vale pelo token do escopo `bichinho`; a chamada avulsa da Rainha saiu (14/12/2026, o dono:
+    ela é só uma opção do evento dos três)."""
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from cardline import petreunion as R
+    from cardline.server import create_app
+    con, boss, *_ = people
+    soon = time.time() + HOUR
+    monkeypatch.setattr(R, "next_start", lambda ts, full=False: soon)
+    pet.hatch(con, boss.id, None, "Gota")
+    _twelve(con, boss.id)
+    token, _ = auth.new_token(con, boss.id, "robô", "bichinho", 30)
+    head = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(settings)) as client:
+        ok = client.post("/api/pet/reuniao/oferenda", headers=head)
+        assert ok.status_code == 200 and "ofereceu as doze relíquias" in ok.json()["result"]["text"]
+        again = client.post("/api/pet/reuniao/oferenda", headers=head)
+        assert again.status_code == 429 and "já ofereceu" in again.json()["detail"]
+        assert client.post("/api/pet/lair/rainha", headers=head).status_code in (404, 405)
+    assert R.offering(con, int(soon // 3600))["user_id"] == boss.id
 
 
 def test_the_reunion_queen_columns_migrate(settings):

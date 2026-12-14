@@ -2020,11 +2020,13 @@ def create_app(settings: Settings) -> FastAPI:
         result = pet_call(pet_live_mod.set_command, c, me(), body.focus, time.time())
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
-    @app.post("/api/pet/lair/rainha")
-    def pet_lair_queen():
-        """Chama a Rainha das Doze ao lugar onde o seu está, com as doze relíquias de chefão com todas as estrelas."""
+    @app.post("/api/pet/reuniao/oferenda")
+    def pet_reunion_offering():
+        """Oferece as doze relíquias de chefão com todas as estrelas à Reunião dos Filhos de agora (ou à próxima, com o selo
+        no mapa): só com a oferenda a Rainha das Doze desce depois dos três. Uma por Reunião (a primeira vale); as relíquias
+        só vão se ela cair. Devolve a tela de novo, com o `result`."""
         c = con()
-        result = pet_call(pet_lair_mod.summon_queen, c, viewer().user, time.time())
+        result = pet_call(pet_reunion_mod.offer, c, viewer().user, time.time())
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/gear")

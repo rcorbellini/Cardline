@@ -2359,7 +2359,7 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
     return done is None or done > at
 
 
-# a Rainha das Doze (`petlair.summon_queen`; a regra do dono, 23/11/2026): três fases pela vida (`phase`, de terço em terço),
+# a Rainha das Doze (a da Reunião pela oferenda, `petreunion.descend`, e a sessão do painel; a regra do dono, 23/11/2026): três fases pela vida (`phase`, de terço em terço),
 # cada uma na forma de um chefão sorteado no chamado; nos primeiros `QUEEN_IMMUNE` segundos de cada fase ela é imune ao
 # elemento da forma, e depois fica sem imunidade até perder mais um terço. Ela ataca sozinha: a cada `QUEEN_EVERY` segundos
 # solta o poder do elemento da cabeça (`QUEEN_ARCANE` mordidas de um monstrinho do nível dela) em quem provoca (o tanque;

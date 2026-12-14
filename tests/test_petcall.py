@@ -547,7 +547,11 @@ def test_the_called_stay_for_the_queen_when_she_descends_after_the_three_brother
     patch_state(con, mine, bonds={str(pid): {"name": "Amigo", "combos": 12}})
     petgear.give(con, boss.id, "berrante", 1)
     petcall.call(con, boss.id, [pid], petcall.preview(con, boss.id, now)["ver"], now=now)
-    with con:
+    with con:  # a oferenda das doze relíquias (12/12/2026): sem ela, a Rainha não desce
+        for k, key in enumerate(sorted(petgear.SET_BOSS)):
+            con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, seed, found_at, source, effect, refine) VALUES (?, 'reliquia', 0, 'lendario', 650, ?, '', 'covil', ?, ?)",
+                        (boss.id, k, key, petgear.STARS_MAX))
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?)", (boss.id, f"oferenda:{rv['rslot']}", int(now)))
         for sl in rv["slots"]:
             con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, done) VALUES (?, ?, 0, 1, ?, ?, 1, ?)"
                         " ON CONFLICT(slot) DO UPDATE SET done = excluded.done", (sl, rv["place"], petdefense._iso(rv["start"]), petdefense._iso(rv["end"]), now + 100))

@@ -18,7 +18,7 @@ Nenhuma sessão é um sistema novo de chefão: cada uma entra no lugar em que o 
   com a mesma potência.
 - **arena** (09/12/2026): a Noite da Arena fora da agenda (`petnoite.nights` a lê daqui), no lugar da Arena, sem chefão e
   sem potência: a Arena contínua de sempre, com o prêmio da Noite no fim.
-- **rainha**: a mesma linha de `pet_bosses` que o chamado com as doze relíquias grava (`petlair.summon_queen`), sem gastar
+- **rainha**: a mesma linha de `pet_bosses` do chamado com as doze relíquias de antes (que saiu em 14/12/2026: para quem joga, ela vem só pela oferenda na Reunião), sem gastar
   as relíquias. O dono da linha é o administrador: o prêmio de quem chamou é dele, se o bichinho dele bater.
 
 A agenda (o chefão de evento e a Reunião) é uma função do tempo, sem o banco, e é chamada a toda hora. Por isso as sessões
@@ -208,7 +208,7 @@ def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: 
     _check(con, kind, place, t0, t1)
     slot = None
     with con:
-        if kind == "rainha":  # a mesma linha do chamado com as doze relíquias (petlair.summon_queen), sem gastar nada
+        if kind == "rainha":  # a linha do chamado avulso de antes (só o teste do administrador desde 14/12/2026), sem gastar nada
             slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
             hp = petlair.queen_hp()
             con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at)"

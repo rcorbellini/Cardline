@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.13.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.14.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -382,9 +382,9 @@ confira no treinador: o item sem efeito costuma valer menos que o épico que voc
 _O de evento, o Berrante, o covil e a Rainha das Doze._
 
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
-Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
+Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
 dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai. No mesmo
-segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil, a Rainha ou tocar a trombeta logo em seguida, mesmo
+segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil ou tocar a trombeta logo em seguida, mesmo
 que a hora dele ainda não tenha acabado.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
@@ -462,20 +462,21 @@ grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns dua
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
 
 ### A Rainha das Doze
-Com as doze relíquias de chefão na 5ª estrela (elas somem), chame a Rainha. Ela fica
+A Rainha não se chama avulsa: ela vem só na Reunião dos Filhos, pela **oferenda** das doze relíquias de chefão na
+5ª estrela (veja a Reunião). Ela fica
 3 horas em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
 para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos
 itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
 sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em 10 segundos).
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
 decidir sozinho; o time inteiro conta. Nos primeiros 20 minutos de cada fase, ela é
-imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, 750 fragmentos dela,
+imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem ofereceu as relíquias leva, se ela cair, um lendário, 750 fragmentos dela,
 10 cristais, o pó de 10 chamados do covil no seu melhor grau, um ovo lendário
 garantido e 10% de chance de uma das três relíquias lendárias (só dela); na
-3ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem ajudou leva
-fragmentos dela e pó pela parte do dano, e 5% de chance da relíquia.
+3ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem lutou leva o
+prêmio da fase 2 (na Reunião, abaixo).
 
-**Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em `POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.
+**Pelo token:** O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`. A Rainha vem só pela oferenda na Reunião (`POST /api/pet/reuniao/oferenda`). O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; `defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.
 
 ## A Reunião dos Filhos
 
@@ -486,13 +487,21 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem 48 horas ant
 1 hora antes. Na terça, os chefões de evento das 16h e das 22h não vêm: a janela vai até o fim
 mais tarde da Rainha.
 
-A Reunião de terça tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
+A Reunião de terça pode ter duas fases. A **Rainha das Doze** só vem com a **oferenda**: uma conta com as doze relíquias de
+chefão na 5ª estrela as oferece na tela da Reunião (o botão **Oferecer as doze relíquias**), do selo no mapa
+até a queda do último filho. Uma oferenda por Reunião: a primeira vale, e o sino e o celular de todos avisam quem ofereceu.
+Nada é gasto na hora: as doze só vão com a Rainha se ela cair; se ela não descer ou for embora de pé, a conta não perde nada
+(e, se faltar uma das doze na hora, nada é gasto e ela não desce, ou o prêmio de quem ofereceu não sai). Sem oferenda, a
+terça é a Reunião dos três de sempre, e o ovo da Reunião abre na hora.
+
+Com a oferenda, se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 15 minutos depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica 3 horas. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
 das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
 ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
 
-Nas sessões experimentais chamadas pelo painel, a equipe pode escolher se a Rainha vem depois dos três.
+Nas sessões experimentais chamadas pelo painel, a equipe escolhe se a Rainha vem depois dos três (lá, a escolha vale como a
+oferenda, sem relíquia).
 
 - **Escudo:** Enquanto ele está de pé, os irmãos seguram 40% do golpe e do poder (o combo passa). Furioso, aguenta mais e blinda mais.
 - **Curandeiro:** Enquanto ele está de pé, os irmãos fecham um quarto de cada ferida. Furioso, cura mais, e mais ainda a cada irmão que cai.
@@ -521,7 +530,7 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   mesmo grau.
 - **O remédio:** quem estava lutando em alguma queda leva um remédio comum.
 - **O ovo pela presença:** cada queda em que você estava lutando vale 33,33% de chance de um ovo
-  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho. Se a Rainha vier, o ovo fica
+  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho. Se a Rainha vier (com a oferenda), o ovo fica
   **esquentando**: não abre até ela cair ou ir embora.
 - **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
@@ -542,9 +551,11 @@ arca dela, no lugar:
   17,4%): o mesmo ovo, nenhum a mais. E
   1 cristal de memória.
 - **Um ovo lendário**, sorteado entre quem estava lutando na queda dela.
+- **Quem ofereceu** leva também o prêmio da Rainha (veja Os chefões: o lendário, os fragmentos, os cristais, o pó, a pedra,
+  o ovo lendário e a chance da relíquia lendária), numa arca à parte, e as doze relíquias vão com ela.
 - Se ela for embora de pé, o ovo sai da chocadeira como veio, sem prêmio da Rainha.
 
-**Pelo token:** `POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`.
+**Pelo token:** `POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`. `POST /api/pet/reuniao/oferenda` (sem corpo) oferece as doze relíquias; `reunion.offering` diz quem ofereceu e `reunion.offer` se a sua conta pode.
 
 ## A Arena e a liga
 
@@ -729,7 +740,7 @@ _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 - A Arena: um ciclo a cada 3 minutos.
 - O clima: muda a cada 3 horas.
 - O chefão de evento: a cada 6 horas.
-- A Reunião dos Filhos: toda terça, das 16h às 21h, e a Rainha das Doze 15 minutos depois da queda do último filho.
+- A Reunião dos Filhos: toda terça, das 16h às 21h, e, com a oferenda das doze relíquias, a Rainha das Doze 15 minutos depois da queda do último filho.
 - O dia vira à meia-noite (horário de Brasília): os limites, a liga, os objetivos e o estoque do ferreiro.
 - A semana: a mecânica dos chefões, o prêmio grande do covil e a pedra do ferreiro.
 

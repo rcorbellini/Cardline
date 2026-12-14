@@ -77,7 +77,7 @@ XP_GRADE = 20
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
 CAKE_RARES = 3  # um Bolo de festa cobre até três raras que faltam no chamado inteiro
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
-QUEEN_ENERGY = 20  # a energia de chamar a Rainha das Doze
+QUEEN_ENERGY = 20  # a energia do chamado avulso da Rainha, que saiu em 14/12/2026 (o dono: ela vem só pela oferenda na Reunião); fica para as réguas antigas
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
 ANCESTRAL = 8  # do VIII de antes (`worth`, o grau 36) em diante a relíquia sai com três estrelas
 STONE = .3  # a chance da pedra de proteção na primeira vitória da semana (mais 5% por grau de antes, até o X de antes)
@@ -682,52 +682,6 @@ def queen_view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> 
             "legend": [{"key": k, "label": petgear.RELICS[k]["label"], "build": petgear.RELICS[k]["build"], "text": petgear.RELICS[k]["text"]}
                        for k in petgear.LEGEND_RELICS],
             "up": up is not None and up["tier"] == 0}
-
-
-def summon_queen(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
-    """Chama a Rainha das Doze ao lugar onde o seu está: consome as doze relíquias de chefão com todas as estrelas."""
-    found = pet._living(con, user.id, now)
-    if found is None:
-        raise LookupError("Choque um ovo antes.")
-    row, state = found
-    place = state["place"]
-    if place not in bosses():
-        raise pet.Limit("A Rainha das Doze desce num lugar de defesa com chefão: vá até um deles pelo mapa.")
-    if pet.asleep(state, now) or state.get("trip"):
-        raise pet.Limit(f"{row['name']} precisa estar acordado e no lugar.")
-    if state["energy"] < QUEEN_ENERGY:
-        raise pet.Limit(f"{row['name']} está sem energia para chamar a Rainha das Doze (pede {QUEEN_ENERGY}).")
-    relics = queen_relics(con, user.id)
-    if len(relics) < len(petgear.SET_BOSS):
-        raise pet.Limit(f"A Rainha das Doze pede as {len(petgear.SET_BOSS)} relíquias de chefão com todas as estrelas: você tem {len(relics)}.")
-    petdefense.settle(con, (place,), now)
-    up = petdefense.called_at(con, place, now)
-    if up is not None and petdefense.boss_life(con, up)["done"] is None:
-        raise pet.Limit("Já tem um chefão chamado aqui: ajude a derrubar antes.")
-    if petreunion.holds(con, place, now, now + QUEEN_STAY):  # a Rainha da Reunião (a fase 2) vem ou está aqui
-        raise pet.Limit(f"A Rainha das Doze da Reunião desce {petdefense.IN[place]} nesta hora: chame a sua depois que ela acabar, ou em outro lugar.")
-    for at in (now, now + QUEEN_STAY / 2, now + QUEEN_STAY):
-        if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
-            raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame a Rainha depois que ela acabar.")
-        ev = petdefense.boss_at(at)
-        if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
-            raise pet.Limit(f"O chefão de evento vem {petdefense.IN[place]} nestas horas: chame a Rainha das Doze em outro lugar ou depois.")
-    hp = queen_hp()
-    slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
-    state["energy"] = pet._clamp(state["energy"] - QUEEN_ENERGY)
-    petmetrics.energy(row["user_id"], "rainha", QUEEN_ENERGY)
-    text = (f"{row['name']} devolveu as doze relíquias, e a Rainha das Doze acordou! Ela desce {petdefense.IN[place]} por três "
-            f"horas, em três formas: a cada terço da vida ela troca, e nos primeiros 20 minutos de cada forma é imune ao elemento dela. "
-            f"Quem estiver lá bate junto.")
-    with con:
-        con.executemany("DELETE FROM pet_gear WHERE id = ?", [(r["id"],) for r in relics])
-        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)",
-                    (slot, place, hp, hp, petdefense._iso(now), petdefense._iso(now + QUEEN_STAY), user.id, now, now + QUEEN_STAY, now))
-        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)", (slot, user.id, row["id"]))
-        pet._event(con, row, "boss", text, now)
-        tell_here(con, user, place, slot, "a Rainha das Doze", now + QUEEN_STAY, now)
-        pet._save(con, row, state, now)
-    return {"text": text, "hp": hp, "ends_at": petdefense._iso(now + QUEEN_STAY), "place": place}
 
 
 def help_po(tier: int, share: float) -> int:

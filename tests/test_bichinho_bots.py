@@ -96,7 +96,7 @@ def test_the_player_hatches_cares_trains_and_reads_the_panel(game):
 
 def test_the_player_only_reaches_the_game_routes(game):
     jogar = game["jogar"]
-    for route in ("/api/pet", "/api/pet/act", "/api/pet/12/battle", "/api/pet/lair/rainha", "/api/notifications"):
+    for route in ("/api/pet", "/api/pet/act", "/api/pet/12/battle", "/api/pet/reuniao/oferenda", "/api/notifications"):
         assert jogar.ALLOWED.match(route)
     for route in ("/api/admin/stats", "/api/ideas", "/api/runs", "/api/profile", "/api/collection", "/api/pet/../admin"):
         assert not jogar.ALLOWED.match(route)

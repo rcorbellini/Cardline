@@ -44,6 +44,7 @@ cristal a quem estava; se ela for embora, o ovo sai como veio. Se algum filho se
 |---|---|
 | Toda terça, das 16h às 21h (era das 19h às 24h até 08/12/2026), no lugar do evento comum daquela hora (`petreunion.DAY`, `HOUR`, `STAY`, `host`) | a noite em que a mãe sonha; o filho daquele lugar recebe os irmãos |
 | Os três caem dentro da janela: a Rainha das Doze desce no mesmo lugar 15 min depois, por 3 h, com as cabeças dos três na ordem da queda e sem fúria (`descend`, `PREP`, 11/12/2026) | a queda do último acorda a mãe, que vem buscar os filhos que perderam; ela não vem com raiva, vem como mãe |
+| Só com a oferenda (12/12/2026, o dono): alguém devolve as doze relíquias na Reunião (`offer`); sem ela, a terça é dos três filhos e o ovo abre na hora | os doze pedaços voltando é o que acorda a mãe de verdade: os filhos caídos sozinhos não bastam. Quem ofereceu é anunciado em todo o vale |
 | O ovo da Reunião esquentando até ela cair ou ir embora; se ela cai, o ovo sai só do épico para cima, e quem estava ganha um cristal; um ovo lendário vai para alguém que estava (`settle_queen`) | o ovo frio que ela mandou só choca com o calor dela |
 | O selo no mapa 48 h antes, o aviso 1 h antes | o vale já sabe do sonho |
 | Os três ao mesmo tempo, cada um com a vida em cima da cabeça | uma reunião, não uma fila |

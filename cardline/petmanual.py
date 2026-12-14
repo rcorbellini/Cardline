@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.13.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.14.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -448,9 +448,9 @@ def _chefoes() -> str:
     defense = _and([f"o **{k}** {v}" for k, v in petreunion.DEFENSE_KINDS.items()])
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
-Doze** e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
+Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
 dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai. No mesmo
-segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil, a Rainha ou tocar a trombeta logo em seguida, mesmo
+segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil ou tocar a trombeta logo em seguida, mesmo
 que a hora dele ainda não tenha acabado.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
@@ -517,18 +517,19 @@ grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anter
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
 
 ### A Rainha das Doze
-Com as doze relíquias de chefão na {petgear.STARS_MAX}ª estrela (elas somem), chame a Rainha. Ela fica
+A Rainha não se chama avulsa: ela vem só na Reunião dos Filhos, pela **oferenda** das doze relíquias de chefão na
+{petgear.STARS_MAX}ª estrela (veja a Reunião). Ela fica
 {_h(petlair.QUEEN_STAY)} em três fases, cada uma na forma de um chefão: a cada terço da vida perdido, outra cabeça vai
 para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos
 itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
 sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em {_n(petreunion.DOWN)} segundos).
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
 decidir sozinho; o time inteiro conta. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
-imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem chamou leva um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
+imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem ofereceu as relíquias leva, se ela cair, um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
 {petlair.QUEEN_CRYSTALS} cristais, o pó de {petlair.QUEEN_PO_CALLS} chamados do covil no seu melhor grau, um ovo lendário
 garantido e {_pct(petlair.QUEEN_RELIC)} de chance de uma das três relíquias lendárias (só dela); na
-{petlair.QUEEN_PITY}ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem ajudou leva
-fragmentos dela e pó pela parte do dano, e {_pct(petlair.QUEEN_HELP_RELIC)} de chance da relíquia."""
+{petlair.QUEEN_PITY}ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem lutou leva o
+prêmio da fase 2 (na Reunião, abaixo)."""
 
 
 def _reuniao() -> str:
@@ -539,13 +540,21 @@ chefão de evento daquela hora. O mapa mostra o selo com a contagem {_h(petreuni
 {_h(petreunion.WARN)} antes. Na terça, os chefões de evento das {petreunion.HOUR}h e das 22h não vêm: a janela vai até o fim
 mais tarde da Rainha.
 
-A Reunião de terça tem duas fases. Se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
+A Reunião de terça pode ter duas fases. A **Rainha das Doze** só vem com a **oferenda**: uma conta com as doze relíquias de
+chefão na {petgear.STARS_MAX}ª estrela as oferece na tela da Reunião (o botão **Oferecer as doze relíquias**), do selo no mapa
+até a queda do último filho. Uma oferenda por Reunião: a primeira vale, e o sino e o celular de todos avisam quem ofereceu.
+Nada é gasto na hora: as doze só vão com a Rainha se ela cair; se ela não descer ou for embora de pé, a conta não perde nada
+(e, se faltar uma das doze na hora, nada é gasto e ela não desce, ou o prêmio de quem ofereceu não sai). Sem oferenda, a
+terça é a Reunião dos três de sempre, e o ovo da Reunião abre na hora.
+
+Com a oferenda, se os três caírem dentro da janela, a **Rainha das Doze** desce no mesmo lugar
 {_h(petreunion.PREP)} depois (o sino e o celular avisam a hora e a ordem das cabeças) e fica {_h(petlair.QUEEN_STAY)}. As três
 cabeças dela são os três filhos da noite, na ordem em que caíram: a primeira a cair é a primeira cabeça. A luta é a da Rainha
 das Doze (veja acima), e cada cabeça entra sem fúria. Se algum filho estiver de pé no fim da janela, a Rainha não desce. Quem veio de fora para a Reunião (pela fronteira
 ou pelo Berrante de laço) fica também para a Rainha e volta quando ela cai ou vai embora.
 
-Nas sessões experimentais chamadas pelo painel, a equipe pode escolher se a Rainha vem depois dos três.
+Nas sessões experimentais chamadas pelo painel, a equipe escolhe se a Rainha vem depois dos três (lá, a escolha vale como a
+oferenda, sem relíquia).
 
 {roles}
 
@@ -572,7 +581,7 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   mesmo grau.
 - **O remédio:** quem estava lutando em alguma queda leva um remédio comum.
 - **O ovo pela presença:** cada queda em que você estava lutando vale {_pct(petreunion.EGG_STEP)} de chance de um ovo
-  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho. Se a Rainha vier, o ovo fica
+  raro ou melhor; estar nas três é ovo garantido. Ele vai para a chocadeira do rancho. Se a Rainha vier (com a oferenda), o ovo fica
   **esquentando**: não abre até ela cair ou ir embora.
 - **Um lendário garantido por Reunião**, para uma conta só, sorteada entre quem estava lutando em alguma queda, com o
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
@@ -593,6 +602,8 @@ arca dela, no lugar:
   {_pct(petreunion.egg_odds(petreunion.QUEEN_EGG_FROM)['lendario'])}): o mesmo ovo, nenhum a mais. E
   {petreunion.CRYSTALS} cristal de memória.
 - **Um ovo lendário**, sorteado entre quem estava lutando na queda dela.
+- **Quem ofereceu** leva também o prêmio da Rainha (veja Os chefões: o lendário, os fragmentos, os cristais, o pó, a pedra,
+  o ovo lendário e a chance da relíquia lendária), numa arca à parte, e as doze relíquias vão com ela.
 - Se ela for embora de pé, o ovo sai da chocadeira como veio, sem prêmio da Rainha."""
 
 
@@ -775,7 +786,7 @@ def _objetivos() -> str:
 - A Arena: um ciclo a cada {_h(pet.ROUND_EVERY)}.
 - O clima: muda a cada {_h(pet.WEATHER_STEP)}.
 - O chefão de evento: a cada {_h(petdefense.BOSS_EVERY)}.
-- A Reunião dos Filhos: toda terça, das {petreunion.HOUR}h às {petreunion.HOUR + int(petreunion.STAY // 3600)}h, e a Rainha das Doze {_h(petreunion.PREP)} depois da queda do último filho.
+- A Reunião dos Filhos: toda terça, das {petreunion.HOUR}h às {petreunion.HOUR + int(petreunion.STAY // 3600)}h, e, com a oferenda das doze relíquias, a Rainha das Doze {_h(petreunion.PREP)} depois da queda do último filho.
 - O dia vira à meia-noite (horário de Brasília): os limites, a liga, os objetivos e o estoque do ferreiro.
 - A semana: a mecânica dos chefões, o prêmio grande do covil e a pedra do ferreiro.
 
@@ -860,11 +871,12 @@ SECTIONS: list[dict] = [
      "`encomenda` (`tipo:gema`), `aposta`, `pedra_ferreiro`, `bau` (o tamanho), `berrante`, `berrante_reforco`, `berrante_comando`, `elixir`, `estilo`.",
      "sources": ("petshop", "pet", "petlook")},
     {"key": "chefoes", "title": "Os chefões", "summary": "O de evento, o Berrante, o covil e a Rainha das Doze.", "body": _chefoes,
-     "api": "O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`; a Rainha em "
-     "`POST /api/pet/lair/rainha`. O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; "
+     "api": "O de agora em `pet.event`. O covil: `GET /api/pet/lair` e `POST /api/pet/lair` com `place` e `tier`. A Rainha vem só pela "
+     "oferenda na Reunião (`POST /api/pet/reuniao/oferenda`). O Berrante: `GET /api/pet/chamado` (a prévia) e `POST /api/pet/chamado` com o `ver` dela; "
      "`defense=true` na prévia e `defense: true` no corpo chamam reforço para o muro. `voltar_chamado` sai e `dispensar_reforcos` manda os reforços de volta.", "sources": ("petdefense", "petlair", "petcall", "petgear")},
     {"key": "reuniao", "title": "A Reunião dos Filhos", "summary": "Toda terça à noite: três chefões juntos, o foco e o ovo.",
-     "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`.",
+     "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`. "
+     "`POST /api/pet/reuniao/oferenda` (sem corpo) oferece as doze relíquias; `reunion.offering` diz quem ofereceu e `reunion.offer` se a sua conta pode.",
      "sources": ("petreunion", "petchest")},
     {"key": "arena", "title": "A Arena e a liga", "summary": "Os desafios, a Arena contínua, a liga do dia e o troféu.",
      "body": _arena, "api": "`POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, "
