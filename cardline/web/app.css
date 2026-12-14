@@ -2945,6 +2945,7 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petpinbossfig { display: block; margin-bottom: -2px; image-rendering: pixelated; --petring: #ff4a5a;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinbossfig.called { --petring: #ffd24a; }
+.petpinbossfig.queen { --petring: #cc7a78; }  /* a Rainha: a luz coral dela, como o anel do mapa */
 .petpintier { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
 /* o troféu da Arena (25/11/2026): a tacinha de ouro antes do nome, no lugar onde está a campeã de ontem. É o ícone solto,
    sem pílula, para não se confundir com o baú do prêmio (o desenho de abrir, fora da pílula) nem com o "!" e o grau */

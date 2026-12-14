@@ -13483,6 +13483,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     else c.drawImage(front, 0, 0);
   }
   if (wk && PET_WEATHER_FX[wk] && (!calmMotion() || ['nublado', 'calor', 'tempestade'].includes(wk))) PET_WEATHER_FX[wk](c, W, calmMotion() ? 0 : t, PET_H);
+  const qk = petQueenHere(p);
+  if (qk) petQueenVeil(c, W, t, qk, moving);  // a Rainha no lugar: o vinho dela na cena e as brasas
   if (dark) petDark(c, W, dark, lamps, lamp);
   petGlow(c, W, t, key, 1 + dark * 2.5);  // a luz das tochas, da lava e dos cristais, por cima do escuro
   if (s.storm && !wk && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
@@ -17636,17 +17638,84 @@ function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um
     petBossPinUrls.set(key, url);
   }
   const [w, h] = queen ? [44, 26] : [32, 32];
-  return `<img class="petpinbossfig${b.called ? ' called' : ''}" src="${petBossPinUrls.get(key)}" alt="" width="${w}" height="${h}">`;
+  return `<img class="petpinbossfig${queen ? ' queen' : b.called ? ' called' : ''}" src="${petBossPinUrls.get(key)}" alt="" width="${w}" height="${h}">`;
 }
-function petMapBossRings(c, W, p, t, set) {  // o anel no chão de cada chefão vivo, pulsando: vermelho o de evento, dourado o chamado
+function petMapBossRings(c, W, p, t, set) {  // o anel no chão de cada chefão vivo, pulsando: vermelho o de evento, dourado o chamado; a Rainha, a mancha dela (`petMapQueen`)
   for (const x of p.places) {
-    const b = set[x.key] && petLiveBoss(p, x);
+    const b = set[x.key] && petLiveBoss(p, x), k = !b?.queen && set[x.key] ? petQueenCalled(x.reunion) : 0;
+    if (k) petMapQueen(c, Math.round(set[x.key][0] * W), set[x.key][1], t, k);  // a Reunião com a oferenda: as joias já se juntam lá, e fecham a roda na descida
     if (!b) continue;
     const ex = Math.round(set[x.key][0] * W), ey = set[x.key][1], r = 6 + (t >> 1) % 4;
+    if (b.queen) { petMapQueen(c, ex, ey, t, 1); continue; }
     c.globalAlpha = .9 - ((t >> 1) % 4) * .18;
     for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; petPx(c, b.called ? '#ffd24a' : '#ff4a5a', ex + Math.round(Math.cos(ang) * r), ey + Math.round(Math.sin(ang) * r * .6)); }
     c.globalAlpha = 1;
   }
+}
+// -- a Rainha no lugar (14/12/2026; o dono: "quando é feito a oferenda pra rainha o mapa precisa refletir mais esse evento
+//    extraordinário... ou até na cena ao entrar no lugar fica com tom mais escuro"). A lore manda: as doze relíquias voltam
+//    para o corpo dela e ela sobe do fundo do vale. No mapa, o chão do lugar afunda no vinho-escuro dela, o anel é coral (a
+//    luz dela, de nenhum elemento) e as doze joias dos filhos giram em volta; com a oferenda da Reunião, elas já rondam o
+//    lugar de longe, e na descida fecham a roda até ela chegar. Na cena, o véu vinho com a beira mais funda e as brasas coral subindo do chão
+//    (`petQueenVeil`): o lugar inteiro sabe que ela está ali, sem esconder o caminho nem ela.
+function petQueenComing(q) {  // de 0 a 1: quanto da descida da Rainha da Reunião já passou (1 quando ela chega)
+  const left = (Date.parse(q.descends_at) - Date.now()) / 1000;
+  return Math.max(0, Math.min(1, 1 - left / (q.prep || 900)));
+}
+function petQueenCalled(R) {  // de 0 a 1: a Rainha da Reunião a caminho (a oferenda feita, 0,25; a descida, de 0,4 a 1; no campo, 1)
+  const q = R?.queen;
+  if (q) return q.state === 'luta' ? 1 : q.state === 'preparo' ? .4 + .6 * petQueenComing(q) : 0;
+  return R?.offering && !R.done ? .25 : 0;
+}
+function petMapQueen(c, x, y, t, k) {  // a Rainha no mapa: o chão que afunda e racha, o anel coral e as doze joias em volta (k de 0 a 1: a descida)
+  const Q = PET_QUEEN, gems = Object.values(Q.GEM), spin = t * .05, R = 12 + Math.round((1 - k) * 16), glow = (t >> 2) % 4;
+  c.globalAlpha = .25 + .4 * k; petDisc(c, Q.Q[1], x, y + 1, 18, 8);  // o chão afunda no vinho dela
+  c.globalAlpha = .3 + .4 * k; petDisc(c, Q.Q[0], x, y + 1, 11, 5);
+  c.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) {  // as rachaduras com a luz coral por dentro: ela sobe do fundo do vale
+    const a0 = i / 7 * Math.PI * 2 + .4, len = Math.round((8 + (i * 5) % 7) * (.5 + .5 * k));
+    for (let j = 3; j < len; j++) {
+      const a = a0 + Math.sin(j * 1.7 + i) * .18, px = x + Math.round(Math.cos(a) * j), py = y + 1 + Math.round(Math.sin(a) * j * .5);
+      c.globalAlpha = (j > len - 3 ? .5 : 1) * (.6 + .1 * glow); petPx(c, j % 3 ? Q.Q[5] : Q.Q[6], px, py);
+    }
+  }
+  c.globalAlpha = 1;
+  const back = [], front = [];
+  gems.forEach((g, i) => { const a = i / 12 * Math.PI * 2 + spin, gx = x + Math.round(Math.cos(a) * R), gy = y + Math.round(Math.sin(a) * R * .5); (Math.sin(a) < 0 ? back : front).push([g, gx, gy]); });
+  for (const [g, gx, gy] of back) { c.globalAlpha = .6; petPx(c, g, gx, gy); }  // as de trás da roda, mais apagadas
+  const r = 7 + (t >> 2) % 3;  // o anel coral, devagar (o de evento pulsa mais depressa)
+  c.globalAlpha = (.6 + .3 * k) - ((t >> 2) % 3) * .15;
+  for (let a = 0; a < 28; a++) { const ang = a / 28 * Math.PI * 2; petPx(c, a % 2 ? Q.Q[6] : Q.Q[5], x + Math.round(Math.cos(ang) * r), y + Math.round(Math.sin(ang) * r * .55)); }
+  c.globalAlpha = 1;
+  for (const [g, gx, gy] of front) { petPx(c, Q.Q[0], gx, gy + 1); petPx(c, g, gx, gy); petPx(c, '#ffffff', gx, gy - 1); }  // as da frente, com a sombra embaixo e o brilho em cima
+}
+const PET_QUEEN_VEIL = { a: .55, motes: 14 };  // o véu dela na cena: a força do tom vinho e quantas brasas sobem
+function petQueenHere(p) {  // de 0 a 1: a Rainha no lugar de agora (1 no campo; com a oferenda da Reunião, o véu chega antes dela)
+  const b = p?.scene?.boss, R = p?.reunion;
+  if (b?.queen && !b.down) return 1;
+  return R && R.place === p.scene.place ? petQueenCalled(R) : 0;
+}
+function petQueenVeil(c, W, t, k, moving) {  // o vinho-escuro na cena inteira, mais fundo na beira, e as brasas coral subindo do chão
+  const H = PET_H, id = `${W}x${H}`, Q = PET_QUEEN;
+  if (PET.queenVeil?.id !== id) {  // a beira mais funda, pintada uma vez por tamanho: a luz que falta, como o escuro da noite (os degraus em retângulo liam como moldura)
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), R = Math.hypot(W, H) / 2;
+    cv.width = W; cv.height = H;
+    const gr = g.createRadialGradient(W / 2, H * .5, R * .35, W / 2, H * .5, R);
+    gr.addColorStop(0, 'rgba(14,6,16,0)'); gr.addColorStop(.6, 'rgba(14,6,16,.35)'); gr.addColorStop(1, 'rgba(14,6,16,.7)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    PET.queenVeil = { id, cv };
+  }
+  c.save();  // o tom: multiplicar pelo vinho escurece sem lavar a cor (a mistura comum deixava a areia cinza, como névoa)
+  c.globalCompositeOperation = 'multiply'; c.globalAlpha = PET_QUEEN_VEIL.a * k; c.fillStyle = Q.Q[5]; c.fillRect(0, 0, W, H);
+  c.restore();
+  c.globalAlpha = k; c.drawImage(PET.queenVeil.cv, 0, 0); c.globalAlpha = 1;
+  if (!moving) return;
+  for (let i = 0; i < PET_QUEEN_VEIL.motes; i++) {  // as brasas: sobem devagar do chão, balançam e apagam no alto
+    const life = 70 + (i * 23) % 40, s = (t + i * 37) % life, q = s / life, x = (i * 53 + 17) % W + Math.round(Math.sin((t + i * 11) / 9) * 2), y = H - 6 - Math.round(q * H * .6);
+    c.globalAlpha = k * (q < .15 ? q / .15 : 1 - (q - .15) / .85);
+    petPx(c, i % 5 ? (i % 2 ? Q.Q[6] : '#ff9a88') : Q.G[4], x, y);
+  }
+  c.globalAlpha = 1;
 }
 function petArenaResident(p) {  // o morador que luta na Arena, com o desenho (a miniatura no mapa, como a de quem viaja)
   const f = p.arena_board?.fighter;

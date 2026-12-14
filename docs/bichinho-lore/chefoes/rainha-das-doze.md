@@ -77,6 +77,7 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 | ela testa como testaria um filho | o olho dela fechado na calma, aberto em ouro quando furiosa, meio fechado quando ferida |
 | a cabeça nova, imune | a bolha na cor do elemento em volta da cabeça da frente enquanto ela está presa (até a resposta, no máximo os 40 minutos); o golpe desse elemento bate na bolha. Falta o desenho do "presa" e do "cansou" (o `bichinho-arte`, 12/12/2026) |
 | o poder arcano | a bola do elemento que cresce na boca da cabeça da frente, o raio até o tanque e o poder do elemento estourando nele; uma onda fraca no chão dos outros |
+| as relíquias voltam para o corpo dela, e ela sobe do fundo do vale | no mapa, o chão do lugar afunda no vinho dela e racha com a luz coral, e as doze joias dos filhos giram em volta; na cena, o lugar inteiro escurece no vinho, com as brasas coral subindo do chão (14/12/2026). Na Reunião, desde a oferenda, as joias rondam o lugar de longe e o véu chega antes dela; na descida, a roda fecha |
 | a escama, a garra e o olho | no corpo dela: o peito de nácar, as garras dos braços e o terceiro olho no meio da coroa; e os ícones das três relíquias lendárias |
 
 ## As âncoras (o que não pode mudar sem o dono)

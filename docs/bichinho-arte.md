@@ -1153,6 +1153,15 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   fronteira): vermelho o de evento, dourado o chamado no covil. Sem o contorno, o Ent sumia na mata e o Dragão na lava.
   O chamado leva o grau do covil em romano na pílula do nome (escondido abaixo de 400 px, como as horas: fica no cartão);
   no cartão do lugar, o chip da coroa diz o grau e, no toque, até que horas ele fica e a fase.
+- **A Rainha no lugar** (14/12/2026; o dono: "quando é feito a oferenda pra rainha o mapa precisa refletir mais esse
+  evento extraordinário, algum efeito no local cairia bem, ou até na cena ao entrar no lugar que está fica com tom mais
+  escuro"). Antes, ela era só mais um pino com o anel dourado do chamado. A lore manda no desenho: as doze relíquias
+  voltam para o corpo dela e ela sobe do fundo do vale. Desde 14/12/2026 a Rainha só vem pela oferenda da Reunião dos Filhos, e o efeito acompanha a oferenda até a queda dela.
+  | Onde | O quê |
+  |---|---|
+  | No mapa (`petMapQueen`, no lugar do anel em `petMapBossRings`) | o chão do lugar afunda no vinho-escuro dela (`PET_QUEEN.Q`), racha em sete fendas com a luz coral por dentro, o anel coral pulsa devagar (o de evento pulsa mais depressa) e as doze joias dos filhos (`PET_QUEEN.GEM`) giram em volta, as de trás apagadas, as da frente com a sombra e o brilho. O contorno do pino é coral (`.petpinbossfig.queen`), não o dourado do chamado |
+  | Na Reunião (`petQueenCalled`) | o mesmo desenho no lugar da Reunião, desde a oferenda: feita a oferenda, em 25% (as joias rondam de longe, a mancha fraca, as fendas curtas), por cima do anel dos três; na descida (`queen.state` "preparo"), de 40% a 100% (`petQueenComing`): as joias fecham a roda, as fendas se abrem, a mancha escurece |
+  | Na cena (`petQueenVeil`, por cima do tempo e embaixo do escuro da noite e da luz das tochas) | o lugar multiplicado pelo vinho dela (`multiply`: a mistura comum lavava a areia em névoa cinza), a beira mais funda (a vinheta suave, pintada uma vez por tamanho; os degraus em retângulo liam como moldura) e catorze brasas coral, com uma dourada a cada cinco, subindo do chão. A tocha, a lava e o cristal continuam acesos por cima (`petGlow`). Na Reunião, o véu chega antes dela, na mesma medida do mapa: 25% com a oferenda feita, de 40% a 100% na descida (`petQueenHere`). Com "reduzir movimento", o véu sem as brasas |
 - **A expedição na página** (20/11/2026): o painel de baixo da sala diz quem foi ("Viagem de Fagulha", com o Voltar
   para o seu), a frase da sala de agora, os gomos e a trouxinha. Os gomos são um por sala, com três formas: a passada
   cheia, a de agora com a borda e o quanto ele já andou nela, e as que faltam apagadas; o rótulo ("Sala 3 de 16") e a
@@ -2307,6 +2316,13 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
   | A queda | `petQueenFall`: o clarão, ela volta a se enrolar no fundo do vale (afunda recortada no chão, a coroa por último, com a terra pulando dos lados) e fica o ovo que ela sempre deixa (`petQueenEgg`, 9 px: o nácar dela, as pintas de coral e a estrela dourada do lendário, piscando). Com "reduzir movimento", o ovo direto |
   | No campo | a caixa dela não é simétrica (a cabeça vai longe do pé): ela fica dentro da cena pela caixa de verdade e mais 4 px para a bolha, e os bichinhos se afastam do meio do desenho, não do pé |
   | O cartão | o texto da fase diz que a cabeça da frente luta como o chefão dela e que o combo com o elemento dela não pega nos 20 minutos; o texto do covil também perdeu o poder de 6 em 6 s |
+
+### Pendências da Rainha no lugar (14/12/2026)
+
+- Conferida só na vitrine (a cena da Praia, do Vulcão e da Gruta com ela pintada no meio, e o mapa no Vulcão nos quatro estados): o servidor
+  de teste não chama a Rainha. Na próxima vez que ela estiver no campo, olhar a cena de verdade e a fronteira (a mancha
+  ainda não foi vista no chão da fronteira).
+- O véu vai por cima dela também. Se ela ler apagada no Abismo ou na Gruta, ela passa para depois do véu.
 
 ### Pendências do ateliê (03/12/2026)
 
