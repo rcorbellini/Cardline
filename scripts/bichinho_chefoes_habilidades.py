@@ -326,39 +326,60 @@ _RAW: dict = {}
 _ROWS: dict = {}
 
 
-def _gains(ids: set, place: str, level: bool) -> dict[int, float]:
-    """O `gain` de hoje de cada bichinho de `ids` (vazio com a garra desligada ou sem o banco)."""
-    if not petpower.GARRA_CENTRO or not ids or not LIVE_DB.exists():
+PACOTE1 = ("pierce",)  # os campos da ficha que nasceram com o pacote 1 (a rodada guardada antes dele não os tem)
+
+
+def _today(ids: set, place: str, level: bool) -> dict[int, dict]:
+    """A ficha de hoje de cada bichinho de `ids` na luta dos chefões (vazio sem o banco), com o crítico bruto ao lado
+    (`crit_raw`, o do lutador antes das faixas)."""
+    if not ids or not LIVE_DB.exists():
         return {}
     import sqlite3
     import time
-    from cardline import petgear
+    from cardline import petfighter, petgear
     con = sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now, out = time.time(), {}
     try:
         for row in con.execute(f"SELECT * FROM pets WHERE id IN ({','.join('?' * len(ids))})", sorted(ids)).fetchall():
             st = dict(pet._open(row, now), sleep_until=0.0, trip=None)
-            out[row["id"]] = R.brawler(row, st, petgear.worn(con, row["id"]), now, place, level=level)["gain"]
+            items = petgear.worn(con, row["id"])
+            out[row["id"]] = R.brawler(row, st, items, now, place, level=level)
+            lv_st, lv_items = petfighter.leveled(st, items) if level else (st, items)
+            out[row["id"]]["crit_raw"] = petfighter.fighter(row, lv_st, lv_items, now, place, "arena", "pvm")["crit"]
     finally:
         con.close()
     return out
 
 
 def _with_garra(rows: list, key: str) -> list:
-    """As rodadas guardadas com o `gain` de cada bichinho que não o tem (e, na Reunião, a conta côncava refeita com ele)."""
+    """As rodadas guardadas com o que a ficha de cada bichinho não tem, tirado da de hoje: o `gain` da garra (e, na Reunião, a
+    conta côncava refeita com ele) e as regras do pacote 1 do motor único (16/12/2026). A ficha guardada antes do pacote 1 (sem
+    o `pierce`) tem o crítico bruto até 75% e a guarda até 0,6: o crítico passa às faixas (o bruto guardado, abaixo do teto; no
+    teto, o bruto de hoje) e a guarda no teto, à de hoje; o que só a ficha nova tem (o crítico que atravessa, o efeito do
+    elemento) sai da de hoje."""
     import json
     ids: set = set()
     for r in rows:
         ids |= {p["pet"] for p in json.loads(r["room"]).get("pets", ())}
         ids |= {e[2]["pet"] for e in json.loads(r["inputs"]) if e[1] == "entra" and isinstance(e[2], dict)}
-    gains = _gains(ids, rows[0]["place"], not key.startswith("reuniao:")) if rows else {}
-    if not gains:
+    today = _today(ids, rows[0]["place"], not key.startswith("reuniao:")) if rows else {}
+    if not today:
         return rows
 
     def fill(p: dict) -> None:
-        if "gain" not in p:
-            p["gain"] = gains.get(p["pet"], 1.0)
+        now = today.get(p["pet"])
+        if now is None:
+            return
+        if "pierce" not in p:  # a ficha de antes do pacote 1
+            p["crit"] = petpower.crit(p["crit"] if p["crit"] < .75 - 1e-9 else max(.75, now["crit_raw"]))
+            if p.get("guard", 0.0) >= .6 - 1e-9:
+                p["guard"] = max(p["guard"], now["guard"])
+            for k in PACOTE1:
+                if k in now:
+                    p[k] = now[k]
+        if "gain" not in p and petpower.GARRA_CENTRO:
+            p["gain"] = now["gain"]
             if "tame" in p:
                 p["tame"] = R.tame(p)
 

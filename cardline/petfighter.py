@@ -51,8 +51,8 @@ class Profile:
     speed: tuple[float, float]  # os passos por segundo: a base e a velocidade que vale um passo (pelo foco)
     crit: tuple[float, float]  # o crítico: a base e a destreza que vale um ponto
     star: float  # o crítico a mais de quem não tem elemento (o golpe que brilha)
-    crit_rule: str  # "faixas": as faixas já na ficha; "bruto": a ficha leva o bruto e as faixas entram na luta; "teto": o bruto até `crit_top`
-    crit_top: float
+    crit_rule: str  # "faixas": as faixas já na ficha; "bruto": a ficha leva o bruto e as faixas entram na luta (a arena: o humor
+    # mexe no crítico no meio da luta, e as faixas vêm depois dele)
     soft: tuple[float, float, float]  # a potência dos talentos que multiplicam: o golpe, o ritmo e a vida; o poder; o alcance (1: inteiros)
     hp: tuple[float, float]  # a vida: a base e o que vale cada ponto de vida
     lives_k: float  # cada vida a mais da casa (talentos, escolhas, itens) vale tanto de vida
@@ -72,7 +72,7 @@ def profiles() -> dict[str, Profile]:
     arena = Profile(
         name="arena", caps=False, item="log", dmg=(a.DMG0, a.DMG_F), splash=(a.SPL0, a.SPL_I), spell_scale=a.POWER_SCALE,
         freq_k=a.FREQ_K, rate=(a.RATE0, a.RATE_V), reach=(a.REACH0, a.REACH_D), screen="arena", speed=(a.SPEED0, a.SPEED_V),
-        crit=(a.CRIT0, a.CRIT_D), star=a.STAR_CRIT, crit_rule="bruto", crit_top=1.0, soft=(a.SOFT, a.SOFT_POWER, a.REACH_SOFT),
+        crit=(a.CRIT0, a.CRIT_D), star=a.STAR_CRIT, crit_rule="bruto", soft=(a.SOFT, a.SOFT_POWER, a.REACH_SOFT),
         hp=(a.HP0, a.HP_VIDA), lives_k=a.LIFE_K, cond_hp=False, mood=False, asleep=False, slow="aura", slow_d=0.0, guard_top=None)
     d = petdefense
     # a defesa luta como a arena (o pacote 2a, 14/12/2026: os talentos sem teto, o ritmo, o crítico e o alcance; o muro medido
@@ -83,7 +83,9 @@ def profiles() -> dict[str, Profile]:
         arena, name="defesa", item="inteiro", dmg=(6.0, .25), splash=(4.0, .3), spell_scale=0.0, freq_k=1.0,
         screen="defesa", crit_rule="faixas", hp=(d.SURV_HP0, d.SURV_VIDA), lives_k=0.0, cond_hp=True, mood=True, asleep=True,
         slow="faixas", slow_d=2000.0)
-    chefoes = replace(arena, name="chefoes", crit_rule="teto", crit_top=.75, guard_top=.6)
+    # os chefões: o lutador da arena, com as faixas do crítico já na ficha (a luta dos chefões não tem o humor no meio). Até
+    # 16/12/2026 o crítico era o bruto até 75% (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
+    chefoes = replace(arena, name="chefoes", crit_rule="faixas", guard_top=.6)
     return {p.name: p for p in (defesa, arena, chefoes)}
 
 
@@ -133,7 +135,7 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     splash = ((p.splash[0] + p.splash[1] * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * item * scale ** p.spell_scale * heart
               * m["splash"] ** stack_spell * over * p.freq_k ** max(0.0, -m["every"]) * push * floor)
     crit = p.crit[0] + s["destreza"] / p.crit[1] + m["crit"] + md("crit") + (p.star if not petpower.basic(first)["fx"] else 0.0)
-    crit = petpower.crit(crit) if p.crit_rule == "faixas" else min(p.crit_top, crit) if p.crit_rule == "teto" else crit
+    crit = petpower.crit(crit) if p.crit_rule == "faixas" else crit
     slow = petpower.slow(s["defesa"] / p.slow_d * m["slow"] + md("slow")) if p.slow == "faixas" else petarena.AURA0 * m["slow"]
     hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * (1 + p.lives_k * m["lives"])
     return {"profile": p.name, "row": row, "state": state, "items": items, "kit": k, "mind": mind, "traits": traits, "will": will,
@@ -187,7 +189,7 @@ def as_brawler(f: dict) -> dict:
     m = k["m"]
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
             "hp_max": float(round(f["hp"])), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],
-            "armor": f["armor"], "dex": k["stats"]["destreza"], "crit": f["crit"], "critdmg": m["critdmg"], "every": f["every"],
+            "armor": f["armor"], "dex": k["stats"]["destreza"], "crit": f["crit"], "critdmg": m["critdmg"], "pierce": m["pierce"], "every": f["every"],
             "guard": f["guard"], "thorns": m["thorns"], "regen": m["regen"], "lifesteal": m["lifesteal"], "spell_heal": m.get("spell_heal", 0.0),
             "taunt": m["taunt"], "echo": m["echo"], "bleed": m["bleed"], "double": m["double"], "disrupt": m["disrupt"],
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),

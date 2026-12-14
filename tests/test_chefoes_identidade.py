@@ -355,3 +355,17 @@ def test_the_queen_head_immunity_lasts_until_the_answer_and_the_cap_frees_her_an
     assert res["opened"] is not None
     brasa = [s for s in res["replay"]["shots"] if s[1] < 3 and s[4] > 0]
     assert brasa and min(s[0] for s in brasa) >= res["opened"] - 1e-6
+
+
+# --- o pacote 1 do motor único (16/12/2026): o bichinho contra o chefão segue a regra da arena ------------------------------
+
+def test_the_crit_against_the_boss_follows_the_arena_bands_and_the_piercing_crit_goes_through_the_shell(monkeypatch):
+    """O crítico contra o chefão é o da arena (o pacote 1 do motor único, o dono: "Ok", 14/12/2026): as faixas de
+    `petpower.crit` (era o bruto até 75%) e o crítico que atravessa (o lendário, a Ponta da Lança), que passa pela defesa e pela
+    guarda do chefão como passa pelas do bichinho na arena. A carapaça do Escorpião segura o golpe; o crítico que atravessa a
+    racha."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    golpe = dict(H.pets_for("dunas")[1], crit=1.0)
+    plain = boss_fight("dunas", "evento", [dict(golpe, pierce=0.0)], "fresta")
+    pierced = boss_fight("dunas", "evento", [dict(golpe, pierce=.5)], "fresta")
+    assert sum(pierced["pets"][0]["dealt"]) > 1.3 * sum(plain["pets"][0]["dealt"])

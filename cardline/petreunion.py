@@ -1314,7 +1314,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 mother = next((b_ for b_ in B if b_["k"] == g["of"]), None)
                 if power and mother is not None and moment_on(mother):
                     power_in(mother, p)  # o poder em área que limpa a ninhada conta para abrir a mãe (a resposta do arcano)
-                basic = 0.0 if missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0) * soak
+                basic = 0.0 if missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * soak
                 if basic and (support.openings or p.get("aid_open")):
                     basic = support.hit(i, ("cria", g["j"]), t, basic, partners(i))
                 amount = basic + (p["splash"] if power else 0.0)
@@ -1330,11 +1330,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                     rec["shots"].append([round(t, 1), p["i"], 10 + g["j"], 2 if power else 1 if crit else 0, round(amount)])
                 continue
             edge = petarena.EDGE[pet.edge(p["element"], g["element"])]
-            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
+            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
             gd = guard(g, p)
-            basic *= petarena.through(g["defense"], False, basic) * (1 - gd)  # a defesa e a guarda do chefão, a conta da arena
+            # o crítico que atravessa (o lendário, a Ponta da Lança; a conta da arena, 16/12/2026): a defesa e a guarda seguram menos
+            pierce = min(1.0, p.get("pierce", 0.0)) if crit else 0.0
+            basic *= petarena.through(g["defense"] * (1 - pierce), False, basic) * (1 - gd * (1 - pierce))  # a defesa e a guarda do chefão, a conta da arena
             basic *= gate("hit", p, g, crit)
             if basic > 0 and moment_on(g):
                 if (g["MO"].get("end") or {}).get("pass") and beats(p, g):
