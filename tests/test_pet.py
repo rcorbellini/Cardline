@@ -2985,7 +2985,7 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
                 lv_st, lv_items = petfighter.leveled(st, items) if level else (st, items)
                 raw = petfighter.fighter(row, lv_st, lv_items, T0, "praca", "arena", "pvm")
                 assert boss["crit"] == pytest.approx(petpower.crit(raw["crit"]))
-                assert boss["guard"] <= .6  # o teto da guarda, um campo do perfil (a etapa 4)
+                assert boss["guard"] == pytest.approx(raw["guard"])  # a guarda da arena, sem o teto de 0,6 (o pacote 1)
     assert petdefense.fighter(row, asleep, [], T0, True, "praca")["dmg"] == 0.0  # a torre que dorme não defende (o perfil)
     assert petarena.fighter(row, asleep, [], T0)["dmg"] > 0  # na arena, quem dorme luta igual
     for module, name in ((petdefense, "_fighter"), (petarena, "_fighter"), (petreunion, "_brawler")):
@@ -2993,7 +2993,7 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
     # a dívida: cada diferença entre os contextos é um campo com nome no perfil
     profiles = petfighter.profiles()
     apart = lambda other: {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles[other], f)}  # noqa: E731
-    assert apart("chefoes") == {"crit_rule", "guard_top"}  # o crítico: as faixas na ficha (na arena, na luta, depois do humor)
+    assert apart("chefoes") == {"crit_rule"}  # o crítico: as faixas na ficha (na arena, na luta, depois do humor)
     # a defesa: o item inteiro (a decisão A, 14/12) e o que é do lugar; a luta é a da arena (o pacote 2a)
     assert apart("defesa") == {"item", "dmg", "splash", "spell_scale", "freq_k", "hp", "lives_k", "screen", "crit_rule",
                                "cond_hp", "mood", "asleep", "slow", "slow_d"}

@@ -61,7 +61,6 @@ class Profile:
     asleep: bool  # dormindo ou longe, golpe, poder e vida ficam zero (a torre que não defende)
     slow: str  # "faixas": a defesa ÷ `slow_d` vezes os talentos, nas faixas (`petpower.slow`); "aura": `petarena.AURA0` vezes os talentos
     slow_d: float
-    guard_top: float | None  # a guarda até tanto (None: sem teto)
 
 
 def profiles() -> dict[str, Profile]:
@@ -73,7 +72,7 @@ def profiles() -> dict[str, Profile]:
         name="arena", caps=False, item="log", dmg=(a.DMG0, a.DMG_F), splash=(a.SPL0, a.SPL_I), spell_scale=a.POWER_SCALE,
         freq_k=a.FREQ_K, rate=(a.RATE0, a.RATE_V), reach=(a.REACH0, a.REACH_D), screen="arena", speed=(a.SPEED0, a.SPEED_V),
         crit=(a.CRIT0, a.CRIT_D), star=a.STAR_CRIT, crit_rule="bruto", soft=(a.SOFT, a.SOFT_POWER, a.REACH_SOFT),
-        hp=(a.HP0, a.HP_VIDA), lives_k=a.LIFE_K, cond_hp=False, mood=False, asleep=False, slow="aura", slow_d=0.0, guard_top=None)
+        hp=(a.HP0, a.HP_VIDA), lives_k=a.LIFE_K, cond_hp=False, mood=False, asleep=False, slow="aura", slow_d=0.0)
     d = petdefense
     # a defesa luta como a arena (o pacote 2a, 14/12/2026: os talentos sem teto, o ritmo, o crítico e o alcance; o muro medido
     # igual, `bichinho_muro.py --variantes regra:luta`). Fica o que é dela, com nome: o item inteiro (a decisão A do dono, 14/12:
@@ -84,8 +83,8 @@ def profiles() -> dict[str, Profile]:
         screen="defesa", crit_rule="faixas", hp=(d.SURV_HP0, d.SURV_VIDA), lives_k=0.0, cond_hp=True, mood=True, asleep=True,
         slow="faixas", slow_d=2000.0)
     # os chefões: o lutador da arena, com as faixas do crítico já na ficha (a luta dos chefões não tem o humor no meio). Até
-    # 16/12/2026 o crítico era o bruto até 75% (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
-    chefoes = replace(arena, name="chefoes", crit_rule="faixas", guard_top=.6)
+    # 16/12/2026 o crítico era o bruto até 75% e a guarda ia até 0,6 (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
+    chefoes = replace(arena, name="chefoes", crit_rule="faixas")
     return {p.name: p for p in (defesa, arena, chefoes)}
 
 
@@ -144,7 +143,7 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
             "reach": petpower.reach((p.reach[0] + petpower.focus(s, "destreza") / p.reach[1]) * m["reach"] ** stack_reach * (1 + md("reach")), p.screen),
             "speed": p.speed[0] + petpower.focus(s, "velocidade") / p.speed[1], "crit": crit, "miss": md("miss"), "slow": slow,
             "hp": hp if on else 0.0, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"],
-            "guard": m["guard"] if p.guard_top is None else min(p.guard_top, m["guard"])}
+            "guard": m["guard"]}
 
 
 # as fichas de cada campo: o que a defesa, a arena e os chefões leem hoje, com os nomes e os arredondamentos deles
