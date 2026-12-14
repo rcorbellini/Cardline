@@ -62,10 +62,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-14c: o boticário 8 vende o terceiro remédio do dia em cada cota, pelo triplo do segundo.
 # 2026-12-14d: a defesa luta como a arena (o pacote 2a do motor único: os talentos sem teto e com a potência da arena, o
 # ritmo, o crítico e o alcance); o item segue inteiro na defesa (a decisão A do dono)
-# 2026-12-15a: o pacote 1 do motor único: o bichinho contra o chefão segue a regra da arena (o crítico pelas faixas e o que
+# 2026-12-14e: o pacote 1 do motor único: o bichinho contra o chefão segue a regra da arena (o crítico pelas faixas e o que
 # atravessa, a guarda sem teto, o segundo elemento na roda, o acerto, a sorte no dano e o poder no lugar do golpe), a carapaça do
 # Escorpião (1.400 e 0,72) e a vida que compensa em todo lugar (`EVENT_HP_K`, `HP_UNIT`, `QUEEN_HEAD_MIN`, `LAIR_DPS`)
-BALANCE = "2026-12-15a"
+BALANCE = "2026-12-14e"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
